@@ -226,9 +226,9 @@ const importTables = Object.keys(importPermissions) as [
 ];
 
 // Tables whose page moved: their import also admits the page that keeps
-// writing them (`alsoWrittenBy`), as their screen does. An item's prices and
-// planning admit an editor of any item page; each row then needs Edit on its
-// item's page (`rowsOnEditableItems`). Checked in `run`.
+// writing them (`alsoWrittenBy`), as their screen does. An item's supplier
+// parts, prices and planning admit an editor of any item page; each row then
+// needs Edit on its item's page (`rowsOnEditableItems`). Checked in `run`.
 const importAnyOf: Partial<Record<ImportTable, AnyOfGate>> = {
   storageType: { anyOf: storageTypesGate("Edit") },
   itemPostingGroup: {
@@ -237,6 +237,7 @@ const importAnyOf: Partial<Record<ImportTable, AnyOfGate>> = {
       { "accounting.defaultAccounts": "Edit" }
     ]
   },
+  supplierPart: { anyOf: anyOf(ITEM_PAGES, "Edit") },
   supplierPartPrice: { anyOf: anyOf(ITEM_PAGES, "Edit") },
   itemUnitSalePrice: { anyOf: anyOf(ITEM_PAGES, "Edit") },
   itemPlanning: { anyOf: anyOf(ITEM_PAGES, "Edit") },

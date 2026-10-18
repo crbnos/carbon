@@ -26,7 +26,8 @@ cd apps/erp && pnpm exec vitest list app/modules/shared/shared.import- \
   app/modules/shared/shared.existing-item app/modules/shared/shared.supplier-price-import \
   app/modules/shared/shared.item-sale-price-import app/modules/shared/shared.item-planning-import \
   app/modules/shared/shared.customer-part-import app/modules/shared/shared.partner- \
-  app/modules/shared/shared.work-center-processes
+  app/modules/shared/shared.work-center-processes app/modules/shared/shared.supplier-part-import \
+  app/modules/shared/shared.item-extras
 # Method imports against a real database, and payroll totals
 cd tests && pnpm exec vitest list integration/items/method-import integration/platform/import-csv
 ```
@@ -63,6 +64,7 @@ cd tests && pnpm exec vitest list integration/items/method-import integration/pl
 - Enum mapping — a CSV value → an allowed value; an unknown value takes the field's Default. A Default fills every blank cell, so method fields preset none.
 - Dry run — `importCsvText` with `dryRun` runs the import in a transaction it always rolls back, so the report matches a real run and nothing is written.
 - Saved values — `keepSavedValues` (inline CSV only; the wizard is unchanged): on an update, an empty cell or a missing column keeps the stored value.
+- Supplier part import — `supplierPart` writes an item's supplier parts; item imports carry no supplier columns. A new supplier part takes the supplier's currency.
 - Refused rows — a value that matches no option refuses only its row; the report splits refused rows into `missing` and `mismatched` and lists the `defaults` new rows take.
 
 ## Never

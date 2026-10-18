@@ -583,6 +583,17 @@ export function importCsv(
   );
 }
 
+// The imports whose rows are items; their supplier parts are a table of their own.
+const ITEM_IMPORT_TABLES: ReadonlySet<CsvImportTable> = new Set([
+  "part",
+  "material",
+  "tool",
+  "fixture",
+  "consumable",
+  "service",
+  "partWithMethod"
+]);
+
 // How rows of the method files refer to each other (`importMethods`).
 const METHOD_IMPORT_TABLES: ReadonlySet<CsvImportTable> = new Set([
   "partWithMethod",
@@ -687,6 +698,16 @@ export async function getCsvImportFields(
             ]
           : []),
         "Headers may be field keys or labels. On a new record, a blank optional cell takes the default.",
+        ...(ITEM_IMPORT_TABLES.has(table)
+          ? [
+              "Supplier parts (supplier, supplier part number, prices) are not item columns: import them with the supplierPart table, one row per item and supplier."
+            ]
+          : []),
+        ...(table === "supplierPart"
+          ? [
+              "A row is matched to a supplier part by Part Number, Revision and Supplier: sending it again updates it, and an empty cell or a missing column keeps the saved value."
+            ]
+          : []),
         ...(METHOD_IMPORT_TABLES.has(table) ? METHOD_IMPORT_NOTES : [])
       ],
       fields: fields.map(([key, field]) => {
@@ -4249,7 +4270,14 @@ export async function importMethods(
         continue;
       }
       const g = getGroup(readableId, text(record.revision), index);
-      g.partRow = { record, index };
+      // The first PART row describes the part. Before, a later one replaced
+      // it with no report.
+      if (g.partRow) {
+        summary.skipped.push({
+          row: rowOf(index),
+          reason: `${g.readableId} rev ${g.revision} is already on an earlier PART row`
+        });
+      } else g.partRow = { record, index };
       continue;
     }
 
@@ -4597,6 +4625,14 @@ function validateGroup(
   const errors: Array<{ row: number; reason: string }> = [];
   const parentKey = key(g.readableId, g.revision);
   const partLabel = `${g.readableId} rev ${g.revision}`;
+
+  // The PART row's lead time and unit cost.
+  if (g.partRow) {
+    const extrasError = itemExtrasError(g.partRow.record);
+    if (extrasError) {
+      errors.push({ row: rowOf(g.partRow.index), reason: extrasError });
+    }
+  }
 
   // Parent must be makeable (Part or Tool). A part created by this file is makeable.
   if (!g.partRow) {
@@ -5208,8 +5244,8 @@ async function writeGroup(
         .onConflict((oc) => oc.columns(["id", "companyId"]).doNothing())
         .execute();
 
-      // The supplier part, lead time, unit cost and order multiple the PART
-      // row carries, written as the part import writes them.
+      // The lead time and unit cost the PART row carries, written as the
+      // part import writes them.
       const extras = emptyItemExtras();
       collectItemExtras(extras, parentItemId, r);
       await writeItemExtras(trx, extras, companyId, userId);
@@ -6821,28 +6857,56 @@ export function resolveProcessNames(
   return { processIds };
 }
 
-// The per-item extras an item row can carry besides the item itself: a
-// supplier part link, the purchasing lead time, the unit cost and the
-// planning order multiple. The item imports (part, material, tool, fixture,
-// consumable, service) and the PART rows of a method import fill them by the
-// same rules and write them with the same functions, inside the caller's
-// transaction.
+// The per-item extras an item row can carry besides the item itself: the
+// purchasing lead time and the unit cost. The item imports (part, material,
+// tool, fixture, consumable, service) and the PART rows of a method import
+// fill them by the same rules and write them with the same functions, inside
+// the caller's transaction. Supplier parts have their own import
+// (supplier-part-import.ts).
+
+export type NumberRule = { label: string; integer: boolean; min: number };
 
 /**
- * Idempotent supplierPart writes for the part/material/tool/fixture/consumable
- * import flow. One CSV row optionally creates one supplierPart link; re-imports
- * UPDATE the existing row (matched by (itemId, supplierId) per company).
+ * The first numeric cell a row holds that its column cannot store, or
+ * undefined: not a number, a fraction or a value above `MAX_INTEGER` in a
+ * whole-number (INTEGER) column, or below the form's minimum.
  */
-export type SupplierPartImportLink = {
-  itemId: string;
-  supplierId: string;
-  supplierPartId?: string;
-  supplierUnitOfMeasureCode?: string;
-  minimumOrderQuantity?: string;
-  orderMultiple?: string;
-  conversionFactor?: string;
-  unitPrice?: string;
+export function numberCellsError(
+  record: Record<string, string | undefined>,
+  rules: Record<string, NumberRule>
+): string | undefined {
+  for (const [field, rule] of Object.entries(rules)) {
+    const value = numberCell(record[field]);
+    if (value === undefined) continue;
+    if (Number.isNaN(value)) return `${rule.label} must be a number`;
+    if (rule.integer && !Number.isInteger(value)) {
+      return `${rule.label} must be a whole number`;
+    }
+    if (rule.integer && value > MAX_INTEGER) {
+      return `${rule.label} must be ${MAX_INTEGER} or less`;
+    }
+    if (value < rule.min) return `${rule.label} must be ${rule.min} or more`;
+  }
+  return undefined;
+}
+
+// The numeric cells of an item row's extras, bounded as the purchasing and
+// costing forms bound them; Lead Time is an INTEGER column.
+const EXTRA_NUMBERS: Record<string, NumberRule> = {
+  leadTime: { label: "Lead Time (Days)", integer: true, min: 0 },
+  unitCost: { label: "Unit Cost", integer: false, min: 0 }
 };
+
+/**
+ * The first numeric extra a row holds that its column cannot store, or
+ * undefined. Before this check a fraction was cut to a whole number and a
+ * non-number was skipped, both without a report.
+ */
+export function itemExtrasError(
+  record: Record<string, string | undefined>
+): string | undefined {
+  return numberCellsError(record, EXTRA_NUMBERS);
+}
 
 type ItemPurchasingLeadTime = {
   itemId: string;
@@ -6853,91 +6917,6 @@ type ItemUnitCost = {
   itemId: string;
   unitCost: string;
 };
-
-type ItemPlanningOrderMultiple = {
-  itemId: string;
-  orderMultiple: string;
-};
-
-/**
- * Writes each queued supplier part: an update of the item and supplier's
- * existing one, else an insert.
- */
-async function writeSupplierPartLinks(
-  trx: Kysely<KyselyDatabase>,
-  links: SupplierPartImportLink[],
-  companyId: string,
-  userId: string
-): Promise<void> {
-  if (links.length === 0) return;
-  const itemIds = [...new Set(links.map((l) => l.itemId))];
-  const supplierIds = [...new Set(links.map((l) => l.supplierId))];
-  const existing = await trx
-    .selectFrom("supplierPart")
-    .select(["id", "itemId", "supplierId"])
-    .where("itemId", "in", itemIds)
-    .where("supplierId", "in", supplierIds)
-    .where("companyId", "=", companyId)
-    .execute();
-  const existingByPair = new Map(
-    existing.map((e) => [`${e.itemId}:${e.supplierId}`, e.id])
-  );
-
-  const now = datetime.timestamp();
-  for (const link of links) {
-    const key = `${link.itemId}:${link.supplierId}`;
-    const existingId = existingByPair.get(key);
-    const numericMOQ = link.minimumOrderQuantity
-      ? Number.parseInt(link.minimumOrderQuantity, 10)
-      : null;
-    const numericOrderMultiple = link.orderMultiple
-      ? Number.parseInt(link.orderMultiple, 10)
-      : null;
-    const numericConversion = link.conversionFactor
-      ? Number.parseFloat(link.conversionFactor)
-      : 1;
-    // The price is in the supplier part's currency: an existing part keeps
-    // its own, a new one is created in base (currencyCode NULL), which is
-    // what an imported price has always meant.
-    const numericPrice = link.unitPrice
-      ? Number.parseFloat(link.unitPrice)
-      : null;
-
-    if (existingId) {
-      await trx
-        .updateTable("supplierPart")
-        .set({
-          supplierPartId: link.supplierPartId || null,
-          supplierUnitOfMeasureCode: link.supplierUnitOfMeasureCode || null,
-          minimumOrderQuantity: numericMOQ,
-          orderMultiple: numericOrderMultiple,
-          conversionFactor: numericConversion,
-          supplierUnitPrice: numericPrice,
-          updatedAt: now,
-          updatedBy: userId
-        })
-        .where("id", "=", existingId)
-        .where("companyId", "=", companyId)
-        .execute();
-    } else {
-      await trx
-        .insertInto("supplierPart")
-        .values({
-          itemId: link.itemId,
-          supplierId: link.supplierId,
-          supplierPartId: link.supplierPartId || null,
-          supplierUnitOfMeasureCode: link.supplierUnitOfMeasureCode || null,
-          minimumOrderQuantity: numericMOQ,
-          orderMultiple: numericOrderMultiple,
-          conversionFactor: numericConversion,
-          supplierUnitPrice: numericPrice,
-          companyId,
-          createdBy: userId
-        })
-        .execute();
-    }
-  }
-}
 
 /**
  * Set the item-level purchasing lead time (the "Purchasing" tab field).
@@ -7001,92 +6980,30 @@ async function writeItemUnitCosts(
   }
 }
 
-/**
- * Set the item-level planning order multiple. itemPlanning has one row per
- * (item, location) pair, all created by create_item_related_records at item
- * insert time (SELECT FROM location WHERE companyId = ...). A single UPDATE
- * scoped by itemId + companyId therefore covers every location row for that
- * item — matching the "order multiple is unique across every location"
- * expectation. Mirrors the same CSV value already written to
- * supplierPart.orderMultiple in writeSupplierPartLinks; both are intentionally
- * kept in sync at import time even though they're structurally distinct
- * fields (supplier case-pack vs MRP preferred multiple).
- */
-async function writeItemPlanningOrderMultiples(
-  trx: Kysely<KyselyDatabase>,
-  entries: ItemPlanningOrderMultiple[],
-  companyId: string,
-  userId: string
-): Promise<void> {
-  if (entries.length === 0) return;
-  const now = datetime.timestamp();
-  for (const entry of entries) {
-    const numericOrderMultiple = Number.parseInt(entry.orderMultiple, 10);
-    if (Number.isNaN(numericOrderMultiple) || numericOrderMultiple < 1)
-      continue;
-    await trx
-      .updateTable("itemPlanning")
-      .set({
-        orderMultiple: numericOrderMultiple,
-        updatedAt: now,
-        updatedBy: userId
-      })
-      .where("itemId", "=", entry.itemId)
-      .where("companyId", "=", companyId)
-      .execute();
-  }
-}
-
 export type ItemExtras = {
-  supplierPartLinks: SupplierPartImportLink[];
   purchasingLeadTimes: ItemPurchasingLeadTime[];
   unitCosts: ItemUnitCost[];
-  planningOrderMultiples: ItemPlanningOrderMultiple[];
 };
 
 /** No extras queued yet. */
 export function emptyItemExtras(): ItemExtras {
-  return {
-    supplierPartLinks: [],
-    purchasingLeadTimes: [],
-    unitCosts: [],
-    planningOrderMultiples: []
-  };
+  return { purchasingLeadTimes: [], unitCosts: [] };
 }
 
 /**
- * Queue the extras one CSV row carries for an item whose id is known. A row
- * with a supplier produces a supplier part link; a row with a lead time, a
- * unit cost or an order multiple produces that entry.
+ * Queue the extras one CSV row carries for an item whose id is known: a row
+ * with a lead time or a unit cost produces that entry.
  */
 export function collectItemExtras(
   extras: ItemExtras,
   itemId: string,
   record: Record<string, string | undefined>
 ): void {
-  if (record.supplierId) {
-    extras.supplierPartLinks.push({
-      itemId,
-      supplierId: record.supplierId,
-      supplierPartId: record.supplierPartId,
-      supplierUnitOfMeasureCode: record.supplierUnitOfMeasureCode,
-      minimumOrderQuantity: record.minimumOrderQuantity,
-      orderMultiple: record.orderMultiple,
-      conversionFactor: record.conversionFactor,
-      unitPrice: record.unitPrice
-    });
-  }
   if (record.leadTime) {
     extras.purchasingLeadTimes.push({ itemId, leadTime: record.leadTime });
   }
   if (record.unitCost) {
     extras.unitCosts.push({ itemId, unitCost: record.unitCost });
-  }
-  if (record.orderMultiple) {
-    extras.planningOrderMultiples.push({
-      itemId,
-      orderMultiple: record.orderMultiple
-    });
   }
 }
 
@@ -7097,21 +7014,9 @@ export async function writeItemExtras(
   companyId: string,
   userId: string
 ): Promise<void> {
-  await writeSupplierPartLinks(
-    trx,
-    extras.supplierPartLinks,
-    companyId,
-    userId
-  );
   await writeItemPurchasingLeadTimes(
     trx,
     extras.purchasingLeadTimes,
-    companyId,
-    userId
-  );
-  await writeItemPlanningOrderMultiples(
-    trx,
-    extras.planningOrderMultiples,
     companyId,
     userId
   );
@@ -7414,19 +7319,11 @@ export function splitRefusedRows(
 // the sent one in one transaction, as "Manual Entry" rows. So for every
 // (item, supplier) pair in the file, the file's rows ARE that supplier part's
 // ladder. A pair without a supplier part gets one first, as the New Supplier
-// Part route creates it: the item and the supplier, conversion factor 1.
+// Part drawer creates it: the item and the supplier, conversion factor 1, in
+// the supplier's currency.
 //
 // The drawer refuses to save a ladder with an invalid break, so a pair with
 // any bad row is not written at all; its good rows are reported with it.
-
-/** Every item type whose page has a Purchasing tab with supplier parts. */
-export const SUPPLIER_PRICE_ITEM_TYPES = [
-  "Part",
-  "Material",
-  "Tool",
-  "Consumable",
-  "Service"
-] as const;
 
 export type PriceBreak = {
   itemId: string;
@@ -7451,7 +7348,7 @@ export function classifySupplierPriceRow(
   record: ImportRecord,
   itemIndex: Map<string, ItemCandidate[]>
 ): PriceRowDecision {
-  const item = resolveImportItem(itemIndex, record, SUPPLIER_PRICE_ITEM_TYPES);
+  const item = resolveImportItem(itemIndex, record, SUPPLIER_PART_ITEM_TYPES);
   if ("error" in item) return { action: "error", reason: item.error };
 
   const supplierId = cell(record.supplierId);
@@ -7626,10 +7523,14 @@ export async function importSupplierPrices(
     ])
   );
 
+  const missing = ladders.filter(
+    (l) => !supplierPartByPair.has(pairKey(l.itemId, l.supplierId))
+  );
+  const supplierCurrencies = await loadSupplierCurrencies(db, companyId, [
+    ...new Set(missing.map((l) => l.supplierId))
+  ]);
+
   await inTransaction(db, async (trx) => {
-    const missing = ladders.filter(
-      (l) => !supplierPartByPair.has(pairKey(l.itemId, l.supplierId))
-    );
     if (missing.length > 0) {
       const created = await inChunks(missing, (chunk) =>
         trx
@@ -7639,6 +7540,7 @@ export async function importSupplierPrices(
               itemId: l.itemId,
               supplierId: l.supplierId,
               conversionFactor: 1,
+              currencyCode: supplierCurrencies.get(l.supplierId) ?? null,
               companyId,
               createdBy: userId
             }))
@@ -7679,8 +7581,7 @@ export async function importSupplierPrices(
             ? savedLeadTime
             : b.leadTime;
         // The price is in the supplier part's currency, per purchase unit: an
-        // existing part keeps its own, a new one is created in base
-        // (currencyCode NULL), as the part import's supplier columns do.
+        // existing part keeps its own, a new one takes the supplier's.
         return {
           supplierPartId,
           quantity: b.quantity,
@@ -7697,6 +7598,320 @@ export async function importSupplierPrices(
       trx.insertInto("supplierPartPrice").values(chunk).execute()
     );
   });
+}
+
+// Supplier parts (`supplierPart`). Mirrors the New Supplier Part drawer on an
+// item's Purchasing tab and on a supplier's Parts tab (`supplierPartValidator`,
+// `upsertSupplierPart`). An item has one supplier part per supplier
+// (`buyMethod_part_supplier_unique`), so a row for a pair that already has
+// one updates it, and an item bought from several suppliers takes one row per
+// supplier.
+//
+// A blank cell takes the drawer's default: Minimum Order Quantity, Order
+// Multiple and Conversion Factor 1, and the supplier's own currency (NULL,
+// the company's base currency, when the supplier has none). A blank Supplier
+// Unit of Measure is NULL, which purchasing reads as the item's own unit, and
+// a blank Unit Price is NULL. A blank Currency Code never changes an existing
+// supplier part's currency: its prices and price breaks are in it.
+//
+// An update writes the fields `writtenFields` names for its row: the columns
+// the wizard maps, a blank cell as its default; with `keepSavedValues` (MCP),
+// only the cells the row holds. Updates are set-based (`updateRowsByKey`).
+
+/** Every item type whose page has a Purchasing tab with supplier parts. */
+export const SUPPLIER_PART_ITEM_TYPES = [
+  "Part",
+  "Material",
+  "Tool",
+  "Consumable",
+  "Service"
+] as const;
+
+// Bounded as `supplierPartValidator` bounds them; the whole-number ones are
+// INTEGER columns.
+const SUPPLIER_PART_NUMBERS: Record<string, NumberRule> = {
+  minimumOrderQuantity: {
+    label: "Minimum Order Quantity",
+    integer: true,
+    min: 0
+  },
+  orderMultiple: { label: "Order Multiple", integer: true, min: 1 },
+  conversionFactor: { label: "Conversion Factor", integer: false, min: 0 },
+  unitPrice: { label: "Unit Price", integer: false, min: 0 }
+};
+
+// The supplierPart column each import field writes.
+const COLUMN_OF_FIELD = {
+  supplierPartId: "supplierPartId",
+  supplierUnitOfMeasureCode: "supplierUnitOfMeasureCode",
+  minimumOrderQuantity: "minimumOrderQuantity",
+  orderMultiple: "orderMultiple",
+  conversionFactor: "conversionFactor",
+  unitPrice: "supplierUnitPrice",
+  currencyCode: "currencyCode"
+} as const;
+
+export type SupplierPartValues = {
+  supplierPartId: string | null;
+  supplierUnitOfMeasureCode: string | null;
+  minimumOrderQuantity: number;
+  orderMultiple: number;
+  conversionFactor: number;
+  supplierUnitPrice: number | null;
+  /** null when the cell is blank. */
+  currencyCode: string | null;
+};
+
+export type SupplierPartRowDecision =
+  | {
+      action: "write";
+      itemId: string;
+      supplierId: string;
+      values: SupplierPartValues;
+    }
+  | { action: "error"; reason: string };
+
+/** The key of a supplier part: one per item and supplier. */
+export const supplierPartKey = (itemId: string, supplierId: string) =>
+  `${itemId}::${supplierId}`;
+
+/** One row of the file, checked against the drawer's rules. */
+export function classifySupplierPartRow(params: {
+  record: ImportRecord;
+  itemIndex: Map<string, ItemCandidate[]>;
+  // (item, supplier) pairs written by an earlier row of the file.
+  seenKeys: Set<string>;
+  // Every ISO currency code the file names that exists.
+  currencyCodes: ReadonlySet<string>;
+}): SupplierPartRowDecision {
+  const { record, itemIndex, seenKeys, currencyCodes } = params;
+  const error = (reason: string): SupplierPartRowDecision => ({
+    action: "error",
+    reason
+  });
+
+  const item = resolveImportItem(itemIndex, record, SUPPLIER_PART_ITEM_TYPES);
+  if ("error" in item) return error(item.error);
+
+  const supplierId = cell(record.supplierId);
+  if (!supplierId) return error("Missing required Supplier");
+
+  if (seenKeys.has(supplierPartKey(item.itemId, supplierId))) {
+    return error(
+      `Duplicate supplier part for ${item.readableId} rev ${item.revision} and this supplier in file`
+    );
+  }
+
+  const numbersError = numberCellsError(record, SUPPLIER_PART_NUMBERS);
+  if (numbersError) return error(numbersError);
+
+  const currencyCode = cell(record.currencyCode).toUpperCase();
+  if (currencyCode && !currencyCodes.has(currencyCode)) {
+    return error(`Currency Code "${currencyCode}" not found`);
+  }
+
+  // Rounded to the stored scale, as the drawer's number inputs commit them.
+  const price = numberCell(record.unitPrice);
+  const conversionFactor = numberCell(record.conversionFactor);
+  return {
+    action: "write",
+    itemId: item.itemId,
+    supplierId,
+    values: {
+      supplierPartId: cell(record.supplierPartId) || null,
+      supplierUnitOfMeasureCode: cell(record.supplierUnitOfMeasureCode) || null,
+      minimumOrderQuantity: numberCell(record.minimumOrderQuantity) ?? 1,
+      orderMultiple: numberCell(record.orderMultiple) ?? 1,
+      conversionFactor:
+        conversionFactor === undefined ? 1 : round(conversionFactor),
+      supplierUnitPrice: price === undefined ? null : round(price),
+      currencyCode: currencyCode || null
+    }
+  };
+}
+
+/** The currency each supplier is set up in; NULL is the company's base. */
+export async function loadSupplierCurrencies(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  supplierIds: string[]
+): Promise<Map<string, string | null>> {
+  if (supplierIds.length === 0) return new Map();
+  const suppliers = await db
+    .selectFrom("supplier")
+    .select(["id", "currencyCode"])
+    .where("companyId", "=", companyId)
+    .where("id", "in", supplierIds)
+    .execute();
+  return new Map(suppliers.map((s) => [s.id, s.currencyCode]));
+}
+
+// The supplierPart columns an update can write, typed for the set-based
+// update.
+const SUPPLIER_PART_COLUMNS: ColumnType[] = [
+  { name: "supplierPartId", type: "text" },
+  { name: "supplierUnitOfMeasureCode", type: "text" },
+  { name: "minimumOrderQuantity", type: "integer" },
+  { name: "orderMultiple", type: "integer" },
+  { name: "conversionFactor", type: "numeric" },
+  { name: "supplierUnitPrice", type: "numeric" },
+  { name: "currencyCode", type: "text" }
+];
+
+/**
+ * The columns an update of an existing supplier part writes: the fields
+ * `written` names, except a blank Currency Code, which keeps the saved
+ * currency.
+ */
+export function supplierPartUpdate(
+  values: SupplierPartValues,
+  written: ReadonlySet<string>
+): Record<string, unknown> {
+  const set: Record<string, unknown> = {};
+  for (const [field, column] of Object.entries(COLUMN_OF_FIELD) as Array<
+    [string, keyof SupplierPartValues]
+  >) {
+    if (!written.has(field)) continue;
+    const value = values[column];
+    if (column === "currencyCode" && value === null) continue;
+    set[column] = value;
+  }
+  return set;
+}
+
+/**
+ * Adds or updates the supplier part of each row's item and supplier, in one
+ * transaction.
+ */
+export async function importSupplierParts(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    rows: Array<[number, ImportRecord]>;
+    companyId: string;
+    userId: string;
+    summary: ImportSummary;
+    /** The fields an update writes for a row. */
+    writtenFields: (row: number) => ReadonlySet<string>;
+  }
+): Promise<void> {
+  const { rows, companyId, userId, summary, writtenFields } = args;
+
+  const records = rows.map(([, record]) => record);
+  const fileCurrencies = [
+    ...new Set(
+      records.map((r) => cell(r.currencyCode).toUpperCase()).filter(Boolean)
+    )
+  ];
+  const [itemIndex, knownCurrencies] = await Promise.all([
+    loadItemIndex(db, companyId, records),
+    fileCurrencies.length > 0
+      ? db
+          .selectFrom("currencyCode")
+          .select("code")
+          .where("code", "in", fileCurrencies)
+          .execute()
+      : Promise.resolve([])
+  ]);
+  const currencyCodes = new Set(knownCurrencies.map((c) => c.code));
+
+  const seenKeys = new Set<string>();
+  const writes: Array<{
+    row: number;
+    itemId: string;
+    supplierId: string;
+    values: SupplierPartValues;
+  }> = [];
+  for (const [row, record] of rows) {
+    const decision = classifySupplierPartRow({
+      record,
+      itemIndex,
+      seenKeys,
+      currencyCodes
+    });
+    if (decision.action === "error") {
+      summary.errors.push({ row, reason: decision.reason });
+      continue;
+    }
+    seenKeys.add(supplierPartKey(decision.itemId, decision.supplierId));
+    writes.push({ row, ...decision });
+  }
+
+  importCsvTableLogger.info({
+    function: "import-supplier-parts",
+    totalRecords: rows.length,
+    writes: writes.length
+  });
+
+  if (writes.length === 0) return;
+
+  const existing = await db
+    .selectFrom("supplierPart")
+    .select(["id", "itemId", "supplierId"])
+    .where("companyId", "=", companyId)
+    .where("itemId", "in", [...new Set(writes.map((w) => w.itemId))])
+    .where("supplierId", "in", [...new Set(writes.map((w) => w.supplierId))])
+    .execute();
+  const existingByPair = new Map(
+    existing.map((e) => [supplierPartKey(e.itemId, e.supplierId), e.id])
+  );
+
+  const inserts = writes.filter(
+    (w) => !existingByPair.has(supplierPartKey(w.itemId, w.supplierId))
+  );
+  const updates = writes.flatMap((w) => {
+    const id = existingByPair.get(supplierPartKey(w.itemId, w.supplierId));
+    return id
+      ? [
+          {
+            key: { id },
+            set: supplierPartUpdate(w.values, writtenFields(w.row))
+          }
+        ]
+      : [];
+  });
+
+  const supplierCurrencies = await loadSupplierCurrencies(db, companyId, [
+    ...new Set(
+      inserts.filter((w) => !w.values.currencyCode).map((w) => w.supplierId)
+    )
+  ]);
+
+  await inTransaction(db, async (trx) => {
+    await inChunks(inserts, (chunk) =>
+      trx
+        .insertInto("supplierPart")
+        .values(
+          chunk.map((w) => ({
+            ...w.values,
+            itemId: w.itemId,
+            supplierId: w.supplierId,
+            currencyCode:
+              w.values.currencyCode ??
+              supplierCurrencies.get(w.supplierId) ??
+              null,
+            companyId,
+            createdBy: userId
+          }))
+        )
+        .execute()
+    );
+    await updateRowsByKey(trx, {
+      table: "supplierPart",
+      companyId,
+      userId,
+      keys: [{ name: "id", type: "text" }],
+      columns: SUPPLIER_PART_COLUMNS,
+      rows: updates
+    });
+  });
+
+  summary.inserted += inserts.length;
+  summary.updated += updates.length;
+  for (const w of writes) {
+    if (existingByPair.has(supplierPartKey(w.itemId, w.supplierId))) {
+      summary.existingRows?.push(w.row);
+    }
+  }
 }
 
 // Item sale prices (`itemUnitSalePrice`). Mirrors the Sale Price card on an
@@ -8652,6 +8867,7 @@ export const importCsvInput = z
       "serialQuantity",
       "payrollPeriodTotal",
       "journalEntry",
+      "supplierPart",
       "supplierPartPrice",
       "itemUnitSalePrice",
       "itemPlanning",
@@ -8810,8 +9026,6 @@ const customerReference: ReferenceSpec = {
   label: "Customer"
 };
 
-const itemReferences: ReferenceSpec[] = [supplierReference];
-
 // Id-valued columns per import. The wizard resolves these through
 // company-scoped fetchers, but the ids arrive in the request body, so each is
 // re-checked against the caller's company before anything is written.
@@ -8834,14 +9048,7 @@ const REFERENCES: Partial<Record<ImportTable, ReferenceSpec[]>> = {
     },
     { column: "taxCodeId", table: "taxCode", label: "Tax Code" }
   ],
-  part: itemReferences,
-  partWithMethod: itemReferences,
-  tool: itemReferences,
-  fixture: itemReferences,
-  consumable: itemReferences,
-  service: itemReferences,
   material: [
-    ...itemReferences,
     {
       column: "materialSubstanceId",
       table: "materialSubstance",
@@ -8854,6 +9061,7 @@ const REFERENCES: Partial<Record<ImportTable, ReferenceSpec[]>> = {
   ],
   workCenter: [{ column: "locationId", table: "location", label: "Location" }],
   storageUnit: [{ column: "locationId", table: "location", label: "Location" }],
+  supplierPart: [supplierReference],
   supplierPartPrice: [supplierReference],
   itemPlanning: [
     { column: "locationId", table: "location", label: "Location" }
@@ -10000,7 +10208,8 @@ async function importCsvRows(
     companyId,
     summary.errors
   );
-  // An item's prices and planning: only the rows on items the caller may edit.
+  // An item's supplier parts, prices and planning: only the rows on items the
+  // caller may edit.
   const editableItemRows = async (acceptedTypes: readonly string[]) =>
     rowsOnEditableItems(
       await loadItemIndex(
@@ -10552,7 +10761,7 @@ async function importCsvRows(
       }
 
       const externalIdMap = await getCsvExternalIdMap(db, "item", companyId);
-      const readableIds = new Set();
+      const readableIds = new Set<string>();
 
       await inTransaction(db, async (trx) => {
         const itemInserts: Database["public"]["Tables"]["item"]["Insert"][] =
@@ -10572,13 +10781,10 @@ async function importCsvRows(
           data: Database["public"]["Tables"]["material"]["Update"];
         }[] = [];
 
-        // The supplier part, lead time, unit cost and order multiple each
-        // row carries (item-extras.ts). An existing item's extras are queued
-        // at once; a new item's row waits in extrasForInserts, parallel to
-        // itemInserts, until the insert returns its id. The CSV's "Order
-        // Multiple" populates both supplierPart.orderMultiple (per-supplier
-        // case-pack) and itemPlanning.orderMultiple (per-(item, location)
-        // MRP setting).
+        // The lead time and unit cost each row carries (item-extras.ts). An
+        // existing item's extras are queued at once; a new item's row waits
+        // in extrasForInserts, parallel to itemInserts, until the insert
+        // returns its id. Supplier parts have their own import.
         const extrasForInserts: CsvRecord[] = [];
         const itemExtras = emptyItemExtras();
 
@@ -10761,6 +10967,8 @@ async function importCsvRows(
         }
 
         for (const [rowIndex, record] of acceptedRows) {
+          const extrasError = itemExtrasError(record);
+
           const item = itemValidator.safeParse(record);
 
           if (!item.success) {
@@ -10785,13 +10993,26 @@ async function importCsvRows(
             revision
           );
 
-          if (
-            externalIdMap.has(getExternalId(id)) &&
-            !readableIds.has(readableIdWithRevision)
-          ) {
+          if (extrasError) {
+            summary.errors.push({ row: rowIndex, reason: extrasError });
+            continue;
+          }
+
+          // An item is described once: a later row for the same Part
+          // Number and Revision is reported, not written. Before, it was
+          // dropped with no report. A row claims its key only once it is
+          // queued, so a refused row does not hold it from a later one.
+          if (readableIds.has(readableIdWithRevision)) {
+            summary.skipped.push({
+              row: rowIndex,
+              reason: `${readableIdWithRevision} is already on an earlier row`
+            });
+            continue;
+          }
+
+          if (externalIdMap.has(getExternalId(id))) {
             const existingEntityId = externalIdMap.get(getExternalId(id))!;
 
-            readableIds.add(readableIdWithRevision);
             // Renaming onto another item's readable id would violate
             // item_unique and abort the whole import; refuse just this row.
             const owner = existingItemKeys.get(readableIdWithRevision);
@@ -10805,6 +11026,7 @@ async function importCsvRows(
               });
               continue;
             }
+            readableIds.add(readableIdWithRevision);
             itemUpdates.push({
               id: existingEntityId,
               data: keepSavedValues(
@@ -10859,8 +11081,7 @@ async function importCsvRows(
                 });
               }
             }
-          } else if (!readableIds.has(readableIdWithRevision)) {
-            readableIds.add(readableIdWithRevision);
+          } else {
             if (existingItemKeys.has(readableIdWithRevision)) {
               summary.errors.push({
                 row: rowIndex,
@@ -10871,6 +11092,7 @@ async function importCsvRows(
               });
               continue;
             }
+            readableIds.add(readableIdWithRevision);
             const newItem = {
               ...rest,
               replenishmentSystem: rest.replenishmentSystem ?? "Buy",
@@ -12222,9 +12444,27 @@ async function importCsvRows(
       });
       break;
     }
+    case "supplierPart": {
+      // The wizard writes every column it maps; keeping saved values, an
+      // update writes only the cells a row holds.
+      const mappedFields = new Set(
+        Object.entries(columnMappings)
+          .filter(([, column]) => column && column !== "N/A")
+          .map(([field]) => field)
+      );
+      await importSupplierParts(db, {
+        rows: await editableItemRows(SUPPLIER_PART_ITEM_TYPES),
+        companyId,
+        userId,
+        summary,
+        writtenFields: (rowIndex) =>
+          keepSaved ? (heldByRow[rowIndex] ?? new Set()) : mappedFields
+      });
+      break;
+    }
     case "supplierPartPrice": {
       await importSupplierPrices(db, {
-        rows: await editableItemRows(SUPPLIER_PRICE_ITEM_TYPES),
+        rows: await editableItemRows(SUPPLIER_PART_ITEM_TYPES),
         companyId,
         userId,
         summary,
