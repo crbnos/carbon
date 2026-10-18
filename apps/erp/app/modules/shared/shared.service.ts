@@ -25,13 +25,17 @@ import {
 import type { PostingHandles } from "@carbon/api/postings.server";
 import {
   type Actor,
-  type CarbonError,
+  CarbonError,
   createServiceContext,
   NO_ORIGIN,
   readRowRequirement,
   type ServiceContext
 } from "@carbon/api/service-fn.server";
-import { attempt, serverFnRefusal } from "@carbon/api/service-tools.server";
+import {
+  attempt,
+  run,
+  serverFnRefusal
+} from "@carbon/api/service-tools.server";
 import {
   itemLedgerInStripes,
   loadProjectStock,
@@ -43,6 +47,7 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import {
   type AnyPostgresClient,
+  Constants,
   type Database,
   getLocationOwnTimeZone,
   isKysely,
@@ -234,11 +239,17 @@ import type {
   SupabaseClient
 } from "@supabase/supabase-js";
 import type { Selectable } from "kysely";
-import { sql, type Transaction } from "kysely";
+import { ControlledTransaction, sql, type Transaction } from "kysely";
 import { nanoid } from "nanoid";
 import { render } from "react-email";
 import { createCookieSessionStorage, data } from "react-router";
 import { z } from "zod";
+import {
+  buildOptionLookup,
+  type MatchableOption,
+  matchCsvValue,
+  toMatchableOption
+} from "~/components/ImportCSVModal/enumMatch";
 import { JOURNAL_BALANCE_TOLERANCE } from "~/modules/accounting/accounting.models";
 import {
   getCurrencyByCode,
@@ -292,6 +303,7 @@ import {
 } from "~/modules/sales/sales.service";
 import { getCompany, withLogoUrls } from "~/modules/settings/settings.service";
 import { getUser, getUserDefaults } from "~/modules/users/users.service";
+import type { ListItem } from "~/types";
 import { path } from "~/utils/path";
 import {
   type GenericQueryFilters,
@@ -303,13 +315,20 @@ import {
 import type { CustomFieldsTableType } from "../settings/types";
 import {
   type assignableTables,
+  type CsvImportTable,
+  columnMappingsFromHeaders,
+  enumDefault,
+  fieldMappings,
+  importSchemas,
+  journalEntryImportStatuses,
   methodItemType,
+  methodRowTypeFields,
   type NoteField,
   type NoteTable,
   operationTypes,
+  parseCsvHeader,
   type standardFactorType,
-  toTiptapDoc,
-  journalEntryImportStatuses
+  toTiptapDoc
 } from "./shared.models";
 import {
   flatChargeShare,
@@ -561,6 +580,306 @@ export function importCsv(
     "import-csv",
     args as z.input<typeof importCsvInput>,
     importCsvTable
+  );
+}
+
+// How rows of the method files refer to each other (`importMethods`).
+const METHOD_IMPORT_TABLES: ReadonlySet<CsvImportTable> = new Set([
+  "partWithMethod",
+  "bom",
+  "operations"
+]);
+const METHOD_IMPORT_NOTES = [
+  "One row per record, told apart by `rowType`. PART rows create or update a part (its Part Number in `readableId`).",
+  "BOM rows add a component to the part named in `parentId` (a Part Number); `componentId` is the component's Part Number. A component must already exist or be a PART row in the same file.",
+  "BOP rows add an operation to the part in `parentId`, numbered by `opNo` (unique per part). STEP, TOOL and PARAM rows attach to an operation by its `opNo`.",
+  "`process` and `workCenter` are matched by name and must already exist. In-house operations (anything but Outside Processing) need setup, labor and machine units.",
+  "`supplier` is for Outside Processing operations only, and must already offer the operation's `process`."
+];
+
+type OptionFetcher = (
+  client: SupabaseClient<Database>,
+  companyId: string
+) => Promise<{ data: { id: string; name: string }[] | null }>;
+
+type ImportFieldDefinition = {
+  label: string;
+  required: boolean;
+  type: string;
+  default?: string;
+  enumData?: {
+    description?: string;
+    options?: readonly string[];
+    default?: string;
+    fetcher?: OptionFetcher;
+  };
+};
+
+/**
+ * The columns a CSV import accepts for one table: each field's key, label,
+ * whether it is required, its type, default and allowed values, plus notes on
+ * how rows are matched. Allowed values that come from company data are read
+ * live, through `client`.
+ */
+export async function getCsvImportFields(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  table: CsvImportTable
+) {
+  const fields = Object.entries(
+    fieldMappings[table] as Record<string, ImportFieldDefinition>
+  );
+
+  // One read per distinct fetcher, not per field.
+  const fetchers = [
+    ...new Set(
+      fields.flatMap(([, field]) =>
+        field.enumData?.fetcher ? [field.enumData.fetcher] : []
+      )
+    )
+  ];
+  const fetched = new Map(
+    await Promise.all(
+      fetchers.map(
+        async (fetcher) => [fetcher, await fetcher(client, companyId)] as const
+      )
+    )
+  );
+
+  const schemaFields = importSchemas[table].shape as Record<
+    string,
+    { description?: string }
+  >;
+
+  return {
+    table,
+    notes: [
+      ...(fields.some(([key]) => key === "id")
+        ? [
+            "Unique ID (`id`) is the key rows are matched on: use a stable value such as the part number, so sending a row again updates it.",
+            "An update writes only the cells a row holds: an empty cell or a missing column keeps the saved value, and cannot clear it."
+          ]
+        : []),
+      "Headers may be field keys or labels. On a new record, a blank optional cell takes the default.",
+      ...(METHOD_IMPORT_TABLES.has(table) ? METHOD_IMPORT_NOTES : [])
+    ],
+    fields: fields.map(([key, field]) => {
+      const enumData = field.enumData;
+      // Company data is listed by the label the import matches first (a
+      // name, or an employee's email); its id is accepted too.
+      const fetchedOptions = enumData?.fetcher
+        ? (fetched.get(enumData.fetcher)?.data ?? []).map(fetchedImportOption)
+        : undefined;
+      const fallback = field.default ?? enumDefault(enumData);
+      return {
+        key,
+        label: field.label,
+        required: field.required,
+        type: field.type,
+        default:
+          fetchedOptions?.find((option) => option.value === fallback)?.label ??
+          fallback,
+        description: enumData?.description ?? schemaFields[key]?.description,
+        options: fetchedOptions
+          ? fetchedOptions.map((option) => option.label)
+          : enumData?.options
+      };
+    })
+  };
+}
+
+/**
+ * Imports CSV text through `importCsvTable`, for a caller that cannot upload a
+ * file. Without `columnMappings` the headers name the fields, by key or label;
+ * a header that matches no field, or a label two fields share, is refused.
+ * Enum values are matched to options by label or id, and a supplier also by
+ * the Unique ID an earlier import gave it; a value that matches no option
+ * refuses only its row. An update keeps every value the CSV does not hold.
+ * The report splits refused rows into `missing` and `mismatched`, and lists
+ * the `defaults` new records take.
+ */
+export async function importCsvText(
+  ctx: ServiceContext,
+  args: {
+    table: CsvImportTable;
+    csv: string;
+    columnMappings?: Record<string, string>;
+    enumMappings?: Record<string, Record<string, string>>;
+    dryRun?: boolean;
+  }
+) {
+  const client = ctx.asCaller.supabase;
+  const companyId = ctx.company.id;
+
+  let columnMappings = args.columnMappings;
+  if (!columnMappings) {
+    const fromHeaders = columnMappingsFromHeaders(
+      args.table,
+      parseCsvHeader(args.csv)
+    );
+    if (fromHeaders.unknownHeaders.length > 0) {
+      return ctx.error(
+        "validation",
+        `Columns not recognized for ${args.table}: ${fromHeaders.unknownHeaders.join(", ")}. Rename them to field keys listed by shared_getCsvImportFields, remove them, or pass columnMappings.`
+      );
+    }
+    const ambiguous = Object.entries(fromHeaders.ambiguousHeaders);
+    if (ambiguous.length > 0) {
+      return ctx.error(
+        "validation",
+        `Columns that name more than one field of ${args.table}: ${ambiguous.map(([header, keys]) => `${header} (${keys.join(" or ")})`).join("; ")}. Use the field key as the header.`
+      );
+    }
+    columnMappings = fromHeaders.columnMappings;
+  }
+
+  const mapping = importSchemas[args.table].safeParse(columnMappings);
+  if (!mapping.success) {
+    const fields = [
+      ...new Set(mapping.error.issues.map((issue) => issue.path.join(".")))
+    ];
+    return ctx.error(
+      "validation",
+      `Missing or invalid columns for ${args.table}: ${fields.join(", ")}`
+    );
+  }
+
+  const validMappings = mapping.data as Record<string, string>;
+
+  // The wizard sends enum mappings for every enum field; the importer needs
+  // them for defaults such as a process's standard factor.
+  const fields = Object.entries(
+    fieldMappings[args.table] as Record<string, ImportFieldDefinition>
+  );
+  const fetches = new Map<OptionFetcher, ReturnType<OptionFetcher>>();
+  for (const [key, field] of fields) {
+    const fetcher = field.enumData?.fetcher;
+    if (fetcher && validMappings[key] && !fetches.has(fetcher)) {
+      fetches.set(fetcher, fetcher(client, companyId));
+    }
+  }
+  const optionsByField = Object.fromEntries(
+    await Promise.all(
+      fields.flatMap(([key, field]) => {
+        const fetch = field.enumData?.fetcher
+          ? fetches.get(field.enumData.fetcher)
+          : undefined;
+        return fetch
+          ? [
+              fetch.then(
+                ({ data }) =>
+                  [key, (data ?? []).map(fetchedImportOption)] as const
+              )
+            ]
+          : [];
+      })
+    )
+  );
+  const rows = parseCsv<Record<string, string>>(args.csv).rows;
+  const byOption = enumMappingsForCsv(
+    args.table,
+    rows,
+    validMappings,
+    optionsByField,
+    args.enumMappings
+  );
+  const { enumMappings, unmatched } = withCsvIdMatches(
+    byOption.enumMappings,
+    byOption.unmatched,
+    await csvIdMatches(client, companyId, byOption.unmatched),
+    optionsByField
+  );
+  // A value that matches no option refuses its row, not the whole file: the
+  // report lists it as mismatched beside the rows that are missing values.
+  const tableFields = fieldMappings[args.table] as Record<
+    string,
+    ImportFieldDefinition
+  >;
+  const refusedValues = Object.fromEntries(
+    Object.entries(unmatched).map(([key, values]) => [
+      key,
+      { label: tableFields[key]?.label ?? key, values }
+    ])
+  );
+
+  // Send the validated mapping, as the app's import route does: the schema
+  // drops keys it does not declare. Unlike the wizard, an update keeps every
+  // value the CSV does not hold: an agent sends only what changes.
+  const report = await run(ctx, "import-csv", () =>
+    importCsvTable(ctx, {
+      table: args.table,
+      csv: args.csv,
+      columnMappings: validMappings,
+      enumMappings,
+      dryRun: args.dryRun,
+      keepSavedValues: true,
+      refusedValues
+    })
+  );
+  if (report instanceof CarbonError) return report;
+
+  // Updated and skipped rows take no defaults; refused rows take them once fixed.
+  const defaults = defaultsForNewRows({
+    table: args.table,
+    rows,
+    columnMappings: validMappings,
+    enumMappings,
+    excludedRows: [
+      ...report.existingRows,
+      ...report.skipped.map((issue) => issue.row)
+    ]
+  });
+  return splitRefusedRows(report, defaults);
+}
+
+/**
+ * The records an earlier import gave a CSV Unique ID, for the unmatched values
+ * of fields that can name one (CSV_ID_ENTITY_TYPES): per field, Unique ID →
+ * record id. One read per entity type; today that is suppliers only.
+ */
+async function csvIdMatches(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  unmatched: Record<string, string[]>
+): Promise<Record<string, Map<string, string>>> {
+  const fields = Object.entries(unmatched).flatMap(([key, values]) => {
+    const entityType = CSV_ID_ENTITY_TYPES[key];
+    return entityType ? [{ key, entityType, values }] : [];
+  });
+  const entityTypes = [...new Set(fields.map((field) => field.entityType))];
+  const found = await Promise.all(
+    entityTypes.map(async (entityType) => {
+      const values = [
+        ...new Set(
+          fields
+            .filter((field) => field.entityType === entityType)
+            .flatMap((field) => field.values)
+        )
+      ];
+      const { data, error } = await client
+        .from("externalIntegrationMapping")
+        .select("externalId, entityId")
+        .eq("companyId", companyId)
+        .eq("integration", "csv")
+        .eq("entityType", entityType)
+        .in("externalId", values);
+      if (error) throw error;
+      return [
+        entityType,
+        new Map(
+          (data ?? []).flatMap((row) =>
+            row.externalId ? [[row.externalId, row.entityId] as const] : []
+          )
+        )
+      ] as const;
+    })
+  );
+  const byEntityType = new Map(found);
+  return Object.fromEntries(
+    fields.map((field) => [
+      field.key,
+      byEntityType.get(field.entityType) ?? new Map<string, string>()
+    ])
   );
 }
 
@@ -2865,6 +3184,8 @@ type Summary = {
   added?: MethodRowsAdded;
   // Method imports only: parts written under a release-control warning.
   warnings?: string[];
+  /** Rows that updated an existing record, so took no defaults. */
+  existingRows?: number[];
 };
 
 /**
@@ -3008,11 +3329,13 @@ const loadExisting = async (
   return rows as Array<{ id: string; name: string | null; code?: string }>;
 };
 
-// Parents are applied AFTER every insert, as individual UPDATEs outside the
-// insert transaction, so a parent defined further down the same file still
-// resolves and an unresolved or self-referencing parent reports one row error
-// instead of rolling the whole import back. Mirrors the storage-unit parent
-// pass in `index.ts`.
+/**
+ * Parents are applied AFTER every insert, as individual UPDATEs outside the
+ * insert transaction, so a parent defined further down the same file still
+ * resolves and an unresolved or self-referencing parent reports one row error
+ * instead of rolling the whole import back. Mirrors the storage-unit parent
+ * pass in `index.ts`.
+ */
 const applyParents = async (
   db: Kysely<KyselyDatabase>,
   table: ConfigLookupTable,
@@ -3046,19 +3369,28 @@ const applyParents = async (
       continue;
     }
 
+    // One transaction per row: a refused parent fails only its row, in a
+    // dry run too (inTransaction).
     try {
-      await db
-        .updateTable(table)
-        .set({ [parentField]: parentId } as never)
-        .where("id", "=", id)
-        .where("companyId", "=", companyId)
-        .execute();
+      await inTransaction(db, (trx) =>
+        trx
+          .updateTable(table)
+          .set({ [parentField]: parentId } as never)
+          .where("id", "=", id)
+          .where("companyId", "=", companyId)
+          .execute()
+      );
     } catch (err) {
       summary.errors.push({ row, reason: (err as Error).message });
     }
   }
 };
 
+/**
+ * Imports one configuration lookup table (units of measure, posting groups,
+ * storage types, scrap reasons, departments). Create-only: a row matching an
+ * existing entry is skipped.
+ */
 export async function importConfigLookups(
   db: Kysely<KyselyDatabase>,
   {
@@ -3082,7 +3414,7 @@ export async function importConfigLookups(
     parentName: string;
   }> = [];
 
-  await db.transaction().execute(async (trx) => {
+  await inTransaction(db, async (trx) => {
     const existingKeys = new Set(
       (await loadExisting(trx, table, companyId)).flatMap(config.keysOfExisting)
     );
@@ -3547,6 +3879,11 @@ const materialPropertyImportCONFIGS: Record<
   }
 };
 
+/**
+ * Imports one material property table (substances, forms, finishes, grades,
+ * types, dimensions). Create-only: a row matching a company or global entry is
+ * skipped.
+ */
 export async function importMaterialProperties(
   db: Kysely<KyselyDatabase>,
   {
@@ -3565,7 +3902,7 @@ export async function importMaterialProperties(
 ) {
   const config = materialPropertyImportCONFIGS[table];
 
-  await db.transaction().execute(async (trx) => {
+  await inTransaction(db, async (trx) => {
     const existingKeys = await config.loadExistingKeys(trx, companyId);
 
     const parentSpecs = config.parents ?? [];
@@ -3673,8 +4010,6 @@ type ItemInfo = {
 
 type ProcessInfo = { name: string; processType: string | null };
 
-type RowIssue = { row: number; reason: string };
-
 // A part's recipe the import refuses as a whole. Thrown inside the part's
 // transaction so nothing it wrote survives, then reported as errors.
 class MethodImportRefused extends Error {
@@ -3689,6 +4024,10 @@ class MethodImportRefused extends Error {
 
 const key = (readableId: string, revision: string) =>
   `${readableId} ${revision || "0"}`;
+
+/** The key of a supplier's process: a supplier and a process. */
+const supplierProcessKey = (supplierId: string, processId: string) =>
+  `${supplierId} ${processId}`;
 
 const num = (s: string | undefined): number | undefined => {
   if (s === undefined || s.trim() === "") return undefined;
@@ -3706,6 +4045,35 @@ const normalizeOperationType = (value: string): string =>
     : value === "Outside"
       ? "Outside Processing"
       : value;
+
+/**
+ * The order to write a file's part groups in: each part after the parts of the
+ * same file it uses as a material or tool, so a component's PART row may come
+ * after the assembly that uses it. Otherwise file order. A part that uses
+ * itself through others (A in B, B in A) is written in file order, and its
+ * missing component then fails the row as before.
+ */
+export function componentsFirst(
+  keys: string[],
+  usesOf: (key: string) => string[]
+): string[] {
+  const inFile = new Set(keys);
+  const placed = new Set<string>();
+  const visiting = new Set<string>();
+  const order: string[] = [];
+  const visit = (k: string) => {
+    if (placed.has(k) || visiting.has(k)) return;
+    visiting.add(k);
+    for (const used of usesOf(k)) {
+      if (used !== k && inFile.has(used)) visit(used);
+    }
+    visiting.delete(k);
+    placed.add(k);
+    order.push(k);
+  };
+  for (const k of keys) visit(k);
+  return order;
+}
 
 // The `row` reported on each error: the 0-based index of the data row. This must
 // match how the results modal keys errors to rows (by array index into the parsed
@@ -3762,11 +4130,17 @@ function normalizeRowType(
 // entry point
 // ---------------------------------------------------------------------------
 
+/**
+ * Imports a method file's parts, BOMs and operations one parent part at a time.
+ * Each part's group is written whole or not at all.
+ */
 export async function importMethods(
   db: Kysely<KyselyDatabase>,
   args: {
     table: "bom" | "operations" | "partWithMethod";
-    mappedRecords: Rec[];
+    // The file's rows as [row number, record]: a row rejected earlier (a
+    // reference outside the company) is left out but keeps its number.
+    rows: Array<[number, Rec]>;
     companyId: string;
     userId: string;
     summary: Summary;
@@ -3774,7 +4148,7 @@ export async function importMethods(
     can: (gate: PageGate) => boolean;
   }
 ): Promise<void> {
-  const { table, mappedRecords, companyId, userId, summary, can } = args;
+  const { table, rows, companyId, userId, summary, can } = args;
   const added = noMethodRowsAdded();
   const warnings: string[] = [];
   summary.added = added;
@@ -3805,14 +4179,14 @@ export async function importMethods(
     return b;
   };
 
-  mappedRecords.forEach((record, index) => {
+  for (const [index, record] of rows) {
     const rowType = normalizeRowType(record.rowType, table);
     if (!rowType) {
       summary.errors.push({
         row: rowOf(index),
         reason: `Unknown or missing Row Type "${text(record.rowType)}"`
       });
-      return;
+      continue;
     }
 
     if (rowType === "PART") {
@@ -3822,11 +4196,11 @@ export async function importMethods(
           row: rowOf(index),
           reason: "PART row is missing Part Number"
         });
-        return;
+        continue;
       }
       const g = getGroup(readableId, text(record.revision), index);
       g.partRow = { record, index };
-      return;
+      continue;
     }
 
     // BOM / BOP / STEP / TOOL / PARAM — keyed to a parent part.
@@ -3836,7 +4210,7 @@ export async function importMethods(
         row: rowOf(index),
         reason: `${rowType} row is missing Parent ID`
       });
-      return;
+      continue;
     }
     const g = getGroup(parentId, text(record.parentRevision), index);
     const bucket = getBucket(g, text(record.makeMethodVersion));
@@ -3846,7 +4220,7 @@ export async function importMethods(
     else if (rowType === "STEP") bucket.step.push(entry);
     else if (rowType === "TOOL") bucket.tool.push(entry);
     else if (rowType === "PARAM") bucket.param.push(entry);
-  });
+  }
 
   if (groups.size === 0) return;
 
@@ -3988,6 +4362,28 @@ export async function importMethods(
     }
   }
 
+  // The named suppliers' processes, by supplier and process: what an Outside
+  // Processing operation links to.
+  const supplierProcessMap = new Map<string, string>();
+  const namedSupplierIds = [
+    ...new Set(
+      [...supplierNames].flatMap((name) => supplierMap.get(name) ?? [])
+    )
+  ];
+  if (namedSupplierIds.length > 0) {
+    const rows = await db
+      .selectFrom("supplierProcess")
+      .select(["id", "supplierId", "processId"])
+      .where("companyId", "=", companyId)
+      .where("supplierId", "in", namedSupplierIds)
+      .orderBy("id")
+      .execute();
+    for (const r of rows) {
+      const k = supplierProcessKey(r.supplierId, r.processId);
+      if (!supplierProcessMap.has(k)) supplierProcessMap.set(k, r.id);
+    }
+  }
+
   // Set of parts that this file will create (so a same-file sub-assembly counts
   // as resolvable during validation even though it doesn't exist yet).
   const fileCreatedParts = new Set<string>();
@@ -3995,8 +4391,22 @@ export async function importMethods(
     if (g.partRow) fileCreatedParts.add(key(g.readableId, g.revision));
   }
 
-  // 3 + 4. validate and write each part group ------------------------------
-  for (const g of groups.values()) {
+  // 3 + 4. validate and write each part group, components first ------------
+  const writeOrder = componentsFirst([...groups.keys()], (k) => {
+    const uses: string[] = [];
+    for (const bucket of groups.get(k)!.versions.values()) {
+      for (const e of bucket.bom) {
+        uses.push(
+          key(text(e.record.componentId), text(e.record.componentRevision))
+        );
+      }
+      for (const e of bucket.tool) {
+        uses.push(key(text(e.record.toolId), text(e.record.toolRevision)));
+      }
+    }
+    return uses;
+  });
+  for (const g of writeOrder.map((k) => groups.get(k)!)) {
     const partLabel = `${g.readableId} rev ${g.revision}`;
     const errors = validateGroup(g, {
       itemMap,
@@ -4006,7 +4416,9 @@ export async function importMethods(
       processById,
       workCenterMap,
       workCenterAmbiguous,
-      uomSet
+      uomSet,
+      supplierMap,
+      supplierProcessMap
     });
 
     if (errors.length > 0) {
@@ -4034,6 +4446,7 @@ export async function importMethods(
         processById,
         workCenterMap,
         supplierMap,
+        supplierProcessMap,
         releaseControl,
         changeNoticeLocks
       });
@@ -4043,9 +4456,16 @@ export async function importMethods(
       addMethodRows(added, result.added);
       warnings.push(...result.warnings);
       // A part its PART row created counts as inserted; a part that existed
-      // counts as updated when the import wrote rows into its method.
+      // counts as updated when the import wrote rows into its method or the
+      // PART row's supplier, lead time, cost or order multiple.
       if (result.createdPart) summary.inserted++;
-      else if (totalMethodRows(result.added) > 0) summary.updated++;
+      else if (totalMethodRows(result.added) > 0 || result.wroteExtras) {
+        summary.updated++;
+      }
+      // A PART row that matched an existing part took no defaults.
+      if (g.partRow && !result.createdPart) {
+        summary.existingRows?.push(rowOf(g.partRow.index));
+      }
     } catch (err) {
       if (err instanceof MethodImportRefused) {
         for (const issue of err.issues) summary.errors.push(issue);
@@ -4115,8 +4535,11 @@ type Lookups = {
   workCenterMap: Map<string, string>;
   workCenterAmbiguous: Set<string>;
   uomSet: Set<string>;
+  supplierMap: Map<string, string>;
+  supplierProcessMap: Map<string, string>;
 };
 
+/** Every reason a part's group cannot be written; empty when it can. */
 function validateGroup(
   g: Group,
   lk: Lookups
@@ -4210,14 +4633,43 @@ function validateGroup(
         }
       }
 
-      // The Bill of Process editor's rules: in-house operations need setup and
-      // labor units, a Process operation also a machine unit, and an
-      // Inspection operation an Inspection Plan, which a CSV cannot carry.
       const opType = operationTypeFor(
         e.record,
         lk.processMap.get(proc),
         lk.processById
       );
+
+      // The supplier of an Outside Processing operation must offer its
+      // process; before, an unmatched one left the operation without a
+      // supplier and no report.
+      const supplierName = text(e.record.supplier);
+      if (supplierName) {
+        const supplierId = lk.supplierMap.get(supplierName.toLowerCase());
+        const processId = lk.processMap.get(proc);
+        if (opType !== "Outside Processing") {
+          errors.push({
+            row: rowOf(e.index),
+            reason: `Op ${opNo}: Operation Supplier is only for Outside Processing operations`
+          });
+        } else if (!supplierId) {
+          errors.push({
+            row: rowOf(e.index),
+            reason: `Op ${opNo}: Operation Supplier "${supplierName}" not found`
+          });
+        } else if (
+          processId &&
+          !lk.supplierProcessMap.has(supplierProcessKey(supplierId, processId))
+        ) {
+          errors.push({
+            row: rowOf(e.index),
+            reason: `Op ${opNo}: Operation Supplier "${supplierName}" has no "${text(e.record.process)}" process`
+          });
+        }
+      }
+
+      // The Bill of Process editor's rules: in-house operations need setup and
+      // labor units, a Process operation also a machine unit, and an
+      // Inspection operation an Inspection Plan, which a CSV cannot carry.
       if (!(operationTypes as readonly string[]).includes(opType)) {
         errors.push({
           row: rowOf(e.index),
@@ -4609,6 +5061,10 @@ export function planOperationAppend(args: {
 // write (one transaction per part group → atomic per part, ADR-0001)
 // ---------------------------------------------------------------------------
 
+/**
+ * Writes one part's group in its own transaction: the PART row's item, then its
+ * materials, operations, steps, tools and parameters.
+ */
 async function writeGroup(
   db: Kysely<KyselyDatabase>,
   g: Group,
@@ -4620,6 +5076,7 @@ async function writeGroup(
     processById: Map<string, ProcessInfo>;
     workCenterMap: Map<string, string>;
     supplierMap: Map<string, string>;
+    supplierProcessMap: Map<string, string>;
     releaseControl: ReleaseControl;
     changeNoticeLocks: Map<string, string | null>;
   }
@@ -4628,12 +5085,13 @@ async function writeGroup(
   skipped: RowIssue[];
   warnings: string[];
   createdPart: boolean;
+  wroteExtras: boolean;
 }> {
   const { companyId, userId } = ctx;
   const now = () => datetime.timestamp();
   const partLabel = `${g.readableId} rev ${g.revision}`;
 
-  return await db.transaction().execute(async (trx) => {
+  return await inTransaction(db, async (trx) => {
     const added = noMethodRowsAdded();
     const skipped: RowIssue[] = [];
     const issues: RowIssue[] = [];
@@ -4643,6 +5101,8 @@ async function writeGroup(
     let parentItemId: string;
     let revisionStatus: string | null;
     let createdPart = false;
+    // Whether the PART row wrote supplier, lead time, cost or order multiple.
+    let wroteExtras = false;
     if (g.partRow) {
       const r = g.partRow.record;
       const inserted = await trx
@@ -4681,14 +5141,6 @@ async function writeGroup(
       parentItemId = inserted[0]!.id;
       revisionStatus = inserted[0]!.revisionStatus ?? null;
       createdPart = inserted[0]!.created;
-      if (!createdPart) {
-        // The upsert keeps the existing part's fields, so the row writes
-        // nothing; its BOM and BOP rows still apply.
-        skipped.push({
-          row: rowOf(g.partRow.index),
-          reason: `Part ${partLabel} already exists; its PART row changes nothing`
-        });
-      }
 
       // The makeMethod Draft v1 is created by the AFTER INSERT trigger on item.
       // The part row links to the item by readableId (part.id = item.readableId).
@@ -4705,6 +5157,21 @@ async function writeGroup(
         ])
         .onConflict((oc) => oc.columns(["id", "companyId"]).doNothing())
         .execute();
+
+      // The supplier part, lead time, unit cost and order multiple the PART
+      // row carries, written as the part import writes them.
+      const extras = emptyItemExtras();
+      collectItemExtras(extras, parentItemId, r);
+      await writeItemExtras(trx, extras, companyId, userId);
+      wroteExtras = Object.values(extras).some((list) => list.length > 0);
+      if (!createdPart && !wroteExtras) {
+        // The upsert keeps the existing part's fields, so the row writes
+        // nothing; its BOM and BOP rows still apply.
+        skipped.push({
+          row: rowOf(g.partRow.index),
+          reason: `Part ${partLabel} already exists; its PART row changes nothing`
+        });
+      }
     } else {
       const parent = ctx.itemMap.get(key(g.readableId, g.revision))!;
       parentItemId = parent.id;
@@ -4949,15 +5416,16 @@ async function writeGroup(
           ? ctx.workCenterMap.get(text(r.workCenter).toLowerCase())
           : undefined;
 
-        let operationSupplierProcessId: string | undefined;
-        if (opType === "Outside Processing" && text(r.supplier)) {
-          operationSupplierProcessId = await resolveSupplierProcess(
-            trx,
-            companyId,
-            ctx.supplierMap.get(text(r.supplier).toLowerCase()),
-            processId
-          );
-        }
+        // Validation made sure a named supplier offers the process.
+        const supplierId = text(r.supplier)
+          ? ctx.supplierMap.get(text(r.supplier).toLowerCase())
+          : undefined;
+        const operationSupplierProcessId =
+          opType === "Outside Processing" && supplierId
+            ? ctx.supplierProcessMap.get(
+                supplierProcessKey(supplierId, processId)
+              )
+            : undefined;
 
         operationRows.push({
           opNo,
@@ -5129,7 +5597,13 @@ async function writeGroup(
     }
 
     if (issues.length > 0) throw new MethodImportRefused(issues);
-    return { added, skipped, warnings: [...warnings], createdPart };
+    return {
+      added,
+      skipped,
+      warnings: [...warnings],
+      createdPart,
+      wroteExtras
+    };
   });
 }
 
@@ -5411,25 +5885,10 @@ async function seedStorageUnitIdsByItem(
   }
   return byItem;
 }
-
-// Optional supplier-process link for an Outside Processing operation (by supplier + process).
-async function resolveSupplierProcess(
-  trx: Transaction<KyselyDatabase>,
-  companyId: string,
-  supplierId: string | undefined,
-  processId: string
-): Promise<string | undefined> {
-  if (!supplierId) return undefined;
-  const row = await trx
-    .selectFrom("supplierProcess")
-    .select(["id"])
-    .where("companyId", "=", companyId)
-    .where("supplierId", "=", supplierId)
-    .where("processId", "=", processId)
-    .limit(1)
-    .executeTakeFirst();
-  return row?.id;
-}
+/**
+ * Posts each row's opening stock as a positive adjustment, with its ledger row,
+ * cost layer and journal lines, in one transaction.
+ */
 export async function importStockQuantities(
   db: Kysely<KyselyDatabase>,
   client: SupabaseClient<Database>,
@@ -5686,7 +6145,7 @@ export async function importStockQuantities(
   // `../lib/plan-adjustment.ts` that `bookAdjustment` itself calls, and the
   // cost layers are valued by replaying the per-row read (see
   // `planIncreaseUnitCosts`). Nothing here re-derives a field.
-  await db.transaction().execute(async (trx) => {
+  await inTransaction(db, async (trx) => {
     await assertPostingStatusUnchanged(trx, companyId, postingStatus);
 
     // A tracked entity's id is ours to choose, so the ledger rows can name it
@@ -5910,47 +6369,2203 @@ export async function importStockQuantities(
     summary.inserted += planned.length;
   });
 }
-export const importCsvInput = z.object({
-  table: z.enum([
-    "consumable",
-    "customer",
-    "customerContact",
-    "fixture",
-    "material",
-    "bom",
-    "operations",
-    "partWithMethod",
-    "part",
-    "service",
-    "supplier",
-    "supplierContact",
-    "tool",
-    "workCenter",
-    "process",
-    "storageUnit",
-    "unitOfMeasure",
-    "itemPostingGroup",
-    "storageType",
-    "scrapReason",
-    "department",
-    "materialSubstance",
-    "materialForm",
-    "materialFinish",
-    "materialGrade",
-    "materialType",
-    "materialDimension",
-    "inventoryQuantity",
-    "batchQuantity",
-    "serialQuantity",
-    "payrollPeriodTotal",
-    "journalEntry"
-  ]),
-  filePath: z.string(),
-  columnMappings: z.record(z.string(), z.string()),
-  enumMappings: z
-    .record(z.string(), z.record(z.string(), z.string()))
-    .optional()
-});
+// Inline CSV text is capped so one request stays small; larger loads go in
+// several calls.
+const MAX_CSV_TEXT_LENGTH = 1_000_000;
+
+// Every write of the import runs through `inTransaction`. On the database it
+// opens a transaction, as `db.transaction().execute` does. Inside a dry run the
+// whole import already runs in one transaction that is rolled back at the end,
+// and Postgres has no nested transactions: there each call is a savepoint, so a
+// step that fails rolls back only its own writes, as its own transaction would.
+
+let savepoints = 0;
+
+/**
+ * Runs `callback` in a transaction of its own, or in a savepoint inside a dry
+ * run.
+ */
+export async function inTransaction<T>(
+  db: Kysely<KyselyDatabase>,
+  callback: (trx: Transaction<KyselyDatabase>) => Promise<T>
+): Promise<T> {
+  if (!(db instanceof ControlledTransaction)) {
+    return db.transaction().execute(callback);
+  }
+  savepoints += 1;
+  const name = `import_step_${savepoints}`;
+  const dryRun = db as ControlledTransaction<KyselyDatabase>;
+  const savepoint = await dryRun.savepoint(name).execute();
+  try {
+    const result = await callback(
+      savepoint as unknown as Transaction<KyselyDatabase>
+    );
+    await savepoint.releaseSavepoint(name).execute();
+    return result;
+  } catch (error) {
+    // A failed rollback must not hide why the step failed; the dry run's own
+    // rollback discards the transaction either way.
+    try {
+      await savepoint.rollbackToSavepoint(name).execute();
+    } catch (rollbackError) {
+      importCsvTableLogger.error("Rolling back an import step failed", {
+        savepoint: name,
+        error: rollbackError
+      });
+    }
+    throw error;
+  }
+}
+
+// Updates many rows of one table with one UPDATE … FROM (VALUES …) per chunk,
+// instead of one UPDATE per row. Each row sets its own columns: per column it
+// carries the value and whether to write it, so a column the row does not set
+// keeps its stored value.
+
+/** A column and the SQL type its VALUES cell is cast to. */
+export type ColumnType = {
+  name: string;
+  type: "text" | "integer" | "numeric" | "boolean" | `"${string}"`;
+};
+
+export type KeyedUpdate = {
+  /** The key columns' values, which name the row to update. */
+  key: Record<string, string>;
+  /** The columns to write, with their values; a null clears the column. */
+  set: Record<string, unknown>;
+};
+
+/**
+ * Updates `rows` of `table`, one statement per chunk and scoped by company.
+ * Each row names itself by `keys` and writes only the columns in its `set`.
+ */
+export async function updateRowsByKey(
+  trx: Kysely<KyselyDatabase>,
+  args: {
+    table: keyof KyselyDatabase & string;
+    companyId: string;
+    userId: string;
+    keys: ColumnType[];
+    columns: ColumnType[];
+    rows: KeyedUpdate[];
+  }
+): Promise<void> {
+  const { table, companyId, userId, keys, columns, rows } = args;
+  if (rows.length === 0) return;
+  const now = datetime.timestamp();
+  const cast = (value: unknown, type: ColumnType["type"]) =>
+    sql`${value ?? null}::${sql.raw(type)}`;
+
+  await inChunks(rows, async (chunk) => {
+    const values = chunk.map(
+      (row) =>
+        sql`(${sql.join([
+          ...keys.map((k) => cast(row.key[k.name], k.type)),
+          ...columns.flatMap((c) => [
+            cast(c.name in row.set, "boolean"),
+            cast(row.set[c.name], c.type)
+          ])
+        ])})`
+    );
+    const valueNames = [
+      ...keys.map((_, i) => sql.ref(`k${i}`)),
+      ...columns.flatMap((_, i) => [sql.ref(`s${i}`), sql.ref(`v${i}`)])
+    ];
+    const assignments = columns.map(
+      (c, i) =>
+        sql`${sql.ref(c.name)} = CASE WHEN v.${sql.ref(`s${i}`)} THEN v.${sql.ref(`v${i}`)} ELSE t.${sql.ref(c.name)} END`
+    );
+    const matches = keys.map(
+      (k, i) => sql`t.${sql.ref(k.name)} = v.${sql.ref(`k${i}`)}`
+    );
+    await sql`
+      UPDATE ${sql.table(table)} AS t SET
+        ${sql.join(assignments)},
+        "updatedAt" = ${now},
+        "updatedBy" = ${userId}
+      FROM (VALUES ${sql.join(values)}) AS v(${sql.join(valueNames)})
+      WHERE ${sql.join(matches, sql` AND `)} AND t."companyId" = ${companyId}
+    `.execute(trx);
+    return [];
+  });
+}
+
+// Shared pieces of the imports that attach data to an item that already
+// exists (supplier price breaks, sale prices, planning, customer part
+// numbers): resolving Part Number + Revision to one item, and reading the
+// cells. The resolution is pure so it is unit-testable; `loadItemIndex` is
+// the one read that feeds it.
+
+export type ImportRecord = Record<string, string>;
+
+export type ImportSummary = {
+  inserted: number;
+  updated: number;
+  errors: Array<{ row: number; reason: string }>;
+  skipped: Array<{ row: number; reason: string }>;
+  /** Rows that updated an existing record, so took no defaults. */
+  existingRows?: number[];
+};
+
+/** A cell's text, trimmed; a missing cell is "". */
+export const cell = (value: string | undefined): string => (value ?? "").trim();
+
+/**
+ * The largest value of a Postgres INTEGER column. A whole number above it
+ * passes the number checks but aborts the import's transaction when written,
+ * so the imports refuse it as a row error.
+ */
+export const MAX_INTEGER = 2147483647;
+
+/**
+ * A numeric cell: `undefined` when blank, `NaN` when it is not a finite
+ * number, else the number.
+ */
+export function numberCell(value: string | undefined): number | undefined {
+  const raw = cell(value);
+  if (raw === "") return undefined;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
+}
+
+export type ItemCandidate = {
+  id: string;
+  readableId: string;
+  revision: string | null;
+  type: string;
+};
+
+/**
+ * Part Number + Revision → every item with that key. `item_unique` includes
+ * `type`, so a Part and a Tool may share a key; resolution decides per import.
+ */
+export function buildItemIndex(
+  candidates: ItemCandidate[]
+): Map<string, ItemCandidate[]> {
+  const index = new Map<string, ItemCandidate[]>();
+  for (const candidate of candidates) {
+    const key = itemKey(candidate.readableId, candidate.revision ?? "0");
+    const list = index.get(key);
+    if (list) list.push(candidate);
+    else index.set(key, [candidate]);
+  }
+  return index;
+}
+
+export type ItemResolution =
+  | { itemId: string; readableId: string; revision: string }
+  | { error: string };
+
+/**
+ * Resolve a row's Part Number + Revision (blank revision = "0") to the one
+ * item of `acceptedTypes` it names: the item types whose page has the tab
+ * the import mirrors.
+ */
+export function resolveImportItem(
+  index: Map<string, ItemCandidate[]>,
+  record: ImportRecord,
+  acceptedTypes: readonly string[]
+): ItemResolution {
+  const readableId = cell(record.readableId);
+  if (!readableId) return { error: "Missing required Part Number" };
+  const revision = cell(record.revision) || "0";
+
+  const candidates = index.get(itemKey(readableId, revision)) ?? [];
+  if (candidates.length === 0) {
+    return { error: `Item ${readableId} rev ${revision} not found` };
+  }
+
+  const accepted = candidates.filter((c) => acceptedTypes.includes(c.type));
+  if (accepted.length === 0) {
+    const types = [...new Set(candidates.map((c) => c.type))].join(", ");
+    return {
+      error: `Item ${readableId} rev ${revision} is a ${types}; this import takes ${acceptedTypes.join(", ")} items`
+    };
+  }
+  if (accepted.length > 1) {
+    return {
+      error: `Part number ${readableId} rev ${revision} matches more than one item: ${accepted
+        .map((c) => c.type)
+        .join(", ")}`
+    };
+  }
+  return { itemId: accepted[0]!.id, readableId, revision };
+}
+
+/** Every company item whose Part Number appears in the file. */
+export async function loadItemIndex(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  records: ImportRecord[]
+): Promise<Map<string, ItemCandidate[]>> {
+  const readableIds = [
+    ...new Set(records.map((r) => cell(r.readableId)).filter(Boolean))
+  ];
+  if (readableIds.length === 0) return new Map();
+  const items = await db
+    .selectFrom("item")
+    .select(["id", "readableId", "revision", "type"])
+    .where("companyId", "=", companyId)
+    .where("readableId", "in", readableIds)
+    .execute();
+  return buildItemIndex(items);
+}
+
+// Columns every update writes, whatever the row holds.
+const ALWAYS_WRITTEN = new Set(["updatedAt", "updatedBy", "companyId"]);
+
+/**
+ * An update that writes only the values the row holds: a field whose column
+ * is missing, whose cell is empty, or that took its enum Default is left out,
+ * so the record keeps its saved value. Inserts still take the defaults.
+ * `sources` names the field a derived column is read from.
+ */
+export function withSavedValuesKept<T extends Record<string, unknown>>(
+  data: T,
+  held: ReadonlySet<string> | undefined,
+  sources: Record<string, string> = {}
+): T {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (ALWAYS_WRITTEN.has(key) || held?.has(sources[key] ?? key)) {
+      out[key] = value;
+    }
+  }
+  return out as T;
+}
+
+/** Per field, the label to name it by and the cell values its caller could not match. */
+export type RefusedValues = Record<string, { label: string; values: string[] }>;
+
+/**
+ * Splits parsed rows into the ones to import and the ones holding a refused
+ * value, each refused row with its reason. Values compare trimmed, as the
+ * caller matched them. Without refused values every row is kept.
+ */
+export function rowsWithoutRefusedValues(
+  rows: Record<string, string>[],
+  columnMappings: Record<string, string>,
+  refusedValues: RefusedValues = {}
+): { kept: number[]; refused: Array<{ row: number; reason: string }> } {
+  const checks = Object.entries(refusedValues).flatMap(([key, refusal]) => {
+    const column = columnMappings[key];
+    return column
+      ? [{ column, label: refusal.label, values: new Set(refusal.values) }]
+      : [];
+  });
+  const kept: number[] = [];
+  const refused: Array<{ row: number; reason: string }> = [];
+  for (const [rowIndex, row] of rows.entries()) {
+    const reasons = checks.flatMap((check) => {
+      const value = row[check.column]?.trim() ?? "";
+      return check.values.has(value)
+        ? [`${check.label} "${value}" matches no option`]
+        : [];
+    });
+    if (reasons.length > 0)
+      refused.push({ row: rowIndex, reason: reasons.join("; ") });
+    else kept.push(rowIndex);
+  }
+  return { kept, refused };
+}
+
+// The work center import's Processes column: comma-separated process names,
+// resolved the way the work center form offers them (the company's active
+// processes), matched case- and whitespace-insensitively.
+
+export type ProcessIdsByName = Map<string, string[]>;
+
+/**
+ * Process ids by name, trimmed and lowercased; a name that several processes
+ * share lists each id.
+ */
+export function processIdsByName(
+  processes: Array<{ id: string; name: string }>
+): ProcessIdsByName {
+  const byName: ProcessIdsByName = new Map();
+  for (const process of processes) {
+    const key = process.name.trim().toLowerCase();
+    byName.set(key, [...(byName.get(key) ?? []), process.id]);
+  }
+  return byName;
+}
+
+/**
+ * The process ids a Processes cell names, without repeats. A blank cell is
+ * null: the row leaves the work center's processes as they are. A name that
+ * matches no active process, or matches several, makes the row an error.
+ */
+export function resolveProcessNames(
+  cell: string | undefined,
+  byName: ProcessIdsByName
+): { processIds: string[] } | { error: string } | null {
+  const names = (cell ?? "")
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean);
+  if (names.length === 0) return null;
+
+  const processIds: string[] = [];
+  for (const name of names) {
+    const ids = byName.get(name.toLowerCase()) ?? [];
+    if (ids.length === 0) {
+      return {
+        error: `Process "${name}" was not found among active processes`
+      };
+    }
+    if (ids.length > 1) {
+      return { error: `Process "${name}" matches more than one process` };
+    }
+    if (!processIds.includes(ids[0]!)) processIds.push(ids[0]!);
+  }
+  return { processIds };
+}
+
+// The per-item extras an item row can carry besides the item itself: a
+// supplier part link, the purchasing lead time, the unit cost and the
+// planning order multiple. The item imports (part, material, tool, fixture,
+// consumable, service) and the PART rows of a method import fill them by the
+// same rules and write them with the same functions, inside the caller's
+// transaction.
+
+/**
+ * Idempotent supplierPart writes for the part/material/tool/fixture/consumable
+ * import flow. One CSV row optionally creates one supplierPart link; re-imports
+ * UPDATE the existing row (matched by (itemId, supplierId) per company).
+ */
+export type SupplierPartImportLink = {
+  itemId: string;
+  supplierId: string;
+  supplierPartId?: string;
+  supplierUnitOfMeasureCode?: string;
+  minimumOrderQuantity?: string;
+  orderMultiple?: string;
+  conversionFactor?: string;
+  unitPrice?: string;
+};
+
+type ItemPurchasingLeadTime = {
+  itemId: string;
+  leadTime: string;
+};
+
+type ItemUnitCost = {
+  itemId: string;
+  unitCost: string;
+};
+
+type ItemPlanningOrderMultiple = {
+  itemId: string;
+  orderMultiple: string;
+};
+
+/**
+ * Writes each queued supplier part: an update of the item and supplier's
+ * existing one, else an insert.
+ */
+async function writeSupplierPartLinks(
+  trx: Kysely<KyselyDatabase>,
+  links: SupplierPartImportLink[],
+  companyId: string,
+  userId: string
+): Promise<void> {
+  if (links.length === 0) return;
+  const itemIds = [...new Set(links.map((l) => l.itemId))];
+  const supplierIds = [...new Set(links.map((l) => l.supplierId))];
+  const existing = await trx
+    .selectFrom("supplierPart")
+    .select(["id", "itemId", "supplierId"])
+    .where("itemId", "in", itemIds)
+    .where("supplierId", "in", supplierIds)
+    .where("companyId", "=", companyId)
+    .execute();
+  const existingByPair = new Map(
+    existing.map((e) => [`${e.itemId}:${e.supplierId}`, e.id])
+  );
+
+  const now = datetime.timestamp();
+  for (const link of links) {
+    const key = `${link.itemId}:${link.supplierId}`;
+    const existingId = existingByPair.get(key);
+    const numericMOQ = link.minimumOrderQuantity
+      ? Number.parseInt(link.minimumOrderQuantity, 10)
+      : null;
+    const numericOrderMultiple = link.orderMultiple
+      ? Number.parseInt(link.orderMultiple, 10)
+      : null;
+    const numericConversion = link.conversionFactor
+      ? Number.parseFloat(link.conversionFactor)
+      : 1;
+    // The price is in the supplier part's currency: an existing part keeps
+    // its own, a new one is created in base (currencyCode NULL), which is
+    // what an imported price has always meant.
+    const numericPrice = link.unitPrice
+      ? Number.parseFloat(link.unitPrice)
+      : null;
+
+    if (existingId) {
+      await trx
+        .updateTable("supplierPart")
+        .set({
+          supplierPartId: link.supplierPartId || null,
+          supplierUnitOfMeasureCode: link.supplierUnitOfMeasureCode || null,
+          minimumOrderQuantity: numericMOQ,
+          orderMultiple: numericOrderMultiple,
+          conversionFactor: numericConversion,
+          supplierUnitPrice: numericPrice,
+          updatedAt: now,
+          updatedBy: userId
+        })
+        .where("id", "=", existingId)
+        .where("companyId", "=", companyId)
+        .execute();
+    } else {
+      await trx
+        .insertInto("supplierPart")
+        .values({
+          itemId: link.itemId,
+          supplierId: link.supplierId,
+          supplierPartId: link.supplierPartId || null,
+          supplierUnitOfMeasureCode: link.supplierUnitOfMeasureCode || null,
+          minimumOrderQuantity: numericMOQ,
+          orderMultiple: numericOrderMultiple,
+          conversionFactor: numericConversion,
+          supplierUnitPrice: numericPrice,
+          companyId,
+          createdBy: userId
+        })
+        .execute();
+    }
+  }
+}
+
+/**
+ * Set the item-level purchasing lead time (the "Purchasing" tab field).
+ * The itemReplenishment row is created by the create_item_related_records
+ * AFTER INSERT trigger on item (default leadTime 7, per migration
+ * 20250610000433_demand-planning.sql which renamed purchasingLeadTime →
+ * leadTime), so within this transaction the row already exists for every
+ * item we just upserted — we only need to UPDATE it.
+ */
+async function writeItemPurchasingLeadTimes(
+  trx: Kysely<KyselyDatabase>,
+  entries: ItemPurchasingLeadTime[],
+  companyId: string,
+  userId: string
+): Promise<void> {
+  if (entries.length === 0) return;
+  const now = datetime.timestamp();
+  for (const entry of entries) {
+    const numericLeadTime = Number.parseInt(entry.leadTime, 10);
+    if (Number.isNaN(numericLeadTime)) continue;
+    await trx
+      .updateTable("itemReplenishment")
+      .set({
+        leadTime: numericLeadTime,
+        updatedAt: now,
+        updatedBy: userId
+      })
+      .where("itemId", "=", entry.itemId)
+      .where("companyId", "=", companyId)
+      .execute();
+  }
+}
+
+/**
+ * Set the item-level unit cost (the "Costing" tab field). The itemCost row is
+ * created by the create_item_related_records AFTER INSERT trigger on item, so
+ * within this transaction the row already exists for every item we upserted —
+ * we only need to UPDATE it. Non-numeric/blank values are skipped.
+ */
+async function writeItemUnitCosts(
+  trx: Kysely<KyselyDatabase>,
+  entries: ItemUnitCost[],
+  companyId: string,
+  userId: string
+): Promise<void> {
+  if (entries.length === 0) return;
+  const now = datetime.timestamp();
+  for (const entry of entries) {
+    const numericUnitCost = Number.parseFloat(entry.unitCost);
+    if (Number.isNaN(numericUnitCost)) continue;
+    await trx
+      .updateTable("itemCost")
+      .set({
+        unitCost: numericUnitCost,
+        updatedAt: now,
+        updatedBy: userId
+      })
+      .where("itemId", "=", entry.itemId)
+      .where("companyId", "=", companyId)
+      .execute();
+  }
+}
+
+/**
+ * Set the item-level planning order multiple. itemPlanning has one row per
+ * (item, location) pair, all created by create_item_related_records at item
+ * insert time (SELECT FROM location WHERE companyId = ...). A single UPDATE
+ * scoped by itemId + companyId therefore covers every location row for that
+ * item — matching the "order multiple is unique across every location"
+ * expectation. Mirrors the same CSV value already written to
+ * supplierPart.orderMultiple in writeSupplierPartLinks; both are intentionally
+ * kept in sync at import time even though they're structurally distinct
+ * fields (supplier case-pack vs MRP preferred multiple).
+ */
+async function writeItemPlanningOrderMultiples(
+  trx: Kysely<KyselyDatabase>,
+  entries: ItemPlanningOrderMultiple[],
+  companyId: string,
+  userId: string
+): Promise<void> {
+  if (entries.length === 0) return;
+  const now = datetime.timestamp();
+  for (const entry of entries) {
+    const numericOrderMultiple = Number.parseInt(entry.orderMultiple, 10);
+    if (Number.isNaN(numericOrderMultiple) || numericOrderMultiple < 1)
+      continue;
+    await trx
+      .updateTable("itemPlanning")
+      .set({
+        orderMultiple: numericOrderMultiple,
+        updatedAt: now,
+        updatedBy: userId
+      })
+      .where("itemId", "=", entry.itemId)
+      .where("companyId", "=", companyId)
+      .execute();
+  }
+}
+
+export type ItemExtras = {
+  supplierPartLinks: SupplierPartImportLink[];
+  purchasingLeadTimes: ItemPurchasingLeadTime[];
+  unitCosts: ItemUnitCost[];
+  planningOrderMultiples: ItemPlanningOrderMultiple[];
+};
+
+/** No extras queued yet. */
+export function emptyItemExtras(): ItemExtras {
+  return {
+    supplierPartLinks: [],
+    purchasingLeadTimes: [],
+    unitCosts: [],
+    planningOrderMultiples: []
+  };
+}
+
+/**
+ * Queue the extras one CSV row carries for an item whose id is known. A row
+ * with a supplier produces a supplier part link; a row with a lead time, a
+ * unit cost or an order multiple produces that entry.
+ */
+export function collectItemExtras(
+  extras: ItemExtras,
+  itemId: string,
+  record: Record<string, string | undefined>
+): void {
+  if (record.supplierId) {
+    extras.supplierPartLinks.push({
+      itemId,
+      supplierId: record.supplierId,
+      supplierPartId: record.supplierPartId,
+      supplierUnitOfMeasureCode: record.supplierUnitOfMeasureCode,
+      minimumOrderQuantity: record.minimumOrderQuantity,
+      orderMultiple: record.orderMultiple,
+      conversionFactor: record.conversionFactor,
+      unitPrice: record.unitPrice
+    });
+  }
+  if (record.leadTime) {
+    extras.purchasingLeadTimes.push({ itemId, leadTime: record.leadTime });
+  }
+  if (record.unitCost) {
+    extras.unitCosts.push({ itemId, unitCost: record.unitCost });
+  }
+  if (record.orderMultiple) {
+    extras.planningOrderMultiples.push({
+      itemId,
+      orderMultiple: record.orderMultiple
+    });
+  }
+}
+
+/** Write every queued extra, in the order the item import always used. */
+export async function writeItemExtras(
+  trx: Kysely<KyselyDatabase>,
+  extras: ItemExtras,
+  companyId: string,
+  userId: string
+): Promise<void> {
+  await writeSupplierPartLinks(
+    trx,
+    extras.supplierPartLinks,
+    companyId,
+    userId
+  );
+  await writeItemPurchasingLeadTimes(
+    trx,
+    extras.purchasingLeadTimes,
+    companyId,
+    userId
+  );
+  await writeItemPlanningOrderMultiples(
+    trx,
+    extras.planningOrderMultiples,
+    companyId,
+    userId
+  );
+  await writeItemUnitCosts(trx, extras.unitCosts, companyId, userId);
+}
+
+// Enum mappings for a CSV import run without the import wizard (MCP), built
+// with the wizard's own matchers. Kept out of imports.models.ts so the MCP
+// manifest's inputs stay the models and what they import.
+
+/**
+ * A fetched lookup row as an import option. It matches by the same keys as in
+ * the wizard, and by its id, which `getCsvImportFields` lists as the option.
+ */
+export function fetchedImportOption(item: ListItem): MatchableOption {
+  const option = toMatchableOption(item, false);
+  return { ...option, aliases: [...(option.aliases ?? []), item.id] };
+}
+
+/**
+ * The enum mappings the import wizard would send, for an import with no
+ * wizard (MCP). Like `FieldMappings`, every enum field starts from its default
+ * and each CSV value is matched to an option by label or alias; `given`
+ * mappings win. A value that matches nothing is returned in `unmatched`
+ * instead of taking the default: no one reviews the mapping here. A default
+ * that is not one of the field's own options is left out, so the importer
+ * never receives a value it rejects.
+ */
+export function enumMappingsForCsv(
+  table: CsvImportTable,
+  rows: Record<string, string>[],
+  columnMappings: Record<string, string>,
+  optionsByField: Record<string, MatchableOption[]>,
+  given: Record<string, Record<string, string>> = {}
+) {
+  const fields = fieldMappings[table] as Record<
+    string,
+    {
+      type: string;
+      enumData?: { options?: readonly string[]; default?: string };
+    }
+  >;
+  const enumMappings: Record<string, Record<string, string>> = {};
+  const unmatched: Record<string, string[]> = {};
+
+  for (const [key, field] of Object.entries(fields)) {
+    if (field.type !== "enum") continue;
+    const mapping: Record<string, string> = {};
+    const fallback = enumDefault(field.enumData);
+    if (fallback) mapping.Default = fallback;
+    Object.assign(mapping, given[key]);
+
+    const column = columnMappings[key];
+    if (column) {
+      const lookup = buildOptionLookup(
+        optionsByField[key] ??
+          (field.enumData?.options ?? []).map((option) => ({
+            label: option,
+            value: option
+          }))
+      );
+      const values = new Set(
+        rows.map((row) => row[column]?.trim() ?? "").filter(Boolean)
+      );
+      for (const value of values) {
+        if (value in mapping) continue;
+        const matched = matchCsvValue(lookup, value);
+        if (matched) {
+          mapping[value] = matched;
+        } else {
+          (unmatched[key] ??= []).push(value);
+        }
+      }
+    }
+    enumMappings[key] = mapping;
+  }
+
+  return { enumMappings, unmatched };
+}
+
+/**
+ * Enum fields whose options are records an earlier import may have created
+ * with a CSV Unique ID (`externalIntegrationMapping`, integration "csv"), and
+ * the entity type those ids are stored under.
+ */
+export const CSV_ID_ENTITY_TYPES: Partial<Record<string, string>> = {
+  supplierId: "supplier"
+};
+
+/**
+ * Resolve values the option match left unmatched by the CSV Unique ID an
+ * earlier import gave the record. `matches` holds, per field, the stored
+ * Unique ID → record id pairs for those values. It runs after the name and
+ * readable id match, so a Unique ID that equals another record's name changes
+ * nothing, and a pair whose record is not one of the field's options (a
+ * deleted record) is ignored. Returns the mappings and what is still
+ * unmatched.
+ */
+export function withCsvIdMatches(
+  enumMappings: Record<string, Record<string, string>>,
+  unmatched: Record<string, string[]>,
+  matches: Record<string, Map<string, string>>,
+  optionsByField: Record<string, MatchableOption[]>
+) {
+  const mappings = { ...enumMappings };
+  const stillUnmatched: Record<string, string[]> = {};
+  for (const [key, values] of Object.entries(unmatched)) {
+    const optionValues = new Set(
+      (optionsByField[key] ?? []).map((option) => option.value)
+    );
+    const left: string[] = [];
+    for (const value of values) {
+      const recordId = matches[key]?.get(value);
+      if (recordId && optionValues.has(recordId)) {
+        mappings[key] = { ...mappings[key], [value]: recordId };
+      } else {
+        left.push(value);
+      }
+    }
+    if (left.length > 0) stillUnmatched[key] = left;
+  }
+  return { enumMappings: mappings, unmatched: stillUnmatched };
+}
+
+// The import report as an agent reads it over MCP (importCsvText). Kept out of
+// shared.service.ts so the MCP manifest's inputs stay the service functions.
+
+type FieldDefinition = {
+  label: string;
+  type: string;
+  default?: string | number | boolean;
+  enumData?: { options?: readonly string[]; default?: string };
+};
+
+type RowIssue = {
+  row: number;
+  reason: string;
+  values?: Record<string, string>;
+};
+
+/** The importer's report, as the import-csv server function returns it. */
+type ImportReport = {
+  success: boolean;
+  dryRun?: boolean;
+  inserted: number;
+  updated: number;
+  errors: RowIssue[];
+  skipped: RowIssue[];
+  existingRows?: number[];
+};
+
+/** A value Carbon fills on new records whose cell for the field is empty. */
+export type ImportDefault = {
+  field: string;
+  label: string;
+  value: string;
+  /** Rows of the file that take it. */
+  rows: number;
+};
+
+/** The report an agent reads: the refused rows split by what fixes them. */
+export type AgentImportReport = {
+  success: boolean;
+  dryRun?: boolean;
+  inserted: number;
+  updated: number;
+  skipped: RowIssue[];
+  /** A required value is empty: the user has to supply it. */
+  missing: RowIssue[];
+  /** A value matches no option or record, or has the wrong form. */
+  mismatched: RowIssue[];
+  /** The defaults new records take, for the user to confirm or change. */
+  defaults: ImportDefault[];
+};
+
+// The importer's reasons for a required value that is empty: "Missing
+// required Part Number", "Name is required", "Op 10: Process is required",
+// "Invalid contact (missing required fields)".
+const MISSING_VALUE = /missing required|\b(is|are) required$/i;
+
+// Revisions that name an existing record rather than set one: a blank one
+// means revision 0 of the item referred to.
+const REFERENCE_FIELDS = new Set([
+  "parentRevision",
+  "componentRevision",
+  "toolRevision"
+]);
+// Tables whose rows are items, where a blank Revision gives the new item
+// revision 0. Elsewhere Revision names the item a row refers to.
+const ITEM_TABLES = new Set<CsvImportTable>([
+  "part",
+  "tool",
+  "fixture",
+  "consumable",
+  "material",
+  "service",
+  "partWithMethod"
+]);
+const METHOD_TABLES = new Set<CsvImportTable>([
+  "bom",
+  "operations",
+  "partWithMethod"
+]);
+
+/**
+ * The defaults a file's new records take: per field and value, how many rows
+ * leave the field's cell empty or its column out. A row that updates an
+ * existing record keeps its saved values and is not counted, nor is a skipped
+ * row; a refused row is, since it takes the same defaults once fixed. In a
+ * method file a row counts only for its own row type's fields. An enum's
+ * default is the one the import used (`enumMappings`).
+ */
+export function defaultsForNewRows(args: {
+  table: CsvImportTable;
+  rows: Record<string, string>[];
+  columnMappings: Record<string, string>;
+  enumMappings: Record<string, Record<string, string>>;
+  excludedRows: number[];
+}): ImportDefault[] {
+  const { table, rows, columnMappings, enumMappings } = args;
+  const fields = Object.entries(
+    fieldMappings[table] as Record<string, FieldDefinition>
+  ).flatMap(([key, field]) => {
+    if (REFERENCE_FIELDS.has(key)) return [];
+    if (key === "revision" && !ITEM_TABLES.has(table)) return [];
+    const value =
+      field.type === "enum"
+        ? (enumMappings[key]?.Default ?? enumDefault(field.enumData))
+        : field.default !== undefined
+          ? String(field.default)
+          : undefined;
+    return value ? [{ key, label: field.label, value }] : [];
+  });
+
+  const excluded = new Set(args.excludedRows);
+  const counts = new Map<string, ImportDefault>();
+  for (const [rowIndex, row] of rows.entries()) {
+    if (excluded.has(rowIndex)) continue;
+    const ownFields = METHOD_TABLES.has(table)
+      ? methodRowFields(table, row, columnMappings)
+      : undefined;
+    for (const field of fields) {
+      if (ownFields && !ownFields.has(field.key)) continue;
+      const column = columnMappings[field.key];
+      if (column && (row[column] ?? "").trim() !== "") continue;
+      const id = `${field.key}\u0000${field.value}`;
+      const entry = counts.get(id) ?? {
+        field: field.key,
+        label: field.label,
+        value: field.value,
+        rows: 0
+      };
+      entry.rows += 1;
+      counts.set(id, entry);
+    }
+  }
+  return [...counts.values()];
+}
+
+/**
+ * The fields a method-file row's Row Type uses, so its defaults count only
+ * those.
+ */
+function methodRowFields(
+  table: CsvImportTable,
+  row: Record<string, string>,
+  columnMappings: Record<string, string>
+): ReadonlySet<string> {
+  const column = columnMappings.rowType;
+  const rowType = (column ? (row[column] ?? "") : "").trim().toUpperCase();
+  const fields =
+    methodRowTypeFields[
+      (rowType ||
+        (table === "bom" ? "BOM" : "")) as keyof typeof methodRowTypeFields
+    ];
+  return new Set(fields ?? []);
+}
+
+/**
+ * Splits the rows an import refused into `missing` and `mismatched`, and
+ * adds the defaults new records take. Skipped rows and the counts are passed
+ * through.
+ */
+export function splitRefusedRows(
+  { errors, existingRows: _existingRows, ...report }: ImportReport,
+  defaults: ImportDefault[] = []
+): AgentImportReport {
+  return {
+    ...report,
+    missing: errors.filter((issue) => MISSING_VALUE.test(issue.reason)),
+    mismatched: errors.filter((issue) => !MISSING_VALUE.test(issue.reason)),
+    defaults
+  };
+}
+
+// Supplier price breaks (`supplierPartPrice`). Mirrors the supplier part
+// drawer on an item's Purchasing tab: its Save sends the whole price-break
+// ladder, and the edit route deletes the supplier part's ladder and inserts
+// the sent one in one transaction, as "Manual Entry" rows. So for every
+// (item, supplier) pair in the file, the file's rows ARE that supplier part's
+// ladder. A pair without a supplier part gets one first, as the New Supplier
+// Part route creates it: the item and the supplier, conversion factor 1.
+//
+// The drawer refuses to save a ladder with an invalid break, so a pair with
+// any bad row is not written at all; its good rows are reported with it.
+
+/** Every item type whose page has a Purchasing tab with supplier parts. */
+export const SUPPLIER_PRICE_ITEM_TYPES = [
+  "Part",
+  "Material",
+  "Tool",
+  "Consumable",
+  "Service"
+] as const;
+
+export type PriceBreak = {
+  itemId: string;
+  supplierId: string;
+  quantity: number;
+  unitPrice: number;
+  leadTime: number;
+};
+
+export type PriceRowDecision =
+  | { action: "price"; pairKey: string; label: string; price: PriceBreak }
+  // `pairKey` is set when the row names a known item and supplier, so its
+  // error also holds back the rest of that pair's ladder.
+  | { action: "error"; reason: string; pairKey?: string };
+
+/** The key of a supplier part: an item and a supplier. */
+export const pairKey = (itemId: string, supplierId: string) =>
+  `${itemId}::${supplierId}`;
+
+/** One row of the file, checked against the drawer's rules. */
+export function classifySupplierPriceRow(
+  record: ImportRecord,
+  itemIndex: Map<string, ItemCandidate[]>
+): PriceRowDecision {
+  const item = resolveImportItem(itemIndex, record, SUPPLIER_PRICE_ITEM_TYPES);
+  if ("error" in item) return { action: "error", reason: item.error };
+
+  const supplierId = cell(record.supplierId);
+  if (!supplierId)
+    return { action: "error", reason: "Missing required Supplier" };
+
+  const key = pairKey(item.itemId, supplierId);
+  const label = `${item.readableId} rev ${item.revision}`;
+  const error = (reason: string): PriceRowDecision => ({
+    action: "error",
+    reason,
+    pairKey: key
+  });
+
+  // Rounded to the stored scale before the check, as the drawer's number
+  // inputs commit them: a price that rounds to 0 is a price of 0.
+  const rawQuantity = numberCell(record.quantity);
+  const quantity = rawQuantity === undefined ? Number.NaN : round(rawQuantity);
+  if (!(quantity > 0)) return error("Quantity must be a number greater than 0");
+
+  const rawPrice = numberCell(record.unitPrice);
+  const unitPrice = rawPrice === undefined ? Number.NaN : round(rawPrice);
+  if (!(unitPrice > 0)) {
+    return error("Unit Price must be a number greater than 0");
+  }
+
+  // The routes write `leadTime ?? 0`; the drawer sends none.
+  const rawLeadTime = numberCell(record.leadTime);
+  const leadTime = rawLeadTime === undefined ? 0 : round(rawLeadTime);
+  if (!(leadTime >= 0)) return error("Lead Time must be a number of 0 or more");
+
+  return {
+    action: "price",
+    pairKey: key,
+    label,
+    price: { itemId: item.itemId, supplierId, quantity, unitPrice, leadTime }
+  };
+}
+
+export type PriceLadder = {
+  itemId: string;
+  supplierId: string;
+  breaks: Array<PriceBreak & { row: number }>;
+};
+
+/**
+ * Group the classified rows into one ladder per (item, supplier) pair. A
+ * quantity repeated within a pair is an error on the later row, and a pair
+ * with any error is dropped whole: its other rows become errors too.
+ */
+export function planPriceLadders(
+  decisions: Array<{ row: number; decision: PriceRowDecision }>
+): {
+  ladders: PriceLadder[];
+  errors: Array<{ row: number; reason: string }>;
+} {
+  const errors: Array<{ row: number; reason: string }> = [];
+  const failedPairs = new Set<string>();
+  const ladders = new Map<string, PriceLadder>();
+  const labels = new Map<string, string>();
+
+  for (const { row, decision } of decisions) {
+    if (decision.action === "error") {
+      errors.push({ row, reason: decision.reason });
+      if (decision.pairKey) failedPairs.add(decision.pairKey);
+      continue;
+    }
+    const { price } = decision;
+    labels.set(decision.pairKey, decision.label);
+    const ladder = ladders.get(decision.pairKey) ?? {
+      itemId: price.itemId,
+      supplierId: price.supplierId,
+      breaks: []
+    };
+    if (ladder.breaks.some((b) => b.quantity === price.quantity)) {
+      errors.push({
+        row,
+        reason: `Duplicate quantity ${price.quantity} for this item and supplier in file`
+      });
+      failedPairs.add(decision.pairKey);
+      continue;
+    }
+    ladder.breaks.push({ ...price, row });
+    ladders.set(decision.pairKey, ladder);
+  }
+
+  for (const [key, ladder] of ladders) {
+    if (!failedPairs.has(key)) continue;
+    for (const priceBreak of ladder.breaks) {
+      errors.push({
+        row: priceBreak.row,
+        reason: `Not imported: another row for ${labels.get(key)} from this supplier has an error, so its price breaks were left as they were`
+      });
+    }
+    ladders.delete(key);
+  }
+
+  errors.sort((a, b) => a.row - b.row);
+  return { ladders: [...ladders.values()], errors };
+}
+
+/**
+ * Replaces each item and supplier's price breaks with the file's rows, creating
+ * a missing supplier part first, in one transaction.
+ */
+export async function importSupplierPrices(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    rows: Array<[number, ImportRecord]>;
+    companyId: string;
+    userId: string;
+    summary: ImportSummary;
+    /** A break the ladder already had keeps its lead time when the cell is blank. */
+    keepSavedValues?: boolean;
+  }
+): Promise<void> {
+  const { rows, companyId, userId, summary, keepSavedValues = false } = args;
+  const recordByRow = new Map(rows);
+
+  const itemIndex = await loadItemIndex(
+    db,
+    companyId,
+    rows.map(([, record]) => record)
+  );
+  const { ladders, errors } = planPriceLadders(
+    rows.map(([row, record]) => ({
+      row,
+      decision: classifySupplierPriceRow(record, itemIndex)
+    }))
+  );
+  summary.errors.push(...errors);
+
+  importCsvTableLogger.info("Planned the supplier price import", {
+    totalRecords: rows.length,
+    ladders: ladders.length,
+    errors: errors.length
+  });
+
+  if (ladders.length === 0) return;
+
+  const itemIds = [...new Set(ladders.map((l) => l.itemId))];
+  const supplierIds = [...new Set(ladders.map((l) => l.supplierId))];
+  const existingParts = await db
+    .selectFrom("supplierPart")
+    .select(["id", "itemId", "supplierId"])
+    .where("companyId", "=", companyId)
+    .where("itemId", "in", itemIds)
+    .where("supplierId", "in", supplierIds)
+    .execute();
+  const supplierPartByPair = new Map(
+    existingParts.map((p) => [pairKey(p.itemId, p.supplierId), p.id])
+  );
+
+  // The quantities each existing ladder has now: a file row at one of them
+  // replaces that break (updated); any other row adds one (inserted).
+  const existingIds = ladders
+    .map((l) => supplierPartByPair.get(pairKey(l.itemId, l.supplierId)))
+    .filter((id): id is string => !!id);
+  const existingBreaks =
+    existingIds.length > 0
+      ? await db
+          .selectFrom("supplierPartPrice")
+          .select(["supplierPartId", "quantity", "leadTime"])
+          .where("companyId", "=", companyId)
+          .where("supplierPartId", "in", existingIds)
+          .execute()
+      : [];
+  const savedLeadTimes = new Map(
+    existingBreaks.map((b) => [
+      `${b.supplierPartId}::${round(Number(b.quantity))}`,
+      Number(b.leadTime)
+    ])
+  );
+
+  await inTransaction(db, async (trx) => {
+    const missing = ladders.filter(
+      (l) => !supplierPartByPair.has(pairKey(l.itemId, l.supplierId))
+    );
+    if (missing.length > 0) {
+      const created = await inChunks(missing, (chunk) =>
+        trx
+          .insertInto("supplierPart")
+          .values(
+            chunk.map((l) => ({
+              itemId: l.itemId,
+              supplierId: l.supplierId,
+              conversionFactor: 1,
+              companyId,
+              createdBy: userId
+            }))
+          )
+          .returning(["id", "itemId", "supplierId"])
+          .execute()
+      );
+      for (const part of created) {
+        supplierPartByPair.set(pairKey(part.itemId, part.supplierId), part.id);
+      }
+    }
+
+    if (existingIds.length > 0) {
+      await trx
+        .deleteFrom("supplierPartPrice")
+        .where("companyId", "=", companyId)
+        .where("supplierPartId", "in", existingIds)
+        .execute();
+    }
+
+    const priceRows = ladders.flatMap((ladder) => {
+      const supplierPartId = supplierPartByPair.get(
+        pairKey(ladder.itemId, ladder.supplierId)
+      )!;
+      return ladder.breaks.map((b) => {
+        const breakKey = `${supplierPartId}::${b.quantity}`;
+        const savedLeadTime = savedLeadTimes.get(breakKey);
+        if (savedLeadTime !== undefined) {
+          summary.updated += 1;
+          summary.existingRows?.push(b.row);
+        } else {
+          summary.inserted += 1;
+        }
+        const leadTime =
+          keepSavedValues &&
+          savedLeadTime !== undefined &&
+          !cell(recordByRow.get(b.row)?.leadTime)
+            ? savedLeadTime
+            : b.leadTime;
+        // The price is in the supplier part's currency, per purchase unit: an
+        // existing part keeps its own, a new one is created in base
+        // (currencyCode NULL), as the part import's supplier columns do.
+        return {
+          supplierPartId,
+          quantity: b.quantity,
+          supplierUnitPrice: b.unitPrice,
+          leadTime,
+          sourceType: "Manual Entry" as const,
+          companyId,
+          createdBy: userId,
+          updatedBy: userId
+        };
+      });
+    });
+    await inChunks(priceRows, (chunk) =>
+      trx.insertInto("supplierPartPrice").values(chunk).execute()
+    );
+  });
+}
+
+// Item sale prices (`itemUnitSalePrice`). Mirrors the Sale Price card on an
+// item's Sales tab: `itemUnitSalePriceValidator` (only `unitSalePrice`, 0 or
+// more) and `upsertItemUnitSalePrice`, which UPDATEs the item's one row —
+// created with the item by its insert trigger. Update only: an item without
+// that row is a row error, never an insert.
+
+/** Every item type whose page has a Sales tab with a sale price. */
+export const SALE_PRICE_ITEM_TYPES = [
+  "Part",
+  "Material",
+  "Tool",
+  "Consumable",
+  "Service"
+] as const;
+
+export type SalePriceRowDecision =
+  | { action: "update"; itemId: string; unitSalePrice: number }
+  | { action: "error"; reason: string };
+
+/** One row of the file, checked against the Sales tab's sale price rules. */
+export function classifySalePriceRow(params: {
+  record: ImportRecord;
+  itemIndex: Map<string, ItemCandidate[]>;
+  // Items that have their sale price row.
+  pricedItemIds: Set<string>;
+  // Items already priced by an earlier row of the file.
+  seenItemIds: Set<string>;
+}): SalePriceRowDecision {
+  const { record, itemIndex, pricedItemIds, seenItemIds } = params;
+  const item = resolveImportItem(itemIndex, record, SALE_PRICE_ITEM_TYPES);
+  if ("error" in item) return { action: "error", reason: item.error };
+
+  const raw = numberCell(record.unitSalePrice);
+  if (raw === undefined) {
+    return { action: "error", reason: "Missing required Unit Sale Price" };
+  }
+  const unitSalePrice = round(raw);
+  if (!(unitSalePrice >= 0)) {
+    return {
+      action: "error",
+      reason: "Unit Sale Price must be a number of 0 or more"
+    };
+  }
+
+  if (!pricedItemIds.has(item.itemId)) {
+    return {
+      action: "error",
+      reason: `Item ${item.readableId} rev ${item.revision} has no sale price record`
+    };
+  }
+  if (seenItemIds.has(item.itemId)) {
+    return {
+      action: "error",
+      reason: `Duplicate sale price for ${item.readableId} rev ${item.revision} in file`
+    };
+  }
+  return { action: "update", itemId: item.itemId, unitSalePrice };
+}
+
+/** Updates the sale price of each row's item, in one transaction. */
+export async function importItemSalePrices(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    rows: Array<[number, ImportRecord]>;
+    companyId: string;
+    userId: string;
+    summary: ImportSummary;
+  }
+): Promise<void> {
+  const { rows, companyId, userId, summary } = args;
+
+  const itemIndex = await loadItemIndex(
+    db,
+    companyId,
+    rows.map(([, record]) => record)
+  );
+  const itemIds = [...itemIndex.values()].flat().map((c) => c.id);
+  const priced =
+    itemIds.length > 0
+      ? await db
+          .selectFrom("itemUnitSalePrice")
+          .select(["itemId"])
+          .where("companyId", "=", companyId)
+          .where("itemId", "in", itemIds)
+          .execute()
+      : [];
+  const pricedItemIds = new Set(priced.map((p) => p.itemId));
+
+  const seenItemIds = new Set<string>();
+  const updates: Array<{ itemId: string; unitSalePrice: number }> = [];
+  for (const [row, record] of rows) {
+    const decision = classifySalePriceRow({
+      record,
+      itemIndex,
+      pricedItemIds,
+      seenItemIds
+    });
+    if (decision.action === "error") {
+      summary.errors.push({ row, reason: decision.reason });
+      continue;
+    }
+    seenItemIds.add(decision.itemId);
+    updates.push(decision);
+  }
+
+  importCsvTableLogger.info("Planned the item sale price import", {
+    totalRecords: rows.length,
+    updates: updates.length
+  });
+
+  if (updates.length === 0) return;
+
+  await inTransaction(db, async (trx) => {
+    await updateRowsByKey(trx, {
+      table: "itemUnitSalePrice",
+      companyId,
+      userId,
+      keys: [{ name: "itemId", type: "text" }],
+      columns: [{ name: "unitSalePrice", type: "numeric" }],
+      rows: updates.map(({ itemId, unitSalePrice }) => ({
+        key: { itemId },
+        set: { unitSalePrice }
+      }))
+    });
+    summary.updated += updates.length;
+  });
+}
+
+// Item planning (`itemPlanning`). Mirrors the Planning card on an item's
+// Planning tab: `itemPlanningValidator` and `upsertItemPlanning`, which
+// UPDATEs the item's row for one location. Every item has one row per
+// location, created with the item, so this import is update only: a missing
+// row is a row error.
+//
+// The validator lives in the ERP app, which this package cannot import, so
+// `planningRuleError` restates its refinements and `PLANNING_COLUMNS` its
+// per-field rules. They are checked against the row's values merged over the
+// stored ones, because the form always submits the stored values of the
+// fields it shows.
+//
+// A blank cell leaves that column as it is. The route re-plans the item with
+// MRP after saving; this import does not, and the next scheduled MRP run picks
+// the new settings up. The responsible employee is not imported.
+
+/** Every item type whose page has a Planning tab. */
+export const PLANNING_ITEM_TYPES = [
+  "Part",
+  "Material",
+  "Tool",
+  "Consumable"
+] as const;
+
+type ReorderingPolicy = Database["public"]["Enums"]["itemReorderingPolicy"];
+export const REORDERING_POLICIES: readonly ReorderingPolicy[] =
+  Constants.public.Enums.itemReorderingPolicy;
+
+/**
+ * The numeric fields of the planning form, with the validator's minimum. The
+ * integer ones are INTEGER columns, which refuse a fraction.
+ */
+export const PLANNING_COLUMNS = {
+  reorderPoint: { label: "Reorder Point", min: 0, integer: true },
+  reorderQuantity: { label: "Reorder Quantity", min: 0, integer: true },
+  demandAccumulationPeriod: {
+    label: "Accumulation Period (Weeks)",
+    min: 1,
+    integer: true
+  },
+  demandAccumulationSafetyStock: {
+    label: "Safety Stock",
+    min: 0,
+    integer: false
+  },
+  minimumOrderQuantity: {
+    label: "Minimum Order Quantity",
+    min: 0,
+    integer: true
+  },
+  maximumOrderQuantity: {
+    label: "Maximum Order Quantity",
+    min: 0,
+    integer: true
+  },
+  orderMultiple: { label: "Order Multiple", min: 1, integer: true },
+  maximumInventoryQuantity: {
+    label: "Maximum Inventory Quantity",
+    min: 0,
+    integer: false
+  },
+  planningHorizonDays: {
+    label: "Planning Horizon (Days)",
+    min: 0,
+    integer: true
+  }
+} as const;
+
+type PlanningColumn = keyof typeof PLANNING_COLUMNS;
+
+// Every column a row can set, typed for the set-based update.
+const PLANNING_UPDATE_COLUMNS: ColumnType[] = [
+  { name: "reorderingPolicy", type: '"itemReorderingPolicy"' },
+  ...(
+    Object.entries(PLANNING_COLUMNS) as Array<
+      [PlanningColumn, (typeof PLANNING_COLUMNS)[PlanningColumn]]
+    >
+  ).map(([name, rule]) => ({
+    name,
+    type: rule.integer ? ("integer" as const) : ("numeric" as const)
+  }))
+];
+
+export type PlanningUpdate = Partial<Record<PlanningColumn, number>> & {
+  reorderingPolicy?: ReorderingPolicy;
+};
+
+/** The stored values the validator's refinements read. */
+export type StoredPlanning = {
+  reorderingPolicy: ReorderingPolicy;
+  reorderPoint: number;
+  reorderQuantity: number;
+  maximumInventoryQuantity: number;
+};
+
+/**
+ * `itemPlanningValidator`'s two refinements, word for word, including their
+ * truthiness: a Maximum Quantity policy with a reorder point of 0 is refused,
+ * as the form refuses it.
+ */
+export function planningRuleError(values: StoredPlanning): string | null {
+  if (values.reorderingPolicy === "Maximum Quantity") {
+    const ok =
+      values.maximumInventoryQuantity &&
+      values.reorderPoint &&
+      values.maximumInventoryQuantity > values.reorderPoint;
+    if (!ok) {
+      return "Maximum inventory quantity must be greater than reorder point";
+    }
+  }
+  if (values.reorderingPolicy === "Fixed Reorder Quantity") {
+    const ok = values.reorderQuantity && values.reorderQuantity > 0;
+    if (!ok) return "Reorder quantity must be greater than 0";
+  }
+  return null;
+}
+
+/** The columns a row sets, or the first reason it cannot. */
+export function readPlanningUpdate(
+  record: ImportRecord
+): { update: PlanningUpdate } | { error: string } {
+  const update: PlanningUpdate = {};
+
+  const policy = cell(record.reorderingPolicy);
+  if (policy) {
+    const match = REORDERING_POLICIES.find((p) => p === policy);
+    if (!match) {
+      return {
+        error: `Reordering Policy "${policy}" must be one of: ${REORDERING_POLICIES.join(", ")}`
+      };
+    }
+    update.reorderingPolicy = match;
+  }
+
+  for (const [column, rule] of Object.entries(PLANNING_COLUMNS) as Array<
+    [PlanningColumn, (typeof PLANNING_COLUMNS)[PlanningColumn]]
+  >) {
+    const raw = numberCell(record[column]);
+    if (raw === undefined) continue;
+    if (Number.isNaN(raw)) return { error: `${rule.label} must be a number` };
+    if (rule.integer && !Number.isInteger(raw)) {
+      return { error: `${rule.label} must be a whole number` };
+    }
+    if (rule.integer && raw > MAX_INTEGER) {
+      return { error: `${rule.label} must be ${MAX_INTEGER} or less` };
+    }
+    const value = rule.integer ? raw : round(raw);
+    if (value < rule.min) {
+      return { error: `${rule.label} must be ${rule.min} or more` };
+    }
+    update[column] = value;
+  }
+
+  return { update };
+}
+
+/** The key of a planning row: one per item and location. */
+export const planningKey = (itemId: string, locationId: string) =>
+  `${itemId}::${locationId}`;
+
+export type PlanningRowDecision =
+  | {
+      action: "update";
+      itemId: string;
+      locationId: string;
+      update: PlanningUpdate;
+    }
+  | { action: "skip"; reason: string; category: "error" | "skipped" };
+
+/**
+ * One row of the file: the item and location it names and the columns it sets,
+ * checked against the Planning tab's rules.
+ */
+export function classifyPlanningRow(params: {
+  record: ImportRecord;
+  itemIndex: Map<string, ItemCandidate[]>;
+  // Stored planning rows by `planningKey`.
+  stored: Map<string, StoredPlanning>;
+  // (item, location) pairs already updated by an earlier row of the file.
+  seenKeys: Set<string>;
+}): PlanningRowDecision {
+  const { record, itemIndex, stored, seenKeys } = params;
+  const error = (reason: string): PlanningRowDecision => ({
+    action: "skip",
+    reason,
+    category: "error"
+  });
+
+  const item = resolveImportItem(itemIndex, record, PLANNING_ITEM_TYPES);
+  if ("error" in item) return error(item.error);
+
+  const locationId = cell(record.locationId);
+  if (!locationId) return error("Missing required Location");
+
+  const key = planningKey(item.itemId, locationId);
+  const current = stored.get(key);
+  if (!current) {
+    return error(
+      `Item ${item.readableId} rev ${item.revision} has no planning record at this location`
+    );
+  }
+  if (seenKeys.has(key)) {
+    return error(
+      `Duplicate planning row for ${item.readableId} rev ${item.revision} at this location in file`
+    );
+  }
+
+  const read = readPlanningUpdate(record);
+  if ("error" in read) return error(read.error);
+  if (Object.keys(read.update).length === 0) {
+    return {
+      action: "skip",
+      reason: "No planning values to update",
+      category: "skipped"
+    };
+  }
+
+  const ruleError = planningRuleError({ ...current, ...read.update });
+  if (ruleError) return error(ruleError);
+
+  return {
+    action: "update",
+    itemId: item.itemId,
+    locationId,
+    update: read.update
+  };
+}
+
+/**
+ * Updates the planning of each row's item at its location, in one transaction.
+ * MRP is not run.
+ */
+export async function importItemPlanning(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    rows: Array<[number, ImportRecord]>;
+    companyId: string;
+    userId: string;
+    summary: ImportSummary;
+  }
+): Promise<void> {
+  const { rows, companyId, userId, summary } = args;
+
+  const itemIndex = await loadItemIndex(
+    db,
+    companyId,
+    rows.map(([, record]) => record)
+  );
+  const itemIds = [...itemIndex.values()].flat().map((c) => c.id);
+  const storedRows =
+    itemIds.length > 0
+      ? await db
+          .selectFrom("itemPlanning")
+          .select([
+            "itemId",
+            "locationId",
+            "reorderingPolicy",
+            "reorderPoint",
+            "reorderQuantity",
+            "maximumInventoryQuantity"
+          ])
+          .where("companyId", "=", companyId)
+          .where("itemId", "in", itemIds)
+          .execute()
+      : [];
+  const stored = new Map(
+    storedRows.map((r) => [
+      planningKey(r.itemId, r.locationId),
+      {
+        reorderingPolicy: r.reorderingPolicy,
+        reorderPoint: Number(r.reorderPoint),
+        reorderQuantity: Number(r.reorderQuantity),
+        maximumInventoryQuantity: Number(r.maximumInventoryQuantity)
+      }
+    ])
+  );
+
+  const seenKeys = new Set<string>();
+  const updates: Array<Extract<PlanningRowDecision, { action: "update" }>> = [];
+  for (const [row, record] of rows) {
+    const decision = classifyPlanningRow({
+      record,
+      itemIndex,
+      stored,
+      seenKeys
+    });
+    if (decision.action === "skip") {
+      (decision.category === "error" ? summary.errors : summary.skipped).push({
+        row,
+        reason: decision.reason
+      });
+      continue;
+    }
+    seenKeys.add(planningKey(decision.itemId, decision.locationId));
+    updates.push(decision);
+  }
+
+  importCsvTableLogger.info("Planned the item planning import", {
+    totalRecords: rows.length,
+    updates: updates.length
+  });
+
+  if (updates.length === 0) return;
+
+  await inTransaction(db, async (trx) => {
+    await updateRowsByKey(trx, {
+      table: "itemPlanning",
+      companyId,
+      userId,
+      keys: [
+        { name: "itemId", type: "text" },
+        { name: "locationId", type: "text" }
+      ],
+      columns: PLANNING_UPDATE_COLUMNS,
+      rows: updates.map(({ itemId, locationId, update }) => ({
+        key: { itemId, locationId },
+        set: update
+      }))
+    });
+    summary.updated += updates.length;
+  });
+}
+
+// Customer part numbers (`customerPartToItem`). Mirrors the New Customer Part
+// drawer on a part's Sales tab: `customerPartValidator` and
+// `upsertItemCustomerPart`. A customer has one part number per item (the
+// unique key is customerId + itemId), so a row for a pair that already has
+// one updates it; with `keepSavedValues`, the MCP import, a blank Customer
+// Part Revision keeps the saved one. Only parts have customer part numbers.
+// The table has no audit columns.
+
+/** Only a part's Sales tab has customer part numbers. */
+export const CUSTOMER_PART_ITEM_TYPES = ["Part"] as const;
+
+/** The key of a customer part number: one per customer and item. */
+export const customerPartKey = (customerId: string, itemId: string) =>
+  `${customerId}::${itemId}`;
+
+export type CustomerPartRow = {
+  customerId: string;
+  itemId: string;
+  customerPartId: string;
+  customerPartRevision: string;
+};
+
+export type CustomerPartRowDecision =
+  | { action: "upsert"; row: CustomerPartRow }
+  | { action: "error"; reason: string };
+
+/**
+ * One row of the file, checked against the New Customer Part drawer's rules.
+ */
+export function classifyCustomerPartRow(params: {
+  record: ImportRecord;
+  itemIndex: Map<string, ItemCandidate[]>;
+  // (customer, item) pairs already written by an earlier row of the file.
+  seenKeys: Set<string>;
+}): CustomerPartRowDecision {
+  const { record, itemIndex, seenKeys } = params;
+  const error = (reason: string): CustomerPartRowDecision => ({
+    action: "error",
+    reason
+  });
+
+  const item = resolveImportItem(itemIndex, record, CUSTOMER_PART_ITEM_TYPES);
+  if ("error" in item) return error(item.error);
+
+  const customerId = cell(record.customerId);
+  if (!customerId) return error("Missing required Customer");
+
+  const customerPartId = cell(record.customerPartId);
+  if (!customerPartId) return error("Missing required Customer Part Number");
+
+  if (seenKeys.has(customerPartKey(customerId, item.itemId))) {
+    return error(
+      `Duplicate customer part number for ${item.readableId} rev ${item.revision} and this customer in file`
+    );
+  }
+
+  return {
+    action: "upsert",
+    row: {
+      customerId,
+      itemId: item.itemId,
+      customerPartId,
+      // The column's default; the drawer leaves it blank.
+      customerPartRevision: cell(record.customerPartRevision)
+    }
+  };
+}
+
+/**
+ * Adds or updates the customer part number of each row's customer and part, in
+ * one transaction.
+ */
+export async function importCustomerParts(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    rows: Array<[number, ImportRecord]>;
+    companyId: string;
+    summary: ImportSummary;
+    /** A blank Customer Part Revision keeps the saved one instead of clearing it. */
+    keepSavedValues?: boolean;
+  }
+): Promise<void> {
+  const { rows, companyId, summary, keepSavedValues = false } = args;
+
+  const itemIndex = await loadItemIndex(
+    db,
+    companyId,
+    rows.map(([, record]) => record)
+  );
+
+  const seenKeys = new Set<string>();
+  const upserts: CustomerPartRow[] = [];
+  for (const [row, record] of rows) {
+    const decision = classifyCustomerPartRow({ record, itemIndex, seenKeys });
+    if (decision.action === "error") {
+      summary.errors.push({ row, reason: decision.reason });
+      continue;
+    }
+    seenKeys.add(customerPartKey(decision.row.customerId, decision.row.itemId));
+    upserts.push(decision.row);
+  }
+
+  importCsvTableLogger.info("Planned the customer part import", {
+    totalRecords: rows.length,
+    upserts: upserts.length
+  });
+
+  if (upserts.length === 0) return;
+
+  const existing = await db
+    .selectFrom("customerPartToItem")
+    .select(["customerId", "itemId"])
+    .where("companyId", "=", companyId)
+    .where("itemId", "in", [...new Set(upserts.map((u) => u.itemId))])
+    .where("customerId", "in", [...new Set(upserts.map((u) => u.customerId))])
+    .execute();
+  const existingKeys = new Set(
+    existing.map((e) => customerPartKey(e.customerId, e.itemId))
+  );
+
+  await inTransaction(db, async (trx) => {
+    await inChunks(upserts, (chunk) =>
+      trx
+        .insertInto("customerPartToItem")
+        .values(chunk.map((row) => ({ ...row, companyId })))
+        .onConflict((oc) =>
+          oc.columns(["customerId", "itemId"]).doUpdateSet({
+            customerPartId: sql`excluded."customerPartId"`,
+            customerPartRevision: keepSavedValues
+              ? sql`COALESCE(NULLIF(excluded."customerPartRevision", ''), "customerPartToItem"."customerPartRevision")`
+              : sql`excluded."customerPartRevision"`
+          })
+        )
+        .execute()
+    );
+    for (const row of upserts) {
+      if (existingKeys.has(customerPartKey(row.customerId, row.itemId))) {
+        summary.updated += 1;
+      } else {
+        summary.inserted += 1;
+      }
+    }
+  });
+}
+
+// Customer and supplier locations (`customerLocation`, `supplierLocation`).
+// Mirrors the New Location drawer on a customer's or supplier's Locations tab:
+// `customerLocationValidator` / `supplierLocationValidator` (a name plus the
+// shared address fragment) and `insertCustomerLocation` /
+// `insertSupplierLocation`, which insert the address row and then the
+// location row.
+//
+// Re-importing matches a location by partner and name, ignoring case and
+// surrounding spaces, and updates that location's address as the edit drawer
+// does (`updateCustomerLocation` / `updateSupplierLocation` replace the
+// address fields, a blank one with NULL; with `keepSavedValues`, the MCP
+// import, a blank one is left as it is). A column the file does not map is
+// left as it is. The name is never changed, and the customer and supplier
+// imports' own primary-location address handling is untouched.
+
+export type PartnerLocationTable = "customerLocation" | "supplierLocation";
+
+export const PARTNER_LOCATION_CONFIG: Record<
+  PartnerLocationTable,
+  { partnerField: "customerId" | "supplierId"; partnerLabel: string }
+> = {
+  customerLocation: { partnerField: "customerId", partnerLabel: "Customer" },
+  supplierLocation: { partnerField: "supplierId", partnerLabel: "Supplier" }
+};
+
+// CSV field → address column. `state` is the field the customer and supplier
+// imports already use for the State / Region column.
+const ADDRESS_COLUMNS = {
+  addressLine1: "addressLine1",
+  addressLine2: "addressLine2",
+  city: "city",
+  state: "stateProvince",
+  postalCode: "postalCode",
+  countryCode: "countryCode",
+  phone: "phone",
+  fax: "fax"
+} as const;
+
+type AddressColumn = (typeof ADDRESS_COLUMNS)[keyof typeof ADDRESS_COLUMNS];
+export type AddressValues = Partial<Record<AddressColumn, string | null>>;
+
+/**
+ * The address columns a row maps: its value, or NULL for a blank cell. A
+ * field the file does not map is absent from the record (or, for the Country
+ * enum, undefined) and is left out.
+ */
+export function addressValues(
+  record: Partial<Record<string, string>>
+): AddressValues {
+  const values: AddressValues = {};
+  for (const [field, column] of Object.entries(ADDRESS_COLUMNS) as Array<
+    [keyof typeof ADDRESS_COLUMNS, AddressColumn]
+  >) {
+    const value = record[field];
+    if (value === undefined) continue;
+    values[column] = value.trim() || null;
+  }
+  return values;
+}
+
+/**
+ * The key of a partner location: the partner and the location name, ignoring
+ * case and outer spaces.
+ */
+export const partnerLocationKey = (partnerId: string, name: string) =>
+  `${partnerId}::${name.trim().toLowerCase()}`;
+
+export type ExistingLocation = { id: string; addressId: string };
+
+export type PartnerLocationRowDecision =
+  | {
+      action: "insert";
+      partnerId: string;
+      name: string;
+      address: AddressValues;
+      key: string;
+    }
+  | { action: "update"; addressId: string; address: AddressValues; key: string }
+  | { action: "skip"; reason: string; category: "error" | "skipped" };
+
+/**
+ * One row of the file: a new location, an address update of a location with the
+ * same name, or a skip with its reason.
+ */
+export function classifyPartnerLocationRow(params: {
+  table: PartnerLocationTable;
+  record: ImportRecord;
+  // The partner's existing locations by `partnerLocationKey`.
+  existing: Map<string, ExistingLocation[]>;
+  // Country codes that exist (the `country` table's alpha2 codes).
+  countryCodes: Set<string>;
+  // Locations written by an earlier row of the file.
+  seenKeys: Set<string>;
+}): PartnerLocationRowDecision {
+  const { table, record, existing, countryCodes, seenKeys } = params;
+  const { partnerField, partnerLabel } = PARTNER_LOCATION_CONFIG[table];
+  const error = (reason: string): PartnerLocationRowDecision => ({
+    action: "skip",
+    reason,
+    category: "error"
+  });
+
+  const partnerId = cell(record[partnerField]);
+  if (!partnerId) return error(`Missing required ${partnerLabel}`);
+
+  const name = cell(record.locationName);
+  if (!name) return error("Missing required Location Name");
+
+  const address = addressValues(record);
+  if (address.countryCode && !countryCodes.has(address.countryCode)) {
+    return error(`Country "${address.countryCode}" not found`);
+  }
+
+  const key = partnerLocationKey(partnerId, name);
+  if (seenKeys.has(key)) {
+    return error(
+      `Duplicate location "${name}" for this ${partnerLabel.toLowerCase()} in file`
+    );
+  }
+
+  const matches = existing.get(key) ?? [];
+  if (matches.length > 1) {
+    return error(
+      `More than one location of this ${partnerLabel.toLowerCase()} is named "${name}"`
+    );
+  }
+  if (matches.length === 1) {
+    if (Object.keys(address).length === 0) {
+      return {
+        action: "skip",
+        reason: `Location "${name}" already exists`,
+        category: "skipped"
+      };
+    }
+    return { action: "update", addressId: matches[0]!.addressId, address, key };
+  }
+  return { action: "insert", partnerId, name, address, key };
+}
+
+/** Every location of the named partners, with its address id, by partner. */
+async function loadExistingLocations(
+  db: Kysely<KyselyDatabase>,
+  table: PartnerLocationTable,
+  companyId: string,
+  partnerIds: string[]
+): Promise<Map<string, ExistingLocation[]>> {
+  const map = new Map<string, ExistingLocation[]>();
+  if (partnerIds.length === 0) return map;
+  const rows =
+    table === "customerLocation"
+      ? await db
+          .selectFrom("customerLocation")
+          .select(["id", "addressId", "name", "customerId as partnerId"])
+          .where("companyId", "=", companyId)
+          .where("customerId", "in", partnerIds)
+          .execute()
+      : await db
+          .selectFrom("supplierLocation")
+          .select(["id", "addressId", "name", "supplierId as partnerId"])
+          .where("companyId", "=", companyId)
+          .where("supplierId", "in", partnerIds)
+          .execute();
+  for (const row of rows) {
+    const key = partnerLocationKey(row.partnerId, row.name);
+    const list = map.get(key);
+    const location = { id: row.id, addressId: row.addressId };
+    if (list) list.push(location);
+    else map.set(key, [location]);
+  }
+  return map;
+}
+
+/**
+ * Adds locations to customers or suppliers, or updates the address of a
+ * location with the same name, in one transaction.
+ */
+export async function importPartnerLocations(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    table: PartnerLocationTable;
+    rows: Array<[number, ImportRecord]>;
+    companyId: string;
+    summary: ImportSummary;
+    /** An update leaves a blank cell's field as it is instead of clearing it. */
+    keepSavedValues?: boolean;
+  }
+): Promise<void> {
+  const { table, rows, companyId, summary, keepSavedValues = false } = args;
+  const { partnerField } = PARTNER_LOCATION_CONFIG[table];
+
+  const partnerIds = [
+    ...new Set(rows.map(([, r]) => cell(r[partnerField])).filter(Boolean))
+  ];
+  const existing = await loadExistingLocations(
+    db,
+    table,
+    companyId,
+    partnerIds
+  );
+
+  // address.countryCode references country.alpha2; an unknown code is a row
+  // error rather than a failed transaction.
+  const codes = [
+    ...new Set(rows.map(([, r]) => cell(r.countryCode)).filter(Boolean))
+  ];
+  const countries =
+    codes.length > 0
+      ? await db
+          .selectFrom("country")
+          .select(["alpha2"])
+          .where("alpha2", "in", codes)
+          .execute()
+      : [];
+  const countryCodes = new Set(countries.map((c) => c.alpha2));
+
+  const seenKeys = new Set<string>();
+  const writes: Array<
+    Extract<PartnerLocationRowDecision, { action: "insert" | "update" }>
+  > = [];
+  for (const [row, record] of rows) {
+    const decision = classifyPartnerLocationRow({
+      table,
+      record,
+      existing,
+      countryCodes,
+      seenKeys
+    });
+    if (decision.action === "skip") {
+      (decision.category === "error" ? summary.errors : summary.skipped).push({
+        row,
+        reason: decision.reason
+      });
+      continue;
+    }
+    seenKeys.add(decision.key);
+    writes.push(decision);
+  }
+
+  importCsvTableLogger.info("Planned the partner location import", {
+    table,
+    totalRecords: rows.length,
+    writes: writes.length
+  });
+
+  if (writes.length === 0) return;
+
+  await inTransaction(db, async (trx) => {
+    for (const write of writes) {
+      if (write.action === "update") {
+        const address = keepSavedValues
+          ? Object.fromEntries(
+              Object.entries(write.address).filter(
+                ([, value]) => value !== null
+              )
+            )
+          : write.address;
+        if (Object.keys(address).length > 0) {
+          await trx
+            .updateTable("address")
+            .set(address)
+            .where("id", "=", write.addressId)
+            .where("companyId", "=", companyId)
+            .execute();
+        }
+        summary.updated += 1;
+        continue;
+      }
+
+      // Address first, then the location that points at it — the order
+      // insertCustomerLocation / insertSupplierLocation write them in.
+      const address = await trx
+        .insertInto("address")
+        .values({ ...write.address, companyId })
+        .returning(["id"])
+        .executeTakeFirstOrThrow();
+      if (table === "customerLocation") {
+        await trx
+          .insertInto("customerLocation")
+          .values({
+            customerId: write.partnerId,
+            addressId: address.id,
+            name: write.name,
+            companyId
+          })
+          .execute();
+      } else {
+        await trx
+          .insertInto("supplierLocation")
+          .values({
+            supplierId: write.partnerId,
+            addressId: address.id,
+            name: write.name,
+            companyId
+          })
+          .execute();
+      }
+      summary.inserted += 1;
+    }
+  });
+}
+
+export const importCsvInput = z
+  .object({
+    table: z.enum([
+      "consumable",
+      "customer",
+      "customerContact",
+      "fixture",
+      "material",
+      "bom",
+      "operations",
+      "partWithMethod",
+      "part",
+      "service",
+      "supplier",
+      "supplierContact",
+      "tool",
+      "workCenter",
+      "process",
+      "storageUnit",
+      "unitOfMeasure",
+      "itemPostingGroup",
+      "storageType",
+      "scrapReason",
+      "department",
+      "materialSubstance",
+      "materialForm",
+      "materialFinish",
+      "materialGrade",
+      "materialType",
+      "materialDimension",
+      "inventoryQuantity",
+      "batchQuantity",
+      "serialQuantity",
+      "payrollPeriodTotal",
+      "journalEntry",
+      "supplierPartPrice",
+      "itemUnitSalePrice",
+      "itemPlanning",
+      "customerPartToItem",
+      "customerLocation",
+      "supplierLocation"
+    ]),
+    // The CSV either sits in the company's storage (the app's upload flow) or
+    // arrives as text in the request (callers that cannot upload a file, such as
+    // an agent over MCP). Exactly one of the two.
+    filePath: z.string().optional(),
+    csv: z.string().max(MAX_CSV_TEXT_LENGTH).optional(),
+    columnMappings: z.record(z.string(), z.string()),
+    enumMappings: z
+      .record(z.string(), z.record(z.string(), z.string()))
+      .optional(),
+    // Run the import and report what it would do without writing anything.
+    dryRun: z.boolean().optional(),
+    // An update writes only the values the row holds (see keepSavedValues).
+    // Off for the import wizard, which applies its Default to every row.
+    keepSavedValues: z.boolean().optional(),
+    // Per field, cell values the caller could not match to an option (the
+    // wizard maps every value instead). A row holding one is reported as an
+    // error and not written, as a row naming an unknown record is.
+    refusedValues: z
+      .record(
+        z.string(),
+        z.object({ label: z.string(), values: z.array(z.string()) })
+      )
+      .optional()
+  })
+  .refine(
+    (payload) =>
+      (payload.filePath === undefined) !== (payload.csv === undefined),
+    { message: "Pass exactly one of filePath or csv" }
+  );
 
 const EXTERNAL_ID_KEY = "csv";
 
@@ -6037,6 +8652,7 @@ function pickColumns<
 // system rows (companyId IS NULL) that every company may use.
 type ReferencedTable =
   | "employee"
+  | "customer"
   | "customerStatus"
   | "customerType"
   | "supplierType"
@@ -6061,9 +8677,18 @@ const GLOBAL_REFERENCED_TABLES = new Set<ReferencedTable>([
 
 type ReferenceSpec = { column: string; table: ReferencedTable; label: string };
 
-const itemReferences: ReferenceSpec[] = [
-  { column: "supplierId", table: "supplier", label: "Supplier" }
-];
+const supplierReference: ReferenceSpec = {
+  column: "supplierId",
+  table: "supplier",
+  label: "Supplier"
+};
+const customerReference: ReferenceSpec = {
+  column: "customerId",
+  table: "customer",
+  label: "Customer"
+};
+
+const itemReferences: ReferenceSpec[] = [supplierReference];
 
 // Id-valued columns per import. The wizard resolves these through
 // company-scoped fetchers, but the ids arrive in the request body, so each is
@@ -6088,6 +8713,7 @@ const REFERENCES: Partial<Record<ImportTable, ReferenceSpec[]>> = {
     { column: "taxCodeId", table: "taxCode", label: "Tax Code" }
   ],
   part: itemReferences,
+  partWithMethod: itemReferences,
   tool: itemReferences,
   fixture: itemReferences,
   consumable: itemReferences,
@@ -6105,7 +8731,14 @@ const REFERENCES: Partial<Record<ImportTable, ReferenceSpec[]>> = {
     { column: "dimensionId", table: "materialDimension", label: "Dimensions" }
   ],
   workCenter: [{ column: "locationId", table: "location", label: "Location" }],
-  storageUnit: [{ column: "locationId", table: "location", label: "Location" }]
+  storageUnit: [{ column: "locationId", table: "location", label: "Location" }],
+  supplierPartPrice: [supplierReference],
+  itemPlanning: [
+    { column: "locationId", table: "location", label: "Location" }
+  ],
+  customerPartToItem: [customerReference],
+  customerLocation: [customerReference],
+  supplierLocation: [supplierReference]
 };
 
 type CsvRecord = Record<string, string>;
@@ -6585,6 +9218,36 @@ function hasAnyAddressField(ext: PartnerExtensionData): boolean {
   return !!ext.addressLine1;
 }
 
+// The cells of a partner row that go to its location's address.
+const ADDRESS_FIELDS = [
+  "addressLine1",
+  "addressLine2",
+  "city",
+  "state",
+  "postalCode",
+  "countryCode"
+] as const;
+
+/** Whether a partner row fills any address cell. */
+function hasAddressCells(ext: PartnerExtensionData): boolean {
+  return ADDRESS_FIELDS.some((field) => !!ext[field]?.trim());
+}
+
+/**
+ * With keepSavedValues, why a partner row's location cannot be written: a new
+ * location needs Address Line 1, which also names it when Location Name is
+ * blank. Without the check the row's other address cells were dropped.
+ */
+function partnerLocationError(
+  ext: PartnerExtensionData,
+  hasLocation: boolean
+): string | undefined {
+  if (hasLocation || ext.addressLine1?.trim()) return undefined;
+  return hasAddressCells(ext) || ext.locationName?.trim()
+    ? "Address Line 1 is required"
+    : undefined;
+}
+
 function buildAddressFields(ext: PartnerExtensionData): {
   addressLine1: string | null;
   addressLine2: string | null;
@@ -6605,6 +9268,30 @@ function buildAddressFields(ext: PartnerExtensionData): {
     // post-20240928155702_country-codes.
     countryCode: ext.countryCode || null
   };
+}
+
+/**
+ * Whether a partner row writes its location's address. The wizard writes it
+ * when Address Line 1 is given, replacing every address field. Keeping saved
+ * values, an existing address takes the cells the row holds, so a blank one
+ * keeps its saved value; a new one still needs Address Line 1.
+ */
+function writesAddress(
+  ext: PartnerExtensionData,
+  existingAddressId: string | undefined,
+  keepSaved: boolean
+): boolean {
+  if (!keepSaved) return hasAnyAddressField(ext);
+  return existingAddressId ? hasAddressCells(ext) : hasAnyAddressField(ext);
+}
+
+/** The fields that are not null, so an update leaves the others as they are. */
+function withoutNulls<T extends Record<string, unknown>>(
+  fields: T
+): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(fields).filter(([, value]) => value !== null)
+  ) as Partial<T>;
 }
 
 /**
@@ -6644,7 +9331,7 @@ async function preloadPrimaryLocationAddressIds(
   return map;
 }
 
-type PartnerExtensionWrite = {
+export type PartnerExtensionWrite = {
   entityId: string;
   ext: PartnerExtensionData;
   // addressId of the partner's existing primary location, bulk-loaded by
@@ -6663,39 +9350,57 @@ const PARTNER_ADDRESS_KEYS = [
 ] as const;
 
 /**
+ * One write per partner listed in the file. Each column comes from the
+ * partner's last row with that cell filled. Without `keepSaved` the address
+ * is taken whole from its last row with an address, so a partner listed twice
+ * gets what writing the rows one by one gave.
+ */
+export function latestPartnerExtensions(
+  writes: PartnerExtensionWrite[],
+  keepSaved: boolean
+): PartnerExtensionWrite[] {
+  return Object.values(groupBy(writes, (w) => w.entityId)).map((rows) => {
+    const filled: PartnerExtensionData = {};
+    for (const row of rows) {
+      for (const [key, value] of Object.entries(row.ext)) {
+        if (value !== undefined && value !== null && value !== "") {
+          filled[key as keyof PartnerExtensionData] = value;
+        }
+      }
+    }
+    // Keeping saved values, a blank cell keeps what the rows before it set.
+    const address = keepSaved
+      ? undefined
+      : rows.filter((row) => hasAnyAddressField(row.ext)).at(-1);
+    if (address) {
+      for (const key of PARTNER_ADDRESS_KEYS) filled[key] = address.ext[key];
+    }
+    return { ...rows.at(-1)!, ext: filled };
+  });
+}
+
+/**
  * The address, location, payment term and (supplier) shipping columns of the
  * partner CSV import, written for every row of the file in a few statements.
  * A partner listed twice gets what writing the rows one by one gave: the
  * address of its last row with an address, as a whole, and each other column
- * from its last row with that cell filled.
+ * from its last row with that cell filled. With `keepSaved` a blank address
+ * cell leaves the saved value alone instead.
  */
 async function writePartnerExtensions(
   trx: Kysely<KyselyDatabase>,
   partner: "customer" | "supplier",
   writes: PartnerExtensionWrite[],
   companyId: string,
-  userId: string
+  userId: string,
+  keepSaved: boolean
 ): Promise<void> {
   const now = datetime.timestamp();
-  const latest = Object.values(groupBy(writes, (w) => w.entityId)).map(
-    (rows) => {
-      const filled: PartnerExtensionData = {};
-      for (const row of rows) {
-        for (const [key, value] of Object.entries(row.ext)) {
-          if (value !== undefined && value !== null && value !== "") {
-            filled[key as keyof PartnerExtensionData] = value;
-          }
-        }
-      }
-      const address = rows.filter((row) => hasAnyAddressField(row.ext)).at(-1);
-      if (address) {
-        for (const key of PARTNER_ADDRESS_KEYS) filled[key] = address.ext[key];
-      }
-      return { ...rows.at(-1)!, ext: filled };
-    }
-  );
+  const latest = latestPartnerExtensions(writes, keepSaved);
 
-  const withAddress = latest.filter((w) => hasAnyAddressField(w.ext));
+  const withAddress = latest.filter((w) =>
+    writesAddress(w.ext, w.existingAddressId, keepSaved)
+  );
   await updateRowsById(
     trx,
     "address",
@@ -6704,7 +9409,9 @@ async function writePartnerExtensions(
       .filter((w) => w.existingAddressId)
       .map((w) => ({
         id: w.existingAddressId!,
-        data: buildAddressFields(w.ext)
+        data: keepSaved
+          ? withoutNulls(buildAddressFields(w.ext))
+          : buildAddressFields(w.ext)
       }))
   );
 
@@ -6841,205 +9548,6 @@ async function writePartnerExtensions(
   }
 }
 
-/**
- * Idempotent supplierPart writes for the part/material/tool/fixture/consumable
- * import flow. One CSV row optionally creates one supplierPart link; re-imports
- * UPDATE the existing row (matched by (itemId, supplierId) per company).
- */
-type SupplierPartImportLink = {
-  itemId: string;
-  supplierId: string;
-  supplierPartId?: string;
-  supplierUnitOfMeasureCode?: string;
-  minimumOrderQuantity?: string;
-  orderMultiple?: string;
-  conversionFactor?: string;
-  unitPrice?: string;
-};
-
-type ItemPurchasingLeadTime = {
-  itemId: string;
-  leadTime: string;
-};
-
-type ItemUnitCost = {
-  itemId: string;
-  unitCost: string;
-};
-
-type ItemPlanningOrderMultiple = {
-  itemId: string;
-  orderMultiple: string;
-};
-
-async function writeSupplierPartLinks(
-  trx: Kysely<KyselyDatabase>,
-  links: SupplierPartImportLink[],
-  companyId: string,
-  userId: string
-): Promise<void> {
-  if (links.length === 0) return;
-  const itemIds = [...new Set(links.map((l) => l.itemId))];
-  const supplierIds = [...new Set(links.map((l) => l.supplierId))];
-  const existing = await trx
-    .selectFrom("supplierPart")
-    .select(["id", "itemId", "supplierId"])
-    .where("itemId", "in", itemIds)
-    .where("supplierId", "in", supplierIds)
-    .where("companyId", "=", companyId)
-    .execute();
-  const existingByPair = new Map(
-    existing.map((e) => [`${e.itemId}:${e.supplierId}`, e.id])
-  );
-
-  const now = datetime.timestamp();
-  for (const link of links) {
-    const key = `${link.itemId}:${link.supplierId}`;
-    const existingId = existingByPair.get(key);
-    const numericMOQ = link.minimumOrderQuantity
-      ? Number.parseInt(link.minimumOrderQuantity, 10)
-      : null;
-    const numericOrderMultiple = link.orderMultiple
-      ? Number.parseInt(link.orderMultiple, 10)
-      : null;
-    const numericConversion = link.conversionFactor
-      ? Number.parseFloat(link.conversionFactor)
-      : 1;
-    // The price is in the supplier part's currency: an existing part keeps
-    // its own, a new one is created in base (currencyCode NULL), which is
-    // what an imported price has always meant.
-    const numericPrice = link.unitPrice
-      ? Number.parseFloat(link.unitPrice)
-      : null;
-
-    if (existingId) {
-      await trx
-        .updateTable("supplierPart")
-        .set({
-          supplierPartId: link.supplierPartId || null,
-          supplierUnitOfMeasureCode: link.supplierUnitOfMeasureCode || null,
-          minimumOrderQuantity: numericMOQ,
-          orderMultiple: numericOrderMultiple,
-          conversionFactor: numericConversion,
-          supplierUnitPrice: numericPrice,
-          updatedAt: now,
-          updatedBy: userId
-        })
-        .where("id", "=", existingId)
-        .where("companyId", "=", companyId)
-        .execute();
-    } else {
-      await trx
-        .insertInto("supplierPart")
-        .values({
-          itemId: link.itemId,
-          supplierId: link.supplierId,
-          supplierPartId: link.supplierPartId || null,
-          supplierUnitOfMeasureCode: link.supplierUnitOfMeasureCode || null,
-          minimumOrderQuantity: numericMOQ,
-          orderMultiple: numericOrderMultiple,
-          conversionFactor: numericConversion,
-          supplierUnitPrice: numericPrice,
-          companyId,
-          createdBy: userId
-        })
-        .execute();
-    }
-  }
-}
-
-// Set the item-level purchasing lead time (the "Purchasing" tab field).
-// The itemReplenishment row is created by the create_item_related_records
-// AFTER INSERT trigger on item (default leadTime 7, per migration
-// 20250610000433_demand-planning.sql which renamed purchasingLeadTime →
-// leadTime), so within this transaction the row already exists for every
-// item we just upserted — we only need to UPDATE it.
-async function writeItemPurchasingLeadTimes(
-  trx: Kysely<KyselyDatabase>,
-  entries: ItemPurchasingLeadTime[],
-  companyId: string,
-  userId: string
-): Promise<void> {
-  if (entries.length === 0) return;
-  const now = datetime.timestamp();
-  for (const entry of entries) {
-    const numericLeadTime = Number.parseInt(entry.leadTime, 10);
-    if (Number.isNaN(numericLeadTime)) continue;
-    await trx
-      .updateTable("itemReplenishment")
-      .set({
-        leadTime: numericLeadTime,
-        updatedAt: now,
-        updatedBy: userId
-      })
-      .where("itemId", "=", entry.itemId)
-      .where("companyId", "=", companyId)
-      .execute();
-  }
-}
-
-// Set the item-level unit cost (the "Costing" tab field). The itemCost row is
-// created by the create_item_related_records AFTER INSERT trigger on item, so
-// within this transaction the row already exists for every item we upserted —
-// we only need to UPDATE it. Non-numeric/blank values are skipped.
-async function writeItemUnitCosts(
-  trx: Kysely<KyselyDatabase>,
-  entries: ItemUnitCost[],
-  companyId: string,
-  userId: string
-): Promise<void> {
-  if (entries.length === 0) return;
-  const now = datetime.timestamp();
-  for (const entry of entries) {
-    const numericUnitCost = Number.parseFloat(entry.unitCost);
-    if (Number.isNaN(numericUnitCost)) continue;
-    await trx
-      .updateTable("itemCost")
-      .set({
-        unitCost: numericUnitCost,
-        updatedAt: now,
-        updatedBy: userId
-      })
-      .where("itemId", "=", entry.itemId)
-      .where("companyId", "=", companyId)
-      .execute();
-  }
-}
-
-// Set the item-level planning order multiple. itemPlanning has one row per
-// (item, location) pair, all created by create_item_related_records at item
-// insert time (SELECT FROM location WHERE companyId = ...). A single UPDATE
-// scoped by itemId + companyId therefore covers every location row for that
-// item — matching the "order multiple is unique across every location"
-// expectation. Mirrors the same CSV value already written to
-// supplierPart.orderMultiple in writeSupplierPartLinks; both are intentionally
-// kept in sync at import time even though they're structurally distinct
-// fields (supplier case-pack vs MRP preferred multiple).
-async function writeItemPlanningOrderMultiples(
-  trx: Kysely<KyselyDatabase>,
-  entries: ItemPlanningOrderMultiple[],
-  companyId: string,
-  userId: string
-): Promise<void> {
-  if (entries.length === 0) return;
-  const now = datetime.timestamp();
-  for (const entry of entries) {
-    const numericOrderMultiple = Number.parseInt(entry.orderMultiple, 10);
-    if (Number.isNaN(numericOrderMultiple) || numericOrderMultiple < 1)
-      continue;
-    await trx
-      .updateTable("itemPlanning")
-      .set({
-        orderMultiple: numericOrderMultiple,
-        updatedAt: now,
-        updatedBy: userId
-      })
-      .where("itemId", "=", entry.itemId)
-      .where("companyId", "=", companyId)
-      .execute();
-  }
-}
-
 async function upsertTaxIdentifiers(
   trx: Kysely<KyselyDatabase>,
   table: "customerTax" | "supplierTax",
@@ -7048,6 +9556,8 @@ async function upsertTaxIdentifiers(
     taxId: string | null | undefined;
     /** A CSV sets a tax code but never clears one. */
     taxCodeId?: string | null;
+    /** Leave a saved Tax ID as it is (keepSavedValues and a blank Tax ID). */
+    keepTaxId?: boolean;
   }>,
   cId: string,
   userId: string
@@ -7055,10 +9565,39 @@ async function upsertTaxIdentifiers(
   if (records.length === 0) return;
 
   const now = datetime.timestamp();
-  if (table === "customerTax") {
+  const writeBatch = async (batch: typeof records, keepTaxId: boolean) => {
+    if (batch.length === 0) return;
+    if (table === "customerTax") {
+      await inChunks(
+        batch.map((r) => ({
+          customerId: r.entityId,
+          taxId: r.taxId ?? null,
+          taxCodeId: r.taxCodeId || null,
+          companyId: cId,
+          updatedAt: now,
+          updatedBy: userId
+        })),
+        (rows) =>
+          trx
+            .insertInto("customerTax")
+            .values(rows)
+            .onConflict((oc) =>
+              oc.column("customerId").doUpdateSet({
+                taxId: keepTaxId
+                  ? sql`"customerTax"."taxId"`
+                  : sql`excluded."taxId"`,
+                taxCodeId: sql`COALESCE(excluded."taxCodeId", "customerTax"."taxCodeId")`,
+                updatedAt: now,
+                updatedBy: userId
+              })
+            )
+            .execute()
+      );
+      return;
+    }
     await inChunks(
-      records.map((r) => ({
-        customerId: r.entityId,
+      batch.map((r) => ({
+        supplierId: r.entityId,
         taxId: r.taxId ?? null,
         taxCodeId: r.taxCodeId || null,
         companyId: cId,
@@ -7067,68 +9606,100 @@ async function upsertTaxIdentifiers(
       })),
       (rows) =>
         trx
-          .insertInto("customerTax")
+          .insertInto("supplierTax")
           .values(rows)
           .onConflict((oc) =>
-            oc.column("customerId").doUpdateSet({
-              taxId: sql`excluded."taxId"`,
-              taxCodeId: sql`COALESCE(excluded."taxCodeId", "customerTax"."taxCodeId")`,
+            oc.column("supplierId").doUpdateSet({
+              taxId: keepTaxId
+                ? sql`"supplierTax"."taxId"`
+                : sql`excluded."taxId"`,
+              taxCodeId: sql`COALESCE(excluded."taxCodeId", "supplierTax"."taxCodeId")`,
               updatedAt: now,
               updatedBy: userId
             })
           )
           .execute()
     );
-    return;
-  }
-  await inChunks(
-    records.map((r) => ({
-      supplierId: r.entityId,
-      taxId: r.taxId ?? null,
-      taxCodeId: r.taxCodeId || null,
-      companyId: cId,
-      updatedAt: now,
-      updatedBy: userId
-    })),
-    (rows) =>
-      trx
-        .insertInto("supplierTax")
-        .values(rows)
-        .onConflict((oc) =>
-          oc.column("supplierId").doUpdateSet({
-            taxId: sql`excluded."taxId"`,
-            taxCodeId: sql`COALESCE(excluded."taxCodeId", "supplierTax"."taxCodeId")`,
-            updatedAt: now,
-            updatedBy: userId
-          })
-        )
-        .execute()
+  };
+  await writeBatch(
+    records.filter((r) => !r.keepTaxId),
+    false
+  );
+  await writeBatch(
+    records.filter((r) => r.keepTaxId),
+    true
   );
 }
 
 /**
- * Imports an uploaded CSV into `table`, per the caller's column and enum
- * mappings. Run under `importCsvFile`, whose gate holds the table's
- * permission (`importPermissions` in `shared.models.ts`).
+ * Imports a CSV into `table`, per the caller's column and enum mappings. The CSV
+ * is an uploaded file (`filePath`) or inline text (`csv`). Run under
+ * `importCsvFile` or `importCsvText`, whose gate holds the table's permission
+ * (`importPermissions` in `shared.models.ts`). With `dryRun` it runs in a
+ * transaction that is always rolled back: the report is the one a real run
+ * gives, and nothing is written.
  */
 export async function importCsvTable(
   ctx: ServiceContext,
   raw: z.input<typeof importCsvInput>
 ) {
-  const {
+  const input = importCsvInput.parse(raw);
+  const db = ctx.asSystem.pg;
+  if (!input.dryRun) return importCsvRows(ctx, db, input);
+
+  // Each step's own transaction becomes a savepoint (inTransaction). Postgres
+  // cannot nest a transaction, so a caller already inside one cannot dry-run.
+  if (db.isTransaction) {
+    throw new Error("A dry run cannot start inside a transaction");
+  }
+  const trx = await db.startTransaction().execute();
+  let failed = false;
+  try {
+    const result = await importCsvRows(ctx, trx, input);
+    return { ...result, dryRun: true };
+  } catch (error) {
+    failed = true;
+    throw error;
+  } finally {
+    try {
+      await trx.rollback().execute();
+    } catch (rollbackError) {
+      importCsvTableLogger.error("Rolling back a dry-run import failed", {
+        companyId: ctx.company.id,
+        table: input.table,
+        error: rollbackError
+      });
+      // Keep the import's own error; a failed rollback after a clean run
+      // means the dry run cannot vouch that nothing was written.
+      if (!failed) throw rollbackError;
+    }
+  }
+}
+
+/**
+ * Runs the import on `db`, the database or a dry run's transaction, and
+ * returns the report.
+ */
+async function importCsvRows(
+  ctx: ServiceContext,
+  db: Kysely<KyselyDatabase>,
+  {
     table,
     filePath,
+    csv,
     columnMappings,
-    enumMappings = {}
-  } = importCsvInput.parse(raw);
-
-  const db = ctx.asSystem.pg;
+    enumMappings = {},
+    keepSavedValues: keepSaved = false,
+    refusedValues
+  }: z.infer<typeof importCsvInput>
+) {
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
 
   importCsvTableLogger.info("Importing a CSV file", {
     table,
     filePath,
+    csvLength: csv?.length,
     columnMappings,
     enumMappings,
     companyId,
@@ -7137,26 +9708,56 @@ export async function importCsvTable(
 
   const client = ctx.asSystem.supabase;
 
-  // The client is service-role, so the company bucket wrapper is what keeps
-  // the caller-supplied path inside the company's own files.
-  const csvFile = await storage(client).company(companyId).download(filePath);
-  if (!csvFile.data) {
-    throw new Error("Failed to download file");
+  let csvText: string;
+  if (csv !== undefined) {
+    csvText = csv;
+  } else {
+    // The client is service-role, so the company bucket wrapper is what keeps
+    // the caller-supplied path inside the company's own files.
+    const csvFile = await storage(client)
+      .company(companyId)
+      .download(filePath as string);
+    if (!csvFile.data) {
+      throw new Error("Failed to download file");
+    }
+    csvText = new TextDecoder().decode(
+      new Uint8Array(await csvFile.data.arrayBuffer())
+    );
   }
-  const csvText = new TextDecoder().decode(
-    new Uint8Array(await csvFile.data.arrayBuffer())
-  );
   // A row whose field count disagrees with the header falls back to the
   // permissive parser for real-world CSVs with quoting/comma issues.
   const strict = parseCsv<Record<string, string>>(csvText);
-  const parsedCsv: Record<string, string>[] = strict.errors.some(
+  const fileRows: Record<string, string>[] = strict.errors.some(
     (e) => e.type === "FieldMismatch"
   )
     ? parsePermissiveCsv(csvText)
     : strict.rows;
+  // The rows to import; `keptRows[i]` is the file row of parsedCsv[i].
+  const { kept: keptRows, refused: refusedRows } = rowsWithoutRefusedValues(
+    fileRows,
+    columnMappings,
+    refusedValues
+  );
+  const parsedCsv = keptRows.map((fileRow) => fileRows[fileRow]!);
+  if (parsedCsv.length === 0) {
+    return {
+      success: true,
+      inserted: 0,
+      updated: 0,
+      errors: refusedRows.map((issue) => ({
+        ...issue,
+        values: fileRows[issue.row] ?? {}
+      })),
+      skipped: [],
+      existingRows: []
+    };
+  }
 
+  // The fields each row took from an enum's Default rather than its cell.
+  const defaultedByRow: Set<string>[] = [];
   let mappedRecords = parsedCsv.map((row) => {
     const record: Record<string, string> = {};
+    const defaulted = new Set<string>();
     for (const [key, value] of Object.entries(columnMappings)) {
       if (key in enumMappings) {
         const enumMapping = enumMappings[key];
@@ -7165,11 +9766,13 @@ export async function importCsvTable(
           record[key] = enumMapping![csvValue!]!;
         } else {
           record[key] = enumMapping!["Default"]!;
+          defaulted.add(key);
         }
       } else if (value && value !== "N/A") {
         record[key] = row[value] || "";
       }
     }
+    defaultedByRow.push(defaulted);
     return record;
   });
 
@@ -7187,7 +9790,38 @@ export async function importCsvTable(
 
       return processedRecord;
     });
+    for (const defaulted of defaultedByRow) {
+      for (const key of missingEnumKeys) defaulted.add(key);
+    }
   }
+
+  // What each row holds: a field with a non-empty cell that did not come
+  // from a Default. keepSavedValues writes only these on an update.
+  const heldByRow = mappedRecords.map(
+    (record, rowIndex) =>
+      new Set(
+        Object.keys(record).filter(
+          (key) =>
+            record[key] !== undefined &&
+            record[key] !== "" &&
+            !defaultedByRow[rowIndex]!.has(key)
+        )
+      )
+  );
+  /**
+   * Every update payload built from a row passes through here, which is
+   * also where the report learns the row named an existing record.
+   */
+  const keepSavedValues = <T extends Record<string, unknown>>(
+    data: T,
+    rowIndex: number,
+    sources: Record<string, string> = {}
+  ): T => {
+    summary.existingRows.push(rowIndex);
+    return keepSaved
+      ? withSavedValuesKept(data, heldByRow[rowIndex], sources)
+      : data;
+  };
 
   const summary = {
     inserted: 0,
@@ -7197,7 +9831,10 @@ export async function importCsvTable(
     // Rows intentionally not written (duplicates, already-existing) — informational.
     skipped: [] as Array<{ row: number; reason: string }>,
     added: undefined as MethodRowsAdded | undefined,
-    warnings: undefined as string[] | undefined
+    warnings: undefined as string[] | undefined,
+    // Rows that updated an existing record, so took no defaults. Reported
+    // by the importers whose fields have defaults.
+    existingRows: [] as number[]
   };
 
   const acceptedRows = await rejectForeignReferences(
@@ -7223,6 +9860,22 @@ export async function importCsvTable(
         )
       );
       const nameMap = await getNameMap(db, "customer", companyId, csvNames);
+      // The primary location of every customer a row may update, read before
+      // the rows are classified so a row can be checked against it.
+      const customerAddressByEntity = await preloadPrimaryLocationAddressIds(
+        db,
+        "customer",
+        [
+          ...new Set(
+            mappedRecords.flatMap(
+              (r) =>
+                (r.id ? externalIdMap.get(r.id) : undefined) ??
+                (r.name ? nameMap.get(r.name) : undefined) ??
+                []
+            )
+          )
+        ]
+      );
       const customerIds = new Set<string>();
       // Tracks names queued for INSERT in this batch so a second CSV row
       // with the same name doesn't trip the (name, companyId) unique
@@ -7230,7 +9883,7 @@ export async function importCsvTable(
       // per name per company, so duplicates within the CSV collapse.
       const namesQueuedForInsert = new Set<string>();
 
-      await db.transaction().execute(async (trx) => {
+      await inTransaction(db, async (trx) => {
         const customerInserts: Database["public"]["Tables"]["customer"]["Insert"][] =
           [];
         const customerTaxForInserts: Array<{
@@ -7246,6 +9899,7 @@ export async function importCsvTable(
           entityId: string;
           taxId: string | null | undefined;
           taxCodeId: string | null | undefined;
+          keepTaxId: boolean;
         }> = [];
         // Updates matched by name (no pre-existing csv mapping). After the
         // updates run, we add csv mappings for these so the next import takes
@@ -7296,6 +9950,18 @@ export async function importCsvTable(
             continue;
           }
 
+          const locationError = keepSaved
+            ? partnerLocationError(
+                ext,
+                decision.action === "update" &&
+                  customerAddressByEntity.has(decision.entityId)
+              )
+            : undefined;
+          if (locationError) {
+            summary.errors.push({ row: rowIndex, reason: locationError });
+            continue;
+          }
+
           if (id) customerIds.add(id);
           if (decision.action === "insert")
             namesQueuedForInsert.add(rest.name!);
@@ -7311,11 +9977,17 @@ export async function importCsvTable(
                 updatedBy: userId
               }
             });
-            customerTaxUpdates.push({
-              entityId: decision.entityId,
-              taxId,
-              taxCodeId
-            });
+            // Keeping saved values, a blank or missing Tax ID keeps the
+            // saved one; the wizard writes it, clearing a saved one.
+            const keepTaxId = keepSaved && !taxId?.trim();
+            if (!keepTaxId || taxCodeId) {
+              customerTaxUpdates.push({
+                entityId: decision.entityId,
+                taxId,
+                taxCodeId,
+                keepTaxId
+              });
+            }
             extForUpdates.push({ entityId: decision.entityId, ext });
             // Only attach a CSV->entity mapping when there is a real external id.
             if (matchedByCsvId === undefined && id) {
@@ -7385,7 +10057,8 @@ export async function importCsvTable(
               ext: extForInserts[i] ?? {}
             })),
             companyId,
-            userId
+            userId,
+            keepSaved
           );
         }
         if (customerUpdates.length > 0) {
@@ -7397,12 +10070,6 @@ export async function importCsvTable(
             companyId,
             userId
           );
-          const customerAddressByEntity =
-            await preloadPrimaryLocationAddressIds(
-              trx,
-              "customer",
-              extForUpdates.map((u) => u.entityId)
-            );
           await writePartnerExtensions(
             trx,
             "customer",
@@ -7412,7 +10079,8 @@ export async function importCsvTable(
               existingAddressId: customerAddressByEntity.get(entityId)
             })),
             companyId,
-            userId
+            userId,
+            keepSaved
           );
         }
         if (csvIdsForNameMatchedUpdates.length > 0) {
@@ -7441,10 +10109,26 @@ export async function importCsvTable(
         )
       );
       const nameMap = await getNameMap(db, "supplier", companyId, csvNames);
+      // The primary location of every supplier a row may update, read before
+      // the rows are classified so a row can be checked against it.
+      const supplierAddressByEntity = await preloadPrimaryLocationAddressIds(
+        db,
+        "supplier",
+        [
+          ...new Set(
+            mappedRecords.flatMap(
+              (r) =>
+                (r.id ? externalIdMap.get(r.id) : undefined) ??
+                (r.name ? nameMap.get(r.name) : undefined) ??
+                []
+            )
+          )
+        ]
+      );
       const supplierIds = new Set<string>();
       const namesQueuedForInsert = new Set<string>();
 
-      await db.transaction().execute(async (trx) => {
+      await inTransaction(db, async (trx) => {
         const supplierInserts: Database["public"]["Tables"]["supplier"]["Insert"][] =
           [];
         const supplierTaxForInserts: Array<{
@@ -7460,6 +10144,7 @@ export async function importCsvTable(
           entityId: string;
           taxId: string | null | undefined;
           taxCodeId: string | null | undefined;
+          keepTaxId: boolean;
         }> = [];
         const csvIdsForNameMatchedUpdates: Array<{
           entityId: string;
@@ -7510,6 +10195,18 @@ export async function importCsvTable(
             continue;
           }
 
+          const locationError = keepSaved
+            ? partnerLocationError(
+                ext,
+                decision.action === "update" &&
+                  supplierAddressByEntity.has(decision.entityId)
+              )
+            : undefined;
+          if (locationError) {
+            summary.errors.push({ row: rowIndex, reason: locationError });
+            continue;
+          }
+
           if (id) supplierIds.add(id);
           if (decision.action === "insert")
             namesQueuedForInsert.add(rest.name!);
@@ -7525,11 +10222,17 @@ export async function importCsvTable(
                 updatedBy: userId
               }
             });
-            supplierTaxUpdates.push({
-              entityId: decision.entityId,
-              taxId,
-              taxCodeId
-            });
+            // Keeping saved values, a blank or missing Tax ID keeps the
+            // saved one; the wizard writes it, clearing a saved one.
+            const keepTaxId = keepSaved && !taxId?.trim();
+            if (!keepTaxId || taxCodeId) {
+              supplierTaxUpdates.push({
+                entityId: decision.entityId,
+                taxId,
+                taxCodeId,
+                keepTaxId
+              });
+            }
             extForUpdates.push({ entityId: decision.entityId, ext });
             // Only attach a CSV->entity mapping when there is a real external id.
             if (matchedByCsvId === undefined && id) {
@@ -7599,7 +10302,8 @@ export async function importCsvTable(
               ext: extForInserts[i] ?? {}
             })),
             companyId,
-            userId
+            userId,
+            keepSaved
           );
         }
         if (supplierUpdates.length > 0) {
@@ -7617,12 +10321,6 @@ export async function importCsvTable(
             companyId,
             userId
           );
-          const supplierAddressByEntity =
-            await preloadPrimaryLocationAddressIds(
-              trx,
-              "supplier",
-              extForUpdates.map((u) => u.entityId)
-            );
           await writePartnerExtensions(
             trx,
             "supplier",
@@ -7632,7 +10330,8 @@ export async function importCsvTable(
               existingAddressId: supplierAddressByEntity.get(entityId)
             })),
             companyId,
-            userId
+            userId,
+            keepSaved
           );
         }
         if (csvIdsForNameMatchedUpdates.length > 0) {
@@ -7686,7 +10385,7 @@ export async function importCsvTable(
       const externalIdMap = await getCsvExternalIdMap(db, "item", companyId);
       const readableIds = new Set();
 
-      await db.transaction().execute(async (trx) => {
+      await inTransaction(db, async (trx) => {
         const itemInserts: Database["public"]["Tables"]["item"]["Insert"][] =
           [];
         const csvIdsForInserts: string[] = [];
@@ -7704,34 +10403,15 @@ export async function importCsvTable(
           data: Database["public"]["Tables"]["material"]["Update"];
         }[] = [];
 
-        // Optional supplier-part fields ride along on each row. Parallel to
-        // itemInserts; supplierPartLinks accumulates the full resolved
-        // links (with the item's actual DB id) as the inserts/updates land.
-        const supplierPartForInserts: Array<{
-          supplierId?: string;
-          supplierPartId?: string;
-          supplierUnitOfMeasureCode?: string;
-          minimumOrderQuantity?: string;
-          orderMultiple?: string;
-          conversionFactor?: string;
-          unitPrice?: string;
-        }> = [];
-        const supplierPartLinks: SupplierPartImportLink[] = [];
-        // Item-level purchasing lead times. leadTimeForInserts is parallel to
-        // itemInserts (filled in the insert branch); purchasingLeadTimes
-        // collects the final {itemId, leadTime} entries once item ids are
-        // known (immediately for updates, post-insert for new items).
-        const leadTimeForInserts: Array<string | undefined> = [];
-        const purchasingLeadTimes: ItemPurchasingLeadTime[] = [];
-        // Item-level unit cost — same parallel-array pattern as lead time.
-        const unitCostForInserts: Array<string | undefined> = [];
-        const itemUnitCosts: ItemUnitCost[] = [];
-        // Same shape for the item-level planning order multiple. CSV's
-        // "Order Multiple" column populates both supplierPart.orderMultiple
-        // (per-supplier case-pack) and itemPlanning.orderMultiple
-        // (per-(item, location) MRP setting) at import time.
-        const orderMultipleForInserts: Array<string | undefined> = [];
-        const itemPlanningOrderMultiples: ItemPlanningOrderMultiple[] = [];
+        // The supplier part, lead time, unit cost and order multiple each
+        // row carries (item-extras.ts). An existing item's extras are queued
+        // at once; a new item's row waits in extrasForInserts, parallel to
+        // itemInserts, until the insert returns its id. The CSV's "Order
+        // Multiple" populates both supplierPart.orderMultiple (per-supplier
+        // case-pack) and itemPlanning.orderMultiple (per-(item, location)
+        // MRP setting).
+        const extrasForInserts: CsvRecord[] = [];
+        const itemExtras = emptyItemExtras();
 
         const itemValidator = z.object({
           // Unique ID is the external-integration mapping key and the upsert
@@ -7958,54 +10638,25 @@ export async function importCsvTable(
             }
             itemUpdates.push({
               id: existingEntityId,
-              data: {
-                ...rest,
-                revision,
-                active: rest.active?.toLowerCase() !== "false",
-                unitOfMeasureCode: rest.unitOfMeasureCode || undefined,
-                description: rest.description || undefined,
-                replenishmentSystem: rest.replenishmentSystem || undefined,
-                defaultMethodType: rest.defaultMethodType || undefined,
-                updatedAt: datetime.timestamp(),
-                updatedBy: userId
-              }
+              data: keepSavedValues(
+                {
+                  ...rest,
+                  revision,
+                  active: rest.active?.toLowerCase() !== "false",
+                  unitOfMeasureCode: rest.unitOfMeasureCode || undefined,
+                  description: rest.description || undefined,
+                  replenishmentSystem: rest.replenishmentSystem || undefined,
+                  defaultMethodType: rest.defaultMethodType || undefined,
+                  updatedAt: datetime.timestamp(),
+                  updatedBy: userId
+                },
+                rowIndex
+              )
             });
 
-            // Existing item: we already know its id, so the supplierPart
-            // link can be queued directly.
-            if (record.supplierId) {
-              supplierPartLinks.push({
-                itemId: existingEntityId,
-                supplierId: record.supplierId,
-                supplierPartId: record.supplierPartId,
-                supplierUnitOfMeasureCode: record.supplierUnitOfMeasureCode,
-                minimumOrderQuantity: record.minimumOrderQuantity,
-                orderMultiple: record.orderMultiple,
-                conversionFactor: record.conversionFactor,
-                unitPrice: record.unitPrice
-              });
-            }
-
-            if (record.leadTime) {
-              purchasingLeadTimes.push({
-                itemId: existingEntityId,
-                leadTime: record.leadTime
-              });
-            }
-
-            if (record.unitCost) {
-              itemUnitCosts.push({
-                itemId: existingEntityId,
-                unitCost: record.unitCost
-              });
-            }
-
-            if (record.orderMultiple) {
-              itemPlanningOrderMultiples.push({
-                itemId: existingEntityId,
-                orderMultiple: record.orderMultiple
-              });
-            }
+            // Existing item: we already know its id, so its extras can be
+            // queued directly.
+            collectItemExtras(itemExtras, existingEntityId, record);
 
             if (table === "material") {
               const material = materialValidator.safeParse(record);
@@ -8068,21 +10719,9 @@ export async function importCsvTable(
             };
             itemInserts.push(newItem);
             csvIdsForInserts.push(getExternalId(id));
-            // New item: id will come back from the bulk insert. Capture
-            // supplier-part data and lead time in parallel arrays so we can
-            // build the link / lead-time entry once the id is known.
-            supplierPartForInserts.push({
-              supplierId: record.supplierId,
-              supplierPartId: record.supplierPartId,
-              supplierUnitOfMeasureCode: record.supplierUnitOfMeasureCode,
-              minimumOrderQuantity: record.minimumOrderQuantity,
-              orderMultiple: record.orderMultiple,
-              conversionFactor: record.conversionFactor,
-              unitPrice: record.unitPrice
-            });
-            leadTimeForInserts.push(record.leadTime);
-            orderMultipleForInserts.push(record.orderMultiple);
-            unitCostForInserts.push(record.unitCost);
+            // New item: its id comes back from the bulk insert, so the
+            // row's extras are queued once the id is known.
+            extrasForInserts.push(record);
 
             if (table === "material") {
               const material = materialValidator.safeParse(record);
@@ -8219,44 +10858,13 @@ export async function importCsvTable(
             );
           }
 
-          // Build supplier-part links and lead-time entries for the items we
-          // just inserted. supplierPartForInserts / leadTimeForInserts are
-          // parallel to itemInserts; only rows with a supplier produce a
-          // link, only rows with a lead time produce a lead-time entry.
+          // Queue the extras of the items just inserted. extrasForInserts is
+          // parallel to itemInserts.
           for (let i = 0; i < insertedItems.length; i++) {
-            const sp = supplierPartForInserts[i];
-            if (sp?.supplierId && insertedItems[i]!.id) {
-              supplierPartLinks.push({
-                itemId: insertedItems[i]!.id!,
-                supplierId: sp.supplierId,
-                supplierPartId: sp.supplierPartId,
-                supplierUnitOfMeasureCode: sp.supplierUnitOfMeasureCode,
-                minimumOrderQuantity: sp.minimumOrderQuantity,
-                orderMultiple: sp.orderMultiple,
-                conversionFactor: sp.conversionFactor,
-                unitPrice: sp.unitPrice
-              });
-            }
-            const leadTime = leadTimeForInserts[i];
-            if (leadTime && insertedItems[i]!.id) {
-              purchasingLeadTimes.push({
-                itemId: insertedItems[i]!.id!,
-                leadTime
-              });
-            }
-            const orderMultiple = orderMultipleForInserts[i];
-            if (orderMultiple && insertedItems[i]!.id) {
-              itemPlanningOrderMultiples.push({
-                itemId: insertedItems[i]!.id!,
-                orderMultiple
-              });
-            }
-            const unitCost = unitCostForInserts[i];
-            if (unitCost && insertedItems[i]!.id) {
-              itemUnitCosts.push({
-                itemId: insertedItems[i]!.id!,
-                unitCost
-              });
+            const itemId = insertedItems[i]?.id;
+            const record = extrasForInserts[i];
+            if (itemId && record) {
+              collectItemExtras(itemExtras, itemId, record);
             }
           }
         }
@@ -8311,23 +10919,7 @@ export async function importCsvTable(
           }
         }
 
-        await writeSupplierPartLinks(trx, supplierPartLinks, companyId, userId);
-
-        await writeItemPurchasingLeadTimes(
-          trx,
-          purchasingLeadTimes,
-          companyId,
-          userId
-        );
-
-        await writeItemPlanningOrderMultiples(
-          trx,
-          itemPlanningOrderMultiples,
-          companyId,
-          userId
-        );
-
-        await writeItemUnitCosts(trx, itemUnitCosts, companyId, userId);
+        await writeItemExtras(trx, itemExtras, companyId, userId);
 
         // Items were silently uncounted before — only customer/supplier
         // incremented the summary. Count inserts/updates here so the toast
@@ -8381,7 +10973,7 @@ export async function importCsvTable(
           : []
       );
 
-      await db.transaction().execute(async (trx) => {
+      await inTransaction(db, async (trx) => {
         const contactInserts: Database["public"]["Tables"]["contact"]["Insert"][] =
           [];
         const csvIdsForContactInserts: string[] = [];
@@ -8432,9 +11024,7 @@ export async function importCsvTable(
             if (isContactValid(contactData)) {
               contactUpdates.push({
                 id: existingEntityId,
-                data: {
-                  ...contactData
-                }
+                data: keepSavedValues({ ...contactData }, rowIndex)
               });
             }
           } else if (
@@ -8553,7 +11143,7 @@ export async function importCsvTable(
           : []
       );
 
-      await db.transaction().execute(async (trx) => {
+      await inTransaction(db, async (trx) => {
         const contactInserts: Database["public"]["Tables"]["contact"]["Insert"][] =
           [];
         const csvIdsForContactInserts: string[] = [];
@@ -8604,9 +11194,7 @@ export async function importCsvTable(
             if (isContactValid(contactData)) {
               contactUpdates.push({
                 id: existingEntityId,
-                data: {
-                  ...contactData
-                }
+                data: keepSavedValues({ ...contactData }, rowIndex)
               });
             }
           } else if (
@@ -8688,8 +11276,15 @@ export async function importCsvTable(
         companyId
       );
       const workCenterIds = new Set();
+      const activeProcesses = await db
+        .selectFrom("process")
+        .select(["id", "name"])
+        .where("companyId", "=", companyId)
+        .where("active", "=", true)
+        .execute();
+      const processesByName = processIdsByName(activeProcesses);
 
-      await db.transaction().execute(async (trx) => {
+      await inTransaction(db, async (trx) => {
         const workCenterInserts: Database["public"]["Tables"]["workCenter"]["Insert"][] =
           [];
         const csvIdsForInserts: string[] = [];
@@ -8697,6 +11292,14 @@ export async function importCsvTable(
           id: string;
           data: Database["public"]["Tables"]["workCenter"]["Update"];
         }[] = [];
+        // The processes a filled Processes cell names: replaces the work
+        // center's links, as the form's Processes field does. Parallel to
+        // workCenterInserts for new work centers (null: leave them alone).
+        const processLinks: Array<{
+          workCenterId: string;
+          processIds: string[];
+        }> = [];
+        const processIdsForInserts: Array<string[] | null> = [];
 
         const isWorkCenterValid = (
           record: Record<string, string>
@@ -8712,26 +11315,43 @@ export async function importCsvTable(
           );
         };
 
-        for (const [, record] of acceptedRows) {
+        for (const [rowIndex, record] of acceptedRows) {
           const { id, ...rest } = record;
+          const processes = resolveProcessNames(
+            rest.processes,
+            processesByName
+          );
+          if (processes && "error" in processes) {
+            summary.errors.push({ row: rowIndex, reason: processes.error });
+            continue;
+          }
           if (externalIdMap.has(id!)) {
             const existingEntityId = externalIdMap.get(id!)!;
             if (isWorkCenterValid(rest) && !workCenterIds.has(id)) {
               workCenterIds.add(id);
+              if (processes) {
+                processLinks.push({
+                  workCenterId: existingEntityId,
+                  processIds: processes.processIds
+                });
+              }
               workCenterUpdates.push({
                 id: existingEntityId,
-                data: {
-                  ...pickColumns("workCenter", rest, WORK_CENTER_COLUMNS),
-                  laborRate: rest.laborRate ? parseFloat(rest.laborRate) : 0,
-                  machineRate: rest.machineRate
-                    ? parseFloat(rest.machineRate)
-                    : 0,
-                  overheadRate: rest.overheadRate
-                    ? parseFloat(rest.overheadRate)
-                    : 0,
-                  updatedAt: datetime.timestamp(),
-                  updatedBy: userId
-                }
+                data: keepSavedValues(
+                  {
+                    ...pickColumns("workCenter", rest, WORK_CENTER_COLUMNS),
+                    laborRate: rest.laborRate ? parseFloat(rest.laborRate) : 0,
+                    machineRate: rest.machineRate
+                      ? parseFloat(rest.machineRate)
+                      : 0,
+                    overheadRate: rest.overheadRate
+                      ? parseFloat(rest.overheadRate)
+                      : 0,
+                    updatedAt: datetime.timestamp(),
+                    updatedBy: userId
+                  },
+                  rowIndex
+                )
               });
             }
           } else if (isWorkCenterValid(rest) && !workCenterIds.has(id)) {
@@ -8748,6 +11368,7 @@ export async function importCsvTable(
               createdBy: userId
             } as never);
             csvIdsForInserts.push(id!);
+            processIdsForInserts.push(processes?.processIds ?? null);
           }
         }
 
@@ -8760,6 +11381,8 @@ export async function importCsvTable(
             workCenterUpdates: workCenterUpdates.length
           }
         );
+        summary.inserted += workCenterInserts.length;
+        summary.updated += workCenterUpdates.length;
 
         if (workCenterInserts.length > 0) {
           const inserted = await inChunks(workCenterInserts, (rows) =>
@@ -8779,9 +11402,38 @@ export async function importCsvTable(
             companyId,
             userId
           );
+          inserted.forEach((row, i) => {
+            const processIds = processIdsForInserts[i];
+            if (row.id && processIds) {
+              processLinks.push({ workCenterId: row.id, processIds });
+            }
+          });
         }
         if (workCenterUpdates.length > 0) {
           await updateRowsById(trx, "workCenter", companyId, workCenterUpdates);
+        }
+        if (processLinks.length > 0) {
+          // Replace the links, as upsertWorkCenter does on an edit.
+          await trx
+            .deleteFrom("workCenterProcess")
+            .where(
+              "workCenterId",
+              "in",
+              processLinks.map((link) => link.workCenterId)
+            )
+            .where("companyId", "=", companyId)
+            .execute();
+          const links = processLinks.flatMap((link) =>
+            link.processIds.map((processId) => ({
+              workCenterId: link.workCenterId,
+              processId,
+              companyId,
+              createdBy: userId
+            }))
+          );
+          await inChunks(links, (rows) =>
+            trx.insertInto("workCenterProcess").values(rows).execute()
+          );
         }
       });
       break;
@@ -8790,7 +11442,7 @@ export async function importCsvTable(
       const externalIdMap = await getCsvExternalIdMap(db, "process", companyId);
       const processIds = new Set();
 
-      await db.transaction().execute(async (trx) => {
+      await inTransaction(db, async (trx) => {
         const processInserts: Database["public"]["Tables"]["process"]["Insert"][] =
           [];
         const csvIdsForInserts: string[] = [];
@@ -8828,7 +11480,7 @@ export async function importCsvTable(
           );
         };
 
-        for (const record of mappedRecords) {
+        for (const [rowIndex, record] of mappedRecords.entries()) {
           const { id, ...rest } = record;
           if (externalIdMap.has(id!)) {
             const existingEntityId = externalIdMap.get(id!)!;
@@ -8836,14 +11488,17 @@ export async function importCsvTable(
               processIds.add(id);
               processUpdates.push({
                 id: existingEntityId,
-                data: {
-                  ...pickColumns("process", rest, PROCESS_COLUMNS),
-                  processType: normalizeProcessType(rest.processType),
-                  completeAllOnScan:
-                    rest.completeAllOnScan?.toLowerCase() === "true",
-                  updatedAt: datetime.timestamp(),
-                  updatedBy: userId
-                }
+                data: keepSavedValues(
+                  {
+                    ...pickColumns("process", rest, PROCESS_COLUMNS),
+                    processType: normalizeProcessType(rest.processType),
+                    completeAllOnScan:
+                      rest.completeAllOnScan?.toLowerCase() === "true",
+                    updatedAt: datetime.timestamp(),
+                    updatedBy: userId
+                  },
+                  rowIndex
+                )
               });
             }
           } else if (isProcessValid(rest) && !processIds.has(id)) {
@@ -8870,6 +11525,8 @@ export async function importCsvTable(
             processUpdates: processUpdates.length
           }
         );
+        summary.inserted += processInserts.length;
+        summary.updated += processUpdates.length;
 
         if (processInserts.length > 0) {
           const inserted = await inChunks(processInserts, (rows) =>
@@ -8991,7 +11648,7 @@ export async function importCsvTable(
         rowIndex: number;
       }> = [];
 
-      await db.transaction().execute(async (trx) => {
+      await inTransaction(db, async (trx) => {
         const inserts: Database["public"]["Tables"]["storageUnit"]["Insert"][] =
           [];
         const csvIdsForInserts: string[] = [];
@@ -9137,14 +11794,18 @@ export async function importCsvTable(
             // to avoid the "cannot move a unit with children" interceptor.
             updates.push({
               id: existingEntityId,
-              data: {
-                name,
-                storageTypeIds,
-                active,
-                ...nettable,
-                updatedAt: datetime.timestamp(),
-                updatedBy: userId
-              }
+              data: keepSavedValues(
+                {
+                  name,
+                  storageTypeIds,
+                  active,
+                  ...nettable,
+                  updatedAt: datetime.timestamp(),
+                  updatedBy: userId
+                },
+                rowIndex,
+                { storageTypeIds: "storageTypeNames", nettable: "nonNettable" }
+              )
             });
             if (
               matchedByCsvId === undefined &&
@@ -9247,17 +11908,21 @@ export async function importCsvTable(
           });
           continue;
         }
+        // One transaction per row: a refused parent fails only its row,
+        // in a dry run too (inTransaction).
         try {
-          await db
-            .updateTable("storageUnit")
-            .set({
-              parentId,
-              updatedAt: datetime.timestamp(),
-              updatedBy: userId
-            })
-            .where("id", "=", childId)
-            .where("companyId", "=", companyId)
-            .execute();
+          await inTransaction(db, (trx) =>
+            trx
+              .updateTable("storageUnit")
+              .set({
+                parentId,
+                updatedAt: datetime.timestamp(),
+                updatedBy: userId
+              })
+              .where("id", "=", childId)
+              .where("companyId", "=", companyId)
+              .execute()
+          );
         } catch (parentErr) {
           summary.errors.push({
             row: intent.rowIndex,
@@ -9272,9 +11937,11 @@ export async function importCsvTable(
     case "bom":
     case "operations":
     case "partWithMethod": {
+      // Only the rows whose references passed the company check; each
+      // keeps its file row number.
       await importMethods(db, {
         table,
-        mappedRecords,
+        rows: acceptedRows,
         companyId,
         userId,
         summary,
@@ -9323,6 +11990,54 @@ export async function importCsvTable(
       });
       break;
     }
+    case "supplierPartPrice": {
+      await importSupplierPrices(db, {
+        rows: acceptedRows,
+        companyId,
+        userId,
+        summary,
+        keepSavedValues: keepSaved
+      });
+      break;
+    }
+    case "itemUnitSalePrice": {
+      await importItemSalePrices(db, {
+        rows: acceptedRows,
+        companyId,
+        userId,
+        summary
+      });
+      break;
+    }
+    case "itemPlanning": {
+      await importItemPlanning(db, {
+        rows: acceptedRows,
+        companyId,
+        userId,
+        summary
+      });
+      break;
+    }
+    case "customerPartToItem": {
+      await importCustomerParts(db, {
+        rows: acceptedRows,
+        companyId,
+        summary,
+        keepSavedValues: keepSaved
+      });
+      break;
+    }
+    case "customerLocation":
+    case "supplierLocation": {
+      await importPartnerLocations(db, {
+        table,
+        rows: acceptedRows,
+        companyId,
+        summary,
+        keepSavedValues: keepSaved
+      });
+      break;
+    }
     case "payrollPeriodTotal": {
       await importPayrollTotals(db, {
         mappedRecords,
@@ -9341,19 +12056,33 @@ export async function importCsvTable(
     }
   }
 
-  // Attach each failed/skipped row's original CSV cells (keyed by the user's
-  // headers) so the results UI renders the exact rows the server parsed — no
-  // dependence on a second, client-side parse. `row` is the 0-based index into
-  // parsedCsv for both the standard and method importers.
+  /**
+   * Attach each failed/skipped row's original CSV cells (keyed by the user's
+   * headers) so the results UI renders the exact rows the server parsed — no
+   * dependence on a second, client-side parse. The importers report `row` as
+   * the 0-based index into parsedCsv; the report gives the file row.
+   */
   const withValues = (issues: Array<{ row: number; reason: string }>) =>
-    issues.map((issue) => ({ ...issue, values: parsedCsv[issue.row] ?? {} }));
+    issues.map((issue) => {
+      const fileRow = keptRows[issue.row] ?? issue.row;
+      return { ...issue, row: fileRow, values: fileRows[fileRow] ?? {} };
+    });
 
   return {
     success: true,
     inserted: summary.inserted,
     updated: summary.updated,
-    errors: withValues(summary.errors),
+    errors: [
+      ...refusedRows.map((issue) => ({
+        ...issue,
+        values: fileRows[issue.row] ?? {}
+      })),
+      ...withValues(summary.errors)
+    ].sort((a, b) => a.row - b.row),
     skipped: withValues(summary.skipped),
+    existingRows: [
+      ...new Set(summary.existingRows.map((row) => keptRows[row] ?? row))
+    ].sort((a, b) => a - b),
     added: summary.added ?? null,
     warnings: summary.warnings ?? []
   };
@@ -20870,7 +23599,7 @@ export async function importPayrollTotals(
   });
   if (accepted.length === 0) return;
 
-  const written = await db.transaction().execute((trx) =>
+  const written = await inTransaction(db, (trx) =>
     inChunks(accepted, (chunk) =>
       trx
         .insertInto("payrollPeriodTotal")

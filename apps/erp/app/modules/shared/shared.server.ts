@@ -64,6 +64,7 @@ import {
   importPermissions,
   importSchemas,
   assignableTables,
+  csvImportTables,
   noteFields,
   noteTables
 } from "./shared.models";
@@ -325,6 +326,94 @@ export const importCsvFile = defineServiceFn({
       // Method imports only: parts written under a release-control warning.
       warnings: summary.warnings ?? []
     };
+  }
+});
+
+// Inline CSV text is capped so one request stays small; larger loads go in
+// several calls.
+const MAX_CSV_TEXT_LENGTH = 1_000_000;
+
+/**
+ * Import many records from CSV text in one call: parts with their bill of materials and routing, materials, tools, customers, suppliers, work centers, processes, opening stock and more.
+ *
+ * @remarks
+ * For callers that cannot upload a file, such as an agent over MCP. Needs the
+ * permission `importCsvFile` needs for the table. Without `columnMappings`, the
+ * CSV's headers must name the table's fields by key or label (see
+ * `getCsvImportFields`), and a header that matches no field is refused rather
+ * than dropped. Rows are matched on their Unique ID, so sending a row again
+ * updates it rather than duplicating it. On a new record an empty or missing
+ * enum cell takes the field's default; on an update, an empty cell or a
+ * missing column keeps the saved value, so a row needs only the columns that
+ * change. A value is matched to an option by its label or id in any case; a
+ * row holding a value that matches no option is refused as mismatched unless
+ * `enumMappings` maps the value. A supplier may also be named by the Unique
+ * ID it was imported with.
+ *
+ * @param table - The table to import into, as `getCsvImportFields` names it.
+ * @param csv - The CSV: a header row, then one row per record. At most 1 MB.
+ * @param columnMappings - Field key → CSV header, when the headers do not name the fields.
+ * @param enumMappings - Field key → CSV value → the option it means, for values the import does not match itself.
+ * @param dryRun - Run the import and roll it back: the report shows what it would insert, update, skip and refuse, and nothing is written.
+ * @returns The rows inserted, updated and skipped, and the refused rows in two
+ * lists, each row with its reason and cells: `missing` (a required value is
+ * empty) and `mismatched` (a value that matches no option or record, or has
+ * the wrong form). `defaults`: per field, the value new records take where
+ * the file leaves it empty, and how many rows take it.
+ * @mcp
+ */
+export const importCsvText = defineServiceFn({
+  input: z.object({
+    table: z.enum(csvImportTables),
+    csv: z.string().min(1).max(MAX_CSV_TEXT_LENGTH),
+    columnMappings: z.record(z.string(), z.string()).optional(),
+    enumMappings: z
+      .record(z.string(), z.record(z.string(), z.string()))
+      .optional(),
+    dryRun: z.boolean().optional()
+  }),
+  // The table decides the gate, as for `importCsvFile`. A published keyed gate
+  // names a literal page for every value and `importRules` is computed, so
+  // the gate admits the company's members and `run` checks the table's rule.
+  permission: "employee",
+
+  async run(ctx, input) {
+    const anyOf = importAnyOf[input.table];
+    if (!ctx.can(anyOf ?? importRules[input.table])) {
+      return ctx.error(
+        "forbidden",
+        anyOf
+          ? "You do not have permission to do this"
+          : `Importing ${input.table} needs Edit on ${importPermissions[input.table]}`
+      );
+    }
+    return service.importCsvText(ctx, input);
+  }
+});
+
+/**
+ * Get the columns a CSV import accepts for one table.
+ *
+ * @remarks
+ * Each field's key, label, whether it is required, its type, default and
+ * allowed values, plus notes on how rows are matched. Allowed values that come
+ * from company data (units of measure, locations, material substances and
+ * forms) are read live. Use the keys or labels as CSV headers for
+ * `importCsvText`.
+ *
+ * @param table - The table to describe.
+ * @mcp read
+ */
+export const getCsvImportFields = defineServiceFn({
+  input: z.object({ table: z.enum(csvImportTables) }),
+  permission: "employee",
+
+  async run(ctx, { table }) {
+    return service.getCsvImportFields(
+      ctx.asCaller.supabase,
+      ctx.company.id,
+      table
+    );
   }
 });
 

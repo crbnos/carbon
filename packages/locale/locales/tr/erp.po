@@ -9926,6 +9926,9 @@ msgstr "Müşteri konumu"
 msgid "Customer Location"
 msgstr "Müşteri Konumu"
 
+msgid "Customer Locations"
+msgstr ""
+
 msgid "Customer Name"
 msgstr "Müşteri Adı"
 
@@ -9946,6 +9949,9 @@ msgstr "Yalnızca müşteri parça numarası"
 
 msgid "Customer part number, then Carbon part number"
 msgstr "Önce müşteri parça numarası, sonra Carbon parça numarası"
+
+msgid "Customer Part Numbers"
+msgstr ""
 
 msgid "Customer Part Revision"
 msgstr "Müşteri Parça Revizyonu"
@@ -16962,6 +16968,12 @@ msgstr "Kalem Adı"
 
 msgid "Item pages"
 msgstr "Stok kartı sayfaları"
+
+msgid "Item Planning"
+msgstr ""
+
+msgid "Item Sale Prices"
+msgstr ""
 
 msgid "Item Scope"
 msgstr "Ürün Kapsamı"
@@ -30809,6 +30821,9 @@ msgstr "Tedarikçi konumu"
 msgid "Supplier Location"
 msgstr "Tedarikçi Konumu"
 
+msgid "Supplier Locations"
+msgstr ""
+
 msgid "Supplier Name"
 msgstr "Tedarikçi Adı"
 
@@ -30862,6 +30877,9 @@ msgstr "Tedarikçi avansları"
 
 msgid "Supplier prepayments must reconcile with the trial balance. <0>Go to Trial Balance</0>"
 msgstr "Tedarikçilere verilen avanslar mizanla mutabık olmalıdır. <0>Mizana git</0>"
+
+msgid "Supplier Price Breaks"
+msgstr ""
 
 msgid "supplier process"
 msgstr "tedarikçi prosesi"

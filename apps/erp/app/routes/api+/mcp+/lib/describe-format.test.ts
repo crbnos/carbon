@@ -4,12 +4,14 @@
 
 import type { ManifestEntry } from "@carbon/api";
 import {
+  BULK_DATA_TOOLS,
   closestToolNames,
   deriveNameDescription,
   formatParamSummary,
   formatSchemaType,
   formatSearchResults,
   formatToolDescription,
+  getServerInstructions,
   MCP_DEFAULT_LIMIT,
   paginatingSibling,
   searchLineDescription
@@ -278,4 +280,16 @@ describe("paginatingSibling", () => {
   });
 });
 
-describe("getServerInstructions", () => {});
+describe("getServerInstructions", () => {
+  test("points bulk writes at tools the catalog publishes", () => {
+    const instructions = getServerInstructions(
+      "2026-09-11",
+      toolMetadata as unknown as Parameters<typeof getServerInstructions>[1]
+    );
+    const published = new Set(toolMetadata.tools.map((t) => t.name));
+    for (const name of BULK_DATA_TOOLS) {
+      expect(published.has(name)).toBe(true);
+      expect(instructions).toContain(name);
+    }
+  });
+});

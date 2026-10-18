@@ -19,6 +19,14 @@ cd apps/erp && pnpm exec vitest list app/components/ImportCSVModal app/modules/s
   app/modules/shared/shared.classify app/modules/shared/shared.config-lookup \
   app/modules/shared/shared.journal-entry-import app/modules/shared/shared.method-import \
   app/modules/shared/shared.payroll-total app/modules/shared/shared.plan-adjustment
+# Inline CSV over MCP: enum matching, dry-run report, saved and refused values,
+# prices, planning, customer part numbers, partner locations, work center processes
+cd apps/erp && pnpm exec vitest list app/modules/shared/shared.import- \
+  app/modules/shared/shared.saved-values app/modules/shared/shared.refused-values \
+  app/modules/shared/shared.existing-item app/modules/shared/shared.supplier-price-import \
+  app/modules/shared/shared.item-sale-price-import app/modules/shared/shared.item-planning-import \
+  app/modules/shared/shared.customer-part-import app/modules/shared/shared.partner- \
+  app/modules/shared/shared.work-center-processes
 # Method imports against a real database, and payroll totals
 cd tests && pnpm exec vitest list integration/items/method-import integration/platform/import-csv
 ```
@@ -39,6 +47,7 @@ cd tests && pnpm exec vitest list integration/items/method-import integration/pl
 ## Where to start reading
 
 - The operation and its gate: `importCsvFile` (`shared.server.ts`).
+- Inline CSV for API and MCP callers: `importCsvText` and `getCsvImportFields` (`shared.server.ts`, then `shared.service.ts`); the tables it takes are `csvImportTables` (`shared.models.ts`).
 - What a table offers, validates and needs: `fieldMappings`, `importSchemas`, `importPermissions` (`apps/erp/app/modules/shared/shared.models.ts`).
 - The dispatcher: `importCsvTable`, then `importStockQuantities`, `importConfigLookups`, `importMaterialProperties`, `importMethods`, `importJournalEntries`, `importPayrollTotals` (`shared.service.ts`). Quotes: `importQuotes` (`sales.service.ts`).
 - Insert, update or skip: `classifyImportRow`; re-import ids: `upsertCsvMappings`.
@@ -52,11 +61,15 @@ cd tests && pnpm exec vitest list integration/items/method-import integration/pl
 - Method import — `bom`, `operations`, `partWithMethod`: appends to the target make method version under the editors' locks; a part with an error writes nothing, other parts continue. `inserted`/`updated` count parts, `added` counts rows.
 - Journal import — one row per journal line, grouped by reference; a journal is whole or nothing, written through the manual entry's building blocks.
 - Enum mapping — a CSV value → an allowed value; an unknown value takes the field's Default. A Default fills every blank cell, so method fields preset none.
+- Dry run — `importCsvText` with `dryRun` runs the import in a transaction it always rolls back, so the report matches a real run and nothing is written.
+- Saved values — `keepSavedValues` (inline CSV only; the wizard is unchanged): on an update, an empty cell or a missing column keeps the stored value.
+- Refused rows — a value that matches no option refuses only its row; the report splits refused rows into `missing` and `mismatched` and lists the `defaults` new rows take.
 
 ## Never
 
 - Add a field to `fieldMappings` without the same field in `importSchemas`: zod strips an undeclared key, so the mapped column is silently dropped.
 - Take an import's permission from its list page's gate; use `importPermissions`.
+- Add `journalEntry` to `csvImportTables`: its journals are written outside the import's transaction, so a dry run would post them.
 - Fork a stock row's shape or arithmetic into the importer: change the shared builder so both paths move together.
 - Write per row with `bookAdjustment` in an import: a large file outlives the request.
 - Lock a method import's rows other than as `writeGroup` does: `FOR NO KEY UPDATE`, never `FOR UPDATE`, on the `item`, then every version via `lockItemMakeMethods`, then the target `makeMethod`.

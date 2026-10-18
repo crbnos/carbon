@@ -30,7 +30,7 @@ describe("importing a method", () => {
       };
       await importMethods(db, {
         table: "bom",
-        mappedRecords: [{ parentId, componentId: "COMP-2", quantity: "1" }],
+        rows: [[0, { parentId, componentId: "COMP-2", quantity: "1" }]],
         companyId: methodImport.companyId,
         userId: "system",
         summary,
