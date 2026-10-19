@@ -92,6 +92,22 @@ describe("CSV text import", () => {
     }
   });
 
+  // `country` is readable only by a signed-in user, so an API key's client
+  // reads it as empty and every Country cell would be refused. A reference
+  // field's options are read with the system client instead.
+  it("reads countries as reference data", () => {
+    const countryFields = Object.entries(fieldMappings).flatMap(
+      ([table, fields]) =>
+        "countryCode" in fields
+          ? [[table, fields.countryCode as { enumData?: object }] as const]
+          : []
+    );
+    expect(countryFields.length).toBeGreaterThan(0);
+    for (const [table, field] of countryFields) {
+      expect(field.enumData, table).toMatchObject({ reference: true });
+    }
+  });
+
   it("reads a header row, quotes and all", () => {
     expect(parseCsvHeader("id,readableId,name\nP-1,P-1,Frame")).toEqual([
       "id",

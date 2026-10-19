@@ -1603,6 +1603,9 @@ const partnerLocationImportFields = {
     type: "enum",
     enumData: {
       description: "Country — match by full name (e.g., United States)",
+      // `country` is shared reference data that only a signed-in user can
+      // read (its RLS policy), so an API key's client reads it as empty.
+      reference: true,
       fetcher: async (client: SupabaseClient<Database>, _companyId: string) => {
         const { data, error } = await client
           .from("country")

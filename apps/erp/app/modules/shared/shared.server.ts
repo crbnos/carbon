@@ -343,9 +343,10 @@ const MAX_CSV_TEXT_LENGTH = 1_000_000;
  * `getCsvImportFields`), and a header that matches no field is refused rather
  * than dropped. Rows are matched on their Unique ID, so sending a row again
  * updates it rather than duplicating it. On a new record an empty or missing
- * enum cell takes the field's default; on an update, an empty cell or a
- * missing column keeps the saved value, so a row needs only the columns that
- * change. A value is matched to an option by its label or id in any case; a
+ * enum cell takes the field's default. Every row needs the table's required
+ * fields, updates included; beyond those, on an update an empty cell or a
+ * missing column keeps the saved value, so a row needs only the required
+ * columns and the ones that change. A value is matched to an option by its label or id in any case; a
  * row holding a value that matches no option is refused as mismatched unless
  * `enumMappings` maps the value. A supplier may also be named by the Unique
  * ID it was imported with.
@@ -412,7 +413,8 @@ export const getCsvImportFields = defineServiceFn({
     return service.getCsvImportFields(
       ctx.asCaller.supabase,
       ctx.company.id,
-      table
+      table,
+      ctx.asSystem.supabase
     );
   }
 });

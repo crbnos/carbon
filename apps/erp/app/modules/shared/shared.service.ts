@@ -612,36 +612,53 @@ type ImportFieldDefinition = {
     options?: readonly string[];
     default?: string;
     fetcher?: OptionFetcher;
+    /** The fetcher reads shared reference data, not the company's. */
+    reference?: boolean;
   };
 };
+
+/**
+ * The client a field's options are read with: the caller's for company data,
+ * `referenceClient` for shared reference data (countries), which an API key's
+ * client cannot read.
+ */
+function optionClient(
+  field: ImportFieldDefinition,
+  client: SupabaseClient<Database>,
+  referenceClient: SupabaseClient<Database>
+) {
+  return field.enumData?.reference ? referenceClient : client;
+}
 
 /**
  * The columns a CSV import accepts for one table: each field's key, label,
  * whether it is required, its type, default and allowed values, plus notes on
  * how rows are matched. Allowed values that come from company data are read
- * live, through `client`.
+ * live, through `client`; shared reference data through `referenceClient`.
  */
 export async function getCsvImportFields(
   client: SupabaseClient<Database>,
   companyId: string,
-  table: CsvImportTable
+  table: CsvImportTable,
+  referenceClient: SupabaseClient<Database> = client
 ) {
   const fields = Object.entries(
     fieldMappings[table] as Record<string, ImportFieldDefinition>
   );
 
   // One read per distinct fetcher, not per field.
-  const fetchers = [
-    ...new Set(
-      fields.flatMap(([, field]) =>
-        field.enumData?.fetcher ? [field.enumData.fetcher] : []
-      )
-    )
-  ];
+  const fetchers = new Map<OptionFetcher, SupabaseClient<Database>>();
+  for (const [, field] of fields) {
+    const fetcher = field.enumData?.fetcher;
+    if (fetcher && !fetchers.has(fetcher)) {
+      fetchers.set(fetcher, optionClient(field, client, referenceClient));
+    }
+  }
   const fetched = new Map(
     await Promise.all(
-      fetchers.map(
-        async (fetcher) => [fetcher, await fetcher(client, companyId)] as const
+      [...fetchers].map(
+        async ([fetcher, fetchClient]) =>
+          [fetcher, await fetcher(fetchClient, companyId)] as const
       )
     )
   );
@@ -657,7 +674,7 @@ export async function getCsvImportFields(
       ...(fields.some(([key]) => key === "id")
         ? [
             "Unique ID (`id`) is the key rows are matched on: use a stable value such as the part number, so sending a row again updates it.",
-            "An update writes only the cells a row holds: an empty cell or a missing column keeps the saved value, and cannot clear it."
+            "Every row needs its required fields, updates included. Beyond those, an update writes only the cells a row holds: an empty cell or a missing column keeps the saved value, and cannot clear it."
           ]
         : []),
       "Headers may be field keys or labels. On a new record, a blank optional cell takes the default.",
@@ -755,7 +772,10 @@ export async function importCsvText(
   for (const [key, field] of fields) {
     const fetcher = field.enumData?.fetcher;
     if (fetcher && validMappings[key] && !fetches.has(fetcher)) {
-      fetches.set(fetcher, fetcher(client, companyId));
+      fetches.set(
+        fetcher,
+        fetcher(optionClient(field, client, ctx.asSystem.supabase), companyId)
+      );
     }
   }
   const optionsByField = Object.fromEntries(
