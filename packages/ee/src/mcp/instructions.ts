@@ -51,7 +51,7 @@ export function getServerInstructions(
 
 ${toolMetadata.totalTools} operations across ${toolMetadata.modules} modules (${moduleNames.join(", ")}) are reached through four tools:
 1. search_tools({ query: "purchase orders" }): ranked search. Takes an exact operation name, or abbreviations like PO, RMA, BOM, NCR; filter with module or classification (READ, WRITE, DESTRUCTIVE).
-2. describe_tool({ names: ["sales_getCustomers", "sales_upsertCustomer"] }): input and response types, up to 10 per call. Simple reads need no describe: search lists their required parameters.
+2. describe_tool({ names: ["sales_getCustomers", "sales_createCustomer"] }): input and response types, up to 10 per call. Simple reads need no describe: search lists their required parameters.
 3. call_tool({ name: "sales_getCustomers", arguments: { limit: 10 }, fields: ["id", "name"] }): run one. "arguments" is a JSON object of the parameters describe_tool lists, flat.
 4. call_destructive_tool: the same as call_tool, for a DESTRUCTIVE operation (one that deletes or removes). call_tool refuses those.
 
