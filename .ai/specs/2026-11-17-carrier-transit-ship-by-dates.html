@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="explain-source" content=".ai/specs/2026-11-17-carrier-transit-ship-by-dates.md" />
-<meta name="explain-source-hash" content="59f4bad845002ce15c6a2712ded8ecb36ca997b0" />
+<meta name="explain-source-hash" content="4dca6222df7b9bd04842b722c984387c2c255e71" />
 <title>Carrier transit time and ship-by dates</title>
 <style>
   :root {
@@ -107,44 +107,47 @@
   <header>
     <p class="kicker">Spec · in-progress · 2026-11-17 · <code>.ai/specs/2026-11-17-carrier-transit-ship-by-dates.md</code></p>
     <h1>Carrier transit time and ship-by dates</h1>
-    <p class="tldr">Carbon has no transit time, so an order's arrive-by date equals its latest ship-by date, and MES shows no ship-by date. This spec adds transit days to each shipping method, date math between the two dates, a stored <code>job.shipByDate</code>, and delivery dates on sales shipments. The order gets a correct arrive-by date, operators see the days left to ship, and users can check the transit days against real deliveries.</p>
+    <p class="tldr">Carbon has no transit time, so an order's arrive-by date equals its latest ship-by date, and MES shows no ship-by date. This spec adds transit days to each shipping method, date math between the two dates, a stored <code>job.shipByDate</code>, and delivery dates on sales shipments. A <strong>Carrier Tracking</strong> integration receives signed tracking webhooks, fills the delivered date, and feeds a delivery timeline on the shipment page.</p>
   </header>
 
   <section>
     <h2>The picture</h2>
     <figure>
-      <svg class="diagram" viewBox="0 0 800 300" role="img" aria-label="Eight boxes show how the line ship-by date and the new transit days lookup flow to the arrive-by date, the job, MES and the shipment.">
+      <svg class="diagram" viewBox="0 0 800 300" role="img" aria-label="Eight boxes show how the line ship-by date and the transit days lookup flow to the arrive-by date, the job, the shipment estimate and the delivered date, which Mark Delivered or the Carrier Tracking webhook fills.">
         <defs>
           <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" /></marker>
         </defs>
         <rect class="lane" x="10" y="10" width="780" height="280" rx="10" />
         <text class="small" x="24" y="30">After</text>
 
-        <!-- row 0: job.shipByDate -> MES ship countdown -->
+        <!-- row 0: job.shipByDate, read by the MES ship countdown -->
         <rect class="box new" x="240" y="40" width="160" height="56" rx="8" />
-        <text class="mono" x="320" y="73" text-anchor="middle">job.shipByDate</text>
-        <rect class="box new" x="440" y="40" width="160" height="56" rx="8" />
-        <text x="520" y="73" text-anchor="middle">MES ship countdown</text>
-        <path class="edge" d="M400,68 L438,68" marker-end="url(#arrow)" />
+        <text class="mono" x="320" y="63" text-anchor="middle">job.shipByDate</text>
+        <text class="small" x="320" y="82" text-anchor="middle">MES ship countdown</text>
 
-        <!-- row 1: line promisedDate -> arrive-by date (changed) -->
+        <!-- row 1: line promisedDate -> arrive-by date (changed); Carrier Tracking (section 9) -->
         <rect class="box" x="40" y="130" width="160" height="56" rx="8" />
         <text x="120" y="153" text-anchor="middle">Line promisedDate</text>
         <text class="small" x="120" y="172" text-anchor="middle">= the ship-by date</text>
         <rect class="box hot" x="240" y="130" width="160" height="56" rx="8" />
         <text x="320" y="153" text-anchor="middle">Arrive-by date</text>
         <text class="small" x="320" y="172" text-anchor="middle">ship-by + transit</text>
+        <rect class="box new" x="440" y="130" width="160" height="56" rx="8" />
+        <text x="520" y="153" text-anchor="middle">Carrier Tracking</text>
+        <text class="small" x="520" y="172" text-anchor="middle">webhook + timeline</text>
         <path class="edge" d="M200,150 L238,150" marker-end="url(#arrow)" />
         <path class="edge" d="M120,130 L120,68 L238,68" marker-end="url(#arrow)" />
+        <path class="edge" d="M520,186 L520,218" marker-end="url(#arrow)" />
 
-        <!-- row 2: transit days lookup -> shipment estimate -> Mark Delivered -> statistics -->
+        <!-- row 2: transit days lookup -> shipment estimate -> delivered date -> statistics -->
         <rect class="box new" x="40" y="220" width="160" height="56" rx="8" />
         <text x="120" y="243" text-anchor="middle">Transit days</text>
         <text class="small" x="120" y="262" text-anchor="middle">lookup</text>
         <rect class="box new" x="240" y="220" width="160" height="56" rx="8" />
         <text x="320" y="253" text-anchor="middle">Shipment estimate</text>
         <rect class="box new" x="440" y="220" width="160" height="56" rx="8" />
-        <text x="520" y="253" text-anchor="middle">Mark Delivered</text>
+        <text x="520" y="243" text-anchor="middle">Delivered date</text>
+        <text class="small" x="520" y="262" text-anchor="middle">Manual or Carrier</text>
         <rect class="box new" x="640" y="220" width="160" height="56" rx="8" />
         <text x="720" y="243" text-anchor="middle">Measured transit</text>
         <text class="small" x="720" y="262" text-anchor="middle">statistics</text>
@@ -153,12 +156,18 @@
         <path class="edge" d="M400,248 L438,248" marker-end="url(#arrow)" />
         <path class="edge" d="M600,248 L638,248" marker-end="url(#arrow)" />
       </svg>
-      <figcaption>Start at the 2 boxes on the left. The blue box is the arrive-by date, which changes. The green boxes are new.</figcaption>
+      <figcaption>Start at the 2 boxes on the left. The blue box is the arrive-by date, which changes. The green boxes are new. <strong>Mark Delivered</strong> writes a Manual delivered date. The Carrier Tracking webhook writes a Carrier delivered date.</figcaption>
     </figure>
     <details>
-      <summary>The Before group of the spec diagram</summary>
+      <summary>How the figure maps to the spec diagram</summary>
       <div>
-        <p>The spec diagram has 12 boxes. The figure above shows its After group, with 8 boxes. These are the 3 edges of the Before group:</p>
+        <p>The spec diagram has 12 boxes, and none of them shows part 9. The figure above shows its After group, with 3 changes, so that it stays at 8 boxes:</p>
+        <ul>
+          <li>One box holds <code>job.shipByDate</code> and the MES ship countdown that reads it.</li>
+          <li>The <strong>Delivered date</strong> box replaces the <strong>Mark Delivered</strong> box. Mark Delivered is one of its 2 writers.</li>
+          <li>The <strong>Carrier Tracking</strong> box is new. It stands for part 9: the signed webhook, the <code>shipmentTrackingEvent</code> rows and the Delivery timeline card.</li>
+        </ul>
+        <p>These are the 3 edges of the Before group:</p>
         <div class="table-wrap">
           <table>
             <tr><th>From</th><th>To</th></tr>
@@ -186,11 +195,14 @@
               <li>An estimated delivery date on each posted sales shipment</li>
               <li>A <strong>Mark Delivered</strong> action and measured transit statistics</li>
               <li>2 seams for a later carrier integration</li>
+              <li>A <strong>Carrier Tracking</strong> integration: a signed tracking webhook and a <code>shipmentTrackingEvent</code> table</li>
+              <li>A <strong>Delivery</strong> timeline card on the shipment page</li>
             </ul>
           </td>
           <td>
             <ul>
-              <li>A carrier API integration (EasyPost, UPS) and tracking webhooks — a later phase</li>
+              <li>A carrier API integration (EasyPost, Shippo, UPS) that buys labels and registers trackers — a later phase</li>
+              <li>The EasyPost <code>tracker.updated</code> webhook format</li>
               <li>Handling time per location</li>
               <li>A shipping method per line</li>
               <li>The scheduler, the priority order and the overdue flags on <code>shipByDate</code></li>
@@ -210,8 +222,7 @@
     <h2>The problem</h2>
     <p>A customer asks for goods in 10 days. Production needs 3 days, and the carrier needs 5 days. So the goods must ship by day 5.</p>
     <p>No shipping method holds a transit time today. So the quote to order conversion sets the arrive-by date to the latest line ship-by date. Operators on MES see only the "Due" text from <code>job.dueDate</code>, which does not follow the line after Carbon creates the job. When a sales shipment posts, Carbon records only <code>shipment.postingDate</code>, so nobody can check the transit days.</p>
-    <p>The glossary already says that the arrive-by date and the transit days drive a ship date back-calculation. No code does this calculation yet.</p>
-    <div class="callout example">
+    <p>The glossary already says that the arrive-by date and the transit days drive a ship date back-calculation. No code does this calculation yet.</p>    <div class="callout example">
       <span class="label">Example</span>
       <p>Jane Doe converts a quote for PART-001 on Tuesday 2026-11-17. The quoted lead time is 3 days. The shipping method "Ground" has 5 transit days. The line ship-by date is Friday 2026-11-20. Today Carbon sets the arrive-by date to Friday 2026-11-20 too. With 5 transit days, the goods arrive on Friday 2026-11-27, so the arrive-by date is 5 business days early.</p>
     </div>
@@ -414,6 +425,98 @@
     </ul>
     <p>The integration also needs a carrier service code on the shipping method, for example <code>GROUND</code>. The integration spec adds that column, not this spec.</p>
 
+    <h3>9. Carrier Tracking integration and the delivery timeline</h3>
+    <p>The user added this part to phase 3 on 2026-11-17. It has 4 parts: the integration, the webhook route, the recording of events, and the timeline card.</p>
+
+    <h4>The integration</h4>
+    <p><code>carrier-tracking</code> is an integration in <code>packages/ee/src/carrier-tracking/</code>. It copies the build of the Paperless Parts integration.</p>
+    <div class="table-wrap">
+      <table>
+        <tr><th>Part</th><th>Value</th></tr>
+        <tr><td>Name and category</td><td>"Carrier Tracking", in "Shipping"</td></tr>
+        <tr><td>Setting</td><td><code>signingSecret</code>: type <code>secret</code>, required. <code>resolveIntegrationSecrets</code> keeps it in Vault.</td></tr>
+        <tr><td>Catalog row</td><td>The migration <code>20261117160047_carrier-tracking-integration.sql</code> inserts the <code>integration</code> row. <code>companyIntegration.id</code> references it, so an install fails without it.</td></tr>
+        <tr><td>Setup instructions</td><td>The webhook URL <code>&lt;origin&gt;/api/webhook/carrier-tracking/&lt;companyId&gt;</code>, and the 3 ways to sign a delivery</td></tr>
+        <tr><td>Plan gate</td><td>The <code>INTEGRATIONS</code> plan gate, as for every other integration</td></tr>
+      </table>
+    </div>
+    <p>If the integration is not installed or a user disables it, the webhook route answers 404 and changes nothing. The estimate, Mark Delivered, the statistics and the timeline all work without the integration.</p>
+    <details>
+      <summary>Why the setting is not named <code>webhookSigningSecret</code></summary>
+      <div>
+        <p>The install check treats the key <code>webhookSigningSecret</code> as an optional extra. So that key cannot be the only credential of an integration.</p>
+      </div>
+    </details>
+
+    <h4>The webhook route</h4>
+    <p>The route is <code>apps/erp/app/routes/api+/webhook.carrier-tracking.$companyId.ts</code>. For each POST, it does these steps:</p>
+    <ol class="steps">
+      <li>It reads the raw body.</li>
+      <li>It loads the company's <code>carrier-tracking</code> integration. If the integration is missing or not active, the route answers 404.</li>
+      <li>It verifies the delivery with the integration's secret. If the check fails, the route answers 401.</li>
+      <li>It parses the payload into tracking events. If the payload is not one of the 2 formats, the route answers 400.</li>
+      <li>It calls <code>recordShipmentTrackingEvents</code> in <code>inventory.service.ts</code>.</li>
+      <li>It answers 200 with the counts. It also answers 200 when no shipment matches, so the provider does not send the event again.</li>
+    </ol>
+    <div class="table-wrap">
+      <table>
+        <tr><th>Authentication</th><th>Header or parameter</th><th>Signed bytes</th></tr>
+        <tr><td>Carbon signature</td><td><code>Carbon-Signature: t=&lt;unix seconds&gt;,v1=&lt;hex&gt;</code></td><td>HMAC-SHA256 of <code>${t}.${rawBody}</code>, keyed by the secret, in hex</td></tr>
+        <tr><td>Shippo HMAC</td><td><code>Shippo-Auth-Signature: t=&lt;unix seconds&gt;,v1=&lt;hex&gt;</code></td><td>The same bytes as the Carbon signature. This is Shippo's own scheme.</td></tr>
+        <tr><td>Shippo URL token</td><td><code>?token=&lt;secret&gt;</code> on the webhook URL</td><td>None. The route compares the token with the secret in constant time.</td></tr>
+      </table>
+    </div>
+    <p>A signature fails when its <code>t</code> is more than 5 minutes from the server time. Shippo gives its HMAC secret on request. Its URL token is self-serve.</p>
+    <details>
+      <summary>The 2 payload formats and the status mapping</summary>
+      <div>
+        <div class="table-wrap">
+          <table>
+            <tr><th>Payload</th><th>Shape</th><th>Status mapping</th></tr>
+            <tr><td>Carbon</td><td><code>{ trackingNumber, carrier?, events: [{ status, occurredAt, location?, message?, id? }] }</code></td><td><code>status</code> is a value of the <code>shipmentTrackingStatus</code> enum</td></tr>
+            <tr><td>Shippo <code>track_updated</code></td><td><code>{ event: "track_updated", data: { tracking_number, carrier, eta, tracking_status, tracking_history[] } }</code></td><td>
+              <code>PRE_TRANSIT</code> → Label Created<br />
+              <code>TRANSIT</code> → In Transit, or Out for Delivery when the substatus code is <code>out_for_delivery</code><br />
+              <code>DELIVERED</code> → Delivered<br />
+              <code>RETURNED</code> → Returned<br />
+              <code>FAILURE</code> → Exception<br />
+              <code>UNKNOWN</code> → not stored
+            </td></tr>
+          </table>
+        </div>
+        <p>The EasyPost <code>tracker.updated</code> format waits for the carrier API integration. Only a support article documents its signature algorithm, and the research could not read that article.</p>
+      </div>
+    </details>
+
+    <h4>Recording the events</h4>
+    <p><code>recordShipmentTrackingEvents(db, { companyId, trackingNumber, events, source })</code> does these steps:</p>
+    <ol class="steps">
+      <li>It finds the company's Posted shipments whose <code>trackingNumber</code> equals the tracking number.</li>
+      <li>It inserts one <code>shipmentTrackingEvent</code> row for each shipment and event.</li>
+      <li>It ignores a repeat with the same shipment, status and time, because Shippo can send an event twice.</li>
+      <li>It takes the latest Delivered event and converts its <code>occurredAt</code> to the company's date.</li>
+      <li>It calls <code>recordShipmentDeliveries</code> once for all matched shipments, with <code>source: 'Carrier'</code>.</li>
+    </ol>
+    <p>If <code>recordShipmentDeliveries</code> refuses a shipment, for example because of a Manual date or a date before posting, the function ignores the refusal. The event rows stay.</p>
+
+    <h4>The delivery timeline</h4>
+    <p><code>ShipmentDeliveryTimeline</code> is a <strong>Delivery</strong> card on the shipment details page. It shows on a Posted shipment from a sales order. The card header shows the shipping method and the tracking number. The card lists these items in time order:</p>
+    <div class="table-wrap">
+      <table>
+        <tr><th>Item</th><th>From</th></tr>
+        <tr><td>Shipped</td><td><code>shipment.postingDate</code></td></tr>
+        <tr><td>Each tracking event</td><td><code>shipmentTrackingEvent</code>: the status, the time, the location and the message. The card hides a message that only repeats the status.</td></tr>
+        <tr><td>Delivery date</td><td><code>shipment.deliveredDate</code>, with "Reported by the carrier" or "Marked delivered". Against the estimate, it shows "N business days early", "On time" or "N business days late".</td></tr>
+        <tr><td>Estimated delivery</td><td><code>shipment.estimatedDeliveryDate</code></td></tr>
+        <tr><td>Promised arrival</td><td>The order's <code>receiptPromisedDate</code>, with "Arrived on time" or "Arrived late"</td></tr>
+      </table>
+    </div>
+    <p>The pure builder <code>buildDeliveryTimeline</code> in <code>inventory.utils.ts</code> turns these values into items. So a test can pin the order and the labels. The builder files each event under its day in the company's time zone.</p>
+    <div class="callout example">
+      <span class="label">Example</span>
+      <p>A carrier delivers at 21:30 in Chicago. In UTC, that time is 03:30 on the next day. The UTC day would put the event after the delivery date, so the builder uses the company's day.</p>
+    </div>
+
     <details>
       <summary>Every new or changed operation and route</summary>
       <div>
@@ -435,6 +538,12 @@
             <tr><td><code>recordShipmentDelivery</code></td><td><code>inventory.service.ts</code></td><td>new building block, the only writer of <code>deliveredDate</code></td></tr>
             <tr><td><code>markShipmentDelivered</code></td><td><code>inventory.server.ts</code></td><td>new operation: calls <code>recordShipmentDelivery</code> with <code>'Manual'</code></td></tr>
             <tr><td><code>x+/shipment+/$shipmentId.delivered.tsx</code></td><td><code>apps/erp/app/routes/</code></td><td>new action route for the <strong>Mark Delivered</strong> modal</td></tr>
+            <tr><td><code>CarrierTracking</code> (<code>defineIntegration</code>), <code>verifyTrackingDelivery</code>, <code>parseTrackingPayload</code></td><td><code>packages/ee/src/carrier-tracking/</code></td><td>new: the integration config, and pure signature and payload helpers, with tests</td></tr>
+            <tr><td><code>recordShipmentTrackingEvents</code></td><td><code>inventory.service.ts</code></td><td>new building block: stores the events and fills the delivered date</td></tr>
+            <tr><td><code>getShipmentDeliveryTimeline</code></td><td><code>inventory.server.ts</code></td><td>new operation (<code>view: inventory</code>): the timeline of a Posted sales order shipment, else null</td></tr>
+            <tr><td><code>recordShipmentTracking</code></td><td><code>inventory.server.ts</code></td><td>new operation (<code>permission: "system"</code>, not published) that the webhook route calls</td></tr>
+            <tr><td><code>buildDeliveryTimeline</code></td><td><code>inventory.utils.ts</code></td><td>new pure builder, with tests</td></tr>
+            <tr><td><code>api+/webhook.carrier-tracking.$companyId.ts</code></td><td><code>apps/erp/app/routes/</code></td><td>new webhook route (part 9)</td></tr>
             <tr><td><code>jobShipByDate</code></td><td>RPCs <code>get_active_job_operations_by_location</code>, <code>get_assigned_job_operations</code></td><td>migration: copy each RPC from its latest definition</td></tr>
             <tr><td><code>getOpenJobs</code></td><td><code>apps/mes/app/services/operations.service.ts</code></td><td>change: selects <code>shipByDate</code></td></tr>
           </table>
@@ -453,6 +562,8 @@
             <tr><td>Sales order, Shipping card and Properties (ERP)</td><td>After a change to the arrive-by date, the shipping method or the ship-to address: the confirm modal "Recalculate the ship date on N lines?"</td></tr>
             <tr><td>Sales order lines (ERP)</td><td>The "Late to arrive" warning, with the estimated arrival date in a tooltip. The line form shows it for the saved date only, because the business-day math needs the company holidays. A new line in the explorer starts from <code>defaultShipBy</code>.</td></tr>
             <tr><td>Posted sales shipment (ERP)</td><td>A <strong>Mark Delivered</strong> button and modal in <code>ShipmentHeader</code>. The header <code>meta</code> shows "Arrives {date} (estimated)" or "Delivered {date}".</td></tr>
+            <tr><td>Integrations, Carrier Tracking (ERP)</td><td>The integration drawer: install, the webhook URL, the signing secret, enable and disable</td></tr>
+            <tr><td>Shipment details (ERP)</td><td>The <strong>Delivery</strong> timeline card above the lines</td></tr>
             <tr><td>Shipments list (ERP)</td><td>The <strong>Estimated Delivery</strong> and <strong>Delivered</strong> columns in <code>ShipmentsTable</code></td></tr>
             <tr><td>MES operation cards, jobs list, assigned view (board and list)</td><td>The ship countdown label (part 5)</td></tr>
           </table>
@@ -493,6 +604,13 @@
           <li>The MES views show the countdown only on the plant's day.</li>
           <li>The database tests that fail here fail on <code>main</code> too, because of table ownership in the shared dev database.</li>
         </ul>
+        <p>Then the user asked for part 9. A study of open-mrp/api (Apache-2.0) found no tracking code to reuse. Its signed webhook per company and its event de-duplication match this design.</p>
+        <p>The browser check of part 9 found 2 defects, now fixed:</p>
+        <ol>
+          <li>The install failed without an <code>integration</code> row. A new migration adds the row.</li>
+          <li>The secret could not have the name <code>webhookSigningSecret</code>.</li>
+        </ol>
+        <p>The timeline now files each event under the company's day.</p>
       </div>
     </details>
   </section>
@@ -512,6 +630,7 @@
           <li>If a user later moves the line date, <code>job.dueDate</code> does not follow it.</li>
           <li>The MES card shows only "Due {relative time}" from <code>job.dueDate</code>. It shows no ship countdown.</li>
           <li>The shipment posts on 2026-11-20. Carbon records only <code>postingDate</code>. Nobody records when the goods arrive.</li>
+          <li>No carrier tracking event reaches Carbon. The shipment page shows no delivery history.</li>
         </ol>
       </div>
       <div role="tabpanel" hidden>
@@ -522,7 +641,10 @@
           <li>The job from the line gets <code>shipByDate</code> = 2026-11-20. If the line date moves, <code>shipByDate</code> moves too.</li>
           <li>On 2026-11-17, the MES card shows "Ships in 3 days" next to the "Due" text.</li>
           <li>The shipment posts on 2026-11-20. <code>estimatedDeliveryDate</code> is Friday 2026-11-27.</li>
-          <li>A user clicks <strong>Mark Delivered</strong> and enters Wednesday 2026-11-25. The delivery took 3 business days.</li>
+          <li>The company has the Carrier Tracking integration. The carrier sends signed tracking events to the webhook. Carbon stores each one as a <code>shipmentTrackingEvent</code> row.</li>
+          <li>A Delivered event arrives for Wednesday 2026-11-25. Carbon sets <code>deliveredDate</code> to 2026-11-25, with the source Carrier. The delivery took 3 business days.</li>
+          <li>The <strong>Delivery</strong> card lists Shipped, each tracking event and the delivery. It shows "2 business days early" against the estimate of 2026-11-27.</li>
+          <li>Without the integration, a user clicks <strong>Mark Delivered</strong> and enters 2026-11-25. The source is then Manual.</li>
           <li>The delivery counts as on time by the estimate and by the promised date.</li>
         </ol>
       </div>
@@ -678,6 +800,34 @@
       </div>
     </details>
 
+    <h3>Carrier Tracking</h3>
+    <details>
+      <summary>Do the tracking webhook and a timeline belong in phase 3? <span class="choice">Yes.</span><span class="tag human">human</span></summary>
+      <div>
+        <p>Why: the user asked for it on 2026-11-17: "update the spec and put it in".</p>
+      </div>
+    </details>
+    <details>
+      <summary>A setting or an integration? <span class="choice">A <code>carrier-tracking</code> integration that a company enables and disables on the Integrations page.</span><span class="tag human">human</span></summary>
+      <div>
+        <p>Why: the user decided it. A disabled or missing integration answers 404, so nothing else breaks.</p>
+        <p class="rejected">Rejected: a company setting.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Which payload formats? <span class="choice">Carbon's own format and Shippo <code>track_updated</code>. EasyPost comes later.</span><span class="tag assumed">assumed</span></summary>
+      <div>
+        <p>Why: Shippo documents its signature (<code>t=…,v1=…</code> over <code>${t}.${body}</code>) and a self-serve URL token. The research could not read EasyPost's signature article.</p>
+        <p class="rejected">Rejected for now: EasyPost <code>tracker.updated</code>.</p>
+      </div>
+    </details>
+    <details>
+      <summary>How does Carbon store the tracking events? <span class="choice">A <code>shipmentTrackingEvent</code> table: one row per shipment and event, unique on shipment, status and time.</span></summary>
+      <div>
+        <p>Why: Shippo webhooks are not idempotent. The timeline needs the history, not only the last status.</p>
+      </div>
+    </details>
+
     <h3>Conventions</h3>
     <details>
       <summary>Multi-tenancy? <span class="choice"><code>customerLocationTransitTime</code> has <code>companyId</code>, PK <code>("id", "companyId")</code> and <code>id('ctt')</code>.</span></summary>
@@ -724,7 +874,7 @@
 
     <h3>Risks</h3>
     <details>
-      <summary>The 11 risks that the spec names, 2 of them High</summary>
+      <summary>The 13 risks that the spec names, 2 of them High</summary>
       <div>
         <div class="table-wrap">
           <table>
@@ -732,6 +882,8 @@
             <tr><td>A copied RPC drops a branch that a later migration added</td><td>High</td><td>Copy each RPC from its latest migration. Compare the old and new bodies before the commit.</td></tr>
             <tr><td>The new <code>jobs</code> view drops a column that a later migration added</td><td>High</td><td>Copy the view from <code>20261006220401_fleet-bridge.sql</code>. Compare the column lists before and after.</td></tr>
             <tr><td><code>job.shipByDate</code> and <code>job.dueDate</code> confuse planners</td><td>Med</td><td>The ERP job screens do not show <code>shipByDate</code> in v1. The MES label says "Ships", and the existing text says "Due".</td></tr>
+            <tr><td>A URL token shows in access logs</td><td>Med</td><td>The URL token is Shippo's own self-serve option. The setup instructions recommend the HMAC header.</td></tr>
+            <tr><td>A provider sends events for a tracking number that 2 posted shipments share</td><td>Low</td><td>Both shipments get the events. That is correct for one parcel split across 2 documents.</td></tr>
             <tr><td>The <code>job</code> trigger slows bulk job creation</td><td>Low</td><td>The trigger reads one row by primary key. <code>convertSalesOrderLinesToJobs</code> inserts in one statement.</td></tr>
             <tr><td>The <code>ON DELETE SET NULL</code> action does not fire the <code>UPDATE OF "salesOrderLineId"</code> trigger</td><td>Low</td><td>A test on 2026-11-17, in a rolled-back transaction, showed that a line delete clears <code>job.shipByDate</code>.</td></tr>
             <tr><td>The recalculation prompt annoys users who type every date</td><td>Low</td><td>The prompt shows only when 1 or more lines would change. "No" changes nothing.</td></tr>
@@ -749,7 +901,7 @@
   <section>
     <h2>Data model</h2>
     <figure>
-      <svg class="diagram" viewBox="0 0 800 530" role="img" aria-label="Seven tables: the new customerLocationTransitTime, the 3 tables that gain columns, and the foreign keys between them.">
+      <svg class="diagram" viewBox="0 0 800 530" role="img" aria-label="Eight tables: the new customerLocationTransitTime and shipmentTrackingEvent, the 3 tables that gain columns, and the foreign keys between them.">
         <defs>
           <marker id="arrow-dm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" /></marker>
         </defs>
@@ -803,8 +955,17 @@
         <text class="small mono" x="296" y="476">+ shipByDate</text>
 
         <path class="edge" d="M280,440 L242,440" marker-end="url(#arrow-dm)" />
+
+        <rect class="box new" x="570" y="380" width="210" height="130" rx="8" />
+        <text class="mono" x="586" y="406">shipmentTrackingEvent</text>
+        <text class="small mono" x="586" y="432">id, companyId (PK)</text>
+        <text class="small mono" x="586" y="454">shipmentId (FK)</text>
+        <text class="small mono" x="586" y="476">status, occurredAt</text>
+        <text class="small mono" x="586" y="498">trackingNumber</text>
+
+        <path class="edge" d="M620,380 L620,360 L450,360 L450,342" marker-end="url(#arrow-dm)" />
       </svg>
-      <figcaption>Each arrow goes from a foreign key to the table it references. The green table is new. The blue tables gain the columns marked +. Triggers copy <code>salesOrderLine.promisedDate</code> into <code>job.shipByDate</code>.</figcaption>
+      <figcaption>Each arrow goes from a foreign key to the table it references. The green tables are new. The blue tables gain the columns marked +. Triggers copy <code>salesOrderLine.promisedDate</code> into <code>job.shipByDate</code>.</figcaption>
     </figure>
     <div class="table-wrap">
       <table>
@@ -813,6 +974,8 @@
         <tr><td><code>customerLocationTransitTime</code></td><td>new table: one override per ship-to address and shipping method</td><td><code>transitDays</code> is required, 0 and more. One row per <code>customerLocationId</code>, <code>shippingMethodId</code> and <code>companyId</code>. A delete of the company, the ship-to address or the shipping method deletes the row. RLS is on.</td></tr>
         <tr><td><code>job</code></td><td>adds <code>shipByDate DATE</code> and the index <code>job_shipByDate_idx</code> on <code>("companyId", "shipByDate")</code></td><td>2 triggers write it (How it works, part 4)</td></tr>
         <tr><td><code>shipment</code></td><td>adds <code>estimatedDeliveryDate DATE</code>, <code>deliveredDate DATE</code> and <code>deliveredSource</code></td><td><code>deliveredSource</code> uses the new enum <code>shipmentDeliveredSource</code> (<code>'Manual'</code>, <code>'Carrier'</code>). <code>deliveredDate</code> and <code>deliveredSource</code> are both null or both set. <code>deliveredDate</code> is not before <code>postingDate</code>.</td></tr>
+        <tr><td><code>shipmentTrackingEvent</code></td><td>new table: one row per shipment and tracking event (part 9). It holds the tracking number, the status, <code>occurredAt</code>, the location, the message, the carrier, the source (<code>'Carbon'</code> or <code>'Shippo'</code>), <code>externalEventId</code> and the raw <code>payload</code>.</td><td><code>status</code> uses the new enum <code>shipmentTrackingStatus</code>: Label Created, In Transit, Out for Delivery, Delivered, Exception, Returned. One row per <code>shipmentId</code>, <code>status</code>, <code>occurredAt</code> and <code>companyId</code>. A delete of the shipment deletes the row. Employees read the rows. Only the webhook (service role) writes them.</td></tr>
+        <tr><td><code>integration</code></td><td>a new catalog row for <code>carrier-tracking</code>, from <code>20261117160047_carrier-tracking-integration.sql</code></td><td><code>companyIntegration.id</code> references it, so an install fails without it</td></tr>
       </table>
     </div>
     <details>
@@ -862,6 +1025,13 @@
       <li>A shipment delivered 1 day before its estimate counts as on time.</li>
       <li>With 4 delivered shipments, the drawer shows "Not enough deliveries yet".</li>
       <li>A user of company A cannot read or write a <code>customerLocationTransitTime</code> row of company B.</li>
+      <li>The Carrier Tracking integration is not installed or is disabled. A webhook POST returns 404 and stores nothing. The estimate, Mark Delivered and the timeline still work.</li>
+      <li>A Carbon-format POST signed with the secret stores its events. The same POST again stores nothing new.</li>
+      <li>A POST with a wrong signature, or a signature older than 5 minutes, returns 401.</li>
+      <li>A Shippo <code>track_updated</code> POST with <code>?token=&lt;secret&gt;</code> stores its history. A <code>DELIVERED</code> status fills <code>deliveredDate</code> with the source Carrier.</li>
+      <li>A Delivered event on a shipment with a Manual delivered date stores the event and keeps the Manual date.</li>
+      <li>A tracking number that matches no shipment returns 200 with 0 matched.</li>
+      <li>The shipment's <strong>Delivery</strong> card lists Posted, each event, the estimate and Delivered in time order. It shows "N business days late" or "early".</li>
     </ul>
   </section>
 
@@ -881,6 +1051,10 @@
       <dt>Plant's today</dt><dd>Today's date in the time zone of the location.</dd>
       <dt>OTD (on-time delivery)</dt><dd>The share of deliveries that reach the customer on or before the arrive-by date.</dd>
       <dt>Seam</dt><dd>One of the 2 functions that a later carrier integration plugs into: <code>resolveTransitDays</code> and <code>recordShipmentDelivery</code>.</dd>
+      <dt>Carrier Tracking</dt><dd>The integration that receives signed tracking webhooks, stores each tracking event and fills the delivered date.</dd>
+      <dt>Tracking event</dt><dd>One carrier status update for a shipment, stored as a <code>shipmentTrackingEvent</code> row.</dd>
+      <dt>Delivered source</dt><dd>Who recorded the delivered date, stored in <code>shipment.deliveredSource</code>: <code>'Manual'</code> (Mark Delivered) or <code>'Carrier'</code> (a tracking webhook).</dd>
+      <dt>Delivery timeline</dt><dd>The <strong>Delivery</strong> card on the shipment page. It shows the shipment, its tracking events and its dates in time order.</dd>
     </dl>
   </section>
 

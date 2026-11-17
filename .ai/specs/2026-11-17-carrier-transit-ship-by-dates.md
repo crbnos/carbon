@@ -33,7 +33,8 @@ flowchart LR
         A1 --> A4["job.shipByDate"]:::new
         A4 --> A5["MES ship countdown"]:::new
         A2 --> A6["Shipment estimate"]:::new
-        A6 --> A7["Mark Delivered"]:::new
+        A6 --> A7["Delivered date (Manual or Carrier)"]:::new
+        A9["Carrier Tracking webhook + timeline"]:::new --> A7
         A7 --> A8["Measured transit stats"]:::new
     end
     classDef hot stroke-width:3px
@@ -446,7 +447,8 @@ CREATE TABLE "shipmentTrackingEvent" (
 | `x+/shipment+/$shipmentId.delivered.tsx` | `apps/erp/app/routes/` | new action route for the **Mark Delivered** modal |
 | `CarrierTracking` (`defineIntegration`), `verifyTrackingDelivery`, `parseTrackingPayload` | `packages/ee/src/carrier-tracking/` | the integration config, and pure signature and payload helpers with tests |
 | `recordShipmentTrackingEvents` | `apps/erp/app/modules/inventory/inventory.service.ts` | building block: store events, fill the delivered date |
-| `getShipmentTrackingEvents` | `apps/erp/app/modules/inventory/inventory.server.ts` | operation (`view: inventory`) for the timeline |
+| `getShipmentDeliveryTimeline` | `apps/erp/app/modules/inventory/inventory.server.ts` | operation (`view: inventory`): the timeline of a Posted sales order shipment, else null |
+| `recordShipmentTracking` | `apps/erp/app/modules/inventory/inventory.server.ts` | operation (`permission: "system"`, not published) that the webhook route calls |
 | `buildDeliveryTimeline` | `apps/erp/app/modules/inventory/inventory.utils.ts` | pure builder, with tests |
 | `api+/webhook.carrier-tracking.$companyId.ts` | `apps/erp/app/routes/` | the webhook route (section 9) |
 | `jobShipByDate` column | RPCs `get_active_job_operations_by_location`, `get_assigned_job_operations` | migration. Copy each RPC from its latest definition (`.ai/lessons.md` line 491). |
