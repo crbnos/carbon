@@ -176,6 +176,40 @@ describe("parse", () => {
     });
   });
 
+  it("keeps one event when the current status repeats the last history entry", () => {
+    // Shippo sends the same event (same object_id) twice, with times a few
+    // milliseconds apart: once in tracking_history, once as tracking_status.
+    const returned = {
+      object_id: "r1",
+      status: "RETURNED",
+      status_date: "2026-11-16T17:28:48.342Z"
+    };
+    const update = shippo.parse({
+      event: "track_updated",
+      data: {
+        tracking_number: "SHIPPO_RETURNED",
+        tracking_status: {
+          ...returned,
+          status_date: "2026-11-16T17:28:48.345Z"
+        },
+        tracking_history: [
+          {
+            object_id: "t1",
+            status: "TRANSIT",
+            status_date: "2026-11-13T11:13:48Z"
+          },
+          returned
+        ]
+      }
+    });
+    expect(
+      update?.events.map((event) => [event.status, event.occurredAt])
+    ).toEqual([
+      ["In Transit", "2026-11-13T11:13:48.000Z"],
+      ["Returned", "2026-11-16T17:28:48.342Z"]
+    ]);
+  });
+
   it("returns null for anything else", () => {
     expect(shippo.parse({ event: "transaction_created" })).toBeNull();
     expect(shippo.parse(null)).toBeNull();

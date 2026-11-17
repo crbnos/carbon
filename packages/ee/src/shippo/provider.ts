@@ -140,7 +140,14 @@ export const shippoTrackingProvider: TrackingProvider = {
       ...(data.tracking_status ? [data.tracking_status] : [])
     ];
     const events: TrackingEvent[] = [];
+    // tracking_status repeats the last history entry (same object_id, a few
+    // milliseconds later): keep the first one only.
+    const seen = new Set<string>();
     for (const entry of statuses) {
+      if (entry.object_id) {
+        if (seen.has(entry.object_id)) continue;
+        seen.add(entry.object_id);
+      }
       const status = mapShippoStatus(entry.status, entry.substatus?.code);
       const occurredAt = entry.status_date
         ? toUtcInstant(entry.status_date)
