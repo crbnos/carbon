@@ -27,13 +27,13 @@
 - [x] Task 18: Run the full gates
 - [x] Task 19: Browser-verify the flows
 - [x] Task 20: Self-review the branch
-- [ ] Task 21: Migrate the tracking events table and ship its RLS rule
-- [ ] Task 22: Add the pure signature and payload helpers, with tests
-- [ ] Task 23: Register the Carrier Tracking integration
-- [ ] Task 24: Record tracking events and fill the delivered date
-- [ ] Task 25: Add the webhook route
-- [ ] Task 26: Add the delivery timeline card
-- [ ] Task 27: Glossary, translations, AGENTS.md, gates and browser check
+- [x] Task 21: Migrate the tracking events table and ship its RLS rule
+- [x] Task 22: Add the pure signature and payload helpers, with tests
+- [x] Task 23: Register the Carrier Tracking integration
+- [x] Task 24: Record tracking events and fill the delivered date
+- [x] Task 25: Add the webhook route
+- [x] Task 26: Add the delivery timeline card
+- [x] Task 27: Glossary, translations, AGENTS.md, gates and browser check
 
 ## Dependencies
 
@@ -632,13 +632,14 @@ If the stack cannot start, record the flows as not verified. Do not claim them d
 ### Task 23: Register the integration
 1. Create `packages/ee/src/carrier-tracking/config.tsx` (`defineIntegration`, id `carrier-tracking`).
 2. Add it to `integrations` in `packages/ee/src/index.ts`.
-3. Add `"carrier-tracking": ["webhookSigningSecret"]` to the secrets map in `packages/ee/src/integrations/secrets.ts`.
+3. Add `"carrier-tracking": ["signingSecret"]` to the secrets map in `packages/ee/src/integrations/secrets.ts`.
 4. Add `"carrier-tracking"` to `FORM_SECRET_INTEGRATIONS` in `apps/erp/app/routes/x+/settings+/integrations.$id.tsx`.
+5. Add migration `20261117160047_carrier-tracking-integration.sql`, which inserts the `integration` row. (The browser check found that an install fails without it.)
 
 ### Task 24: Record events
 1. Add `recordShipmentTrackingEvents` to `inventory.service.ts` (spec section 9, "Recording events").
 2. Add `buildDeliveryTimeline` to `inventory.utils.ts`, with tests in `inventory.delivery.test.ts`.
-3. Add the operation `getShipmentTrackingEvents` to `inventory.server.ts`.
+3. Add the operations `getShipmentDeliveryTimeline` (`view: inventory`) and `recordShipmentTracking` (`permission: "system"`) to `inventory.server.ts`.
 
 ### Task 25: The webhook route
 1. Create `apps/erp/app/routes/api+/webhook.carrier-tracking.$companyId.ts` (spec section 9, "The webhook route").

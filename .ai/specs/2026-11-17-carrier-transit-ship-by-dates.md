@@ -250,7 +250,8 @@ Added 2026-11-17 at the user's request: phase 3 includes the tracking webhook an
 | Part | Value |
 |------|-------|
 | Name / category | "Carrier Tracking" / "Shipping" |
-| Setting | `webhookSigningSecret` (type `secret`, required), stored in Vault through `resolveIntegrationSecrets` (`packages/ee/src/integrations/secrets.ts`) |
+| Setting | `signingSecret` (type `secret`, required), stored in Vault through `resolveIntegrationSecrets` (`packages/ee/src/integrations/secrets.ts`). The name is not `webhookSigningSecret`: the install check treats that key as an optional extra, so it cannot be the only credential. |
+| Catalog row | Migration `20261117160047_carrier-tracking-integration.sql` inserts the `integration` row. `companyIntegration.id` references it, so an install fails without it. |
 | Setup instructions | The webhook URL `<origin>/api/webhook/carrier-tracking/<companyId>`, and the 3 ways to sign a delivery |
 | Plan gate | The `INTEGRATIONS` plan gate, as every other integration |
 
@@ -283,19 +284,19 @@ EasyPost's `tracker.updated` format waits for the carrier API integration. Its s
 
 1. Find the company's Posted shipments whose `trackingNumber` equals the tracking number.
 2. Insert one `shipmentTrackingEvent` row for each shipment and event. A repeat (same shipment, status and time) is ignored, because Shippo can deliver an event twice.
-3. For a Delivered event on a sales order shipment, convert `occurredAt` to the company's date. Then call `recordShipmentDelivery` with `source: 'Carrier'`. A refusal (a Manual date, a date before posting) is ignored; the event row stays.
+3. Take the latest Delivered event and convert its `occurredAt` to the company's date. Then call `recordShipmentDeliveries` once for all matched shipments, with `source: 'Carrier'`. A refusal (a Manual date, a date before posting) is ignored; the event rows stay.
 
 **The delivery timeline.** A card on the shipment details page (`ShipmentDeliveryTimeline`), for a Posted sales order shipment. It shows these items in time order:
 
 | Item | From |
 |------|------|
-| Posted | `shipment.postingDate` |
-| Each tracking event | `shipmentTrackingEvent` (status, time, location, message) |
-| Estimated delivery | `shipment.estimatedDeliveryDate`, with the shipping method and where the transit days came from |
-| Delivered | `shipment.deliveredDate` and `deliveredSource`, with "N business days early", "on time" or "N business days late" against the estimate |
-| Promised arrival | The order's `receiptPromisedDate`, with "on time" or "late" |
+| Shipped | `shipment.postingDate` |
+| Each tracking event | `shipmentTrackingEvent` (status, time, location, message). The card hides a message that only repeats the status. |
+| Delivery date | `shipment.deliveredDate`, with "Reported by the carrier" or "Marked delivered", and "N business days early", "On time" or "N business days late" against the estimate |
+| Estimated delivery | `shipment.estimatedDeliveryDate` |
+| Promised arrival | The order's `receiptPromisedDate`, with "Arrived on time" or "Arrived late" |
 
-The pure builder `buildDeliveryTimeline` (`inventory.utils.ts`) turns these into items, so a test can pin the order and the labels.
+The card header shows the shipping method and the tracking number. The pure builder `buildDeliveryTimeline` (`inventory.utils.ts`) turns these into items, so a test can pin the order and the labels. It files each event under the day it fell on in the company's time zone. A delivery at 21:30 in Chicago is 03:30 UTC the next day, and the UTC day would put the event after the delivery date.
 
 ### Design Decisions
 
@@ -578,3 +579,4 @@ Add glossary terms for `shippingMethod.transitDays`, `customerLocationTransitTim
 - 2026-11-17: Self-review and browser test fixes: `latestShipByDate` for a weekend or holiday arrive-by; the backfill sets `app.sync_in_progress`; Mark Delivered validates the date and reports a missing shipment as not found; Use N days remounts the shipping method form; the new line route starts from `defaultShipBy`. Browser verification passed for every flow (playbook `.ai/playbooks/carrier-transit-ship-by-dates.md`).
 - 2026-11-17: Code review and edge-case pass: the prompt opens only when the plan shows the saved arrive-by date, shipping method and ship-to; the recalculation locks the order inside its transaction; the override has create and update operations (`saveCustomerLocationTransitTime`), and an update refuses another customer's override; one query reads a lane's transit days and `arrivalForLane` turns a lane into an arrival; a new line's default date follows its type on every path; the MES views show the countdown only on the plant's day. The database tests that fail here fail on `main` too (table ownership in the shared dev database).
 - 2026-11-17: Added section 9: the Carrier Tracking integration (signed tracking webhook, `shipmentTrackingEvent`) and the shipment delivery timeline, at the user's request. Research of open-mrp/api (Apache-2.0) found no tracking code to reuse; its per-company signed webhook and event de-duplication match this design.
+- 2026-11-17: Built section 9. The browser check found 2 defects, now fixed: the install failed without an `integration` row (new migration), and the secret could not be named `webhookSigningSecret`. The timeline now files events under the company's day.
