@@ -209,10 +209,11 @@ msgstr "{label} 待报废"
 msgid "{label}, overdue"
 msgstr "{label}，已逾期"
 
-msgid "{lost} scanned pieces were not issued. Scan them again."
-msgstr "有 {lost} 件已扫码的件未领料，请重新扫码。"
 msgid "{late, plural, one {# day late} other {# days late}}"
 msgstr "{late, plural, one {逾期 # 天} other {逾期 # 天}}"
+
+msgid "{lost} scanned pieces were not issued. Scan them again."
+msgstr "有 {lost} 件已扫码的件未领料，请重新扫码。"
 
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB 限制"

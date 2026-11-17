@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  buildDeliveryTimeline,
   shipmentDeliveryRefusal,
   summarizeTransitStats,
   type TransitStatsRow
@@ -167,5 +168,106 @@ describe("shipmentDeliveryRefusal", () => {
         { ...manual, deliveredDate: "2026-11-23" }
       )
     ).toBeNull();
+  });
+});
+
+describe("buildDeliveryTimeline", () => {
+  const base = {
+    postingDate: "2026-11-17",
+    estimatedDeliveryDate: "2026-11-24",
+    deliveredDate: null,
+    deliveredSource: null,
+    promisedArrival: null,
+    timeZone: "UTC",
+    events: [] as {
+      status: string;
+      occurredAt: string;
+      location: string | null;
+      message: string | null;
+    }[]
+  };
+
+  it("orders posted, the events, delivered, the estimate and the promise", () => {
+    const timeline = buildDeliveryTimeline({
+      ...base,
+      deliveredDate: "2026-11-23",
+      deliveredSource: "Carrier",
+      promisedArrival: "2026-11-25",
+      events: [
+        {
+          status: "Delivered",
+          occurredAt: "2026-11-23T15:00:00.000Z",
+          location: null,
+          message: null
+        },
+        {
+          status: "In Transit",
+          occurredAt: "2026-11-18T09:00:00.000Z",
+          location: "Memphis, TN",
+          message: null
+        }
+      ]
+    });
+    expect(
+      timeline.items.map((item) =>
+        item.kind === "event" ? item.status : item.kind
+      )
+    ).toEqual([
+      "posted",
+      "In Transit",
+      "Delivered",
+      "delivered",
+      "estimated",
+      "promised"
+    ]);
+    expect(timeline.againstEstimate).toEqual({ result: "early", days: 1 });
+    expect(timeline.againstPromise).toBe("on time");
+  });
+
+  it("files an event under the company's day, not the UTC day", () => {
+    // 03:30 UTC on the 24th is the evening of the 23rd in Chicago.
+    const timeline = buildDeliveryTimeline({
+      ...base,
+      timeZone: "America/Chicago",
+      deliveredDate: "2026-11-23",
+      deliveredSource: "Carrier",
+      events: [
+        {
+          status: "Delivered",
+          occurredAt: "2026-11-24T03:30:00.000Z",
+          location: null,
+          message: null
+        }
+      ]
+    });
+    expect(
+      timeline.items.map((item) =>
+        item.kind === "event" ? item.status : item.kind
+      )
+    ).toEqual(["posted", "Delivered", "delivered", "estimated"]);
+  });
+
+  it("counts a late delivery in business days, skipping holidays", () => {
+    const timeline = buildDeliveryTimeline(
+      { ...base, deliveredDate: "2026-11-27", promisedArrival: "2026-11-25" },
+      new Set(["2026-11-26"])
+    );
+    // 24 → 27: Wed 25 counts, Thu 26 is a holiday, Fri 27 counts.
+    expect(timeline.againstEstimate).toEqual({ result: "late", days: 2 });
+    expect(timeline.againstPromise).toBe("late");
+  });
+
+  it("is on time on the estimate, and empty without a delivery", () => {
+    expect(
+      buildDeliveryTimeline({ ...base, deliveredDate: "2026-11-24" })
+        .againstEstimate
+    ).toEqual({ result: "on time", days: 0 });
+    const pending = buildDeliveryTimeline(base);
+    expect(pending.againstEstimate).toBeNull();
+    expect(pending.againstPromise).toBeNull();
+    expect(pending.items.map((item) => item.kind)).toEqual([
+      "posted",
+      "estimated"
+    ]);
   });
 });

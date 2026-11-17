@@ -209,10 +209,11 @@ msgstr "{label} をスクラップ"
 msgid "{label}, overdue"
 msgstr "{label}、期限超過"
 
-msgid "{lost} scanned pieces were not issued. Scan them again."
-msgstr "スキャンした {lost} 個は出庫されていません。もう一度スキャンしてください。"
 msgid "{late, plural, one {# day late} other {# days late}}"
 msgstr "{late, plural, one {# 日遅延} other {# 日遅延}}"
+
+msgid "{lost} scanned pieces were not issued. Scan them again."
+msgstr "スキャンした {lost} 個は出庫されていません。もう一度スキャンしてください。"
 
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB の制限"

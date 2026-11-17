@@ -88,6 +88,14 @@ msgstr "{0, plural, one {# अवरोधक रिकॉर्ड} other {# �
 msgid "{0, plural, one {# BOM line} other {# BOM lines}}"
 msgstr "{0, plural, one {# BOM पंक्ति} other {# BOM पंक्तियाँ}}"
 
+#. placeholder {0}: against.days
+msgid "{0, plural, one {# business day early} other {# business days early}}"
+msgstr "{0, plural, one {# कार्य दिवस पहले} other {# कार्य दिवस पहले}}"
+
+#. placeholder {0}: against.days
+msgid "{0, plural, one {# business day late} other {# business days late}}"
+msgstr "{0, plural, one {# कार्य दिवस देर से} other {# कार्य दिवस देर से}}"
+
 #. placeholder {0}: counts.unschedulable
 #. placeholder {0}: members.length
 msgid "{0, plural, one {# can't be scheduled} other {# can't be scheduled}}"
@@ -5033,6 +5041,12 @@ msgstr "क्या आप सुनिश्चित हैं?"
 
 msgid "Arrears"
 msgstr "बकाया"
+
+msgid "Arrived late"
+msgstr "देर से पहुँचा"
+
+msgid "Arrived on time"
+msgstr "समय पर पहुँचा"
 
 msgid "Arrives <0/> (estimated)"
 msgstr "<0/> पर पहुँचेगा (अनुमानित)"
@@ -10639,6 +10653,9 @@ msgstr "डिलीवरी"
 msgid "Deliveries are signed with the new secret at once. Update your endpoint with it."
 msgstr "डिलीवरीज़ नए रहस्य के साथ तुरंत हस्ताक्षरित की जाती हैं। अपना एंडपॉइंट इससे अपडेट करें।"
 
+msgid "Delivery"
+msgstr "डिलीवरी"
+
 msgid "Delivery Address Line 1"
 msgstr "डिलीवरी पता लाइन 1"
 
@@ -10650,6 +10667,9 @@ msgstr "डिलीवरी शहर, राज्य और पिन को
 
 msgid "Delivery Country"
 msgstr "डिलीवरी देश"
+
+msgid "Delivery date"
+msgstr "डिलीवरी तिथि"
 
 msgid "Delivery Date"
 msgstr "डिलीवरी तिथि"
@@ -12677,6 +12697,9 @@ msgstr "अनुमानित <0>{0}</0>"
 msgid "Estimated cost to complete"
 msgstr "पूर्ण करने के लिए अनुमानित लागत"
 
+msgid "Estimated delivery"
+msgstr "अनुमानित डिलीवरी"
+
 msgid "Estimated Delivery"
 msgstr "अनुमानित डिलीवरी"
 
@@ -12866,6 +12889,9 @@ msgstr "{PO_EMAIL_ATTACHMENT_LIMIT_MB} MB कुल से अधिक है �
 
 msgid "Excepted"
 msgstr "छोड़ा गया"
+
+msgid "Exception"
+msgstr "अपवाद"
 
 msgid "Exception project"
 msgstr "अपवाद परियोजना"
@@ -15455,6 +15481,9 @@ msgstr "एक साथ लूप में"
 msgid "In this step"
 msgstr "इस चरण में"
 
+msgid "In transit"
+msgstr "ट्रांज़िट में"
+
 msgid "In use"
 msgstr "उपयोग में"
 
@@ -16694,6 +16723,9 @@ msgstr "लेबल"
 #. placeholder {0}: index + 1
 msgid "Label {0}"
 msgstr "लेबल {0}"
+
+msgid "Label created"
+msgstr "लेबल बनाया गया"
 
 msgid "Label size"
 msgstr "लेबल का आकार"
@@ -18032,6 +18064,9 @@ msgstr "स्कोप को सहमत के रूप में चिह
 
 msgid "Mark Short"
 msgstr "कम चिह्नित करें"
+
+msgid "Marked delivered"
+msgstr "डिलीवर के रूप में चिह्नित"
 
 msgid "Market rate"
 msgstr "बाज़ार दर"
@@ -21930,6 +21965,9 @@ msgstr "अन्यथा"
 msgid "Out"
 msgstr "बाहर"
 
+msgid "Out for delivery"
+msgstr "डिलीवरी के लिए निकला"
+
 msgid "Out of calibration"
 msgstr "अंशांकन से बाहर"
 
@@ -23705,6 +23743,9 @@ msgstr "प्रोजेक्ट स्टॉक वाले प्रोज
 
 msgid "Promised"
 msgstr "प्रतिश्रुत"
+
+msgid "Promised arrival"
+msgstr "वादा किया गया आगमन"
 
 msgid "Promised Date"
 msgstr "वादा की गई तिथि"
@@ -25560,6 +25601,9 @@ msgstr "जवाब-प्रेषक ईमेल"
 
 msgid "Report"
 msgstr "रिपोर्ट"
+
+msgid "Reported by the carrier"
+msgstr "वाहक द्वारा सूचित"
 
 msgid "Reporting"
 msgstr "रिपोर्टिंग"

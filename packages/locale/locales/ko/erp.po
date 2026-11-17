@@ -88,6 +88,14 @@ msgstr "{0, plural, one {# 차단 레코드} other {# 차단 레코드}}"
 msgid "{0, plural, one {# BOM line} other {# BOM lines}}"
 msgstr "{0, plural, one {# BOM 라인} other {# BOM 라인}}"
 
+#. placeholder {0}: against.days
+msgid "{0, plural, one {# business day early} other {# business days early}}"
+msgstr "{0, plural, one {영업일 기준 #일 일찍} other {영업일 기준 #일 일찍}}"
+
+#. placeholder {0}: against.days
+msgid "{0, plural, one {# business day late} other {# business days late}}"
+msgstr "{0, plural, one {영업일 기준 #일 늦게} other {영업일 기준 #일 늦게}}"
+
 #. placeholder {0}: counts.unschedulable
 #. placeholder {0}: members.length
 msgid "{0, plural, one {# can't be scheduled} other {# can't be scheduled}}"
@@ -5033,6 +5041,12 @@ msgstr "확실합니까?"
 
 msgid "Arrears"
 msgstr "연체금"
+
+msgid "Arrived late"
+msgstr "늦게 도착"
+
+msgid "Arrived on time"
+msgstr "제때 도착"
 
 msgid "Arrives <0/> (estimated)"
 msgstr "도착 예정 <0/> (예상)"
@@ -10639,6 +10653,9 @@ msgstr "배송"
 msgid "Deliveries are signed with the new secret at once. Update your endpoint with it."
 msgstr "전달이 즉시 새 비밀키로 서명됩니다. 엔드포인트를 업데이트하세요."
 
+msgid "Delivery"
+msgstr "배송"
+
 msgid "Delivery Address Line 1"
 msgstr "배송지 주소 1"
 
@@ -10650,6 +10667,9 @@ msgstr "배송지 도시, 주/도 및 우편번호"
 
 msgid "Delivery Country"
 msgstr "배송지 국가"
+
+msgid "Delivery date"
+msgstr "배송일"
 
 msgid "Delivery Date"
 msgstr "납기일"
@@ -12677,6 +12697,9 @@ msgstr "예상 <0>{0}</0>"
 msgid "Estimated cost to complete"
 msgstr "완료까지의 예상 원가"
 
+msgid "Estimated delivery"
+msgstr "예상 배송일"
+
 msgid "Estimated Delivery"
 msgstr "예상 배송일"
 
@@ -12866,6 +12889,9 @@ msgstr "총 {PO_EMAIL_ATTACHMENT_LIMIT_MB}MB를 초과합니다 — 발송하려
 
 msgid "Excepted"
 msgstr "제외됨"
+
+msgid "Exception"
+msgstr "예외"
 
 msgid "Exception project"
 msgstr "예외 프로젝트"
@@ -15455,6 +15481,9 @@ msgstr "함께 정보 공유하기"
 msgid "In this step"
 msgstr "이 단계에서"
 
+msgid "In transit"
+msgstr "운송 중"
+
 msgid "In use"
 msgstr "사용 중"
 
@@ -16694,6 +16723,9 @@ msgstr "라벨"
 #. placeholder {0}: index + 1
 msgid "Label {0}"
 msgstr "레이블 {0}"
+
+msgid "Label created"
+msgstr "라벨 생성됨"
 
 msgid "Label size"
 msgstr "라벨 사이즈"
@@ -18032,6 +18064,9 @@ msgstr "범위를 합의됨으로 표시"
 
 msgid "Mark Short"
 msgstr "부족으로 표시"
+
+msgid "Marked delivered"
+msgstr "배송 완료로 표시됨"
 
 msgid "Market rate"
 msgstr "시장 환율"
@@ -21930,6 +21965,9 @@ msgstr "그 외에"
 msgid "Out"
 msgstr "출고"
 
+msgid "Out for delivery"
+msgstr "배송 출발"
+
 msgid "Out of calibration"
 msgstr "교정 범위 벗어남"
 
@@ -23705,6 +23743,9 @@ msgstr "한 위치에 프로젝트 재고가 있는 프로젝트, MRP가 하나�
 
 msgid "Promised"
 msgstr "약속된"
+
+msgid "Promised arrival"
+msgstr "약속된 도착일"
 
 msgid "Promised Date"
 msgstr "약속일"
@@ -25560,6 +25601,9 @@ msgstr "회신 주소"
 
 msgid "Report"
 msgstr "보고서"
+
+msgid "Reported by the carrier"
+msgstr "운송업체 보고"
 
 msgid "Reporting"
 msgstr "보고"

@@ -209,10 +209,11 @@ msgstr "Fireye ayrılacak {label}"
 msgid "{label}, overdue"
 msgstr "{label}, gecikmiş"
 
-msgid "{lost} scanned pieces were not issued. Scan them again."
-msgstr "{lost} taranmış adet çıkış yapılmadı. Yeniden tarayın."
 msgid "{late, plural, one {# day late} other {# days late}}"
 msgstr "{late, plural, one {# gün gecikmiş} other {# gün gecikmiş}}"
+
+msgid "{lost} scanned pieces were not issued. Scan them again."
+msgstr "{lost} taranmış adet çıkış yapılmadı. Yeniden tarayın."
 
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB sınırı"

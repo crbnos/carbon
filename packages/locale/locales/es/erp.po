@@ -88,6 +88,14 @@ msgstr "{0, plural, one {# registro bloqueante} other {# registros bloqueantes}}
 msgid "{0, plural, one {# BOM line} other {# BOM lines}}"
 msgstr "{0, plural, one {# línea BOM} other {# líneas BOM}}"
 
+#. placeholder {0}: against.days
+msgid "{0, plural, one {# business day early} other {# business days early}}"
+msgstr "{0, plural, one {# día hábil antes} other {# días hábiles antes}}"
+
+#. placeholder {0}: against.days
+msgid "{0, plural, one {# business day late} other {# business days late}}"
+msgstr "{0, plural, one {# día hábil tarde} other {# días hábiles tarde}}"
+
 #. placeholder {0}: counts.unschedulable
 #. placeholder {0}: members.length
 msgid "{0, plural, one {# can't be scheduled} other {# can't be scheduled}}"
@@ -5033,6 +5041,12 @@ msgstr "¿Estás seguro?"
 
 msgid "Arrears"
 msgstr "Atrasos"
+
+msgid "Arrived late"
+msgstr "Llegó tarde"
+
+msgid "Arrived on time"
+msgstr "Llegó a tiempo"
 
 msgid "Arrives <0/> (estimated)"
 msgstr "Llega <0/> (estimado)"
@@ -10639,6 +10653,9 @@ msgstr "Entregas"
 msgid "Deliveries are signed with the new secret at once. Update your endpoint with it."
 msgstr "Las entregas se firman con el nuevo secreto inmediatamente. Actualiza tu punto final con él."
 
+msgid "Delivery"
+msgstr "Entrega"
+
 msgid "Delivery Address Line 1"
 msgstr "Línea de Dirección 1 de Entrega"
 
@@ -10650,6 +10667,9 @@ msgstr "Ciudad, Estado y Código Postal de Entrega"
 
 msgid "Delivery Country"
 msgstr "País de Entrega"
+
+msgid "Delivery date"
+msgstr "Fecha de entrega"
 
 msgid "Delivery Date"
 msgstr "Fecha de Entrega"
@@ -12677,6 +12697,9 @@ msgstr "Estimado <0>{0}</0>"
 msgid "Estimated cost to complete"
 msgstr "Costo estimado para completar"
 
+msgid "Estimated delivery"
+msgstr "Entrega estimada"
+
 msgid "Estimated Delivery"
 msgstr "Entrega estimada"
 
@@ -12866,6 +12889,9 @@ msgstr "Excede {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB en total — elimine algunos ar
 
 msgid "Excepted"
 msgstr "Exceptuado"
+
+msgid "Exception"
+msgstr "Excepción"
 
 msgid "Exception project"
 msgstr "Proyecto de excepción"
@@ -15455,6 +15481,9 @@ msgstr "En el ciclo juntos"
 msgid "In this step"
 msgstr "En este paso"
 
+msgid "In transit"
+msgstr "En tránsito"
+
 msgid "In use"
 msgstr "En uso"
 
@@ -16694,6 +16723,9 @@ msgstr "Etiqueta"
 #. placeholder {0}: index + 1
 msgid "Label {0}"
 msgstr "Etiqueta {0}"
+
+msgid "Label created"
+msgstr "Etiqueta creada"
 
 msgid "Label size"
 msgstr "Tamaño de etiqueta"
@@ -18032,6 +18064,9 @@ msgstr "Marcar alcance como acordado"
 
 msgid "Mark Short"
 msgstr "Marcar como faltante"
+
+msgid "Marked delivered"
+msgstr "Marcado como entregado"
 
 msgid "Market rate"
 msgstr "Tipo de cambio de mercado"
@@ -21930,6 +21965,9 @@ msgstr "De lo contrario"
 msgid "Out"
 msgstr "Fuera"
 
+msgid "Out for delivery"
+msgstr "En reparto"
+
 msgid "Out of calibration"
 msgstr "Fuera de calibración"
 
@@ -23705,6 +23743,9 @@ msgstr "Proyectos con existencias de proyecto en una ubicación que MRP planific
 
 msgid "Promised"
 msgstr "Comprometido"
+
+msgid "Promised arrival"
+msgstr "Llegada prometida"
 
 msgid "Promised Date"
 msgstr "Fecha Prometida"
@@ -25560,6 +25601,9 @@ msgstr "Correo de respuesta"
 
 msgid "Report"
 msgstr "Informe"
+
+msgid "Reported by the carrier"
+msgstr "Informado por el transportista"
 
 msgid "Reporting"
 msgstr "Reportes"

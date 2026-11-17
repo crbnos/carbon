@@ -209,10 +209,11 @@ msgstr "{label} to scrap"
 msgid "{label}, overdue"
 msgstr "{label}, overdue"
 
-msgid "{lost} scanned pieces were not issued. Scan them again."
-msgstr "{lost} scanned pieces were not issued. Scan them again."
 msgid "{late, plural, one {# day late} other {# days late}}"
 msgstr "{late, plural, one {# day late} other {# days late}}"
+
+msgid "{lost} scanned pieces were not issued. Scan them again."
+msgstr "{lost} scanned pieces were not issued. Scan them again."
 
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB limit"

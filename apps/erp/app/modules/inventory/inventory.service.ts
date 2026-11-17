@@ -36174,14 +36174,90 @@ export async function issueMaterial(
 }
 
 /**
- * Record, change or clear the date a sales shipment reached the customer.
+ * Record, change or clear the date sales shipments reached the customer.
  *
  * The only writer of `shipment.deliveredDate` and `deliveredSource`. The Mark
- * Delivered action calls it with `source: "Manual"`; a carrier tracking
- * integration calls it with `source: "Carrier"`, after it converts the
- * carrier's UTC event time to the company's date. A carrier write never
- * replaces a date a user entered (`shipmentDeliveryRefusal`).
+ * Delivered action calls it with `source: "Manual"` for one shipment; the
+ * Carrier Tracking webhook calls it with `source: "Carrier"` for every
+ * shipment a tracking number matches, after it converts the carrier's UTC
+ * event time to the company's date. A carrier write never replaces a date a
+ * user entered (`shipmentDeliveryRefusal`). One locked read and one update,
+ * whatever the number of shipments; each refused shipment is reported.
  */
+export async function recordShipmentDeliveries(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    shipmentIds: string[];
+    deliveredDate: string | null;
+    source: ShipmentDeliverySource;
+    userId: string;
+    /** the company's today, YYYY-MM-DD */
+    today: string;
+  }
+): Promise<{
+  recorded: string[];
+  refused: { shipmentId: string; error: string; notFound?: true }[];
+}> {
+  if (args.shipmentIds.length === 0) return { recorded: [], refused: [] };
+  return withTransaction(db, async (trx) => {
+    const shipments = await trx
+      .selectFrom("shipment")
+      .select([
+        "id",
+        "status",
+        "sourceDocument",
+        "postingDate",
+        "deliveredSource"
+      ])
+      .where("id", "in", args.shipmentIds)
+      .where("companyId", "=", args.companyId)
+      .orderBy("id")
+      .forUpdate()
+      .execute();
+    const byId = new Map(shipments.map((shipment) => [shipment.id, shipment]));
+
+    const recorded: string[] = [];
+    const refused: { shipmentId: string; error: string; notFound?: true }[] =
+      [];
+    for (const shipmentId of args.shipmentIds) {
+      const shipment = byId.get(shipmentId);
+      if (!shipment) {
+        refused.push({
+          shipmentId,
+          error: "The shipment could not be found",
+          notFound: true
+        });
+        continue;
+      }
+      const refusal = shipmentDeliveryRefusal(shipment, {
+        deliveredDate: args.deliveredDate,
+        source: args.source,
+        today: args.today
+      });
+      if (refusal) refused.push({ shipmentId, error: refusal });
+      else recorded.push(shipmentId);
+    }
+
+    if (recorded.length > 0) {
+      const deliveredDate = args.deliveredDate?.slice(0, 10) ?? null;
+      await trx
+        .updateTable("shipment")
+        .set({
+          deliveredDate,
+          deliveredSource: deliveredDate === null ? null : args.source,
+          updatedBy: args.userId,
+          updatedAt: datetime.timestamp()
+        })
+        .where("id", "in", recorded)
+        .where("companyId", "=", args.companyId)
+        .execute();
+    }
+    return { recorded, refused };
+  });
+}
+
+/** `recordShipmentDeliveries` for one shipment: the Mark Delivered action. */
 export async function recordShipmentDelivery(
   db: Kysely<KyselyDatabase>,
   args: {
@@ -36194,39 +36270,16 @@ export async function recordShipmentDelivery(
     today: string;
   }
 ): Promise<{ error: string | null; notFound?: true }> {
-  return withTransaction(db, async (trx) => {
-    const shipment = await trx
-      .selectFrom("shipment")
-      .select(["status", "sourceDocument", "postingDate", "deliveredSource"])
-      .where("id", "=", args.shipmentId)
-      .where("companyId", "=", args.companyId)
-      .forUpdate()
-      .executeTakeFirst();
-    if (!shipment) {
-      return { error: "The shipment could not be found", notFound: true };
-    }
-
-    const refusal = shipmentDeliveryRefusal(shipment, {
-      deliveredDate: args.deliveredDate,
-      source: args.source,
-      today: args.today
-    });
-    if (refusal) return { error: refusal };
-
-    const deliveredDate = args.deliveredDate?.slice(0, 10) ?? null;
-    await trx
-      .updateTable("shipment")
-      .set({
-        deliveredDate,
-        deliveredSource: deliveredDate === null ? null : args.source,
-        updatedBy: args.userId,
-        updatedAt: datetime.timestamp()
-      })
-      .where("id", "=", args.shipmentId)
-      .where("companyId", "=", args.companyId)
-      .execute();
-    return { error: null };
+  const { shipmentId, ...rest } = args;
+  const { refused } = await recordShipmentDeliveries(db, {
+    ...rest,
+    shipmentIds: [shipmentId]
   });
+  const refusal = refused[0];
+  if (!refusal) return { error: null };
+  return refusal.notFound
+    ? { error: refusal.error, notFound: true }
+    : { error: refusal.error };
 }
 
 /**
@@ -36275,4 +36328,106 @@ export async function getShippingMethodTransitStats(
     })),
     holidays
   );
+}
+
+/** One carrier status update, already verified and parsed by the webhook. */
+export type ShipmentTrackingEventInput = {
+  status:
+    | "Label Created"
+    | "In Transit"
+    | "Out for Delivery"
+    | "Delivered"
+    | "Exception"
+    | "Returned";
+  /** an ISO instant in UTC */
+  occurredAt: string;
+  location: string | null;
+  message: string | null;
+  externalEventId: string | null;
+};
+
+/**
+ * Store the tracking events of one tracking number on every Posted shipment
+ * of the company that carries it, and record a Delivered event's date.
+ * Spec section 9.
+ *
+ * 1. A repeated event (same shipment, status and time) is ignored: a provider
+ *    can deliver the same update twice.
+ * 2. The latest Delivered event's time, as the company's date, goes through
+ *    `recordShipmentDelivery` with `source: "Carrier"`. Its refusals (a date a
+ *    user entered, a date before posting, not a sales order shipment) are
+ *    ignored; the event row stays on the timeline either way.
+ */
+export async function recordShipmentTrackingEvents(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    source: string;
+    trackingNumber: string;
+    carrier: string | null;
+    events: ShipmentTrackingEventInput[];
+  }
+): Promise<{ matched: number; recorded: number; delivered: number }> {
+  const shipments = await db
+    .selectFrom("shipment")
+    .select(["id"])
+    .where("companyId", "=", args.companyId)
+    .where("trackingNumber", "=", args.trackingNumber)
+    .where("status", "=", "Posted")
+    .execute();
+  if (shipments.length === 0 || args.events.length === 0) {
+    return { matched: shipments.length, recorded: 0, delivered: 0 };
+  }
+
+  const inserted = await db
+    .insertInto("shipmentTrackingEvent")
+    .values(
+      shipments.flatMap((shipment) =>
+        args.events.map((event) => ({
+          companyId: args.companyId,
+          shipmentId: shipment.id,
+          trackingNumber: args.trackingNumber,
+          status: event.status,
+          occurredAt: event.occurredAt,
+          location: event.location,
+          message: event.message,
+          carrier: args.carrier,
+          source: args.source,
+          externalEventId: event.externalEventId,
+          createdBy: "system"
+        }))
+      )
+    )
+    .onConflict((conflict) =>
+      conflict
+        .columns(["shipmentId", "status", "occurredAt", "companyId"])
+        .doNothing()
+    )
+    .returning("id")
+    .execute();
+
+  const deliveredAt = args.events
+    .filter((event) => event.status === "Delivered")
+    .map((event) => event.occurredAt)
+    .sort()
+    .at(-1);
+  let delivered = 0;
+  if (deliveredAt) {
+    const timeZone = await getCompanyTimeZone(db, args.companyId);
+    const today = datetime.today(timeZone).toString();
+    const deliveredDate = datetime
+      .businessDay(deliveredAt, timeZone)
+      .toString();
+    const result = await recordShipmentDeliveries(db, {
+      companyId: args.companyId,
+      shipmentIds: shipments.map((shipment) => shipment.id),
+      deliveredDate,
+      source: "Carrier",
+      userId: "system",
+      today
+    });
+    delivered = result.recorded.length;
+  }
+
+  return { matched: shipments.length, recorded: inserted.length, delivered };
 }

@@ -11,6 +11,7 @@ import { useRouteData } from "~/hooks";
 import { shipmentValidator } from "~/modules/inventory/inventory.models";
 import type { Shipment, ShipmentLine } from "~/modules/inventory/types";
 import {
+  ShipmentDeliveryTimeline,
   ShipmentForm,
   ShipmentLines,
   ShipmentNotes
@@ -75,6 +76,8 @@ export default function ShipmentDetailsRoute() {
         initialValues={initialValues}
         status={routeData.shipment.status}
       />
+
+      <ShipmentDeliveryTimeline />
 
       <ShipmentLines />
 

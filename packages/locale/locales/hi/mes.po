@@ -209,10 +209,11 @@ msgstr "{label} स्क्रैप करने के लिए"
 msgid "{label}, overdue"
 msgstr "{label}, अतिदेय"
 
-msgid "{lost} scanned pieces were not issued. Scan them again."
-msgstr "{lost} स्कैन की गई इकाइयाँ निर्गम नहीं हुईं। उन्हें फिर से स्कैन करें।"
 msgid "{late, plural, one {# day late} other {# days late}}"
 msgstr "{late, plural, one {# दिन की देरी} other {# दिन की देरी}}"
+
+msgid "{lost} scanned pieces were not issued. Scan them again."
+msgstr "{lost} स्कैन की गई इकाइयाँ निर्गम नहीं हुईं। उन्हें फिर से स्कैन करें।"
 
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB सीमा"

@@ -4,7 +4,12 @@
 
 import type { Database } from "@carbon/database";
 import { parseCsvLines } from "@carbon/files/csv";
-import { businessDaysBetween, RoundingMode, round } from "@carbon/utils";
+import {
+  businessDaysBetween,
+  datetime,
+  RoundingMode,
+  round
+} from "@carbon/utils";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getItemStorageUnitQuantities } from "../items/items.utils";
 
@@ -652,4 +657,123 @@ export function shipmentDeliveryRefusal(
     return "A carrier update cannot replace a date a user entered";
   }
   return null;
+}
+
+export type DeliveryTimelineItem =
+  | { kind: "posted"; date: string }
+  | {
+      kind: "event";
+      /** the instant, ISO UTC */
+      at: string;
+      status: string;
+      location: string | null;
+      message: string | null;
+    }
+  | { kind: "estimated"; date: string }
+  | { kind: "delivered"; date: string; source: ShipmentDeliverySource | null }
+  | { kind: "promised"; date: string };
+
+export type DeliveryTimeline = {
+  items: DeliveryTimelineItem[];
+  /** delivered against the estimate, in business days; null without both */
+  againstEstimate:
+    | { result: "early" | "late"; days: number }
+    | { result: "on time"; days: 0 }
+    | null;
+  /** delivered against the order's promised arrival; null without both */
+  againstPromise: "on time" | "late" | null;
+};
+
+/**
+ * A posted shipment's delivery timeline: posted, each tracking event, the
+ * estimate, delivered and the order's promised arrival, oldest first. A date
+ * sorts before an event on the same day only when it is the posting date.
+ */
+export function buildDeliveryTimeline(
+  args: {
+    postingDate: string | null;
+    estimatedDeliveryDate: string | null;
+    deliveredDate: string | null;
+    deliveredSource: ShipmentDeliverySource | null;
+    promisedArrival: string | null;
+    /** the company's time zone: an event sorts under the day it fell on there */
+    timeZone: string;
+    events: {
+      status: string;
+      occurredAt: string;
+      location: string | null;
+      message: string | null;
+    }[];
+  },
+  holidays: ReadonlySet<string> = new Set()
+): DeliveryTimeline {
+  const day = (value: string | null) => (value ? value.slice(0, 10) : null);
+  const posted = day(args.postingDate);
+  const estimated = day(args.estimatedDeliveryDate);
+  const delivered = day(args.deliveredDate);
+  const promised = day(args.promisedArrival);
+
+  // Each item sorts by a key: its day, then its place within the day.
+  const keyed: { key: string; item: DeliveryTimelineItem }[] = [];
+  if (posted)
+    keyed.push({ key: `${posted}|0`, item: { kind: "posted", date: posted } });
+  for (const event of args.events) {
+    keyed.push({
+      key: `${datetime.businessDay(event.occurredAt, args.timeZone).toString()}|1|${event.occurredAt}`,
+      item: {
+        kind: "event",
+        at: event.occurredAt,
+        status: event.status,
+        location: event.location,
+        message: event.message
+      }
+    });
+  }
+  if (delivered) {
+    keyed.push({
+      key: `${delivered}|2`,
+      item: { kind: "delivered", date: delivered, source: args.deliveredSource }
+    });
+  }
+  if (estimated) {
+    keyed.push({
+      key: `${estimated}|3`,
+      item: { kind: "estimated", date: estimated }
+    });
+  }
+  if (promised) {
+    keyed.push({
+      key: `${promised}|4`,
+      item: { kind: "promised", date: promised }
+    });
+  }
+  keyed.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+
+  let againstEstimate: DeliveryTimeline["againstEstimate"] = null;
+  if (delivered && estimated) {
+    if (delivered < estimated) {
+      againstEstimate = {
+        result: "early",
+        days: businessDaysBetween(delivered, estimated, holidays)
+      };
+    } else if (delivered > estimated) {
+      againstEstimate = {
+        result: "late",
+        days: businessDaysBetween(estimated, delivered, holidays)
+      };
+    } else {
+      againstEstimate = { result: "on time", days: 0 };
+    }
+  }
+
+  return {
+    items: keyed.map((entry) => entry.item),
+    againstEstimate,
+    againstPromise:
+      delivered && promised
+        ? delivered <= promised
+          ? "on time"
+          : "late"
+        : null
+  };
 }

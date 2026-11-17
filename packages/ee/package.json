@@ -41,6 +41,7 @@
     "./onshape.server": "./src/onshape/lib/index.server.ts",
     "./onshape/integration-id": "./src/onshape/lib/integration-id.ts",
     "./onshape/panel-session.server": "./src/onshape/panel/session.server.ts",
+    "./carrier-tracking.server": "./src/carrier-tracking/lib/index.ts",
     "./paperless-parts": "./src/paperless-parts/lib/index.ts",
     "./pegging": "./src/pegging/index.ts",
     "./pegging.server": "./src/pegging/server.ts",

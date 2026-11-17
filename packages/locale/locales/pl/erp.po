@@ -88,6 +88,14 @@ msgstr "{0, plural, one {# rekord blokujący} other {# rekordy blokujące}}"
 msgid "{0, plural, one {# BOM line} other {# BOM lines}}"
 msgstr "{0, plural, one {# pozycja BOM} other {# pozycji BOM}}"
 
+#. placeholder {0}: against.days
+msgid "{0, plural, one {# business day early} other {# business days early}}"
+msgstr "{0, plural, one {# dzień roboczy wcześniej} few {# dni robocze wcześniej} many {# dni roboczych wcześniej} other {# dnia roboczego wcześniej}}"
+
+#. placeholder {0}: against.days
+msgid "{0, plural, one {# business day late} other {# business days late}}"
+msgstr "{0, plural, one {# dzień roboczy później} few {# dni robocze później} many {# dni roboczych później} other {# dnia roboczego później}}"
+
 #. placeholder {0}: counts.unschedulable
 #. placeholder {0}: members.length
 msgid "{0, plural, one {# can't be scheduled} other {# can't be scheduled}}"
@@ -5033,6 +5041,12 @@ msgstr "Jesteś pewny?"
 
 msgid "Arrears"
 msgstr "Zaległości"
+
+msgid "Arrived late"
+msgstr "Dotarło z opóźnieniem"
+
+msgid "Arrived on time"
+msgstr "Dotarło na czas"
 
 msgid "Arrives <0/> (estimated)"
 msgstr "Dotrze <0/> (szacunkowo)"
@@ -10639,6 +10653,9 @@ msgstr "Dostawy"
 msgid "Deliveries are signed with the new secret at once. Update your endpoint with it."
 msgstr "Dostawy są podpisywane nowym tajnym kluczem natychmiast. Aktualizuj swój punkt końcowy za jego pomocą."
 
+msgid "Delivery"
+msgstr "Dostawa"
+
 msgid "Delivery Address Line 1"
 msgstr "Dostawa – linia adresu 1"
 
@@ -10650,6 +10667,9 @@ msgstr "Dostawa – miasto, stan i kod pocztowy"
 
 msgid "Delivery Country"
 msgstr "Dostawa – kraj"
+
+msgid "Delivery date"
+msgstr "Data dostawy"
 
 msgid "Delivery Date"
 msgstr "Data dostawy"
@@ -12677,6 +12697,9 @@ msgstr "Szacowany <0>{0}</0>"
 msgid "Estimated cost to complete"
 msgstr "Szacunkowy koszt do ukończenia"
 
+msgid "Estimated delivery"
+msgstr "Szacowana dostawa"
+
 msgid "Estimated Delivery"
 msgstr "Szacowana dostawa"
 
@@ -12866,6 +12889,9 @@ msgstr "Przekracza {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB łącznie — usuń kilka z
 
 msgid "Excepted"
 msgstr "Wyłączone"
+
+msgid "Exception"
+msgstr "Wyjątek"
 
 msgid "Exception project"
 msgstr "Projekt wyjątkowy"
@@ -15455,6 +15481,9 @@ msgstr "W pętli razem"
 msgid "In this step"
 msgstr "W tym kroku"
 
+msgid "In transit"
+msgstr "W transporcie"
+
 msgid "In use"
 msgstr "W użyciu"
 
@@ -16694,6 +16723,9 @@ msgstr "Etykieta"
 #. placeholder {0}: index + 1
 msgid "Label {0}"
 msgstr "Etykieta {0}"
+
+msgid "Label created"
+msgstr "Etykieta utworzona"
 
 msgid "Label size"
 msgstr "Rozmiar etykiety"
@@ -18032,6 +18064,9 @@ msgstr "Oznacz zakres jako uzgodniony"
 
 msgid "Mark Short"
 msgstr "Oznacz jako brakujące"
+
+msgid "Marked delivered"
+msgstr "Oznaczono jako dostarczone"
 
 msgid "Market rate"
 msgstr "Kurs rynkowy"
@@ -21930,6 +21965,9 @@ msgstr "W przeciwnym razie"
 msgid "Out"
 msgstr "Poza"
 
+msgid "Out for delivery"
+msgstr "W doręczeniu"
+
 msgid "Out of calibration"
 msgstr "Wymaga wzorcowania"
 
@@ -23705,6 +23743,9 @@ msgstr "Projekty z zapasem projektowym w jednej lokalizacji, które MRP planuje 
 
 msgid "Promised"
 msgstr "Obiecane"
+
+msgid "Promised arrival"
+msgstr "Obiecane dotarcie"
 
 msgid "Promised Date"
 msgstr "Data potwierdzona"
@@ -25560,6 +25601,9 @@ msgstr "Email Odpowiedź do"
 
 msgid "Report"
 msgstr "Raport"
+
+msgid "Reported by the carrier"
+msgstr "Zgłoszone przez przewoźnika"
 
 msgid "Reporting"
 msgstr "Raportowanie"

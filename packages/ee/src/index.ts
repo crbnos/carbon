@@ -2,6 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { CarrierTracking } from "./carrier-tracking/config";
 import { Email } from "./email/config";
 import { Gmail } from "./gmail/config";
 import { GoogleCalendar } from "./google-calendar/config";
@@ -22,6 +23,7 @@ import { StripeConnect } from "./stripe-connect/config";
 import type { QuickInstallConnector } from "./types";
 import { Xero } from "./xero/config";
 
+export { CarrierTracking } from "./carrier-tracking/config";
 export { Email } from "./email/config";
 export type {
   CompanyTransport,
@@ -74,6 +76,7 @@ import {
 
 export const integrations = [
   // Radan,
+  CarrierTracking,
   Email,
   Gmail,
   GoogleCalendar,

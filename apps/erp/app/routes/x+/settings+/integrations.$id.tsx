@@ -1396,6 +1396,7 @@ async function installIntegration({ request, params }: ActionFunctionArgs) {
     );
   }
   const FORM_SECRET_INTEGRATIONS = new Set([
+    "carrier-tracking",
     "linear",
     "mount",
     "paperless-parts",

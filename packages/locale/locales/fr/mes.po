@@ -209,10 +209,11 @@ msgstr "{label} à mettre au rebut"
 msgid "{label}, overdue"
 msgstr "{label}, en retard"
 
-msgid "{lost} scanned pieces were not issued. Scan them again."
-msgstr "{lost} pièces scannées n'ont pas été sorties. Scannez-les à nouveau."
 msgid "{late, plural, one {# day late} other {# days late}}"
 msgstr "{late, plural, one {# jour de retard} other {# jours de retard}}"
+
+msgid "{lost} scanned pieces were not issued. Scan them again."
+msgstr "{lost} pièces scannées n'ont pas été sorties. Scannez-les à nouveau."
 
 msgid "{maxSizeMB}MB limit"
 msgstr "Limite de {maxSizeMB}MB"

@@ -88,6 +88,14 @@ msgstr "{0, plural, one {# blocking record} other {# blocking records}}"
 msgid "{0, plural, one {# BOM line} other {# BOM lines}}"
 msgstr "{0, plural, one {# BOM line} other {# BOM lines}}"
 
+#. placeholder {0}: against.days
+msgid "{0, plural, one {# business day early} other {# business days early}}"
+msgstr "{0, plural, one {# business day early} other {# business days early}}"
+
+#. placeholder {0}: against.days
+msgid "{0, plural, one {# business day late} other {# business days late}}"
+msgstr "{0, plural, one {# business day late} other {# business days late}}"
+
 #. placeholder {0}: counts.unschedulable
 #. placeholder {0}: members.length
 msgid "{0, plural, one {# can't be scheduled} other {# can't be scheduled}}"
@@ -5033,6 +5041,12 @@ msgstr "Are you sure?"
 
 msgid "Arrears"
 msgstr "Arrears"
+
+msgid "Arrived late"
+msgstr "Arrived late"
+
+msgid "Arrived on time"
+msgstr "Arrived on time"
 
 msgid "Arrives <0/> (estimated)"
 msgstr "Arrives <0/> (estimated)"
@@ -10639,6 +10653,9 @@ msgstr "Deliveries"
 msgid "Deliveries are signed with the new secret at once. Update your endpoint with it."
 msgstr "Deliveries are signed with the new secret at once. Update your endpoint with it."
 
+msgid "Delivery"
+msgstr "Delivery"
+
 msgid "Delivery Address Line 1"
 msgstr "Delivery Address Line 1"
 
@@ -10650,6 +10667,9 @@ msgstr "Delivery City, State and Postal Code"
 
 msgid "Delivery Country"
 msgstr "Delivery Country"
+
+msgid "Delivery date"
+msgstr "Delivery date"
 
 msgid "Delivery Date"
 msgstr "Delivery Date"
@@ -12677,6 +12697,9 @@ msgstr "Estimated <0>{0}</0>"
 msgid "Estimated cost to complete"
 msgstr "Estimated cost to complete"
 
+msgid "Estimated delivery"
+msgstr "Estimated delivery"
+
 msgid "Estimated Delivery"
 msgstr "Estimated Delivery"
 
@@ -12866,6 +12889,9 @@ msgstr "Exceeds {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB total — remove some attachme
 
 msgid "Excepted"
 msgstr "Excepted"
+
+msgid "Exception"
+msgstr "Exception"
 
 msgid "Exception project"
 msgstr "Exception project"
@@ -15455,6 +15481,9 @@ msgstr "In the loop together"
 msgid "In this step"
 msgstr "In this step"
 
+msgid "In transit"
+msgstr "In transit"
+
 msgid "In use"
 msgstr "In use"
 
@@ -16694,6 +16723,9 @@ msgstr "Label"
 #. placeholder {0}: index + 1
 msgid "Label {0}"
 msgstr "Label {0}"
+
+msgid "Label created"
+msgstr "Label created"
 
 msgid "Label size"
 msgstr "Label size"
@@ -18032,6 +18064,9 @@ msgstr "Mark scope as agreed"
 
 msgid "Mark Short"
 msgstr "Mark Short"
+
+msgid "Marked delivered"
+msgstr "Marked delivered"
 
 msgid "Market rate"
 msgstr "Market rate"
@@ -21930,6 +21965,9 @@ msgstr "Otherwise"
 msgid "Out"
 msgstr "Out"
 
+msgid "Out for delivery"
+msgstr "Out for delivery"
+
 msgid "Out of calibration"
 msgstr "Out of calibration"
 
@@ -23705,6 +23743,9 @@ msgstr "Projects with project stock at one location that MRP plans as one, so on
 
 msgid "Promised"
 msgstr "Promised"
+
+msgid "Promised arrival"
+msgstr "Promised arrival"
 
 msgid "Promised Date"
 msgstr "Promised Date"
@@ -25560,6 +25601,9 @@ msgstr "Reply-To Email"
 
 msgid "Report"
 msgstr "Report"
+
+msgid "Reported by the carrier"
+msgstr "Reported by the carrier"
 
 msgid "Reporting"
 msgstr "Reporting"

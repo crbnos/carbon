@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { carbon } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { requirePermissions } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -171,8 +172,23 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     );
   }
 
+  // A posted sales shipment's delivery timeline (null for any other
+  // shipment). Awaited: it decides whether the Delivery card shows at all.
+  const deliveryTimeline =
+    shipment.data.status === "Posted" &&
+    shipment.data.sourceDocument === "Sales Order"
+      ? ((
+          await (
+            await carbon(request)
+          ).inventory.getShipmentDeliveryTimeline({
+            shipmentId
+          })
+        ).data ?? null)
+      : null;
+
   return {
     shipment: shipment.data,
+    deliveryTimeline,
     shipmentLines: shipmentLines.data ?? [],
     serialNumberByLineId,
     fixedAssetLines,

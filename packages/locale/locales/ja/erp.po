@@ -88,6 +88,14 @@ msgstr "{0, plural, one {# ブロック中のレコード} other {# ブロック
 msgid "{0, plural, one {# BOM line} other {# BOM lines}}"
 msgstr "{0, plural, one {# BOM明細} other {# BOM明細}}"
 
+#. placeholder {0}: against.days
+msgid "{0, plural, one {# business day early} other {# business days early}}"
+msgstr "{0, plural, one {# 営業日早い} other {# 営業日早い}}"
+
+#. placeholder {0}: against.days
+msgid "{0, plural, one {# business day late} other {# business days late}}"
+msgstr "{0, plural, one {# 営業日遅れ} other {# 営業日遅れ}}"
+
 #. placeholder {0}: counts.unschedulable
 #. placeholder {0}: members.length
 msgid "{0, plural, one {# can't be scheduled} other {# can't be scheduled}}"
@@ -5033,6 +5041,12 @@ msgstr "本当ですか？"
 
 msgid "Arrears"
 msgstr "延滞"
+
+msgid "Arrived late"
+msgstr "遅れて到着"
+
+msgid "Arrived on time"
+msgstr "期日どおりに到着"
 
 msgid "Arrives <0/> (estimated)"
 msgstr "入荷予定 <0/>（見込み）"
@@ -10639,6 +10653,9 @@ msgstr "納品"
 msgid "Deliveries are signed with the new secret at once. Update your endpoint with it."
 msgstr "配信は新しいシークレットで直ちに署名されます。エンドポイントを更新してください。"
 
+msgid "Delivery"
+msgstr "納品"
+
 msgid "Delivery Address Line 1"
 msgstr "配送先住所 1行目"
 
@@ -10650,6 +10667,9 @@ msgstr "配送先の市区町村、都道府県と郵便番号"
 
 msgid "Delivery Country"
 msgstr "配送先の国"
+
+msgid "Delivery date"
+msgstr "納品日"
 
 msgid "Delivery Date"
 msgstr "納期"
@@ -12677,6 +12697,9 @@ msgstr "見積もり <0>{0}</0>"
 msgid "Estimated cost to complete"
 msgstr "完了までの推定原価"
 
+msgid "Estimated delivery"
+msgstr "納品見込み"
+
 msgid "Estimated Delivery"
 msgstr "納品見込み"
 
@@ -12866,6 +12889,9 @@ msgstr "{PO_EMAIL_ATTACHMENT_LIMIT_MB} MBを超えています。送信するた
 
 msgid "Excepted"
 msgstr "除外"
+
+msgid "Exception"
+msgstr "例外"
 
 msgid "Exception project"
 msgstr "例外プロジェクト"
@@ -15455,6 +15481,9 @@ msgstr "一緒にループの中にいる"
 msgid "In this step"
 msgstr "このステップで"
 
+msgid "In transit"
+msgstr "輸送中"
+
 msgid "In use"
 msgstr "使用中"
 
@@ -16694,6 +16723,9 @@ msgstr "ラベル"
 #. placeholder {0}: index + 1
 msgid "Label {0}"
 msgstr "ラベル {0}"
+
+msgid "Label created"
+msgstr "ラベル作成済"
 
 msgid "Label size"
 msgstr "ラベルサイズ"
@@ -18032,6 +18064,9 @@ msgstr "スコープを合意済みとしてマーク"
 
 msgid "Mark Short"
 msgstr "短い数量をマーク"
+
+msgid "Marked delivered"
+msgstr "納品済みにしました"
 
 msgid "Market rate"
 msgstr "市場レート"
@@ -21930,6 +21965,9 @@ msgstr "その他"
 msgid "Out"
 msgstr "対象外"
 
+msgid "Out for delivery"
+msgstr "配達中"
+
 msgid "Out of calibration"
 msgstr "校正範囲外"
 
@@ -23705,6 +23743,9 @@ msgstr "プロジェクト在庫を持つプロジェクト（MRP が1つとし�
 
 msgid "Promised"
 msgstr "約束日"
+
+msgid "Promised arrival"
+msgstr "約束した到着日"
 
 msgid "Promised Date"
 msgstr "回答納期"
@@ -25560,6 +25601,9 @@ msgstr "返信先メールアドレス"
 
 msgid "Report"
 msgstr "レポート"
+
+msgid "Reported by the carrier"
+msgstr "運送業者からの報告"
 
 msgid "Reporting"
 msgstr "レポーティング"

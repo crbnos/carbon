@@ -34,6 +34,7 @@ import {
   type Violation
 } from "@carbon/utils";
 import { parseDate } from "@internationalized/date";
+import { sql } from "kysely";
 import { z } from "zod";
 import { getItemReplenishment } from "~/modules/items/items.service";
 import { getSupplierPartPricing } from "~/modules/items/items.utils";
@@ -52,7 +53,11 @@ import {
   updatePurchasedPrices,
   upsertPurchaseOrderLine
 } from "~/modules/purchasing/purchasing.service";
-import { recordSalesRuleOutcome } from "~/modules/sales/sales.service";
+import {
+  getHolidayDateSet,
+  recordSalesRuleOutcome,
+  transitHolidayRange
+} from "~/modules/sales/sales.service";
 import {
   getCompanySettings,
   getNextSequence
@@ -8111,5 +8116,149 @@ export const markShipmentDelivered = defineServiceFn({
     if (result.notFound) return ctx.error("notFound", result.error!);
     if (result.error) return ctx.error("rule", result.error);
     return { shipmentId: input.shipmentId };
+  }
+});
+
+/**
+ * Get a shipment's delivery timeline
+ *
+ * @remarks
+ * For a posted sales shipment: posted, each carrier tracking event, the
+ * estimated delivery, the delivered date and the order's promised arrival,
+ * oldest first, with the delivery against the estimate in business days and
+ * against the promise. Null for a shipment that is not a posted sales
+ * shipment.
+ *
+ * @mcp read
+ */
+export const getShipmentDeliveryTimeline = defineServiceFn({
+  input: z.object({ shipmentId: z.string().min(1) }),
+  permission: { view: "inventory" },
+  async run(ctx, input) {
+    const db = ctx.asSystem.pg;
+    const shipment = await db
+      .selectFrom("shipment as s")
+      .leftJoin("salesOrderShipment as ss", (join) =>
+        join
+          .onRef("ss.id", "=", "s.sourceDocumentId")
+          .onRef("ss.companyId", "=", "s.companyId")
+      )
+      .leftJoin("shippingMethod as sm", (join) =>
+        join
+          .onRef("sm.id", "=", "s.shippingMethodId")
+          .onRef("sm.companyId", "=", "s.companyId")
+      )
+      .select([
+        "s.status",
+        "s.sourceDocument",
+        "s.trackingNumber",
+        "s.postingDate",
+        "s.estimatedDeliveryDate",
+        "s.deliveredDate",
+        "s.deliveredSource",
+        "ss.receiptPromisedDate",
+        "sm.name as shippingMethodName"
+      ])
+      .where("s.id", "=", input.shipmentId)
+      .where("s.companyId", "=", ctx.company.id)
+      .executeTakeFirst();
+    if (!shipment) return ctx.error("notFound", NOT_FOUND);
+    if (
+      shipment.status !== "Posted" ||
+      shipment.sourceDocument !== "Sales Order"
+    ) {
+      return null;
+    }
+
+    const events = await db
+      .selectFrom("shipmentTrackingEvent")
+      .select([
+        "status",
+        "location",
+        "message",
+        // ISO in UTC, as the timeline expects; Kysely would return a Date.
+        sql<string>`to_char("occurredAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`.as(
+          "occurredAt"
+        )
+      ])
+      .where("companyId", "=", ctx.company.id)
+      .where("shipmentId", "=", input.shipmentId)
+      .orderBy("occurredAt")
+      .execute();
+
+    const dates = [
+      shipment.postingDate,
+      shipment.estimatedDeliveryDate,
+      shipment.deliveredDate
+    ].filter((date): date is string => !!date);
+    const range = transitHolidayRange(dates, 0);
+    const [holidays, timeZone] = await Promise.all([
+      range
+        ? getHolidayDateSet(db, ctx.company.id, range)
+        : Promise.resolve(new Set<string>()),
+      getCompanyTimeZone(db, ctx.company.id)
+    ]);
+
+    return {
+      shippingMethodName: shipment.shippingMethodName ?? null,
+      trackingNumber: shipment.trackingNumber ?? null,
+      ...utils.buildDeliveryTimeline(
+        {
+          postingDate: shipment.postingDate,
+          estimatedDeliveryDate: shipment.estimatedDeliveryDate ?? null,
+          deliveredDate: shipment.deliveredDate ?? null,
+          deliveredSource: shipment.deliveredSource ?? null,
+          promisedArrival: shipment.receiptPromisedDate ?? null,
+          timeZone,
+          events: events.map((event) => ({
+            status: event.status,
+            occurredAt: event.occurredAt,
+            location: event.location,
+            message: event.message
+          }))
+        },
+        holidays
+      )
+    };
+  }
+});
+
+/**
+ * Record carrier tracking events (the Carrier Tracking webhook).
+ *
+ * @remarks
+ * Stores the events of one tracking number on every posted shipment that
+ * carries it, and records a Delivered event's date with source Carrier. Only
+ * the system actor runs it: the webhook route, after it verified the delivery
+ * with the integration's secret. Not published.
+ */
+export const recordShipmentTracking = defineServiceFn({
+  input: z.object({
+    source: z.string().min(1),
+    trackingNumber: z.string().min(1),
+    carrier: z.string().nullable(),
+    events: z.array(
+      z.object({
+        status: z.enum([
+          "Label Created",
+          "In Transit",
+          "Out for Delivery",
+          "Delivered",
+          "Exception",
+          "Returned"
+        ]),
+        occurredAt: z.string().min(1),
+        location: z.string().nullable(),
+        message: z.string().nullable(),
+        externalEventId: z.string().nullable()
+      })
+    )
+  }),
+  permission: "system",
+  async run(ctx, input) {
+    return service.recordShipmentTrackingEvents(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      ...input
+    });
   }
 });
