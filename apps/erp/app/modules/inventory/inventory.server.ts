@@ -1635,7 +1635,9 @@ export const updateShipment = defineServiceFn({
   async run(ctx, { id, ...shipment }) {
     const current = await ctx.asCaller.supabase
       .from("shipment")
-      .select("sourceDocument, sourceDocumentId, locationId, status")
+      .select(
+        "sourceDocument, sourceDocumentId, locationId, status, trackingNumber"
+      )
       .eq("id", id)
       .eq("companyId", ctx.company.id)
       .maybeSingle();
@@ -1689,6 +1691,16 @@ export const updateShipment = defineServiceFn({
           "Failed to update shipment",
           updated.error
         );
+      }
+      // A posted shipment's new tracking number: the provider must track it.
+      // (A Draft one is registered when it is posted.)
+      if (
+        current.data.status === "Posted" &&
+        shipment.trackingNumber?.trim() &&
+        shipment.trackingNumber.trim() !==
+          (current.data.trackingNumber ?? "").trim()
+      ) {
+        await service.registerShipmentTracking(ctx, id);
       }
       return { id };
     }
@@ -2021,6 +2033,7 @@ export const postShipment = defineServiceFn({
       // The RETAINED shelf lots of a batch split are reprinted: their
       // quantity changed. The shipped child left Consumed and gets no label.
       await service.printEntityLabels(ctx, splitEntityIds);
+      await service.registerShipmentTracking(ctx, shipmentId);
     }
 
     // Raised after a rollback to Draft too: when workflows fire is its own
@@ -8224,7 +8237,7 @@ export const getShipmentDeliveryTimeline = defineServiceFn({
 });
 
 /**
- * Record carrier tracking events (the Carrier Tracking webhook).
+ * Record carrier tracking events (a tracking provider's webhook).
  *
  * @remarks
  * Stores the events of one tracking number on every posted shipment that

@@ -30,7 +30,7 @@ type ShipmentDeliveryTimelineData = DeliveryTimeline & {
 /**
  * A posted sales shipment's journey: shipped, each carrier tracking event,
  * the estimate, delivered and the order's promised arrival, oldest first.
- * Carrier events come from the Carrier Tracking integration; without it the
+ * Carrier events come from a tracking integration (Shippo); without one the
  * card still shows the dates Carbon knows.
  */
 export default function ShipmentDeliveryTimeline() {

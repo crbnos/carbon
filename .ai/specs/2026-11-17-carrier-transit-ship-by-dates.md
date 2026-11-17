@@ -14,7 +14,7 @@ Carbon promises a ship-by date on each sales order line, but it has no transit t
 3. A stored `job.shipByDate` that follows the line, and a ship countdown on 3 MES screens.
 4. An estimated delivery date on each posted sales shipment, a **Mark Delivered** action, and measured transit statistics on each shipping method.
 
-5. A **Carrier Tracking** integration that a company enables and disables on the Integrations page. It receives signed tracking webhooks, stores each tracking event, and fills the delivered date. A delivery timeline on the shipment page shows the events against the estimate.
+5. A **Shippo** integration that a company enables and disables on the Integrations page, on a shared contract for tracking providers. Carbon asks Shippo to track each posted shipment. Shippo's signed webhooks store each tracking event and fill the delivered date. A delivery timeline on the shipment page shows the events against the estimate.
 
 A carrier API integration (buying labels and registering trackers with EasyPost, Shippo or UPS) is a later phase and is out of scope. Section 8 defines the 2 seams that the integration plugs into, so it changes no call site.
 
@@ -34,7 +34,7 @@ flowchart LR
         A4 --> A5["MES ship countdown"]:::new
         A2 --> A6["Shipment estimate"]:::new
         A6 --> A7["Delivered date (Manual or Carrier)"]:::new
-        A9["Carrier Tracking webhook + timeline"]:::new --> A7
+        A9["Shippo tracking webhook + timeline"]:::new --> A7
         A7 --> A8["Measured transit stats"]:::new
     end
     classDef hot stroke-width:3px
@@ -242,44 +242,72 @@ A later integration (EasyPost first, then UPS) plugs into 2 functions. Every cal
 
 The integration will also need a carrier service code on the shipping method (for example `GROUND`). The integration spec adds that column. This spec does not.
 
-### 9. Carrier Tracking integration and the delivery timeline
+### 9. Tracking providers (Shippo) and the delivery timeline
 
-Added 2026-11-17 at the user's request: phase 3 includes the tracking webhook and a timeline.
+Added 2026-11-17 at the user's request: phase 3 includes the tracking webhook and a timeline. The user then asked for a Shippo integration on a shared contract, so EasyPost, AfterShip or ShipEngine can follow.
 
-**The integration.** `carrier-tracking` is an integration in `packages/ee/src/carrier-tracking/`, built like Paperless Parts.
+**The contract.** A tracking provider is an integration that reports carrier status changes. Each implements `TrackingProvider` (`packages/ee/src/tracking/types.ts`):
+
+| Method | What it does |
+|--------|--------------|
+| `verify({ body, headers, url, secrets, nowMs })` | Whether a webhook delivery comes from someone who holds the secret |
+| `parse(body)` | The tracking number, carrier and events a delivery carries, or null |
+| `register({ secrets, carrier, trackingNumber })` | Asks the provider to track a number. Never throws: `registered`, `skipped` or `failed` |
+
+`TRACKING_PROVIDERS` (`packages/ee/src/tracking/registry.ts`) maps an integration id to its provider. It is the one place a provider is named. A new provider is an adapter, an integration card, an `integration` catalog row and an entry in the map. It is not a `providerRole`: that role feeds the accounting sync topology and the Sync Activity inbox.
+
+Providers that work the same way (research section 10):
+
+| Provider | Register a number | Webhook event | Signature |
+|----------|-------------------|---------------|-----------|
+| Shippo (built) | `POST /tracks/` | `track_updated` | `Shippo-Auth-Signature: t=…,v1=…`, or `?token=` |
+| EasyPost | Create a Tracker | `tracker.updated` | `X-Hmac-Signature`; a v2 scheme also signs a timestamp and the path |
+| ShipEngine | `POST /v1/tracking/start` | `track` | not confirmed |
+| AfterShip | Create a tracking | tracking webhook | `aftership-hmac-sha256`, base64, no timestamp |
+
+**The Shippo integration.** `shippo`, in `packages/ee/src/shippo/` (`config.tsx`, `provider.ts`).
 
 | Part | Value |
 |------|-------|
-| Name / category | "Carrier Tracking" / "Shipping" |
-| Setting | `signingSecret` (type `secret`, required), stored in Vault through `resolveIntegrationSecrets` (`packages/ee/src/integrations/secrets.ts`). The name is not `webhookSigningSecret`: the install check treats that key as an optional extra, so it cannot be the only credential. |
-| Catalog row | Migration `20261117160047_carrier-tracking-integration.sql` inserts the `integration` row. `companyIntegration.id` references it, so an install fails without it. |
-| Setup instructions | The webhook URL `<origin>/api/webhook/carrier-tracking/<companyId>`, and the 3 ways to sign a delivery |
+| Name / category | "Shippo" / "Shipping" |
+| Settings | `signingSecret` ("Webhook Secret", required) and `apiKey` ("API Key", optional), both stored in Vault through `resolveIntegrationSecrets`. The secret is not named `webhookSigningSecret`: the install check treats that key as an optional extra, so it cannot be the only credential. |
+| Catalog row | Migration `20261117160047_shippo-integration.sql` inserts the `integration` row. `companyIntegration.id` references it, so an install fails without it. |
+| Setup instructions | The webhook URL `<origin>/api/webhook/tracking/shippo/<companyId>`, the 2 ways to authenticate, and what the API key does |
 | Plan gate | The `INTEGRATIONS` plan gate, as every other integration |
 
-If the integration is not installed, or a user disables it, the webhook route answers 404 and changes nothing. Every other part of this spec works without it: the estimate, Mark Delivered, the statistics and the timeline.
+If no provider is installed, or a user disables it, the webhook route answers 404 and changes nothing. Every other part of this spec works without one: the estimate, Mark Delivered, the statistics and the timeline.
 
-**The webhook route.** `apps/erp/app/routes/api+/webhook.carrier-tracking.$companyId.ts`:
+**The webhook route.** `apps/erp/app/routes/api+/webhook.tracking.$providerId.$companyId.ts`:
 
-1. Read the raw body.
-2. Load the company's `carrier-tracking` integration. If it is missing or not active, answer 404.
-3. Verify the delivery with the integration's secret (table below). If it fails, answer 401.
-4. Parse the payload into tracking events (table below). If the payload is not one of the 2 formats, answer 400.
-5. Call `recordShipmentTrackingEvents` (`inventory.service.ts`). Answer 200 with the counts, also when no shipment matches, so the provider does not retry.
+1. If `providerId` is not in `TRACKING_PROVIDERS`, answer 404.
+2. Read the raw body.
+3. Load the company's integration for the provider. If it is missing or not active, answer 404.
+4. Call the provider's `verify` with the vaulted secrets. If it fails, answer 401.
+5. Call the provider's `parse`. If it returns null, answer 400.
+6. Call `recordShipmentTrackingEvents` with `source` = the provider's name. Answer 200 with the counts, also when no shipment matches, so the provider does not retry.
 
-| Authentication | Header or parameter | Signed bytes |
-|----------------|---------------------|--------------|
-| Carbon signature | `Carbon-Signature: t=<unix seconds>,v1=<hex>` | HMAC-SHA256 of `${t}.${rawBody}`, keyed by the secret, hex |
-| Shippo HMAC | `Shippo-Auth-Signature: t=<unix seconds>,v1=<hex>` | The same as the Carbon signature (Shippo's scheme) |
-| Shippo URL token | `?token=<secret>` on the webhook URL | none: a timing-safe compare of the token with the secret |
+| Shippo authentication | Header or parameter | Check |
+|-----------------------|---------------------|-------|
+| HMAC | `Shippo-Auth-Signature: t=<unix seconds>,v1=<hex>` | HMAC-SHA256 of `${t}.${rawBody}`, keyed by the secret. Fails when `t` is more than 5 minutes from the server time. |
+| URL token | `?token=<secret>` on the webhook URL | A timing-safe compare of the token with the secret |
 
-A signature whose `t` is more than 5 minutes from the server time fails. Shippo issues its HMAC secret on request; its URL token is self-serve.
+A signature header, when present, must pass: the token is not a fallback. Shippo issues its HMAC secret on request; its URL token is self-serve.
 
-| Payload | Shape | Status mapping |
-|---------|-------|----------------|
-| Carbon | `{ trackingNumber, carrier?, events: [{ status, occurredAt, location?, message?, id? }] }` | `status` is one of the enum values below |
-| Shippo `track_updated` | `{ event: "track_updated", data: { tracking_number, carrier, eta, tracking_status, tracking_history[] } }` | `PRE_TRANSIT` → Label Created; `TRANSIT` → In Transit, or Out for Delivery when the substatus code is `out_for_delivery`; `DELIVERED` → Delivered; `RETURNED` → Returned; `FAILURE` → Exception; `UNKNOWN` → not stored |
+| Shippo status | Tracking status |
+|---------------|-----------------|
+| `PRE_TRANSIT` | Label Created |
+| `TRANSIT` | In Transit, or Out for Delivery when the substatus code is `out_for_delivery` |
+| `DELIVERED` | Delivered |
+| `RETURNED` | Returned |
+| `FAILURE` | Exception |
+| `UNKNOWN` | not stored |
 
-EasyPost's `tracker.updated` format waits for the carrier API integration. Its signature algorithm is documented only in a support article that the research could not read.
+**Registration.** Shippo sends updates only for numbers it tracks. `registerShipmentTracking(ctx, shipmentId)` (`inventory.service.ts`) asks every active tracking provider to track a Posted sales order shipment's number:
+
+1. `postShipment` calls it after a successful post.
+2. `updateShipment` calls it when a Posted shipment's tracking number changes.
+
+Shippo registers only with an API key. Its carrier comes from the shipping method: UPS → `ups`, FedEx → `fedex`, USPS → `usps`, DHL → `dhl_express`; `Other` is skipped. A `SHIPPO_*` test number always goes to Shippo's test carrier, `shippo`. A failure is logged and never fails the post or the save.
 
 **Recording events.** `recordShipmentTrackingEvents(db, { companyId, trackingNumber, events, source })`:
 
@@ -317,8 +345,8 @@ The card header shows the shipping method and the tracking number. The pure buil
 | Countdown unit | Calendar days to the plant's today | Operators read "3 days" as calendar days. It matches the existing "Due" text. |
 | Actual delivery | A manual **Mark Delivered** date; statistics per shipping method; no auto-tuning | Q6. It builds the history that the carrier integration extends. |
 | Unknown transit days | Null, not 0 | 0 means same-day (will-call). Null means "not set", so Carbon calculates nothing. |
-| Tracking webhook | A `carrier-tracking` integration (enable and disable on the Integrations page), not a setting | User decision. A disabled or missing integration answers 404, so nothing else breaks. |
-| Webhook formats | Carbon's own format and Shippo `track_updated`; EasyPost later | Shippo documents its signature (`t=…,v1=…` over `${t}.${body}`) and a self-serve URL token. EasyPost's signature article could not be read. |
+| Tracking webhook | A `shippo` integration (enable and disable on the Integrations page) on a shared `TrackingProvider` contract, not a setting | User decision. A disabled or missing integration answers 404, so nothing else breaks. Each provider is its own card, as Sense is for OEE and Xero for accounting. |
+| Webhook formats | Shippo `track_updated`; EasyPost, AfterShip or ShipEngine later as their own providers | User decision: Carbon's own format is dropped. Shippo documents its signature (`t=…,v1=…` over `${t}.${body}`) and a self-serve URL token. |
 | Tracking events | A `shipmentTrackingEvent` table, one row per shipment and event, unique on shipment, status and time | Shippo webhooks are not idempotent. The timeline needs the history, not only the last status. |
 | Integration seams | `resolveTransitDays` takes the whole lane. `recordShipmentDelivery` is the only writer of the delivered date. | User request: adding the integration must be easy. The lane holds every input a carrier API needs (research section 6). |
 | Source of the delivered date | `deliveredSource` enum: `'Manual'`, `'Carrier'` | SAP fills the POD date from VLPOD or an IDoc. A carrier date must not overwrite a date a user typed. |
@@ -445,12 +473,14 @@ CREATE TABLE "shipmentTrackingEvent" (
 | `recordShipmentDelivery` | `apps/erp/app/modules/inventory/inventory.service.ts` | building block, the only writer of `deliveredDate` (section 8) |
 | `markShipmentDelivered` | `apps/erp/app/modules/inventory/inventory.server.ts` | new operation, calls `recordShipmentDelivery` with `'Manual'` |
 | `x+/shipment+/$shipmentId.delivered.tsx` | `apps/erp/app/routes/` | new action route for the **Mark Delivered** modal |
-| `CarrierTracking` (`defineIntegration`), `verifyTrackingDelivery`, `parseTrackingPayload` | `packages/ee/src/carrier-tracking/` | the integration config, and pure signature and payload helpers with tests |
+| `TrackingProvider`, `TRACKING_PROVIDERS`, `verifyTimestampedHmac` | `packages/ee/src/tracking/` | the provider contract and registry (`@carbon/ee/tracking.server`) |
+| `Shippo` (`defineIntegration`), `shippoTrackingProvider` | `packages/ee/src/shippo/` | the integration card and the provider: `verify`, `parse`, `register`, with tests |
+| `registerShipmentTracking` | `apps/erp/app/modules/inventory/inventory.service.ts` | building block: asks each active provider to track a posted shipment's number |
 | `recordShipmentTrackingEvents` | `apps/erp/app/modules/inventory/inventory.service.ts` | building block: store events, fill the delivered date |
 | `getShipmentDeliveryTimeline` | `apps/erp/app/modules/inventory/inventory.server.ts` | operation (`view: inventory`): the timeline of a Posted sales order shipment, else null |
 | `recordShipmentTracking` | `apps/erp/app/modules/inventory/inventory.server.ts` | operation (`permission: "system"`, not published) that the webhook route calls |
 | `buildDeliveryTimeline` | `apps/erp/app/modules/inventory/inventory.utils.ts` | pure builder, with tests |
-| `api+/webhook.carrier-tracking.$companyId.ts` | `apps/erp/app/routes/` | the webhook route (section 9) |
+| `api+/webhook.tracking.$providerId.$companyId.ts` | `apps/erp/app/routes/` | the webhook route (section 9) |
 | `jobShipByDate` column | RPCs `get_active_job_operations_by_location`, `get_assigned_job_operations` | migration. Copy each RPC from its latest definition (`.ai/lessons.md` line 491). |
 | `shipByDate` select | `getOpenJobs` in `apps/mes/app/services/operations.service.ts` | change |
 
@@ -475,7 +505,7 @@ Deviation: the transit override list sits on the customer's Shipping tab and not
 | Sales order → Shipping card and Properties (ERP) | Existing form | After a change to the arrive-by date, the shipping method or the ship-to address, the confirm modal "Recalculate the ship date on N lines?" |
 | Sales order lines (ERP) | Existing table and form | The "Late to arrive" warning, with the estimated arrival date in a tooltip. The line form shows it for the saved date only, because the business-day math needs the company holidays. A new line in the explorer starts from `defaultShipBy`. |
 | Posted sales shipment (ERP) | Document page | A **Mark Delivered** button and modal in `ShipmentHeader`. The header `meta` shows "Arrives {date} (estimated)" or "Delivered {date}". |
-| Integrations → Carrier Tracking (ERP) | Integration drawer | Install, the webhook URL, the signing secret, enable and disable |
+| Integrations → Shippo (ERP) | Integration drawer | Install, the webhook URL, the webhook secret, the optional API key, enable and disable |
 | Shipment details (ERP) | Document page | The **Delivery** timeline card above the lines |
 | Shipments list (ERP) | List page | The **Estimated Delivery** and **Delivered** columns in `ShipmentsTable` |
 | MES operation cards, jobs list, assigned view (board and list) | Existing shop-floor screens | The ship countdown label (section 5) |
@@ -509,9 +539,10 @@ Add glossary terms for `shippingMethod.transitDays`, `customerLocationTransitTim
 - [ ] A shipment delivered 1 day before its estimate counts as on time.
 - [ ] With 4 delivered shipments, the drawer shows "Not enough deliveries yet".
 - [ ] A user of company A cannot read or write a `customerLocationTransitTime` row of company B.
-- [ ] With the Carrier Tracking integration not installed or disabled, a webhook POST returns 404 and stores nothing. The estimate, Mark Delivered and the timeline still work.
-- [ ] A Carbon-format POST signed with the secret stores its events. The same POST again stores nothing new.
-- [ ] A POST with a wrong signature, or a signature older than 5 minutes, returns 401.
+- [ ] With the Shippo integration not installed or disabled, a webhook POST returns 404 and stores nothing. An unknown provider in the URL returns 404. The estimate, Mark Delivered and the timeline still work.
+- [ ] A Shippo POST signed with the secret stores its events. The same POST again stores nothing new.
+- [ ] A POST with a wrong signature or token, or a signature older than 5 minutes, returns 401.
+- [ ] With an API key, posting a sales shipment with a tracking number, or changing a posted shipment's number, registers it with Shippo. A failed registration does not fail the post or the save.
 - [ ] A Shippo `track_updated` POST with `?token=<secret>` stores its history, and a `DELIVERED` status fills `deliveredDate` with source Carrier.
 - [ ] A Delivered event on a shipment with a Manual delivered date stores the event and keeps the Manual date.
 - [ ] A tracking number that matches no shipment returns 200 with 0 matched.
@@ -567,7 +598,8 @@ Add glossary terms for `shippingMethod.transitDays`, `customerLocationTransitTim
 - [x] Build all of it in one PR, with no carrier integration, and make the integration easy to add? — **Answer:** yes (user, 2026-11-17).
 - [x] Do the tracking webhook and a timeline belong in phase 3? — **Answer:** yes (user, 2026-11-17): "update the spec and put it in".
 - [x] A setting or an integration? — **Answer:** an integration that a company enables and disables; nothing breaks when it is off (user, 2026-11-17).
-- [x] Which payload formats? — **Autonomous:** Carbon's own and Shippo `track_updated`. EasyPost waits, because its signature algorithm could not be confirmed.
+- [x] Which payload formats? — **Answer:** Shippo `track_updated` only; Carbon's own format is dropped (user, 2026-11-17). Other providers come as their own adapters.
+- [x] Carrier Tracking, or a Shippo integration? — **Answer:** a Shippo card on a shared tracking-provider contract (user, 2026-11-17).
 - [x] Which source does the delivered date record? — **Autonomous:** `deliveredSource` `'Manual'` or `'Carrier'`. A carrier date never overwrites a Manual date. Research section 5 (SAP POD) and section 8 (tracking events).
 - [x] Which on-time rates show on the shipping method? — **Autonomous:** 2 rates, by the estimate and by the promised date. Early counts as on time. Research section 5 (OTD vs on-time shipping).
 - [x] Do the shipment header and the shipments list show the delivery dates? — **Autonomous:** yes. Without them, a user cannot see the estimate the statistics use.
@@ -582,3 +614,4 @@ Add glossary terms for `shippingMethod.transitDays`, `customerLocationTransitTim
 - 2026-11-17: Code review and edge-case pass: the prompt opens only when the plan shows the saved arrive-by date, shipping method and ship-to; the recalculation locks the order inside its transaction; the override has create and update operations (`saveCustomerLocationTransitTime`), and an update refuses another customer's override; one query reads a lane's transit days and `arrivalForLane` turns a lane into an arrival; a new line's default date follows its type on every path; the MES views show the countdown only on the plant's day. The database tests that fail here fail on `main` too (table ownership in the shared dev database).
 - 2026-11-17: Added section 9: the Carrier Tracking integration (signed tracking webhook, `shipmentTrackingEvent`) and the shipment delivery timeline, at the user's request. Research of open-mrp/api (Apache-2.0) found no tracking code to reuse; its per-company signed webhook and event de-duplication match this design.
 - 2026-11-17: Built section 9. The browser check found 2 defects, now fixed: the install failed without an `integration` row (new migration), and the secret could not be named `webhookSigningSecret`. The timeline now files events under the company's day.
+- 2026-11-17: Replaced the Carrier Tracking integration with a Shippo integration on a shared tracking-provider contract (`TRACKING_PROVIDERS`), at the user's request. The webhook moved to `/api/webhook/tracking/<providerId>/<companyId>`. Carbon's own payload format and `Carbon-Signature` are gone. Carbon now asks Shippo to track a posted shipment's number when the integration has an API key.

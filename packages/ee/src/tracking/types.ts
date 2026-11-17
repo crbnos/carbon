@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: LicenseRef-Carbon-Commercial
+// Carbon Enterprise file, licensed only under the Carbon Commercial License
+// (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
+
+/**
+ * The contract every tracking provider (Shippo today; EasyPost, AfterShip or
+ * ShipEngine later) implements. The webhook route, the event store and the
+ * registration after posting only talk to this contract.
+ * Spec: .ai/specs/2026-11-17-carrier-transit-ship-by-dates.md, section 9.
+ */
+
+export const TRACKING_STATUSES = [
+  "Label Created",
+  "In Transit",
+  "Out for Delivery",
+  "Delivered",
+  "Exception",
+  "Returned"
+] as const;
+export type TrackingStatus = (typeof TRACKING_STATUSES)[number];
+
+export type TrackingEvent = {
+  status: TrackingStatus;
+  /** an ISO instant in UTC */
+  occurredAt: string;
+  location: string | null;
+  message: string | null;
+  externalEventId: string | null;
+};
+
+/** The events one webhook delivery carries for one tracking number. */
+export type TrackingUpdate = {
+  trackingNumber: string;
+  carrier: string | null;
+  events: TrackingEvent[];
+};
+
+/** The result of asking a provider to track a number. */
+export type TrackingRegistration =
+  | { outcome: "registered" }
+  | { outcome: "skipped"; reason: "no-api-key" | "carrier-not-supported" }
+  | { outcome: "failed"; status: number | null; reason: string };
+
+/** An installed provider's settings, with its vaulted secrets resolved. */
+export type TrackingSecrets = Record<string, unknown>;
+
+export interface TrackingProvider {
+  /** the integration id, also the webhook URL segment */
+  id: string;
+  /** stored as `shipmentTrackingEvent.source` */
+  name: string;
+  /** Whether a webhook delivery comes from someone who holds the secret. */
+  verify(args: {
+    body: string;
+    headers: Headers;
+    url: URL;
+    secrets: TrackingSecrets;
+    nowMs: number;
+  }): boolean;
+  /** The update a delivery carries, or null when the body is not one. */
+  parse(body: unknown): TrackingUpdate | null;
+  /** Asks the provider to track a number. Never throws. */
+  register(args: {
+    secrets: TrackingSecrets;
+    /** the shipping method's carrier (`shippingCarrier`), if any */
+    carrier: string | null;
+    trackingNumber: string;
+    fetchImpl?: typeof fetch;
+  }): Promise<TrackingRegistration>;
+}

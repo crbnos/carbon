@@ -1,5 +1,5 @@
 -- Carrier tracking events (spec .ai/specs/2026-11-17-carrier-transit-ship-by-dates.md,
--- section 9). The Carrier Tracking integration's webhook stores one row per
+-- section 9). A tracking provider's webhook (Shippo) stores one row per
 -- shipment and carrier status update; the shipment's delivery timeline reads
 -- them. Only the webhook (service role) writes: the RLS rule refuses API writes.
 

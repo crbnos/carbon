@@ -1396,14 +1396,14 @@ async function installIntegration({ request, params }: ActionFunctionArgs) {
     );
   }
   const FORM_SECRET_INTEGRATIONS = new Set([
-    "carrier-tracking",
     "linear",
     "mount",
     "paperless-parts",
     "email",
     "ramp",
     "rillet",
-    "sense"
+    "sense",
+    "shippo"
   ]);
   if (
     // Email's Server mail and Gmail have no credential to enter.

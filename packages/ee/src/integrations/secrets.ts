@@ -58,7 +58,7 @@ export const SECRET_KEYS: Record<string, string[]> = {
   ],
   rillet: ["credentials.apiKey", "credentials.providerMetadata.webhookToken"],
   "paperless-parts": ["apiKey", "secretKey"],
-  "carrier-tracking": ["signingSecret"],
+  shippo: ["signingSecret", "apiKey"],
   // The webhook secret is Carbon's to set (`ensureSenseWebhook`), not a form field.
   sense: ["apiKey", "webhookSigningSecret"],
   resend: ["apiKey"],

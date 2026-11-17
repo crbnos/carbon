@@ -2,7 +2,6 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { CarrierTracking } from "./carrier-tracking/config";
 import { Email } from "./email/config";
 import { Gmail } from "./gmail/config";
 import { GoogleCalendar } from "./google-calendar/config";
@@ -18,12 +17,12 @@ import { Ramp } from "./ramp/config";
 import { Rillet } from "./rillet/config";
 import { Sage } from "./sage/config";
 import { Sense } from "./sense/config";
+import { Shippo } from "./shippo/config";
 import { Slack } from "./slack/config";
 import { StripeConnect } from "./stripe-connect/config";
 import type { QuickInstallConnector } from "./types";
 import { Xero } from "./xero/config";
 
-export { CarrierTracking } from "./carrier-tracking/config";
 export { Email } from "./email/config";
 export type {
   CompanyTransport,
@@ -76,7 +75,6 @@ import {
 
 export const integrations = [
   // Radan,
-  CarrierTracking,
   Email,
   Gmail,
   GoogleCalendar,
@@ -93,6 +91,7 @@ export const integrations = [
   Rillet,
   Sage,
   Sense,
+  Shippo,
   Slack,
   Xero,
   StripeConnect
@@ -362,6 +361,7 @@ export { QuickBooks } from "./quickbooks/config";
 export { Ramp } from "./ramp/config";
 export { Rillet } from "./rillet/config";
 export { Sense } from "./sense/config";
+export { Shippo } from "./shippo/config";
 export { Slack } from "./slack/config";
 export * from "./slack/lib/messages";
 export { StripeConnect } from "./stripe-connect/config";

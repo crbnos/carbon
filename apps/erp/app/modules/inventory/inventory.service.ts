@@ -119,7 +119,12 @@ import {
   claimTravelerPrint,
   releaseTravelerPrintClaim
 } from "@carbon/database/travelers";
+import { resolveIntegrationSecrets } from "@carbon/ee";
 import { evaluateLinesForSurface } from "@carbon/ee/rules.server";
+import {
+  getTrackingProvider,
+  TRACKING_PROVIDER_IDS
+} from "@carbon/ee/tracking.server";
 import { storage, storedDocumentPdfName } from "@carbon/files";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
@@ -36178,7 +36183,7 @@ export async function issueMaterial(
  *
  * The only writer of `shipment.deliveredDate` and `deliveredSource`. The Mark
  * Delivered action calls it with `source: "Manual"` for one shipment; the
- * Carrier Tracking webhook calls it with `source: "Carrier"` for every
+ * tracking webhook calls it with `source: "Carrier"` for every
  * shipment a tracking number matches, after it converts the carrier's UTC
  * event time to the company's date. A carrier write never replaces a date a
  * user entered (`shipmentDeliveryRefusal`). One locked read and one update,
@@ -36328,6 +36333,101 @@ export async function getShippingMethodTransitStats(
     })),
     holidays
   );
+}
+
+/**
+ * Asks each installed tracking provider (Shippo today) to track a posted sales
+ * shipment's tracking number, so the provider sends its updates to the
+ * tracking webhook. A provider registers only when it has what it needs (an
+ * API key, a carrier it tracks). Best effort: it logs a failure and never
+ * fails the post or the save that called it.
+ */
+export async function registerShipmentTracking(
+  ctx: ServiceContext,
+  shipmentId: string
+): Promise<void> {
+  const companyId = ctx.company.id;
+  try {
+    const shipment = await ctx.asSystem.pg
+      .selectFrom("shipment")
+      .leftJoin("shippingMethod", (join) =>
+        join
+          .onRef("shippingMethod.id", "=", "shipment.shippingMethodId")
+          .onRef("shippingMethod.companyId", "=", "shipment.companyId")
+      )
+      .select([
+        "shipment.status",
+        "shipment.sourceDocument",
+        "shipment.trackingNumber",
+        "shippingMethod.carrier"
+      ])
+      .where("shipment.id", "=", shipmentId)
+      .where("shipment.companyId", "=", companyId)
+      .executeTakeFirst();
+    const trackingNumber = shipment?.trackingNumber?.trim();
+    if (
+      !shipment ||
+      !trackingNumber ||
+      shipment.status !== "Posted" ||
+      shipment.sourceDocument !== "Sales Order"
+    ) {
+      return;
+    }
+
+    const installed = await ctx.asSystem.supabase
+      .from("companyIntegration")
+      .select("id, metadata, secretRef")
+      .eq("companyId", companyId)
+      .eq("active", true)
+      .in("id", TRACKING_PROVIDER_IDS);
+    if (installed.error) {
+      logger.error("Failed to read the tracking integrations", {
+        companyId,
+        shipmentId,
+        error: installed.error
+      });
+      return;
+    }
+
+    for (const integration of installed.data ?? []) {
+      const provider = getTrackingProvider(integration.id);
+      if (!provider) continue;
+      const secrets = ((await resolveIntegrationSecrets(
+        ctx.asSystem.supabase,
+        companyId,
+        integration.id,
+        integration.metadata,
+        integration.secretRef
+      )) ?? {}) as Record<string, unknown>;
+      const result = await provider.register({
+        secrets,
+        carrier: shipment.carrier,
+        trackingNumber
+      });
+      if (result.outcome === "failed") {
+        logger.warning("A tracking provider did not register the number", {
+          companyId,
+          shipmentId,
+          providerId: provider.id,
+          status: result.status,
+          reason: result.reason
+        });
+      } else if (result.outcome === "skipped") {
+        logger.info("A tracking provider skipped the number", {
+          companyId,
+          shipmentId,
+          providerId: provider.id,
+          reason: result.reason
+        });
+      }
+    }
+  } catch (error) {
+    logger.error("Failed to register the tracking number", {
+      companyId,
+      shipmentId,
+      error
+    });
+  }
 }
 
 /** One carrier status update, already verified and parsed by the webhook. */

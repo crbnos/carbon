@@ -1,0 +1,260 @@
+// SPDX-License-Identifier: LicenseRef-Carbon-Commercial
+// Carbon Enterprise file, licensed only under the Carbon Commercial License
+// (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
+
+import { createHmac } from "node:crypto";
+import { describe, expect, it, vi } from "vitest";
+import {
+  getTrackingProvider,
+  isTrackingProviderId
+} from "../tracking/registry";
+import {
+  mapShippoStatus,
+  SHIPPO_TRACKS_URL,
+  shippoTrackingProvider as shippo,
+  shippoCarrierFor
+} from "./provider";
+
+const secret = "test-secret";
+const secrets = { signingSecret: secret };
+const body = '{"event":"track_updated"}';
+const now = 1_800_000_000;
+const base = "https://erp.example.com/api/webhook/tracking/shippo/co_1";
+const sign = (t: number, payload = body, key = secret) =>
+  `t=${t},v1=${createHmac("sha256", key).update(`${t}.${payload}`).digest("hex")}`;
+const verify = (args: {
+  signature?: string;
+  token?: string;
+  payload?: string;
+  key?: Record<string, unknown>;
+  nowSeconds?: number;
+}) =>
+  shippo.verify({
+    body: args.payload ?? body,
+    headers: new Headers(
+      args.signature ? { "Shippo-Auth-Signature": args.signature } : {}
+    ),
+    url: new URL(
+      args.token === undefined ? base : `${base}?token=${args.token}`
+    ),
+    secrets: args.key ?? secrets,
+    nowMs: (args.nowSeconds ?? now) * 1000
+  });
+
+describe("the registry", () => {
+  it("names Shippo and nothing it does not know", () => {
+    expect(isTrackingProviderId("shippo")).toBe(true);
+    expect(getTrackingProvider("shippo")).toBe(shippo);
+    expect(isTrackingProviderId("carrier-tracking")).toBe(false);
+    expect(getTrackingProvider("toString")).toBeNull();
+  });
+});
+
+describe("verify", () => {
+  it("accepts a signature made with the secret, in either case", () => {
+    expect(verify({ signature: sign(now) })).toBe(true);
+    expect(
+      verify({
+        signature: sign(now)
+          .toUpperCase()
+          .replace("T=", "t=")
+          .replace("V1=", "v1=")
+      })
+    ).toBe(true);
+  });
+
+  it("refuses another secret, another body and a stale timestamp", () => {
+    expect(verify({ signature: sign(now, body, "other") })).toBe(false);
+    expect(verify({ signature: sign(now), payload: '{"x":1}' })).toBe(false);
+    expect(verify({ signature: sign(now - 301) })).toBe(false);
+    expect(verify({ signature: sign(now + 301) })).toBe(false);
+    expect(verify({ signature: sign(now - 299) })).toBe(true);
+  });
+
+  it("refuses a malformed signature", () => {
+    expect(verify({ signature: "v1=abc" })).toBe(false);
+    expect(verify({ signature: "t=abc,v1=def" })).toBe(false);
+  });
+
+  it("accepts the URL token only when it equals the secret", () => {
+    expect(verify({ token: secret })).toBe(true);
+    expect(verify({ token: "nope" })).toBe(false);
+  });
+
+  it("does not fall back to the token when a signature fails", () => {
+    expect(verify({ signature: sign(now, body, "other"), token: secret })).toBe(
+      false
+    );
+  });
+
+  it("refuses a delivery with no proof, or with no secret saved", () => {
+    expect(verify({})).toBe(false);
+    expect(verify({ token: "", key: { signingSecret: "" } })).toBe(false);
+    expect(verify({ signature: sign(now, body, ""), key: {} })).toBe(false);
+  });
+});
+
+describe("mapShippoStatus", () => {
+  it("maps every Shippo status", () => {
+    expect(mapShippoStatus("PRE_TRANSIT")).toBe("Label Created");
+    expect(mapShippoStatus("TRANSIT", "package_departed")).toBe("In Transit");
+    expect(mapShippoStatus("TRANSIT", "out_for_delivery")).toBe(
+      "Out for Delivery"
+    );
+    expect(mapShippoStatus("DELIVERED")).toBe("Delivered");
+    expect(mapShippoStatus("RETURNED")).toBe("Returned");
+    expect(mapShippoStatus("FAILURE")).toBe("Exception");
+    expect(mapShippoStatus("UNKNOWN")).toBeNull();
+  });
+});
+
+describe("parse", () => {
+  it("reads a track_updated event, history first, in UTC", () => {
+    const update = shippo.parse({
+      event: "track_updated",
+      test: false,
+      data: {
+        tracking_number: "9205",
+        carrier: "usps",
+        tracking_status: {
+          object_id: "s3",
+          status: "DELIVERED",
+          status_details: "Delivered to the mailbox.",
+          status_date: "2026-11-20T10:00:00-05:00",
+          location: {
+            city: "Houston",
+            state: "TX",
+            zip: "77002",
+            country: "US"
+          }
+        },
+        tracking_history: [
+          {
+            object_id: "s1",
+            status: "UNKNOWN",
+            status_date: "2026-11-17T10:00:00Z"
+          },
+          {
+            object_id: "s2",
+            status: "TRANSIT",
+            substatus: { code: "out_for_delivery" },
+            status_date: "2026-11-20T08:00:00Z"
+          },
+          { object_id: "s4", status: "TRANSIT", status_date: "yesterday" }
+        ]
+      }
+    });
+    expect(update?.trackingNumber).toBe("9205");
+    expect(update?.carrier).toBe("usps");
+    expect(
+      update?.events.map((event) => [event.status, event.occurredAt])
+    ).toEqual([
+      ["Out for Delivery", "2026-11-20T08:00:00.000Z"],
+      ["Delivered", "2026-11-20T15:00:00.000Z"]
+    ]);
+    expect(update?.events[1]).toMatchObject({
+      location: "Houston, TX, 77002, US",
+      message: "Delivered to the mailbox.",
+      externalEventId: "s3"
+    });
+  });
+
+  it("returns null for anything else", () => {
+    expect(shippo.parse({ event: "transaction_created" })).toBeNull();
+    expect(shippo.parse(null)).toBeNull();
+    expect(
+      shippo.parse({ event: "track_updated", data: { tracking_number: "" } })
+    ).toBeNull();
+    expect(
+      shippo.parse({
+        trackingNumber: "1Z999",
+        events: [{ status: "Delivered", occurredAt: "2026-11-18T09:30:00Z" }]
+      })
+    ).toBeNull();
+  });
+});
+
+describe("shippoCarrierFor", () => {
+  it("maps each carrier Shippo tracks, and nothing else", () => {
+    expect(shippoCarrierFor("UPS", "1Z999")).toBe("ups");
+    expect(shippoCarrierFor("FedEx", "123")).toBe("fedex");
+    expect(shippoCarrierFor("USPS", "9400")).toBe("usps");
+    expect(shippoCarrierFor("DHL", "JD01")).toBe("dhl_express");
+    expect(shippoCarrierFor("Other", "123")).toBeNull();
+    expect(shippoCarrierFor(null, "123")).toBeNull();
+  });
+
+  it("sends Shippo's test numbers to its test carrier, whatever the method", () => {
+    expect(shippoCarrierFor("UPS", "SHIPPO_DELIVERED")).toBe("shippo");
+    expect(shippoCarrierFor(null, " SHIPPO_TRANSIT ")).toBe("shippo");
+    expect(shippoCarrierFor("UPS", "shippo_delivered")).toBe("ups");
+  });
+});
+
+describe("register", () => {
+  it("posts the carrier and the trimmed number with the API key", async () => {
+    const fetchImpl = vi.fn(async () => new Response("{}", { status: 201 }));
+    const result = await shippo.register({
+      secrets: { apiKey: " shippo_test_abc " },
+      carrier: "UPS",
+      trackingNumber: " SHIPPO_DELIVERED ",
+      fetchImpl
+    });
+    expect(result).toEqual({ outcome: "registered" });
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [
+      string,
+      RequestInit
+    ];
+    expect(url).toBe(SHIPPO_TRACKS_URL);
+    expect(init.method).toBe("POST");
+    expect((init.headers as Record<string, string>).Authorization).toBe(
+      "ShippoToken shippo_test_abc"
+    );
+    expect(JSON.parse(init.body as string)).toEqual({
+      carrier: "shippo",
+      tracking_number: "SHIPPO_DELIVERED"
+    });
+  });
+
+  it("skips without a key or a carrier Shippo tracks, and calls nothing", async () => {
+    const fetchImpl = vi.fn();
+    expect(
+      await shippo.register({
+        secrets: {},
+        carrier: "UPS",
+        trackingNumber: "1Z",
+        fetchImpl
+      })
+    ).toEqual({ outcome: "skipped", reason: "no-api-key" });
+    expect(
+      await shippo.register({
+        secrets: { apiKey: "k" },
+        carrier: "Other",
+        trackingNumber: "1Z",
+        fetchImpl
+      })
+    ).toEqual({ outcome: "skipped", reason: "carrier-not-supported" });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("reports a rejected key and a network failure without throwing", async () => {
+    expect(
+      await shippo.register({
+        secrets: { apiKey: "bad" },
+        carrier: "UPS",
+        trackingNumber: "1Z",
+        fetchImpl: async () => new Response("{}", { status: 401 })
+      })
+    ).toEqual({ outcome: "failed", status: 401, reason: "unauthorized" });
+    expect(
+      await shippo.register({
+        secrets: { apiKey: "k" },
+        carrier: "UPS",
+        trackingNumber: "1Z",
+        fetchImpl: async () => {
+          throw new TypeError("fetch failed");
+        }
+      })
+    ).toEqual({ outcome: "failed", status: null, reason: "network" });
+  });
+});

@@ -4,10 +4,7 @@
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { resolveIntegrationSecrets } from "@carbon/ee";
-import {
-  parseTrackingPayload,
-  verifyTrackingDelivery
-} from "@carbon/ee/carrier-tracking.server";
+import { getTrackingProvider } from "@carbon/ee/tracking.server";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
@@ -17,44 +14,47 @@ import { getIntegration } from "~/modules/settings/settings.service";
 
 export const config = { runtime: "nodejs" };
 
-const logger = getLogger("erp", "webhook", "carrier-tracking");
+const logger = getLogger("erp", "webhook", "tracking");
 
 /**
- * Receives carrier tracking updates for one company: the Carrier Tracking
- * integration (spec .ai/specs/2026-11-17-carrier-transit-ship-by-dates.md,
- * section 9). Not installed or disabled, it answers 404 and changes nothing.
+ * Receives tracking updates from one tracking provider (Shippo today) for one
+ * company: `/api/webhook/tracking/<providerId>/<companyId>`. The provider is
+ * an entry in `TRACKING_PROVIDERS` (`@carbon/ee/tracking.server`). Spec
+ * .ai/specs/2026-11-17-carrier-transit-ship-by-dates.md, section 9.
  *
- * 1. Verify the delivery with the integration's signing secret: a
- *    `Carbon-Signature` or `Shippo-Auth-Signature` header, else Shippo's
- *    `?token=`. 401 otherwise.
- * 2. Parse Carbon's format or a Shippo `track_updated` event. 400 otherwise.
- * 3. Store the events on the posted shipments with that tracking number, and
+ * 1. An unknown provider, or one the company has not installed or has
+ *    disabled: 404, and nothing changes.
+ * 2. Verify the delivery with the integration's secrets. 401 otherwise.
+ * 3. Parse the provider's payload. 400 otherwise.
+ * 4. Store the events on the posted shipments with that tracking number, and
  *    record a delivered date. 200 also when nothing matches, so the provider
  *    does not retry.
  */
 
 /** Health check for the URL a provider probes (GET). */
 export async function loader({ params }: LoaderFunctionArgs) {
-  if (!params.companyId) return data({ success: false }, { status: 400 });
+  if (!params.companyId || !getTrackingProvider(params.providerId ?? "")) {
+    return data({ success: false }, { status: 404 });
+  }
   return { success: true };
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { companyId } = params;
-  if (!companyId) return data({ success: false }, { status: 400 });
+  const { companyId, providerId } = params;
+  const provider = getTrackingProvider(providerId ?? "");
+  if (!companyId || !provider) {
+    return data({ success: false }, { status: 404 });
+  }
 
-  // Raw body first: the signature covers the exact bytes.
+  // Raw body first: a signature covers the exact bytes.
   const body = await request.text();
 
   const serviceRole = getCarbonServiceRole();
-  const integration = await getIntegration(
-    serviceRole,
-    "carrier-tracking",
-    companyId
-  );
+  const integration = await getIntegration(serviceRole, provider.id, companyId);
   if (integration.error) {
-    logger.error("Failed to read the Carrier Tracking integration", {
+    logger.error("Failed to read the tracking integration", {
       companyId,
+      providerId: provider.id,
       error: integration.error
     });
     return data({ success: false }, { status: 500 });
@@ -63,30 +63,27 @@ export async function action({ request, params }: ActionFunctionArgs) {
     return data({ success: false }, { status: 404 });
   }
 
-  const metadata = (await resolveIntegrationSecrets(
+  const secrets = ((await resolveIntegrationSecrets(
     serviceRole,
     companyId,
-    "carrier-tracking",
+    provider.id,
     integration.data.metadata,
     integration.data.secretRef
-  )) as { signingSecret?: string } | null;
-  const secret = metadata?.signingSecret ?? "";
+  )) ?? {}) as Record<string, unknown>;
 
-  const verified = verifyTrackingDelivery({
+  const verified = provider.verify({
     body,
-    secret,
-    signature:
-      request.headers.get("carbon-signature") ??
-      request.headers.get("shippo-auth-signature"),
-    token: new URL(request.url).searchParams.get("token"),
+    headers: request.headers,
+    url: new URL(request.url),
+    secrets,
     // A raw epoch is fine for a time-zone-free instant (date-handling rule).
     nowMs: Date.now()
   });
   if (!verified) {
-    // Bounded, server-derived reason only: nothing the caller sent is logged.
-    logger.warning("Carrier Tracking webhook rejected", {
+    // Bounded, server-derived values only: nothing the caller sent is logged.
+    logger.warning("Tracking webhook rejected", {
       companyId,
-      reason: secret ? "signature" : "no-secret"
+      providerId: provider.id
     });
     return data({ success: false }, { status: 401 });
   }
@@ -97,7 +94,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   } catch {
     return data({ success: false }, { status: 400 });
   }
-  const update = parseTrackingPayload(json);
+  const update = provider.parse(json);
   if (!update) return data({ success: false }, { status: 400 });
 
   const company = await serviceRole
@@ -115,11 +112,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
       companyGroupId: company.data.companyGroupId,
       onBehalfOf: "system"
     }),
-    update
+    { source: provider.name, ...update }
   );
   if (result.error) {
-    logger.error("Failed to record carrier tracking events", {
+    logger.error("Failed to record tracking events", {
       companyId,
+      providerId: provider.id,
       error: result.error
     });
     return data({ success: false }, { status: 500 });

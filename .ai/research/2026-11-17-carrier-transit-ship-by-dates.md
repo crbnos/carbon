@@ -145,10 +145,14 @@ Ideas for Carbon: the per-company signed webhook and the de-duplication key (sec
 |----------|-----------|------------------|
 | Shippo | `Shippo-Auth-Signature: t=<ts>,v1=<hex>`, HMAC-SHA256 of `${t}.${body}`. HMAC needs a request to Shippo; a URL `?token=` is self-serve. Shippo also offers an IP allowlist. | `data.tracking_status.status = "DELIVERED"` at `status_date` |
 | EasyPost | `X-Hmac-Signature` with a webhook secret. The exact signed bytes are in a support article that returned HTTP 403. | Tracker `status = "delivered"` |
+| AfterShip | `aftership-hmac-sha256`: base64 HMAC-SHA256 of the raw body, with no timestamp | Tracking status Delivered |
+| ShipEngine | Signing scheme not confirmed. `POST /v1/tracking/start?carrier_code=…&tracking_number=…` starts tracking; the `track` webhook event reports changes. | Tracking status `DE` |
 
 Shippo tracks a parcel it did not sell only after `POST /tracks/` registers the number. So real carrier events need the carrier API integration; the webhook alone receives what a provider or a script sends.
 
-Sources: https://github.com/open-mrp/api, https://docs.goshippo.com/docs/tracking/webhooksecurity, https://docs.goshippo.com/docs/tracking/webhooks, https://docs.easypost.com/guides/webhooks-guide, https://docs.easypost.com/docs/trackers
+Every one of these follows the same model: register a number, then receive signed status pushes. So one `TrackingProvider` contract (verify, parse, register) covers them all. Odoo also ships each provider as its own connector (an EasyPost integration in its docs; a third-party Shippo connector).
+
+Sources: https://github.com/open-mrp/api, https://www.aftership.com/docs/tracking/webhook/webhook-signature, https://docs.shipstation.com/apis/shipengine/openapi/tracking/start_tracking.md, https://support.easypost.com/hc/en-us/articles/39826034964237-Webhook-HMAC-Validation, https://www.odoo.com/documentation/19.0/applications/inventory_and_mrp/inventory/shipping_receiving/setup_configuration/easypost.html, https://docs.goshippo.com/docs/tracking/webhooksecurity, https://docs.goshippo.com/docs/tracking/webhooks, https://docs.easypost.com/guides/webhooks-guide, https://docs.easypost.com/docs/trackers
 
 ## Recommendation for Carbon
 

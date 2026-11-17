@@ -34,6 +34,7 @@
 - [x] Task 25: Add the webhook route
 - [x] Task 26: Add the delivery timeline card
 - [x] Task 27: Glossary, translations, AGENTS.md, gates and browser check
+- [x] Task 28: Replace Carrier Tracking with a Shippo integration on a tracking-provider contract
 
 ## Dependencies
 
@@ -656,3 +657,13 @@ If the stack cannot start, record the flows as not verified. Do not claim them d
 3. Run the gates of Task 18.
 4. In the browser: install the integration, POST a signed Carbon event and a Shippo token event with curl, check the timeline, disable the integration and check 404.
 
+### Task 28: Shippo on a tracking-provider contract
+Added 2026-11-17 at the user's request (spec section 9).
+1. Add `packages/ee/src/tracking/` (`types.ts`, `util.ts`, `registry.ts`, `index.ts`), exported as `@carbon/ee/tracking.server`.
+2. Add `packages/ee/src/shippo/` (`config.tsx`, `provider.ts`, `provider.test.ts`). Remove `packages/ee/src/carrier-tracking/`.
+3. Register `Shippo` in `packages/ee/src/index.ts` and `shippo: ["signingSecret", "apiKey"]` in `secrets.ts`. Put `"shippo"` in `FORM_SECRET_INTEGRATIONS`.
+4. Rename the webhook route to `api+/webhook.tracking.$providerId.$companyId.ts`.
+5. Add `registerShipmentTracking` to `inventory.service.ts`. Call it from `postShipment` and `updateShipment`.
+6. Rewrite migration `20261117160047` to insert the `shippo` row.
+
+**Verify:** typecheck `ee`, `erp`, `mes`; `pnpm --filter @carbon/checks test`; install Shippo in the browser; POST through the tunnel (200 with the token, 401 with a wrong one, 404 on the old path and an unknown provider).
