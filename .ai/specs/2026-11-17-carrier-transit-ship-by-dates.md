@@ -312,7 +312,7 @@ Shippo registers only with an API key. Its carrier comes from the shipping metho
 **Recording events.** `recordShipmentTrackingEvents(db, { companyId, trackingNumber, events, source })`:
 
 1. Find the company's Posted shipments whose `trackingNumber` equals the tracking number.
-2. Insert one `shipmentTrackingEvent` row for each shipment and event. A repeat (same shipment, status and time) is ignored, because Shippo can deliver an event twice.
+2. Insert one `shipmentTrackingEvent` row for each shipment and event. A repeat (same shipment, status and time) is ignored, because Shippo can deliver an event twice. `payload` keeps the provider's own record of the event, as it sent it: for support, and to re-map statuses later from substatus codes and the action-required flag. It never holds the whole webhook body, which can carry addresses. A repeat keeps the first payload.
 3. Take the latest Delivered event and convert its `occurredAt` to the company's date. Then call `recordShipmentDeliveries` once for all matched shipments, with `source: 'Carrier'`. A refusal (a Manual date, a date before posting) is ignored; the event rows stay.
 
 **The delivery timeline.** A card on the shipment details page (`ShipmentDeliveryTimeline`), for a Posted sales order shipment. It shows these items in time order:
@@ -442,7 +442,7 @@ CREATE TABLE "shipmentTrackingEvent" (
   "carrier" TEXT,
   "source" TEXT NOT NULL,               -- the tracking provider's name: 'Shippo'
   "externalEventId" TEXT,
-  "payload" JSONB,
+  "payload" JSONB,                     -- the provider's own record of this one event
   "createdBy" TEXT NOT NULL REFERENCES "user"("id"),   -- 'system'
   "createdAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
   "updatedBy" TEXT REFERENCES "user"("id"),
@@ -615,3 +615,4 @@ Add glossary terms for `shippingMethod.transitDays`, `customerLocationTransitTim
 - 2026-11-17: Added section 9: the Carrier Tracking integration (signed tracking webhook, `shipmentTrackingEvent`) and the shipment delivery timeline, at the user's request. Research of open-mrp/api (Apache-2.0) found no tracking code to reuse; its per-company signed webhook and event de-duplication match this design.
 - 2026-11-17: Built section 9. The browser check found 2 defects, now fixed: the install failed without an `integration` row (new migration), and the secret could not be named `webhookSigningSecret`. The timeline now files events under the company's day.
 - 2026-11-17: Replaced the Carrier Tracking integration with a Shippo integration on a shared tracking-provider contract (`TRACKING_PROVIDERS`), at the user's request. The webhook moved to `/api/webhook/tracking/<providerId>/<companyId>`. Carbon's own payload format and `Carbon-Signature` are gone. Carbon now asks Shippo to track a posted shipment's number when the integration has an API key.
+- 2026-11-17: `shipmentTrackingEvent.payload` now stores each event's own raw record from the provider (Shippo's status entry, with its substatus and action-required flag), at the user's request. The whole webhook body, with its addresses, is never stored.

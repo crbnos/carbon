@@ -75,14 +75,15 @@ export function mapShippoStatus(
   }
 }
 
-const shippoStatus = z.object({
+// Loose: unknown keys stay, so the stored payload is the entry as Shippo sent it.
+const shippoStatus = z.looseObject({
   object_id: z.string().nullish(),
   status: z.string(),
-  substatus: z.object({ code: z.string().nullish() }).nullish(),
+  substatus: z.looseObject({ code: z.string().nullish() }).nullish(),
   status_details: z.string().nullish(),
   status_date: z.string().nullish(),
   location: z
-    .object({
+    .looseObject({
       city: z.string().nullish(),
       state: z.string().nullish(),
       zip: z.string().nullish(),
@@ -150,7 +151,8 @@ export const shippoTrackingProvider: TrackingProvider = {
         occurredAt,
         location: shippoLocation(entry.location),
         message: entry.status_details ?? null,
-        externalEventId: entry.object_id ?? null
+        externalEventId: entry.object_id ?? null,
+        payload: entry
       });
     }
     return {

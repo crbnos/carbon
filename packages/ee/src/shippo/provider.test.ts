@@ -137,8 +137,13 @@ describe("parse", () => {
           {
             object_id: "s2",
             status: "TRANSIT",
-            substatus: { code: "out_for_delivery" },
-            status_date: "2026-11-20T08:00:00Z"
+            substatus: {
+              code: "out_for_delivery",
+              text: "Out for delivery today.",
+              action_required: false
+            },
+            status_date: "2026-11-20T08:00:00Z",
+            object_created: "2026-11-20T08:05:00Z"
           },
           { object_id: "s4", status: "TRANSIT", status_date: "yesterday" }
         ]
@@ -156,6 +161,18 @@ describe("parse", () => {
       location: "Houston, TX, 77002, US",
       message: "Delivered to the mailbox.",
       externalEventId: "s3"
+    });
+    // The raw entry, with keys Carbon does not read, nested ones included.
+    expect(update?.events[0]?.payload).toEqual({
+      object_id: "s2",
+      status: "TRANSIT",
+      substatus: {
+        code: "out_for_delivery",
+        text: "Out for delivery today.",
+        action_required: false
+      },
+      status_date: "2026-11-20T08:00:00Z",
+      object_created: "2026-11-20T08:05:00Z"
     });
   });
 

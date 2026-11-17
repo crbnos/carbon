@@ -36444,6 +36444,8 @@ export type ShipmentTrackingEventInput = {
   location: string | null;
   message: string | null;
   externalEventId: string | null;
+  /** the provider's own record of the event, as it sent it */
+  payload?: Record<string, unknown> | null;
 };
 
 /**
@@ -36494,6 +36496,8 @@ export async function recordShipmentTrackingEvents(
           carrier: args.carrier,
           source: args.source,
           externalEventId: event.externalEventId,
+          // jsonb through Kysely needs the value serialised first.
+          payload: toJson(event.payload ?? null),
           createdBy: "system"
         }))
       )

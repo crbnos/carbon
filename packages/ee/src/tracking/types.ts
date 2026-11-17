@@ -26,6 +26,12 @@ export type TrackingEvent = {
   location: string | null;
   message: string | null;
   externalEventId: string | null;
+  /**
+   * The provider's own record of this event, as it sent it: kept for support
+   * and for re-mapping statuses later. Only the event, never the whole
+   * webhook body (which can carry addresses).
+   */
+  payload: Record<string, unknown> | null;
 };
 
 /** The events one webhook delivery carries for one tracking number. */

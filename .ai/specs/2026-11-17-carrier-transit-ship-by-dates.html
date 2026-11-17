@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="explain-source" content=".ai/specs/2026-11-17-carrier-transit-ship-by-dates.md" />
-<meta name="explain-source-hash" content="56f35ab16166913be14c4e8f1ecdd55f8f0b3f9f" />
+<meta name="explain-source-hash" content="d37dc72e602e082159c4086a256dd53ffe454cb1" />
 <title>Carrier transit time and ship-by dates</title>
 <style>
   :root {
@@ -659,6 +659,7 @@
           <li>Carbon's own payload format and its own signature header are gone.</li>
           <li>If the integration has an API key, Carbon asks Shippo to track the number of a posted shipment.</li>
         </ol>
+        <p>Then each tracking event row started to keep the provider's own record of that event in <code>payload</code>: the substatus, the action-required flag and the provider's times. The whole webhook body is never stored, because it can hold addresses.</p>
       </div>
     </details>
   </section>

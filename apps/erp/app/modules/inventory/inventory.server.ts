@@ -8263,7 +8263,8 @@ export const recordShipmentTracking = defineServiceFn({
         occurredAt: z.string().min(1),
         location: z.string().nullable(),
         message: z.string().nullable(),
-        externalEventId: z.string().nullable()
+        externalEventId: z.string().nullable(),
+        payload: z.record(z.string(), z.unknown()).nullable().default(null)
       })
     )
   }),
