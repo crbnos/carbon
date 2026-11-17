@@ -16,7 +16,7 @@ Carbon promises a ship-by date on each sales order line, but it has no transit t
 
 5. A **Shippo** integration that a company enables and disables on the Integrations page, on a shared contract for tracking providers. Carbon asks Shippo to track each posted shipment. Shippo's signed webhooks store each tracking event and fill the delivered date. A delivery timeline on the shipment page shows the events against the estimate.
 
-A carrier API integration (buying labels and registering trackers with EasyPost, Shippo or UPS) is a later phase and is out of scope. Section 8 defines the 2 seams that the integration plugs into, so it changes no call site.
+A carrier API integration (buying labels, rate quotes and transit times from EasyPost, Shippo or UPS) is a later phase and is out of scope. Registering a tracking number with Shippo is in scope (section 9). Section 8 defines the 2 seams that the integration plugs into, so it changes no call site.
 
 ## Overview diagram
 
@@ -440,7 +440,7 @@ CREATE TABLE "shipmentTrackingEvent" (
   "location" TEXT,
   "message" TEXT,
   "carrier" TEXT,
-  "source" TEXT NOT NULL,               -- 'Carbon' or 'Shippo'
+  "source" TEXT NOT NULL,               -- the tracking provider's name: 'Shippo'
   "externalEventId" TEXT,
   "payload" JSONB,
   "createdBy" TEXT NOT NULL REFERENCES "user"("id"),   -- 'system'
@@ -570,7 +570,7 @@ Add glossary terms for `shippingMethod.transitDays`, `customerLocationTransitTim
 
 | Item | Why |
 |------|-----|
-| Carrier API integration (EasyPost, Shippo, UPS): buying labels, registering trackers, the EasyPost webhook format | Later phase. The tracking webhook itself is in scope (section 9). |
+| Carrier API integration (EasyPost, Shippo, UPS): buying labels, rate quotes, transit times; EasyPost, AfterShip or ShipEngine as tracking providers | Later phase. The Shippo tracking provider, with its webhook and number registration, is in scope (section 9). |
 | Handling time per location | Not needed for make time + transit |
 | A shipping method per line | One method per order (user decision) |
 | The scheduler, priority and overdue flags on `shipByDate` | `job.dueDate` stays (user decision) |

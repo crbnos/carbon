@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS "shipmentTrackingEvent" (
   "location" TEXT,
   "message" TEXT,
   "carrier" TEXT,
-  -- Which payload format delivered it: 'Carbon' or 'Shippo'.
+  -- The tracking provider that delivered it, by name: 'Shippo'.
   "source" TEXT NOT NULL,
   "externalEventId" TEXT,
   "payload" JSONB,
