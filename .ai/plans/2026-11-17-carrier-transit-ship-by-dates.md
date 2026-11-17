@@ -27,6 +27,13 @@
 - [x] Task 18: Run the full gates
 - [x] Task 19: Browser-verify the flows
 - [x] Task 20: Self-review the branch
+- [ ] Task 21: Migrate the tracking events table and ship its RLS rule
+- [ ] Task 22: Add the pure signature and payload helpers, with tests
+- [ ] Task 23: Register the Carrier Tracking integration
+- [ ] Task 24: Record tracking events and fill the delivered date
+- [ ] Task 25: Add the webhook route
+- [ ] Task 26: Add the delivery timeline card
+- [ ] Task 27: Glossary, translations, AGENTS.md, gates and browser check
 
 ## Dependencies
 
@@ -601,3 +608,50 @@ If the stack cannot start, record the flows as not verified. Do not claim them d
 1. Run `/self-review` on `git diff origin/main...`.
 2. Fix each Must-fix item. Run the gates of Task 18 again for the files you changed.
 3. Update the spec changelog with each deviation from this plan.
+
+---
+
+## Tasks 21–27: Carrier Tracking integration and the delivery timeline (spec section 9)
+
+**Precedents:** the integration copies `packages/ee/src/paperless-parts/config.tsx` (a `secret` setting, setup instructions with the webhook URL). The route copies `apps/erp/app/routes/api+/webhook.paperless-parts.$companyId.ts` (`getIntegration`, `resolveIntegrationSecrets`, raw body, timing-safe compare).
+
+### Task 21: Migrate the tracking events table
+1. Run `pnpm db:migrate:new shipment-tracking-events`. Rename the file so its timestamp is later than every migration on `main`.
+2. Write the enum and the table from spec "Data Model Changes" part 5. Index `companyId`, `shipmentId`, `trackingNumber` and `createdBy`.
+3. Add `shipmentTrackingEvent: company("inventory", { create: false, update: false, delete: false })` to `packages/database/src/authz/manifest.ts`.
+4. Run `pnpm db:migrate`, then `pnpm --filter @carbon/database authz migration shipment-tracking-events`, rename it later, and run `pnpm db:migrate` again.
+
+**Verify:** `grep -c shipmentTrackingEvent packages/database/src/types.ts` prints a number above 0.
+
+### Task 22: Pure helpers
+1. Create `packages/ee/src/carrier-tracking/lib/tracking.ts` with `verifyTrackingDelivery`, `parseTrackingPayload` and `mapShippoStatus`.
+2. Create `tracking.test.ts` beside it: a good and a bad signature, a stale `t`, the URL token, each Shippo status, an `UNKNOWN` skip and a bad payload.
+
+**Verify:** `pnpm --filter @carbon/ee exec vitest run src/carrier-tracking` passes.
+
+### Task 23: Register the integration
+1. Create `packages/ee/src/carrier-tracking/config.tsx` (`defineIntegration`, id `carrier-tracking`).
+2. Add it to `integrations` in `packages/ee/src/index.ts`.
+3. Add `"carrier-tracking": ["webhookSigningSecret"]` to the secrets map in `packages/ee/src/integrations/secrets.ts`.
+4. Add `"carrier-tracking"` to `FORM_SECRET_INTEGRATIONS` in `apps/erp/app/routes/x+/settings+/integrations.$id.tsx`.
+
+### Task 24: Record events
+1. Add `recordShipmentTrackingEvents` to `inventory.service.ts` (spec section 9, "Recording events").
+2. Add `buildDeliveryTimeline` to `inventory.utils.ts`, with tests in `inventory.delivery.test.ts`.
+3. Add the operation `getShipmentTrackingEvents` to `inventory.server.ts`.
+
+### Task 25: The webhook route
+1. Create `apps/erp/app/routes/api+/webhook.carrier-tracking.$companyId.ts` (spec section 9, "The webhook route").
+
+**Verify:** a curl POST with no integration returns 404.
+
+### Task 26: The timeline card
+1. Create `apps/erp/app/modules/inventory/ui/Shipments/ShipmentDeliveryTimeline.tsx`.
+2. Load the events in `x+/shipment+/$shipmentId.tsx`, and render the card above `ShipmentLines` in `$shipmentId.details.tsx`.
+
+### Task 27: Finish
+1. Add glossary terms, run `lingui:extract` and `/translate`.
+2. Update `apps/erp/app/modules/inventory/AGENTS.md`.
+3. Run the gates of Task 18.
+4. In the browser: install the integration, POST a signed Carbon event and a Shippo token event with curl, check the timeline, disable the integration and check 404.
+

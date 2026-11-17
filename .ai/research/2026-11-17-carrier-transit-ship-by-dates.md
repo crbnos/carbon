@@ -126,6 +126,30 @@ Findings:
 
 All three rows are [V]. Shippo webhooks can repeat, so a handler must ignore a repeat. So the data model needs a delivered date and its source (Manual or Carrier). A carrier event arrives in UTC, so the handler converts it to the company's local date.
 
+## 9. open-mrp/api (Apache-2.0, Go, read on 2026-11-17)
+
+| Topic | What it does |
+|-------|--------------|
+| Shippo | It buys rates and labels (`/shipments`, `/transactions`) and refunds labels on a void (`/refunds`). It never calls `/tracks` and has no tracking webhook. |
+| Shipment states | Only `packed` and `shipped`. It has no delivered date, so its on-time measure is on-time shipping. |
+| Transit | A per-lane cache (`carrier_transit_estimate`) filled from Shippo rate quotes, with a `source` of `shippo` or `manual`. A manual value always wins. A service level has `default_transit_days`. |
+| Ship-by | It snaps the promised date back to a receive day, subtracts transit on carrier days, snaps back to a ship day, and records how many days each step moved. |
+| Holidays | Editable closures on ship and receive calendars, seeded with the 11 US federal holidays. |
+| Webhooks | Stripe only: a route per account, a stored secret, a raw-body signature check, and a unique key on the event id. |
+
+Ideas for Carbon: the per-company signed webhook and the de-duplication key (section 9 of the spec); later, the per-lane transit cache with a manual-wins source, ship and receive calendars, and label refunds on a void. The code is Go, so only the ideas carry over.
+
+## 10. Tracking webhook formats
+
+| Provider | Signature | Delivered signal |
+|----------|-----------|------------------|
+| Shippo | `Shippo-Auth-Signature: t=<ts>,v1=<hex>`, HMAC-SHA256 of `${t}.${body}`. HMAC needs a request to Shippo; a URL `?token=` is self-serve. Shippo also offers an IP allowlist. | `data.tracking_status.status = "DELIVERED"` at `status_date` |
+| EasyPost | `X-Hmac-Signature` with a webhook secret. The exact signed bytes are in a support article that returned HTTP 403. | Tracker `status = "delivered"` |
+
+Shippo tracks a parcel it did not sell only after `POST /tracks/` registers the number. So real carrier events need the carrier API integration; the webhook alone receives what a provider or a script sends.
+
+Sources: https://github.com/open-mrp/api, https://docs.goshippo.com/docs/tracking/webhooksecurity, https://docs.goshippo.com/docs/tracking/webhooks, https://docs.easypost.com/guides/webhooks-guide, https://docs.easypost.com/docs/trackers
+
 ## Recommendation for Carbon
 
 1. Store transit days on the shipping method, in business days. Let the customer ship-to override it, because transit depends on the destination.
