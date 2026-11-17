@@ -13,16 +13,16 @@ msgstr ""
 "Plural-Forms: \n"
 
 msgid " · Kit job open"
-msgstr ""
+msgstr " · Ordine di produzione kit aperto"
 
 msgid " · No kit job open"
-msgstr ""
+msgstr " · Nessun ordine di produzione kit aperto"
 
 msgid " · Nothing ordered"
-msgstr ""
+msgstr " · Nulla ordinato"
 
 msgid " · On order"
-msgstr ""
+msgstr " · Ordinato"
 
 msgid ", not running"
 msgstr ", non in esecuzione"
@@ -78,7 +78,7 @@ msgstr "{0} non ha alcun numero di Lotto. Impostalo sul Lotto di produzione o su
 #. placeholder {0}: serial.readableId
 #. placeholder {1}: serial.kitReadableId
 msgid "{0} in kit {1}"
-msgstr ""
+msgstr "{0} nel kit {1}"
 
 #. placeholder {0}: result.unit.readableId
 #. placeholder {1}: result.unit.status
@@ -165,10 +165,10 @@ msgid "{companyName} logo"
 msgstr "Logo di {companyName}"
 
 msgid "{complete} complete"
-msgstr ""
+msgstr "{complete} completati"
 
 msgid "{complete} complete · target {target}"
-msgstr ""
+msgstr "{complete} completati · obiettivo {target}"
 
 msgid "{completed} of {quantity}"
 msgstr "{completed} di {quantity}"
@@ -180,7 +180,7 @@ msgid "{days, plural, one {Behind target by # day} other {Behind target by # day
 msgstr "{days, plural, one {In ritardo rispetto al target di # giorno} other {In ritardo rispetto al target di # giorni}}"
 
 msgid "{days, plural, one {Ships in # day} other {Ships in # days}}"
-msgstr ""
+msgstr "{days, plural, one {Spedizione tra # giorno} other {Spedizione tra # giorni}}"
 
 msgid "{failedReadings} failed"
 msgstr "{failedReadings} non conformi"
@@ -204,7 +204,7 @@ msgid "{issued} of {required}"
 msgstr "{issued} di {required}"
 
 msgid "{label} to scrap"
-msgstr ""
+msgstr "{label} a scarto"
 
 msgid "{label}, overdue"
 msgstr "{label}, in ritardo"
@@ -212,7 +212,7 @@ msgstr "{label}, in ritardo"
 msgid "{lost} scanned pieces were not issued. Scan them again."
 msgstr "{lost} pezzi scansionati non sono stati scaricati. Scansionali di nuovo."
 msgid "{late, plural, one {# day late} other {# days late}}"
-msgstr ""
+msgstr "{late, plural, one {# giorno di ritardo} other {# giorni di ritardo}}"
 
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB limite"
@@ -228,16 +228,16 @@ msgid "{numerator} of {denominator}"
 msgstr "{numerator} di {denominator}"
 
 msgid "{onHand} of {need}"
-msgstr ""
+msgstr "{onHand} su {need}"
 
 msgid "{onHand} on hand · covers {covers} of {demand}"
-msgstr ""
+msgstr "{onHand} disponibili · copre {covers} su {demand}"
 
 msgid "{quantity} in this operation"
-msgstr ""
+msgstr "{quantity} in questa operazione"
 
 msgid "{quantity} used in this operation"
-msgstr ""
+msgstr "{quantity} utilizzati in questa operazione"
 
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
@@ -423,7 +423,7 @@ msgid "All steps"
 msgstr "Tutti i passi"
 
 msgid "All work centers"
-msgstr ""
+msgstr "Tutti i centri di lavoro"
 
 msgid "Allocate failed units"
 msgstr "Allocare unità non conformi"
@@ -471,7 +471,7 @@ msgid "Ask a supervisor to add the {processName} ability to your profile."
 msgstr "Chiedi a un supervisore di aggiungere la competenza {processName} al tuo profilo."
 
 msgid "Ask the water spider"
-msgstr ""
+msgstr "Chiedi al rifornitore"
 
 msgid "Asked"
 msgstr "Richiesto"
@@ -544,10 +544,10 @@ msgid "Batch {0}"
 msgstr "Lotto di produzione {0}"
 
 msgid "Batch {readableId} · {used} used"
-msgstr ""
+msgstr "Lotto di produzione {readableId} · {used} utilizzati"
 
 msgid "Batch {readableId} · {used} used · in kit {kitReadableId}"
-msgstr ""
+msgstr "Lotto di produzione {readableId} · {used} utilizzati · nel kit {kitReadableId}"
 
 msgid "Batch Details"
 msgstr "Dettagli del lotto di produzione"
@@ -608,10 +608,10 @@ msgid "Bring {quantity}"
 msgstr "Porta {quantity}"
 
 msgid "Bring kit"
-msgstr ""
+msgstr "Porta il kit"
 
 msgid "Build kit"
-msgstr ""
+msgstr "Assembla il kit"
 
 msgid "But don't worry. You can use the forgot password flow to request a new magic link."
 msgstr "Ma non preoccuparti. Puoi utilizzare il flusso password dimenticata per richiedere un nuovo magic link."
@@ -707,7 +707,7 @@ msgstr "Scegli l'operazione da aprire per questa unità"
 
 #. placeholder {0}: unit.readableId
 msgid "Choose where {0} goes"
-msgstr ""
+msgstr "Scegli dove mettere {0}"
 
 msgid "Clear"
 msgstr "Cancella"
@@ -878,7 +878,7 @@ msgid "Cost of unplanned maintenance, last {0} days"
 msgstr "Costo della manutenzione non pianificata, ultimi {0} giorni"
 
 msgid "Could not issue this unit"
-msgstr ""
+msgstr "Impossibile scaricare questa unità"
 
 msgid "Could not load the line feed"
 msgstr "Impossibile caricare l'alimentazione linea"
@@ -887,7 +887,7 @@ msgid "Could not look up this label. Try again."
 msgstr "Impossibile cercare questa etichetta. Riprova."
 
 msgid "Count what is ruined. Replacements come from the shelf."
-msgstr ""
+msgstr "Conta ciò che è rovinato. Le sostituzioni arrivano dallo scaffale."
 
 msgid "Country code"
 msgstr "Prefisso internazionale"
@@ -963,7 +963,7 @@ msgid "Delete Timecard (<0/>)"
 msgstr "Elimina Scheda Orario (<0/>)"
 
 msgid "Deliver"
-msgstr ""
+msgstr "Consegna"
 
 msgid "Density"
 msgstr "Densità"
@@ -1113,7 +1113,7 @@ msgid "Employee"
 msgstr "Dipendente"
 
 msgid "Empty"
-msgstr ""
+msgstr "Vuoto"
 
 msgid "Empty work centers"
 msgstr "Centri di lavoro vuoti"
@@ -1242,7 +1242,7 @@ msgid "Failure Mode"
 msgstr "Modalità di guasto"
 
 msgid "Fed directly"
-msgstr ""
+msgstr "Alimentato direttamente"
 
 msgid "File"
 msgstr "File"
@@ -1263,7 +1263,7 @@ msgid "Filter by location"
 msgstr "Filtra per ubicazione"
 
 msgid "Filter by work center"
-msgstr ""
+msgstr "Filtra per centro di lavoro"
 
 msgid "Filter steps"
 msgstr "Filtra passi"
@@ -1275,7 +1275,7 @@ msgid "Finish"
 msgstr "Termina"
 
 msgid "Finish kit"
-msgstr ""
+msgstr "Completa kit"
 
 msgid "Finish setting up your account"
 msgstr "Completa la configurazione del tuo account"
@@ -1334,7 +1334,7 @@ msgid "Go to step {0}: {1} (done)"
 msgstr "Vai al passo {0}: {1} (fatto)"
 
 msgid "Grab from {source} · {onHand} there"
-msgstr ""
+msgstr "Prendi da {source} · {onHand} disponibili lì"
 
 msgid "Gradient"
 msgstr "Sfumatura"
@@ -1376,7 +1376,7 @@ msgid "I understand and want to complete without issuing"
 msgstr "Comprendo e desidero completare senza prelevare"
 
 msgid "I'll grab it from the shelf"
-msgstr ""
+msgstr "Lo prendo dallo scaffale"
 
 msgid "I'm Still Working"
 msgstr "Sto Ancora Lavorando"
@@ -1425,7 +1425,7 @@ msgid "Inactive"
 msgstr "Inattivo"
 
 msgid "Incomplete"
-msgstr ""
+msgstr "Incompleto"
 
 msgid "Increase {fieldLabel}"
 msgstr "Aumenta {fieldLabel}"
@@ -1551,19 +1551,19 @@ msgid "Kit"
 msgstr "Kit"
 
 msgid "Kit rack"
-msgstr ""
+msgstr "Rastrelliera kit"
 
 msgid "kits to build"
-msgstr ""
+msgstr "kit da assemblare"
 
 msgid "kits to deliver"
-msgstr ""
+msgstr "kit da consegnare"
 
 msgid "kits to finish"
-msgstr ""
+msgstr "kit da completare"
 
 msgid "Kitter"
-msgstr ""
+msgstr "Addetto ai kit"
 
 msgid "Labor"
 msgstr "Manodopera"
@@ -1647,7 +1647,7 @@ msgid "Loading item details..."
 msgstr "Caricamento dettagli articolo..."
 
 msgid "Loading parts..."
-msgstr ""
+msgstr "Caricamento componenti..."
 
 msgid "Loading. There's no need to scan again."
 msgstr "Caricamento in corso. Non è necessario scansionare di nuovo."
@@ -1695,7 +1695,7 @@ msgid "Login"
 msgstr "Accedi"
 
 msgid "Loose parts"
-msgstr ""
+msgstr "Componenti sfusi"
 
 msgid "Lot"
 msgstr "Lotto"
@@ -1786,7 +1786,7 @@ msgid "Metric"
 msgstr "Metrico"
 
 msgid "Missing"
-msgstr ""
+msgstr "Mancante"
 
 msgid "Mode"
 msgstr "Modalità"
@@ -1817,10 +1817,10 @@ msgid "More than one unit has this serial. Choose one."
 msgstr "Più di un'unità ha questo numero di serie. Scegline uno."
 
 msgid "Move {quantity}"
-msgstr ""
+msgstr "Sposta {quantity}"
 
 msgid "Move {quantity} from {from}"
-msgstr ""
+msgstr "Sposta {quantity} da {from}"
 
 #. placeholder {0}: column.title
 msgid "Move column: {0}"
@@ -1872,7 +1872,7 @@ msgid "Next step"
 msgstr "Passo successivo"
 
 msgid "Next up at your station"
-msgstr ""
+msgstr "Prossimo nella tua postazione"
 
 msgid "Next week"
 msgstr "Settimana prossima"
@@ -1924,7 +1924,7 @@ msgid "No customer asset has the serial {0}. Choose the customer."
 msgstr "Nessun asset cliente ha il numero di serie {0}. Scegli il cliente."
 
 msgid "No default bin"
-msgstr ""
+msgstr "Nessun contenitore predefinito"
 
 msgid "No dispatches assigned to you"
 msgstr "Nessun intervento di manutenzione assegnato"
@@ -1951,7 +1951,7 @@ msgid "No issue types configured"
 msgstr "Nessun tipo di problema configurato"
 
 msgid "No kit"
-msgstr ""
+msgstr "Nessun kit"
 
 msgid "No leave is set up yet. Ask your manager to set one up in the ERP."
 msgstr "Nessun permesso è ancora stato configurato. Chiedi al tuo responsabile di configurarne uno nell'ERP."
@@ -2098,7 +2098,7 @@ msgid "None"
 msgstr "Nessuno"
 
 msgid "None on the shelf"
-msgstr ""
+msgstr "Nessuno sullo scaffale"
 
 msgid "Normal"
 msgstr "Normale"
@@ -2129,7 +2129,7 @@ msgid "Nothing matches your search."
 msgstr "Niente corrisponde alla tua ricerca."
 
 msgid "Nothing on this operation can be scrapped yet. Serials and batches show once they are issued."
-msgstr ""
+msgstr "Nulla in questa operazione può ancora essere scartato. Seriali e lotti di produzione compaiono una volta emessi."
 
 msgid "Nothing on this page uses that barcode"
 msgstr "Nessun elemento di questa pagina usa quel codice a barre"
@@ -2160,7 +2160,7 @@ msgid "Offline"
 msgstr "Non in linea"
 
 msgid "OK"
-msgstr ""
+msgstr "OK"
 
 msgid "Oldest first"
 msgstr "Più vecchio prima"
@@ -2175,10 +2175,10 @@ msgid "one combined lot · planned"
 msgstr "un unico Lotto di produzione combinato · Pianificato"
 
 msgid "One less {label}"
-msgstr ""
+msgstr "Uno in meno: {label}"
 
 msgid "One more {label}"
-msgstr ""
+msgstr "Uno in più: {label}"
 
 msgid "one per job · planned"
 msgstr "uno per Ordine di produzione · Pianificato"
@@ -2226,7 +2226,7 @@ msgid "Open sub-assembly {0}: {1}"
 msgstr "Apri sottoassieme {0}: {1}"
 
 msgid "Operation"
-msgstr ""
+msgstr "Operazione"
 
 msgid "Operation due"
 msgstr "Operazione in scadenza"
@@ -2265,7 +2265,7 @@ msgstr "O inserisci questo segreto manualmente:"
 
 #. placeholder {0}: unit.readableId
 msgid "Other operations that need {0}"
-msgstr ""
+msgstr "Altre operazioni che richiedono {0}"
 
 msgid "Out"
 msgstr "Esaurito"
@@ -2302,7 +2302,7 @@ msgstr "Componenti"
 
 #. placeholder {0}: names.itemReadableIds[kit.itemId] ?? t`the kit`
 msgid "Parts of {0}"
-msgstr ""
+msgstr "Componenti di {0}"
 
 msgid "Pass"
 msgstr "Conforme"
@@ -2562,13 +2562,13 @@ msgid "Raise quality issue"
 msgstr "Segnala un problema di qualità"
 
 msgid "raw bins short"
-msgstr ""
+msgstr "contenitori di materie prime insufficienti"
 
 msgid "Raw shelf"
-msgstr ""
+msgstr "Scaffale materie prime"
 
 msgid "Raw short: {shortParts}"
-msgstr ""
+msgstr "Materie prime mancanti: {shortParts}"
 
 msgid "Re"
 msgstr "Rf"
@@ -2695,7 +2695,7 @@ msgid "Repairable"
 msgstr "Riparabile"
 
 msgid "Replacement"
-msgstr ""
+msgstr "Sostituzione"
 
 msgid "Request material"
 msgstr "Richiedi materiale"
@@ -2824,13 +2824,13 @@ msgid "Scan received"
 msgstr "Scansione ricevuta"
 
 msgid "Scan the replacement serials and batches in."
-msgstr ""
+msgstr "Scansiona i seriali e i lotti di produzione sostitutivi."
 
 msgid "Scan this QR code with your authenticator app (e.g. Google Authenticator or 1Password), then enter the 6-digit code it shows."
 msgstr "Scansiona questo codice QR con la tua app autenticatore (ad esempio Google Authenticator o 1Password), quindi inserisci il codice a 6 cifre che mostra."
 
 msgid "Scanned"
-msgstr ""
+msgstr "Scansionato"
 
 msgid "Schedule"
 msgstr "Pianificazione"
@@ -2845,19 +2845,19 @@ msgid "Scrap {readableId}"
 msgstr "Scarta {readableId}"
 
 msgid "Scrap {total}"
-msgstr ""
+msgstr "Scarto {total}"
 
 msgid "Scrap material"
 msgstr "Scarta materiale"
 
 msgid "Scrap parts"
-msgstr ""
+msgstr "Scarta componenti"
 
 msgid "Scrap parts of {label}"
-msgstr ""
+msgstr "Scarta componenti di {label}"
 
 msgid "Scrap parts of {partName}"
-msgstr ""
+msgstr "Scarta componenti di {partName}"
 
 msgid "Scrap quantity"
 msgstr "Quantità di scarto"
@@ -2872,10 +2872,10 @@ msgid "Scrapped"
 msgstr "Scartato"
 
 msgid "Scrapped. Grab replacements from the shelf."
-msgstr ""
+msgstr "Scartato. Prendi i sostituti dallo scaffale."
 
 msgid "Scrapped. The water spider is bringing replacements."
-msgstr ""
+msgstr "Scartato. L'addetto ai rifornimenti sta portando i sostituti."
 
 msgid "Scrapping serial {trackedEntityReadableId}"
 msgstr "Scarto numero seriale {trackedEntityReadableId}"
@@ -2926,7 +2926,7 @@ msgid "Search projects and tasks"
 msgstr "Cerca progetti e attività"
 
 msgid "Search reasons"
-msgstr ""
+msgstr "Cerca motivi"
 
 msgid "Search recent operations"
 msgstr "Cerca operazioni recenti"
@@ -3071,10 +3071,10 @@ msgid "Setup, timer running"
 msgstr "Attrezzaggio, timer in corso"
 
 msgid "Ships today"
-msgstr ""
+msgstr "Spedizione oggi"
 
 msgid "Ships tomorrow"
-msgstr ""
+msgstr "Spedizione domani"
 
 msgid "short"
 msgstr "breve"
@@ -3170,10 +3170,10 @@ msgid "Solid"
 msgstr "Tinta unita"
 
 msgid "Sort: line order"
-msgstr ""
+msgstr "Ordina: ordine righe"
 
 msgid "Sort: worst first"
-msgstr ""
+msgstr "Ordina: peggiori per primi"
 
 msgid "Source"
 msgstr "Origine"
@@ -3224,7 +3224,7 @@ msgid "Start work"
 msgstr "Inizia lavoro"
 
 msgid "Station"
-msgstr ""
+msgstr "Postazione"
 
 msgid "Station User"
 msgstr "Utente Stazione"
@@ -3233,7 +3233,7 @@ msgid "Station: {stationName}"
 msgstr "Stazione: {stationName}"
 
 msgid "stations out"
-msgstr ""
+msgstr "postazioni ferme"
 
 #. placeholder {0}: inspection.lotSize
 msgid "Statistical acceptance failed, so the entire lot of {0} is considered non-conforming (ISO 9001:2015 §8.7) — {passes} sampled pass(es) and {fails} failure(s). Route the units below to scrap or rework, or record the verdict only."
@@ -3374,7 +3374,7 @@ msgid "The jobs make different items — keep each job's parts apart."
 msgstr "Gli ordini di produzione realizzano articoli diversi — tieni i componenti di ogni ordine di produzione separati."
 
 msgid "the kit"
-msgstr ""
+msgstr "il kit"
 
 msgid "The lot will be marked Passed and {remaining} remaining unit(s) will be completed at this operation."
 msgstr "Il lotto sarà contrassegnato come Superato e {remaining} unità/unità rimanente/i saranno completate in questa operazione."
@@ -3745,7 +3745,7 @@ msgid "Warranty"
 msgstr "Garanzia"
 
 msgid "Water spider"
-msgstr ""
+msgstr "Addetto ai rifornimenti"
 
 msgid "We've emailed you a sign-in link and a 6-digit code. Follow the link, or enter the code here."
 msgstr "Ti abbiamo inviato un link di accesso e un codice di 6 cifre. Segui il link o inserisci il codice qui."
