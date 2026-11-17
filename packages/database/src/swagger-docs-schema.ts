@@ -2532,6 +2532,240 @@ export default {
         tags: ["inspectionTrackedEntity"]
       }
     },
+    "/shipmentTrackingEvent": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.shipmentId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.trackingNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.occurredAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.location"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.message"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.carrier"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.source"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.externalEventId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.payload"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/shipmentTrackingEvent"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["shipmentTrackingEvent"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.shipmentTrackingEvent"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["shipmentTrackingEvent"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.shipmentId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.trackingNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.occurredAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.location"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.message"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.carrier"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.source"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.externalEventId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.payload"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["shipmentTrackingEvent"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.shipmentId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.trackingNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.occurredAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.location"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.message"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.carrier"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.source"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.externalEventId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.payload"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.shipmentTrackingEvent"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["shipmentTrackingEvent"]
+      }
+    },
     "/salesOrderShipment": {
       get: {
         parameters: [
@@ -15658,6 +15892,9 @@ export default {
             $ref: "#/parameters/rowFilter.receipt.inspectionStatus"
           },
           {
+            $ref: "#/parameters/rowFilter.receipt.rejectedAtInspection"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -15786,6 +16023,9 @@ export default {
             $ref: "#/parameters/rowFilter.receipt.inspectionStatus"
           },
           {
+            $ref: "#/parameters/rowFilter.receipt.rejectedAtInspection"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -15866,6 +16106,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.receipt.inspectionStatus"
+          },
+          {
+            $ref: "#/parameters/rowFilter.receipt.rejectedAtInspection"
           },
           {
             $ref: "#/parameters/body.receipt"
@@ -88267,6 +88510,12 @@ export default {
             $ref: "#/parameters/rowFilter.salesInvoices.needsReview"
           },
           {
+            $ref: "#/parameters/rowFilter.salesInvoices.customerName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoices.invoiceCustomerName"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -128599,6 +128848,77 @@ export default {
         tags: ["(rpc) complete_job_to_inventory"]
       }
     },
+    "/rpc/get_sales_invoice_customer_names": {
+      get: {
+        parameters: [
+          {
+            format: "text",
+            in: "query",
+            name: "company_id",
+            required: true,
+            type: "string"
+          },
+          {
+            format: "text[]",
+            in: "query",
+            name: "invoice_ids",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_sales_invoice_customer_names"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                company_id: {
+                  format: "text",
+                  type: "string"
+                },
+                invoice_ids: {
+                  format: "text[]",
+                  items: {
+                    type: "string"
+                  },
+                  type: "array"
+                }
+              },
+              required: ["company_id", "invoice_ids"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_sales_invoice_customer_names"]
+      }
+    },
     "/rpc/get_sales_order_lines_by_customer_id": {
       post: {
         parameters: [
@@ -128689,6 +129009,88 @@ export default {
           }
         },
         tags: ["(rpc) storage_unit_is_nettable"]
+      }
+    },
+    "/rpc/get_invoice_line_gl_codes": {
+      get: {
+        parameters: [
+          {
+            format: "text",
+            in: "query",
+            name: "company_id",
+            required: true,
+            type: "string"
+          },
+          {
+            format: "text",
+            in: "query",
+            name: "invoice_type",
+            required: true,
+            type: "string"
+          },
+          {
+            format: "text[]",
+            in: "query",
+            name: "invoice_ids",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_invoice_line_gl_codes"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                company_id: {
+                  format: "text",
+                  type: "string"
+                },
+                invoice_ids: {
+                  format: "text[]",
+                  items: {
+                    type: "string"
+                  },
+                  type: "array"
+                },
+                invoice_type: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["company_id", "invoice_type", "invoice_ids"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_invoice_line_gl_codes"]
       }
     },
     "/rpc/employee_requires_period": {
@@ -139929,6 +140331,35 @@ export default {
       }
     },
     "/rpc/get_ap_open_by_supplier": {
+      get: {
+        parameters: [
+          {
+            format: "text",
+            in: "query",
+            name: "_company_id",
+            required: true,
+            type: "string"
+          },
+          {
+            format: "date",
+            in: "query",
+            name: "_as_of_date",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_ap_open_by_supplier"]
+      },
       post: {
         parameters: [
           {
@@ -142176,6 +142607,104 @@ export default {
             "Scrapped"
           ],
           format: 'public."trackedEntityStatus"',
+          type: "string"
+        }
+      },
+      type: "object"
+    },
+    shipmentTrackingEvent: {
+      required: [
+        "id",
+        "companyId",
+        "shipmentId",
+        "trackingNumber",
+        "status",
+        "occurredAt",
+        "source",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('ste'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        shipmentId: {
+          description:
+            "Note:\nThis is a Foreign Key to `shipment.id`.<fk table='shipment' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        trackingNumber: {
+          format: "text",
+          type: "string"
+        },
+        status: {
+          enum: [
+            "Label Created",
+            "In Transit",
+            "Out for Delivery",
+            "Delivered",
+            "Exception",
+            "Returned"
+          ],
+          format: 'public."shipmentTrackingStatus"',
+          type: "string"
+        },
+        occurredAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        location: {
+          format: "text",
+          type: "string"
+        },
+        message: {
+          format: "text",
+          type: "string"
+        },
+        carrier: {
+          format: "text",
+          type: "string"
+        },
+        source: {
+          format: "text",
+          type: "string"
+        },
+        externalEventId: {
+          format: "text",
+          type: "string"
+        },
+        payload: {
+          format: "jsonb"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
           type: "string"
         }
       },
@@ -147955,7 +148484,8 @@ export default {
         "companyId",
         "createdAt",
         "createdBy",
-        "inspectionStatus"
+        "inspectionStatus",
+        "rejectedAtInspection"
       ],
       properties: {
         id: {
@@ -148093,6 +148623,11 @@ export default {
           ],
           format: 'public."receiptInspectionStatus"',
           type: "string"
+        },
+        rejectedAtInspection: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
         }
       },
       type: "object"
@@ -182516,6 +183051,14 @@ export default {
         needsReview: {
           format: "boolean",
           type: "boolean"
+        },
+        customerName: {
+          format: "text",
+          type: "string"
+        },
+        invoiceCustomerName: {
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -200569,6 +201112,111 @@ export default {
       in: "query",
       type: "string"
     },
+    "body.shipmentTrackingEvent": {
+      name: "shipmentTrackingEvent",
+      description: "shipmentTrackingEvent",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/shipmentTrackingEvent"
+      }
+    },
+    "rowFilter.shipmentTrackingEvent.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentTrackingEvent.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentTrackingEvent.shipmentId": {
+      name: "shipmentId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentTrackingEvent.trackingNumber": {
+      name: "trackingNumber",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentTrackingEvent.status": {
+      name: "status",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentTrackingEvent.occurredAt": {
+      name: "occurredAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentTrackingEvent.location": {
+      name: "location",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentTrackingEvent.message": {
+      name: "message",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentTrackingEvent.carrier": {
+      name: "carrier",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentTrackingEvent.source": {
+      name: "source",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentTrackingEvent.externalEventId": {
+      name: "externalEventId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentTrackingEvent.payload": {
+      name: "payload",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentTrackingEvent.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentTrackingEvent.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentTrackingEvent.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentTrackingEvent.updatedAt": {
+      name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.salesOrderShipment": {
       name: "salesOrderShipment",
       description: "salesOrderShipment",
@@ -207173,6 +207821,12 @@ export default {
     },
     "rowFilter.receipt.inspectionStatus": {
       name: "inspectionStatus",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.receipt.rejectedAtInspection": {
+      name: "rejectedAtInspection",
       required: false,
       in: "query",
       type: "string"
@@ -245591,6 +246245,18 @@ export default {
     },
     "rowFilter.salesInvoices.needsReview": {
       name: "needsReview",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoices.customerName": {
+      name: "customerName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoices.invoiceCustomerName": {
+      name: "invoiceCustomerName",
       required: false,
       in: "query",
       type: "string"

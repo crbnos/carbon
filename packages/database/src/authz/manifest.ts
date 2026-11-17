@@ -1774,6 +1774,13 @@ export const manifest = {
     create: anyOf("inventory_create", "sales_create")
   }),
   shipmentFixedAssetLine: company("inventory", { read: "inventory_view" }),
+  // Carrier tracking events: written only by the Carrier Tracking webhook
+  // (service role); employees read them on the shipment's timeline.
+  shipmentTrackingEvent: company("inventory", {
+    create: false,
+    update: false,
+    delete: false
+  }),
   shipmentLine: company("sales", {
     read: anyOf("inventory_view", "sales_view"),
     create: anyOf("inventory_create", "sales_create")

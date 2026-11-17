@@ -1,0 +1,61 @@
+-- Carrier tracking events (spec .ai/specs/2026-11-17-carrier-transit-ship-by-dates.md,
+-- section 9). The Carrier Tracking integration's webhook stores one row per
+-- shipment and carrier status update; the shipment's delivery timeline reads
+-- them. Only the webhook (service role) writes: the RLS rule refuses API writes.
+
+DO $$ BEGIN
+  CREATE TYPE "shipmentTrackingStatus" AS ENUM (
+    'Label Created',
+    'In Transit',
+    'Out for Delivery',
+    'Delivered',
+    'Exception',
+    'Returned'
+  );
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+CREATE TABLE IF NOT EXISTS "shipmentTrackingEvent" (
+  "id" TEXT NOT NULL DEFAULT id('ste'),
+  "companyId" TEXT NOT NULL,
+  "shipmentId" TEXT NOT NULL,
+  "trackingNumber" TEXT NOT NULL,
+  "status" "shipmentTrackingStatus" NOT NULL,
+  "occurredAt" TIMESTAMP WITH TIME ZONE NOT NULL,
+  "location" TEXT,
+  "message" TEXT,
+  "carrier" TEXT,
+  -- Which payload format delivered it: 'Carbon' or 'Shippo'.
+  "source" TEXT NOT NULL,
+  "externalEventId" TEXT,
+  "payload" JSONB,
+  "createdBy" TEXT NOT NULL REFERENCES "user"("id"),
+  "createdAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  "updatedBy" TEXT REFERENCES "user"("id"),
+  "updatedAt" TIMESTAMP WITH TIME ZONE,
+
+  CONSTRAINT "shipmentTrackingEvent_pkey" PRIMARY KEY ("id", "companyId"),
+  -- A provider can deliver the same event twice (Shippo's are not idempotent).
+  CONSTRAINT "shipmentTrackingEvent_unique"
+    UNIQUE ("shipmentId", "status", "occurredAt", "companyId"),
+  CONSTRAINT "shipmentTrackingEvent_companyId_fkey"
+    FOREIGN KEY ("companyId") REFERENCES "company"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT "shipmentTrackingEvent_shipmentId_fkey"
+    FOREIGN KEY ("shipmentId") REFERENCES "shipment"("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS "shipmentTrackingEvent_companyId_idx"
+  ON "shipmentTrackingEvent" ("companyId");
+CREATE INDEX IF NOT EXISTS "shipmentTrackingEvent_shipmentId_idx"
+  ON "shipmentTrackingEvent" ("shipmentId", "occurredAt");
+CREATE INDEX IF NOT EXISTS "shipmentTrackingEvent_trackingNumber_idx"
+  ON "shipmentTrackingEvent" ("companyId", "trackingNumber");
+CREATE INDEX IF NOT EXISTS "shipmentTrackingEvent_createdBy_idx"
+  ON "shipmentTrackingEvent" ("createdBy");
+
+-- The webhook finds a company's posted shipments by tracking number.
+CREATE INDEX IF NOT EXISTS "shipment_companyId_trackingNumber_idx"
+  ON "shipment" ("companyId", "trackingNumber")
+  WHERE "trackingNumber" IS NOT NULL;
+
+ALTER TABLE "shipmentTrackingEvent" ENABLE ROW LEVEL SECURITY;
+-- Policies come from packages/database/src/authz/manifest.ts.

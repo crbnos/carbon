@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261117143127",
+  "schemaVersion": "20261117154054",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-11-17T10:56:09.936Z",
+  "exportedAt": "2026-11-17T15:42:02.451Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -2169,7 +2169,8 @@
         "updatedAt",
         "updatedBy",
         "customFields",
-        "tags"
+        "tags",
+        "transitDays"
       ]
     },
     {
@@ -3468,6 +3469,21 @@
         "customFields",
         "tags",
         "companyId"
+      ]
+    },
+    {
+      "name": "customerLocationTransitTime",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "customerLocationId",
+        "shippingMethodId",
+        "transitDays",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
       ]
     },
     {
@@ -6870,7 +6886,8 @@
         "consumeToProject",
         "receiveToProjectStock",
         "planningGroupId",
-        "customerContractLineId"
+        "customerContractLineId",
+        "shipByDate"
       ]
     },
     {
@@ -8456,6 +8473,28 @@
       ]
     },
     {
+      "name": "shipmentTrackingEvent",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "shipmentId",
+        "trackingNumber",
+        "status",
+        "occurredAt",
+        "location",
+        "message",
+        "carrier",
+        "source",
+        "externalEventId",
+        "payload",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
       "name": "stockTransfer",
       "rows": 0,
       "columns": [
@@ -8629,7 +8668,10 @@
         "customFields",
         "supplierId",
         "supplierInteractionId",
-        "externalDocumentId"
+        "externalDocumentId",
+        "estimatedDeliveryDate",
+        "deliveredDate",
+        "deliveredSource"
       ]
     },
     {

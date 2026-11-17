@@ -77323,6 +77323,169 @@ export type Database = {
           }
         ]
       }
+      shipmentTrackingEvent: {
+        Row: {
+          carrier: string | null
+          companyId: string
+          createdAt: string
+          createdBy: string
+          externalEventId: string | null
+          id: string
+          location: string | null
+          message: string | null
+          occurredAt: string
+          payload: Json | null
+          shipmentId: string
+          source: string
+          status: Database["public"]["Enums"]["shipmentTrackingStatus"]
+          trackingNumber: string
+          updatedAt: string | null
+          updatedBy: string | null
+        }
+        Insert: {
+          carrier?: string | null
+          companyId: string
+          createdAt?: string
+          createdBy: string
+          externalEventId?: string | null
+          id?: string
+          location?: string | null
+          message?: string | null
+          occurredAt: string
+          payload?: Json | null
+          shipmentId: string
+          source: string
+          status: Database["public"]["Enums"]["shipmentTrackingStatus"]
+          trackingNumber: string
+          updatedAt?: string | null
+          updatedBy?: string | null
+        }
+        Update: {
+          carrier?: string | null
+          companyId?: string
+          createdAt?: string
+          createdBy?: string
+          externalEventId?: string | null
+          id?: string
+          location?: string | null
+          message?: string | null
+          occurredAt?: string
+          payload?: Json | null
+          shipmentId?: string
+          source?: string
+          status?: Database["public"]["Enums"]["shipmentTrackingStatus"]
+          trackingNumber?: string
+          updatedAt?: string | null
+          updatedBy?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shipmentTrackingEvent_companyId_fkey"
+            columns: ["companyId"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shipmentTrackingEvent_companyId_fkey"
+            columns: ["companyId"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shipmentTrackingEvent_companyId_fkey"
+            columns: ["companyId"]
+            isOneToOne: false
+            referencedRelation: "customFieldTables"
+            referencedColumns: ["companyId"]
+          },
+          {
+            foreignKeyName: "shipmentTrackingEvent_companyId_fkey"
+            columns: ["companyId"]
+            isOneToOne: false
+            referencedRelation: "integrations"
+            referencedColumns: ["companyId"]
+          },
+          {
+            foreignKeyName: "shipmentTrackingEvent_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "employeeSummary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shipmentTrackingEvent_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shipmentTrackingEvent_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "employeesAcrossCompanies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shipmentTrackingEvent_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "user"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shipmentTrackingEvent_createdBy_fkey"
+            columns: ["createdBy"]
+            isOneToOne: false
+            referencedRelation: "userDefaults"
+            referencedColumns: ["userId"]
+          },
+          {
+            foreignKeyName: "shipmentTrackingEvent_shipmentId_fkey"
+            columns: ["shipmentId"]
+            isOneToOne: false
+            referencedRelation: "shipment"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shipmentTrackingEvent_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "employeeSummary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shipmentTrackingEvent_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shipmentTrackingEvent_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "employeesAcrossCompanies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shipmentTrackingEvent_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "user"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shipmentTrackingEvent_updatedBy_fkey"
+            columns: ["updatedBy"]
+            isOneToOne: false
+            referencedRelation: "userDefaults"
+            referencedColumns: ["userId"]
+          }
+        ]
+      }
       shippingMethod: {
         Row: {
           active: boolean
@@ -112952,6 +113115,13 @@ export type Database = {
         | "Rental Agreement"
         | "Customer Contract"
       shipmentStatus: "Draft" | "Pending" | "Posted" | "Voided"
+      shipmentTrackingStatus:
+        | "Label Created"
+        | "In Transit"
+        | "Out for Delivery"
+        | "Delivered"
+        | "Exception"
+        | "Returned"
       shippingCarrier: "UPS" | "FedEx" | "USPS" | "DHL" | "Other"
       sourcingType: "Specified" | "Drop Ship" | "Ship from Inventory"
       ssoDomainStatus: "pending" | "verified"
