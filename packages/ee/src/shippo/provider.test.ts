@@ -208,6 +208,25 @@ describe("parse", () => {
     ]);
   });
 
+  it("reads a status_date with no zone as UTC, as Shippo documents", () => {
+    const update = shippo.parse({
+      event: "track_updated",
+      test: true,
+      data: {
+        tracking_number: "SHIPPO_TRANSIT",
+        tracking_status: {
+          object_id: "z1",
+          status: "TRANSIT",
+          status_details: "Your shipment has departed from the origin.",
+          status_date: "2018-07-29T16:44:42.586"
+        }
+      }
+    });
+    expect(update?.events.map((event) => event.occurredAt)).toEqual([
+      "2018-07-29T16:44:42.586Z"
+    ]);
+  });
+
   it("marks an event that needs action", () => {
     const update = shippo.parse({
       event: "track_updated",

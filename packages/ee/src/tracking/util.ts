@@ -15,10 +15,16 @@ export function equalText(a: string, b: string): boolean {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
-/** An ISO instant as UTC, or null when it is not one. */
+/**
+ * An ISO date-time as a UTC instant, or null when it is not one. A value with
+ * no zone is read as UTC: providers document their times as UTC, and Shippo
+ * sends some without the "Z".
+ */
 export function toUtcInstant(value: string): string | null {
+  const text = value.trim();
+  const zoned = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(text) ? text : `${text}Z`;
   try {
-    return parseAbsolute(value, "UTC").toAbsoluteString();
+    return parseAbsolute(zoned, "UTC").toAbsoluteString();
   } catch {
     return null;
   }
