@@ -5168,3 +5168,25 @@ separately and keep Turbo cache hits distinct from TypeScript incremental runs.
 **Problem:** The registry resolved both names, but the table's Customer columns had only `id` and `cell`. `buildColumnMaps` excluded them, so the export request never asked for either name.
 **Rule:** A display column needs `meta.exportValue` to participate in CSV export. Check the actual request's column list and the generated file; a registry mapping alone does not prove the column exports.
 **Applies to:** ERP Table display columns, `buildColumnMaps`, and list-registry `exportValues`.
+
+## A new integration needs its `integration` catalog row
+
+**Context:** Installing the Carrier Tracking (later Shippo) integration in the browser.
+**Problem:** Install failed with "A referenced record does not exist". `companyIntegration.id` has a foreign key to the global `integration` table, and the `defineIntegration` config alone adds no row there.
+**Rule:** Ship a migration that inserts the `integration` row (`INSERT … ON CONFLICT ("id") DO NOTHING`, as `20261013030022_oee-provider.sql` does for `sense`). Install it once in the browser before you call the integration done.
+**Applies to:** Every new integration in `packages/ee/src/*/config.tsx`.
+
+## Do not name an integration's only credential `webhookSigningSecret`
+
+**Context:** The Carrier Tracking integration had one secret, named `webhookSigningSecret`.
+**Problem:** Install refused a filled-in secret with "A credential is required". The install check skips `WEBHOOK_SIGNING_SECRET_KEY` (`packages/ee/src/integrations/secrets.ts`), because for Linear and Sense that key is an optional extra.
+**Rule:** Give a required secret its own name (`signingSecret`, `apiKey`). Keep `webhookSigningSecret` for an optional signing secret next to a real credential.
+**Applies to:** `settings` of every integration in `FORM_SECRET_INTEGRATIONS`.
+
+## Shippo test numbers invent a new history on each registration
+
+**Context:** Testing Shippo tracking with `SHIPPO_*` numbers.
+**Problem:** Registering the same test number again made Shippo send a second history with new times, so the timeline showed every event twice. Its events are also dated days before today, so a delivered event lands before the posting date and is refused as a delivery date.
+**Rule:** Register each test number once per shipment. To test a delivered date, post the shipment with an earlier posting date. Do not read duplicate test events as a de-duplication bug: real numbers keep their event times.
+**Applies to:** Browser and tunnel tests of a tracking provider in test mode.
+

@@ -1,6 +1,6 @@
 # Carrier transit time and ship-by dates
 
-Last tested: 2026-11-17
+Last tested: 2026-11-18
 Routes: /x/inventory/shipping-methods/<id> · /x/customer/<id>/shipping · /x/sales-order/<id>/details · /x/sales-order/<id>/new · /x/shipment/<id>/details · MES /x/jobs, /x/operations, /x/assigned
 
 ## Prerequisites
@@ -58,6 +58,25 @@ Routes: /x/inventory/shipping-methods/<id> · /x/customer/<id>/shipping · /x/sa
 - A recalculation POSTed to a locked order returns "… locked sales order. Reopen it first." and moves nothing.
 - Quote → order: arrive-by = the latest line ship date + transit business days.
 - MES: "Ships today" and "Ships tomorrow" are amber; a batch card takes its earliest member's ship-by date.
+
+### Shippo tracking (spec section 9)
+Setup:
+1. Start a webhook-only filter on 127.0.0.1:58899 that forwards only `/api/webhook/tracking/shippo/<companyId>` to the ERP port and answers 404 to everything else. A plain tunnel exposes the dev ERP, whose login needs only an email.
+2. Start `ngrok http 127.0.0.1:58899`. The address is on http://127.0.0.1:4040/api/tunnels; the inspector at http://localhost:4040 shows each request and response. A Cloudflare quick tunnel also works, but it expires and its QUIC connection can fail (`--protocol http2`).
+3. In Shippo (test mode): a webhook for `track_updated` at `<tunnel>/api/webhook/tracking/shippo/<companyId>?token=<secret>`.
+4. In Carbon: Settings → Integrations → Shippo, Webhook Secret = the token, API Key = a `shippo_test_` key.
+
+Checks:
+- Post a sales shipment with Tracking Number `SHIPPO_TRANSIT`: a webhook arrives in about 1 s; the Delivery card shows the events, "Carrier ETA" and Carbon's estimate.
+- `SHIPPO_PRE_TRANSIT` and `SHIPPO_UNKNOWN` arrive as UNKNOWN: "Awaiting carrier scan".
+- Change a posted shipment's number: the ETA and a Carrier delivered date clear, a Manual date and the first estimate stay, and the card hides the old number's events.
+- Wrong token: 401. Old path or unknown provider: 404. Integration uninstalled: 404.
+- Shippo test data has no substatus and no `action_required`; unit tests cover those.
+
+Test-mode traps:
+- Shippo invents a new history, with new times, each time a `SHIPPO_*` number is registered. Registering it again duplicates the events on the card.
+- Its events are dated before today, so a `SHIPPO_DELIVERED` event on a shipment posted today is before the posting date: the event shows, the delivered date does not fill. Post with an earlier posting date to see it fill.
+- A save that keeps the same tracking number registers nothing.
 
 ## More selector notes
 - Use an isolated browser session (`AGENT_BROWSER_SESSION=<worktree>`): other worktrees share the default agent-browser daemon and can redirect the page to their own port.

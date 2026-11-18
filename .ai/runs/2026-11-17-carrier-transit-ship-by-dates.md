@@ -24,6 +24,9 @@
 
 - Second pass (user request): code review (10 findings, 8 fixed), a fresh review of the fixes (6 risks, 5 fixed), browser edge cases (clear and void a delivery, duplicate, edit and delete an override, a holiday, a Saturday arrive-by, unknown and 0 transit days, a drop shipment, a locked order, quote conversion, today and tomorrow on MES, the line type default, regressions of shipping method create, customer Shipping save and line create), and the database tests (1428 pass; the failures repeat on `main`).
 
+- Third pass (user request, 2026-11-17 and 18): the tracking webhook and the delivery timeline (spec section 9), then a Shippo integration on a shared tracking-provider contract. Browser and tunnel checks found and fixed 6 defects: the missing `integration` catalog row, the `webhookSigningSecret` name, the UTC day order of events, a repeated Shippo event, a zone-less `status_date`, and SO000028's tracking number not reaching its shipment. Later requests added mapped carrier fields, the carrier ETA and first estimate, and the tracking number change rules (plan tasks 21–29).
+- Research: Shippo's docs checked against the code (event definitions, webhook security, `/tracks`); business days against calendar days (research section 11); open-mrp/api's Shippo code (section 9b).
+
 ## Outcome
 
-- Branch naveenkash/shipping-priority-queue, all work committed. No PR opened (not requested).
+- Branch naveenkash/shipping-priority-queue, all work committed. PR #2285 exists; the local branch has diverged from it and is behind `origin/main`, so it needs a rebase and a force push (ask first).

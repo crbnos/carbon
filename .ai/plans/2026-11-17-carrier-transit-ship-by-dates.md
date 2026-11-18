@@ -35,6 +35,7 @@
 - [x] Task 26: Add the delivery timeline card
 - [x] Task 27: Glossary, translations, AGENTS.md, gates and browser check
 - [x] Task 28: Replace Carrier Tracking with a Shippo integration on a tracking-provider contract
+- [x] Task 29: Map Shippo's fields, carrier ETAs, and the tracking number rules
 
 ## Dependencies
 
@@ -667,3 +668,14 @@ Added 2026-11-17 at the user's request (spec section 9).
 6. Rewrite migration `20261117160047` to insert the `shippo` row.
 
 **Verify:** typecheck `ee`, `erp`, `mes`; `pnpm --filter @carbon/checks test`; install Shippo in the browser; POST through the tunnel (200 with the token, 401 with a wrong one, 404 on the old path and an unknown provider).
+
+### Task 29: Shippo mapping, carrier ETAs and tracking number rules
+Added 2026-11-18, one user request at a time (spec section 9). Each step is its own commit.
+1. Store each event once when Shippo repeats it as the current status (`provider.ts`, by `object_id`).
+2. Replace the raw `payload` with mapped fields: `carrierStatus`, `carrierSubstatus`, `detail`, `actionRequired`. Shippo's UNKNOWN becomes the status `Unknown` ("Awaiting carrier scan"). The original migration changes in place.
+3. Read a `status_date` with no zone as UTC (`tracking/util.ts` `toUtcInstant`).
+4. On a tracking number change: clear the carrier's ETA and a carrier delivered date (`clearCarrierTracking`). Keep the first estimate. The timeline shows only the current number's events.
+5. A shipment created from a sales order takes the order's tracking number (`createDocument`, `shared.service.ts`).
+6. Store the carrier's ETA (`shipment.carrierEta`) and first estimate (`shipment.carrierOriginalEta`). The timeline shows "Carrier ETA", and "First estimate" when the ETA moved.
+
+**Verify:** typecheck `ee`, `erp`, `mes`; Shippo tests (19) and inventory tests (231); `pnpm --filter @carbon/checks test`; a real Shippo webhook through the tunnel; a tracking number change in the browser.
