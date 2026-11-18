@@ -139,6 +139,22 @@ All three rows are [V]. Shippo webhooks can repeat, so a handler must ignore a r
 
 Ideas for Carbon: the per-company signed webhook and the de-duplication key (section 9 of the spec); later, the per-lane transit cache with a manual-wins source, ship and receive calendars, and label refunds on a void. The code is Go, so only the ideas carry over.
 
+### 9b. open-mrp/api: the Shippo code in detail (read 2026-11-18)
+
+| Area | What open-mrp does |
+|------|--------------------|
+| Shippo calls | `/carrier_accounts/` (list, connect, update, FedEx OAuth sign-in), `/shipments/` (rates), `/transactions` (instant labels, one call for all parcels), `/refunds` (on a void). No `/tracks`, no Shippo webhook. |
+| Keys | Per account, encrypted with AES-GCM. A `shippo_live_` key is refused outside production. |
+| Carrier accounts | The customer's own UPS, FedEx and USPS accounts only. Customer quotes use Shippo's published rates. |
+| Rates | Cached 1 hour (1 minute when empty). Pick: the requested service level, then `BESTVALUE`, then the cheapest. A hard-coded 10% markup. |
+| Labels | Bought in a background job with a lease and recovery points. Labels are copied to S3. Every box is the same fixed size. |
+| Tracking | None. Shipment status is only `packed` or `shipped`; there is no delivered date. Admins can correct a tracking number. |
+| Transit | `estimated_days` from a 1 lb rate quote, stored per account, service level and postal lane for 30 days. A `manual` row is never overwritten. Fallback: the service level's default days. |
+| Calendar | Carrier days are Monday to Friday (`"1111100"`) minus the ship calendar's closures. US federal holidays are seeded. |
+| Ship-by | Stamped on the order when it is issued; it does not move when estimates refresh. |
+
+Ideas for Carbon, in order of value: transit days from Shippo rate quotes per postal lane (manual values win), a map from each shipping method to a Shippo service level, label purchase with refund on void, and a test-key check outside production. Do not copy: the fixed box size, the 10% markup, parcels matched by list order, and a plant shutdown counted as a carrier closure.
+
 ## 10. Tracking webhook formats
 
 | Provider | Signature | Delivered signal |
