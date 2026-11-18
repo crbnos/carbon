@@ -154,6 +154,28 @@ Every one of these follows the same model: register a number, then receive signe
 
 Sources: https://github.com/open-mrp/api, https://www.aftership.com/docs/tracking/webhook/webhook-signature, https://docs.shipstation.com/apis/shipengine/openapi/tracking/start_tracking.md, https://support.easypost.com/hc/en-us/articles/39826034964237-Webhook-HMAC-Validation, https://www.odoo.com/documentation/19.0/applications/inventory_and_mrp/inventory/shipping_receiving/setup_configuration/easypost.html, https://docs.goshippo.com/docs/tracking/webhooksecurity, https://docs.goshippo.com/docs/tracking/webhooks, https://docs.easypost.com/guides/webhooks-guide, https://docs.easypost.com/docs/trackers
 
+## 11. Business days or calendar days (2026-11-18)
+
+Question: a parcel moves over the weekend, so why count transit in business days?
+
+| Source | How it counts transit time |
+|--------|----------------------------|
+| UPS Ground | Business days, Monday to Friday, without UPS holidays. The pickup day does not count. A Friday shipment with 2 days arrives on Tuesday. |
+| FedEx Ground | "1-5 business days" in the contiguous US. Business addresses get deliveries Monday to Friday. Weekend residential delivery depends on the area. |
+| LTL freight | Business days. The pickup day does not count. A 3-day lane picked up on Friday delivers on Wednesday. |
+| Ocean freight | Not confirmed by this search. It is usually quoted in calendar days, because vessels sail every day. |
+| Business Central | A base calendar on the shipping agent service sets the working days. With no calendar, every day counts. |
+| SAP | The route's factory calendar sets the working days of the transit time. With no calendar, every day counts. A carrier can have a 6-day calendar. |
+
+Findings:
+
+1. The carrier's own transit-day number already contains the weekend movement. The carrier counts only the days it delivers.
+2. So Carbon must count the same way as the number it is given. A UPS "5 days" counted in calendar days gives a date 2 days too early.
+3. Business Central and SAP do not fix one rule. Each carrier or route has its own calendar: working days for most, every day for some.
+4. A per-method choice is needed only for a carrier that quotes calendar days (ocean, some 7-day services). Parcel and LTL carriers need business days.
+
+Sources: https://www.unishippers.com/shipping-resources/parcel-resources/how-long-does-ups-ground-take, https://www.shipscience.com/what-are-ups-business-days-47cf1, https://www.fedex.com/en-us/shipping/ground.html, https://redstagfulfillment.com/fedex-average-domestic-transit-time/, https://climbtheladder.com/how-long-does-ltl-shipping-take-days-delays/, https://www.freightcenter.com/ltl-freight-transit-time-estimates, https://learn.microsoft.com/bg-bg/dynamics365/business-central/across-how-to-assign-base-calendars, https://idyn.atlassian.net/wiki/spaces/S365M/pages/96501775/Shipping+Agent+Calendars+Base+Calendars, https://blog.sap-press.com/delivery-scheduling-and-transportation-scheduling-in-sap-s4hana, https://answers.sap.com/questions/106896/route-factory-calendar-not-affecting-tranist-durat.html
+
 ## Recommendation for Carbon
 
 1. Store transit days on the shipping method, in business days. Let the customer ship-to override it, because transit depends on the destination.
