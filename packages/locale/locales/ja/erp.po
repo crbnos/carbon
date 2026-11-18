@@ -2845,6 +2845,9 @@ msgstr "対応が必要"
 msgid "Action on Completion"
 msgstr "完了時のアクション"
 
+msgid "Action required"
+msgstr "対応が必要"
+
 msgid "Action Status"
 msgstr "アクションステータス"
 
@@ -5480,6 +5483,9 @@ msgstr "承認待ち"
 
 msgid "Awaiting Approval"
 msgstr "承認待ち"
+
+msgid "Awaiting carrier scan"
+msgstr "運送業者のスキャン待ち"
 
 msgid "BAC"
 msgstr "BAC"

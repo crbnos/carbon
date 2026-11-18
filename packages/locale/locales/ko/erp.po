@@ -2845,6 +2845,9 @@ msgstr "조치 필요"
 msgid "Action on Completion"
 msgstr "완료 시 조치"
 
+msgid "Action required"
+msgstr "조치 필요"
+
 msgid "Action Status"
 msgstr "조치 상태"
 
@@ -5480,6 +5483,9 @@ msgstr "승인 대기 중"
 
 msgid "Awaiting Approval"
 msgstr "승인 대기 중"
+
+msgid "Awaiting carrier scan"
+msgstr "운송업체 스캔 대기 중"
 
 msgid "BAC"
 msgstr "BAC"

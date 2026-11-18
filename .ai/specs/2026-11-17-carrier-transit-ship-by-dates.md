@@ -300,7 +300,10 @@ A signature header, when present, must pass: the token is not a fallback. Shippo
 | `DELIVERED` | Delivered |
 | `RETURNED` | Returned |
 | `FAILURE` | Exception |
-| `UNKNOWN` | not stored |
+| `UNKNOWN` | Unknown, shown as "Awaiting carrier scan": the carrier has the parcel's details but no scan yet |
+| any other status | not stored |
+
+Each event also keeps 3 mapped fields: `carrierStatus` (Shippo's status and substatus codes, `FAILURE/address_issue`), `detail` (the substatus text) and `actionRequired` (Shippo's `action_required`). The timeline shows the detail and an **Action required** badge. No raw provider record is stored.
 
 **Registration.** Shippo sends updates only for numbers it tracks. `registerShipmentTracking(ctx, shipmentId)` (`inventory.service.ts`) asks every active tracking provider to track a Posted sales order shipment's number:
 
@@ -314,7 +317,7 @@ Shippo registers only with an API key. Its carrier comes from the shipping metho
 **Recording events.** `recordShipmentTrackingEvents(db, { companyId, trackingNumber, events, source })`:
 
 1. Find the company's Posted shipments whose `trackingNumber` equals the tracking number.
-2. Insert one `shipmentTrackingEvent` row for each shipment and event. A repeat (same shipment, status and time) is ignored, because Shippo can deliver an event twice. `payload` keeps the provider's own record of the event, as it sent it: for support, and to re-map statuses later from substatus codes and the action-required flag. It never holds the whole webhook body, which can carry addresses. A repeat keeps the first payload.
+2. Insert one `shipmentTrackingEvent` row for each shipment and event. A repeat (same shipment, status and time) is ignored, because Shippo can deliver an event twice. A repeat keeps the values it had first.
 3. Take the latest Delivered event and convert its `occurredAt` to the company's date. Then call `recordShipmentDeliveries` once for all matched shipments, with `source: 'Carrier'`. A refusal (a Manual date, a date before posting) is ignored; the event rows stay.
 
 **The delivery timeline.** A card on the shipment details page (`ShipmentDeliveryTimeline`), for a Posted sales order shipment. It shows these items in time order:
@@ -431,7 +434,7 @@ After the migration, run `pnpm run generate:types`. Then add the manifest rule a
 ```sql
 -- 5. Tracking events (section 9)
 CREATE TYPE "shipmentTrackingStatus" AS ENUM
-  ('Label Created', 'In Transit', 'Out for Delivery', 'Delivered', 'Exception', 'Returned');
+  ('Unknown', 'Label Created', 'In Transit', 'Out for Delivery', 'Delivered', 'Exception', 'Returned');
 CREATE TABLE "shipmentTrackingEvent" (
   "id" TEXT NOT NULL DEFAULT id('ste'),
   "companyId" TEXT NOT NULL,
@@ -441,10 +444,12 @@ CREATE TABLE "shipmentTrackingEvent" (
   "occurredAt" TIMESTAMP WITH TIME ZONE NOT NULL,
   "location" TEXT,
   "message" TEXT,
+  "carrierStatus" TEXT,                 -- the provider's codes: 'FAILURE/address_issue'
+  "detail" TEXT,                        -- the provider's substatus text
+  "actionRequired" BOOLEAN NOT NULL DEFAULT FALSE,
   "carrier" TEXT,
   "source" TEXT NOT NULL,               -- the tracking provider's name: 'Shippo'
   "externalEventId" TEXT,
-  "payload" JSONB,                     -- the provider's own record of this one event
   "createdBy" TEXT NOT NULL REFERENCES "user"("id"),   -- 'system'
   "createdAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
   "updatedBy" TEXT REFERENCES "user"("id"),
@@ -619,3 +624,4 @@ Add glossary terms for `shippingMethod.transitDays`, `customerLocationTransitTim
 - 2026-11-17: Replaced the Carrier Tracking integration with a Shippo integration on a shared tracking-provider contract (`TRACKING_PROVIDERS`), at the user's request. The webhook moved to `/api/webhook/tracking/<providerId>/<companyId>`. Carbon's own payload format and `Carbon-Signature` are gone. Carbon now asks Shippo to track a posted shipment's number when the integration has an API key.
 - 2026-11-17: `shipmentTrackingEvent.payload` now stores each event's own raw record from the provider (Shippo's status entry, with its substatus and action-required flag), at the user's request. The whole webhook body, with its addresses, is never stored.
 - 2026-11-17: A tracking number change on a posted shipment clears a carrier's delivered date (never a Manual one), and the timeline shows only the current number's events. At the user's request.
+- 2026-11-18: Replaced the raw `payload` with mapped fields (`carrierStatus`, `detail`, `actionRequired`), and Shippo's UNKNOWN now becomes the status Unknown ("Awaiting carrier scan") instead of being dropped. At the user's request; the original migration changed, since it was not yet shipped.

@@ -2845,6 +2845,9 @@ msgstr "Action needed"
 msgid "Action on Completion"
 msgstr "Action on Completion"
 
+msgid "Action required"
+msgstr "Action required"
+
 msgid "Action Status"
 msgstr "Action Status"
 
@@ -5480,6 +5483,9 @@ msgstr "Awaiting approval"
 
 msgid "Awaiting Approval"
 msgstr "Awaiting Approval"
+
+msgid "Awaiting carrier scan"
+msgstr "Awaiting carrier scan"
 
 msgid "BAC"
 msgstr "BAC"

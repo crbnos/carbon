@@ -10,6 +10,8 @@
  */
 
 export const TRACKING_STATUSES = [
+  // The carrier has the parcel's details but has not scanned it yet.
+  "Unknown",
   "Label Created",
   "In Transit",
   "Out for Delivery",
@@ -25,13 +27,13 @@ export type TrackingEvent = {
   occurredAt: string;
   location: string | null;
   message: string | null;
+  /** the provider's own status and substatus codes: "FAILURE/address_issue" */
+  carrierStatus: string | null;
+  /** the provider's substatus text: "Address is incorrect." */
+  detail: string | null;
+  /** the provider says someone must act (a bad address, held at customs) */
+  actionRequired: boolean;
   externalEventId: string | null;
-  /**
-   * The provider's own record of this event, as it sent it: kept for support
-   * and for re-mapping statuses later. Only the event, never the whole
-   * webhook body (which can carry addresses).
-   */
-  payload: Record<string, unknown> | null;
 };
 
 /** The events one webhook delivery carries for one tracking number. */

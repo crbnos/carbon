@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="explain-source" content=".ai/specs/2026-11-17-carrier-transit-ship-by-dates.md" />
-<meta name="explain-source-hash" content="3b11666fd9d4682b18c108c68679d830668fae84" />
+<meta name="explain-source-hash" content="e4b2c60684d6ce4bf2c7ec1031b00e1316aeba9c" />
 <title>Carrier transit time and ship-by dates</title>
 <style>
   :root {
@@ -509,7 +509,8 @@
             <tr><td><code>DELIVERED</code></td><td>Delivered</td></tr>
             <tr><td><code>RETURNED</code></td><td>Returned</td></tr>
             <tr><td><code>FAILURE</code></td><td>Exception</td></tr>
-            <tr><td><code>UNKNOWN</code></td><td>not stored</td></tr>
+            <tr><td><code>UNKNOWN</code></td><td>Unknown, shown as "Awaiting carrier scan"</td></tr>
+            <tr><td>any other status</td><td>not stored</td></tr>
           </table>
         </div>
       </div>
@@ -659,7 +660,7 @@
           <li>Carbon's own payload format and its own signature header are gone.</li>
           <li>If the integration has an API key, Carbon asks Shippo to track the number of a posted shipment.</li>
         </ol>
-        <p>Then each tracking event row started to keep the provider's own record of that event in <code>payload</code>: the substatus, the action-required flag and the provider's times. The whole webhook body is never stored, because it can hold addresses.</p>
+        <p>Then each tracking event row started to keep 3 fields mapped from the provider instead of its raw record: <code>carrierStatus</code>, <code>detail</code> and <code>actionRequired</code>. Shippo's UNKNOWN became the status Unknown, shown as "Awaiting carrier scan", instead of being dropped.</p>
         <p>Then a change of tracking number on a posted shipment started to clear a delivered date that a carrier reported (never one a user entered). The timeline shows only the current number's events.</p>
       </div>
     </details>
@@ -1032,7 +1033,7 @@
         <tr><td><code>customerLocationTransitTime</code></td><td>new table: one override per ship-to address and shipping method</td><td><code>transitDays</code> is required, 0 and more. One row per <code>customerLocationId</code>, <code>shippingMethodId</code> and <code>companyId</code>. A delete of the company, the ship-to address or the shipping method deletes the row. RLS is on.</td></tr>
         <tr><td><code>job</code></td><td>adds <code>shipByDate DATE</code> and the index <code>job_shipByDate_idx</code> on <code>("companyId", "shipByDate")</code></td><td>2 triggers write it (How it works, part 4)</td></tr>
         <tr><td><code>shipment</code></td><td>adds <code>estimatedDeliveryDate DATE</code>, <code>deliveredDate DATE</code> and <code>deliveredSource</code></td><td><code>deliveredSource</code> uses the new enum <code>shipmentDeliveredSource</code> (<code>'Manual'</code>, <code>'Carrier'</code>). <code>deliveredDate</code> and <code>deliveredSource</code> are both null or both set. <code>deliveredDate</code> is not before <code>postingDate</code>.</td></tr>
-        <tr><td><code>shipmentTrackingEvent</code></td><td>new table: one row per shipment and tracking event (part 9). It holds the tracking number, the status, <code>occurredAt</code>, the location, the message, the carrier, the source (the provider's name), <code>externalEventId</code> and the raw <code>payload</code>.</td><td><code>status</code> uses the new enum <code>shipmentTrackingStatus</code>: Label Created, In Transit, Out for Delivery, Delivered, Exception, Returned. One row per <code>shipmentId</code>, <code>status</code>, <code>occurredAt</code> and <code>companyId</code>. A delete of the shipment deletes the row. Employees read the rows. Only the webhook (service role) writes them.</td></tr>
+        <tr><td><code>shipmentTrackingEvent</code></td><td>new table: one row per shipment and tracking event (part 9). It holds the tracking number, the status, <code>occurredAt</code>, the location, the message, the carrier, the source (the provider's name), <code>externalEventId</code>, and 3 fields mapped from the provider: <code>carrierStatus</code> (its status and substatus codes), <code>detail</code> (its substatus text) and <code>actionRequired</code>.</td><td><code>status</code> uses the new enum <code>shipmentTrackingStatus</code>: Unknown, Label Created, In Transit, Out for Delivery, Delivered, Exception, Returned. One row per <code>shipmentId</code>, <code>status</code>, <code>occurredAt</code> and <code>companyId</code>. A delete of the shipment deletes the row. Employees read the rows. Only the webhook (service role) writes them.</td></tr>
         <tr><td><code>integration</code></td><td>a new catalog row for <code>shippo</code>, from <code>20261117160047_shippo-integration.sql</code></td><td><code>companyIntegration.id</code> references it, so an install fails without it</td></tr>
       </table>
     </div>

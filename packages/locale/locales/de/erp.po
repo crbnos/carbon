@@ -2845,6 +2845,9 @@ msgstr "Aktion erforderlich"
 msgid "Action on Completion"
 msgstr "Aktion beim Abschluss"
 
+msgid "Action required"
+msgstr "Handlung erforderlich"
+
 msgid "Action Status"
 msgstr "Aktionsstatus"
 
@@ -5480,6 +5483,9 @@ msgstr "Genehmigung ausstehend"
 
 msgid "Awaiting Approval"
 msgstr "Genehmigung ausstehend"
+
+msgid "Awaiting carrier scan"
+msgstr "Wartet auf Scan des Spediteurs"
 
 msgid "BAC"
 msgstr "BAC"

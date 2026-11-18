@@ -5,6 +5,8 @@
 
 DO $$ BEGIN
   CREATE TYPE "shipmentTrackingStatus" AS ENUM (
+    -- The carrier has the parcel's details but has not scanned it yet.
+    'Unknown',
     'Label Created',
     'In Transit',
     'Out for Delivery',
@@ -23,11 +25,17 @@ CREATE TABLE IF NOT EXISTS "shipmentTrackingEvent" (
   "occurredAt" TIMESTAMP WITH TIME ZONE NOT NULL,
   "location" TEXT,
   "message" TEXT,
+  -- The provider's own status and substatus codes, for tracing:
+  -- 'FAILURE/address_issue'.
+  "carrierStatus" TEXT,
+  -- The provider's substatus text: 'Address is incorrect.'
+  "detail" TEXT,
+  -- The provider says someone must act (a bad address, held at customs).
+  "actionRequired" BOOLEAN NOT NULL DEFAULT FALSE,
   "carrier" TEXT,
   -- The tracking provider that delivered it, by name: 'Shippo'.
   "source" TEXT NOT NULL,
   "externalEventId" TEXT,
-  "payload" JSONB,
   "createdBy" TEXT NOT NULL REFERENCES "user"("id"),
   "createdAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
   "updatedBy" TEXT REFERENCES "user"("id"),

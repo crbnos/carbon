@@ -2845,6 +2845,9 @@ msgstr "İşlem gerekli"
 msgid "Action on Completion"
 msgstr "Tamamlamada İşlem"
 
+msgid "Action required"
+msgstr "İşlem gerekli"
+
 msgid "Action Status"
 msgstr "Aksiyon Durumu"
 
@@ -5480,6 +5483,9 @@ msgstr "Onay bekliyor"
 
 msgid "Awaiting Approval"
 msgstr "Onay Bekleniyor"
+
+msgid "Awaiting carrier scan"
+msgstr "Nakliyeci taraması bekleniyor"
 
 msgid "BAC"
 msgstr "BAC"

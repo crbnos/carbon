@@ -8208,6 +8208,8 @@ export const getShipmentDeliveryTimeline = defineServiceFn({
             "status",
             "location",
             "message",
+            "detail",
+            "actionRequired",
             // ISO in UTC, as the timeline expects; Kysely would return a Date.
             sql<string>`to_char("occurredAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`.as(
               "occurredAt"
@@ -8248,7 +8250,9 @@ export const getShipmentDeliveryTimeline = defineServiceFn({
             status: event.status,
             occurredAt: event.occurredAt,
             location: event.location,
-            message: event.message
+            message: event.message,
+            detail: event.detail,
+            actionRequired: event.actionRequired
           }))
         },
         holidays
@@ -8274,6 +8278,7 @@ export const recordShipmentTracking = defineServiceFn({
     events: z.array(
       z.object({
         status: z.enum([
+          "Unknown",
           "Label Created",
           "In Transit",
           "Out for Delivery",
@@ -8284,8 +8289,10 @@ export const recordShipmentTracking = defineServiceFn({
         occurredAt: z.string().min(1),
         location: z.string().nullable(),
         message: z.string().nullable(),
-        externalEventId: z.string().nullable(),
-        payload: z.record(z.string(), z.unknown()).nullable().default(null)
+        carrierStatus: z.string().nullable(),
+        detail: z.string().nullable(),
+        actionRequired: z.boolean(),
+        externalEventId: z.string().nullable()
       })
     )
   }),

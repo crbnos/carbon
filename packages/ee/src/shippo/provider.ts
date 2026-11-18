@@ -50,14 +50,17 @@ export function shippoCarrierFor(
 }
 
 /**
- * Shippo's status and substatus as a tracking status; null for UNKNOWN (the
- * carrier has not found the parcel), which is not stored.
+ * Shippo's status and substatus as a tracking status. UNKNOWN (the carrier
+ * has the parcel's details but no scan yet) is "Unknown"; a status Shippo
+ * does not document is null and not stored.
  */
 export function mapShippoStatus(
   status: string,
   substatus?: string | null
 ): TrackingStatus | null {
   switch (status.toUpperCase()) {
+    case "UNKNOWN":
+      return "Unknown";
     case "PRE_TRANSIT":
       return "Label Created";
     case "TRANSIT":
@@ -75,15 +78,20 @@ export function mapShippoStatus(
   }
 }
 
-// Loose: unknown keys stay, so the stored payload is the entry as Shippo sent it.
-const shippoStatus = z.looseObject({
+const shippoStatus = z.object({
   object_id: z.string().nullish(),
   status: z.string(),
-  substatus: z.looseObject({ code: z.string().nullish() }).nullish(),
+  substatus: z
+    .object({
+      code: z.string().nullish(),
+      text: z.string().nullish(),
+      action_required: z.boolean().nullish()
+    })
+    .nullish(),
   status_details: z.string().nullish(),
   status_date: z.string().nullish(),
   location: z
-    .looseObject({
+    .object({
       city: z.string().nullish(),
       state: z.string().nullish(),
       zip: z.string().nullish(),
@@ -158,8 +166,12 @@ export const shippoTrackingProvider: TrackingProvider = {
         occurredAt,
         location: shippoLocation(entry.location),
         message: entry.status_details ?? null,
-        externalEventId: entry.object_id ?? null,
-        payload: entry
+        carrierStatus: entry.substatus?.code
+          ? `${entry.status}/${entry.substatus.code}`
+          : entry.status,
+        detail: entry.substatus?.text ?? null,
+        actionRequired: entry.substatus?.action_required === true,
+        externalEventId: entry.object_id ?? null
       });
     }
     return {

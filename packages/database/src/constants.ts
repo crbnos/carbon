@@ -1107,6 +1107,7 @@ export const Constants = {
       ],
       shipmentStatus: ["Draft", "Pending", "Posted", "Voided"],
       shipmentTrackingStatus: [
+        "Unknown",
         "Label Created",
         "In Transit",
         "Out for Delivery",

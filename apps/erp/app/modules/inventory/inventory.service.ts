@@ -36458,6 +36458,7 @@ export async function registerShipmentTracking(
 /** One carrier status update, already verified and parsed by the webhook. */
 export type ShipmentTrackingEventInput = {
   status:
+    | "Unknown"
     | "Label Created"
     | "In Transit"
     | "Out for Delivery"
@@ -36468,9 +36469,13 @@ export type ShipmentTrackingEventInput = {
   occurredAt: string;
   location: string | null;
   message: string | null;
+  /** the provider's own status and substatus codes: "FAILURE/address_issue" */
+  carrierStatus: string | null;
+  /** the provider's substatus text */
+  detail: string | null;
+  /** the provider says someone must act */
+  actionRequired: boolean;
   externalEventId: string | null;
-  /** the provider's own record of the event, as it sent it */
-  payload?: Record<string, unknown> | null;
 };
 
 /**
@@ -36520,9 +36525,10 @@ export async function recordShipmentTrackingEvents(
           message: event.message,
           carrier: args.carrier,
           source: args.source,
+          carrierStatus: event.carrierStatus,
+          detail: event.detail,
+          actionRequired: event.actionRequired,
           externalEventId: event.externalEventId,
-          // jsonb through Kysely needs the value serialised first.
-          payload: toJson(event.payload ?? null),
           createdBy: "system"
         }))
       )

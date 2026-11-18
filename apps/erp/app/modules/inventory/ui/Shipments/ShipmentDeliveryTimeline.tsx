@@ -72,6 +72,7 @@ function TimelineRow({
 }) {
   const { t } = useLingui();
   const statusLabel: Record<string, string> = {
+    Unknown: t`Awaiting carrier scan`,
     "Label Created": t`Label created`,
     "In Transit": t`In transit`,
     "Out for Delivery": t`Out for delivery`,
@@ -91,20 +92,28 @@ function TimelineRow({
       title = t`Shipped`;
       value = item.date;
       break;
-    case "event":
+    case "event": {
       title = statusLabel[item.status] ?? item.status;
-      // A carrier's message often repeats the status ("In transit").
-      detail = [
-        item.location,
-        item.message?.trim().toLowerCase() === title.toLowerCase() ||
-        item.message?.trim().toLowerCase() === item.status.toLowerCase()
-          ? null
-          : item.message
-      ]
+      // A carrier's text often repeats the status ("In transit") or the
+      // other text; show each distinct one once.
+      const shown = new Set([title.toLowerCase(), item.status.toLowerCase()]);
+      const texts = [item.message, item.detail].filter(
+        (text): text is string => {
+          const key = text?.trim().toLowerCase();
+          if (!key || shown.has(key)) return false;
+          shown.add(key);
+          return true;
+        }
+      );
+      detail = [item.location, ...texts]
         .filter((part): part is string => !!part)
         .join(" — ");
       value = item.at;
+      if (item.actionRequired) {
+        badge = { label: t`Action required`, tone: "red" };
+      }
       break;
+    }
     case "estimated":
       title = t`Estimated delivery`;
       value = item.date;

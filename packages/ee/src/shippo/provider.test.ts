@@ -104,7 +104,8 @@ describe("mapShippoStatus", () => {
     expect(mapShippoStatus("DELIVERED")).toBe("Delivered");
     expect(mapShippoStatus("RETURNED")).toBe("Returned");
     expect(mapShippoStatus("FAILURE")).toBe("Exception");
-    expect(mapShippoStatus("UNKNOWN")).toBeNull();
+    expect(mapShippoStatus("UNKNOWN")).toBe("Unknown");
+    expect(mapShippoStatus("SOMETHING_NEW")).toBeNull();
   });
 });
 
@@ -154,25 +155,22 @@ describe("parse", () => {
     expect(
       update?.events.map((event) => [event.status, event.occurredAt])
     ).toEqual([
+      ["Unknown", "2026-11-17T10:00:00.000Z"],
       ["Out for Delivery", "2026-11-20T08:00:00.000Z"],
       ["Delivered", "2026-11-20T15:00:00.000Z"]
     ]);
-    expect(update?.events[1]).toMatchObject({
+    expect(update?.events[2]).toMatchObject({
       location: "Houston, TX, 77002, US",
       message: "Delivered to the mailbox.",
+      carrierStatus: "DELIVERED",
+      detail: null,
+      actionRequired: false,
       externalEventId: "s3"
     });
-    // The raw entry, with keys Carbon does not read, nested ones included.
-    expect(update?.events[0]?.payload).toEqual({
-      object_id: "s2",
-      status: "TRANSIT",
-      substatus: {
-        code: "out_for_delivery",
-        text: "Out for delivery today.",
-        action_required: false
-      },
-      status_date: "2026-11-20T08:00:00Z",
-      object_created: "2026-11-20T08:05:00Z"
+    expect(update?.events[1]).toMatchObject({
+      carrierStatus: "TRANSIT/out_for_delivery",
+      detail: "Out for delivery today.",
+      actionRequired: false
     });
   });
 
@@ -207,6 +205,38 @@ describe("parse", () => {
     ).toEqual([
       ["In Transit", "2026-11-13T11:13:48.000Z"],
       ["Returned", "2026-11-16T17:28:48.342Z"]
+    ]);
+  });
+
+  it("marks an event that needs action", () => {
+    const update = shippo.parse({
+      event: "track_updated",
+      data: {
+        tracking_number: "1Z",
+        tracking_status: {
+          object_id: "f1",
+          status: "FAILURE",
+          substatus: {
+            code: "address_issue",
+            text: "Address is incorrect.",
+            action_required: true
+          },
+          status_details: "Address issue",
+          status_date: "2026-11-12T18:00:00Z"
+        }
+      }
+    });
+    expect(update?.events).toEqual([
+      {
+        status: "Exception",
+        occurredAt: "2026-11-12T18:00:00.000Z",
+        location: null,
+        message: "Address issue",
+        carrierStatus: "FAILURE/address_issue",
+        detail: "Address is incorrect.",
+        actionRequired: true,
+        externalEventId: "f1"
+      }
     ]);
   });
 

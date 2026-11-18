@@ -2845,6 +2845,9 @@ msgstr "Azione richiesta"
 msgid "Action on Completion"
 msgstr "Azione al completamento"
 
+msgid "Action required"
+msgstr "Azione richiesta"
+
 msgid "Action Status"
 msgstr "Stato Azione"
 
@@ -5480,6 +5483,9 @@ msgstr "In attesa di approvazione"
 
 msgid "Awaiting Approval"
 msgstr "In Attesa di Approvazione"
+
+msgid "Awaiting carrier scan"
+msgstr "In attesa della scansione del vettore"
 
 msgid "BAC"
 msgstr "BAC"

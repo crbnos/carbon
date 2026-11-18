@@ -77325,16 +77325,18 @@ export type Database = {
       }
       shipmentTrackingEvent: {
         Row: {
+          actionRequired: boolean
           carrier: string | null
+          carrierStatus: string | null
           companyId: string
           createdAt: string
           createdBy: string
+          detail: string | null
           externalEventId: string | null
           id: string
           location: string | null
           message: string | null
           occurredAt: string
-          payload: Json | null
           shipmentId: string
           source: string
           status: Database["public"]["Enums"]["shipmentTrackingStatus"]
@@ -77343,16 +77345,18 @@ export type Database = {
           updatedBy: string | null
         }
         Insert: {
+          actionRequired?: boolean
           carrier?: string | null
+          carrierStatus?: string | null
           companyId: string
           createdAt?: string
           createdBy: string
+          detail?: string | null
           externalEventId?: string | null
           id?: string
           location?: string | null
           message?: string | null
           occurredAt: string
-          payload?: Json | null
           shipmentId: string
           source: string
           status: Database["public"]["Enums"]["shipmentTrackingStatus"]
@@ -77361,16 +77365,18 @@ export type Database = {
           updatedBy?: string | null
         }
         Update: {
+          actionRequired?: boolean
           carrier?: string | null
+          carrierStatus?: string | null
           companyId?: string
           createdAt?: string
           createdBy?: string
+          detail?: string | null
           externalEventId?: string | null
           id?: string
           location?: string | null
           message?: string | null
           occurredAt?: string
-          payload?: Json | null
           shipmentId?: string
           source?: string
           status?: Database["public"]["Enums"]["shipmentTrackingStatus"]
@@ -113116,6 +113122,7 @@ export type Database = {
         | "Customer Contract"
       shipmentStatus: "Draft" | "Pending" | "Posted" | "Voided"
       shipmentTrackingStatus:
+        | "Unknown"
         | "Label Created"
         | "In Transit"
         | "Out for Delivery"

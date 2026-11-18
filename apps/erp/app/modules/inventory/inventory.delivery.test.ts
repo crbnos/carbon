@@ -247,6 +247,41 @@ describe("buildDeliveryTimeline", () => {
     ).toEqual(["posted", "Delivered", "delivered", "estimated"]);
   });
 
+  it("carries the carrier's detail and action flag onto the event", () => {
+    const timeline = buildDeliveryTimeline({
+      ...base,
+      events: [
+        {
+          status: "Exception",
+          occurredAt: "2026-11-18T15:00:00.000Z",
+          location: "Denver, CO",
+          message: "Address issue",
+          detail: "Address is incorrect.",
+          actionRequired: true
+        },
+        {
+          status: "In Transit",
+          occurredAt: "2026-11-18T09:00:00.000Z",
+          location: null,
+          message: null
+        }
+      ]
+    });
+    const events = timeline.items.filter((item) => item.kind === "event");
+    expect(events).toEqual([
+      expect.objectContaining({
+        status: "In Transit",
+        detail: null,
+        actionRequired: false
+      }),
+      expect.objectContaining({
+        status: "Exception",
+        detail: "Address is incorrect.",
+        actionRequired: true
+      })
+    ]);
+  });
+
   it("counts a late delivery in business days, skipping holidays", () => {
     const timeline = buildDeliveryTimeline(
       { ...base, deliveredDate: "2026-11-27", promisedArrival: "2026-11-25" },

@@ -5,7 +5,7 @@
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-11-17T18:52:48.200Z",
+  "exportedAt": "2026-11-18T06:52:51.007Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -8487,11 +8487,13 @@
         "carrier",
         "source",
         "externalEventId",
-        "payload",
         "createdBy",
         "createdAt",
         "updatedBy",
-        "updatedAt"
+        "updatedAt",
+        "carrierStatus",
+        "detail",
+        "actionRequired"
       ]
     },
     {

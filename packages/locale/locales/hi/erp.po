@@ -2845,6 +2845,9 @@ msgstr "कार्रवाई आवश्यक"
 msgid "Action on Completion"
 msgstr "समापन पर कार्य"
 
+msgid "Action required"
+msgstr "कार्रवाई आवश्यक"
+
 msgid "Action Status"
 msgstr "कार्रवाई स्थिति"
 
@@ -5480,6 +5483,9 @@ msgstr "अनुमोदन की प्रतीक्षा में"
 
 msgid "Awaiting Approval"
 msgstr "अनुमोदन की प्रतीक्षा में"
+
+msgid "Awaiting carrier scan"
+msgstr "वाहक स्कैन की प्रतीक्षा"
 
 msgid "BAC"
 msgstr "BAC"

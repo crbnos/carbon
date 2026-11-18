@@ -668,6 +668,10 @@ export type DeliveryTimelineItem =
       status: string;
       location: string | null;
       message: string | null;
+      /** the provider's substatus text */
+      detail: string | null;
+      /** the provider says someone must act */
+      actionRequired: boolean;
     }
   | { kind: "estimated"; date: string }
   | { kind: "delivered"; date: string; source: ShipmentDeliverySource | null }
@@ -703,6 +707,8 @@ export function buildDeliveryTimeline(
       occurredAt: string;
       location: string | null;
       message: string | null;
+      detail?: string | null;
+      actionRequired?: boolean;
     }[];
   },
   holidays: ReadonlySet<string> = new Set()
@@ -725,7 +731,9 @@ export function buildDeliveryTimeline(
         at: event.occurredAt,
         status: event.status,
         location: event.location,
-        message: event.message
+        message: event.message,
+        detail: event.detail ?? null,
+        actionRequired: event.actionRequired ?? false
       }
     });
   }

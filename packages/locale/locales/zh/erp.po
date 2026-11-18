@@ -2845,6 +2845,9 @@ msgstr "需要处理"
 msgid "Action on Completion"
 msgstr "完成时的操作"
 
+msgid "Action required"
+msgstr "需要处理"
+
 msgid "Action Status"
 msgstr "操作状态"
 
@@ -5480,6 +5483,9 @@ msgstr "等待审批"
 
 msgid "Awaiting Approval"
 msgstr "等待审批"
+
+msgid "Awaiting carrier scan"
+msgstr "等待承运商扫描"
 
 msgid "BAC"
 msgstr "BAC"
