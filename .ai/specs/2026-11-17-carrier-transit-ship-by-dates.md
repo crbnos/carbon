@@ -307,7 +307,7 @@ Each event also keeps 3 mapped fields: `carrierStatus` (Shippo's status and subs
 
 **Registration.** Shippo sends updates only for numbers it tracks. `registerShipmentTracking(ctx, shipmentId)` (`inventory.service.ts`) asks every active tracking provider to track a Posted sales order shipment's number:
 
-1. `postShipment` calls it after a successful post.
+1. `postShipment` calls it after a successful post. A shipment created from a sales order takes the order's tracking number (`salesOrderShipment.trackingNumber`), unless the shipment already has one, so the order's number is registered when the shipment posts.
 2. `updateShipment` calls it when a Posted shipment's tracking number changes.
 
 When a Posted shipment's tracking number changes, `updateShipment` first calls `clearCarrierDelivery`: it clears a delivered date with source `'Carrier'`, because the old number's delivery says nothing about the new parcel. A `'Manual'` date stays. The write uses the caller's client, so the audit log names the user. The old number's events stay stored, and the timeline shows only the current number's events.
@@ -625,3 +625,4 @@ Add glossary terms for `shippingMethod.transitDays`, `customerLocationTransitTim
 - 2026-11-17: `shipmentTrackingEvent.payload` now stores each event's own raw record from the provider (Shippo's status entry, with its substatus and action-required flag), at the user's request. The whole webhook body, with its addresses, is never stored.
 - 2026-11-17: A tracking number change on a posted shipment clears a carrier's delivered date (never a Manual one), and the timeline shows only the current number's events. At the user's request.
 - 2026-11-18: Replaced the raw `payload` with mapped fields (`carrierStatus`, `detail`, `actionRequired`), and Shippo's UNKNOWN now becomes the status Unknown ("Awaiting carrier scan") instead of being dropped. At the user's request; the original migration changed, since it was not yet shipped.
+- 2026-11-18: A shipment created from a sales order takes the order's tracking number, unless it has its own. At the user's request.

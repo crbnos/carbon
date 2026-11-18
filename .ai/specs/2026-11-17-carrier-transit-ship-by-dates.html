@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="explain-source" content=".ai/specs/2026-11-17-carrier-transit-ship-by-dates.md" />
-<meta name="explain-source-hash" content="e4b2c60684d6ce4bf2c7ec1031b00e1316aeba9c" />
+<meta name="explain-source-hash" content="45e874b5e91b751dee725b8b82198a258bde826f" />
 <title>Carrier transit time and ship-by dates</title>
 <style>
   :root {
@@ -662,6 +662,7 @@
         </ol>
         <p>Then each tracking event row started to keep 3 fields mapped from the provider instead of its raw record: <code>carrierStatus</code>, <code>detail</code> and <code>actionRequired</code>. Shippo's UNKNOWN became the status Unknown, shown as "Awaiting carrier scan", instead of being dropped.</p>
         <p>Then a change of tracking number on a posted shipment started to clear a delivered date that a carrier reported (never one a user entered). The timeline shows only the current number's events.</p>
+        <p>Then a shipment created from a sales order started to take the order's tracking number, unless it has its own.</p>
       </div>
     </details>
   </section>

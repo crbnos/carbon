@@ -14436,6 +14436,10 @@ export async function createDocument(
               sourceDocumentReadableId: salesOrder.data.salesOrderId,
               customerId: salesOrder.data.customerId,
               shippingMethodId: salesOrderShipment.data?.shippingMethodId,
+              // The order's tracking number, unless the shipment has its own.
+              trackingNumber: sql<string | null>`COALESCE("trackingNumber", ${
+                salesOrderShipment.data?.trackingNumber?.trim() || null
+              })`,
               opportunityId: salesOrder.data.opportunityId,
               locationId: locationId,
               updatedBy: userId
@@ -14466,6 +14470,10 @@ export async function createDocument(
               sourceDocumentReadableId: salesOrder.data.salesOrderId,
               externalDocumentId: salesOrder.data.customerReference,
               shippingMethodId: salesOrderShipment.data?.shippingMethodId,
+              // The order's tracking number: posting registers it with the
+              // tracking provider.
+              trackingNumber:
+                salesOrderShipment.data?.trackingNumber?.trim() || null,
               customerId: salesOrder.data.customerId,
               opportunityId: salesOrder.data.opportunityId,
               companyId: companyId,
@@ -14816,6 +14824,10 @@ export async function createDocument(
               sourceDocumentReadableId: salesOrder.data.salesOrderId,
               externalDocumentId: salesOrder.data.customerReference,
               shippingMethodId: salesOrderShipment.data?.shippingMethodId,
+              // The order's tracking number: posting registers it with the
+              // tracking provider.
+              trackingNumber:
+                salesOrderShipment.data?.trackingNumber?.trim() || null,
               customerId: salesOrder.data.customerId,
               opportunityId: salesOrder.data.opportunityId,
               companyId: companyId,
