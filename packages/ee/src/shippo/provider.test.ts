@@ -163,12 +163,14 @@ describe("parse", () => {
       location: "Houston, TX, 77002, US",
       message: "Delivered to the mailbox.",
       carrierStatus: "DELIVERED",
+      carrierSubstatus: null,
       detail: null,
       actionRequired: false,
       externalEventId: "s3"
     });
     expect(update?.events[1]).toMatchObject({
-      carrierStatus: "TRANSIT/out_for_delivery",
+      carrierStatus: "TRANSIT",
+      carrierSubstatus: "out_for_delivery",
       detail: "Out for delivery today.",
       actionRequired: false
     });
@@ -251,7 +253,8 @@ describe("parse", () => {
         occurredAt: "2026-11-12T18:00:00.000Z",
         location: null,
         message: "Address issue",
-        carrierStatus: "FAILURE/address_issue",
+        carrierStatus: "FAILURE",
+        carrierSubstatus: "address_issue",
         detail: "Address is incorrect.",
         actionRequired: true,
         externalEventId: "f1"

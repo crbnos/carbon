@@ -36469,8 +36469,10 @@ export type ShipmentTrackingEventInput = {
   occurredAt: string;
   location: string | null;
   message: string | null;
-  /** the provider's own status and substatus codes: "FAILURE/address_issue" */
+  /** the provider's status, as it sent it: "TRANSIT" */
   carrierStatus: string | null;
+  /** the provider's substatus code, as it sent it: "delivery_attempted" */
+  carrierSubstatus: string | null;
   /** the provider's substatus text */
   detail: string | null;
   /** the provider says someone must act */
@@ -36526,6 +36528,7 @@ export async function recordShipmentTrackingEvents(
           carrier: args.carrier,
           source: args.source,
           carrierStatus: event.carrierStatus,
+          carrierSubstatus: event.carrierSubstatus,
           detail: event.detail,
           actionRequired: event.actionRequired,
           externalEventId: event.externalEventId,

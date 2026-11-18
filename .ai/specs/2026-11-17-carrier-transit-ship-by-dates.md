@@ -303,7 +303,7 @@ A signature header, when present, must pass: the token is not a fallback. Shippo
 | `UNKNOWN` | Unknown, shown as "Awaiting carrier scan": the carrier has the parcel's details but no scan yet |
 | any other status | not stored |
 
-Each event also keeps 3 mapped fields: `carrierStatus` (Shippo's status and substatus codes, `FAILURE/address_issue`), `detail` (the substatus text) and `actionRequired` (Shippo's `action_required`). The timeline shows the detail and an **Action required** badge. No raw provider record is stored.
+Each event keeps Carbon's own `status`, which drives the app, and 4 fields from the provider, stored as it sent them: `carrierStatus` (Shippo's status, `TRANSIT`), `carrierSubstatus` (its substatus code, `delivery_attempted`), `detail` (the substatus text) and `actionRequired` (Shippo's `action_required`). Carbon maps the status because each provider has its own words, and the delivery date, the timeline and the duplicate key need one. The provider's values stay as sent, so a report can filter on any of the 27 substatus codes. The timeline shows the detail and an **Action required** badge. No raw provider record is stored.
 
 **Registration.** Shippo sends updates only for numbers it tracks. `registerShipmentTracking(ctx, shipmentId)` (`inventory.service.ts`) asks every active tracking provider to track a Posted sales order shipment's number:
 
@@ -444,7 +444,8 @@ CREATE TABLE "shipmentTrackingEvent" (
   "occurredAt" TIMESTAMP WITH TIME ZONE NOT NULL,
   "location" TEXT,
   "message" TEXT,
-  "carrierStatus" TEXT,                 -- the provider's codes: 'FAILURE/address_issue'
+  "carrierStatus" TEXT,                 -- the provider's status, as sent: 'TRANSIT'
+  "carrierSubstatus" TEXT,              -- the provider's substatus code, as sent: 'delivery_attempted'
   "detail" TEXT,                        -- the provider's substatus text
   "actionRequired" BOOLEAN NOT NULL DEFAULT FALSE,
   "carrier" TEXT,
@@ -626,3 +627,4 @@ Add glossary terms for `shippingMethod.transitDays`, `customerLocationTransitTim
 - 2026-11-17: A tracking number change on a posted shipment clears a carrier's delivered date (never a Manual one), and the timeline shows only the current number's events. At the user's request.
 - 2026-11-18: Replaced the raw `payload` with mapped fields (`carrierStatus`, `detail`, `actionRequired`), and Shippo's UNKNOWN now becomes the status Unknown ("Awaiting carrier scan") instead of being dropped. At the user's request; the original migration changed, since it was not yet shipped.
 - 2026-11-18: A shipment created from a sales order takes the order's tracking number, unless it has its own. At the user's request.
+- 2026-11-18: Split the provider's codes into `carrierStatus` and `carrierSubstatus`, each as the provider sent it, at the user's request. Carbon's `status` stays the one the app reads.

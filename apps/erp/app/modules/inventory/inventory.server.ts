@@ -8290,6 +8290,7 @@ export const recordShipmentTracking = defineServiceFn({
         location: z.string().nullable(),
         message: z.string().nullable(),
         carrierStatus: z.string().nullable(),
+        carrierSubstatus: z.string().nullable(),
         detail: z.string().nullable(),
         actionRequired: z.boolean(),
         externalEventId: z.string().nullable()

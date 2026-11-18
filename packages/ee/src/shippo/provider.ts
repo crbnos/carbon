@@ -166,9 +166,8 @@ export const shippoTrackingProvider: TrackingProvider = {
         occurredAt,
         location: shippoLocation(entry.location),
         message: entry.status_details ?? null,
-        carrierStatus: entry.substatus?.code
-          ? `${entry.status}/${entry.substatus.code}`
-          : entry.status,
+        carrierStatus: entry.status,
+        carrierSubstatus: entry.substatus?.code ?? null,
         detail: entry.substatus?.text ?? null,
         actionRequired: entry.substatus?.action_required === true,
         externalEventId: entry.object_id ?? null

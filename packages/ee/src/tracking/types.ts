@@ -27,8 +27,10 @@ export type TrackingEvent = {
   occurredAt: string;
   location: string | null;
   message: string | null;
-  /** the provider's own status and substatus codes: "FAILURE/address_issue" */
+  /** the provider's status, as it sent it: "TRANSIT" */
   carrierStatus: string | null;
+  /** the provider's substatus code, as it sent it: "delivery_attempted" */
+  carrierSubstatus: string | null;
   /** the provider's substatus text: "Address is incorrect." */
   detail: string | null;
   /** the provider says someone must act (a bad address, held at customs) */

@@ -77328,6 +77328,7 @@ export type Database = {
           actionRequired: boolean
           carrier: string | null
           carrierStatus: string | null
+          carrierSubstatus: string | null
           companyId: string
           createdAt: string
           createdBy: string
@@ -77348,6 +77349,7 @@ export type Database = {
           actionRequired?: boolean
           carrier?: string | null
           carrierStatus?: string | null
+          carrierSubstatus?: string | null
           companyId: string
           createdAt?: string
           createdBy: string
@@ -77368,6 +77370,7 @@ export type Database = {
           actionRequired?: boolean
           carrier?: string | null
           carrierStatus?: string | null
+          carrierSubstatus?: string | null
           companyId?: string
           createdAt?: string
           createdBy?: string

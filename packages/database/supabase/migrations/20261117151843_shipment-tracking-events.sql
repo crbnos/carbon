@@ -25,9 +25,10 @@ CREATE TABLE IF NOT EXISTS "shipmentTrackingEvent" (
   "occurredAt" TIMESTAMP WITH TIME ZONE NOT NULL,
   "location" TEXT,
   "message" TEXT,
-  -- The provider's own status and substatus codes, for tracing:
-  -- 'FAILURE/address_issue'.
+  -- The provider's status, as it sent it: 'TRANSIT'.
   "carrierStatus" TEXT,
+  -- The provider's substatus code, as it sent it: 'delivery_attempted'.
+  "carrierSubstatus" TEXT,
   -- The provider's substatus text: 'Address is incorrect.'
   "detail" TEXT,
   -- The provider says someone must act (a bad address, held at customs).
