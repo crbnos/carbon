@@ -36338,8 +36338,9 @@ export async function getShippingMethodTransitStats(
 
 /**
  * Clears what the carrier reported for the shipment's old tracking number,
- * when the number changes: its ETAs, and a delivered date it reported. Both
- * describe another parcel. A delivered date a user entered (`'Manual'`) is
+ * when the number changes: its ETA, and a delivered date it reported. Both
+ * describe another parcel. The carrier's first estimate
+ * (`carrierOriginalEta`) stays. A delivered date a user entered (`'Manual'`) is
  * never touched; that condition is in the statement, so a Manual date written
  * meanwhile is safe. Runs with the caller's client, so the audit log names
  * the user.
@@ -36351,10 +36352,10 @@ export async function clearCarrierTracking(
   const stamp = { updatedBy: args.userId, updatedAt: datetime.timestamp() };
   const eta = await client
     .from("shipment")
-    .update({ carrierEta: null, carrierOriginalEta: null, ...stamp })
+    .update({ carrierEta: null, ...stamp })
     .eq("id", args.shipmentId)
     .eq("companyId", args.companyId)
-    .or("carrierEta.not.is.null,carrierOriginalEta.not.is.null");
+    .not("carrierEta", "is", null);
   if (eta.error) return eta;
   return client
     .from("shipment")

@@ -1636,7 +1636,7 @@ export const updateShipment = defineServiceFn({
     const current = await ctx.asCaller.supabase
       .from("shipment")
       .select(
-        "sourceDocument, sourceDocumentId, locationId, status, trackingNumber, deliveredSource, carrierEta, carrierOriginalEta"
+        "sourceDocument, sourceDocumentId, locationId, status, trackingNumber, deliveredSource, carrierEta"
       )
       .eq("id", id)
       .eq("companyId", ctx.company.id)
@@ -1690,9 +1690,7 @@ export const updateShipment = defineServiceFn({
           (current.data.trackingNumber?.trim() ?? "");
       if (
         numberChanged &&
-        (current.data.deliveredSource === "Carrier" ||
-          current.data.carrierEta ||
-          current.data.carrierOriginalEta)
+        (current.data.deliveredSource === "Carrier" || current.data.carrierEta)
       ) {
         const cleared = await service.clearCarrierTracking(
           ctx.asCaller.supabase,

@@ -312,7 +312,7 @@ Each event keeps Carbon's own `status`, which drives the app, and 4 fields from 
 1. `postShipment` calls it after a successful post. A shipment created from a sales order takes the order's tracking number (`salesOrderShipment.trackingNumber`), unless the shipment already has one, so the order's number is registered when the shipment posts.
 2. `updateShipment` calls it when a Posted shipment's tracking number changes.
 
-When a Posted shipment's tracking number changes, `updateShipment` first calls `clearCarrierTracking`: it clears the carrier's ETA, its first estimate, and a delivered date with source `'Carrier'`, because both describe the old number's parcel. A `'Manual'` date stays. The write uses the caller's client, so the audit log names the user. The old number's events stay stored, and the timeline shows only the current number's events.
+When a Posted shipment's tracking number changes, `updateShipment` first calls `clearCarrierTracking`: it clears the carrier's ETA and a delivered date with source `'Carrier'`, because both describe the old number's parcel. The carrier's first estimate (`carrierOriginalEta`) stays. A `'Manual'` date stays. The write uses the caller's client, so the audit log names the user. The old number's events stay stored, and the timeline shows only the current number's events.
 
 Shippo registers only with an API key. Its carrier comes from the shipping method: UPS → `ups`, FedEx → `fedex`, USPS → `usps`, DHL → `dhl_express`; `Other` is skipped. A `SHIPPO_*` test number always goes to Shippo's test carrier, `shippo`. A failure is logged and never fails the post or the save.
 
@@ -632,3 +632,4 @@ Add glossary terms for `shippingMethod.transitDays`, `customerLocationTransitTim
 - 2026-11-18: Split the provider's codes into `carrierStatus` and `carrierSubstatus`, each as the provider sent it, at the user's request. Carbon's `status` stays the one the app reads.
 - 2026-11-18: Added the carrier's ETA (`shipment.carrierEta`), shown on the timeline next to Carbon's estimate and cleared when the tracking number changes. At the user's request.
 - 2026-11-18: Added the carrier's first estimate (`shipment.carrierOriginalEta`, Shippo's `original_eta`), shown as "First estimate" under the Carrier ETA when the ETA moved. At the user's request.
+- 2026-11-18: A tracking number change keeps the carrier's first estimate; it clears only the ETA and a carrier's delivered date. At the user's request.
