@@ -119,11 +119,11 @@ import {
   claimTravelerPrint,
   releaseTravelerPrintClaim
 } from "@carbon/database/travelers";
-import { resolveIntegrationSecrets } from "@carbon/ee";
 import { evaluateLinesForSurface } from "@carbon/ee/rules.server";
 import {
-  getTrackingProvider,
-  TRACKING_PROVIDER_IDS
+  type CarrierServiceLevels,
+  listCompanyServiceLevels,
+  loadTrackingProviders
 } from "@carbon/ee/tracking.server";
 import { storage, storedDocumentPdfName } from "@carbon/files";
 import { trigger } from "@carbon/jobs";
@@ -36365,6 +36365,34 @@ export async function clearCarrierTracking(
     .eq("deliveredSource", "Carrier");
 }
 
+/** How long a company's carrier service levels stay cached. */
+const SERVICE_LEVELS_TTL_SECONDS = 60 * 60;
+
+/**
+ * `listCompanyServiceLevels` (`@carbon/ee`) for the shipping method's Carrier
+ * Service field, cached for 1 hour. "Not available" and a failed call are not
+ * cached, so installing the provider or fixing a key shows at once.
+ */
+export async function getCarrierServiceLevels(
+  ctx: ServiceContext,
+  carrier: string
+): Promise<CarrierServiceLevels> {
+  const key = `carrier-service-levels:${ctx.company.id}:${carrier}`;
+  const cached = await ctx.kv.get(key).catch(() => null);
+  if (cached) return JSON.parse(cached) as CarrierServiceLevels;
+  const value = await listCompanyServiceLevels(
+    ctx.asSystem.supabase,
+    ctx.company.id,
+    carrier
+  );
+  if (value.available && !value.error) {
+    await ctx.kv
+      .set(key, JSON.stringify(value), "EX", SERVICE_LEVELS_TTL_SECONDS)
+      .catch(() => null);
+  }
+  return value;
+}
+
 /**
  * Asks each installed tracking provider (Shippo today) to track a posted sales
  * shipment's tracking number, so the provider sends its updates to the
@@ -36404,31 +36432,11 @@ export async function registerShipmentTracking(
       return;
     }
 
-    const installed = await ctx.asSystem.supabase
-      .from("companyIntegration")
-      .select("id, metadata, secretRef")
-      .eq("companyId", companyId)
-      .eq("active", true)
-      .in("id", TRACKING_PROVIDER_IDS);
-    if (installed.error) {
-      logger.error("Failed to read the tracking integrations", {
-        companyId,
-        shipmentId,
-        error: installed.error
-      });
-      return;
-    }
-
-    for (const integration of installed.data ?? []) {
-      const provider = getTrackingProvider(integration.id);
-      if (!provider) continue;
-      const secrets = ((await resolveIntegrationSecrets(
-        ctx.asSystem.supabase,
-        companyId,
-        integration.id,
-        integration.metadata,
-        integration.secretRef
-      )) ?? {}) as Record<string, unknown>;
+    const installed = await loadTrackingProviders(
+      ctx.asSystem.supabase,
+      companyId
+    );
+    for (const { provider, secrets } of installed) {
       const result = await provider.register({
         secrets,
         carrier: shipment.carrier,

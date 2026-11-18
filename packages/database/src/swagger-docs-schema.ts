@@ -2569,9 +2569,6 @@ export default {
             $ref: "#/parameters/rowFilter.shipmentTrackingEvent.externalEventId"
           },
           {
-            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.payload"
-          },
-          {
             $ref: "#/parameters/rowFilter.shipmentTrackingEvent.createdBy"
           },
           {
@@ -2582,6 +2579,18 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.shipmentTrackingEvent.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.carrierStatus"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.detail"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.actionRequired"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.carrierSubstatus"
           },
           {
             $ref: "#/parameters/select"
@@ -2676,9 +2685,6 @@ export default {
             $ref: "#/parameters/rowFilter.shipmentTrackingEvent.externalEventId"
           },
           {
-            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.payload"
-          },
-          {
             $ref: "#/parameters/rowFilter.shipmentTrackingEvent.createdBy"
           },
           {
@@ -2689,6 +2695,18 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.shipmentTrackingEvent.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.carrierStatus"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.detail"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.actionRequired"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.carrierSubstatus"
           },
           {
             $ref: "#/parameters/preferReturn"
@@ -2737,9 +2755,6 @@ export default {
             $ref: "#/parameters/rowFilter.shipmentTrackingEvent.externalEventId"
           },
           {
-            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.payload"
-          },
-          {
             $ref: "#/parameters/rowFilter.shipmentTrackingEvent.createdBy"
           },
           {
@@ -2750,6 +2765,18 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.shipmentTrackingEvent.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.carrierStatus"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.detail"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.actionRequired"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentTrackingEvent.carrierSubstatus"
           },
           {
             $ref: "#/parameters/body.shipmentTrackingEvent"
@@ -55312,6 +55339,9 @@ export default {
             $ref: "#/parameters/rowFilter.shippingMethod.transitDays"
           },
           {
+            $ref: "#/parameters/rowFilter.shippingMethod.carrierServiceCode"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -55413,6 +55443,9 @@ export default {
             $ref: "#/parameters/rowFilter.shippingMethod.transitDays"
           },
           {
+            $ref: "#/parameters/rowFilter.shippingMethod.carrierServiceCode"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -55466,6 +55499,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.shippingMethod.transitDays"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingMethod.carrierServiceCode"
           },
           {
             $ref: "#/parameters/body.shippingMethod"
@@ -59650,6 +59686,222 @@ export default {
           }
         },
         tags: ["leaseScheduleLine"]
+      }
+    },
+    "/shippingTransitEstimate": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.shippingMethodId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.destinationCountryCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.destinationPostalCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.transitDays"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.durationTerms"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.source"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.quotedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/shippingTransitEstimate"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["shippingTransitEstimate"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.shippingTransitEstimate"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["shippingTransitEstimate"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.shippingMethodId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.destinationCountryCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.destinationPostalCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.transitDays"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.durationTerms"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.source"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.quotedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["shippingTransitEstimate"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.shippingMethodId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.destinationCountryCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.destinationPostalCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.transitDays"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.durationTerms"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.source"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.quotedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shippingTransitEstimate.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.shippingTransitEstimate"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["shippingTransitEstimate"]
       }
     },
     "/jobOperation": {
@@ -68947,6 +69199,12 @@ export default {
             $ref: "#/parameters/rowFilter.shipment.deliveredSource"
           },
           {
+            $ref: "#/parameters/rowFilter.shipment.carrierEta"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipment.carrierOriginalEta"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -69096,6 +69354,12 @@ export default {
             $ref: "#/parameters/rowFilter.shipment.deliveredSource"
           },
           {
+            $ref: "#/parameters/rowFilter.shipment.carrierEta"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipment.carrierOriginalEta"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -69197,6 +69461,12 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.shipment.deliveredSource"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipment.carrierEta"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipment.carrierOriginalEta"
           },
           {
             $ref: "#/parameters/body.shipment"
@@ -142622,7 +142892,8 @@ export default {
         "occurredAt",
         "source",
         "createdBy",
-        "createdAt"
+        "createdAt",
+        "actionRequired"
       ],
       properties: {
         id: {
@@ -142649,6 +142920,7 @@ export default {
         },
         status: {
           enum: [
+            "Unknown",
             "Label Created",
             "In Transit",
             "Out for Delivery",
@@ -142683,9 +142955,6 @@ export default {
           format: "text",
           type: "string"
         },
-        payload: {
-          format: "jsonb"
-        },
         createdBy: {
           description:
             "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
@@ -142705,6 +142974,23 @@ export default {
         },
         updatedAt: {
           format: "timestamp with time zone",
+          type: "string"
+        },
+        carrierStatus: {
+          format: "text",
+          type: "string"
+        },
+        detail: {
+          format: "text",
+          type: "string"
+        },
+        actionRequired: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
+        },
+        carrierSubstatus: {
+          format: "text",
           type: "string"
         }
       },
@@ -167370,6 +167656,10 @@ export default {
         transitDays: {
           format: "integer",
           type: "integer"
+        },
+        carrierServiceCode: {
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -169448,6 +169738,93 @@ export default {
         },
         leaseLineId: {
           format: "text",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
+    shippingTransitEstimate: {
+      required: [
+        "id",
+        "companyId",
+        "shippingMethodId",
+        "locationId",
+        "destinationCountryCode",
+        "destinationPostalCode",
+        "transitDays",
+        "source",
+        "quotedAt",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('tre'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        shippingMethodId: {
+          description:
+            "Note:\nThis is a Foreign Key to `shippingMethod.id`.<fk table='shippingMethod' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        locationId: {
+          description:
+            "Note:\nThis is a Foreign Key to `location.id`.<fk table='location' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        destinationCountryCode: {
+          format: "text",
+          type: "string"
+        },
+        destinationPostalCode: {
+          format: "text",
+          type: "string"
+        },
+        transitDays: {
+          format: "integer",
+          type: "integer"
+        },
+        durationTerms: {
+          format: "text",
+          type: "string"
+        },
+        source: {
+          format: "text",
+          type: "string"
+        },
+        quotedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
           type: "string"
         }
       },
@@ -174032,6 +174409,14 @@ export default {
         deliveredSource: {
           enum: ["Manual", "Carrier"],
           format: 'public."shipmentDeliveredSource"',
+          type: "string"
+        },
+        carrierEta: {
+          format: "date",
+          type: "string"
+        },
+        carrierOriginalEta: {
+          format: "date",
           type: "string"
         }
       },
@@ -201187,12 +201572,6 @@ export default {
       in: "query",
       type: "string"
     },
-    "rowFilter.shipmentTrackingEvent.payload": {
-      name: "payload",
-      required: false,
-      in: "query",
-      type: "string"
-    },
     "rowFilter.shipmentTrackingEvent.createdBy": {
       name: "createdBy",
       required: false,
@@ -201213,6 +201592,30 @@ export default {
     },
     "rowFilter.shipmentTrackingEvent.updatedAt": {
       name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentTrackingEvent.carrierStatus": {
+      name: "carrierStatus",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentTrackingEvent.detail": {
+      name: "detail",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentTrackingEvent.actionRequired": {
+      name: "actionRequired",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentTrackingEvent.carrierSubstatus": {
+      name: "carrierSubstatus",
       required: false,
       in: "query",
       type: "string"
@@ -228785,6 +229188,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.shippingMethod.carrierServiceCode": {
+      name: "carrierServiceCode",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.document": {
       name: "document",
       description: "document",
@@ -231022,6 +231431,99 @@ export default {
     },
     "rowFilter.leaseScheduleLine.leaseLineId": {
       name: "leaseLineId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.shippingTransitEstimate": {
+      name: "shippingTransitEstimate",
+      description: "shippingTransitEstimate",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/shippingTransitEstimate"
+      }
+    },
+    "rowFilter.shippingTransitEstimate.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shippingTransitEstimate.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shippingTransitEstimate.shippingMethodId": {
+      name: "shippingMethodId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shippingTransitEstimate.locationId": {
+      name: "locationId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shippingTransitEstimate.destinationCountryCode": {
+      name: "destinationCountryCode",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shippingTransitEstimate.destinationPostalCode": {
+      name: "destinationPostalCode",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shippingTransitEstimate.transitDays": {
+      name: "transitDays",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shippingTransitEstimate.durationTerms": {
+      name: "durationTerms",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shippingTransitEstimate.source": {
+      name: "source",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shippingTransitEstimate.quotedAt": {
+      name: "quotedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shippingTransitEstimate.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shippingTransitEstimate.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shippingTransitEstimate.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shippingTransitEstimate.updatedAt": {
+      name: "updatedAt",
       required: false,
       in: "query",
       type: "string"
@@ -236216,6 +236718,18 @@ export default {
     },
     "rowFilter.shipment.deliveredSource": {
       name: "deliveredSource",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipment.carrierEta": {
+      name: "carrierEta",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipment.carrierOriginalEta": {
+      name: "carrierOriginalEta",
       required: false,
       in: "query",
       type: "string"

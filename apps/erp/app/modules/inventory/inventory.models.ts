@@ -548,6 +548,7 @@ export const shippingMethodValidator = z.object({
   }),
   carrierAccountId: zfd.text(z.string().optional()),
   trackingUrl: zfd.text(z.string().optional()),
+  carrierServiceCode: zfd.text(z.string().optional()),
   transitDays: zfd.numeric(
     z
       .number()

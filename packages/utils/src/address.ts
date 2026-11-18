@@ -70,3 +70,21 @@ export function formatAddress(
   // Join all parts with a comma separator
   return parts.join(", ");
 }
+
+/**
+ * A postal code as a stable key for a destination: a US code keeps its first 5
+ * digits (ZIP+4 and a dash collapse to the ZIP); any other code is upper case
+ * without spaces. Empty when there is no code. The one normalization of
+ * carrier transit estimates' `destinationPostalCode`, for the write and the
+ * read.
+ */
+export function normalizePostalCode(
+  countryCode: string | null | undefined,
+  postalCode: string | null | undefined
+): string {
+  const code = (postalCode ?? "").toUpperCase().replace(/\s+/g, "");
+  if ((countryCode ?? "").trim().toUpperCase() === "US") {
+    return code.replace(/\D/g, "").slice(0, 5);
+  }
+  return code;
+}

@@ -6602,6 +6602,9 @@ msgstr "Carbon + 당신"
 msgid "Carbon account"
 msgstr "Carbon 계정"
 
+msgid "Carbon asks the carrier for transit days with this service level."
+msgstr "Carbon은 이 서비스 수준으로 운송업체에 운송 일수를 요청합니다."
+
 msgid "Carbon client is not available"
 msgstr "Carbon 클라이언트를 사용할 수 없음"
 
@@ -6695,6 +6698,9 @@ msgstr "운송업체 계정"
 
 msgid "Carrier ETA"
 msgstr "운송업체 도착 예정"
+
+msgid "Carrier Service"
+msgstr "운송업체 서비스"
 
 msgid "Cash & Banking"
 msgstr "현금 및 은행"

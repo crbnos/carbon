@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { ValidatedForm } from "@carbon/form";
-import { useAction } from "@carbon/query";
+import { useControlField, ValidatedForm } from "@carbon/form";
+import { useAction, useLoaderQuery } from "@carbon/query";
 import {
   Button,
   HStack,
@@ -123,6 +123,7 @@ const ShippingMethodForm = ({
                   termId="shipping-method-tracking-url"
                   prefix="https://"
                 />
+                <CarrierServiceField saved={initialValues.carrierServiceCode} />
                 <Number
                   name="transitDays"
                   label={t`Transit Days`}
@@ -221,3 +222,45 @@ function TransitStatsLine({
 }
 
 export default ShippingMethodForm;
+
+/**
+ * The carrier's service level the method links to (spec section 10): a
+ * dropdown of the company's tracking provider (Shippo) service levels for the
+ * chosen carrier. With no provider installed, or for the carrier "Other", it
+ * renders nothing but the saved value, so a save never clears the link.
+ */
+function CarrierServiceField({ saved }: { saved?: string }) {
+  const { t } = useLingui();
+  const [carrier] = useControlField<string | undefined>("carrier");
+  const { data } = useLoaderQuery<{
+    available: boolean;
+    serviceLevels: { token: string; name: string }[];
+    error: string | null;
+  }>(
+    carrier && carrier !== "Other"
+      ? path.to.api.shippingServiceLevels(carrier)
+      : null
+  );
+  if (!data?.available) {
+    return <Hidden name="carrierServiceCode" value={saved ?? ""} />;
+  }
+  const options = data.serviceLevels.map((level) => ({
+    label: level.name,
+    value: level.token
+  }));
+  // A saved level the provider no longer lists stays visible and selected.
+  if (saved && !options.some((option) => option.value === saved)) {
+    options.unshift({ label: saved, value: saved });
+  }
+  return (
+    <Select
+      name="carrierServiceCode"
+      label={t`Carrier Service`}
+      options={options}
+      helperText={
+        data.error ??
+        t`Carbon asks the carrier for transit days with this service level.`
+      }
+    />
+  );
+}

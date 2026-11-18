@@ -6602,6 +6602,9 @@ msgstr "Carbon + siz"
 msgid "Carbon account"
 msgstr "Carbon hesabı"
 
+msgid "Carbon asks the carrier for transit days with this service level."
+msgstr "Carbon, bu hizmet düzeyi için nakliyeciden transit günlerini ister."
+
 msgid "Carbon client is not available"
 msgstr "Carbon istemcisi kullanılamıyor"
 
@@ -6695,6 +6698,9 @@ msgstr "Nakliyeci Hesabı"
 
 msgid "Carrier ETA"
 msgstr "Nakliyeci ETA"
+
+msgid "Carrier Service"
+msgstr "Nakliyeci hizmeti"
 
 msgid "Cash & Banking"
 msgstr "Nakit ve Bankacılık"

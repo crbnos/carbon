@@ -5,10 +5,14 @@
 import { APP_ENV } from "@carbon/env";
 import { z } from "zod";
 import type {
+  CarrierAddress,
+  CarrierServiceLevel,
+  ProviderFailure,
   TrackingEvent,
   TrackingProvider,
   TrackingRegistration,
-  TrackingStatus
+  TrackingStatus,
+  TransitQuote
 } from "../tracking/types";
 import {
   equalText,
@@ -25,6 +29,23 @@ import {
  */
 
 export const SHIPPO_TRACKS_URL = "https://api.goshippo.com/tracks/";
+export const SHIPPO_SHIPMENTS_URL = "https://api.goshippo.com/shipments/";
+export const SHIPPO_CARRIER_ACCOUNTS_URL =
+  "https://api.goshippo.com/carrier_accounts/?service_levels=true&results=100";
+
+/**
+ * The parcel a transit quote rates: 1 lb in a 10 × 10 × 10 in box. Transit
+ * time does not depend on the size of a small parcel; the price, unused here,
+ * does.
+ */
+export const SHIPPO_PROBE_PARCEL = {
+  length: "10",
+  width: "10",
+  height: "10",
+  distance_unit: "in",
+  weight: "1",
+  mass_unit: "lb"
+} as const;
 
 /** How long Carbon waits for Shippo before it gives up on a registration. */
 export const SHIPPO_TIMEOUT_MS = 8000;
@@ -135,6 +156,78 @@ function shippoLocation(location: z.infer<typeof shippoStatus>["location"]) {
   return text || null;
 }
 
+function shippoAddress(address: CarrierAddress) {
+  return {
+    name: address.name || "Shipping",
+    street1: address.street1,
+    street2: address.street2 ?? "",
+    city: address.city,
+    state: address.state ?? "",
+    zip: address.postalCode,
+    country: address.countryCode
+  };
+}
+
+function failure(status: number | null, reason: string): ProviderFailure {
+  return { ok: false, status, reason };
+}
+
+/** A fetch that failed or timed out, as a failure; never throws. */
+async function shippoFetch(
+  fetchImpl: typeof fetch | undefined,
+  url: string,
+  apiKey: string,
+  init: { method: "GET" } | { method: "POST"; body: unknown }
+): Promise<{ ok: true; json: unknown } | ProviderFailure> {
+  try {
+    const response = await (fetchImpl ?? fetch)(url, {
+      method: init.method,
+      headers: {
+        Authorization: `ShippoToken ${apiKey}`,
+        "Content-Type": "application/json"
+      },
+      body: init.method === "POST" ? JSON.stringify(init.body) : undefined,
+      signal: AbortSignal.timeout(SHIPPO_TIMEOUT_MS)
+    });
+    if (!response.ok) {
+      return failure(
+        response.status,
+        response.status === 401 ? "unauthorized" : "rejected"
+      );
+    }
+    return { ok: true, json: await response.json() };
+  } catch (error) {
+    return failure(
+      null,
+      error instanceof Error && error.name === "TimeoutError"
+        ? "timeout"
+        : "network"
+    );
+  }
+}
+
+const carrierAccountsResponse = z.object({
+  results: z.array(
+    z.object({
+      carrier: z.string(),
+      active: z.boolean().nullish(),
+      service_levels: z
+        .array(z.object({ token: z.string(), name: z.string() }))
+        .nullish()
+    })
+  )
+});
+
+const ratesResponse = z.object({
+  rates: z.array(
+    z.object({
+      servicelevel: z.object({ token: z.string() }),
+      estimated_days: z.number().int().nullish(),
+      duration_terms: z.string().nullish()
+    })
+  )
+});
+
 export const shippoTrackingProvider: TrackingProvider = {
   id: "shippo",
   name: "Shippo",
@@ -201,6 +294,93 @@ export const shippoTrackingProvider: TrackingProvider = {
 
   checkSecrets(secrets) {
     return shippoKeyRefusal(secretText(secrets, "apiKey"), APP_ENV);
+  },
+
+  /**
+   * The service levels of the account's active carrier accounts for one
+   * carrier, each token once (an account can hold two of a carrier). With no
+   * carrier, every carrier's.
+   */
+  async listServiceLevels({ secrets, carrier, fetchImpl }) {
+    const apiKey = secretText(secrets, "apiKey");
+    if (!apiKey) return failure(null, "no-api-key");
+    if (shippoKeyRefusal(apiKey, APP_ENV)) {
+      return failure(null, "live-key-outside-production");
+    }
+    const shippoCarrier = carrier ? (SHIPPO_CARRIERS[carrier] ?? null) : null;
+    if (carrier && !shippoCarrier) return { ok: true, serviceLevels: [] };
+    const response = await shippoFetch(
+      fetchImpl,
+      SHIPPO_CARRIER_ACCOUNTS_URL,
+      apiKey,
+      { method: "GET" }
+    );
+    if (!response.ok) return response;
+    const parsed = carrierAccountsResponse.safeParse(response.json);
+    if (!parsed.success) return failure(null, "unreadable");
+    const byToken = new Map<string, CarrierServiceLevel>();
+    for (const account of parsed.data.results) {
+      if (account.active === false) continue;
+      if (shippoCarrier && account.carrier !== shippoCarrier) continue;
+      for (const level of account.service_levels ?? []) {
+        if (!byToken.has(level.token)) {
+          byToken.set(level.token, { token: level.token, name: level.name });
+        }
+      }
+    }
+    return {
+      ok: true,
+      serviceLevels: [...byToken.values()].sort((a, b) =>
+        a.name.localeCompare(b.name)
+      )
+    };
+  },
+
+  /**
+   * Shippo's rates for a probe parcel between two street addresses, as
+   * business days by service level. Shippo documents `estimated_days` as the
+   * provider's average; a carrier quotes it in business days ("Delivery by the
+   * end of the second business day"). A service level quoted twice (two
+   * accounts of one carrier) keeps its fastest.
+   */
+  async quoteTransit({ secrets, from, to, fetchImpl }) {
+    const apiKey = secretText(secrets, "apiKey");
+    if (!apiKey) return failure(null, "no-api-key");
+    if (shippoKeyRefusal(apiKey, APP_ENV)) {
+      return failure(null, "live-key-outside-production");
+    }
+    const response = await shippoFetch(
+      fetchImpl,
+      SHIPPO_SHIPMENTS_URL,
+      apiKey,
+      {
+        method: "POST",
+        body: {
+          address_from: shippoAddress(from),
+          address_to: shippoAddress(to),
+          parcels: [SHIPPO_PROBE_PARCEL],
+          async: false
+        }
+      }
+    );
+    if (!response.ok) return response;
+    const parsed = ratesResponse.safeParse(response.json);
+    if (!parsed.success) return failure(null, "unreadable");
+    const byToken = new Map<string, TransitQuote>();
+    for (const rate of parsed.data.rates) {
+      const days = rate.estimated_days;
+      if (days === null || days === undefined || days < 0) continue;
+      const token = rate.servicelevel.token;
+      const known = byToken.get(token);
+      if (!known || days < known.transitDays) {
+        byToken.set(token, {
+          token,
+          transitDays: days,
+          durationTerms: rate.duration_terms || null
+        });
+      }
+    }
+    return { ok: true, quotes: [...byToken.values()] };
   },
 
   async register({

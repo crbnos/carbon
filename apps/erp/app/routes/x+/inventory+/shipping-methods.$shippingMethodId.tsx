@@ -48,8 +48,9 @@ export async function action(args: ActionFunctionArgs) {
   const result = await api.inventory.updateShippingMethod({
     ...shippingMethod,
     id: input.params.shippingMethodId,
-    // An emptied field clears the transit days.
+    // An emptied field clears the transit days, or the carrier service.
     transitDays: shippingMethod.transitDays ?? null,
+    carrierServiceCode: shippingMethod.carrierServiceCode ?? null,
     customFields: input.formData && setCustomFields(input.formData)
   });
   // An error is toasted and the drawer stays open.
@@ -70,6 +71,7 @@ export default function EditShippingMethodsRoute() {
     carrier: (shippingMethod?.carrier ?? "") as ShippingCarrier,
     carrierAccountId: shippingMethod?.carrierAccountId ?? "",
     trackingUrl: shippingMethod?.trackingUrl ?? "",
+    carrierServiceCode: shippingMethod?.carrierServiceCode ?? undefined,
     transitDays: shippingMethod?.transitDays ?? undefined,
     ...getCustomFields(shippingMethod?.customFields)
   };

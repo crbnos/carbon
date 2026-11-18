@@ -12,9 +12,13 @@ import type { ActionFunctionArgs } from "react-router";
 import { NewRecordPage } from "~/components/NewRecordPage";
 import { useUrlParams, useUser } from "~/hooks";
 import { salesOrderValidator } from "~/modules/sales/sales.models";
-import { insertSalesOrder } from "~/modules/sales/sales.service";
+import {
+  insertSalesOrder,
+  queueSalesOrderTransitQuote
+} from "~/modules/sales/sales.service";
 import { SalesOrderForm } from "~/modules/sales/ui/SalesOrder";
 import { requireCompanyRecord } from "~/modules/shared/shared.service";
+import { getDatabaseClient } from "~/services/database.server";
 import { setCustomFields } from "~/utils/form";
 import type { Handle } from "~/utils/handle";
 import { newRecordMeta } from "~/utils/meta";
@@ -102,6 +106,12 @@ export async function action({ request }: ActionFunctionArgs) {
     );
   }
 
+  // The new order's default lane: ask the carrier for its transit days.
+  await queueSalesOrderTransitQuote(
+    getDatabaseClient(),
+    companyId,
+    result.data.id
+  );
   throw redirect(path.to.salesOrder(result.data.id));
 }
 

@@ -6602,6 +6602,9 @@ msgstr "Carbon + вы"
 msgid "Carbon account"
 msgstr "Счет Carbon"
 
+msgid "Carbon asks the carrier for transit days with this service level."
+msgstr "Carbon запрашивает у перевозчика дни в пути для этого уровня услуги."
+
 msgid "Carbon client is not available"
 msgstr "Клиент Carbon недоступен"
 
@@ -6695,6 +6698,9 @@ msgstr "Счет перевозчика"
 
 msgid "Carrier ETA"
 msgstr "ETA перевозчика"
+
+msgid "Carrier Service"
+msgstr "Услуга перевозчика"
 
 msgid "Cash & Banking"
 msgstr "Денежные средства и Банк"

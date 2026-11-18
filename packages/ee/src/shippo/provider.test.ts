@@ -10,6 +10,8 @@ import {
 } from "../tracking/registry";
 import {
   mapShippoStatus,
+  SHIPPO_PROBE_PARCEL,
+  SHIPPO_SHIPMENTS_URL,
   SHIPPO_TRACKS_URL,
   shippoTrackingProvider as shippo,
   shippoCarrierFor,
@@ -418,5 +420,213 @@ describe("register", () => {
         }
       })
     ).toEqual({ outcome: "failed", status: null, reason: "network" });
+  });
+});
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status });
+
+describe("listServiceLevels", () => {
+  const accounts = {
+    results: [
+      {
+        carrier: "ups",
+        active: true,
+        service_levels: [
+          { token: "ups_ground", name: "Ground" },
+          { token: "ups_next_day_air", name: "Next Day Air®" }
+        ]
+      },
+      // A second UPS account repeats the tokens.
+      {
+        carrier: "ups",
+        active: true,
+        service_levels: [{ token: "ups_ground", name: "Ground" }]
+      },
+      {
+        carrier: "usps",
+        active: true,
+        service_levels: [{ token: "usps_priority", name: "Priority Mail" }]
+      },
+      {
+        carrier: "fedex",
+        active: false,
+        service_levels: [{ token: "fedex_ground", name: "FedEx Ground®" }]
+      }
+    ]
+  };
+
+  it("lists one carrier's levels once each, by name", async () => {
+    const result = await shippo.listServiceLevels?.({
+      secrets: { apiKey: "shippo_test_k" },
+      carrier: "UPS",
+      fetchImpl: async () => json(accounts)
+    });
+    expect(result).toEqual({
+      ok: true,
+      serviceLevels: [
+        { token: "ups_ground", name: "Ground" },
+        { token: "ups_next_day_air", name: "Next Day Air®" }
+      ]
+    });
+  });
+
+  it("leaves out inactive accounts, and a carrier Shippo does not know", async () => {
+    const fedex = await shippo.listServiceLevels?.({
+      secrets: { apiKey: "shippo_test_k" },
+      carrier: "FedEx",
+      fetchImpl: async () => json(accounts)
+    });
+    expect(fedex).toEqual({ ok: true, serviceLevels: [] });
+    const fetchImpl = vi.fn();
+    const other = await shippo.listServiceLevels?.({
+      secrets: { apiKey: "shippo_test_k" },
+      carrier: "Other",
+      fetchImpl
+    });
+    expect(other).toEqual({ ok: true, serviceLevels: [] });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("fails without a key, with a live key here, and on a rejected key", async () => {
+    expect(
+      await shippo.listServiceLevels?.({ secrets: {}, carrier: "UPS" })
+    ).toEqual({ ok: false, status: null, reason: "no-api-key" });
+    expect(
+      await shippo.listServiceLevels?.({
+        secrets: { apiKey: "shippo_live_k" },
+        carrier: "UPS"
+      })
+    ).toEqual({
+      ok: false,
+      status: null,
+      reason: "live-key-outside-production"
+    });
+    expect(
+      await shippo.listServiceLevels?.({
+        secrets: { apiKey: "shippo_test_k" },
+        carrier: "UPS",
+        fetchImpl: async () => json({}, 401)
+      })
+    ).toEqual({ ok: false, status: 401, reason: "unauthorized" });
+  });
+});
+
+describe("quoteTransit", () => {
+  const from = {
+    name: "Manufacturing Plant",
+    street1: "4500 Space Commerce",
+    street2: null,
+    city: "Houston",
+    state: "TX",
+    postalCode: "77058",
+    countryCode: "US"
+  };
+  const to = {
+    ...from,
+    name: null,
+    city: "San Francisco",
+    state: "CA",
+    postalCode: "94105"
+  };
+
+  it("posts both addresses and the probe parcel, synchronously", async () => {
+    const fetchImpl = vi.fn(async () => json({ rates: [] }));
+    await shippo.quoteTransit?.({
+      secrets: { apiKey: "shippo_test_k" },
+      from,
+      to,
+      fetchImpl
+    });
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [
+      string,
+      RequestInit
+    ];
+    expect(url).toBe(SHIPPO_SHIPMENTS_URL);
+    expect(JSON.parse(init.body as string)).toEqual({
+      address_from: {
+        name: "Manufacturing Plant",
+        street1: "4500 Space Commerce",
+        street2: "",
+        city: "Houston",
+        state: "TX",
+        zip: "77058",
+        country: "US"
+      },
+      address_to: {
+        name: "Shipping",
+        street1: "4500 Space Commerce",
+        street2: "",
+        city: "San Francisco",
+        state: "CA",
+        zip: "94105",
+        country: "US"
+      },
+      parcels: [SHIPPO_PROBE_PARCEL],
+      async: false
+    });
+  });
+
+  it("turns rates into business days by service level, the fastest once", async () => {
+    const result = await shippo.quoteTransit?.({
+      secrets: { apiKey: "shippo_test_k" },
+      from,
+      to,
+      fetchImpl: async () =>
+        json({
+          rates: [
+            {
+              servicelevel: { token: "ups_ground" },
+              estimated_days: 4,
+              duration_terms: "Delivered usually in 1-5 business days."
+            },
+            // The same level from a second account.
+            { servicelevel: { token: "ups_ground" }, estimated_days: 3 },
+            {
+              servicelevel: { token: "ups_ground_saver" },
+              estimated_days: 5,
+              duration_terms: ""
+            },
+            { servicelevel: { token: "usps_priority" }, estimated_days: null },
+            { servicelevel: { token: "usps_media_mail" }, estimated_days: -1 }
+          ]
+        })
+    });
+    expect(result).toEqual({
+      ok: true,
+      quotes: [
+        { token: "ups_ground", transitDays: 3, durationTerms: null },
+        { token: "ups_ground_saver", transitDays: 5, durationTerms: null }
+      ]
+    });
+  });
+
+  it("never throws: a timeout, a network error and an unreadable body fail", async () => {
+    const timeout = Object.assign(new Error("timed out"), {
+      name: "TimeoutError"
+    });
+    expect(
+      await shippo.quoteTransit?.({
+        secrets: { apiKey: "shippo_test_k" },
+        from,
+        to,
+        fetchImpl: async () => {
+          throw timeout;
+        }
+      })
+    ).toEqual({ ok: false, status: null, reason: "timeout" });
+    expect(
+      await shippo.quoteTransit?.({
+        secrets: { apiKey: "shippo_test_k" },
+        from,
+        to,
+        fetchImpl: async () => json({ unexpected: true })
+      })
+    ).toEqual({ ok: false, status: null, reason: "unreadable" });
+    expect(await shippo.quoteTransit?.({ secrets: {}, from, to })).toEqual({
+      ok: false,
+      status: null,
+      reason: "no-api-key"
+    });
   });
 });

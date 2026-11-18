@@ -6602,6 +6602,9 @@ msgstr "Carbon + tu"
 msgid "Carbon account"
 msgstr "Conto Carbon"
 
+msgid "Carbon asks the carrier for transit days with this service level."
+msgstr "Carbon chiede al vettore i giorni di transito con questo livello di servizio."
+
 msgid "Carbon client is not available"
 msgstr "Il client Carbon non è disponibile"
 
@@ -6695,6 +6698,9 @@ msgstr "Conto Vettore"
 
 msgid "Carrier ETA"
 msgstr "ETA del vettore"
+
+msgid "Carrier Service"
+msgstr "Servizio del vettore"
 
 msgid "Cash & Banking"
 msgstr "Cassa e banche"

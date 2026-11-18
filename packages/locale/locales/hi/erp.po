@@ -6602,6 +6602,9 @@ msgstr "Carbon + आप"
 msgid "Carbon account"
 msgstr "कार्बन खाता"
 
+msgid "Carbon asks the carrier for transit days with this service level."
+msgstr "Carbon इस सेवा स्तर के साथ वाहक से ट्रांज़िट दिन पूछता है।"
+
 msgid "Carbon client is not available"
 msgstr "Carbon क्लाइंट उपलब्ध नहीं है"
 
@@ -6695,6 +6698,9 @@ msgstr "वाहक खाता"
 
 msgid "Carrier ETA"
 msgstr "वाहक ETA"
+
+msgid "Carrier Service"
+msgstr "वाहक सेवा"
 
 msgid "Cash & Banking"
 msgstr "नकद और बैंकिंग"

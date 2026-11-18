@@ -2236,6 +2236,12 @@ export const updateSalesOrderDetails = defineServiceFn({
     if (result.error) {
       return ctx.error("internal", "Failed to update order", result.error);
     }
+    // A new ship-to changes the lane: ask the carrier for its transit days.
+    await service.queueSalesOrderTransitQuote(
+      ctx.asSystem.pg,
+      ctx.company.id,
+      id
+    );
     return { salesOrderId: id };
   }
 });
@@ -8938,13 +8944,23 @@ export const insertSalesOrder = defineServiceFn({
   }),
   permission: { create: "sales" },
   async run(ctx, input) {
-    return unwrap(
+    const created = unwrap(
       ctx,
       await service.insertSalesOrder(
         ctx.asCaller.supabase,
         payload(ctx, input).withGroup().forUpsert() as never
       )
     );
+    if (created instanceof CarbonError) return created;
+    // The new order's default lane: ask the carrier for its transit days.
+    if (created?.id) {
+      await service.queueSalesOrderTransitQuote(
+        ctx.asSystem.pg,
+        ctx.company.id,
+        created.id
+      );
+    }
+    return created;
   }
 });
 
@@ -8989,13 +9005,21 @@ export const upsertSalesOrderShipment = defineServiceFn({
   }),
   permission: { create: "sales", update: "sales" },
   async run(ctx, input) {
-    return unwrap(
+    const saved = unwrap(
       ctx,
       await service.upsertSalesOrderShipment(
         ctx.asCaller.supabase,
         payload(ctx, input).forUpdate() as never
       )
     );
+    if (saved instanceof CarbonError) return saved;
+    // The lane may have changed: ask the carrier for its transit days.
+    await service.queueSalesOrderTransitQuote(
+      ctx.asSystem.pg,
+      ctx.company.id,
+      input.id
+    );
+    return saved;
   }
 });
 

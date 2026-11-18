@@ -61,6 +61,34 @@ export type TrackingRegistration =
     }
   | { outcome: "failed"; status: number | null; reason: string };
 
+/** A street address a carrier can quote: every field a UPS rate needs. */
+export type CarrierAddress = {
+  name: string | null;
+  street1: string;
+  street2: string | null;
+  city: string;
+  state: string | null;
+  postalCode: string;
+  countryCode: string;
+};
+
+/** One service level a carrier account offers: "UPS Ground", `ups_ground`. */
+export type CarrierServiceLevel = { token: string; name: string };
+
+/** A carrier's transit time for one service level, in business days. */
+export type TransitQuote = {
+  token: string;
+  transitDays: number;
+  durationTerms: string | null;
+};
+
+/** A provider call that failed; it never throws. */
+export type ProviderFailure = {
+  ok: false;
+  status: number | null;
+  reason: string;
+};
+
 /** An installed provider's settings, with its vaulted secrets resolved. */
 export type TrackingSecrets = Record<string, unknown>;
 
@@ -84,6 +112,27 @@ export interface TrackingProvider {
    * install and update, before anything is stored.
    */
   checkSecrets?(secrets: TrackingSecrets): string | null;
+  /**
+   * The service levels the provider's carrier accounts offer for a Carbon
+   * carrier (`shippingCarrier`). Optional: only a provider that quotes rates.
+   */
+  listServiceLevels?(args: {
+    secrets: TrackingSecrets;
+    carrier: string | null;
+    fetchImpl?: typeof fetch;
+  }): Promise<
+    { ok: true; serviceLevels: CarrierServiceLevel[] } | ProviderFailure
+  >;
+  /**
+   * Transit days by service level for a parcel from one address to another.
+   * Optional: only a provider that quotes rates. Never throws.
+   */
+  quoteTransit?(args: {
+    secrets: TrackingSecrets;
+    from: CarrierAddress;
+    to: CarrierAddress;
+    fetchImpl?: typeof fetch;
+  }): Promise<{ ok: true; quotes: TransitQuote[] } | ProviderFailure>;
   /** Asks the provider to track a number. Never throws. */
   register(args: {
     secrets: TrackingSecrets;

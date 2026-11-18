@@ -6602,6 +6602,9 @@ msgstr "Carbon + あなた"
 msgid "Carbon account"
 msgstr "Carbon勘定科目"
 
+msgid "Carbon asks the carrier for transit days with this service level."
+msgstr "Carbon はこのサービスレベルで運送業者に輸送日数を問い合わせます。"
+
 msgid "Carbon client is not available"
 msgstr "Carbonクライアントは利用できません。"
 
@@ -6695,6 +6698,9 @@ msgstr "運送業者アカウント"
 
 msgid "Carrier ETA"
 msgstr "運送業者の到着予定"
+
+msgid "Carrier Service"
+msgstr "運送業者のサービス"
 
 msgid "Cash & Banking"
 msgstr "現金と銀行"

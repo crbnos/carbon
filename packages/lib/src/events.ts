@@ -1056,6 +1056,18 @@ export type Events = {
     };
   };
 
+  // Ask the tracking provider for a lane's transit days (spec
+  // .ai/specs/2026-11-17-carrier-transit-ship-by-dates.md, section 10)
+  "carbon/shipping-transit.quote": {
+    data: {
+      companyId: string;
+      /** the ship-from location */
+      locationId: string;
+      /** the ship-to address */
+      customerLocationId: string;
+    };
+  };
+
   // Paperless parts integration (full webhook payload)
   "carbon/paperless-parts": {
     data: {

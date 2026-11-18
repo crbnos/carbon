@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261117160047",
+  "schemaVersion": "20261118151144",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-11-18T07:58:54.398Z",
+  "exportedAt": "2026-11-18T15:40:18.149Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -2170,7 +2170,8 @@
         "updatedBy",
         "customFields",
         "tags",
-        "transitDays"
+        "transitDays",
+        "carrierServiceCode"
       ]
     },
     {
@@ -4808,6 +4809,26 @@
         "date",
         "shiftId",
         "note",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "shippingTransitEstimate",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "shippingMethodId",
+        "locationId",
+        "destinationCountryCode",
+        "destinationPostalCode",
+        "transitDays",
+        "durationTerms",
+        "source",
+        "quotedAt",
         "createdBy",
         "createdAt",
         "updatedBy",

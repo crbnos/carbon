@@ -141,6 +141,7 @@ import {
   type LessorScheduleLine,
   leasePaymentTerms,
   lineRevenueDates,
+  normalizePostalCode,
   type PeriodSpec,
   type ProjectInvoicePlanItem,
   parseLineItemNumber,
@@ -24248,18 +24249,16 @@ export type TransitLane = {
 
 export type TransitDays = {
   transitDays: number;
-  source: "Ship-to override" | "Shipping method";
+  source: "Ship-to override" | "Carrier estimate" | "Shipping method";
 };
 
 /**
- * The transit days of a lane: the ship-to override for the shipping method,
- * else the shipping method's own, else null ("unknown": calculate nothing).
- *
- * This is the seam a carrier integration plugs into: it adds one step between
- * the override and the shipping method, and a value to `source`. The lane
- * already carries the origin plant, the ship-to address and the ship date a
- * carrier API needs, so no caller changes. `locationId` and `shipDate` are
- * not read yet.
+ * The transit days of a lane, in business days: the ship-to override for the
+ * shipping method, else the carrier's estimate for the ship-from location and
+ * the ship-to's postal code (`shippingTransitEstimate`, of any age; spec
+ * section 10), else the shipping method's own, else null ("unknown":
+ * calculate nothing). A value a user typed always wins over the carrier's.
+ * `shipDate` is not read.
  */
 export async function resolveTransitDays(
   db: Kysely<KyselyDatabase>,
@@ -24267,7 +24266,8 @@ export async function resolveTransitDays(
 ): Promise<TransitDays | null> {
   if (!lane.shippingMethodId) return null;
 
-  // One read: the shipping method, with the ship-to's override for it.
+  // One read: the shipping method, the ship-to's override for it, and the
+  // ship-to's country and postal code (the carrier estimate's key).
   const row = await db
     .selectFrom("shippingMethod as sm")
     .leftJoin("customerLocationTransitTime as clt", (join) =>
@@ -24276,13 +24276,41 @@ export async function resolveTransitDays(
         .onRef("clt.companyId", "=", "sm.companyId")
         .on("clt.customerLocationId", "=", lane.customerLocationId ?? "")
     )
-    .select(["sm.transitDays as methodDays", "clt.transitDays as overrideDays"])
+    .leftJoin("customerLocation as cl", (join) =>
+      join
+        .onRef("cl.companyId", "=", "sm.companyId")
+        .on("cl.id", "=", lane.customerLocationId ?? "")
+    )
+    .leftJoin("address as a", "a.id", "cl.addressId")
+    .select([
+      "sm.transitDays as methodDays",
+      "clt.transitDays as overrideDays",
+      "a.countryCode",
+      "a.postalCode"
+    ])
     .where("sm.companyId", "=", lane.companyId)
     .where("sm.id", "=", lane.shippingMethodId)
     .executeTakeFirst();
   if (!row) return null;
   if (row.overrideDays !== null && row.overrideDays !== undefined) {
     return { transitDays: row.overrideDays, source: "Ship-to override" };
+  }
+
+  const countryCode = row.countryCode?.trim().toUpperCase() ?? "";
+  const postalCode = normalizePostalCode(countryCode, row.postalCode);
+  if (lane.locationId && countryCode && postalCode) {
+    const estimate = await db
+      .selectFrom("shippingTransitEstimate")
+      .select("transitDays")
+      .where("companyId", "=", lane.companyId)
+      .where("shippingMethodId", "=", lane.shippingMethodId)
+      .where("locationId", "=", lane.locationId)
+      .where("destinationCountryCode", "=", countryCode)
+      .where("destinationPostalCode", "=", postalCode)
+      .executeTakeFirst();
+    if (estimate) {
+      return { transitDays: estimate.transitDays, source: "Carrier estimate" };
+    }
   }
   if (row.methodDays === null || row.methodDays === undefined) return null;
   return { transitDays: row.methodDays, source: "Shipping method" };
@@ -24357,6 +24385,50 @@ export type SalesOrderTransit = {
   lane: TransitLane;
   transit: TransitDays | null;
 };
+
+/**
+ * Ask the company's tracking provider (Shippo) for the transit days of an
+ * order's lane, in the background (job `shipping-transit-quote`, spec section
+ * 10). Sent after the order's ship-to, ship-from or shipping method is saved;
+ * only when the lane is complete and its shipping method is linked to a
+ * carrier service level. Best effort: a failure is logged and never fails the
+ * save.
+ */
+export async function queueSalesOrderTransitQuote(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  salesOrderId: string
+): Promise<void> {
+  try {
+    const transit = await getSalesOrderTransit(db, companyId, salesOrderId);
+    const lane = transit?.lane;
+    if (
+      !lane?.shippingMethodId ||
+      !lane.locationId ||
+      !lane.customerLocationId
+    ) {
+      return;
+    }
+    const method = await db
+      .selectFrom("shippingMethod")
+      .select("carrierServiceCode")
+      .where("id", "=", lane.shippingMethodId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    if (!method?.carrierServiceCode?.trim()) return;
+    await trigger("shipping-transit-quote", {
+      companyId,
+      locationId: lane.locationId,
+      customerLocationId: lane.customerLocationId
+    });
+  } catch (error) {
+    logger.error("Failed to queue the transit quote for the order", {
+      companyId,
+      salesOrderId,
+      error
+    });
+  }
+}
 
 /**
  * A sales order's arrive-by date and transit lane. The ship-to follows

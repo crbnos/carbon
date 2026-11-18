@@ -1786,6 +1786,13 @@ export const manifest = {
     create: anyOf("inventory_create", "sales_create")
   }),
   shippingMethod: company("inventory"),
+  // Carrier transit estimates: written only by the shipping-transit-quote job
+  // (service role); the transit lookup reads them.
+  shippingTransitEstimate: company("inventory", {
+    create: false,
+    update: false,
+    delete: false
+  }),
   shippingTerm: company("inventory"),
   slackDocumentThread: serviceOnly(),
   ssoConnection: company("settings", {

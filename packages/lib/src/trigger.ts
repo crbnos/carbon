@@ -46,6 +46,7 @@ const taskToEvent = {
   "sales-order.delivery-date-check": "carbon/sales-order.delivery-date-check",
   "send-email": "carbon/send-email",
   "send-slack": "carbon/send-slack",
+  "shipping-transit-quote": "carbon/shipping-transit.quote",
   "slack-document-assignment-update": "carbon/slack-document-assignment-update",
   "slack-document-created": "carbon/slack-document-created",
   "slack-document-status-update": "carbon/slack-document-status-update",

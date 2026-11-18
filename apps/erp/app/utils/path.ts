@@ -407,6 +407,8 @@ export const path = {
       shifts: (id: string) =>
         generatePath(`${api}/people/shifts?location=${id}`),
       shippingMethods: `${api}/inventory/shipping-methods`,
+      shippingServiceLevels: (carrier: string) =>
+        `${api}/inventory/shipping-service-levels?${new URLSearchParams({ carrier })}`,
       ssoCheck: `${api}/sso/check`,
       storageTypes: `${api}/inventory/storage-types`,
       storageUnitChildren: (parentId: string) =>

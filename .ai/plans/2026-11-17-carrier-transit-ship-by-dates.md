@@ -36,6 +36,7 @@
 - [x] Task 27: Glossary, translations, AGENTS.md, gates and browser check
 - [x] Task 28: Replace Carrier Tracking with a Shippo integration on a tracking-provider contract
 - [x] Task 29: Map Shippo's fields, carrier ETAs, and the tracking number rules
+- [x] Task 30: Carrier transit estimates from Shippo rate quotes (spec section 10)
 
 ## Dependencies
 
@@ -679,3 +680,15 @@ Added 2026-11-18, one user request at a time (spec section 9). Each step is its 
 6. Store the carrier's ETA (`shipment.carrierEta`) and first estimate (`shipment.carrierOriginalEta`). The timeline shows "Carrier ETA", and "First estimate" when the ETA moved.
 
 **Verify:** typecheck `ee`, `erp`, `mes`; Shippo tests (19) and inventory tests (231); `pnpm --filter @carbon/checks test`; a real Shippo webhook through the tunnel; a tracking number change in the browser.
+
+### Task 30: Carrier transit estimates (spec section 10)
+1. Migration: `shippingMethod.carrierServiceCode`, table `shippingTransitEstimate`, its manifest rule (written by the service role only) and the generated authz migration. Run `pnpm db:migrate` and regenerate the types.
+2. `normalizePostalCode` in `@carbon/utils`, with tests.
+3. Shippo: `listServiceLevels` and `quoteTransit` on the provider, with tests on a stubbed fetch.
+4. `refreshTransitEstimates` in `@carbon/ee`, the job `shipping-transit-quote` and its event, registered in `packages/jobs/src/inngest/index.ts`.
+5. `upsertSalesOrderShipment` sends the event after a save.
+6. `resolveTransitDays`: the carrier estimate step and the `"Carrier estimate"` source.
+7. The Carrier Service dropdown on the shipping method drawer, and its cached service level route.
+8. Docs, translations, gates, and a browser check with a test key.
+
+**Verify:** typecheck `ee`, `erp`, `jobs`; unit tests; save an order's shipping and see a `shippingTransitEstimate` row, then the order's ship-by plan use it.

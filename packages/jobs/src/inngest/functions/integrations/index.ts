@@ -30,6 +30,7 @@ export { onshapeRevisionSyncFunction } from "./onshape-revision-sync";
 export { paperlessPartsFunction } from "./paperless-parts";
 export { rampSweepFunction } from "./ramp-sweep";
 export { rampSyncFunction } from "./ramp-sync";
+export { shippingTransitQuoteFunction } from "./shipping-transit";
 export {
   slackDocumentAssignmentUpdateFunction,
   slackDocumentCreatedFunction,

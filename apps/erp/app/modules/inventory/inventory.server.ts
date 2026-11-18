@@ -7227,6 +7227,13 @@ export const createShippingMethod = defineServiceFn({
     carrier: z.enum(["UPS", "FedEx", "USPS", "DHL", "Other"]),
     carrierAccountId: z.string().optional(),
     trackingUrl: z.string().optional(),
+    carrierServiceCode: z
+      .string()
+      .nullable()
+      .describe(
+        "The carrier's service level for this method, as the tracking provider names it (Shippo: ups_ground). Carbon asks the carrier for transit days with it."
+      )
+      .optional(),
     transitDays: z
       .number()
       .int()
@@ -7265,6 +7272,13 @@ export const updateShippingMethod = defineServiceFn({
       carrier: z.enum(["UPS", "FedEx", "USPS", "DHL", "Other"]),
       carrierAccountId: z.string().optional(),
       trackingUrl: z.string().optional(),
+      carrierServiceCode: z
+        .string()
+        .nullable()
+        .describe(
+          "The carrier's service level for this method, as the tracking provider names it (Shippo: ups_ground). Carbon asks the carrier for transit days with it."
+        )
+        .optional(),
       transitDays: z
         .number()
         .int()
@@ -8265,6 +8279,25 @@ export const getShipmentDeliveryTimeline = defineServiceFn({
         holidays
       )
     };
+  }
+});
+
+/**
+ * The carrier service levels a shipping method can link to
+ *
+ * @remarks
+ * The service levels of the company's tracking provider (Shippo) carrier
+ * accounts for one carrier, cached for 1 hour. `available` is false when no
+ * provider with an API key is installed: the drawer then hides the field.
+ * Not published: it calls the provider.
+ */
+export const getCarrierServiceLevels = defineServiceFn({
+  input: z.object({
+    carrier: z.enum(["UPS", "FedEx", "USPS", "DHL", "Other"])
+  }),
+  permission: { view: "inventory" },
+  async run(ctx, { carrier }) {
+    return service.getCarrierServiceLevels(ctx, carrier);
   }
 });
 

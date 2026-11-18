@@ -334,6 +334,42 @@ Shippo registers only with an API key. A live key (`shippo_live_`) works only wh
 
 The card header shows the shipping method and the tracking number. The pure builder `buildDeliveryTimeline` (`inventory.utils.ts`) turns these into items, so a test can pin the order and the labels. It files each event under the day it fell on in the company's time zone. A delivery at 21:30 in Chicago is 03:30 UTC the next day, and the UTC day would put the event after the delivery date.
 
+### 10. Carrier transit estimates (Shippo)
+
+Added 2026-11-18 at the user's request, from open-mrp/api (research section 9b). The user decided 4 points:
+
+| Decision | Choice |
+|----------|--------|
+| When Carbon asks | When an order's shipping is saved, in the background. The save never waits on Shippo. |
+| What one estimate covers | The ship-from location, the destination postal code and the shipping method |
+| Which value wins | The per-address override, then the carrier estimate, then the method's Transit Days |
+| How a method links to Shippo | A dropdown of the service levels in the company's Shippo account |
+
+**Data.**
+
+| Change | Holds |
+|--------|-------|
+| `shippingMethod.carrierServiceCode` (TEXT) | The Shippo service level token, for example `ups_ground` |
+| `shippingTransitEstimate` (new table) | One row per shipping method, ship-from location and destination postal code: `transitDays`, `durationTerms`, `source` (`'Shippo'`), `quotedAt` |
+
+`destinationPostalCode` is normalized: a US code keeps its first 5 digits, and every other code is upper case without spaces. `normalizePostalCode` (`@carbon/utils`) is the one place that does it, for the write and the read.
+
+**The quote.** Shippo's `estimated_days` counts business days ("Delivery by the end of the second business day"), the same unit as Carbon. A UPS quote needs street addresses: a quote with only a city and a postal code returned USPS rates only (tested 2026-11-18).
+
+1. After an order's shipping, ship-to or creation is saved, `queueSalesOrderTransitQuote` resolves the order's lane (`getSalesOrderTransit`). If the lane has a ship-from location, a ship-to address and a shipping method with a `carrierServiceCode`, it sends `carbon/shipping-transit.quote` with the company, the location and the customer location. The Shipping card route, the new order route and the `updateSalesOrderDetails`, `upsertSalesOrderShipment` and `insertSalesOrder` operations call it. A failure is logged and never fails the save.
+2. The job `shipping-transit-quote` (`packages/jobs`, one run at a time for each company, at most once per lane in 5 minutes) calls `refreshTransitEstimates` (`@carbon/ee/tracking.server`).
+3. `refreshTransitEstimates` reads both addresses. If an address has no street, postal code or country, it stops.
+4. It reads the company's active shipping methods that have a `carrierServiceCode`. If every one has an estimate for this location and postal code from the last 30 days, it stops.
+5. It stops for a company without the `INTEGRATIONS` feature. It reads the active tracking integration and its API key through `loadTrackingProviders`. With no key, or a live key outside production, it stops.
+6. It asks Shippo for rates (`POST /shipments/`, `async: false`) with both addresses and a 1 lb, 10 × 10 × 10 in parcel.
+7. For each method whose token is in the rates with an `estimated_days` of 0 or more, it writes the estimate. One quote fills every linked method.
+
+**The lookup.** `resolveTransitDays` adds a step: the ship-to override, then the carrier estimate (of any age; the 30 days only decide when to ask again), then the shipping method. `source` gains `"Carrier estimate"`. Every caller gets the new value with no change: ship-by and arrive-by dates, the Late to arrive flag, and the estimate at posting.
+
+**The link.** The shipping method drawer gets a **Carrier Service** dropdown when Shippo is installed with an API key. It lists the service levels of the company's Shippo carrier accounts for the method's carrier (`GET /carrier_accounts/?service_levels=true`), cached for 1 hour (`listCompanyServiceLevels`, `@carbon/ee`). With no provider and key, the drawer keeps the saved value in a hidden input, so a save never clears it.
+
+**Not in scope.** A new estimate does not move the ship-by dates already stored on lines; the Late to arrive flag and new lines use it. Transit statistics stay per shipping method.
+
 ### Design Decisions
 
 | Decision | Choice | Rationale |
@@ -634,3 +670,5 @@ Add glossary terms for `shippingMethod.transitDays`, `customerLocationTransitTim
 - 2026-11-18: Added the carrier's first estimate (`shipment.carrierOriginalEta`, Shippo's `original_eta`), shown as "First estimate" under the Carrier ETA when the ETA moved. At the user's request.
 - 2026-11-18: A tracking number change keeps the carrier's first estimate; it clears only the ETA and a carrier's delivered date. At the user's request.
 - 2026-11-18: A live Shippo key is refused outside production, on save and before any call, taken from open-mrp/api. At the user's request.
+- 2026-11-18: Added section 10, carrier transit estimates from Shippo rate quotes, at the user's request (from open-mrp/api).
+- 2026-11-18: Built section 10 and tested it end to end with a Shippo test key: UPS Ground from the Houston plant to 94105 quoted 4 business days, and the order's new-line ship-by date used it.

@@ -6602,6 +6602,9 @@ msgstr "Carbon + 你"
 msgid "Carbon account"
 msgstr "Carbon 账户"
 
+msgid "Carbon asks the carrier for transit days with this service level."
+msgstr "Carbon 会按此服务等级向承运商查询运输天数。"
+
 msgid "Carbon client is not available"
 msgstr "Carbon 客户端不可用"
 
@@ -6695,6 +6698,9 @@ msgstr "承运商账户"
 
 msgid "Carrier ETA"
 msgstr "承运商预计送达"
+
+msgid "Carrier Service"
+msgstr "承运商服务"
 
 msgid "Cash & Banking"
 msgstr "现金和银行"

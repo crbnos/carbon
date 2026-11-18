@@ -14,8 +14,10 @@ import {
 } from "~/modules/sales/sales.models";
 import {
   getSalesOrder,
+  queueSalesOrderTransitQuote,
   upsertSalesOrderShipment
 } from "~/modules/sales/sales.service";
+import { getDatabaseClient } from "~/services/database.server";
 import { setCustomFields } from "~/utils/form";
 import { requireUnlocked } from "~/utils/lockedGuard.server";
 import { path } from "~/utils/path";
@@ -37,7 +39,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     message: "Cannot modify a locked sales order. Reopen it first."
   });
 
-  const { client, userId } = await requirePermissions(request, {
+  const { client, companyId, userId } = await requirePermissions(request, {
     update: "sales"
   });
 
@@ -68,6 +70,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
       )
     );
   }
+
+  // The lane may have changed: ask the carrier for its transit days.
+  await queueSalesOrderTransitQuote(getDatabaseClient(), companyId, orderId);
 
   throw redirect(
     path.to.salesOrderDetails(orderId),
