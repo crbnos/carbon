@@ -307,6 +307,8 @@ A signature header, when present, must pass: the token is not a fallback. Shippo
 1. `postShipment` calls it after a successful post.
 2. `updateShipment` calls it when a Posted shipment's tracking number changes.
 
+When a Posted shipment's tracking number changes, `updateShipment` first calls `clearCarrierDelivery`: it clears a delivered date with source `'Carrier'`, because the old number's delivery says nothing about the new parcel. A `'Manual'` date stays. The write uses the caller's client, so the audit log names the user. The old number's events stay stored, and the timeline shows only the current number's events.
+
 Shippo registers only with an API key. Its carrier comes from the shipping method: UPS → `ups`, FedEx → `fedex`, USPS → `usps`, DHL → `dhl_express`; `Other` is skipped. A `SHIPPO_*` test number always goes to Shippo's test carrier, `shippo`. A failure is logged and never fails the post or the save.
 
 **Recording events.** `recordShipmentTrackingEvents(db, { companyId, trackingNumber, events, source })`:
@@ -616,3 +618,4 @@ Add glossary terms for `shippingMethod.transitDays`, `customerLocationTransitTim
 - 2026-11-17: Built section 9. The browser check found 2 defects, now fixed: the install failed without an `integration` row (new migration), and the secret could not be named `webhookSigningSecret`. The timeline now files events under the company's day.
 - 2026-11-17: Replaced the Carrier Tracking integration with a Shippo integration on a shared tracking-provider contract (`TRACKING_PROVIDERS`), at the user's request. The webhook moved to `/api/webhook/tracking/<providerId>/<companyId>`. Carbon's own payload format and `Carbon-Signature` are gone. Carbon now asks Shippo to track a posted shipment's number when the integration has an API key.
 - 2026-11-17: `shipmentTrackingEvent.payload` now stores each event's own raw record from the provider (Shippo's status entry, with its substatus and action-required flag), at the user's request. The whole webhook body, with its addresses, is never stored.
+- 2026-11-17: A tracking number change on a posted shipment clears a carrier's delivered date (never a Manual one), and the timeline shows only the current number's events. At the user's request.

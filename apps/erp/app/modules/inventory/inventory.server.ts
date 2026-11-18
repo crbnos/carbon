@@ -1636,7 +1636,7 @@ export const updateShipment = defineServiceFn({
     const current = await ctx.asCaller.supabase
       .from("shipment")
       .select(
-        "sourceDocument, sourceDocumentId, locationId, status, trackingNumber"
+        "sourceDocument, sourceDocumentId, locationId, status, trackingNumber, deliveredSource"
       )
       .eq("id", id)
       .eq("companyId", ctx.company.id)
@@ -1680,6 +1680,27 @@ export const updateShipment = defineServiceFn({
       );
     }
     if (!rebuild) {
+      // A posted shipment's tracking number changes: the parcel is another
+      // one, so a delivered date its old number's carrier reported no longer
+      // holds. Cleared first: if the save below fails, the old number's next
+      // update records it again. A date a user entered stays.
+      const numberChanged =
+        current.data.status === "Posted" &&
+        (shipment.trackingNumber?.trim() ?? "") !==
+          (current.data.trackingNumber?.trim() ?? "");
+      if (numberChanged && current.data.deliveredSource === "Carrier") {
+        const cleared = await service.clearCarrierDelivery(
+          ctx.asCaller.supabase,
+          { companyId: ctx.company.id, shipmentId: id, userId: ctx.auditUserId }
+        );
+        if (cleared.error) {
+          return ctx.error(
+            "internal",
+            "Failed to clear the carrier's delivered date",
+            cleared.error
+          );
+        }
+      }
       const updated = await service.upsertShipment(ctx.asCaller.supabase, {
         id,
         ...shipment,
@@ -1694,12 +1715,7 @@ export const updateShipment = defineServiceFn({
       }
       // A posted shipment's new tracking number: the provider must track it.
       // (A Draft one is registered when it is posted.)
-      if (
-        current.data.status === "Posted" &&
-        shipment.trackingNumber?.trim() &&
-        shipment.trackingNumber.trim() !==
-          (current.data.trackingNumber ?? "").trim()
-      ) {
+      if (numberChanged && shipment.trackingNumber?.trim()) {
         await service.registerShipmentTracking(ctx, id);
       }
       return { id };
@@ -8183,21 +8199,26 @@ export const getShipmentDeliveryTimeline = defineServiceFn({
       return null;
     }
 
-    const events = await db
-      .selectFrom("shipmentTrackingEvent")
-      .select([
-        "status",
-        "location",
-        "message",
-        // ISO in UTC, as the timeline expects; Kysely would return a Date.
-        sql<string>`to_char("occurredAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`.as(
-          "occurredAt"
-        )
-      ])
-      .where("companyId", "=", ctx.company.id)
-      .where("shipmentId", "=", input.shipmentId)
-      .orderBy("occurredAt")
-      .execute();
+    // Only the current tracking number's events: after a number changes, the
+    // old number's events stay stored but describe another parcel.
+    const events = shipment.trackingNumber
+      ? await db
+          .selectFrom("shipmentTrackingEvent")
+          .select([
+            "status",
+            "location",
+            "message",
+            // ISO in UTC, as the timeline expects; Kysely would return a Date.
+            sql<string>`to_char("occurredAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`.as(
+              "occurredAt"
+            )
+          ])
+          .where("companyId", "=", ctx.company.id)
+          .where("shipmentId", "=", input.shipmentId)
+          .where("trackingNumber", "=", shipment.trackingNumber)
+          .orderBy("occurredAt")
+          .execute()
+      : [];
 
     const dates = [
       shipment.postingDate,

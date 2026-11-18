@@ -36181,7 +36181,8 @@ export async function issueMaterial(
 /**
  * Record, change or clear the date sales shipments reached the customer.
  *
- * The only writer of `shipment.deliveredDate` and `deliveredSource`. The Mark
+ * The only writer that sets `shipment.deliveredDate` and `deliveredSource`
+ * (`clearCarrierDelivery` only clears a carrier's date). The Mark
  * Delivered action calls it with `source: "Manual"` for one shipment; the
  * tracking webhook calls it with `source: "Carrier"` for every
  * shipment a tracking number matches, after it converts the carrier's UTC
@@ -36333,6 +36334,30 @@ export async function getShippingMethodTransitStats(
     })),
     holidays
   );
+}
+
+/**
+ * Clears a delivered date that a carrier reported, when the shipment's
+ * tracking number changes: the old number's delivery says nothing about the
+ * new parcel. A date a user entered (`'Manual'`) is never touched; the
+ * condition is in the statement, so a Manual date written meanwhile is safe.
+ * Runs with the caller's client, so the audit log names the user.
+ */
+export async function clearCarrierDelivery(
+  client: SupabaseClient<Database>,
+  args: { companyId: string; shipmentId: string; userId: string }
+) {
+  return client
+    .from("shipment")
+    .update({
+      deliveredDate: null,
+      deliveredSource: null,
+      updatedBy: args.userId,
+      updatedAt: datetime.timestamp()
+    })
+    .eq("id", args.shipmentId)
+    .eq("companyId", args.companyId)
+    .eq("deliveredSource", "Carrier");
 }
 
 /**
