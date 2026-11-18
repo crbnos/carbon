@@ -75,6 +75,7 @@ import {
 import { isIntegrationWhitelisted } from "@carbon/ee/plan";
 import { requireFeature } from "@carbon/ee/plan.server";
 import { LEDGER_FAMILY_KEYS, type LedgerFamilyKey } from "@carbon/ee/sync";
+import { getTrackingProvider } from "@carbon/ee/tracking.server";
 import { STRIPE_SECRET_KEY } from "@carbon/env";
 import { validationError, validator } from "@carbon/form";
 import { allowlistEntry, requiredScopesFor } from "@carbon/jobs/integrations";
@@ -1375,6 +1376,15 @@ async function installIntegration({ request, params }: ActionFunctionArgs) {
       ...((metadata.settings as Record<string, unknown> | undefined) ?? {}),
       syncEnabled: false
     };
+  }
+
+  // A tracking provider refuses settings it cannot work with (a live Shippo
+  // key outside production), before anything is stored.
+  const secretsProblem = getTrackingProvider(integrationId)?.checkSecrets?.(
+    metadata as Record<string, unknown>
+  );
+  if (secretsProblem) {
+    return data({}, await flash(request, error(null, secretsProblem)));
   }
 
   // Install-time secret presence. The config schemas now let an empty secret

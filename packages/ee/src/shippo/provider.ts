@@ -2,6 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { APP_ENV } from "@carbon/env";
 import { z } from "zod";
 import type {
   TrackingEvent,
@@ -47,6 +48,20 @@ export function shippoCarrierFor(
 ): string | null {
   if (/^SHIPPO_[A-Z_]+$/.test(trackingNumber.trim())) return "shippo";
   return carrier ? (SHIPPO_CARRIERS[carrier] ?? null) : null;
+}
+
+/**
+ * Why an API key cannot be used here, or null. A live key (`shippo_live_`)
+ * works only in production, so a local or preview stack never spends money.
+ */
+export function shippoKeyRefusal(
+  apiKey: string,
+  appEnv: string | undefined
+): string | null {
+  if (apiKey.trim().startsWith("shippo_live_") && appEnv !== "production") {
+    return "A live Shippo API key (shippo_live_…) works only in production. Use a test key (shippo_test_…) here.";
+  }
+  return null;
 }
 
 /**
@@ -184,6 +199,10 @@ export const shippoTrackingProvider: TrackingProvider = {
     };
   },
 
+  checkSecrets(secrets) {
+    return shippoKeyRefusal(secretText(secrets, "apiKey"), APP_ENV);
+  },
+
   async register({
     secrets,
     carrier,
@@ -192,6 +211,9 @@ export const shippoTrackingProvider: TrackingProvider = {
   }): Promise<TrackingRegistration> {
     const apiKey = secretText(secrets, "apiKey");
     if (!apiKey) return { outcome: "skipped", reason: "no-api-key" };
+    if (shippoKeyRefusal(apiKey, APP_ENV)) {
+      return { outcome: "skipped", reason: "live-key-outside-production" };
+    }
     const shippoCarrier = shippoCarrierFor(carrier, trackingNumber);
     if (!shippoCarrier) {
       return { outcome: "skipped", reason: "carrier-not-supported" };

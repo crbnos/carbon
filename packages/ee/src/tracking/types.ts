@@ -52,7 +52,13 @@ export type TrackingUpdate = {
 /** The result of asking a provider to track a number. */
 export type TrackingRegistration =
   | { outcome: "registered" }
-  | { outcome: "skipped"; reason: "no-api-key" | "carrier-not-supported" }
+  | {
+      outcome: "skipped";
+      reason:
+        | "no-api-key"
+        | "carrier-not-supported"
+        | "live-key-outside-production";
+    }
   | { outcome: "failed"; status: number | null; reason: string };
 
 /** An installed provider's settings, with its vaulted secrets resolved. */
@@ -73,6 +79,11 @@ export interface TrackingProvider {
   }): boolean;
   /** The update a delivery carries, or null when the body is not one. */
   parse(body: unknown): TrackingUpdate | null;
+  /**
+   * Why the settings a user entered cannot be saved, or null. Called on
+   * install and update, before anything is stored.
+   */
+  checkSecrets?(secrets: TrackingSecrets): string | null;
   /** Asks the provider to track a number. Never throws. */
   register(args: {
     secrets: TrackingSecrets;

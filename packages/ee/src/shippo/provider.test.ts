@@ -12,7 +12,8 @@ import {
   mapShippoStatus,
   SHIPPO_TRACKS_URL,
   shippoTrackingProvider as shippo,
-  shippoCarrierFor
+  shippoCarrierFor,
+  shippoKeyRefusal
 } from "./provider";
 
 const secret = "test-secret";
@@ -314,6 +315,41 @@ describe("shippoCarrierFor", () => {
     expect(shippoCarrierFor("UPS", "SHIPPO_DELIVERED")).toBe("shippo");
     expect(shippoCarrierFor(null, " SHIPPO_TRANSIT ")).toBe("shippo");
     expect(shippoCarrierFor("UPS", "shippo_delivered")).toBe("ups");
+  });
+});
+
+describe("live keys", () => {
+  it("allows a live key only in production", () => {
+    expect(shippoKeyRefusal("shippo_live_abc", "production")).toBeNull();
+    expect(shippoKeyRefusal("shippo_live_abc", "development")).toMatch(
+      /only in production/
+    );
+    expect(shippoKeyRefusal(" shippo_live_abc", "preview")).toMatch(
+      /only in production/
+    );
+    expect(shippoKeyRefusal("shippo_live_abc", undefined)).toMatch(
+      /only in production/
+    );
+    expect(shippoKeyRefusal("shippo_test_abc", "development")).toBeNull();
+    expect(shippoKeyRefusal("", "development")).toBeNull();
+  });
+
+  it("refuses a live key on save and never calls Shippo with one", async () => {
+    // Tests run outside production.
+    expect(shippo.checkSecrets?.({ apiKey: "shippo_live_abc" })).toMatch(
+      /only in production/
+    );
+    expect(shippo.checkSecrets?.({ apiKey: "shippo_test_abc" })).toBeNull();
+    const fetchImpl = vi.fn();
+    expect(
+      await shippo.register({
+        secrets: { apiKey: "shippo_live_abc" },
+        carrier: "UPS",
+        trackingNumber: "1Z",
+        fetchImpl
+      })
+    ).toEqual({ outcome: "skipped", reason: "live-key-outside-production" });
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });
 

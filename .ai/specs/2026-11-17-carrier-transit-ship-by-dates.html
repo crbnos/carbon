@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="explain-source" content=".ai/specs/2026-11-17-carrier-transit-ship-by-dates.md" />
-<meta name="explain-source-hash" content="48de0f2b6082b2bb57f2121799ab93d970659356" />
+<meta name="explain-source-hash" content="dff52ecafd2b668be8ad7d65f807618876fa8bdb" />
 <title>Carrier transit time and ship-by dates</title>
 <style>
   :root {
@@ -664,6 +664,7 @@
         <p>Then a change of tracking number on a posted shipment started to clear a delivered date that a carrier reported (never one a user entered). The timeline shows only the current number's events.</p>
         <p>Then a shipment created from a sales order started to take the order's tracking number, unless it has its own.</p>
         <p>Then the shipment started to keep the carrier's ETA in <code>carrierEta</code>. The timeline shows it as "Carrier ETA" next to Carbon's own estimate until the shipment is delivered. It never replaces Carbon's estimate, which the transit statistics measure. The carrier's first estimate is kept in <code>carrierOriginalEta</code> and shows as "First estimate" when the ETA has moved.</p>
+        <p>Then a live Shippo key started to be refused outside production, on save and before any call to Shippo.</p>
       </div>
     </details>
   </section>
