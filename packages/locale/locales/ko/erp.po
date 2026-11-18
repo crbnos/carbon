@@ -6693,6 +6693,9 @@ msgstr "운송업체"
 msgid "Carrier Account"
 msgstr "운송업체 계정"
 
+msgid "Carrier ETA"
+msgstr "운송업체 도착 예정"
+
 msgid "Cash & Banking"
 msgstr "현금 및 은행"
 

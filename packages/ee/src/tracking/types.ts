@@ -42,6 +42,8 @@ export type TrackingEvent = {
 export type TrackingUpdate = {
   trackingNumber: string;
   carrier: string | null;
+  /** the carrier's estimated delivery, an ISO instant in UTC, if it sent one */
+  eta: string | null;
   events: TrackingEvent[];
 };
 

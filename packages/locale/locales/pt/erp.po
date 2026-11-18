@@ -6693,6 +6693,9 @@ msgstr "Transportadora"
 msgid "Carrier Account"
 msgstr "Conta da Transportadora"
 
+msgid "Carrier ETA"
+msgstr "ETA da transportadora"
+
 msgid "Cash & Banking"
 msgstr "Caixa e Banco"
 

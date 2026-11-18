@@ -36182,7 +36182,7 @@ export async function issueMaterial(
  * Record, change or clear the date sales shipments reached the customer.
  *
  * The only writer that sets `shipment.deliveredDate` and `deliveredSource`
- * (`clearCarrierDelivery` only clears a carrier's date). The Mark
+ * (`clearCarrierTracking` only clears a carrier's date). The Mark
  * Delivered action calls it with `source: "Manual"` for one shipment; the
  * tracking webhook calls it with `source: "Carrier"` for every
  * shipment a tracking number matches, after it converts the carrier's UTC
@@ -36337,24 +36337,28 @@ export async function getShippingMethodTransitStats(
 }
 
 /**
- * Clears a delivered date that a carrier reported, when the shipment's
- * tracking number changes: the old number's delivery says nothing about the
- * new parcel. A date a user entered (`'Manual'`) is never touched; the
- * condition is in the statement, so a Manual date written meanwhile is safe.
- * Runs with the caller's client, so the audit log names the user.
+ * Clears what the carrier reported for the shipment's old tracking number,
+ * when the number changes: its ETA, and a delivered date it reported. Both
+ * describe another parcel. A delivered date a user entered (`'Manual'`) is
+ * never touched; that condition is in the statement, so a Manual date written
+ * meanwhile is safe. Runs with the caller's client, so the audit log names
+ * the user.
  */
-export async function clearCarrierDelivery(
+export async function clearCarrierTracking(
   client: SupabaseClient<Database>,
   args: { companyId: string; shipmentId: string; userId: string }
 ) {
+  const stamp = { updatedBy: args.userId, updatedAt: datetime.timestamp() };
+  const eta = await client
+    .from("shipment")
+    .update({ carrierEta: null, ...stamp })
+    .eq("id", args.shipmentId)
+    .eq("companyId", args.companyId)
+    .not("carrierEta", "is", null);
+  if (eta.error) return eta;
   return client
     .from("shipment")
-    .update({
-      deliveredDate: null,
-      deliveredSource: null,
-      updatedBy: args.userId,
-      updatedAt: datetime.timestamp()
-    })
+    .update({ deliveredDate: null, deliveredSource: null, ...stamp })
     .eq("id", args.shipmentId)
     .eq("companyId", args.companyId)
     .eq("deliveredSource", "Carrier");
@@ -36482,8 +36486,8 @@ export type ShipmentTrackingEventInput = {
 
 /**
  * Store the tracking events of one tracking number on every Posted shipment
- * of the company that carries it, and record a Delivered event's date.
- * Spec section 9.
+ * of the company that carries it, record a Delivered event's date, and keep
+ * the carrier's estimated delivery. Spec section 9.
  *
  * 1. A repeated event (same shipment, status and time) is ignored: a provider
  *    can deliver the same update twice.
@@ -36491,6 +36495,8 @@ export type ShipmentTrackingEventInput = {
  *    `recordShipmentDelivery` with `source: "Carrier"`. Its refusals (a date a
  *    user entered, a date before posting, not a sales order shipment) are
  *    ignored; the event row stays on the timeline either way.
+ * 3. The carrier's ETA, as the company's date, goes in `carrierEta`. It is
+ *    written only when it changes, so a repeated update leaves no audit entry.
  */
 export async function recordShipmentTrackingEvents(
   db: Kysely<KyselyDatabase>,
@@ -36499,9 +36505,16 @@ export async function recordShipmentTrackingEvents(
     source: string;
     trackingNumber: string;
     carrier: string | null;
+    /** the carrier's estimated delivery, an ISO instant in UTC */
+    eta?: string | null;
     events: ShipmentTrackingEventInput[];
   }
-): Promise<{ matched: number; recorded: number; delivered: number }> {
+): Promise<{
+  matched: number;
+  recorded: number;
+  delivered: number;
+  etaUpdated: number;
+}> {
   const shipments = await db
     .selectFrom("shipment")
     .select(["id"])
@@ -36509,63 +36522,80 @@ export async function recordShipmentTrackingEvents(
     .where("trackingNumber", "=", args.trackingNumber)
     .where("status", "=", "Posted")
     .execute();
-  if (shipments.length === 0 || args.events.length === 0) {
-    return { matched: shipments.length, recorded: 0, delivered: 0 };
-  }
+  const result = {
+    matched: shipments.length,
+    recorded: 0,
+    delivered: 0,
+    etaUpdated: 0
+  };
+  if (shipments.length === 0) return result;
+  const shipmentIds = shipments.map((shipment) => shipment.id);
 
-  const inserted = await db
-    .insertInto("shipmentTrackingEvent")
-    .values(
-      shipments.flatMap((shipment) =>
-        args.events.map((event) => ({
-          companyId: args.companyId,
-          shipmentId: shipment.id,
-          trackingNumber: args.trackingNumber,
-          status: event.status,
-          occurredAt: event.occurredAt,
-          location: event.location,
-          message: event.message,
-          carrier: args.carrier,
-          source: args.source,
-          carrierStatus: event.carrierStatus,
-          carrierSubstatus: event.carrierSubstatus,
-          detail: event.detail,
-          actionRequired: event.actionRequired,
-          externalEventId: event.externalEventId,
-          createdBy: "system"
-        }))
+  if (args.events.length > 0) {
+    const inserted = await db
+      .insertInto("shipmentTrackingEvent")
+      .values(
+        shipments.flatMap((shipment) =>
+          args.events.map((event) => ({
+            companyId: args.companyId,
+            shipmentId: shipment.id,
+            trackingNumber: args.trackingNumber,
+            status: event.status,
+            occurredAt: event.occurredAt,
+            location: event.location,
+            message: event.message,
+            carrier: args.carrier,
+            source: args.source,
+            carrierStatus: event.carrierStatus,
+            carrierSubstatus: event.carrierSubstatus,
+            detail: event.detail,
+            actionRequired: event.actionRequired,
+            externalEventId: event.externalEventId,
+            createdBy: "system"
+          }))
+        )
       )
-    )
-    .onConflict((conflict) =>
-      conflict
-        .columns(["shipmentId", "status", "occurredAt", "companyId"])
-        .doNothing()
-    )
-    .returning("id")
-    .execute();
+      .onConflict((conflict) =>
+        conflict
+          .columns(["shipmentId", "status", "occurredAt", "companyId"])
+          .doNothing()
+      )
+      .returning("id")
+      .execute();
+    result.recorded = inserted.length;
+  }
 
   const deliveredAt = args.events
     .filter((event) => event.status === "Delivered")
     .map((event) => event.occurredAt)
     .sort()
     .at(-1);
-  let delivered = 0;
-  if (deliveredAt) {
-    const timeZone = await getCompanyTimeZone(db, args.companyId);
-    const today = datetime.today(timeZone).toString();
-    const deliveredDate = datetime
-      .businessDay(deliveredAt, timeZone)
-      .toString();
-    const result = await recordShipmentDeliveries(db, {
-      companyId: args.companyId,
-      shipmentIds: shipments.map((shipment) => shipment.id),
-      deliveredDate,
-      source: "Carrier",
-      userId: "system",
-      today
-    });
-    delivered = result.recorded.length;
+  if (!deliveredAt && !args.eta) return result;
+  const timeZone = await getCompanyTimeZone(db, args.companyId);
+
+  if (args.eta) {
+    const carrierEta = datetime.businessDay(args.eta, timeZone).toString();
+    const updated = await db
+      .updateTable("shipment")
+      .set({ carrierEta })
+      .where("companyId", "=", args.companyId)
+      .where("id", "in", shipmentIds)
+      .where("carrierEta", "is distinct from", carrierEta)
+      .executeTakeFirst();
+    result.etaUpdated = Number(updated.numUpdatedRows);
   }
 
-  return { matched: shipments.length, recorded: inserted.length, delivered };
+  if (deliveredAt) {
+    const recorded = await recordShipmentDeliveries(db, {
+      companyId: args.companyId,
+      shipmentIds,
+      deliveredDate: datetime.businessDay(deliveredAt, timeZone).toString(),
+      source: "Carrier",
+      userId: "system",
+      today: datetime.today(timeZone).toString()
+    });
+    result.delivered = recorded.recorded.length;
+  }
+
+  return result;
 }

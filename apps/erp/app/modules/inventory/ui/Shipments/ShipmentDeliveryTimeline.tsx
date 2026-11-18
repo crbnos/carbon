@@ -119,6 +119,11 @@ function TimelineRow({
       value = item.date;
       muted = true;
       break;
+    case "carrierEta":
+      title = t`Carrier ETA`;
+      value = item.date;
+      muted = true;
+      break;
     case "delivered": {
       title = t`Delivery date`;
       detail =

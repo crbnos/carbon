@@ -6693,6 +6693,9 @@ msgstr "Przewoźnik"
 msgid "Carrier Account"
 msgstr "Konto przewoźnika"
 
+msgid "Carrier ETA"
+msgstr "ETA przewoźnika"
+
 msgid "Cash & Banking"
 msgstr "Gotówka i Bankowość"
 

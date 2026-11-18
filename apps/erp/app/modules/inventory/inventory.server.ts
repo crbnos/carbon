@@ -1636,7 +1636,7 @@ export const updateShipment = defineServiceFn({
     const current = await ctx.asCaller.supabase
       .from("shipment")
       .select(
-        "sourceDocument, sourceDocumentId, locationId, status, trackingNumber, deliveredSource"
+        "sourceDocument, sourceDocumentId, locationId, status, trackingNumber, deliveredSource, carrierEta"
       )
       .eq("id", id)
       .eq("companyId", ctx.company.id)
@@ -1688,15 +1688,18 @@ export const updateShipment = defineServiceFn({
         current.data.status === "Posted" &&
         (shipment.trackingNumber?.trim() ?? "") !==
           (current.data.trackingNumber?.trim() ?? "");
-      if (numberChanged && current.data.deliveredSource === "Carrier") {
-        const cleared = await service.clearCarrierDelivery(
+      if (
+        numberChanged &&
+        (current.data.deliveredSource === "Carrier" || current.data.carrierEta)
+      ) {
+        const cleared = await service.clearCarrierTracking(
           ctx.asCaller.supabase,
           { companyId: ctx.company.id, shipmentId: id, userId: ctx.auditUserId }
         );
         if (cleared.error) {
           return ctx.error(
             "internal",
-            "Failed to clear the carrier's delivered date",
+            "Failed to clear the old tracking number's carrier dates",
             cleared.error
           );
         }
@@ -8183,6 +8186,7 @@ export const getShipmentDeliveryTimeline = defineServiceFn({
         "s.trackingNumber",
         "s.postingDate",
         "s.estimatedDeliveryDate",
+        "s.carrierEta",
         "s.deliveredDate",
         "s.deliveredSource",
         "ss.receiptPromisedDate",
@@ -8242,6 +8246,7 @@ export const getShipmentDeliveryTimeline = defineServiceFn({
         {
           postingDate: shipment.postingDate,
           estimatedDeliveryDate: shipment.estimatedDeliveryDate ?? null,
+          carrierEta: shipment.carrierEta ?? null,
           deliveredDate: shipment.deliveredDate ?? null,
           deliveredSource: shipment.deliveredSource ?? null,
           promisedArrival: shipment.receiptPromisedDate ?? null,
@@ -8275,6 +8280,7 @@ export const recordShipmentTracking = defineServiceFn({
     source: z.string().min(1),
     trackingNumber: z.string().min(1),
     carrier: z.string().nullable(),
+    eta: z.string().nullable().default(null),
     events: z.array(
       z.object({
         status: z.enum([

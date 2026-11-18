@@ -6693,6 +6693,9 @@ msgstr "Nakliyeci"
 msgid "Carrier Account"
 msgstr "Nakliyeci Hesabı"
 
+msgid "Carrier ETA"
+msgstr "Nakliyeci ETA"
+
 msgid "Cash & Banking"
 msgstr "Nakit ve Bankacılık"
 

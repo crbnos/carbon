@@ -6693,6 +6693,9 @@ msgstr "Spediteur"
 msgid "Carrier Account"
 msgstr "Spediteurkonto"
 
+msgid "Carrier ETA"
+msgstr "Spediteur-ETA"
+
 msgid "Cash & Banking"
 msgstr "Kasse & Banken"
 

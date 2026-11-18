@@ -229,6 +229,26 @@ describe("parse", () => {
     ]);
   });
 
+  it("reads the carrier's ETA as UTC, and none when it is missing", () => {
+    const withEta = shippo.parse({
+      event: "track_updated",
+      data: {
+        tracking_number: "1Z",
+        eta: "2026-11-21T07:32:32.268Z",
+        tracking_status: {
+          status: "TRANSIT",
+          status_date: "2026-11-18T10:00:00Z"
+        }
+      }
+    });
+    expect(withEta?.eta).toBe("2026-11-21T07:32:32.268Z");
+    const withoutEta = shippo.parse({
+      event: "track_updated",
+      data: { tracking_number: "1Z", eta: null }
+    });
+    expect(withoutEta?.eta).toBeNull();
+  });
+
   it("marks an event that needs action", () => {
     const update = shippo.parse({
       event: "track_updated",

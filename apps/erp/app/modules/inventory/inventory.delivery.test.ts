@@ -282,6 +282,24 @@ describe("buildDeliveryTimeline", () => {
     ]);
   });
 
+  it("shows the carrier's ETA only until the shipment is delivered", () => {
+    const kinds = (timeline: ReturnType<typeof buildDeliveryTimeline>) =>
+      timeline.items.map((item) => item.kind);
+    expect(
+      kinds(buildDeliveryTimeline({ ...base, carrierEta: "2026-11-21" }))
+    ).toEqual(["posted", "carrierEta", "estimated"]);
+    expect(
+      kinds(
+        buildDeliveryTimeline({
+          ...base,
+          carrierEta: "2026-11-21",
+          deliveredDate: "2026-11-20",
+          deliveredSource: "Carrier"
+        })
+      )
+    ).toEqual(["posted", "delivered", "estimated"]);
+  });
+
   it("counts a late delivery in business days, skipping holidays", () => {
     const timeline = buildDeliveryTimeline(
       { ...base, deliveredDate: "2026-11-27", promisedArrival: "2026-11-25" },

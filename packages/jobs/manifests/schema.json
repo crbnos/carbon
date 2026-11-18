@@ -5,7 +5,7 @@
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-11-18T07:36:41.280Z",
+  "exportedAt": "2026-11-18T07:48:12.689Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -8674,7 +8674,8 @@
         "externalDocumentId",
         "estimatedDeliveryDate",
         "deliveredDate",
-        "deliveredSource"
+        "deliveredSource",
+        "carrierEta"
       ]
     },
     {

@@ -6693,6 +6693,9 @@ msgstr "Vettore"
 msgid "Carrier Account"
 msgstr "Conto Vettore"
 
+msgid "Carrier ETA"
+msgstr "ETA del vettore"
+
 msgid "Cash & Banking"
 msgstr "Cassa e banche"
 

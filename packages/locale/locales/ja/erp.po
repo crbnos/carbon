@@ -6693,6 +6693,9 @@ msgstr "運送業者"
 msgid "Carrier Account"
 msgstr "運送業者アカウント"
 
+msgid "Carrier ETA"
+msgstr "運送業者の到着予定"
+
 msgid "Cash & Banking"
 msgstr "現金と銀行"
 

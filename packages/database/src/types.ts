@@ -76609,6 +76609,7 @@ export type Database = {
       shipment: {
         Row: {
           assignee: string | null
+          carrierEta: string | null
           companyId: string
           createdAt: string
           createdBy: string
@@ -76645,6 +76646,7 @@ export type Database = {
         }
         Insert: {
           assignee?: string | null
+          carrierEta?: string | null
           companyId: string
           createdAt?: string
           createdBy: string
@@ -76681,6 +76683,7 @@ export type Database = {
         }
         Update: {
           assignee?: string | null
+          carrierEta?: string | null
           companyId?: string
           createdAt?: string
           createdBy?: string

@@ -6693,6 +6693,9 @@ msgstr "वाहक"
 msgid "Carrier Account"
 msgstr "वाहक खाता"
 
+msgid "Carrier ETA"
+msgstr "वाहक ETA"
+
 msgid "Cash & Banking"
 msgstr "नकद और बैंकिंग"
 

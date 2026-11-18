@@ -6693,6 +6693,9 @@ msgstr "Carrier"
 msgid "Carrier Account"
 msgstr "Carrier Account"
 
+msgid "Carrier ETA"
+msgstr "Carrier ETA"
+
 msgid "Cash & Banking"
 msgstr "Cash & Banking"
 

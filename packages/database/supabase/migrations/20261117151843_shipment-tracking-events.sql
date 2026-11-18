@@ -61,6 +61,11 @@ CREATE INDEX IF NOT EXISTS "shipmentTrackingEvent_trackingNumber_idx"
 CREATE INDEX IF NOT EXISTS "shipmentTrackingEvent_createdBy_idx"
   ON "shipmentTrackingEvent" ("createdBy");
 
+-- The carrier's own estimated delivery date, in the company's time zone, from
+-- the latest tracking update. Shown next to Carbon's estimate, never in place
+-- of it: the transit statistics measure Carbon's transit days.
+ALTER TABLE "shipment" ADD COLUMN IF NOT EXISTS "carrierEta" DATE;
+
 -- The webhook finds a company's posted shipments by tracking number.
 CREATE INDEX IF NOT EXISTS "shipment_companyId_trackingNumber_idx"
   ON "shipment" ("companyId", "trackingNumber")

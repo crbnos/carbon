@@ -303,6 +303,8 @@ A signature header, when present, must pass: the token is not a fallback. Shippo
 | `UNKNOWN` | Unknown, shown as "Awaiting carrier scan": the carrier has the parcel's details but no scan yet |
 | any other status | not stored |
 
+**Carrier ETA.** Shippo sends the carrier's estimated delivery (`eta`) with every update and revises it as the parcel moves. Carbon stores it as the company's date in `shipment.carrierEta`, written only when it changes. The timeline shows it as "Carrier ETA" until the shipment is delivered, next to Carbon's own estimate. It never replaces `estimatedDeliveryDate`: the transit statistics and the suggested transit days measure Carbon's transit days, not the carrier's.
+
 Each event keeps Carbon's own `status`, which drives the app, and 4 fields from the provider, stored as it sent them: `carrierStatus` (Shippo's status, `TRANSIT`), `carrierSubstatus` (its substatus code, `delivery_attempted`), `detail` (the substatus text) and `actionRequired` (Shippo's `action_required`). Carbon maps the status because each provider has its own words, and the delivery date, the timeline and the duplicate key need one. The provider's values stay as sent, so a report can filter on any of the 27 substatus codes. The timeline shows the detail and an **Action required** badge. No raw provider record is stored.
 
 **Registration.** Shippo sends updates only for numbers it tracks. `registerShipmentTracking(ctx, shipmentId)` (`inventory.service.ts`) asks every active tracking provider to track a Posted sales order shipment's number:
@@ -310,7 +312,7 @@ Each event keeps Carbon's own `status`, which drives the app, and 4 fields from 
 1. `postShipment` calls it after a successful post. A shipment created from a sales order takes the order's tracking number (`salesOrderShipment.trackingNumber`), unless the shipment already has one, so the order's number is registered when the shipment posts.
 2. `updateShipment` calls it when a Posted shipment's tracking number changes.
 
-When a Posted shipment's tracking number changes, `updateShipment` first calls `clearCarrierDelivery`: it clears a delivered date with source `'Carrier'`, because the old number's delivery says nothing about the new parcel. A `'Manual'` date stays. The write uses the caller's client, so the audit log names the user. The old number's events stay stored, and the timeline shows only the current number's events.
+When a Posted shipment's tracking number changes, `updateShipment` first calls `clearCarrierTracking`: it clears the carrier's ETA and a delivered date with source `'Carrier'`, because both describe the old number's parcel. A `'Manual'` date stays. The write uses the caller's client, so the audit log names the user. The old number's events stay stored, and the timeline shows only the current number's events.
 
 Shippo registers only with an API key. Its carrier comes from the shipping method: UPS → `ups`, FedEx → `fedex`, USPS → `usps`, DHL → `dhl_express`; `Other` is skipped. A `SHIPPO_*` test number always goes to Shippo's test carrier, `shippo`. A failure is logged and never fails the post or the save.
 
@@ -628,3 +630,4 @@ Add glossary terms for `shippingMethod.transitDays`, `customerLocationTransitTim
 - 2026-11-18: Replaced the raw `payload` with mapped fields (`carrierStatus`, `detail`, `actionRequired`), and Shippo's UNKNOWN now becomes the status Unknown ("Awaiting carrier scan") instead of being dropped. At the user's request; the original migration changed, since it was not yet shipped.
 - 2026-11-18: A shipment created from a sales order takes the order's tracking number, unless it has its own. At the user's request.
 - 2026-11-18: Split the provider's codes into `carrierStatus` and `carrierSubstatus`, each as the provider sent it, at the user's request. Carbon's `status` stays the one the app reads.
+- 2026-11-18: Added the carrier's ETA (`shipment.carrierEta`), shown on the timeline next to Carbon's estimate and cleared when the tracking number changes. At the user's request.
