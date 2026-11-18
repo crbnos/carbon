@@ -13909,6 +13909,9 @@ msgstr "見積明細、受注明細、売上請求書明細で発動します。
 msgid "First {count}"
 msgstr "最初の {count} 件"
 
+msgid "First estimate"
+msgstr "当初の予定"
+
 msgid "First invoice"
 msgstr "最初の請求書"
 

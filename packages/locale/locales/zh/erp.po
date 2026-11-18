@@ -13909,6 +13909,9 @@ msgstr "在报价行、销售订单行和销售发票行上触发。"
 msgid "First {count}"
 msgstr "前 {count} 个"
 
+msgid "First estimate"
+msgstr "最初预计"
+
 msgid "First invoice"
 msgstr "第一份发票"
 

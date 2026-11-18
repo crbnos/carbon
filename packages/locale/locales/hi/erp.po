@@ -13909,6 +13909,9 @@ msgstr "कोटेशन पंक्तियों, विक्रय आ�
 msgid "First {count}"
 msgstr "पहले {count}"
 
+msgid "First estimate"
+msgstr "पहला अनुमान"
+
 msgid "First invoice"
 msgstr "पहला चालान"
 

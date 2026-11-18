@@ -675,7 +675,12 @@ export type DeliveryTimelineItem =
     }
   | { kind: "estimated"; date: string }
   /** the carrier's own estimate, shown until the shipment is delivered */
-  | { kind: "carrierEta"; date: string }
+  | {
+      kind: "carrierEta";
+      date: string;
+      /** the carrier's first estimate, when the ETA has moved since */
+      originalDate: string | null;
+    }
   | { kind: "delivered"; date: string; source: ShipmentDeliverySource | null }
   | { kind: "promised"; date: string };
 
@@ -701,6 +706,8 @@ export function buildDeliveryTimeline(
     estimatedDeliveryDate: string | null;
     /** the carrier's estimated delivery, the company's date */
     carrierEta?: string | null;
+    /** the carrier's first estimate, the company's date */
+    carrierOriginalEta?: string | null;
     deliveredDate: string | null;
     deliveredSource: ShipmentDeliverySource | null;
     promisedArrival: string | null;
@@ -758,7 +765,14 @@ export function buildDeliveryTimeline(
   if (carrierEta) {
     keyed.push({
       key: `${carrierEta}|3c`,
-      item: { kind: "carrierEta", date: carrierEta }
+      item: {
+        kind: "carrierEta",
+        date: carrierEta,
+        originalDate: (() => {
+          const original = day(args.carrierOriginalEta ?? null);
+          return original && original !== carrierEta ? original : null;
+        })()
+      }
     });
   }
   if (promised) {

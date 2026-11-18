@@ -13909,6 +13909,9 @@ msgstr "Dispara en líneas de cotización, líneas de pedidos de venta y líneas
 msgid "First {count}"
 msgstr "Primeros {count}"
 
+msgid "First estimate"
+msgstr "Primera estimación"
+
 msgid "First invoice"
 msgstr "Primera factura"
 

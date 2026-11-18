@@ -65,6 +65,9 @@ CREATE INDEX IF NOT EXISTS "shipmentTrackingEvent_createdBy_idx"
 -- the latest tracking update. Shown next to Carbon's estimate, never in place
 -- of it: the transit statistics measure Carbon's transit days.
 ALTER TABLE "shipment" ADD COLUMN IF NOT EXISTS "carrierEta" DATE;
+-- The carrier's first estimate for the parcel (Shippo's original_eta), so the
+-- timeline can show how far the ETA moved.
+ALTER TABLE "shipment" ADD COLUMN IF NOT EXISTS "carrierOriginalEta" DATE;
 
 -- The webhook finds a company's posted shipments by tracking number.
 CREATE INDEX IF NOT EXISTS "shipment_companyId_trackingNumber_idx"

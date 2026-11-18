@@ -106,6 +106,7 @@ const shippoPayload = z.object({
     tracking_number: z.string().trim().min(1),
     carrier: z.string().nullish(),
     eta: z.string().nullish(),
+    original_eta: z.string().nullish(),
     tracking_status: shippoStatus.nullish(),
     tracking_history: z.array(shippoStatus).nullish()
   })
@@ -178,6 +179,7 @@ export const shippoTrackingProvider: TrackingProvider = {
       trackingNumber: data.tracking_number,
       carrier: data.carrier ?? null,
       eta: data.eta ? toUtcInstant(data.eta) : null,
+      originalEta: data.original_eta ? toUtcInstant(data.original_eta) : null,
       events
     };
   },

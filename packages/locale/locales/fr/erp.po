@@ -13909,6 +13909,9 @@ msgstr "Déclencher sur les lignes de devis, les lignes de commande client et le
 msgid "First {count}"
 msgstr "Premiers {count}"
 
+msgid "First estimate"
+msgstr "Première estimation"
+
 msgid "First invoice"
 msgstr "Première facture"
 

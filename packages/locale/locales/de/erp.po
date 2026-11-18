@@ -13909,6 +13909,9 @@ msgstr "Für Angebotspositionen, Kundenauftragsposition und Ausgangsrechnung Pos
 msgid "First {count}"
 msgstr "Erste {count}"
 
+msgid "First estimate"
+msgstr "Erste Schätzung"
+
 msgid "First invoice"
 msgstr "Erste Rechnung"
 

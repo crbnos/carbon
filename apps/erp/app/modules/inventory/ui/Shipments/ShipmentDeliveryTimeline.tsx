@@ -191,6 +191,12 @@ function TimelineRow({
       {detail && (
         <p className="mt-0.5 text-xs text-muted-foreground">{detail}</p>
       )}
+      {item.kind === "carrierEta" && item.originalDate && (
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          {t`First estimate`}{" "}
+          <DateTime value={item.originalDate} variant="date" />
+        </p>
+      )}
     </li>
   );
 }

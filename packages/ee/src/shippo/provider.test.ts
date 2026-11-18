@@ -235,6 +235,7 @@ describe("parse", () => {
       data: {
         tracking_number: "1Z",
         eta: "2026-11-21T07:32:32.268Z",
+        original_eta: "2026-11-19T07:32:32Z",
         tracking_status: {
           status: "TRANSIT",
           status_date: "2026-11-18T10:00:00Z"
@@ -242,11 +243,13 @@ describe("parse", () => {
       }
     });
     expect(withEta?.eta).toBe("2026-11-21T07:32:32.268Z");
+    expect(withEta?.originalEta).toBe("2026-11-19T07:32:32.000Z");
     const withoutEta = shippo.parse({
       event: "track_updated",
       data: { tracking_number: "1Z", eta: null }
     });
     expect(withoutEta?.eta).toBeNull();
+    expect(withoutEta?.originalEta).toBeNull();
   });
 
   it("marks an event that needs action", () => {

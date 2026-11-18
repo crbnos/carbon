@@ -13909,6 +13909,9 @@ msgstr "Attiva su righe di offerta, righe di ordine di vendita e righe di fattur
 msgid "First {count}"
 msgstr "Primi {count}"
 
+msgid "First estimate"
+msgstr "Prima stima"
+
 msgid "First invoice"
 msgstr "Prima fattura"
 

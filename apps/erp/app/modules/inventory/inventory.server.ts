@@ -1636,7 +1636,7 @@ export const updateShipment = defineServiceFn({
     const current = await ctx.asCaller.supabase
       .from("shipment")
       .select(
-        "sourceDocument, sourceDocumentId, locationId, status, trackingNumber, deliveredSource, carrierEta"
+        "sourceDocument, sourceDocumentId, locationId, status, trackingNumber, deliveredSource, carrierEta, carrierOriginalEta"
       )
       .eq("id", id)
       .eq("companyId", ctx.company.id)
@@ -1690,7 +1690,9 @@ export const updateShipment = defineServiceFn({
           (current.data.trackingNumber?.trim() ?? "");
       if (
         numberChanged &&
-        (current.data.deliveredSource === "Carrier" || current.data.carrierEta)
+        (current.data.deliveredSource === "Carrier" ||
+          current.data.carrierEta ||
+          current.data.carrierOriginalEta)
       ) {
         const cleared = await service.clearCarrierTracking(
           ctx.asCaller.supabase,
@@ -8187,6 +8189,7 @@ export const getShipmentDeliveryTimeline = defineServiceFn({
         "s.postingDate",
         "s.estimatedDeliveryDate",
         "s.carrierEta",
+        "s.carrierOriginalEta",
         "s.deliveredDate",
         "s.deliveredSource",
         "ss.receiptPromisedDate",
@@ -8247,6 +8250,7 @@ export const getShipmentDeliveryTimeline = defineServiceFn({
           postingDate: shipment.postingDate,
           estimatedDeliveryDate: shipment.estimatedDeliveryDate ?? null,
           carrierEta: shipment.carrierEta ?? null,
+          carrierOriginalEta: shipment.carrierOriginalEta ?? null,
           deliveredDate: shipment.deliveredDate ?? null,
           deliveredSource: shipment.deliveredSource ?? null,
           promisedArrival: shipment.receiptPromisedDate ?? null,
@@ -8281,6 +8285,7 @@ export const recordShipmentTracking = defineServiceFn({
     trackingNumber: z.string().min(1),
     carrier: z.string().nullable(),
     eta: z.string().nullable().default(null),
+    originalEta: z.string().nullable().default(null),
     events: z.array(
       z.object({
         status: z.enum([

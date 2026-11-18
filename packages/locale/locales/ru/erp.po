@@ -13909,6 +13909,9 @@ msgstr "Срабатывает на строках предложения, ст�
 msgid "First {count}"
 msgstr "Первые {count}"
 
+msgid "First estimate"
+msgstr "Первоначальная оценка"
+
 msgid "First invoice"
 msgstr "Первый счет-фактура"
 

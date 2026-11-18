@@ -44,6 +44,8 @@ export type TrackingUpdate = {
   carrier: string | null;
   /** the carrier's estimated delivery, an ISO instant in UTC, if it sent one */
   eta: string | null;
+  /** the carrier's first estimate for the parcel, an ISO instant in UTC */
+  originalEta: string | null;
   events: TrackingEvent[];
 };
 

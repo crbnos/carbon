@@ -36338,7 +36338,7 @@ export async function getShippingMethodTransitStats(
 
 /**
  * Clears what the carrier reported for the shipment's old tracking number,
- * when the number changes: its ETA, and a delivered date it reported. Both
+ * when the number changes: its ETAs, and a delivered date it reported. Both
  * describe another parcel. A delivered date a user entered (`'Manual'`) is
  * never touched; that condition is in the statement, so a Manual date written
  * meanwhile is safe. Runs with the caller's client, so the audit log names
@@ -36351,10 +36351,10 @@ export async function clearCarrierTracking(
   const stamp = { updatedBy: args.userId, updatedAt: datetime.timestamp() };
   const eta = await client
     .from("shipment")
-    .update({ carrierEta: null, ...stamp })
+    .update({ carrierEta: null, carrierOriginalEta: null, ...stamp })
     .eq("id", args.shipmentId)
     .eq("companyId", args.companyId)
-    .not("carrierEta", "is", null);
+    .or("carrierEta.not.is.null,carrierOriginalEta.not.is.null");
   if (eta.error) return eta;
   return client
     .from("shipment")
@@ -36507,6 +36507,8 @@ export async function recordShipmentTrackingEvents(
     carrier: string | null;
     /** the carrier's estimated delivery, an ISO instant in UTC */
     eta?: string | null;
+    /** the carrier's first estimate, an ISO instant in UTC */
+    originalEta?: string | null;
     events: ShipmentTrackingEventInput[];
   }
 ): Promise<{
@@ -36570,17 +36572,36 @@ export async function recordShipmentTrackingEvents(
     .map((event) => event.occurredAt)
     .sort()
     .at(-1);
-  if (!deliveredAt && !args.eta) return result;
+  if (!deliveredAt && !args.eta && !args.originalEta) return result;
   const timeZone = await getCompanyTimeZone(db, args.companyId);
 
-  if (args.eta) {
-    const carrierEta = datetime.businessDay(args.eta, timeZone).toString();
+  // Each written only when it changes, so a repeated update leaves no audit
+  // entry. One statement: both ETAs land together.
+  const carrierEta = args.eta
+    ? datetime.businessDay(args.eta, timeZone).toString()
+    : null;
+  const carrierOriginalEta = args.originalEta
+    ? datetime.businessDay(args.originalEta, timeZone).toString()
+    : null;
+  if (carrierEta || carrierOriginalEta) {
     const updated = await db
       .updateTable("shipment")
-      .set({ carrierEta })
+      .set({
+        ...(carrierEta ? { carrierEta } : {}),
+        ...(carrierOriginalEta ? { carrierOriginalEta } : {})
+      })
       .where("companyId", "=", args.companyId)
       .where("id", "in", shipmentIds)
-      .where("carrierEta", "is distinct from", carrierEta)
+      .where((eb) =>
+        eb.or([
+          ...(carrierEta
+            ? [eb("carrierEta", "is distinct from", carrierEta)]
+            : []),
+          ...(carrierOriginalEta
+            ? [eb("carrierOriginalEta", "is distinct from", carrierOriginalEta)]
+            : [])
+        ])
+      )
       .executeTakeFirst();
     result.etaUpdated = Number(updated.numUpdatedRows);
   }

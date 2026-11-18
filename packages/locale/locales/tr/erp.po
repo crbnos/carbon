@@ -13909,6 +13909,9 @@ msgstr "Teklif satırlarında, satış siparişi satırlarında ve satış fatur
 msgid "First {count}"
 msgstr "İlk {count}"
 
+msgid "First estimate"
+msgstr "İlk tahmin"
+
 msgid "First invoice"
 msgstr "İlk fatura"
 

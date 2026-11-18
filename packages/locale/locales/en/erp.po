@@ -13909,6 +13909,9 @@ msgstr "Fire on quote lines, sales order lines and sales invoice lines."
 msgid "First {count}"
 msgstr "First {count}"
 
+msgid "First estimate"
+msgstr "First estimate"
+
 msgid "First invoice"
 msgstr "First invoice"
 

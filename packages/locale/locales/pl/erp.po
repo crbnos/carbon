@@ -13909,6 +13909,9 @@ msgstr "Uruchamia się na pozycjach oferty, pozycjach zamówienia sprzedaży i p
 msgid "First {count}"
 msgstr "Pierwsze {count}"
 
+msgid "First estimate"
+msgstr "Pierwsza prognoza"
+
 msgid "First invoice"
 msgstr "Pierwsza faktura"
 

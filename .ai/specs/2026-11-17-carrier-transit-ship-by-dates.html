@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="explain-source" content=".ai/specs/2026-11-17-carrier-transit-ship-by-dates.md" />
-<meta name="explain-source-hash" content="78539f943fa6bab06b2147fcc60a25187ec958c2" />
+<meta name="explain-source-hash" content="4271d34ab33f79882520df0e8d3b78731826ff6c" />
 <title>Carrier transit time and ship-by dates</title>
 <style>
   :root {
@@ -663,7 +663,7 @@
         <p>Then each tracking event row started to keep 4 fields from the provider, as it sent them, instead of its raw record: <code>carrierStatus</code>, <code>carrierSubstatus</code>, <code>detail</code> and <code>actionRequired</code>. Shippo's UNKNOWN became the status Unknown, shown as "Awaiting carrier scan", instead of being dropped.</p>
         <p>Then a change of tracking number on a posted shipment started to clear a delivered date that a carrier reported (never one a user entered). The timeline shows only the current number's events.</p>
         <p>Then a shipment created from a sales order started to take the order's tracking number, unless it has its own.</p>
-        <p>Then the shipment started to keep the carrier's ETA in <code>carrierEta</code>. The timeline shows it as "Carrier ETA" next to Carbon's own estimate until the shipment is delivered. It never replaces Carbon's estimate, which the transit statistics measure.</p>
+        <p>Then the shipment started to keep the carrier's ETA in <code>carrierEta</code>. The timeline shows it as "Carrier ETA" next to Carbon's own estimate until the shipment is delivered. It never replaces Carbon's estimate, which the transit statistics measure. The carrier's first estimate is kept in <code>carrierOriginalEta</code> and shows as "First estimate" when the ETA has moved.</p>
       </div>
     </details>
   </section>

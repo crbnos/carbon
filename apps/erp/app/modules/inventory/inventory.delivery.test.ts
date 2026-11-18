@@ -300,6 +300,22 @@ describe("buildDeliveryTimeline", () => {
     ).toEqual(["posted", "delivered", "estimated"]);
   });
 
+  it("names the carrier's first estimate only when the ETA moved", () => {
+    const eta = (original: string | null) =>
+      buildDeliveryTimeline({
+        ...base,
+        carrierEta: "2026-11-21",
+        carrierOriginalEta: original
+      }).items.find((item) => item.kind === "carrierEta");
+    expect(eta("2026-11-19")).toEqual({
+      kind: "carrierEta",
+      date: "2026-11-21",
+      originalDate: "2026-11-19"
+    });
+    expect(eta("2026-11-21")).toMatchObject({ originalDate: null });
+    expect(eta(null)).toMatchObject({ originalDate: null });
+  });
+
   it("counts a late delivery in business days, skipping holidays", () => {
     const timeline = buildDeliveryTimeline(
       { ...base, deliveredDate: "2026-11-27", promisedArrival: "2026-11-25" },
