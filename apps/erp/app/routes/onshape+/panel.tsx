@@ -3,7 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { parsePanelContext } from "@carbon/ee";
-import { getConfiguredOnshapePanelOrigin } from "@carbon/ee/onshape.server";
+import {
+  getConfiguredOnshapePanelOrigin,
+  getIntegrationsGatewayOrigins
+} from "@carbon/ee/onshape.server";
 import { OnshapePanel } from "@carbon/ee/onshape/panel";
 import type {
   HeadersFunction,
@@ -23,11 +26,26 @@ const ONSHAPE_FRAME_ANCESTORS =
   "frame-ancestors https://onshape.com https://*.onshape.com";
 
 /**
+ * Onshape's hosts, the integrations gateways when this instance is behind one
+ * (`INTEGRATIONS_GATEWAY_ORIGINS`: a gateway frames the panel inside Onshape's
+ * extension iframe), and any origin the loader adds.
+ */
+function frameAncestors(...origins: (string | null)[]) {
+  return [
+    ONSHAPE_FRAME_ANCESTORS,
+    ...getIntegrationsGatewayOrigins(),
+    ...origins
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/**
  * The one route Carbon allows to be framed, and only by Onshape.
  */
 export const headers: HeadersFunction = ({ loaderHeaders }) => ({
   "Content-Security-Policy":
-    loaderHeaders.get("Content-Security-Policy") ?? ONSHAPE_FRAME_ANCESTORS
+    loaderHeaders.get("Content-Security-Policy") ?? frameAncestors()
 });
 
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -48,7 +66,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     { ...panel, serverOrigin: governmentOrigin },
     {
       headers: {
-        "Content-Security-Policy": `${ONSHAPE_FRAME_ANCESTORS} ${governmentOrigin}`
+        "Content-Security-Policy": frameAncestors(governmentOrigin)
       }
     }
   );
