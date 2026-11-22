@@ -7,6 +7,7 @@ import { allowlistEntry, PIECE_ALLOWLIST } from "./allowlist";
 import {
   getPieceAction,
   getPieceActions,
+  getPieceAuthDeclaration,
   getPieceOAuth2Auth,
   loadPiece,
   UnknownPieceActionError,
@@ -127,4 +128,21 @@ describe("allowlistEntry", () => {
       expect(allowlistEntry(piece)).toBeUndefined();
     }
   );
+
+  it("describes Shippo's output from the allowlist row, which the piece leaves out", async () => {
+    const actions = await getPieceActions("shippo");
+    const row = PIECE_ALLOWLIST.shippo.outputs!;
+    expect(actions.find_order?.outputSchema).toBe(row.find_order);
+    expect(actions.find_shipping_label?.outputSchema).toBe(
+      row.find_shipping_label
+    );
+  });
+
+  it("finds Shippo's API-key sign-in and refuses an OAuth one it does not offer", async () => {
+    const auth = await getPieceAuthDeclaration("shippo", "SECRET_TEXT");
+    expect(typeof auth.validate).toBe("function");
+    await expect(getPieceOAuth2Auth("shippo")).rejects.toThrow(
+      "does not offer a OAUTH2 connection"
+    );
+  });
 });

@@ -835,6 +835,9 @@ msgstr "{amount} / {0} {element}'e muhasebeleştirildi"
 msgid "{apOverduePct}% of payables"
 msgstr "{apOverduePct}% borçlar"
 
+msgid "{appLabel} checks these details before Carbon saves them. Carbon keeps them encrypted and never shows them again."
+msgstr "{appLabel}, Carbon bu bilgileri kaydetmeden önce kontrol eder. Carbon bunları şifreli saklar ve bir daha asla göstermez."
+
 msgid "{appName} is connected, but needs to be reconnected before workflow steps can use it."
 msgstr "{appName} bağlı, ancak iş akışı adımları bunu kullanmadan önce yeniden bağlanması gerekiyor."
 
@@ -2624,6 +2627,9 @@ msgstr "Hesap ve ayrıntılar"
 
 msgid "Account balances with debits and credits"
 msgstr "Borç ve alacak bakiyeleri"
+
+msgid "Account connected"
+msgstr "Hesap bağlandı"
 
 msgid "Account for advance payments made before goods or services are received"
 msgstr "Mal veya hizmet alınmadan önce yapılan peşin ödemeleri hesaplayın."
@@ -6696,8 +6702,14 @@ msgstr "Nakliyeci"
 msgid "Carrier Account"
 msgstr "Nakliyeci Hesabı"
 
+msgid "Carrier eta"
+msgstr "Nakliyeci tahmini varış tarihi"
+
 msgid "Carrier ETA"
 msgstr "Nakliyeci ETA"
+
+msgid "Carrier original eta"
+msgstr "Nakliyecinin ilk tahmini varış tarihi"
 
 msgid "Carrier Service"
 msgstr "Nakliyeci hizmeti"
@@ -7587,6 +7599,12 @@ msgstr "Şirket kimliği, belgeler ve sistem varsayılanları."
 msgid "Company Name"
 msgstr "Şirket Adı"
 
+msgid "Company name of the recipient"
+msgstr "Alıcının şirket adı"
+
+msgid "Company name of the sender"
+msgstr "Gönderenin şirket adı"
+
 msgid "Company Phone"
 msgstr "Şirket Telefonu"
 
@@ -7952,6 +7970,9 @@ msgstr "Çatışma nedeni"
 
 msgid "Connect"
 msgstr "Bağlan"
+
+msgid "Connect {appLabel}"
+msgstr "{appLabel} bağla"
 
 msgid "Connect {appName}"
 msgstr "{appName} bağla"
@@ -8828,6 +8849,9 @@ msgstr "İş yeniden planlanamadı. Lütfen tekrar deneyin."
 msgid "Couldn't save the connection"
 msgstr "Bağlantı kaydedilemedi"
 
+msgid "Couldn't save the connection."
+msgstr "Bağlantı kaydedilemedi."
+
 msgid "Couldn't save the Onshape connection"
 msgstr "Onshape bağlantısı kaydedilemedi"
 
@@ -9364,8 +9388,14 @@ msgstr "Para Birimi"
 msgid "Currency code"
 msgstr "Para birimi kodu"
 
+msgid "Currency code (e.g., USD, EUR)"
+msgstr "Para birimi kodu (örn. USD, EUR)"
+
 msgid "Currency display updated"
 msgstr "Para birimi görünümü güncellendi"
+
+msgid "Currency for shipping cost"
+msgstr "Nakliye bedeli için para birimi"
 
 msgid "Currency Translation"
 msgstr "Kur çevrimi"
@@ -9393,6 +9423,9 @@ msgstr "Mevcut projeksiyon"
 
 msgid "Current quantity"
 msgstr "Mevcut miktar"
+
+msgid "Current status of the order"
+msgstr "Siparişin mevcut durumu"
 
 msgid "Custom"
 msgstr "Özel"
@@ -9447,6 +9480,9 @@ msgstr "Özel fiyatlandırma"
 
 msgid "Custom quantity"
 msgstr "Özel miktar"
+
+msgid "Custom reference number for the order"
+msgstr "Sipariş için özel referans numarası"
 
 msgid "Custom shipping cost"
 msgstr "Özel nakliye bedeli"
@@ -10656,11 +10692,17 @@ msgstr "Teslim Edildi"
 msgid "Delivered <0/>"
 msgstr "Teslim edildi: <0/>"
 
+msgid "Delivered date"
+msgstr "Teslim edilme tarihi"
+
 msgid "Delivered on"
 msgstr "Teslim Tarihi"
 
 msgid "Delivered On"
 msgstr "Teslim edildiği tarih"
+
+msgid "Delivered source"
+msgstr "Teslimat kaynağı"
 
 msgid "Deliveries"
 msgstr "Teslimatlar"
@@ -12716,6 +12758,9 @@ msgid "Estimated delivery"
 msgstr "Tahmini teslim tarihi"
 
 msgid "Estimated Delivery"
+msgstr "Tahmini teslim tarihi"
+
+msgid "Estimated delivery date"
 msgstr "Tahmini teslim tarihi"
 
 msgid "Estimated Duration"
@@ -16445,11 +16490,23 @@ msgstr "Kalem Adı"
 msgid "Item pages"
 msgstr "Stok kartı sayfaları"
 
+msgid "Item Quantity"
+msgstr "Stok kartı miktarı"
+
 msgid "Item Scope"
 msgstr "Ürün Kapsamı"
 
 msgid "item shelf life rules"
 msgstr "Stok kartı raf ömrü kuralları"
+
+msgid "Item SKU"
+msgstr "Stok kartı SKU"
+
+msgid "Item Title"
+msgstr "Stok kartı başlığı"
+
+msgid "Item Total Price"
+msgstr "Stok kartı toplam fiyatı"
 
 msgid "Item Type"
 msgstr "Stok kartı türü"
@@ -16459,6 +16516,12 @@ msgstr "Stok kartı türü (isteğe bağlı)"
 
 msgid "Item types"
 msgstr "Stok kartı türleri"
+
+msgid "Item Weight"
+msgstr "Stok kartı ağırlığı"
+
+msgid "Item Weight Unit"
+msgstr "Stok kartı ağırlık birimi"
 
 msgid "items"
 msgstr "öğeler"
@@ -16745,6 +16808,9 @@ msgstr "Etiket {0}"
 msgid "Label created"
 msgstr "Etiket oluşturuldu"
 
+msgid "Label ID"
+msgstr "Etiket ID"
+
 msgid "Label size"
 msgstr "Etiket boyutu"
 
@@ -16883,7 +16949,7 @@ msgid "Last 6 Months"
 msgstr "Son 6 Ay"
 
 msgid "Last 90 days: {count} shipments, average {average} business days. {byEstimate} by the estimate, {byPromise} by the promised date."
-msgstr ""
+msgstr "Son 90 gün: {count} sevkiyat, ortalama {average} iş günü. Tahmine göre {byEstimate}, taahhüt tarihine göre {byPromise}."
 
 msgid "Last Activity"
 msgstr "Son etkinlik"
@@ -18924,8 +18990,17 @@ msgstr "Ad {0}"
 msgid "Name an internal project owner with decision authority"
 msgstr "Karar verme yetkisine sahip bir dahili proje sahibi belirleyin"
 
+msgid "Name of the recipient"
+msgstr "Alıcının adı"
+
+msgid "Name of the sender"
+msgstr "Gönderenin adı"
+
 msgid "Name the new element, then press Enter"
 msgstr "Yeni öğeyi adlandırın, ardından Enter tuşuna basın"
+
+msgid "Name/description of the item (optional)"
+msgstr "Stok kartının adı/açıklaması (isteğe bağlı)"
 
 msgid "Names fill in wherever those roles are referenced across the hub."
 msgstr "Adlar, bu rollerin hub genelinde referans verildiği her yerde doldurulur."
@@ -21887,6 +21962,9 @@ msgstr "Sipariş tarihi"
 msgid "Order Date"
 msgstr "Sipariş Tarihi"
 
+msgid "Order ID"
+msgstr "Sipariş ID"
+
 msgid "Order Items"
 msgstr "Ürün Sipariş Et"
 
@@ -21907,6 +21985,9 @@ msgstr "Sipariş miktarları bu sayının tam katları olmalıdır (12'nin katı
 
 msgid "Order rules are evaluated in — for discounts only the highest-priority match applies (no stacking); markups all apply and compound in priority order."
 msgstr "Sipariş kuralları şu şekilde değerlendirilir — iskontolar için yalnızca en yüksek öncelikli kural uygulanır (yığılmaz); tüm fiyat artışları uygulanır ve öncelik sırasına göre birikir."
+
+msgid "Order Status"
+msgstr "Sipariş durumu"
 
 msgid "Order Total"
 msgstr "Toplam Sipariş Tutarı"
@@ -22168,6 +22249,9 @@ msgstr "Mülkiyet kiralama döneminin sonunda size devredilir"
 #. placeholder {0}: i18n._(member.owns)
 msgid "Owns: {0}"
 msgstr "Sahibi: {0}"
+
+msgid "Package Weight Unit"
+msgstr "Paket ağırlık birimi"
 
 msgid "Packing Slip"
 msgstr "Paketleme Fişi"
@@ -23334,6 +23418,9 @@ msgstr "Önceki Hafta"
 
 msgid "Price"
 msgstr "Fiyat"
+
+msgid "Price before shipping and tax (optional)"
+msgstr "Nakliye ve vergi öncesi fiyat (isteğe bağlı)"
 
 msgid "Price break actions"
 msgstr "Fiyat kademesi işlemleri"
@@ -24799,6 +24886,33 @@ msgstr "Son kullanılan"
 msgid "Recertify Every (Days)"
 msgstr "Her (Gün) Yeniden Sertifikalandır"
 
+msgid "Recipient City"
+msgstr "Alıcı şehri"
+
+msgid "Recipient Company"
+msgstr "Alıcı şirketi"
+
+msgid "Recipient Country"
+msgstr "Alıcı ülkesi"
+
+msgid "Recipient Email"
+msgstr "Alıcı e-postası"
+
+msgid "Recipient Name"
+msgstr "Alıcı adı"
+
+msgid "Recipient Phone"
+msgstr "Alıcı telefonu"
+
+msgid "Recipient State"
+msgstr "Alıcı eyaleti"
+
+msgid "Recipient Street Address"
+msgstr "Alıcı cadde adresi"
+
+msgid "Recipient ZIP Code"
+msgstr "Alıcı posta kodu"
+
 msgid "Recognition"
 msgstr "Tanıma"
 
@@ -24835,6 +24949,10 @@ msgstr "Yeniden Yapılandır"
 msgid "Reconnect"
 msgstr "Yeniden bağlan"
 
+#. placeholder {0}: target.name
+msgid "Reconnect {0}"
+msgstr "{0} bağlantısını yenile"
+
 msgid "Reconnect {appName}"
 msgstr "{appName} yeniden bağlan"
 
@@ -24846,6 +24964,9 @@ msgstr "Yeniden bağlantı gerekli"
 
 msgid "Reconnect with the account this connection already uses, or use Add account to connect the other one."
 msgstr "Bu bağlantının zaten kullandığı hesapla yeniden bağlanın ya da diğerini bağlamak için Hesap ekle'yi kullanın."
+
+msgid "Reconnected"
+msgstr "Yeniden bağlandı"
 
 msgid "Record"
 msgstr "Kayıt"
@@ -25080,6 +25201,9 @@ msgstr "Zamanı Reddet"
 
 msgid "Rejected"
 msgstr "Reddedilmiş"
+
+msgid "Rejected at inspection"
+msgstr "Muayenede reddedildi"
 
 msgid "Rejected at Inspection"
 msgstr "Muayenede reddedildi"
@@ -27721,11 +27845,32 @@ msgstr "Carbon'a Gönder"
 msgid "Send Via"
 msgstr "Gönderim Yolu"
 
+msgid "Sender City"
+msgstr "Gönderen şehri"
+
+msgid "Sender Company"
+msgstr "Gönderen şirket"
+
+msgid "Sender Country"
+msgstr "Gönderen ülke"
+
 msgid "Sender Email"
 msgstr "Gönderici E-postası"
 
 msgid "Sender Name"
 msgstr "Gönderici Adı"
+
+msgid "Sender Phone"
+msgstr "Gönderen telefonu"
+
+msgid "Sender State"
+msgstr "Gönderen il/eyalet"
+
+msgid "Sender Street Address"
+msgstr "Gönderen cadde adresi"
+
+msgid "Sender ZIP Code"
+msgstr "Gönderen posta kodu"
 
 msgid "Sending an RFQ or a supplier quote lists each line item's model and the files on its Files tab, such as drawings. Only the files ticked there are attached to the email and shown on the supplier's quote page."
 msgstr "Teklif talebi ya da tedarikçi teklifi gönderildiğinde, her satırın modeli ile Dosyalar sekmesindeki dosyalar (ör. teknik resimler) listelenir. Yalnızca burada işaretlenen dosyalar e-postaya eklenir ve tedarikçinin teklif sayfasında gösterilir."
@@ -28208,6 +28353,9 @@ msgstr "Geri Gönder"
 msgid "Ship By (job)"
 msgstr "Sevk tarihi (iş emri)"
 
+msgid "Ship by date"
+msgstr "Sevk son tarihi"
+
 msgid "Ship Date"
 msgstr "Gönderim Tarihi"
 
@@ -28349,6 +28497,12 @@ msgstr "Sevkiyat İlgili Kişi Telefonu"
 msgid "Shipping Cost"
 msgstr "Nakliye bedeli"
 
+msgid "Shipping cost amount (e.g., \"5.99\")"
+msgstr "Nakliye bedeli tutarı (örn. “5.99”)"
+
+msgid "Shipping Cost Currency"
+msgstr "Nakliye bedeli para birimi"
+
 msgid "Shipping cost for {lineLabel}, quantity {qty}"
 msgstr "{lineLabel} için nakliye bedeli, miktar {qty}"
 
@@ -28369,6 +28523,9 @@ msgstr "Sevkiyat yöntemi"
 
 msgid "Shipping Method"
 msgstr "Sevkiyat yöntemi"
+
+msgid "Shipping method name (e.g., \"USPS First Class Package\") - optional"
+msgstr "Sevkiyat yöntemi adı (örn. “USPS First Class Package”) - isteğe bağlı"
 
 msgid "shipping methods"
 msgstr "sevkiyat yöntemleri"
@@ -28393,6 +28550,18 @@ msgstr "Sevkiyat Koşulları"
 
 msgid "Shipping:"
 msgstr "Nakliye:"
+
+msgid "Shippo"
+msgstr "Shippo"
+
+msgid "Shippo: Create Order"
+msgstr "Shippo: Sipariş oluştur"
+
+msgid "Shippo: Find Order"
+msgstr "Shippo: Sipariş bul"
+
+msgid "Shippo: Find Shipping Label"
+msgstr "Shippo: Sevkiyat etiketi bul"
 
 msgid "Shop Floor"
 msgstr "Atölye"
@@ -29103,6 +29272,9 @@ msgstr "Eyalet / İl"
 msgid "State province"
 msgstr "İl/Bölge"
 
+msgid "State/Province"
+msgstr "İl/Eyalet"
+
 msgid "Statement"
 msgstr "Hesap Özeti"
 
@@ -29230,6 +29402,9 @@ msgstr "Stok Mevcudiyeti"
 
 msgid "Stock in this storage unit is not supply. MRP and the planning screens do not count it, and picking does not take from it. A unit is also non-nettable when its parent unit or one of its storage types is. Use it for quarantine and hold areas. A stock transfer moves the stock out again."
 msgstr "Bu depolama birimindeki stok arz değildir. MRP ve planlama ekranları onu saymaz, toplama da ondan almaz. Üst birimi veya depolama türlerinden biri MRP dışıysa birim de MRP dışıdır. Karantina ve bekletme alanları için kullanın. Bir stok transferi stoku yeniden dışarı taşır."
+
+msgid "Stock keeping unit"
+msgstr "Stok tutma birimi"
 
 msgid "Stock movement corrected"
 msgstr "Stok hareketi düzeltildi"
@@ -29379,6 +29554,9 @@ msgstr "Finansal kira kullanım hakkı varlıklarının doğrusal amortismanı"
 
 msgid "Straight-line lease cost of operating leases, and the payments of short-term leases"
 msgstr "İşletme kiralarının doğrusal kira gideri ve kısa vadeli kiralar ödemeleri"
+
+msgid "Street address line 1"
+msgstr "Cadde adresi satır 1"
 
 msgid "Strict backflush"
 msgstr "Katı geriye dönük tüketim"
@@ -29557,6 +29735,9 @@ msgstr "yerine konulan"
 
 msgid "Subtotal"
 msgstr "Ara Toplamı"
+
+msgid "Subtotal Price"
+msgstr "Ara toplam fiyatı"
 
 msgid "Subtotal:"
 msgstr "Ara Toplamı:"
@@ -31019,6 +31200,12 @@ msgstr "Bir Numaralandırmadan oluşturulan ve kayıt üzerine saklanan (J000001
 msgid "The icon emoji of the bot"
 msgstr "Botun simge emojisi"
 
+msgid "The ID of the order to find"
+msgstr "Bulunacak siparişin ID'si"
+
+msgid "The ID of the shipping label to find"
+msgstr "Bulunacak sevkiyat etiketinin ID'si"
+
 msgid "The identifier the customer uses for this part on their POs; Carbon resolves it to our internal Part ID on order import."
 msgstr "Müşterinin bu Parça için PO'larında kullandığı tanımlayıcı; Carbon, sipariş içe aktarılırken bunu bizim dahili Parça Kimliğine çözer."
 
@@ -31051,6 +31238,9 @@ msgstr "Muayene, karar verilmeden atölyeden çıkar. Kaydedilen bilgiler saklan
 
 msgid "The integration authorized the connection but saving it failed. Try connecting again."
 msgstr "Entegrasyon bağlantıyı yetkilendirdi ancak kaydetmesi başarısız oldu. Tekrar bağlanmayı deneyin."
+
+msgid "The integration did not accept these details. Check them and try again."
+msgstr "Entegrasyon bu bilgileri kabul etmedi. Bilgileri kontrol edip yeniden deneyin."
 
 msgid "The integration didn't say which account signed in, so this connection was left unchanged. Try again."
 msgstr "Entegrasyon hangi hesabın oturum açtığını söylemedi, bu nedenle bu bağlantı değiştirilmeden bırakıldı. Tekrar deneyin."
@@ -32553,6 +32743,9 @@ msgstr "Bu, üretim yönteminin mevcut sürümünü Etkin olarak ayarlayacak ve 
 msgid "This will write off the remaining book value of the asset."
 msgstr "Bu, varlığın kalan net defter değerini silebilir."
 
+msgid "Those details were not accepted"
+msgstr "Bu bilgiler kabul edilmedi"
+
 msgid "Three-way match"
 msgstr "Üçlü eşleştirme"
 
@@ -32943,11 +33136,20 @@ msgstr "Toplam Dakika"
 msgid "Total Outside Cost"
 msgstr "Toplam Dış Maliyet"
 
+msgid "Total Package Weight"
+msgstr "Toplam paket ağırlığı"
+
 msgid "Total Payments"
 msgstr "Toplam Ödemeler"
 
 msgid "Total Price"
 msgstr "Toplam Fiyat"
+
+msgid "Total price for this line item (quantity × unit price)"
+msgstr "Bu satır kaleminin toplam fiyatı (miktar × birim fiyat)"
+
+msgid "Total price including shipping and tax"
+msgstr "Nakliye ve vergi dahil toplam fiyat"
 
 msgid "Total Profit"
 msgstr "Toplam Kar"
@@ -32976,6 +33178,12 @@ msgstr "Toplam fire miktarı"
 msgid "Total tax"
 msgstr "Toplam vergi"
 
+msgid "Total Tax"
+msgstr "Toplam vergi"
+
+msgid "Total tax amount"
+msgstr "Toplam vergi tutarı"
+
 msgid "Total undiscounted payments"
 msgstr "Toplam iskonto uygulanmamış ödemeler"
 
@@ -32984,6 +33192,9 @@ msgstr "Toplam Değer"
 
 msgid "Total Variance"
 msgstr "Toplam sapma"
+
+msgid "Total weight of the package for shipping (e.g., \"2.5\")"
+msgstr "Sevkiyat için paketin toplam ağırlığı (örn. “2.5”)"
 
 msgid "Total:"
 msgstr "Toplam:"
@@ -33312,6 +33523,9 @@ msgstr "İki faktörlü kimlik doğrulama isteğe bağlıdır"
 msgid "Two-factor authentication is required"
 msgstr "İki faktörlü kimlik doğrulama zorunludur"
 
+msgid "Two-letter country code (e.g., US)"
+msgstr "İki harfli ülke kodu (örn. US)"
+
 msgid "Type"
 msgstr "Tür"
 
@@ -33506,6 +33720,9 @@ msgstr "{0} için birim maliyet"
 
 msgid "Unit cost over the last year"
 msgstr "Son bir yıldaki birim maliyet"
+
+msgid "Unit for total package weight"
+msgstr "Toplam paket ağırlığının birimi"
 
 msgid "Unit Inputs"
 msgstr "Adet Girişleri"
@@ -34778,6 +34995,9 @@ msgstr "Haftalar mevcut haftadan itibaren numaralandırılır"
 msgid "Weeks Open"
 msgstr "Açık Haftalar"
 
+msgid "Weight of a single item (e.g., \"0.5\")"
+msgstr "Tek bir stok kartının ağırlığı (örn. “0.5”)"
+
 msgid "Weighted Average"
 msgstr "Ağırlıklı Ortalama"
 
@@ -35059,6 +35279,9 @@ msgstr "Kiralama ne zaman başladığı ve ne kadar sürdüğü, makul ölçüde
 
 msgid "When the line starts and ends."
 msgstr "Satırın ne zaman başladığı ve bittiği."
+
+msgid "When the order was placed by the buyer (mandatory) - Format: 2025-10-31T11:56:29.244Z"
+msgstr "Siparişin alıcı tarafından verildiği tarih (zorunlu) - Biçim: 2025-10-31T11:56:29.244Z"
 
 msgid "When the projected quantity in the To storage unit drops below this level, a Released stock transfer for Quantity is created. Leave blank for scan-only."
 msgstr "To depolama birimindeki tahmini miktar bu seviyenin altına düştüğünde, kanban miktarı için Serbest bırakıldı stok transferi oluşturulur. Yalnızca tarama için boş bırakın."
@@ -35819,6 +36042,9 @@ msgstr "Sıfır envanter değeri"
 
 msgid "Zero Inventory Value"
 msgstr "Sıfır Envanter Değeri"
+
+msgid "ZIP/Postal code"
+msgstr "Posta kodu (ZIP)"
 
 msgid "Zoom"
 msgstr "Yakınlaştır"

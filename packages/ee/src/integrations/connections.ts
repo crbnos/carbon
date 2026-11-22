@@ -23,6 +23,16 @@ export interface ConnectionTokens {
   refreshToken?: string;
 }
 
+/**
+ * What a pasted (non-OAuth) connection keeps in its Vault bag: the raw value the
+ * company entered — a string for an API key, `{ username, password }`, or a custom
+ * form's props. Under its own key, so the OAuth reader (`readTokens`) refuses it and
+ * `readConnectionCredential` refuses an OAuth bag: each bag has one reader.
+ */
+export interface ConnectionCredential {
+  credential: unknown;
+}
+
 export interface IntegrationConnection {
   id: string;
   companyId: string;
@@ -310,10 +320,12 @@ export async function createConnection(
     authType?: string;
     accountLabel?: string | null;
     metadata?: Record<string, unknown>;
-    tokens: ConnectionTokens;
     expiresAt?: string | null;
     createdBy: string;
-  }
+  } & (
+    | { tokens: ConnectionTokens; credential?: undefined }
+    | { tokens?: undefined; credential: unknown }
+  )
 ): Promise<{ id: string }> {
   // Refuse a workspace another company already uses. Only a usable connection
   // counts: a Revoked or Expired one no longer answers inbound events. Not
@@ -378,7 +390,10 @@ export async function createConnection(
     p_piece_name: args.pieceName,
     p_name: name,
     p_auth_type: args.authType ?? "OAUTH2",
-    p_secret: args.tokens as never,
+    p_secret: (args.tokens ??
+      ({
+        credential: args.credential
+      } satisfies ConnectionCredential)) as never,
     p_user_id: args.createdBy,
     p_account_label: args.accountLabel ?? undefined,
     // A re-consent's token response is authoritative — its `scopes` is how a
@@ -506,6 +521,39 @@ async function readTokens(
     throw new ConnectionSecretUnavailableError(companyId, connectionId);
   }
   return { accessToken: bag.accessToken, refreshToken: bag.refreshToken };
+}
+
+/**
+ * The raw credential of a pasted (non-OAuth) connection — the ONE reader of that
+ * bag. Refuses a non-usable connection, and a bag with no `credential` key (an OAuth
+ * bag) rather than return `undefined`: a credential read from the wrong place must
+ * fail loudly (`.ai/lessons.md` "Secret material is read through ONE reader").
+ */
+export async function readConnectionCredential(
+  serviceClient: SupabaseClient<Database>,
+  connection: Pick<IntegrationConnection, "id" | "companyId" | "status">
+): Promise<unknown> {
+  if (!connectionUsable(connection)) {
+    throw new ConnectionRevokedError(connection.id);
+  }
+  const { data, error } = await serviceClient.rpc("get_connection_secret", {
+    p_company_id: connection.companyId,
+    p_connection_id: connection.id
+  });
+  if (
+    error ||
+    data === null ||
+    typeof data !== "object" ||
+    !("credential" in data) ||
+    data.credential === null ||
+    data.credential === undefined
+  ) {
+    throw new ConnectionSecretUnavailableError(
+      connection.companyId,
+      connection.id
+    );
+  }
+  return data.credential;
 }
 
 /** Inside the refresh window, so a use must refresh first. No expiry never expires. */

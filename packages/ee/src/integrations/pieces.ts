@@ -15,12 +15,21 @@
  * Adding a piece: extend this list first — the allowlist's `Record` then
  * refuses to compile until the new piece has an entry, and vice versa.
  */
+/** Pieces with their OWN card (`definePieceIntegration`) and their own accounts
+ * in `integrationConnection`: OAuth, or a credential pasted into a form. */
+export const CONNECTION_PIECES = ["gmail", "google-calendar", "slack"] as const;
+
+/** Pieces that sign in with a secret a NATIVE integration card already stores
+ * (Shippo's API key, on the Shippo card). They have no card of their own and no
+ * connection rows; the native card keeps its settings, health and uninstall. */
+export const NATIVE_CREDENTIAL_PIECES = ["shippo"] as const;
+
 export const ACTIVEPIECES_PIECES = [
-  "gmail",
-  "google-calendar",
-  "slack"
+  ...CONNECTION_PIECES,
+  ...NATIVE_CREDENTIAL_PIECES
 ] as const;
 
+export type ConnectionPiece = (typeof CONNECTION_PIECES)[number];
 export type ActivepiecesPiece = (typeof ACTIVEPIECES_PIECES)[number];
 
 /**

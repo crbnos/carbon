@@ -835,6 +835,9 @@ msgstr "{amount} का {0} {element} को पोस्ट किया गय
 msgid "{apOverduePct}% of payables"
 msgstr "{apOverduePct}% देय राशि का"
 
+msgid "{appLabel} checks these details before Carbon saves them. Carbon keeps them encrypted and never shows them again."
+msgstr "{appLabel} इन विवरणों की जाँच करता है, उसके बाद Carbon इन्हें सहेजता है। Carbon इन्हें एन्क्रिप्टेड रखता है और दोबारा कभी नहीं दिखाता।"
+
 msgid "{appName} is connected, but needs to be reconnected before workflow steps can use it."
 msgstr "{appName} जुड़ा हुआ है, लेकिन वर्कफ़्लो चरणों द्वारा इसका उपयोग करने से पहले इसे फिर से जोड़ा जाना चाहिए।"
 
@@ -2624,6 +2627,9 @@ msgstr "खाता और विवरण"
 
 msgid "Account balances with debits and credits"
 msgstr "नामे और जमा के साथ खाता शेष राशि"
+
+msgid "Account connected"
+msgstr "खाता जुड़ गया"
 
 msgid "Account for advance payments made before goods or services are received"
 msgstr "माल या सेवाएं प्राप्त होने से पहले किए गए अग्रिम भुगतान के लिए खाता।"
@@ -6696,8 +6702,14 @@ msgstr "वाहक"
 msgid "Carrier Account"
 msgstr "वाहक खाता"
 
+msgid "Carrier eta"
+msgstr "वाहक ETA"
+
 msgid "Carrier ETA"
 msgstr "वाहक ETA"
+
+msgid "Carrier original eta"
+msgstr "वाहक का मूल ETA"
 
 msgid "Carrier Service"
 msgstr "वाहक सेवा"
@@ -7587,6 +7599,12 @@ msgstr "कंपनी की पहचान, दस्तावेज़, औ
 msgid "Company Name"
 msgstr "कंपनी का नाम"
 
+msgid "Company name of the recipient"
+msgstr "प्राप्तकर्ता की कंपनी का नाम"
+
+msgid "Company name of the sender"
+msgstr "भेजने वाले की कंपनी का नाम"
+
 msgid "Company Phone"
 msgstr "कंपनी का फोन"
 
@@ -7952,6 +7970,9 @@ msgstr "संघर्ष कारण"
 
 msgid "Connect"
 msgstr "कनेक्ट करें"
+
+msgid "Connect {appLabel}"
+msgstr "{appLabel} से कनेक्ट करें"
 
 msgid "Connect {appName}"
 msgstr "{appName} कनेक्ट करें"
@@ -8828,6 +8849,9 @@ msgstr "कार्य पुनर्निर्धारित नहीं 
 msgid "Couldn't save the connection"
 msgstr "कनेक्शन को सहेज नहीं सका"
 
+msgid "Couldn't save the connection."
+msgstr "कनेक्शन सहेजा नहीं जा सका।"
+
 msgid "Couldn't save the Onshape connection"
 msgstr "Onshape कनेक्शन सहेजा नहीं जा सका"
 
@@ -9364,8 +9388,14 @@ msgstr "मुद्रा"
 msgid "Currency code"
 msgstr "मुद्रा कोड"
 
+msgid "Currency code (e.g., USD, EUR)"
+msgstr "मुद्रा कोड (जैसे, USD, EUR)"
+
 msgid "Currency display updated"
 msgstr "मुद्रा प्रदर्शन अपडेट किया गया"
+
+msgid "Currency for shipping cost"
+msgstr "शिपिंग लागत की मुद्रा"
 
 msgid "Currency Translation"
 msgstr "मुद्रा रूपांतरण"
@@ -9393,6 +9423,9 @@ msgstr "वर्तमान प्रक्षेपण"
 
 msgid "Current quantity"
 msgstr "वर्तमान मात्रा"
+
+msgid "Current status of the order"
+msgstr "ऑर्डर की वर्तमान स्थिति"
 
 msgid "Custom"
 msgstr "कस्टम"
@@ -9447,6 +9480,9 @@ msgstr "कस्टम मूल्य निर्धारण"
 
 msgid "Custom quantity"
 msgstr "कस्टम मात्रा"
+
+msgid "Custom reference number for the order"
+msgstr "ऑर्डर के लिए कस्टम संदर्भ संख्या"
 
 msgid "Custom shipping cost"
 msgstr "कस्टम शिपिंग लागत"
@@ -10656,11 +10692,17 @@ msgstr "डिलीवर किया गया"
 msgid "Delivered <0/>"
 msgstr "<0/> को डिलीवर किया गया"
 
+msgid "Delivered date"
+msgstr "डिलीवर की गई तिथि"
+
 msgid "Delivered on"
 msgstr "को डिलीवर किया गया"
 
 msgid "Delivered On"
 msgstr "डिलीवर किया गया"
+
+msgid "Delivered source"
+msgstr "डिलीवरी का स्रोत"
 
 msgid "Deliveries"
 msgstr "डिलीवरी"
@@ -12717,6 +12759,9 @@ msgstr "अनुमानित डिलीवरी"
 
 msgid "Estimated Delivery"
 msgstr "अनुमानित डिलीवरी"
+
+msgid "Estimated delivery date"
+msgstr "अनुमानित डिलीवरी तिथि"
 
 msgid "Estimated Duration"
 msgstr "अनुमानित अवधि"
@@ -16445,11 +16490,23 @@ msgstr "आइटम नाम"
 msgid "Item pages"
 msgstr "आइटम पृष्ठ"
 
+msgid "Item Quantity"
+msgstr "आइटम मात्रा"
+
 msgid "Item Scope"
 msgstr "आइटम स्कोप"
 
 msgid "item shelf life rules"
 msgstr "आइटम शेल्फ लाइफ नियम"
+
+msgid "Item SKU"
+msgstr "आइटम SKU"
+
+msgid "Item Title"
+msgstr "आइटम शीर्षक"
+
+msgid "Item Total Price"
+msgstr "आइटम कुल मूल्य"
 
 msgid "Item Type"
 msgstr "आइटम प्रकार"
@@ -16459,6 +16516,12 @@ msgstr "आइटम प्रकार (वैकल्पिक)"
 
 msgid "Item types"
 msgstr "आइटम प्रकार"
+
+msgid "Item Weight"
+msgstr "आइटम वज़न"
+
+msgid "Item Weight Unit"
+msgstr "आइटम वज़न इकाई"
 
 msgid "items"
 msgstr "आइटम"
@@ -16745,6 +16808,9 @@ msgstr "लेबल {0}"
 msgid "Label created"
 msgstr "लेबल बनाया गया"
 
+msgid "Label ID"
+msgstr "लेबल ID"
+
 msgid "Label size"
 msgstr "लेबल का आकार"
 
@@ -16883,7 +16949,7 @@ msgid "Last 6 Months"
 msgstr "पिछले 6 महीने"
 
 msgid "Last 90 days: {count} shipments, average {average} business days. {byEstimate} by the estimate, {byPromise} by the promised date."
-msgstr ""
+msgstr "पिछले 90 दिन: {count} शिपमेंट, औसतन {average} कार्यदिवस। {byEstimate} अनुमान के अनुसार, {byPromise} वादा की गई तिथि के अनुसार।"
 
 msgid "Last Activity"
 msgstr "अंतिम गतिविधि"
@@ -18924,8 +18990,17 @@ msgstr "नाम {0}"
 msgid "Name an internal project owner with decision authority"
 msgstr "निर्णय लेने के अधिकार के साथ एक आंतरिक परियोजना मालिक का नाम रखें"
 
+msgid "Name of the recipient"
+msgstr "प्राप्तकर्ता का नाम"
+
+msgid "Name of the sender"
+msgstr "भेजने वाले का नाम"
+
 msgid "Name the new element, then press Enter"
 msgstr "नए तत्व का नाम दें, फिर Enter दबाएँ"
+
+msgid "Name/description of the item (optional)"
+msgstr "आइटम का नाम/विवरण (वैकल्पिक)"
 
 msgid "Names fill in wherever those roles are referenced across the hub."
 msgstr "नाम हब भर में जहां भी उन भूमिकाओं का संदर्भ दिया जाता है वहां भरे जाते हैं।"
@@ -21887,6 +21962,9 @@ msgstr "ऑर्डर तारीख"
 msgid "Order Date"
 msgstr "ऑर्डर तारीख"
 
+msgid "Order ID"
+msgstr "ऑर्डर ID"
+
 msgid "Order Items"
 msgstr "वस्तुएं ऑर्डर करें"
 
@@ -21907,6 +21985,9 @@ msgstr "ऑर्डर मात्रा इस संख्या के प�
 
 msgid "Order rules are evaluated in — for discounts only the highest-priority match applies (no stacking); markups all apply and compound in priority order."
 msgstr "ऑर्डर नियमों का मूल्यांकन क्रम में किया जाता है — छूट के लिए केवल उच्चतम-प्राथमिकता वाला मिलान लागू होता है (कोई स्टैकिंग नहीं); मार्कअप सभी लागू होते हैं और प्राथमिकता क्रम में मिश्रित होते हैं।"
+
+msgid "Order Status"
+msgstr "ऑर्डर स्थिति"
 
 msgid "Order Total"
 msgstr "ऑर्डर कुल"
@@ -22168,6 +22249,9 @@ msgstr "अवधि के अंत तक आपको स्वामित�
 #. placeholder {0}: i18n._(member.owns)
 msgid "Owns: {0}"
 msgstr "स्वामित्व: {0}"
+
+msgid "Package Weight Unit"
+msgstr "पैकेज वज़न इकाई"
 
 msgid "Packing Slip"
 msgstr "पैकिंग स्लिप"
@@ -23334,6 +23418,9 @@ msgstr "पिछला सप्ताह"
 
 msgid "Price"
 msgstr "मूल्य"
+
+msgid "Price before shipping and tax (optional)"
+msgstr "शिपिंग और कर से पहले मूल्य (वैकल्पिक)"
 
 msgid "Price break actions"
 msgstr "मूल्य स्तर की क्रियाएँ"
@@ -24799,6 +24886,33 @@ msgstr "हाल ही में उपयोग किया गया"
 msgid "Recertify Every (Days)"
 msgstr "हर (दिन) को पुनः प्रमाणित करें"
 
+msgid "Recipient City"
+msgstr "प्राप्तकर्ता शहर"
+
+msgid "Recipient Company"
+msgstr "प्राप्तकर्ता कंपनी"
+
+msgid "Recipient Country"
+msgstr "प्राप्तकर्ता देश"
+
+msgid "Recipient Email"
+msgstr "प्राप्तकर्ता ईमेल"
+
+msgid "Recipient Name"
+msgstr "प्राप्तकर्ता नाम"
+
+msgid "Recipient Phone"
+msgstr "प्राप्तकर्ता फ़ोन"
+
+msgid "Recipient State"
+msgstr "प्राप्तकर्ता राज्य"
+
+msgid "Recipient Street Address"
+msgstr "प्राप्तकर्ता का सड़क पता"
+
+msgid "Recipient ZIP Code"
+msgstr "प्राप्तकर्ता ZIP कोड"
+
 msgid "Recognition"
 msgstr "मान्यता"
 
@@ -24835,6 +24949,10 @@ msgstr "फिर से कॉन्फ़िगर करें"
 msgid "Reconnect"
 msgstr "फिर से जोड़ें"
 
+#. placeholder {0}: target.name
+msgid "Reconnect {0}"
+msgstr "{0} से दोबारा कनेक्ट करें"
+
 msgid "Reconnect {appName}"
 msgstr "{appName} को फिर से जोड़ें"
 
@@ -24846,6 +24964,9 @@ msgstr "पुनः कनेक्ट करने की आवश्यक�
 
 msgid "Reconnect with the account this connection already uses, or use Add account to connect the other one."
 msgstr "इस कनेक्शन द्वारा पहले से उपयोग किए जा रहे खाते से फिर से कनेक्ट करें, या दूसरे खाते को कनेक्ट करने के लिए खाता जोड़ें का उपयोग करें।"
+
+msgid "Reconnected"
+msgstr "पुनः कनेक्ट किया गया"
 
 msgid "Record"
 msgstr "रिकॉर्ड करें"
@@ -25080,6 +25201,9 @@ msgstr "समय को अस्वीकार करें"
 
 msgid "Rejected"
 msgstr "अस्वीकृत"
+
+msgid "Rejected at inspection"
+msgstr "निरीक्षण में अस्वीकृत"
 
 msgid "Rejected at Inspection"
 msgstr "निरीक्षण में अस्वीकृत"
@@ -27721,11 +27845,32 @@ msgstr "Carbon को भेजें"
 msgid "Send Via"
 msgstr "के माध्यम से भेजें"
 
+msgid "Sender City"
+msgstr "प्रेषक शहर"
+
+msgid "Sender Company"
+msgstr "प्रेषक कंपनी"
+
+msgid "Sender Country"
+msgstr "प्रेषक देश"
+
 msgid "Sender Email"
 msgstr "भेजने वाले का ईमेल"
 
 msgid "Sender Name"
 msgstr "भेजने वाले का नाम"
+
+msgid "Sender Phone"
+msgstr "प्रेषक फ़ोन"
+
+msgid "Sender State"
+msgstr "प्रेषक राज्य"
+
+msgid "Sender Street Address"
+msgstr "प्रेषक सड़क पता"
+
+msgid "Sender ZIP Code"
+msgstr "प्रेषक पिन कोड"
 
 msgid "Sending an RFQ or a supplier quote lists each line item's model and the files on its Files tab, such as drawings. Only the files ticked there are attached to the email and shown on the supplier's quote page."
 msgstr "RFQ या आपूर्तिकर्ता कोटेशन भेजने पर हर पंक्ति के आइटम का मॉडल और उसके फ़ाइलें टैब की फ़ाइलें, जैसे ड्रॉइंग, सूचीबद्ध होती हैं। केवल वहाँ टिक की गई फ़ाइलें ईमेल में अटैच की जाती हैं और आपूर्तिकर्ता के कोटेशन पेज पर दिखाई जाती हैं।"
@@ -28208,6 +28353,9 @@ msgstr "वापस भेजें"
 msgid "Ship By (job)"
 msgstr "जॉब के लिए भेजने की तिथि"
 
+msgid "Ship by date"
+msgstr "शिप करने की अंतिम तिथि"
+
 msgid "Ship Date"
 msgstr "शिप की तारीख"
 
@@ -28349,6 +28497,12 @@ msgstr "डिलीवरी संपर्क फोन"
 msgid "Shipping Cost"
 msgstr "शिपिंग लागत"
 
+msgid "Shipping cost amount (e.g., \"5.99\")"
+msgstr "शिपिंग लागत राशि (उदा., “5.99”)"
+
+msgid "Shipping Cost Currency"
+msgstr "शिपिंग लागत मुद्रा"
+
 msgid "Shipping cost for {lineLabel}, quantity {qty}"
 msgstr "{lineLabel} के लिए शिपिंग लागत, मात्रा {qty}"
 
@@ -28369,6 +28523,9 @@ msgstr "शिपिंग विधि"
 
 msgid "Shipping Method"
 msgstr "शिपिंग विधि"
+
+msgid "Shipping method name (e.g., \"USPS First Class Package\") - optional"
+msgstr "शिपिंग विधि का नाम (उदा., “USPS First Class Package”) - वैकल्पिक"
 
 msgid "shipping methods"
 msgstr "शिपिंग विधि"
@@ -28393,6 +28550,18 @@ msgstr "शिपिंग शर्तें"
 
 msgid "Shipping:"
 msgstr "शिपिंग:"
+
+msgid "Shippo"
+msgstr "Shippo"
+
+msgid "Shippo: Create Order"
+msgstr "Shippo: ऑर्डर बनाएँ"
+
+msgid "Shippo: Find Order"
+msgstr "Shippo: ऑर्डर खोजें"
+
+msgid "Shippo: Find Shipping Label"
+msgstr "Shippo: शिपिंग लेबल खोजें"
 
 msgid "Shop Floor"
 msgstr "शॉप फ्लोर"
@@ -29103,6 +29272,9 @@ msgstr "राज्य / प्रांत"
 msgid "State province"
 msgstr "राज्य प्रांत"
 
+msgid "State/Province"
+msgstr "राज्य/प्रांत"
+
 msgid "Statement"
 msgstr "विवरण"
 
@@ -29230,6 +29402,9 @@ msgstr "स्टॉक उपलब्धता"
 
 msgid "Stock in this storage unit is not supply. MRP and the planning screens do not count it, and picking does not take from it. A unit is also non-nettable when its parent unit or one of its storage types is. Use it for quarantine and hold areas. A stock transfer moves the stock out again."
 msgstr "इस भंडारण इकाई का स्टॉक आपूर्ति नहीं है। MRP और योजना स्क्रीन इसे नहीं गिनतीं, और पिकिंग इससे नहीं लेती। कोई इकाई तब भी MRP से बाहर होती है जब उसकी मूल इकाई या उसका कोई भंडारण प्रकार बाहर हो। क्वारंटाइन और होल्ड क्षेत्रों के लिए इसका उपयोग करें। स्टॉक स्थानांतरण स्टॉक को फिर से बाहर ले जाता है।"
+
+msgid "Stock keeping unit"
+msgstr "स्टॉक कीपिंग यूनिट"
 
 msgid "Stock movement corrected"
 msgstr "स्टॉक आंदोलन सही किया गया"
@@ -29379,6 +29554,9 @@ msgstr "वित्त पट्टा उपयोग के अधिका�
 
 msgid "Straight-line lease cost of operating leases, and the payments of short-term leases"
 msgstr "परिचालन पट्टा की सरल-रेखा पट्टा लागत, और अल्पकालिक पट्टा का भुगतान"
+
+msgid "Street address line 1"
+msgstr "सड़क पता 1"
 
 msgid "Strict backflush"
 msgstr "सख्त बैकफ्लश"
@@ -29557,6 +29735,9 @@ msgstr "से प्रतिस्थापित"
 
 msgid "Subtotal"
 msgstr "उप-योग"
+
+msgid "Subtotal Price"
+msgstr "उप-योग मूल्य"
 
 msgid "Subtotal:"
 msgstr "उप-योग:"
@@ -31019,6 +31200,12 @@ msgstr "मानव-पठनीय दस्तावेज़ संख्य
 msgid "The icon emoji of the bot"
 msgstr "बॉट का आइकन इमोजी"
 
+msgid "The ID of the order to find"
+msgstr "खोजे जाने वाले ऑर्डर का ID"
+
+msgid "The ID of the shipping label to find"
+msgstr "खोजे जाने वाले शिपिंग लेबल का ID"
+
 msgid "The identifier the customer uses for this part on their POs; Carbon resolves it to our internal Part ID on order import."
 msgstr "वह पहचानकर्ता जिसे ग्राहक अपने PO पर इस पार्ट के लिए उपयोग करता है; Carbon इसे ऑर्डर आयात पर हमारी आंतरिक Part ID में हल करता है।"
 
@@ -31051,6 +31238,9 @@ msgstr "निरीक्षण बिना किसी निर्णय �
 
 msgid "The integration authorized the connection but saving it failed. Try connecting again."
 msgstr "एकीकरण ने कनेक्शन को अधिकृत किया लेकिन इसे सहेजने में विफल रहा। फिर से कनेक्ट करने का प्रयास करें।"
+
+msgid "The integration did not accept these details. Check them and try again."
+msgstr "इंटीग्रेशन ने ये विवरण स्वीकार नहीं किए। इन्हें जाँचें और फिर से प्रयास करें।"
 
 msgid "The integration didn't say which account signed in, so this connection was left unchanged. Try again."
 msgstr "एकीकरण ने यह नहीं कहा कि कौन सा खाता साइन इन किया गया, इसलिए इस कनेक्शन को अपरिवर्तित छोड़ दिया गया। फिर से कोशिश करें।"
@@ -32553,6 +32743,9 @@ msgstr "यह निर्माण विधि के वर्तमान �
 msgid "This will write off the remaining book value of the asset."
 msgstr "यह संपत्ति के शेष बही मूल्य को लिख देगा।"
 
+msgid "Those details were not accepted"
+msgstr "ये विवरण स्वीकार नहीं किए गए"
+
 msgid "Three-way match"
 msgstr "थ्री-वे मिलान"
 
@@ -32943,11 +33136,20 @@ msgstr "कुल मिनट"
 msgid "Total Outside Cost"
 msgstr "कुल बाहरी लागत"
 
+msgid "Total Package Weight"
+msgstr "कुल पैकेज वज़न"
+
 msgid "Total Payments"
 msgstr "कुल भुगतान"
 
 msgid "Total Price"
 msgstr "कुल मूल्य"
+
+msgid "Total price for this line item (quantity × unit price)"
+msgstr "इस पंक्ति आइटम का कुल मूल्य (मात्रा × इकाई मूल्य)"
+
+msgid "Total price including shipping and tax"
+msgstr "शिपिंग और कर सहित कुल मूल्य"
 
 msgid "Total Profit"
 msgstr "कुल लाभ"
@@ -32976,6 +33178,12 @@ msgstr "कुल स्क्रैप मात्रा"
 msgid "Total tax"
 msgstr "कुल कर"
 
+msgid "Total Tax"
+msgstr "कुल कर"
+
+msgid "Total tax amount"
+msgstr "कुल कर राशि"
+
 msgid "Total undiscounted payments"
 msgstr "कुल बिना छूट के भुगतान"
 
@@ -32984,6 +33192,9 @@ msgstr "कुल मूल्य"
 
 msgid "Total Variance"
 msgstr "कुल विचलन"
+
+msgid "Total weight of the package for shipping (e.g., \"2.5\")"
+msgstr "शिपिंग के लिए पैकेज का कुल वज़न (उदा., “2.5”)"
 
 msgid "Total:"
 msgstr "कुल:"
@@ -33312,6 +33523,9 @@ msgstr "दो-कारक प्रमाणीकरण वैकल्पि
 msgid "Two-factor authentication is required"
 msgstr "दो-कारक प्रमाणीकरण आवश्यक है"
 
+msgid "Two-letter country code (e.g., US)"
+msgstr "दो अक्षरों वाला देश कोड (उदा., US)"
+
 msgid "Type"
 msgstr "प्रकार"
 
@@ -33506,6 +33720,9 @@ msgstr "{0} के लिए यूनिट लागत"
 
 msgid "Unit cost over the last year"
 msgstr "पिछले वर्ष की इकाई लागत"
+
+msgid "Unit for total package weight"
+msgstr "कुल पैकेज वज़न की इकाई"
 
 msgid "Unit Inputs"
 msgstr "इकाई इनपुट"
@@ -34778,6 +34995,9 @@ msgstr "सप्ताह वर्तमान सप्ताह से क�
 msgid "Weeks Open"
 msgstr "हफ्ते खुले"
 
+msgid "Weight of a single item (e.g., \"0.5\")"
+msgstr "एक आइटम का वज़न (उदा., “0.5”)"
+
 msgid "Weighted Average"
 msgstr "भारित औसत"
 
@@ -35059,6 +35279,9 @@ msgstr "जब पट्टा शुरू होता है और यह �
 
 msgid "When the line starts and ends."
 msgstr "जब पंक्ति शुरू होती है और समाप्त होती है।"
+
+msgid "When the order was placed by the buyer (mandatory) - Format: 2025-10-31T11:56:29.244Z"
+msgstr "जब क्रेता ने ऑर्डर दिया (अनिवार्य) - प्रारूप: 2025-10-31T11:56:29.244Z"
 
 msgid "When the projected quantity in the To storage unit drops below this level, a Released stock transfer for Quantity is created. Leave blank for scan-only."
 msgstr "जब To भंडारण इकाई में अनुमानित मात्रा इस स्तर से नीचे चली जाती है, तो मात्रा के लिए एक जारी स्टॉक स्थानांतरण बनाया जाता है। केवल स्कैन के लिए खाली छोड़ें।"
@@ -35822,6 +36045,9 @@ msgstr "शून्य इन्वेंटरी मूल्य"
 
 msgid "Zero Inventory Value"
 msgstr "शून्य इन्वेंटरी मूल्य"
+
+msgid "ZIP/Postal code"
+msgstr "पिन/डाक कोड"
 
 msgid "Zoom"
 msgstr "ज़ूम"

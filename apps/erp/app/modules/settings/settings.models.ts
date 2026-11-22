@@ -136,6 +136,12 @@ export const integrationConnectionActionValidator = z.discriminatedUnion(
   ]
 );
 
+/** The fields of the credential form that are not the credential itself. */
+export const integrationCredentialValidator = z.object({
+  name: zfd.text(z.string().trim().optional()),
+  connectionId: zfd.text(z.string().optional())
+});
+
 const ssoDomainRegex = /^[a-z0-9.-]+\.([a-z]{2,}|xn--[a-z0-9-]+)$/;
 
 /**

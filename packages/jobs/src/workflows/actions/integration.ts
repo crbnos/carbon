@@ -160,6 +160,12 @@ function authFailureCopy(failure: PieceAuthFailure, label: string): string {
       return `The ${label} connection was busy refreshing. Try again.`;
     case "reconnect":
       return `The ${label} connection needs to be reconnected.`;
+    // A step reading a native card's secret: the fix is on that card.
+    case "not-set-up":
+      return `${label} is not set up for workflows. Add an API key in Settings → Integrations → ${label}.`;
+    // The card's own words (a live key outside production).
+    case "refused":
+      return failure.message;
     // Ours, not theirs — a missing OAuth app reaches here.
     case "misconfigured":
     case "failed":
@@ -210,10 +216,7 @@ export async function runIntegrationAction(
   let result: unknown;
   try {
     result = await action.run(
-      buildPieceContext({
-        auth: { access_token: auth.accessToken },
-        propsValue
-      })
+      buildPieceContext({ auth: auth.auth, propsValue })
     );
   } catch (cause) {
     // A vendor scope error still reads as "reconnect", not as a bug.

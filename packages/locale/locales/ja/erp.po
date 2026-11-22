@@ -835,6 +835,9 @@ msgstr "{0} の {amount} が {element} に転記されました"
 msgid "{apOverduePct}% of payables"
 msgstr "{apOverduePct}%の買掛金"
 
+msgid "{appLabel} checks these details before Carbon saves them. Carbon keeps them encrypted and never shows them again."
+msgstr "{appLabel} は、Carbon が保存する前にこれらの詳細を確認します。Carbon はこれらを暗号化して保管し、再表示することはありません。"
+
 msgid "{appName} is connected, but needs to be reconnected before workflow steps can use it."
 msgstr "{appName}は接続されていますが、ワークフロー ステップで使用する前に再接続が必要です。"
 
@@ -2624,6 +2627,9 @@ msgstr "アカウントと詳細"
 
 msgid "Account balances with debits and credits"
 msgstr "借方貸方を含む勘定残高"
+
+msgid "Account connected"
+msgstr "アカウントが接続されました"
 
 msgid "Account for advance payments made before goods or services are received"
 msgstr "商品またはサービスの受領前に行われた前払金を記録します。"
@@ -6696,8 +6702,14 @@ msgstr "運送業者"
 msgid "Carrier Account"
 msgstr "運送業者アカウント"
 
+msgid "Carrier eta"
+msgstr "運送業者の到着予定日"
+
 msgid "Carrier ETA"
 msgstr "運送業者の到着予定"
+
+msgid "Carrier original eta"
+msgstr "運送業者の当初到着予定日"
 
 msgid "Carrier Service"
 msgstr "運送業者のサービス"
@@ -7587,6 +7599,12 @@ msgstr "会社の身元、ドキュメント、およびシステムのデフォ
 msgid "Company Name"
 msgstr "会社名"
 
+msgid "Company name of the recipient"
+msgstr "受取人の会社名"
+
+msgid "Company name of the sender"
+msgstr "送り主の会社名"
+
 msgid "Company Phone"
 msgstr "会社電話"
 
@@ -7952,6 +7970,9 @@ msgstr "紛争の理由"
 
 msgid "Connect"
 msgstr "接続"
+
+msgid "Connect {appLabel}"
+msgstr "{appLabel} に接続"
 
 msgid "Connect {appName}"
 msgstr "{appName} に接続"
@@ -8828,6 +8849,9 @@ msgstr "ジョブを再スケジュールできませんでした。もう一度
 msgid "Couldn't save the connection"
 msgstr "接続を保存できませんでした"
 
+msgid "Couldn't save the connection."
+msgstr "接続を保存できませんでした。"
+
 msgid "Couldn't save the Onshape connection"
 msgstr "Onshape 接続を保存できませんでした"
 
@@ -9364,8 +9388,14 @@ msgstr "通貨"
 msgid "Currency code"
 msgstr "通貨コード"
 
+msgid "Currency code (e.g., USD, EUR)"
+msgstr "通貨コード (例: USD, EUR)"
+
 msgid "Currency display updated"
 msgstr "通貨表示を更新"
+
+msgid "Currency for shipping cost"
+msgstr "送料の通貨"
 
 msgid "Currency Translation"
 msgstr "通貨換算"
@@ -9393,6 +9423,9 @@ msgstr "現在の予測"
 
 msgid "Current quantity"
 msgstr "現在の数量"
+
+msgid "Current status of the order"
+msgstr "注文の現在のステータス"
 
 msgid "Custom"
 msgstr "カスタム"
@@ -9447,6 +9480,9 @@ msgstr "カスタム価格設定"
 
 msgid "Custom quantity"
 msgstr "カスタム数量"
+
+msgid "Custom reference number for the order"
+msgstr "注文のカスタム参照番号"
 
 msgid "Custom shipping cost"
 msgstr "カスタム送料"
@@ -10656,11 +10692,17 @@ msgstr "配送済"
 msgid "Delivered <0/>"
 msgstr "納品済み <0/>"
 
+msgid "Delivered date"
+msgstr "配達日"
+
 msgid "Delivered on"
 msgstr "配送日"
 
 msgid "Delivered On"
 msgstr "納品日"
+
+msgid "Delivered source"
+msgstr "配達情報の取得元"
 
 msgid "Deliveries"
 msgstr "納品"
@@ -12717,6 +12759,9 @@ msgstr "納品見込み"
 
 msgid "Estimated Delivery"
 msgstr "納品見込み"
+
+msgid "Estimated delivery date"
+msgstr "配達予定日"
 
 msgid "Estimated Duration"
 msgstr "推定期間"
@@ -16445,11 +16490,23 @@ msgstr "品目名"
 msgid "Item pages"
 msgstr "品目ページ"
 
+msgid "Item Quantity"
+msgstr "品目の数量"
+
 msgid "Item Scope"
 msgstr "アイテムスコープ"
 
 msgid "item shelf life rules"
 msgstr "品目の保存期間ルール"
+
+msgid "Item SKU"
+msgstr "品目 SKU"
+
+msgid "Item Title"
+msgstr "品目名"
+
+msgid "Item Total Price"
+msgstr "品目の合計価格"
 
 msgid "Item Type"
 msgstr "品目タイプ"
@@ -16459,6 +16516,12 @@ msgstr "品目タイプ（オプション）"
 
 msgid "Item types"
 msgstr "品目タイプ"
+
+msgid "Item Weight"
+msgstr "品目の重量"
+
+msgid "Item Weight Unit"
+msgstr "品目の重量単位"
 
 msgid "items"
 msgstr "アイテム"
@@ -16745,6 +16808,9 @@ msgstr "ラベル {0}"
 msgid "Label created"
 msgstr "ラベル作成済"
 
+msgid "Label ID"
+msgstr "ラベル ID"
+
 msgid "Label size"
 msgstr "ラベルサイズ"
 
@@ -16883,7 +16949,7 @@ msgid "Last 6 Months"
 msgstr "過去6ヶ月"
 
 msgid "Last 90 days: {count} shipments, average {average} business days. {byEstimate} by the estimate, {byPromise} by the promised date."
-msgstr ""
+msgstr "過去90日: 出荷 {count} 件、平均 {average} 営業日。見積日基準 {byEstimate}、回答納期基準 {byPromise}。"
 
 msgid "Last Activity"
 msgstr "最終更新"
@@ -18924,8 +18990,17 @@ msgstr "名前 {0}"
 msgid "Name an internal project owner with decision authority"
 msgstr "意思決定権を持つ社内プロジェクト責任者を指定する"
 
+msgid "Name of the recipient"
+msgstr "受取人の氏名"
+
+msgid "Name of the sender"
+msgstr "送り主の氏名"
+
 msgid "Name the new element, then press Enter"
 msgstr "新しい要素に名前を付けてEnterキーを押してください"
+
+msgid "Name/description of the item (optional)"
+msgstr "品目の名称・説明 (任意)"
 
 msgid "Names fill in wherever those roles are referenced across the hub."
 msgstr "名前はハブ全体でそれらのロールが参照されている場所に入力されます。"
@@ -21887,6 +21962,9 @@ msgstr "発注日"
 msgid "Order Date"
 msgstr "注文日"
 
+msgid "Order ID"
+msgstr "注文 ID"
+
 msgid "Order Items"
 msgstr "アイテムを注文"
 
@@ -21907,6 +21985,9 @@ msgstr "注文数量はこの数の整数倍である必要があります（12�
 
 msgid "Order rules are evaluated in — for discounts only the highest-priority match applies (no stacking); markups all apply and compound in priority order."
 msgstr "発注ルールは優先度順に評価されます — 値引では最優先度のマッチのみが適用されます（積み重ねなし）。マークアップはすべて適用され、優先度順に複合します。"
+
+msgid "Order Status"
+msgstr "注文ステータス"
 
 msgid "Order Total"
 msgstr "注文合計"
@@ -22168,6 +22249,9 @@ msgstr "リース期間終了までに所有権があなたに移転する"
 #. placeholder {0}: i18n._(member.owns)
 msgid "Owns: {0}"
 msgstr "所有者: {0}"
+
+msgid "Package Weight Unit"
+msgstr "梱包の重量単位"
 
 msgid "Packing Slip"
 msgstr "梱包明細書"
@@ -23334,6 +23418,9 @@ msgstr "前週"
 
 msgid "Price"
 msgstr "価格"
+
+msgid "Price before shipping and tax (optional)"
+msgstr "送料・税抜きの価格 (任意)"
 
 msgid "Price break actions"
 msgstr "価格スケールアクション"
@@ -24799,6 +24886,33 @@ msgstr "最近使用した"
 msgid "Recertify Every (Days)"
 msgstr "再認定 (日)"
 
+msgid "Recipient City"
+msgstr "受取人の市区町村"
+
+msgid "Recipient Company"
+msgstr "受取人の会社"
+
+msgid "Recipient Country"
+msgstr "受取人の国"
+
+msgid "Recipient Email"
+msgstr "受取人のメールアドレス"
+
+msgid "Recipient Name"
+msgstr "受取人名"
+
+msgid "Recipient Phone"
+msgstr "受取人の電話番号"
+
+msgid "Recipient State"
+msgstr "受取人の都道府県・州"
+
+msgid "Recipient Street Address"
+msgstr "受取人の住所 (番地)"
+
+msgid "Recipient ZIP Code"
+msgstr "受取人の郵便番号"
+
 msgid "Recognition"
 msgstr "計上"
 
@@ -24835,6 +24949,10 @@ msgstr "再構成"
 msgid "Reconnect"
 msgstr "再接続"
 
+#. placeholder {0}: target.name
+msgid "Reconnect {0}"
+msgstr "{0} に再接続"
+
 msgid "Reconnect {appName}"
 msgstr "{appName}を再接続"
 
@@ -24846,6 +24964,9 @@ msgstr "再接続が必要です"
 
 msgid "Reconnect with the account this connection already uses, or use Add account to connect the other one."
 msgstr "この接続がすでに使用しているアカウントで再接続するか、「アカウントを追加」でもう一方を接続してください。"
+
+msgid "Reconnected"
+msgstr "再接続されました"
 
 msgid "Record"
 msgstr "記録"
@@ -25080,6 +25201,9 @@ msgstr "却下時間"
 
 msgid "Rejected"
 msgstr "却下"
+
+msgid "Rejected at inspection"
+msgstr "検査で却下"
 
 msgid "Rejected at Inspection"
 msgstr "検査で不合格"
@@ -27721,11 +27845,32 @@ msgstr "Carbon に送信"
 msgid "Send Via"
 msgstr "経由で送信"
 
+msgid "Sender City"
+msgstr "発送元の市区町村"
+
+msgid "Sender Company"
+msgstr "発送元会社"
+
+msgid "Sender Country"
+msgstr "発送元の国"
+
 msgid "Sender Email"
 msgstr "送信者メールアドレス"
 
 msgid "Sender Name"
 msgstr "送信者名"
+
+msgid "Sender Phone"
+msgstr "発送元の電話番号"
+
+msgid "Sender State"
+msgstr "発送元の州/都道府県"
+
+msgid "Sender Street Address"
+msgstr "発送元の番地"
+
+msgid "Sender ZIP Code"
+msgstr "発送元の郵便番号"
 
 msgid "Sending an RFQ or a supplier quote lists each line item's model and the files on its Files tab, such as drawings. Only the files ticked there are attached to the email and shown on the supplier's quote page."
 msgstr "見積依頼または仕入先見積を送信すると、各明細の機種と、その「ファイル」タブにある図面などのファイルが一覧に含まれます。そこでチェックしたファイルのみがメールに添付され、仕入先の見積ページに表示されます。"
@@ -28208,6 +28353,9 @@ msgstr "返送"
 msgid "Ship By (job)"
 msgstr "出荷期限（製造指図）"
 
+msgid "Ship by date"
+msgstr "出荷期限日"
+
 msgid "Ship Date"
 msgstr "出荷日"
 
@@ -28349,6 +28497,12 @@ msgstr "出荷先担当者電話"
 msgid "Shipping Cost"
 msgstr "配送料金"
 
+msgid "Shipping cost amount (e.g., \"5.99\")"
+msgstr "送料金額（例: \"5.99\"）"
+
+msgid "Shipping Cost Currency"
+msgstr "送料の通貨"
+
 msgid "Shipping cost for {lineLabel}, quantity {qty}"
 msgstr "{lineLabel} の送料、数量 {qty}"
 
@@ -28369,6 +28523,9 @@ msgstr "出荷方法"
 
 msgid "Shipping Method"
 msgstr "出荷方法"
+
+msgid "Shipping method name (e.g., \"USPS First Class Package\") - optional"
+msgstr "出荷方法名（例: \"USPS First Class Package\"）- 任意"
 
 msgid "shipping methods"
 msgstr "出荷方法"
@@ -28393,6 +28550,18 @@ msgstr "出荷条件"
 
 msgid "Shipping:"
 msgstr "配送:"
+
+msgid "Shippo"
+msgstr "Shippo"
+
+msgid "Shippo: Create Order"
+msgstr "Shippo: 注文を作成"
+
+msgid "Shippo: Find Order"
+msgstr "Shippo: 注文を検索"
+
+msgid "Shippo: Find Shipping Label"
+msgstr "Shippo: 配送ラベルを検索"
 
 msgid "Shop Floor"
 msgstr "製造現場"
@@ -29103,6 +29272,9 @@ msgstr "都道府県"
 msgid "State province"
 msgstr "都道府県"
 
+msgid "State/Province"
+msgstr "州/都道府県"
+
 msgid "Statement"
 msgstr "明細書"
 
@@ -29230,6 +29402,9 @@ msgstr "在庫可用性"
 
 msgid "Stock in this storage unit is not supply. MRP and the planning screens do not count it, and picking does not take from it. A unit is also non-nettable when its parent unit or one of its storage types is. Use it for quarantine and hold areas. A stock transfer moves the stock out again."
 msgstr "この保管ユニットの在庫は供給ではありません。MRPと計画画面はこれを数えず、ピッキングもここから取りません。親ユニットまたはそのストレージタイプのいずれかがMRP対象外の場合も、ユニットはMRP対象外になります。隔離・保留エリアに使用します。在庫転送で在庫を再び移動できます。"
+
+msgid "Stock keeping unit"
+msgstr "在庫管理単位"
 
 msgid "Stock movement corrected"
 msgstr "在庫移動が訂正されました"
@@ -29379,6 +29554,9 @@ msgstr "ファイナンスリース使用権資産の定額償却"
 
 msgid "Straight-line lease cost of operating leases, and the payments of short-term leases"
 msgstr "運用リースの定額リース費用および短期リースの支払"
+
+msgid "Street address line 1"
+msgstr "住所 1行目"
 
 msgid "Strict backflush"
 msgstr "厳密バックフラッシュ"
@@ -29557,6 +29735,9 @@ msgstr "代替元"
 
 msgid "Subtotal"
 msgstr "小計"
+
+msgid "Subtotal Price"
+msgstr "小計金額"
 
 msgid "Subtotal:"
 msgstr "小計:"
@@ -31019,6 +31200,12 @@ msgstr "採番から生成された、人間が読める文書番号（J000001�
 msgid "The icon emoji of the bot"
 msgstr "ボットのアイコン絵文字"
 
+msgid "The ID of the order to find"
+msgstr "検索する注文のID"
+
+msgid "The ID of the shipping label to find"
+msgstr "検索する配送ラベルのID"
+
 msgid "The identifier the customer uses for this part on their POs; Carbon resolves it to our internal Part ID on order import."
 msgstr "得意先が発注書で使用するこの部品の識別子。Carbonは発注書のインポート時にそれを社内の部品IDに解決します。"
 
@@ -31051,6 +31238,9 @@ msgstr "検査は判定なしで製造現場から取り下げられます。記
 
 msgid "The integration authorized the connection but saving it failed. Try connecting again."
 msgstr "統合は接続を認可しましたが、保存に失敗しました。再度接続してみてください。"
+
+msgid "The integration did not accept these details. Check them and try again."
+msgstr "連携先がこの内容を受け付けませんでした。内容を確認して、もう一度お試しください。"
 
 msgid "The integration didn't say which account signed in, so this connection was left unchanged. Try again."
 msgstr "連携がどのアカウントがサインインしたかを指定しなかったため、この接続は変更されませんでした。もう一度試してください。"
@@ -32553,6 +32743,9 @@ msgstr "これにより、製造方法の現在のバージョンがアクティ
 msgid "This will write off the remaining book value of the asset."
 msgstr "これはアセットの残りの帳簿価額を償却します。"
 
+msgid "Those details were not accepted"
+msgstr "入力された内容は受け付けられませんでした"
+
 msgid "Three-way match"
 msgstr "三点照合"
 
@@ -32943,11 +33136,20 @@ msgstr "合計分"
 msgid "Total Outside Cost"
 msgstr "外部原価合計"
 
+msgid "Total Package Weight"
+msgstr "梱包の合計重量"
+
 msgid "Total Payments"
 msgstr "支払合計"
 
 msgid "Total Price"
 msgstr "合計価格"
+
+msgid "Total price for this line item (quantity × unit price)"
+msgstr "この明細の合計価格（数量 × 単価）"
+
+msgid "Total price including shipping and tax"
+msgstr "送料と税を含む合計金額"
 
 msgid "Total Profit"
 msgstr "総利益"
@@ -32976,6 +33178,12 @@ msgstr "合計スクラップ数量"
 msgid "Total tax"
 msgstr "合計税金"
 
+msgid "Total Tax"
+msgstr "税額合計"
+
+msgid "Total tax amount"
+msgstr "税額合計"
+
 msgid "Total undiscounted payments"
 msgstr "割引前の総支払額"
 
@@ -32984,6 +33192,9 @@ msgstr "合計価値"
 
 msgid "Total Variance"
 msgstr "合計差異"
+
+msgid "Total weight of the package for shipping (e.g., \"2.5\")"
+msgstr "出荷する梱包の合計重量（例: \"2.5\"）"
 
 msgid "Total:"
 msgstr "合計:"
@@ -33312,6 +33523,9 @@ msgstr "二要素認証は任意です"
 msgid "Two-factor authentication is required"
 msgstr "二要素認証は必須です"
 
+msgid "Two-letter country code (e.g., US)"
+msgstr "2文字の国コード（例: US）"
+
 msgid "Type"
 msgstr "種類"
 
@@ -33506,6 +33720,9 @@ msgstr "{0}の単価"
 
 msgid "Unit cost over the last year"
 msgstr "過去1年間の単位原価"
+
+msgid "Unit for total package weight"
+msgstr "梱包の合計重量の単位"
 
 msgid "Unit Inputs"
 msgstr "個の入力"
@@ -34778,6 +34995,9 @@ msgstr "週は今週から番号付けされます"
 msgid "Weeks Open"
 msgstr "開いている週数"
 
+msgid "Weight of a single item (e.g., \"0.5\")"
+msgstr "1品目あたりの重量（例: \"0.5\"）"
+
 msgid "Weighted Average"
 msgstr "加重平均"
 
@@ -35059,6 +35279,9 @@ msgstr "リースが開始される時期と期間、および合理的に確実
 
 msgid "When the line starts and ends."
 msgstr "明細の開始日と終了日"
+
+msgid "When the order was placed by the buyer (mandatory) - Format: 2025-10-31T11:56:29.244Z"
+msgstr "購買担当者が注文を行った日時（必須）- 形式: 2025-10-31T11:56:29.244Z"
 
 msgid "When the projected quantity in the To storage unit drops below this level, a Released stock transfer for Quantity is created. Leave blank for scan-only."
 msgstr "宛先保管ユニットの予定数量がこのレベル以下に落ちると、リリース済の在庫転送がかんばん数量で作成されます。スキャンのみの場合は空白のままにしてください。"
@@ -35819,6 +36042,9 @@ msgstr "在庫価値がゼロ"
 
 msgid "Zero Inventory Value"
 msgstr "在庫価値ゼロ"
+
+msgid "ZIP/Postal code"
+msgstr "郵便番号"
 
 msgid "Zoom"
 msgstr "ズーム"

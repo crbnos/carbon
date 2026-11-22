@@ -5,7 +5,13 @@
 /// <reference path="./pieces.d.ts" />
 import type { ActivepiecesPiece } from "@carbon/ee/integrations/pieces";
 import { allowlistEntry } from "./allowlist";
-import type { OAuth2AuthDeclaration, Piece, PieceAction } from "./types";
+import type {
+  OAuth2AuthDeclaration,
+  PastedAuthDeclaration,
+  Piece,
+  PieceAction,
+  PieceAuthDeclaration
+} from "./types";
 
 /** The ONLY module allowed to import a piece package. Pieces bundle Node-only vendor
  * SDKs, so nothing else may pull them into a graph that reaches the browser — and
@@ -26,9 +32,21 @@ export class UnknownPieceActionError extends Error {
 }
 
 export class UnsupportedPieceAuthError extends Error {
-  constructor(piece: string) {
-    super(`"${piece}" does not offer an OAuth2 connection.`);
+  constructor(piece: string, type: PieceAuthDeclaration["type"] = "OAUTH2") {
+    super(`"${piece}" does not offer a ${type} connection.`);
     this.name = "UnsupportedPieceAuthError";
+  }
+}
+
+/** An allowlist row describes an action's output that the piece now describes
+ * itself. Thrown when the catalog is built, so a version bump that adds an upstream
+ * `outputSchema` forces the row's copy out instead of hiding the vendor's. */
+export class DuplicateOutputSchemaError extends Error {
+  constructor(piece: string, action: string) {
+    super(
+      `${piece}.${action} declares an outputSchema and its allowlist row declares outputs too. Remove the row's copy.`
+    );
+    this.name = "DuplicateOutputSchemaError";
   }
 }
 
@@ -41,6 +59,7 @@ const PIECE_LOADERS: Record<
 > = {
   gmail: () => import("@activepieces/piece-gmail"),
   "google-calendar": () => import("@activepieces/piece-google-calendar"),
+  shippo: () => import("@activepieces/piece-shippo"),
   slack: () => import("@activepieces/piece-slack")
 };
 
@@ -85,7 +104,14 @@ export async function getPieceActions(
   for (const action of entry.actions) {
     const found = all[action];
     if (found === undefined) throw new UnknownPieceActionError(name, action);
-    exposed[action] = found;
+    const rowOutputs = entry.outputs?.[action];
+    if (rowOutputs !== undefined && found.outputSchema !== undefined) {
+      throw new DuplicateOutputSchemaError(name, action);
+    }
+    // The row's description stands in for the one the piece left out. Copied, not
+    // assigned: the action object belongs to the cached piece module.
+    exposed[action] =
+      rowOutputs === undefined ? found : { ...found, outputSchema: rowOutputs };
   }
   return exposed;
 }
@@ -103,28 +129,41 @@ export async function getPieceAction(
 }
 
 /**
- * The piece's OAuth2 auth declaration — the vendor's URLs and scopes.
- *
- * **OAuth2 only, deliberately.** A piece authenticating with `SECRET_TEXT`,
- * `BASIC_AUTH` or `CUSTOM_AUTH` (an API key, a username and password) is refused
- * here rather than supported halfway. Those need a different design end to end: a
- * credential form in place of a consent screen, no callback route, and no refresh
- * cycle — none of which this path has. Adding one is its own piece of work, not a
- * branch in this function. See the header comment on `allowlist.ts`.
+ * The piece's auth declaration of one type. A piece may offer several (Google
+ * Calendar exposes OAUTH2 and CUSTOM_AUTH), so the allowlist row names which one
+ * Carbon uses — `oauth` means OAUTH2, `credential.type` names the rest — and this
+ * refuses a type the piece does not offer.
  */
-export async function getPieceOAuth2Auth(
-  name: string
-): Promise<OAuth2AuthDeclaration> {
+export async function getPieceAuthDeclaration<
+  T extends PieceAuthDeclaration["type"]
+>(name: string, type: T): Promise<Extract<PieceAuthDeclaration, { type: T }>> {
   const piece = await loadPiece(name);
-  // A piece may offer several auth shapes (Google Calendar exposes OAUTH2 and
-  // CUSTOM_AUTH). v1 supports OAuth2 only.
   const candidates = Array.isArray(piece.auth) ? piece.auth : [piece.auth];
-  const oauth = candidates.find(
+  const found = candidates.find(
     (candidate: unknown) =>
       typeof candidate === "object" &&
       candidate !== null &&
-      (candidate as { type?: string }).type === "OAUTH2"
+      (candidate as { type?: string }).type === type
   );
-  if (oauth === undefined) throw new UnsupportedPieceAuthError(name);
-  return oauth as OAuth2AuthDeclaration;
+  if (found === undefined) throw new UnsupportedPieceAuthError(name, type);
+  return found as Extract<PieceAuthDeclaration, { type: T }>;
+}
+
+/** The piece's OAuth2 auth declaration — the vendor's URLs and scopes. */
+export async function getPieceOAuth2Auth(
+  name: string
+): Promise<OAuth2AuthDeclaration> {
+  return getPieceAuthDeclaration(name, "OAUTH2");
+}
+
+/** The declaration of the pasted credential the piece's allowlist row names, or
+ * `null` when the row signs in another way (OAuth, a native card's secret). */
+export async function getPiecePastedAuth(
+  name: string
+): Promise<PastedAuthDeclaration | null> {
+  const credential = allowlistEntry(name)?.credential;
+  if (credential === undefined || credential.integration !== undefined) {
+    return null;
+  }
+  return getPieceAuthDeclaration(name, credential.type);
 }

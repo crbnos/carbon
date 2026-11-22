@@ -835,6 +835,9 @@ msgstr "{amount} z {0} zaksięgowane na {element}"
 msgid "{apOverduePct}% of payables"
 msgstr "{apOverduePct}% zobowiązań"
 
+msgid "{appLabel} checks these details before Carbon saves them. Carbon keeps them encrypted and never shows them again."
+msgstr "{appLabel} sprawdza te dane, zanim Carbon je zapisze. Carbon przechowuje je zaszyfrowane i nigdy ich ponownie nie pokazuje."
+
 msgid "{appName} is connected, but needs to be reconnected before workflow steps can use it."
 msgstr "{appName} jest połączony, ale musi zostać ponownie połączony zanim kroki Przepływu pracy będą mogły go używać."
 
@@ -2624,6 +2627,9 @@ msgstr "Konto i szczegóły"
 
 msgid "Account balances with debits and credits"
 msgstr "Saldo kont z zapisami winiennymi i ma"
+
+msgid "Account connected"
+msgstr "Konto połączone"
 
 msgid "Account for advance payments made before goods or services are received"
 msgstr "Konto dla płatności z góry dokonanych przed odebraniem towarów lub usług"
@@ -6696,8 +6702,14 @@ msgstr "Przewoźnik"
 msgid "Carrier Account"
 msgstr "Konto przewoźnika"
 
+msgid "Carrier eta"
+msgstr "Szacowany termin dostawy przewoźnika"
+
 msgid "Carrier ETA"
 msgstr "ETA przewoźnika"
+
+msgid "Carrier original eta"
+msgstr "Pierwotny szacowany termin dostawy przewoźnika"
 
 msgid "Carrier Service"
 msgstr "Usługa przewoźnika"
@@ -7587,6 +7599,12 @@ msgstr "Tożsamość firmy, dokumenty i ustawienia systemowe."
 msgid "Company Name"
 msgstr "Nazwa Firmy"
 
+msgid "Company name of the recipient"
+msgstr "Nazwa firmy odbiorcy"
+
+msgid "Company name of the sender"
+msgstr "Nazwa firmy nadawcy"
+
 msgid "Company Phone"
 msgstr "Telefon firmy"
 
@@ -7952,6 +7970,9 @@ msgstr "Powód konfliktu"
 
 msgid "Connect"
 msgstr "Połącz"
+
+msgid "Connect {appLabel}"
+msgstr "Połącz {appLabel}"
 
 msgid "Connect {appName}"
 msgstr "Połącz {appName}"
@@ -8828,6 +8849,9 @@ msgstr "Nie można przeplanować zadania. Spróbuj ponownie."
 msgid "Couldn't save the connection"
 msgstr "Nie można zapisać połączenia"
 
+msgid "Couldn't save the connection."
+msgstr "Nie udało się zapisać połączenia."
+
 msgid "Couldn't save the Onshape connection"
 msgstr "Nie udało się zapisać połączenia z Onshape"
 
@@ -9364,8 +9388,14 @@ msgstr "Waluta"
 msgid "Currency code"
 msgstr "Kod waluty"
 
+msgid "Currency code (e.g., USD, EUR)"
+msgstr "Kod waluty (np. USD, EUR)"
+
 msgid "Currency display updated"
 msgstr "Wyświetlanie waluty zaktualizowane"
+
+msgid "Currency for shipping cost"
+msgstr "Waluta kosztu wysyłki"
 
 msgid "Currency Translation"
 msgstr "Przeliczenie walut"
@@ -9393,6 +9423,9 @@ msgstr "Bieżąca projekcja"
 
 msgid "Current quantity"
 msgstr "Bieżąca ilość"
+
+msgid "Current status of the order"
+msgstr "Bieżący status zamówienia"
 
 msgid "Custom"
 msgstr "Niestandardowy"
@@ -9447,6 +9480,9 @@ msgstr "Niestandardowe ceny"
 
 msgid "Custom quantity"
 msgstr "Niestandardowa ilość"
+
+msgid "Custom reference number for the order"
+msgstr "Własny numer referencyjny zamówienia"
 
 msgid "Custom shipping cost"
 msgstr "Niestandardowy koszt wysyłki"
@@ -10656,11 +10692,17 @@ msgstr "Dostarczona"
 msgid "Delivered <0/>"
 msgstr "Dostarczono <0/>"
 
+msgid "Delivered date"
+msgstr "Data dostarczenia"
+
 msgid "Delivered on"
 msgstr "Dostarczono dnia"
 
 msgid "Delivered On"
 msgstr "Data dostarczenia"
+
+msgid "Delivered source"
+msgstr "Źródło dostarczenia"
 
 msgid "Deliveries"
 msgstr "Dostawy"
@@ -12717,6 +12759,9 @@ msgstr "Szacowana dostawa"
 
 msgid "Estimated Delivery"
 msgstr "Szacowana dostawa"
+
+msgid "Estimated delivery date"
+msgstr "Szacowana data dostawy"
 
 msgid "Estimated Duration"
 msgstr "Szacunkowy czas trwania"
@@ -16445,11 +16490,23 @@ msgstr "Nazwa pozycji"
 msgid "Item pages"
 msgstr "Strony Artykułów"
 
+msgid "Item Quantity"
+msgstr "Ilość artykułu"
+
 msgid "Item Scope"
 msgstr "Zakres Pozycji"
 
 msgid "item shelf life rules"
 msgstr "reguły okresu przydatności artykułu"
+
+msgid "Item SKU"
+msgstr "SKU artykułu"
+
+msgid "Item Title"
+msgstr "Nazwa artykułu"
+
+msgid "Item Total Price"
+msgstr "Łączna cena artykułu"
 
 msgid "Item Type"
 msgstr "Typ artykułu"
@@ -16459,6 +16516,12 @@ msgstr "Typ artykułu (opcjonalnie)"
 
 msgid "Item types"
 msgstr "Typy artykułów"
+
+msgid "Item Weight"
+msgstr "Waga artykułu"
+
+msgid "Item Weight Unit"
+msgstr "Jednostka wagi artykułu"
 
 msgid "items"
 msgstr "elementy"
@@ -16745,6 +16808,9 @@ msgstr "Etykieta {0}"
 msgid "Label created"
 msgstr "Etykieta utworzona"
 
+msgid "Label ID"
+msgstr "ID etykiety"
+
 msgid "Label size"
 msgstr "Rozmiar etykiety"
 
@@ -16883,7 +16949,7 @@ msgid "Last 6 Months"
 msgstr "Ostatnie 6 miesięcy"
 
 msgid "Last 90 days: {count} shipments, average {average} business days. {byEstimate} by the estimate, {byPromise} by the promised date."
-msgstr ""
+msgstr "Ostatnie 90 dni: {count} wysyłek, średnio {average} dni roboczych. {byEstimate} według szacunku, {byPromise} według potwierdzonej daty."
 
 msgid "Last Activity"
 msgstr "Ostatnia aktywność"
@@ -18924,8 +18990,17 @@ msgstr "Nazwa {0}"
 msgid "Name an internal project owner with decision authority"
 msgstr "Wyznacz wewnętrznego właściciela projektu z uprawnieniami decyzyjnymi"
 
+msgid "Name of the recipient"
+msgstr "Nazwa odbiorcy"
+
+msgid "Name of the sender"
+msgstr "Nazwa nadawcy"
+
 msgid "Name the new element, then press Enter"
 msgstr "Nazwij nowy element, a następnie naciśnij Enter"
+
+msgid "Name/description of the item (optional)"
+msgstr "Nazwa/opis artykułu (opcjonalnie)"
 
 msgid "Names fill in wherever those roles are referenced across the hub."
 msgstr "Nazwy pojawiają się wszędzie tam, gdzie te role są przywoływane w całym hubie."
@@ -21887,6 +21962,9 @@ msgstr "Data zamówienia"
 msgid "Order Date"
 msgstr "Data zamówienia"
 
+msgid "Order ID"
+msgstr "ID zamówienia"
+
 msgid "Order Items"
 msgstr "Zamów artykuły"
 
@@ -21907,6 +21985,9 @@ msgstr "Ilości zamówienia muszą być całkowitymi wielokrotnościami tej licz
 
 msgid "Order rules are evaluated in — for discounts only the highest-priority match applies (no stacking); markups all apply and compound in priority order."
 msgstr "Reguły zamówień są oceniane w kolejności — dla rabatów stosowane jest tylko dopasowanie o najwyższym priorytecie (bez nakładania); marże są stosowane wszystkie i kumulują się w kolejności priorytetów."
+
+msgid "Order Status"
+msgstr "Status zamówienia"
 
 msgid "Order Total"
 msgstr "Razem zamówienie"
@@ -22168,6 +22249,9 @@ msgstr "Prawo własności przechodzi do Ciebie na koniec okresu"
 #. placeholder {0}: i18n._(member.owns)
 msgid "Owns: {0}"
 msgstr "Odpowiada za: {0}"
+
+msgid "Package Weight Unit"
+msgstr "Jednostka wagi paczki"
 
 msgid "Packing Slip"
 msgstr "Dokument wysyłki"
@@ -23334,6 +23418,9 @@ msgstr "Poprzedni tydzień"
 
 msgid "Price"
 msgstr "Cena"
+
+msgid "Price before shipping and tax (optional)"
+msgstr "Cena przed wysyłką i podatkiem (opcjonalnie)"
 
 msgid "Price break actions"
 msgstr "Działania progu cenowego"
@@ -24799,6 +24886,33 @@ msgstr "Ostatnio używane"
 msgid "Recertify Every (Days)"
 msgstr "Ponownie certyfikuj co (Dni)"
 
+msgid "Recipient City"
+msgstr "Miasto odbiorcy"
+
+msgid "Recipient Company"
+msgstr "Firma odbiorcy"
+
+msgid "Recipient Country"
+msgstr "Kraj odbiorcy"
+
+msgid "Recipient Email"
+msgstr "E-mail odbiorcy"
+
+msgid "Recipient Name"
+msgstr "Nazwa odbiorcy"
+
+msgid "Recipient Phone"
+msgstr "Telefon odbiorcy"
+
+msgid "Recipient State"
+msgstr "Stan odbiorcy"
+
+msgid "Recipient Street Address"
+msgstr "Ulica i numer odbiorcy"
+
+msgid "Recipient ZIP Code"
+msgstr "Kod pocztowy odbiorcy"
+
 msgid "Recognition"
 msgstr "Rozpoznanie"
 
@@ -24835,6 +24949,10 @@ msgstr "Rekonfiguruj"
 msgid "Reconnect"
 msgstr "Ponownie połącz"
 
+#. placeholder {0}: target.name
+msgid "Reconnect {0}"
+msgstr "Połącz ponownie {0}"
+
 msgid "Reconnect {appName}"
 msgstr "Ponownie połącz {appName}"
 
@@ -24846,6 +24964,9 @@ msgstr "Wymagane ponowne połączenie"
 
 msgid "Reconnect with the account this connection already uses, or use Add account to connect the other one."
 msgstr "Połącz ponownie kontem, którego to połączenie już używa, albo użyj opcji Dodaj konto, aby połączyć drugie."
+
+msgid "Reconnected"
+msgstr "Ponownie połączono"
 
 msgid "Record"
 msgstr "Nagrywaj"
@@ -25080,6 +25201,9 @@ msgstr "Odrzuć czas"
 
 msgid "Rejected"
 msgstr "Odrzucone"
+
+msgid "Rejected at inspection"
+msgstr "Odrzucono podczas kontroli"
 
 msgid "Rejected at Inspection"
 msgstr "Odrzucone przy kontroli"
@@ -27721,11 +27845,32 @@ msgstr "Wyślij do Carbon"
 msgid "Send Via"
 msgstr "Wyślij przez"
 
+msgid "Sender City"
+msgstr "Miasto nadawcy"
+
+msgid "Sender Company"
+msgstr "Firma nadawcy"
+
+msgid "Sender Country"
+msgstr "Kraj nadawcy"
+
 msgid "Sender Email"
 msgstr "Email nadawcy"
 
 msgid "Sender Name"
 msgstr "Nazwa nadawcy"
+
+msgid "Sender Phone"
+msgstr "Telefon nadawcy"
+
+msgid "Sender State"
+msgstr "Stan/województwo nadawcy"
+
+msgid "Sender Street Address"
+msgstr "Adres ulicy nadawcy"
+
+msgid "Sender ZIP Code"
+msgstr "Kod pocztowy nadawcy"
 
 msgid "Sending an RFQ or a supplier quote lists each line item's model and the files on its Files tab, such as drawings. Only the files ticked there are attached to the email and shown on the supplier's quote page."
 msgstr "Wysyłając RFQ lub ofertę dostawcy, lista zawiera model każdej pozycji oraz pliki z jej zakładki Pliki, takie jak rysunki. Tylko pliki zaznaczone na tej zakładce są załączane do wiadomości e-mail i wyświetlane na stronie oferty dostawcy."
@@ -28208,6 +28353,9 @@ msgstr "Wyślij z powrotem"
 msgid "Ship By (job)"
 msgstr "Termin wysyłki (zlecenie)"
 
+msgid "Ship by date"
+msgstr "Termin wysyłki"
+
 msgid "Ship Date"
 msgstr "Data wysyłki"
 
@@ -28349,6 +28497,12 @@ msgstr "Telefon Kontaktu Dostawy"
 msgid "Shipping Cost"
 msgstr "Koszt wysyłki"
 
+msgid "Shipping cost amount (e.g., \"5.99\")"
+msgstr "Kwota kosztu wysyłki (np. „5.99”)"
+
+msgid "Shipping Cost Currency"
+msgstr "Waluta kosztu wysyłki"
+
 msgid "Shipping cost for {lineLabel}, quantity {qty}"
 msgstr "Koszt wysyłki dla {lineLabel}, ilość {qty}"
 
@@ -28369,6 +28523,9 @@ msgstr "Sposób wysyłki"
 
 msgid "Shipping Method"
 msgstr "Sposób wysyłki"
+
+msgid "Shipping method name (e.g., \"USPS First Class Package\") - optional"
+msgstr "Nazwa sposobu wysyłki (np. „USPS First Class Package”) - opcjonalnie"
 
 msgid "shipping methods"
 msgstr "sposoby wysyłki"
@@ -28393,6 +28550,18 @@ msgstr "Warunki wysyłki"
 
 msgid "Shipping:"
 msgstr "Wysyłka:"
+
+msgid "Shippo"
+msgstr "Shippo"
+
+msgid "Shippo: Create Order"
+msgstr "Shippo: Utwórz zamówienie"
+
+msgid "Shippo: Find Order"
+msgstr "Shippo: Znajdź zamówienie"
+
+msgid "Shippo: Find Shipping Label"
+msgstr "Shippo: Znajdź etykietę wysyłkową"
 
 msgid "Shop Floor"
 msgstr "Hala produkcyjna"
@@ -29103,6 +29272,9 @@ msgstr "Stan / Prowincja"
 msgid "State province"
 msgstr "Stan/Województwo"
 
+msgid "State/Province"
+msgstr "Stan/województwo"
+
 msgid "Statement"
 msgstr "Zestawienie"
 
@@ -29230,6 +29402,9 @@ msgstr "Dostępność zapasu"
 
 msgid "Stock in this storage unit is not supply. MRP and the planning screens do not count it, and picking does not take from it. A unit is also non-nettable when its parent unit or one of its storage types is. Use it for quarantine and hold areas. A stock transfer moves the stock out again."
 msgstr "Zapas w tej jednostce magazynowej nie jest pokryciem. MRP i ekrany planowania go nie liczą, a kompletacja z niego nie pobiera. Jednostka jest też nieuwzględniana, gdy jest taka jej jednostka nadrzędna lub jeden z jej typów magazynu. Używaj dla stref kwarantanny i wstrzymania. Przesunięcie zapasu przenosi zapas z powrotem."
+
+msgid "Stock keeping unit"
+msgstr "Jednostka magazynowa (SKU)"
 
 msgid "Stock movement corrected"
 msgstr "Ruch zapasów poprawiony"
@@ -29379,6 +29554,9 @@ msgstr "Amortyzacja równomierna prawa do użytkowania środka trwałego w leasi
 
 msgid "Straight-line lease cost of operating leases, and the payments of short-term leases"
 msgstr "Koszt leasingu równomierna leasingów operacyjnych i płatności leasingów krótkoterminowych"
+
+msgid "Street address line 1"
+msgstr "Adres ulicy, wiersz 1"
 
 msgid "Strict backflush"
 msgstr "Ścisłe pobranie wsteczne"
@@ -29557,6 +29735,9 @@ msgstr "zastąpione z"
 
 msgid "Subtotal"
 msgstr "Suma częściowa"
+
+msgid "Subtotal Price"
+msgstr "Suma częściowa (cena)"
 
 msgid "Subtotal:"
 msgstr "Suma częściowa:"
@@ -31019,6 +31200,12 @@ msgstr "Czytelny dla człowieka numer dokumentu (np. J000001 lub ECO-000001) wyr
 msgid "The icon emoji of the bot"
 msgstr "Emoji ikony bota"
 
+msgid "The ID of the order to find"
+msgstr "ID zamówienia do znalezienia"
+
+msgid "The ID of the shipping label to find"
+msgstr "ID etykiety wysyłkowej do znalezienia"
+
 msgid "The identifier the customer uses for this part on their POs; Carbon resolves it to our internal Part ID on order import."
 msgstr "Identyfikator, który klient używa dla tej części na swoich PO; Carbon rozwiązuje to do naszego wewnętrznego identyfikatora części przy imporcie zamówienia."
 
@@ -31051,6 +31238,9 @@ msgstr "Kontrola opuszcza halę produkcyjną bez wyniku. Zarejestrowane dane są
 
 msgid "The integration authorized the connection but saving it failed. Try connecting again."
 msgstr "Integracja autoryzowała połączenie, ale zapisanie go nie powiodło się. Spróbuj ponownie nawiązać połączenie."
+
+msgid "The integration did not accept these details. Check them and try again."
+msgstr "Integracja nie zaakceptowała tych danych. Sprawdź je i spróbuj ponownie."
 
 msgid "The integration didn't say which account signed in, so this connection was left unchanged. Try again."
 msgstr "Integracja nie wskazała, które konto się zalogowało, więc to połączenie pozostało niezmienione. Spróbuj ponownie."
@@ -32553,6 +32743,9 @@ msgstr "Spowoduje to ustawienie bieżącej wersji metody produkcji na Aktywny, c
 msgid "This will write off the remaining book value of the asset."
 msgstr "Spowoduje to wpisanie pozostałej wartości netto w księgach zasobu."
 
+msgid "Those details were not accepted"
+msgstr "Tych danych nie zaakceptowano"
+
 msgid "Three-way match"
 msgstr "Uzgodnienie trójstronne"
 
@@ -32943,11 +33136,20 @@ msgstr "Łącznie minut"
 msgid "Total Outside Cost"
 msgstr "Całkowity koszt zewnętrzny"
 
+msgid "Total Package Weight"
+msgstr "Łączna waga paczki"
+
 msgid "Total Payments"
 msgstr "Suma płatności"
 
 msgid "Total Price"
 msgstr "Cena całkowita"
+
+msgid "Total price for this line item (quantity × unit price)"
+msgstr "Łączna cena tej pozycji (ilość × cena jednostkowa)"
+
+msgid "Total price including shipping and tax"
+msgstr "Łączna cena z wysyłką i podatkiem"
 
 msgid "Total Profit"
 msgstr "Całkowity zysk"
@@ -32976,6 +33178,12 @@ msgstr "Całkowita ilość braków"
 msgid "Total tax"
 msgstr "Podatek całkowity"
 
+msgid "Total Tax"
+msgstr "Łączny podatek"
+
+msgid "Total tax amount"
+msgstr "Łączna kwota podatku"
+
 msgid "Total undiscounted payments"
 msgstr "Całkowite płatności bez dyskonta"
 
@@ -32984,6 +33192,9 @@ msgstr "Wartość całkowita"
 
 msgid "Total Variance"
 msgstr "Całkowite odchylenie"
+
+msgid "Total weight of the package for shipping (e.g., \"2.5\")"
+msgstr "Łączna waga paczki do wysyłki (np. „2.5”)"
 
 msgid "Total:"
 msgstr "Razem:"
@@ -33312,6 +33523,9 @@ msgstr "Uwierzytelnianie dwuskładnikowe jest opcjonalne"
 msgid "Two-factor authentication is required"
 msgstr "Uwierzytelnianie dwuskładnikowe jest wymagane"
 
+msgid "Two-letter country code (e.g., US)"
+msgstr "Dwuliterowy kod kraju (np. US)"
+
 msgid "Type"
 msgstr "Typ"
 
@@ -33506,6 +33720,9 @@ msgstr "Koszt jednostkowy dla {0}"
 
 msgid "Unit cost over the last year"
 msgstr "Koszt jednostkowy w ostatnim roku"
+
+msgid "Unit for total package weight"
+msgstr "Jednostka łącznej wagi paczki"
 
 msgid "Unit Inputs"
 msgstr "Dane sztuki"
@@ -34778,6 +34995,9 @@ msgstr "Tygodnie są numerowane od bieżącego tygodnia"
 msgid "Weeks Open"
 msgstr "Tygodnie otwarte"
 
+msgid "Weight of a single item (e.g., \"0.5\")"
+msgstr "Waga pojedynczego artykułu (np. „0.5”)"
+
 msgid "Weighted Average"
 msgstr "Średnia ważona"
 
@@ -35059,6 +35279,9 @@ msgstr "Kiedy dzierżawa się zaczyna i jak długo trwa, łącznie z odnowieniam
 
 msgid "When the line starts and ends."
 msgstr "Kiedy pozycja się zaczyna i kończy."
+
+msgid "When the order was placed by the buyer (mandatory) - Format: 2025-10-31T11:56:29.244Z"
+msgstr "Kiedy zamówienie zostało złożone przez kupca (wymagane) - format: 2025-10-31T11:56:29.244Z"
 
 msgid "When the projected quantity in the To storage unit drops below this level, a Released stock transfer for Quantity is created. Leave blank for scan-only."
 msgstr "Gdy prognozowana ilość w jednostce magazynowej docelowej spadnie poniżej tego poziomu, tworzone jest zwolnione przesunięcie zapasu dla ilości. Pozostaw puste dla tylko skanowania."
@@ -35819,6 +36042,9 @@ msgstr "Zerowa wartość magazynowa"
 
 msgid "Zero Inventory Value"
 msgstr "Zerowa Wartość Magazynowa"
+
+msgid "ZIP/Postal code"
+msgstr "Kod pocztowy"
 
 msgid "Zoom"
 msgstr "Powiększenie"

@@ -835,6 +835,9 @@ msgstr "{amount} из {0} проведено {element}"
 msgid "{apOverduePct}% of payables"
 msgstr "{apOverduePct}% кредиторской задолженности"
 
+msgid "{appLabel} checks these details before Carbon saves them. Carbon keeps them encrypted and never shows them again."
+msgstr "{appLabel} проверяет эти данные до того, как Carbon их сохранит. Carbon хранит их в зашифрованном виде и больше никогда не показывает."
+
 msgid "{appName} is connected, but needs to be reconnected before workflow steps can use it."
 msgstr "{appName} подключен, но требует переподключения перед тем, как этапы рабочего процесса смогут его использовать."
 
@@ -2624,6 +2627,9 @@ msgstr "Счет и детали"
 
 msgid "Account balances with debits and credits"
 msgstr "Остатки счетов с дебетами и кредитами"
+
+msgid "Account connected"
+msgstr "Учетная запись подключена"
 
 msgid "Account for advance payments made before goods or services are received"
 msgstr "Учет авансовых платежей, произведенных до получения товаров или услуг."
@@ -6696,8 +6702,14 @@ msgstr "Перевозчик"
 msgid "Carrier Account"
 msgstr "Счет перевозчика"
 
+msgid "Carrier eta"
+msgstr "Расчетная дата прибытия перевозчика"
+
 msgid "Carrier ETA"
 msgstr "ETA перевозчика"
+
+msgid "Carrier original eta"
+msgstr "Исходная расчетная дата прибытия перевозчика"
 
 msgid "Carrier Service"
 msgstr "Услуга перевозчика"
@@ -7587,6 +7599,12 @@ msgstr "Идентификация организации, документы и
 msgid "Company Name"
 msgstr "Название организации"
 
+msgid "Company name of the recipient"
+msgstr "Название организации получателя"
+
+msgid "Company name of the sender"
+msgstr "Название организации отправителя"
+
 msgid "Company Phone"
 msgstr "Телефон организации"
 
@@ -7952,6 +7970,9 @@ msgstr "Причина конфликта"
 
 msgid "Connect"
 msgstr "Подключиться"
+
+msgid "Connect {appLabel}"
+msgstr "Подключить {appLabel}"
 
 msgid "Connect {appName}"
 msgstr "Подключить {appName}"
@@ -8828,6 +8849,9 @@ msgstr "Не удалось перепланировать задание. По�
 msgid "Couldn't save the connection"
 msgstr "Не удалось сохранить подключение"
 
+msgid "Couldn't save the connection."
+msgstr "Не удалось сохранить подключение."
+
 msgid "Couldn't save the Onshape connection"
 msgstr "Не удалось сохранить подключение к Onshape"
 
@@ -9364,8 +9388,14 @@ msgstr "Валюта"
 msgid "Currency code"
 msgstr "Код валюты"
 
+msgid "Currency code (e.g., USD, EUR)"
+msgstr "Код валюты (например, USD, EUR)"
+
 msgid "Currency display updated"
 msgstr "Отображение валюты обновлено"
+
+msgid "Currency for shipping cost"
+msgstr "Валюта стоимости доставки"
 
 msgid "Currency Translation"
 msgstr "Пересчет валют"
@@ -9393,6 +9423,9 @@ msgstr "Текущий прогноз"
 
 msgid "Current quantity"
 msgstr "Текущее количество"
+
+msgid "Current status of the order"
+msgstr "Текущий статус заказа"
 
 msgid "Custom"
 msgstr "Пользовательский"
@@ -9447,6 +9480,9 @@ msgstr "Индивидуальное ценообразование"
 
 msgid "Custom quantity"
 msgstr "Индивидуальное количество"
+
+msgid "Custom reference number for the order"
+msgstr "Пользовательский справочный номер заказа"
 
 msgid "Custom shipping cost"
 msgstr "Индивидуальная стоимость доставки"
@@ -10656,11 +10692,17 @@ msgstr "Доставлено"
 msgid "Delivered <0/>"
 msgstr "Доставлено <0/>"
 
+msgid "Delivered date"
+msgstr "Дата доставки"
+
 msgid "Delivered on"
 msgstr "Доставлено"
 
 msgid "Delivered On"
 msgstr "Дата доставки"
+
+msgid "Delivered source"
+msgstr "Источник доставки"
 
 msgid "Deliveries"
 msgstr "Поставки"
@@ -12716,6 +12758,9 @@ msgid "Estimated delivery"
 msgstr "Расчетная дата доставки"
 
 msgid "Estimated Delivery"
+msgstr "Расчетная дата доставки"
+
+msgid "Estimated delivery date"
 msgstr "Расчетная дата доставки"
 
 msgid "Estimated Duration"
@@ -16445,11 +16490,23 @@ msgstr "Название позиции"
 msgid "Item pages"
 msgstr "Страницы номенклатуры"
 
+msgid "Item Quantity"
+msgstr "Количество номенклатуры"
+
 msgid "Item Scope"
 msgstr "Область применения товара"
 
 msgid "item shelf life rules"
 msgstr "правила срока хранения номенклатуры"
+
+msgid "Item SKU"
+msgstr "SKU номенклатуры"
+
+msgid "Item Title"
+msgstr "Название номенклатуры"
+
+msgid "Item Total Price"
+msgstr "Итоговая цена номенклатуры"
 
 msgid "Item Type"
 msgstr "Тип номенклатуры"
@@ -16459,6 +16516,12 @@ msgstr "Тип номенклатуры (опционально)"
 
 msgid "Item types"
 msgstr "Типы номенклатуры"
+
+msgid "Item Weight"
+msgstr "Вес номенклатуры"
+
+msgid "Item Weight Unit"
+msgstr "Единица измерения веса номенклатуры"
 
 msgid "items"
 msgstr "элементы"
@@ -16745,6 +16808,9 @@ msgstr "Метка {0}"
 msgid "Label created"
 msgstr "Этикетка создана"
 
+msgid "Label ID"
+msgstr "ID этикетки"
+
 msgid "Label size"
 msgstr "Размер этикетки"
 
@@ -16883,7 +16949,7 @@ msgid "Last 6 Months"
 msgstr "Последние 6 месяцев"
 
 msgid "Last 90 days: {count} shipments, average {average} business days. {byEstimate} by the estimate, {byPromise} by the promised date."
-msgstr ""
+msgstr "За последние 90 дней: отгрузок — {count}, в среднем {average} рабочих дней. {byEstimate} по расчетной дате, {byPromise} по подтвержденной дате."
 
 msgid "Last Activity"
 msgstr "Последняя активность"
@@ -18924,8 +18990,17 @@ msgstr "Название {0}"
 msgid "Name an internal project owner with decision authority"
 msgstr "Назначьте внутреннего ответственного за проект с правом решения"
 
+msgid "Name of the recipient"
+msgstr "Имя получателя"
+
+msgid "Name of the sender"
+msgstr "Имя отправителя"
+
 msgid "Name the new element, then press Enter"
 msgstr "Назовите новый элемент и нажмите Enter"
+
+msgid "Name/description of the item (optional)"
+msgstr "Название/описание номенклатуры (необязательно)"
 
 msgid "Names fill in wherever those roles are referenced across the hub."
 msgstr "Имена заполняются везде, где эти роли упоминаются в хабе."
@@ -21887,6 +21962,9 @@ msgstr "Дата заказа"
 msgid "Order Date"
 msgstr "Дата заказа"
 
+msgid "Order ID"
+msgstr "ID заказа"
+
 msgid "Order Items"
 msgstr "Заказать товары"
 
@@ -21907,6 +21985,9 @@ msgstr "Количества заказов должны быть целыми �
 
 msgid "Order rules are evaluated in — for discounts only the highest-priority match applies (no stacking); markups all apply and compound in priority order."
 msgstr "Правила заказов оцениваются по порядку — для скидок применяется только совпадение с наивысшим приоритетом (без накопления); наценки применяются все и накапливаются в порядке приоритета."
+
+msgid "Order Status"
+msgstr "Статус заказа"
 
 msgid "Order Total"
 msgstr "Итого по заказу"
@@ -22168,6 +22249,9 @@ msgstr "Право собственности переходит к вам к к
 #. placeholder {0}: i18n._(member.owns)
 msgid "Owns: {0}"
 msgstr "Владеет: {0}"
+
+msgid "Package Weight Unit"
+msgstr "Единица измерения веса упаковки"
 
 msgid "Packing Slip"
 msgstr "Упаковочный лист"
@@ -23334,6 +23418,9 @@ msgstr "Предыдущая неделя"
 
 msgid "Price"
 msgstr "Цена"
+
+msgid "Price before shipping and tax (optional)"
+msgstr "Цена без стоимости доставки и налога (необязательно)"
 
 msgid "Price break actions"
 msgstr "Действия ценовой шкалы"
@@ -24799,6 +24886,33 @@ msgstr "Недавно используемые"
 msgid "Recertify Every (Days)"
 msgstr "Пересертификация каждые (дни)"
 
+msgid "Recipient City"
+msgstr "Город получателя"
+
+msgid "Recipient Company"
+msgstr "Организация получателя"
+
+msgid "Recipient Country"
+msgstr "Страна получателя"
+
+msgid "Recipient Email"
+msgstr "Эл. почта получателя"
+
+msgid "Recipient Name"
+msgstr "Имя получателя"
+
+msgid "Recipient Phone"
+msgstr "Телефон получателя"
+
+msgid "Recipient State"
+msgstr "Регион получателя"
+
+msgid "Recipient Street Address"
+msgstr "Улица и дом получателя"
+
+msgid "Recipient ZIP Code"
+msgstr "Почтовый индекс получателя"
+
 msgid "Recognition"
 msgstr "Признание"
 
@@ -24835,6 +24949,10 @@ msgstr "Переконфигурировать"
 msgid "Reconnect"
 msgstr "Переподключить"
 
+#. placeholder {0}: target.name
+msgid "Reconnect {0}"
+msgstr "Переподключить {0}"
+
 msgid "Reconnect {appName}"
 msgstr "Переподключить {appName}"
 
@@ -24846,6 +24964,9 @@ msgstr "Требуется переподключение"
 
 msgid "Reconnect with the account this connection already uses, or use Add account to connect the other one."
 msgstr "Переподключитесь с учетной записью, которую уже использует это подключение, или подключите другую через «Добавить учетную запись»."
+
+msgid "Reconnected"
+msgstr "Подключено повторно"
 
 msgid "Record"
 msgstr "Записать"
@@ -25080,6 +25201,9 @@ msgstr "Отклонить время"
 
 msgid "Rejected"
 msgstr "Отклонено"
+
+msgid "Rejected at inspection"
+msgstr "Отклонено при контроле"
 
 msgid "Rejected at Inspection"
 msgstr "Отклонено при контроле"
@@ -27721,11 +27845,32 @@ msgstr "Отправить в Carbon"
 msgid "Send Via"
 msgstr "Отправить через"
 
+msgid "Sender City"
+msgstr "Город отправителя"
+
+msgid "Sender Company"
+msgstr "Организация отправителя"
+
+msgid "Sender Country"
+msgstr "Страна отправителя"
+
 msgid "Sender Email"
 msgstr "Email отправителя"
 
 msgid "Sender Name"
 msgstr "Имя отправителя"
+
+msgid "Sender Phone"
+msgstr "Телефон отправителя"
+
+msgid "Sender State"
+msgstr "Регион отправителя"
+
+msgid "Sender Street Address"
+msgstr "Адрес отправителя (улица)"
+
+msgid "Sender ZIP Code"
+msgstr "Почтовый индекс отправителя"
 
 msgid "Sending an RFQ or a supplier quote lists each line item's model and the files on its Files tab, such as drawings. Only the files ticked there are attached to the email and shown on the supplier's quote page."
 msgstr "При отправке запроса цен или предложения поставщика в каждой строке указываются модель и файлы со вкладки «Файлы», например чертежи. В письмо прикрепляются, а на странице предложения поставщика показываются только файлы, отмеченные на этой вкладке."
@@ -28208,6 +28353,9 @@ msgstr "Отправить обратно"
 msgid "Ship By (job)"
 msgstr "Срок отгрузки (производственный заказ)"
 
+msgid "Ship by date"
+msgstr "Крайняя дата отправки"
+
 msgid "Ship Date"
 msgstr "Дата отправки"
 
@@ -28349,6 +28497,12 @@ msgstr "Телефон контактного лица отгрузки"
 msgid "Shipping Cost"
 msgstr "Стоимость доставки"
 
+msgid "Shipping cost amount (e.g., \"5.99\")"
+msgstr "Сумма стоимости доставки (например, «5.99»)"
+
+msgid "Shipping Cost Currency"
+msgstr "Валюта стоимости доставки"
+
 msgid "Shipping cost for {lineLabel}, quantity {qty}"
 msgstr "Стоимость доставки для {lineLabel}, количество {qty}"
 
@@ -28369,6 +28523,9 @@ msgstr "Способ доставки"
 
 msgid "Shipping Method"
 msgstr "Способ доставки"
+
+msgid "Shipping method name (e.g., \"USPS First Class Package\") - optional"
+msgstr "Название способа доставки (например, «USPS First Class Package») — необязательно"
 
 msgid "shipping methods"
 msgstr "способы доставки"
@@ -28393,6 +28550,18 @@ msgstr "Условия доставки"
 
 msgid "Shipping:"
 msgstr "Доставка:"
+
+msgid "Shippo"
+msgstr "Shippo"
+
+msgid "Shippo: Create Order"
+msgstr "Shippo: Создать заказ"
+
+msgid "Shippo: Find Order"
+msgstr "Shippo: Найти заказ"
+
+msgid "Shippo: Find Shipping Label"
+msgstr "Shippo: Найти транспортную этикетку"
 
 msgid "Shop Floor"
 msgstr "Цех"
@@ -29103,6 +29272,9 @@ msgstr "Штат / Провинция"
 msgid "State province"
 msgstr "Штат/провинция"
 
+msgid "State/Province"
+msgstr "Регион/область"
+
 msgid "Statement"
 msgstr "Ведомость"
 
@@ -29230,6 +29402,9 @@ msgstr "Наличие запаса"
 
 msgid "Stock in this storage unit is not supply. MRP and the planning screens do not count it, and picking does not take from it. A unit is also non-nettable when its parent unit or one of its storage types is. Use it for quarantine and hold areas. A stock transfer moves the stock out again."
 msgstr "Запас в этой единице хранения не является обеспечением. MRP и экраны планирования его не учитывают, и отбор из неё не берёт. Единица также не учитывается, если не учитывается её родительская единица или один из её типов хранилища. Используйте для зон карантина и блокировки. Перемещение запасов выводит запас обратно."
+
+msgid "Stock keeping unit"
+msgstr "Складская единица учёта (SKU)"
 
 msgid "Stock movement corrected"
 msgstr "Движение запаса исправлено"
@@ -29379,6 +29554,9 @@ msgstr "Линейная амортизация активов прав поль
 
 msgid "Straight-line lease cost of operating leases, and the payments of short-term leases"
 msgstr "Линейная себестоимость операционного лизинга и платежи краткосрочного лизинга"
+
+msgid "Street address line 1"
+msgstr "Адрес, строка 1"
 
 msgid "Strict backflush"
 msgstr "Строгое ретроградное списание"
@@ -29557,6 +29735,9 @@ msgstr "заменено с"
 
 msgid "Subtotal"
 msgstr "Промежуточный итог"
+
+msgid "Subtotal Price"
+msgstr "Цена промежуточного итога"
 
 msgid "Subtotal:"
 msgstr "Промежуточный итог:"
@@ -31019,6 +31200,12 @@ msgstr "Удобочитаемый номер документа (наприме
 msgid "The icon emoji of the bot"
 msgstr "Значок-эмодзи бота"
 
+msgid "The ID of the order to find"
+msgstr "ID заказа для поиска"
+
+msgid "The ID of the shipping label to find"
+msgstr "ID транспортной этикетки для поиска"
+
 msgid "The identifier the customer uses for this part on their POs; Carbon resolves it to our internal Part ID on order import."
 msgstr "Идентификатор, который покупатель использует для этой детали в своих закупочных заказах; Carbon разрешает его на наш внутренний ID детали при импорте заказа."
 
@@ -31051,6 +31238,9 @@ msgstr "Контроль выводится из цеха без решения.
 
 msgid "The integration authorized the connection but saving it failed. Try connecting again."
 msgstr "Интеграция авторизовала соединение, но его сохранение не удалось. Попробуйте подключиться снова."
+
+msgid "The integration did not accept these details. Check them and try again."
+msgstr "Интеграция не приняла эти данные. Проверьте их и повторите попытку."
 
 msgid "The integration didn't say which account signed in, so this connection was left unchanged. Try again."
 msgstr "Интеграция не указала учетную запись, использованную для входа, поэтому это соединение осталось без изменений. Попробуйте снова."
@@ -32553,6 +32743,9 @@ msgstr "Это установит текущую версию метода пр�
 msgid "This will write off the remaining book value of the asset."
 msgstr "Это спишет оставшуюся чистую балансовую стоимость актива."
 
+msgid "Those details were not accepted"
+msgstr "Эти данные не приняты"
+
 msgid "Three-way match"
 msgstr "Трехстороннее сопоставление"
 
@@ -32943,11 +33136,20 @@ msgstr "Всего минут"
 msgid "Total Outside Cost"
 msgstr "Себестоимость сторонних работ"
 
+msgid "Total Package Weight"
+msgstr "Общий вес упаковки"
+
 msgid "Total Payments"
 msgstr "Итого платежей"
 
 msgid "Total Price"
 msgstr "Общая цена"
+
+msgid "Total price for this line item (quantity × unit price)"
+msgstr "Итоговая цена по этой строке (количество × цена за единицу)"
+
+msgid "Total price including shipping and tax"
+msgstr "Итоговая цена с учётом доставки и налога"
 
 msgid "Total Profit"
 msgstr "Итоговая прибыль"
@@ -32976,6 +33178,12 @@ msgstr "Общее количество брака"
 msgid "Total tax"
 msgstr "Общий налог"
 
+msgid "Total Tax"
+msgstr "Общий налог"
+
+msgid "Total tax amount"
+msgstr "Общая сумма налога"
+
 msgid "Total undiscounted payments"
 msgstr "Итого недисконтированные платежи"
 
@@ -32984,6 +33192,9 @@ msgstr "Общая стоимость"
 
 msgid "Total Variance"
 msgstr "Общее отклонение"
+
+msgid "Total weight of the package for shipping (e.g., \"2.5\")"
+msgstr "Общий вес упаковки для отправки (например, «2.5»)"
 
 msgid "Total:"
 msgstr "Итого:"
@@ -33312,6 +33523,9 @@ msgstr "Двухфакторная аутентификация — опцион
 msgid "Two-factor authentication is required"
 msgstr "Двухфакторная аутентификация требуется"
 
+msgid "Two-letter country code (e.g., US)"
+msgstr "Двухбуквенный код страны (например, US)"
+
 msgid "Type"
 msgstr "Тип"
 
@@ -33506,6 +33720,9 @@ msgstr "Стоимость за единицу для {0}"
 
 msgid "Unit cost over the last year"
 msgstr "Себестоимость единицы за последний год"
+
+msgid "Unit for total package weight"
+msgstr "Единица измерения общего веса упаковки"
 
 msgid "Unit Inputs"
 msgstr "Входные данные единицы"
@@ -34778,6 +34995,9 @@ msgstr "Недели нумеруются от текущей недели"
 msgid "Weeks Open"
 msgstr "Недель открыто"
 
+msgid "Weight of a single item (e.g., \"0.5\")"
+msgstr "Вес одной единицы (например, «0.5»)"
+
 msgid "Weighted Average"
 msgstr "Средневзвешенное значение"
 
@@ -35059,6 +35279,9 @@ msgstr "Когда начинается аренда и как долго она
 
 msgid "When the line starts and ends."
 msgstr "Когда строка начинается и заканчивается."
+
+msgid "When the order was placed by the buyer (mandatory) - Format: 2025-10-31T11:56:29.244Z"
+msgstr "Когда закупщик оформил заказ (обязательно) — формат: 2025-10-31T11:56:29.244Z"
 
 msgid "When the projected quantity in the To storage unit drops below this level, a Released stock transfer for Quantity is created. Leave blank for scan-only."
 msgstr "Когда спроецированное количество в целевой единице хранения упадет ниже этого уровня, создается перемещение запаса в объеме Количества. Оставьте пусто для режима только сканирования."
@@ -35819,6 +36042,9 @@ msgstr "Нулевая стоимость запасов"
 
 msgid "Zero Inventory Value"
 msgstr "Нулевая стоимость запасов"
+
+msgid "ZIP/Postal code"
+msgstr "Почтовый индекс"
 
 msgid "Zoom"
 msgstr "Масштаб"

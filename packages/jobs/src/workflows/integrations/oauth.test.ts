@@ -108,7 +108,7 @@ describe("buildConsentUrl", () => {
   it("asks Slack for the sixteen bot scopes and no user token", async () => {
     const url = new URL(
       buildConsentUrl({
-        entry: PIECE_ALLOWLIST.slack!,
+        entry: { oauth: PIECE_ALLOWLIST.slack.oauth! },
         auth: await getPieceOAuth2Auth("slack"),
         app,
         state: "s"
@@ -125,7 +125,7 @@ describe("buildConsentUrl", () => {
   it("asks Google for send-only Gmail scopes, offline, with forced consent", async () => {
     const url = new URL(
       buildConsentUrl({
-        entry: PIECE_ALLOWLIST.gmail!,
+        entry: { oauth: PIECE_ALLOWLIST.gmail.oauth! },
         auth: await getPieceOAuth2Auth("gmail"),
         app,
         state: "s"

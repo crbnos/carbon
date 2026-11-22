@@ -252,6 +252,11 @@ export const integrationErrors = {
     "account-missing": {
       title: msg`That account no longer exists`,
       description: msg`It was removed after this page loaded. Reload the page and try again.`
+    },
+    // Answered by the credential route: the piece's own check refused it.
+    "invalid-credential": {
+      title: msg`Those details were not accepted`,
+      description: msg`The integration did not accept these details. Check them and try again.`
     }
   }
 } satisfies Record<string, Record<string, IntegrationErrorMessage>>;

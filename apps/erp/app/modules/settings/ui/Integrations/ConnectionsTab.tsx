@@ -11,6 +11,7 @@ import {
   type IntegrationConnection,
   needsReconnect
 } from "@carbon/ee/integrations/connections";
+import type { CredentialForm } from "@carbon/ee/integrations/credential-fields";
 import { useAction } from "@carbon/query";
 import {
   Badge,
@@ -29,6 +30,7 @@ import { useMemo, useState } from "react";
 import { LuPlug, LuUnplug } from "react-icons/lu";
 import { getIntegrationError } from "~/modules/settings/integration-errors";
 import { path } from "~/utils/path";
+import { CredentialModal, type CredentialTarget } from "./CredentialModal";
 import { suggestConnectionName } from "./connectionName";
 
 /** Derived, not restated: the loader hands these rows straight through, so a column
@@ -64,7 +66,9 @@ export function ConnectionsTab({
   pieceName,
   defaultName,
   connections,
-  requiredScopes
+  requiredScopes,
+  credentialForm = null,
+  openCredentialForm = false
 }: {
   tabs?: ReactNode;
   pieceName: string;
@@ -73,10 +77,26 @@ export function ConnectionsTab({
   connections: ConnectionRow[];
   /** What a connection must hold for this piece's steps (`requiredScopesFor`). */
   requiredScopes: readonly string[];
+  /** Set for a piece that signs in with a pasted credential: Add account and
+   * Reconnect open this form instead of the consent popup. */
+  credentialForm?: CredentialForm | null;
+  /** The card's Install sent the user here (`?connect=1`): open the form now. */
+  openCredentialForm?: boolean;
 }) {
   const { t, i18n } = useLingui();
   const [name, setName] = useState("");
   const [connecting, setConnecting] = useState(false);
+  // The account the credential form is for, and whether it is open. The target
+  // outlives a close so the form keeps its content while it animates out. Card
+  // Install opens it once, for the card's own name (the server renames it when
+  // an old account holds it).
+  const [credential, setCredential] = useState<{
+    open: boolean;
+    target: CredentialTarget;
+  }>({
+    open: openCredentialForm && credentialForm !== null,
+    target: { name: defaultName }
+  });
 
   // The default is the app's own name, so the SECOND account always collided with
   // the first — leaving the button disabled and the field showing a name the user
@@ -100,6 +120,22 @@ export function ConnectionsTab({
   const startConnect = async (
     query: { name: string } | { connection: string }
   ) => {
+    // A pasted credential has no consent screen: the form takes its place.
+    if (credentialForm !== null) {
+      setCredential({
+        open: true,
+        target:
+          "name" in query
+            ? { name: query.name }
+            : {
+                connectionId: query.connection,
+                name:
+                  connections.find((row) => row.id === query.connection)
+                    ?.name ?? defaultName
+              }
+      });
+      return;
+    }
     setConnecting(true);
     try {
       await startIntegrationConnect(
@@ -127,6 +163,18 @@ export function ConnectionsTab({
   return (
     <DrawerBody className="gap-4">
       {tabs}
+      {credentialForm !== null && (
+        <CredentialModal
+          open={credential.open}
+          pieceName={pieceName}
+          appLabel={defaultName}
+          form={credentialForm}
+          target={credential.target}
+          onClose={() =>
+            setCredential((current) => ({ ...current, open: false }))
+          }
+        />
+      )}
       <VStack spacing={4}>
         <p className="text-sm text-muted-foreground">
           <Trans>

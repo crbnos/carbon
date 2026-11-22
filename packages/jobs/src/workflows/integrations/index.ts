@@ -5,7 +5,17 @@
 /** Server-only. Piece packages bundle Node vendor SDKs — never import this
  * subpath from browser code. */
 export type { AllowlistEntry } from "./allowlist";
-export { allowlistEntry } from "./allowlist";
+export {
+  allowlistEntry,
+  nativeConnectionId,
+  usesConnections
+} from "./allowlist";
+export {
+  type CredentialCheck,
+  checkCredential,
+  credentialForm,
+  type PieceCredentialForm
+} from "./credential";
 export {
   accountLabelFromBody,
   buildConsentUrl,
@@ -14,5 +24,9 @@ export {
   resolveOAuthApp
 } from "./oauth";
 export { CONNECTION_PROVIDER, PROPERTY_PROVIDER } from "./options";
-export { resolvePieceAuth } from "./piece-auth";
-export { getPieceAction, getPieceOAuth2Auth } from "./registry";
+export { type PieceAuthFailure, resolvePieceAuth } from "./piece-auth";
+export {
+  getPieceAction,
+  getPieceOAuth2Auth,
+  getPiecePastedAuth
+} from "./registry";

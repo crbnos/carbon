@@ -607,6 +607,393 @@ export const WORKFLOW_INTEGRATION_CATALOG: Record<string, BuiltIntegration> = {
     permission: { module: "workflows", action: "update" },
     piece: { name: "google-calendar", action: "google_calendar_get_events" }
   },
+  "integration.shippo.create_order": {
+    inputs: {
+      connectionId: {
+        type: { kind: "primitive", of: "string" },
+        required: true,
+        options: {
+          provider: "integration.connection",
+          params: { piece: "shippo" }
+        }
+      },
+      order_number: {
+        type: { kind: "primitive", of: "string" },
+        required: true,
+        description: "Custom reference number for the order"
+      },
+      placed_at: {
+        type: { kind: "primitive", of: "date" },
+        required: true,
+        description:
+          "When the order was placed by the buyer (mandatory) - Format: 2025-10-31T11:56:29.244Z",
+        precision: "datetime"
+      },
+      total_price: {
+        type: { kind: "primitive", of: "string" },
+        required: true,
+        description: "Total price including shipping and tax"
+      },
+      subtotal_price: {
+        type: { kind: "primitive", of: "string" },
+        required: false,
+        description: "Price before shipping and tax (optional)"
+      },
+      total_tax: {
+        type: { kind: "primitive", of: "string" },
+        required: false,
+        description: "Total tax amount"
+      },
+      from_name: {
+        type: { kind: "primitive", of: "string" },
+        required: false,
+        description: "Name of the sender"
+      },
+      from_company: {
+        type: { kind: "primitive", of: "string" },
+        required: false,
+        description: "Company name of the sender"
+      },
+      from_street1: {
+        type: { kind: "primitive", of: "string" },
+        required: false,
+        description: "Street address line 1"
+      },
+      from_city: {
+        type: { kind: "primitive", of: "string" },
+        required: false,
+        description: "City"
+      },
+      from_state: {
+        type: { kind: "primitive", of: "string" },
+        required: false,
+        description: "State/Province"
+      },
+      from_zip: {
+        type: { kind: "primitive", of: "string" },
+        required: false,
+        description: "ZIP/Postal code"
+      },
+      from_country: {
+        type: { kind: "primitive", of: "string" },
+        required: false,
+        defaultValue: "US",
+        description: "Two-letter country code (e.g., US)"
+      },
+      from_phone: {
+        type: { kind: "primitive", of: "string" },
+        required: false
+      },
+      from_email: {
+        type: { kind: "primitive", of: "string" },
+        required: false
+      },
+      to_name: {
+        type: { kind: "primitive", of: "string" },
+        required: true,
+        description: "Name of the recipient"
+      },
+      to_company: {
+        type: { kind: "primitive", of: "string" },
+        required: false,
+        description: "Company name of the recipient"
+      },
+      to_street1: {
+        type: { kind: "primitive", of: "string" },
+        required: true,
+        description: "Street address line 1"
+      },
+      to_city: {
+        type: { kind: "primitive", of: "string" },
+        required: true,
+        description: "City"
+      },
+      to_state: {
+        type: { kind: "primitive", of: "string" },
+        required: true,
+        description: "State/Province"
+      },
+      to_zip: {
+        type: { kind: "primitive", of: "string" },
+        required: true,
+        description: "ZIP/Postal code"
+      },
+      to_phone: { type: { kind: "primitive", of: "string" }, required: false },
+      to_email: { type: { kind: "primitive", of: "string" }, required: false },
+      line_item_title: {
+        type: { kind: "primitive", of: "string" },
+        required: false,
+        description: "Name/description of the item (optional)"
+      },
+      line_item_quantity: {
+        type: { kind: "primitive", of: "number" },
+        required: false,
+        defaultValue: 1
+      },
+      line_item_total_price: {
+        type: { kind: "primitive", of: "string" },
+        required: false,
+        description: "Total price for this line item (quantity × unit price)"
+      },
+      line_item_sku: {
+        type: { kind: "primitive", of: "string" },
+        required: false,
+        description: "Stock keeping unit"
+      },
+      line_item_weight: {
+        type: { kind: "primitive", of: "string" },
+        required: false,
+        description: 'Weight of a single item (e.g., "0.5")'
+      },
+      line_item_weight_unit: {
+        type: { kind: "primitive", of: "string" },
+        required: false,
+        choices: ["lb", "oz", "kg", "g"],
+        defaultValue: "lb"
+      },
+      weight: {
+        type: { kind: "primitive", of: "string" },
+        required: true,
+        description: 'Total weight of the package for shipping (e.g., "2.5")'
+      },
+      weight_unit: {
+        type: { kind: "primitive", of: "string" },
+        required: false,
+        choices: ["lb", "oz", "kg", "g"],
+        defaultValue: "lb",
+        description: "Unit for total package weight"
+      },
+      shipping_cost: {
+        type: { kind: "primitive", of: "string" },
+        required: false,
+        description: 'Shipping cost amount (e.g., "5.99")'
+      },
+      shipping_cost_currency: {
+        type: { kind: "primitive", of: "string" },
+        required: false,
+        defaultValue: "USD",
+        description: "Currency for shipping cost"
+      },
+      shipping_method: {
+        type: { kind: "primitive", of: "string" },
+        required: false,
+        description:
+          'Shipping method name (e.g., "USPS First Class Package") - optional'
+      }
+    },
+    advancedInputs: {
+      order_status: {
+        type: { kind: "primitive", of: "string" },
+        required: false,
+        choices: [
+          "UNKNOWN",
+          "AWAITPAY",
+          "PAID",
+          "REFUNDED",
+          "CANCELLED",
+          "PARTIALLY_FULFILLED",
+          "SHIPPED"
+        ],
+        defaultValue: "AWAITPAY",
+        description: "Current status of the order"
+      },
+      currency: {
+        type: { kind: "primitive", of: "string" },
+        required: false,
+        defaultValue: "USD",
+        description: "Currency code (e.g., USD, EUR)"
+      },
+      to_country: {
+        type: { kind: "primitive", of: "string" },
+        required: false,
+        defaultValue: "US",
+        description: "Two-letter country code (e.g., US)"
+      }
+    },
+    outputs: {
+      object_id: { kind: "primitive", of: "string" },
+      order_number: { kind: "primitive", of: "string" },
+      order_status: { kind: "primitive", of: "string" },
+      placed_at: { kind: "primitive", of: "string" },
+      notes: { kind: "primitive", of: "string" },
+      shipping_method: { kind: "primitive", of: "string" },
+      shipping_cost: { kind: "primitive", of: "string" },
+      shipping_cost_currency: { kind: "primitive", of: "string" },
+      subtotal_price: { kind: "primitive", of: "string" },
+      total_tax: { kind: "primitive", of: "string" },
+      total_price: { kind: "primitive", of: "string" },
+      currency: { kind: "primitive", of: "string" },
+      weight: { kind: "primitive", of: "string" },
+      weight_unit: { kind: "primitive", of: "string" },
+      to_address: {
+        kind: "record",
+        fields: {
+          name: { kind: "primitive", of: "string" },
+          company: { kind: "primitive", of: "string" },
+          street1: { kind: "primitive", of: "string" },
+          street2: { kind: "primitive", of: "string" },
+          city: { kind: "primitive", of: "string" },
+          state: { kind: "primitive", of: "string" },
+          zip: { kind: "primitive", of: "string" },
+          country: { kind: "primitive", of: "string" },
+          phone: { kind: "primitive", of: "string" },
+          email: { kind: "primitive", of: "string" }
+        }
+      },
+      from_address: {
+        kind: "record",
+        fields: {
+          name: { kind: "primitive", of: "string" },
+          company: { kind: "primitive", of: "string" },
+          street1: { kind: "primitive", of: "string" },
+          street2: { kind: "primitive", of: "string" },
+          city: { kind: "primitive", of: "string" },
+          state: { kind: "primitive", of: "string" },
+          zip: { kind: "primitive", of: "string" },
+          country: { kind: "primitive", of: "string" },
+          phone: { kind: "primitive", of: "string" },
+          email: { kind: "primitive", of: "string" }
+        }
+      },
+      line_items: {
+        kind: "list",
+        of: {
+          kind: "record",
+          fields: {
+            title: { kind: "primitive", of: "string" },
+            sku: { kind: "primitive", of: "string" },
+            quantity: { kind: "primitive", of: "number" },
+            total_price: { kind: "primitive", of: "string" },
+            currency: { kind: "primitive", of: "string" },
+            weight: { kind: "primitive", of: "string" },
+            weight_unit: { kind: "primitive", of: "string" }
+          }
+        }
+      },
+      count: { kind: "primitive", of: "number" },
+      result: { kind: "primitive", of: "string" }
+    },
+    batchable: false,
+    permission: { module: "workflows", action: "update" },
+    piece: { name: "shippo", action: "create_order" }
+  },
+  "integration.shippo.find_order": {
+    inputs: {
+      connectionId: {
+        type: { kind: "primitive", of: "string" },
+        required: true,
+        options: {
+          provider: "integration.connection",
+          params: { piece: "shippo" }
+        }
+      },
+      order_id: {
+        type: { kind: "primitive", of: "string" },
+        required: true,
+        description: "The ID of the order to find"
+      }
+    },
+    outputs: {
+      object_id: { kind: "primitive", of: "string" },
+      order_number: { kind: "primitive", of: "string" },
+      order_status: { kind: "primitive", of: "string" },
+      placed_at: { kind: "primitive", of: "string" },
+      notes: { kind: "primitive", of: "string" },
+      shipping_method: { kind: "primitive", of: "string" },
+      shipping_cost: { kind: "primitive", of: "string" },
+      shipping_cost_currency: { kind: "primitive", of: "string" },
+      subtotal_price: { kind: "primitive", of: "string" },
+      total_tax: { kind: "primitive", of: "string" },
+      total_price: { kind: "primitive", of: "string" },
+      currency: { kind: "primitive", of: "string" },
+      weight: { kind: "primitive", of: "string" },
+      weight_unit: { kind: "primitive", of: "string" },
+      to_address: {
+        kind: "record",
+        fields: {
+          name: { kind: "primitive", of: "string" },
+          company: { kind: "primitive", of: "string" },
+          street1: { kind: "primitive", of: "string" },
+          street2: { kind: "primitive", of: "string" },
+          city: { kind: "primitive", of: "string" },
+          state: { kind: "primitive", of: "string" },
+          zip: { kind: "primitive", of: "string" },
+          country: { kind: "primitive", of: "string" },
+          phone: { kind: "primitive", of: "string" },
+          email: { kind: "primitive", of: "string" }
+        }
+      },
+      from_address: {
+        kind: "record",
+        fields: {
+          name: { kind: "primitive", of: "string" },
+          company: { kind: "primitive", of: "string" },
+          street1: { kind: "primitive", of: "string" },
+          street2: { kind: "primitive", of: "string" },
+          city: { kind: "primitive", of: "string" },
+          state: { kind: "primitive", of: "string" },
+          zip: { kind: "primitive", of: "string" },
+          country: { kind: "primitive", of: "string" },
+          phone: { kind: "primitive", of: "string" },
+          email: { kind: "primitive", of: "string" }
+        }
+      },
+      line_items: {
+        kind: "list",
+        of: {
+          kind: "record",
+          fields: {
+            title: { kind: "primitive", of: "string" },
+            sku: { kind: "primitive", of: "string" },
+            quantity: { kind: "primitive", of: "number" },
+            total_price: { kind: "primitive", of: "string" },
+            currency: { kind: "primitive", of: "string" },
+            weight: { kind: "primitive", of: "string" },
+            weight_unit: { kind: "primitive", of: "string" }
+          }
+        }
+      },
+      count: { kind: "primitive", of: "number" },
+      result: { kind: "primitive", of: "string" }
+    },
+    batchable: false,
+    permission: { module: "workflows", action: "update" },
+    piece: { name: "shippo", action: "find_order" }
+  },
+  "integration.shippo.find_shipping_label": {
+    inputs: {
+      connectionId: {
+        type: { kind: "primitive", of: "string" },
+        required: true,
+        options: {
+          provider: "integration.connection",
+          params: { piece: "shippo" }
+        }
+      },
+      label_id: {
+        type: { kind: "primitive", of: "string" },
+        required: true,
+        description: "The ID of the shipping label to find"
+      }
+    },
+    outputs: {
+      object_id: { kind: "primitive", of: "string" },
+      status: { kind: "primitive", of: "string" },
+      tracking_number: { kind: "primitive", of: "string" },
+      tracking_status: { kind: "primitive", of: "string" },
+      tracking_url_provider: { kind: "primitive", of: "string" },
+      eta: { kind: "primitive", of: "string" },
+      label_url: { kind: "primitive", of: "string" },
+      label_file_type: { kind: "primitive", of: "string" },
+      commercial_invoice_url: { kind: "primitive", of: "string" },
+      object_created: { kind: "primitive", of: "date" },
+      count: { kind: "primitive", of: "number" },
+      result: { kind: "primitive", of: "string" }
+    },
+    batchable: false,
+    permission: { module: "workflows", action: "update" },
+    piece: { name: "shippo", action: "find_shipping_label" }
+  },
   "integration.slack.send_channel_message": {
     inputs: {
       connectionId: {

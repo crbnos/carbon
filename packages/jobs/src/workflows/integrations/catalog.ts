@@ -8,10 +8,16 @@ import {
   integrationStepId
 } from "@carbon/ee/workflows";
 import { PIECE_ALLOWLIST } from "./allowlist";
+import { credentialFormFor } from "./credential";
 import { CONNECTION_INPUT, CONNECTION_PROVIDER } from "./options";
 import { describeOutputs, UnmappableOutputError } from "./outputs";
 import { toValueType, vendorText } from "./properties";
-import { getPieceActions } from "./registry";
+import {
+  getPieceActions,
+  getPieceAuthDeclaration,
+  getPieceOAuth2Auth
+} from "./registry";
+import type { PastedAuthDeclaration } from "./types";
 import { assertHiddenPropIsSatisfied, visibilityOf } from "./visibility";
 
 /** Turns the allowlist into workflow integration-step declarations, one per exposed
@@ -26,6 +32,20 @@ export async function buildPieceActionDeclarations(): Promise<
   const declarations: Record<string, IntegrationDeclarationLike> = {};
 
   for (const [pieceName, entry] of Object.entries(PIECE_ALLOWLIST)) {
+    // The row's sign-in must be one the piece offers, and a pasted credential's
+    // form must be drawable — refused here, not when a company tries to connect.
+    if (entry.credential === undefined) {
+      await getPieceOAuth2Auth(pieceName);
+    } else {
+      const auth = await getPieceAuthDeclaration(
+        pieceName,
+        entry.credential.type
+      );
+      if (entry.credential.integration === undefined) {
+        credentialFormFor(pieceName, auth as PastedAuthDeclaration);
+      }
+    }
+
     const actions = await getPieceActions(pieceName);
 
     for (const [actionName, action] of Object.entries(actions)) {

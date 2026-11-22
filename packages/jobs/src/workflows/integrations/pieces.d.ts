@@ -6,4 +6,5 @@
 // (`looksLikeAPiece`), so nothing needs more than "a module".
 declare module "@activepieces/piece-gmail";
 declare module "@activepieces/piece-google-calendar";
+declare module "@activepieces/piece-shippo";
 declare module "@activepieces/piece-slack";

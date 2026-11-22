@@ -23,6 +23,8 @@
     "./integrations/secrets": "./src/integrations/secrets.ts",
     "./integrations/connections": "./src/integrations/connections.ts",
     "./integrations/connect": "./src/integrations/connect.ts",
+    "./integrations/native-credential": "./src/integrations/native-credential.ts",
+    "./integrations/credential-fields": "./src/integrations/credential-fields.ts",
     "./issue-sync": "./src/issue-sync/index.ts",
     "./issue-sync.server": "./src/issue-sync/index.server.ts",
     "./oee": "./src/oee/index.ts",

@@ -2931,6 +2931,9 @@ importers:
       '@activepieces/piece-google-calendar':
         specifier: 0.10.3
         version: 0.10.3
+      '@activepieces/piece-shippo':
+        specifier: 0.1.8
+        version: 0.1.8
       '@activepieces/piece-slack':
         specifier: 0.17.9
         version: 0.17.9
@@ -4248,6 +4251,9 @@ packages:
 
   '@activepieces/piece-google-calendar@0.10.3':
     resolution: {integrity: sha512-F3wdJU1J6MagKgqrskCHCuFg6g1NMNiwtoi647vl1HZ7LJXnBrm83WnPum6ewm8mjfFUMKcADfylSuZu8ExyTA==}
+
+  '@activepieces/piece-shippo@0.1.8':
+    resolution: {integrity: sha512-bJlZDNEN8OO4R75Thj1WzLnsP3TWQELTSFii/foSq+6XR7dexS0C4jvblyzkf/AHkODjAGt8sWwMOSYnqt0b+w==}
 
   '@activepieces/piece-slack@0.17.9':
     resolution: {integrity: sha512-cdw5jr7yweGFBVkoSTw3WKUcF6tIVFTNFcT0t1Cp8MER0P4eAj/+BAnvC104ki6/q5Pm4FdXxJQHwEu5f47Azw==}
@@ -17264,6 +17270,8 @@ snapshots:
   '@activepieces/piece-gmail@0.13.0': {}
 
   '@activepieces/piece-google-calendar@0.10.3': {}
+
+  '@activepieces/piece-shippo@0.1.8': {}
 
   '@activepieces/piece-slack@0.17.9': {}
 
