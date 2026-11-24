@@ -68,8 +68,8 @@ Applies when you write demo data, change a tier, add an industry, or change how 
 
 No conformance check covers `packages/database/src/datasets/`. The pre-commit hook runs `pnpm db:check:datasets` (skip with `CARBON_SKIP_DATASET_CHECK=1`):
 
-- `validateDataset`, with no database: references resolve, `COVERAGE` sets are exhibited, stock never goes negative, journals balance, invoice status matches settlements, date floors, the EUR direction, assembly node ids.
-- Then it applies each dataset to a scratch company, checks the `coverage.ts` floors, applies it again with `wipeFirst`, and rolls back.
+- `validateDataset`, with no database: references resolve, `COVERAGE` sets are exhibited, stock never goes negative, journals balance, invoice status matches settlements, a purchase order's status is what `getPurchaseOrderStatus` derives from its lines, date floors, the EUR direction, assembly node ids.
+- Then it applies each dataset to a scratch company, checks the `coverage.ts` floors, reads seeded purchase order and RMA statuses back against their lines (`findStatusMismatches`), applies it again with `wipeFirst`, and rolls back.
 
 ## Copy from
 
