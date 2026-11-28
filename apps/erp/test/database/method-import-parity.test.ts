@@ -339,11 +339,8 @@ describe("method import parity with the editors", () => {
 
     const editor = await snapshot(f.db, viaEditor);
     const imported = await snapshot(f.db, await f.methodOf("TWIN"));
-    expect.soft(imported.materials).toEqual(editor.materials);
-    expect.soft(imported.operations).toEqual(editor.operations);
-    expect.soft(imported.steps).toEqual(editor.steps);
-    expect.soft(imported.tools).toEqual(editor.tools);
-    expect.soft(imported.parameters).toEqual(editor.parameters);
+    // One comparison shows every difference at once.
+    expect(imported).toEqual(editor);
     // The comparison covers real content, not two empty methods.
     expect(editor.materials).toHaveLength(LINES.length);
     expect(editor.operations).toHaveLength(2);

@@ -4,19 +4,19 @@
 
 // The local-database gate and connection shared by the live-database
 // regressions (payments, memos, charges, reimbursements).
+// Loaded for its side effect too: it registers the numeric and date parsers
+// the app's client reads with, in node-postgres' process-wide registry.
+import "@carbon/database/client";
+import type { KyselyDatabase } from "@carbon/database/client";
 import {
-  getPostgresClient,
-  type KyselyDatabase
-} from "@carbon/database/client";
-import {
-  type Kysely,
-  PostgresDriver,
+  Kysely,
+  PostgresDialect,
   type RawBuilder,
   sql,
   type Transaction
 } from "kysely";
-import { Pool } from "pg";
-import { it } from "vitest";
+import { Pool, type PoolClient } from "pg";
+import { expect, it } from "vitest";
 
 const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
 
@@ -51,6 +51,25 @@ export async function removeTestRows(
   await db.transaction().execute(remove);
 }
 
+/** Reads until `read` returns something other than undefined, null or false,
+ *  and returns it. Vitest's `expect.poll` needs the running test, which
+ *  it cannot tell while a file's tests run at the same time. */
+export async function waitUntil<T>(
+  what: string,
+  read: () => Promise<T | undefined | null | false>,
+  timeout = 10_000
+): Promise<T> {
+  const deadline = performance.now() + timeout;
+  for (;;) {
+    const value = await read();
+    if (value !== undefined && value !== null && value !== false) return value;
+    if (performance.now() > deadline) {
+      throw new Error(`Waited ${timeout} ms for ${what}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
 /** A vitest case for a regression that requires the local database. */
 export function databaseTest(
   name: string,
@@ -59,8 +78,101 @@ export function databaseTest(
   it.skipIf(!hasLocalDatabase)(name, fn, 60_000);
 }
 
+/** The test worker's connections. A new connection starts cold: Postgres
+ *  compiles every trigger, foreign-key cascade and posting function again for
+ *  it, and a company delete takes five times as long on one as on a
+ *  connection that has deleted a company before. Fixtures lease these. */
+let workerConnections: Pool | undefined;
+
+function warmConnections(databaseUrl: string): Pool {
+  workerConnections ??= new Pool({
+    connectionString: databaseUrl,
+    // Locally, trigger suppression on every connection, and the value RESET
+    // ALL gives back. CI runs every trigger, as production does.
+    options: isDisposableDatabase
+      ? undefined
+      : "-c app.sync_in_progress=true",
+    // No cap of its own: a test holding a lock on one connection while it
+    // waits for a second would deadlock with tests waiting on that lock.
+    // max_connections is the limit.
+    max: Infinity,
+    // The next test takes a connection within milliseconds. Idle ones close
+    // soon: every worker holding its peak would use up max_connections and
+    // shut PostgREST out.
+    idleTimeoutMillis: 1_000,
+    allowExitOnIdle: true
+  });
+  return workerConnections;
+}
+
+/** The running test file, from the database tests' folder. */
+function testFile(): string {
+  const path = expect.getState().testPath ?? "";
+  return path.slice(path.indexOf("test/database/") + "test/database/".length);
+}
+
+/** Puts back what a test may have left on a connection: an open
+ *  transaction, temp tables and views, settings and session advisory locks. */
+async function resetConnection(client: PoolClient): Promise<void> {
+  await client.query("ROLLBACK");
+  await client.query(
+    "DISCARD TEMP; RESET ALL; SELECT pg_advisory_unlock_all()"
+  );
+}
+
+/** `size` of the worker's connections, as a pool of that size: a query
+ *  waits while all of them are busy. `end` resets them and gives them back;
+ *  one that fails its reset is closed. */
+function lease(connections: Pool, size: number) {
+  // Each leased connection's own release, which gives it back to the worker.
+  const leased = new Map<PoolClient, PoolClient["release"]>();
+  const free: PoolClient[] = [];
+  const waiting: ((client: PoolClient) => void)[] = [];
+  let opening = 0;
+  const giveBack = (client: PoolClient) => {
+    const next = waiting.shift();
+    if (next) next(client);
+    else free.push(client);
+  };
+  return {
+    async connect(): Promise<PoolClient> {
+      const ready = free.pop();
+      if (ready) return ready;
+      if (leased.size + opening >= size) {
+        return new Promise((resolve) => waiting.push(resolve));
+      }
+      opening += 1;
+      const client = await connections.connect().finally(() => {
+        opening -= 1;
+      });
+      leased.set(client, client.release);
+      client.release = () => giveBack(client);
+      // pg_stat_activity then names the test file holding each connection.
+      await client.query("SELECT set_config('application_name', $1, false)", [
+        testFile()
+      ]);
+      return client;
+    },
+    async end(): Promise<void> {
+      await Promise.all(
+        [...leased].map(async ([client, returnToWorker]) => {
+          try {
+            await resetConnection(client);
+            returnToWorker();
+          } catch (error) {
+            returnToWorker(error instanceof Error ? error : true);
+          }
+        })
+      );
+      leased.clear();
+    }
+  };
+}
+
 /** Fixture connections have trigger suppression on. An edit-lock test needs a
- * second connection because its advisory lock intentionally holds the first. */
+ * second connection because its advisory lock intentionally holds the first.
+ * One connection by default: requests in the real seam share it, as they
+ * share one transaction's connection in production. */
 export async function connectLocalTestDatabase({
   maxConnections = 1
 }: { maxConnections?: number } = {}) {
@@ -68,23 +180,11 @@ export async function connectLocalTestDatabase({
   if (!databaseUrl || !LOCAL_HOSTS.includes(new URL(databaseUrl).hostname)) {
     throw new Error("These regressions require a local SUPABASE_DB_URL");
   }
-  // One connection: requests in the real seam share it, so they inherit the
-  // trigger suppression even when they open a new transaction.
-  const db = getPostgresClient<KyselyDatabase>(
-    new Pool({
-      connectionString: databaseUrl,
-      max: maxConnections,
-      // The startup option applies to every connection in a larger pool.
-      ...(maxConnections > 1
-        ? { options: "-c app.sync_in_progress=true" }
-        : {})
-    }),
-    PostgresDriver
-  );
-  await sql`SELECT set_config('app.sync_in_progress', 'true', false)`.execute(
-    db
-  );
-  return db;
+  return new Kysely<KyselyDatabase>({
+    dialect: new PostgresDialect({
+      pool: lease(warmConnections(databaseUrl), maxConnections)
+    })
+  });
 }
 
 /**

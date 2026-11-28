@@ -7,7 +7,10 @@ import { expect } from "vitest";
 import { issueMaterial } from "../../app/modules/inventory/inventory.service";
 import { invokePosting } from "../../app/modules/shared/shared.service";
 import { handlesOf } from "./fixtures/handles";
-import { connectLocalTestDatabase } from "./fixtures/local-database";
+import {
+  connectLocalTestDatabase,
+  waitUntil
+} from "./fixtures/local-database";
 import {
   completeJob,
   reopenJob
@@ -344,19 +347,17 @@ postgrestTest(
           SELECT pid FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))
         `.execute(trx)
           ).rows[0]?.pid;
-        await expect.poll(manualPid).toBeTypeOf("number");
-        const erpPid = await manualPid();
+        const erpPid = await waitUntil("the manual completion to wait", manualPid);
         posting = completeSerial();
-        await expect
-          .poll(
-            async () =>
-              (
-                await sql<{ waiting: boolean }>`
+        await waitUntil(
+          "the MES completion to wait on the manual one",
+          async () =>
+            (
+              await sql<{ waiting: boolean }>`
           SELECT ${erpPid}::int = ANY(pg_blocking_pids(${mes!.pid})) AS waiting
         `.execute(trx)
-              ).rows[0]?.waiting
-          )
-          .toBe(true);
+            ).rows[0]?.waiting
+        );
       });
       expect((await manual)?.error).toBeNull();
       expect((await posting)?.error?.message).toMatch(

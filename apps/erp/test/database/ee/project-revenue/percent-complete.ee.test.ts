@@ -431,7 +431,8 @@ databaseTest(
 
       const runId = await propose(f, "2026-09-30");
       const before = await reliefs(f);
-      expect(before.map((relief) => relief.projectLedgerId)).toEqual(
+      // Sorted here: Postgres orders the ids by its collation, not by code point.
+      expect(before.map((relief) => relief.projectLedgerId).sort()).toEqual(
         [first.id, second.id].sort()
       );
 

@@ -19,6 +19,7 @@ import {
   buildImagesArgs,
   buildSharedUpArgs,
   buildUpArgs,
+  ciPostgresLimits,
   cpuLimitOverrides,
   isTransientPullError,
   missingSharedServices,
@@ -247,6 +248,19 @@ describe("shared redis", () => {
 
   it("writes no CPU limits when Docker's CPU count is unknown", () => {
     expect(sharedEnv(null)).toBe(today);
+  });
+});
+
+describe("ciPostgresLimits", () => {
+  it("gives Postgres every CPU and half the memory Docker has", () => {
+    expect(ciPostgresLimits(4, 16 * 2 ** 30)).toEqual({
+      CPU_POSTGRES: "4",
+      MEM_POSTGRES: "8192m"
+    });
+  });
+
+  it("leaves a limit Docker does not report to the compose default", () => {
+    expect(ciPostgresLimits(null, null)).toEqual({});
   });
 });
 

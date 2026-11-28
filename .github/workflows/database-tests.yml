@@ -179,6 +179,18 @@ jobs:
           echo "$migrations migrations applied; PostgREST answers on port $port"
           echo "SUPABASE_DB_URL=$db_url" >> "$GITHUB_ENV"
 
+      # Each company a test creates gets its own search table, and Supabase's
+      # DDL watch has PostgREST reload its whole schema cache for it: more CPU
+      # than Postgres spends on the tests, and slower with every company. No
+      # test reads those tables through PostgREST (the search functions do),
+      # and this database is thrown away with the job. The event triggers
+      # belong to supabase_admin.
+      - name: Stop PostgREST reloading for each test's tables
+        if: env.SELECTED != '0'
+        run: |
+          admin_url=$(echo "$SUPABASE_DB_URL" | sed 's#://postgres:#://supabase_admin:#')
+          psql "$admin_url" -v ON_ERROR_STOP=1 -c 'ALTER EVENT TRIGGER pgrst_ddl_watch DISABLE' -c 'ALTER EVENT TRIGGER pgrst_drop_watch DISABLE'
+
       - name: Database tests
         if: env.SELECTED != '0'
         working-directory: apps/erp

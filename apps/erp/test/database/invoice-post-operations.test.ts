@@ -281,18 +281,24 @@ localTest(
       expect(row.postingDate).toBe(f.today);
       expect(row.sendError).toEqual(expect.any(String));
     } finally {
-      // The PDF the post filed, when it got that far.
+      // The PDF the post filed, when it got that far. The file goes first:
+      // Storage's delete trigger removes its document row, and would wait on
+      // this transaction if it had already deleted that row.
       await removeTestRows(f.db, async (trx) => {
         const filed = await trx
-          .deleteFrom("document")
+          .selectFrom("document")
+          .select("path")
           .where("companyId", "=", f.companyId)
-          .returning("path")
           .execute();
         if (filed.length > 0) {
           await client!.storage
             .from(f.companyId)
             .remove(filed.map((document) => document.path));
         }
+        await trx
+          .deleteFrom("document")
+          .where("companyId", "=", f.companyId)
+          .execute();
       });
       await f.cleanup();
     }

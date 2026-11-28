@@ -268,7 +268,7 @@ databaseTest(
       // on top of the first's adjustment.
       await f.db
         .updateTable("productionEvent")
-        .set({ startTime: sql<string>`now() - interval '2 hours'` })
+        .set({ startTime: sql<string>`"endTime" - interval '2 hours'` })
         .where("id", "=", eventId)
         .execute();
       const results: { error: { status: number } | null }[] = [];
@@ -443,7 +443,7 @@ databaseTest(
       // WIP the opening journal already opened with 60.
       await f.db
         .updateTable("productionEvent")
-        .set({ startTime: sql<string>`now() - interval '2 hours'` })
+        .set({ startTime: sql<string>`"endTime" - interval '2 hours'` })
         .where("id", "=", eventId)
         .execute();
       const refused = await newJournals(f, async () => {
@@ -531,7 +531,7 @@ databaseTest(
         .execute();
       await f.db
         .updateTable("maintenanceDispatchEvent")
-        .set({ startTime: sql<string>`now() - interval '3 hours'` })
+        .set({ startTime: sql<string>`"endTime" - interval '3 hours'` })
         .where("id", "=", oldEntry!.id)
         .execute();
       const refused = await newJournals(f, async () => {

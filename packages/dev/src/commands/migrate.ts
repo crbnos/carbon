@@ -149,7 +149,7 @@ async function migrateStandalone(stack: Stack, regen: boolean, ci: boolean) {
   await ensureDockerRunning();
   if (stack.mode === "shared") {
     const jwt = readDevJwt();
-    const warning = await bootSharedServices(jwt, services.shared);
+    const warning = await bootSharedServices(jwt, services.shared, { ci });
     if (warning) log.warn(warning);
     await provisionWorktreeData(db.database, jwt);
   } else {

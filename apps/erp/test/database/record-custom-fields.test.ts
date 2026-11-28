@@ -208,10 +208,16 @@ postgrestTest(
         // first save waits on this lock, the second on the first.
         for (let attempt = 0; ; attempt++) {
           await sql`SELECT pg_stat_clear_snapshot()`.execute(trx);
+          // Only saves this transaction holds up, directly or behind another
+          // waiting save: another test's save may be waiting at the same time.
           const waiting = await sql<{ count: number }>`
             SELECT count(*)::int AS count FROM pg_stat_activity
-            WHERE "datname" = current_database()
-              AND "wait_event_type" = 'Lock'
+            WHERE pg_blocking_pids("pid") && (
+                pg_backend_pid() || ARRAY(
+                  SELECT "pid" FROM pg_stat_activity
+                  WHERE pg_backend_pid() = ANY(pg_blocking_pids("pid"))
+                )
+              )
               AND "query" LIKE '%set_record_custom_fields%'`.execute(trx);
           if (waiting.rows[0]!.count === 2) break;
           if (attempt > 100) {
@@ -258,10 +264,16 @@ postgrestTest(
         saving = save(f, ctx, { [tone]: "Blue", [f.field("size")]: "L" });
         for (let attempt = 0; ; attempt++) {
           await sql`SELECT pg_stat_clear_snapshot()`.execute(trx);
+          // Only saves this transaction holds up, directly or behind another
+          // waiting save: another test's save may be waiting at the same time.
           const waiting = await sql<{ count: number }>`
             SELECT count(*)::int AS count FROM pg_stat_activity
-            WHERE "datname" = current_database()
-              AND "wait_event_type" = 'Lock'
+            WHERE pg_blocking_pids("pid") && (
+                pg_backend_pid() || ARRAY(
+                  SELECT "pid" FROM pg_stat_activity
+                  WHERE pg_backend_pid() = ANY(pg_blocking_pids("pid"))
+                )
+              )
               AND "query" LIKE '%set_record_custom_fields%'`.execute(trx);
           if (waiting.rows[0]!.count === 1) break;
           if (attempt > 100) {

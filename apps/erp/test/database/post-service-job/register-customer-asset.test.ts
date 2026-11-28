@@ -32,8 +32,9 @@ databaseTest(
     const f = await serviceJobFixture();
     const other = await serviceJobFixture();
     try {
+      // No stock: an item with unserialized stock cannot become Serial.
       const { itemId } = await f.addStockedItem("pump", {
-        quantity: 1,
+        quantity: 0,
         unitCost: 70
       });
       await f.db

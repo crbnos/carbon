@@ -19,7 +19,10 @@ import {
 } from "./fixtures/always-post";
 import { handlesOf } from "./fixtures/handles";
 import { holdUnits, serialJob } from "./fixtures/job-unit-hold";
-import { connectLocalTestDatabase } from "./fixtures/local-database";
+import {
+  connectLocalTestDatabase,
+  waitUntil
+} from "./fixtures/local-database";
 import { postgrestTest } from "./fixtures/local-supabase";
 
 async function addInspection(
@@ -58,21 +61,13 @@ async function waitForBlockedWriter(
   const {
     rows: [gate]
   } = await sql<{ pid: number }>`SELECT pg_backend_pid() AS pid`.execute(trx);
-  let blockedPid: number | undefined;
-  await expect
-    .poll(
-      async () => {
-        const { rows } = await sql<{ pid: number }>`
+  return waitUntil("a writer to wait on the lock", async () => {
+    const { rows } = await sql<{ pid: number }>`
       SELECT pid FROM pg_locks
       WHERE NOT granted AND ${blockingPid ?? gate.pid}::int = ANY(pg_blocking_pids(pid))
     `.execute(trx);
-        blockedPid = rows[0]?.pid;
-        return blockedPid;
-      },
-      { timeout: 10_000 }
-    )
-    .toBeTypeOf("number");
-  return blockedPid!;
+    return rows[0]?.pid;
+  });
 }
 
 for (const first of [

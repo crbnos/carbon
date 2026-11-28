@@ -32,7 +32,8 @@ import { postgrestTest } from "./fixtures/local-supabase";
 import { stepRecordsForSelection } from "../../app/modules/inventory/ui/Traceability/stepRecords";
 import {
   connectLocalTestDatabase,
-  databaseTest
+  databaseTest,
+  waitUntil
 } from "./fixtures/local-database";
 
 async function attachBatch(f: Fixture, operationId: string, batchId: string) {
@@ -511,12 +512,12 @@ databaseTest(
           refused = expect(
             triggerCorrection(ctx, { ...dispatch, jobCorrectionId: correctionId })
           ).rejects.toThrow("NCR-4");
-          await expect.poll(async () => {
+          await waitUntil("the correction to wait on the job", async () => {
             const { rows } = await sql<{ waiting: boolean }>`
               SELECT pg_backend_pid() = ANY(pg_blocking_pids(${worker!.pid})) AS waiting
             `.execute(trx);
             return rows[0]?.waiting;
-          }).toBe(true);
+          });
           await trx
             .selectFrom("trackedEntity")
             .select("id")

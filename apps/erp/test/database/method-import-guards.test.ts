@@ -19,16 +19,15 @@ import {
 
 type Rows = Record<string, string>[];
 
-// Resolves once another session of this database waits on a row lock.
+// Resolves once another session waits on a row lock `blockerPid` holds.
 async function waitForLockWait(
-  db: Awaited<ReturnType<typeof connectLocalTestDatabase>>
+  db: Awaited<ReturnType<typeof connectLocalTestDatabase>>,
+  blockerPid: number
 ) {
   for (let attempt = 0; attempt < 200; attempt++) {
     const { rows } = await sql<{ waiting: number }>`
       SELECT count(*)::int AS waiting FROM pg_stat_activity
-      WHERE datname = current_database()
-        AND pid <> pg_backend_pid()
-        AND wait_event_type = 'Lock'
+      WHERE ${blockerPid}::int = ANY(pg_blocking_pids(pid))
         AND query ~* 'for (no key )?update'`.execute(db);
     if (rows[0]!.waiting > 0) return;
     await new Promise((resolve) => setTimeout(resolve, 25));
@@ -297,6 +296,7 @@ describe("method import guards", () => {
         holding = resolve;
       });
       // The editor activates the Draft and keeps its row lock until commit.
+      let editorPid = 0;
       const activate = editor.transaction().execute(async (trx) => {
         await trx
           .updateTable("makeMethod")
@@ -304,6 +304,10 @@ describe("method import guards", () => {
           .where("id", "=", makeMethodId)
           .where("companyId", "=", companyId)
           .execute();
+        const { rows } = await sql<{
+          pid: number;
+        }>`SELECT pg_backend_pid() AS pid`.execute(trx);
+        editorPid = rows[0]!.pid;
         holding();
         await committed;
       });
@@ -311,7 +315,7 @@ describe("method import guards", () => {
         await held;
         // The import reads the version as a Draft, then waits for the lock.
         const run = f.run("bom", [bom("ASSY", "COMP-1", "1")]);
-        await waitForLockWait(watcher);
+        await waitForLockWait(watcher, editorPid);
         commit();
         await activate;
         const summary = await run;

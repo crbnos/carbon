@@ -51,6 +51,14 @@ const DATABASE_TEST_TIMEOUT = 60_000;
 const usesDatabase = (file: string) => file.startsWith("test/database/");
 const withoutDatabase = (files: string[]) =>
   files.filter((file) => !usesDatabase(file));
+// Most database tests build their own company, so the tests of one file can
+// run at the same time: they spend most of their time waiting on Postgres. A
+// file whose tests share something (a hook's fixture, a module-level `let`, a
+// spy or fake clock) runs its tests in order.
+const sharesStateAcrossTests = (file: string) =>
+  /\b(beforeAll|beforeEach|afterAll|afterEach)\(|^let |\bvi\.(spyOn|useFakeTimers|setSystemTime)\(|\.mock(Implementation|ReturnValue|ResolvedValue|RejectedValue)/m.test(
+    readFileSync(`${import.meta.dirname}/${file}`, "utf8")
+  );
 
 // `--changed` (CI's Database tests on a pull request) runs only the test
 // files that import a changed file. A database test's result also depends on
@@ -118,7 +126,19 @@ export default defineConfig({
         extends: true,
         test: {
           name: "database",
-          include: shared.filter(usesDatabase),
+          include: shared
+            .filter(usesDatabase)
+            .filter((file) => !sharesStateAcrossTests(file)),
+          isolate: false,
+          sequence: { concurrent: true },
+          testTimeout: DATABASE_TEST_TIMEOUT
+        }
+      },
+      {
+        extends: true,
+        test: {
+          name: "database sequential",
+          include: shared.filter(usesDatabase).filter(sharesStateAcrossTests),
           isolate: false,
           testTimeout: DATABASE_TEST_TIMEOUT
         }

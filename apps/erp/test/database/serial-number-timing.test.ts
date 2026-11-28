@@ -631,8 +631,13 @@ describe.skipIf(!client)("serial number timing", () => {
 
       // The first completion numbers and receives two units, and keeps its
       // locks until it commits.
+      let firstPid = 0;
       const first = f.db.transaction().execute(async (trx) => {
         await completeToInventory(trx, args);
+        const { rows } = await sql<{
+          pid: number;
+        }>`SELECT pg_backend_pid() AS pid`.execute(trx);
+        firstPid = rows[0]!.pid;
         holding();
         await committed;
       });
@@ -644,9 +649,7 @@ describe.skipIf(!client)("serial number timing", () => {
       for (let attempt = 0; ; attempt++) {
         const { rows } = await sql<{ waiting: number }>`
           SELECT count(*)::int AS waiting FROM pg_stat_activity
-          WHERE datname = current_database()
-            AND pid <> pg_backend_pid()
-            AND wait_event_type = 'Lock'
+          WHERE ${firstPid}::int = ANY(pg_blocking_pids(pid))
             AND query ILIKE '%complete_job_to_inventory%'`.execute(
           watcher
         );
