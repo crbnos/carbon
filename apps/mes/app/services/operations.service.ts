@@ -41,11 +41,9 @@ import {
   requiredScanMessage,
   requiredScanShortfall
 } from "#/utils/trackedMaterials";
-import { completedAtOperation } from "#/utils/workUnit";
 import { getPickedQuantitiesByJobMaterial } from "./inventory.service";
 import type {
   batchStepRecordsValidator,
-  documentTypes,
   nonScrapQuantityValidator,
   productionEventValidator,
   scrapQuantityValidator,
@@ -1090,47 +1088,6 @@ export async function getQualityIssueTypesList(
     .select("id, name")
     .eq("companyId", companyId)
     .order("name");
-}
-
-export function getFileType(fileName: string): (typeof documentTypes)[number] {
-  const extension = fileName.split(".").pop()?.toLowerCase() ?? "";
-  if (["zip", "rar", "7z", "tar", "gz"].includes(extension)) {
-    return "Archive";
-  }
-
-  if (["pdf"].includes(extension)) {
-    return "PDF";
-  }
-
-  if (["doc", "docx", "txt", "rtf"].includes(extension)) {
-    return "Document";
-  }
-
-  if (["ppt", "pptx"].includes(extension)) {
-    return "Presentation";
-  }
-
-  if (["csv", "xls", "xlsx"].includes(extension)) {
-    return "Spreadsheet";
-  }
-
-  if (["txt"].includes(extension)) {
-    return "Text";
-  }
-
-  if (["png", "jpg", "jpeg", "gif", "avif"].includes(extension)) {
-    return "Image";
-  }
-
-  if (["mp4", "mov", "avi", "wmv", "flv", "mkv"].includes(extension)) {
-    return "Video";
-  }
-
-  if (["mp3", "wav", "wma", "aac", "ogg", "flac"].includes(extension)) {
-    return "Audio";
-  }
-
-  return "Other";
 }
 
 export async function getJobOperationProcedure(
@@ -2512,39 +2469,6 @@ export async function getTrackedEntitiesByMakeMethodId(
     .order("createdAt", { ascending: true })
     .order("readableId", { ascending: true })
     .order("id", { ascending: true });
-}
-
-export type SerialEntityForSelection = Pick<
-  Database["public"]["Tables"]["trackedEntity"]["Row"],
-  "attributes" | "status"
-> & {
-  /**
-   * False when the operation applies to other units only (a rework copy
-   * scoped to the units sent into it). Set by `getTrackedEntitiesForOperation`;
-   * absent means the operation applies to every unit.
-   */
-  inOperationScope?: boolean;
-  completedOperationId?: string;
-};
-
-/**
- * A serial tracked entity is still "incomplete" for a job operation when its
- * attributes and production genealogy carry no completion here and it has
- * not been consumed. Shared by the serial auto-selection (routes) and the manual
- * serial picker (`useOperation`) so both agree on "done for this operation".
- */
-export function isSerialEntityIncompleteForOperation(
-  entity: SerialEntityForSelection,
-  jobOperationId: string
-): boolean {
-  // Scrapped is terminal like Consumed — a scrapped unit is never a work
-  // candidate; its replacement is the spawned Reserved entity.
-  return (
-    entity.inOperationScope !== false &&
-    !completedAtOperation(entity, jobOperationId) &&
-    entity.status !== "Consumed" &&
-    entity.status !== "Scrapped"
-  );
 }
 
 type TrackedEntityRow = Database["public"]["Tables"]["trackedEntity"]["Row"];

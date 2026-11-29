@@ -34,14 +34,16 @@ import {
   getThumbnailPathByItemId,
   getTrackedEntitiesForOperation,
   getWorkCenter,
-  isFirstOpenOperationOfMakeMethod,
-  isSerialEntityIncompleteForOperation
+  isFirstOpenOperationOfMakeMethod
 } from "#/services/operations.service";
 import type { OperationWithDetails } from "#/services/types";
 import { readScreenUnitHolds } from "#/services/unit-hold.server";
 import { isFirstOperationOfMakeMethod } from "#/services/work-unit.server";
 import { recordMeta } from "#/utils/meta";
-import { operationUnits } from "#/utils/workUnit";
+import {
+  operationUnits,
+  isSerialEntityIncompleteForOperation
+} from "#/utils/workUnit";
 
 type ExpiredEntityPolicy = "Warn" | "Block" | "BlockWithOverride";
 

@@ -20,8 +20,7 @@ import {
 import {
   abilityBlockRefusal,
   getActiveJobOperationsByLocation,
-  getMyPeopleAssignment,
-  isSerialEntityIncompleteForOperation
+  getMyPeopleAssignment
 } from "#/services/operations.service";
 import {
   readOperationUnitFacts,
@@ -40,6 +39,7 @@ import {
   type TravelerConsumption,
   travelerIssueCandidates
 } from "#/utils/traveler";
+import { isSerialEntityIncompleteForOperation } from "#/utils/workUnit";
 
 type ServiceRole = Awaited<ReturnType<typeof getCarbonServiceRole>>;
 

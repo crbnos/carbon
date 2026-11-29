@@ -2225,3 +2225,8 @@ export const WEEKDAYS_SUNDAY_FIRST = [
   "friday",
   "saturday"
 ] as const;
+
+export const timeTypes = ["Setup", "Labor", "Machine"] as const;
+
+/** The most runs the time analysis plots: the latest ones. */
+export const timeAnalysisRunLimit = 2000;

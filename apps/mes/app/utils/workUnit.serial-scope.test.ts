@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { isSerialEntityIncompleteForOperation } from "./operations.service";
+import { isSerialEntityIncompleteForOperation } from "#/utils/workUnit";
 
 const op = "op_rework";
 

@@ -4,12 +4,9 @@
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { sql } from "kysely";
+import { timeAnalysisRunLimit, type timeTypes } from "./production.models";
 
-export const timeTypes = ["Setup", "Labor", "Machine"] as const;
-export type TimeType = (typeof timeTypes)[number];
-
-/** The most runs `getOperationRuns` returns: the latest ones. */
-export const RUN_LIMIT = 2000;
+type TimeType = (typeof timeTypes)[number];
 
 export type TimeOutlier = {
   jobId: string;
@@ -224,7 +221,7 @@ export async function getOperationTimeDistributions(
 }
 
 /**
- * The latest `RUN_LIMIT` runs of one operation, oldest first, without the
+ * The latest `timeAnalysisRunLimit` runs of one operation, oldest first, without the
  * outliers unless asked for.
  */
 export async function getOperationRuns(
@@ -238,7 +235,7 @@ export async function getOperationRuns(
       FROM scored
       ${args.includeOutliers ? sql`` : sql`WHERE NOT outlier`}
       ORDER BY "endedAt" DESC
-      LIMIT ${RUN_LIMIT}
+      LIMIT ${timeAnalysisRunLimit}
     )
     SELECT "jobId", "jobReadableId", seconds, ${isoEndedAt} AS "endedAt", version, outlier
     FROM latest

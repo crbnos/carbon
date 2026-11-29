@@ -124,10 +124,7 @@ import { useMesBottomBar } from "#/components/MesBottomBar";
 import { ReworkBadge } from "#/components/ReworkBadge";
 import { UnitHoldBanner } from "#/components/UnitHoldBanner";
 import { useRealtime, useUser } from "#/hooks";
-import {
-  type AbilityShortfall,
-  isSerialEntityIncompleteForOperation
-} from "#/services/operations.service";
+import type { AbilityShortfall } from "#/services/operations.service";
 import { ownsLooseMaterial } from "#/services/step-backflush";
 import type {
   JobMaterial,
@@ -145,7 +142,11 @@ import { ORIGIN_PARAM, readOrigin, useOrigin } from "#/utils/origin";
 import { getPrivateUrl, path } from "#/utils/path";
 import { holdingIssues, isUnitOnHold, type UnitHolds } from "#/utils/unitHold";
 import { deriveUnits } from "#/utils/units";
-import { operationUnits, shownRecordIndex } from "#/utils/workUnit";
+import {
+  operationUnits,
+  shownRecordIndex,
+  isSerialEntityIncompleteForOperation
+} from "#/utils/workUnit";
 
 const log = getLogger("mes", "assembly-view");
 

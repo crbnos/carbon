@@ -54,12 +54,12 @@ import type {
   BatchWorkInstructions,
   JobOperationBatch
 } from "#/services/operations.service";
-import { getFileType } from "#/services/operations.service";
 import type {
   JobMaterial,
   JobOperationStep,
   StorageItem
 } from "#/services/types";
+import { getFileType } from "#/utils/fileType";
 import { path } from "#/utils/path";
 import { BatchRecordModal } from "./BatchRecordModal";
 import { hasStepDescription, StepMedia } from "./Step";

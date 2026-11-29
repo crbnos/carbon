@@ -136,10 +136,6 @@ import type {
   BatchWorkInstructions,
   JobOperationBatch
 } from "#/services/operations.service";
-import {
-  getFileType,
-  isSerialEntityIncompleteForOperation
-} from "#/services/operations.service";
 import type {
   Job,
   JobMakeMethod,
@@ -155,6 +151,7 @@ import type {
 } from "#/services/types";
 import { useItems } from "#/stores";
 import { makeDurations } from "#/utils/durations";
+import { getFileType } from "#/utils/fileType";
 import {
   isKanbanCompleteScan,
   kanbanCompleteTarget,
@@ -163,7 +160,11 @@ import {
 import { useOrigin } from "#/utils/origin";
 import { path } from "#/utils/path";
 import { holdingIssues, isUnitOnHold, type UnitHolds } from "#/utils/unitHold";
-import { operationUnits, shownRecordIndex } from "#/utils/workUnit";
+import {
+  operationUnits,
+  shownRecordIndex,
+  isSerialEntityIncompleteForOperation
+} from "#/utils/workUnit";
 import ItemThumbnail from "../ItemThumbnail";
 import { MesAppBar } from "../MesAppBar";
 import { BatchCompleteModal } from "./components/BatchCompleteModal";
