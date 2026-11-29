@@ -13,7 +13,6 @@
     "rimraf": "catalog:",
     "sst": "catalog:",
     "supabase": "catalog:",
-    "tsup": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

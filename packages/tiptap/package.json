@@ -46,7 +46,6 @@
     "nanoid": "catalog:",
     "react": "catalog:",
     "sst": "catalog:",
-    "tsup": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },

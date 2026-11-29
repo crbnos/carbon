@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "exports": {
-    "./vitest": "./dist/vitest.mjs",
+    "./vitest": "./vitest.mts",
     "./tsconfig/base.json": "./tsconfig/base.json",
     "./tsconfig/react-library.json": "./tsconfig/react-library.json",
     "./tsconfig/app.json": "./tsconfig/app.json",
@@ -11,9 +11,7 @@
     "./tailwind/theme.css": "./tailwind/theme.css"
   },
   "scripts": {
-    "build": "tsup",
-    "clean": "rimraf .turbo node_modules dist",
-    "dev": "tsup --watch"
+    "clean": "rimraf .turbo node_modules dist"
   },
   "dependencies": {
     "cookie": "catalog:",
@@ -28,8 +26,5 @@
     "tailwind-scrollbar-hide": "catalog:",
     "tailwindcss": "catalog:",
     "tailwindcss-animate": "catalog:"
-  },
-  "devDependencies": {
-    "tsup": "catalog:"
   }
 }

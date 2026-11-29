@@ -20,17 +20,11 @@ Shared build configuration: Vitest preset, TypeScript configs, and Tailwind them
 - Add runtime application code here — this package is build/dev tooling only.
 - Duplicate Tailwind plugin configuration in individual apps (it's centralized in `theme.css`).
 
-## Validation Commands
-
-```bash
-pnpm --filter @carbon/config build   # Build vitest config
-```
-
 ## Key Exports
 
 | Subpath | Provides |
 |---------|----------|
-| `./vitest` | Base Vitest config (node env, v8 coverage, passWithNoTests) |
+| `./vitest` | Base Vitest config (node env, v8 coverage, passWithNoTests): `vitest.mts`, which Node loads as it is. Nothing here is built |
 | `./tsconfig/base.json` | Base TS config for libraries |
 | `./tsconfig/react-library.json` | TS config for React packages |
 | `./tsconfig/app.json` | TS config for the React Router apps |

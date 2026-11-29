@@ -83,7 +83,6 @@ jobs:
           restore-keys: |
             node-modules-
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @carbon/config build
 
       # Writes the files to run to SELECTED (count) and the `--changed`
       # argument to CHANGED, and says why. With none, the database is not built.
