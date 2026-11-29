@@ -5,6 +5,7 @@
 import { resolveBatchRules } from "@carbon/utils";
 import { parseDate } from "@internationalized/date";
 import { describe, expect, it } from "vitest";
+import type { BatchCandidate, BatchMaterial } from "~/modules/production/types";
 import {
   batchPlanBreakdown,
   candidateValueSets,
@@ -19,10 +20,6 @@ import {
   rankSuggestions,
   splitByDueWindow
 } from "~/modules/production/ui/Batches/batch-builder-logic";
-import type {
-  BatchCandidate,
-  BatchMaterial
-} from "~/modules/production/types";
 
 const DEFAULT_RULES = resolveBatchRules(null);
 
@@ -91,8 +88,7 @@ const ANCHOR = new Date("2026-09-01T00:00:00Z").getTime();
 const daysUntil = (due: string) =>
   Math.round((new Date(`${due}T00:00:00Z`).getTime() - ANCHOR) / 86_400_000);
 
-const groupsOf = (...groups: [string, BatchCandidate[]][]) =>
-  new Map(groups);
+const groupsOf = (...groups: [string, BatchCandidate[]][]) => new Map(groups);
 
 describe("materialSignature vs groupingKey", () => {
   it("materialSignature is EMPTY for an op with no BOM materials", () => {
@@ -270,10 +266,7 @@ describe("rankSuggestions", () => {
   it("caps the result at 6 groups", () => {
     const entries: [string, BatchCandidate[]][] = Array.from(
       { length: 9 },
-      (_, i) => [
-        `g${i}`,
-        [makeCandidate(`${i}a`), makeCandidate(`${i}b`)]
-      ]
+      (_, i) => [`g${i}`, [makeCandidate(`${i}a`), makeCandidate(`${i}b`)]]
     );
     const out = rankSuggestions(
       groupsOf(...entries),
@@ -643,7 +636,11 @@ describe("computeMemberMismatches", () => {
 
   it("flags the in-group op whose material shares nothing with the rest", () => {
     const out = computeMemberMismatches(
-      [entry("a36-1", "Steel"), entry("a36-2", "Steel"), entry("ss", "Stainless Steel")],
+      [
+        entry("a36-1", "Steel"),
+        entry("a36-2", "Steel"),
+        entry("ss", "Stainless Steel")
+      ],
       DEFAULT_RULES
     );
     // The stainless op mismatches the steel pair — and each steel op
@@ -680,7 +677,9 @@ describe("computeMemberMismatches", () => {
   });
 
   it("returns empty for fewer than two members", () => {
-    expect(computeMemberMismatches([entry("solo", "Steel")], DEFAULT_RULES).size).toBe(0);
+    expect(
+      computeMemberMismatches([entry("solo", "Steel")], DEFAULT_RULES).size
+    ).toBe(0);
   });
 });
 
@@ -736,9 +735,7 @@ describe("filterAndSortCandidates due filter", () => {
 
   it("a one-day range keeps only that day", () => {
     const day = parseDate("2026-10-06");
-    expect(run({ kind: "range", start: day, end: day })).toEqual([
-      "next-week"
-    ]);
+    expect(run({ kind: "range", start: day, end: day })).toEqual(["next-week"]);
   });
 
   it("a range with only a start keeps everything due on or after it", () => {

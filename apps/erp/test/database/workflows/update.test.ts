@@ -13,27 +13,23 @@ import {
   primitiveValue,
   type RuntimeValue
 } from "@carbon/ee/workflows";
-import { sql } from "kysely";
-import { expect } from "vitest";
 import { runUpdateAction } from "@packages/jobs/src/workflows/actions/update";
-import { type Fixture, seed, USER } from "../fixtures/always-post";
-import {
-  clientRefusingWritesTo,
-  type TwoCompanies,
-  twoCompanyTest
-} from "../two-companies";
+import { sql } from "kysely";
+import { clientRefusingWritesTo, type TwoCompanies } from "../fixtures/callers";
+import { type Company, seed, USER } from "../fixtures/company";
+import { expect, test } from "../test";
 
 const action = (id: string) =>
   createWorkflowCatalog().getAction(id) as CatalogAction;
 
-const jobId = (f: Fixture) => `${f.prefix}-job`;
-const person = (f: Fixture) => `${f.prefix}-person`;
+const jobId = (company: Company) => `${company.prefix}-job`;
+const person = (company: Company) => `${company.prefix}-person`;
 const NOTE = `${CUSTOM_FIELD_PREFIX}note`;
 const BUYER = `${CUSTOM_FIELD_PREFIX}buyer`;
 
 /** A job and a person in each company. */
 async function rows(t: TwoCompanies) {
-  for (const f of [t.ours, t.theirs]) {
+  for (const f of [t.company, t.otherCompany]) {
     await seed(f, async (trx) => {
       await sql`SET LOCAL session_replication_role = replica`.execute(trx);
       await trx
@@ -81,11 +77,17 @@ async function rows(t: TwoCompanies) {
   }
 }
 
-const jobOf = (f: Fixture) =>
-  f.db
+const jobOf = (company: Company) =>
+  company.db
     .selectFrom("job")
-    .select(["dueDate", "deadlineType", "assignee", "customFields", "updatedBy"])
-    .where("id", "=", jobId(f))
+    .select([
+      "dueDate",
+      "deadlineType",
+      "assignee",
+      "customFields",
+      "updatedBy"
+    ])
+    .where("id", "=", jobId(company))
     .executeTakeFirstOrThrow();
 
 function update(
@@ -96,8 +98,8 @@ function update(
   const declared = action(`${entity}.update`);
   return runUpdateAction({
     client,
-    companyId: t.ours.companyId,
-    ownerId: person(t.ours),
+    companyId: t.company.companyId,
+    ownerId: person(t.company),
     entity,
     action: {
       ...declared,
@@ -111,7 +113,7 @@ function update(
   });
 }
 
-const ourJob = (t: TwoCompanies) => entityValue("job", jobId(t.ours));
+const ourJob = (t: TwoCompanies) => entityValue("job", jobId(t.company));
 const text = (value: string) => primitiveValue("string", value);
 
 /** A refusal, with neither company's job changed. */
@@ -120,160 +122,174 @@ async function expectRefused(
   inputs: Record<string, RuntimeValue>,
   error: string
 ) {
-  const before = [await jobOf(t.ours), await jobOf(t.theirs)];
+  const before = [await jobOf(t.company), await jobOf(t.otherCompany)];
   expect(await update(t, inputs)).toEqual({ ok: false, error });
-  expect([await jobOf(t.ours), await jobOf(t.theirs)]).toEqual(before);
+  expect([await jobOf(t.company), await jobOf(t.otherCompany)]).toEqual(before);
 }
 
-twoCompanyTest("writes the fields, stamped with the owner", async (t) => {
-  await rows(t);
-  const theirs = await jobOf(t.theirs);
+test("writes the fields, stamped with the owner", async ({
+  companies,
+  company,
+  otherCompany
+}) => {
+  await rows(companies);
+  const theirs = await jobOf(otherCompany);
   expect(
-    await update(t, {
-      job: ourJob(t),
+    await update(companies, {
+      job: ourJob(companies),
       dueDate: primitiveValue("date", "2026-08-01T00:00:00.000Z"),
-      assignee: entityValue("user", person(t.ours)),
+      assignee: entityValue("user", person(company)),
       [NOTE]: text("new")
     })
   ).toEqual({
     ok: true,
-    outputs: { record: { kind: "entity", of: "job", id: jobId(t.ours) } },
+    outputs: {
+      record: { kind: "entity", of: "job", id: jobId(company) }
+    },
     summary: "Updated 3 field(s)."
   });
-  expect(await jobOf(t.ours)).toEqual({
+  expect(await jobOf(company)).toEqual({
     dueDate: "2026-08-01",
     deadlineType: "ASAP",
-    assignee: person(t.ours),
+    assignee: person(company),
     // Only the field named: one written beside it stays.
     customFields: { note: "new", kept: "kept" },
-    updatedBy: person(t.ours)
+    updatedBy: person(company)
   });
-  expect(await jobOf(t.theirs)).toEqual(theirs);
+  expect(await jobOf(otherCompany)).toEqual(theirs);
 });
 
-twoCompanyTest("refuses another company's record", async (t) => {
-  await rows(t);
-  for (const id of [jobId(t.theirs), "missing"]) {
+test("refuses another company's record", async ({
+  companies,
+  otherCompany
+}) => {
+  await rows(companies);
+  for (const id of [jobId(otherCompany), "missing"]) {
     await expectRefused(
-      t,
+      companies,
       { job: entityValue("job", id), deadlineType: text("Hard Deadline") },
       "That job could not be read."
     );
   }
 });
 
-twoCompanyTest("refuses a reference to another company's row", async (t) => {
-  await rows(t);
-  const theirs = entityValue("user", person(t.theirs));
+test("refuses a reference to another company's row", async ({
+  companies,
+  company,
+  otherCompany
+}) => {
+  await rows(companies);
+  const theirs = entityValue("user", person(otherCompany));
   await expectRefused(
-    t,
-    { job: ourJob(t), assignee: theirs },
+    companies,
+    { job: ourJob(companies), assignee: theirs },
     "The assignee you chose is not in this company."
   );
   // A custom field that names a user is a reference like any other.
   await expectRefused(
-    t,
-    { job: ourJob(t), [BUYER]: theirs },
+    companies,
+    { job: ourJob(companies), [BUYER]: theirs },
     `The ${BUYER} you chose is not in this company.`
   );
   expect(
-    await update(t, {
-      job: ourJob(t),
-      [BUYER]: entityValue("user", person(t.ours))
+    await update(companies, {
+      job: ourJob(companies),
+      [BUYER]: entityValue("user", person(company))
     })
   ).toMatchObject({ ok: true });
 });
 
 // A customer's type is a plain string in the catalog, and its foreign key
 // names the id alone: Postgres would take another company's.
-twoCompanyTest(
-  "refuses a reference the catalog types as text, to another company's row",
-  async (t) => {
-    await rows(t);
-    const customer = entityValue("customer", t.ours.customerId);
-    const typeOf = async () =>
-      (
-        await t.ours.db
-          .selectFrom("customer")
-          .select("customerTypeId")
-          .where("id", "=", t.ours.customerId)
-          .executeTakeFirstOrThrow()
-      ).customerTypeId;
+test("refuses a reference the catalog types as text, to another company's row", async ({
+  companies,
+  company,
+  otherCompany
+}) => {
+  await rows(companies);
+  const customer = entityValue("customer", company.customerId);
+  const typeOf = async () =>
+    (
+      await company.db
+        .selectFrom("customer")
+        .select("customerTypeId")
+        .where("id", "=", company.customerId)
+        .executeTakeFirstOrThrow()
+    ).customerTypeId;
 
-    expect(
-      await update(
-        t,
-        { customer, customerTypeId: text(`${t.theirs.prefix}-type`) },
-        { entity: "customer" }
-      )
-    ).toEqual({
-      ok: false,
-      error: "The customerTypeId you chose is not in this company."
-    });
-    expect(await typeOf()).toBeNull();
+  expect(
+    await update(
+      companies,
+      { customer, customerTypeId: text(`${otherCompany.prefix}-type`) },
+      { entity: "customer" }
+    )
+  ).toEqual({
+    ok: false,
+    error: "The customerTypeId you chose is not in this company."
+  });
+  expect(await typeOf()).toBeNull();
 
-    expect(
-      await update(
-        t,
-        { customer, customerTypeId: text(`${t.ours.prefix}-type`) },
-        { entity: "customer" }
-      )
-    ).toMatchObject({ ok: true });
-    expect(await typeOf()).toBe(`${t.ours.prefix}-type`);
-  }
-);
+  expect(
+    await update(
+      companies,
+      { customer, customerTypeId: text(`${company.prefix}-type`) },
+      { entity: "customer" }
+    )
+  ).toMatchObject({ ok: true });
+  expect(await typeOf()).toBe(`${company.prefix}-type`);
+});
 
-twoCompanyTest("refuses a value the column does not allow", async (t) => {
-  await rows(t);
+test("refuses a value the column does not allow", async ({ companies }) => {
+  await rows(companies);
   await expectRefused(
-    t,
-    { job: ourJob(t), deadlineType: text("Whenever") },
+    companies,
+    { job: ourJob(companies), deadlineType: text("Whenever") },
     '"Whenever" is not a valid deadlineType.'
   );
 });
 
-twoCompanyTest("needs a record to update", async (t) => {
-  await rows(t);
+test("needs a record to update", async ({ companies }) => {
+  await rows(companies);
   await expectRefused(
-    t,
+    companies,
     { job: nullValue(), deadlineType: text("Hard Deadline") },
     "This step needs a record to update."
   );
 });
 
-twoCompanyTest(
-  "a value that resolves to nothing clears a column that can be empty, and leaves one that cannot",
-  async (t) => {
-    await rows(t);
-    expect(
-      await update(t, {
-        job: ourJob(t),
-        dueDate: nullValue(),
-        deadlineType: nullValue(),
-        [NOTE]: nullValue()
-      })
-    ).toMatchObject({ ok: true, summary: "Updated 2 field(s)." });
-    expect(await jobOf(t.ours)).toMatchObject({
-      dueDate: null,
-      deadlineType: "ASAP",
-      customFields: { note: null, kept: "kept" }
-    });
-  }
-);
+test("a value that resolves to nothing clears a column that can be empty, and leaves one that cannot", async ({
+  companies,
+  company
+}) => {
+  await rows(companies);
+  expect(
+    await update(companies, {
+      job: ourJob(companies),
+      dueDate: nullValue(),
+      deadlineType: nullValue(),
+      [NOTE]: nullValue()
+    })
+  ).toMatchObject({ ok: true, summary: "Updated 2 field(s)." });
+  expect(await jobOf(company)).toMatchObject({
+    dueDate: null,
+    deadlineType: "ASAP",
+    customFields: { note: null, kept: "kept" }
+  });
+});
 
-twoCompanyTest("answers a refused write as it comes back", async (t) => {
-  await rows(t);
+test("answers a refused write as it comes back", async ({ companies }) => {
+  await rows(companies);
   expect(
     await update(
-      t,
-      { job: ourJob(t), deadlineType: text("Hard Deadline") },
+      companies,
+      { job: ourJob(companies), deadlineType: text("Hard Deadline") },
       { client: clientRefusingWritesTo("job") }
     )
   ).toEqual({ ok: false, error: "refused" });
   expect(
     await update(
-      t,
-      { job: ourJob(t), [NOTE]: text("new") },
+      companies,
+      { job: ourJob(companies), [NOTE]: text("new") },
       { client: clientRefusingWritesTo("rpc/workflow_merge_custom_fields") }
     )
   ).toEqual({ ok: false, error: "refused" });

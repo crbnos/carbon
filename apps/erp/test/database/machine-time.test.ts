@@ -10,11 +10,8 @@ import {
 } from "@carbon/database/machine-time";
 import { parseAbsolute } from "@internationalized/date";
 import { type Kysely, sql } from "kysely";
-import { describe, expect } from "vitest";
-import {
-  databaseTest,
-  inRolledBackTransaction
-} from "./fixtures/local-database";
+import { describe } from "vitest";
+import { expect, test } from "./test";
 
 // Fixtures are inserted with `session_replication_role = replica` (foreign
 // keys and triggers off), so a Machine event needs no job behind it.
@@ -113,134 +110,136 @@ async function stationIn(db: Kysely<KyselyDatabase>) {
   };
 }
 
-const stationTest = (
-  name: string,
-  fn: (t: Awaited<ReturnType<typeof stationIn>>) => Promise<void>
-) =>
-  databaseTest(name, () =>
-    inRolledBackTransaction(async ({ db }) => fn(await stationIn(db)))
-  );
-
 describe("machine time against a migrated database", () => {
   describe("recordManualMachinePress", () => {
-    stationTest(
-      "ends open unattributed time at the press, so it is not counted twice",
-      async (t) => {
-        await t.device();
-        await t.unattributed("running");
-        await t.unattributed("later", { startTime: after });
-        await t.unattributed("other-wc", { workCenterId: t.otherWorkCenterId });
+    test("ends open unattributed time at the press, so it is not counted twice", async ({
+      transaction
+    }) => {
+      const station = await stationIn(transaction.db);
+      await station.device();
+      await station.unattributed("running");
+      await station.unattributed("later", { startTime: after });
+      await station.unattributed("other-wc", {
+        workCenterId: station.otherWorkCenterId
+      });
 
-        const result = await t.press({ pressedAt: at });
+      const result = await station.press({ pressedAt: at });
 
-        expect(result.mapped).toBe(true);
-        expect(await t.endedAt("unattributedMachineTime", "running")).toBe(
-          true
-        );
-        // Started after the press: the sync still owns it.
-        expect(await t.endedAt("unattributedMachineTime", "later")).toBeNull();
-        expect(
-          await t.endedAt("unattributedMachineTime", "other-wc")
-        ).toBeNull();
-      }
-    );
-
-    stationTest(
-      "records the press: never earlier than the last one, and keeps the earliest unplanned one",
-      async (t) => {
-        await t.device();
-        // A late press with an earlier time must not move the latest back.
-        await t.press({ pressedAt: at });
-        await t.press({ pressedAt: after });
-        await t.press({ pressedAt: before });
-
-        expect(await t.presses()).toEqual({ latest: true, earliest: true });
-      }
-    );
-
-    stationTest(
-      "takes the press time under the lock when none is given",
-      async (t) => {
-        await t.device();
-        const result = await t.press();
-        expect(() => parseAbsolute(result.pressedAt, "UTC")).not.toThrow();
-      }
-    );
-
-    stationTest("ends another operator's Machine event", async (t) => {
-      await t.device();
-      await t.machineEvent("operator", { createdBy: t.operator });
-
-      await t.press({ userId: t.id("other-operator"), pressedAt: at });
-
-      expect(await t.endedAt("productionEvent", "operator")).toBe(true);
+      expect(result.mapped).toBe(true);
+      expect(await station.endedAt("unattributedMachineTime", "running")).toBe(
+        true
+      );
+      // Started after the press: the sync still owns it.
+      expect(
+        await station.endedAt("unattributedMachineTime", "later")
+      ).toBeNull();
+      expect(
+        await station.endedAt("unattributedMachineTime", "other-wc")
+      ).toBeNull();
     });
 
-    stationTest(
-      "does not end an event that starts after the press",
-      async (t) => {
-        await t.device();
-        await t.machineEvent("later", { startTime: after });
+    test("records the press: never earlier than the last one, and keeps the earliest unplanned one", async ({
+      transaction
+    }) => {
+      const station = await stationIn(transaction.db);
+      await station.device();
+      // A late press with an earlier time must not move the latest back.
+      await station.press({ pressedAt: at });
+      await station.press({ pressedAt: after });
+      await station.press({ pressedAt: before });
 
-        await t.press({ pressedAt: at });
+      expect(await station.presses()).toEqual({ latest: true, earliest: true });
+    });
 
-        expect(await t.endedAt("productionEvent", "later")).toBeNull();
-      }
-    );
+    test("takes the press time under the lock when none is given", async ({
+      transaction
+    }) => {
+      const station = await stationIn(transaction.db);
+      await station.device();
+      const result = await station.press();
+      expect(() => parseAbsolute(result.pressedAt, "UTC")).not.toThrow();
+    });
 
-    stationTest(
-      "ends Machine events on a work center with no device",
-      async (t) => {
-        await t.machineEvent("running");
+    test("ends another operator's Machine event", async ({ transaction }) => {
+      const station = await stationIn(transaction.db);
+      await station.device();
+      await station.machineEvent("operator", { createdBy: station.operator });
 
-        const result = await t.press({ pressedAt: at });
+      await station.press({
+        userId: station.id("other-operator"),
+        pressedAt: at
+      });
 
-        expect(result.mapped).toBe(false);
-        expect(await t.endedAt("productionEvent", "running")).toBe(true);
-      }
-    );
+      expect(await station.endedAt("productionEvent", "operator")).toBe(true);
+    });
 
-    stationTest(
-      "leaves unattributed time on a work center with no device",
-      async (t) => {
-        await t.unattributed("running");
+    test("does not end an event that starts after the press", async ({
+      transaction
+    }) => {
+      const station = await stationIn(transaction.db);
+      await station.device();
+      await station.machineEvent("later", { startTime: after });
 
-        const result = await t.press({ pressedAt: at });
+      await station.press({ pressedAt: at });
 
-        expect(result.mapped).toBe(false);
-        expect(
-          await t.endedAt("unattributedMachineTime", "running")
-        ).toBeNull();
-      }
-    );
+      expect(await station.endedAt("productionEvent", "later")).toBeNull();
+    });
+
+    test("ends Machine events on a work center with no device", async ({
+      transaction
+    }) => {
+      const station = await stationIn(transaction.db);
+      await station.machineEvent("running");
+
+      const result = await station.press({ pressedAt: at });
+
+      expect(result.mapped).toBe(false);
+      expect(await station.endedAt("productionEvent", "running")).toBe(true);
+    });
+
+    test("leaves unattributed time on a work center with no device", async ({
+      transaction
+    }) => {
+      const station = await stationIn(transaction.db);
+      await station.unattributed("running");
+
+      const result = await station.press({ pressedAt: at });
+
+      expect(result.mapped).toBe(false);
+      expect(
+        await station.endedAt("unattributedMachineTime", "running")
+      ).toBeNull();
+    });
   });
 
   describe("endSensorMachineTime", () => {
-    stationTest(
-      "ends the sensor's open time and leaves the operator's",
-      async (t) => {
-        await t.device();
-        await t.machineEvent("sensor");
-        await t.machineEvent("operator", { createdBy: t.operator });
-        await t.machineEvent("other-wc", { workCenterId: t.otherWorkCenterId });
-        await t.unattributed("running");
-        await t.unattributed("stopped", { endTime: before });
+    test("ends the sensor's open time and leaves the operator's", async ({
+      transaction
+    }) => {
+      const station = await stationIn(transaction.db);
+      await station.device();
+      await station.machineEvent("sensor");
+      await station.machineEvent("operator", { createdBy: station.operator });
+      await station.machineEvent("other-wc", {
+        workCenterId: station.otherWorkCenterId
+      });
+      await station.unattributed("running");
+      await station.unattributed("stopped", { endTime: before });
 
-        const result = await t.endSensorTime();
+      const result = await station.endSensorTime();
 
-        // The caller posts exactly the events it ended.
-        expect(result.endedEventIds).toEqual([t.id("sensor")]);
-        expect(await t.endedAt("productionEvent", "sensor")).toBe(true);
-        expect(await t.endedAt("productionEvent", "operator")).toBeNull();
-        expect(await t.endedAt("productionEvent", "other-wc")).toBeNull();
-        expect(await t.endedAt("unattributedMachineTime", "running")).toBe(
-          true
-        );
-        // Already stopped: its end stays where the sync put it.
-        expect(await t.endedAt("unattributedMachineTime", "stopped")).toBe(
-          false
-        );
-      }
-    );
+      // The caller posts exactly the events it ended.
+      expect(result.endedEventIds).toEqual([station.id("sensor")]);
+      expect(await station.endedAt("productionEvent", "sensor")).toBe(true);
+      expect(await station.endedAt("productionEvent", "operator")).toBeNull();
+      expect(await station.endedAt("productionEvent", "other-wc")).toBeNull();
+      expect(await station.endedAt("unattributedMachineTime", "running")).toBe(
+        true
+      );
+      // Already stopped: its end stays where the sync put it.
+      expect(await station.endedAt("unattributedMachineTime", "stopped")).toBe(
+        false
+      );
+    });
   });
 });

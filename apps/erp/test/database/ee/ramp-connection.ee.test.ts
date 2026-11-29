@@ -8,10 +8,10 @@
 
 import type { Database } from "@carbon/database";
 import { resolveIntegrationSecrets } from "@carbon/ee/integrations/secrets";
-import { rampHealthcheck, rampOnUninstall } from "@carbon/ee/ramp/hooks.server";
 import { getRampIntegration } from "@carbon/ee/ramp.server";
+import { rampHealthcheck, rampOnUninstall } from "@carbon/ee/ramp/hooks.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { describe, expect, vi } from "vitest";
+import { describe, vi } from "vitest";
 // Not in the package's exports.
 import {
   clearRampConnectionState,
@@ -23,8 +23,9 @@ import {
   patchRampWebhook
 } from "@packages/ee/src/ramp/lib/state";
 import { applyPartyContactRequirements } from "@packages/ee/src/sync/party-contact";
-import { alwaysPostFixture, type Fixture } from "../fixtures/always-post";
-import { postgrestTest } from "../fixtures/local-supabase";
+import { createCompany, type Company } from "../fixtures/company";
+import { type Db } from "../fixtures/database";
+import { expect, test } from "../test";
 
 type Connection = { id: string; status: string; remote_provider_name: string };
 /** A Ramp business, one per access token. */
@@ -67,33 +68,27 @@ vi.stubGlobal(
 );
 
 async function twoCompanies(
-  run: (ours: Fixture, theirs: Fixture) => Promise<void>
+  db: Db,
+  run: (ours: Company, theirs: Company) => Promise<void>
 ) {
-  const fixtures = await Promise.all([
-    alwaysPostFixture(),
-    alwaysPostFixture()
-  ]);
-  try {
-    await run(...(fixtures as [Fixture, Fixture]));
-  } finally {
-    for (const f of fixtures) await f.cleanup();
-  }
+  const fixtures = await Promise.all([createCompany(db), createCompany(db)]);
+  await run(...(fixtures as [Company, Company]));
 }
 
 /** The whole stored install: the column and the vault, merged. */
-async function stored(client: SupabaseClient<Database>, f: Fixture) {
-  const row = await f.db
+async function stored(client: SupabaseClient<Database>, company: Company) {
+  const row = await company.db
     .selectFrom("companyIntegration")
     .select(["metadata", "active"])
     .where("id", "=", "ramp")
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
   return {
     active: row.active,
     column: row.metadata,
     all: await resolveIntegrationSecrets(
       client,
-      f.companyId,
+      company.companyId,
       "ramp",
       row.metadata
     )
@@ -101,18 +96,18 @@ async function stored(client: SupabaseClient<Database>, f: Fixture) {
 }
 
 /** Our install's token; also what the fake Ramp knows the business by. */
-const tokenOf = (f: Fixture) => `access-${f.companyId}`;
+const tokenOf = (company: Company) => `access-${company.companyId}`;
 const EXPIRES = "2099-01-01T00:00:00.000Z";
 
 const connect = (
   client: SupabaseClient<Database>,
-  f: Fixture,
+  company: Company,
   syncMode?: "provider" | "push-only"
 ) =>
-  patchRampOAuthCredentials(client, f.companyId, {
+  patchRampOAuthCredentials(client, company.companyId, {
     credentials: {
       type: "oauth2",
-      accessToken: tokenOf(f),
+      accessToken: tokenOf(company),
       refreshToken: "refresh-1",
       expiresAt: EXPIRES
     },
@@ -121,102 +116,102 @@ const connect = (
   });
 
 describe("what each Ramp save owns", () => {
-  postgrestTest(
-    "settings, tokens, connection, webhook and cursors leave each other's values alone",
-    (client) =>
-      twoCompanies(async (ours, theirs) => {
-        await connect(client, theirs);
-        const before = await stored(client, theirs);
+  test("settings, tokens, connection, webhook and cursors leave each other's values alone", ({
+    client,
+    db
+  }) =>
+    twoCompanies(db, async (ours, theirs) => {
+      await connect(client, theirs);
+      const before = await stored(client, theirs);
 
-        await connect(client, ours);
-        await patchRampConnection(client, ours.companyId, "connection-1");
-        await patchRampWebhook(client, ours.companyId, {
-          webhookId: "webhook-1",
-          webhookSecret: "whsec_1"
-        });
-        await patchRampCursor(
-          client,
-          ours.companyId,
-          "repaymentsRepaidAt",
-          "2026-09-11T15:00:00.000Z"
-        );
-        await patchRampSettings(client, ours.companyId, {
-          metadata: { entityId: "entity-1", cashbackIncomeAccountId: "cash" },
-          active: true
-        });
-        // A form posts back all it was given, some of it stale by now.
-        await patchRampSettings(client, ours.companyId, {
-          metadata: {
-            cardLiabilityAccountId: "card",
-            entityId: "",
-            cashbackIncomeAccountId: null,
-            pullTransactions: "false",
-            connectionId: "stale",
-            webhookId: "stale",
-            syncMode: "push-only",
-            credentials: { accessToken: "stale", clientSecret: "stale" },
-            cursors: { repaymentsRepaidAt: "stale" }
-          }
-        });
-        await patchRampRefreshedTokens(client, ours.companyId, {
-          accessToken: "access-2",
-          expiresAt: "2099-02-02T00:00:00.000Z"
-        });
-
-        const column = {
-          credentials: {
-            type: "oauth2",
-            expiresAt: "2099-02-02T00:00:00.000Z"
-          },
-          connectionId: "connection-1",
-          webhookId: "webhook-1",
-          cursors: { repaymentsRepaidAt: "2026-09-11T15:00:00.000Z" },
+      await connect(client, ours);
+      await patchRampConnection(client, ours.companyId, "connection-1");
+      await patchRampWebhook(client, ours.companyId, {
+        webhookId: "webhook-1",
+        webhookSecret: "whsec_1"
+      });
+      await patchRampCursor(
+        client,
+        ours.companyId,
+        "repaymentsRepaidAt",
+        "2026-09-11T15:00:00.000Z"
+      );
+      await patchRampSettings(client, ours.companyId, {
+        metadata: { entityId: "entity-1", cashbackIncomeAccountId: "cash" },
+        active: true
+      });
+      // A form posts back all it was given, some of it stale by now.
+      await patchRampSettings(client, ours.companyId, {
+        metadata: {
           cardLiabilityAccountId: "card",
-          pullTransactions: "false"
-        };
-        expect(await stored(client, ours)).toEqual({
-          active: true,
-          column,
-          all: {
-            ...column,
-            credentials: {
-              ...column.credentials,
-              accessToken: "access-2",
-              refreshToken: "refresh-1"
-            },
-            webhookSecret: "whsec_1"
-          }
-        });
-        expect(await stored(client, theirs)).toEqual(before);
+          entityId: "",
+          cashbackIncomeAccountId: null,
+          pullTransactions: "false",
+          connectionId: "stale",
+          webhookId: "stale",
+          syncMode: "push-only",
+          credentials: { accessToken: "stale", clientSecret: "stale" },
+          cursors: { repaymentsRepaidAt: "stale" }
+        }
+      });
+      await patchRampRefreshedTokens(client, ours.companyId, {
+        accessToken: "access-2",
+        expiresAt: "2099-02-02T00:00:00.000Z"
+      });
 
-        await clearRampConnectionState(client, ours.companyId);
-        const cleared = await stored(client, ours);
-        expect(cleared.all).not.toHaveProperty("connectionId");
-        expect(cleared.all).not.toHaveProperty("webhookId");
-        expect(cleared.all).not.toHaveProperty("webhookSecret");
-        expect(cleared.all).toMatchObject({
-          credentials: { accessToken: "access-2", refreshToken: "refresh-1" },
-          cursors: column.cursors,
-          cardLiabilityAccountId: "card"
-        });
-      })
-  );
+      const column = {
+        credentials: {
+          type: "oauth2",
+          expiresAt: "2099-02-02T00:00:00.000Z"
+        },
+        connectionId: "connection-1",
+        webhookId: "webhook-1",
+        cursors: { repaymentsRepaidAt: "2026-09-11T15:00:00.000Z" },
+        cardLiabilityAccountId: "card",
+        pullTransactions: "false"
+      };
+      expect(await stored(client, ours)).toEqual({
+        active: true,
+        column,
+        all: {
+          ...column,
+          credentials: {
+            ...column.credentials,
+            accessToken: "access-2",
+            refreshToken: "refresh-1"
+          },
+          webhookSecret: "whsec_1"
+        }
+      });
+      expect(await stored(client, theirs)).toEqual(before);
 
-  postgrestTest(
-    "a new grant drops what the last one held and it does not",
-    (client) =>
-      twoCompanies(async (ours) => {
-        await connect(client, ours);
-        await patchRampOAuthCredentials(client, ours.companyId, {
-          credentials: { type: "oauth2", accessToken: "access-2" },
-          updatedBy: "system"
-        });
+      await clearRampConnectionState(client, ours.companyId);
+      const cleared = await stored(client, ours);
+      expect(cleared.all).not.toHaveProperty("connectionId");
+      expect(cleared.all).not.toHaveProperty("webhookId");
+      expect(cleared.all).not.toHaveProperty("webhookSecret");
+      expect(cleared.all).toMatchObject({
+        credentials: { accessToken: "access-2", refreshToken: "refresh-1" },
+        cursors: column.cursors,
+        cardLiabilityAccountId: "card"
+      });
+    }));
 
-        expect((await stored(client, ours)).all).toEqual({
-          credentials: { type: "oauth2", accessToken: "access-2" }
-        });
-      })
-  );
+  test("a new grant drops what the last one held and it does not", ({
+    client,
+    db
+  }) =>
+    twoCompanies(db, async (ours) => {
+      await connect(client, ours);
+      await patchRampOAuthCredentials(client, ours.companyId, {
+        credentials: { type: "oauth2", accessToken: "access-2" },
+        updatedBy: "system"
+      });
+
+      expect((await stored(client, ours)).all).toEqual({
+        credentials: { type: "oauth2", accessToken: "access-2" }
+      });
+    }));
 });
 
 describe("rampOnUninstall", () => {
@@ -233,164 +228,160 @@ describe("rampOnUninstall", () => {
   /** Uninstalls as the route does: the row is inactive when the hook runs. */
   const uninstall = async (
     client: SupabaseClient<Database>,
-    f: Fixture,
+    company: Company,
     connections: Connection[],
     syncMode?: "provider" | "push-only"
   ) => {
     const business = { connections, webhooks: ["webhook-1", "someone-else"] };
-    businesses.set(tokenOf(f), business);
-    await connect(client, f, syncMode);
-    await patchRampWebhook(client, f.companyId, {
+    businesses.set(tokenOf(company), business);
+    await connect(client, company, syncMode);
+    await patchRampWebhook(client, company.companyId, {
       webhookId: "webhook-1",
       webhookSecret: "whsec_1"
     });
-    await patchRampConnection(client, f.companyId, connections[0]!.id);
-    await f.db
+    await patchRampConnection(client, company.companyId, connections[0]!.id);
+    await company.db
       .updateTable("companyIntegration")
       .set({ active: false })
       .where("id", "=", "ramp")
-      .where("companyId", "=", f.companyId)
+      .where("companyId", "=", company.companyId)
       .execute();
 
-    await rampOnUninstall(f.companyId);
+    await rampOnUninstall(company.companyId);
 
     expect(business.webhooks).toEqual(["someone-else"]);
-    const { column } = await stored(client, f);
+    const { column } = await stored(client, company);
     expect(column).not.toHaveProperty("webhookId");
     expect(column).not.toHaveProperty("connectionId");
     return business.connections.map((c) => [c.id, c.status]);
   };
 
-  postgrestTest("unlinks the connection that is Carbon's", (client) =>
-    twoCompanies(async (ours) => {
+  test("unlinks the connection that is Carbon's", ({ client, db }) =>
+    twoCompanies(db, async (ours) => {
       expect(await uninstall(client, ours, [carbon("linked")])).toEqual([
         ["carbon", "unlinked"]
       ]);
-    })
-  );
+    }));
 
   // An install made before Carbon refused to adopt a peer's connection still
   // carries that peer's id.
-  postgrestTest(
-    "leaves the seat to another system that holds it, even when the install took its id",
-    (client) =>
-      twoCompanies(async (ours) => {
-        expect(
-          await uninstall(client, ours, [rillet("linked"), carbon("unlinked")])
-        ).toEqual([
-          ["rillet", "linked"],
-          ["carbon", "unlinked"]
-        ]);
-      })
-  );
+  test("leaves the seat to another system that holds it, even when the install took its id", ({
+    client,
+    db
+  }) =>
+    twoCompanies(db, async (ours) => {
+      expect(
+        await uninstall(client, ours, [rillet("linked"), carbon("unlinked")])
+      ).toEqual([
+        ["rillet", "linked"],
+        ["carbon", "unlinked"]
+      ]);
+    }));
 
-  postgrestTest("never touches the seat in push-only mode", (client) =>
-    twoCompanies(async (ours) => {
+  test("never touches the seat in push-only mode", ({ client, db }) =>
+    twoCompanies(db, async (ours) => {
       expect(
         await uninstall(client, ours, [carbon("linked")], "push-only")
       ).toEqual([["carbon", "linked"]]);
-    })
-  );
+    }));
 });
 
 describe("rampHealthcheck", () => {
   const check = async (
     client: SupabaseClient<Database>,
-    f: Fixture,
+    company: Company,
     holder: "Carbon" | "Rillet",
     {
       syncMode,
       status = "linked"
     }: { syncMode?: "push-only"; status?: string } = {}
   ) => {
-    businesses.set(tokenOf(f), {
+    businesses.set(tokenOf(company), {
       connections: [{ id: "c", status, remote_provider_name: holder }],
       webhooks: []
     });
-    await connect(client, f, syncMode);
-    return rampHealthcheck(f.companyId, {});
+    await connect(client, company, syncMode);
+    return rampHealthcheck(company.companyId, {});
   };
 
-  postgrestTest(
-    "needs Carbon's own live connection and a card account, unless another system posts the ledger",
-    (client) =>
-      twoCompanies(async (ours, theirs) => {
-        expect(await check(client, ours, "Carbon")).toBe(false);
-        await patchRampSettings(client, ours.companyId, {
-          metadata: { cardLiabilityAccountId: "card" }
-        });
-        expect(await check(client, ours, "Carbon")).toBe(true);
-        expect(await check(client, ours, "Rillet")).toBe(false);
-        expect(
-          await check(client, ours, "Carbon", { status: "unlinked" })
-        ).toBe(false);
+  test("needs Carbon's own live connection and a card account, unless another system posts the ledger", ({
+    client,
+    db
+  }) =>
+    twoCompanies(db, async (ours, theirs) => {
+      expect(await check(client, ours, "Carbon")).toBe(false);
+      await patchRampSettings(client, ours.companyId, {
+        metadata: { cardLiabilityAccountId: "card" }
+      });
+      expect(await check(client, ours, "Carbon")).toBe(true);
+      expect(await check(client, ours, "Rillet")).toBe(false);
+      expect(await check(client, ours, "Carbon", { status: "unlinked" })).toBe(
+        false
+      );
 
-        expect(
-          await check(client, theirs, "Rillet", { syncMode: "push-only" })
-        ).toBe(true);
-        businesses.delete(tokenOf(theirs));
-        expect(await rampHealthcheck(theirs.companyId, {})).toBe(false);
-      })
-  );
+      expect(
+        await check(client, theirs, "Rillet", { syncMode: "push-only" })
+      ).toBe(true);
+      businesses.delete(tokenOf(theirs));
+      expect(await rampHealthcheck(theirs.companyId, {})).toBe(false);
+    }));
 
-  postgrestTest("reads the company's own install only", (client) =>
-    twoCompanies(async (ours, theirs) => {
+  test("reads the company's own install only", ({ client, db }) =>
+    twoCompanies(db, async (ours, theirs) => {
       await connect(client, theirs);
       expect(await getRampIntegration(client, ours.companyId)).toBeNull();
       expect(await rampHealthcheck(ours.companyId, {})).toBe(false);
-    })
-  );
+    }));
 });
 
 describe("applyPartyContactRequirements", () => {
   const needsSupplier = {
     requiresPartyContactAndLocation: ["supplier" as const]
   };
-  const settings = (f: Fixture) =>
-    f.db
+  const settings = (company: Company) =>
+    company.db
       .selectFrom("companySettings")
       .select([
         "requireSupplierContactAndLocation as supplier",
         "requireCustomerContactAndLocation as customer"
       ])
-      .where("id", "=", f.companyId)
+      .where("id", "=", company.companyId)
       .executeTakeFirstOrThrow();
 
-  postgrestTest(
-    "turns one company's setting on once, and says so once",
-    (client) =>
-      twoCompanies(async (ours, theirs) => {
-        const apply = () =>
-          applyPartyContactRequirements(client, ours.companyId, needsSupplier);
+  test("turns one company's setting on once, and says so once", ({
+    client,
+    db
+  }) =>
+    twoCompanies(db, async (ours, theirs) => {
+      const apply = () =>
+        applyPartyContactRequirements(client, ours.companyId, needsSupplier);
 
-        expect(await apply()).toEqual(["requireSupplierContactAndLocation"]);
-        expect(await apply()).toEqual([]);
-        expect(await settings(ours)).toEqual({
-          supplier: true,
-          customer: false
-        });
-        expect(await settings(theirs)).toEqual({
-          supplier: false,
-          customer: false
-        });
-      })
-  );
+      expect(await apply()).toEqual(["requireSupplierContactAndLocation"]);
+      expect(await apply()).toEqual([]);
+      expect(await settings(ours)).toEqual({
+        supplier: true,
+        customer: false
+      });
+      expect(await settings(theirs)).toEqual({
+        supplier: false,
+        customer: false
+      });
+    }));
 
   // What it returns is logged as done, so it may not guess.
-  postgrestTest(
-    "throws when it cannot read the settings, or there are none",
-    async (client) => {
-      const nobody = crypto.randomUUID();
-      await expect(
-        applyPartyContactRequirements(client, nobody, needsSupplier)
-      ).rejects.toThrow(nobody);
-      await expect(
-        applyPartyContactRequirements(
-          client.schema("unexposed" as never) as never,
-          nobody,
-          needsSupplier
-        )
-      ).rejects.toThrow("Could not read companySettings");
-    }
-  );
+  test("throws when it cannot read the settings, or there are none", async ({
+    client
+  }) => {
+    const nobody = crypto.randomUUID();
+    await expect(
+      applyPartyContactRequirements(client, nobody, needsSupplier)
+    ).rejects.toThrow(nobody);
+    await expect(
+      applyPartyContactRequirements(
+        client.schema("unexposed" as never) as never,
+        nobody,
+        needsSupplier
+      )
+    ).rejects.toThrow("Could not read companySettings");
+  });
 });

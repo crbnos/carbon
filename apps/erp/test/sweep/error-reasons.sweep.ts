@@ -34,26 +34,25 @@ async function caller() {
   const { companyId, userId } = await target(db);
   const companyGroupId = await companyGroupOf(db, companyId);
   const claims = await getUserClaims(userId, companyId);
-  const ctx = serviceContext(
-    {
-      caller: "session",
-      userId,
-      role: "employee", // the sweep targets an employee (shared.ts)
-      permissions: claims.permissions,
-      companyId,
-      companyGroupId,
-      client: await getUserScopedClient(userId),
-      origin: NO_ORIGIN
-    }
-  );
+  const ctx = serviceContext({
+    caller: "session",
+    userId,
+    role: "employee", // the sweep targets an employee (shared.ts)
+    permissions: claims.permissions,
+    companyId,
+    companyGroupId,
+    client: await getUserScopedClient(userId),
+    origin: NO_ORIGIN
+  });
   return { companyId, ctx };
 }
 
 async function refusalOf(work: Promise<unknown>): Promise<Refusal> {
-  const result = toResult(
-    (await work) as Parameters<typeof toResult>[0]
-  ) as { error: Refusal | null };
-  if (!result.error) throw new Error("The write succeeded; it had to be refused.");
+  const result = toResult((await work) as Parameters<typeof toResult>[0]) as {
+    error: Refusal | null;
+  };
+  if (!result.error)
+    throw new Error("The write succeeded; it had to be refused.");
   return result.error;
 }
 
@@ -87,18 +86,24 @@ async function deleteIsBlocked(child: string, column: string, parent: string) {
     join pg_attribute a on a.attrelid = c.oid and a.attnum = any(con.conkey)
     where con.contype = 'f' and a.attname = ${column}`.execute(db);
   return (
-    found.rows.length > 0 && found.rows.every((row) => ["a", "r"].includes(row.action))
+    found.rows.length > 0 &&
+    found.rows.every((row) => ["a", "r"].includes(row.action))
   );
 }
 
 describe("database refusals reach the toast with their reason", () => {
   it("a duplicate name says the record already exists", async () => {
     const { companyId, ctx } = await caller();
-    expect(await hasUniqueIndex("supplierType", ["name", "companyId"])).toBe(true);
+    expect(await hasUniqueIndex("supplierType", ["name", "companyId"])).toBe(
+      true
+    );
     const existing = await sql<{ name: string }>`
-      select "name" from "supplierType" where "companyId" = ${companyId} limit 1`.execute(db);
+      select "name" from "supplierType" where "companyId" = ${companyId} limit 1`.execute(
+      db
+    );
     const name = existing.rows[0]?.name;
-    if (!name) throw new Error("The seeded company has no supplier type to copy.");
+    if (!name)
+      throw new Error("The seeded company has no supplier type to copy.");
 
     const error = await refusalOf(
       router.purchasing.createSupplierType(ctx, { name })
@@ -106,14 +111,20 @@ describe("database refusals reach the toast with their reason", () => {
     expect(error.category).toBe("conflict");
     // Postgres leaves the "Key (name, companyId)=…" detail out for a table with
     // row-level security, so a signed-in user is never told which field.
-    expect(toastText(error).title).toBe("A record with these values already exists.");
+    expect(toastText(error).title).toBe(
+      "A record with these values already exists."
+    );
   });
 
   it("deleting a record still in use says what uses it", async () => {
     const { companyId, ctx } = await caller();
     // A blocking key: the whole delete is refused, so nothing is removed.
     expect(
-      await deleteIsBlocked("methodMaterial", "unitOfMeasureCode", "unitOfMeasure")
+      await deleteIsBlocked(
+        "methodMaterial",
+        "unitOfMeasureCode",
+        "unitOfMeasure"
+      )
     ).toBe(true);
     const used = await sql<{ id: string }>`
       select u."id" from "unitOfMeasure" u
@@ -125,9 +136,12 @@ describe("database refusals reach the toast with their reason", () => {
       and u."code" <> 'EA'
       limit 1`.execute(db);
     const id = used.rows[0]?.id;
-    if (!id) throw new Error("No unit of measure is in use in the seeded company.");
+    if (!id)
+      throw new Error("No unit of measure is in use in the seeded company.");
 
-    const error = await refusalOf(router.items.deleteUnitOfMeasure(ctx, { id }));
+    const error = await refusalOf(
+      router.items.deleteUnitOfMeasure(ctx, { id })
+    );
     expect(error.category).toBe("conflict");
     // The unit of measure's own trigger refuses first, and lists what uses it.
     expect(toastText(error).title).toMatch(/because it is in use: \w+ \(\d+\)/);
@@ -141,7 +155,9 @@ describe("database refusals reach the toast with their reason", () => {
     const id = each.rows[0]?.id;
     if (!id) throw new Error("The seeded company has no EA unit of measure.");
 
-    const error = await refusalOf(router.items.deleteUnitOfMeasure(ctx, { id }));
+    const error = await refusalOf(
+      router.items.deleteUnitOfMeasure(ctx, { id })
+    );
     expect(error.reason?.code).toBe("raw");
     expect(toastText(error).reason).toBe(
       "The Each (EA) unit of measure cannot be deleted"

@@ -8,29 +8,37 @@
 import { createHash } from "node:crypto";
 import { redis } from "@carbon/kv";
 import { sql } from "kysely";
-import { afterEach, describe, expect, vi } from "vitest";
+import { afterEach, describe, vi } from "vitest";
 import {
   revokeApiKey,
   updateSecuritySettings
 } from "~/modules/settings/settings.server";
 import { receivedEvents } from "../inngest-receiver";
-import { type Fixture, seed, USER } from "./fixtures/always-post";
-import { keyCaller, twoCompanyTest } from "./two-companies";
+import { keyCaller } from "./fixtures/callers";
+import { type Company, seed, USER } from "./fixtures/company";
+import { expect, test } from "./test";
 
 describe("requiring two-factor authentication", () => {
-  twoCompanyTest("emails the company's active employees when it turns on, and only then", async ({ ours, as }) => {
-    const email = `${ours.prefix}@acme.com`;
-    await seed(ours, async (trx) => {
+  test("emails the company's active employees when it turns on, and only then", async ({
+    as,
+    company
+  }) => {
+    const email = `${company.prefix}@acme.com`;
+    await seed(company, async (trx) => {
       // No triggers: the employee type would want the groups a seed makes.
       await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-      const employeeTypeId = `${ours.prefix}-type`;
+      const employeeTypeId = `${company.prefix}-type`;
       await trx
         .insertInto("employeeType")
-        .values({ id: employeeTypeId, name: "Test", companyId: ours.companyId })
+        .values({
+          id: employeeTypeId,
+          name: "Test",
+          companyId: company.companyId
+        })
         .execute();
       for (const [id, active] of [
-        [`${ours.prefix}-ada`, true],
-        [`${ours.prefix}-gone`, false]
+        [`${company.prefix}-ada`, true],
+        [`${company.prefix}-gone`, false]
       ] as const) {
         await trx
           .insertInto("user")
@@ -43,7 +51,7 @@ describe("requiring two-factor authentication", () => {
           .execute();
         await trx
           .insertInto("employee")
-          .values({ id, employeeTypeId, companyId: ours.companyId, active })
+          .values({ id, employeeTypeId, companyId: company.companyId, active })
           .execute();
       }
     });
@@ -53,7 +61,7 @@ describe("requiring two-factor authentication", () => {
         { requireMfa }
       );
       expect(result.error).toBeNull();
-      return (await receivedEvents({ companyId: ours.companyId })).map(
+      return (await receivedEvents({ companyId: company.companyId })).map(
         ({ data }) => data.to
       );
     };
@@ -69,15 +77,15 @@ describe("revoking an API key", () => {
     vi.restoreAllMocks();
   });
 
-  const seedKey = async (f: Fixture) => {
-    const id = `${f.prefix}-key`;
+  const seedKey = async (company: Company) => {
+    const id = `${company.prefix}-key`;
     const keyHash = createHash("sha256").update(id).digest("hex");
-    await f.db
+    await company.db
       .insertInto("apiKey")
       .values({
         id,
         name: "To revoke",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER,
         keyHash,
         scopes: JSON.stringify({})
@@ -85,28 +93,32 @@ describe("revoking an API key", () => {
       .execute();
     return { id, keyHash };
   };
-  const keysOf = (f: Fixture, id: string) =>
-    f.db.selectFrom("apiKey").select("id").where("id", "=", id).execute();
+  const keysOf = (company: Company, id: string) =>
+    company.db.selectFrom("apiKey").select("id").where("id", "=", id).execute();
 
   // API Keys at Edit: RLS lets this caller update a key but not delete it, so
   // the key goes only because the operation deletes it as the system.
-  twoCompanyTest("deletes the company's key and drops its cached authentication, never another company's", async ({ ours, theirs, as }) => {
+  test("deletes the company's key and drops its cached authentication, never another company's", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
     const del = vi.spyOn(redis, "del").mockResolvedValue(1);
     const ctx = as.employee(
       { "settings.apiKeys": ["view", "create", "update"] },
-      { caller: await keyCaller(ours, { "settings.apiKeys": "Edit" }) }
+      { caller: await keyCaller(company, { "settings.apiKeys": "Edit" }) }
     );
-    const our = await seedKey(ours);
-    const their = await seedKey(theirs);
+    const our = await seedKey(company);
+    const their = await seedKey(otherCompany);
 
     const foreign = await revokeApiKey(ctx, { id: their.id });
     expect(foreign.error?.category).toBe("notFound");
-    expect(await keysOf(theirs, their.id)).toEqual([{ id: their.id }]);
+    expect(await keysOf(otherCompany, their.id)).toEqual([{ id: their.id }]);
     expect(del).not.toHaveBeenCalled();
 
     const result = await revokeApiKey(ctx, { id: our.id });
     expect(result).toEqual({ data: { id: our.id }, error: null });
-    expect(await keysOf(ours, our.id)).toEqual([]);
+    expect(await keysOf(company, our.id)).toEqual([]);
     expect(del.mock.calls.flat().join()).toContain(our.keyHash);
   });
 });

@@ -12,11 +12,8 @@ import {
   type PlanningSizingParams
 } from "@carbon/utils";
 import { sql } from "kysely";
-import { expect } from "vitest";
-import {
-  connectLocalTestDatabase,
-  databaseTest
-} from "./fixtures/local-database";
+import { type Db } from "./fixtures/database";
+import { expect, test } from "./test";
 
 type Case = {
   policy: string;
@@ -133,10 +130,8 @@ function sizedByMrp(c: Case): number {
   }).reduce((total, order) => total + order.quantity, 0);
 }
 
-async function sizedBySql(cases: Case[]): Promise<number[]> {
-  const db = await connectLocalTestDatabase();
-  try {
-    const { rows } = await sql<{ quantity: number }>`
+async function sizedBySql(db: Db, cases: Case[]): Promise<number[]> {
+  const { rows } = await sql<{ quantity: number }>`
       SELECT calculate_quantity_to_order(
         (c->>'policy')::"itemReorderingPolicy",
         (p->>'reorderPoint')::integer,
@@ -155,31 +150,27 @@ async function sizedBySql(cases: Case[]): Promise<number[]> {
       )}::jsonb) WITH ORDINALITY AS t(c, n)
       CROSS JOIN LATERAL (SELECT c->'params') AS params(p)
       ORDER BY n`.execute(db);
-    return rows.map((row) => Number(row.quantity));
-  } finally {
-    await db.destroy();
-  }
+  return rows.map((row) => Number(row.quantity));
 }
 
-databaseTest("SQL and MRP order the worked quantities", async () => {
+test("SQL and MRP order the worked quantities", async ({ db }) => {
   const cases = WORKED.map(([c]) => c);
   const expected = WORKED.map(([, quantity]) => quantity);
-  expect(await sizedBySql(cases)).toEqual(expected);
+  expect(await sizedBySql(db, cases)).toEqual(expected);
   expect(cases.map(sizedByMrp)).toEqual(expected);
 });
 
-databaseTest(
-  "SQL and MRP order the same quantity for every combination of rules",
-  async () => {
-    const quantities = await sizedBySql(COMBINED);
-    expect(quantities).toHaveLength(COMBINED.length);
-    // a difference prints the rules it happens for
-    expect(
-      COMBINED.flatMap((c, i) =>
-        quantities[i] === sizedByMrp(c)
-          ? []
-          : [{ ...c, sql: quantities[i], mrp: sizedByMrp(c) }]
-      )
-    ).toEqual([]);
-  }
-);
+test("SQL and MRP order the same quantity for every combination of rules", async ({
+  db
+}) => {
+  const quantities = await sizedBySql(db, COMBINED);
+  expect(quantities).toHaveLength(COMBINED.length);
+  // a difference prints the rules it happens for
+  expect(
+    COMBINED.flatMap((c, i) =>
+      quantities[i] === sizedByMrp(c)
+        ? []
+        : [{ ...c, sql: quantities[i], mrp: sizedByMrp(c) }]
+    )
+  ).toEqual([]);
+});

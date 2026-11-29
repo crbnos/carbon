@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { fromServerFn } from "~/modules/shared/shared.service";
 import {
   changePurchaseInvoiceLineAccount,
   changeSalesInvoiceLineAccount,
@@ -11,6 +10,7 @@ import {
   updateSalesInvoiceField
 } from "~/modules/invoicing/invoicing.server";
 import { tieOutAdjustmentLines } from "~/modules/invoicing/invoicing.service";
+import { fromServerFn } from "~/modules/shared/shared.service";
 import { employee, testContext } from "./test-context";
 
 const context = () =>

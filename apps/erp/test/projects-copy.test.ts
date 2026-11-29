@@ -84,11 +84,7 @@ describe("planProjectCopy", () => {
       expect("companyId" in row).toBe(false);
     }
     // Parents come before their children.
-    expect(plan.elements.map(nameOf)).toEqual([
-      "root",
-      "child",
-      "grandchild"
-    ]);
+    expect(plan.elements.map(nameOf)).toEqual(["root", "child", "grandchild"]);
   });
 
   it("points a link's ends at the new elements", () => {
@@ -137,10 +133,7 @@ describe("planProjectCopy", () => {
     );
 
     const readable = new Map(
-      plan.elements.map((row) => [
-        nameOf(row),
-        [row.readableId, row.sequence]
-      ])
+      plan.elements.map((row) => [nameOf(row), [row.readableId, row.sequence]])
     );
     expect(readable.get("a")).toEqual(["NEW-1", 1]);
     expect(readable.get("b")).toEqual(["NEW-2", 2]);

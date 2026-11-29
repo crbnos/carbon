@@ -9,28 +9,19 @@
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { sql } from "kysely";
-import { expect } from "vitest";
 import { postReceipt } from "~/modules/inventory/inventory.service";
 import { postSalesInvoice } from "~/modules/invoicing/invoicing.service";
+import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
+import { type Company, seed, USER } from "./fixtures/company";
+import { type Connect } from "./fixtures/database";
 import {
-  invokeCreate,
-  invokePosting
-} from "~/modules/shared/shared.service";
-import {
-  alwaysPostFixture,
   draftReceiptFromPurchaseOrder,
-  type Fixture,
-  seed,
   shipSalesOrder,
-  stockPart,
-  USER
-} from "./fixtures/always-post";
+  stockPart
+} from "./fixtures/documents";
 import { handlesOf } from "./fixtures/handles";
-import {
-  connectLocalTestDatabase,
-  databaseTest
-} from "./fixtures/local-database";
-import { serviceReturnFixture } from "./fixtures/service-return";
+import { createReturnsCompany } from "./fixtures/service-return";
+import { expect, test } from "./test";
 
 async function backendPid(db: Kysely<KyselyDatabase>) {
   const { rows } = await sql<{
@@ -68,9 +59,11 @@ type Result = { error: unknown };
 /** A refusal's message, or a database failure's SQLSTATE (40P01 is a
  *  deadlock); null when the call succeeded. */
 function failure(result: Result): string | null {
-  const error = result.error as
-    | { message?: string; code?: string; cause?: { code?: string } }
-    | null;
+  const error = result.error as {
+    message?: string;
+    code?: string;
+    cause?: { code?: string };
+  } | null;
   if (!error) return null;
   return error.message || error.code || error.cause?.code || "failed";
 }
@@ -80,16 +73,17 @@ function failure(result: Result): string | null {
  * post on its own connection, waits until both wait on a lock, then lets go.
  */
 async function raceOnLine(
-  f: Fixture,
+  connect: Connect,
+  company: Company,
   table: "salesOrderLine" | "purchaseOrderLine",
   lineId: string,
   posts: ((db: Kysely<KyselyDatabase>) => Promise<Result>)[]
 ): Promise<Result[]> {
-  const holder = await connectLocalTestDatabase();
-  const monitor = await connectLocalTestDatabase();
-  const connections = [f.db];
+  const holder = await connect();
+  const monitor = await connect();
+  const connections = [company.db];
   for (let i = 1; i < posts.length; i++) {
-    connections.push(await connectLocalTestDatabase());
+    connections.push(await connect());
   }
   let release!: () => void;
   const released = new Promise<void>((done) => {
@@ -119,35 +113,35 @@ async function raceOnLine(
   } finally {
     release();
     await holdingLock.catch(() => {});
-    await holder.destroy();
-    await monitor.destroy();
-    for (const db of connections.slice(1)) await db.destroy();
   }
 }
 
 /** Two Draft invoices of 2 each against the shipped order line of 4. */
-async function twoInvoicesOnOneOrderLine(f: Fixture) {
-  await stockPart(f, 10);
-  await shipSalesOrder(f, "race");
-  const line = await f.db
+async function twoInvoicesOnOneOrderLine(company: Company) {
+  await stockPart(company, 10);
+  await shipSalesOrder(company, "race");
+  const line = await company.db
     .selectFrom("salesOrderLine")
     .select("id")
-    .where("salesOrderId", "=", `${f.prefix}-so-race`)
-    .where("companyId", "=", f.companyId)
+    .where("salesOrderId", "=", `${company.prefix}-so-race`)
+    .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
-  const invoiceIds = [`${f.prefix}-invoice-a`, `${f.prefix}-invoice-b`];
-  await seed(f, async (trx) => {
+  const invoiceIds = [
+    `${company.prefix}-invoice-a`,
+    `${company.prefix}-invoice-b`
+  ];
+  await seed(company, async (trx) => {
     for (const [index, invoiceId] of invoiceIds.entries()) {
       await trx
         .insertInto("salesInvoice")
         .values({
           id: invoiceId,
           invoiceId: `INV-${index + 1}`,
-          customerId: f.customerId,
+          customerId: company.customerId,
           currencyCode: "USD",
           exchangeRate: 1,
           status: "Draft",
-          companyId: f.companyId,
+          companyId: company.companyId,
           createdBy: USER
         })
         .execute();
@@ -156,7 +150,7 @@ async function twoInvoicesOnOneOrderLine(f: Fixture) {
         .values({
           id: invoiceId,
           shippingCost: 0,
-          companyId: f.companyId,
+          companyId: company.companyId,
           createdBy: USER
         })
         .execute();
@@ -165,14 +159,14 @@ async function twoInvoicesOnOneOrderLine(f: Fixture) {
         .values({
           invoiceId,
           invoiceLineType: "Part",
-          itemId: f.partId,
+          itemId: company.partId,
           salesOrderLineId: line.id,
           quantity: 2,
           unitPrice: 25,
           exchangeRate: 1,
           unitOfMeasureCode: "EA",
-          locationId: f.locationId,
-          companyId: f.companyId,
+          locationId: company.locationId,
+          companyId: company.companyId,
           createdBy: USER
         })
         .execute();
@@ -182,134 +176,134 @@ async function twoInvoicesOnOneOrderLine(f: Fixture) {
 }
 
 /** Two Draft receipts of 4 each against the purchase order line of 10. */
-async function twoReceiptsOfOneOrderLine(f: Fixture) {
-  const first = await draftReceiptFromPurchaseOrder(f, "race");
-  const second = `${f.prefix}-receipt-b`;
-  await f.db
+async function twoReceiptsOfOneOrderLine(company: Company) {
+  const first = await draftReceiptFromPurchaseOrder(company, "race");
+  const second = `${company.prefix}-receipt-b`;
+  await company.db
     .updateTable("receiptLine")
     .set({ receivedQuantity: 4 })
     .where("receiptId", "=", first)
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .execute();
   // A copy of the first receipt, as a second Draft receipt of the same line.
   await sql`
     INSERT INTO "receipt"
     SELECT (jsonb_populate_record(r, jsonb_build_object('id', ${second}::text, 'receiptId', r."receiptId" || '-B'))).*
     FROM "receipt" r WHERE r.id = ${first}
-  `.execute(f.db);
+  `.execute(company.db);
   await sql`
     INSERT INTO "receiptLine"
     SELECT (jsonb_populate_record(l, jsonb_build_object('id', l.id || '-b', 'receiptId', ${second}::text))).*
     FROM "receiptLine" l WHERE l."receiptId" = ${first}
-  `.execute(f.db);
-  const line = await f.db
+  `.execute(company.db);
+  const line = await company.db
     .selectFrom("purchaseOrderLine")
     .select("id")
-    .where("purchaseOrderId", "=", `${f.prefix}-po-race`)
-    .where("companyId", "=", f.companyId)
+    .where("purchaseOrderId", "=", `${company.prefix}-po-race`)
+    .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
   return { lineId: line.id, receiptIds: [first, second] };
 }
 
-databaseTest(
-  "two sales invoices posted at once on one order line both count in quantityInvoiced",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const { lineId, invoiceIds } = await twoInvoicesOnOneOrderLine(f);
-      await raceOnLine(
-        f,
-        "salesOrderLine",
-        lineId,
-        invoiceIds.map(
-          (invoiceId) => (db) =>
-            invokePosting(
-              handlesOf({ db, companyId: f.companyId, userId: USER }),
-              "post-sales-invoice",
-              { type: "post", invoiceId },
-              postSalesInvoice
-            )
+test("two sales invoices posted at once on one order line both count in quantityInvoiced", async ({
+  connect,
+  company
+}) => {
+  const { lineId, invoiceIds } = await twoInvoicesOnOneOrderLine(company);
+  await raceOnLine(
+    connect,
+    company,
+    "salesOrderLine",
+    lineId,
+    invoiceIds.map(
+      (invoiceId) => (db) =>
+        invokePosting(
+          handlesOf({ db, companyId: company.companyId, userId: USER }),
+          "post-sales-invoice",
+          { type: "post", invoiceId },
+          postSalesInvoice
         )
-      );
+    )
+  );
 
-      const [line, posted] = await Promise.all([
-        f.db
-          .selectFrom("salesOrderLine")
-          .select(["quantityInvoiced", "invoicedComplete", "saleQuantity"])
-          .where("id", "=", lineId)
-          .executeTakeFirstOrThrow(),
-        f.db
-          .selectFrom("salesInvoiceLine")
-          .innerJoin("salesInvoice", "salesInvoice.id", "salesInvoiceLine.invoiceId")
-          .select((eb) => eb.fn.sum<string>("salesInvoiceLine.quantity").as("quantity"))
-          .where("salesInvoiceLine.salesOrderLineId", "=", lineId)
-          .where("salesInvoice.status", "not in", ["Draft", "Pending", "Voided"])
-          .executeTakeFirstOrThrow()
-      ]);
-      const invoiced = Number(posted.quantity ?? 0);
-      expect(invoiced).toBeGreaterThan(0);
-      expect({
-        quantityInvoiced: Number(line.quantityInvoiced),
-        invoicedComplete: line.invoicedComplete
-      }).toEqual({
-        quantityInvoiced: invoiced,
-        invoicedComplete: invoiced >= Number(line.saleQuantity)
-      });
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const [line, posted] = await Promise.all([
+    company.db
+      .selectFrom("salesOrderLine")
+      .select(["quantityInvoiced", "invoicedComplete", "saleQuantity"])
+      .where("id", "=", lineId)
+      .executeTakeFirstOrThrow(),
+    company.db
+      .selectFrom("salesInvoiceLine")
+      .innerJoin(
+        "salesInvoice",
+        "salesInvoice.id",
+        "salesInvoiceLine.invoiceId"
+      )
+      .select((eb) =>
+        eb.fn.sum<string>("salesInvoiceLine.quantity").as("quantity")
+      )
+      .where("salesInvoiceLine.salesOrderLineId", "=", lineId)
+      .where("salesInvoice.status", "not in", ["Draft", "Pending", "Voided"])
+      .executeTakeFirstOrThrow()
+  ]);
+  const invoiced = Number(posted.quantity ?? 0);
+  expect(invoiced).toBeGreaterThan(0);
+  expect({
+    quantityInvoiced: Number(line.quantityInvoiced),
+    invoicedComplete: line.invoicedComplete
+  }).toEqual({
+    quantityInvoiced: invoiced,
+    invoicedComplete: invoiced >= Number(line.saleQuantity)
+  });
+});
 
-databaseTest(
-  "two receipts posted at once on one purchase order line both count in quantityReceived",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const { lineId, receiptIds } = await twoReceiptsOfOneOrderLine(f);
-      await raceOnLine(
-        f,
-        "purchaseOrderLine",
-        lineId,
-        receiptIds.map(
-          (receiptId) => (db) =>
-            invokePosting(
-              handlesOf({ db, companyId: f.companyId, userId: USER }),
-              "post-receipt",
-              { type: "post", receiptId },
-              postReceipt
-            )
+test("two receipts posted at once on one purchase order line both count in quantityReceived", async ({
+  connect,
+  company
+}) => {
+  const { lineId, receiptIds } = await twoReceiptsOfOneOrderLine(company);
+  await raceOnLine(
+    connect,
+    company,
+    "purchaseOrderLine",
+    lineId,
+    receiptIds.map(
+      (receiptId) => (db) =>
+        invokePosting(
+          handlesOf({ db, companyId: company.companyId, userId: USER }),
+          "post-receipt",
+          { type: "post", receiptId },
+          postReceipt
         )
-      );
+    )
+  );
 
-      const [line, posted] = await Promise.all([
-        f.db
-          .selectFrom("purchaseOrderLine")
-          .select(["quantityReceived", "receivedComplete", "purchaseQuantity"])
-          .where("id", "=", lineId)
-          .executeTakeFirstOrThrow(),
-        f.db
-          .selectFrom("receiptLine")
-          .innerJoin("receipt", "receipt.id", "receiptLine.receiptId")
-          .select((eb) => eb.fn.sum<string>("receiptLine.receivedQuantity").as("quantity"))
-          .where("receiptLine.lineId", "=", lineId)
-          .where("receipt.status", "=", "Posted")
-          .executeTakeFirstOrThrow()
-      ]);
-      const received = Number(posted.quantity ?? 0);
-      expect(received).toBeGreaterThan(0);
-      expect({
-        quantityReceived: Number(line.quantityReceived),
-        receivedComplete: line.receivedComplete
-      }).toEqual({
-        quantityReceived: received,
-        receivedComplete: received >= Number(line.purchaseQuantity)
-      });
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const [line, posted] = await Promise.all([
+    company.db
+      .selectFrom("purchaseOrderLine")
+      .select(["quantityReceived", "receivedComplete", "purchaseQuantity"])
+      .where("id", "=", lineId)
+      .executeTakeFirstOrThrow(),
+    company.db
+      .selectFrom("receiptLine")
+      .innerJoin("receipt", "receipt.id", "receiptLine.receiptId")
+      .select((eb) =>
+        eb.fn.sum<string>("receiptLine.receivedQuantity").as("quantity")
+      )
+      .where("receiptLine.lineId", "=", lineId)
+      .where("receipt.status", "=", "Posted")
+      .executeTakeFirstOrThrow()
+  ]);
+  const received = Number(posted.quantity ?? 0);
+  expect(received).toBeGreaterThan(0);
+  expect({
+    quantityReceived: Number(line.quantityReceived),
+    receivedComplete: line.receivedComplete
+  }).toEqual({
+    quantityReceived: received,
+    receivedComplete: received >= Number(line.purchaseQuantity)
+  });
+});
 
 // A void writes the return line, then locks the return order to set its
 // status; a post locks the order, then writes the line. Neither may wait on
@@ -317,107 +311,107 @@ databaseTest(
 // connection holds that item's row, so the post stops on its cost layer's
 // foreign key check, between its order lock and its line write, while the
 // void runs.
-databaseTest(
-  "a return receipt void and a post of another receipt on the same return line do not deadlock",
-  async () => {
-    const f = await serviceReturnFixture();
-    const voider = await connectLocalTestDatabase();
-    const holder = await connectLocalTestDatabase();
-    const monitor = await connectLocalTestDatabase();
-    let release!: () => void;
-    const released = new Promise<void>((done) => {
-      release = done;
+test("a return receipt void and a post of another receipt on the same return line do not deadlock", async ({
+  connect,
+  db
+}) => {
+  const returns = await createReturnsCompany(db);
+  const voider = await connect();
+  const holder = await connect();
+  const monitor = await connect();
+  let release!: () => void;
+  const released = new Promise<void>((done) => {
+    release = done;
+  });
+  let holdingLock: Promise<void> | undefined;
+  try {
+    const { rmaId, lineIds } = await returns.addRma([
+      { itemId: returns.unitItemId, returnType: "Return to Stock" },
+      { itemId: returns.stockItemId, returnType: "Return to Stock" }
+    ]);
+    const [shared, postOnly] = lineIds as [string, string];
+    await returns.db
+      .updateTable("salesReturnOrderLine")
+      .set({ quantity: 2 })
+      .where("id", "=", shared)
+      .execute();
+    const handles = handlesOf(returns.ctx);
+    /** A Draft receipt of one unit of each line in `received`. */
+    const receiptOf = async (received: string[]) => {
+      const created = await invokeCreate(handles, {
+        type: "receiptFromSalesReturnOrder",
+        salesReturnOrderId: rmaId,
+        locationId: returns.locationId
+      });
+      if (created.error) throw created.error;
+      for (const lineId of [shared, postOnly]) {
+        await returns.db
+          .updateTable("receiptLine")
+          .set({ receivedQuantity: received.includes(lineId) ? 1 : 0 })
+          .where("receiptId", "=", created.data.id)
+          .where("lineId", "=", lineId)
+          .execute();
+      }
+      return created.data.id;
+    };
+    const posted = await receiptOf([shared]);
+    expect((await returns.postReceipt("post", posted)).error).toBeNull();
+    const draft = await receiptOf([shared, postOnly]);
+    const [holderPid, postPid, voidPid] = await Promise.all([
+      backendPid(holder),
+      backendPid(returns.db),
+      backendPid(voider)
+    ]);
+
+    let held!: () => void;
+    const holding = new Promise<void>((done) => {
+      held = done;
     });
-    let holdingLock: Promise<void> | undefined;
-    try {
-      const { rmaId, lineIds } = await f.addRma([
-        { itemId: f.unitItemId, returnType: "Return to Stock" },
-        { itemId: f.stockItemId, returnType: "Return to Stock" }
-      ]);
-      const [shared, postOnly] = lineIds as [string, string];
-      await f.db
-        .updateTable("salesReturnOrderLine")
-        .set({ quantity: 2 })
-        .where("id", "=", shared)
-        .execute();
-      const handles = handlesOf(f.ctx);
-      /** A Draft receipt of one unit of each line in `received`. */
-      const receiptOf = async (received: string[]) => {
-        const created = await invokeCreate(handles, {
-          type: "receiptFromSalesReturnOrder",
-          salesReturnOrderId: rmaId,
-          locationId: f.locationId
-        });
-        if (created.error) throw created.error;
-        for (const lineId of [shared, postOnly]) {
-          await f.db
-            .updateTable("receiptLine")
-            .set({ receivedQuantity: received.includes(lineId) ? 1 : 0 })
-            .where("receiptId", "=", created.data.id)
-            .where("lineId", "=", lineId)
-            .execute();
-        }
-        return created.data.id;
-      };
-      const posted = await receiptOf([shared]);
-      expect((await f.postReceipt("post", posted)).error).toBeNull();
-      const draft = await receiptOf([shared, postOnly]);
-      const [holderPid, postPid, voidPid] = await Promise.all([
-        backendPid(holder),
-        backendPid(f.db),
-        backendPid(voider)
-      ]);
-
-      let held!: () => void;
-      const holding = new Promise<void>((done) => {
-        held = done;
-      });
-      holdingLock = holder.transaction().execute(async (trx) => {
-        await sql`SELECT 1 FROM "item" WHERE id = ${f.stockItemId} FOR UPDATE`.execute(
-          trx
-        );
-        held();
-        await released;
-      });
-      void holdingLock.catch(() => {});
-      await Promise.race([holding, holdingLock]);
-      const posting = invokePosting(
-        handles,
-        "post-receipt",
-        { type: "post", receiptId: draft },
-        postReceipt
+    holdingLock = holder.transaction().execute(async (trx) => {
+      await sql`SELECT 1 FROM "item" WHERE id = ${returns.stockItemId} FOR UPDATE`.execute(
+        trx
       );
-      void posting.catch(() => {});
-      await waitUntilWaiting(monitor, [postPid], [holderPid]);
+      held();
+      await released;
+    });
+    void holdingLock.catch(() => {});
+    await Promise.race([holding, holdingLock]);
+    const posting = invokePosting(
+      handles,
+      "post-receipt",
+      { type: "post", receiptId: draft },
+      postReceipt
+    );
+    void posting.catch(() => {});
+    await waitUntilWaiting(monitor, [postPid], [holderPid]);
 
-      const voiding = invokePosting(
-        handlesOf({ db: voider, companyId: f.companyId, userId: f.ctx.userId }),
-        "post-receipt",
-        { type: "void", receiptId: posted },
-        postReceipt
-      );
-      void voiding.catch(() => {});
-      await waitUntilWaiting(monitor, [voidPid], [postPid]);
+    const voiding = invokePosting(
+      handlesOf({
+        db: voider,
+        companyId: returns.companyId,
+        userId: returns.ctx.userId
+      }),
+      "post-receipt",
+      { type: "void", receiptId: posted },
+      postReceipt
+    );
+    void voiding.catch(() => {});
+    await waitUntilWaiting(monitor, [voidPid], [postPid]);
 
-      release();
-      await holdingLock;
-      const [post, voided] = await Promise.all([posting, voiding]);
+    release();
+    await holdingLock;
+    const [post, voided] = await Promise.all([posting, voiding]);
 
-      expect({ post: failure(post), void: failure(voided) }).toEqual({
-        post: null,
-        void: null
-      });
-      expect(await f.returnLines(rmaId)).toEqual([
-        { id: shared, quantityReceived: 1, quantityShipped: 0 },
-        { id: postOnly, quantityReceived: 1, quantityShipped: 0 }
-      ]);
-    } finally {
-      release();
-      await holdingLock?.catch(() => {});
-      await voider.destroy();
-      await holder.destroy();
-      await monitor.destroy();
-      await f.cleanup();
-    }
+    expect({ post: failure(post), void: failure(voided) }).toEqual({
+      post: null,
+      void: null
+    });
+    expect(await returns.returnLines(rmaId)).toEqual([
+      { id: shared, quantityReceived: 1, quantityShipped: 0 },
+      { id: postOnly, quantityReceived: 1, quantityShipped: 0 }
+    ]);
+  } finally {
+    release();
+    await holdingLock?.catch(() => {});
   }
-);
+});

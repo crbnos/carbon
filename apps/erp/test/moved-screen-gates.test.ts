@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
 import { accountingActivationGate } from "~/modules/accounting/accounting.models";
 import { storageTypesGate } from "~/modules/inventory/inventory.models";
 
-const pagesOf = (gate: readonly object[]) => gate.flatMap((g) => Object.keys(g));
+const pagesOf = (gate: readonly object[]) =>
+  gate.flatMap((g) => Object.keys(g));
 
 describe("gates of moved screens", () => {
   it("Storage Types admits its page and every page that keeps writing storageType", () => {

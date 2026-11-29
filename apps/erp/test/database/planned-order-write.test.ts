@@ -4,7 +4,6 @@
 
 // The planned-order write of an MRP run, in a company of its own.
 
-import { expect } from "vitest";
 import {
   assertPlannedOrdersUnchanged,
   PlannedOrdersChangedError,
@@ -15,50 +14,44 @@ import {
   type GeneratedPlannedOrder,
   plannedOrderNaturalKey
 } from "@packages/planning/src/mrp/planned-orders";
-import { alwaysPostFixture, type Fixture, USER } from "./fixtures/always-post";
-import { databaseTest } from "./fixtures/local-database";
+import { createCompany, type Company, USER } from "./fixtures/company";
+import { type Db } from "./fixtures/database";
 import {
   type PlanningWeek,
   seedPlannedOrder,
   seedPlanningWeeks
 } from "./fixtures/planning";
+import { expect, test } from "./test";
 
 /** A run's company with three planned orders of one week: two Planned (split
  *  0 and 1) and one Firm (split 2). The run generates split 0 as 15 and a new
  *  split 3 of 4. */
 async function plannedRun(
-  fn: (f: Fixture, run: ReturnType<typeof runOf>) => Promise<void>
+  db: Db,
+  fn: (f: Company, run: ReturnType<typeof runOf>) => Promise<void>
 ) {
-  const f = await alwaysPostFixture();
-  try {
-    const { weeks, cleanup } = await seedPlanningWeeks(f, 1, "2289-01-01");
-    const week = weeks[0]!;
-    try {
-      await seedPlannedOrder(f, { key: "kept", week, splitIndex: 0 });
-      await seedPlannedOrder(f, { key: "unmatched", week, splitIndex: 1 });
-      await seedPlannedOrder(f, {
-        key: "firm",
-        week,
-        splitIndex: 2,
-        status: "Firm"
-      });
-      await fn(f, runOf(f, week));
-    } finally {
-      await cleanup();
-    }
-  } finally {
-    await f.cleanup();
-  }
+  const f = await createCompany(db);
+  const weeks = await seedPlanningWeeks(f, 1, "2289-01-01");
+  const week = weeks[0]!;
+  await seedPlannedOrder(f, { key: "kept", week, splitIndex: 0 });
+  await seedPlannedOrder(f, { key: "unmatched", week, splitIndex: 1 });
+  await seedPlannedOrder(f, {
+    key: "firm",
+    week,
+    splitIndex: 2,
+    status: "Firm"
+  });
+  await fn(f, runOf(f, week));
 }
 
-function runOf(f: Fixture, week: PlanningWeek) {
+function runOf(company: Company, week: PlanningWeek) {
   const generated = (
     splitIndex: number,
     quantity: number
   ): GeneratedPlannedOrder => {
     const order = {
-      itemId: f.partId,
-      locationId: f.locationId,
+      itemId: company.partId,
+      locationId: company.locationId,
       planningSegmentId: "",
       orderType: "Make" as const,
       quantity,
@@ -82,9 +75,9 @@ function runOf(f: Fixture, week: PlanningWeek) {
   return {
     write: (trx: Parameters<typeof writePlannedOrderDiff>[0]) =>
       writePlannedOrderDiff(trx, {
-        companyId: f.companyId,
+        companyId: company.companyId,
         userId: USER,
-        locationIds: [f.locationId],
+        locationIds: [company.locationId],
         generated: [generated(0, 15), generated(3, 4)],
         heldPlannedOrderIds: [],
         updatedAt: "2289-01-01T00:00:00Z"
@@ -92,71 +85,69 @@ function runOf(f: Fixture, week: PlanningWeek) {
   };
 }
 
-databaseTest(
-  "a run updates, deletes and inserts Planned orders, and leaves a Firm one",
-  () =>
-    plannedRun(async (f, { write }) => {
-      await f.db.transaction().execute(write);
+test("a run updates, deletes and inserts Planned orders, and leaves a Firm one", ({
+  db
+}) =>
+  plannedRun(db, async (f, { write }) => {
+    await f.db.transaction().execute(write);
 
-      const stored = await f.db
-        .selectFrom("plannedOrder")
-        .select(["id", "status", "quantity", "splitIndex"])
-        .where("companyId", "=", f.companyId)
-        .orderBy("splitIndex")
-        .execute();
-      expect(stored).toEqual([
-        {
-          id: `${f.prefix}-planned-kept`,
-          status: "Planned",
-          quantity: 15,
-          splitIndex: 0
-        },
-        {
-          id: `${f.prefix}-planned-firm`,
-          status: "Firm",
-          quantity: 10,
-          splitIndex: 2
-        },
-        {
-          id: expect.any(String),
-          status: "Planned",
-          quantity: 4,
-          splitIndex: 3
-        }
-      ]);
-    })
-);
+    const stored = await f.db
+      .selectFrom("plannedOrder")
+      .select(["id", "status", "quantity", "splitIndex"])
+      .where("companyId", "=", f.companyId)
+      .orderBy("splitIndex")
+      .execute();
+    expect(stored).toEqual([
+      {
+        id: `${f.prefix}-planned-kept`,
+        status: "Planned",
+        quantity: 15,
+        splitIndex: 0
+      },
+      {
+        id: `${f.prefix}-planned-firm`,
+        status: "Firm",
+        quantity: 10,
+        splitIndex: 2
+      },
+      {
+        id: expect.any(String),
+        status: "Planned",
+        quantity: 4,
+        splitIndex: 3
+      }
+    ]);
+  }));
 
 // The worklist write checks the planned orders against what the run's
 // Phase-7 write committed: its own update, insert and delete are no
 // change, a person's Cancel after the commit is.
-databaseTest(
-  "reads a post-write snapshot that sees the run's own write as unchanged",
-  () =>
-    plannedRun(async (f, { write }) => {
-      const snapshot = await f.db.transaction().execute(async (trx) => {
-        await write(trx);
-        return readPlannedOrderSnapshot(trx, f.companyId);
-      });
-      expect(snapshot.rows.map((row) => row.status).sort()).toEqual([
-        "Firm",
-        "Planned",
-        "Planned"
-      ]);
+test("reads a post-write snapshot that sees the run's own write as unchanged", ({
+  db
+}) =>
+  plannedRun(db, async (f, { write }) => {
+    const snapshot = await f.db.transaction().execute(async (trx) => {
+      await write(trx);
+      return readPlannedOrderSnapshot(trx, f.companyId);
+    });
+    expect(snapshot.rows.map((row) => row.status).sort()).toEqual([
+      "Firm",
+      "Planned",
+      "Planned"
+    ]);
 
-      const check = () =>
-        f.db
-          .transaction()
-          .execute((trx) =>
-            assertPlannedOrdersUnchanged(trx, f.companyId, snapshot)
-          );
-      await expect(check()).resolves.toBeUndefined();
+    const check = () =>
+      f.db
+        .transaction()
+        .execute((trx) =>
+          assertPlannedOrdersUnchanged(trx, f.companyId, snapshot)
+        );
+    await expect(check()).resolves.toBeUndefined();
 
-      await f.db
-        .deleteFrom("plannedOrder")
-        .where("companyId", "=", f.companyId)
-        .where("id", "=", `${f.prefix}-planned-kept`)
-        .execute();
-      await expect(check()).rejects.toBeInstanceOf(PlannedOrdersChangedError);
-    })
-);
+    await f.db
+      .deleteFrom("plannedOrder")
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", `${f.prefix}-planned-kept`)
+      .execute();
+    await expect(check()).rejects.toBeInstanceOf(PlannedOrdersChangedError);
+  }));

@@ -45,10 +45,8 @@ const shared = tests.filter((file) => !isolates(file));
 
 // A database test does real work against Postgres and PostgREST, and on a CI
 // runner a test that takes 2 seconds alone has taken more than 5. Vitest's
-// default 5 seconds failed a different one of them on one run in five. They
-// get the minute that `databaseTest` (test/database/fixtures/local-database.ts)
-// already gives the tests written with it.
-const DATABASE_TEST_TIMEOUT = 60_000;
+// default 5 seconds failed a different one of them on one run in five.
+const DATABASE_TIMEOUT = 60_000;
 // Each worker loads the app's modules and takes its own connections. Past three
 // they get in each other's way: on 14 cores, 13 took 79 seconds, 3 took 49.
 const DATABASE_WORKERS = 3;
@@ -60,10 +58,7 @@ const DATABASE_GROUP = { groupOrder: 1 };
 // rest, one at a time.
 const ALONE = [
   "test/database/authz-sync.test.ts",
-  "test/database/event-attachments.test.ts",
-  // Its audit rows: a company's first audit write creates its table, and an
-  // entry whose DDL deadlocks is skipped.
-  "test/database/user-operations.test.ts"
+  "test/database/event-attachments.test.ts"
 ];
 // The auth package's clients and the posting gate read the API's URL and key
 // from `@carbon/env`, so the database tests get the local stack's, and its Redis,
@@ -86,6 +81,13 @@ const localStackEnv = (): Record<string, string> => {
   };
 };
 const databaseEnv = localStackEnv();
+const database = {
+  testTimeout: DATABASE_TIMEOUT,
+  hookTimeout: DATABASE_TIMEOUT,
+  maxWorkers: DATABASE_WORKERS,
+  sequence: DATABASE_GROUP,
+  env: databaseEnv
+};
 const usesDatabase = (file: string) => file.startsWith("test/database/");
 const withoutDatabase = (files: string[]) =>
   files.filter((file) => !usesDatabase(file));
@@ -172,10 +174,7 @@ export default defineConfig({
           include: isolated.filter(
             (file) => usesDatabase(file) && !ALONE.includes(file)
           ),
-          testTimeout: DATABASE_TEST_TIMEOUT,
-          maxWorkers: DATABASE_WORKERS,
-          sequence: DATABASE_GROUP,
-          env: databaseEnv
+          ...database
         }
       },
       {
@@ -186,10 +185,8 @@ export default defineConfig({
             (file) => !sharesStateAcrossTests(file)
           ),
           isolate: false,
-          sequence: { concurrent: true, ...DATABASE_GROUP },
-          testTimeout: DATABASE_TEST_TIMEOUT,
-          maxWorkers: DATABASE_WORKERS,
-          env: databaseEnv
+          ...database,
+          sequence: { concurrent: true, ...DATABASE_GROUP }
         }
       },
       {
@@ -198,10 +195,7 @@ export default defineConfig({
           name: "database sequential",
           include: databaseCommunity.filter(sharesStateAcrossTests),
           isolate: false,
-          testTimeout: DATABASE_TEST_TIMEOUT,
-          maxWorkers: DATABASE_WORKERS,
-          sequence: DATABASE_GROUP,
-          env: databaseEnv
+          ...database
         }
       },
       {
@@ -209,7 +203,7 @@ export default defineConfig({
         test: {
           name: "database alone",
           include: ALONE,
-          testTimeout: DATABASE_TEST_TIMEOUT,
+          ...database,
           maxWorkers: 1,
           sequence: { groupOrder: 2 },
           env: { ...databaseEnv, CARBON_EDITION: "enterprise" }
@@ -221,9 +215,7 @@ export default defineConfig({
           name: "database enterprise",
           include: databaseShared.filter(isEnterprise),
           isolate: false,
-          testTimeout: DATABASE_TEST_TIMEOUT,
-          maxWorkers: DATABASE_WORKERS,
-          sequence: DATABASE_GROUP,
+          ...database,
           env: { ...databaseEnv, CARBON_EDITION: "enterprise" }
         }
       }
@@ -236,7 +228,7 @@ export default defineConfig({
       ...filesEveryTestDependsOn.map((path) => `${repo}/${path}`)
     ],
     passWithNoTests: true,
-    globalSetup: "./test/inngest-receiver.ts",
+    globalSetup: ["./test/inngest-receiver.ts", "./test/database/setup.ts"],
     // @carbon/env throws at import time when these are unset; tests that
     // transitively import a module barrel (e.g. modules/shared) hit it.
     // Stub values that satisfy "is set" without enabling any side-effects.

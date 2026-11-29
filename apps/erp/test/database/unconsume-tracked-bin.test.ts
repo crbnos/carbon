@@ -7,26 +7,27 @@
 // Unconsuming a serial or batch from a job puts it back in the bin its job
 // consumption took it from, not in a bin it left earlier (its receipt bin).
 
-import { afterAll, beforeAll, describe, expect } from "vitest";
+import { describe } from "vitest";
 import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
 import {
-  alwaysPostFixture,
-  type Fixture,
-  jobFixture,
+  createCompany,
+  type Company,
+  createJob,
   seed,
   USER
-} from "./fixtures/always-post";
+} from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
 import { handlesOf } from "./fixtures/handles";
-import { databaseTest, hasLocalDatabase } from "./fixtures/local-database";
+import { expect, test } from "./test";
 
 describe.skipIf(!hasLocalDatabase)("unconsume tracked bin", () => {
-  let f: Fixture;
+  let f: Company;
   let binA: string;
   let binB: string;
 
-  beforeAll(async () => {
-    f = await alwaysPostFixture();
+  test.beforeAll(async ({ fileDb }) => {
+    f = await createCompany(fileDb);
     binA = `${f.prefix}-a`;
     binB = `${f.prefix}-b`;
     await seed(f, (trx) =>
@@ -43,10 +44,6 @@ describe.skipIf(!hasLocalDatabase)("unconsume tracked bin", () => {
         )
         .execute()
     );
-  });
-
-  afterAll(async () => {
-    await f?.cleanup();
   });
 
   /** A job with a tracked material, and one unit of stock received into bin A. */
@@ -71,7 +68,7 @@ describe.skipIf(!hasLocalDatabase)("unconsume tracked bin", () => {
         })
         .execute();
     });
-    const job = await jobFixture(f, key);
+    const job = await createJob(f, key);
     const makeMethod = await f.db
       .selectFrom("jobMakeMethod")
       .select("id")
@@ -169,7 +166,12 @@ describe.skipIf(!hasLocalDatabase)("unconsume tracked bin", () => {
 
   const post = (
     type: "trackedEntitiesToOperation" | "unconsumeTrackedEntities",
-    s: { materialId: string; unitId: string; entityId: string; quantity: number }
+    s: {
+      materialId: string;
+      unitId: string;
+      entityId: string;
+      quantity: number;
+    }
   ) =>
     invokePosting(
       handlesOf(f.ctx),
@@ -201,38 +203,34 @@ describe.skipIf(!hasLocalDatabase)("unconsume tracked bin", () => {
         (net.get(row.storageUnitId) ?? 0) + Number(row.quantity)
       );
     }
-    return Object.fromEntries([...net].filter(([, quantity]) => quantity !== 0));
+    return Object.fromEntries(
+      [...net].filter(([, quantity]) => quantity !== 0)
+    );
   };
 
   for (const tracking of ["Serial", "Batch"] as const) {
-    databaseTest(
-      `returns a ${tracking.toLowerCase()} moved after its receipt to the bin it was consumed from`,
-      async () => {
-        const s = await jobWithStock(tracking.toLowerCase(), tracking);
-        await move(s, binA, binB);
+    test(`returns a ${tracking.toLowerCase()} moved after its receipt to the bin it was consumed from`, async () => {
+      const s = await jobWithStock(tracking.toLowerCase(), tracking);
+      await move(s, binA, binB);
 
-        expect((await post("trackedEntitiesToOperation", s)).error).toBeNull();
-        expect(await stockByBin(s.entityId)).toEqual({});
+      expect((await post("trackedEntitiesToOperation", s)).error).toBeNull();
+      expect(await stockByBin(s.entityId)).toEqual({});
 
-        expect((await post("unconsumeTrackedEntities", s)).error).toBeNull();
-        expect(await stockByBin(s.entityId)).toEqual({ [binB]: s.quantity });
-      }
-    );
+      expect((await post("unconsumeTrackedEntities", s)).error).toBeNull();
+      expect(await stockByBin(s.entityId)).toEqual({ [binB]: s.quantity });
+    });
   }
 
-  databaseTest(
-    "returns a serial consumed twice to the bin of its latest consumption",
-    async () => {
-      const s = await jobWithStock("twice", "Serial");
-      await move(s, binA, binB);
-      expect((await post("trackedEntitiesToOperation", s)).error).toBeNull();
-      expect((await post("unconsumeTrackedEntities", s)).error).toBeNull();
-      expect(await stockByBin(s.entityId)).toEqual({ [binB]: 1 });
+  test("returns a serial consumed twice to the bin of its latest consumption", async () => {
+    const s = await jobWithStock("twice", "Serial");
+    await move(s, binA, binB);
+    expect((await post("trackedEntitiesToOperation", s)).error).toBeNull();
+    expect((await post("unconsumeTrackedEntities", s)).error).toBeNull();
+    expect(await stockByBin(s.entityId)).toEqual({ [binB]: 1 });
 
-      await move(s, binB, binA);
-      expect((await post("trackedEntitiesToOperation", s)).error).toBeNull();
-      expect((await post("unconsumeTrackedEntities", s)).error).toBeNull();
-      expect(await stockByBin(s.entityId)).toEqual({ [binA]: 1 });
-    }
-  );
+    await move(s, binB, binA);
+    expect((await post("trackedEntitiesToOperation", s)).error).toBeNull();
+    expect((await post("unconsumeTrackedEntities", s)).error).toBeNull();
+    expect(await stockByBin(s.entityId)).toEqual({ [binA]: 1 });
+  });
 });

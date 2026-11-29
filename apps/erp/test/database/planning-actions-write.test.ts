@@ -8,21 +8,12 @@
 // for an order a person deleted after the run read it.
 
 import type { KyselyDatabase } from "@carbon/database/client";
-import type { Transaction } from "kysely";
-import { afterEach, beforeEach, describe, expect } from "vitest";
 import type { PlanningActionCandidate } from "@packages/planning/src/mrp/planning-action-types";
 import { writePlanningActions } from "@packages/planning/src/mrp/planning-action-write";
-import {
-  alwaysPostFixture,
-  type Fixture,
-  seed,
-  USER
-} from "./fixtures/always-post";
-import {
-  connectLocalTestDatabase,
-  databaseTest,
-  hasLocalDatabase
-} from "./fixtures/local-database";
+import type { Transaction } from "kysely";
+import { describe } from "vitest";
+import { createCompany, type Company, seed, USER } from "./fixtures/company";
+import { type Connect, hasLocalDatabase } from "./fixtures/database";
 import {
   type PlanningWeek,
   seedJob,
@@ -31,11 +22,11 @@ import {
   seedPlanningWeeks
 } from "./fixtures/planning";
 import { backendPid, waitUntilBlocked } from "./fixtures/row-lock-race";
+import { expect, test } from "./test";
 
-let f: Fixture;
-let other: Fixture;
+let f: Company;
+let other: Company;
 let week: PlanningWeek;
-let removeWeeks: () => Promise<void>;
 
 const candidate = (
   overrides: Partial<PlanningActionCandidate>
@@ -78,29 +69,25 @@ const write = (
 /** Runs `run` while a person's change is open, and commits the change only
  *  when the run waits on it: the run read the rows before the change. */
 async function whilePersonChanges<T>(
+  connect: Connect,
   change: (trx: Transaction<KyselyDatabase>) => Promise<unknown>,
   run: () => Promise<T>
 ): Promise<T> {
-  const person = await connectLocalTestDatabase();
-  const monitor = await connectLocalTestDatabase();
-  try {
-    const runPid = await backendPid(f.db);
-    const personPid = await backendPid(person);
-    let running: Promise<T> | undefined;
-    await person.transaction().execute(async (trx) => {
-      await change(trx);
-      let done = false;
-      running = run().finally(() => {
-        done = true;
-      });
-      void running.catch(() => {});
-      await waitUntilBlocked(monitor, personPid, runPid, () => done);
+  const person = await connect();
+  const monitor = await connect();
+  const runPid = await backendPid(f.db);
+  const personPid = await backendPid(person);
+  let running: Promise<T> | undefined;
+  await person.transaction().execute(async (trx) => {
+    await change(trx);
+    let done = false;
+    running = run().finally(() => {
+      done = true;
     });
-    return await running!;
-  } finally {
-    await person.destroy();
-    await monitor.destroy();
-  }
+    void running.catch(() => {});
+    await waitUntilBlocked(monitor, personPid, runPid, () => done);
+  });
+  return await running!;
 }
 
 async function actionsOf(companyId: string) {
@@ -124,7 +111,7 @@ async function actionsOf(companyId: string) {
   }));
 }
 
-async function purchaseOrderLine(of: Fixture, key: string): Promise<string> {
+async function purchaseOrderLine(of: Company, key: string): Promise<string> {
   const id = `${of.prefix}-pol-${key}`;
   await seed(of, async (trx) => {
     const interaction = await trx
@@ -164,226 +151,212 @@ async function purchaseOrderLine(of: Fixture, key: string): Promise<string> {
 }
 
 describe.skipIf(!hasLocalDatabase)("writePlanningActions", () => {
-  beforeEach(async () => {
-    f = await alwaysPostFixture();
-    other = await alwaysPostFixture();
+  test.beforeEach(async ({ fileDb }) => {
+    f = await createCompany(fileDb);
+    other = await createCompany(fileDb);
     const seeded = await seedPlanningWeeks(f, 1, "2290-01-01");
-    week = seeded.weeks[0]!;
-    removeWeeks = seeded.cleanup;
+    week = seeded[0]!;
   });
 
-  afterEach(async () => {
-    // the planned orders and actions go with the period (ON DELETE CASCADE)
-    await removeWeeks();
-    await other.cleanup();
-    await f.cleanup();
+  test("writes the actions whose order is the company's, and drops those whose order is gone or another company's", async () => {
+    const jobId = await seedJob(f, { key: "own", quantity: 10 });
+    const purchaseOrderLineId = await purchaseOrderLine(f, "own");
+    const plannedOrderId = await seedPlannedOrder(f, { key: "own", week });
+    const kept = [
+      candidate({ jobId }),
+      candidate({ purchaseOrderLineId, type: "Cancel" }),
+      candidate({ plannedOrderId, type: "Expedite" }),
+      candidate({ type: "Order", suggestedQuantity: 7 })
+    ];
+    const diff = await write([
+      ...kept,
+      candidate({ jobId: "gone" }),
+      candidate({ purchaseOrderLineId: "gone", type: "Cancel" }),
+      candidate({ plannedOrderId: "gone", type: "Expedite" }),
+      candidate({
+        jobId: await seedJob(other, { key: "theirs", quantity: 10 })
+      }),
+      candidate({
+        purchaseOrderLineId: await purchaseOrderLine(other, "theirs"),
+        type: "Cancel"
+      }),
+      candidate({
+        plannedOrderId: await seedPlannedOrder(other, {
+          key: "theirs",
+          week
+        }),
+        type: "Expedite"
+      })
+    ]);
+
+    expect(diff?.inserts).toEqual(kept);
+    const stored = await actionsOf(f.companyId);
+    expect(
+      stored
+        .map((a) => [
+          a.type,
+          a.suggestedQuantity,
+          a.jobId ?? a.purchaseOrderLineId ?? a.plannedOrderId
+        ])
+        .sort()
+    ).toEqual([
+      ["Cancel", 5, purchaseOrderLineId],
+      ["Decrease", 5, jobId],
+      ["Expedite", 5, plannedOrderId],
+      ["Order", 7, null]
+    ]);
+    expect(await actionsOf(other.companyId)).toEqual([]);
   });
-
-  databaseTest(
-    "writes the actions whose order is the company's, and drops those whose order is gone or another company's",
-    async () => {
-      const jobId = await seedJob(f, { key: "own", quantity: 10 });
-      const purchaseOrderLineId = await purchaseOrderLine(f, "own");
-      const plannedOrderId = await seedPlannedOrder(f, { key: "own", week });
-      const kept = [
-        candidate({ jobId }),
-        candidate({ purchaseOrderLineId, type: "Cancel" }),
-        candidate({ plannedOrderId, type: "Expedite" }),
-        candidate({ type: "Order", suggestedQuantity: 7 })
-      ];
-      const diff = await write([
-        ...kept,
-        candidate({ jobId: "gone" }),
-        candidate({ purchaseOrderLineId: "gone", type: "Cancel" }),
-        candidate({ plannedOrderId: "gone", type: "Expedite" }),
-        candidate({
-          jobId: await seedJob(other, { key: "theirs", quantity: 10 })
-        }),
-        candidate({
-          purchaseOrderLineId: await purchaseOrderLine(other, "theirs"),
-          type: "Cancel"
-        }),
-        candidate({
-          plannedOrderId: await seedPlannedOrder(other, {
-            key: "theirs",
-            week
-          }),
-          type: "Expedite"
-        })
-      ]);
-
-      expect(diff?.inserts).toEqual(kept);
-      const stored = await actionsOf(f.companyId);
-      expect(
-        stored
-          .map((a) => [
-            a.type,
-            a.suggestedQuantity,
-            a.jobId ?? a.purchaseOrderLineId ?? a.plannedOrderId
-          ])
-          .sort()
-      ).toEqual([
-        ["Cancel", 5, purchaseOrderLineId],
-        ["Decrease", 5, jobId],
-        ["Expedite", 5, plannedOrderId],
-        ["Order", 7, null]
-      ]);
-      expect(await actionsOf(other.companyId)).toEqual([]);
-    }
-  );
 
   // Its insert would fail on the foreign key and the whole run with it.
-  databaseTest(
-    "waits for a person deleting the order an action names, then writes the rest without it",
-    async () => {
-      const jobId = await seedJob(f, { key: "deleted", quantity: 10 });
-      await whilePersonChanges(
-        (trx) => trx.deleteFrom("job").where("id", "=", jobId).execute(),
-        () =>
-          write([
-            candidate({ jobId }),
-            candidate({ type: "Order", suggestedQuantity: 7 })
-          ])
-      );
-
-      expect(
-        (await actionsOf(f.companyId)).map((a) => [a.type, a.jobId])
-      ).toEqual([["Order", null]]);
-    }
-  );
-
-  databaseTest(
-    "updates and deletes only the company's actions that nobody actioned",
-    async () => {
-      const jobId = await seedJob(f, { key: "actioned", quantity: 10 });
-      await seedPlanningAction(f, {
-        key: "updated",
-        type: "Order",
-        periodId: week.id
-      });
-      await seedPlanningAction(f, {
-        key: "gone",
-        type: "Make",
-        periodId: week.id
-      });
-      const actioned = await seedPlanningAction(f, {
-        key: "actioned",
-        type: "Decrease",
-        periodId: week.id,
-        jobId,
-        status: "Actioned"
-      });
-      // the same ids in another company, and one on the key the run inserts
-      const twin = {
-        companyId: other.companyId,
-        itemId: f.partId,
-        locationId: f.locationId,
-        periodId: week.id,
-        suggestedQuantity: 10,
-        suggestedDate: f.today,
-        horizonDate: f.today,
-        createdBy: USER
-      };
-      const id = (key: string) => `${f.prefix}-action-${key}`;
-      await f.db
-        .insertInto("planningAction")
-        .values([
-          { ...twin, id: id("updated"), type: "Order" },
-          { ...twin, id: id("gone"), type: "Make" },
-          {
-            ...twin,
-            id: id("theirs"),
-            type: "Order",
-            planningSegmentId: "segment"
-          }
+  test("waits for a person deleting the order an action names, then writes the rest without it", async ({
+    connect
+  }) => {
+    const jobId = await seedJob(f, { key: "deleted", quantity: 10 });
+    await whilePersonChanges(
+      connect,
+      (trx) => trx.deleteFrom("job").where("id", "=", jobId).execute(),
+      () =>
+        write([
+          candidate({ jobId }),
+          candidate({ type: "Order", suggestedQuantity: 7 })
         ])
-        .execute();
-      const theirs = await actionsOf(other.companyId);
+    );
 
-      const segmented = candidate({
-        type: "Order",
-        planningSegmentId: "segment"
-      });
-      const diff = await write([
-        candidate({ type: "Order", suggestedQuantity: 12 }),
-        // the need came back after a person actioned it
-        candidate({ jobId }),
-        segmented
-      ]);
+    expect(
+      (await actionsOf(f.companyId)).map((a) => [a.type, a.jobId])
+    ).toEqual([["Order", null]]);
+  });
 
-      expect(diff?.inserts).toEqual([candidate({ jobId }), segmented]);
-      expect(await actionsOf(other.companyId)).toEqual(theirs);
-      const stored = await actionsOf(f.companyId);
-      expect(
-        stored.map((a) => [a.type, a.status, a.suggestedQuantity]).sort()
-      ).toEqual([
-        ["Decrease", "Actioned", 10],
-        ["Decrease", "Open", 5],
-        ["Order", "Open", 12],
-        ["Order", "Open", 5]
-      ]);
-      expect(stored.map((a) => a.id)).toContain(actioned);
-    }
-  );
+  test("updates and deletes only the company's actions that nobody actioned", async () => {
+    const jobId = await seedJob(f, { key: "actioned", quantity: 10 });
+    await seedPlanningAction(f, {
+      key: "updated",
+      type: "Order",
+      periodId: week.id
+    });
+    await seedPlanningAction(f, {
+      key: "gone",
+      type: "Make",
+      periodId: week.id
+    });
+    const actioned = await seedPlanningAction(f, {
+      key: "actioned",
+      type: "Decrease",
+      periodId: week.id,
+      jobId,
+      status: "Actioned"
+    });
+    // the same ids in another company, and one on the key the run inserts
+    const twin = {
+      companyId: other.companyId,
+      itemId: f.partId,
+      locationId: f.locationId,
+      periodId: week.id,
+      suggestedQuantity: 10,
+      suggestedDate: f.today,
+      horizonDate: f.today,
+      createdBy: USER
+    };
+    const id = (key: string) => `${f.prefix}-action-${key}`;
+    await f.db
+      .insertInto("planningAction")
+      .values([
+        { ...twin, id: id("updated"), type: "Order" },
+        { ...twin, id: id("gone"), type: "Make" },
+        {
+          ...twin,
+          id: id("theirs"),
+          type: "Order",
+          planningSegmentId: "segment"
+        }
+      ])
+      .execute();
+    const theirs = await actionsOf(other.companyId);
+
+    const segmented = candidate({
+      type: "Order",
+      planningSegmentId: "segment"
+    });
+    const diff = await write([
+      candidate({ type: "Order", suggestedQuantity: 12 }),
+      // the need came back after a person actioned it
+      candidate({ jobId }),
+      segmented
+    ]);
+
+    expect(diff?.inserts).toEqual([candidate({ jobId }), segmented]);
+    expect(await actionsOf(other.companyId)).toEqual(theirs);
+    const stored = await actionsOf(f.companyId);
+    expect(
+      stored.map((a) => [a.type, a.status, a.suggestedQuantity]).sort()
+    ).toEqual([
+      ["Decrease", "Actioned", 10],
+      ["Decrease", "Open", 5],
+      ["Order", "Open", 12],
+      ["Order", "Open", 5]
+    ]);
+    expect(stored.map((a) => a.id)).toContain(actioned);
+  });
 
   // Assign and Action do not take the run's lock.
   for (const [name, candidates] of [
     ["update", () => [candidate({ type: "Order" })]],
     ["delete", () => []]
   ] as const) {
-    databaseTest(
-      `its ${name} leaves an action a person actioned after the read`,
-      async () => {
-        const id = await seedPlanningAction(f, {
-          key: "raced",
-          type: "Order",
-          periodId: week.id
-        });
-        await whilePersonChanges(
-          (trx) =>
-            trx
-              .updateTable("planningAction")
-              .set({ status: "Actioned" })
-              .where("id", "=", id)
-              .execute(),
-          () => write(candidates())
-        );
-        expect(await actionsOf(f.companyId)).toMatchObject([
-          { id, status: "Actioned", suggestedQuantity: 10 }
-        ]);
-      }
-    );
-  }
-
-  databaseTest(
-    "keeps the assignee a person chose after the read, and updates the rest",
-    async () => {
+    test(`its ${name} leaves an action a person actioned after the read`, async ({
+      connect
+    }) => {
       const id = await seedPlanningAction(f, {
         key: "raced",
         type: "Order",
         periodId: week.id
       });
       await whilePersonChanges(
+        connect,
         (trx) =>
           trx
             .updateTable("planningAction")
-            .set({ assignee: null, assigneeOverridden: true })
+            .set({ status: "Actioned" })
             .where("id", "=", id)
             .execute(),
-        () => write([candidate({ type: "Order", assignee: USER })])
+        () => write(candidates())
       );
-      expect(
-        await f.db
-          .selectFrom("planningAction")
-          .select(["assignee", "suggestedQuantity"])
+      expect(await actionsOf(f.companyId)).toMatchObject([
+        { id, status: "Actioned", suggestedQuantity: 10 }
+      ]);
+    });
+  }
+
+  test("keeps the assignee a person chose after the read, and updates the rest", async ({
+    connect
+  }) => {
+    const id = await seedPlanningAction(f, {
+      key: "raced",
+      type: "Order",
+      periodId: week.id
+    });
+    await whilePersonChanges(
+      connect,
+      (trx) =>
+        trx
+          .updateTable("planningAction")
+          .set({ assignee: null, assigneeOverridden: true })
           .where("id", "=", id)
-          .execute()
-      ).toEqual([{ assignee: null, suggestedQuantity: 5 }]);
-    }
-  );
+          .execute(),
+      () => write([candidate({ type: "Order", assignee: USER })])
+    );
+    expect(
+      await f.db
+        .selectFrom("planningAction")
+        .select(["assignee", "suggestedQuantity"])
+        .where("id", "=", id)
+        .execute()
+    ).toEqual([{ assignee: null, suggestedQuantity: 5 }]);
+  });
 
   // A run that started later read newer inputs: this one's plan is older.
-  databaseTest("writes nothing when a newer run saved", async () => {
+  test("writes nothing when a newer run saved", async () => {
     await f.db
       .updateTable("companySettings")
       .set({ lastMrpRunStartedAt: "2290-01-01T10:00:00Z" })

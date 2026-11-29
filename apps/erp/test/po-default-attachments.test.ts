@@ -20,7 +20,10 @@ function fakeClient(
         return { data: null, error: { message: "storage down" } };
       }
       if (bucket !== "co1") {
-        return { data: { hasNext: false, folders: [], objects: [] }, error: null };
+        return {
+          data: { hasNext: false, folders: [], objects: [] },
+          error: null
+        };
       }
       const key = path.replace(/\/$/, "");
       return {
@@ -76,11 +79,9 @@ describe("getDefaultAttachmentsForPO", () => {
   });
 
   it("still finds them when the item folder cannot be listed", async () => {
-    const client = fakeClient(
-      {},
-      { [`${prefix}/item/i2`]: ["spec.pdf"] },
-      [`${prefix}/item/`]
-    );
+    const client = fakeClient({}, { [`${prefix}/item/i2`]: ["spec.pdf"] }, [
+      `${prefix}/item/`
+    ]);
 
     const attachments = await getDefaultAttachmentsForPO(client, {
       companyId: "co1",

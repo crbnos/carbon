@@ -166,11 +166,7 @@ describe("checkMaterialProperties", () => {
 
   it("a grade needs a substance", () => {
     expect(
-      check(
-        { gradeId: "al-6061" },
-        { substance: null },
-        noMaterialProperties
-      )
+      check({ gradeId: "al-6061" }, { substance: null }, noMaterialProperties)
     ).toContain("is not a grade of no substance");
   });
 });
@@ -229,14 +225,14 @@ describe("newMaterialIdentity", () => {
     ).toEqual(derived);
   });
 
-  it.each([
-    { id: "AL-SHEET" },
-    { name: "Aluminum sheet" }
-  ])("refuses %o when it differs from the derived value", (sent) => {
-    expect(newMaterialIdentity(derived, sent)).toMatchObject({
-      refusal: "rule"
-    });
-  });
+  it.each([{ id: "AL-SHEET" }, { name: "Aluminum sheet" }])(
+    "refuses %o when it differs from the derived value",
+    (sent) => {
+      expect(newMaterialIdentity(derived, sent)).toMatchObject({
+        refusal: "rule"
+      });
+    }
+  );
 
   it("requires both an ID and a name when IDs are typed", () => {
     expect(
@@ -257,7 +253,10 @@ describe("newMaterialRevisions", () => {
     [[], ["0"]],
     [[""], ["0"]],
     [["A", "A"], ["A"]],
-    [["A", "", "B", "A"], ["A", "B"]]
+    [
+      ["A", "", "B", "A"],
+      ["A", "B"]
+    ]
   ])("makes %o one revision per distinct size: %o", (sizes, revisions) => {
     expect(newMaterialRevisions(sizes)).toEqual(revisions);
   });
@@ -277,7 +276,9 @@ describe("generatedMaterialUpdateRefusal", () => {
   });
 
   it("lets a property change through with no name, or the derived one", () => {
-    expect(generatedMaterialUpdateRefusal("6061-AL-PL", derived, {})).toBeNull();
+    expect(
+      generatedMaterialUpdateRefusal("6061-AL-PL", derived, {})
+    ).toBeNull();
     expect(
       generatedMaterialUpdateRefusal("6061-AL-PL", derived, {
         readableId: "6061-AL-SH",

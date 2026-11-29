@@ -6,21 +6,21 @@
 // invoice header's field names its own company's record, and is written on
 // its own company's invoice.
 
-import { describe, expect } from "vitest";
+import { describe } from "vitest";
 import {
   updatePurchaseInvoiceField,
   updateSalesInvoiceField
 } from "~/modules/invoicing/invoicing.server";
-import { type Fixture, seed, USER } from "./fixtures/always-post";
-import { twoCompanyTest } from "./two-companies";
+import { type Company, seed, USER } from "./fixtures/company";
+import { expect, test } from "./test";
 
 const INVOICING = { invoicing: ["view", "update"] } as const;
 
 /** A Draft invoice of each side, and one of each record they can name. */
-async function invoices(f: Fixture) {
-  const id = (key: string) => `${f.prefix}-${key}`;
-  const { companyId } = f;
-  await seed(f, async (trx) => {
+async function invoices(company: Company) {
+  const id = (key: string) => `${company.prefix}-${key}`;
+  const { companyId } = company;
+  await seed(company, async (trx) => {
     await trx
       .insertInto("contact")
       .values({ id: id("person"), firstName: "Ada", companyId })
@@ -30,7 +30,8 @@ async function invoices(f: Fixture) {
       .values({ id: id("address"), companyId })
       .execute();
     for (const party of ["customer", "supplier"] as const) {
-      const partyId = party === "customer" ? f.customerId : f.supplierId;
+      const partyId =
+        party === "customer" ? company.customerId : company.supplierId;
       await trx
         .insertInto(`${party}Location`)
         .values({
@@ -66,7 +67,7 @@ async function invoices(f: Fixture) {
       .execute();
     const interaction = await trx
       .insertInto("supplierInteraction")
-      .values({ supplierId: f.supplierId, companyId })
+      .values({ supplierId: company.supplierId, companyId })
       .returning("id")
       .executeTakeFirstOrThrow();
     for (const key of ["1", "2"]) {
@@ -75,7 +76,7 @@ async function invoices(f: Fixture) {
         .values({
           id: id(`si-${key}`),
           invoiceId: `SI-${key}`,
-          customerId: f.customerId,
+          customerId: company.customerId,
           currencyCode: "USD",
           dateIssued: "2026-10-01",
           companyId,
@@ -88,7 +89,7 @@ async function invoices(f: Fixture) {
       .values({
         id: id("pi-1"),
         invoiceId: "PI-1",
-        supplierId: f.supplierId,
+        supplierId: company.supplierId,
         supplierInteractionId: interaction.id,
         currencyCode: "USD",
         dateIssued: "2026-10-01",
@@ -102,16 +103,16 @@ async function invoices(f: Fixture) {
     otherSales: id("si-2"),
     purchase: id("pi-1"),
     records: {
-      customerId: f.customerId,
-      invoiceCustomerId: f.customerId,
+      customerId: company.customerId,
+      invoiceCustomerId: company.customerId,
       invoiceCustomerContactId: id("customer-contact"),
       invoiceCustomerLocationId: id("customer-location"),
-      supplierId: f.supplierId,
-      invoiceSupplierId: f.supplierId,
+      supplierId: company.supplierId,
+      invoiceSupplierId: company.supplierId,
       invoiceSupplierContactId: id("supplier-contact"),
       invoiceSupplierLocationId: id("supplier-location"),
       paymentTermId: id("term"),
-      locationId: f.locationId
+      locationId: company.locationId
     }
   };
 }
@@ -130,18 +131,18 @@ const set = (
     ? updateSalesInvoiceField(ctx, { ids, field, value } as never)
     : updatePurchaseInvoiceField(ctx, { ids, field, value } as never);
 
-const rowsOf = async (f: Fixture) =>
+const rowsOf = async (company: Company) =>
   Object.fromEntries(
     [
-      ...(await f.db
+      ...(await company.db
         .selectFrom("salesInvoice")
         .selectAll()
-        .where("companyId", "=", f.companyId)
+        .where("companyId", "=", company.companyId)
         .execute()),
-      ...(await f.db
+      ...(await company.db
         .selectFrom("purchaseInvoice")
         .selectAll()
-        .where("companyId", "=", f.companyId)
+        .where("companyId", "=", company.companyId)
         .execute())
     ].map(({ updatedAt: _, ...row }) => [
       row.id,
@@ -150,9 +151,13 @@ const rowsOf = async (f: Fixture) =>
   );
 
 describe("an invoice header's field", () => {
-  twoCompanyTest("names its own company's record, never another's", async ({ ours, theirs, as }) => {
-    const our = await invoices(ours);
-    const their = await invoices(theirs);
+  test("names its own company's record, never another's", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const our = await invoices(company);
+    const their = await invoices(otherCompany);
     const ctx = as.employee(INVOICING);
     const fields: ["sales" | "purchase", Field][] = [
       ["sales", "customerId"],
@@ -167,26 +172,38 @@ describe("an invoice header's field", () => {
       ["purchase", "invoiceSupplierLocationId"],
       ["purchase", "paymentTermId"]
     ];
-    const before = await rowsOf(ours);
+    const before = await rowsOf(company);
 
     for (const [side, field] of fields) {
-      const foreign = await set(ctx, side, [our[side]], field, their.records[field]);
+      const foreign = await set(
+        ctx,
+        side,
+        [our[side]],
+        field,
+        their.records[field]
+      );
       expect(foreign.error?.category, `${side} ${field}`).toBe("notFound");
     }
-    expect(await rowsOf(ours)).toEqual(before);
+    expect(await rowsOf(company)).toEqual(before);
 
     for (const [side, field] of fields) {
       const own = await set(ctx, side, [our[side]], field, our.records[field]);
       expect(own.error, `${side} ${field}`).toBeNull();
-      expect((await rowsOf(ours))[our[side]]![field]).toBe(our.records[field]);
+      expect((await rowsOf(company))[our[side]]![field]).toBe(
+        our.records[field]
+      );
     }
   });
 
-  twoCompanyTest("is written on this company's invoices, and refused when none was reached", async ({ ours, theirs, as }) => {
-    const our = await invoices(ours);
-    const their = await invoices(theirs);
+  test("is written on this company's invoices, and refused when none was reached", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const our = await invoices(company);
+    const their = await invoices(otherCompany);
     const ctx = as.employee(INVOICING);
-    const before = await rowsOf(theirs);
+    const before = await rowsOf(otherCompany);
 
     // A date a posted invoice still takes is written by the caller's client;
     // the fields only a Draft takes are written under a row lock.
@@ -196,18 +213,30 @@ describe("an invoice header's field", () => {
       ["sales", "customerReference", "PO-9"],
       ["purchase", "supplierReference", "PO-9"]
     ] as const) {
-      const reached = await set(ctx, side, [our[side], their[side]], field, value);
-      expect(reached, field).toEqual({ data: { ids: [our[side]] }, error: null });
+      const reached = await set(
+        ctx,
+        side,
+        [our[side], their[side]],
+        field,
+        value
+      );
+      expect(reached, field).toEqual({
+        data: { ids: [our[side]] },
+        error: null
+      });
       const none = await set(ctx, side, [their[side]], field, value);
       expect(none.error?.category, field).toBe("notFound");
     }
-    expect(await rowsOf(theirs)).toEqual(before);
+    expect(await rowsOf(otherCompany)).toEqual(before);
   });
 
   // Each due date follows its own.
-  twoCompanyTest("sets the issue date or payment term on one invoice at a time", async ({ ours, as }) => {
-    const our = await invoices(ours);
-    const before = await rowsOf(ours);
+  test("sets the issue date or payment term on one invoice at a time", async ({
+    as,
+    company
+  }) => {
+    const our = await invoices(company);
+    const before = await rowsOf(company);
 
     for (const [field, value] of [
       ["dateIssued", "2026-11-01"],
@@ -222,12 +251,12 @@ describe("an invoice header's field", () => {
       );
       expect(result.error?.category).toBe("validation");
     }
-    expect(await rowsOf(ours)).toEqual(before);
+    expect(await rowsOf(company)).toEqual(before);
   });
 
-  twoCompanyTest("is not cleared where the invoice needs it", async ({ ours, as }) => {
-    const our = await invoices(ours);
-    const before = await rowsOf(ours);
+  test("is not cleared where the invoice needs it", async ({ as, company }) => {
+    const our = await invoices(company);
+    const before = await rowsOf(company);
 
     for (const [field, value] of [
       ["customerId", null],
@@ -244,6 +273,6 @@ describe("an invoice header's field", () => {
       );
       expect(result.error?.category, field).toBe("validation");
     }
-    expect(await rowsOf(ours)).toEqual(before);
+    expect(await rowsOf(company)).toEqual(before);
   });
 });

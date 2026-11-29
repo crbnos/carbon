@@ -6,35 +6,35 @@
 // supplier answers a quote through its share link: the ids come from the
 // link's visitor, and every write runs as the system.
 
-import { describe, expect } from "vitest";
+import { describe } from "vitest";
 import {
   reopenPurchaseOrder,
   submitDigitalSupplierQuote
 } from "~/modules/purchasing/purchasing.server";
-import { type Fixture, seed, USER } from "./fixtures/always-post";
-import { twoCompanyTest } from "./two-companies";
+import { type Company, seed, USER } from "./fixtures/company";
+import { expect, test } from "./test";
 
-const interaction = async (f: Fixture) =>
-  f.db
+const interaction = async (company: Company) =>
+  company.db
     .insertInto("supplierInteraction")
-    .values({ supplierId: f.supplierId, companyId: f.companyId })
+    .values({ supplierId: company.supplierId, companyId: company.companyId })
     .returning("id")
     .executeTakeFirstOrThrow();
 
 /** A supplier quote with one line for the fixture's part. */
-async function supplierQuote(f: Fixture, key: string) {
-  const id = `${f.prefix}-sq-${key}`;
-  const lineId = `${f.prefix}-sql-${key}`;
-  const { id: supplierInteractionId } = await interaction(f);
-  await seed(f, async (trx) => {
+async function supplierQuote(company: Company, key: string) {
+  const id = `${company.prefix}-sq-${key}`;
+  const lineId = `${company.prefix}-sql-${key}`;
+  const { id: supplierInteractionId } = await interaction(company);
+  await seed(company, async (trx) => {
     await trx
       .insertInto("supplierQuote")
       .values({
         id,
         supplierQuoteId: `SQ-${key}`,
-        supplierId: f.supplierId,
+        supplierId: company.supplierId,
         supplierInteractionId,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -43,9 +43,9 @@ async function supplierQuote(f: Fixture, key: string) {
       .values({
         id: lineId,
         supplierQuoteId: id,
-        itemId: f.partId,
+        itemId: company.partId,
         description: "Bracket",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -53,11 +53,11 @@ async function supplierQuote(f: Fixture, key: string) {
   return { id, lineId };
 }
 
-const pricesOf = (f: Fixture) =>
-  f.db
+const pricesOf = (company: Company) =>
+  company.db
     .selectFrom("supplierQuoteLinePrice")
     .select(["supplierQuoteId", "supplierQuoteLineId", "supplierUnitPrice"])
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .execute();
 
 const answer = (
@@ -88,72 +88,86 @@ const answer = (
   });
 
 describe("answering a supplier quote through its link", () => {
-  twoCompanyTest("prices the quote's own lines", async ({ ours, as }) => {
-    const { id, lineId } = await supplierQuote(ours, "1");
+  test("prices the quote's own lines", async ({ as, company }) => {
+    const { id, lineId } = await supplierQuote(company, "1");
 
     const result = await answer(as.system(), id, [lineId]);
 
     expect(result.error).toBeNull();
-    expect(await pricesOf(ours)).toEqual([
-      { supplierQuoteId: id, supplierQuoteLineId: lineId, supplierUnitPrice: 10 }
+    expect(await pricesOf(company)).toEqual([
+      {
+        supplierQuoteId: id,
+        supplierQuoteLineId: lineId,
+        supplierUnitPrice: 10
+      }
     ]);
   });
 
-  twoCompanyTest("is refused a line of another quote, or another company's quote or line, and prices nothing", async ({ ours, theirs, as }) => {
-    const own = await supplierQuote(ours, "1");
-    const other = await supplierQuote(ours, "2");
-    const foreign = await supplierQuote(theirs, "1");
+  test("is refused a line of another quote, or another company's quote or line, and prices nothing", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const own = await supplierQuote(company, "1");
+    const other = await supplierQuote(company, "2");
+    const foreign = await supplierQuote(otherCompany, "1");
 
     for (const lineId of [other.lineId, foreign.lineId]) {
       const result = await answer(as.system(), own.id, [own.lineId, lineId]);
       expect(result.error?.category).toBe("validation");
     }
-    const foreignQuote = await answer(as.system(), foreign.id, [foreign.lineId]);
+    const foreignQuote = await answer(as.system(), foreign.id, [
+      foreign.lineId
+    ]);
     expect(foreignQuote.error?.category).toBe("notFound");
-    expect(await pricesOf(ours)).toEqual([]);
-    expect(await pricesOf(theirs)).toEqual([]);
+    expect(await pricesOf(company)).toEqual([]);
+    expect(await pricesOf(otherCompany)).toEqual([]);
   });
 });
 
 describe("reopening a purchase order", () => {
   async function order(
-    f: Fixture,
+    company: Company,
     status: "To Receive" | "Needs Approval",
     orderDate: string | null
   ) {
-    const id = `${f.prefix}-po`;
-    const { id: supplierInteractionId } = await interaction(f);
-    await seed(f, (trx) =>
+    const id = `${company.prefix}-po`;
+    const { id: supplierInteractionId } = await interaction(company);
+    await seed(company, (trx) =>
       trx
         .insertInto("purchaseOrder")
         .values({
           id,
           purchaseOrderId: "PO-1",
-          supplierId: f.supplierId,
+          supplierId: company.supplierId,
           supplierInteractionId,
           status,
           orderDate,
           currencyCode: "USD",
           exchangeRate: 1,
-          companyId: f.companyId,
+          companyId: company.companyId,
           createdBy: USER
         })
         .execute()
     );
     return id;
   }
-  const statusOf = async (f: Fixture) =>
+  const statusOf = async (company: Company) =>
     (
-      await f.db
+      await company.db
         .selectFrom("purchaseOrder")
         .select("status")
-        .where("companyId", "=", f.companyId)
+        .where("companyId", "=", company.companyId)
         .executeTakeFirstOrThrow()
     ).status;
 
-  twoCompanyTest("that was released needs Full on Purchase Orders, in the order's company", async ({ ours, theirs, as }) => {
-    const id = await order(ours, "To Receive", "2026-06-01");
-    const foreign = await order(theirs, "To Receive", "2026-06-01");
+  test("that was released needs Full on Purchase Orders, in the order's company", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const id = await order(company, "To Receive", "2026-06-01");
+    const foreign = await order(otherCompany, "To Receive", "2026-06-01");
     const reopen = (
       purchaseOrderId: string,
       actions: ("view" | "update" | "delete" | "create")[]
@@ -163,18 +177,20 @@ describe("reopening a purchase order", () => {
         { purchaseOrderId, status: "Draft" }
       );
 
-    expect((await reopen(id, ["view", "update"])).error?.category).toBe("forbidden");
-    expect(await statusOf(ours)).toBe("To Receive");
+    expect((await reopen(id, ["view", "update"])).error?.category).toBe(
+      "forbidden"
+    );
+    expect(await statusOf(company)).toBe("To Receive");
 
     const full = ["view", "create", "update", "delete"] as const;
     expect((await reopen(foreign, [...full])).error?.category).toBe("notFound");
-    expect(await statusOf(theirs)).toBe("To Receive");
+    expect(await statusOf(otherCompany)).toBe("To Receive");
     expect((await reopen(id, [...full])).error).toBeNull();
-    expect(await statusOf(ours)).toBe("Draft");
+    expect(await statusOf(company)).toBe("Draft");
   });
 
-  twoCompanyTest("makes no revision of one never released", async ({ ours, as }) => {
-    const purchaseOrderId = await order(ours, "Needs Approval", null);
+  test("makes no revision of one never released", async ({ as, company }) => {
+    const purchaseOrderId = await order(company, "Needs Approval", null);
 
     const result = await reopenPurchaseOrder(
       as.employee({ purchasing: "all" }),
@@ -182,6 +198,6 @@ describe("reopening a purchase order", () => {
     );
 
     expect(result.error?.category).toBe("rule");
-    expect(await statusOf(ours)).toBe("Needs Approval");
+    expect(await statusOf(company)).toBe("Needs Approval");
   });
 });

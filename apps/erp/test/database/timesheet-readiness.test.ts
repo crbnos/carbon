@@ -5,11 +5,8 @@
 import { randomUUID } from "node:crypto";
 import { getTimesheetCloseReadiness } from "@carbon/database/timesheet-readiness";
 import type { Client } from "pg";
-import { describe, expect } from "vitest";
-import {
-  databaseTest,
-  inRolledBackTransaction
-} from "./fixtures/local-database";
+import { describe } from "vitest";
+import { expect, test } from "./test";
 
 // The fixtures are inserted with `session_replication_role = replica` (foreign
 // keys and triggers off) so they need no group, location or employee type
@@ -103,59 +100,51 @@ async function closingIn(client: Client, mode: "DCAA" | "Standard") {
 }
 
 describe("getTimesheetCloseReadiness against a migrated database", () => {
-  databaseTest(
-    "counts the open entries and the missing days in DCAA mode",
-    () =>
-      inRolledBackTransaction(async ({ db, client }) => {
-        const { period } = await closingIn(client, "DCAA");
-        expect(await getTimesheetCloseReadiness(db, period)).toEqual({
-          failing: true,
-          count: 2
-        });
-      })
-  );
+  test("counts the open entries and the missing days in DCAA mode", async ({
+    transaction: { db, client }
+  }) => {
+    const { period } = await closingIn(client, "DCAA");
+    expect(await getTimesheetCloseReadiness(db, period)).toEqual({
+      failing: true,
+      count: 2
+    });
+  });
 
-  databaseTest(
-    "gives the same count to a closing user without people or projects view",
-    () =>
-      inRolledBackTransaction(async ({ db, client }) => {
-        const { period, countAsCloser } = await closingIn(client, "DCAA");
-        // Under its own RLS, the closing user sees no entry and no missing day.
-        expect(await countAsCloser()).toBe(0);
-        // The check reads with the privileged client, so the count is complete.
-        expect(await getTimesheetCloseReadiness(db, period)).toEqual({
-          failing: true,
-          count: 2
-        });
-      })
-  );
+  test("gives the same count to a closing user without people or projects view", async ({
+    transaction: { db, client }
+  }) => {
+    const { period, countAsCloser } = await closingIn(client, "DCAA");
+    // Under its own RLS, the closing user sees no entry and no missing day.
+    expect(await countAsCloser()).toBe(0);
+    // The check reads with the privileged client, so the count is complete.
+    expect(await getTimesheetCloseReadiness(db, period)).toEqual({
+      failing: true,
+      count: 2
+    });
+  });
 
-  databaseTest("passes in Standard mode", () =>
-    inRolledBackTransaction(async ({ db, client }) => {
-      const { period } = await closingIn(client, "Standard");
-      expect(await getTimesheetCloseReadiness(db, period)).toEqual({
-        failing: false,
-        count: 0
-      });
-    })
-  );
+  test("passes in Standard mode", async ({ transaction: { db, client } }) => {
+    const { period } = await closingIn(client, "Standard");
+    expect(await getTimesheetCloseReadiness(db, period)).toEqual({
+      failing: false,
+      count: 0
+    });
+  });
 
-  databaseTest(
-    "does not count a Posted entry, and its day is not missing",
-    () =>
-      inRolledBackTransaction(async ({ db, client }) => {
-        const { companyId, period } = await closingIn(client, "DCAA");
-        await client.query("SET LOCAL session_replication_role = replica");
-        await client.query(
-          `UPDATE "timesheetEntry" SET "status" = 'Posted' WHERE "companyId" = $1`,
-          [companyId]
-        );
-        await client.query("SET LOCAL session_replication_role = origin");
-        // Only 2024-01-08 is left: a missing day.
-        expect(await getTimesheetCloseReadiness(db, period)).toEqual({
-          failing: true,
-          count: 1
-        });
-      })
-  );
+  test("does not count a Posted entry, and its day is not missing", async ({
+    transaction: { db, client }
+  }) => {
+    const { companyId, period } = await closingIn(client, "DCAA");
+    await client.query("SET LOCAL session_replication_role = replica");
+    await client.query(
+      `UPDATE "timesheetEntry" SET "status" = 'Posted' WHERE "companyId" = $1`,
+      [companyId]
+    );
+    await client.query("SET LOCAL session_replication_role = origin");
+    // Only 2024-01-08 is left: a missing day.
+    expect(await getTimesheetCloseReadiness(db, period)).toEqual({
+      failing: true,
+      count: 1
+    });
+  });
 });

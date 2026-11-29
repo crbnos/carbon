@@ -4,23 +4,23 @@
 
 // Runs against the local database and PostgREST; skipped without them.
 
-import { describe, expect } from "vitest";
+import { describe } from "vitest";
 import { getJobReleaseReadiness } from "~/modules/production/production.service";
 import {
-  type Fixture,
-  jobFixture,
+  type Company,
+  createJob,
   seed,
   USER,
-  workCenterFixture
-} from "./fixtures/always-post";
-import { twoCompanyTest } from "./two-companies";
+  createWorkCenter
+} from "./fixtures/company";
+import { expect, test } from "./test";
 
 // PostgREST returns at most this many rows per request (`max_rows`).
 const ROW_CAP = 1000;
 
-const makeMethodOf = async (f: Fixture, jobId: string) =>
+const makeMethodOf = async (company: Company, jobId: string) =>
   (
-    await f.db
+    await company.db
       .selectFrom("jobMakeMethod")
       .select("id")
       .where("jobId", "=", jobId)
@@ -28,24 +28,24 @@ const makeMethodOf = async (f: Fixture, jobId: string) =>
       .executeTakeFirstOrThrow()
   ).id;
 
-const line = (f: Fixture, jobId: string, jobMakeMethodId: string) => ({
+const line = (company: Company, jobId: string, jobMakeMethodId: string) => ({
   jobId,
   jobMakeMethodId,
-  itemId: f.partId,
+  itemId: company.partId,
   itemType: "Part" as const,
   methodType: "Pull from Inventory" as const,
   description: "Fastener",
   quantity: 1,
   estimatedQuantity: 1,
   unitOfMeasureCode: "EA",
-  companyId: f.companyId,
+  companyId: company.companyId,
   createdBy: USER
 });
 
 /** A made item a job can hold as a sub-assembly. */
-async function bracket(f: Fixture) {
-  const id = `${f.prefix}-bracket`;
-  await seed(f, (trx) =>
+async function bracket(company: Company) {
+  const id = `${company.prefix}-bracket`;
+  await seed(company, (trx) =>
     trx
       .insertInto("item")
       .values({
@@ -55,7 +55,7 @@ async function bracket(f: Fixture) {
         type: "Part",
         itemTrackingType: "Inventory",
         replenishmentSystem: "Make",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute()
@@ -64,18 +64,22 @@ async function bracket(f: Fixture) {
 }
 
 describe("getJobReleaseReadiness", () => {
-  twoCompanyTest("reads materials and operations past the row cap", async ({ ours, theirs, client }) => {
-    const { jobId, operationId } = await jobFixture(ours);
-    const jobMakeMethodId = await makeMethodOf(ours, jobId);
-    const processId = `${ours.prefix}-plating`;
-    await seed(ours, async (trx) => {
+  test("reads materials and operations past the row cap", async ({
+    client,
+    company,
+    otherCompany
+  }) => {
+    const { jobId, operationId } = await createJob(company);
+    const jobMakeMethodId = await makeMethodOf(company, jobId);
+    const processId = `${company.prefix}-plating`;
+    await seed(company, async (trx) => {
       await trx
         .insertInto("jobMaterial")
         .values(
           Array.from({ length: ROW_CAP }, (_, index) => ({
             // Before the late bracket, whichever way the ids sort.
-            ...line(ours, jobId, jobMakeMethodId),
-            id: `${ours.prefix}-a${String(index).padStart(4, "0")}`
+            ...line(company, jobId, jobMakeMethodId),
+            id: `${company.prefix}-a${String(index).padStart(4, "0")}`
           }))
         )
         .execute();
@@ -85,16 +89,16 @@ describe("getJobReleaseReadiness", () => {
           id: processId,
           name: "Plating",
           defaultStandardFactor: "Hours/Piece",
-          companyId: ours.companyId,
+          companyId: company.companyId,
           createdBy: USER
         })
         .execute();
       await trx
         .insertInto("supplierProcess")
         .values({
-          supplierId: ours.supplierId,
+          supplierId: company.supplierId,
           processId,
-          companyId: ours.companyId,
+          companyId: company.companyId,
           createdBy: USER
         })
         .execute();
@@ -104,7 +108,7 @@ describe("getJobReleaseReadiness", () => {
         jobMakeMethodId,
         processId: process,
         description,
-        companyId: ours.companyId,
+        companyId: company.companyId,
         createdBy: USER
       });
       const { processId: machining } = await trx
@@ -117,21 +121,24 @@ describe("getJobReleaseReadiness", () => {
         .values([
           ...Array.from({ length: ROW_CAP }, (_, index) =>
             operation(
-              `${ours.prefix}-a${String(index).padStart(4, "0")}`,
+              `${company.prefix}-a${String(index).padStart(4, "0")}`,
               "Machine",
               machining!
             )
           ),
           {
             // An outside operation release must put on a purchase order.
-            ...operation(`${ours.prefix}-z`, "Plating", processId),
+            ...operation(`${company.prefix}-z`, "Plating", processId),
             operationType: "Outside Processing" as const
           }
         ])
         .execute();
       const interaction = await trx
         .insertInto("supplierInteraction")
-        .values({ supplierId: ours.supplierId, companyId: ours.companyId })
+        .values({
+          supplierId: company.supplierId,
+          companyId: company.companyId
+        })
         .returning("id")
         .executeTakeFirstOrThrow();
       for (const [key, status] of [
@@ -141,26 +148,26 @@ describe("getJobReleaseReadiness", () => {
         await trx
           .insertInto("purchaseOrder")
           .values({
-            id: `${ours.prefix}-po-${key}`,
+            id: `${company.prefix}-po-${key}`,
             purchaseOrderId: `PO-${key}`,
-            supplierId: ours.supplierId,
+            supplierId: company.supplierId,
             supplierInteractionId: interaction.id,
             status,
             currencyCode: "USD",
             exchangeRate: 1,
-            companyId: ours.companyId,
+            companyId: company.companyId,
             createdBy: USER
           })
           .execute();
       }
     });
     // A sub-assembly nothing on the floor builds. Its trigger makes its method.
-    await ours.db
+    await company.db
       .insertInto("jobMaterial")
       .values({
-        ...line(ours, jobId, jobMakeMethodId),
-        id: `${ours.prefix}-z-late`,
-        itemId: await bracket(ours),
+        ...line(company, jobId, jobMakeMethodId),
+        id: `${company.prefix}-z-late`,
+        itemId: await bracket(company),
         methodType: "Make to Order",
         description: "Late Bracket"
       })
@@ -169,7 +176,7 @@ describe("getJobReleaseReadiness", () => {
     const { data, error } = await getJobReleaseReadiness(
       client,
       [jobId],
-      ours.companyId
+      company.companyId
     );
 
     expect(error).toBeNull();
@@ -186,15 +193,15 @@ describe("getJobReleaseReadiness", () => {
             { makeMethodId: expect.any(String), description: "Late Bracket" }
           ],
           outsideOperationsWithoutSupplier: [],
-          supplierIds: [ours.supplierId],
+          supplierIds: [company.supplierId],
           materialsWithoutStorageUnit: []
         }
       ],
       suppliers: [
         {
-          supplierId: ours.supplierId,
+          supplierId: company.supplierId,
           draftPurchaseOrders: [
-            { id: `${ours.prefix}-po-draft`, purchaseOrderId: "PO-draft" }
+            { id: `${company.prefix}-po-draft`, purchaseOrderId: "PO-draft" }
           ]
         }
       ]
@@ -203,57 +210,60 @@ describe("getJobReleaseReadiness", () => {
     const foreign = await getJobReleaseReadiness(
       client,
       [jobId],
-      theirs.companyId
+      otherCompany.companyId
     );
     expect(foreign.data?.jobs).toEqual([]);
   });
 
-  twoCompanyTest("lists pulled, stocked lines with no storage unit under strict backflush, where stock is kept", async ({ ours, client }) => {
-    const { jobId, materialId } = await jobFixture(ours);
-    const jobMakeMethodId = await makeMethodOf(ours, jobId);
-    await ours.db
+  test("lists pulled, stocked lines with no storage unit under strict backflush, where stock is kept", async ({
+    client,
+    company
+  }) => {
+    const { jobId, materialId } = await createJob(company);
+    const jobMakeMethodId = await makeMethodOf(company, jobId);
+    await company.db
       .updateTable("companySettings")
       .set({ requireBackflushStorageUnit: true })
-      .where("id", "=", ours.companyId)
+      .where("id", "=", company.companyId)
       .execute();
-    await ours.db
+    await company.db
       .insertInto("jobMaterial")
       .values([
         {
-          ...line(ours, jobId, jobMakeMethodId),
-          itemId: await bracket(ours),
+          ...line(company, jobId, jobMakeMethodId),
+          itemId: await bracket(company),
           methodType: "Make to Order"
         },
         {
-          ...line(ours, jobId, jobMakeMethodId),
-          itemId: ours.serviceId,
+          ...line(company, jobId, jobMakeMethodId),
+          itemId: company.serviceId,
           description: "Not stocked"
         }
       ])
       .execute();
     const missing = async () =>
-      (await getJobReleaseReadiness(client, [jobId], ours.companyId)).data
+      (await getJobReleaseReadiness(client, [jobId], company.companyId)).data
         ?.jobs[0]?.materialsWithoutStorageUnit;
 
     // The location has no active work center and no storage unit.
     expect(await missing()).toEqual([]);
-    await workCenterFixture(ours);
+    await createWorkCenter(company);
     expect(await missing()).toEqual([]);
 
-    await seed(ours, (trx) =>
+    await seed(company, (trx) =>
       trx
         .insertInto("storageUnit")
         .values({
-          id: `${ours.prefix}-bin`,
+          id: `${company.prefix}-bin`,
           name: "Bin",
-          locationId: ours.locationId,
-          companyId: ours.companyId,
+          locationId: company.locationId,
+          companyId: company.companyId,
           createdBy: USER
         })
         .execute()
     );
     expect(await missing()).toEqual([
-      { id: materialId, description: `${ours.prefix}-PART` }
+      { id: materialId, description: `${company.prefix}-PART` }
     ]);
   });
 });

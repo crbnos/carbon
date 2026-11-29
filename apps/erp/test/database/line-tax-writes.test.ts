@@ -8,7 +8,7 @@
 // which company.
 
 import { sql } from "kysely";
-import { describe, expect } from "vitest";
+import { describe } from "vitest";
 import { deleteTaxCode } from "~/modules/accounting/accounting.service";
 import * as invoicing from "~/modules/invoicing/invoicing.server";
 import * as purchasing from "~/modules/purchasing/purchasing.server";
@@ -23,10 +23,10 @@ import {
   updateContractLine
 } from "~/modules/sales/sales.service";
 import { serviceInvoiceLineTaxes } from "~/modules/service/service.service";
-import { type Fixture, seed, USER } from "./fixtures/always-post";
-import { connectLocalTestDatabase } from "./fixtures/local-database";
+import { type Company, seed, USER } from "./fixtures/company";
+import {} from "./fixtures/database";
 import { backendPid, waitUntilBlocked } from "./fixtures/row-lock-race";
-import { twoCompanyTest } from "./two-companies";
+import { expect, test } from "./test";
 
 const DATE = "2026-10-01";
 const INVOICING = { invoicing: "all" } as const;
@@ -39,9 +39,9 @@ type Code = "standard" | "reverse" | "expired" | "reduced";
  * customer and its supplier take the standard one, whatever their own bare
  * percent says. Returns a code's id.
  */
-async function taxCodes(f: Fixture) {
-  const id = (code: Code) => `${f.prefix}-${code}`;
-  await seed(f, async (trx) => {
+async function taxCodes(company: Company) {
+  const id = (code: Code) => `${company.prefix}-${code}`;
+  await seed(company, async (trx) => {
     const codes: [Code, { taxPercent: number; expirationDate?: string }[]][] = [
       ["standard", [{ taxPercent: 0.0625 }, { taxPercent: 0.02 }]],
       ["reverse", [{ taxPercent: 0.2 }]],
@@ -55,7 +55,7 @@ async function taxCodes(f: Fixture) {
           id: id(code),
           name: code,
           calculationType: code === "reverse" ? "Reverse Charge" : "Normal",
-          companyId: f.companyId,
+          companyId: company.companyId,
           createdBy: USER
         })
         .execute();
@@ -67,35 +67,35 @@ async function taxCodes(f: Fixture) {
             taxCodeId: id(code),
             name: `${code} ${index + 1}`,
             sequence: index + 1,
-            companyId: f.companyId,
+            companyId: company.companyId,
             createdBy: USER
           }))
         )
         .execute();
     }
   });
-  await assign(f, id("standard"));
-  await seed(f, async (trx) => {
+  await assign(company, id("standard"));
+  await seed(company, async (trx) => {
     await trx
       .updateTable("customer")
       .set({ taxPercent: 0.5 })
-      .where("id", "=", f.customerId)
+      .where("id", "=", company.customerId)
       .execute();
     await trx
       .updateTable("supplier")
       .set({ taxPercent: 0.5 })
-      .where("id", "=", f.supplierId)
+      .where("id", "=", company.supplierId)
       .execute();
     await trx
       .insertInto("item")
       .values({
-        id: free(f),
-        readableId: free(f),
+        id: free(company),
+        readableId: free(company),
         name: "Exempt service",
         type: "Service",
         itemTrackingType: "Non-Inventory",
         taxable: false,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -104,30 +104,42 @@ async function taxCodes(f: Fixture) {
 }
 
 /** A non-taxable item of the company. */
-const free = (f: Fixture) => `${f.prefix}-free`;
+const free = (company: Company) => `${company.prefix}-free`;
 
 /** Gives the customer and the supplier a tax code. */
-async function assign(f: Fixture, taxCodeId: string) {
-  await seed(f, async (trx) => {
+async function assign(company: Company, taxCodeId: string) {
+  await seed(company, async (trx) => {
     await trx
       .insertInto("customerTax")
-      .values({ customerId: f.customerId, taxCodeId, companyId: f.companyId })
+      .values({
+        customerId: company.customerId,
+        taxCodeId,
+        companyId: company.companyId
+      })
       .onConflict((oc) => oc.column("customerId").doUpdateSet({ taxCodeId }))
       .execute();
     await trx
       .insertInto("supplierTax")
-      .values({ supplierId: f.supplierId, taxCodeId, companyId: f.companyId })
+      .values({
+        supplierId: company.supplierId,
+        taxCodeId,
+        companyId: company.companyId
+      })
       .onConflict((oc) => oc.column("supplierId").doUpdateSet({ taxCodeId }))
       .execute();
   });
 }
 
-const interaction = async (f: Fixture) => {
-  const id = `${f.prefix}-interaction`;
-  await seed(f, (trx) =>
+const interaction = async (company: Company) => {
+  const id = `${company.prefix}-interaction`;
+  await seed(company, (trx) =>
     trx
       .insertInto("supplierInteraction")
-      .values({ id, supplierId: f.supplierId, companyId: f.companyId })
+      .values({
+        id,
+        supplierId: company.supplierId,
+        companyId: company.companyId
+      })
       .onConflict((oc) => oc.doNothing())
       .execute()
   );
@@ -135,21 +147,21 @@ const interaction = async (f: Fixture) => {
 };
 
 describe("a purchase invoice line", () => {
-  async function invoice(f: Fixture) {
-    const id = `${f.prefix}-pi`;
-    const supplierInteractionId = await interaction(f);
-    await seed(f, (trx) =>
+  async function invoice(company: Company) {
+    const id = `${company.prefix}-pi`;
+    const supplierInteractionId = await interaction(company);
+    await seed(company, (trx) =>
       trx
         .insertInto("purchaseInvoice")
         .values({
           id,
           invoiceId: "PI-1",
-          supplierId: f.supplierId,
+          supplierId: company.supplierId,
           supplierInteractionId,
           dateIssued: DATE,
           currencyCode: "USD",
           exchangeRate: 1,
-          companyId: f.companyId,
+          companyId: company.companyId,
           createdBy: USER
         })
         .execute()
@@ -158,13 +170,13 @@ describe("a purchase invoice line", () => {
   }
   /** A stored line of 2 at 100 on `taxCodeId`, at 8.25%. */
   async function storedLine(
-    f: Fixture,
+    company: Company,
     invoiceId: string,
     taxCodeId: string | null,
-    itemId = f.partId
+    itemId = company.partId
   ) {
-    const id = `${f.prefix}-pil`;
-    await seed(f, (trx) =>
+    const id = `${company.prefix}-pil`;
+    await seed(company, (trx) =>
       trx
         .insertInto("purchaseInvoiceLine")
         .values({
@@ -177,16 +189,16 @@ describe("a purchase invoice line", () => {
           taxCodeId,
           taxPercent: 0.0825,
           supplierTaxAmount: 16.5,
-          locationId: f.locationId,
-          companyId: f.companyId,
+          locationId: company.locationId,
+          companyId: company.companyId,
           createdBy: USER
         })
         .execute()
     );
     return id;
   }
-  const linesOf = (f: Fixture) =>
-    f.db
+  const linesOf = (company: Company) =>
+    company.db
       .selectFrom("purchaseInvoiceLine")
       .select([
         "taxCodeId",
@@ -195,41 +207,52 @@ describe("a purchase invoice line", () => {
         "quantity",
         "description"
       ])
-      .where("companyId", "=", f.companyId)
+      .where("companyId", "=", company.companyId)
       .execute();
-  const line = (f: Fixture, invoiceId: string) => ({
+  const line = (company: Company, invoiceId: string) => ({
     invoiceId,
     invoiceLineType: "Part" as const,
-    itemId: f.partId,
+    itemId: company.partId,
     quantity: 2,
     supplierUnitPrice: 100,
-    locationId: f.locationId
+    locationId: company.locationId
   });
 
-  twoCompanyTest("sent with no code takes the supplier's, at its rate on the invoice's date", async ({ ours, theirs, as }) => {
-    const code = await taxCodes(ours);
-    await taxCodes(theirs);
-    const invoiceId = await invoice(ours);
+  test("sent with no code takes the supplier's, at its rate on the invoice's date", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const code = await taxCodes(company);
+    await taxCodes(otherCompany);
+    const invoiceId = await invoice(company);
 
     const result = await invoicing.createPurchaseInvoiceLine(
       as.employee(INVOICING),
-      line(ours, invoiceId)
+      line(company, invoiceId)
     );
 
     expect(result.error).toBeNull();
-    expect(await linesOf(ours)).toMatchObject([
-      { taxCodeId: code("standard"), taxPercent: 0.0825, supplierTaxAmount: 16.5 }
+    expect(await linesOf(company)).toMatchObject([
+      {
+        taxCodeId: code("standard"),
+        taxPercent: 0.0825,
+        supplierTaxAmount: 16.5
+      }
     ]);
   });
 
-  twoCompanyTest("takes a sent code's rate, with the amount the supplier charged", async ({ ours, as }) => {
-    const code = await taxCodes(ours);
-    const invoiceId = await invoice(ours);
+  test("takes a sent code's rate, with the amount the supplier charged", async ({
+    as,
+    company
+  }) => {
+    const code = await taxCodes(company);
+    const invoiceId = await invoice(company);
 
     const result = await invoicing.createPurchaseInvoiceLine(
       as.employee(INVOICING),
       {
-        ...line(ours, invoiceId),
+        ...line(company, invoiceId),
         taxCodeId: code("standard"),
         taxPercent: 0.05,
         supplierTaxAmount: 16.51
@@ -237,18 +260,26 @@ describe("a purchase invoice line", () => {
     );
 
     expect(result.error).toBeNull();
-    expect(await linesOf(ours)).toMatchObject([
-      { taxCodeId: code("standard"), taxPercent: 0.0825, supplierTaxAmount: 16.51 }
+    expect(await linesOf(company)).toMatchObject([
+      {
+        taxCodeId: code("standard"),
+        taxPercent: 0.0825,
+        supplierTaxAmount: 16.51
+      }
     ]);
   });
 
-  twoCompanyTest("is refused another company's code, a code out of force, and a charged amount on Reverse Charge, sent or the supplier's own", async ({ ours, theirs, as }) => {
-    const code = await taxCodes(ours);
-    const foreign = await taxCodes(theirs);
-    const invoiceId = await invoice(ours);
+  test("is refused another company's code, a code out of force, and a charged amount on Reverse Charge, sent or the supplier's own", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const code = await taxCodes(company);
+    const foreign = await taxCodes(otherCompany);
+    const invoiceId = await invoice(company);
     const create = (sent: { taxCodeId?: string; supplierTaxAmount?: number }) =>
       invoicing.createPurchaseInvoiceLine(as.employee(INVOICING), {
-        ...line(ours, invoiceId),
+        ...line(company, invoiceId),
         ...sent
       });
 
@@ -261,27 +292,30 @@ describe("a purchase invoice line", () => {
       const { error } = await create(sent);
       expect(error?.category, JSON.stringify(sent)).toBe("validation");
     }
-    await assign(ours, code("reverse"));
+    await assign(company, code("reverse"));
     expect((await create({ supplierTaxAmount: 40 })).error).not.toBeNull();
-    expect(await linesOf(ours)).toEqual([]);
+    expect(await linesOf(company)).toEqual([]);
 
     expect((await create({ taxCodeId: code("reverse") })).error).toBeNull();
-    expect(await linesOf(ours)).toMatchObject([
+    expect(await linesOf(company)).toMatchObject([
       { taxCodeId: code("reverse"), taxPercent: 0, supplierTaxAmount: 0 }
     ]);
   });
 
-  twoCompanyTest("updated with a percent alone is held to its stored code's rate, and with neither keeps its tax", async ({ ours, as }) => {
-    const code = await taxCodes(ours);
-    const invoiceId = await invoice(ours);
-    const id = await storedLine(ours, invoiceId, code("standard"));
+  test("updated with a percent alone is held to its stored code's rate, and with neither keeps its tax", async ({
+    as,
+    company
+  }) => {
+    const code = await taxCodes(company);
+    const invoiceId = await invoice(company);
+    const id = await storedLine(company, invoiceId, code("standard"));
     const update = async (sent: object) => {
       const result = await invoicing.updatePurchaseInvoiceLine(
         as.employee(INVOICING),
         { id, invoiceId, invoiceLineType: "Part", ...sent }
       );
       expect(result.error).toBeNull();
-      return linesOf(ours);
+      return linesOf(company);
     };
     const tax = {
       taxCodeId: code("standard"),
@@ -290,7 +324,9 @@ describe("a purchase invoice line", () => {
     };
 
     expect(await update({ taxPercent: 0.05 })).toMatchObject([tax]);
-    expect(await update({ quantity: 3 })).toMatchObject([{ ...tax, quantity: 3 }]);
+    expect(await update({ quantity: 3 })).toMatchObject([
+      { ...tax, quantity: 3 }
+    ]);
     // The field sent empty clears the code.
     expect(
       await update({ taxCodeId: "", taxPercent: 0.03, supplierTaxAmount: 6 })
@@ -299,10 +335,13 @@ describe("a purchase invoice line", () => {
     ]);
   });
 
-  twoCompanyTest("on a code out of force takes an edit that leaves the tax alone, and refuses a changed amount", async ({ ours, as }) => {
-    const code = await taxCodes(ours);
-    const invoiceId = await invoice(ours);
-    const id = await storedLine(ours, invoiceId, code("expired"));
+  test("on a code out of force takes an edit that leaves the tax alone, and refuses a changed amount", async ({
+    as,
+    company
+  }) => {
+    const code = await taxCodes(company);
+    const invoiceId = await invoice(company);
+    const id = await storedLine(company, invoiceId, code("expired"));
     const update = (supplierTaxAmount: number) =>
       invoicing.updatePurchaseInvoiceLine(as.employee(INVOICING), {
         id,
@@ -315,10 +354,10 @@ describe("a purchase invoice line", () => {
       });
 
     expect((await update(17)).error).not.toBeNull();
-    expect(await linesOf(ours)).toMatchObject([{ description: null }]);
+    expect(await linesOf(company)).toMatchObject([{ description: null }]);
 
     expect((await update(16.5)).error).toBeNull();
-    expect(await linesOf(ours)).toMatchObject([
+    expect(await linesOf(company)).toMatchObject([
       {
         description: "Renamed",
         taxCodeId: code("expired"),
@@ -328,11 +367,22 @@ describe("a purchase invoice line", () => {
     ]);
   });
 
-  twoCompanyTest("reads its stored item and code: no tax on an exempt item, no amount on Reverse Charge", async ({ ours, as }) => {
-    const code = await taxCodes(ours);
-    const invoiceId = await invoice(ours);
-    const id = await storedLine(ours, invoiceId, code("standard"), free(ours));
-    const update = (sent: { taxPercent?: number; supplierTaxAmount?: number }) =>
+  test("reads its stored item and code: no tax on an exempt item, no amount on Reverse Charge", async ({
+    as,
+    company
+  }) => {
+    const code = await taxCodes(company);
+    const invoiceId = await invoice(company);
+    const id = await storedLine(
+      company,
+      invoiceId,
+      code("standard"),
+      free(company)
+    );
+    const update = (sent: {
+      taxPercent?: number;
+      supplierTaxAmount?: number;
+    }) =>
       invoicing.updatePurchaseInvoiceLine(as.employee(INVOICING), {
         id,
         invoiceId,
@@ -341,62 +391,66 @@ describe("a purchase invoice line", () => {
       });
 
     expect((await update({ taxPercent: 0.0825 })).error).toBeNull();
-    expect(await linesOf(ours)).toMatchObject([
+    expect(await linesOf(company)).toMatchObject([
       { taxCodeId: null, taxPercent: 0, supplierTaxAmount: 0 }
     ]);
 
-    await seed(ours, (trx) =>
+    await seed(company, (trx) =>
       trx
         .updateTable("purchaseInvoiceLine")
-        .set({ itemId: ours.partId, taxCodeId: code("reverse") })
+        .set({ itemId: company.partId, taxCodeId: code("reverse") })
         .where("id", "=", id)
         .execute()
     );
     expect((await update({ supplierTaxAmount: 40 })).error).not.toBeNull();
-    expect(await linesOf(ours)).toMatchObject([{ supplierTaxAmount: 0 }]);
+    expect(await linesOf(company)).toMatchObject([{ supplierTaxAmount: 0 }]);
   });
 });
 
 describe("a purchase order's lines", () => {
-  async function order(f: Fixture) {
-    const id = `${f.prefix}-po`;
-    const supplierInteractionId = await interaction(f);
-    await seed(f, async (trx) => {
+  async function order(company: Company) {
+    const id = `${company.prefix}-po`;
+    const supplierInteractionId = await interaction(company);
+    await seed(company, async (trx) => {
       await trx
         .insertInto("purchaseOrder")
         .values({
           id,
           purchaseOrderId: "PO-1",
-          supplierId: f.supplierId,
+          supplierId: company.supplierId,
           supplierInteractionId,
           orderDate: DATE,
           currencyCode: "USD",
           exchangeRate: 1,
-          companyId: f.companyId,
+          companyId: company.companyId,
           createdBy: USER
         })
         .execute();
       await trx
         .insertInto("purchaseOrderDelivery")
-        .values({ id, companyId: f.companyId })
+        .values({ id, companyId: company.companyId })
         .onConflict((oc) => oc.doNothing())
         .execute();
     });
     return id;
   }
 
-  twoCompanyTest("refuse a charged amount on Reverse Charge, and another company's code", async ({ ours, theirs, as }) => {
-    const code = await taxCodes(ours);
+  test("refuse a charged amount on Reverse Charge, and another company's code", async ({
+    as,
+    company,
+    otherCompany: theirs
+  }) => {
+    const code = await taxCodes(company);
     const foreign = await taxCodes(theirs);
-    const purchaseOrderId = await order(ours);
+    const purchaseOrderId = await order(company);
     const create = (sent: { taxCodeId: string; supplierTaxAmount?: number }) =>
       purchasing.createPurchaseOrderLine(as.employee({ purchasing: "all" }), {
         purchaseOrderId,
         purchaseOrderLineType: "Part",
-        itemId: ours.partId,
+        itemId: company.partId,
         purchaseQuantity: 2,
         supplierUnitPrice: 100,
-        locationId: ours.locationId,
+        locationId: company.locationId,
         ...sent
       });
 
@@ -409,52 +463,63 @@ describe("a purchase order's lines", () => {
     expect(charged.error?.category).toBe("validation");
     expect(otherCompany.error?.category).toBe("validation");
     expect(
-      await ours.db
+      await company.db
         .selectFrom("purchaseOrderLine")
         .select("id")
-        .where("companyId", "=", ours.companyId)
+        .where("companyId", "=", company.companyId)
         .execute()
     ).toEqual([]);
   });
 
-  twoCompanyTest("made by the server take the supplier's code, rate and amount, and none on an exempt item", async ({ ours, theirs, client }) => {
-    const code = await taxCodes(ours);
-    await taxCodes(theirs);
-    const purchaseOrderId = await order(ours);
+  test("made by the server take the supplier's code, rate and amount, and none on an exempt item", async ({
+    client,
+    company,
+    otherCompany
+  }) => {
+    const code = await taxCodes(company);
+    await taxCodes(otherCompany);
+    const purchaseOrderId = await order(company);
     const taxes = (itemIds: string[]) =>
       newPurchaseOrderLineTaxes(client, {
-        companyId: ours.companyId,
-        companyGroupId: ours.groupId,
+        companyId: company.companyId,
+        companyGroupId: company.groupId,
         purchaseOrderId,
         lines: itemIds.map((itemId) => ({ itemId, base: 200 }))
       });
 
-    expect(await taxes([ours.partId, free(ours)])).toEqual({
+    expect(await taxes([company.partId, free(company)])).toEqual({
       data: [
-        { taxCodeId: code("standard"), taxPercent: 0.0825, supplierTaxAmount: 16.5 },
+        {
+          taxCodeId: code("standard"),
+          taxPercent: 0.0825,
+          supplierTaxAmount: 16.5
+        },
         { taxCodeId: null, taxPercent: 0, supplierTaxAmount: 0 }
       ],
       error: null
     });
 
-    await assign(ours, code("expired"));
-    expect((await taxes([ours.partId])).error).toContain(DATE);
+    await assign(company, code("expired"));
+    expect((await taxes([company.partId])).error).toContain(DATE);
   });
 });
 
 describe("a supplier quote's prices", () => {
-  twoCompanyTest("take the supplier's code at its rate with the supplier's own amount, and no amount on Reverse Charge", async ({ ours, client }) => {
-    const code = await taxCodes(ours);
+  test("take the supplier's code at its rate with the supplier's own amount, and no amount on Reverse Charge", async ({
+    client,
+    company
+  }) => {
+    const code = await taxCodes(company);
     const price = {
-      itemId: ours.partId,
+      itemId: company.partId,
       storedTaxCodeId: undefined as string | null | undefined,
       supplierTaxAmount: 16.51,
       base: 200
     };
     const taxes = (prices: (typeof price)[]) =>
       supplierQuotePriceTaxes(client, {
-        companyId: ours.companyId,
-        supplierId: ours.supplierId,
+        companyId: company.companyId,
+        supplierId: company.supplierId,
         date: DATE,
         prices
       });
@@ -466,7 +531,11 @@ describe("a supplier quote's prices", () => {
       ])
     ).toEqual({
       data: [
-        { taxCodeId: code("standard"), taxPercent: 0.0825, supplierTaxAmount: 16.51 },
+        {
+          taxCodeId: code("standard"),
+          taxPercent: 0.0825,
+          supplierTaxAmount: 16.51
+        },
         // A stored price with no code: the rate the amounts give.
         { taxCodeId: null, taxPercent: 0.05, supplierTaxAmount: 10 }
       ],
@@ -480,25 +549,25 @@ describe("a supplier quote's prices", () => {
 });
 
 /** A Draft sales invoice of the fixture's customer. */
-async function salesInvoice(f: Fixture) {
-  const id = `${f.prefix}-si`;
-  await seed(f, async (trx) => {
+async function salesInvoice(company: Company) {
+  const id = `${company.prefix}-si`;
+  await seed(company, async (trx) => {
     await trx
       .insertInto("salesInvoice")
       .values({
         id,
         invoiceId: "SI-1",
-        customerId: f.customerId,
+        customerId: company.customerId,
         dateIssued: DATE,
         currencyCode: "USD",
         exchangeRate: 1,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
     await trx
       .insertInto("salesInvoiceShipment")
-      .values({ id, companyId: f.companyId, createdBy: USER })
+      .values({ id, companyId: company.companyId, createdBy: USER })
       .onConflict((oc) => oc.doNothing())
       .execute();
   });
@@ -506,25 +575,25 @@ async function salesInvoice(f: Fixture) {
 }
 
 async function salesInvoiceLine(
-  f: Fixture,
+  company: Company,
   invoiceId: string,
   key: string,
   tax: { taxCodeId: string | null; taxPercent: number }
 ) {
-  const id = `${f.prefix}-sil-${key}`;
-  await seed(f, (trx) =>
+  const id = `${company.prefix}-sil-${key}`;
+  await seed(company, (trx) =>
     trx
       .insertInto("salesInvoiceLine")
       .values({
         id,
         invoiceId,
         invoiceLineType: "Service",
-        itemId: f.serviceId,
+        itemId: company.serviceId,
         quantity: 1,
         unitPrice: 1000,
         unitOfMeasureCode: "EA",
         ...tax,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute()
@@ -532,19 +601,19 @@ async function salesInvoiceLine(
   return id;
 }
 
-const salesLinesOf = (f: Fixture) =>
-  f.db
+const salesLinesOf = (company: Company) =>
+  company.db
     .selectFrom("salesInvoiceLine")
     .select(["id", "taxCodeId", "taxPercent", "quantity", "updatedBy"])
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .orderBy("id")
     .execute();
 
 describe("a sales invoice line", () => {
-  const line = (f: Fixture, invoiceId: string) => ({
+  const line = (company: Company, invoiceId: string) => ({
     invoiceId,
     invoiceLineType: "Service" as const,
-    itemId: f.serviceId,
+    itemId: company.serviceId,
     methodType: "Pull from Inventory" as const,
     unitOfMeasureCode: "EA",
     quantity: 1,
@@ -553,7 +622,11 @@ describe("a sales invoice line", () => {
   });
 
   for (const [name, sent, expected] of [
-    ["sent with no code takes the customer's, at its rate", {}, ["standard", 0.0825]],
+    [
+      "sent with no code takes the customer's, at its rate",
+      {},
+      ["standard", 0.0825]
+    ],
     [
       "takes a sent code's rate, not a percent that disagrees with it",
       { code: "reduced", taxPercent: 0.2 },
@@ -565,9 +638,9 @@ describe("a sales invoice line", () => {
       [null, 0.03]
     ]
   ] as const) {
-    twoCompanyTest(name, async ({ ours, as }) => {
-      const code = await taxCodes(ours);
-      const invoiceId = await salesInvoice(ours);
+    test(name, async ({ as, company }) => {
+      const code = await taxCodes(company);
+      const invoiceId = await salesInvoice(company);
       const { code: sentCode, taxPercent = 0 } = sent as {
         code?: Code | "";
         taxPercent?: number;
@@ -576,7 +649,7 @@ describe("a sales invoice line", () => {
       const result = await invoicing.createSalesInvoiceLine(
         as.employee(INVOICING),
         {
-          ...line(ours, invoiceId),
+          ...line(company, invoiceId),
           taxPercent,
           ...(sentCode === undefined
             ? {}
@@ -585,7 +658,7 @@ describe("a sales invoice line", () => {
       );
 
       expect(result.error).toBeNull();
-      expect(await salesLinesOf(ours)).toMatchObject([
+      expect(await salesLinesOf(company)).toMatchObject([
         {
           taxCodeId: expected[0] && code(expected[0]),
           taxPercent: expected[1]
@@ -594,31 +667,38 @@ describe("a sales invoice line", () => {
     });
   }
 
-  twoCompanyTest("is refused another company's code", async ({ ours, theirs, as }) => {
-    await taxCodes(ours);
-    const foreign = await taxCodes(theirs);
+  test("is refused another company's code", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    await taxCodes(company);
+    const foreign = await taxCodes(otherCompany);
 
     const result = await invoicing.createSalesInvoiceLine(
       as.employee(INVOICING),
       {
-        ...line(ours, await salesInvoice(ours)),
+        ...line(company, await salesInvoice(company)),
         taxCodeId: foreign("standard"),
         taxPercent: 0.0825
       }
     );
 
     expect(result.error?.category).toBe("validation");
-    expect(await salesLinesOf(ours)).toEqual([]);
+    expect(await salesLinesOf(company)).toEqual([]);
   });
 
-  twoCompanyTest("updated is held to its stored code's rate, and on one out of force keeps only an unchanged tax", async ({ ours, as }) => {
-    const code = await taxCodes(ours);
-    const invoiceId = await salesInvoice(ours);
-    const current = await salesInvoiceLine(ours, invoiceId, "1", {
+  test("updated is held to its stored code's rate, and on one out of force keeps only an unchanged tax", async ({
+    as,
+    company
+  }) => {
+    const code = await taxCodes(company);
+    const invoiceId = await salesInvoice(company);
+    const current = await salesInvoiceLine(company, invoiceId, "1", {
       taxCodeId: code("standard"),
       taxPercent: 0.0825
     });
-    const expired = await salesInvoiceLine(ours, invoiceId, "2", {
+    const expired = await salesInvoiceLine(company, invoiceId, "2", {
       taxCodeId: code("expired"),
       taxPercent: 0.0825
     });
@@ -627,7 +707,7 @@ describe("a sales invoice line", () => {
       sent: { taxCodeId?: string; taxPercent: number; quantity?: number }
     ) =>
       invoicing.updateSalesInvoiceLine(as.employee(INVOICING), {
-        ...line(ours, invoiceId),
+        ...line(company, invoiceId),
         id,
         ...sent
       });
@@ -645,124 +725,131 @@ describe("a sales invoice line", () => {
     });
     expect(unchanged.error).toBeNull();
 
-    expect(await salesLinesOf(ours)).toMatchObject([
+    expect(await salesLinesOf(company)).toMatchObject([
       { id: current, taxCodeId: code("standard"), taxPercent: 0.0825 },
-      { id: expired, taxCodeId: code("expired"), taxPercent: 0.0825, quantity: 3 }
+      {
+        id: expired,
+        taxCodeId: code("expired"),
+        taxPercent: 0.0825,
+        quantity: 3
+      }
     ]);
   });
 });
 
 describe("recalculating a sales invoice's taxes", () => {
   const recalculate = (
-    f: Fixture,
+    company: Company,
     client: Parameters<typeof recalculateSalesDocumentTaxes>[0],
     documentId: string,
-    db = f.db
+    db = company.db
   ) =>
     recalculateSalesDocumentTaxes(client, db, {
-      companyId: f.companyId,
+      companyId: company.companyId,
       userId: USER,
       document: "salesInvoice",
       documentId
     });
   /** An invoice with a line whose code was cleared, and one already right. */
-  async function invoice(f: Fixture, code: (code: Code) => string) {
-    const id = await salesInvoice(f);
-    await salesInvoiceLine(f, id, "cleared", {
+  async function invoice(company: Company, code: (code: Code) => string) {
+    const id = await salesInvoice(company);
+    await salesInvoiceLine(company, id, "cleared", {
       taxCodeId: null,
       taxPercent: 0.03
     });
-    await salesInvoiceLine(f, id, "right", {
+    await salesInvoiceLine(company, id, "right", {
       taxCodeId: code("standard"),
       taxPercent: 0.0825
     });
     return id;
   }
 
-  twoCompanyTest("gives a cleared code back, and writes only the lines that change", async ({ ours, client }) => {
-    const code = await taxCodes(ours);
-    const id = await invoice(ours, code);
+  test("gives a cleared code back, and writes only the lines that change", async ({
+    client,
+    company
+  }) => {
+    const code = await taxCodes(company);
+    const id = await invoice(company, code);
 
-    const result = await recalculate(ours, client, id);
+    const result = await recalculate(company, client, id);
 
     expect(result).toEqual({ data: { updated: 1 }, error: null });
     const standard = { taxCodeId: code("standard"), taxPercent: 0.0825 };
-    expect(await salesLinesOf(ours)).toMatchObject([
+    expect(await salesLinesOf(company)).toMatchObject([
       { ...standard, updatedBy: USER },
       { ...standard, updatedBy: null }
     ]);
   });
 
-  twoCompanyTest("writes nothing on another company's invoice, or with a code out of force", async ({ ours, theirs, client }) => {
-    const code = await taxCodes(ours);
-    const id = await invoice(ours, code);
-    const before = await salesLinesOf(ours);
+  test("writes nothing on another company's invoice, or with a code out of force", async ({
+    client,
+    company,
+    otherCompany
+  }) => {
+    const code = await taxCodes(company);
+    const id = await invoice(company, code);
+    const before = await salesLinesOf(company);
 
-    await recalculate(theirs, client, id);
-    expect(await salesLinesOf(ours)).toEqual(before);
+    await recalculate(otherCompany, client, id);
+    expect(await salesLinesOf(company)).toEqual(before);
 
-    await assign(ours, code("expired"));
-    const result = await recalculate(ours, client, id);
+    await assign(company, code("expired"));
+    const result = await recalculate(company, client, id);
     expect(result).toMatchObject({
       refused: true,
       error: expect.stringContaining(DATE)
     });
-    expect(await salesLinesOf(ours)).toEqual(before);
+    expect(await salesLinesOf(company)).toEqual(before);
   });
 
   // The invoice posts after the recalculation read its lines.
-  twoCompanyTest("takes the invoice's lock before it writes, and writes nothing once it is posted", async ({ ours, client }) => {
-    const code = await taxCodes(ours);
-    const id = await invoice(ours, code);
-    const before = await salesLinesOf(ours);
-    const [posting, waiting] = await Promise.all([
-      connectLocalTestDatabase(),
-      connectLocalTestDatabase()
-    ]);
-    try {
-      const waiterPid = await backendPid(waiting);
-      const holderPid = await backendPid(posting);
-      let done = false;
-      let recalculated: ReturnType<typeof recalculate> | undefined;
-      await posting.transaction().execute(async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        await trx
-          .updateTable("salesInvoice")
-          .set({ status: "Submitted" })
-          .where("id", "=", id)
-          .execute();
-        recalculated = recalculate(ours, client, id, waiting).finally(() => {
-          done = true;
-        });
-        await waitUntilBlocked(ours.db, holderPid, waiterPid, () => done);
-        expect(done).toBe(false);
+  test("takes the invoice's lock before it writes, and writes nothing once it is posted", async ({
+    connect,
+    client,
+    company
+  }) => {
+    const code = await taxCodes(company);
+    const id = await invoice(company, code);
+    const before = await salesLinesOf(company);
+    const [posting, waiting] = await Promise.all([connect(), connect()]);
+    const waiterPid = await backendPid(waiting);
+    const holderPid = await backendPid(posting);
+    let done = false;
+    let recalculated: ReturnType<typeof recalculate> | undefined;
+    await seed({ db: posting }, async (trx) => {
+      await trx
+        .updateTable("salesInvoice")
+        .set({ status: "Submitted" })
+        .where("id", "=", id)
+        .execute();
+      recalculated = recalculate(company, client, id, waiting).finally(() => {
+        done = true;
       });
+      await waitUntilBlocked(company.db, holderPid, waiterPid, () => done);
+      expect(done).toBe(false);
+    });
 
-      expect(await recalculated).toMatchObject({ refused: true });
-      expect(await salesLinesOf(ours)).toEqual(before);
-    } finally {
-      await posting.destroy();
-      await waiting.destroy();
-    }
+    expect(await recalculated).toMatchObject({ refused: true });
+    expect(await salesLinesOf(company)).toEqual(before);
   });
 });
 
 describe("a contract line", () => {
-  async function contract(f: Fixture, code: string | null) {
-    const id = `${f.prefix}-contract`;
-    const lineId = `${f.prefix}-contract-line`;
-    await seed(f, async (trx) => {
+  async function contract(company: Company, code: string | null) {
+    const id = `${company.prefix}-contract`;
+    const lineId = `${company.prefix}-contract-line`;
+    await seed(company, async (trx) => {
       await trx
         .insertInto("customerContract")
         .values({
           id,
           customerContractId: "CON-1",
           name: "Support",
-          customerId: f.customerId,
+          customerId: company.customerId,
           closeDate: DATE,
           startDate: DATE,
           currencyCode: "USD",
-          companyId: f.companyId,
+          companyId: company.companyId,
           createdBy: USER
         })
         .execute();
@@ -773,14 +860,14 @@ describe("a contract line", () => {
             id: lineId,
             customerContractId: id,
             revenueType: "Recurring",
-            itemId: f.serviceId,
+            itemId: company.serviceId,
             quantity: 1,
             rate: 100,
             rateUnit: "Month",
             startDate: DATE,
             taxCodeId: code,
             taxPercent: 0.0825,
-            companyId: f.companyId,
+            companyId: company.companyId,
             createdBy: USER
           })
           .execute();
@@ -788,21 +875,21 @@ describe("a contract line", () => {
     });
     return { id, lineId };
   }
-  const contractLines = (f: Fixture) =>
-    f.db
+  const contractLines = (company: Company) =>
+    company.db
       .selectFrom("customerContractLine")
       .select(["itemId", "taxCodeId", "taxPercent", "description"])
-      .where("companyId", "=", f.companyId)
+      .where("companyId", "=", company.companyId)
       .execute();
   const add = (
-    f: Fixture,
+    company: Company,
     client: Parameters<typeof insertContractLines>[0],
     customerContractId: string,
     itemIds: string[]
   ) =>
     insertContractLines(client, {
       customerContractId,
-      companyId: f.companyId,
+      companyId: company.companyId,
       createdBy: USER,
       itemIds,
       revenueType: "Recurring",
@@ -811,22 +898,28 @@ describe("a contract line", () => {
       projectId: null
     });
 
-  twoCompanyTest("takes the customer's code, and none on an exempt service", async ({ ours, client }) => {
-    const code = await taxCodes(ours);
-    const { id } = await contract(ours, null);
+  test("takes the customer's code, and none on an exempt service", async ({
+    client,
+    company
+  }) => {
+    const code = await taxCodes(company);
+    const { id } = await contract(company, null);
 
-    const result = await add(ours, client, id, [ours.serviceId, free(ours)]);
+    const result = await add(company, client, id, [
+      company.serviceId,
+      free(company)
+    ]);
 
     expect(result.error).toBeNull();
-    expect(await contractLines(ours)).toEqual(
+    expect(await contractLines(company)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          itemId: ours.serviceId,
+          itemId: company.serviceId,
           taxCodeId: code("standard"),
           taxPercent: 0.0825
         }),
         expect.objectContaining({
-          itemId: free(ours),
+          itemId: free(company),
           taxCodeId: null,
           taxPercent: 0
         })
@@ -834,28 +927,37 @@ describe("a contract line", () => {
     );
   });
 
-  twoCompanyTest("is added for exempt services only, while the customer's code is out of force", async ({ ours, client }) => {
-    const code = await taxCodes(ours);
-    await assign(ours, code("expired"));
-    const { id } = await contract(ours, null);
+  test("is added for exempt services only, while the customer's code is out of force", async ({
+    client,
+    company
+  }) => {
+    const code = await taxCodes(company);
+    await assign(company, code("expired"));
+    const { id } = await contract(company, null);
 
-    const taxed = await add(ours, client, id, [free(ours), ours.serviceId]);
+    const taxed = await add(company, client, id, [
+      free(company),
+      company.serviceId
+    ]);
     expect(taxed.error).not.toBeNull();
-    expect(await contractLines(ours)).toEqual([]);
+    expect(await contractLines(company)).toEqual([]);
 
-    expect((await add(ours, client, id, [free(ours)])).error).toBeNull();
-    expect(await contractLines(ours)).toHaveLength(1);
+    expect((await add(company, client, id, [free(company)])).error).toBeNull();
+    expect(await contractLines(company)).toHaveLength(1);
   });
 
-  twoCompanyTest("updated is held to its stored code's rate, and on one out of force keeps only an unchanged tax", async ({ ours, client }) => {
-    const code = await taxCodes(ours);
-    const { id, lineId } = await contract(ours, code("standard"));
+  test("updated is held to its stored code's rate, and on one out of force keeps only an unchanged tax", async ({
+    client,
+    company
+  }) => {
+    const code = await taxCodes(company);
+    const { id, lineId } = await contract(company, code("standard"));
     const update = (sent: object) =>
-      updateContractLine(client, ours.db, {
+      updateContractLine(client, company.db, {
         id: lineId,
         customerContractId: id,
         revenueType: "Recurring",
-        itemId: ours.serviceId,
+        itemId: company.serviceId,
         quantity: 1,
         rate: 100,
         rateUnit: "Month",
@@ -869,11 +971,11 @@ describe("a contract line", () => {
       } as never);
 
     expect((await update({ taxPercent: 5 })).error).toBeNull();
-    expect(await contractLines(ours)).toMatchObject([
+    expect(await contractLines(company)).toMatchObject([
       { taxCodeId: code("standard"), taxPercent: 0.0825 }
     ]);
 
-    await seed(ours, (trx) =>
+    await seed(company, (trx) =>
       trx
         .updateTable("customerContractLine")
         .set({ taxCodeId: code("expired"), updatedAt: null })
@@ -888,17 +990,17 @@ describe("a contract line", () => {
       taxPercent: 8.25
     });
     expect(unchanged.error).toBeNull();
-    expect(await contractLines(ours)).toMatchObject([
+    expect(await contractLines(company)).toMatchObject([
       { taxCodeId: code("expired"), taxPercent: 0.0825, description: "Renamed" }
     ]);
   });
 });
 
 describe("a rental agreement's charge", () => {
-  async function agreementLine(f: Fixture, taxCodeId: string) {
-    const id = `${f.prefix}-rental`;
-    const lineId = `${f.prefix}-rental-line`;
-    await seed(f, async (trx) => {
+  async function agreementLine(company: Company, taxCodeId: string) {
+    const id = `${company.prefix}-rental`;
+    const lineId = `${company.prefix}-rental-line`;
+    await seed(company, async (trx) => {
       // No triggers: an Active agreement is reached through its own posting.
       await sql`SET LOCAL session_replication_role = replica`.execute(trx);
       await trx
@@ -907,14 +1009,14 @@ describe("a rental agreement's charge", () => {
           id,
           rentalAgreementId: "RA-1",
           status: "Active",
-          customerId: f.customerId,
-          locationId: f.locationId,
+          customerId: company.customerId,
+          locationId: company.locationId,
           startDate: DATE,
           currencyCode: "USD",
           discountRate: 0.05,
           taxCodeId,
           taxPercent: 0.0825,
-          companyId: f.companyId,
+          companyId: company.companyId,
           createdBy: USER
         })
         .execute();
@@ -924,9 +1026,9 @@ describe("a rental agreement's charge", () => {
           id: lineId,
           rentalAgreementId: id,
           status: "On Rent",
-          itemId: f.serviceId,
+          itemId: company.serviceId,
           rate: 100,
-          companyId: f.companyId,
+          companyId: company.companyId,
           createdBy: USER
         } as never)
         .execute();
@@ -942,35 +1044,44 @@ describe("a rental agreement's charge", () => {
     invoiceSeparately: false,
     ...(taxCodeId === undefined ? {} : { taxCodeId })
   });
-  const chargesOf = (f: Fixture) =>
-    f.db
+  const chargesOf = (company: Company) =>
+    company.db
       .selectFrom("rentalAgreementCharge")
       .select(["taxCodeId", "taxPercent"])
-      .where("companyId", "=", f.companyId)
+      .where("companyId", "=", company.companyId)
       .execute();
 
-  twoCompanyTest("takes the agreement's code at its rate, or the sent percent for an empty one", async ({ ours, as }) => {
-    const code = await taxCodes(ours);
-    const lineId = await agreementLine(ours, code("standard"));
+  test("takes the agreement's code at its rate, or the sent percent for an empty one", async ({
+    as,
+    company
+  }) => {
+    const code = await taxCodes(company);
+    const lineId = await agreementLine(company, code("standard"));
     const ctx = as.employee({ sales: "all" });
 
     const coded = await sales.createRentalAgreementCharge(ctx, charge(lineId));
     expect(coded.error).toBeNull();
-    expect(await chargesOf(ours)).toEqual([
+    expect(await chargesOf(company)).toEqual([
       { taxCodeId: code("standard"), taxPercent: 0.0825 }
     ]);
 
-    const empty = await sales.createRentalAgreementCharge(ctx, charge(lineId, ""));
+    const empty = await sales.createRentalAgreementCharge(
+      ctx,
+      charge(lineId, "")
+    );
     expect(empty.error).toBeNull();
-    expect(await chargesOf(ours)).toContainEqual({
+    expect(await chargesOf(company)).toContainEqual({
       taxCodeId: null,
       taxPercent: 0.05
     });
   });
 
-  twoCompanyTest("is not added to another company's agreement", async ({ theirs, as }) => {
-    const code = await taxCodes(theirs);
-    const lineId = await agreementLine(theirs, code("standard"));
+  test("is not added to another company's agreement", async ({
+    as,
+    otherCompany
+  }) => {
+    const code = await taxCodes(otherCompany);
+    const lineId = await agreementLine(otherCompany, code("standard"));
 
     const result = await sales.createRentalAgreementCharge(
       as.employee({ sales: "all" }),
@@ -978,72 +1089,85 @@ describe("a rental agreement's charge", () => {
     );
 
     expect(result.error?.category).toBe("notFound");
-    expect(await chargesOf(theirs)).toEqual([]);
+    expect(await chargesOf(otherCompany)).toEqual([]);
   });
 });
 
 describe("a service job's invoice lines", () => {
-  twoCompanyTest("take the customer's code on the invoice date, and none on an exempt item", async ({ ours, theirs, as }) => {
-    const code = await taxCodes(ours);
-    await taxCodes(theirs);
+  test("take the customer's code on the invoice date, and none on an exempt item", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const code = await taxCodes(company);
+    await taxCodes(otherCompany);
     const taxed = { taxCodeId: code("standard"), taxPercent: 0.0825 };
 
-    await ours.db.transaction().execute(async (trx) => {
+    await company.db.transaction().execute(async (trx) => {
       const taxOf = await serviceInvoiceLineTaxes(as.system(), trx, {
-        customerId: ours.customerId,
+        customerId: company.customerId,
         customerLocationId: null,
         date: DATE,
-        itemIds: [null, ours.serviceId, free(ours)]
+        itemIds: [null, company.serviceId, free(company)]
       });
 
       // A labor line has no item: taxed as any line.
       expect(taxOf(null)).toEqual(taxed);
-      expect(taxOf(ours.serviceId)).toEqual(taxed);
-      expect(taxOf(free(ours))).toEqual({ taxCodeId: null, taxPercent: 0 });
+      expect(taxOf(company.serviceId)).toEqual(taxed);
+      expect(taxOf(free(company))).toEqual({ taxCodeId: null, taxPercent: 0 });
     });
   });
 });
 
 describe("retiring a tax code", () => {
-  const activeOf = (f: Fixture, id: string) =>
-    f.db
+  const activeOf = (company: Company, id: string) =>
+    company.db
       .selectFrom("taxCode")
       .select(["active", "updatedBy"])
       .where("id", "=", id)
       .executeTakeFirstOrThrow();
 
-  twoCompanyTest("is refused while a customer names it, and stamps who retired it once none does", async ({ ours, client }) => {
-    const code = await taxCodes(ours);
+  test("is refused while a customer names it, and stamps who retired it once none does", async ({
+    client,
+    company
+  }) => {
+    const code = await taxCodes(company);
     const retire = (taxCodeId: string) =>
-      deleteTaxCode(client, ours.db, {
+      deleteTaxCode(client, company.db, {
         taxCodeId,
-        companyId: ours.companyId,
+        companyId: company.companyId,
         userId: USER
       });
 
     expect((await retire(code("standard"))).error).toContain("1 customer");
-    expect(await activeOf(ours, code("standard"))).toEqual({
+    expect(await activeOf(company, code("standard"))).toEqual({
       active: true,
       updatedBy: null
     });
 
     expect((await retire(code("reduced"))).error).toBeNull();
-    expect(await activeOf(ours, code("reduced"))).toEqual({
+    expect(await activeOf(company, code("reduced"))).toEqual({
       active: false,
       updatedBy: USER
     });
   });
 
-  twoCompanyTest("reports a retire that reached no row: another company's, or one its access hides", async ({ ours, theirs, client }) => {
-    const foreign = (await taxCodes(theirs))("reduced");
+  test("reports a retire that reached no row: another company's, or one its access hides", async ({
+    client,
+    company,
+    otherCompany
+  }) => {
+    const foreign = (await taxCodes(otherCompany))("reduced");
 
-    const result = await deleteTaxCode(client, ours.db, {
+    const result = await deleteTaxCode(client, company.db, {
       taxCodeId: foreign,
-      companyId: ours.companyId,
+      companyId: company.companyId,
       userId: USER
     });
 
     expect(result.error).not.toBeNull();
-    expect(await activeOf(theirs, foreign)).toMatchObject({ active: true });
+    expect(await activeOf(otherCompany, foreign)).toMatchObject({
+      active: true
+    });
   });
 });

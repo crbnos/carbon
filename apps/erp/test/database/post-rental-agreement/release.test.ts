@@ -9,21 +9,15 @@
 
 import { datetime } from "@carbon/utils";
 import { sql } from "kysely";
-import { expect } from "vitest";
-import { databaseTest } from "../fixtures/local-database";
 import { postRentalAgreement } from "~/modules/sales/sales.service";
-import { rentalFixture } from "../fixtures/rental";
-import {
-  invokePosting,
-  invokeCreate
-} from "~/modules/shared/shared.service";
+import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
-type Fixture = Awaited<ReturnType<typeof rentalFixture>>;
-
+import { type Rental, createRental } from "../fixtures/rental";
+import { expect, test } from "../test";
 // The fixture company's timezone.
 const TIME_ZONE = "America/New_York";
 
-function release(f: Fixture, returnedAt: string) {
+function release(f: Rental, returnedAt: string) {
   return invokePosting(
     handlesOf(f.ctx),
     "post-rental-agreement",
@@ -38,7 +32,7 @@ function release(f: Fixture, returnedAt: string) {
 }
 
 async function setLine(
-  f: Fixture,
+  f: Rental,
   values: { status?: "On Rent"; lessorClassification?: "Sale" }
 ) {
   await f.db
@@ -49,116 +43,92 @@ async function setLine(
     .execute();
 }
 
-databaseTest(
-  "a released Pending unit stops billing and is free again",
-  async () => {
-    const f = await rentalFixture();
-    const lineId = f.lineIds[0]!;
-    try {
-      const result = await release(f, "2026-09-20");
-      expect(result.error).toBeNull();
+test("a released Pending unit stops billing and is free again", async ({
+  db
+}) => {
+  const rental = await createRental(db);
+  const lineId = rental.lineIds[0]!;
+  const result = await release(rental, "2026-09-20");
+  expect(result.error).toBeNull();
 
-      const line = await f.db
-        .selectFrom("rentalAgreementLine")
-        .select([
-          "status",
-          sql<string | null>`"returnedAt"::text`.as("returnedAt")
-        ])
-        .where("id", "=", lineId)
-        .where("companyId", "=", f.companyId)
-        .executeTakeFirstOrThrow();
-      expect(line).toEqual({ status: "Returned", returnedAt: "2026-09-20" });
+  const line = await db
+    .selectFrom("rentalAgreementLine")
+    .select(["status", sql<string | null>`"returnedAt"::text`.as("returnedAt")])
+    .where("id", "=", lineId)
+    .where("companyId", "=", rental.companyId)
+    .executeTakeFirstOrThrow();
+  expect(line).toEqual({ status: "Returned", returnedAt: "2026-09-20" });
 
-      const periods = await f.db
-        .selectFrom("rentalBillingPeriod")
-        .select([
-          sql<string>`"periodStart"::text`.as("periodStart"),
-          "status",
-          "isAdjustment"
-        ])
-        .where("rentalAgreementLineId", "=", lineId)
-        .where("companyId", "=", f.companyId)
-        .execute();
-      expect(
-        periods.filter(
-          (period) =>
-            period.status === "Pending" && period.periodStart > "2026-09-20"
-        )
-      ).toEqual([]);
-      expect(periods.filter((period) => period.isAdjustment)).toHaveLength(1);
+  const periods = await db
+    .selectFrom("rentalBillingPeriod")
+    .select([
+      sql<string>`"periodStart"::text`.as("periodStart"),
+      "status",
+      "isAdjustment"
+    ])
+    .where("rentalAgreementLineId", "=", lineId)
+    .where("companyId", "=", rental.companyId)
+    .execute();
+  expect(
+    periods.filter(
+      (period) =>
+        period.status === "Pending" && period.periodStart > "2026-09-20"
+    )
+  ).toEqual([]);
+  expect(periods.filter((period) => period.isAdjustment)).toHaveLength(1);
 
-      const fleet = await f.db
-        .selectFrom("fleetAssets")
-        .select("fleetStatus")
-        .where("id", "=", f.fixedAssetIds[0]!)
-        .where("companyId", "=", f.companyId)
-        .executeTakeFirstOrThrow();
-      expect(fleet.fleetStatus).toEqual("Available");
+  const fleet = await db
+    .selectFrom("fleetAssets")
+    .select("fleetStatus")
+    .where("id", "=", rental.fixedAssetIds[0]!)
+    .where("companyId", "=", rental.companyId)
+    .executeTakeFirstOrThrow();
+  expect(fleet.fleetStatus).toEqual("Available");
 
-      const asset = await f.db
-        .selectFrom("fixedAsset")
-        .select("locationId")
-        .where("id", "=", f.fixedAssetIds[0]!)
-        .where("companyId", "=", f.companyId)
-        .executeTakeFirstOrThrow();
-      expect(asset.locationId).toEqual(f.locationId);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
-
-databaseTest("an On Rent unit is not released", async () => {
-  const f = await rentalFixture();
-  try {
-    await setLine(f, { status: "On Rent" });
-    const result = await release(f, "2026-09-20");
-    expect(result.error?.message).toContain(
-      "is On Rent; only a Pending unit can be released"
-    );
-  } finally {
-    await f.cleanup();
-  }
+  const asset = await db
+    .selectFrom("fixedAsset")
+    .select("locationId")
+    .where("id", "=", rental.fixedAssetIds[0]!)
+    .where("companyId", "=", rental.companyId)
+    .executeTakeFirstOrThrow();
+  expect(asset.locationId).toEqual(rental.locationId);
 });
 
-databaseTest("a release is never dated after today", async () => {
-  const f = await rentalFixture();
-  try {
-    const tomorrow = datetime.today(TIME_ZONE).add({ days: 1 }).toString();
-    const result = await release(f, tomorrow);
-    expect(result.error?.message).toContain(
-      "The release date cannot be in the future"
-    );
-  } finally {
-    await f.cleanup();
-  }
+test("an On Rent unit is not released", async ({ db }) => {
+  const rental = await createRental(db);
+  await setLine(rental, { status: "On Rent" });
+  const result = await release(rental, "2026-09-20");
+  expect(result.error?.message).toContain(
+    "is On Rent; only a Pending unit can be released"
+  );
 });
 
-databaseTest("a unit treated as a sale is not released", async () => {
-  const f = await rentalFixture();
-  try {
-    await setLine(f, { lessorClassification: "Sale" });
-    const result = await release(f, "2026-09-20");
-    expect(result.error?.message).toContain(
-      "is treated as a sale; return it on a rental receipt instead"
-    );
-  } finally {
-    await f.cleanup();
-  }
+test("a release is never dated after today", async ({ db }) => {
+  const rental = await createRental(db);
+  const tomorrow = datetime.today(TIME_ZONE).add({ days: 1 }).toString();
+  const result = await release(rental, tomorrow);
+  expect(result.error?.message).toContain(
+    "The release date cannot be in the future"
+  );
 });
 
-databaseTest("a unit on an open rental shipment is not released", async () => {
-  const f = await rentalFixture();
-  try {
-    const shipment = await invokeCreate(handlesOf(f.ctx), {
-      type: "shipmentFromRentalAgreement",
-      rentalAgreementId: f.agreementId
-    });
-    expect(shipment.error).toBeNull();
+test("a unit treated as a sale is not released", async ({ db }) => {
+  const rental = await createRental(db);
+  await setLine(rental, { lessorClassification: "Sale" });
+  const result = await release(rental, "2026-09-20");
+  expect(result.error?.message).toContain(
+    "is treated as a sale; return it on a rental receipt instead"
+  );
+});
 
-    const result = await release(f, "2026-09-20");
-    expect(result.error?.message).toContain("is on shipment SHP-");
-  } finally {
-    await f.cleanup();
-  }
+test("a unit on an open rental shipment is not released", async ({ db }) => {
+  const rental = await createRental(db);
+  const shipment = await invokeCreate(handlesOf(rental.ctx), {
+    type: "shipmentFromRentalAgreement",
+    rentalAgreementId: rental.agreementId
+  });
+  expect(shipment.error).toBeNull();
+
+  const result = await release(rental, "2026-09-20");
+  expect(result.error?.message).toContain("is on shipment SHP-");
 });

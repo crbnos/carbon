@@ -8,10 +8,11 @@ import {
   createConnection,
   disconnectConnection
 } from "@carbon/ee/integrations/connections";
-import { afterAll, beforeAll, expect, vi } from "vitest";
 import { resolvePieceAuth } from "@packages/jobs/src/workflows/integrations/piece-auth";
-import { type Fixture, USER } from "../fixtures/always-post";
-import { type TwoCompanies, twoCompanyTest } from "../two-companies";
+import { afterAll, beforeAll, vi } from "vitest";
+import { type TwoCompanies } from "../fixtures/callers";
+import { type Company, USER } from "../fixtures/company";
+import { expect, test } from "../test";
 
 const CALENDAR = "google-calendar";
 
@@ -26,15 +27,18 @@ afterAll(() => vi.unstubAllEnvs());
 /** A Google Calendar account of `f`'s company, whose token does not expire. */
 async function connect(
   t: TwoCompanies,
-  f: Fixture,
+  company: Company,
   metadata: Record<string, unknown> = {}
 ) {
   const { id } = await createConnection(t.client, {
-    companyId: f.companyId,
+    companyId: company.companyId,
     pieceName: CALENDAR,
-    name: `${f.prefix} ${JSON.stringify(metadata)}`,
+    name: `${company.prefix} ${JSON.stringify(metadata)}`,
     metadata,
-    tokens: { accessToken: `token of ${f.companyId}`, refreshToken: "rt" },
+    tokens: {
+      accessToken: `token of ${company.companyId}`,
+      refreshToken: "rt"
+    },
     expiresAt: null,
     createdBy: USER
   });
@@ -42,81 +46,88 @@ async function connect(
 }
 
 const authOf = (t: TwoCompanies, connectionId: string, piece = CALENDAR) =>
-  resolvePieceAuth(t.client, t.ours.companyId, piece, connectionId);
+  resolvePieceAuth(t.client, t.company.companyId, piece, connectionId);
 
-twoCompanyTest("answers our connection's own token", async (t) => {
-  const ours = await connect(t, t.ours);
-  await connect(t, t.theirs);
-  expect(await authOf(t, ours)).toEqual({
+test("answers our connection's own token", async ({
+  companies,
+  company,
+  otherCompany
+}) => {
+  const ours = await connect(companies, company);
+  await connect(companies, otherCompany);
+  expect(await authOf(companies, ours)).toEqual({
     ok: true,
-    accessToken: `token of ${t.ours.companyId}`
+    accessToken: `token of ${company.companyId}`
   });
 });
 
-twoCompanyTest(
-  "another company's connection is no connection, and neither is another piece's",
-  async (t) => {
-    const ours = await connect(t, t.ours);
-    const theirs = await connect(t, t.theirs);
-    const none = { ok: false, reason: "no-connection" };
-    expect(await authOf(t, theirs)).toEqual(none);
-    expect(await authOf(t, "missing")).toEqual(none);
-    expect(await authOf(t, ours, "gmail")).toEqual(none);
-  }
-);
+test("another company's connection is no connection, and neither is another piece's", async ({
+  companies,
+  company,
+  otherCompany
+}) => {
+  const ours = await connect(companies, company);
+  const theirs = await connect(companies, otherCompany);
+  const none = { ok: false, reason: "no-connection" };
+  expect(await authOf(companies, theirs)).toEqual(none);
+  expect(await authOf(companies, "missing")).toEqual(none);
+  expect(await authOf(companies, ours, "gmail")).toEqual(none);
+});
 
 // Said before the vendor is called, so nothing is half done.
-twoCompanyTest(
-  "an account that lacks a scope the piece needs must reconnect for it",
-  async (t) => {
-    const calendar = "https://www.googleapis.com/auth/calendar";
-    const some = await connect(t, t.ours, { scopes: `${calendar}.events` });
-    const all = await connect(t, t.ours, {
-      scopes: [
-        `${calendar}.events`,
-        `${calendar}.calendarlist.readonly`,
-        "https://www.googleapis.com/auth/userinfo.email"
-      ].join(" ")
-    });
-    expect(await authOf(t, some)).toEqual({
+test("an account that lacks a scope the piece needs must reconnect for it", async ({
+  companies,
+  company
+}) => {
+  const calendar = "https://www.googleapis.com/auth/calendar";
+  const some = await connect(companies, company, {
+    scopes: `${calendar}.events`
+  });
+  const all = await connect(companies, company, {
+    scopes: [
+      `${calendar}.events`,
+      `${calendar}.calendarlist.readonly`,
+      "https://www.googleapis.com/auth/userinfo.email"
+    ].join(" ")
+  });
+  expect(await authOf(companies, some)).toEqual({
+    ok: false,
+    reason: "missing-scopes"
+  });
+  expect(await authOf(companies, all)).toMatchObject({ ok: true });
+});
+
+test("a disconnected account must reconnect, and theirs stays connected", async ({
+  client,
+  companies,
+  company,
+  otherCompany
+}) => {
+  const ours = await connect(companies, company);
+  const theirs = await connect(companies, otherCompany);
+  await disconnectConnection(client, company.companyId, CALENDAR, ours, USER);
+  expect(await authOf(companies, ours)).toEqual({
+    ok: false,
+    reason: "reconnect"
+  });
+  expect(
+    await resolvePieceAuth(client, otherCompany.companyId, CALENDAR, theirs)
+  ).toMatchObject({ ok: true });
+});
+
+test("a piece whose OAuth app this server lacks is the server's failure, not the account's", async ({
+  client,
+  companies,
+  company
+}) => {
+  const ours = await connect(companies, company);
+  vi.stubEnv("GOOGLE_CLIENT_SECRET", "");
+  try {
+    expect(await authOf(companies, ours)).toMatchObject({
       ok: false,
-      reason: "missing-scopes"
+      reason: "misconfigured"
     });
-    expect(await authOf(t, all)).toMatchObject({ ok: true });
+  } finally {
+    vi.stubEnv("GOOGLE_CLIENT_SECRET", "client-secret");
   }
-);
-
-twoCompanyTest(
-  "a disconnected account must reconnect, and theirs stays connected",
-  async (t) => {
-    const ours = await connect(t, t.ours);
-    const theirs = await connect(t, t.theirs);
-    await disconnectConnection(
-      t.client,
-      t.ours.companyId,
-      CALENDAR,
-      ours,
-      USER
-    );
-    expect(await authOf(t, ours)).toEqual({ ok: false, reason: "reconnect" });
-    expect(
-      await resolvePieceAuth(t.client, t.theirs.companyId, CALENDAR, theirs)
-    ).toMatchObject({ ok: true });
-  }
-);
-
-twoCompanyTest(
-  "a piece whose OAuth app this server lacks is the server's failure, not the account's",
-  async (t) => {
-    const ours = await connect(t, t.ours);
-    vi.stubEnv("GOOGLE_CLIENT_SECRET", "");
-    try {
-      expect(await authOf(t, ours)).toMatchObject({
-        ok: false,
-        reason: "misconfigured"
-      });
-    } finally {
-      vi.stubEnv("GOOGLE_CLIENT_SECRET", "client-secret");
-    }
-  }
-);
+});

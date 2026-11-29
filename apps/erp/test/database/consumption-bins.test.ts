@@ -6,27 +6,28 @@
 // (planStripedUntrackedDraw), and an operation completion issues only what the units
 // made so far still need, so a unit's material is never issued twice.
 // Runs against the local database (SUPABASE_DB_URL); skipped without one.
-import { afterAll, beforeAll, describe, expect } from "vitest";
+import { describe } from "vitest";
 import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
 import {
-  alwaysPostFixture,
-  type Fixture,
-  jobFixture,
+  createCompany,
+  type Company,
+  createJob,
   seed,
   USER,
   unwrap
-} from "./fixtures/always-post";
+} from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
 import { handlesOf } from "./fixtures/handles";
-import { databaseTest, hasLocalDatabase } from "./fixtures/local-database";
+import { expect, test } from "./test";
 
 describe.skipIf(!hasLocalDatabase)("consumption bins", () => {
-  let f: Fixture;
+  let f: Company;
   let binA: string;
   let binB: string;
 
-  beforeAll(async () => {
-    f = await alwaysPostFixture();
+  test.beforeAll(async ({ fileDb }) => {
+    f = await createCompany(fileDb);
     binA = `${f.prefix}-a`;
     binB = `${f.prefix}-b`;
     await seed(f, (trx) =>
@@ -50,10 +51,6 @@ describe.skipIf(!hasLocalDatabase)("consumption bins", () => {
         ])
         .execute()
     );
-  });
-
-  afterAll(async () => {
-    await f?.cleanup();
   });
 
   const newItem = (suffix: string) =>
@@ -163,202 +160,184 @@ describe.skipIf(!hasLocalDatabase)("consumption bins", () => {
       .where("companyId", "=", f.companyId)
       .execute();
 
-  databaseTest(
-    "a manual issue from an empty named bin takes the stock with no storage unit",
-    async () => {
-      const item = await newItem("empty-named");
-      await receive(item, null, 61);
-      const job = await jobFixture(f, "empty-named");
-      await setMaterial(job.materialId, { itemId: item, storageUnitId: binA });
+  test("a manual issue from an empty named bin takes the stock with no storage unit", async () => {
+    const item = await newItem("empty-named");
+    await receive(item, null, 61);
+    const job = await createJob(f, "empty-named");
+    await setMaterial(job.materialId, { itemId: item, storageUnitId: binA });
 
-      await manualIssue(job, item, 1);
+    await manualIssue(job, item, 1);
 
-      expect(await consumed(item)).toEqual([
-        { storageUnitId: null, quantity: -1 }
-      ]);
-    }
-  );
+    expect(await consumed(item)).toEqual([
+      { storageUnitId: null, quantity: -1 }
+    ]);
+  });
 
-  databaseTest(
-    "a manual issue with no bin named takes a bin that holds stock",
-    async () => {
-      const item = await newItem("no-bin");
-      await receive(item, binB, 49);
-      const job = await jobFixture(f, "no-bin");
-      await setMaterial(job.materialId, { itemId: item, storageUnitId: null });
+  test("a manual issue with no bin named takes a bin that holds stock", async () => {
+    const item = await newItem("no-bin");
+    await receive(item, binB, 49);
+    const job = await createJob(f, "no-bin");
+    await setMaterial(job.materialId, { itemId: item, storageUnitId: null });
 
-      await manualIssue(job, item, 2);
+    await manualIssue(job, item, 2);
 
-      expect(await consumed(item)).toEqual([
-        { storageUnitId: binB, quantity: -2 }
-      ]);
-    }
-  );
+    expect(await consumed(item)).toEqual([
+      { storageUnitId: binB, quantity: -2 }
+    ]);
+  });
 
-  databaseTest(
-    "an issue that refuses over-issue stops at what the job requires",
-    async () => {
-      const item = await newItem("capped");
-      await receive(item, binA, 20);
-      const job = await jobFixture(f, "capped");
-      await setMaterial(job.materialId, {
-        itemId: item,
-        storageUnitId: binA,
-        estimatedQuantity: 3
-      });
-      const scanIssue = (quantity: number) =>
-        invokePosting(
-          handlesOf(f.ctx),
-          "issue",
-          {
-            type: "partToOperation",
-            id: job.operationId,
-            itemId: item,
-            materialId: job.materialId,
-            quantity,
-            adjustmentType: "Negative Adjmt.",
-            refuseOverIssue: true
-          },
-          issue
-        );
-      const refusal = async (quantity: number) => {
-        const { error } = await scanIssue(quantity);
-        return { status: error?.status, message: error?.message };
-      };
-      const issued = () =>
-        f.db
-          .selectFrom("jobMaterial")
-          .select("quantityIssued")
-          .where("id", "=", job.materialId)
-          .executeTakeFirstOrThrow();
-
-      expect((await scanIssue(2)).error).toBeNull();
-      // A refusal the operator can act on: the MES shows only errors below 500.
-      expect(await refusal(2)).toEqual({
-        status: 400,
-        message: expect.stringMatching(/^This job needs only 1 more /)
-      });
-      expect(await issued()).toEqual({ quantityIssued: 2 });
-
-      expect((await scanIssue(1)).error).toBeNull();
-      expect(await refusal(1)).toEqual({
-        status: 400,
-        message: expect.stringMatching(/^This job already has all its /)
-      });
-      expect(await issued()).toEqual({ quantityIssued: 3 });
-
-      // The Issue dialog does not ask for the refusal: it may issue above.
-      await manualIssue(job, item, 1);
-      expect(await issued()).toEqual({ quantityIssued: 4 });
-    }
-  );
-
-  databaseTest(
-    "a completion splits a short named bin across the bins that hold stock",
-    async () => {
-      const item = await newItem("split");
-      await receive(item, binA, 1);
-      await receive(item, binB, 10);
-      const job = await jobFixture(f, "split");
-      await setMaterial(job.materialId, { itemId: item, storageUnitId: binA });
-      await recordProduction(job.operationId, 1);
-
-      await complete(job.operationId, 1);
-
-      expect(await consumed(item)).toEqual([
-        { storageUnitId: binA, quantity: -1 },
-        { storageUnitId: binB, quantity: -1 }
-      ]);
-    }
-  );
-
-  databaseTest(
-    "a project job draws its project's stock in every bin before common stock",
-    async () => {
-      const item = await newItem("project-first");
-      const projectId = `${f.prefix}-project`;
-      await seed(f, (trx) =>
-        trx
-          .insertInto("project")
-          .values({
-            id: projectId,
-            name: "Stocked project",
-            identifier: "SP",
-            status: "Released",
-            costTreatment: "Expense",
-            projectStock: true,
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute()
+  test("an issue that refuses over-issue stops at what the job requires", async () => {
+    const item = await newItem("capped");
+    await receive(item, binA, 20);
+    const job = await createJob(f, "capped");
+    await setMaterial(job.materialId, {
+      itemId: item,
+      storageUnitId: binA,
+      estimatedQuantity: 3
+    });
+    const scanIssue = (quantity: number) =>
+      invokePosting(
+        handlesOf(f.ctx),
+        "issue",
+        {
+          type: "partToOperation",
+          id: job.operationId,
+          itemId: item,
+          materialId: job.materialId,
+          quantity,
+          adjustmentType: "Negative Adjmt.",
+          refuseOverIssue: true
+        },
+        issue
       );
-      // 10 common in the named bin A, 2 of the project's own in bin B.
-      await receive(item, binA, 10);
-      await receive(item, binB, 2, projectId);
-      const job = await jobFixture(f, "project-first");
-      await seed(f, (trx) =>
-        trx
-          .updateTable("job")
-          .set({ projectId })
-          .where("id", "=", job.jobId)
-          .execute()
-      );
-      await setMaterial(job.materialId, { itemId: item, storageUnitId: binA });
-
-      await manualIssue(job, item, 4);
-
-      const rows = await f.db
-        .selectFrom("itemLedger")
-        .select(["storageUnitId", "projectId", "quantity"])
-        .where("itemId", "=", item)
-        .where("documentType", "=", "Job Consumption")
-        .where("companyId", "=", f.companyId)
-        .orderBy("projectId")
-        .execute();
-      expect(
-        rows.map((row) => ({ ...row, quantity: Number(row.quantity) }))
-      ).toEqual([
-        { storageUnitId: binB, projectId, quantity: -2 },
-        { storageUnitId: binA, projectId: null, quantity: -2 }
-      ]);
-    }
-  );
-
-  databaseTest(
-    "a completion after a unit's manual issue issues nothing more for that unit",
-    async () => {
-      const item = await newItem("double");
-      await receive(item, binA, 20);
-      const job = await jobFixture(f, "double");
-      await setMaterial(job.materialId, {
-        itemId: item,
-        storageUnitId: binA,
-        estimatedQuantity: 4
-      });
-
-      // Unit 1: the Assembly view's step backflush issues its 2, then the
-      // view completes the unit.
-      await recordProduction(job.operationId, 1);
-      await manualIssue(job, item, 2);
-      await complete(job.operationId, 1);
-      expect(await consumed(item)).toEqual([
-        { storageUnitId: binA, quantity: -2 }
-      ]);
-
-      // Unit 2 completes with nothing issued for it yet, and a resent copy of
-      // that completion issues nothing.
-      await recordProduction(job.operationId, 1);
-      await complete(job.operationId, 1);
-      await complete(job.operationId, 1);
-      const rows = await consumed(item);
-      expect(rows.reduce((sum, row) => sum + Number(row.quantity), 0)).toBe(-4);
-
-      const material = await f.db
+    const refusal = async (quantity: number) => {
+      const { error } = await scanIssue(quantity);
+      return { status: error?.status, message: error?.message };
+    };
+    const issued = () =>
+      f.db
         .selectFrom("jobMaterial")
         .select("quantityIssued")
         .where("id", "=", job.materialId)
         .executeTakeFirstOrThrow();
-      expect(Number(material.quantityIssued)).toBe(4);
-    }
-  );
+
+    expect((await scanIssue(2)).error).toBeNull();
+    // A refusal the operator can act on: the MES shows only errors below 500.
+    expect(await refusal(2)).toEqual({
+      status: 400,
+      message: expect.stringMatching(/^This job needs only 1 more /)
+    });
+    expect(await issued()).toEqual({ quantityIssued: 2 });
+
+    expect((await scanIssue(1)).error).toBeNull();
+    expect(await refusal(1)).toEqual({
+      status: 400,
+      message: expect.stringMatching(/^This job already has all its /)
+    });
+    expect(await issued()).toEqual({ quantityIssued: 3 });
+
+    // The Issue dialog does not ask for the refusal: it may issue above.
+    await manualIssue(job, item, 1);
+    expect(await issued()).toEqual({ quantityIssued: 4 });
+  });
+
+  test("a completion splits a short named bin across the bins that hold stock", async () => {
+    const item = await newItem("split");
+    await receive(item, binA, 1);
+    await receive(item, binB, 10);
+    const job = await createJob(f, "split");
+    await setMaterial(job.materialId, { itemId: item, storageUnitId: binA });
+    await recordProduction(job.operationId, 1);
+
+    await complete(job.operationId, 1);
+
+    expect(await consumed(item)).toEqual([
+      { storageUnitId: binA, quantity: -1 },
+      { storageUnitId: binB, quantity: -1 }
+    ]);
+  });
+
+  test("a project job draws its project's stock in every bin before common stock", async () => {
+    const item = await newItem("project-first");
+    const projectId = `${f.prefix}-project`;
+    await seed(f, (trx) =>
+      trx
+        .insertInto("project")
+        .values({
+          id: projectId,
+          name: "Stocked project",
+          identifier: "SP",
+          status: "Released",
+          costTreatment: "Expense",
+          projectStock: true,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute()
+    );
+    // 10 common in the named bin A, 2 of the project's own in bin B.
+    await receive(item, binA, 10);
+    await receive(item, binB, 2, projectId);
+    const job = await createJob(f, "project-first");
+    await seed(f, (trx) =>
+      trx
+        .updateTable("job")
+        .set({ projectId })
+        .where("id", "=", job.jobId)
+        .execute()
+    );
+    await setMaterial(job.materialId, { itemId: item, storageUnitId: binA });
+
+    await manualIssue(job, item, 4);
+
+    const rows = await f.db
+      .selectFrom("itemLedger")
+      .select(["storageUnitId", "projectId", "quantity"])
+      .where("itemId", "=", item)
+      .where("documentType", "=", "Job Consumption")
+      .where("companyId", "=", f.companyId)
+      .orderBy("projectId")
+      .execute();
+    expect(
+      rows.map((row) => ({ ...row, quantity: Number(row.quantity) }))
+    ).toEqual([
+      { storageUnitId: binB, projectId, quantity: -2 },
+      { storageUnitId: binA, projectId: null, quantity: -2 }
+    ]);
+  });
+
+  test("a completion after a unit's manual issue issues nothing more for that unit", async () => {
+    const item = await newItem("double");
+    await receive(item, binA, 20);
+    const job = await createJob(f, "double");
+    await setMaterial(job.materialId, {
+      itemId: item,
+      storageUnitId: binA,
+      estimatedQuantity: 4
+    });
+
+    // Unit 1: the Assembly view's step backflush issues its 2, then the
+    // view completes the unit.
+    await recordProduction(job.operationId, 1);
+    await manualIssue(job, item, 2);
+    await complete(job.operationId, 1);
+    expect(await consumed(item)).toEqual([
+      { storageUnitId: binA, quantity: -2 }
+    ]);
+
+    // Unit 2 completes with nothing issued for it yet, and a resent copy of
+    // that completion issues nothing.
+    await recordProduction(job.operationId, 1);
+    await complete(job.operationId, 1);
+    await complete(job.operationId, 1);
+    const rows = await consumed(item);
+    expect(rows.reduce((sum, row) => sum + Number(row.quantity), 0)).toBe(-4);
+
+    const material = await f.db
+      .selectFrom("jobMaterial")
+      .select("quantityIssued")
+      .where("id", "=", job.materialId)
+      .executeTakeFirstOrThrow();
+    expect(Number(material.quantityIssued)).toBe(4);
+  });
 });

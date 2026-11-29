@@ -24,7 +24,11 @@ describe("chartedOrderQuantity", () => {
 
   it("charts the order as is with no Increase, or a dismissed one", () => {
     expect(
-      chartedOrderQuantity({ quantity: 250, loadedQuantity: 250, increase: null })
+      chartedOrderQuantity({
+        quantity: 250,
+        loadedQuantity: 250,
+        increase: null
+      })
     ).toBe(250);
     expect(
       chartedOrderQuantity({

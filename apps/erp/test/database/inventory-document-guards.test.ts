@@ -9,23 +9,25 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { sql } from "kysely";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe } from "vitest";
 import * as inventory from "~/modules/inventory/inventory.server";
 import {
-  alwaysPostFixture,
-  type Fixture,
-  receiveFromPurchaseOrder,
+  insertCompany,
+  createCompany,
+  type Company,
   seed,
-  shipSalesOrder,
-  USER
-} from "./fixtures/always-post";
-import { hasLocalDatabase, removeTestCompanies } from "./fixtures/local-database";
-import { localServiceRoleClient } from "./fixtures/local-supabase";
+  USER,
+  locationOf
+} from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
+import { receiveFromPurchaseOrder, shipSalesOrder } from "./fixtures/documents";
+import { localServiceRoleClient } from "./fixtures/supabase";
+import { expect, test } from "./test";
 
 const client = hasLocalDatabase ? localServiceRoleClient() : null;
 const describeLocal = describe.skipIf(!client);
 
-let f: Fixture;
+let f: Company;
 let ids: ReturnType<typeof idsOf>;
 let postedReceipt: { id: string; receiptId: string; lineIds: string[] };
 let postedShipment: { id: string; shipmentId: string; lineIds: string[] };
@@ -62,9 +64,9 @@ const ctx = () =>
     }
   });
 
-beforeAll(async () => {
+test.beforeAll(async ({ fileDb }) => {
   if (!client) return;
-  f = await alwaysPostFixture();
+  f = await createCompany(fileDb);
   ids = idsOf(f.prefix);
 
   // A posted purchase order receipt (10 parts) and a posted sales order
@@ -193,32 +195,20 @@ beforeAll(async () => {
       .execute();
 
     // A second company the same user could belong to.
-    await trx
-      .insertInto("companyGroup")
-      .values({ id: ids.otherGroup, name: ids.otherGroup, createdBy })
-      .execute();
-    await trx
-      .insertInto("company")
-      .values({
-        id: ids.otherCompany,
-        name: ids.otherCompany,
-        companyGroupId: ids.otherGroup,
-        baseCurrencyCode: "USD",
-        timezone: "America/New_York"
-      })
-      .execute();
+    await insertCompany(trx, {
+      prefix: ids.otherCompany,
+      companyId: ids.otherCompany,
+      groupId: ids.otherGroup
+    });
     await trx
       .insertInto("location")
-      .values({
-        id: ids.otherLocation,
-        name: "Elsewhere",
-        addressLine1: "3 Main St",
-        city: "Springfield",
-        postalCode: "00000",
-        timezone: "America/New_York",
-        companyId: ids.otherCompany,
-        createdBy
-      })
+      .values(
+        locationOf(
+          { companyId: ids.otherCompany },
+          ids.otherLocation,
+          "Elsewhere"
+        )
+      )
       .execute();
     await trx
       .insertInto("receipt")
@@ -253,13 +243,7 @@ beforeAll(async () => {
       })
       .execute();
   });
-}, 120_000);
-
-afterAll(async () => {
-  if (!client) return;
-  await removeTestCompanies(f.db, [ids.otherCompany]);
-  await f.cleanup();
-}, 60_000);
+});
 
 const receiptLineIds = (receiptId: string) =>
   f.db
@@ -278,7 +262,7 @@ const shipmentLineIds = (shipmentId: string) =>
     .execute();
 
 describeLocal("a posted receipt or shipment is a record", () => {
-  it("refuses to rebuild a posted receipt's lines for another location", async () => {
+  test("refuses to rebuild a posted receipt's lines for another location", async () => {
     const before = await receiptLineIds(postedReceipt.id);
 
     const result = await inventory.updateReceipt(ctx(), {
@@ -293,7 +277,7 @@ describeLocal("a posted receipt or shipment is a record", () => {
     expect(await receiptLineIds(postedReceipt.id)).toEqual(before);
   });
 
-  it("refuses to rebuild a posted shipment's lines for another location", async () => {
+  test("refuses to rebuild a posted shipment's lines for another location", async () => {
     const before = await shipmentLineIds(postedShipment.id);
 
     const result = await inventory.updateShipment(ctx(), {
@@ -308,7 +292,7 @@ describeLocal("a posted receipt or shipment is a record", () => {
     expect(await shipmentLineIds(postedShipment.id)).toEqual(before);
   });
 
-  it("refuses to edit, split or delete a posted receipt's lines", async () => {
+  test("refuses to edit, split or delete a posted receipt's lines", async () => {
     const before = await receiptLineIds(postedReceipt.id);
     const lineId = postedReceipt.lineIds[0]!;
 
@@ -336,7 +320,7 @@ describeLocal("a posted receipt or shipment is a record", () => {
     expect(await receiptLineIds(postedReceipt.id)).toEqual(before);
   });
 
-  it("refuses to edit, split or delete a posted shipment's lines", async () => {
+  test("refuses to edit, split or delete a posted shipment's lines", async () => {
     const before = await shipmentLineIds(postedShipment.id);
     const lineId = postedShipment.lineIds[0]!;
 
@@ -364,7 +348,7 @@ describeLocal("a posted receipt or shipment is a record", () => {
     expect(await shipmentLineIds(postedShipment.id)).toEqual(before);
   });
 
-  it("names an already posted receipt, and leaves it Posted", async () => {
+  test("names an already posted receipt, and leaves it Posted", async () => {
     const result = await inventory.postReceipt(ctx(), {
       receiptId: postedReceipt.id
     });
@@ -381,7 +365,7 @@ describeLocal("a posted receipt or shipment is a record", () => {
     expect(receipt.status).toBe("Posted");
   });
 
-  it("refuses a batch number on a posted receipt", async () => {
+  test("refuses a batch number on a posted receipt", async () => {
     const result = await inventory.setReceiptLineBatch(ctx(), {
       receiptId: postedReceipt.id,
       receiptLineId: postedReceipt.lineIds[0]!,
@@ -401,7 +385,7 @@ describeLocal("a receipt line's batch", () => {
       .where("id", "=", ids.otherLot)
       .executeTakeFirstOrThrow();
 
-  it("is never another lot of the item", async () => {
+  test("is never another lot of the item", async () => {
     const before = await lot();
 
     const result = await inventory.setReceiptLineBatch(ctx(), {
@@ -416,7 +400,7 @@ describeLocal("a receipt line's batch", () => {
     expect(await lot()).toEqual(before);
   });
 
-  it("is created, then renamed, through the line itself", async () => {
+  test("is created, then renamed, through the line itself", async () => {
     const created = await inventory.setReceiptLineBatch(ctx(), {
       receiptId: ids.draftReceipt,
       receiptLineId: ids.draftReceiptLine,
@@ -450,7 +434,7 @@ describeLocal("a receipt line's batch", () => {
 });
 
 describeLocal("inventory counts", () => {
-  it("refuses to delete a posted count", async () => {
+  test("refuses to delete a posted count", async () => {
     const result = await inventory.deleteInventoryCount(ctx(), {
       id: ids.postedCount
     });
@@ -464,7 +448,7 @@ describeLocal("inventory counts", () => {
     expect(count).toBeDefined();
   });
 
-  it("refuses a count on a count that is not Draft", async () => {
+  test("refuses a count on a count that is not Draft", async () => {
     const result = await inventory.updateInventoryCountLine(ctx(), {
       id: ids.pendingCountLine,
       countedQuantity: 3
@@ -473,7 +457,7 @@ describeLocal("inventory counts", () => {
     expect(result.error?.category).toBe("conflict");
   });
 
-  it("records the caller as the counter, whatever the input names", async () => {
+  test("records the caller as the counter, whatever the input names", async () => {
     const result = await inventory.updateInventoryCountLine(ctx(), {
       id: ids.draftCountLine,
       countedQuantity: 3,
@@ -495,7 +479,7 @@ describeLocal("inventory counts", () => {
 });
 
 describeLocal("a stock correction", () => {
-  it("is booked as the caller", async () => {
+  test("is booked as the caller", async () => {
     const movement = await f.db
       .selectFrom("itemLedger")
       .select("id")
@@ -520,7 +504,7 @@ describeLocal("a stock correction", () => {
 });
 
 describeLocal("another company's records", () => {
-  it("read as missing", async () => {
+  test("read as missing", async () => {
     const receipt = await inventory.getReceipt(ctx(), {
       receiptId: ids.otherReceipt
     });
@@ -532,7 +516,7 @@ describeLocal("another company's records", () => {
     expect(expirations.data).toEqual({});
   });
 
-  it("are never updated into the active company", async () => {
+  test("are never updated into the active company", async () => {
     const result = await inventory.updateStorageUnit(ctx(), {
       id: ids.otherUnit,
       name: "Moved",
@@ -592,7 +576,7 @@ describeLocal("completing a stock transfer", () => {
         .executeTakeFirstOrThrow()
     ).status;
 
-  it("refuses a released transfer with nothing picked", async () => {
+  test("refuses a released transfer with nothing picked", async () => {
     const id = await transfer("Released", 0);
 
     const result = await inventory.setStockTransferStatus(ctx(), {
@@ -604,7 +588,7 @@ describeLocal("completing a stock transfer", () => {
     expect(await statusOf(id)).toBe("Released");
   });
 
-  it("refuses a draft transfer even with a line picked", async () => {
+  test("refuses a draft transfer even with a line picked", async () => {
     const id = await transfer("Draft", 2);
 
     const result = await inventory.setStockTransferStatus(ctx(), {
@@ -616,7 +600,7 @@ describeLocal("completing a stock transfer", () => {
     expect(await statusOf(id)).toBe("Draft");
   });
 
-  it("completes a transfer that is only partly picked", async () => {
+  test("completes a transfer that is only partly picked", async () => {
     const id = await transfer("In Progress", 2);
 
     const result = await inventory.setStockTransferStatus(ctx(), {
@@ -676,7 +660,7 @@ describeLocal("picking and editing a stock transfer", () => {
       .where("documentId", "=", transferId)
       .execute();
 
-  it("refuses a pick that rounds to nothing", async () => {
+  test("refuses a pick that rounds to nothing", async () => {
     const { id, lineId } = await transferLine("Released");
 
     const result = await inventory.pickStockTransferLine(ctx(), {
@@ -689,7 +673,7 @@ describeLocal("picking and editing a stock transfer", () => {
     expect(await movementsOf(id)).toEqual([]);
   });
 
-  it("an unpick takes back the pick that completed a transfer and reopens it", async () => {
+  test("an unpick takes back the pick that completed a transfer and reopens it", async () => {
     const { id, lineId } = await transferLine("Released");
     const picked = await inventory.pickStockTransferLine(ctx(), {
       lineId,
@@ -727,22 +711,13 @@ describeLocal("picking and editing a stock transfer", () => {
     expect(await movementsOf(id)).toHaveLength(4);
   });
 
-  it("refuses a pick at another location of the company", async () => {
+  test("refuses a pick at another location of the company", async () => {
     const { id, lineId } = await transferLine("Released");
     const elsewhere = `${f.prefix}-loc-${crypto.randomUUID().slice(0, 8)}`;
     await seed(f, (trx) =>
       trx
         .insertInto("location")
-        .values({
-          id: elsewhere,
-          name: elsewhere,
-          addressLine1: "4 Main St",
-          city: "Springfield",
-          postalCode: "00000",
-          timezone: "America/New_York",
-          companyId: f.companyId,
-          createdBy: USER
-        })
+        .values(locationOf({ companyId: f.companyId }, elsewhere, elsewhere))
         .execute()
     );
 
@@ -756,7 +731,7 @@ describeLocal("picking and editing a stock transfer", () => {
     expect(await movementsOf(id)).toEqual([]);
   });
 
-  it("refuses a unit of another item", async () => {
+  test("refuses a unit of another item", async () => {
     const { id, lineId } = await transferLine("Released", {
       requiresBatchTracking: true
     });
@@ -788,7 +763,7 @@ describeLocal("picking and editing a stock transfer", () => {
     expect(await movementsOf(id)).toEqual([]);
   });
 
-  it("refuses a storage unit of another location", async () => {
+  test("refuses a storage unit of another location", async () => {
     const before = await f.db
       .selectFrom("stockTransfer")
       .select("id")
@@ -809,7 +784,7 @@ describeLocal("picking and editing a stock transfer", () => {
     expect(after).toHaveLength(before.length);
   });
 
-  it("never sets a line's From and To to the same place", async () => {
+  test("never sets a line's From and To to the same place", async () => {
     // Both ends empty: stock recorded against the location on both sides.
     const { lineId } = await transferLine("Draft");
 
@@ -822,7 +797,7 @@ describeLocal("picking and editing a stock transfer", () => {
     expect(result.error?.category).toBe("validation");
   });
 
-  it("refuses a line's storage unit at another location", async () => {
+  test("refuses a line's storage unit at another location", async () => {
     const { lineId } = await transferLine("Draft");
 
     const result = await inventory.updateStockTransferLines(ctx(), {

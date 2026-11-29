@@ -10,7 +10,6 @@
 
 import { datetime } from "@carbon/utils";
 import { sql } from "kysely";
-import { expect } from "vitest";
 import {
   loadProgressLines,
   selectUnrelievedCost
@@ -21,24 +20,26 @@ import {
 } from "~/modules/inventory/inventory.service";
 import { postProjectIssue } from "~/modules/projects/projects.service";
 import { invokePosting } from "~/modules/shared/shared.service";
+import { seed } from "../fixtures/company";
 import { handlesOf } from "../fixtures/handles";
-import { databaseTest } from "../fixtures/local-database";
-import { projectPostingFixture } from "../fixtures/project-posting";
+import { createProjectCompany, type ProjectCompany } from "../fixtures/project";
+import { expect, test } from "../test";
 
-type Fixture = Awaited<ReturnType<typeof projectPostingFixture>>;
 type Ctx = Parameters<typeof handlesOf>[0];
 
 const postReceipt = (ctx: Ctx, input: Parameters<typeof postReceiptBody>[1]) =>
   invokePosting(handlesOf(ctx), "post-receipt", input, postReceiptBody);
-const issueJobMaterial = (ctx: Ctx, input: Parameters<typeof issueMaterial>[1]) =>
-  invokePosting(handlesOf(ctx), "issue", input, issueMaterial);
+const issueJobMaterial = (
+  ctx: Ctx,
+  input: Parameters<typeof issueMaterial>[1]
+) => invokePosting(handlesOf(ctx), "issue", input, issueMaterial);
 
 /**
  * A Contract project with project stock that charges at receipt, a Time &
  * Materials line on its element, and 10 units received into its stock at
  * 10.00 through a real receipt.
  */
-async function receiveIntoChargedStock(f: Fixture) {
+async function receiveIntoChargedStock(f: ProjectCompany) {
   await f.enableProjectStock();
   await f.db
     .updateTable("project")
@@ -55,8 +56,7 @@ async function receiveIntoChargedStock(f: Fixture) {
   const customerId = `${f.companyId}-customer`;
   const contractId = `${f.companyId}-contract`;
   const lineId = `${contractId}-line`;
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed(f, async (trx) => {
     await trx
       .insertInto("customer")
       .values({ id: customerId, name: "Customer", companyId: f.companyId })
@@ -110,9 +110,7 @@ async function receiveIntoChargedStock(f: Fixture) {
     locationId,
     purchaseOrderId: po.purchaseOrderId,
     supplierId: po.supplierId,
-    lines: [
-      { lineId: po.lineIds[0]!, itemId, quantity: 10, unitPrice: 10 }
-    ]
+    lines: [{ lineId: po.lineIds[0]!, itemId, quantity: 10, unitPrice: 10 }]
   });
   const received = await postReceipt(f.ctx, { receiptId: receipt.receiptId });
   expect(received.error).toBeNull();
@@ -120,7 +118,7 @@ async function receiveIntoChargedStock(f: Fixture) {
 }
 
 const projectIssue = (
-  f: Fixture,
+  f: ProjectCompany,
   args: {
     itemId: string;
     locationId: string;
@@ -140,7 +138,7 @@ const projectIssue = (
   );
 
 /** Σ amount of the project's ledger rows. */
-async function projectCost(f: Fixture) {
+async function projectCost(f: ProjectCompany) {
   const row = await f.db
     .selectFrom("projectLedger")
     .select((eb) => eb.fn.sum<string>("amount").as("amount"))
@@ -151,7 +149,7 @@ async function projectCost(f: Fixture) {
 }
 
 /** The project's live billable items, as [quantity, amount]. */
-async function billableItems(f: Fixture) {
+async function billableItems(f: ProjectCompany) {
   const rows = await f.db
     .selectFrom("projectBillableItem")
     .select(["quantity", "amount"])
@@ -164,7 +162,7 @@ async function billableItems(f: Fixture) {
 }
 
 /** The GL balance of an account in the fixture's company. */
-async function balance(f: Fixture, account: string) {
+async function balance(f: ProjectCompany, account: string) {
   const row = await f.db
     .selectFrom("journalLine")
     .select((eb) => eb.fn.sum<string>("amount").as("amount"))
@@ -175,7 +173,7 @@ async function balance(f: Fixture, account: string) {
 }
 
 /** What the revenue run would relieve today, per account. */
-async function relievable(f: Fixture) {
+async function relievable(f: ProjectCompany) {
   const today = datetime.today("America/New_York").toString();
   return f.db.transaction().execute(async (trx) => {
     const lines = await loadProgressLines(trx, {
@@ -196,151 +194,136 @@ async function relievable(f: Fixture) {
   });
 }
 
-databaseTest(
-  "an issue of stock charged at receipt charges the project once and moves its cost to Project WIP",
-  async () => {
-    const f = await projectPostingFixture({ costTreatment: "Contract" });
-    try {
-      const { locationId, itemId } = await receiveIntoChargedStock(f);
-      expect(await projectCost(f)).toEqual(100);
-      expect(await billableItems(f)).toEqual([[1, 100]]);
-      // The goods are on the shelf: nothing comes out of inventory.
-      expect(await relievable(f)).toEqual({});
+test("an issue of stock charged at receipt charges the project once and moves its cost to Project WIP", async ({
+  db
+}) => {
+  const f = await createProjectCompany(db, { costTreatment: "Contract" });
+  const { locationId, itemId } = await receiveIntoChargedStock(f);
+  expect(await projectCost(f)).toEqual(100);
+  expect(await billableItems(f)).toEqual([[1, 100]]);
+  // The goods are on the shelf: nothing comes out of inventory.
+  expect(await relievable(f)).toEqual({});
 
-      const issued = await projectIssue(f, {
-        itemId,
-        locationId,
-        quantity: 10,
-        direction: "Issue"
-      });
-      expect(issued.error).toBeNull();
-      expect(issued.data?.cost).toEqual(100);
+  const issued = await projectIssue(f, {
+    itemId,
+    locationId,
+    quantity: 10,
+    direction: "Issue"
+  });
+  expect(issued.error).toBeNull();
+  expect(issued.data?.cost).toEqual(100);
 
-      expect(await projectCost(f)).toEqual(100);
-      expect(await billableItems(f)).toEqual([[1, 100]]);
-      expect(await balance(f, "project-wip")).toEqual(100);
-      expect(await relievable(f)).toEqual({ [f.account("project-wip")]: 100 });
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  expect(await projectCost(f)).toEqual(100);
+  expect(await billableItems(f)).toEqual([[1, 100]]);
+  expect(await balance(f, "project-wip")).toEqual(100);
+  expect(await relievable(f)).toEqual({ [f.account("project-wip")]: 100 });
+});
 
-databaseTest(
-  "a partial issue of stock charged at receipt, then its return, nets to what the issue moved",
-  async () => {
-    const f = await projectPostingFixture({ costTreatment: "Contract" });
-    try {
-      const { locationId, itemId } = await receiveIntoChargedStock(f);
-      // 2 more units in the project's stock that the receipt never charged.
-      await f.addStripeStock({
-        itemId,
-        locationId,
-        projectId: f.projectId,
-        quantity: 2,
-        unitCost: 10,
-        postingDate: "2026-10-23"
-      });
+test("a partial issue of stock charged at receipt, then its return, nets to what the issue moved", async ({
+  db
+}) => {
+  const f = await createProjectCompany(db, { costTreatment: "Contract" });
+  const { locationId, itemId } = await receiveIntoChargedStock(f);
+  // 2 more units in the project's stock that the receipt never charged.
+  await f.addStripeStock({
+    itemId,
+    locationId,
+    projectId: f.projectId,
+    quantity: 2,
+    unitCost: 10,
+    postingDate: "2026-10-23"
+  });
 
-      // 12 issued: the 10 charged at receipt move, the 2 others are charged.
-      const issued = await projectIssue(f, {
-        itemId,
-        locationId,
-        quantity: 12,
-        direction: "Issue"
-      });
-      expect(issued.error).toBeNull();
-      expect(issued.data?.cost).toEqual(120);
-      expect(await projectCost(f)).toEqual(120);
-      expect(await billableItems(f)).toEqual([
-        [1, 100],
-        [1, 20]
-      ]);
-      expect(await balance(f, "project-wip")).toEqual(120);
+  // 12 issued: the 10 charged at receipt move, the 2 others are charged.
+  const issued = await projectIssue(f, {
+    itemId,
+    locationId,
+    quantity: 12,
+    direction: "Issue"
+  });
+  expect(issued.error).toBeNull();
+  expect(issued.data?.cost).toEqual(120);
+  expect(await projectCost(f)).toEqual(120);
+  expect(await billableItems(f)).toEqual([
+    [1, 100],
+    [1, 20]
+  ]);
+  expect(await balance(f, "project-wip")).toEqual(120);
 
-      // 5 returned: they go back as stock charged at receipt, so the
-      // project keeps its cost and its bill, and WIP gives back 50.
-      const returned = await projectIssue(f, {
-        itemId,
-        locationId,
-        quantity: 5,
-        direction: "Return"
-      });
-      expect(returned.error).toBeNull();
-      expect(returned.data?.cost).toEqual(50);
-      expect(await projectCost(f)).toEqual(120);
-      expect(await billableItems(f)).toEqual([
-        [1, 100],
-        [1, 20]
-      ]);
-      expect(await balance(f, "project-wip")).toEqual(70);
-      expect(await relievable(f)).toEqual({ [f.account("project-wip")]: 70 });
+  // 5 returned: they go back as stock charged at receipt, so the
+  // project keeps its cost and its bill, and WIP gives back 50.
+  const returned = await projectIssue(f, {
+    itemId,
+    locationId,
+    quantity: 5,
+    direction: "Return"
+  });
+  expect(returned.error).toBeNull();
+  expect(returned.data?.cost).toEqual(50);
+  expect(await projectCost(f)).toEqual(120);
+  expect(await billableItems(f)).toEqual([
+    [1, 100],
+    [1, 20]
+  ]);
+  expect(await balance(f, "project-wip")).toEqual(70);
+  expect(await relievable(f)).toEqual({ [f.account("project-wip")]: 70 });
 
-      // Issued again, the 5 charge nothing more.
-      const again = await projectIssue(f, {
-        itemId,
-        locationId,
-        quantity: 5,
-        direction: "Issue"
-      });
-      expect(again.error).toBeNull();
-      expect(await projectCost(f)).toEqual(120);
-      expect(await billableItems(f)).toHaveLength(2);
-      expect(await balance(f, "project-wip")).toEqual(120);
-      expect(await relievable(f)).toEqual({
-        [f.account("project-wip")]: 120
-      });
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  // Issued again, the 5 charge nothing more.
+  const again = await projectIssue(f, {
+    itemId,
+    locationId,
+    quantity: 5,
+    direction: "Issue"
+  });
+  expect(again.error).toBeNull();
+  expect(await projectCost(f)).toEqual(120);
+  expect(await billableItems(f)).toHaveLength(2);
+  expect(await balance(f, "project-wip")).toEqual(120);
+  expect(await relievable(f)).toEqual({
+    [f.account("project-wip")]: 120
+  });
+});
 
-databaseTest(
-  "a job that consumes stock charged at receipt to the project charges nothing again, in the issue and in the completion backflush",
-  async () => {
-    const f = await projectPostingFixture({ costTreatment: "Contract" });
-    try {
-      const { locationId, itemId } = await receiveIntoChargedStock(f);
+test("a job that consumes stock charged at receipt to the project charges nothing again, in the issue and in the completion backflush", async ({
+  db
+}) => {
+  const f = await createProjectCompany(db, { costTreatment: "Contract" });
+  const { locationId, itemId } = await receiveIntoChargedStock(f);
 
-      // The issue (TypeScript) path: 4 units.
-      const first = await f.addConsumeToProjectJob("ts", {
-        locationId,
-        materialItemId: itemId,
-        quantityPerParent: 4,
-        jobQuantity: 1
-      });
-      const backflush = await issueJobMaterial(f.ctx, {
-        type: "jobOperation",
-        id: first.operationId,
-        quantity: 1
-      });
-      expect(backflush.error).toBeNull();
-      expect(await projectCost(f)).toEqual(100);
-      expect(await billableItems(f)).toEqual([[1, 100]]);
-      expect(await balance(f, "project-wip")).toEqual(40);
+  // The issue (TypeScript) path: 4 units.
+  const first = await f.addConsumeToProjectJob("ts", {
+    locationId,
+    materialItemId: itemId,
+    quantityPerParent: 4,
+    jobQuantity: 1
+  });
+  const backflush = await issueJobMaterial(f.ctx, {
+    type: "jobOperation",
+    id: first.operationId,
+    quantity: 1
+  });
+  expect(backflush.error).toBeNull();
+  expect(await projectCost(f)).toEqual(100);
+  expect(await billableItems(f)).toEqual([[1, 100]]);
+  expect(await balance(f, "project-wip")).toEqual(40);
 
-      // The completion backflush (SQL) path: the other 6.
-      const second = await f.addConsumeToProjectJob("sql", {
-        locationId,
-        materialItemId: itemId,
-        quantityPerParent: 6,
-        jobQuantity: 1
-      });
-      await sql`
+  // The completion backflush (SQL) path: the other 6.
+  const second = await f.addConsumeToProjectJob("sql", {
+    locationId,
+    materialItemId: itemId,
+    quantityPerParent: 6,
+    jobQuantity: 1
+  });
+  await sql`
         SELECT complete_job_to_inventory(
           ${second.jobId}, 1, NULL, ${locationId}, ${f.companyId}, 'system'
         )
       `.execute(f.db);
 
-      expect(await projectCost(f)).toEqual(100);
-      expect(await balance(f, "project-wip")).toEqual(100);
-      expect(await balance(f, "inventory")).toEqual(0);
-      expect(await relievable(f)).toEqual({
-        [f.account("project-wip")]: 100
-      });
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  expect(await projectCost(f)).toEqual(100);
+  expect(await balance(f, "project-wip")).toEqual(100);
+  expect(await balance(f, "inventory")).toEqual(0);
+  expect(await relievable(f)).toEqual({
+    [f.account("project-wip")]: 100
+  });
+});

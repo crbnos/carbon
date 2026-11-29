@@ -5,27 +5,37 @@
 // Posting and voiding a lessee lease's purchase invoice, against a live
 // database: the account each Lease line debits, and the lines it refuses.
 
-import { expect } from "vitest";
-import { createLeaseInvoices, postLeaseAction as postLease } from "~/modules/purchasing/purchasing.service";
-import { databaseTest } from "../fixtures/local-database";
-import { leaseFixture } from "../fixtures/lease";
 import { postPurchaseInvoice } from "~/modules/invoicing/invoicing.service";
+import {
+  createLeaseInvoices,
+  postLeaseAction as postLease
+} from "~/modules/purchasing/purchasing.service";
 import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
+import { createLease, type Lease } from "../fixtures/lease";
+import { expect, test } from "../test";
 
-type Fixture = Awaited<ReturnType<typeof leaseFixture>>;
-
-async function activate(f: Fixture) {
-  const result = await invokePosting(handlesOf(f.ctx), "post-lease", {
+async function activate(f: Lease) {
+  const result = await invokePosting(
+    handlesOf(f.ctx),
+    "post-lease",
+    {
       type: "activate",
       leaseId: f.leaseId
-    }, postLease);
+    },
+    postLease
+  );
   expect(result.error).toBeNull();
 }
 
 /** Drafts the invoices due by `asOf`, in due date order. */
-async function draft(f: Fixture, asOf: string): Promise<string[]> {
-  const result = await invokePosting(handlesOf(f.ctx), "create-lease-invoices", { asOf }, createLeaseInvoices);
+async function draft(f: Lease, asOf: string): Promise<string[]> {
+  const result = await invokePosting(
+    handlesOf(f.ctx),
+    "create-lease-invoices",
+    { asOf },
+    createLeaseInvoices
+  );
   expect(result.error).toBeNull();
   expect(result.data!.failures).toEqual([]);
   const invoices = await f.db
@@ -39,7 +49,7 @@ async function draft(f: Fixture, asOf: string): Promise<string[]> {
 }
 
 /** The invoice's Lease lines, with the asset each payment row is for. */
-async function leaseLines(f: Fixture, invoiceId: string) {
+async function leaseLines(f: Lease, invoiceId: string) {
   return f.db
     .selectFrom("purchaseInvoiceLine as line")
     .leftJoin("leasePayment as p", (join) =>
@@ -54,12 +64,17 @@ async function leaseLines(f: Fixture, invoiceId: string) {
     .execute();
 }
 
-async function post(f: Fixture, invoiceId: string) {
-  return invokePosting(handlesOf(f.ctx), "post-purchase-invoice", { type: "post", invoiceId }, postPurchaseInvoice);
+async function post(f: Lease, invoiceId: string) {
+  return invokePosting(
+    handlesOf(f.ctx),
+    "post-purchase-invoice",
+    { type: "post", invoiceId },
+    postPurchaseInvoice
+  );
 }
 
 /** Signed amount per account of the invoice's journal. */
-async function journalByAccount(f: Fixture, invoiceId: string) {
+async function journalByAccount(f: Lease, invoiceId: string) {
   const lines = await f.db
     .selectFrom("journalLine")
     .select(["accountId", "amount"])
@@ -74,237 +89,214 @@ async function journalByAccount(f: Fixture, invoiceId: string) {
   return byAccount;
 }
 
-databaseTest(
-  "a capitalized payment debits the lease liability with its nominal amount; its tax, shipping and freight go to lease expense",
-  async () => {
-    // One Operating asset and one Finance asset (36 of a 40-month life).
-    const f = await leaseFixture({ assets: [{}, { economicLifeMonths: 40 }] });
-    try {
-      await activate(f);
-      const classifications = await f.db
-        .selectFrom("leaseLine")
-        .select(["id", "lesseeClassification"])
-        .where("leaseId", "=", f.leaseId)
-        .orderBy("sortOrder")
-        .execute();
-      expect(classifications.map((l) => l.lesseeClassification)).toEqual([
-        "Operating",
-        "Finance"
-      ]);
+test("a capitalized payment debits the lease liability with its nominal amount; its tax, shipping and freight go to lease expense", async ({
+  db
+}) => {
+  // One Operating asset and one Finance asset (36 of a 40-month life).
+  const f = await createLease(db, { assets: [{}, { economicLifeMonths: 40 }] });
+  await activate(f);
+  const classifications = await f.db
+    .selectFrom("leaseLine")
+    .select(["id", "lesseeClassification"])
+    .where("leaseId", "=", f.leaseId)
+    .orderBy("sortOrder")
+    .execute();
+  expect(classifications.map((l) => l.lesseeClassification)).toEqual([
+    "Operating",
+    "Finance"
+  ]);
 
-      const [invoiceId] = await draft(f, "2027-01-31");
-      // 825 tax and 50 shipping on each line, and 100 of header freight.
-      await f.db
-        .updateTable("purchaseInvoiceLine")
-        .set({ supplierTaxAmount: 825, supplierShippingCost: 50 })
-        .where("companyId", "=", f.companyId)
-        .where("invoiceId", "=", invoiceId!)
-        .execute();
-      await f.db
-        .updateTable("purchaseInvoiceDelivery")
-        .set({ supplierShippingCost: 100 })
-        .where("companyId", "=", f.companyId)
-        .where("id", "=", invoiceId!)
-        .execute();
+  const [invoiceId] = await draft(f, "2027-01-31");
+  // 825 tax and 50 shipping on each line, and 100 of header freight.
+  await f.db
+    .updateTable("purchaseInvoiceLine")
+    .set({ supplierTaxAmount: 825, supplierShippingCost: 50 })
+    .where("companyId", "=", f.companyId)
+    .where("invoiceId", "=", invoiceId!)
+    .execute();
+  await f.db
+    .updateTable("purchaseInvoiceDelivery")
+    .set({ supplierShippingCost: 100 })
+    .where("companyId", "=", f.companyId)
+    .where("id", "=", invoiceId!)
+    .execute();
 
-      expect((await post(f, invoiceId!)).error).toBeNull();
+  expect((await post(f, invoiceId!)).error).toBeNull();
 
-      // Each asset's liability takes the 10,000 its schedule took out; the
-      // 875 of tax and shipping per line and the 100 of freight are expense.
-      // AP owes the whole 21,850.
-      expect(await journalByAccount(f, invoiceId!)).toEqual({
-        [f.accounts.liability]: -20000,
-        [f.accounts.opex]: 1850,
-        [f.accounts.other]: 21850
-      });
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
-
-databaseTest(
-  "a short-term payment and a variable charge debit their expense in full",
-  async () => {
-    // Twelve months: Short-Term.
-    const f = await leaseFixture({ endDate: "2027-12-31" });
-    try {
-      // The variable charge's own account, to tell it from the short-term
-      // payment's.
-      await f.db
-        .updateTable("accountDefault")
-        .set({ variableLeaseExpenseAccount: f.accounts.amortization })
-        .where("companyId", "=", f.companyId)
-        .execute();
-      await activate(f);
-      const [invoiceId] = await draft(f, "2027-01-31");
-      const [rent] = await leaseLines(f, invoiceId!);
-      await f.db
-        .updateTable("purchaseInvoiceLine")
-        .set({ supplierTaxAmount: 100 })
-        .where("companyId", "=", f.companyId)
-        .where("id", "=", rent!.id)
-        .execute();
-      const lease = await f.db
-        .selectFrom("lease")
-        .select("locationId")
-        .where("id", "=", f.leaseId)
-        .executeTakeFirstOrThrow();
-      await f.db
-        .insertInto("purchaseInvoiceLine")
-        .values({
-          invoiceId: invoiceId!,
-          invoiceLineType: "Lease",
-          leaseId: f.leaseId,
-          locationId: lease.locationId,
-          description: "Maintenance",
-          quantity: 1,
-          supplierUnitPrice: 250,
-          supplierShippingCost: 0,
-          supplierTaxAmount: 0,
-          taxPercent: 0,
-          exchangeRate: 1,
-          sortOrder: 2,
-          companyId: f.companyId,
-          createdBy: "system"
-        })
-        .execute();
-
-      expect((await post(f, invoiceId!)).error).toBeNull();
-
-      expect(await journalByAccount(f, invoiceId!)).toEqual({
-        [f.accounts.opex]: 10100,
-        [f.accounts.amortization]: 250,
-        [f.accounts.other]: 10350
-      });
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
-
-databaseTest(
-  "a capitalized payment is refused at another amount, compared in base currency",
-  async () => {
-    const f = await leaseFixture();
-    try {
-      await activate(f);
-      const [invoiceId] = await draft(f, "2027-01-31");
-      const [line] = await leaseLines(f, invoiceId!);
-      const setLine = (values: {
-        supplierUnitPrice?: number;
-        exchangeRate?: number;
-      }) =>
-        f.db
-          .updateTable("purchaseInvoiceLine")
-          .set(values)
-          .where("companyId", "=", f.companyId)
-          .where("id", "=", line!.id)
-          .execute();
-      const refusal = "line must be 10000, its payment's amount";
-
-      await setLine({ supplierUnitPrice: 9000 });
-      expect((await post(f, invoiceId!)).error?.message).toContain(refusal);
-
-      // 10,000 at 2 per base unit is 5,000 in base: the liability would be
-      // relieved by half the payment.
-      await setLine({ supplierUnitPrice: 10000, exchangeRate: 2 });
-      expect((await post(f, invoiceId!)).error?.message).toContain(refusal);
-
-      expect(await journalByAccount(f, invoiceId!)).toEqual({});
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
-
-databaseTest("a Draft or Cancelled lease's line is refused", async () => {
-  const f = await leaseFixture();
-  try {
-    await activate(f);
-    const [invoiceId] = await draft(f, "2027-01-31");
-    const setStatus = (status: "Draft" | "Cancelled") =>
-      f.db
-        .updateTable("lease")
-        .set({ status })
-        .where("companyId", "=", f.companyId)
-        .where("id", "=", f.leaseId)
-        .execute();
-
-    await setStatus("Draft");
-    expect((await post(f, invoiceId!)).error?.message).toBe(
-      "Activate the lease before invoicing it"
-    );
-    await setStatus("Cancelled");
-    expect((await post(f, invoiceId!)).error?.message).toBe(
-      "The lease is cancelled; remove its line from this invoice"
-    );
-    expect(await journalByAccount(f, invoiceId!)).toEqual({});
-  } finally {
-    await f.cleanup();
-  }
+  // Each asset's liability takes the 10,000 its schedule took out; the
+  // 875 of tax and shipping per line and the 100 of freight are expense.
+  // AP owes the whole 21,850.
+  expect(await journalByAccount(f, invoiceId!)).toEqual({
+    [f.accounts.liability]: -20000,
+    [f.accounts.opex]: 1850,
+    [f.accounts.other]: 21850
+  });
 });
 
-databaseTest(
-  "a line naming a payment row another invoice line bills is refused",
-  async () => {
-    const f = await leaseFixture();
-    try {
-      await activate(f);
-      const [january, february] = await draft(f, "2027-02-28");
-      const [januaryLine] = await leaseLines(f, january!);
-      const [februaryLine] = await leaseLines(f, february!);
-      // February's line now names January's row, which January's line bills.
-      await f.db
-        .updateTable("purchaseInvoiceLine")
-        .set({ leasePaymentId: januaryLine!.leasePaymentId })
-        .where("companyId", "=", f.companyId)
-        .where("id", "=", februaryLine!.id)
-        .execute();
+test("a short-term payment and a variable charge debit their expense in full", async ({
+  db
+}) => {
+  // Twelve months: Short-Term.
+  const f = await createLease(db, { endDate: "2027-12-31" });
+  // The variable charge's own account, to tell it from the short-term
+  // payment's.
+  await f.db
+    .updateTable("accountDefault")
+    .set({ variableLeaseExpenseAccount: f.accounts.amortization })
+    .where("companyId", "=", f.companyId)
+    .execute();
+  await activate(f);
+  const [invoiceId] = await draft(f, "2027-01-31");
+  const [rent] = await leaseLines(f, invoiceId!);
+  await f.db
+    .updateTable("purchaseInvoiceLine")
+    .set({ supplierTaxAmount: 100 })
+    .where("companyId", "=", f.companyId)
+    .where("id", "=", rent!.id)
+    .execute();
+  const lease = await f.db
+    .selectFrom("lease")
+    .select("locationId")
+    .where("id", "=", f.leaseId)
+    .executeTakeFirstOrThrow();
+  await f.db
+    .insertInto("purchaseInvoiceLine")
+    .values({
+      invoiceId: invoiceId!,
+      invoiceLineType: "Lease",
+      leaseId: f.leaseId,
+      locationId: lease.locationId,
+      description: "Maintenance",
+      quantity: 1,
+      supplierUnitPrice: 250,
+      supplierShippingCost: 0,
+      supplierTaxAmount: 0,
+      taxPercent: 0,
+      exchangeRate: 1,
+      sortOrder: 2,
+      companyId: f.companyId,
+      createdBy: "system"
+    })
+    .execute();
 
-      expect((await post(f, february!)).error?.message).toContain(
-        "payment is billed by another invoice line"
-      );
-      expect(await journalByAccount(f, february!)).toEqual({});
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  expect((await post(f, invoiceId!)).error).toBeNull();
 
-databaseTest("voiding the invoice returns its rows to Pending", async () => {
-  const f = await leaseFixture();
-  try {
-    await activate(f);
-    const [invoiceId] = await draft(f, "2027-01-31");
-    const [line] = await leaseLines(f, invoiceId!);
-    expect((await post(f, invoiceId!)).error).toBeNull();
+  expect(await journalByAccount(f, invoiceId!)).toEqual({
+    [f.accounts.opex]: 10100,
+    [f.accounts.amortization]: 250,
+    [f.accounts.other]: 10350
+  });
+});
 
-    expect(
-      (
-        await invokePosting(handlesOf(f.ctx), "post-purchase-invoice", {
-                      type: "void",
-                      invoiceId: invoiceId!
-                    }, postPurchaseInvoice)
-      ).error
-    ).toBeNull();
+test("a capitalized payment is refused at another amount, compared in base currency", async ({
+  db
+}) => {
+  const lease = await createLease(db);
+  await activate(lease);
+  const [invoiceId] = await draft(lease, "2027-01-31");
+  const [line] = await leaseLines(lease, invoiceId!);
+  const setLine = (values: {
+    supplierUnitPrice?: number;
+    exchangeRate?: number;
+  }) =>
+    db
+      .updateTable("purchaseInvoiceLine")
+      .set(values)
+      .where("companyId", "=", lease.companyId)
+      .where("id", "=", line!.id)
+      .execute();
+  const refusal = "line must be 10000, its payment's amount";
 
-    const row = await f.db
-      .selectFrom("leasePayment")
-      .select(["status", "purchaseInvoiceLineId", "voidedPurchaseInvoiceId"])
-      .where("companyId", "=", f.companyId)
-      .where("id", "=", line!.leasePaymentId!)
-      .executeTakeFirstOrThrow();
-    expect(row).toEqual({
-      status: "Pending",
-      purchaseInvoiceLineId: null,
-      voidedPurchaseInvoiceId: invoiceId
-    });
-    // The void reverses the journal: the liability is back where it was.
-    expect((await journalByAccount(f, invoiceId!))[f.accounts.liability]).toBe(
-      0
-    );
-  } finally {
-    await f.cleanup();
-  }
+  await setLine({ supplierUnitPrice: 9000 });
+  expect((await post(lease, invoiceId!)).error?.message).toContain(refusal);
+
+  // 10,000 at 2 per base unit is 5,000 in base: the liability would be
+  // relieved by half the payment.
+  await setLine({ supplierUnitPrice: 10000, exchangeRate: 2 });
+  expect((await post(lease, invoiceId!)).error?.message).toContain(refusal);
+
+  expect(await journalByAccount(lease, invoiceId!)).toEqual({});
+});
+
+test("a Draft or Cancelled lease's line is refused", async ({ db }) => {
+  const lease = await createLease(db);
+  await activate(lease);
+  const [invoiceId] = await draft(lease, "2027-01-31");
+  const setStatus = (status: "Draft" | "Cancelled") =>
+    db
+      .updateTable("lease")
+      .set({ status })
+      .where("companyId", "=", lease.companyId)
+      .where("id", "=", lease.leaseId)
+      .execute();
+
+  await setStatus("Draft");
+  expect((await post(lease, invoiceId!)).error?.message).toBe(
+    "Activate the lease before invoicing it"
+  );
+  await setStatus("Cancelled");
+  expect((await post(lease, invoiceId!)).error?.message).toBe(
+    "The lease is cancelled; remove its line from this invoice"
+  );
+  expect(await journalByAccount(lease, invoiceId!)).toEqual({});
+});
+
+test("a line naming a payment row another invoice line bills is refused", async ({
+  db
+}) => {
+  const lease = await createLease(db);
+  await activate(lease);
+  const [january, february] = await draft(lease, "2027-02-28");
+  const [januaryLine] = await leaseLines(lease, january!);
+  const [februaryLine] = await leaseLines(lease, february!);
+  // February's line now names January's row, which January's line bills.
+  await db
+    .updateTable("purchaseInvoiceLine")
+    .set({ leasePaymentId: januaryLine!.leasePaymentId })
+    .where("companyId", "=", lease.companyId)
+    .where("id", "=", februaryLine!.id)
+    .execute();
+
+  expect((await post(lease, february!)).error?.message).toContain(
+    "payment is billed by another invoice line"
+  );
+  expect(await journalByAccount(lease, february!)).toEqual({});
+});
+
+test("voiding the invoice returns its rows to Pending", async ({ db }) => {
+  const lease = await createLease(db);
+  await activate(lease);
+  const [invoiceId] = await draft(lease, "2027-01-31");
+  const [line] = await leaseLines(lease, invoiceId!);
+  expect((await post(lease, invoiceId!)).error).toBeNull();
+
+  expect(
+    (
+      await invokePosting(
+        handlesOf(lease.ctx),
+        "post-purchase-invoice",
+        {
+          type: "void",
+          invoiceId: invoiceId!
+        },
+        postPurchaseInvoice
+      )
+    ).error
+  ).toBeNull();
+
+  const row = await db
+    .selectFrom("leasePayment")
+    .select(["status", "purchaseInvoiceLineId", "voidedPurchaseInvoiceId"])
+    .where("companyId", "=", lease.companyId)
+    .where("id", "=", line!.leasePaymentId!)
+    .executeTakeFirstOrThrow();
+  expect(row).toEqual({
+    status: "Pending",
+    purchaseInvoiceLineId: null,
+    voidedPurchaseInvoiceId: invoiceId
+  });
+  // The void reverses the journal: the liability is back where it was.
+  expect(
+    (await journalByAccount(lease, invoiceId!))[lease.accounts.liability]
+  ).toBe(0);
 });

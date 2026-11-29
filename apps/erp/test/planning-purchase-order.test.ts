@@ -74,9 +74,10 @@ describe("taxPairForQuantity", () => {
   });
 
   it("derives the rate once for a line that holds only an amount", () => {
-    expect(
-      taxPairForQuantity({ ...line, taxPercent: null }, 20, 2)
-    ).toEqual({ percent: 0.0625, amount: 12.5 });
+    expect(taxPairForQuantity({ ...line, taxPercent: null }, 20, 2)).toEqual({
+      percent: 0.0625,
+      amount: 12.5
+    });
   });
 
   it("keeps a tax-free line tax-free", () => {

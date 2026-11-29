@@ -6,6 +6,7 @@
 // with no cutover, documents it posts before and after the cutover date, and
 // the reads the tests assert with.
 
+import type { PostingHandles } from "@carbon/api/postings.server";
 import type { Database } from "@carbon/database";
 import {
   getCutoverInventory,
@@ -17,163 +18,104 @@ import { GL_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
 import type { KyselyDatabase } from "@carbon/database/client";
 import { OPTIONAL_DEFAULT_ROLES } from "@carbon/database/journal-posting-status";
 import { datetime } from "@carbon/utils";
-import { type Insertable, type Kysely, sql } from "kysely";
+import { type Kysely, sql } from "kysely";
 import { expect } from "vitest";
-import { connectLocalTestDatabase, removeTestCompanies } from "./local-database";
-import { postPayment, postSalesInvoice } from "~/modules/invoicing/invoicing.service";
-import { postReceipt, postShipment } from "~/modules/inventory/inventory.service";
-import { postReimbursement, activateAccounting } from "~/modules/accounting/accounting.service";
-import { FILLER_ACCOUNT_DEFAULTS } from "./post-reimbursement";
-import type { PostingHandles } from "@carbon/api/postings.server";
-import type { LegacyJournalCounts } from "~/modules/accounting/accounting.service";
+import {
+  postReimbursement,
+  activateAccounting,
+  type LegacyJournalCounts
+} from "~/modules/accounting/accounting.service";
+import {
+  postReceipt,
+  postShipment
+} from "~/modules/inventory/inventory.service";
+import {
+  postPayment,
+  postSalesInvoice
+} from "~/modules/invoicing/invoicing.service";
 import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
+import {
+  insertCompany,
+  locationOf,
+  newCompany,
+  TIME_ZONE,
+  unwrap,
+  USER,
+  seed
+} from "./company";
+import type { Db } from "./database";
 import { handlesOf } from "./handles";
 type SourceType = Database["public"]["Enums"]["journalEntrySourceType"];
 
-export const USER = "system";
-export const TIME_ZONE = "America/New_York";
+const ACCOUNTS = {
+  filler: "Asset",
+  inventory: "Asset",
+  "finished-goods": "Asset",
+  wip: "Asset",
+  receivables: "Asset",
+  bank: "Asset",
+  grni: "Liability",
+  payables: "Liability",
+  "employee-payable": "Liability",
+  card: "Liability",
+  "retained-earnings": "Equity",
+  "migration-clearing": "Equity",
+  sales: "Revenue",
+  "shipping-revenue": "Revenue",
+  cogs: "Expense",
+  travel: "Expense",
+  scrap: "Expense",
+  "fixed-assets": "Asset",
+  "accumulated-depreciation": "Asset",
+  depreciation: "Expense",
+  "loss-on-disposal": "Expense",
+  "deferred-revenue": "Liability"
+} as const;
 
-export const ACCOUNTS = [
-  { name: "filler", class: "Asset" },
-  { name: "inventory", class: "Asset" },
-  { name: "finished-goods", class: "Asset" },
-  { name: "wip", class: "Asset" },
-  { name: "receivables", class: "Asset" },
-  { name: "bank", class: "Asset" },
-  { name: "grni", class: "Liability" },
-  { name: "payables", class: "Liability" },
-  { name: "employee-payable", class: "Liability" },
-  { name: "card", class: "Liability" },
-  { name: "retained-earnings", class: "Equity" },
-  { name: "migration-clearing", class: "Equity" },
-  { name: "sales", class: "Revenue" },
-  { name: "shipping-revenue", class: "Revenue" },
-  { name: "cogs", class: "Expense" },
-  { name: "travel", class: "Expense" },
-  { name: "scrap", class: "Expense" },
-  { name: "fixed-assets", class: "Asset" },
-  { name: "accumulated-depreciation", class: "Asset" },
-  { name: "depreciation", class: "Expense" },
-  { name: "loss-on-disposal", class: "Expense" },
-  { name: "deferred-revenue", class: "Liability" }
-] as const;
-
-export type AccountName = (typeof ACCOUNTS)[number]["name"];
+export type AccountName = keyof typeof ACCOUNTS;
 
 /** A company with no accounting cutover: every account default set except
  *  the scrap account, fiscal year settings, a FIFO stock part, a service
  *  item, a customer and a supplier. */
-export async function activationFixture() {
-  const db = await connectLocalTestDatabase();
-  const prefix = `activate-${crypto
-    .randomUUID()
-    .replaceAll("-", "")
-    .slice(0, 12)}`;
-  const companyId = `${prefix}-company`;
-  const groupId = `${prefix}-group`;
+export async function createUnbookedCompany(db: Db) {
+  const company = newCompany<AccountName>();
+  const { prefix, companyId, groupId, account } = company;
   const locationId = `${prefix}-location`;
   const partId = `${prefix}-part`;
   const serviceId = `${prefix}-service`;
   const customerId = `${prefix}-customer`;
   const supplierId = `${prefix}-supplier`;
-  const account = (name: AccountName) => `${prefix}-${name}`;
 
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-    await trx
-      .insertInto("companyGroup")
-      .values({ id: groupId, name: prefix, createdBy: USER })
-      .execute();
-    await trx
-      .insertInto("company")
-      .values({
-        id: companyId,
-        name: prefix,
-        companyGroupId: groupId,
-        baseCurrencyCode: "USD",
-        timezone: TIME_ZONE
-      })
-      .execute();
-    await trx
-      .insertInto("currency")
-      .values({
-        code: "USD",
-        decimalPlaces: 2,
-        companyGroupId: groupId,
-        createdBy: USER
-      })
-      .execute();
-    await trx
-      .insertInto("companySettings")
-      .values({ id: companyId })
-      .onConflict((oc) => oc.column("id").doNothing())
-      .execute();
-    await trx
-      .updateTable("companySettings")
-      .set({ accountingCutoverDate: null })
-      .where("id", "=", companyId)
-      .execute();
+  await seed({ db }, async (trx) => {
+    await insertCompany(trx, company, {
+      accounts: ACCOUNTS,
+      defaults: {
+        ...Object.fromEntries(
+          OPTIONAL_DEFAULT_ROLES.map((column) => [column, "filler" as const])
+        ),
+        otherwise: "filler",
+        rawMaterialsAccount: "inventory",
+        finishedGoodsAccount: "finished-goods",
+        workInProgressAccount: "wip",
+        receivablesAccount: "receivables",
+        bankCashAccount: "bank",
+        goodsReceivedNotInvoicedAccount: "grni",
+        payablesAccount: "payables",
+        employeeReimbursementsPayableAccount: "employee-payable",
+        retainedEarningsAccount: "retained-earnings",
+        salesAccount: "sales",
+        costOfGoodsSoldAccount: "cogs",
+        migrationClearingAccount: "migration-clearing",
+        // Empty: a scrap falls back to the variance account, and the enable
+        // refuses until it is set.
+        scrapAccount: null
+      },
+      sequences: { receipt: "RCV-", shipment: "SHP-", journalEntry: "JE-" }
+    });
     await trx
       .insertInto("fiscalYearSettings")
       .values({ companyId, startMonth: "January", updatedBy: USER })
       .onConflict((oc) => oc.column("companyId").doNothing())
-      .execute();
-    await trx
-      .insertInto("sequence")
-      .values([
-        { table: "receipt", name: "Receipt", prefix: "RCV-", companyId },
-        { table: "shipment", name: "Shipment", prefix: "SHP-", companyId },
-        {
-          table: "journalEntry",
-          name: "Journal Entry",
-          prefix: "JE-",
-          companyId
-        }
-      ])
-      .execute();
-    await trx
-      .insertInto("account")
-      .values(
-        ACCOUNTS.map((row) => ({
-          id: account(row.name),
-          name: row.name,
-          class: row.class,
-          incomeBalance:
-            row.class === "Asset" ||
-            row.class === "Liability" ||
-            row.class === "Equity"
-              ? ("Balance Sheet" as const)
-              : ("Income Statement" as const),
-          companyGroupId: groupId,
-          createdBy: USER
-        }))
-      )
-      .execute();
-    await trx
-      .insertInto("accountDefault")
-      .values({
-        companyId,
-        ...Object.fromEntries(
-          [...FILLER_ACCOUNT_DEFAULTS, ...OPTIONAL_DEFAULT_ROLES].map(
-            (column) => [column, account("filler")]
-          )
-        ),
-        rawMaterialsAccount: account("inventory"),
-        finishedGoodsAccount: account("finished-goods"),
-        workInProgressAccount: account("wip"),
-        receivablesAccount: account("receivables"),
-        bankCashAccount: account("bank"),
-        goodsReceivedNotInvoicedAccount: account("grni"),
-        payablesAccount: account("payables"),
-        employeeReimbursementsPayableAccount: account("employee-payable"),
-        retainedEarningsAccount: account("retained-earnings"),
-        salesAccount: account("sales"),
-        costOfGoodsSoldAccount: account("cogs"),
-        migrationClearingAccount: account("migration-clearing"),
-        // Empty: a scrap falls back to the variance account, and the enable
-        // refuses until it is set.
-        scrapAccount: null
-      } as unknown as Insertable<KyselyDatabase["accountDefault"]>)
       .execute();
     await trx
       .insertInto("unitOfMeasure")
@@ -181,16 +123,7 @@ export async function activationFixture() {
       .execute();
     await trx
       .insertInto("location")
-      .values({
-        id: locationId,
-        name: "Headquarters",
-        addressLine1: "1 Main St",
-        city: "Springfield",
-        postalCode: "00000",
-        timezone: TIME_ZONE,
-        companyId,
-        createdBy: USER
-      })
+      .values(locationOf(company, locationId))
       .execute();
     await trx
       .insertInto("item")
@@ -253,25 +186,14 @@ export async function activationFixture() {
     serviceId,
     customerId,
     supplierId,
-    account,
-    async cleanup() {
-      await removeTestCompanies(db, [companyId]);
-      await db.destroy();
-    }
+    account
   };
-}
-
-export type Fixture = Awaited<ReturnType<typeof activationFixture>>;
-
-export function unwrap<T>(result: { data: T | null; error: Error | null }): T {
-  if (result.error) throw result.error;
-  return result.data as T;
 }
 
 /** What the enable's wizard shows before the enable: the legacy documents
  *  per family (`getLegacyDocumentCounts`). Every read also checks that the
  *  wizard's cheap test (`hasLegacyDocuments`) agrees with the counts. */
-export async function legacyDocumentCounts(f: Fixture) {
+export async function legacyDocumentCounts(f: UnbookedCompany) {
   const args = { companyId: f.companyId, cutoverDate: f.cutoverDate };
   const counts = await getLegacyDocumentCounts(f.db, args);
   expect(await hasLegacyDocuments(f.db, args)).toBe(
@@ -291,12 +213,11 @@ export function journaledFamilies({
 
 /** Receives 5 parts at `unitPrice` on a purchase order of its own. */
 export async function receiveFiveParts(
-  f: Fixture,
+  f: UnbookedCompany,
   { id, unitPrice }: { id: string; unitPrice: number }
 ): Promise<string> {
   const purchaseOrderId = `${f.prefix}-${id}`;
-  const line = await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  const line = await seed(f, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: f.supplierId, companyId: f.companyId })
@@ -344,20 +265,26 @@ export async function receiveFiveParts(
   });
   const receipt = unwrap(
     await invokeCreate(handlesOf(f.ctx), {
-                  type: "receiptFromPurchaseOrder",
-                  purchaseOrderId,
-                  locationId: f.locationId
-                })
+      type: "receiptFromPurchaseOrder",
+      purchaseOrderId,
+      locationId: f.locationId
+    })
   );
-  unwrap(await invokePosting(handlesOf(f.ctx), "post-receipt", { type: "post", receiptId: receipt.id }, postReceipt));
+  unwrap(
+    await invokePosting(
+      handlesOf(f.ctx),
+      "post-receipt",
+      { type: "post", receiptId: receipt.id },
+      postReceipt
+    )
+  );
   return line.id;
 }
 
 /** A posted sales invoice with one service line of 100. */
-export async function postServiceInvoice(f: Fixture): Promise<string> {
+export async function postServiceInvoice(f: UnbookedCompany): Promise<string> {
   const invoiceId = `${f.prefix}-invoice`;
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed(f, async (trx) => {
     await trx
       .insertInto("salesInvoice")
       .values({
@@ -396,14 +323,21 @@ export async function postServiceInvoice(f: Fixture): Promise<string> {
       })
       .execute();
   });
-  unwrap(await invokePosting(handlesOf(f.ctx), "post-sales-invoice", { type: "post", invoiceId }, postSalesInvoice));
+  unwrap(
+    await invokePosting(
+      handlesOf(f.ctx),
+      "post-sales-invoice",
+      { type: "post", invoiceId },
+      postSalesInvoice
+    )
+  );
   return invoiceId;
 }
 
 /** The customer pays `amount`, and applies `applied` of it (all of it by
  *  default) to the invoice. The rest stays on account. */
 export async function pay(
-  f: Fixture,
+  f: UnbookedCompany,
   {
     id,
     invoiceId,
@@ -412,8 +346,7 @@ export async function pay(
   }: { id: string; invoiceId: string; amount: number; applied?: number }
 ): Promise<string> {
   const paymentId = `${f.prefix}-${id}`;
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed(f, async (trx) => {
     await trx
       .insertInto("payment")
       .values({
@@ -452,10 +385,9 @@ export async function pay(
 
 /** Moves everything the company has posted so far to the day before the
  *  cutover, as if it had been posted then. */
-export async function moveBeforeCutover(f: Fixture) {
+export async function moveBeforeCutover(f: UnbookedCompany) {
   const date = f.beforeCutover;
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed(f, async (trx) => {
     for (const table of [
       "journal",
       "itemLedger",
@@ -549,8 +481,7 @@ export async function postReimbursementOf(
   }
 ): Promise<string> {
   const reimbursementId = `${f.prefix}-${id}`;
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed(f, async (trx) => {
     await trx
       .insertInto("reimbursement")
       .values({
@@ -578,7 +509,14 @@ export async function postReimbursementOf(
       })
       .execute();
   });
-  unwrap(await invokePosting(handlesOf(f.ctx), "post-reimbursement", { type: "post", reimbursementId }, postReimbursement));
+  unwrap(
+    await invokePosting(
+      handlesOf(f.ctx),
+      "post-reimbursement",
+      { type: "post", reimbursementId },
+      postReimbursement
+    )
+  );
   return reimbursementId;
 }
 
@@ -601,8 +539,7 @@ export async function payOutReimbursement(
   }
 ): Promise<string> {
   const paymentId = `${f.prefix}-${id}`;
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed(f, async (trx) => {
     await trx
       .insertInto("payment")
       .values({
@@ -636,15 +573,21 @@ export async function payOutReimbursement(
       })
       .execute();
   });
-  unwrap(await invokePosting(handlesOf(f.ctx), "post-payment", { type: "post", paymentId }, postPayment));
+  unwrap(
+    await invokePosting(
+      handlesOf(f.ctx),
+      "post-payment",
+      { type: "post", paymentId },
+      postPayment
+    )
+  );
   return paymentId;
 }
 
 /** Ships 5 parts on a sales order, today. */
-export async function shipFiveParts(f: Fixture): Promise<string> {
+export async function shipFiveParts(f: UnbookedCompany): Promise<string> {
   const salesOrderId = `${f.prefix}-so`;
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed(f, async (trx) => {
     await trx
       .insertInto("salesOrder")
       .values({
@@ -680,30 +623,37 @@ export async function shipFiveParts(f: Fixture): Promise<string> {
   });
   const shipment = unwrap(
     await invokeCreate(handlesOf(f.ctx), {
-                  type: "shipmentFromSalesOrder",
-                  salesOrderId,
-                  locationId: f.locationId
-                })
+      type: "shipmentFromSalesOrder",
+      salesOrderId,
+      locationId: f.locationId
+    })
   );
-  unwrap(await invokePosting(handlesOf(f.ctx), "post-shipment", { type: "post", shipmentId: shipment.id }, postShipment));
+  unwrap(
+    await invokePosting(
+      handlesOf(f.ctx),
+      "post-shipment",
+      { type: "post", shipmentId: shipment.id },
+      postShipment
+    )
+  );
   return shipment.id;
 }
 
-const CLASS_BY_ACCOUNT_NAME = new Map(
-  ACCOUNTS.map((row) => [row.name, row.class])
-);
-
 /** Debit-signed value of a natural-balance-signed line. */
-export function debitOf(f: Fixture, accountId: string | null, amount: number) {
+export function debitOf(
+  f: UnbookedCompany,
+  accountId: string | null,
+  amount: number
+) {
   const name = (accountId ?? "").slice(f.prefix.length + 1) as AccountName;
-  const accountClass = CLASS_BY_ACCOUNT_NAME.get(name);
+  const accountClass = ACCOUNTS[name];
   return accountClass === "Asset" || accountClass === "Expense"
     ? amount
     : -amount;
 }
 
 /** The balance of an account over the Posted and Reversed journals. */
-export async function glBalance(f: Fixture, name: AccountName) {
+export async function glBalance(f: UnbookedCompany, name: AccountName) {
   const row = await f.db
     .selectFrom("journalLine as line")
     .innerJoin("journal", (join) =>
@@ -724,7 +674,7 @@ export async function glBalance(f: Fixture, name: AccountName) {
  * shipped, then the shipment's "Sale" cost row, its relief of the layer and
  * its journal undone, as main left a shipment with accounting off.
  */
-export async function legacyShipmentWithNoCostRow(f: Fixture) {
+export async function legacyShipmentWithNoCostRow(f: UnbookedCompany) {
   await receiveFiveParts(f, { id: "po-1", unitPrice: 8 });
   await receiveFiveParts(f, { id: "po-2", unitPrice: 12 });
   await moveBeforeCutover(f);
@@ -744,7 +694,7 @@ export async function legacyShipmentWithNoCostRow(f: Fixture) {
 }
 
 /** Enables with the opening stock (10 parts at 10) against GR/IR. */
-export async function enableWithStockAtTen(f: Fixture) {
+export async function enableWithStockAtTen(f: UnbookedCompany) {
   await f.db
     .updateTable("accountDefault")
     .set({ scrapAccount: f.account("scrap") })
@@ -764,14 +714,19 @@ export async function enableWithStockAtTen(f: Fixture) {
   // The wizard counts the documents before the enable journals them.
   const counted = await legacyDocumentCounts(f);
   const result = unwrap(
-    await invokePosting(handlesOf(f.ctx), "activate-accounting", { ...args, confirmation: f.companyName }, activateAccounting)
+    await invokePosting(
+      handlesOf(f.ctx),
+      "activate-accounting",
+      { ...args, confirmation: f.companyName },
+      activateAccounting
+    )
   );
   expect(journaledFamilies(result.legacyJournals)).toEqual(counted);
   return result;
 }
 
 /** The value of the cost layers still open. */
-export async function openLayersValue(f: Fixture) {
+export async function openLayersValue(f: UnbookedCompany) {
   const row = await f.db
     .selectFrom("costLedger")
     .select(
@@ -786,7 +741,7 @@ export async function openLayersValue(f: Fixture) {
   return Number(row.value);
 }
 
-export function provisionalJournals(f: Fixture) {
+export function provisionalJournals(f: UnbookedCompany) {
   return f.db
     .selectFrom("journal")
     .select(["description", "sourceType"])
@@ -797,12 +752,11 @@ export function provisionalJournals(f: Fixture) {
 
 /** A made assembly and a job for one of it: one operation, and two of the
  *  part planned. */
-export async function jobFixture(f: Fixture) {
+export async function createJob(f: UnbookedCompany) {
   const assemblyId = `${f.prefix}-assembly`;
   const jobId = `${f.prefix}-job`;
   const processId = `${f.prefix}-process`;
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed(f, async (trx) => {
     await trx
       .insertInto("item")
       .values({
@@ -887,9 +841,11 @@ export async function jobFixture(f: Fixture) {
 
 /** Deletes the journals of the given source types, as the reset did: the
  *  documents' journalId first, past the charge's draft guard. */
-export async function deleteJournals(f: Fixture, sourceTypes: SourceType[]) {
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+export async function deleteJournals(
+  f: UnbookedCompany,
+  sourceTypes: SourceType[]
+) {
+  await seed(f, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     for (const table of ["payment", "memo", "charge"] as const) {
       await trx
@@ -938,7 +894,7 @@ export async function deleteJournals(f: Fixture, sourceTypes: SourceType[]) {
  * is Contract. A Capitalize project builds `fixedAssetId`.
  */
 export async function addReleasedProject(
-  f: Fixture,
+  f: UnbookedCompany,
   args: {
     costTreatment: "Contract" | "Capitalize";
     fixedAssetId?: string;
@@ -947,8 +903,7 @@ export async function addReleasedProject(
 ) {
   const projectId = `${f.prefix}-project`;
   const elementId = `${projectId}-root`;
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed(f, async (trx) => {
     await trx
       .updateTable("accountDefault")
       .set({ projectWorkInProgressAccount: f.account("wip") })
@@ -999,3 +954,5 @@ export async function addReleasedProject(
   });
   return { projectId, elementId };
 }
+
+export type UnbookedCompany = Awaited<ReturnType<typeof createUnbookedCompany>>;

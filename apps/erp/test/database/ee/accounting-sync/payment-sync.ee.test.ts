@@ -15,11 +15,15 @@ import {
   upsertAccountMappings,
   upsertLocalPaymentDraft
 } from "@carbon/ee/accounting";
-import { sql } from "kysely";
-import { afterAll, beforeEach, expect, vi } from "vitest";
+import { afterAll, beforeEach, vi } from "vitest";
 import { postings } from "~/modules/postings.server";
-import { databaseTest } from "../../fixtures/local-database";
-import { paymentFixture } from "../../fixtures/payment";
+import { seed } from "../../fixtures/company";
+import { type Db } from "../../fixtures/database";
+import {
+  type InvoicedCompany,
+  createInvoicedCompany
+} from "../../fixtures/payment";
+import { expect, test } from "../../test";
 
 // A pulled payment posts through `post-payment`, which the app registers at
 // start.
@@ -106,10 +110,8 @@ vi.stubGlobal("fetch", async (input: RequestInfo, init: RequestInit = {}) => {
 afterAll(() => vi.unstubAllGlobals());
 beforeEach(() => rillet.reset());
 
-type Fixture = Awaited<ReturnType<typeof paymentFixture>>;
-
-async function syncFixture() {
-  const f = await paymentFixture();
+async function createSync(db: Db) {
+  const f = await createInvoicedCompany(db);
   await f.db
     .updateTable("companyGroup")
     .set({ ownerId: "system" })
@@ -141,7 +143,7 @@ async function syncFixture() {
 }
 
 /** A new provider and syncer per run, as each sync job builds its own. */
-function syncer(f: Fixture) {
+function syncer(f: InvoicedCompany) {
   return new RilletPaymentSyncer({
     database: f.db,
     companyId: f.companyId,
@@ -160,7 +162,7 @@ function syncer(f: Fixture) {
 }
 
 async function map(
-  f: Fixture,
+  f: InvoicedCompany,
   entityType: string,
   entityId: string,
   externalId: string,
@@ -179,7 +181,7 @@ async function map(
     .execute();
 }
 
-async function mappings(f: Fixture, entityType = "payment") {
+async function mappings(f: InvoicedCompany, entityType = "payment") {
   return f.db
     .selectFrom("externalIntegrationMapping")
     .select(["entityId", "externalId", "integration", "metadata"])
@@ -190,10 +192,9 @@ async function mappings(f: Fixture, entityType = "payment") {
 }
 
 /** An open USD 100 invoice. */
-async function usdInvoice(f: Fixture) {
+async function usdInvoice(f: InvoicedCompany) {
   const id = await f.invoice({ rate: 1 });
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed(f, async (trx) => {
     await trx
       .updateTable("salesInvoice")
       .set({ currencyCode: "USD" })
@@ -203,7 +204,7 @@ async function usdInvoice(f: Fixture) {
   return id;
 }
 
-async function payments(f: Fixture) {
+async function payments(f: InvoicedCompany) {
   return f.db
     .selectFrom("payment")
     .select(["id", "status", "totalAmount", "customerId", "journalId"])
@@ -211,7 +212,7 @@ async function payments(f: Fixture) {
     .execute();
 }
 
-async function settlements(f: Fixture, paymentId: string) {
+async function settlements(f: InvoicedCompany, paymentId: string) {
   return f.db
     .selectFrom("invoiceSettlement")
     .select(["targetSalesInvoiceId", "appliedAmount", "sourceAmount"])
@@ -220,7 +221,7 @@ async function settlements(f: Fixture, paymentId: string) {
     .execute();
 }
 
-async function openBalance(f: Fixture, invoiceId: string) {
+async function openBalance(f: InvoicedCompany, invoiceId: string) {
   const invoice = await f.db
     .selectFrom("salesInvoices")
     .select("balance")
@@ -231,15 +232,14 @@ async function openBalance(f: Fixture, invoiceId: string) {
 }
 
 /** A Posted receipt Carbon holds for `invoiceIds`, 50 each. */
-async function postedReceipt(f: Fixture, invoiceIds: string[]) {
+async function postedReceipt(f: InvoicedCompany, invoiceIds: string[]) {
   const id = await f.payment({
     status: "Posted",
     amount: 50 * invoiceIds.length,
     rate: 1,
     noApplication: true
   });
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed(f, async (trx) => {
     await trx
       .updateTable("payment")
       .set({ currencyCode: "USD" })
@@ -266,9 +266,8 @@ async function postedReceipt(f: Fixture, invoiceIds: string[]) {
   return id;
 }
 
-async function voidReceipt(f: Fixture, id: string) {
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+async function voidReceipt(f: InvoicedCompany, id: string) {
+  await seed(f, async (trx) => {
     await trx
       .updateTable("payment")
       .set({ status: "Voided", voidedAt: "2026-09-08T00:00:00Z" })
@@ -281,195 +280,163 @@ async function voidReceipt(f: Fixture, id: string) {
 // Pull: provider → Carbon
 // ---------------------------------------------------------------------------
 
-databaseTest(
-  "a provider payment settles its invoice once, and its failure reverses it",
-  async () => {
-    const f = await syncFixture();
-    try {
-      const invoiceId = await usdInvoice(f);
-      await map(f, "invoice", invoiceId, "doc-1");
-      const remote = rillet.record("invoices/doc-1");
-      const entityId = `doc-1:${remote.id}`;
+test("a provider payment settles its invoice once, and its failure reverses it", async ({
+  db
+}) => {
+  const sync = await createSync(db);
+  const invoiceId = await usdInvoice(sync);
+  await map(sync, "invoice", invoiceId, "doc-1");
+  const remote = rillet.record("invoices/doc-1");
+  const entityId = `doc-1:${remote.id}`;
 
-      await expect(
-        syncer(f).pullFromAccounting(entityId)
-      ).resolves.toMatchObject({ status: "success" });
-      const [payment] = await payments(f);
-      expect(payment).toMatchObject({
-        status: "Posted",
-        totalAmount: 100,
-        customerId: f.customerId,
-        journalId: expect.any(String)
-      });
-      expect(await settlements(f, payment!.id)).toEqual([
-        {
-          targetSalesInvoiceId: invoiceId,
-          appliedAmount: 100,
-          sourceAmount: 100
-        }
-      ]);
-      expect(await openBalance(f, invoiceId)).toBe(0);
-
-      // Rillet touches the payment again (a reconcile): nothing is re-drafted.
-      remote.status = "RECONCILED";
-      remote.updated_at = "2026-09-08T10:00:00Z";
-      await expect(
-        syncer(f).pullFromAccounting(entityId)
-      ).resolves.toMatchObject({ status: "success", localId: payment!.id });
-      expect(await payments(f)).toEqual([payment]);
-      expect(await settlements(f, payment!.id)).toHaveLength(1);
-
-      remote.status = "FAILED";
-      remote.updated_at = "2026-09-09T10:00:00Z";
-      await expect(
-        syncer(f).pullFromAccounting(entityId)
-      ).resolves.toMatchObject({ status: "success" });
-      expect(await payments(f)).toMatchObject([
-        { id: payment!.id, status: "Voided" }
-      ]);
-      expect(await openBalance(f, invoiceId)).toBe(100);
-    } finally {
-      await f.cleanup();
+  await expect(
+    syncer(sync).pullFromAccounting(entityId)
+  ).resolves.toMatchObject({ status: "success" });
+  const [payment] = await payments(sync);
+  expect(payment).toMatchObject({
+    status: "Posted",
+    totalAmount: 100,
+    customerId: sync.customerId,
+    journalId: expect.any(String)
+  });
+  expect(await settlements(sync, payment!.id)).toEqual([
+    {
+      targetSalesInvoiceId: invoiceId,
+      appliedAmount: 100,
+      sourceAmount: 100
     }
-  }
-);
+  ]);
+  expect(await openBalance(sync, invoiceId)).toBe(0);
 
-databaseTest(
-  "a payment Carbon pushed comes back as itself, not as a second payment",
-  async () => {
-    const f = await syncFixture();
-    try {
-      const invoiceIds = [await usdInvoice(f), await usdInvoice(f)];
-      await map(f, "invoice", invoiceIds[0]!, "doc-1");
-      await map(f, "invoice", invoiceIds[1]!, "doc-2");
-      const paymentId = await postedReceipt(f, invoiceIds);
-      await syncer(f).pushToAccounting(paymentId);
-      const before = await mappings(f);
-      for (const remote of rillet.payments) {
-        remote.updated_at = "2027-01-01T00:00:00Z";
-        await expect(
-          syncer(f).pullFromAccounting(
-            `${remote.document.replace("invoices/", "")}:${remote.id}`
-          )
-        ).resolves.toMatchObject({ status: "success", localId: paymentId });
-      }
-      expect(await payments(f)).toMatchObject([
-        { id: paymentId, status: "Posted" }
-      ]);
-      // The origin stamp a later void needs is still there.
-      expect(await mappings(f)).toEqual(before);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  // Rillet touches the payment again (a reconcile): nothing is re-drafted.
+  remote.status = "RECONCILED";
+  remote.updated_at = "2026-09-08T10:00:00Z";
+  await expect(
+    syncer(sync).pullFromAccounting(entityId)
+  ).resolves.toMatchObject({ status: "success", localId: payment!.id });
+  expect(await payments(sync)).toEqual([payment]);
+  expect(await settlements(sync, payment!.id)).toHaveLength(1);
 
-databaseTest(
-  "a provider document mapped in another company or for another provider settles nothing here",
-  async () => {
-    const f = await syncFixture();
-    const other = await syncFixture();
-    try {
-      const otherInvoice = await usdInvoice(other);
-      await map(other, "invoice", otherInvoice, "doc-1");
-      await map(f, "invoice", await usdInvoice(f), "doc-1", {
-        integration: "xero"
-      });
-      await map(f, "bill", "purchase-invoice", "doc-1");
-      const remote = rillet.record("invoices/doc-1");
-      await expect(
-        syncer(f).pullFromAccounting(`doc-1:${remote.id}`)
-      ).resolves.toMatchObject({ status: "skipped" });
-      expect(await payments(f)).toEqual([]);
-      expect(await payments(other)).toEqual([]);
-      expect(await openBalance(other, otherInvoice)).toBe(100);
-    } finally {
-      await f.cleanup();
-      await other.cleanup();
-    }
-  }
-);
+  remote.status = "FAILED";
+  remote.updated_at = "2026-09-09T10:00:00Z";
+  await expect(
+    syncer(sync).pullFromAccounting(entityId)
+  ).resolves.toMatchObject({ status: "success" });
+  expect(await payments(sync)).toMatchObject([
+    { id: payment!.id, status: "Voided" }
+  ]);
+  expect(await openBalance(sync, invoiceId)).toBe(100);
+});
 
-databaseTest(
-  "the draft reads its own company's and provider's rows among others'",
-  async () => {
-    const f = await syncFixture();
-    const other = await syncFixture();
-    try {
-      const invoiceId = await usdInvoice(f);
-      await map(f, "invoice", invoiceId, "doc-1");
-      await map(f, "invoice", await usdInvoice(f), "doc-1", {
-        integration: "xero"
-      });
-      await map(f, "bill", "purchase-invoice", "doc-1");
-      await map(other, "invoice", await usdInvoice(other), "doc-1");
-      const otherPayment = await postedReceipt(other, []);
-      await map(other, "payment", otherPayment, "doc-1:pay-1");
-      await map(f, "payment", await postedReceipt(f, []), "doc-1:pay-1", {
-        integration: "xero"
-      });
-      const { paymentRowId, postAction } = await draft(f, "doc-1", "pay-1");
-      expect(postAction).toBe("post");
-      expect(await settlements(f, paymentRowId)).toEqual([
-        {
-          targetSalesInvoiceId: invoiceId,
-          appliedAmount: 100,
-          sourceAmount: 100
-        }
-      ]);
-      expect(await payments(other)).toMatchObject([{ id: otherPayment }]);
-    } finally {
-      await f.cleanup();
-      await other.cleanup();
-    }
+test("a payment Carbon pushed comes back as itself, not as a second payment", async ({
+  db
+}) => {
+  const sync = await createSync(db);
+  const invoiceIds = [await usdInvoice(sync), await usdInvoice(sync)];
+  await map(sync, "invoice", invoiceIds[0]!, "doc-1");
+  await map(sync, "invoice", invoiceIds[1]!, "doc-2");
+  const paymentId = await postedReceipt(sync, invoiceIds);
+  await syncer(sync).pushToAccounting(paymentId);
+  const before = await mappings(sync);
+  for (const remote of rillet.payments) {
+    remote.updated_at = "2027-01-01T00:00:00Z";
+    await expect(
+      syncer(sync).pullFromAccounting(
+        `${remote.document.replace("invoices/", "")}:${remote.id}`
+      )
+    ).resolves.toMatchObject({ status: "success", localId: paymentId });
   }
-);
+  expect(await payments(sync)).toMatchObject([
+    { id: paymentId, status: "Posted" }
+  ]);
+  // The origin stamp a later void needs is still there.
+  expect(await mappings(sync)).toEqual(before);
+});
 
-databaseTest(
-  "a mapping that names another company's invoice is refused, and nothing is written",
-  async () => {
-    const f = await syncFixture();
-    const other = await syncFixture();
-    try {
-      const otherInvoice = await usdInvoice(other);
-      await map(f, "invoice", otherInvoice, "doc-1");
-      await expect(draft(f, "doc-1", "pay-1")).rejects.toThrow(
-        `Mapped invoice ${otherInvoice} is missing`
-      );
-      expect(await payments(f)).toEqual([]);
-      expect(await payments(other)).toEqual([]);
-    } finally {
-      await f.cleanup();
-      await other.cleanup();
-    }
-  }
-);
+test("a provider document mapped in another company or for another provider settles nothing here", async ({
+  db
+}) => {
+  const sync = await createSync(db);
+  const other = await createSync(db);
+  const otherInvoice = await usdInvoice(other);
+  await map(other, "invoice", otherInvoice, "doc-1");
+  await map(sync, "invoice", await usdInvoice(sync), "doc-1", {
+    integration: "xero"
+  });
+  await map(sync, "bill", "purchase-invoice", "doc-1");
+  const remote = rillet.record("invoices/doc-1");
+  await expect(
+    syncer(sync).pullFromAccounting(`doc-1:${remote.id}`)
+  ).resolves.toMatchObject({ status: "skipped" });
+  expect(await payments(sync)).toEqual([]);
+  expect(await payments(other)).toEqual([]);
+  expect(await openBalance(other, otherInvoice)).toBe(100);
+});
 
-databaseTest(
-  "another group's currency does not lend its precision",
-  async () => {
-    const f = await syncFixture();
-    const other = await syncFixture();
-    try {
-      await map(f, "invoice", await usdInvoice(f), "doc-1");
-      await f.db
-        .deleteFrom("currency")
-        .where("code", "=", "USD")
-        .where("companyGroupId", "=", f.groupId)
-        .execute();
-      await expect(draft(f, "doc-1", "pay-1")).rejects.toThrow(
-        "Payment currency precision is required"
-      );
-      expect(await payments(f)).toEqual([]);
-    } finally {
-      await f.cleanup();
-      await other.cleanup();
+test("the draft reads its own company's and provider's rows among others'", async ({
+  db
+}) => {
+  const sync = await createSync(db);
+  const other = await createSync(db);
+  const invoiceId = await usdInvoice(sync);
+  await map(sync, "invoice", invoiceId, "doc-1");
+  await map(sync, "invoice", await usdInvoice(sync), "doc-1", {
+    integration: "xero"
+  });
+  await map(sync, "bill", "purchase-invoice", "doc-1");
+  await map(other, "invoice", await usdInvoice(other), "doc-1");
+  const otherPayment = await postedReceipt(other, []);
+  await map(other, "payment", otherPayment, "doc-1:pay-1");
+  await map(sync, "payment", await postedReceipt(sync, []), "doc-1:pay-1", {
+    integration: "xero"
+  });
+  const { paymentRowId, postAction } = await draft(sync, "doc-1", "pay-1");
+  expect(postAction).toBe("post");
+  expect(await settlements(sync, paymentRowId)).toEqual([
+    {
+      targetSalesInvoiceId: invoiceId,
+      appliedAmount: 100,
+      sourceAmount: 100
     }
-  }
-);
+  ]);
+  expect(await payments(other)).toMatchObject([{ id: otherPayment }]);
+});
+
+test("a mapping that names another company's invoice is refused, and nothing is written", async ({
+  db
+}) => {
+  const sync = await createSync(db);
+  const other = await createSync(db);
+  const otherInvoice = await usdInvoice(other);
+  await map(sync, "invoice", otherInvoice, "doc-1");
+  await expect(draft(sync, "doc-1", "pay-1")).rejects.toThrow(
+    `Mapped invoice ${otherInvoice} is missing`
+  );
+  expect(await payments(sync)).toEqual([]);
+  expect(await payments(other)).toEqual([]);
+});
+
+test("another group's currency does not lend its precision", async ({ db }) => {
+  const sync = await createSync(db);
+  await createSync(db);
+  await map(sync, "invoice", await usdInvoice(sync), "doc-1");
+  await sync.db
+    .deleteFrom("currency")
+    .where("code", "=", "USD")
+    .where("companyGroupId", "=", sync.groupId)
+    .execute();
+  await expect(draft(sync, "doc-1", "pay-1")).rejects.toThrow(
+    "Payment currency precision is required"
+  );
+  expect(await payments(sync)).toEqual([]);
+});
 
 /** The draft write alone: past `shouldSync`, before posting. */
-function draft(f: Fixture, documentRemoteId: string, paymentRemoteId: string) {
+function draft(
+  f: InvoicedCompany,
+  documentRemoteId: string,
+  paymentRemoteId: string
+) {
   return f.db.transaction().execute((tx) =>
     upsertLocalPaymentDraft(tx, {
       providerId: "rillet",
@@ -497,223 +464,186 @@ function draft(f: Fixture, documentRemoteId: string, paymentRemoteId: string) {
 // Push: Carbon → provider
 // ---------------------------------------------------------------------------
 
-databaseTest(
-  "a Posted payment pays each document it settles once, however often it is pushed",
-  async () => {
-    const f = await syncFixture();
-    try {
-      const invoiceIds = [await usdInvoice(f), await usdInvoice(f)].sort();
-      await map(f, "invoice", invoiceIds[0]!, "doc-1");
-      await map(f, "invoice", invoiceIds[1]!, "doc-2");
-      const paymentId = await postedReceipt(f, invoiceIds);
+test("a Posted payment pays each document it settles once, however often it is pushed", async ({
+  db
+}) => {
+  const sync = await createSync(db);
+  const invoiceIds = [await usdInvoice(sync), await usdInvoice(sync)].sort();
+  await map(sync, "invoice", invoiceIds[0]!, "doc-1");
+  await map(sync, "invoice", invoiceIds[1]!, "doc-2");
+  const paymentId = await postedReceipt(sync, invoiceIds);
 
-      for (let run = 0; run < 2; run++) {
-        await expect(
-          syncer(f).pushToAccounting(paymentId)
-        ).resolves.toMatchObject({ status: "success" });
-        expect(rillet.paid("invoices/doc-1")).toEqual(["50.00"]);
-        expect(rillet.paid("invoices/doc-2")).toEqual(["50.00"]);
-      }
-      expect(await mappings(f)).toEqual(
-        rillet.payments.map((remote, i) => ({
-          entityId: `${paymentId}:${invoiceIds[i]}`,
-          externalId: `doc-${i + 1}:${remote.id}`,
-          integration: "rillet",
-          metadata: { origin: "carbon" }
-        }))
-      );
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
-
-databaseTest(
-  "a push that fails part-way keeps what it paid and pays only the rest on retry",
-  async () => {
-    const f = await syncFixture();
-    try {
-      const invoiceIds = [await usdInvoice(f), await usdInvoice(f)].sort();
-      await map(f, "invoice", invoiceIds[0]!, "doc-1");
-      await map(f, "invoice", invoiceIds[1]!, "doc-2");
-      const paymentId = await postedReceipt(f, invoiceIds);
-
-      rillet.failNextCreate.set("invoices/doc-2", "refused");
-      await expect(
-        syncer(f).pushToAccounting(paymentId)
-      ).resolves.toMatchObject({ status: "error" });
-      expect(await mappings(f)).toMatchObject([
-        { entityId: `${paymentId}:${invoiceIds[0]}` }
-      ]);
-
-      // Past Rillet's 24-hour replay window only the mapping stops a second
-      // payment.
-      rillet.byKey.clear();
-      await expect(
-        syncer(f).pushToAccounting(paymentId)
-      ).resolves.toMatchObject({ status: "success" });
-      expect(rillet.paid("invoices/doc-1")).toEqual(["50.00"]);
-      expect(rillet.paid("invoices/doc-2")).toEqual(["50.00"]);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
-
-databaseTest(
-  "a retry after Rillet's response was lost pays nothing twice",
-  async () => {
-    const f = await syncFixture();
-    try {
-      const invoiceId = await usdInvoice(f);
-      await map(f, "invoice", invoiceId, "doc-1");
-      const paymentId = await postedReceipt(f, [invoiceId]);
-
-      rillet.failNextCreate.set("invoices/doc-1", "response lost");
-      await expect(
-        syncer(f).pushToAccounting(paymentId)
-      ).resolves.toMatchObject({ status: "error" });
-      expect(await mappings(f)).toEqual([]);
-
-      await expect(
-        syncer(f).pushToAccounting(paymentId)
-      ).resolves.toMatchObject({ status: "success" });
-      expect(rillet.paid("invoices/doc-1")).toEqual(["50.00"]);
-      expect(await mappings(f)).toMatchObject([
-        {
-          entityId: paymentId,
-          externalId: `doc-1:${rillet.payments[0]!.id}`
-        }
-      ]);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
-
-databaseTest(
-  "a payment the provider recorded is not pushed back",
-  async () => {
-    const f = await syncFixture();
-    try {
-      const invoiceId = await usdInvoice(f);
-      await map(f, "invoice", invoiceId, "doc-1");
-      const paymentId = await postedReceipt(f, [invoiceId]);
-      await map(f, "payment", paymentId, "doc-1:rillet-payment");
-      await expect(
-        syncer(f).pushToAccounting(paymentId)
-      ).resolves.toMatchObject({ status: "skipped" });
-      expect(rillet.payments).toEqual([]);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
-
-databaseTest("another company's payment is not pushed", async () => {
-  const f = await syncFixture();
-  const other = await syncFixture();
-  try {
-    const invoiceId = await usdInvoice(other);
-    await map(f, "invoice", invoiceId, "doc-1");
-    const paymentId = await postedReceipt(other, [invoiceId]);
+  for (let run = 0; run < 2; run++) {
     await expect(
-      syncer(f).pushToAccounting(paymentId)
-    ).resolves.toMatchObject({
-      status: "error",
-      error: `Payment ${paymentId} not found in Carbon`
-    });
-    expect(rillet.payments).toEqual([]);
-  } finally {
-    await f.cleanup();
-    await other.cleanup();
+      syncer(sync).pushToAccounting(paymentId)
+    ).resolves.toMatchObject({ status: "success" });
+    expect(rillet.paid("invoices/doc-1")).toEqual(["50.00"]);
+    expect(rillet.paid("invoices/doc-2")).toEqual(["50.00"]);
   }
+  expect(await mappings(sync)).toEqual(
+    rillet.payments.map((remote, i) => ({
+      entityId: `${paymentId}:${invoiceIds[i]}`,
+      externalId: `doc-${i + 1}:${remote.id}`,
+      integration: "rillet",
+      metadata: { origin: "carbon" }
+    }))
+  );
 });
 
-databaseTest(
-  "voiding a payment deletes the provider payments it pushed and no others",
-  async () => {
-    const f = await syncFixture();
-    const other = await syncFixture();
-    try {
-      const invoiceIds = [await usdInvoice(f), await usdInvoice(f)].sort();
-      await map(f, "invoice", invoiceIds[0]!, "doc-1");
-      await map(f, "invoice", invoiceIds[1]!, "doc-2");
-      const paymentId = await postedReceipt(f, invoiceIds);
-      await syncer(f).pushToAccounting(paymentId);
+test("a push that fails part-way keeps what it paid and pays only the rest on retry", async ({
+  db
+}) => {
+  const sync = await createSync(db);
+  const invoiceIds = [await usdInvoice(sync), await usdInvoice(sync)].sort();
+  await map(sync, "invoice", invoiceIds[0]!, "doc-1");
+  await map(sync, "invoice", invoiceIds[1]!, "doc-2");
+  const paymentId = await postedReceipt(sync, invoiceIds);
 
-      // The same payment id elsewhere, another provider's payment, a payment
-      // whose id starts with this one's, and one the provider recorded.
-      const untouched = ["a", "b", "c", "d"].map((key) =>
-        rillet.record(`invoices/kept-${key}`)
-      );
-      const external = (i: number) => `kept-${"abcd"[i]}:${untouched[i]!.id}`;
-      const carbon = { metadata: { origin: "carbon" } };
-      await map(other, "payment", paymentId, external(0), carbon);
-      await map(f, "payment", paymentId, external(1), {
-        ...carbon,
-        integration: "xero"
-      });
-      await map(f, "payment", `${paymentId}-2`, external(2), carbon);
-      await map(f, "payment", `${paymentId}:${f.invoiceId}`, external(3));
+  rillet.failNextCreate.set("invoices/doc-2", "refused");
+  await expect(syncer(sync).pushToAccounting(paymentId)).resolves.toMatchObject(
+    { status: "error" }
+  );
+  expect(await mappings(sync)).toMatchObject([
+    { entityId: `${paymentId}:${invoiceIds[0]}` }
+  ]);
 
-      await voidReceipt(f, paymentId);
-      await expect(
-        syncer(f).pushToAccounting(paymentId)
-      ).resolves.toMatchObject({ status: "success", action: "deleted" });
-      expect(rillet.payments).toEqual(untouched);
-      expect(
-        (await mappings(f))
-          .filter((row) => (row.metadata as { voided?: true })?.voided)
-          .map((row) => row.entityId)
-      ).toEqual(invoiceIds.map((id) => `${paymentId}:${id}`));
-      expect((await mappings(other))[0]?.metadata).toEqual({
-        origin: "carbon"
-      });
-    } finally {
-      await f.cleanup();
-      await other.cleanup();
+  // Past Rillet's 24-hour replay window only the mapping stops a second
+  // payment.
+  rillet.byKey.clear();
+  await expect(syncer(sync).pushToAccounting(paymentId)).resolves.toMatchObject(
+    { status: "success" }
+  );
+  expect(rillet.paid("invoices/doc-1")).toEqual(["50.00"]);
+  expect(rillet.paid("invoices/doc-2")).toEqual(["50.00"]);
+});
+
+test("a retry after Rillet's response was lost pays nothing twice", async ({
+  db
+}) => {
+  const sync = await createSync(db);
+  const invoiceId = await usdInvoice(sync);
+  await map(sync, "invoice", invoiceId, "doc-1");
+  const paymentId = await postedReceipt(sync, [invoiceId]);
+
+  rillet.failNextCreate.set("invoices/doc-1", "response lost");
+  await expect(syncer(sync).pushToAccounting(paymentId)).resolves.toMatchObject(
+    { status: "error" }
+  );
+  expect(await mappings(sync)).toEqual([]);
+
+  await expect(syncer(sync).pushToAccounting(paymentId)).resolves.toMatchObject(
+    { status: "success" }
+  );
+  expect(rillet.paid("invoices/doc-1")).toEqual(["50.00"]);
+  expect(await mappings(sync)).toMatchObject([
+    {
+      entityId: paymentId,
+      externalId: `doc-1:${rillet.payments[0]!.id}`
     }
-  }
-);
+  ]);
+});
 
-databaseTest(
-  "a void that fails part-way reverses the rest on retry, and then no more",
-  async () => {
-    const f = await syncFixture();
-    try {
-      const invoiceIds = [await usdInvoice(f), await usdInvoice(f)].sort();
-      await map(f, "invoice", invoiceIds[0]!, "doc-1");
-      await map(f, "invoice", invoiceIds[1]!, "doc-2");
-      const paymentId = await postedReceipt(f, invoiceIds);
-      await syncer(f).pushToAccounting(paymentId);
-      await voidReceipt(f, paymentId);
+test("a payment the provider recorded is not pushed back", async ({ db }) => {
+  const sync = await createSync(db);
+  const invoiceId = await usdInvoice(sync);
+  await map(sync, "invoice", invoiceId, "doc-1");
+  const paymentId = await postedReceipt(sync, [invoiceId]);
+  await map(sync, "payment", paymentId, "doc-1:rillet-payment");
+  await expect(syncer(sync).pushToAccounting(paymentId)).resolves.toMatchObject(
+    { status: "skipped" }
+  );
+  expect(rillet.payments).toEqual([]);
+});
 
-      rillet.failNextDelete.add("invoices/doc-2");
-      await expect(
-        syncer(f).pushToAccounting(paymentId)
-      ).resolves.toMatchObject({ status: "error" });
-      expect(
-        (await mappings(f)).map((row) => row.metadata)
-      ).toEqual([{ origin: "carbon" }, { origin: "carbon" }]);
-
-      await expect(
-        syncer(f).pushToAccounting(paymentId)
-      ).resolves.toMatchObject({ status: "success", action: "deleted" });
-      expect(rillet.payments).toEqual([]);
-      const voided = { origin: "carbon", voided: true };
-      expect((await mappings(f)).map((row) => row.metadata)).toEqual([
-        voided,
-        voided
-      ]);
-
-      // A voided mapping is never deleted again.
-      rillet.failNextDelete.add("invoices/doc-1").add("invoices/doc-2");
-      await expect(
-        syncer(f).pushToAccounting(paymentId)
-      ).resolves.toMatchObject({ status: "success", action: "deleted" });
-    } finally {
-      await f.cleanup();
+test("another company's payment is not pushed", async ({ db }) => {
+  const sync = await createSync(db);
+  const other = await createSync(db);
+  const invoiceId = await usdInvoice(other);
+  await map(sync, "invoice", invoiceId, "doc-1");
+  const paymentId = await postedReceipt(other, [invoiceId]);
+  await expect(syncer(sync).pushToAccounting(paymentId)).resolves.toMatchObject(
+    {
+      status: "error",
+      error: `Payment ${paymentId} not found in Carbon`
     }
-  }
-);
+  );
+  expect(rillet.payments).toEqual([]);
+});
+
+test("voiding a payment deletes the provider payments it pushed and no others", async ({
+  db
+}) => {
+  const sync = await createSync(db);
+  const other = await createSync(db);
+  const invoiceIds = [await usdInvoice(sync), await usdInvoice(sync)].sort();
+  await map(sync, "invoice", invoiceIds[0]!, "doc-1");
+  await map(sync, "invoice", invoiceIds[1]!, "doc-2");
+  const paymentId = await postedReceipt(sync, invoiceIds);
+  await syncer(sync).pushToAccounting(paymentId);
+
+  // The same payment id elsewhere, another provider's payment, a payment
+  // whose id starts with this one's, and one the provider recorded.
+  const untouched = ["a", "b", "c", "d"].map((key) =>
+    rillet.record(`invoices/kept-${key}`)
+  );
+  const external = (i: number) => `kept-${"abcd"[i]}:${untouched[i]!.id}`;
+  const carbon = { metadata: { origin: "carbon" } };
+  await map(other, "payment", paymentId, external(0), carbon);
+  await map(sync, "payment", paymentId, external(1), {
+    ...carbon,
+    integration: "xero"
+  });
+  await map(sync, "payment", `${paymentId}-2`, external(2), carbon);
+  await map(sync, "payment", `${paymentId}:${sync.invoiceId}`, external(3));
+
+  await voidReceipt(sync, paymentId);
+  await expect(syncer(sync).pushToAccounting(paymentId)).resolves.toMatchObject(
+    { status: "success", action: "deleted" }
+  );
+  expect(rillet.payments).toEqual(untouched);
+  expect(
+    (await mappings(sync))
+      .filter((row) => (row.metadata as { voided?: true })?.voided)
+      .map((row) => row.entityId)
+  ).toEqual(invoiceIds.map((id) => `${paymentId}:${id}`));
+  expect((await mappings(other))[0]?.metadata).toEqual({
+    origin: "carbon"
+  });
+});
+
+test("a void that fails part-way reverses the rest on retry, and then no more", async ({
+  db
+}) => {
+  const sync = await createSync(db);
+  const invoiceIds = [await usdInvoice(sync), await usdInvoice(sync)].sort();
+  await map(sync, "invoice", invoiceIds[0]!, "doc-1");
+  await map(sync, "invoice", invoiceIds[1]!, "doc-2");
+  const paymentId = await postedReceipt(sync, invoiceIds);
+  await syncer(sync).pushToAccounting(paymentId);
+  await voidReceipt(sync, paymentId);
+
+  rillet.failNextDelete.add("invoices/doc-2");
+  await expect(syncer(sync).pushToAccounting(paymentId)).resolves.toMatchObject(
+    { status: "error" }
+  );
+  expect((await mappings(sync)).map((row) => row.metadata)).toEqual([
+    { origin: "carbon" },
+    { origin: "carbon" }
+  ]);
+
+  await expect(syncer(sync).pushToAccounting(paymentId)).resolves.toMatchObject(
+    { status: "success", action: "deleted" }
+  );
+  expect(rillet.payments).toEqual([]);
+  const voided = { origin: "carbon", voided: true };
+  expect((await mappings(sync)).map((row) => row.metadata)).toEqual([
+    voided,
+    voided
+  ]);
+
+  // A voided mapping is never deleted again.
+  rillet.failNextDelete.add("invoices/doc-1").add("invoices/doc-2");
+  await expect(syncer(sync).pushToAccounting(paymentId)).resolves.toMatchObject(
+    { status: "success", action: "deleted" }
+  );
+});

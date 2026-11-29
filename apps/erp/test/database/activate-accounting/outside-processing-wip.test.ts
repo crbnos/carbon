@@ -13,43 +13,40 @@ import {
   saveOpeningTrialBalance
 } from "@carbon/database/accounting-cutover-reads";
 import { sql } from "kysely";
-import { expect } from "vitest";
 import { activateAccounting } from "~/modules/accounting/accounting.service";
 import { invokePosting } from "~/modules/shared/shared.service";
 import {
-  activationFixture,
-  type Fixture,
-  USER,
-  unwrap
-} from "../fixtures/activation";
+  type UnbookedCompany,
+  createUnbookedCompany
+} from "../fixtures/accounting-activation";
+import { USER, unwrap, seed } from "../fixtures/company";
 import { handlesOf } from "../fixtures/handles";
-import { databaseTest } from "../fixtures/local-database";
+import { expect, test } from "../test";
 
 /** A completed job whose supplier's 50.00 was received before the cutover:
  *  a Provisional receipt journal, Dr WIP 50 under the receipt with the
  *  purchase order line in the reference. */
-async function outsideReceiptBeforeCutover(f: Fixture) {
-  const jobId = `${f.prefix}-job`;
-  const purchaseOrderId = `${f.prefix}-po`;
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+async function outsideReceiptBeforeCutover(company: UnbookedCompany) {
+  const jobId = `${company.prefix}-job`;
+  const purchaseOrderId = `${company.prefix}-po`;
+  await seed(company, async (trx) => {
     await trx
       .insertInto("job")
       .values({
         id: jobId,
         jobId: "J-OSP",
-        itemId: f.partId,
+        itemId: company.partId,
         quantity: 10,
         unitOfMeasureCode: "EA",
-        locationId: f.locationId,
+        locationId: company.locationId,
         status: "Completed",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
     const interaction = await trx
       .insertInto("supplierInteraction")
-      .values({ supplierId: f.supplierId, companyId: f.companyId })
+      .values({ supplierId: company.supplierId, companyId: company.companyId })
       .returning("id")
       .executeTakeFirstOrThrow();
     await trx
@@ -58,13 +55,13 @@ async function outsideReceiptBeforeCutover(f: Fixture) {
         id: purchaseOrderId,
         purchaseOrderId: "PO-OSP",
         purchaseOrderType: "Outside Processing",
-        supplierId: f.supplierId,
+        supplierId: company.supplierId,
         supplierInteractionId: interaction.id,
         jobId,
         currencyCode: "USD",
         exchangeRate: 1,
         status: "To Invoice",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -73,7 +70,7 @@ async function outsideReceiptBeforeCutover(f: Fixture) {
       .values({
         purchaseOrderId,
         purchaseOrderLineType: "Part",
-        itemId: f.partId,
+        itemId: company.partId,
         purchaseQuantity: 10,
         quantityReceived: 10,
         receivedComplete: true,
@@ -81,9 +78,9 @@ async function outsideReceiptBeforeCutover(f: Fixture) {
         exchangeRate: 1,
         conversionFactor: 1,
         inventoryUnitOfMeasureCode: "EA",
-        locationId: f.locationId,
+        locationId: company.locationId,
         jobId,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .returning("id")
@@ -91,13 +88,13 @@ async function outsideReceiptBeforeCutover(f: Fixture) {
     const journal = await trx
       .insertInto("journal")
       .values({
-        journalEntryId: `${f.prefix}-JE-RCV`,
+        journalEntryId: `${company.prefix}-JE-RCV`,
         description: "Purchase Receipt",
-        postingDate: f.beforeCutover,
+        postingDate: company.beforeCutover,
         sourceType: "Purchase Receipt",
         status: "Provisional",
         accountingPeriodId: null,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .returning("id")
@@ -106,9 +103,9 @@ async function outsideReceiptBeforeCutover(f: Fixture) {
       journalId: journal.id,
       quantity: 10,
       documentType: "Receipt" as const,
-      documentId: `${f.prefix}-receipt`,
+      documentId: `${company.prefix}-receipt`,
       documentLineReference: `receipt:${line.id}`,
-      companyId: f.companyId,
+      companyId: company.companyId,
       createdBy: USER
     };
     await trx
@@ -116,17 +113,17 @@ async function outsideReceiptBeforeCutover(f: Fixture) {
       .values([
         {
           ...receiptLine,
-          accountId: f.account("wip"),
+          accountId: company.account("wip"),
           description: "WIP Account",
           amount: 50,
-          journalLineReference: `${f.prefix}-rcv-wip`
+          journalLineReference: `${company.prefix}-rcv-wip`
         },
         {
           ...receiptLine,
-          accountId: f.account("inventory"),
+          accountId: company.account("inventory"),
           description: "Inventory",
           amount: -50,
-          journalLineReference: `${f.prefix}-rcv-other`
+          journalLineReference: `${company.prefix}-rcv-other`
         }
       ])
       .execute();
@@ -134,51 +131,49 @@ async function outsideReceiptBeforeCutover(f: Fixture) {
   return jobId;
 }
 
-async function jobWipBalance(f: Fixture, jobId: string) {
+async function jobWipBalance(company: UnbookedCompany, jobId: string) {
   const { rows } = await sql<{ balance: number }>`
-    SELECT job_wip_balance(${jobId}, ${f.companyId}) AS balance
-  `.execute(f.db);
+    SELECT job_wip_balance(${jobId}, ${company.companyId}) AS balance
+  `.execute(company.db);
   return rows[0]!.balance;
 }
 
-databaseTest(
-  "a job's outside processing receipt before the cutover opens in the job's WIP item",
-  async () => {
-    const f = await activationFixture();
-    try {
-      const jobId = await outsideReceiptBeforeCutover(f);
-      const args = { companyId: f.companyId, cutoverDate: f.cutoverDate };
+test("a job's outside processing receipt before the cutover opens in the job's WIP item", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  const jobId = await outsideReceiptBeforeCutover(company);
+  const args = {
+    companyId: company.companyId,
+    cutoverDate: company.cutoverDate
+  };
 
-      await saveOpeningTrialBalance(f.db, {
-        ...args,
-        userId: USER,
-        lines: [
-          { accountId: f.account("wip"), debit: 50, credit: 0 },
-          { accountId: f.account("retained-earnings"), debit: 0, credit: 50 }
-        ]
-      });
-      const clearing = await getMigrationClearing(f.db, args);
-      expect(
-        clearing.items
-          .filter((item) => item.accountId === f.account("wip"))
-          .map((item) => [item.documentId, item.amount])
-      ).toEqual([[jobId, 50]]);
-      expect(clearing.total).toBe(0);
+  await saveOpeningTrialBalance(db, {
+    ...args,
+    userId: USER,
+    lines: [
+      { accountId: company.account("wip"), debit: 50, credit: 0 },
+      { accountId: company.account("retained-earnings"), debit: 0, credit: 50 }
+    ]
+  });
+  const clearing = await getMigrationClearing(db, args);
+  expect(
+    clearing.items
+      .filter((item) => item.accountId === company.account("wip"))
+      .map((item) => [item.documentId, item.amount])
+  ).toEqual([[jobId, 50]]);
+  expect(clearing.total).toBe(0);
 
-      unwrap(
-        await invokePosting(
-          handlesOf(f.ctx),
-          "activate-accounting",
-          { ...args, confirmation: f.companyName },
-          activateAccounting
-        )
-      );
+  unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "activate-accounting",
+      { ...args, confirmation: company.companyName },
+      activateAccounting
+    )
+  );
 
-      // The receipt's journal is Superseded; the job's opening line holds
-      // the 50 its close will write off.
-      expect(await jobWipBalance(f, jobId)).toBe(50);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  // The receipt's journal is Superseded; the job's opening line holds
+  // the 50 its close will write off.
+  expect(await jobWipBalance(company, jobId)).toBe(50);
+});

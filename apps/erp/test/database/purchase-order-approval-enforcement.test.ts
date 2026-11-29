@@ -10,37 +10,21 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { sql } from "kysely";
-import { expect, it } from "vitest";
-import {
-  connectLocalTestDatabase,
-  hasLocalDatabase,
-  removeTestCompanies
-} from "./fixtures/local-database";
-import { localServiceRoleClient } from "./fixtures/local-supabase";
+import { seed } from "./fixtures/company";
+import { type Db, testId } from "./fixtures/database";
+import { localServiceRoleClient } from "./fixtures/supabase";
+import { expect, test } from "./test";
 
 // @edition enterprise: approval rules are a commercial feature, off in the
 // community edition the other tests run (vitest.config.ts).
 
-const purchasing = await import(
-  "~/modules/purchasing/purchasing.server"
-);
-const purchasingService = await import(
-  "~/modules/purchasing/purchasing.service"
-);
+const purchasing = await import("~/modules/purchasing/purchasing.server");
+const purchasingService =
+  await import("~/modules/purchasing/purchasing.service");
 const inventory = await import("~/modules/inventory/inventory.server");
 const invoicing = await import("~/modules/invoicing/invoicing.server");
 
-const client = hasLocalDatabase ? localServiceRoleClient() : null;
-const live = it.skipIf(!client);
-const test = Object.assign(
-  (name: string, fn: () => Promise<void>) => live(name, fn, 60_000),
-  {
-    each:
-      <T extends string>(cases: readonly T[]) =>
-      (name: string, fn: (value: T) => Promise<void>) =>
-        live.each(cases)(name, fn, 60_000)
-  }
-);
+const client = localServiceRoleClient();
 
 type Status =
   | "Draft"
@@ -66,9 +50,8 @@ type Setup = {
 // One company with a supplier, a part and one purchase order of one line:
 // 5 × 8 = 40, in USD at rate 1, released (To Receive and Invoice: nothing
 // received or invoiced yet).
-async function fixture(setup: Setup = {}) {
-  const db = await connectLocalTestDatabase({ maxConnections: 2 });
-  const p = `poatest-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+async function createOrder(db: Db, setup: Setup = {}) {
+  const p = testId();
   const companyId = `${p}-company`;
   const groupId = `${p}-group`;
   const ids = {
@@ -81,8 +64,7 @@ async function fixture(setup: Setup = {}) {
     invoice: `${p}-invoice`
   };
 
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed({ db }, async (trx) => {
     await sql`
       INSERT INTO "companyGroup" (id, name, "createdBy") VALUES (${groupId}, ${p}, 'system')
     `.execute(trx);
@@ -165,8 +147,7 @@ async function fixture(setup: Setup = {}) {
 
   /** A Draft purchase invoice with one line against the order's line. */
   async function invoiceAgainstOrder() {
-    await db.transaction().execute(async (trx) => {
-      await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+    await seed({ db }, async (trx) => {
       await sql`
         INSERT INTO "purchaseInvoice" (id, "invoiceId", "currencyCode", "supplierInteractionId",
           "companyId", "createdBy")
@@ -207,17 +188,11 @@ async function fixture(setup: Setup = {}) {
         .where("documentId", "=", ids.order)
         .orderBy("requestedAt")
         .execute()
-        .then((rows) =>
-          rows.map((r) => ({ ...r, amount: Number(r.amount) }))
-        ),
-    async cleanup() {
-      await removeTestCompanies(db, [companyId]);
-      await db.destroy();
-    }
+        .then((rows) => rows.map((r) => ({ ...r, amount: Number(r.amount) })))
   };
 }
 
-type Fixture = Awaited<ReturnType<typeof fixture>>;
+type Fixture = Awaited<ReturnType<typeof createOrder>>;
 
 /** An edit of the order's one line: price and quantity. */
 function editLine(
@@ -235,11 +210,13 @@ function editLine(
 
 // --- Funds gate -------------------------------------------------------------
 
-test.each(["Draft", "Needs Approval", "Rejected", "Closed"] as const)(
+test.for(["Draft", "Needs Approval", "Rejected", "Closed"] as const)(
   "a receipt is refused against a %s order",
-  async (status) => {
-    const f = await fixture({ status });
-    try {
+  async (status, { connect }) => {
+    const f = await createOrder(await connect({ maxConnections: 2 }), {
+      status
+    });
+    {
       const result = await inventory.createReceipt(f.ctx, {
         sourceDocument: "Purchase Order",
         sourceDocumentId: f.ids.order
@@ -251,559 +228,580 @@ test.each(["Draft", "Needs Approval", "Rejected", "Closed"] as const)(
         .where("companyId", "=", f.companyId)
         .execute();
       expect(receipts).toEqual([]);
-    } finally {
-      await f.cleanup();
     }
   }
 );
 
-test("a receipt is refused against a released order above its approved amount", async () => {
+test("a receipt is refused against a released order above its approved amount", async ({
+  client,
+  connect
+}) => {
   // Approved at 30 under a rule from 0; the order totals 40.
-  const f = await fixture({ approvedAmount: 30, ruleFrom: 0 });
-  try {
-    const result = await inventory.createReceipt(f.ctx, {
-      sourceDocument: "Purchase Order",
-      sourceDocumentId: f.ids.order
-    });
-    expect(result.error).toMatchObject({ category: "rule" });
-  } finally {
-    await f.cleanup();
-  }
+  const f = await createOrder(await connect({ maxConnections: 2 }), {
+    approvedAmount: 30,
+    ruleFrom: 0
+  });
+  const result = await inventory.createReceipt(f.ctx, {
+    sourceDocument: "Purchase Order",
+    sourceDocumentId: f.ids.order
+  });
+  expect(result.error).toMatchObject({ category: "rule" });
 });
 
-test("invoicing an unapproved order is refused", async () => {
-  const f = await fixture({ status: "Needs Approval" });
-  try {
-    const result = await invoicing.createPurchaseInvoiceFromPurchaseOrder(
-      f.ctx,
-      { purchaseOrderId: f.ids.order }
-    );
-    expect(result.error).toMatchObject({ category: "rule" });
-    const invoices = await f.db
-      .selectFrom("purchaseInvoice")
-      .select("id")
-      .where("companyId", "=", f.companyId)
-      .execute();
-    expect(invoices).toEqual([]);
-  } finally {
-    await f.cleanup();
-  }
+test("invoicing an unapproved order is refused", async ({
+  client,
+  connect
+}) => {
+  const f = await createOrder(await connect({ maxConnections: 2 }), {
+    status: "Needs Approval"
+  });
+  const result = await invoicing.createPurchaseInvoiceFromPurchaseOrder(f.ctx, {
+    purchaseOrderId: f.ids.order
+  });
+  expect(result.error).toMatchObject({ category: "rule" });
+  const invoices = await f.db
+    .selectFrom("purchaseInvoice")
+    .select("id")
+    .where("companyId", "=", f.companyId)
+    .execute();
+  expect(invoices).toEqual([]);
 });
 
-test("a closed order's line can still be invoiced", async () => {
+test("a closed order's line can still be invoiced", async ({
+  client,
+  connect
+}) => {
   // Closed after its receipts: the supplier's bill for them still comes in.
-  const f = await fixture({ status: "Closed", quantityReceived: 5 });
-  try {
-    await f.invoiceAgainstOrder();
-    const result = await invoicing.createPurchaseInvoiceLine(f.ctx, {
-      invoiceId: f.ids.invoice,
-      invoiceLineType: "Part",
-      itemId: f.ids.item,
-      quantity: 1,
-      supplierUnitPrice: 8,
-      purchaseOrderLineId: f.ids.line
-    } as never);
-    expect(result.error).toBeNull();
-    expect((await f.order()).status).toBe("Closed");
-  } finally {
-    await f.cleanup();
-  }
+  const f = await createOrder(await connect({ maxConnections: 2 }), {
+    status: "Closed",
+    quantityReceived: 5
+  });
+  await f.invoiceAgainstOrder();
+  const result = await invoicing.createPurchaseInvoiceLine(f.ctx, {
+    invoiceId: f.ids.invoice,
+    invoiceLineType: "Part",
+    itemId: f.ids.item,
+    quantity: 1,
+    supplierUnitPrice: 8,
+    purchaseOrderLineId: f.ids.line
+  } as never);
+  expect(result.error).toBeNull();
+  expect((await f.order()).status).toBe("Closed");
 });
 
-test("an invoice line against an unapproved order's line is refused", async () => {
-  const f = await fixture({ status: "Draft" });
-  try {
-    await f.invoiceAgainstOrder();
-    const result = await invoicing.createPurchaseInvoiceLine(f.ctx, {
-      invoiceId: f.ids.invoice,
-      invoiceLineType: "Part",
-      itemId: f.ids.item,
-      quantity: 1,
-      supplierUnitPrice: 8,
-      purchaseOrderLineId: f.ids.line
-    } as never);
-    expect(result.error).toMatchObject({ category: "rule" });
-  } finally {
-    await f.cleanup();
-  }
+test("an invoice line against an unapproved order's line is refused", async ({
+  client,
+  connect
+}) => {
+  const f = await createOrder(await connect({ maxConnections: 2 }), {
+    status: "Draft"
+  });
+  await f.invoiceAgainstOrder();
+  const result = await invoicing.createPurchaseInvoiceLine(f.ctx, {
+    invoiceId: f.ids.invoice,
+    invoiceLineType: "Part",
+    itemId: f.ids.item,
+    quantity: 1,
+    supplierUnitPrice: 8,
+    purchaseOrderLineId: f.ids.line
+  } as never);
+  expect(result.error).toMatchObject({ category: "rule" });
 });
 
-test("posting an invoice against an unapproved order neither posts nor releases it", async () => {
-  const f = await fixture({ status: "Draft" });
-  try {
-    await f.invoiceAgainstOrder();
-    const result = await invoicing.postPurchaseInvoice(f.ctx, {
-      invoiceId: f.ids.invoice
-    });
-    expect(result.error).toMatchObject({ category: "rule" });
-    const invoice = await f.db
-      .selectFrom("purchaseInvoice")
-      .select("status")
-      .where("id", "=", f.ids.invoice)
-      .executeTakeFirstOrThrow();
-    expect(invoice.status).toBe("Draft");
-    expect((await f.order()).status).toBe("Draft");
-  } finally {
-    await f.cleanup();
-  }
+test("posting an invoice against an unapproved order neither posts nor releases it", async ({
+  client,
+  connect
+}) => {
+  const f = await createOrder(await connect({ maxConnections: 2 }), {
+    status: "Draft"
+  });
+  await f.invoiceAgainstOrder();
+  const result = await invoicing.postPurchaseInvoice(f.ctx, {
+    invoiceId: f.ids.invoice
+  });
+  expect(result.error).toMatchObject({ category: "rule" });
+  const invoice = await f.db
+    .selectFrom("purchaseInvoice")
+    .select("status")
+    .where("id", "=", f.ids.invoice)
+    .executeTakeFirstOrThrow();
+  expect(invoice.status).toBe("Draft");
+  expect((await f.order()).status).toBe("Draft");
 });
 
 // --- Edits of a released order ----------------------------------------------
 
-test("an edit within the approved amount keeps the order released", async () => {
-  const f = await fixture({ approvedAmount: 40, ruleFrom: 0 });
-  try {
-    // 5 × 7 = 35 ≤ 40.
-    const result = await editLine(f, { supplierUnitPrice: 7 });
-    expect(result.error).toBeNull();
-    expect(Number((await f.line())?.supplierUnitPrice)).toBe(7);
-    expect((await f.order()).status).toBe("To Receive and Invoice");
-    expect(await f.requests()).toEqual([
-      expect.objectContaining({ status: "Approved", amount: 40 })
-    ]);
-  } finally {
-    await f.cleanup();
-  }
+test("an edit within the approved amount keeps the order released", async ({
+  client,
+  connect
+}) => {
+  const f = await createOrder(await connect({ maxConnections: 2 }), {
+    approvedAmount: 40,
+    ruleFrom: 0
+  });
+  // 5 × 7 = 35 ≤ 40.
+  const result = await editLine(f, { supplierUnitPrice: 7 });
+  expect(result.error).toBeNull();
+  expect(Number((await f.line())?.supplierUnitPrice)).toBe(7);
+  expect((await f.order()).status).toBe("To Receive and Invoice");
+  expect(await f.requests()).toEqual([
+    expect.objectContaining({ status: "Approved", amount: 40 })
+  ]);
 });
 
-test("an edit above the approved amount saves and sends the order back to approval", async () => {
-  const f = await fixture({ approvedAmount: 40, ruleFrom: 0 });
-  try {
-    // 5 × 10 = 50 > 40.
-    const result = await editLine(f, { supplierUnitPrice: 10 });
-    expect(result.error).toBeNull();
-    expect(Number((await f.line())?.supplierUnitPrice)).toBe(10);
-    expect((await f.order()).status).toBe("Needs Approval");
-    expect(await f.requests()).toEqual([
-      expect.objectContaining({ status: "Approved", amount: 40 }),
-      expect.objectContaining({ status: "Pending", amount: 50 })
-    ]);
+test("an edit above the approved amount saves and sends the order back to approval", async ({
+  client,
+  connect
+}) => {
+  const f = await createOrder(await connect({ maxConnections: 2 }), {
+    approvedAmount: 40,
+    ruleFrom: 0
+  });
+  // 5 × 10 = 50 > 40.
+  const result = await editLine(f, { supplierUnitPrice: 10 });
+  expect(result.error).toBeNull();
+  expect(Number((await f.line())?.supplierUnitPrice)).toBe(10);
+  expect((await f.order()).status).toBe("Needs Approval");
+  expect(await f.requests()).toEqual([
+    expect.objectContaining({ status: "Approved", amount: 40 }),
+    expect.objectContaining({ status: "Pending", amount: 50 })
+  ]);
 
-    // Receiving waits for the new approval.
-    const receipt = await inventory.createReceipt(f.ctx, {
-      sourceDocument: "Purchase Order",
-      sourceDocumentId: f.ids.order
-    });
-    expect(receipt.error).toMatchObject({ category: "rule" });
+  // Receiving waits for the new approval.
+  const receipt = await inventory.createReceipt(f.ctx, {
+    sourceDocument: "Purchase Order",
+    sourceDocumentId: f.ids.order
+  });
+  expect(receipt.error).toMatchObject({ category: "rule" });
 
-    // Approving the new request releases the order again.
-    const pending = (await f.requests())[1]!;
-    const decided = await purchasing.decidePurchaseOrderApproval(f.ctx, {
-      purchaseOrderId: f.ids.order,
-      approvalRequestId: pending.id,
-      decision: "Approved"
-    });
-    expect(decided.error).toBeNull();
-    expect((await f.order()).status).toBe("To Receive and Invoice");
-  } finally {
-    await f.cleanup();
-  }
+  // Approving the new request releases the order again.
+  const pending = (await f.requests())[1]!;
+  const decided = await purchasing.decidePurchaseOrderApproval(f.ctx, {
+    purchaseOrderId: f.ids.order,
+    approvalRequestId: pending.id,
+    decision: "Approved"
+  });
+  expect(decided.error).toBeNull();
+  expect((await f.order()).status).toBe("To Receive and Invoice");
 });
 
-test("rejecting an edit puts back the approved version and keeps the order live", async () => {
-  const f = await fixture({ approvedAmount: 40, ruleFrom: 0 });
-  try {
-    // 5 × 10 = 50 > 40: back to approval.
-    const edited = await editLine(f, { supplierUnitPrice: 10 });
-    expect(edited.error).toBeNull();
-    expect((await f.order()).status).toBe("Needs Approval");
+test("rejecting an edit puts back the approved version and keeps the order live", async ({
+  client,
+  connect
+}) => {
+  const f = await createOrder(await connect({ maxConnections: 2 }), {
+    approvedAmount: 40,
+    ruleFrom: 0
+  });
+  // 5 × 10 = 50 > 40: back to approval.
+  const edited = await editLine(f, { supplierUnitPrice: 10 });
+  expect(edited.error).toBeNull();
+  expect((await f.order()).status).toBe("Needs Approval");
 
-    const pending = (await f.requests())[1]!;
-    const decided = await purchasing.decidePurchaseOrderApproval(f.ctx, {
-      purchaseOrderId: f.ids.order,
-      approvalRequestId: pending.id,
-      decision: "Rejected"
-    });
-    expect(decided.error).toBeNull();
+  const pending = (await f.requests())[1]!;
+  const decided = await purchasing.decidePurchaseOrderApproval(f.ctx, {
+    purchaseOrderId: f.ids.order,
+    approvalRequestId: pending.id,
+    decision: "Rejected"
+  });
+  expect(decided.error).toBeNull();
 
-    expect(Number((await f.line())?.supplierUnitPrice)).toBe(8);
-    expect((await f.order()).status).toBe("To Receive and Invoice");
-    expect((await f.requests()).map((r) => r.status)).toEqual([
-      "Approved",
-      "Rejected"
-    ]);
+  expect(Number((await f.line())?.supplierUnitPrice)).toBe(8);
+  expect((await f.order()).status).toBe("To Receive and Invoice");
+  expect((await f.requests()).map((r) => r.status)).toEqual([
+    "Approved",
+    "Rejected"
+  ]);
 
-    // The approved version may be received again.
-    const funds = await purchasingService.getPurchaseOrderFundsRefusal(
-      client!,
-      f.companyId,
-      [f.ids.order],
-      "receive"
-    );
-    expect(funds).toEqual({ data: null, error: null });
-  } finally {
-    await f.cleanup();
-  }
+  // The approved version may be received again.
+  const funds = await purchasingService.getPurchaseOrderFundsRefusal(
+    client,
+    f.companyId,
+    [f.ids.order],
+    "receive"
+  );
+  expect(funds).toEqual({ data: null, error: null });
 });
 
-test("rejecting an added line removes it", async () => {
-  const f = await fixture({ approvedAmount: 40, ruleFrom: 0 });
-  try {
-    const added = await purchasing.createPurchaseOrderLine(f.ctx, {
-      purchaseOrderId: f.ids.order,
-      purchaseOrderLineType: "Part",
-      itemId: f.ids.item,
-      purchaseQuantity: 1,
-      supplierUnitPrice: 5,
-      exchangeRate: 1,
-      conversionFactor: 1
-    } as never);
-    expect(added.error).toBeNull();
+test("rejecting an added line removes it", async ({ client, connect }) => {
+  const f = await createOrder(await connect({ maxConnections: 2 }), {
+    approvedAmount: 40,
+    ruleFrom: 0
+  });
+  const added = await purchasing.createPurchaseOrderLine(f.ctx, {
+    purchaseOrderId: f.ids.order,
+    purchaseOrderLineType: "Part",
+    itemId: f.ids.item,
+    purchaseQuantity: 1,
+    supplierUnitPrice: 5,
+    exchangeRate: 1,
+    conversionFactor: 1
+  } as never);
+  expect(added.error).toBeNull();
 
-    const pending = (await f.requests()).at(-1)!;
-    await purchasing.decidePurchaseOrderApproval(f.ctx, {
-      purchaseOrderId: f.ids.order,
-      approvalRequestId: pending.id,
-      decision: "Rejected"
-    });
+  const pending = (await f.requests()).at(-1)!;
+  await purchasing.decidePurchaseOrderApproval(f.ctx, {
+    purchaseOrderId: f.ids.order,
+    approvalRequestId: pending.id,
+    decision: "Rejected"
+  });
 
-    const lines = await f.db
-      .selectFrom("purchaseOrderLine")
-      .select("id")
-      .where("purchaseOrderId", "=", f.ids.order)
-      .execute();
-    expect(lines).toEqual([{ id: f.ids.line }]);
-    expect((await f.order()).status).toBe("To Receive and Invoice");
-  } finally {
-    await f.cleanup();
-  }
+  const lines = await f.db
+    .selectFrom("purchaseOrderLine")
+    .select("id")
+    .where("purchaseOrderId", "=", f.ids.order)
+    .execute();
+  expect(lines).toEqual([{ id: f.ids.line }]);
+  expect((await f.order()).status).toBe("To Receive and Invoice");
 });
 
-test("an increase stays released, and receivable, when no rule covers the new total", async () => {
+test("an increase stays released, and receivable, when no rule covers the new total", async ({
+  client,
+  connect
+}) => {
   // The only rule starts at 1000; the new total is 50. Nobody is asked to
   // approve it, so the old approval of 40 does not hold it either.
-  const f = await fixture({ approvedAmount: 40, ruleFrom: 1000 });
-  try {
-    const result = await editLine(f, { supplierUnitPrice: 10 });
-    expect(result.error).toBeNull();
-    expect((await f.order()).status).toBe("To Receive and Invoice");
-    expect((await f.requests()).map((r) => r.status)).toEqual(["Approved"]);
-    const funds = await purchasingService.getPurchaseOrderFundsRefusal(
-      client!,
-      f.companyId,
-      [f.ids.order],
-      "receive"
-    );
-    expect(funds).toEqual({ data: null, error: null });
-  } finally {
-    await f.cleanup();
-  }
+  const f = await createOrder(await connect({ maxConnections: 2 }), {
+    approvedAmount: 40,
+    ruleFrom: 1000
+  });
+  const result = await editLine(f, { supplierUnitPrice: 10 });
+  expect(result.error).toBeNull();
+  expect((await f.order()).status).toBe("To Receive and Invoice");
+  expect((await f.requests()).map((r) => r.status)).toEqual(["Approved"]);
+  const funds = await purchasingService.getPurchaseOrderFundsRefusal(
+    client,
+    f.companyId,
+    [f.ids.order],
+    "receive"
+  );
+  expect(funds).toEqual({ data: null, error: null });
 });
 
-test("a received line keeps its type", async () => {
-  const f = await fixture({ quantityReceived: 3 });
-  try {
-    const result = await purchasing.updatePurchaseOrderLine(f.ctx, {
-      id: f.ids.line,
-      purchaseOrderId: f.ids.order,
-      purchaseOrderLineType: "G/L Account",
-      accountId: "1000"
-    });
-    expect(result.error).toMatchObject({ category: "rule" });
-    const line = await f.db
-      .selectFrom("purchaseOrderLine")
-      .select(["purchaseOrderLineType", "itemId"])
-      .where("id", "=", f.ids.line)
-      .executeTakeFirstOrThrow();
-    expect(line).toEqual({ purchaseOrderLineType: "Part", itemId: f.ids.item });
-  } finally {
-    await f.cleanup();
-  }
+test("a received line keeps its type", async ({ client, connect }) => {
+  const f = await createOrder(await connect({ maxConnections: 2 }), {
+    quantityReceived: 3
+  });
+  const result = await purchasing.updatePurchaseOrderLine(f.ctx, {
+    id: f.ids.line,
+    purchaseOrderId: f.ids.order,
+    purchaseOrderLineType: "G/L Account",
+    accountId: "1000"
+  });
+  expect(result.error).toMatchObject({ category: "rule" });
+  const line = await f.db
+    .selectFrom("purchaseOrderLine")
+    .select(["purchaseOrderLineType", "itemId"])
+    .where("id", "=", f.ids.line)
+    .executeTakeFirstOrThrow();
+  expect(line).toEqual({ purchaseOrderLineType: "Part", itemId: f.ids.item });
 });
 
-test("an edit that leaves the dates out is not a date change", async () => {
+test("an edit that leaves the dates out is not a date change", async ({
+  client,
+  connect
+}) => {
   // Received complete with a promised date: the promised date is fixed, but
   // a price edit that does not send it still saves.
-  const f = await fixture({ quantityReceived: 5 });
-  try {
-    await f.db
-      .updateTable("purchaseOrderLine")
-      .set({ receivedComplete: true, promisedDate: "2026-11-20" })
-      .where("id", "=", f.ids.line)
-      .execute();
-    const result = await editLine(f, { supplierUnitPrice: 7 });
-    expect(result.error).toBeNull();
-    const line = await f.db
-      .selectFrom("purchaseOrderLine")
-      .select(["supplierUnitPrice", "promisedDate"])
-      .where("id", "=", f.ids.line)
-      .executeTakeFirstOrThrow();
-    expect(line).toEqual({ supplierUnitPrice: 7, promisedDate: "2026-11-20" });
-  } finally {
-    await f.cleanup();
-  }
+  const f = await createOrder(await connect({ maxConnections: 2 }), {
+    quantityReceived: 5
+  });
+  await f.db
+    .updateTable("purchaseOrderLine")
+    .set({ receivedComplete: true, promisedDate: "2026-11-20" })
+    .where("id", "=", f.ids.line)
+    .execute();
+  const result = await editLine(f, { supplierUnitPrice: 7 });
+  expect(result.error).toBeNull();
+  const line = await f.db
+    .selectFrom("purchaseOrderLine")
+    .select(["supplierUnitPrice", "promisedDate"])
+    .where("id", "=", f.ids.line)
+    .executeTakeFirstOrThrow();
+  expect(line).toEqual({ supplierUnitPrice: 7, promisedDate: "2026-11-20" });
 });
 
-test("a closed order with nothing received cannot be invoiced", async () => {
+test("a closed order with nothing received cannot be invoiced", async ({
+  client,
+  connect
+}) => {
   // Cancelled before it was ever released.
-  const f = await fixture({ status: "Closed" });
-  try {
-    const result = await invoicing.createPurchaseInvoiceFromPurchaseOrder(
-      f.ctx,
-      { purchaseOrderId: f.ids.order }
-    );
-    expect(result.error).toMatchObject({ category: "rule" });
-  } finally {
-    await f.cleanup();
-  }
+  const f = await createOrder(await connect({ maxConnections: 2 }), {
+    status: "Closed"
+  });
+  const result = await invoicing.createPurchaseInvoiceFromPurchaseOrder(f.ctx, {
+    purchaseOrderId: f.ids.order
+  });
+  expect(result.error).toMatchObject({ category: "rule" });
 });
 
-test("a received line keeps its item, unit and conversion factor", async () => {
-  const f = await fixture({ quantityReceived: 3 });
-  try {
-    const result = await purchasing.updatePurchaseOrderLine(f.ctx, {
-      id: f.ids.line,
-      purchaseOrderId: f.ids.order,
-      purchaseOrderLineType: "Part",
-      itemId: f.ids.item,
-      conversionFactor: 10
-    });
-    expect(result.error).toMatchObject({ category: "rule" });
-    expect(Number((await f.line())?.conversionFactor ?? 1)).toBe(1);
-  } finally {
-    await f.cleanup();
-  }
+test("a received line keeps its item, unit and conversion factor", async ({
+  client,
+  connect
+}) => {
+  const f = await createOrder(await connect({ maxConnections: 2 }), {
+    quantityReceived: 3
+  });
+  const result = await purchasing.updatePurchaseOrderLine(f.ctx, {
+    id: f.ids.line,
+    purchaseOrderId: f.ids.order,
+    purchaseOrderLineType: "Part",
+    itemId: f.ids.item,
+    conversionFactor: 10
+  });
+  expect(result.error).toMatchObject({ category: "rule" });
+  expect(Number((await f.line())?.conversionFactor ?? 1)).toBe(1);
 });
 
-test("a line added with an id never moves a line from another order", async () => {
+test("a line added with an id never moves a line from another order", async ({
+  client,
+  connect
+}) => {
   // The line belongs to an order waiting for approval; a Draft order is
   // named as the target.
-  const f = await fixture({ status: "Needs Approval" });
-  try {
-    const draftId = `${f.ids.order}-draft`;
-    await f.db
-      .insertInto("purchaseOrder")
-      .values({
-        id: draftId,
-        purchaseOrderId: "PO-D",
-        supplierId: f.ids.supplier,
-        supplierInteractionId: f.ids.interaction,
-        status: "Draft",
-        currencyCode: "USD",
-        exchangeRate: 1,
-        companyId: f.companyId,
-        createdBy: "system"
-      })
-      .execute();
-    const result = await purchasing.createPurchaseOrderLine(f.ctx, {
-      id: f.ids.line,
-      purchaseOrderId: draftId,
-      purchaseOrderLineType: "Part",
-      itemId: f.ids.item,
-      purchaseQuantity: 1,
-      supplierUnitPrice: 1
-    } as never);
-    expect(result.error).toBeNull();
-    const line = await f.db
-      .selectFrom("purchaseOrderLine")
-      .select("purchaseOrderId")
-      .where("id", "=", f.ids.line)
-      .executeTakeFirstOrThrow();
-    expect(line.purchaseOrderId).toBe(f.ids.order);
-  } finally {
-    await f.cleanup();
-  }
-});
-
-test("an order released with no request needs approval only for an increase", async () => {
-  // Released before the rule existed: no approved request.
-  const f = await fixture({ ruleFrom: 0 });
-  try {
-    const lowered = await editLine(f, { supplierUnitPrice: 6 });
-    expect(lowered.error).toBeNull();
-    expect((await f.order()).status).toBe("To Receive and Invoice");
-    expect(await f.requests()).toEqual([]);
-
-    // 30 → 45: above the total before the edit.
-    const raised = await editLine(f, { supplierUnitPrice: 9 });
-    expect(raised.error).toBeNull();
-    expect((await f.order()).status).toBe("Needs Approval");
-    expect(await f.requests()).toEqual([
-      expect.objectContaining({ status: "Pending", amount: 45 })
-    ]);
-  } finally {
-    await f.cleanup();
-  }
-});
-
-test("a new line above the approved amount sends the order back to approval", async () => {
-  const f = await fixture({ approvedAmount: 40, ruleFrom: 0 });
-  try {
-    const result = await purchasing.createPurchaseOrderLine(f.ctx, {
-      purchaseOrderId: f.ids.order,
-      purchaseOrderLineType: "Part",
-      itemId: f.ids.item,
-      purchaseQuantity: 1,
-      supplierUnitPrice: 5,
-      exchangeRate: 1,
-      conversionFactor: 1
-    } as never);
-    expect(result.error).toBeNull();
-    expect((await f.order()).status).toBe("Needs Approval");
-    expect((await f.requests()).at(-1)).toMatchObject({
-      status: "Pending",
-      amount: 45
-    });
-  } finally {
-    await f.cleanup();
-  }
-});
-
-test("a line edit on a locked order is refused and changes nothing", async () => {
-    const f = await fixture({ status: "Needs Approval" });
-    try {
-      const result = await editLine(f, { supplierUnitPrice: 1 });
-      expect(result.error).toMatchObject({ category: "rule" });
-      expect(Number((await f.line())?.supplierUnitPrice)).toBe(8);
-    } finally {
-      await f.cleanup();
-    }
-});
-
-test("a released line cannot go below what was received", async () => {
-  const f = await fixture({ quantityReceived: 3 });
-  try {
-    const lowered = await editLine(f, { purchaseQuantity: 2 });
-    expect(lowered.error).toMatchObject({ category: "rule" });
-    expect(Number((await f.line())?.purchaseQuantity)).toBe(5);
-
-    const atFloor = await editLine(f, { purchaseQuantity: 3 });
-    expect(atFloor.error).toBeNull();
-    expect(Number((await f.line())?.purchaseQuantity)).toBe(3);
-  } finally {
-    await f.cleanup();
-  }
-});
-
-test("a released order's header is editable but its supplier is not", async () => {
-  const f = await fixture({ approvedAmount: 40 });
-  try {
-    const header = await purchasing.updatePurchaseOrder(f.ctx, {
-      id: f.ids.order,
-      supplierReference: "REF-1"
-    });
-    expect(header.error).toBeNull();
-
-    const supplier = await purchasing.updatePurchaseOrder(f.ctx, {
-      id: f.ids.order,
-      supplierId: f.ids.otherSupplier
-    });
-    expect(supplier.error).toMatchObject({ category: "rule" });
-
-    expect(await f.order()).toEqual({
-      status: "To Receive and Invoice",
+  const f = await createOrder(await connect({ maxConnections: 2 }), {
+    status: "Needs Approval"
+  });
+  const draftId = `${f.ids.order}-draft`;
+  await f.db
+    .insertInto("purchaseOrder")
+    .values({
+      id: draftId,
+      purchaseOrderId: "PO-D",
       supplierId: f.ids.supplier,
-      supplierReference: "REF-1"
-    });
-  } finally {
-    await f.cleanup();
-  }
+      supplierInteractionId: f.ids.interaction,
+      status: "Draft",
+      currencyCode: "USD",
+      exchangeRate: 1,
+      companyId: f.companyId,
+      createdBy: "system"
+    })
+    .execute();
+  const result = await purchasing.createPurchaseOrderLine(f.ctx, {
+    id: f.ids.line,
+    purchaseOrderId: draftId,
+    purchaseOrderLineType: "Part",
+    itemId: f.ids.item,
+    purchaseQuantity: 1,
+    supplierUnitPrice: 1
+  } as never);
+  expect(result.error).toBeNull();
+  const line = await f.db
+    .selectFrom("purchaseOrderLine")
+    .select("purchaseOrderId")
+    .where("id", "=", f.ids.line)
+    .executeTakeFirstOrThrow();
+  expect(line.purchaseOrderId).toBe(f.ids.order);
 });
 
-test("a bulk supplier change is refused on a released order", async () => {
-  const f = await fixture();
-  try {
-    const result = await purchasing.updatePurchaseOrders(f.ctx, {
-      ids: [f.ids.order],
-      field: "supplierId",
-      value: f.ids.otherSupplier
-    } as never);
-    expect(result.error).toMatchObject({ category: "rule" });
-    expect((await f.order()).supplierId).toBe(f.ids.supplier);
-  } finally {
-    await f.cleanup();
-  }
+test("an order released with no request needs approval only for an increase", async ({
+  client,
+  connect
+}) => {
+  // Released before the rule existed: no approved request.
+  const f = await createOrder(await connect({ maxConnections: 2 }), {
+    ruleFrom: 0
+  });
+  const lowered = await editLine(f, { supplierUnitPrice: 6 });
+  expect(lowered.error).toBeNull();
+  expect((await f.order()).status).toBe("To Receive and Invoice");
+  expect(await f.requests()).toEqual([]);
+
+  // 30 → 45: above the total before the edit.
+  const raised = await editLine(f, { supplierUnitPrice: 9 });
+  expect(raised.error).toBeNull();
+  expect((await f.order()).status).toBe("Needs Approval");
+  expect(await f.requests()).toEqual([
+    expect.objectContaining({ status: "Pending", amount: 45 })
+  ]);
 });
 
-test("a hand edit of a planning order released through the bypass needs approval", async () => {
+test("a new line above the approved amount sends the order back to approval", async ({
+  client,
+  connect
+}) => {
+  const f = await createOrder(await connect({ maxConnections: 2 }), {
+    approvedAmount: 40,
+    ruleFrom: 0
+  });
+  const result = await purchasing.createPurchaseOrderLine(f.ctx, {
+    purchaseOrderId: f.ids.order,
+    purchaseOrderLineType: "Part",
+    itemId: f.ids.item,
+    purchaseQuantity: 1,
+    supplierUnitPrice: 5,
+    exchangeRate: 1,
+    conversionFactor: 1
+  } as never);
+  expect(result.error).toBeNull();
+  expect((await f.order()).status).toBe("Needs Approval");
+  expect((await f.requests()).at(-1)).toMatchObject({
+    status: "Pending",
+    amount: 45
+  });
+});
+
+test("a line edit on a locked order is refused and changes nothing", async ({
+  client,
+  connect
+}) => {
+  const f = await createOrder(await connect({ maxConnections: 2 }), {
+    status: "Needs Approval"
+  });
+  const result = await editLine(f, { supplierUnitPrice: 1 });
+  expect(result.error).toMatchObject({ category: "rule" });
+  expect(Number((await f.line())?.supplierUnitPrice)).toBe(8);
+});
+
+test("a released line cannot go below what was received", async ({
+  client,
+  connect
+}) => {
+  const f = await createOrder(await connect({ maxConnections: 2 }), {
+    quantityReceived: 3
+  });
+  const lowered = await editLine(f, { purchaseQuantity: 2 });
+  expect(lowered.error).toMatchObject({ category: "rule" });
+  expect(Number((await f.line())?.purchaseQuantity)).toBe(5);
+
+  const atFloor = await editLine(f, { purchaseQuantity: 3 });
+  expect(atFloor.error).toBeNull();
+  expect(Number((await f.line())?.purchaseQuantity)).toBe(3);
+});
+
+test("a released order's header is editable but its supplier is not", async ({
+  client,
+  connect
+}) => {
+  const f = await createOrder(await connect({ maxConnections: 2 }), {
+    approvedAmount: 40
+  });
+  const header = await purchasing.updatePurchaseOrder(f.ctx, {
+    id: f.ids.order,
+    supplierReference: "REF-1"
+  });
+  expect(header.error).toBeNull();
+
+  const supplier = await purchasing.updatePurchaseOrder(f.ctx, {
+    id: f.ids.order,
+    supplierId: f.ids.otherSupplier
+  });
+  expect(supplier.error).toMatchObject({ category: "rule" });
+
+  expect(await f.order()).toEqual({
+    status: "To Receive and Invoice",
+    supplierId: f.ids.supplier,
+    supplierReference: "REF-1"
+  });
+});
+
+test("a bulk supplier change is refused on a released order", async ({
+  client,
+  connect
+}) => {
+  const order = await createOrder(await connect({ maxConnections: 2 }));
+  const result = await purchasing.updatePurchaseOrders(order.ctx, {
+    ids: [order.ids.order],
+    field: "supplierId",
+    value: order.ids.otherSupplier
+  } as never);
+  expect(result.error).toMatchObject({ category: "rule" });
+  expect((await order.order()).supplierId).toBe(order.ids.supplier);
+});
+
+test("a hand edit of a planning order released through the bypass needs approval", async ({
+  client,
+  connect
+}) => {
   // Released with no request; a shipping cost is not a line edit.
-  const f = await fixture({ createdFromPlanning: true, ruleFrom: 0 });
-  try {
-    const result = await purchasing.upsertPurchaseOrderDelivery(f.ctx, {
-      id: f.ids.order,
-      supplierShippingCost: 100,
-      trackingNumber: "",
-      notes: ""
-    } as never);
-    expect(result.error).toBeNull();
-    // 40 of lines + 100 of shipping.
-    expect((await f.order()).status).toBe("Needs Approval");
-    expect(await f.requests()).toEqual([
-      expect.objectContaining({ status: "Pending", amount: 140 })
-    ]);
-  } finally {
-    await f.cleanup();
-  }
+  const f = await createOrder(await connect({ maxConnections: 2 }), {
+    createdFromPlanning: true,
+    ruleFrom: 0
+  });
+  const result = await purchasing.upsertPurchaseOrderDelivery(f.ctx, {
+    id: f.ids.order,
+    supplierShippingCost: 100,
+    trackingNumber: "",
+    notes: ""
+  } as never);
+  expect(result.error).toBeNull();
+  // 40 of lines + 100 of shipping.
+  expect((await f.order()).status).toBe("Needs Approval");
+  expect(await f.requests()).toEqual([
+    expect.objectContaining({ status: "Pending", amount: 140 })
+  ]);
 });
 
-test("a new purchase order cannot start as released", async () => {
-    const f = await fixture();
-    try {
-      const result = await purchasing.insertPurchaseOrder(f.ctx, {
-        supplierId: f.ids.supplier,
-        status: "To Receive"
-      } as never);
-      expect(result.error).toMatchObject({ category: "validation" });
-      const orders = await f.db
-        .selectFrom("purchaseOrder")
-        .select("id")
-        .where("companyId", "=", f.companyId)
-        .execute();
-      expect(orders).toHaveLength(1);
-    } finally {
-      await f.cleanup();
-    }
+test("a new purchase order cannot start as released", async ({
+  client,
+  connect
+}) => {
+  const order = await createOrder(await connect({ maxConnections: 2 }));
+  const result = await purchasing.insertPurchaseOrder(order.ctx, {
+    supplierId: order.ids.supplier,
+    status: "To Receive"
+  } as never);
+  expect(result.error).toMatchObject({ category: "validation" });
+  const orders = await order.db
+    .selectFrom("purchaseOrder")
+    .select("id")
+    .where("companyId", "=", order.companyId)
+    .execute();
+  expect(orders).toHaveLength(1);
 });
 
-test("a rejected order's line cannot go below what was received", async () => {
+test("a rejected order's line cannot go below what was received", async ({
+  client,
+  connect
+}) => {
   // Rejected after a re-approval request: it keeps its receipts.
-  const f = await fixture({ status: "Rejected", quantityReceived: 3 });
-  try {
-    const result = await editLine(f, { purchaseQuantity: 2 });
-    expect(result.error).toMatchObject({ category: "rule" });
-    expect(Number((await f.line())?.purchaseQuantity)).toBe(5);
-  } finally {
-    await f.cleanup();
-  }
+  const f = await createOrder(await connect({ maxConnections: 2 }), {
+    status: "Rejected",
+    quantityReceived: 3
+  });
+  const result = await editLine(f, { purchaseQuantity: 2 });
+  expect(result.error).toMatchObject({ category: "rule" });
+  expect(Number((await f.line())?.purchaseQuantity)).toBe(5);
 });
 
-test("a line cut to what was received moves the order to To Invoice", async () => {
-  const f = await fixture({
+test("a line cut to what was received moves the order to To Invoice", async ({
+  client,
+  connect
+}) => {
+  const f = await createOrder(await connect({ maxConnections: 2 }), {
     status: "To Receive and Invoice",
     quantityReceived: 3
   });
-  try {
-    const result = await editLine(f, { purchaseQuantity: 3 });
-    expect(result.error).toBeNull();
-    expect((await f.order()).status).toBe("To Invoice");
-  } finally {
-    await f.cleanup();
-  }
+  const result = await editLine(f, { purchaseQuantity: 3 });
+  expect(result.error).toBeNull();
+  expect((await f.order()).status).toBe("To Invoice");
 });
 
-test("a released order keeps a line with nothing received", async () => {
-  const f = await fixture({ status: "To Receive and Invoice" });
-  try {
-    const result = await purchasing.deletePurchaseOrderLine(f.ctx, {
-      purchaseOrderLineId: f.ids.line
-    });
-    expect(result.error).toMatchObject({ category: "rule" });
-    expect(await f.line()).toBeDefined();
-    expect((await f.order()).status).toBe("To Receive and Invoice");
-  } finally {
-    await f.cleanup();
-  }
+test("a released order keeps a line with nothing received", async ({
+  client,
+  connect
+}) => {
+  const f = await createOrder(await connect({ maxConnections: 2 }), {
+    status: "To Receive and Invoice"
+  });
+  const result = await purchasing.deletePurchaseOrderLine(f.ctx, {
+    purchaseOrderLineId: f.ids.line
+  });
+  expect(result.error).toMatchObject({ category: "rule" });
+  expect(await f.line()).toBeDefined();
+  expect((await f.order()).status).toBe("To Receive and Invoice");
 });
 
-test("a Draft order loses a line with nothing received", async () => {
-  const f = await fixture({ status: "Draft" });
-  try {
-    const result = await purchasing.deletePurchaseOrderLine(f.ctx, {
-      purchaseOrderLineId: f.ids.line
-    });
-    expect(result.error).toBeNull();
-    expect(await f.line()).toBeUndefined();
-  } finally {
-    await f.cleanup();
-  }
+test("a Draft order loses a line with nothing received", async ({
+  client,
+  connect
+}) => {
+  const f = await createOrder(await connect({ maxConnections: 2 }), {
+    status: "Draft"
+  });
+  const result = await purchasing.deletePurchaseOrderLine(f.ctx, {
+    purchaseOrderLineId: f.ids.line
+  });
+  expect(result.error).toBeNull();
+  expect(await f.line()).toBeUndefined();
 });

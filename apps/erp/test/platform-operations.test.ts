@@ -5,10 +5,7 @@
 import { describe, expect, it } from "vitest";
 
 import { insertModelUpload } from "~/modules/items/items.server";
-import {
-  createJiraIssue,
-  importCsvFile
-} from "~/modules/shared/shared.server";
+import { createJiraIssue, importCsvFile } from "~/modules/shared/shared.server";
 import { createWorkflow } from "~/modules/workflows/workflows.server";
 import { employee, testContext } from "./test-context";
 
@@ -62,23 +59,20 @@ describe("importing a CSV file", () => {
   });
 
   it("needs the table's own module", async () => {
-    const result = await importCsvFile(
-      as({ sales: ["update"] }),
-      { ...stockImport, table: "part" }
-    );
+    const result = await importCsvFile(as({ sales: ["update"] }), {
+      ...stockImport,
+      table: "part"
+    });
     expect(result.error).toMatchObject({ category: "forbidden" });
   });
 
   it("refuses a file whose required fields are not mapped", async () => {
     // The mapping form posts an unmapped field as an empty choice.
-    const result = await importCsvFile(
-      as({ parts: ["update"] }),
-      {
-        ...stockImport,
-        table: "part",
-        columnMappings: { id: "", readableId: "Part Number", name: "Name" }
-      }
-    );
+    const result = await importCsvFile(as({ parts: ["update"] }), {
+      ...stockImport,
+      table: "part",
+      columnMappings: { id: "", readableId: "Part Number", name: "Name" }
+    });
     expect(result.error?.category).toBe("validation");
     expect(result.error?.message).toContain("ID is required");
   });
@@ -88,21 +82,24 @@ describe("importing a CSV file", () => {
   it.each([
     ["storageType", "parts"],
     ["itemPostingGroup", "accounting"]
-  ] as const)("imports %s with Edit on %s, which keeps writing it", async (table, module) => {
-    const result = await importCsvFile(
-      as({ [module]: ["update"] }),
-      { ...stockImport, table }
-    );
-    expect(result.error?.category).toBe("validation");
-  });
+  ] as const)(
+    "imports %s with Edit on %s, which keeps writing it",
+    async (table, module) => {
+      const result = await importCsvFile(as({ [module]: ["update"] }), {
+        ...stockImport,
+        table
+      });
+      expect(result.error?.category).toBe("validation");
+    }
+  );
 
   it.each(["storageType", "itemPostingGroup"] as const)(
     "refuses %s to a caller without its pages",
     async (table) => {
-      const result = await importCsvFile(
-        as({ sales: ["update"] }),
-        { ...stockImport, table }
-      );
+      const result = await importCsvFile(as({ sales: ["update"] }), {
+        ...stockImport,
+        table
+      });
       expect(result.error).toMatchObject({ category: "forbidden" });
     }
   );
@@ -117,18 +114,18 @@ describe("creating a Jira issue for an action task", () => {
   };
 
   it("needs parts, not quality, for a change notice's task", async () => {
-    const result = await createJiraIssue(
-      as({ quality: ["update"] }),
-      { ...task, entityType: "changeOrderActionTask" }
-    );
+    const result = await createJiraIssue(as({ quality: ["update"] }), {
+      ...task,
+      entityType: "changeOrderActionTask"
+    });
     expect(result.error).toMatchObject({ category: "forbidden" });
   });
 
   it("needs quality, not parts, for an issue's task", async () => {
-    const result = await createJiraIssue(
-      as({ parts: ["update"] }),
-      { ...task, entityType: "nonConformanceActionTask" }
-    );
+    const result = await createJiraIssue(as({ parts: ["update"] }), {
+      ...task,
+      entityType: "nonConformanceActionTask"
+    });
     expect(result.error).toMatchObject({ category: "forbidden" });
   });
 });

@@ -29,7 +29,7 @@ describe("getReceivableSerialUnits", () => {
         unit({ readableId: "Z-1" }),
         unit({ readableId: "a-1" })
       ])
-    ).toMatchObject([{readableId:"Z-1"}, {readableId:"a-1"}]);
+    ).toMatchObject([{ readableId: "Z-1" }, { readableId: "a-1" }]);
   });
 
   it("puts units finished on the shop floor first", () => {
@@ -42,7 +42,7 @@ describe("getReceivableSerialUnits", () => {
     ).toMatchObject([
       { readableId: "SN-0003" },
       { readableId: "SN-0001" },
-      { readableId: "SN-0002" },
+      { readableId: "SN-0002" }
     ]);
   });
 
@@ -54,9 +54,7 @@ describe("getReceivableSerialUnits", () => {
         unit({ readableId: "SN-0003", status: "Scrapped" }),
         unit({ readableId: "SN-0004" })
       ])
-    ).toMatchObject([
-      { readableId: "SN-0004" },
-    ]);
+    ).toMatchObject([{ readableId: "SN-0004" }]);
   });
 
   it("never offers units the job already received", () => {
@@ -69,10 +67,7 @@ describe("getReceivableSerialUnits", () => {
         ],
         new Set(["SN-0001"])
       )
-    ).toMatchObject([
-      { readableId: "SN-0002" },
-      { readableId: "SN-0003" },
-    ]);
+    ).toMatchObject([{ readableId: "SN-0002" }, { readableId: "SN-0003" }]);
   });
 
   it("offers a finished unit issued into another job before its job was received, first", () => {
@@ -92,7 +87,7 @@ describe("getReceivableSerialUnits", () => {
     ).toMatchObject([
       { readableId: "SN-0002" },
       { readableId: "SN-0004" },
-      { readableId: "SN-0001" },
+      { readableId: "SN-0001" }
     ]);
   });
 
@@ -106,9 +101,7 @@ describe("getReceivableSerialUnits", () => {
         new Set(["SN-0001"]),
         new Set(["SN-0001"])
       )
-    ).toMatchObject([
-      { readableId: "SN-0002" },
-    ]);
+    ).toMatchObject([{ readableId: "SN-0002" }]);
   });
 
   it("keeps the quantity locked when a unit has no serial number yet", () => {
@@ -128,7 +121,9 @@ describe("getReceivableSerialUnits", () => {
 
   it("returns null when nothing is left to receive", () => {
     expect(
-      getReceivableSerialUnits([unit({ readableId: "SN-0001", status: "Consumed" })])
+      getReceivableSerialUnits([
+        unit({ readableId: "SN-0001", status: "Consumed" })
+      ])
     ).toBeNull();
     expect(
       getReceivableSerialUnits(
@@ -188,7 +183,9 @@ describe("getFinishedQuantity", () => {
 
   it("counts the units of a finished multi-unit entity", () => {
     expect(
-      getFinishedQuantity([unit({ id: "lot", status: "Available", quantity: 4 })])
+      getFinishedQuantity([
+        unit({ id: "lot", status: "Available", quantity: 4 })
+      ])
     ).toBe(4);
   });
 });
@@ -269,11 +266,17 @@ describe("getSerialCompleteChoice", () => {
     });
 
   it("lists the serials when every unit left is numbered, with or without a sequence", () => {
-    const units = [unit({ readableId: "SN-0001" }), unit({ readableId: "SN-0002" })];
+    const units = [
+      unit({ readableId: "SN-0001" }),
+      unit({ readableId: "SN-0002" })
+    ];
     for (const hasSerialSequence of [false, true]) {
       expect(
         choice({ trackedEntities: units, hasSerialSequence, jobQuantity: 2 })
-      ).toMatchObject({ mode: "serials", serials: [{ readableId: "SN-0001" }, { readableId: "SN-0002" }] });
+      ).toMatchObject({
+        mode: "serials",
+        serials: [{ readableId: "SN-0001" }, { readableId: "SN-0002" }]
+      });
     }
   });
 
@@ -285,12 +288,14 @@ describe("getSerialCompleteChoice", () => {
       jobQuantity: 4
     });
     expect(offered).toEqual({ mode: "serials", serials: [replacement] });
-    expect(getDefaultSerialCompleteQuantity({
-      finishedUnreceivedQuantity: 0,
-      priorReceivedQuantity: 3,
-      jobQuantity: 4,
-      receivableSerialCount: 1
-    })).toBe(4);
+    expect(
+      getDefaultSerialCompleteQuantity({
+        finishedUnreceivedQuantity: 0,
+        priorReceivedQuantity: 3,
+        jobQuantity: 4,
+        receivableSerialCount: 1
+      })
+    ).toBe(4);
   });
 
   it("stays locked for an unsplit seed when the item has no serial sequence", () => {
@@ -304,9 +309,10 @@ describe("getSerialCompleteChoice", () => {
   });
 
   it("unlocks an unsplit seed when the item has a serial sequence", () => {
-    expect(
-      choice({ trackedEntities: [seed], jobQuantity: 3 })
-    ).toEqual({ mode: "numberOnReceipt", receivableCount: 3 });
+    expect(choice({ trackedEntities: [seed], jobQuantity: 3 })).toEqual({
+      mode: "numberOnReceipt",
+      receivableCount: 3
+    });
   });
 
   it("counts numbered and unnumbered units left to receive, not received or scrapped ones", () => {
@@ -352,7 +358,11 @@ describe("getSerialCompleteChoice", () => {
         })
       ).toMatchObject({
         mode: "serials",
-        serials: [{ readableId: "SN-0001" }, { readableId: "SN-0002" }, { readableId: "SN-0003" }]
+        serials: [
+          { readableId: "SN-0001" },
+          { readableId: "SN-0002" },
+          { readableId: "SN-0003" }
+        ]
       });
     }
   });
@@ -399,9 +409,10 @@ describe("getSerialCompleteChoice", () => {
       unit({ id: "done", status: "Available", readableId: "SN-0001" }),
       unit({ id: "spawned", status: "Reserved" })
     ];
-    expect(
-      choice({ trackedEntities: units, jobQuantity: 3 })
-    ).toEqual({ mode: "numberOnReceipt", receivableCount: 3 });
+    expect(choice({ trackedEntities: units, jobQuantity: 3 })).toEqual({
+      mode: "numberOnReceipt",
+      receivableCount: 3
+    });
     expect(
       choice({
         trackedEntities: units,
@@ -416,16 +427,20 @@ describe("getSerialCompleteChoice", () => {
       unit({ id: "done", status: "Available", readableId: "SN-0001" }),
       unit({ id: "started", status: "Reserved", readableId: "SN-0002" })
     ];
-    expect(
-      choice({ trackedEntities: units, jobQuantity: 3 })
-    ).toEqual({ mode: "numberOnReceipt", receivableCount: 3 });
+    expect(choice({ trackedEntities: units, jobQuantity: 3 })).toEqual({
+      mode: "numberOnReceipt",
+      receivableCount: 3
+    });
     expect(
       choice({
         trackedEntities: units,
         hasSerialSequence: false,
         jobQuantity: 3
       })
-    ).toMatchObject({ mode: "serials", serials: [{ readableId: "SN-0001" }, { readableId: "SN-0002" }] });
+    ).toMatchObject({
+      mode: "serials",
+      serials: [{ readableId: "SN-0001" }, { readableId: "SN-0002" }]
+    });
   });
 
   it("still owes a scrapped unit", () => {
@@ -433,17 +448,19 @@ describe("getSerialCompleteChoice", () => {
       unit({ id: "scrapped", status: "Scrapped", readableId: "SN-0001" }),
       unit({ id: "replacement", status: "Reserved" })
     ];
-    expect(
-      choice({ trackedEntities: units, jobQuantity: 3 })
-    ).toEqual({ mode: "numberOnReceipt", receivableCount: 3 });
+    expect(choice({ trackedEntities: units, jobQuantity: 3 })).toEqual({
+      mode: "numberOnReceipt",
+      receivableCount: 3
+    });
   });
 
   it("numbers on receipt a seed left by a timing that changed back to job creation", () => {
     // Created under a deferred timing, the job still holds its unsplit seed
     // after the item switched to jobCreation: only the receipt can number it.
-    expect(
-      choice({ trackedEntities: [seed], jobQuantity: 3 })
-    ).toEqual({ mode: "numberOnReceipt", receivableCount: 3 });
+    expect(choice({ trackedEntities: [seed], jobQuantity: 3 })).toEqual({
+      mode: "numberOnReceipt",
+      receivableCount: 3
+    });
   });
 
   it("lists the serials of a released job whose units were numbered at release", () => {
@@ -452,9 +469,14 @@ describe("getSerialCompleteChoice", () => {
       unit({ id: "b", readableId: "SN-0002" }),
       unit({ id: "c", readableId: "SN-0003" })
     ];
-    expect(
-      choice({ trackedEntities: units, jobQuantity: 3 })
-    ).toMatchObject({ mode: "serials", serials: [{ readableId: "SN-0001" }, { readableId: "SN-0002" }, { readableId: "SN-0003" }] });
+    expect(choice({ trackedEntities: units, jobQuantity: 3 })).toMatchObject({
+      mode: "serials",
+      serials: [
+        { readableId: "SN-0001" },
+        { readableId: "SN-0002" },
+        { readableId: "SN-0003" }
+      ]
+    });
   });
 });
 

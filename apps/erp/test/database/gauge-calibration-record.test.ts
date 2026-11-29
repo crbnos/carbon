@@ -10,21 +10,18 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { sql } from "kysely";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe } from "vitest";
 import {
   createGaugeCalibrationRecord,
   updateGaugeCalibrationRecord
 } from "~/modules/quality/quality.server";
-import {
-  connectLocalTestDatabase,
-  hasLocalDatabase,
-  removeTestRows
-} from "./fixtures/local-database";
+import { insertCompany } from "./fixtures/company";
+import { testId, hasLocalDatabase } from "./fixtures/database";
+import { expect, test } from "./test";
 
 const describeLocal = describe.skipIf(!hasLocalDatabase);
-const TIMEOUT = 60_000;
 
-const prefix = `gcrtest-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+const prefix = testId();
 const ids = {
   user: `${prefix}-user`,
   ours: `${prefix}-ours`,
@@ -138,9 +135,9 @@ async function waitUntilBlockedBy(monitor: Db, blockerPid: number) {
   throw new Error("The save never waited for the held record lock");
 }
 
-beforeAll(async () => {
+test.beforeAll(async ({ fileDb }) => {
   if (!hasLocalDatabase) return;
-  db = await connectLocalTestDatabase();
+  db = fileDb;
   await db.transaction().execute(async (trx) => {
     // No triggers: a company here needs none of what a seed makes.
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
@@ -155,67 +152,67 @@ beforeAll(async () => {
         }))
       )
       .execute();
-    await trx
-      .insertInto("companyGroup")
-      .values([
-        { id: ids.ourGroup, name: prefix, createdBy: ids.user },
-        { id: ids.theirGroup, name: prefix, createdBy: ids.user }
-      ])
-      .execute();
-    await trx
-      .insertInto("company")
-      .values(
-        [
-          [ids.ours, ids.ourGroup],
-          [ids.theirs, ids.theirGroup]
-        ].map(([id, companyGroupId]) => ({
-          id: id!,
-          name: id!,
-          companyGroupId,
-          baseCurrencyCode: "USD",
-          timezone: "America/New_York"
-        }))
-      )
-      .execute();
+    for (const [companyId, groupId] of [
+      [ids.ours, ids.ourGroup],
+      [ids.theirs, ids.theirGroup]
+    ] as const) {
+      await insertCompany(trx, { prefix: companyId, companyId, groupId });
+    }
     await trx
       .insertInto("gaugeType")
       .values([
-        { id: ids.ourType, name: prefix, companyId: ids.ours, createdBy: ids.user },
-        { id: ids.theirType, name: prefix, companyId: ids.theirs, createdBy: ids.user }
+        {
+          id: ids.ourType,
+          name: prefix,
+          companyId: ids.ours,
+          createdBy: ids.user
+        },
+        {
+          id: ids.theirType,
+          name: prefix,
+          companyId: ids.theirs,
+          createdBy: ids.user
+        }
       ])
       .execute();
     await trx
       .insertInto("employee")
-      .values([
-        { id: ids.user, companyId: ids.ours, active: true },
-        { id: ids.departed, companyId: ids.ours, active: false },
-        { id: ids.outsider, companyId: ids.theirs, active: true }
-      ].map((employee) => ({ ...employee, employeeTypeId: ids.employeeType })))
+      .values(
+        [
+          { id: ids.user, companyId: ids.ours, active: true },
+          { id: ids.departed, companyId: ids.ours, active: false },
+          { id: ids.outsider, companyId: ids.theirs, active: true }
+        ].map((employee) => ({ ...employee, employeeTypeId: ids.employeeType }))
+      )
       .execute();
     await trx
       .insertInto("supplier")
-      .values([
-        { id: ids.ourSupplier, companyId: ids.ours },
-        { id: ids.theirSupplier, companyId: ids.theirs }
-      ].map((supplier) => ({
-        ...supplier,
-        name: supplier.id,
-        createdBy: ids.user
-      })))
+      .values(
+        [
+          { id: ids.ourSupplier, companyId: ids.ours },
+          { id: ids.theirSupplier, companyId: ids.theirs }
+        ].map((supplier) => ({
+          ...supplier,
+          name: supplier.id,
+          createdBy: ids.user
+        }))
+      )
       .execute();
     await trx
       .insertInto("gauge")
-      .values([
-        ...ourGauges.map((id) => [id, ids.ourType, ids.ours]),
-        [ids.theirGauge, ids.theirType, ids.theirs]
-      ].map(([id, gaugeTypeId, companyId]) => ({
-        id: id!,
-        gaugeId: id!,
-        gaugeTypeId: gaugeTypeId!,
-        companyId: companyId!,
-        calibrationIntervalInMonths: 6,
-        createdBy: ids.user
-      })))
+      .values(
+        [
+          ...ourGauges.map((id) => [id, ids.ourType, ids.ours]),
+          [ids.theirGauge, ids.theirType, ids.theirs]
+        ].map(([id, gaugeTypeId, companyId]) => ({
+          id: id!,
+          gaugeId: id!,
+          gaugeTypeId: gaugeTypeId!,
+          companyId: companyId!,
+          calibrationIntervalInMonths: 6,
+          createdBy: ids.user
+        }))
+      )
       .execute();
     await trx
       .insertInto("gaugeCalibrationRecord")
@@ -231,33 +228,8 @@ beforeAll(async () => {
   });
 });
 
-afterAll(async () => {
-  if (!hasLocalDatabase) return;
-  await removeTestRows(db, async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-    for (const companyId of [ids.ours, ids.theirs]) {
-      await trx.deleteFrom("company").where("id", "=", companyId).execute();
-      await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-        trx
-      );
-      await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${companyId}`)}`.execute(
-        trx
-      );
-    }
-    await trx
-      .deleteFrom("companyGroup")
-      .where("id", "in", [ids.ourGroup, ids.theirGroup])
-      .execute();
-    await trx
-      .deleteFrom("user")
-      .where("id", "in", [ids.user, ids.departed, ids.outsider])
-      .execute();
-  });
-  await db.destroy();
-});
-
 describeLocal("a calibration record operation", () => {
-  it("records the gauge's latest calibration on the gauge", async () => {
+  test("records the gauge's latest calibration on the gauge", async () => {
     const created = await createGaugeCalibrationRecord(ctx(), calibration);
 
     expect(created.error).toBeNull();
@@ -271,11 +243,13 @@ describeLocal("a calibration record operation", () => {
       lastCalibrationDate: "2400-01-15",
       nextCalibrationDate: "2400-07-15"
     });
-  }, TIMEOUT);
+  });
 
   // A flag left out keeps the value the record holds when the write runs,
   // and the result and the gauge follow it.
-  it("decides the result from the flags committed while it waited", async () => {
+  test("decides the result from the flags committed while it waited", async ({
+    connect
+  }) => {
     const created = await createGaugeCalibrationRecord(ctx(), {
       ...calibration,
       dateCalibrated: "2400-02-01"
@@ -283,8 +257,8 @@ describeLocal("a calibration record operation", () => {
     const id = created.data!.id;
     // The save holds the fixture's one connection while it waits, so the
     // other save and the check that it waits each need their own.
-    const other = await connectLocalTestDatabase();
-    const monitor = await connectLocalTestDatabase();
+    const other = await connect();
+    const monitor = await connect();
     let release!: () => void;
     const released = new Promise<void>((resolve) => {
       release = resolve;
@@ -330,55 +304,48 @@ describeLocal("a calibration record operation", () => {
       );
     } finally {
       release();
-      await Promise.all([other.destroy(), monitor.destroy()]);
     }
-  }, TIMEOUT);
+  });
 
   // The form decides the result from the flags; a contradicting one is not
   // saved, on a create or an update.
-  it(
-    "refuses a Pass on a calibration that requires repair, and saves nothing",
-    async () => {
-      const created = await createGaugeCalibrationRecord(ctx(), {
-        ...calibration,
-        dateCalibrated: "2402-01-01",
-        requiresRepair: true,
-        inspectionStatus: "Pass"
-      });
-      const saved = await createGaugeCalibrationRecord(ctx(), {
-        ...calibration,
-        dateCalibrated: "2402-02-01"
-      });
-      const updated = await updateGaugeCalibrationRecord(ctx(), {
-        ...calibration,
-        dateCalibrated: "2402-03-01",
-        requiresRepair: true,
-        inspectionStatus: "Pass",
-        id: saved.data!.id
-      });
+  test("refuses a Pass on a calibration that requires repair, and saves nothing", async () => {
+    const created = await createGaugeCalibrationRecord(ctx(), {
+      ...calibration,
+      dateCalibrated: "2402-01-01",
+      requiresRepair: true,
+      inspectionStatus: "Pass"
+    });
+    const saved = await createGaugeCalibrationRecord(ctx(), {
+      ...calibration,
+      dateCalibrated: "2402-02-01"
+    });
+    const updated = await updateGaugeCalibrationRecord(ctx(), {
+      ...calibration,
+      dateCalibrated: "2402-03-01",
+      requiresRepair: true,
+      inspectionStatus: "Pass",
+      id: saved.data!.id
+    });
 
-      expect(created.error?.category).toBe("validation");
-      expect(updated.error?.category).toBe("validation");
-      expect(await record(saved.data!.id)).toEqual({
-        inspectionStatus: "Pass",
-        requiresRepair: false,
-        dateCalibrated: "2402-02-01"
-      });
-      const refused = await db
-        .selectFrom("gaugeCalibrationRecord")
-        .select("id")
-        .where("gaugeId", "=", ids.ourGauge)
-        .where("dateCalibrated", "in", ["2402-01-01", "2402-03-01"])
-        .execute();
-      expect(refused).toEqual([]);
-      expect((await gauge(ids.ourGauge)).lastCalibrationDate).toBe(
-        "2402-02-01"
-      );
-    },
-    TIMEOUT
-  );
+    expect(created.error?.category).toBe("validation");
+    expect(updated.error?.category).toBe("validation");
+    expect(await record(saved.data!.id)).toEqual({
+      inspectionStatus: "Pass",
+      requiresRepair: false,
+      dateCalibrated: "2402-02-01"
+    });
+    const refused = await db
+      .selectFrom("gaugeCalibrationRecord")
+      .select("id")
+      .where("gaugeId", "=", ids.ourGauge)
+      .where("dateCalibrated", "in", ["2402-01-01", "2402-03-01"])
+      .execute();
+    expect(refused).toEqual([]);
+    expect((await gauge(ids.ourGauge)).lastCalibrationDate).toBe("2402-02-01");
+  });
 
-  it("refuses another company's calibration record and leaves it alone", async () => {
+  test("refuses another company's calibration record and leaves it alone", async () => {
     const result = await updateGaugeCalibrationRecord(ctx(), {
       ...calibration,
       dateCalibrated: "2400-12-01",
@@ -391,9 +358,9 @@ describeLocal("a calibration record operation", () => {
       requiresRepair: false,
       dateCalibrated: "2400-01-01"
     });
-  }, TIMEOUT);
+  });
 
-  it("refuses another company's gauge and records nothing on it", async () => {
+  test("refuses another company's gauge and records nothing on it", async () => {
     const result = await createGaugeCalibrationRecord(ctx(), {
       ...calibration,
       gaugeId: ids.theirGauge
@@ -411,10 +378,10 @@ describeLocal("a calibration record operation", () => {
       lastCalibrationDate: null,
       nextCalibrationDate: null
     });
-  }, TIMEOUT);
+  });
 
   // The form picks a new record's id first and uploads its files there.
-  it("creates the record under the id the caller picked", async () => {
+  test("creates the record under the id the caller picked", async () => {
     const id = `${prefix}-picked`;
 
     const result = await createGaugeCalibrationRecord(ctx(["view", "create"]), {
@@ -429,13 +396,13 @@ describeLocal("a calibration record operation", () => {
       requiresRepair: false,
       dateCalibrated: "2403-01-01"
     });
-  }, TIMEOUT);
+  });
 });
 
 // The calibration form can change a saved record's gauge and date, so a
 // correction can take away the calibration a gauge shows.
 describeLocal("correcting the calibration a gauge shows", () => {
-  it("moved earlier, the gauge shows its latest calibration after the correction", async () => {
+  test("moved earlier, the gauge shows its latest calibration after the correction", async () => {
     const on = { ...calibration, gaugeId: ids.earlierGauge };
     const may = await createGaugeCalibrationRecord(ctx(), {
       ...on,
@@ -466,9 +433,9 @@ describeLocal("correcting the calibration a gauge shows", () => {
       lastCalibrationDate: "2410-05-01",
       nextCalibrationDate: "2410-11-01"
     });
-  }, TIMEOUT);
+  });
 
-  it("moved to another gauge, the gauge it left shows its latest remaining calibration, or none", async () => {
+  test("moved to another gauge, the gauge it left shows its latest remaining calibration, or none", async () => {
     const march = await createGaugeCalibrationRecord(ctx(), {
       ...calibration,
       gaugeId: ids.fromGauge,
@@ -520,11 +487,13 @@ describeLocal("correcting the calibration a gauge shows", () => {
       lastCalibrationDate: "2411-04-01",
       nextCalibrationDate: "2411-10-01"
     });
-  }, TIMEOUT);
+  });
 
   // The gauge it leaves is read under its lock: a calibration another save
   // committed while this one waited is what the gauge then shows.
-  it("moved away, the gauge shows a calibration committed while the save waited on it", async () => {
+  test("moved away, the gauge shows a calibration committed while the save waited on it", async ({
+    connect
+  }) => {
     const on = { ...calibration, gaugeId: ids.raceGauge };
     await createGaugeCalibrationRecord(ctx(), {
       ...on,
@@ -534,8 +503,8 @@ describeLocal("correcting the calibration a gauge shows", () => {
       ...on,
       dateCalibrated: "2412-06-01"
     });
-    const other = await connectLocalTestDatabase();
-    const monitor = await connectLocalTestDatabase();
+    const other = await connect();
+    const monitor = await connect();
     let release!: () => void;
     const released = new Promise<void>((resolve) => {
       release = resolve;
@@ -591,9 +560,8 @@ describeLocal("correcting the calibration a gauge shows", () => {
       });
     } finally {
       release();
-      await Promise.all([other.destroy(), monitor.destroy()]);
     }
-  }, TIMEOUT);
+  });
 });
 
 // The supplier and approver columns reference the global tables, and the
@@ -608,27 +576,38 @@ describeLocal("a calibration record's supplier and approver", () => {
       .where("dateCalibrated", "=", dateCalibrated)
       .execute();
 
-  it.each([
-    ["another company's supplier", { supplierId: ids.theirSupplier }, "notFound"],
-    ["an employee of another company", { approvedBy: ids.outsider }, "validation"],
+  test.each([
+    [
+      "another company's supplier",
+      { supplierId: ids.theirSupplier },
+      "notFound"
+    ],
+    [
+      "an employee of another company",
+      { approvedBy: ids.outsider },
+      "validation"
+    ],
     ["an employee who has left", { approvedBy: ids.departed }, "validation"]
-  ])("refuses %s on a create, and saves nothing", async (_name, fields, category) => {
-    const result = await createGaugeCalibrationRecord(ctx(), {
-      ...on,
-      dateCalibrated: "2413-01-01",
-      ...fields
-    });
+  ])(
+    "refuses %s on a create, and saves nothing",
+    async (_name, fields, category) => {
+      const result = await createGaugeCalibrationRecord(ctx(), {
+        ...on,
+        dateCalibrated: "2413-01-01",
+        ...fields
+      });
 
-    expect(result.error?.category).toBe(category);
-    expect(await saved("2413-01-01")).toEqual([]);
-    expect(await gauge(ids.referenceGauge)).toEqual({
-      gaugeCalibrationStatus: "Pending",
-      lastCalibrationDate: null,
-      nextCalibrationDate: null
-    });
-  }, TIMEOUT);
+      expect(result.error?.category).toBe(category);
+      expect(await saved("2413-01-01")).toEqual([]);
+      expect(await gauge(ids.referenceGauge)).toEqual({
+        gaugeCalibrationStatus: "Pending",
+        lastCalibrationDate: null,
+        nextCalibrationDate: null
+      });
+    }
+  );
 
-  it("refuses a change to another company's supplier or approver on an update", async () => {
+  test("refuses a change to another company's supplier or approver on an update", async () => {
     const created = await createGaugeCalibrationRecord(ctx(), {
       ...on,
       dateCalibrated: "2413-02-01",
@@ -657,10 +636,10 @@ describeLocal("a calibration record's supplier and approver", () => {
     expect(await saved("2413-02-01")).toEqual([
       { supplierId: ids.ourSupplier, approvedBy: ids.user }
     ]);
-  }, TIMEOUT);
+  });
 
   // The form sends an emptied field as nothing, and its save clears it.
-  it("an update clears the fields left out that the form empties, and keeps the notes", async () => {
+  test("an update clears the fields left out that the form empties, and keeps the notes", async () => {
     const created = await createGaugeCalibrationRecord(ctx(), {
       ...on,
       dateCalibrated: "2413-04-01",
@@ -710,10 +689,10 @@ describeLocal("a calibration record's supplier and approver", () => {
         ]
       }
     });
-  }, TIMEOUT);
+  });
 
   // The form posts the saved approver on every edit.
-  it("saves a record whose unchanged approver has since left", async () => {
+  test("saves a record whose unchanged approver has since left", async () => {
     const { id } = await db
       .insertInto("gaugeCalibrationRecord")
       .values({
@@ -736,5 +715,5 @@ describeLocal("a calibration record's supplier and approver", () => {
     });
 
     expect(result).toEqual({ data: { id }, error: null });
-  }, TIMEOUT);
+  });
 });

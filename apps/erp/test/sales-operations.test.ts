@@ -45,8 +45,18 @@ describe("an operation that writes another page's document", () => {
       });
 
   it.each<[string, Held, (held: Held) => Result, boolean]>([
-    ["a quote to an order, without Sales Orders", { "sales.quotes": "all" }, toQuote, false],
-    ["an RFQ to a quote, without Sales RFQs", { "sales.quotes": "all" }, rfqToQuote, false],
+    [
+      "a quote to an order, without Sales Orders",
+      { "sales.quotes": "all" },
+      toQuote,
+      false
+    ],
+    [
+      "an RFQ to a quote, without Sales RFQs",
+      { "sales.quotes": "all" },
+      rfqToQuote,
+      false
+    ],
     [
       "a contract from an order, without Service Contracts",
       { "sales.salesOrders": "all" },
@@ -71,7 +81,12 @@ describe("an operation that writes another page's document", () => {
       cancel(true),
       true
     ],
-    ["a contract cancelled without credit", { sales: "all" }, cancel(false), true]
+    [
+      "a contract cancelled without credit",
+      { sales: "all" },
+      cancel(false),
+      true
+    ]
   ])("gates %s", async (_case, held, call, admitted) => {
     const { error } = await call(held);
     expect(error?.category === "forbidden").toBe(!admitted);

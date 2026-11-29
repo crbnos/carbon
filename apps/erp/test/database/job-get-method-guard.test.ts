@@ -10,34 +10,35 @@ import {
   type Actor,
   createServiceContext
 } from "@carbon/api/service-fn.server";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe } from "vitest";
 import * as production from "~/modules/production/production.server";
 import {
   jobMethodReplacementRefusal,
   upsertJobMethod
 } from "~/modules/production/production.service";
 import {
-  alwaysPostFixture,
-  type Fixture,
-  jobFixture,
+  createCompany,
+  type Company,
+  createJob,
   seed,
   USER
-} from "./fixtures/always-post";
-import { hasLocalDatabase } from "./fixtures/local-database";
-import { localServiceRoleClient } from "./fixtures/local-supabase";
+} from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
+import { localServiceRoleClient } from "./fixtures/supabase";
+import { expect, test } from "./test";
 
 const client = hasLocalDatabase ? localServiceRoleClient() : null;
 const describeLocal = describe.skipIf(!client);
 
 const SYSTEM: Actor = { type: "system", onBehalfOf: USER };
 
-let f: Fixture;
-let job: Awaited<ReturnType<typeof jobFixture>>;
+let f: Company;
+let job: Awaited<ReturnType<typeof createJob>>;
 
-beforeAll(async () => {
+test.beforeAll(async ({ fileDb }) => {
   if (!client) return;
-  f = await alwaysPostFixture();
-  job = await jobFixture(f);
+  f = await createCompany(fileDb);
+  job = await createJob(f);
   await seed(f, async (trx) => {
     await trx
       .updateTable("makeMethod")
@@ -58,12 +59,7 @@ beforeAll(async () => {
       })
       .execute();
   });
-}, 60_000);
-
-afterAll(async () => {
-  if (!client) return;
-  await f.cleanup();
-}, 60_000);
+});
 
 const systemContext = () =>
   createServiceContext({
@@ -78,7 +74,7 @@ const systemContext = () =>
   });
 
 describeLocal("Get Method on a job with recorded production", () => {
-  it("refuses to replace the method and keeps the operation and its time", async () => {
+  test("refuses to replace the method and keeps the operation and its time", async () => {
     const ctx = systemContext();
 
     const result = await production.copyMethodToJob(ctx, {
@@ -97,16 +93,20 @@ describeLocal("Get Method on a job with recorded production", () => {
 
     const events = await f.db
       .selectFrom("productionEvent")
-      .innerJoin("jobOperation", "jobOperation.id", "productionEvent.jobOperationId")
+      .innerJoin(
+        "jobOperation",
+        "jobOperation.id",
+        "productionEvent.jobOperationId"
+      )
       .select("jobOperation.id")
       .where("jobOperation.jobId", "=", job.jobId)
       .execute();
 
     expect(result.error?.category).toBe("rule");
     expect(events.map((row) => row.id)).toEqual([job.operationId]);
-  }, 60_000);
+  });
 
-  it("refuses inside the replace itself, so production recorded after the first check is kept", async () => {
+  test("refuses inside the replace itself, so production recorded after the first check is kept", async () => {
     // Straight to the replace, as a caller that checked before the production was recorded.
     const result = await upsertJobMethod(client!, f.db, "itemToJob", {
       sourceId: f.assemblyId,
@@ -131,9 +131,9 @@ describeLocal("Get Method on a job with recorded production", () => {
       .execute();
     expect(result.error?.message).toMatch(/Production has been recorded/);
     expect(operations.map((row) => row.id)).toEqual([job.operationId]);
-  }, 60_000);
+  });
 
-  it("checks only what the chosen parts replace", async () => {
+  test("checks only what the chosen parts replace", async () => {
     const ctx = systemContext();
     const refusal = (billOfMaterial: boolean, billOfProcess: boolean) =>
       jobMethodReplacementRefusal(
@@ -156,5 +156,5 @@ describeLocal("Get Method on a job with recorded production", () => {
         .execute()
     );
     expect(await refusal(true, false)).toBe("rule");
-  }, 60_000);
+  });
 });

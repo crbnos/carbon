@@ -7,30 +7,25 @@
 // and reads the computed field "searchLines" (migration *_deep-list-search.sql)
 // through the same service the list page calls.
 
-import { afterAll, beforeAll, describe, expect } from "vitest";
+import { describe } from "vitest";
 import { getPurchaseOrders } from "~/modules/purchasing/purchasing.service";
 import {
   matchingSearchLines,
   searchLinesOf,
   searchTerms
 } from "~/utils/search";
-import {
-  alwaysPostFixture,
-  type Fixture,
-  seed,
-  USER
-} from "./fixtures/always-post";
-import { hasLocalDatabase } from "./fixtures/local-database";
-import { postgrestTest } from "./fixtures/local-supabase";
+import { createCompany, type Company, seed, USER } from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
+import { expect, test } from "./test";
 
-let f: Fixture;
-let other: Fixture;
+let f: Company;
+let other: Company;
 let purchaseOrderId: string;
 
-beforeAll(async () => {
+test.beforeAll(async ({ fileDb }) => {
   if (!hasLocalDatabase) return;
-  f = await alwaysPostFixture();
-  other = await alwaysPostFixture();
+  f = await createCompany(fileDb);
+  other = await createCompany(fileDb);
   purchaseOrderId = `${f.prefix}-po-search`;
   await seed(f, async (trx) => {
     const interaction = await trx
@@ -91,13 +86,7 @@ beforeAll(async () => {
       })
       .execute();
   });
-}, 120_000);
-
-afterAll(async () => {
-  if (!hasLocalDatabase) return;
-  await other.cleanup();
-  await f.cleanup();
-}, 120_000);
+});
 
 // `forScreen` is what the list page passes; an export or the API leaves it out.
 const search = (
@@ -114,77 +103,75 @@ const search = (
   });
 
 describe("Purchase Orders search by line values", () => {
-  postgrestTest(
-    "finds the order by a line's part number, punctuation ignored, and returns that line",
-    async (client) => {
-      const result = await search(client, "brk 514");
-      expect(result.error).toBeNull();
-      const rows = result.data ?? [];
-      expect(rows.map((row) => row.id)).toEqual([purchaseOrderId]);
-      // Every line the search matched is a line the row can show.
-      expect(
-        matchingSearchLines(rows[0]!, searchTerms("brk 514")).map(
-          (line) => line.partNumber
-        )
-      ).toEqual(["BRK-514"]);
-    }
-  );
+  test("finds the order by a line's part number, punctuation ignored, and returns that line", async ({
+    client
+  }) => {
+    const result = await search(client, "brk 514");
+    expect(result.error).toBeNull();
+    const rows = result.data ?? [];
+    expect(rows.map((row) => row.id)).toEqual([purchaseOrderId]);
+    // Every line the search matched is a line the row can show.
+    expect(
+      matchingSearchLines(rows[0]!, searchTerms("brk 514")).map(
+        (line) => line.partNumber
+      )
+    ).toEqual(["BRK-514"]);
+  });
 
-  postgrestTest("needs every word to match", async (client) => {
+  test("needs every word to match", async ({ client }) => {
     const result = await search(client, "brk514 zzqqxxnomatch");
     expect(result.error).toBeNull();
     expect(result.data).toEqual([]);
   });
 
-  postgrestTest(
-    "matches the item and the order number as well",
-    async (client) => {
-      for (const text of [`${f.prefix}-PART`, "bracket", `${f.prefix}-PO-SEARCH`]) {
-        const result = await search(client, text);
-        expect(result.error).toBeNull();
-        expect((result.data ?? []).map((row) => row.id)).toEqual([
-          purchaseOrderId
-        ]);
-      }
+  test("matches the item and the order number as well", async ({ client }) => {
+    for (const text of [
+      `${f.prefix}-PART`,
+      "bracket",
+      `${f.prefix}-PO-SEARCH`
+    ]) {
+      const result = await search(client, text);
+      expect(result.error).toBeNull();
+      expect((result.data ?? []).map((row) => row.id)).toEqual([
+        purchaseOrderId
+      ]);
     }
-  );
+  });
 
-  postgrestTest(
-    "reads the lines only for a search on screen, never for select=* or an export",
-    async (client) => {
-      const star = await client
-        .from("purchaseOrders")
-        .select("*")
-        .eq("id", purchaseOrderId)
-        .single();
-      expect(star.error).toBeNull();
-      expect(star.data).not.toHaveProperty("searchText");
-      expect(star.data).not.toHaveProperty("searchLines");
+  test("reads the lines only for a search on screen, never for select=* or an export", async ({
+    client
+  }) => {
+    const star = await client
+      .from("purchaseOrders")
+      .select("*")
+      .eq("id", purchaseOrderId)
+      .single();
+    expect(star.error).toBeNull();
+    expect(star.data).not.toHaveProperty("searchText");
+    expect(star.data).not.toHaveProperty("searchLines");
 
-      const browsing = await search(client, "");
-      expect(browsing.error).toBeNull();
-      expect(browsing.data?.[0]?.id).toBe(purchaseOrderId);
-      expect(browsing.data?.[0]).not.toHaveProperty("searchLines");
+    const browsing = await search(client, "");
+    expect(browsing.error).toBeNull();
+    expect(browsing.data?.[0]?.id).toBe(purchaseOrderId);
+    expect(browsing.data?.[0]).not.toHaveProperty("searchLines");
 
-      const exported = await search(client, "brk514", false);
-      expect(exported.error).toBeNull();
-      expect(exported.data?.[0]?.id).toBe(purchaseOrderId);
-      expect(exported.data?.[0]).not.toHaveProperty("searchLines");
-    }
-  );
+    const exported = await search(client, "brk514", false);
+    expect(exported.error).toBeNull();
+    expect(exported.data?.[0]?.id).toBe(purchaseOrderId);
+    expect(exported.data?.[0]).not.toHaveProperty("searchLines");
+  });
 
-  postgrestTest(
-    "never shows or matches a line filed under another company",
-    async (client) => {
-      const foreign = await search(client, "foreign widget");
-      expect(foreign.error).toBeNull();
-      expect(foreign.data).toEqual([]);
+  test("never shows or matches a line filed under another company", async ({
+    client
+  }) => {
+    const foreign = await search(client, "foreign widget");
+    expect(foreign.error).toBeNull();
+    expect(foreign.data).toEqual([]);
 
-      const own = await search(client, "brk514");
-      expect(own.error).toBeNull();
-      expect(
-        searchLinesOf(own.data?.[0] ?? {}).map((line) => line.description)
-      ).toEqual(["Spacer for the bracket"]);
-    }
-  );
+    const own = await search(client, "brk514");
+    expect(own.error).toBeNull();
+    expect(
+      searchLinesOf(own.data?.[0] ?? {}).map((line) => line.description)
+    ).toEqual(["Spacer for the bracket"]);
+  });
 });

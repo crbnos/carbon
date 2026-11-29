@@ -6,18 +6,19 @@
 // the job and schedule board operations write, and refuse, read back from the
 // rows, and whether the scheduler is told.
 
-import { describe, expect } from "vitest";
+import { describe } from "vitest";
 import * as production from "~/modules/production/production.server";
 import { receivedEvents, refusingEvents } from "../inngest-receiver";
 import { unreachable } from "../test-context";
+import { clientRefusing, keyCaller } from "./fixtures/callers";
 import {
-  type Fixture,
-  jobFixture,
+  type Company,
+  createJob,
   seed,
   USER,
-  workCenterFixture
-} from "./fixtures/always-post";
-import { clientRefusing, keyCaller, twoCompanyTest } from "./two-companies";
+  createWorkCenter
+} from "./fixtures/company";
+import { expect, test } from "./test";
 
 const JOBS = { "production.jobs": "all" } as const;
 const PRIORITIES = { "production.priorities": ["view", "update"] } as const;
@@ -37,32 +38,38 @@ type JobRow = {
   fixedAssetClassId?: string;
 };
 
-async function job(f: Fixture, row: JobRow = {}, key = "1") {
-  const made = await jobFixture(f, key, 4);
+async function job(company: Company, row: JobRow = {}, key = "1") {
+  const made = await createJob(company, key, 4);
   if (Object.keys(row).length > 0) {
-    await seed(f, (trx) =>
+    await seed(company, (trx) =>
       trx.updateTable("job").set(row).where("id", "=", made.jobId).execute()
     );
   }
   return made;
 }
 
-const jobOf = (f: Fixture, id: string) =>
-  f.db
+const jobOf = (company: Company, id: string) =>
+  company.db
     .selectFrom("job")
-    .select(["status", "dueDate", "deadlineType", "priority", "quantityComplete"])
+    .select([
+      "status",
+      "dueDate",
+      "deadlineType",
+      "priority",
+      "quantityComplete"
+    ])
     .where("id", "=", id)
     .executeTakeFirstOrThrow();
 
-const operationOf = (f: Fixture, id: string) =>
-  f.db
+const operationOf = (company: Company, id: string) =>
+  company.db
     .selectFrom("jobOperation")
     .select(["workCenterId", "priority", "dueDate", "manuallyScheduled"])
     .where("id", "=", id)
     .executeTakeFirstOrThrow();
 
-const scheduleNotices = async (f: Fixture) =>
-  (await receivedEvents({ companyId: f.companyId })).filter(
+const scheduleNotices = async (company: Company) =>
+  (await receivedEvents({ companyId: company.companyId })).filter(
     ({ name }) => name === "carbon/schedule.inputs.changed"
   ).length;
 
@@ -74,13 +81,16 @@ describe("pausing and reopening a job", () => {
     ["reopenJob", "Cancelled", "Draft"],
     ["reopenJob", "Completed", "In Progress"]
   ] as const) {
-    twoCompanyTest(`${operation} moves a ${from} job to ${to}`, async ({ ours, as }) => {
-      const { jobId } = await job(ours, { status: from });
+    test(`${operation} moves a ${from} job to ${to}`, async ({
+      as,
+      company
+    }) => {
+      const { jobId } = await job(company, { status: from });
 
       const result = await production[operation](as.employee(JOBS), { jobId });
 
       expect(result).toEqual({ data: { jobId, status: to }, error: null });
-      expect((await jobOf(ours, jobId)).status).toBe(to);
+      expect((await jobOf(company, jobId)).status).toBe(to);
     });
   }
 
@@ -89,13 +99,13 @@ describe("pausing and reopening a job", () => {
     ["resumeJob", "Draft"],
     ["reopenJob", "In Progress"]
   ] as const) {
-    twoCompanyTest(`${operation} refuses a ${status} job`, async ({ ours, as }) => {
-      const { jobId } = await job(ours, { status });
+    test(`${operation} refuses a ${status} job`, async ({ as, company }) => {
+      const { jobId } = await job(company, { status });
 
       const result = await production[operation](as.employee(JOBS), { jobId });
 
       expect(result.error?.category).toBe("rule");
-      expect((await jobOf(ours, jobId)).status).toBe(status);
+      expect((await jobOf(company, jobId)).status).toBe(status);
     });
   }
 
@@ -104,21 +114,27 @@ describe("pausing and reopening a job", () => {
     ["resumeJob", "Paused"],
     ["reopenJob", "Cancelled"]
   ] as const) {
-    twoCompanyTest(`${operation} does not find another company's job`, async ({ theirs, as }) => {
-      const { jobId } = await job(theirs, { status });
+    test(`${operation} does not find another company's job`, async ({
+      as,
+      otherCompany
+    }) => {
+      const { jobId } = await job(otherCompany, { status });
 
       const result = await production[operation](as.employee(JOBS), { jobId });
 
       expect(result.error?.category).toBe("notFound");
-      expect((await jobOf(theirs, jobId)).status).toBe(status);
+      expect((await jobOf(otherCompany, jobId)).status).toBe(status);
     });
   }
 
-  twoCompanyTest("a status that changes after it is read is a conflict, not overwritten", async ({ ours, as }) => {
-    const { jobId } = await job(ours, { status: "Ready" });
+  test("a status that changes after it is read is a conflict, not overwritten", async ({
+    as,
+    company
+  }) => {
+    const { jobId } = await job(company, { status: "Ready" });
     const caller = clientRefusing(async ({ method, path }) => {
       if (method === "PATCH" && path === "job") {
-        await ours.db
+        await company.db
           .updateTable("job")
           .set({ status: "Cancelled" })
           .where("id", "=", jobId)
@@ -132,43 +148,49 @@ describe("pausing and reopening a job", () => {
     });
 
     expect(result.error?.category).toBe("conflict");
-    expect((await jobOf(ours, jobId)).status).toBe("Cancelled");
+    expect((await jobOf(company, jobId)).status).toBe("Cancelled");
   });
 
-  twoCompanyTest("resuming is refused while manufacturing is blocked", async ({ ours, as }) => {
-    const { jobId } = await job(ours, { status: "Paused" });
-    await seed(ours, (trx) =>
+  test("resuming is refused while manufacturing is blocked", async ({
+    as,
+    company
+  }) => {
+    const { jobId } = await job(company, { status: "Paused" });
+    await seed(company, (trx) =>
       trx
         .updateTable("itemReplenishment")
         .set({ manufacturingBlocked: true })
-        .where("itemId", "=", ours.assemblyId)
+        .where("itemId", "=", company.assemblyId)
         .execute()
     );
 
     const result = await production.resumeJob(as.employee(JOBS), { jobId });
 
     expect(result.error?.category).toBe("rule");
-    expect((await jobOf(ours, jobId)).status).toBe("Paused");
+    expect((await jobOf(company, jobId)).status).toBe("Paused");
   });
 
   // Only a serialized item completes to a fixed asset.
-  twoCompanyTest("resuming is refused for a Make to Asset job whose item cannot become the asset", async ({ ours, as }) => {
-    const { jobId } = await job(ours);
-    const fixedAssetClassId = `${ours.prefix}-class`;
-    await seed(ours, async (trx) => {
+  test("resuming is refused for a Make to Asset job whose item cannot become the asset", async ({
+    as,
+    company
+  }) => {
+    const { jobId } = await job(company);
+    const fixedAssetClassId = `${company.prefix}-class`;
+    await seed(company, async (trx) => {
       await trx
         .insertInto("fixedAssetClass")
         .values({
           id: fixedAssetClassId,
           name: "Machines",
-          assetAccountId: ours.account("filler"),
-          accumulatedDepreciationAccountId: ours.account("filler"),
-          depreciationExpenseAccountId: ours.account("filler"),
-          writeOffAccountId: ours.account("filler"),
-          writeDownAccountId: ours.account("filler"),
-          lossOnDisposalAccountId: ours.account("filler"),
-          gainOnDisposalAccountId: ours.account("filler"),
-          companyId: ours.companyId,
+          assetAccountId: company.account("filler"),
+          accumulatedDepreciationAccountId: company.account("filler"),
+          depreciationExpenseAccountId: company.account("filler"),
+          writeOffAccountId: company.account("filler"),
+          writeDownAccountId: company.account("filler"),
+          lossOnDisposalAccountId: company.account("filler"),
+          gainOnDisposalAccountId: company.account("filler"),
+          companyId: company.companyId,
           createdBy: USER
         })
         .execute();
@@ -182,7 +204,7 @@ describe("pausing and reopening a job", () => {
     const result = await production.resumeJob(as.employee(JOBS), { jobId });
 
     expect(result.error?.category).toBe("rule");
-    expect((await jobOf(ours, jobId)).status).toBe("Paused");
+    expect((await jobOf(company, jobId)).status).toBe("Paused");
   });
 });
 
@@ -192,20 +214,26 @@ describe("completing a job", () => {
     jobId: string
   ) => production.completeJob(ctx, { jobId, quantityComplete: 4 });
 
-  twoCompanyTest("is refused for another company's job, as a rule", async ({ theirs, as }) => {
-    const { jobId } = await job(theirs, { status: "In Progress" });
+  test("is refused for another company's job, as a rule", async ({
+    as,
+    otherCompany
+  }) => {
+    const { jobId } = await job(otherCompany, { status: "In Progress" });
 
     const result = await complete(as.employee(JOBS), jobId);
 
     expect(result.error?.category).toBe("rule");
-    expect(await jobOf(theirs, jobId)).toMatchObject({
+    expect(await jobOf(otherCompany, jobId)).toMatchObject({
       status: "In Progress",
       quantityComplete: 0
     });
   });
 
-  twoCompanyTest("is kept when returning its picked material fails, and says so", async ({ ours, as }) => {
-    const { jobId } = await job(ours, { status: "In Progress" });
+  test("is kept when returning its picked material fails, and says so", async ({
+    as,
+    company
+  }) => {
+    const { jobId } = await job(company, { status: "In Progress" });
 
     const result = await complete(
       as.employee(JOBS, { pg: unreachable("database") }),
@@ -216,7 +244,7 @@ describe("completing a job", () => {
       data: { jobId, warning: expect.any(String) },
       error: null
     });
-    expect(await jobOf(ours, jobId)).toMatchObject({
+    expect(await jobOf(company, jobId)).toMatchObject({
       status: "Completed",
       quantityComplete: 4
     });
@@ -226,84 +254,102 @@ describe("completing a job", () => {
 describe("recording a production quantity", () => {
   const record = (
     ctx: Parameters<typeof production.createProductionQuantity>[0],
-    f: Fixture,
+    company: Company,
     jobOperationId: string,
     type: "Production" | "Scrap"
   ) =>
     production.createProductionQuantity(ctx, {
       jobOperationId,
       type,
-      scrapReasonId: `${f.prefix}-reason`,
+      scrapReasonId: `${company.prefix}-reason`,
       quantity: 3
     });
-  const scrapReason = (f: Fixture) =>
-    seed(f, (trx) =>
+  const scrapReason = (company: Company) =>
+    seed(company, (trx) =>
       trx
         .insertInto("scrapReason")
         .values({
-          id: `${f.prefix}-reason`,
+          id: `${company.prefix}-reason`,
           name: "Cracked",
-          companyId: f.companyId,
+          companyId: company.companyId,
           createdBy: USER
         })
         .execute()
     );
-  const recorded = (f: Fixture) =>
-    f.db
+  const recorded = (company: Company) =>
+    company.db
       .selectFrom("productionQuantity")
       .select(["type", "scrapReasonId"])
-      .where("companyId", "=", f.companyId)
+      .where("companyId", "=", company.companyId)
       .orderBy("createdAt")
       .execute();
 
-  twoCompanyTest("is refused on a locked job and on another company's operation", async ({ ours, theirs, as }) => {
-    await scrapReason(ours);
-    const locked = await job(ours, { status: "Completed" });
-    const foreign = await job(theirs, { status: "In Progress" });
+  test("is refused on a locked job and on another company's operation", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    await scrapReason(company);
+    const locked = await job(company, { status: "Completed" });
+    const foreign = await job(otherCompany, { status: "In Progress" });
     const ctx = as.employee(JOBS);
 
-    const onLocked = await record(ctx, ours, locked.operationId, "Production");
-    const onForeign = await record(ctx, ours, foreign.operationId, "Production");
+    const onLocked = await record(
+      ctx,
+      company,
+      locked.operationId,
+      "Production"
+    );
+    const onForeign = await record(
+      ctx,
+      company,
+      foreign.operationId,
+      "Production"
+    );
 
     expect(onLocked.error?.category).toBe("rule");
     expect(onForeign.error?.category).toBe("notFound");
-    expect(await recorded(ours)).toEqual([]);
+    expect(await recorded(company)).toEqual([]);
   });
 
-  twoCompanyTest("keeps a scrap reason only on scrap", async ({ ours, as }) => {
-    await scrapReason(ours);
-    const { operationId } = await job(ours, { status: "In Progress" });
+  test("keeps a scrap reason only on scrap", async ({ as, company }) => {
+    await scrapReason(company);
+    const { operationId } = await job(company, { status: "In Progress" });
     const ctx = as.employee(JOBS);
 
     for (const type of ["Production", "Scrap"] as const) {
-      expect((await record(ctx, ours, operationId, type)).error).toBeNull();
+      expect((await record(ctx, company, operationId, type)).error).toBeNull();
     }
 
-    expect(await recorded(ours)).toEqual([
+    expect(await recorded(company)).toEqual([
       { type: "Production", scrapReasonId: null },
-      { type: "Scrap", scrapReasonId: `${ours.prefix}-reason` }
+      { type: "Scrap", scrapReasonId: `${company.prefix}-reason` }
     ]);
   });
 });
 
 describe("a job's material", () => {
   const CREATE = { "production.jobs": ["view", "create"] } as const;
-  const makeMethodOf = async (f: Fixture, jobId: string) =>
+  const makeMethodOf = async (company: Company, jobId: string) =>
     (
-      await f.db
+      await company.db
         .selectFrom("jobMakeMethod")
         .select("id")
         .where("jobId", "=", jobId)
         .executeTakeFirstOrThrow()
     ).id;
-  const material = async (f: Fixture, jobId: string, methodOf = jobId) => ({
-    id: `${f.prefix}-new`,
+  const material = async (
+    company: Company,
+    jobId: string,
+    methodOf = jobId
+  ) => ({
+    id: `${company.prefix}-new`,
     jobId,
-    jobMakeMethodId: await makeMethodOf(f, methodOf),
+    jobMakeMethodId: await makeMethodOf(company, methodOf),
     description: "Washer",
     itemType: "Part" as const,
     methodType: "Pull from Inventory" as const,
-    itemId: f.partId,
+    itemId: company.partId,
     kit: false,
     order: 1,
     quantity: 3,
@@ -312,71 +358,86 @@ describe("a job's material", () => {
     unitCost: 0,
     unitOfMeasureCode: "EA"
   });
-  const materialsOf = (f: Fixture, jobId: string) =>
-    f.db
+  const materialsOf = (company: Company, jobId: string) =>
+    company.db
       .selectFrom("jobMaterial")
       .select(["id", "quantity", "estimatedQuantity"])
       .where("jobId", "=", jobId)
-      .where("id", "=", `${f.prefix}-new`)
+      .where("id", "=", `${company.prefix}-new`)
       .execute();
 
-  twoCompanyTest("leaves an unreleased job's estimates to the release, and recalculates a released job's", async ({ ours, as }) => {
-    const draft = await job(ours, { status: "Planned" });
+  test("leaves an unreleased job's estimates to the release, and recalculates a released job's", async ({
+    as,
+    company
+  }) => {
+    const draft = await job(company, { status: "Planned" });
     const planned = await production.createJobMaterial(
       as.employee(CREATE),
-      await material(ours, draft.jobId)
+      await material(company, draft.jobId)
     );
-    expect(planned).toEqual({ data: { id: `${ours.prefix}-new` }, error: null });
+    expect(planned).toEqual({
+      data: { id: `${company.prefix}-new` },
+      error: null
+    });
     // Not 3 for each of 4 assemblies: the release works that out.
-    expect((await materialsOf(ours, draft.jobId))[0]?.estimatedQuantity).not.toBe(12);
-    await seed(ours, (trx) =>
-      trx.deleteFrom("jobMaterial").where("id", "=", `${ours.prefix}-new`).execute()
+    expect(
+      (await materialsOf(company, draft.jobId))[0]?.estimatedQuantity
+    ).not.toBe(12);
+    await seed(company, (trx) =>
+      trx
+        .deleteFrom("jobMaterial")
+        .where("id", "=", `${company.prefix}-new`)
+        .execute()
     );
 
-    const ready = await job(ours, { status: "Ready" }, "2");
+    const ready = await job(company, { status: "Ready" }, "2");
     const released = await production.createJobMaterial(
       as.employee(CREATE),
-      await material(ours, ready.jobId)
+      await material(company, ready.jobId)
     );
     expect(released.error).toBeNull();
-    expect(await materialsOf(ours, ready.jobId)).toEqual([
-      { id: `${ours.prefix}-new`, quantity: 3, estimatedQuantity: 12 }
+    expect(await materialsOf(company, ready.jobId)).toEqual([
+      { id: `${company.prefix}-new`, quantity: 3, estimatedQuantity: 12 }
     ]);
   });
 
-  twoCompanyTest("is refused on a make method that is not the job's, and in another company's job", async ({ ours, theirs, as }) => {
-    const { jobId } = await job(ours);
-    const other = await job(ours, {}, "2");
-    const foreign = await job(theirs);
+  test("is refused on a make method that is not the job's, and in another company's job", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const { jobId } = await job(company);
+    const other = await job(company, {}, "2");
+    const foreign = await job(otherCompany);
 
     const otherMethod = await production.createJobMaterial(
       as.employee(CREATE),
-      await material(ours, jobId, other.jobId)
+      await material(company, jobId, other.jobId)
     );
     const foreignJob = await production.createJobMaterial(as.employee(CREATE), {
-      ...(await material(theirs, foreign.jobId)),
-      itemId: ours.partId
+      ...(await material(otherCompany, foreign.jobId)),
+      itemId: company.partId
     });
 
     expect(otherMethod.error?.category).toBe("notFound");
     expect(foreignJob.error?.category).toBe("notFound");
-    expect(await materialsOf(ours, jobId)).toEqual([]);
-    expect(await materialsOf(ours, other.jobId)).toEqual([]);
-    expect(await materialsOf(theirs, foreign.jobId)).toEqual([]);
+    expect(await materialsOf(company, jobId)).toEqual([]);
+    expect(await materialsOf(company, other.jobId)).toEqual([]);
+    expect(await materialsOf(otherCompany, foreign.jobId)).toEqual([]);
   });
 
-  twoCompanyTest("is not updated through another job", async ({ ours, as }) => {
-    const { jobId, materialId } = await job(ours);
-    const other = await job(ours, {}, "2");
+  test("is not updated through another job", async ({ as, company }) => {
+    const { jobId, materialId } = await job(company);
+    const other = await job(company, {}, "2");
 
     const result = await production.updateJobMaterial(as.employee(JOBS), {
-      ...(await material(ours, other.jobId)),
+      ...(await material(company, other.jobId)),
       id: materialId
     });
 
     expect(result.error?.category).toBe("notFound");
     expect(
-      await ours.db
+      await company.db
         .selectFrom("jobMaterial")
         .select(["jobId", "quantity"])
         .where("id", "=", materialId)
@@ -386,9 +447,13 @@ describe("a job's material", () => {
 });
 
 describe("pinning an operation's need-by date", () => {
-  twoCompanyTest("pins the company's operation and tells the scheduler; another company's matches nothing", async ({ ours, theirs, as }) => {
-    const our = await job(ours);
-    const their = await job(theirs);
+  test("pins the company's operation and tells the scheduler; another company's matches nothing", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const our = await job(company);
+    const their = await job(otherCompany);
     const pin = (id: string) =>
       production.setJobOperationDueDate(as.employee(JOBS), {
         id,
@@ -396,42 +461,42 @@ describe("pinning an operation's need-by date", () => {
       });
 
     expect((await pin(their.operationId)).error?.category).toBe("notFound");
-    expect(await operationOf(theirs, their.operationId)).toMatchObject({
+    expect(await operationOf(otherCompany, their.operationId)).toMatchObject({
       dueDate: null,
       manuallyScheduled: false
     });
-    expect(await scheduleNotices(ours)).toBe(0);
+    expect(await scheduleNotices(company)).toBe(0);
 
     expect(await pin(our.operationId)).toEqual({
       data: { id: our.operationId },
       error: null
     });
-    expect(await operationOf(ours, our.operationId)).toMatchObject({
+    expect(await operationOf(company, our.operationId)).toMatchObject({
       dueDate: "2026-11-02",
       manuallyScheduled: true
     });
-    expect(await scheduleNotices(ours)).toBe(1);
+    expect(await scheduleNotices(company)).toBe(1);
   });
 });
 
 // A card dropped on the schedule boards.
 describe("a card on the operations board", () => {
   /** A Ready job's operation, and a work center it may move to. */
-  async function board(f: Fixture) {
-    const made = await job(f, { status: "Ready" });
-    const { processId } = await f.db
+  async function board(company: Company) {
+    const made = await job(company, { status: "Ready" });
+    const { processId } = await company.db
       .selectFrom("jobOperation")
       .select("processId")
       .where("id", "=", made.operationId)
       .executeTakeFirstOrThrow();
-    const workCenterId = await workCenterFixture(f);
-    await seed(f, async (trx) => {
+    const workCenterId = await createWorkCenter(company);
+    await seed(company, async (trx) => {
       await trx
         .insertInto("workCenterProcess")
         .values({
           workCenterId,
           processId: processId!,
-          companyId: f.companyId,
+          companyId: company.companyId,
           createdBy: USER
         })
         .execute();
@@ -453,28 +518,31 @@ describe("a card on the operations board", () => {
       updates: [{ id, priority: -3.5 }]
     });
 
-  twoCompanyTest("moves to a work center that runs its process, and tells the scheduler only on a new work center", async ({ ours, as }) => {
-    const { operationId, workCenterId } = await board(ours);
+  test("moves to a work center that runs its process, and tells the scheduler only on a new work center", async ({
+    as,
+    company
+  }) => {
+    const { operationId, workCenterId } = await board(company);
     const ctx = as.employee(PRIORITIES, {
       // The board page owns no table: RLS refuses its every write.
-      caller: await keyCaller(ours, { "production.priorities": "Edit" })
+      caller: await keyCaller(company, { "production.priorities": "Edit" })
     });
 
     const result = await move(ctx, workCenterId, operationId);
     expect(result).toEqual({ data: { workCenterChanged: true }, error: null });
-    expect(await operationOf(ours, operationId)).toMatchObject({
+    expect(await operationOf(company, operationId)).toMatchObject({
       workCenterId,
       priority: -3.5
     });
-    expect(await scheduleNotices(ours)).toBe(1);
+    expect(await scheduleNotices(company)).toBe(1);
 
     const again = await move(ctx, workCenterId, operationId);
     expect(again.data).toEqual({ workCenterChanged: false });
-    expect(await scheduleNotices(ours)).toBe(1);
+    expect(await scheduleNotices(company)).toBe(1);
   });
 
   type Board = Awaited<ReturnType<typeof board>>;
-  const refusals: [string, (f: Fixture, b: Board) => Promise<unknown>][] = [
+  const refusals: [string, (f: Company, b: Board) => Promise<unknown>][] = [
     [
       "an inactive work center",
       (f, b) =>
@@ -535,10 +603,10 @@ describe("a card on the operations board", () => {
     ]
   ];
   for (const [name, spoil] of refusals) {
-    twoCompanyTest(`is refused for ${name}`, async ({ ours, as }) => {
-      const b = await board(ours);
-      await spoil(ours, b);
-      const before = await operationOf(ours, b.operationId);
+    test(`is refused for ${name}`, async ({ as, company }) => {
+      const b = await board(company);
+      await spoil(company, b);
+      const before = await operationOf(company, b.operationId);
 
       const result = await move(
         as.employee(PRIORITIES),
@@ -547,119 +615,139 @@ describe("a card on the operations board", () => {
       );
 
       expect(result.error?.category).toBe("rule");
-      expect(await operationOf(ours, b.operationId)).toEqual(before);
-      expect(await scheduleNotices(ours)).toBe(0);
+      expect(await operationOf(company, b.operationId)).toEqual(before);
+      expect(await scheduleNotices(company)).toBe(0);
     });
   }
 
-  twoCompanyTest("is refused for another company's work center or operation", async ({ ours, theirs, as }) => {
-    const our = await board(ours);
-    const their = await board(theirs);
-    const before = await operationOf(theirs, their.operationId);
+  test("is refused for another company's work center or operation", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const our = await board(company);
+    const their = await board(otherCompany);
+    const before = await operationOf(otherCompany, their.operationId);
     const ctx = as.employee(PRIORITIES);
 
     const foreignCenter = await move(ctx, their.workCenterId, our.operationId);
-    const foreignOperation = await move(ctx, our.workCenterId, their.operationId);
+    const foreignOperation = await move(
+      ctx,
+      our.workCenterId,
+      their.operationId
+    );
     const missing = await move(ctx, our.workCenterId, "no-such-operation");
 
     for (const result of [foreignCenter, foreignOperation, missing]) {
       expect(result.error?.category).toBe("rule");
     }
-    expect(await operationOf(theirs, their.operationId)).toEqual(before);
+    expect(await operationOf(otherCompany, their.operationId)).toEqual(before);
   });
 });
 
 describe("a card on the dates board", () => {
   const move = (
     ctx: Parameters<typeof production.moveScheduleJob>[0],
-    f: Fixture,
+    company: Company,
     id: string,
     columnId = "2026-10-20"
   ) =>
     production.moveScheduleJob(ctx, {
       id,
-      locationId: f.locationId,
+      locationId: company.locationId,
       columnId,
       priority: -2
     });
 
-  twoCompanyTest("moves past RLS on the job, keeps its deadline type in step, and tells the scheduler", async ({ ours, as }) => {
-    const { jobId } = await job(ours, { deadlineType: "No Deadline" });
+  test("moves past RLS on the job, keeps its deadline type in step, and tells the scheduler", async ({
+    as,
+    company
+  }) => {
+    const { jobId } = await job(company, { deadlineType: "No Deadline" });
     const ctx = as.employee(PRIORITIES, {
-      caller: await keyCaller(ours, { "production.priorities": "Edit" })
+      caller: await keyCaller(company, { "production.priorities": "Edit" })
     });
 
-    const dated = await move(ctx, ours, jobId);
+    const dated = await move(ctx, company, jobId);
     expect(dated).toEqual({ data: { id: jobId }, error: null });
-    expect(await jobOf(ours, jobId)).toMatchObject({
+    expect(await jobOf(company, jobId)).toMatchObject({
       dueDate: "2026-10-20",
       priority: -2,
       deadlineType: "Soft Deadline"
     });
-    expect(await scheduleNotices(ours)).toBe(1);
+    expect(await scheduleNotices(company)).toBe(1);
 
-    await move(ctx, ours, jobId, "unscheduled");
-    expect(await jobOf(ours, jobId)).toMatchObject({
+    await move(ctx, company, jobId, "unscheduled");
+    expect(await jobOf(company, jobId)).toMatchObject({
       dueDate: null,
       deadlineType: "No Deadline"
     });
   });
 
-  twoCompanyTest("stays moved when the scheduler cannot be told", async ({ ours, as }) => {
-    const { jobId } = await job(ours, {});
+  test("stays moved when the scheduler cannot be told", async ({
+    as,
+    company
+  }) => {
+    const { jobId } = await job(company, {});
 
-    const moved = await refusingEvents({ companyId: ours.companyId }, () =>
-      move(as.employee(PRIORITIES), ours, jobId)
+    const moved = await refusingEvents({ companyId: company.companyId }, () =>
+      move(as.employee(PRIORITIES), company, jobId)
     );
 
     expect(moved).toEqual({ data: { id: jobId }, error: null });
-    expect(await jobOf(ours, jobId)).toMatchObject({ dueDate: "2026-10-20" });
-    expect(await scheduleNotices(ours)).toBe(0);
+    expect(await jobOf(company, jobId)).toMatchObject({
+      dueDate: "2026-10-20"
+    });
+    expect(await scheduleNotices(company)).toBe(0);
   });
 
-  twoCompanyTest("is a conflict for a job elsewhere, locked or of another company", async ({ ours, theirs, as }) => {
-    const locked = await job(ours, { status: "Completed" });
-    const open = await job(ours, {}, "2");
-    const foreign = await job(theirs);
+  test("is a conflict for a job elsewhere, locked or of another company", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const locked = await job(company, { status: "Completed" });
+    const open = await job(company, {}, "2");
+    const foreign = await job(otherCompany);
     const ctx = as.employee(PRIORITIES);
     const before = [
-      await jobOf(ours, locked.jobId),
-      await jobOf(ours, open.jobId),
-      await jobOf(theirs, foreign.jobId)
+      await jobOf(company, locked.jobId),
+      await jobOf(company, open.jobId),
+      await jobOf(otherCompany, foreign.jobId)
     ];
 
     const results = [
-      await move(ctx, ours, locked.jobId),
+      await move(ctx, company, locked.jobId),
       await move(
         ctx,
-        { ...ours, locationId: ours.otherLocationId },
+        { ...company, locationId: company.otherLocationId },
         open.jobId
       ),
-      await move(ctx, theirs, foreign.jobId)
+      await move(ctx, otherCompany, foreign.jobId)
     ];
 
     for (const result of results) {
       expect(result.error?.category).toBe("conflict");
     }
     expect([
-      await jobOf(ours, locked.jobId),
-      await jobOf(ours, open.jobId),
-      await jobOf(theirs, foreign.jobId)
+      await jobOf(company, locked.jobId),
+      await jobOf(company, open.jobId),
+      await jobOf(otherCompany, foreign.jobId)
     ]).toEqual(before);
-    expect(await scheduleNotices(ours)).toBe(0);
+    expect(await scheduleNotices(company)).toBe(0);
   });
 });
 
 describe("a batch's priority", () => {
-  async function batch(f: Fixture) {
-    const { operationId } = await job(f, { status: "Ready" });
-    const { processId } = await f.db
+  async function batch(company: Company) {
+    const { operationId } = await job(company, { status: "Ready" });
+    const { processId } = await company.db
       .selectFrom("jobOperation")
       .select("processId")
       .where("id", "=", operationId)
       .executeTakeFirstOrThrow();
-    const batchId = `${f.prefix}-batch`;
-    await seed(f, async (trx) => {
+    const batchId = `${company.prefix}-batch`;
+    await seed(company, async (trx) => {
       await trx
         .insertInto("jobOperationBatch")
         .values({
@@ -667,8 +755,8 @@ describe("a batch's priority", () => {
           readableId: "BAT-1",
           status: "Active",
           processId: processId!,
-          locationId: f.locationId,
-          companyId: f.companyId,
+          locationId: company.locationId,
+          companyId: company.companyId,
           createdBy: USER
         })
         .execute();
@@ -682,19 +770,22 @@ describe("a batch's priority", () => {
   }
   const BATCHES = { "production.batches": ["view", "update"] } as const;
 
-  twoCompanyTest("moves its open operations past RLS on the operations, and is refused when it has none", async ({ ours, as }) => {
-    const { batchId, operationId } = await batch(ours);
+  test("moves its open operations past RLS on the operations, and is refused when it has none", async ({
+    as,
+    company
+  }) => {
+    const { batchId, operationId } = await batch(company);
     const ctx = as.employee(BATCHES, {
-      caller: await keyCaller(ours, { "production.batches": "Edit" })
+      caller: await keyCaller(company, { "production.batches": "Edit" })
     });
     const set = (priority: number) =>
       production.reprioritizeBatch(ctx, { batchId, priority });
 
     const result = await set(3);
     expect(result).toMatchObject({ data: { batchId }, error: null });
-    expect((await operationOf(ours, operationId)).priority).toBe(3);
+    expect((await operationOf(company, operationId)).priority).toBe(3);
 
-    await seed(ours, (trx) =>
+    await seed(company, (trx) =>
       trx
         .updateTable("jobOperation")
         .set({ status: "Done" })
@@ -702,12 +793,12 @@ describe("a batch's priority", () => {
         .execute()
     );
     expect((await set(5)).error?.category).toBe("rule");
-    expect((await operationOf(ours, operationId)).priority).toBe(3);
+    expect((await operationOf(company, operationId)).priority).toBe(3);
   });
 
-  twoCompanyTest("of another company is not changed", async ({ theirs, as }) => {
-    const { batchId, operationId } = await batch(theirs);
-    const before = await operationOf(theirs, operationId);
+  test("of another company is not changed", async ({ as, otherCompany }) => {
+    const { batchId, operationId } = await batch(otherCompany);
+    const before = await operationOf(otherCompany, operationId);
 
     const result = await production.reprioritizeBatch(as.employee(BATCHES), {
       batchId,
@@ -715,41 +806,44 @@ describe("a batch's priority", () => {
     });
 
     expect(result.error).not.toBeNull();
-    expect(await operationOf(theirs, operationId)).toEqual(before);
+    expect(await operationOf(otherCompany, operationId)).toEqual(before);
   });
 });
 
 describe("setting jobs' deadlines", () => {
   // Draft and Planned jobs are not on the schedule yet.
-  twoCompanyTest("wakes the scheduler only when a job it places moves", async ({ ours, as }) => {
-    const draft = await job(ours, { status: "Draft" });
-    const planned = await job(ours, { status: "Planned" }, "2");
-    const ready = await job(ours, { status: "Ready" }, "3");
+  test("wakes the scheduler only when a job it places moves", async ({
+    as,
+    company
+  }) => {
+    const draft = await job(company, { status: "Draft" });
+    const planned = await job(company, { status: "Planned" }, "2");
+    const ready = await job(company, { status: "Ready" }, "3");
     const set = async (ids: string[]) => {
       const result = await production.setJobDeadline(as.employee(JOBS), {
         ids,
         dueDate: "2026-11-02"
       });
       expect(result.error).toBeNull();
-      return scheduleNotices(ours);
+      return scheduleNotices(company);
     };
 
     expect(await set([draft.jobId, planned.jobId])).toBe(0);
     expect(await set([draft.jobId, ready.jobId])).toBe(1);
-    expect(await jobOf(ours, ready.jobId)).toMatchObject({
+    expect(await jobOf(company, ready.jobId)).toMatchObject({
       dueDate: "2026-11-02"
     });
   });
 
-  twoCompanyTest("leaves another company's job alone", async ({ theirs, as }) => {
-    const { jobId } = await job(theirs, { status: "Ready" });
-    const before = await jobOf(theirs, jobId);
+  test("leaves another company's job alone", async ({ as, otherCompany }) => {
+    const { jobId } = await job(otherCompany, { status: "Ready" });
+    const before = await jobOf(otherCompany, jobId);
 
     await production.setJobDeadline(as.employee(JOBS), {
       ids: [jobId],
       dueDate: "2026-11-02"
     });
 
-    expect(await jobOf(theirs, jobId)).toEqual(before);
+    expect(await jobOf(otherCompany, jobId)).toEqual(before);
   });
 });

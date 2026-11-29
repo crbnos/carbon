@@ -10,11 +10,8 @@ import {
   type PmiPlanCharacteristic
 } from "@carbon/database/quality";
 import { type Kysely, sql } from "kysely";
-import { describe, expect } from "vitest";
-import {
-  databaseTest,
-  inRolledBackTransaction
-} from "./fixtures/local-database";
+import { describe } from "vitest";
+import { expect, test } from "./test";
 
 // Fixtures are inserted with `session_replication_role = replica` (foreign
 // keys and triggers off); the partial unique index
@@ -85,122 +82,118 @@ async function plansIn(db: Kysely<KyselyDatabase>) {
   };
 }
 
-const planTest = (
-  name: string,
-  fn: (t: Awaited<ReturnType<typeof plansIn>>) => Promise<void>
-) =>
-  databaseTest(name, () =>
-    inRolledBackTransaction(async ({ db }) => fn(await plansIn(db)))
-  );
-
 describe("PMI inspection plans against a migrated database", () => {
-  planTest(
-    "makes one plan per item and model, with a feature per characteristic",
-    async (t) => {
-      await t.insertItem(t.id("item"), t.id("BRK"));
+  test("makes one plan per item and model, with a feature per characteristic", async ({
+    transaction
+  }) => {
+    const t = await plansIn(transaction.db);
+    await t.insertItem(t.id("item"), t.id("BRK"));
 
-      const planId = await t.createPlan(t.id("item"));
-      expect(planId).not.toBeNull();
-      // A second event for the same item and model (a re-optimise) makes none.
-      expect(await t.createPlan(t.id("item"))).toBeNull();
+    const planId = await t.createPlan(t.id("item"));
+    expect(planId).not.toBeNull();
+    // A second event for the same item and model (a re-optimise) makes none.
+    expect(await t.createPlan(t.id("item"))).toBeNull();
 
-      const plans = await t.db
-        .selectFrom("inspectionDocument")
-        .select(["name", "storagePath"])
-        .where("companyId", "=", t.companyId)
-        .where("partId", "=", t.id("item"))
-        .where("modelUploadId", "=", t.model)
-        .execute();
-      expect(plans).toEqual([{ name: t.id("BRK"), storagePath: null }]);
+    const plans = await t.db
+      .selectFrom("inspectionDocument")
+      .select(["name", "storagePath"])
+      .where("companyId", "=", t.companyId)
+      .where("partId", "=", t.id("item"))
+      .where("modelUploadId", "=", t.model)
+      .execute();
+    expect(plans).toEqual([{ name: t.id("BRK"), storagePath: null }]);
 
-      const features = await t.db
-        .selectFrom("inspectionFeature")
-        .select(["label", "pmiItemId", "pageNumber", "type", "nominalValue"])
-        .where("inspectionDocumentId", "=", planId!)
-        .orderBy("label")
-        .execute();
-      expect(features).toEqual([
-        {
-          label: "1",
-          pmiItemId: "d1",
-          pageNumber: 1,
-          type: "Measurement",
-          nominalValue: "10"
-        },
-        {
-          label: "2",
-          pmiItemId: "t1",
-          pageNumber: 1,
-          type: "Measurement",
-          nominalValue: "0"
-        }
-      ]);
-    }
-  );
+    const features = await t.db
+      .selectFrom("inspectionFeature")
+      .select(["label", "pmiItemId", "pageNumber", "type", "nominalValue"])
+      .where("inspectionDocumentId", "=", planId!)
+      .orderBy("label")
+      .execute();
+    expect(features).toEqual([
+      {
+        label: "1",
+        pmiItemId: "d1",
+        pageNumber: 1,
+        type: "Measurement",
+        nominalValue: "10"
+      },
+      {
+        label: "2",
+        pmiItemId: "t1",
+        pageNumber: 1,
+        type: "Measurement",
+        nominalValue: "0"
+      }
+    ]);
+  });
 
-  planTest(
-    "suffixes a drawing number another plan already holds",
-    async (t) => {
-      await t.insertItem(t.id("item"), t.id("BRK"));
-      await t.insertPlan(t.id("pdf-plan"), t.id("item"), t.id("BRK"));
+  test("suffixes a drawing number another plan already holds", async ({
+    transaction
+  }) => {
+    const plans = await plansIn(transaction.db);
+    await plans.insertItem(plans.id("item"), plans.id("BRK"));
+    await plans.insertPlan(
+      plans.id("pdf-plan"),
+      plans.id("item"),
+      plans.id("BRK")
+    );
 
-      const planId = await t.createPlan(t.id("item"));
-      const plan = await t.db
-        .selectFrom("inspectionDocument")
-        .select("name")
-        .where("id", "=", planId!)
-        .executeTakeFirstOrThrow();
-      expect(plan.name).toBe(`${t.id("BRK")} (1)`);
-    }
-  );
+    const planId = await plans.createPlan(plans.id("item"));
+    const plan = await plans.db
+      .selectFrom("inspectionDocument")
+      .select("name")
+      .where("id", "=", planId!)
+      .executeTakeFirstOrThrow();
+    expect(plan.name).toBe(`${plans.id("BRK")} (1)`);
+  });
 
-  planTest(
-    "deletes the items' unused PMI plans before an item delete, and keeps the rest",
-    async (t) => {
-      const { db, id, companyId } = t;
-      await t.insertItem(id("item"), id("BRK"));
-      const unused = await t.createPlan(id("item"));
-      await t.insertItem(id("item-used"), id("BRK-USED"));
-      const used = await t.createPlan(id("item-used"));
-      await db
-        .insertInto("inspection")
-        .values({
-          id: id("lot"),
-          companyId,
-          inspectionId: id("lot"),
-          itemId: id("item-used"),
-          lotSize: 1,
-          samplingStandard: "ANSI_Z1_4",
-          samplingPlanType: "All",
-          sampleSize: 1,
-          acceptanceNumber: 0,
-          rejectionNumber: 1,
-          sourceDocument: "Receipt",
-          sourceDocumentId: id("receipt"),
-          inspectionDocumentId: used,
-          createdBy: "system"
-        })
-        .execute();
-      // A plan made by hand (no model) is never touched.
-      await t.insertPlan(id("manual"), id("item"), "Manual");
+  test("deletes the items' unused PMI plans before an item delete, and keeps the rest", async ({
+    transaction
+  }) => {
+    const plans = await plansIn(transaction.db);
+    const { db, id, companyId } = plans;
+    await plans.insertItem(id("item"), id("BRK"));
+    const unused = await plans.createPlan(id("item"));
+    await plans.insertItem(id("item-used"), id("BRK-USED"));
+    const used = await plans.createPlan(id("item-used"));
+    await db
+      .insertInto("inspection")
+      .values({
+        id: id("lot"),
+        companyId,
+        inspectionId: id("lot"),
+        itemId: id("item-used"),
+        lotSize: 1,
+        samplingStandard: "ANSI_Z1_4",
+        samplingPlanType: "All",
+        sampleSize: 1,
+        acceptanceNumber: 0,
+        rejectionNumber: 1,
+        sourceDocument: "Receipt",
+        sourceDocumentId: id("receipt"),
+        inspectionDocumentId: used,
+        createdBy: "system"
+      })
+      .execute();
+    // A plan made by hand (no model) is never touched.
+    await plans.insertPlan(id("manual"), id("item"), "Manual");
 
-      const deleted = await db.transaction().execute((trx) =>
-        deleteUnusedPmiInspectionPlans(trx, {
-          companyId,
-          itemIds: [id("item"), id("item-used")]
-        })
-      );
-      expect(deleted).toBe(1);
+    const deleted = await db.transaction().execute((trx) =>
+      deleteUnusedPmiInspectionPlans(trx, {
+        companyId,
+        itemIds: [id("item"), id("item-used")]
+      })
+    );
+    expect(deleted).toBe(1);
 
-      const left = await db
-        .selectFrom("inspectionDocument")
-        .select("id")
-        .where("companyId", "=", companyId)
-        .execute();
-      expect(left.map((row) => row.id).sort()).toEqual(
-        [used, id("manual")].sort()
-      );
-      expect(left.map((row) => row.id)).not.toContain(unused);
-    }
-  );
+    const left = await db
+      .selectFrom("inspectionDocument")
+      .select("id")
+      .where("companyId", "=", companyId)
+      .execute();
+    expect(left.map((row) => row.id).sort()).toEqual(
+      [used, id("manual")].sort()
+    );
+    expect(left.map((row) => row.id)).not.toContain(unused);
+  });
 });

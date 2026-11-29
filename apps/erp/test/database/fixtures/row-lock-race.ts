@@ -4,7 +4,7 @@
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { sql } from "kysely";
-import { connectLocalTestDatabase } from "./local-database";
+import { connectLocalTestDatabase } from "./database";
 
 type Db = Kysely<KyselyDatabase>;
 

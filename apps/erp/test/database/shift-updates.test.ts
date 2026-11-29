@@ -4,15 +4,15 @@
 
 // Runs against the local database and PostgREST; skipped without them.
 
-import { describe, expect } from "vitest";
+import { describe } from "vitest";
 import { updateShift } from "~/modules/people/people.server";
 import { receivedEvents } from "../inngest-receiver";
-import { type Fixture, seed, USER } from "./fixtures/always-post";
-import { twoCompanyTest } from "./two-companies";
+import { type Company, seed, USER } from "./fixtures/company";
+import { expect, test } from "./test";
 
-async function shift(f: Fixture) {
-  const id = `${f.prefix}-shift`;
-  await seed(f, (trx) =>
+async function shift(company: Company) {
+  const id = `${company.prefix}-shift`;
+  await seed(company, (trx) =>
     trx
       .insertInto("shift")
       .values({
@@ -20,8 +20,8 @@ async function shift(f: Fixture) {
         name: "Night",
         startTime: "22:00",
         endTime: "06:00",
-        locationId: f.locationId,
-        companyId: f.companyId,
+        locationId: company.locationId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute()
@@ -44,16 +44,16 @@ const day = (id: string, locationId: string) => ({
   sunday: false
 });
 
-const shiftOf = (f: Fixture, id: string) =>
-  f.db
+const shiftOf = (company: Company, id: string) =>
+  company.db
     .selectFrom("shift")
     .select(["name", "locationId"])
     .where("id", "=", id)
     .executeTakeFirstOrThrow();
 
 /** What the scheduler was told changed. */
-const notices = async (f: Fixture) =>
-  (await receivedEvents({ companyId: f.companyId }))
+const notices = async (company: Company) =>
+  (await receivedEvents({ companyId: company.companyId }))
     .filter(({ name }) => name === "carbon/schedule.inputs.changed")
     .map(({ data }) => [data.kind, data.entityId]);
 
@@ -62,39 +62,46 @@ const PEOPLE = { people: ["view", "create", "update"] } as const;
 describe("updating a shift", () => {
   // The stations at the old location lose the shift's hours too, and the
   // shift-scoped notice only sees the new location.
-  twoCompanyTest("re-plans the shift, and the company once it moves to another location", async ({ ours, as }) => {
-    const id = await shift(ours);
+  test("re-plans the shift, and the company once it moves to another location", async ({
+    as,
+    company
+  }) => {
+    const id = await shift(company);
     const ctx = as.employee(PEOPLE);
 
-    const saved = await updateShift(ctx, day(id, ours.locationId));
+    const saved = await updateShift(ctx, day(id, company.locationId));
     expect(saved).toEqual({ data: { id }, error: null });
-    expect(await notices(ours)).toEqual([["shift", id]]);
+    expect(await notices(company)).toEqual([["shift", id]]);
 
-    const moved = await updateShift(ctx, day(id, ours.otherLocationId));
+    const moved = await updateShift(ctx, day(id, company.otherLocationId));
     expect(moved.error).toBeNull();
-    expect(await shiftOf(ours, id)).toEqual({
+    expect(await shiftOf(company, id)).toEqual({
       name: "Day",
-      locationId: ours.otherLocationId
+      locationId: company.otherLocationId
     });
-    expect(await notices(ours)).toEqual([
+    expect(await notices(company)).toEqual([
       ["shift", id],
       ["location", undefined]
     ]);
   });
 
-  twoCompanyTest("finds no shift of another company, and tells no scheduler", async ({ ours, theirs, as }) => {
-    const id = await shift(theirs);
+  test("finds no shift of another company, and tells no scheduler", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const id = await shift(otherCompany);
 
     const result = await updateShift(
       as.employee(PEOPLE),
-      day(id, ours.locationId)
+      day(id, company.locationId)
     );
 
     expect(result.error?.category).toBe("notFound");
-    expect(await shiftOf(theirs, id)).toEqual({
+    expect(await shiftOf(otherCompany, id)).toEqual({
       name: "Night",
-      locationId: theirs.locationId
+      locationId: otherCompany.locationId
     });
-    expect(await notices(ours)).toEqual([]);
+    expect(await notices(company)).toEqual([]);
   });
 });

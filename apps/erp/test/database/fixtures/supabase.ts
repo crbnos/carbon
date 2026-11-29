@@ -9,8 +9,6 @@ import {
 } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { it } from "vitest";
-import { hasLocalDatabase } from "./local-database";
 
 export function localEnv(): Record<string, string> | null {
   const file = [".env.local", "../../.env.local"].find((path) =>
@@ -41,8 +39,10 @@ export function localAnonClient(): SupabaseClient<Database> | null {
 }
 
 /** A local caller whose permissions come from its API key. */
-export function localApiKeyClient(rawKey: string): SupabaseClient<Database> | null {
-  return localClient("SUPABASE_ANON_KEY", {"carbon-key": rawKey});
+export function localApiKeyClient(
+  rawKey: string
+): SupabaseClient<Database> | null {
+  return localClient("SUPABASE_ANON_KEY", { "carbon-key": rawKey });
 }
 
 /** A local user, whose permissions come from their access token. */
@@ -64,18 +64,8 @@ function localClient(
   if (!port || !key) return null;
   return createClient<Database>(`http://localhost:${port}`, key, {
     auth: { autoRefreshToken: false, persistSession: false },
-    global: {headers}
+    global: { headers }
   });
-}
-
-/** A database case that also reads through the local PostgREST: it skips when
- *  there is no local stack to build the service-role client from. */
-export function postgrestTest(
-  name: string,
-  fn: (client: SupabaseClient<Database>) => void | Promise<void>
-): void {
-  const client = hasLocalDatabase ? localServiceRoleClient() : null;
-  it.skipIf(!client)(name, () => fn(client!), 60_000);
 }
 
 /**
@@ -83,17 +73,17 @@ export function postgrestTest(
  * local PostgREST and whose `pg` is the fixture's connection, so a test can
  * run an operation (`production.server.ts`, …) as a route does. An operation
  * that holds a transaction while it reads again (the purchase order edit
- * lock) needs `pg` from `connectLocalTestDatabase({ maxConnections: 2 })`.
+ * lock) needs `pg` from `connect({ maxConnections: 2 })`.
  */
 export function operationContext(
-  f: { db: unknown; companyId: string; groupId: string },
+  company: { db: unknown; companyId: string; groupId: string },
   client: SupabaseClient<Database>,
   onBehalfOf: string,
-  pg: unknown = f.db
+  pg: unknown = company.db
 ): ServiceContext {
   return createServiceContext({
     actor: { type: "system", onBehalfOf },
-    company: { id: f.companyId, groupId: f.groupId },
+    company: { id: company.companyId, groupId: company.groupId },
     caller: client as never,
     system: () => client as never,
     pg: () => pg as never,

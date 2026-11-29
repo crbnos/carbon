@@ -6,16 +6,19 @@ import { createHash } from "node:crypto";
 import type { Actor } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { claims, testContext } from "../test-context";
-import { alwaysPostFixture, type Fixture, USER } from "./fixtures/always-post";
-import { localApiKeyClient, postgrestTest } from "./fixtures/local-supabase";
+import { claims, testContext } from "../../test-context";
+import { type Company, USER } from "./company";
+import { localApiKeyClient } from "./supabase";
 
 type Held = Parameters<typeof claims>[0];
-type Handles = Omit<NonNullable<Parameters<typeof testContext>[0]>, "actor" | "company">;
+type Handles = Omit<
+  NonNullable<Parameters<typeof testContext>[0]>,
+  "actor" | "company"
+>;
 
 /** The caller's client is the service role: the operation's own filters are
  *  what keeps another company's rows out. */
-function callersOf(f: Fixture, client: SupabaseClient<Database>) {
+export function callersOf(f: Company, client: SupabaseClient<Database>) {
   const company = { id: f.companyId, groupId: f.groupId };
   const context = (actor: Actor, handles: Handles = {}) =>
     testContext({
@@ -59,9 +62,9 @@ function callersOf(f: Fixture, client: SupabaseClient<Database>) {
 
 export type TwoCompanies = {
   /** The company the calls are made in. */
-  ours: Fixture;
+  company: Company;
   /** Another company, with the same kinds of rows. */
-  theirs: Fixture;
+  otherCompany: Company;
   client: SupabaseClient<Database>;
   as: ReturnType<typeof callersOf>;
 };
@@ -73,7 +76,7 @@ type GateLevel = "View" | "Create" | "Edit" | "Full";
  * (page to level): a write its page does not own lands nowhere through it.
  */
 export async function keyCaller(
-  f: Fixture,
+  f: Company,
   grants: Record<string, GateLevel>
 ): Promise<SupabaseClient<Database>> {
   const rawKey = `crbn_test_${crypto.randomUUID()}`;
@@ -146,22 +149,3 @@ export const clientRefusingWritesTo = (path: string) =>
     (request) =>
       request.path === path && !["GET", "HEAD"].includes(request.method)
   );
-
-/** A database case over two companies. */
-export function twoCompanyTest(
-  name: string,
-  fn: (t: TwoCompanies) => Promise<void>
-) {
-  postgrestTest(name, async (client) => {
-    const [ours, theirs] = await Promise.all([
-      alwaysPostFixture(),
-      alwaysPostFixture()
-    ]);
-    try {
-      await fn({ ours, theirs, client, as: callersOf(ours, client) });
-    } finally {
-      await ours.cleanup();
-      await theirs.cleanup();
-    }
-  });
-}

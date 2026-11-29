@@ -4,13 +4,11 @@
 
 import { randomUUID } from "node:crypto";
 import type { KyselyDatabase } from "@carbon/database/client";
-import { type Kysely, sql } from "kysely";
-import { describe, expect } from "vitest";
 import { loadBuildable } from "@packages/planning/src/promising/buildable";
-import {
-  databaseTest,
-  inRolledBackTransaction
-} from "./fixtures/local-database";
+import { type Kysely, sql } from "kysely";
+import { describe } from "vitest";
+import { locationOf } from "./fixtures/company";
+import { expect, test } from "./test";
 
 // Fixtures are inserted with `session_replication_role = replica` (foreign
 // keys and triggers off).
@@ -141,16 +139,7 @@ async function planIn(db: Kysely<KyselyDatabase>) {
     name: companyId,
     baseCurrencyCode: "USD"
   });
-  await insert("location", {
-    id: locationId,
-    name: "Test",
-    addressLine1: "1 Test St",
-    city: "Test",
-    postalCode: "00000",
-    timezone: "America/New_York",
-    companyId,
-    createdBy: "system"
-  });
+  await insert("location", locationOf({ companyId }, locationId, "Test"));
   await item("FG", "Make", 0.1);
   await item("SUB", "Make");
   await item("RAW", "Buy");
@@ -242,130 +231,126 @@ const buildableOf = async (
 };
 
 describe("loadBuildable against a migrated database", () => {
-  databaseTest(
-    "explodes the active method of each made item, with scrap and nettable stock",
-    () =>
-      inRolledBackTransaction(async ({ db }) => {
-        const { id, companyId, locationId } = await planIn(db);
-        const result = await buildableOf(db, {
-          companyId,
-          locationId,
-          itemId: id("FG")
-        });
-        expect(result).not.toBeNull();
-        // N FG builds N + ceil(0.1N): 2 RAW each, plus 1 RAW per SUB not in
-        // stock. 18 nettable common RAW, 3 committed, so 15 available: N = 4
-        // builds 5, needing 10 + 4 = 14; N = 5 builds 6, needing 12 + 5 = 17,
-        // which the 18 on hand covers. The project's 100 count for neither.
-        expect(result?.quantityBuildable).toBe(4);
-        expect(result?.quantityBuildableFromOnHand).toBe(5);
-        expect(result?.components.map((c) => c.readableId).sort()).toEqual([
-          "BUY",
-          "RAW",
-          "SUB"
-        ]);
-        expect(
-          result?.components.find((c) => c.readableId === "RAW")
-        ).toMatchObject({
+  test("explodes the active method of each made item, with scrap and nettable stock", async ({
+    transaction: { db }
+  }) => {
+    const { id, companyId, locationId } = await planIn(db);
+    const result = await buildableOf(db, {
+      companyId,
+      locationId,
+      itemId: id("FG")
+    });
+    expect(result).not.toBeNull();
+    // N FG builds N + ceil(0.1N): 2 RAW each, plus 1 RAW per SUB not in
+    // stock. 18 nettable common RAW, 3 committed, so 15 available: N = 4
+    // builds 5, needing 10 + 4 = 14; N = 5 builds 6, needing 12 + 5 = 17,
+    // which the 18 on hand covers. The project's 100 count for neither.
+    expect(result?.quantityBuildable).toBe(4);
+    expect(result?.quantityBuildableFromOnHand).toBe(5);
+    expect(result?.components.map((c) => c.readableId).sort()).toEqual([
+      "BUY",
+      "RAW",
+      "SUB"
+    ]);
+    expect(
+      result?.components.find((c) => c.readableId === "RAW")
+    ).toMatchObject({
+      quantityOnHand: 18,
+      quantityCommitted: 3,
+      quantityAvailable: 15,
+      quantityOnOrder: 7,
+      quantityPerAssembly: 3,
+      level: 2
+    });
+    expect(result?.unitMismatches).toEqual([]);
+    expect(result?.cycleItems).toEqual([]);
+  });
+
+  test("tells the open jobs stock can finish from the ones short of parts", async ({
+    transaction: { db }
+  }) => {
+    const { id, companyId, locationId, job } = await planIn(db);
+    // Made for the sales order, 4 good units and 1 scrap allowance, 1
+    // received and 1 shipped: 2 remain. 6 RAW still to issue.
+    await job(
+      "WO-READY",
+      {
+        status: "In Progress",
+        dueDate: "2026-01-01",
+        salesOrderId: id("so"),
+        quantity: 4,
+        scrapQuantity: 1,
+        quantityReceivedToInventory: 1,
+        quantityShipped: 1
+      },
+      [["RAW", 10, 4]]
+    );
+    await job(
+      "WO-SHORT",
+      { status: "Ready", dueDate: "2026-01-02", quantity: 1 },
+      [
+        ["RAW", 12, 0],
+        ["OTHER", 2, 0]
+      ]
+    );
+    await job("WO-CANCELLED", { status: "Cancelled", quantity: 5 }, [
+      ["RAW", 50, 0]
+    ]);
+
+    const result = await buildableOf(db, {
+      companyId,
+      locationId,
+      itemId: id("FG")
+    });
+    // 18 RAW on hand, 3 committed to the sales order: 15 for the jobs.
+    // WO-READY takes 6 and leaves 9 of the 12 WO-SHORT needs. No OTHER.
+    expect(result).toMatchObject({
+      quantityInProduction: 3,
+      quantityReadyToFinish: 2,
+      quantityWaitingOnParts: 1,
+      // The jobs' own 18 RAW leave nothing to start more with.
+      quantityBuildable: 0,
+      jobs: [
+        {
+          readableId: "WO-READY",
+          status: "In Progress",
+          quantityRemaining: 2,
+          hasAllParts: true,
+          shortItems: 0
+        },
+        {
+          readableId: "WO-SHORT",
+          status: "Ready",
+          quantityRemaining: 1,
+          hasAllParts: false,
+          shortItems: 2
+        }
+      ],
+      jobShortages: [
+        {
+          readableId: "RAW",
+          isMade: false,
+          quantityShort: 3,
+          jobs: 1,
           quantityOnHand: 18,
-          quantityCommitted: 3,
-          quantityAvailable: 15,
-          quantityOnOrder: 7,
-          quantityPerAssembly: 3,
-          level: 2
-        });
-        expect(result?.unitMismatches).toEqual([]);
-        expect(result?.cycleItems).toEqual([]);
+          quantityCommitted: 21,
+          quantityOnOrder: 7
+        },
+        { readableId: "OTHER", isMade: false, quantityShort: 2, jobs: 1 }
+      ]
+    });
+  });
+
+  test("returns null for an item that is not the company's", async ({
+    transaction: { db }
+  }) => {
+    const { id, locationId } = await planIn(db);
+    expect(
+      await buildableOf(db, {
+        companyId: id("another-company"),
+        locationId,
+        itemId: id("FG")
       })
-  );
-
-  databaseTest(
-    "tells the open jobs stock can finish from the ones short of parts",
-    () =>
-      inRolledBackTransaction(async ({ db }) => {
-        const { id, companyId, locationId, job } = await planIn(db);
-        // Made for the sales order, 4 good units and 1 scrap allowance, 1
-        // received and 1 shipped: 2 remain. 6 RAW still to issue.
-        await job(
-          "WO-READY",
-          {
-            status: "In Progress",
-            dueDate: "2026-01-01",
-            salesOrderId: id("so"),
-            quantity: 4,
-            scrapQuantity: 1,
-            quantityReceivedToInventory: 1,
-            quantityShipped: 1
-          },
-          [["RAW", 10, 4]]
-        );
-        await job(
-          "WO-SHORT",
-          { status: "Ready", dueDate: "2026-01-02", quantity: 1 },
-          [
-            ["RAW", 12, 0],
-            ["OTHER", 2, 0]
-          ]
-        );
-        await job("WO-CANCELLED", { status: "Cancelled", quantity: 5 }, [
-          ["RAW", 50, 0]
-        ]);
-
-        const result = await buildableOf(db, {
-          companyId,
-          locationId,
-          itemId: id("FG")
-        });
-        // 18 RAW on hand, 3 committed to the sales order: 15 for the jobs.
-        // WO-READY takes 6 and leaves 9 of the 12 WO-SHORT needs. No OTHER.
-        expect(result).toMatchObject({
-          quantityInProduction: 3,
-          quantityReadyToFinish: 2,
-          quantityWaitingOnParts: 1,
-          // The jobs' own 18 RAW leave nothing to start more with.
-          quantityBuildable: 0,
-          jobs: [
-            {
-              readableId: "WO-READY",
-              status: "In Progress",
-              quantityRemaining: 2,
-              hasAllParts: true,
-              shortItems: 0
-            },
-            {
-              readableId: "WO-SHORT",
-              status: "Ready",
-              quantityRemaining: 1,
-              hasAllParts: false,
-              shortItems: 2
-            }
-          ],
-          jobShortages: [
-            {
-              readableId: "RAW",
-              isMade: false,
-              quantityShort: 3,
-              jobs: 1,
-              quantityOnHand: 18,
-              quantityCommitted: 21,
-              quantityOnOrder: 7
-            },
-            { readableId: "OTHER", isMade: false, quantityShort: 2, jobs: 1 }
-          ]
-        });
-      })
-  );
-
-  databaseTest("returns null for an item that is not the company's", () =>
-    inRolledBackTransaction(async ({ db }) => {
-      const { id, locationId } = await planIn(db);
-      expect(
-        await buildableOf(db, {
-          companyId: id("another-company"),
-          locationId,
-          itemId: id("FG")
-        })
-      ).toBeNull();
-    })
-  );
+    ).toBeNull();
+  });
 });

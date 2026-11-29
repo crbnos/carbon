@@ -5,7 +5,7 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { dispositionInspection as dispositionWithReason } from "@carbon/database/quality";
 import { sql } from "kysely";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe } from "vitest";
 import * as inventory from "~/modules/inventory/inventory.server";
 import {
   heldStockMovedByCount,
@@ -26,30 +26,23 @@ import {
   closeIssue,
   dispositionInspection
 } from "~/modules/quality/quality.service";
+import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 import {
-  invokeCreate,
-  invokePosting
-} from "~/modules/shared/shared.service";
-import {
-  alwaysPostFixture,
-  draftReceiptFromPurchaseOrder,
-  type Fixture,
+  createCompany,
+  type Company,
   seed,
   USER,
   unwrap
-} from "./fixtures/always-post";
-import { holdUnits, serialJob } from "./fixtures/job-unit-hold";
+} from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
+import { draftReceiptFromPurchaseOrder } from "./fixtures/documents";
 import { handlesOf } from "./fixtures/handles";
-import {
-  connectLocalTestDatabase,
-  databaseTest,
-  hasLocalDatabase,
-  removeTestRows
-} from "./fixtures/local-database";
-import { localServiceRoleClient } from "./fixtures/local-supabase";
+import { holdUnits, serialJob } from "./fixtures/job-unit-hold";
+import { localServiceRoleClient } from "./fixtures/supabase";
+import { expect, test } from "./test";
 
 describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
-  let f: Fixture;
+  let f: Company;
   let rejectedUnit: string;
   let shelf: string;
   const unitOf = (key: string) => `${f.prefix}-qc-${key}`;
@@ -109,8 +102,8 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
     "ship"
   ];
 
-  beforeAll(async () => {
-    f = await alwaysPostFixture();
+  test.beforeAll(async ({ fileDb }) => {
+    f = await createCompany(fileDb);
     rejectedUnit = `${f.prefix}-mrb`;
     shelf = `${f.prefix}-shelf`;
     await seed(f, async (trx) => {
@@ -186,26 +179,6 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
         })
         .execute();
     });
-  });
-
-  afterAll(async () => {
-    if (!f) return;
-    await removeTestRows(f.db, async (trx) => {
-      await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-      await trx
-        .deleteFrom("inspection")
-        .where("companyId", "=", f.companyId)
-        .execute();
-      await trx
-        .deleteFrom("itemInspectionDocumentAssignment")
-        .where("companyId", "=", f.companyId)
-        .execute();
-      await trx
-        .deleteFrom("inspectionDocument")
-        .where("companyId", "=", f.companyId)
-        .execute();
-    });
-    await f.cleanup();
   });
 
   const client = hasLocalDatabase ? localServiceRoleClient() : null;
@@ -390,168 +363,157 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
     return { item, unit };
   };
 
-  databaseTest(
-    "a posted count flags held stock it took: an open lot's unit, a short inspection unit, stock found elsewhere",
-    async () => {
-      const countId = `${f.prefix}-count`;
-      const { lotId } = await receiveInto("count");
-      const awaiting = await heldUnit("awaiting", "Serial", "open");
-      const returned = await heldUnit("returned", "Serial", "none");
-      const moveOut = (
-        rows: Array<{
-          itemId: string;
-          storageUnitId: string;
-          trackedEntityId?: string;
-          quantity: number;
-        }>
-      ) =>
-        seed(f, (trx) =>
-          trx
-            .insertInto("itemLedger")
-            .values(
-              rows.map((row) => ({
-                entryType: "Negative Adjmt." as const,
-                documentType: "Inventory Count" as const,
-                documentId: countId,
-                locationId: f.locationId,
-                trackedEntityId: row.trackedEntityId ?? null,
-                itemId: row.itemId,
-                storageUnitId: row.storageUnitId,
-                quantity: row.quantity,
-                companyId: f.companyId,
-                createdBy: USER
-              }))
-            )
-            .execute()
-        );
-      await moveOut([
-        { itemId: f.partId, storageUnitId: unitOf("count"), quantity: -3 },
-        {
-          itemId: awaiting.item,
-          storageUnitId: unitOf("batch"),
-          trackedEntityId: awaiting.unit,
-          quantity: -1
-        },
-        {
-          itemId: returned.item,
-          storageUnitId: unitOf("batch"),
-          trackedEntityId: returned.unit,
-          quantity: -1
-        }
-      ]);
-      const warnings = () =>
-        heldStockMovedByCount(f.db, f.companyId, countId, [
-          awaiting.unit,
-          returned.unit
-        ]);
-      const byUnit = async () =>
-        Object.fromEntries((await warnings()).map((row) => [row.unit, row]));
-      const first = await byUnit();
-      expect(Object.keys(first).sort()).toEqual(
-        [unitOf("batch"), unitOf("count")].sort()
-      );
-      expect(first[unitOf("batch")]).toEqual({
-        part: `${f.prefix}-AWAITING`,
-        unit: unitOf("batch"),
-        awaitingInspection: true,
-        countedShort: false,
-        onHand: null,
-        held: null
-      });
-      expect(first[unitOf("count")]).toMatchObject({
-        awaitingInspection: false,
-        countedShort: true,
-        onHand: 7,
-        held: 10
-      });
-
-      await moveOut([
-        { itemId: f.partId, storageUnitId: shelf, quantity: 3 }
-      ]);
-      expect((await byUnit())[unitOf("count")]).toMatchObject({
-        countedShort: false
-      });
-      expect(await statusOf(lotId)).toBe("Pending");
-    }
-  );
-
-  databaseTest(
-    "a putaway pick takes no more than is still in its unit",
-    async () => {
-      const { receiptId, lotId } = await receiveInto("put");
-      await seed(f, (trx) =>
+  test("a posted count flags held stock it took: an open lot's unit, a short inspection unit, stock found elsewhere", async () => {
+    const countId = `${f.prefix}-count`;
+    const { lotId } = await receiveInto("count");
+    const awaiting = await heldUnit("awaiting", "Serial", "open");
+    const returned = await heldUnit("returned", "Serial", "none");
+    const moveOut = (
+      rows: Array<{
+        itemId: string;
+        storageUnitId: string;
+        trackedEntityId?: string;
+        quantity: number;
+      }>
+    ) =>
+      seed(f, (trx) =>
         trx
-          .updateTable("inspection")
-          .set({ status: "Passed" })
-          .where("id", "=", lotId)
-          .where("companyId", "=", f.companyId)
+          .insertInto("itemLedger")
+          .values(
+            rows.map((row) => ({
+              entryType: "Negative Adjmt." as const,
+              documentType: "Inventory Count" as const,
+              documentId: countId,
+              locationId: f.locationId,
+              trackedEntityId: row.trackedEntityId ?? null,
+              itemId: row.itemId,
+              storageUnitId: row.storageUnitId,
+              quantity: row.quantity,
+              companyId: f.companyId,
+              createdBy: USER
+            }))
+          )
           .execute()
       );
-      const result = await insertReceiptPutAway(f.db, {
-        companyId: f.companyId,
-        userId: USER,
-        receiptId
-      });
-      if (!("created" in result)) throw new Error(result.refusal);
-      expect(
-        (
-          await invokePosting(
-              handlesOf(f.ctx),
-              "post-inventory-adjustment",
-              {
-                adjustmentType: "Negative Adjmt.",
-                itemId: f.partId,
-                locationId: f.locationId,
-                storageUnitId: unitOf("put"),
-                quantity: 9
-              },
-              postInventoryAdjustment
-            )
-        ).error
-      ).toBeNull();
+    await moveOut([
+      { itemId: f.partId, storageUnitId: unitOf("count"), quantity: -3 },
+      {
+        itemId: awaiting.item,
+        storageUnitId: unitOf("batch"),
+        trackedEntityId: awaiting.unit,
+        quantity: -1
+      },
+      {
+        itemId: returned.item,
+        storageUnitId: unitOf("batch"),
+        trackedEntityId: returned.unit,
+        quantity: -1
+      }
+    ]);
+    const warnings = () =>
+      heldStockMovedByCount(f.db, f.companyId, countId, [
+        awaiting.unit,
+        returned.unit
+      ]);
+    const byUnit = async () =>
+      Object.fromEntries((await warnings()).map((row) => [row.unit, row]));
+    const first = await byUnit();
+    expect(Object.keys(first).sort()).toEqual(
+      [unitOf("batch"), unitOf("count")].sort()
+    );
+    expect(first[unitOf("batch")]).toEqual({
+      part: `${f.prefix}-AWAITING`,
+      unit: unitOf("batch"),
+      awaitingInspection: true,
+      countedShort: false,
+      onHand: null,
+      held: null
+    });
+    expect(first[unitOf("count")]).toMatchObject({
+      awaitingInspection: false,
+      countedShort: true,
+      onHand: 7,
+      held: 10
+    });
 
-      const shelfBefore = await untrackedAt(shelf);
-      const pickAll = () =>
-        pickUntrackedStockTransferLines(f.db, {
-            stockTransferId: result.created.id,
-            companyId: f.companyId,
-            userId: USER
-          });
-      await expect(pickAll()).rejects.toBeInstanceOf(StockTransferPickRefusal);
-      expect(await untrackedAt(unitOf("put"))).toBe(1);
-      expect(await untrackedAt(shelf)).toBe(shelfBefore);
-    }
-  );
+    await moveOut([{ itemId: f.partId, storageUnitId: shelf, quantity: 3 }]);
+    expect((await byUnit())[unitOf("count")]).toMatchObject({
+      countedShort: false
+    });
+    expect(await statusOf(lotId)).toBe("Pending");
+  });
 
-  databaseTest(
-    "a batch held for inspection refuses a positive adjustment",
-    async () => {
-      const held = await heldUnit("held-batch", "Batch", "open");
-      const adjusted = await invokePosting(
+  test("a putaway pick takes no more than is still in its unit", async () => {
+    const { receiptId, lotId } = await receiveInto("put");
+    await seed(f, (trx) =>
+      trx
+        .updateTable("inspection")
+        .set({ status: "Passed" })
+        .where("id", "=", lotId)
+        .where("companyId", "=", f.companyId)
+        .execute()
+    );
+    const result = await insertReceiptPutAway(f.db, {
+      companyId: f.companyId,
+      userId: USER,
+      receiptId
+    });
+    if (!("created" in result)) throw new Error(result.refusal);
+    expect(
+      (
+        await invokePosting(
           handlesOf(f.ctx),
           "post-inventory-adjustment",
           {
-            adjustmentType: "Positive Adjmt.",
-            itemId: held.item,
+            adjustmentType: "Negative Adjmt.",
+            itemId: f.partId,
             locationId: f.locationId,
-            storageUnitId: unitOf("batch"),
-            trackedEntityId: held.unit,
-            quantity: 2
+            storageUnitId: unitOf("put"),
+            quantity: 9
           },
           postInventoryAdjustment
-        );
-      expect(adjusted.error?.message).toMatch(/held for inspection/);
-      expect(
-        await f.db
-          .selectFrom("trackedEntity")
-          .select("quantity")
-          .where("id", "=", held.unit)
-          .executeTakeFirstOrThrow()
-      ).toEqual({ quantity: 5 });
-    }
-  );
+        )
+      ).error
+    ).toBeNull();
 
-  it.skipIf(!client)(
+    const shelfBefore = await untrackedAt(shelf);
+    const pickAll = () =>
+      pickUntrackedStockTransferLines(f.db, {
+        stockTransferId: result.created.id,
+        companyId: f.companyId,
+        userId: USER
+      });
+    await expect(pickAll()).rejects.toBeInstanceOf(StockTransferPickRefusal);
+    expect(await untrackedAt(unitOf("put"))).toBe(1);
+    expect(await untrackedAt(shelf)).toBe(shelfBefore);
+  });
+
+  test("a batch held for inspection refuses a positive adjustment", async () => {
+    const held = await heldUnit("held-batch", "Batch", "open");
+    const adjusted = await invokePosting(
+      handlesOf(f.ctx),
+      "post-inventory-adjustment",
+      {
+        adjustmentType: "Positive Adjmt.",
+        itemId: held.item,
+        locationId: f.locationId,
+        storageUnitId: unitOf("batch"),
+        trackedEntityId: held.unit,
+        quantity: 2
+      },
+      postInventoryAdjustment
+    );
+    expect(adjusted.error?.message).toMatch(/held for inspection/);
+    expect(
+      await f.db
+        .selectFrom("trackedEntity")
+        .select("quantity")
+        .where("id", "=", held.unit)
+        .executeTakeFirstOrThrow()
+    ).toEqual({ quantity: 5 });
+  });
+
+  test.skipIf(!client)(
     "a serial Partial with no issue type is refused before the lot closes",
     async () => {
       const units = ["p", "q"].map((k) => `${f.prefix}-sn-${k}`);
@@ -658,14 +620,16 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
           ])
           .execute();
       });
-      const partial = await quality.partialInspection(stackContext(), { id: lot, createNcr: true });
+      const partial = await quality.partialInspection(stackContext(), {
+        id: lot,
+        createNcr: true
+      });
       expect(partial.error?.message).toMatch(/issue type/);
       expect(await statusOf(lot)).toBe("In Progress");
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a repeated Reject keeps the lot's one NCR",
     async () => {
       await ensureIssueType();
@@ -673,10 +637,10 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
       const ctx = stackContext();
       const reject = () =>
         quality.rejectInspection(ctx, {
-            id: lotId,
-            createNcr: true,
-            reason: "Suspected counterfeit"
-          });
+          id: lotId,
+          createNcr: true,
+          reason: "Suspected counterfeit"
+        });
       const first = await reject();
       expect(first.error).toBeNull();
       const second = await reject();
@@ -689,11 +653,10 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
           .where("inspectionId", "=", lotId)
           .execute()
       ).toEqual([{ nonConformanceId: first.data!.issueId }]);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "Use As Is on a lot counted short restores only what the reject wrote off",
     async () => {
       await ensureIssueType();
@@ -715,10 +678,10 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
           .execute()
       );
       const rejected = await quality.rejectInspection(stackContext(), {
-          id: lotId,
-          createNcr: true,
-          reason: "Transit damage"
-        });
+        id: lotId,
+        createNcr: true,
+        reason: "Transit damage"
+      });
       expect(rejected.error).toBeNull();
       const issueId = rejected.data!.issueId!;
       expect(await untrackedAt(unitOf("short"))).toBe(0);
@@ -732,10 +695,10 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
           .execute()
       );
       const closed = await closeIssue(client!, f.db, {
-          nonConformanceId: issueId,
-          companyId: f.companyId,
-          userId: USER
-        });
+        nonConformanceId: issueId,
+        companyId: f.companyId,
+        userId: USER
+      });
       expect(closed.error).toBeNull();
       expect(
         (
@@ -750,8 +713,7 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
       ).toEqual([
         { storageUnitId: unitOf("short"), projectId: null, quantity: 6 }
       ]);
-    },
-    60_000
+    }
   );
 
   const withoutRejectedUnit = async <T>(run: () => Promise<T>): Promise<T> => {
@@ -777,32 +739,31 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
     const received = await receiveInto(key, unitKey);
     const partial = await withoutRejectedUnit(() =>
       quality.partialInspection(stackContext(), {
-          id: received.lotId,
-          acceptedQuantity: 6,
-          createNcr: true
-        })
+        id: received.lotId,
+        acceptedQuantity: 6,
+        createNcr: true
+      })
     );
     expect(partial.error).toBeNull();
     return { ...received, issueId: partial.data!.issueId! };
   };
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a receipt void refuses an untracked Partial lot",
     async () => {
       const { receiptId } = await partialLot("vpart");
       const voided = await invokePosting(
-          handlesOf(f.ctx),
-          "post-receipt",
-          { type: "void", receiptId },
-          postReceipt
-        );
+        handlesOf(f.ctx),
+        "post-receipt",
+        { type: "void", receiptId },
+        postReceipt
+      );
       expect(voided.error?.message).toMatch(/accepted part of this stock/);
       expect(await untrackedAt(unitOf("vpart"))).toBe(10);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a return to a customer cannot ship a Partial lot's held remainder; a supplier return can",
     async () => {
       await partialLot("rma");
@@ -843,21 +804,20 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
       };
       expect(await outcome(true)).toMatch(/Decide the inspection lot first/);
       expect(await outcome(false)).toBe("ships");
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a Partial lot keeps its storage unit while its NCR is open, and lets it go once the NCR closes",
     async () => {
       const { lotId, issueId } = await partialLot("closed");
       const clearUnit = () =>
         f.db
-            .updateTable("inspection")
-            .set({ storageUnitId: null })
-            .where("id", "=", lotId)
-            .where("companyId", "=", f.companyId)
-            .execute();
+          .updateTable("inspection")
+          .set({ storageUnitId: null })
+          .where("id", "=", lotId)
+          .where("companyId", "=", f.companyId)
+          .execute();
       await expect(clearUnit()).rejects.toThrow(/inspection decision/);
 
       await seed(f, (trx) =>
@@ -869,10 +829,10 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
           .execute()
       );
       const closed = await closeIssue(client!, f.db, {
-          nonConformanceId: issueId,
-          companyId: f.companyId,
-          userId: USER
-        });
+        nonConformanceId: issueId,
+        companyId: f.companyId,
+        userId: USER
+      });
       expect(closed.error).toBeNull();
       await clearUnit();
       const cleared = await f.db
@@ -881,11 +841,10 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
         .where("id", "=", lotId)
         .executeTakeFirstOrThrow();
       expect(cleared.storageUnitId).toBeNull();
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "Use As Is on an NCR holding two rejected lots restores both",
     async () => {
       await ensureIssueType();
@@ -893,16 +852,16 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
       const b = await receiveInto("two-b");
       const ctx = stackContext();
       const rejectedA = await quality.rejectInspection(ctx, {
-          id: a.lotId,
-          createNcr: true,
-          reason: "Transit damage"
-        });
+        id: a.lotId,
+        createNcr: true,
+        reason: "Transit damage"
+      });
       expect(rejectedA.error).toBeNull();
       const rejectedB = await quality.rejectInspection(ctx, {
-          id: b.lotId,
-          createNcr: false,
-          reason: "Transit damage"
-        });
+        id: b.lotId,
+        createNcr: false,
+        reason: "Transit damage"
+      });
       expect(rejectedB.error).toBeNull();
       const issueId = rejectedA.data!.issueId!;
       await seed(f, async (trx) => {
@@ -924,18 +883,17 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
       });
 
       const closed = await closeIssue(client!, f.db, {
-          nonConformanceId: issueId,
-          companyId: f.companyId,
-          userId: USER
-        });
+        nonConformanceId: issueId,
+        companyId: f.companyId,
+        userId: USER
+      });
       expect(closed.error).toBeNull();
       expect(await untrackedAt(unitOf("two-a"))).toBe(10);
       expect(await untrackedAt(unitOf("two-b"))).toBe(10);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a Set Quantity of one stripe counts the other stripes left in the unit",
     async () => {
       await receiveInto("stripe");
@@ -976,8 +934,7 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
         });
       expect(await setTo(3, projectId)).toBeNull();
       expect(await setTo(3, null)).not.toBeNull();
-    },
-    60_000
+    }
   );
 
   const moveOut = (storageUnitId: string, quantity: number, key: string) =>
@@ -998,36 +955,35 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
         .execute()
     );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a receipt void cannot take stock another receipt's open lot holds in the unit",
     async () => {
       const first = await receiveInto("share");
       const accepted = await dispositionInspection(f.db, {
-          id: first.lotId,
-          decision: "Accept",
-          companyId: f.companyId,
-          dispositionedBy: USER
-        });
+        id: first.lotId,
+        decision: "Accept",
+        companyId: f.companyId,
+        dispositionedBy: USER
+      });
       expect(accepted.error).toBeNull();
       await moveOut(unitOf("share"), 10, "share-away");
       await receiveInto("share-2", "share");
 
       const voided = await invokePosting(
-          handlesOf(f.ctx),
-          "post-receipt",
-          { type: "void", receiptId: first.receiptId },
-          postReceipt
-        );
+        handlesOf(f.ctx),
+        "post-receipt",
+        { type: "void", receiptId: first.receiptId },
+        postReceipt
+      );
       expect(voided.error?.status).toBe(400);
       expect(voided.error?.message).toMatch(
         /^Cannot void: .* is held for inspection in /
       );
       expect(await untrackedAt(unitOf("share"))).toBe(10);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "an untracked Partial cannot keep another lot's stock as its remainder",
     async () => {
       await ensureIssueType();
@@ -1035,18 +991,17 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
       await receiveInto("partshare-2", "partshare");
       await moveOut(unitOf("partshare"), 6, "partshare-count");
       const partial = await quality.partialInspection(stackContext(), {
-          id: first.lotId,
-          acceptedQuantity: 2,
-          createNcr: true
-        });
+        id: first.lotId,
+        acceptedQuantity: 2,
+        createNcr: true
+      });
       expect(partial.error?.message).toMatch(/in the held storage unit/);
       expect(await statusOf(first.lotId)).toBe("Pending");
       expect(await untrackedAt(unitOf("partshare"))).toBe(14);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "an NCR's Scrap of a Partial lot writes off no more than the lot's remainder",
     async () => {
       const { issueId } = await partialLot("cap");
@@ -1060,20 +1015,19 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
           .execute()
       );
       const closed = await closeIssue(client!, f.db, {
-          nonConformanceId: issueId,
-          companyId: f.companyId,
-          userId: USER
-        });
+        nonConformanceId: issueId,
+        companyId: f.companyId,
+        userId: USER
+      });
       expect(closed.error).toBeNull();
       expect(await untrackedAt(unitOf("cap"))).toBe(16);
       expect(closed.data?.warning).toMatch(
         /^4 of 12 set to Scrap written off: the lot holds only 4 rejected\.$/
       );
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "an NCR's Scrap of a Partial lot leaves what another Partial lot holds in a short unit",
     async () => {
       const first = await partialLot("pa");
@@ -1088,20 +1042,21 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
           .execute()
       );
       const closed = await closeIssue(client!, f.db, {
-          nonConformanceId: first.issueId,
-          companyId: f.companyId,
-          userId: USER
-        });
+        nonConformanceId: first.issueId,
+        companyId: f.companyId,
+        userId: USER
+      });
       expect(closed.error).toBeNull();
       expect(await untrackedAt(unitOf("pa"))).toBe(4);
-      expect(closed.data?.warning).toMatch(/^3 of 4 set to Scrap written off: 1 is not in /);
-    },
-    60_000
+      expect(closed.data?.warning).toMatch(
+        /^3 of 4 set to Scrap written off: 1 is not in /
+      );
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "two NCR closes at once in one short unit write off what is there, no less",
-    async () => {
+    async ({ connect }) => {
       const first = await partialLot("dual");
       const second = await partialLot("dual-2", "dual");
       await moveOut(unitOf("dual"), 13, "dual-count");
@@ -1113,37 +1068,27 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
           .where("companyId", "=", f.companyId)
           .execute()
       );
-      const connect = async () => {
-        const db = await connectLocalTestDatabase();
-        return db;
-      };
       const left = await connect();
       const right = await connect();
-      try {
-        const [a, b] = await Promise.all([
-          closeIssue(client!, left, {
-            nonConformanceId: first.issueId,
-            companyId: f.companyId,
-            userId: USER
-          }),
-          closeIssue(client!, right, {
-            nonConformanceId: second.issueId,
-            companyId: f.companyId,
-            userId: USER
-          })
-        ]);
-        expect(a.error).toBeNull();
-        expect(b.error).toBeNull();
-      } finally {
-        await left.destroy();
-        await right.destroy();
-      }
+      const [a, b] = await Promise.all([
+        closeIssue(client!, left, {
+          nonConformanceId: first.issueId,
+          companyId: f.companyId,
+          userId: USER
+        }),
+        closeIssue(client!, right, {
+          nonConformanceId: second.issueId,
+          companyId: f.companyId,
+          userId: USER
+        })
+      ]);
+      expect(a.error).toBeNull();
+      expect(b.error).toBeNull();
       expect(await untrackedAt(unitOf("dual"))).toBe(0);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a Partial of a lot from before the hold holds its remainder where it is",
     async () => {
       await ensureIssueType();
@@ -1158,34 +1103,33 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
       );
       const partial = await withoutRejectedUnit(() =>
         quality.partialInspection(stackContext(), {
-            id: legacy.lotId,
-            acceptedQuantity: 6,
-            createNcr: true
-          })
+          id: legacy.lotId,
+          acceptedQuantity: 6,
+          createNcr: true
+        })
       );
       expect(partial.error).toBeNull();
       await expect(
         f.db
-            .insertInto("itemLedger")
-            .values({
-              entryType: "Negative Adjmt.",
-              documentType: "Inventory Count",
-              documentId: `${f.prefix}-legheld-out`,
-              locationId: f.locationId,
-              itemId: f.partId,
-              storageUnitId: unitOf("legheld"),
-              quantity: -7,
-              companyId: f.companyId,
-              createdBy: USER
-            })
-            .execute()
+          .insertInto("itemLedger")
+          .values({
+            entryType: "Negative Adjmt.",
+            documentType: "Inventory Count",
+            documentId: `${f.prefix}-legheld-out`,
+            locationId: f.locationId,
+            itemId: f.partId,
+            storageUnitId: unitOf("legheld"),
+            quantity: -7,
+            companyId: f.companyId,
+            createdBy: USER
+          })
+          .execute()
       ).rejects.toThrow(/held for inspection/);
       expect(await untrackedAt(unitOf("legheld"))).toBe(10);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a lot from before the hold in a pickable bin: its Partial holds nothing there, even when the bin is short, and its NCR's Scrap writes off what is there",
     async () => {
       await ensureIssueType();
@@ -1214,10 +1158,10 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
 
       const partial = await withoutRejectedUnit(() =>
         quality.partialInspection(stackContext(), {
-            id: legacy.lotId,
-            acceptedQuantity: 6,
-            createNcr: true
-          })
+          id: legacy.lotId,
+          acceptedQuantity: 6,
+          createNcr: true
+        })
       );
       expect(partial.error).toBeNull();
       const lot = await f.db
@@ -1237,17 +1181,16 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
           .execute()
       );
       const closed = await closeIssue(client!, f.db, {
-          nonConformanceId: issueId,
-          companyId: f.companyId,
-          userId: USER
-        });
+        nonConformanceId: issueId,
+        companyId: f.companyId,
+        userId: USER
+      });
       expect(closed.error).toBeNull();
       expect(await untrackedAt(unitOf("legnet"))).toBe(0);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "an NCR's Scrap writes off a Partial lot's remainder received into no storage unit",
     async () => {
       await ensureIssueType();
@@ -1288,10 +1231,10 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
       const before = await noUnit();
       const partial = await withoutRejectedUnit(() =>
         quality.partialInspection(stackContext(), {
-            id: legacy.lotId,
-            acceptedQuantity: 6,
-            createNcr: true
-          })
+          id: legacy.lotId,
+          acceptedQuantity: 6,
+          createNcr: true
+        })
       );
       expect(partial.error).toBeNull();
       const issueId = partial.data!.issueId!;
@@ -1304,17 +1247,16 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
           .execute()
       );
       const closed = await closeIssue(client!, f.db, {
-          nonConformanceId: issueId,
-          companyId: f.companyId,
-          userId: USER
-        });
+        nonConformanceId: issueId,
+        companyId: f.companyId,
+        userId: USER
+      });
       expect(closed.error).toBeNull();
       expect(await noUnit()).toBe(before - 4);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a lot from before the hold in a short pickable bin cannot move to the rejected unit more than is there",
     async () => {
       await ensureIssueType();
@@ -1335,18 +1277,17 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
       });
       await moveOut(unitOf("legmove"), 7, "legmove-picked");
       const partial = await quality.partialInspection(stackContext(), {
-          id: legacy.lotId,
-          acceptedQuantity: 2,
-          createNcr: true
-        });
+        id: legacy.lotId,
+        acceptedQuantity: 2,
+        createNcr: true
+      });
       expect(partial.error?.message).toMatch(/in the held storage unit/);
       expect(await statusOf(legacy.lotId)).toBe("Pending");
       expect(await untrackedAt(unitOf("legmove"))).toBe(3);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a Partial of a lot from before the hold cannot keep another lot's stock",
     async () => {
       await ensureIssueType();
@@ -1363,34 +1304,37 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
       await moveOut(unitOf("leg"), 8, "leg-count");
       const partial = await withoutRejectedUnit(() =>
         quality.partialInspection(stackContext(), {
-            id: legacy.lotId,
-            acceptedQuantity: 5,
-            createNcr: true
-          })
+          id: legacy.lotId,
+          acceptedQuantity: 5,
+          createNcr: true
+        })
       );
       expect(partial.error?.message).toMatch(/in the held storage unit/);
       expect(await untrackedAt(unitOf("leg"))).toBe(12);
-    },
-    60_000
+    }
   );
 
-  const createIssueFor = async (item: string, units: string[], jobOperationId?: string) => {
+  const createIssueFor = async (
+    item: string,
+    units: string[],
+    jobOperationId?: string
+  ) => {
     const type = await f.db
       .selectFrom("nonConformanceType")
       .select("id")
       .where("companyId", "=", f.companyId)
       .executeTakeFirstOrThrow();
     const created = await quality.createIssue(stackContext(), {
-        name: "Failed units",
-        priority: "Medium",
-        source: "Internal",
-        locationId: f.locationId,
-        nonConformanceTypeId: type.id,
-        openDate: f.today,
-        items: [item],
-        trackedEntityIds: units,
-        jobOperationId
-      });
+      name: "Failed units",
+      priority: "Medium",
+      source: "Internal",
+      locationId: f.locationId,
+      nonConformanceTypeId: type.id,
+      openDate: f.today,
+      items: [item],
+      trackedEntityIds: units,
+      jobOperationId
+    });
     expect(created.error).toBeNull();
     return created.data!.id;
   };
@@ -1404,10 +1348,10 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
         .execute()
     );
     return closeIssue(client!, f.db, {
-        nonConformanceId: issueId,
-        companyId: f.companyId,
-        userId: USER
-      });
+      nonConformanceId: issueId,
+      companyId: f.companyId,
+      userId: USER
+    });
   };
   const unitStatus = async (unit: string) =>
     (
@@ -1418,7 +1362,7 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
         .executeTakeFirstOrThrow()
     ).status;
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "filing an operation issue on one reserved serial leaves siblings free and preserves another issue's hold on acceptance",
     async () => {
       await ensureIssueType();
@@ -1448,7 +1392,11 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
             )
             .execute();
         expect(await holds()).toEqual([{ trackedEntityId: unit, issueId }]);
-        const other = await createIssueFor(f.assemblyId, [unit], job.operationId);
+        const other = await createIssueFor(
+          f.assemblyId,
+          [unit],
+          job.operationId
+        );
         await f.db
           .updateTable("nonConformanceItem")
           .set({ disposition: "Use As Is" })
@@ -1477,8 +1425,12 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
           issueMaterial
         );
         expect(completion.error?.message).toContain("on hold for issue");
-        const stockMovements = () => f.db.selectFrom("itemLedger")
-          .select("id").where("trackedEntityId", "=", unit).execute();
+        const stockMovements = () =>
+          f.db
+            .selectFrom("itemLedger")
+            .select("id")
+            .where("trackedEntityId", "=", unit)
+            .execute();
         expect(await stockMovements()).toEqual([]);
 
         // Disabling the MES hold does not create inventory for Quality to relieve.
@@ -1489,11 +1441,10 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
       } finally {
         await holdUnits(f, false);
       }
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "an issue created for a serial unit links it to the item's row, so its Scrap writes the unit off",
     async () => {
       await ensureIssueType();
@@ -1521,8 +1472,11 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
       });
       expect(removed.error?.message).toContain("closed issue");
       expect(
-        (await quality.deleteIssue(stackContext(), { nonConformanceId: issueId }))
-          .error
+        (
+          await quality.deleteIssue(stackContext(), {
+            nonConformanceId: issueId
+          })
+        ).error
       ).toBeTruthy();
       expect(
         await f.db
@@ -1542,11 +1496,10 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
             .execute()
         ).map((row) => Number(row.quantity))
       ).toEqual([-1]);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "an issue created for units of two items puts each on its own item's row, a batch at its quantity",
     async () => {
       await ensureIssueType();
@@ -1574,11 +1527,10 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
           { itemId: batch.item, quantity: 5, trackedEntityId: batch.unit }
         ].sort((a, b) => a.itemId.localeCompare(b.itemId))
       );
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a unit on two issues' rows is written off once, and a unit out of stock goes on no row",
     async () => {
       await ensureIssueType();
@@ -1613,11 +1565,10 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
       expect(await linkedRows(third)).toEqual([]);
       expect((await scrapAndClose(third)).error).toBeNull();
       expect(await writeOffs()).toEqual([-1]);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "Use As Is on a second issue leaves a unit another issue scrapped as it is",
     async () => {
       await ensureIssueType();
@@ -1635,15 +1586,14 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
           .execute()
       );
       const closed = await closeIssue(client!, f.db, {
-          nonConformanceId: second,
-          companyId: f.companyId,
-          userId: USER
-        });
+        nonConformanceId: second,
+        companyId: f.companyId,
+        userId: USER
+      });
       expect(closed.error).toBeNull();
       expect(await unitStatus(unit)).toBe("Rejected");
       expect(closed.data?.warning).toMatch(/left as it was: no stock left/);
-    },
-    60_000
+    }
   );
 
   const nonConformanceWriteOffs = (unit: string) =>
@@ -1657,7 +1607,7 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
         rows.map((row) => ({ ...row, quantity: Number(row.quantity) }))
       );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a unit in stock that no receipt brought in is written off at its bin, and once",
     async () => {
       await ensureIssueType();
@@ -1686,11 +1636,10 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
         /^1 tracked unit set to Scrap or Return had less stock than linked: only what was there was written off\./
       );
       expect(await nonConformanceWriteOffs(unit)).toHaveLength(1);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "never-stocked job WIP is linked to the issue and a row-level Scrap rejects it without a stock movement",
     async () => {
       await ensureIssueType();
@@ -1777,11 +1726,10 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
           .where("itemId", "=", item)
           .execute()
       ).toEqual([]);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "an issue created for a unit of a still-open lot cannot scrap it",
     async () => {
       await ensureIssueType();
@@ -1796,11 +1744,10 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
         .where("id", "=", issueId)
         .executeTakeFirstOrThrow();
       expect(issue.status).not.toBe("Closed");
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "an inspected receipt line refuses a negative received quantity; another line keeps it",
     async () => {
       const receiptId = await draftReceiptFromPurchaseOrder(f, "negative");
@@ -1850,51 +1797,42 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
           })
         ).error
       ).toBeNull();
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
-    "a receipt lot belongs to one NCR",
-    async () => {
-      const first = await partialLot("link-a");
-      const second = await partialLot("link-b");
-      await expect(
-        f.db
-            .insertInto("nonConformanceInspection")
-            .values({
-              nonConformanceId: second.issueId,
-              inspectionId: first.lotId,
-              companyId: f.companyId,
-              createdBy: USER
-            })
-            .execute()
-      ).rejects.toThrow(/already has its NCR/);
-    },
-    60_000
-  );
+  test.skipIf(!client)("a receipt lot belongs to one NCR", async () => {
+    const first = await partialLot("link-a");
+    const second = await partialLot("link-b");
+    await expect(
+      f.db
+        .insertInto("nonConformanceInspection")
+        .values({
+          nonConformanceId: second.issueId,
+          inspectionId: first.lotId,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute()
+    ).rejects.toThrow(/already has its NCR/);
+  });
 
-  it.skipIf(!client)(
-    "a Partial lot is the only lot on its NCR",
-    async () => {
-      const partial = await partialLot("link-c");
-      const other = await receiveInto("mix-a");
-      await expect(
-        f.db
-            .insertInto("nonConformanceInspection")
-            .values({
-              nonConformanceId: partial.issueId,
-              inspectionId: other.lotId,
-              companyId: f.companyId,
-              createdBy: USER
-            })
-            .execute()
-      ).rejects.toThrow(/only lot on its NCR/);
-    },
-    60_000
-  );
+  test.skipIf(!client)("a Partial lot is the only lot on its NCR", async () => {
+    const partial = await partialLot("link-c");
+    const other = await receiveInto("mix-a");
+    await expect(
+      f.db
+        .insertInto("nonConformanceInspection")
+        .values({
+          nonConformanceId: partial.issueId,
+          inspectionId: other.lotId,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute()
+    ).rejects.toThrow(/only lot on its NCR/);
+  });
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "closing an NCR that holds a Partial lot beside another lot is refused",
     async () => {
       const partial = await partialLot("mix-b");
@@ -1917,17 +1855,16 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
           .execute();
       });
       const closed = await closeIssue(client!, f.db, {
-          nonConformanceId: partial.issueId,
-          companyId: f.companyId,
-          userId: USER
-        });
+        nonConformanceId: partial.issueId,
+        companyId: f.companyId,
+        userId: USER
+      });
       expect(closed.error?.message).toMatch(/only lot on its NCR/);
       expect(await untrackedAt(unitOf("mix-b"))).toBe(20);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a Partial lot's NCR cannot close with no disposition for the rest",
     async () => {
       const { issueId, lotId } = await partialLot("norow");
@@ -1939,10 +1876,10 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
           .execute()
       );
       const closed = await closeIssue(client!, f.db, {
-          nonConformanceId: issueId,
-          companyId: f.companyId,
-          userId: USER
-        });
+        nonConformanceId: issueId,
+        companyId: f.companyId,
+        userId: USER
+      });
       expect(closed.error?.message).toMatch(/disposition/);
       expect(await statusOf(lotId)).toBe("Partial");
       const issue = await f.db
@@ -1951,11 +1888,10 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
         .where("id", "=", issueId)
         .executeTakeFirstOrThrow();
       expect(issue.status).not.toBe("Closed");
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a closed NCR that released a Partial lot's remainder cannot be reopened",
     async () => {
       const { issueId } = await partialLot("reopen");
@@ -1968,24 +1904,23 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
           .execute()
       );
       const closed = await closeIssue(client!, f.db, {
-          nonConformanceId: issueId,
-          companyId: f.companyId,
-          userId: USER
-        });
+        nonConformanceId: issueId,
+        companyId: f.companyId,
+        userId: USER
+      });
       expect(closed.error).toBeNull();
       await expect(
         f.db
-            .updateTable("nonConformance")
-            .set({ status: "Registered" })
-            .where("id", "=", issueId)
-            .where("companyId", "=", f.companyId)
-            .execute()
+          .updateTable("nonConformance")
+          .set({ status: "Registered" })
+          .where("id", "=", issueId)
+          .where("companyId", "=", f.companyId)
+          .execute()
       ).rejects.toThrow(/cannot be reopened/);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a repeated Reject writes off nothing that arrived since the lot failed",
     async () => {
       await ensureIssueType();
@@ -1993,10 +1928,10 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
       await moveOut(unitOf("again"), 10, "again-count");
       const reject = () =>
         quality.rejectInspection(stackContext(), {
-            id: lotId,
-            createNcr: false,
-            reason: "Transit damage"
-          });
+          id: lotId,
+          createNcr: false,
+          reason: "Transit damage"
+        });
       expect((await reject()).error).toBeNull();
       expect(await statusOf(lotId)).toBe("Failed");
       await seed(f, (trx) =>
@@ -2017,21 +1952,20 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
       );
       expect((await reject()).error).toBeNull();
       expect(await untrackedAt(unitOf("again"))).toBe(5);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a repeated Reject keeps the original decision on record",
     async () => {
       await ensureIssueType();
       const { lotId } = await receiveInto("retry");
       const reject = (reason: string) =>
         quality.rejectInspection(stackContext(), {
-            id: lotId,
-            createNcr: false,
-            reason
-          });
+          id: lotId,
+          createNcr: false,
+          reason
+        });
       expect((await reject("Transit damage")).error).toBeNull();
       expect((await reject("A later guess")).error).toBeNull();
       const lot = await f.db
@@ -2046,36 +1980,34 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
         .where("inspectionId", "=", lotId)
         .execute();
       expect(history).toHaveLength(1);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "an item with an open lot cannot change tracking type",
     async () => {
       await receiveInto("track");
       await expect(
         f.db
-            .updateTable("item")
-            .set({ itemTrackingType: "Batch" })
-            .where("id", "=", f.partId)
-            .where("companyId", "=", f.companyId)
-            .execute()
+          .updateTable("item")
+          .set({ itemTrackingType: "Batch" })
+          .where("id", "=", f.partId)
+          .where("companyId", "=", f.companyId)
+          .execute()
       ).rejects.toThrow(/held for inspection/);
-    },
-    60_000
+    }
   );
 
   const accepted = async (key: string, unitKey = key) => {
     await ensureIssueType();
     const received = await receiveInto(key, unitKey);
     const decided = await dispositionInspection(f.db, {
-        id: received.lotId,
-        decision: "Accept",
-        companyId: f.companyId,
-        dispositionedBy: USER,
-        requireSource: "Receipt"
-      });
+      id: received.lotId,
+      decision: "Accept",
+      companyId: f.companyId,
+      dispositionedBy: USER,
+      requireSource: "Receipt"
+    });
     expect(decided.error).toBeNull();
     const result = await insertReceiptPutAway(f.db, {
       companyId: f.companyId,
@@ -2086,7 +2018,7 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
     return { ...received, transferId: result.created.id };
   };
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a Put Away scan of a line with no To unit is refused",
     async () => {
       const units = `${f.prefix}-sn-noto`;
@@ -2163,23 +2095,22 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
         .where("id", "=", transferLine)
         .executeTakeFirstOrThrow();
       const picked = await invokePosting(
-          handlesOf(f.ctx),
-          "post-stock-transfer",
-          {
-            type: "serial",
-            stockTransferId: transferRow.stockTransferId,
-            stockTransferLineId: transferLine,
-            trackedEntityId: units,
-            locationId: f.locationId
-          },
-          postStockTransfer
-        );
+        handlesOf(f.ctx),
+        "post-stock-transfer",
+        {
+          type: "serial",
+          stockTransferId: transferRow.stockTransferId,
+          stockTransferLineId: transferLine,
+          trackedEntityId: units,
+          locationId: f.locationId
+        },
+        postStockTransfer
+      );
       expect(picked.error?.message).toMatch(/To storage unit/);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "an open non-inventory lot keeps its item's tracking type",
     async () => {
       const item = `${f.prefix}-noninv-track`;
@@ -2219,17 +2150,16 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
       });
       await expect(
         f.db
-            .updateTable("item")
-            .set({ itemTrackingType: "Inventory" })
-            .where("id", "=", item)
-            .where("companyId", "=", f.companyId)
-            .execute()
+          .updateTable("item")
+          .set({ itemTrackingType: "Inventory" })
+          .where("id", "=", item)
+          .where("companyId", "=", f.companyId)
+          .execute()
       ).rejects.toThrow(/held for inspection/);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a Failed lot's only link can move to another NCR",
     async () => {
       await ensureIssueType();
@@ -2250,22 +2180,21 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
       });
       await linkLotToNcr(carrier.issueId, failed.lotId);
       await f.db
-          .updateTable("nonConformanceInspection")
-          .set({ nonConformanceId: target.issueId })
-          .where("inspectionId", "=", failed.lotId)
-          .where("companyId", "=", f.companyId)
-          .execute();
+        .updateTable("nonConformanceInspection")
+        .set({ nonConformanceId: target.issueId })
+        .where("inspectionId", "=", failed.lotId)
+        .where("companyId", "=", f.companyId)
+        .execute();
       const links = await f.db
         .selectFrom("nonConformanceInspection")
         .select("nonConformanceId")
         .where("inspectionId", "=", failed.lotId)
         .execute();
       expect(links).toEqual([{ nonConformanceId: target.issueId }]);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a serial Partial with no closed NCR keeps its tracking type",
     async () => {
       const item = `${f.prefix}-sp-track`;
@@ -2306,17 +2235,16 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
       });
       await expect(
         f.db
-            .updateTable("item")
-            .set({ itemTrackingType: "Inventory" })
-            .where("id", "=", item)
-            .where("companyId", "=", f.companyId)
-            .execute()
+          .updateTable("item")
+          .set({ itemTrackingType: "Inventory" })
+          .where("id", "=", item)
+          .where("companyId", "=", f.companyId)
+          .execute()
       ).rejects.toThrow(/held for inspection/);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "the link of a Partial lot whose NCR closed cannot be removed",
     async () => {
       const { issueId, lotId } = await partialLot("rel-link");
@@ -2329,55 +2257,53 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
           .execute()
       );
       const closed = await closeIssue(client!, f.db, {
-          nonConformanceId: issueId,
-          companyId: f.companyId,
-          userId: USER
-        });
+        nonConformanceId: issueId,
+        companyId: f.companyId,
+        userId: USER
+      });
       expect(closed.error).toBeNull();
       await expect(
         f.db
-            .deleteFrom("nonConformanceInspection")
-            .where("inspectionId", "=", lotId)
-            .where("companyId", "=", f.companyId)
-            .execute()
+          .deleteFrom("nonConformanceInspection")
+          .where("inspectionId", "=", lotId)
+          .where("companyId", "=", f.companyId)
+          .execute()
       ).rejects.toThrow(/decided by this NCR/);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a Partial lot beside another lot can be unlinked so the NCR can close",
     async () => {
       const carrier = await partialLot("two-p");
       const other = await receiveInto("two-p-2", "two-p");
       await linkLotToNcr(carrier.issueId, other.lotId);
       await f.db
-          .deleteFrom("nonConformanceInspection")
-          .where("inspectionId", "=", carrier.lotId)
-          .where("companyId", "=", f.companyId)
-          .execute();
+        .deleteFrom("nonConformanceInspection")
+        .where("inspectionId", "=", carrier.lotId)
+        .where("companyId", "=", f.companyId)
+        .execute();
       const links = await f.db
         .selectFrom("nonConformanceInspection")
         .select("inspectionId")
         .where("nonConformanceId", "=", carrier.issueId)
         .execute();
       expect(links).toEqual([{ inspectionId: other.lotId }]);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a Put Away with a line that has no To unit is created Draft",
     async () => {
       await ensureIssueType();
       const { lotId, receiptId } = await receiveInto("pa-draft");
       const decided = await dispositionInspection(f.db, {
-          id: lotId,
-          decision: "Accept",
-          companyId: f.companyId,
-          dispositionedBy: USER,
-          requireSource: "Receipt"
-        });
+        id: lotId,
+        decision: "Accept",
+        companyId: f.companyId,
+        dispositionedBy: USER,
+        requireSource: "Receipt"
+      });
       expect(decided.error).toBeNull();
       const rule = await f.db
         .deleteFrom("pickMethod")
@@ -2398,10 +2324,13 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
           .where("id", "=", result.created.id)
           .executeTakeFirstOrThrow();
         expect(transfer.status).toBe("Draft");
-        const released = await inventory.setStockTransferStatus(stackContext(), {
+        const released = await inventory.setStockTransferStatus(
+          stackContext(),
+          {
             id: result.created.id,
             status: "Released"
-          });
+          }
+        );
         expect(released.error?.message).toMatch(/To storage unit/);
         const line = await f.db
           .selectFrom("stockTransferLine")
@@ -2409,16 +2338,18 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
           .where("stockTransferId", "=", result.created.id)
           .executeTakeFirstOrThrow();
         const edited = await inventory.updateStockTransferLine(stackContext(), {
-            id: line.id,
-            stockTransferId: result.created.id,
-            itemId: line.itemId,
-            fromStorageUnitId: line.fromStorageUnitId ?? undefined,
-            quantity: Number(line.quantity) + 1,
-            requiresBatchTracking: false,
-            requiresSerialTracking: false
-          });
+          id: line.id,
+          stockTransferId: result.created.id,
+          itemId: line.itemId,
+          fromStorageUnitId: line.fromStorageUnitId ?? undefined,
+          quantity: Number(line.quantity) + 1,
+          requiresBatchTracking: false,
+          requiresSerialTracking: false
+        });
         expect(edited.error?.message).toMatch(/Only its To storage unit/);
-        const toSaved = await inventory.updateStockTransferLine(stackContext(), {
+        const toSaved = await inventory.updateStockTransferLine(
+          stackContext(),
+          {
             id: line.id,
             stockTransferId: result.created.id,
             itemId: line.itemId,
@@ -2427,7 +2358,8 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
             quantity: Number(line.quantity),
             requiresBatchTracking: true,
             requiresSerialTracking: true
-          });
+          }
+        );
         expect(toSaved.error).toBeNull();
         const saved = await f.db
           .selectFrom("stockTransferLine")
@@ -2443,32 +2375,34 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
           requiresSerialTracking: false,
           requiresBatchTracking: false
         });
-        const movedFrom = await inventory.updateStockTransferLines(stackContext(), {
+        const movedFrom = await inventory.updateStockTransferLines(
+          stackContext(),
+          {
             ids: [line.id],
             field: "fromStorageUnitId",
             value: shelf
-          });
+          }
+        );
         expect(movedFrom.error?.message).toMatch(/Only its To storage unit/);
       } finally {
         if (rule.length > 0) {
           await f.db.insertInto("pickMethod").values(rule).execute();
         }
       }
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a Put Away is created at the location of the line it moves",
     async () => {
       const { lotId, receiptId } = await receiveInto("pa-site");
       const decided = await dispositionInspection(f.db, {
-          id: lotId,
-          decision: "Accept",
-          companyId: f.companyId,
-          dispositionedBy: USER,
-          requireSource: "Receipt"
-        });
+        id: lotId,
+        decision: "Accept",
+        companyId: f.companyId,
+        dispositionedBy: USER,
+        requireSource: "Receipt"
+      });
       expect(decided.error).toBeNull();
       await seed(f, (trx) =>
         trx
@@ -2490,11 +2424,10 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
         .where("id", "=", result.created.id)
         .executeTakeFirstOrThrow();
       expect(transfer.locationId).toBe(f.otherLocationId);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "moving a Partial lot's held remainder names its NCR",
     async () => {
       const { issueId } = await partialLot("ncr-msg");
@@ -2505,27 +2438,26 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
         .executeTakeFirstOrThrow();
       await expect(
         f.db
-            .insertInto("itemLedger")
-            .values({
-              entryType: "Negative Adjmt.",
-              documentType: "Inventory Count",
-              documentId: `${f.prefix}-ncr-msg-move`,
-              locationId: f.locationId,
-              itemId: f.partId,
-              storageUnitId: unitOf("ncr-msg"),
-              quantity: -10,
-              companyId: f.companyId,
-              createdBy: USER
-            })
-            .execute()
+          .insertInto("itemLedger")
+          .values({
+            entryType: "Negative Adjmt.",
+            documentType: "Inventory Count",
+            documentId: `${f.prefix}-ncr-msg-move`,
+            locationId: f.locationId,
+            itemId: f.partId,
+            storageUnitId: unitOf("ncr-msg"),
+            quantity: -10,
+            companyId: f.companyId,
+            createdBy: USER
+          })
+          .execute()
       ).rejects.toThrow(
         new RegExp(`until NCR ${readable.nonConformanceId} is completed`)
       );
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a job lot cannot join an NCR that holds a Partial receipt lot",
     async () => {
       const partial = await partialLot("mix-j");
@@ -2553,28 +2485,27 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
       );
       await expect(
         f.db
-            .insertInto("nonConformanceInspection")
-            .values({
-              nonConformanceId: partial.issueId,
-              inspectionId: jobLot,
-              companyId: f.companyId,
-              createdBy: USER
-            })
-            .execute()
+          .insertInto("nonConformanceInspection")
+          .values({
+            nonConformanceId: partial.issueId,
+            inspectionId: jobLot,
+            companyId: f.companyId,
+            createdBy: USER
+          })
+          .execute()
       ).rejects.toThrow(/only lot on its NCR/);
-    },
-    60_000
+    }
   );
 
   const voidOf = (receiptId: string) =>
     invokePosting(
-        handlesOf(f.ctx),
-        "post-receipt",
-        { type: "void", receiptId },
-        postReceipt
-      );
+      handlesOf(f.ctx),
+      "post-receipt",
+      { type: "void", receiptId },
+      postReceipt
+    );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a void removes a Put Away that picked nothing",
     async () => {
       const { receiptId, transferId } = await accepted("void-pa");
@@ -2585,11 +2516,10 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
         .where("id", "=", transferId)
         .execute();
       expect(left).toEqual([]);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a void refuses a Put Away with picked stock",
     async () => {
       const { receiptId, transferId } = await accepted("void-pk");
@@ -2601,12 +2531,13 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
           .where("companyId", "=", f.companyId)
           .execute()
       );
-      expect((await voidOf(receiptId)).error?.message).toMatch(/Unpick it first/);
-    },
-    60_000
+      expect((await voidOf(receiptId)).error?.message).toMatch(
+        /Unpick it first/
+      );
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "Pick All leaves a Put Away line with no To unit and picks the rest",
     async () => {
       const { transferId } = await accepted("pa-two");
@@ -2642,14 +2573,13 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
       });
       const shelfBefore = await untrackedAt(shelf);
       const picked = await pickUntrackedStockTransferLines(f.db, {
-          stockTransferId: transferId,
-          companyId: f.companyId,
-          userId: USER
-        });
+        stockTransferId: transferId,
+        companyId: f.companyId,
+        userId: USER
+      });
       expect(picked).toEqual([line.id]);
       expect(await untrackedAt(shelf)).toBe(shelfBefore + 6);
-    },
-    60_000
+    }
   );
 
   const linkLotToNcr = (nonConformanceId: string, inspectionId: string) =>
@@ -2665,7 +2595,7 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
         .execute()
     );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a lot that shares its NCR cannot become Partial",
     async () => {
       await ensureIssueType();
@@ -2673,17 +2603,16 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
       const open = await receiveInto("share-b");
       await linkLotToNcr(carrier.issueId, open.lotId);
       const partial = await quality.partialInspection(stackContext(), {
-          id: open.lotId,
-          acceptedQuantity: 6,
-          createNcr: true
-        });
+        id: open.lotId,
+        acceptedQuantity: 6,
+        createNcr: true
+      });
       expect(partial.error?.message).toMatch(/only lot on its NCR/);
       expect(await statusOf(open.lotId)).toBe("Pending");
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "an untracked lot linked to a Closed NCR cannot become Partial",
     async () => {
       await ensureIssueType();
@@ -2703,17 +2632,16 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
       });
       await linkLotToNcr(carrier.issueId, open.lotId);
       const partial = await quality.partialInspection(stackContext(), {
-          id: open.lotId,
-          acceptedQuantity: 6,
-          createNcr: true
-        });
+        id: open.lotId,
+        acceptedQuantity: 6,
+        createNcr: true
+      });
       expect(partial.error?.message).toMatch(/already closed/);
       expect(await statusOf(open.lotId)).toBe("Pending");
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a Failed lot from before the hold can retry its missing write-off",
     async () => {
       const { lotId } = await receiveInto("legfail");
@@ -2725,20 +2653,19 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
           .execute()
       );
       const retried = await dispositionWithReason(f.db, {
-          id: lotId,
-          decision: "Reject",
-          reason: "Transit damage",
-          companyId: f.companyId,
-          dispositionedBy: USER,
-          requireSource: "Receipt"
-        });
+        id: lotId,
+        decision: "Reject",
+        reason: "Transit damage",
+        companyId: f.companyId,
+        dispositionedBy: USER,
+        requireSource: "Receipt"
+      });
       expect(retried.error).toBeNull();
       expect(retried.data?.writeOff?.quantity).toBe(-10);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a Passed lot can be linked to a later NCR",
     async () => {
       const first = await partialLot("passed-ncr");
@@ -2758,25 +2685,24 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
       });
       await linkLotToNcr(first.issueId, passed.lotId);
       await f.db
-          .insertInto("nonConformanceInspection")
-          .values({
-            nonConformanceId: second.issueId,
-            inspectionId: passed.lotId,
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute();
+        .insertInto("nonConformanceInspection")
+        .values({
+          nonConformanceId: second.issueId,
+          inspectionId: passed.lotId,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
       const links = await f.db
         .selectFrom("nonConformanceInspection")
         .select("id")
         .where("inspectionId", "=", passed.lotId)
         .execute();
       expect(links).toHaveLength(2);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a Put Away line with no To unit cannot be picked",
     async () => {
       const { transferId } = await accepted("pa-to");
@@ -2795,55 +2721,50 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
       });
       await expect(
         pickUntrackedStockTransferLines(f.db, {
-            stockTransferId: transferId,
-            companyId: f.companyId,
-            userId: USER
-          })
+          stockTransferId: transferId,
+          companyId: f.companyId,
+          userId: USER
+        })
       ).rejects.toThrow(/To storage unit/);
-    },
-    60_000
+    }
   );
 
-  it.skipIf(!client)(
-    "Pick All shows the hold's refusal",
-    async () => {
-      await receiveInto("pa-held");
-      let transferId = "";
-      await seed(f, async (trx) => {
-        const created = await trx
-          .insertInto("stockTransfer")
-          .values({
-            stockTransferId: `${f.prefix}-ST-held`,
-            locationId: f.locationId,
-            status: "Released",
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .returning("id")
-          .executeTakeFirstOrThrow();
-        await trx
-          .insertInto("stockTransferLine")
-          .values({
-            stockTransferId: created.id,
-            itemId: f.partId,
-            fromStorageUnitId: unitOf("pa-held"),
-            toStorageUnitId: shelf,
-            quantity: 4,
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute();
-        transferId = created.id;
-      });
-      const picked = await inventory.pickAllStockTransferLines(stackContext(), {
-          stockTransferId: transferId
-        });
-      expect(picked.error?.message).toMatch(/held for inspection/);
-    },
-    60_000
-  );
+  test.skipIf(!client)("Pick All shows the hold's refusal", async () => {
+    await receiveInto("pa-held");
+    let transferId = "";
+    await seed(f, async (trx) => {
+      const created = await trx
+        .insertInto("stockTransfer")
+        .values({
+          stockTransferId: `${f.prefix}-ST-held`,
+          locationId: f.locationId,
+          status: "Released",
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto("stockTransferLine")
+        .values({
+          stockTransferId: created.id,
+          itemId: f.partId,
+          fromStorageUnitId: unitOf("pa-held"),
+          toStorageUnitId: shelf,
+          quantity: 4,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+      transferId = created.id;
+    });
+    const picked = await inventory.pickAllStockTransferLines(stackContext(), {
+      stockTransferId: transferId
+    });
+    expect(picked.error?.message).toMatch(/held for inspection/);
+  });
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a return shipment takes no stock an open lot holds",
     async () => {
       await receiveInto("ship");
@@ -2890,65 +2811,61 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold edges", () => {
           .execute()
       );
       const posted = await invokePosting(
-          handlesOf(f.ctx),
-          "post-shipment",
-          { type: "post", shipmentId: shipment.id },
-          postShipment
-        );
+        handlesOf(f.ctx),
+        "post-shipment",
+        { type: "post", shipmentId: shipment.id },
+        postShipment
+      );
       expect(posted.error?.message).toMatch(/inspection/);
       expect(await untrackedAt(unitOf("ship"))).toBe(10);
-    },
-    60_000
-  );
-
-  databaseTest(
-    "a planned non-inventory line opens a lot and holds no stock",
-    async () => {
-      const nonInventory = `${f.prefix}-non-inv`;
-      await seed(f, async (trx) => {
-        await trx
-          .insertInto("item")
-          .values({
-            id: nonInventory,
-            readableId: `${f.prefix}-NONINV`,
-            name: "non inventory",
-            type: "Part",
-            itemTrackingType: "Non-Inventory",
-            replenishmentSystem: "Buy",
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute();
-        const document = await trx
-          .insertInto("inspectionDocument")
-          .values({
-            partId: nonInventory,
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .returning("id")
-          .executeTakeFirstOrThrow();
-        await trx
-          .insertInto("itemInspectionDocumentAssignment")
-          .values({
-            itemId: nonInventory,
-            usage: "Receipt",
-            inspectionDocumentId: document.id,
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute();
-      });
-      const lines = [
-        { itemId: f.partId, lineId: null },
-        { itemId: nonInventory, lineId: null }
-      ];
-      expect(
-        await receiptLinesOpeningLots(f.db, f.companyId, { lines })
-      ).toEqual([
-        { ...lines[0], holdsStock: true },
-        { ...lines[1], holdsStock: false }
-      ]);
     }
   );
+
+  test("a planned non-inventory line opens a lot and holds no stock", async () => {
+    const nonInventory = `${f.prefix}-non-inv`;
+    await seed(f, async (trx) => {
+      await trx
+        .insertInto("item")
+        .values({
+          id: nonInventory,
+          readableId: `${f.prefix}-NONINV`,
+          name: "non inventory",
+          type: "Part",
+          itemTrackingType: "Non-Inventory",
+          replenishmentSystem: "Buy",
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+      const document = await trx
+        .insertInto("inspectionDocument")
+        .values({
+          partId: nonInventory,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto("itemInspectionDocumentAssignment")
+        .values({
+          itemId: nonInventory,
+          usage: "Receipt",
+          inspectionDocumentId: document.id,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+    });
+    const lines = [
+      { itemId: f.partId, lineId: null },
+      { itemId: nonInventory, lineId: null }
+    ];
+    expect(await receiptLinesOpeningLots(f.db, f.companyId, { lines })).toEqual(
+      [
+        { ...lines[0], holdsStock: true },
+        { ...lines[1], holdsStock: false }
+      ]
+    );
+  });
 });

@@ -11,9 +11,9 @@ import {
   deactivateUser
 } from "@carbon/auth/users.server";
 import { sql } from "kysely";
-import { expect } from "vitest";
-import { type Fixture, seed as write, USER } from "./fixtures/always-post";
-import { type TwoCompanies, twoCompanyTest } from "./two-companies";
+import { type TwoCompanies } from "./fixtures/callers";
+import { type Company, seed as write, USER } from "./fixtures/company";
+import { expect, test } from "./test";
 
 type Role = "employee" | "customer" | "supplier";
 
@@ -21,13 +21,13 @@ type Role = "employee" | "customer" | "supplier";
 const seed: typeof write = (f, fn) =>
   write(f, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-    await fn(trx);
+    return fn(trx);
   });
 
 /** A person with `role` in both companies, each having given them the same. */
 async function member(t: TwoCompanies, role: Role): Promise<string> {
-  const id = `${t.ours.prefix}-pat-${role}`;
-  await seed(t.ours, (trx) =>
+  const id = `${t.company.prefix}-pat-${role}`;
+  await seed(t.company, (trx) =>
     trx
       .insertInto("user")
       .values({
@@ -38,14 +38,14 @@ async function member(t: TwoCompanies, role: Role): Promise<string> {
       })
       .execute()
   );
-  for (const f of [t.ours, t.theirs]) await join(f, id, role);
-  await t.ours.db
+  for (const f of [t.company, t.otherCompany]) await join(f, id, role);
+  await t.company.db
     .insertInto("userPermission")
     .values({
       id,
       permissions: JSON.stringify({
-        sales_view: [t.ours.companyId, t.theirs.companyId],
-        sales_update: [t.ours.companyId]
+        sales_view: [t.company.companyId, t.otherCompany.companyId],
+        sales_update: [t.company.companyId]
       })
     })
     .onConflict((oc) =>
@@ -57,9 +57,9 @@ async function member(t: TwoCompanies, role: Role): Promise<string> {
   return id;
 }
 
-async function join(f: Fixture, id: string, role: Role) {
-  const companyId = f.companyId;
-  await seed(f, async (trx) => {
+async function join(company: Company, id: string, role: Role) {
+  const companyId = company.companyId;
+  await seed(company, async (trx) => {
     await trx
       .insertInto("userToCompany")
       .values({ userId: id, companyId, role })
@@ -67,30 +67,35 @@ async function join(f: Fixture, id: string, role: Role) {
     if (role === "customer") {
       await trx
         .insertInto("customerAccount")
-        .values({ id, customerId: f.customerId, companyId })
+        .values({ id, customerId: company.customerId, companyId })
         .execute();
     } else if (role === "supplier") {
       await trx
         .insertInto("supplierAccount")
-        .values({ id, supplierId: f.supplierId, companyId })
+        .values({ id, supplierId: company.supplierId, companyId })
         .execute();
     } else {
       await trx
         .insertInto("employeeType")
-        .values({ id: `${f.prefix}-type`, name: "Employee", companyId })
+        .values({ id: `${company.prefix}-type`, name: "Employee", companyId })
         .execute();
       await trx
         .insertInto("employee")
         .values({
           id,
           companyId,
-          employeeTypeId: `${f.prefix}-type`,
+          employeeTypeId: `${company.prefix}-type`,
           active: true
         })
         .execute();
       await trx
         .insertInto("employeeJob")
-        .values({ id, companyId, locationId: f.locationId, title: "Welder" })
+        .values({
+          id,
+          companyId,
+          locationId: company.locationId,
+          title: "Welder"
+        })
         .execute();
       await trx
         .insertInto("permission")
@@ -105,16 +110,16 @@ async function join(f: Fixture, id: string, role: Role) {
     }
     await trx
       .insertInto("group")
-      .values({ id: `${f.prefix}-team-${role}`, name: "Team", companyId })
+      .values({ id: `${company.prefix}-team-${role}`, name: "Team", companyId })
       .execute();
     await trx
       .insertInto("membership")
-      .values({ groupId: `${f.prefix}-team-${role}`, memberUserId: id })
+      .values({ groupId: `${company.prefix}-team-${role}`, memberUserId: id })
       .execute();
     await trx
       .insertInto("invite")
       .values({
-        code: `${f.prefix}-${role}`,
+        code: `${company.prefix}-${role}`,
         email: `${id}@example.com`,
         companyId,
         role,
@@ -125,14 +130,10 @@ async function join(f: Fixture, id: string, role: Role) {
 }
 
 /** What the person holds in `f`'s company. */
-async function held(f: Fixture, id: string) {
-  const { db, companyId } = f;
+async function held(company: Company, id: string) {
+  const { db, companyId } = company;
   const inCompany = (
-    table:
-      | "customerAccount"
-      | "supplierAccount"
-      | "employee"
-      | "employeeJob"
+    table: "customerAccount" | "supplierAccount" | "employee" | "employeeJob"
   ) =>
     db
       .selectFrom(table)
@@ -140,8 +141,8 @@ async function held(f: Fixture, id: string) {
       .where("id", "=", id)
       .where("companyId", "=", companyId)
       .execute();
-  const [permissions, memberships, groups, grants, invites] =
-    await Promise.all([
+  const [permissions, memberships, groups, grants, invites] = await Promise.all(
+    [
       db
         .selectFrom("userPermission")
         .select("permissions")
@@ -173,7 +174,8 @@ async function held(f: Fixture, id: string) {
         .where("companyId", "=", companyId)
         .orderBy("code")
         .execute()
-    ]);
+    ]
+  );
   const keys = permissions?.permissions as Record<string, string[]>;
   return {
     membership: memberships.map((row) => row.role),
@@ -261,61 +263,62 @@ const TAKEN: Record<Role, Record<string, unknown>> = {
 };
 
 for (const role of ["employee", "customer", "supplier"] as const) {
-  twoCompanyTest(
-    `deactivating a ${role} takes what our company gave them and nothing of another's`,
-    async (t) => {
-      const id = await member(t, role);
-      const bystander = `${id}-2`;
-      await seed(t.ours, async (trx) => {
-        await trx
-          .insertInto("user")
-          .values({
-            id: bystander,
-            email: `${bystander}@example.com`,
-            firstName: "Kim",
-            lastName: role
-          })
-          .execute();
-        await trx
-          .insertInto("userToCompany")
-          .values({ userId: bystander, companyId: t.ours.companyId, role })
-          .execute();
-        await trx
-          .insertInto("membership")
-          .values({
-            groupId: `${t.ours.prefix}-team-${role}`,
-            memberUserId: bystander
-          })
-          .execute();
-      });
-      expect(await held(t.ours, id)).toEqual({
-        ...HELD[role],
-        portalKeys: ["sales_view", "sales_update"]
-      });
+  test(`deactivating a ${role} takes what our company gave them and nothing of another's`, async ({
+    client,
+    companies,
+    company,
+    otherCompany
+  }) => {
+    const id = await member(companies, role);
+    const bystander = `${id}-2`;
+    await seed(company, async (trx) => {
+      await trx
+        .insertInto("user")
+        .values({
+          id: bystander,
+          email: `${bystander}@example.com`,
+          firstName: "Kim",
+          lastName: role
+        })
+        .execute();
+      await trx
+        .insertInto("userToCompany")
+        .values({
+          userId: bystander,
+          companyId: company.companyId,
+          role
+        })
+        .execute();
+      await trx
+        .insertInto("membership")
+        .values({
+          groupId: `${company.prefix}-team-${role}`,
+          memberUserId: bystander
+        })
+        .execute();
+    });
+    expect(await held(company, id)).toEqual({
+      ...HELD[role],
+      portalKeys: ["sales_view", "sales_update"]
+    });
 
-      const result = await deactivateUser(
-        t.client,
-        id,
-        t.ours.companyId,
-        USER
-      );
+    const result = await deactivateUser(client, id, company.companyId, USER);
 
-      expect(result.success).toBe(true);
-      expect(await held(t.ours, id)).toEqual(TAKEN[role]);
-      expect(await held(t.theirs, id)).toEqual({
-        ...HELD[role],
-        portalKeys: ["sales_view"]
-      });
-      expect(
-        await t.ours.db
-          .selectFrom("userToCompany")
-          .innerJoin("membership", "memberUserId", "userId")
-          .select("userId")
-          .where("userId", "=", bystander)
-          .execute()
-      ).toEqual([{ userId: bystander }]);
-    }
-  );
+    expect(result.success).toBe(true);
+    expect(await held(company, id)).toEqual(TAKEN[role]);
+    expect(await held(otherCompany, id)).toEqual({
+      ...HELD[role],
+      portalKeys: ["sales_view"]
+    });
+    expect(
+      await company.db
+        .selectFrom("userToCompany")
+        .innerJoin("membership", "memberUserId", "userId")
+        .select("userId")
+        .where("userId", "=", bystander)
+        .execute()
+    ).toEqual([{ userId: bystander }]);
+  });
 }
 
 // The create*Account rollbacks call these directly, not `deactivateUser`.
@@ -324,94 +327,95 @@ for (const [role, deactivate] of [
   ["customer", deactivateCustomer],
   ["supplier", deactivateSupplier]
 ] as const) {
-  twoCompanyTest(
-    `rolling back a ${role} account takes their access and leaves their invite open`,
-    async (t) => {
-      const id = await member(t, role);
-      const result = await deactivate(t.client, id, t.ours.companyId);
-      expect(result.success).toBe(true);
-      expect(await held(t.ours, id)).toEqual({
-        ...TAKEN[role],
-        openInvites: 1
-      });
-      expect(await held(t.theirs, id)).toEqual({
-        ...HELD[role],
-        portalKeys: ["sales_view"]
-      });
-    }
-  );
+  test(`rolling back a ${role} account takes their access and leaves their invite open`, async ({
+    client,
+    companies,
+    company,
+    otherCompany
+  }) => {
+    const id = await member(companies, role);
+    const result = await deactivate(client, id, company.companyId);
+    expect(result.success).toBe(true);
+    expect(await held(company, id)).toEqual({
+      ...TAKEN[role],
+      openInvites: 1
+    });
+    expect(await held(otherCompany, id)).toEqual({
+      ...HELD[role],
+      portalKeys: ["sales_view"]
+    });
+  });
 }
 
-twoCompanyTest(
-  "an invite already revoked keeps the moment it was revoked",
-  async (t) => {
-    const id = await member(t, "employee");
-    const invite = () =>
-      t.ours.db
-        .selectFrom("invite")
-        .select("revokedAt")
-        .where("email", "=", `${id}@example.com`)
-        .where("companyId", "=", t.ours.companyId)
-        .executeTakeFirstOrThrow();
-    await t.ours.db
-      .updateTable("invite")
-      .set({ revokedAt: "2026-01-02T00:00:00Z" })
+test("an invite already revoked keeps the moment it was revoked", async ({
+  client,
+  companies,
+  company
+}) => {
+  const id = await member(companies, "employee");
+  const invite = () =>
+    company.db
+      .selectFrom("invite")
+      .select("revokedAt")
       .where("email", "=", `${id}@example.com`)
-      .where("companyId", "=", t.ours.companyId)
-      .execute();
-    const before = await invite();
-    await deactivateUser(t.client, id, t.ours.companyId, USER);
-    expect(await invite()).toEqual(before);
-  }
-);
+      .where("companyId", "=", company.companyId)
+      .executeTakeFirstOrThrow();
+  await company.db
+    .updateTable("invite")
+    .set({ revokedAt: "2026-01-02T00:00:00Z" })
+    .where("email", "=", `${id}@example.com`)
+    .where("companyId", "=", company.companyId)
+    .execute();
+  const before = await invite();
+  await deactivateUser(client, id, company.companyId, USER);
+  expect(await invite()).toEqual(before);
+});
 
-twoCompanyTest(
-  "a person who never joined is deactivated by their own company's invite only",
-  async (t) => {
-    const id = await member(t, "employee");
-    await seed(t.ours, (trx) =>
-      trx.deleteFrom("userToCompany").where("userId", "=", id).execute()
-    );
-    await seed(t.ours, (trx) =>
-      trx
-        .deleteFrom("invite")
-        .where("email", "=", `${id}@example.com`)
-        .where("companyId", "=", t.ours.companyId)
-        .execute()
-    );
-
-    const result = await deactivateUser(t.client, id, t.ours.companyId, USER);
-
-    // Another company's invite says nothing about ours.
-    expect(result).toEqual({
-      success: true,
-      message: "User already deactivated"
-    });
-    expect(await held(t.ours, id)).toMatchObject({
-      grants: ["Inventory"],
-      employee: [{ active: true }]
-    });
-  }
-);
-
-twoCompanyTest(
-  "a person of two companies with no invite is deactivated in the one that asks",
-  async (t) => {
-    const id = await member(t, "employee");
-    await t.ours.db
+test("a person who never joined is deactivated by their own company's invite only", async ({
+  client,
+  companies,
+  company
+}) => {
+  const id = await member(companies, "employee");
+  await seed(company, (trx) =>
+    trx.deleteFrom("userToCompany").where("userId", "=", id).execute()
+  );
+  await seed(company, (trx) =>
+    trx
       .deleteFrom("invite")
       .where("email", "=", `${id}@example.com`)
-      .execute();
+      .where("companyId", "=", company.companyId)
+      .execute()
+  );
 
-    const result = await deactivateUser(
-      t.client,
-      id,
-      t.ours.companyId,
-      USER
-    );
+  const result = await deactivateUser(client, id, company.companyId, USER);
 
-    expect(result.success).toBe(true);
-    expect((await held(t.ours, id)).membership).toEqual([]);
-    expect((await held(t.theirs, id)).membership).toEqual(["employee"]);
-  }
-);
+  // Another company's invite says nothing about ours.
+  expect(result).toEqual({
+    success: true,
+    message: "User already deactivated"
+  });
+  expect(await held(company, id)).toMatchObject({
+    grants: ["Inventory"],
+    employee: [{ active: true }]
+  });
+});
+
+test("a person of two companies with no invite is deactivated in the one that asks", async ({
+  client,
+  companies,
+  company,
+  otherCompany
+}) => {
+  const id = await member(companies, "employee");
+  await company.db
+    .deleteFrom("invite")
+    .where("email", "=", `${id}@example.com`)
+    .execute();
+
+  const result = await deactivateUser(client, id, company.companyId, USER);
+
+  expect(result.success).toBe(true);
+  expect((await held(company, id)).membership).toEqual([]);
+  expect((await held(otherCompany, id)).membership).toEqual(["employee"]);
+});

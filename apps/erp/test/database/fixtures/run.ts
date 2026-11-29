@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // Draft revenue recognition runs for the live-database regressions, on top of
-// `paymentFixture`'s company.
+// the payment fixture's company.
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import type { RunType } from "@carbon/database/run-type";
 import { claimScheduleRows } from "~/modules/accounting/accounting.service";
@@ -44,16 +44,4 @@ export async function holdInDraftRun(
     });
   });
   return id;
-}
-
-/** The run lines' ON DELETE RESTRICT to the schedule can fire inside the
- *  company cascade, so drop the runs before `cleanup()`. */
-export async function dropRecognitionRuns(
-  db: Kysely<KyselyDatabase>,
-  companyId: string
-): Promise<void> {
-  await db
-    .deleteFrom("revenueRecognitionRun")
-    .where("companyId", "=", companyId)
-    .execute();
 }

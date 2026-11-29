@@ -6,7 +6,8 @@ import { createHmac } from "node:crypto";
 import { setAuthSession } from "@carbon/auth/session.server";
 import type { KyselyDatabase } from "@carbon/database/client";
 import { type Insertable, type Kysely, sql } from "kysely";
-import { localEnv, localUserClient } from "./local-supabase";
+import { testId } from "./database";
+import { localEnv, localUserClient } from "./supabase";
 
 /** An access token of the user, as GoTrue signs it for the local stack. */
 function accessToken(userId: string): string {
@@ -41,7 +42,7 @@ export async function employeeSession(
   >[]
 ) {
   const userId = crypto.randomUUID();
-  const email = `${userId}@example.com`;
+  const email = `${testId()}@example.com`;
   const { companyId } = f;
   await f.db.transaction().execute(async (trx) => {
     // Without the interceptors that keep the groups of a company made by

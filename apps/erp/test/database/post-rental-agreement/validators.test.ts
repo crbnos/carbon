@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { expect, it } from "vitest";
+import { expect, test } from "vitest";
 
 import {
   cancelBlocker,
@@ -26,7 +26,7 @@ const scope = {
   rentalAgreementId: "rag_1"
 };
 
-it("activate, close and cancel need only the agreement", () => {
+test("activate, close and cancel need only the agreement", () => {
   for (const type of ["activate", "close", "cancel"] as const) {
     expect(payloadValidator.parse({ type, ...scope }).type).toEqual(type);
     expect(() =>
@@ -37,7 +37,7 @@ it("activate, close and cancel need only the agreement", () => {
   }
 });
 
-it("release needs the line and a YYYY-MM-DD date", () => {
+test("release needs the line and a YYYY-MM-DD date", () => {
   const parsed = payloadValidator.parse({
     type: "release",
     rentalAgreementLineId: "ragl_1",
@@ -75,14 +75,14 @@ const unit = (overrides: Partial<FleetUnit>): FleetUnit => ({
   ...overrides
 });
 
-it("an Available, in-service unit can go on rent", () => {
+test("an Available, in-service unit can go on rent", () => {
   expect(unitAvailabilityError(unit({}), "rag_1")).toEqual(null);
   expect(
     unitAvailabilityError(unit({ status: "Fully Depreciated" }), "rag_1")
   ).toEqual(null);
 });
 
-it("the agreement's own Draft line reserving the unit is not a conflict", () => {
+test("the agreement's own Draft line reserving the unit is not a conflict", () => {
   expect(
     unitAvailabilityError(
       unit({
@@ -95,7 +95,7 @@ it("the agreement's own Draft line reserving the unit is not a conflict", () => 
   ).toEqual(null);
 });
 
-it("a unit held by another agreement names that agreement", () => {
+test("a unit held by another agreement names that agreement", () => {
   for (const fleetStatus of ["Reserved", "On Rent"]) {
     const message = unitAvailabilityError(
       unit({
@@ -121,7 +121,7 @@ it("a unit held by another agreement names that agreement", () => {
   ).toContain("On Rent");
 });
 
-it("an out-of-service unit names the reason", () => {
+test("an out-of-service unit names the reason", () => {
   const message = unitAvailabilityError(
     unit({
       fleetStatus: "In Maintenance",
@@ -133,7 +133,7 @@ it("an out-of-service unit names the reason", () => {
   expect(message ?? "").toContain("Hydraulic leak");
 });
 
-it("sold, returned-to-stock, under-construction and draft units are refused", () => {
+test("sold, returned-to-stock, under-construction and draft units are refused", () => {
   for (const fleetStatus of [
     "Sold",
     "Returned to Stock",
@@ -148,7 +148,7 @@ it("sold, returned-to-stock, under-construction and draft units are refused", ()
   ).toContain("Draft");
 });
 
-it("close needs every unit back and everything billed", () => {
+test("close needs every unit back and everything billed", () => {
   expect(
     closeBlocker({
       lineStatuses: ["Returned", "Sold"],
@@ -186,7 +186,7 @@ it("close needs every unit back and everything billed", () => {
   ).toContain("charge");
 });
 
-it("a Draft always cancels; an Active one only before delivery and billing", () => {
+test("a Draft always cancels; an Active one only before delivery and billing", () => {
   expect(
     cancelBlocker({
       status: "Draft",
@@ -259,7 +259,7 @@ it("a Draft always cancels; an Active one only before delivery and billing", () 
   ).toContain("recognized");
 });
 
-it("a commenced sales-type line cannot be cancelled: early termination is a manual journal", () => {
+test("a commenced sales-type line cannot be cancelled: early termination is a manual journal", () => {
   // Checked before the interest rows the commencement wrote would trip the
   // generic "recognized" message.
   expect(
@@ -274,7 +274,7 @@ it("a commenced sales-type line cannot be cancelled: early termination is a manu
   ).toEqual("Ending a rental treated as a sale early is a manual journal");
 });
 
-it("a return is never dated after the company's today", () => {
+test("a return is never dated after the company's today", () => {
   expect(futureReturnError("2027-03-01", "2027-03-01")).toEqual(null);
   expect(futureReturnError("2027-02-28", "2027-03-01")).toEqual(null);
   expect(futureReturnError("2027-03-02", "2027-03-01")).toEqual(
@@ -286,7 +286,7 @@ it("a return is never dated after the company's today", () => {
   );
 });
 
-it("a unit at no rate cannot be activated", () => {
+test("a unit at no rate cannot be activated", () => {
   expect(unpricedUnitError("FA000001", 0)).toEqual(
     "FA000001 has no rate; enter its rate before activating"
   );
@@ -294,7 +294,7 @@ it("a unit at no rate cannot be activated", () => {
   expect(unpricedUnitError("FA000001", 0.01)).toEqual(null);
 });
 
-it("a unit return needs the line and a YYYY-MM-DD return date", () => {
+test("a unit return needs the line and a YYYY-MM-DD return date", () => {
   const parsed = unitReturnValidator.parse({
     rentalAgreementLineId: "ragl_1",
     returnedAt: "2026-10-14"
@@ -314,7 +314,7 @@ it("a unit return needs the line and a YYYY-MM-DD return date", () => {
   ).toThrow();
 });
 
-it("a unit return carries the meter, notes and the out-of-service reason", () => {
+test("a unit return carries the meter, notes and the out-of-service reason", () => {
   const parsed = unitReturnValidator.parse({
     rentalAgreementLineId: "ragl_1",
     returnedAt: "2026-10-14",
@@ -329,7 +329,7 @@ it("a unit return carries the meter, notes and the out-of-service reason", () =>
   expect(parsed.residualDestination).toEqual("Fleet");
 });
 
-it("taking a unit out of service on a unit return needs a reason", () => {
+test("taking a unit out of service on a unit return needs a reason", () => {
   for (const outOfServiceReason of [undefined, null, "", "   "]) {
     expect(() =>
       unitReturnValidator.parse({
@@ -349,7 +349,7 @@ it("taking a unit out of service on a unit return needs a reason", () => {
   ).toEqual(false);
 });
 
-it("a unit is named by its asset number, else its asset name, else its line", () => {
+test("a unit is named by its asset number, else its asset name, else its line", () => {
   expect(unitLabel({ fixedAssetId: "FA-1", name: "Lift" }, "ragl_1")).toEqual(
     "FA-1"
   );
@@ -359,21 +359,21 @@ it("a unit is named by its asset number, else its asset name, else its line", ()
   expect(unitLabel(undefined, "ragl_1")).toEqual("ragl_1");
 });
 
-it("a delivery is never dated after today", () => {
+test("a delivery is never dated after today", () => {
   expect(futureDeliveryError("2026-10-15", "2026-10-14")).toEqual(
     "The delivery date cannot be in the future"
   );
   expect(futureDeliveryError("2026-10-14", "2026-10-14")).toBeNull();
 });
 
-it("a release is never dated after today", () => {
+test("a release is never dated after today", () => {
   expect(futureReleaseError("2026-10-15", "2026-10-14")).toEqual(
     "The release date cannot be in the future"
   );
   expect(futureReleaseError("2026-10-14", "2026-10-14")).toBeNull();
 });
 
-it("a rental shipment voids only while every unit is On Rent", () => {
+test("a rental shipment voids only while every unit is On Rent", () => {
   expect(
     rentalShipmentVoidBlocker([
       { label: "FA-1", status: "On Rent", accrual: "Posted" },
@@ -384,7 +384,7 @@ it("a rental shipment voids only while every unit is On Rent", () => {
   );
 });
 
-it("a rental shipment does not void over a posted accrual", () => {
+test("a rental shipment does not void over a posted accrual", () => {
   expect(
     rentalShipmentVoidBlocker([
       { label: "FA-1", status: "On Rent", accrual: null },
@@ -395,7 +395,7 @@ it("a rental shipment does not void over a posted accrual", () => {
   );
 });
 
-it("a rental shipment does not void over a draft run's accrual", () => {
+test("a rental shipment does not void over a draft run's accrual", () => {
   expect(
     rentalShipmentVoidBlocker([
       { label: "FA-1", status: "On Rent", accrual: "Draft run" },
@@ -406,7 +406,7 @@ it("a rental shipment does not void over a draft run's accrual", () => {
   );
 });
 
-it("a rental shipment with every unit On Rent and no accrual voids", () => {
+test("a rental shipment with every unit On Rent and no accrual voids", () => {
   expect(
     rentalShipmentVoidBlocker([
       { label: "FA-1", status: "On Rent", accrual: null },
@@ -415,7 +415,7 @@ it("a rental shipment with every unit On Rent and no accrual voids", () => {
   ).toBeNull();
 });
 
-it("an open rental shipment blocks the close first", () => {
+test("an open rental shipment blocks the close first", () => {
   expect(
     openRentalDocumentBlocker({
       shipmentId: "SHP-000004",
@@ -426,7 +426,7 @@ it("an open rental shipment blocks the close first", () => {
   );
 });
 
-it("an open rental receipt blocks the close", () => {
+test("an open rental receipt blocks the close", () => {
   expect(
     openRentalDocumentBlocker({ shipmentId: null, receiptId: "RCV-000002" })
   ).toEqual(
@@ -434,13 +434,13 @@ it("an open rental receipt blocks the close", () => {
   );
 });
 
-it("no open rental document leaves the close alone", () => {
+test("no open rental document leaves the close alone", () => {
   expect(
     openRentalDocumentBlocker({ shipmentId: null, receiptId: null })
   ).toBeNull();
 });
 
-it("a rental receipt returns a Pending or On Rent unit only", () => {
+test("a rental receipt returns a Pending or On Rent unit only", () => {
   expect(receiptReturnError("FA-1", "Returned")).toEqual(
     "FA-1 is Returned; only a Pending or On Rent unit can be returned"
   );
@@ -448,7 +448,7 @@ it("a rental receipt returns a Pending or On Rent unit only", () => {
   expect(receiptReturnError("FA-1", "On Rent")).toBeNull();
 });
 
-it("only a Pending unit can be released", () => {
+test("only a Pending unit can be released", () => {
   expect(
     releaseBlocker({
       label: "FA-1",
@@ -459,7 +459,7 @@ it("only a Pending unit can be released", () => {
   ).toEqual("FA-1 is On Rent; only a Pending unit can be released");
 });
 
-it("a unit treated as a sale is not released", () => {
+test("a unit treated as a sale is not released", () => {
   expect(
     releaseBlocker({
       label: "FA-1",
@@ -470,7 +470,7 @@ it("a unit treated as a sale is not released", () => {
   ).toEqual("FA-1 is treated as a sale; return it on a rental receipt instead");
 });
 
-it("a unit on an open rental document is not released", () => {
+test("a unit on an open rental document is not released", () => {
   expect(
     releaseBlocker({
       label: "FA-1",
@@ -483,7 +483,7 @@ it("a unit on an open rental document is not released", () => {
   );
 });
 
-it("a Pending rental unit on no open document is released", () => {
+test("a Pending rental unit on no open document is released", () => {
   expect(
     releaseBlocker({
       label: "FA-1",

@@ -8,21 +8,19 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { sql } from "kysely";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  connectLocalTestDatabase,
-  hasLocalDatabase,
-  removeTestCompanies
-} from "./fixtures/local-database";
+import { describe } from "vitest";
 import * as inventory from "~/modules/inventory/inventory.server";
 import * as items from "~/modules/items/items.server";
 import { LOCKED_REVISION_MESSAGE } from "~/modules/items/items.service";
-import { localServiceRoleClient } from "./fixtures/local-supabase";
+import { insertCompany, seed } from "./fixtures/company";
+import { type Db, testId, hasLocalDatabase } from "./fixtures/database";
+import { localServiceRoleClient } from "./fixtures/supabase";
+import { expect, test } from "./test";
 
 const client = hasLocalDatabase ? localServiceRoleClient() : null;
 const describeLocal = describe.skipIf(!client);
 
-const prefix = `sfguard-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+const prefix = testId();
 const ids = {
   company: `${prefix}-company`,
   group: `${prefix}-group`,
@@ -43,7 +41,6 @@ const ids = {
   postedCount: `${prefix}-count`
 };
 
-type Db = Awaited<ReturnType<typeof connectLocalTestDatabase>>;
 let db: Db;
 let releasedMethodId = "";
 
@@ -61,27 +58,17 @@ const ctx = () =>
     }
   });
 
-beforeAll(async () => {
+test.beforeAll(async ({ fileDb }) => {
   if (!client) return;
-  db = await connectLocalTestDatabase();
+  db = fileDb;
   const createdBy = "system";
   const companyId = ids.company;
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-    await trx
-      .insertInto("companyGroup")
-      .values({ id: ids.group, name: prefix, createdBy })
-      .execute();
-    await trx
-      .insertInto("company")
-      .values({
-        id: companyId,
-        name: prefix,
-        companyGroupId: ids.group,
-        baseCurrencyCode: "USD",
-        timezone: "America/New_York"
-      })
-      .execute();
+  await seed({ db }, async (trx) => {
+    await insertCompany(trx, {
+      prefix: prefix,
+      companyId: companyId,
+      groupId: ids.group
+    });
     const location = (id: string, name: string) => ({
       id,
       name,
@@ -246,12 +233,6 @@ beforeAll(async () => {
   });
 });
 
-afterAll(async () => {
-  if (!client) return;
-  await removeTestCompanies(db, [ids.company]);
-  await db.destroy();
-}, 60_000);
-
 const count = async (
   table: "methodMaterial" | "changeOrderAffectedItem" | "stockTransferLine",
   column: "makeMethodId" | "changeOrderId" | "stockTransferId",
@@ -265,7 +246,7 @@ const count = async (
 };
 
 describeLocal("published operations hold their routes' checks", () => {
-  it("refuses a material write on a released method", async () => {
+  test("refuses a material write on a released method", async () => {
     const result = await items.createMethodMaterial(ctx(), {
       id: `${prefix}-mm-line`,
       makeMethodId: releasedMethodId,
@@ -282,12 +263,12 @@ describeLocal("published operations hold their routes' checks", () => {
       category: "rule",
       message: LOCKED_REVISION_MESSAGE
     });
-    expect(await count("methodMaterial", "makeMethodId", releasedMethodId)).toBe(
-      0
-    );
+    expect(
+      await count("methodMaterial", "makeMethodId", releasedMethodId)
+    ).toBe(0);
   });
 
-  it("refuses an affected item on a Done change notice", async () => {
+  test("refuses an affected item on a Done change notice", async () => {
     const result = await items.addChangeNoticeAffectedItem(ctx(), {
       changeNoticeId: ids.doneNotice,
       itemId: ids.released,
@@ -300,7 +281,7 @@ describeLocal("published operations hold their routes' checks", () => {
     ).toBe(0);
   });
 
-  it("creates a warehouse transfer as Draft whatever status is sent", async () => {
+  test("creates a warehouse transfer as Draft whatever status is sent", async () => {
     const result = await inventory.insertWarehouseTransfer(ctx(), {
       fromLocationId: ids.plant,
       toLocationId: ids.warehouse,
@@ -318,7 +299,7 @@ describeLocal("published operations hold their routes' checks", () => {
     expect(created.status).toBe("Draft");
   });
 
-  it("refuses to edit a warehouse transfer that is not Draft", async () => {
+  test("refuses to edit a warehouse transfer that is not Draft", async () => {
     const result = await inventory.updateWarehouseTransfer(ctx(), {
       id: ids.shippingTransfer,
       notes: "changed"
@@ -327,7 +308,7 @@ describeLocal("published operations hold their routes' checks", () => {
     expect(result.error?.category).toBe("rule");
   });
 
-  it("never moves a Draft warehouse transfer's status through an edit", async () => {
+  test("never moves a Draft warehouse transfer's status through an edit", async () => {
     const result = await inventory.updateWarehouseTransfer(ctx(), {
       id: ids.draftTransfer,
       reference: "REF-1",
@@ -343,7 +324,7 @@ describeLocal("published operations hold their routes' checks", () => {
     expect(transfer).toEqual({ status: "Draft", reference: "REF-1" });
   });
 
-  it("posts a count only through postInventoryCount", async () => {
+  test("posts a count only through postInventoryCount", async () => {
     const posted = await inventory.updateInventoryCountStatus(ctx(), {
       id: ids.postedCount,
       status: "Posted"
@@ -366,7 +347,7 @@ describeLocal("published operations hold their routes' checks", () => {
     expect(row.status).toBe("Posted");
   });
 
-  it("refuses a line on a stock transfer that is not Draft", async () => {
+  test("refuses a line on a stock transfer that is not Draft", async () => {
     const result = await inventory.createStockTransferLine(ctx(), {
       stockTransferId: ids.releasedStockTransfer,
       itemId: ids.serial,
@@ -387,7 +368,7 @@ describeLocal("published operations hold their routes' checks", () => {
     ).toBe(0);
   });
 
-  it("never marks a stock transfer line picked through an edit", async () => {
+  test("never marks a stock transfer line picked through an edit", async () => {
     const result = await inventory.updateStockTransferLine(ctx(), {
       id: ids.draftStockTransferLine,
       stockTransferId: ids.draftStockTransfer,
@@ -409,7 +390,7 @@ describeLocal("published operations hold their routes' checks", () => {
     expect(Number(line.pickedQuantity)).toBe(0);
   });
 
-  it("refuses to delete a posted receipt or shipment", async () => {
+  test("refuses to delete a posted receipt or shipment", async () => {
     const receipt = await inventory.deleteReceipt(ctx(), {
       receiptId: ids.postedReceipt
     });
@@ -433,7 +414,7 @@ describeLocal("published operations hold their routes' checks", () => {
     expect(Number(left.rows[0]?.n)).toBe(2);
   });
 
-  it("caps a serial item's adjustment at one unit, from the item itself", async () => {
+  test("caps a serial item's adjustment at one unit, from the item itself", async () => {
     const result = await inventory.adjustInventory(ctx(), {
       itemId: ids.serial,
       adjustmentType: "Positive Adjmt.",

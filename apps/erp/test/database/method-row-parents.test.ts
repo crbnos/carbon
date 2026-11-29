@@ -6,7 +6,7 @@
 // update of a method's row cannot move it to another parent, nor reach another
 // company's row.
 
-import { describe, expect } from "vitest";
+import { describe } from "vitest";
 import {
   upsertJobMaterial,
   upsertJobOperation
@@ -15,12 +15,12 @@ import {
   upsertQuoteMaterial,
   upsertQuoteOperation
 } from "~/modules/sales/sales.service";
-import { type Fixture, jobFixture, seed, USER } from "./fixtures/always-post";
-import { twoCompanyTest } from "./two-companies";
+import { type Company, createJob, seed, USER } from "./fixtures/company";
+import { expect, test } from "./test";
 
-const makeMethodOf = async (f: Fixture, jobId: string) =>
+const makeMethodOf = async (company: Company, jobId: string) =>
   (
-    await f.db
+    await company.db
       .selectFrom("jobMakeMethod")
       .select("id")
       .where("jobId", "=", jobId)
@@ -28,16 +28,16 @@ const makeMethodOf = async (f: Fixture, jobId: string) =>
   ).id;
 
 /** A quote line's make method with a material and an operation. */
-async function quoteMethod(f: Fixture, key: string) {
-  const id = (part: string) => `${f.prefix}-${key}-${part}`;
-  await seed(f, async (trx) => {
+async function quoteMethod(company: Company, key: string) {
+  const id = (part: string) => `${company.prefix}-${key}-${part}`;
+  await seed(company, async (trx) => {
     await trx
       .insertInto("quote")
       .values({
         id: id("quote"),
         quoteId: `Q-${key}`,
-        customerId: f.customerId,
-        companyId: f.companyId,
+        customerId: company.customerId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -46,9 +46,9 @@ async function quoteMethod(f: Fixture, key: string) {
       .values({
         id: id("line"),
         quoteId: id("quote"),
-        itemId: f.assemblyId,
+        itemId: company.assemblyId,
         description: "Assembly",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -58,8 +58,8 @@ async function quoteMethod(f: Fixture, key: string) {
         id: id("method"),
         quoteId: id("quote"),
         quoteLineId: id("line"),
-        itemId: f.assemblyId,
-        companyId: f.companyId,
+        itemId: company.assemblyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .onConflict((oc) => oc.doNothing())
@@ -69,21 +69,21 @@ async function quoteMethod(f: Fixture, key: string) {
     quoteId: id("quote"),
     quoteLineId: id("line"),
     quoteMakeMethodId: (
-      await f.db
+      await company.db
         .selectFrom("quoteMakeMethod")
         .select("id")
         .where("quoteLineId", "=", id("line"))
         .executeTakeFirstOrThrow()
     ).id
   };
-  await seed(f, async (trx) => {
+  await seed(company, async (trx) => {
     await trx
       .insertInto("process")
       .values({
         id: id("process"),
         name: `Cut ${key}`,
         defaultStandardFactor: "Hours/Piece",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -92,14 +92,14 @@ async function quoteMethod(f: Fixture, key: string) {
       .values({
         ...parents,
         id: id("material"),
-        itemId: f.partId,
+        itemId: company.partId,
         itemType: "Part",
         methodType: "Pull from Inventory",
         description: "Bracket",
         quantity: 2,
         unitCost: 0,
         unitOfMeasureCode: "EA",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -110,7 +110,7 @@ async function quoteMethod(f: Fixture, key: string) {
         id: id("operation"),
         processId: id("process"),
         description: "Cut",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -143,8 +143,8 @@ describe("an update of a quote's method row", () => {
     description: "Renamed",
     updatedBy: USER
   };
-  const materialOf = (f: Fixture, id: string) =>
-    f.db
+  const materialOf = (company: Company, id: string) =>
+    company.db
       .selectFrom("quoteMaterial")
       .select([
         "quoteId",
@@ -155,8 +155,8 @@ describe("an update of a quote's method row", () => {
       ])
       .where("id", "=", id)
       .executeTakeFirstOrThrow();
-  const operationOf = (f: Fixture, id: string) =>
-    f.db
+  const operationOf = (company: Company, id: string) =>
+    company.db
       .selectFrom("quoteOperation")
       .select([
         "quoteId",
@@ -168,12 +168,15 @@ describe("an update of a quote's method row", () => {
       .where("id", "=", id)
       .executeTakeFirstOrThrow();
 
-  twoCompanyTest("keeps the row's parents, whatever the update names", async ({ ours, client }) => {
-    const own = await quoteMethod(ours, "own");
-    const other = await quoteMethod(ours, "other");
+  test("keeps the row's parents, whatever the update names", async ({
+    client,
+    company
+  }) => {
+    const own = await quoteMethod(company, "own");
+    const other = await quoteMethod(company, "other");
     const kept = {
       ...own.parents,
-      companyId: ours.companyId,
+      companyId: company.companyId,
       description: "Renamed"
     };
 
@@ -181,47 +184,51 @@ describe("an update of a quote's method row", () => {
       ...material,
       ...other.parents,
       id: own.materialId,
-      itemId: ours.partId,
-      companyId: ours.companyId
+      itemId: company.partId,
+      companyId: company.companyId
     });
     const savedOperation = await upsertQuoteOperation(client, {
       ...operation,
       ...other.parents,
       id: own.operationId,
       processId: own.processId,
-      companyId: ours.companyId
+      companyId: company.companyId
     } as never);
 
     expect([savedMaterial.error, savedOperation.error]).toEqual([null, null]);
-    expect(await materialOf(ours, own.materialId)).toEqual(kept);
-    expect(await operationOf(ours, own.operationId)).toEqual(kept);
+    expect(await materialOf(company, own.materialId)).toEqual(kept);
+    expect(await operationOf(company, own.operationId)).toEqual(kept);
   });
 
-  twoCompanyTest("reaches no row of another company", async ({ ours, theirs, client }) => {
-    const their = await quoteMethod(theirs, "own");
+  test("reaches no row of another company", async ({
+    client,
+    company,
+    otherCompany
+  }) => {
+    const their = await quoteMethod(otherCompany, "own");
     const before = [
-      await materialOf(theirs, their.materialId),
-      await operationOf(theirs, their.operationId)
+      await materialOf(otherCompany, their.materialId),
+      await operationOf(otherCompany, their.operationId)
     ];
 
     await upsertQuoteMaterial(client, {
       ...material,
       ...their.parents,
       id: their.materialId,
-      itemId: ours.partId,
-      companyId: ours.companyId
+      itemId: company.partId,
+      companyId: company.companyId
     });
     await upsertQuoteOperation(client, {
       ...operation,
       ...their.parents,
       id: their.operationId,
       processId: their.processId,
-      companyId: ours.companyId
+      companyId: company.companyId
     } as never);
 
     expect([
-      await materialOf(theirs, their.materialId),
-      await operationOf(theirs, their.operationId)
+      await materialOf(otherCompany, their.materialId),
+      await operationOf(otherCompany, their.operationId)
     ]).toEqual(before);
   });
 });
@@ -247,36 +254,39 @@ describe("an update of a job's method row", () => {
     description: "Renamed",
     updatedBy: USER
   };
-  const materialOf = (f: Fixture, id: string) =>
-    f.db
+  const materialOf = (company: Company, id: string) =>
+    company.db
       .selectFrom("jobMaterial")
       .select(["jobId", "jobMakeMethodId", "companyId", "description"])
       .where("id", "=", id)
       .executeTakeFirstOrThrow();
-  const operationOf = (f: Fixture, id: string) =>
-    f.db
+  const operationOf = (company: Company, id: string) =>
+    company.db
       .selectFrom("jobOperation")
       .select(["jobId", "jobMakeMethodId", "companyId", "description"])
       .where("id", "=", id)
       .executeTakeFirstOrThrow();
-  async function jobMethod(f: Fixture, key: string) {
-    const job = await jobFixture(f, key);
+  async function jobMethod(company: Company, key: string) {
+    const job = await createJob(company, key);
     return {
       ...job,
-      processId: `${f.prefix}-process-${key}`,
+      processId: `${company.prefix}-process-${key}`,
       parents: {
         jobId: job.jobId,
-        jobMakeMethodId: await makeMethodOf(f, job.jobId)
+        jobMakeMethodId: await makeMethodOf(company, job.jobId)
       }
     };
   }
 
-  twoCompanyTest("keeps the row's parents, whatever the update names", async ({ ours, client }) => {
-    const own = await jobMethod(ours, "1");
-    const other = await jobMethod(ours, "2");
+  test("keeps the row's parents, whatever the update names", async ({
+    client,
+    company
+  }) => {
+    const own = await jobMethod(company, "1");
+    const other = await jobMethod(company, "2");
     const kept = {
       ...own.parents,
-      companyId: ours.companyId,
+      companyId: company.companyId,
       description: "Renamed"
     };
 
@@ -284,47 +294,51 @@ describe("an update of a job's method row", () => {
       ...material,
       ...other.parents,
       id: own.materialId,
-      itemId: ours.partId,
-      companyId: ours.companyId
+      itemId: company.partId,
+      companyId: company.companyId
     });
-    const savedOperation = await upsertJobOperation(client, ours.db, {
+    const savedOperation = await upsertJobOperation(client, company.db, {
       ...operation,
       ...other.parents,
       id: own.operationId,
       processId: own.processId,
-      companyId: ours.companyId
+      companyId: company.companyId
     } as never);
 
     expect([savedMaterial.error, savedOperation.error]).toEqual([null, null]);
-    expect(await materialOf(ours, own.materialId)).toEqual(kept);
-    expect(await operationOf(ours, own.operationId)).toEqual(kept);
+    expect(await materialOf(company, own.materialId)).toEqual(kept);
+    expect(await operationOf(company, own.operationId)).toEqual(kept);
   });
 
-  twoCompanyTest("reaches no row of another company", async ({ ours, theirs, client }) => {
-    const their = await jobMethod(theirs, "1");
+  test("reaches no row of another company", async ({
+    client,
+    company,
+    otherCompany
+  }) => {
+    const their = await jobMethod(otherCompany, "1");
     const before = [
-      await materialOf(theirs, their.materialId),
-      await operationOf(theirs, their.operationId)
+      await materialOf(otherCompany, their.materialId),
+      await operationOf(otherCompany, their.operationId)
     ];
 
     await upsertJobMaterial(client, {
       ...material,
       ...their.parents,
       id: their.materialId,
-      itemId: ours.partId,
-      companyId: ours.companyId
+      itemId: company.partId,
+      companyId: company.companyId
     });
-    await upsertJobOperation(client, ours.db, {
+    await upsertJobOperation(client, company.db, {
       ...operation,
       ...their.parents,
       id: their.operationId,
       processId: their.processId,
-      companyId: ours.companyId
+      companyId: company.companyId
     } as never);
 
     expect([
-      await materialOf(theirs, their.materialId),
-      await operationOf(theirs, their.operationId)
+      await materialOf(otherCompany, their.materialId),
+      await operationOf(otherCompany, their.operationId)
     ]).toEqual(before);
   });
 });

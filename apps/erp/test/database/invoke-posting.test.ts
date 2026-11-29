@@ -9,14 +9,11 @@ import { createHash } from "node:crypto";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import {
-  connectLocalTestDatabase,
-  databaseTest,
-  removeTestCompanies
-} from "./fixtures/local-database";
 import { createClient } from "@supabase/supabase-js";
-import { expect } from "vitest";
 import { invokePosting } from "~/modules/shared/shared.service";
+import { insertCompany } from "./fixtures/company";
+import { type Db, testId } from "./fixtures/database";
+import { expect, test } from "./test";
 
 type Scratch = {
   db: Kysely<KyselyDatabase>;
@@ -35,69 +32,55 @@ type KeyGrant = { module: string; page?: string; level: string };
  * an open transaction.
  */
 async function withScratch(
+  db: Db,
   grants: KeyGrant[],
   fn: (s: Scratch) => Promise<void>
 ) {
-  const db = await connectLocalTestDatabase();
-  const prefix = `ivtest-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+  const prefix = testId();
   const companyId = `${prefix}-company`;
   const groupId = `${prefix}-group`;
   const rawKey = `crbn_${prefix}`;
-  try {
-    await db.transaction().execute(async (trx) => {
-      await trx
-        .insertInto("companyGroup")
-        .values({ id: groupId, name: prefix, createdBy: "system" })
-        .execute();
-      await trx
-        .insertInto("company")
-        .values({
-          id: companyId,
-          name: prefix,
-          companyGroupId: groupId,
-          baseCurrencyCode: "USD",
-          timezone: "America/New_York"
-        })
-        .execute();
-      const key = await trx
-        .insertInto("apiKey")
-        .values({
-          name: prefix,
-          companyId,
-          createdBy: "system",
-          keyHash: createHash("sha256").update(rawKey).digest("hex"),
-          scopes: JSON.stringify({})
-        })
-        .returning("id")
-        .executeTakeFirstOrThrow();
-      if (grants.length) {
-        await trx
-          .insertInto("permission")
-          .values(
-            grants.map((grant) => ({
-              companyId,
-              apiKeyId: key.id,
-              module: grant.module,
-              page: grant.page ?? null,
-              level: grant.level,
-              createdBy: "system"
-            })) as never
-          )
-          .execute();
-      }
-    });
-    await fn({
-      db,
+  await db.transaction().execute(async (trx) => {
+    await insertCompany(trx, {
+      prefix,
       companyId,
-      groupId,
-      keyClient: createClient<Database>("http://localhost:54321", "anon", {
-        global: { headers: { "carbon-key": rawKey } }
-      })
+      groupId
     });
-  } finally {
-    await removeTestCompanies(db, [companyId]);
-    await db.destroy();
-  }
+    const key = await trx
+      .insertInto("apiKey")
+      .values({
+        name: prefix,
+        companyId,
+        createdBy: "system",
+        keyHash: createHash("sha256").update(rawKey).digest("hex"),
+        scopes: JSON.stringify({})
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    if (grants.length) {
+      await trx
+        .insertInto("permission")
+        .values(
+          grants.map((grant) => ({
+            companyId,
+            apiKeyId: key.id,
+            module: grant.module,
+            page: grant.page ?? null,
+            level: grant.level,
+            createdBy: "system"
+          })) as never
+        )
+        .execute();
+    }
+  });
+  await fn({
+    db,
+    companyId,
+    groupId,
+    keyClient: createClient<Database>("http://localhost:54321", "anon", {
+      global: { headers: { "carbon-key": rawKey } }
+    })
+  });
 }
 
 /** What the body ran as, and the company group it was given. */
@@ -106,25 +89,22 @@ const whoRan = async (ctx: ServiceContext) => ({
   groupId: ctx.company.groupId
 });
 
-databaseTest("refuses a caller whose key lacks the posting's permission", () =>
-  withScratch(
-    [],
-    async ({ db, companyId, keyClient }) => {
-      const result = await invokePosting(
-        { db, companyId, userId: "system", client: keyClient },
-        "test-posting",
-        {},
-        whoRan,
-        { as: { "inventory.quantities": "Edit" } }
-      );
-      expect(result.data).toBeNull();
-      expect(result.error).toMatchObject({ status: 403 });
-    }
-  )
-);
+test("refuses a caller whose key lacks the posting's permission", ({ db }) =>
+  withScratch(db, [], async ({ db, companyId, keyClient }) => {
+    const result = await invokePosting(
+      { db, companyId, userId: "system", client: keyClient },
+      "test-posting",
+      {},
+      whoRan,
+      { as: { "inventory.quantities": "Edit" } }
+    );
+    expect(result.data).toBeNull();
+    expect(result.error).toMatchObject({ status: 403 });
+  }));
 
-databaseTest("runs as the system once the caller holds the permission", () =>
+test("runs as the system once the caller holds the permission", ({ db }) =>
   withScratch(
+    db,
     [{ module: "Inventory", level: "Edit" }],
     async ({ db, companyId, groupId, keyClient }) => {
       const result = await invokePosting(
@@ -135,13 +115,16 @@ databaseTest("runs as the system once the caller holds the permission", () =>
         { as: { "inventory.quantities": "Edit" } }
       );
       // The group is read from the company when the handles carry none.
-      expect(result).toEqual({ data: { actor: "system", groupId }, error: null });
+      expect(result).toEqual({
+        data: { actor: "system", groupId },
+        error: null
+      });
     }
-  )
-);
+  ));
 
-databaseTest("refuses a keyed value with no rule as invalid input", () =>
+test("refuses a keyed value with no rule as invalid input", ({ db }) =>
   withScratch(
+    db,
     [{ module: "Inventory", level: "Create" }],
     async ({ db, companyId, keyClient }) => {
       const result = await invokePosting(
@@ -161,37 +144,28 @@ databaseTest("refuses a keyed value with no rule as invalid input", () =>
         message: "Invalid input — mode: expected one of scan"
       });
     }
-  )
-);
+  ));
 
-databaseTest("runs handles without a client as the system", () =>
-  withScratch(
-    [],
-    async ({ db, companyId, groupId }) => {
-      const result = await invokePosting(
-        { db, companyId, userId: "system" },
+test("runs handles without a client as the system", ({ db }) =>
+  withScratch(db, [], async ({ db, companyId, groupId }) => {
+    const result = await invokePosting(
+      { db, companyId, userId: "system" },
+      "test-posting",
+      {},
+      whoRan
+    );
+    expect(result).toEqual({ data: { actor: "system", groupId }, error: null });
+  }));
+
+test("refuses to run a caller's client with no permission to check", ({ db }) =>
+  withScratch(db, [], async ({ db, companyId, keyClient }) => {
+    await expect(
+      invokePosting(
+        // @ts-expect-error handles with a client require `as`
+        { db, companyId, userId: "system", client: keyClient },
         "test-posting",
         {},
         whoRan
-      );
-      expect(result).toEqual({ data: { actor: "system", groupId }, error: null });
-    }
-  )
-);
-
-databaseTest("refuses to run a caller's client with no permission to check", () =>
-  withScratch(
-    [],
-    async ({ db, companyId, keyClient }) => {
-      await expect(
-        invokePosting(
-          // @ts-expect-error handles with a client require `as`
-          { db, companyId, userId: "system", client: keyClient },
-          "test-posting",
-          {},
-          whoRan
-        )
-      ).rejects.toThrow("need `as`");
-    }
-  )
-);
+      )
+    ).rejects.toThrow("need `as`");
+  }));

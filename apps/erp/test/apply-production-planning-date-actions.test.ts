@@ -116,7 +116,10 @@ describe("planJobDateMoves", () => {
       planJobDateMoves(
         [move("job-a")],
         [job("job-a", "ASAP")],
-        [sibling({ locationId: "elsewhere" }), sibling({ dueDate: "2026-11-03" })]
+        [
+          sibling({ locationId: "elsewhere" }),
+          sibling({ dueDate: "2026-11-03" })
+        ]
       )
     ).toEqual([
       {

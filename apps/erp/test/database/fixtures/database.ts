@@ -8,16 +8,9 @@
 // the app's client reads with, in node-postgres' process-wide registry.
 import "@carbon/database/client";
 import type { KyselyDatabase } from "@carbon/database/client";
-import type { Catalog } from "@packages/jobs/src/inngest/functions/tasks/company-backup";
-import {
-  Kysely,
-  PostgresDialect,
-  type RawBuilder,
-  sql,
-  type Transaction
-} from "kysely";
+import { Kysely, PostgresDialect, type RawBuilder, sql } from "kysely";
 import { type Client, Pool, type PoolClient } from "pg";
-import { expect, it } from "vitest";
+import { expect, inject } from "vitest";
 
 const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
 
@@ -36,83 +29,13 @@ export const hasLocalDatabase: boolean = (() => {
   }
 })();
 
-/** In CI (`CI` is set by the runner) the database exists for one job and is
- *  thrown away with it, so removing a test's rows buys nothing. A company
- *  delete cascades through hundreds of foreign keys and is most of a test's
- *  database time. */
-const isDisposableDatabase = Boolean(process.env.CI);
+export type Db = Kysely<KyselyDatabase>;
 
-/** Removes a test's rows in one transaction, with the interceptors that would
- *  refuse it off, or does nothing on a disposable database. It never closes
- *  `db`: the caller still destroys it. */
-export async function removeTestRows(
-  db: Kysely<KyselyDatabase>,
-  remove: (trx: Transaction<KyselyDatabase>) => Promise<unknown>
-): Promise<void> {
-  if (isDisposableDatabase) return;
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-    await remove(trx);
-  });
-}
-
-/** The tables the purge walks, read once for the worker. */
-let companyTables: Promise<Catalog> | undefined;
-
-/** Removes whole test companies, as the nightly cleanup purges one: every
- *  posted document, guarded or RESTRICT-held row included. A `DELETE FROM
- *  company` is refused by those, and its cascade takes ten times as long. Does
- *  nothing on a disposable database, and never closes `db`. */
-export async function removeTestCompanies(
-  db: Kysely<KyselyDatabase>,
-  companyIds: readonly string[]
-): Promise<void> {
-  if (isDisposableDatabase) return;
-  const [{ dropCompanyTables, purgeCompany }, { getCompanyTableCatalog }] =
-    await Promise.all([
-      import(
-        "@packages/jobs/src/inngest/functions/scheduled/purge-company"
-      ),
-      import(
-        "@packages/jobs/src/inngest/functions/tasks/company-backup"
-      )
-    ]);
-  companyTables ??= getCompanyTableCatalog(db);
-  const catalog = await companyTables;
-  await db.transaction().execute(async (trx) => {
-    for (const companyId of companyIds) {
-      await purgeCompany(trx, catalog, companyId, { replica: true });
-      await dropCompanyTables(trx, companyId);
-    }
-  });
-}
-
-/** Reads until `read` returns something other than undefined, null or false,
- *  and returns it. Vitest's `expect.poll` needs the running test, which
- *  it cannot tell while a file's tests run at the same time. */
-export async function waitUntil<T>(
-  what: string,
-  read: () => Promise<T | undefined | null | false>,
-  timeout = 10_000
-): Promise<T> {
-  const deadline = performance.now() + timeout;
-  for (;;) {
-    const value = await read();
-    if (value !== undefined && value !== null && value !== false) return value;
-    if (performance.now() > deadline) {
-      throw new Error(`Waited ${timeout} ms for ${what}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-}
-
-/** A vitest case for a regression that requires the local database. */
-export function databaseTest(
-  name: string,
-  fn: () => void | Promise<void>
-): void {
-  it.skipIf(!hasLocalDatabase)(name, fn, 60_000);
-}
+/** An id, or the prefix of a test's ids, that no other test has. It starts with
+ *  the run's name, by which the run's teardown removes what it wrote
+ *  (`setup.ts`), so no test or fixture cleans up after itself. */
+export const testId = () =>
+  `${inject("run")}-${crypto.randomUUID().replaceAll("-", "").slice(0, 10)}`;
 
 /** The test worker's connections. A new connection starts cold: Postgres
  *  compiles every trigger, foreign-key cascade and posting function again for
@@ -151,10 +74,10 @@ async function resetConnection(client: PoolClient): Promise<void> {
   );
 }
 
-/** `size` of the worker's connections, as a pool of that size: a query
- *  waits while all of them are busy. `end` resets them and gives them back;
+/** `size` of the worker's connections, as a pool of that size: each is taken
+ *  by the first query that needs it, and a query waits while all are busy. `end` resets them and gives them back;
  *  one that fails its reset is closed. */
-function lease(connections: Pool, size: number) {
+function lease(size: number) {
   // Each leased connection's own release, which gives it back to the worker.
   const leased = new Map<PoolClient, PoolClient["release"]>();
   const free: PoolClient[] = [];
@@ -172,6 +95,7 @@ function lease(connections: Pool, size: number) {
       if (leased.size + opening >= size) {
         return new Promise((resolve) => waiting.push(resolve));
       }
+      const connections = warmConnections(localDatabaseUrl());
       opening += 1;
       const client = await connections.connect().finally(() => {
         opening -= 1;
@@ -219,10 +143,13 @@ export async function connectLocalTestDatabase({
 }: { maxConnections?: number } = {}) {
   return new Kysely<KyselyDatabase>({
     dialect: new PostgresDialect({
-      pool: lease(warmConnections(localDatabaseUrl()), maxConnections)
+      pool: lease(maxConnections)
     })
   });
 }
+
+/** Opens a connection that closes itself: the test's `connect` fixture. */
+export type Connect = typeof connectLocalTestDatabase;
 
 /** BEGIN, COMMIT and ROLLBACK as a savepoint of the transaction already open. */
 const NESTED_TRANSACTION = {
@@ -244,21 +171,11 @@ function nested(statement: unknown): unknown {
     : statement;
 }
 
-/**
- * Runs `fn` in one transaction that is always rolled back, so it writes
- * nothing. A transaction the code under test opens, on `db` or on `client`,
- * is a savepoint inside it. For a test that needs no second connection and
- * whose rows, or DDL on a table of its own, must never reach another test.
- * A lock it takes is held to the end, so it must not write to a row or a
- * table another test uses.
- */
-export async function inRolledBackTransaction<T>(
-  fn: (transaction: {
-    db: Kysely<KyselyDatabase>;
-    client: Client;
-  }) => Promise<T>
-): Promise<T> {
-  const connection = lease(warmConnections(localDatabaseUrl()), 1);
+/** Opens a transaction on a connection of its own, and `rollback` which ends
+ *  it. A transaction the code under test opens, on `db` or on `client`, is a
+ *  savepoint inside it. */
+export async function openTransaction() {
+  const connection = lease(1);
   const outer = await connection.connect();
   const client = Object.assign(Object.create(outer), {
     release: () => undefined,
@@ -270,13 +187,13 @@ export async function inRolledBackTransaction<T>(
       pool: { connect: async () => client, end: async () => undefined }
     })
   });
-  try {
-    await outer.query("BEGIN");
-    return await fn({ db, client });
-  } finally {
-    // Giving the connection back rolls it back.
-    await connection.end();
-  }
+  await outer.query("BEGIN");
+  // Giving the connection back rolls it back.
+  return {
+    db,
+    client: client as Client,
+    rollback: () => connection.end()
+  };
 }
 
 /**

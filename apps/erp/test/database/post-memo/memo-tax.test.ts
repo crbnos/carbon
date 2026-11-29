@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { expect, it } from "vitest";
+import { expect, test } from "vitest";
 import {
   memoTaxLedger,
   planMemoTax
@@ -34,32 +34,32 @@ const code = (
 
 const memo = { amount: 1200, taxAmount: 200, exchangeRate: 1, decimals: 2 };
 
-it("moves all of a customer memo's tax through Tax Received", () => {
+test("moves all of a customer memo's tax through Tax Received", () => {
   expect(planMemoTax({ ...memo, isAR: true, taxCode: code(0) })).toMatchObject({
     netAmount: 1000,
     taxToAccountBase: 200
   });
 });
 
-it("moves only the recoverable share of a supplier memo's tax through Tax Paid", () => {
+test("moves only the recoverable share of a supplier memo's tax through Tax Paid", () => {
   expect(
     planMemoTax({ ...memo, isAR: false, taxCode: code(0.5) })
   ).toMatchObject({ netAmount: 1000, taxToAccountBase: 100 });
 });
 
-it("posts no tax leg for a memo without tax", () => {
+test("posts no tax leg for a memo without tax", () => {
   expect(
     planMemoTax({ ...memo, taxAmount: 0, isAR: true, taxCode: undefined })
   ).toMatchObject({ netAmount: 1200, taxToAccountBase: 0, parts: [] });
 });
 
-it("keeps a codeless supplier memo's tax in cost, as a legacy purchase line did", () => {
+test("keeps a codeless supplier memo's tax in cost, as a legacy purchase line did", () => {
   expect(
     planMemoTax({ ...memo, isAR: false, taxCode: undefined })
   ).toMatchObject({ netAmount: 1000, taxToAccountBase: 0, parts: [] });
 });
 
-it("moves exactly the recoverable tax the ledger records through Tax Paid", () => {
+test("moves exactly the recoverable tax the ledger records through Tax Paid", () => {
   // A third of a 10.00 tax is recoverable: 3.33333 at internal scale, not
   // 3.33 at the currency's decimals, so the GL and the ledger agree.
   const plan = planMemoTax({
@@ -74,7 +74,7 @@ it("moves exactly the recoverable tax the ledger records through Tax Paid", () =
   expect(plan.taxToAccountBase).toBe(plan.parts[0]!.recoverableAmount);
 });
 
-it("self-assesses a Reverse Charge supplier memo's tax, which the memo itself does not charge", () => {
+test("self-assesses a Reverse Charge supplier memo's tax, which the memo itself does not charge", () => {
   const plan = planMemoTax({
     amount: 2000,
     taxAmount: 0,
@@ -116,7 +116,7 @@ it("self-assesses a Reverse Charge supplier memo's tax, which the memo itself do
   });
 });
 
-it("charges no self-assessed tax on a Reverse Charge customer memo", () => {
+test("charges no self-assessed tax on a Reverse Charge customer memo", () => {
   expect(
     planMemoTax({
       amount: 1000,
@@ -129,7 +129,7 @@ it("charges no self-assessed tax on a Reverse Charge customer memo", () => {
   ).toMatchObject({ selfAssessed: false, selfAssessedBase: 0 });
 });
 
-it("splits a zero-rated coded memo by component, so its ledger rows name the authority", () => {
+test("splits a zero-rated coded memo by component, so its ledger rows name the authority", () => {
   const plan = planMemoTax({
     amount: 500,
     taxAmount: 0,

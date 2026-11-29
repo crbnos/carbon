@@ -55,9 +55,10 @@ describe("actionsInsideFence", () => {
   });
 
   it("keeps only the actions dated on or before the fence", () => {
-    expect(
-      actionsInsideFence(actions, "2026-10-31").map((a) => a.id)
-    ).toEqual(["defer", "order-near"]);
+    expect(actionsInsideFence(actions, "2026-10-31").map((a) => a.id)).toEqual([
+      "defer",
+      "order-near"
+    ]);
   });
 
   it("widening the fence brings the rest back", () => {

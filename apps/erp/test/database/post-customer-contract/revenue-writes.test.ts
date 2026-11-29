@@ -2,12 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, test } from "vitest";
 import {
   type BilledTotals,
-  changedRevenueLines
+  changedRevenueLines,
+  type ContractLineRow
 } from "~/modules/sales/sales.service";
-import type { ContractLineRow } from "~/modules/sales/sales.service";
 
 const line = (overrides: Partial<ContractLineRow>): ContractLineRow =>
   ({
@@ -31,13 +31,13 @@ const billed = (
 });
 
 describe("changedRevenueLines", () => {
-  it("names nothing when neither the terms nor the billing moved", () => {
+  test("names nothing when neither the terms nor the billing moved", () => {
     const lines = [line({})];
     const state = { lines, billed: billed([["line-1", 300]]) };
     expect(changedRevenueLines(state, state)).toEqual([]);
   });
 
-  it("names a new line, a line whose end moved and a line billed differently", () => {
+  test("names a new line, a line whose end moved and a line billed differently", () => {
     const before = {
       lines: [line({ id: "a" }), line({ id: "b" }), line({ id: "c" })],
       billed: billed(
@@ -69,7 +69,7 @@ describe("changedRevenueLines", () => {
     expect(changedRevenueLines(before, after)).toEqual(["b", "c", "d"]);
   });
 
-  it("ignores float noise in a billed total", () => {
+  test("ignores float noise in a billed total", () => {
     const lines = [line({})];
     expect(
       changedRevenueLines(

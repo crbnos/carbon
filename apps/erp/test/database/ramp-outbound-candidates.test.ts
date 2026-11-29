@@ -5,11 +5,10 @@
 // The purchase orders and invoices Ramp's hourly sweep looks at, through
 // PostgREST as the service role.
 import type { KyselyDatabase } from "@carbon/database/client";
-import { type Insertable, sql } from "kysely";
-import { expect } from "vitest";
 import { loadRampOutboundCandidates } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-outbound";
-import { type Fixture, seed, USER } from "./fixtures/always-post";
-import { twoCompanyTest } from "./two-companies";
+import { type Insertable, sql } from "kysely";
+import { type Company, seed, USER } from "./fixtures/company";
+import { expect, test } from "./test";
 
 type Order = Insertable<KyselyDatabase["purchaseOrder"]>;
 type Invoice = Insertable<KyselyDatabase["purchaseInvoice"]>;
@@ -25,16 +24,16 @@ const pushed = {
 };
 
 /** The same documents in `f`'s company: released and not, recent and old. */
-async function documents(f: Fixture) {
-  const by = { companyId: f.companyId, createdBy: USER };
+async function documents(company: Company) {
+  const by = { companyId: company.companyId, createdBy: USER };
   const order = (
     name: string,
     status: Order["status"],
     updatedAt: string
   ): Order => ({
-    id: `${f.prefix}-${name}`,
+    id: `${company.prefix}-${name}`,
     purchaseOrderId: name,
-    supplierId: f.supplierId,
+    supplierId: company.supplierId,
     supplierInteractionId: "x",
     status,
     updatedAt: `${updatedAt}T12:00:00Z`,
@@ -45,16 +44,16 @@ async function documents(f: Fixture) {
     status: Invoice["status"],
     postingDate: string
   ): Invoice => ({
-    id: `${f.prefix}-${name}`,
+    id: `${company.prefix}-${name}`,
     invoiceId: name,
-    supplierId: f.supplierId,
+    supplierId: company.supplierId,
     currencyCode: "USD",
     supplierInteractionId: "x",
     status,
     postingDate,
     ...by
   });
-  await seed(f, async (trx) => {
+  await seed(company, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
       .insertInto("purchaseOrder")
@@ -63,7 +62,13 @@ async function documents(f: Fixture) {
         order("po-closed", "Closed", RECENT),
         order("po-old", "To Receive", OLD),
         ...(
-          ["Draft", "Needs Approval", "To Review", "Rejected", "Planned"] as const
+          [
+            "Draft",
+            "Needs Approval",
+            "To Review",
+            "Rejected",
+            "Planned"
+          ] as const
         ).map((status) => order(`po-${status}`, status, RECENT))
       ])
       .execute();
@@ -79,33 +84,34 @@ async function documents(f: Fixture) {
   });
 }
 
-twoCompanyTest(
-  "finds our released orders and posted invoices of the last week, and nothing of another's",
-  async (t) => {
-    await documents(t.ours);
-    await documents(t.theirs);
-    const sweep = async (syncFromDate?: string) => {
-      const { refs } = await loadRampOutboundCandidates({
-        client: t.client,
-        companyId: t.ours.companyId,
-        provider: {
-          getSyncConfig: (() => ({ ...pushed, syncFromDate })) as never
-        },
-        todayIso: TODAY
-      });
-      return refs.map(({ entityType, entityId }) => [
-        entityType,
-        entityId.slice(t.ours.prefix.length + 1)
-      ]);
-    };
-
-    expect(await sweep()).toEqual([
-      ["purchaseOrder", "po-closed"],
-      ["purchaseOrder", "po-released"],
-      ["bill", "pi-open"],
-      ["bill", "pi-paid"]
+test("finds our released orders and posted invoices of the last week, and nothing of another's", async ({
+  client,
+  company,
+  otherCompany
+}) => {
+  await documents(company);
+  await documents(otherCompany);
+  const sweep = async (syncFromDate?: string) => {
+    const { refs } = await loadRampOutboundCandidates({
+      client: client,
+      companyId: company.companyId,
+      provider: {
+        getSyncConfig: (() => ({ ...pushed, syncFromDate })) as never
+      },
+      todayIso: TODAY
+    });
+    return refs.map(({ entityType, entityId }) => [
+      entityType,
+      entityId.slice(company.prefix.length + 1)
     ]);
-    // The company's own start of the sync narrows the week.
-    expect(await sweep("2026-09-25")).toEqual([]);
-  }
-);
+  };
+
+  expect(await sweep()).toEqual([
+    ["purchaseOrder", "po-closed"],
+    ["purchaseOrder", "po-released"],
+    ["bill", "pi-open"],
+    ["bill", "pi-paid"]
+  ]);
+  // The company's own start of the sync narrows the week.
+  expect(await sweep("2026-09-25")).toEqual([]);
+});

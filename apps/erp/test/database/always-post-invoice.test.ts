@@ -9,52 +9,45 @@
 // row needs refuses the posting in both states.
 
 import { MissingAccountDefaultError } from "@carbon/database/journal-posting-status";
-import { sql } from "kysely";
-import { expect } from "vitest";
+import { postSalesInvoice } from "~/modules/invoicing/invoicing.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
-  alwaysPostFixture,
   expectPostedJournals,
   expectProvisionalJournals,
-  type Fixture,
+  type Company,
   journalLinesOf,
   newJournals,
-  postSuppliesInvoice,
   seed,
   stampCutover,
   USER,
   unwrap
-} from "./fixtures/always-post";
-import {
-  connectLocalTestDatabase,
-  databaseTest,
-  removeTestRows
-} from "./fixtures/local-database";
-import { postSalesInvoice } from "~/modules/invoicing/invoicing.service";
-import { invokePosting } from "~/modules/shared/shared.service";
+} from "./fixtures/company";
+import { postSuppliesInvoice } from "./fixtures/documents";
 import { handlesOf } from "./fixtures/handles";
+import { expect, test } from "./test";
 
 /** A Draft service invoice to the fixture's customer for 100, with shipping
  *  and an optional service period. */
 async function draftSalesInvoice(
-  f: Fixture,
+  company: Company,
   key: string,
   options: {
     shippingCost?: number;
     servicePeriod?: { start: string; end: string };
   } = {}
 ): Promise<string> {
-  const invoiceId = `${f.prefix}-sales-invoice-${key}`;
-  await seed(f, async (trx) => {
+  const invoiceId = `${company.prefix}-sales-invoice-${key}`;
+  await seed(company, async (trx) => {
     await trx
       .insertInto("salesInvoice")
       .values({
         id: invoiceId,
         invoiceId: `INV-${key}`,
-        customerId: f.customerId,
+        customerId: company.customerId,
         currencyCode: "USD",
         exchangeRate: 1,
         status: "Draft",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -63,7 +56,7 @@ async function draftSalesInvoice(
       .values({
         id: invoiceId,
         shippingCost: options.shippingCost ?? 0,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -72,14 +65,14 @@ async function draftSalesInvoice(
       .values({
         invoiceId,
         invoiceLineType: "Service",
-        itemId: f.serviceId,
+        itemId: company.serviceId,
         quantity: 1,
         unitPrice: 100,
         exchangeRate: 1,
         unitOfMeasureCode: "EA",
         serviceStartDate: options.servicePeriod?.start ?? null,
         serviceEndDate: options.servicePeriod?.end ?? null,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -89,7 +82,7 @@ async function draftSalesInvoice(
 
 /** Makes the fixture's customer and supplier trade with a second company of
  *  the group. */
-async function makeIntercompany(f: Fixture) {
+async function makeIntercompany(f: Company) {
   const partnerId = `${f.prefix}-partner`;
   await seed(f, async (trx) => {
     const company = await trx
@@ -119,144 +112,116 @@ async function makeIntercompany(f: Fixture) {
   });
 }
 
-databaseTest(
-  "a sales invoice posts an empty shipping revenue default as a stand-in line on retained earnings before the cutover",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const invoiceId = await draftSalesInvoice(f, "1", { shippingCost: 10 });
-      const journals = await newJournals(f, async () =>
-        unwrap(await invokePosting(handlesOf(f.ctx), "post-sales-invoice", { type: "post", invoiceId }, postSalesInvoice))
-      );
-      await expectProvisionalJournals(f, journals, "Sales Invoice");
+test("a sales invoice posts an empty shipping revenue default as a stand-in line on retained earnings before the cutover", async ({
+  company
+}) => {
+  const invoiceId = await draftSalesInvoice(company, "1", { shippingCost: 10 });
+  const journals = await newJournals(company, async () =>
+    unwrap(
+      await invokePosting(
+        handlesOf(company.ctx),
+        "post-sales-invoice",
+        { type: "post", invoiceId },
+        postSalesInvoice
+      )
+    )
+  );
+  await expectProvisionalJournals(company, journals, "Sales Invoice");
 
-      const lines = await journalLinesOf(f, journals);
-      // The placeholder the builders checked the class of is never stored.
-      expect(
-        lines.some((line) => line.accountId?.startsWith("stand-in:"))
-      ).toBe(false);
-      expect(lines.filter((line) => line.accountDefaultRole !== null)).toEqual([
-        expect.objectContaining({
-          accountId: f.account("retained-earnings"),
-          accountDefaultRole: "salesShippingRevenueAccount",
-          amount: 10
-        })
-      ]);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const lines = await journalLinesOf(company, journals);
+  // The placeholder the builders checked the class of is never stored.
+  expect(lines.some((line) => line.accountId?.startsWith("stand-in:"))).toBe(
+    false
+  );
+  expect(lines.filter((line) => line.accountDefaultRole !== null)).toEqual([
+    expect.objectContaining({
+      accountId: company.account("retained-earnings"),
+      accountDefaultRole: "salesShippingRevenueAccount",
+      amount: 10
+    })
+  ]);
+});
 
-databaseTest(
-  "an intercompany invoice with no intercompany default posts to receivables and payables in both states, with no stand-in",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      await makeIntercompany(f);
+test("an intercompany invoice with no intercompany default posts to receivables and payables in both states, with no stand-in", async ({
+  company
+}) => {
+  await makeIntercompany(company);
 
-      const sales = await draftSalesInvoice(f, "1");
-      const provisional = await newJournals(f, async () =>
-        unwrap(
-          await invokePosting(handlesOf(f.ctx), "post-sales-invoice", { type: "post", invoiceId: sales }, postSalesInvoice)
-        )
-      );
-      const purchase = await newJournals(f, () => postSuppliesInvoice(f));
-      await expectProvisionalJournals(f, provisional, "Sales Invoice");
-      await expectProvisionalJournals(f, purchase, "Purchase Invoice");
-      const provisionalLines = await journalLinesOf(f, [
-        ...provisional,
-        ...purchase
-      ]);
-      expect(
-        provisionalLines.filter((line) => line.accountDefaultRole !== null)
-      ).toEqual([]);
-      expect(provisionalLines.map((line) => line.accountId)).toEqual(
-        expect.arrayContaining([
-          f.account("receivables"),
-          f.account("payables")
-        ])
-      );
+  const sales = await draftSalesInvoice(company, "1");
+  const provisional = await newJournals(company, async () =>
+    unwrap(
+      await invokePosting(
+        handlesOf(company.ctx),
+        "post-sales-invoice",
+        { type: "post", invoiceId: sales },
+        postSalesInvoice
+      )
+    )
+  );
+  const purchase = await newJournals(company, () =>
+    postSuppliesInvoice(company)
+  );
+  await expectProvisionalJournals(company, provisional, "Sales Invoice");
+  await expectProvisionalJournals(company, purchase, "Purchase Invoice");
+  const provisionalLines = await journalLinesOf(company, [
+    ...provisional,
+    ...purchase
+  ]);
+  expect(
+    provisionalLines.filter((line) => line.accountDefaultRole !== null)
+  ).toEqual([]);
+  expect(provisionalLines.map((line) => line.accountId)).toEqual(
+    expect.arrayContaining([
+      company.account("receivables"),
+      company.account("payables")
+    ])
+  );
 
-      const periodId = await stampCutover(f);
-      const later = await draftSalesInvoice(f, "2");
-      const posted = await newJournals(f, async () =>
-        unwrap(
-          await invokePosting(handlesOf(f.ctx), "post-sales-invoice", { type: "post", invoiceId: later }, postSalesInvoice)
-        )
-      );
-      await expectPostedJournals(f, posted, "Sales Invoice", periodId);
-      expect(
-        (await journalLinesOf(f, posted)).map((l) => l.accountId)
-      ).toContain(f.account("receivables"));
-    } finally {
-      // The partner rows refuse the cleanup's deletes while they trade.
-      await removeTestRows(f.db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        const transactions = trx
-          .selectFrom("intercompanyTransaction")
-          .select("id")
-          .where("sourceCompanyId", "=", f.companyId);
-        await trx
-          .deleteFrom("intercompanyEliminationLine")
-          .where("intercompanyTransactionId", "in", transactions)
-          .execute();
-        await trx
-          .deleteFrom("intercompanyTransaction")
-          .where("sourceCompanyId", "=", f.companyId)
-          .execute();
-        await trx
-          .updateTable("customer")
-          .set({ intercompanyCompanyId: null })
-          .where("id", "=", f.customerId)
-          .execute();
-        await trx
-          .updateTable("supplier")
-          .set({ intercompanyCompanyId: null })
-          .where("id", "=", f.supplierId)
-          .execute();
-      });
-      await f.cleanup();
-      const db = await connectLocalTestDatabase();
-      await removeTestRows(db, (trx) =>
-        trx
-          .deleteFrom("company")
-          .where("id", "=", `${f.prefix}-partner`)
-          .execute()
-      );
-      await db.destroy();
-    }
-  }
-);
+  const periodId = await stampCutover(company);
+  const later = await draftSalesInvoice(company, "2");
+  const posted = await newJournals(company, async () =>
+    unwrap(
+      await invokePosting(
+        handlesOf(company.ctx),
+        "post-sales-invoice",
+        { type: "post", invoiceId: later },
+        postSalesInvoice
+      )
+    )
+  );
+  await expectPostedJournals(company, posted, "Sales Invoice", periodId);
+  expect(
+    (await journalLinesOf(company, posted)).map((l) => l.accountId)
+  ).toContain(company.account("receivables"));
+});
 
-databaseTest(
-  "a service invoice with dates refuses an empty deferred revenue default before the cutover, since its schedule rows name the account",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const invoiceId = await draftSalesInvoice(f, "1", {
-        servicePeriod: { start: f.cutoverDate, end: f.periodEnd }
-      });
-      const journals = await newJournals(f, async () => {
-        const result = await invokePosting(handlesOf(f.ctx), "post-sales-invoice", {
-                  type: "post",
-                  invoiceId
-                }, postSalesInvoice);
-        expect(result.error).toMatchObject({
-          status: 400,
-          message: new MissingAccountDefaultError("deferredRevenueAccount")
-            .message
-        });
-      });
-      expect(journals).toEqual([]);
-      const schedule = await f.db
-        .selectFrom("revenueRecognitionSchedule")
-        .select("id")
-        .where("companyId", "=", f.companyId)
-        .execute();
-      expect(schedule).toEqual([]);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+test("a service invoice with dates refuses an empty deferred revenue default before the cutover, since its schedule rows name the account", async ({
+  company,
+  db
+}) => {
+  const invoiceId = await draftSalesInvoice(company, "1", {
+    servicePeriod: { start: company.cutoverDate, end: company.periodEnd }
+  });
+  const journals = await newJournals(company, async () => {
+    const result = await invokePosting(
+      handlesOf(company.ctx),
+      "post-sales-invoice",
+      {
+        type: "post",
+        invoiceId
+      },
+      postSalesInvoice
+    );
+    expect(result.error).toMatchObject({
+      status: 400,
+      message: new MissingAccountDefaultError("deferredRevenueAccount").message
+    });
+  });
+  expect(journals).toEqual([]);
+  const schedule = await db
+    .selectFrom("revenueRecognitionSchedule")
+    .select("id")
+    .where("companyId", "=", company.companyId)
+    .execute();
+  expect(schedule).toEqual([]);
+});

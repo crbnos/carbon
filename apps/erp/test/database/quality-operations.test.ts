@@ -6,26 +6,32 @@
 // the published quality operations write, and refuse, read back from the rows.
 
 import { sql } from "kysely";
-import { describe, expect } from "vitest";
+import { describe } from "vitest";
 import * as quality from "~/modules/quality/quality.server";
 import { receivedEvents } from "../inngest-receiver";
+import { clientRefusing } from "./fixtures/callers";
 import {
-  type Fixture,
-  jobFixture,
+  type Company,
+  createJob,
   seed,
   USER,
-  workCenterFixture
-} from "./fixtures/always-post";
-import { clientRefusing, twoCompanyTest } from "./two-companies";
+  createWorkCenter
+} from "./fixtures/company";
+import { expect, test } from "./test";
 
 const ISSUES = { "quality.issues": "all" } as const;
 
-async function issueType(f: Fixture) {
-  const id = `${f.prefix}-type`;
-  await seed(f, (trx) =>
+async function issueType(company: Company) {
+  const id = `${company.prefix}-type`;
+  await seed(company, (trx) =>
     trx
       .insertInto("nonConformanceType")
-      .values({ id, name: "Defect", companyId: f.companyId, createdBy: USER })
+      .values({
+        id,
+        name: "Defect",
+        companyId: company.companyId,
+        createdBy: USER
+      })
       .onConflict((oc) => oc.doNothing())
       .execute()
   );
@@ -33,13 +39,13 @@ async function issueType(f: Fixture) {
 }
 
 async function issue(
-  f: Fixture,
+  company: Company,
   key: string,
   status: "Registered" | "In Progress" | "Closed"
 ) {
-  const id = `${f.prefix}-nc-${key}`;
-  const nonConformanceTypeId = await issueType(f);
-  await seed(f, (trx) =>
+  const id = `${company.prefix}-nc-${key}`;
+  const nonConformanceTypeId = await issueType(company);
+  await seed(company, (trx) =>
     trx
       .insertInto("nonConformance")
       .values({
@@ -49,10 +55,10 @@ async function issue(
         source: "Internal",
         priority: "Low",
         status,
-        openDate: f.today,
-        locationId: f.locationId,
+        openDate: company.today,
+        locationId: company.locationId,
         nonConformanceTypeId,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute()
@@ -60,24 +66,28 @@ async function issue(
   return id;
 }
 
-const issuesOf = (f: Fixture) =>
-  f.db
+const issuesOf = (company: Company) =>
+  company.db
     .selectFrom("nonConformance")
     .select(["id", "status", "priority"])
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .orderBy("id")
     .execute();
 
 /** A user who is an active employee of the company. */
-async function person(f: Fixture, key: string, active = true) {
-  const id = `${f.prefix}-${key}`;
-  await seed(f, async (trx) => {
+async function person(company: Company, key: string, active = true) {
+  const id = `${company.prefix}-${key}`;
+  await seed(company, async (trx) => {
     // No triggers: the employee type would want the groups a seed makes.
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-    const employeeTypeId = `${f.prefix}-employee-type`;
+    const employeeTypeId = `${company.prefix}-employee-type`;
     await trx
       .insertInto("employeeType")
-      .values({ id: employeeTypeId, name: "Test", companyId: f.companyId })
+      .values({
+        id: employeeTypeId,
+        name: "Test",
+        companyId: company.companyId
+      })
       .onConflict((oc) => oc.doNothing())
       .execute();
     await trx
@@ -91,30 +101,34 @@ async function person(f: Fixture, key: string, active = true) {
       .execute();
     await trx
       .insertInto("employee")
-      .values({ id, employeeTypeId, companyId: f.companyId, active })
+      .values({ id, employeeTypeId, companyId: company.companyId, active })
       .execute();
   });
   return id;
 }
 
 describe("opening an issue", () => {
-  twoCompanyTest("is refused for a record of another company, and creates nothing", async ({ ours, theirs, as }) => {
+  test("is refused for a record of another company, and creates nothing", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
     const input = {
       name: "Cracked housing",
       priority: "Medium",
       source: "Internal",
-      locationId: ours.locationId,
-      nonConformanceTypeId: await issueType(ours),
+      locationId: company.locationId,
+      nonConformanceTypeId: await issueType(company),
       openDate: "2026-10-16"
     } as const;
-    const foreignType = await issueType(theirs);
+    const foreignType = await issueType(otherCompany);
 
     for (const foreign of [
-      { locationId: theirs.locationId },
+      { locationId: otherCompany.locationId },
       { nonConformanceTypeId: foreignType },
-      { items: [theirs.partId] },
-      { customerId: theirs.customerId },
-      { supplierId: theirs.supplierId }
+      { items: [otherCompany.partId] },
+      { customerId: otherCompany.customerId },
+      { supplierId: otherCompany.supplierId }
     ]) {
       const result = await quality.createIssue(as.employee(ISSUES), {
         ...input,
@@ -124,43 +138,49 @@ describe("opening an issue", () => {
         category: "notFound"
       });
     }
-    expect(await issuesOf(ours)).toEqual([]);
+    expect(await issuesOf(company)).toEqual([]);
   });
 });
 
 describe("a closed issue", () => {
-  twoCompanyTest("is not reopened once its dispositions posted inventory", async ({ ours, as }) => {
-    const id = await issue(ours, "1", "Closed");
+  test("is not reopened once its dispositions posted inventory", async ({
+    as,
+    company
+  }) => {
+    const id = await issue(company, "1", "Closed");
     const reopen = () =>
       quality.setIssueStatus(as.employee(ISSUES), { id, status: "Registered" });
-    await seed(ours, (trx) =>
+    await seed(company, (trx) =>
       trx
         .insertInto("itemLedger")
         .values({
           entryType: "Negative Adjmt.",
           documentType: "Non-Conformance",
           documentId: id,
-          itemId: ours.partId,
+          itemId: company.partId,
           quantity: -1,
-          companyId: ours.companyId,
+          companyId: company.companyId,
           createdBy: USER
         })
         .execute()
     );
 
     expect((await reopen()).error?.category).toBe("rule");
-    expect(await issuesOf(ours)).toMatchObject([{ status: "Closed" }]);
+    expect(await issuesOf(company)).toMatchObject([{ status: "Closed" }]);
 
-    await seed(ours, (trx) =>
+    await seed(company, (trx) =>
       trx.deleteFrom("itemLedger").where("documentId", "=", id).execute()
     );
     expect((await reopen()).error).toBeNull();
-    expect(await issuesOf(ours)).toMatchObject([{ status: "Registered" }]);
+    expect(await issuesOf(company)).toMatchObject([{ status: "Registered" }]);
   });
 
-  twoCompanyTest("refuses a field change sent for it and an open one together", async ({ ours, as }) => {
-    const open = await issue(ours, "1", "In Progress");
-    const closed = await issue(ours, "2", "Closed");
+  test("refuses a field change sent for it and an open one together", async ({
+    as,
+    company
+  }) => {
+    const open = await issue(company, "1", "In Progress");
+    const closed = await issue(company, "2", "Closed");
 
     const result = await quality.updateIssueField(as.employee(ISSUES), {
       ids: [open, closed],
@@ -169,25 +189,29 @@ describe("a closed issue", () => {
     });
 
     expect(result.error?.category).toBe("rule");
-    expect((await issuesOf(ours)).map((row) => row.priority)).toEqual([
+    expect((await issuesOf(company)).map((row) => row.priority)).toEqual([
       "Low",
       "Low"
     ]);
   });
 
-  twoCompanyTest("refuses a disposition change; another company's row is not found", async ({ ours, theirs, as }) => {
-    const item = async (f: Fixture, status: "In Progress" | "Closed") => {
-      const id = `${f.prefix}-nci`;
-      const nonConformanceId = await issue(f, "1", status);
-      await seed(f, (trx) =>
+  test("refuses a disposition change; another company's row is not found", async ({
+    as,
+    company: ours,
+    otherCompany
+  }) => {
+    const item = async (company: Company, status: "In Progress" | "Closed") => {
+      const id = `${company.prefix}-nci`;
+      const nonConformanceId = await issue(company, "1", status);
+      await seed(company, (trx) =>
         trx
           .insertInto("nonConformanceItem")
           .values({
             id,
             nonConformanceId,
-            itemId: f.partId,
+            itemId: company.partId,
             disposition: "Pending",
-            companyId: f.companyId,
+            companyId: company.companyId,
             createdBy: USER
           })
           .execute()
@@ -195,7 +219,7 @@ describe("a closed issue", () => {
       return id;
     };
     const closed = await item(ours, "Closed");
-    const foreign = await item(theirs, "In Progress");
+    const foreign = await item(otherCompany, "In Progress");
     const scrap = (id: string) =>
       quality.updateIssueItemField(as.employee(ISSUES), {
         id,
@@ -206,7 +230,7 @@ describe("a closed issue", () => {
     expect((await scrap(closed)).error?.category).toBe("rule");
     expect((await scrap(foreign)).error?.category).toBe("notFound");
     expect((await scrap("no-such-row")).error?.category).toBe("notFound");
-    for (const f of [ours, theirs]) {
+    for (const f of [ours, otherCompany]) {
       expect(
         await f.db
           .selectFrom("nonConformanceItem")
@@ -219,10 +243,14 @@ describe("a closed issue", () => {
 });
 
 describe("a quality document's tags", () => {
-  twoCompanyTest("take a single tag as the whole list, in this company only", async ({ ours, theirs, as }) => {
-    const document = async (f: Fixture) => {
-      const id = `${f.prefix}-qd`;
-      await seed(f, (trx) =>
+  test("take a single tag as the whole list, in this company only", async ({
+    as,
+    company: ours,
+    otherCompany
+  }) => {
+    const document = async (company: Company) => {
+      const id = `${company.prefix}-qd`;
+      await seed(company, (trx) =>
         trx
           .insertInto("qualityDocument")
           .values({
@@ -230,26 +258,26 @@ describe("a quality document's tags", () => {
             name: "Torque",
             version: 1,
             tags: ["old"],
-            companyId: f.companyId,
+            companyId: company.companyId,
             createdBy: USER
           })
           .execute()
       );
       return id;
     };
-    const tagsOf = async (f: Fixture) =>
+    const tagsOf = async (company: Company) =>
       (
-        await f.db
+        await company.db
           .selectFrom("qualityDocument")
           .select("tags")
-          .where("companyId", "=", f.companyId)
+          .where("companyId", "=", company.companyId)
           .executeTakeFirstOrThrow()
       ).tags;
 
     const result = await quality.updateQualityDocumentField(
       as.employee({ "quality.qualityDocuments": "all" }),
       {
-        ids: [await document(ours), await document(theirs)],
+        ids: [await document(ours), await document(otherCompany)],
         field: "tags",
         value: "ISO 9001"
       }
@@ -257,53 +285,61 @@ describe("a quality document's tags", () => {
 
     expect(result.error).toBeNull();
     expect(await tagsOf(ours)).toEqual(["ISO 9001"]);
-    expect(await tagsOf(theirs)).toEqual(["old"]);
+    expect(await tagsOf(otherCompany)).toEqual(["old"]);
   });
 });
 
 describe("a gauge's calibration status", () => {
   const GAUGES = { "quality.gauges": "all" } as const;
-  const gaugeType = async (f: Fixture) => {
-    const id = `${f.prefix}-gauge-type`;
-    await seed(f, (trx) =>
+  const gaugeType = async (company: Company) => {
+    const id = `${company.prefix}-gauge-type`;
+    await seed(company, (trx) =>
       trx
         .insertInto("gaugeType")
-        .values({ id, name: "Caliper", companyId: f.companyId, createdBy: USER })
+        .values({
+          id,
+          name: "Caliper",
+          companyId: company.companyId,
+          createdBy: USER
+        })
         .execute()
     );
     return id;
   };
-  const gaugeOf = (f: Fixture, id: string) =>
-    f.db
+  const gaugeOf = (company: Company, id: string) =>
+    company.db
       .selectFrom("gauge")
       .select(["gaugeCalibrationStatus", "manufacturer"])
       .where("id", "=", id)
       .executeTakeFirstOrThrow();
 
-  twoCompanyTest("comes from its dates, and is kept by a save that sends none", async ({ ours, as }) => {
+  test("comes from its dates, and is kept by a save that sends none", async ({
+    as,
+    company
+  }) => {
     const ctx = as.employee(GAUGES);
     const created = await quality.insertGauge(ctx, {
       gaugeId: "G-1",
-      gaugeTypeId: await gaugeType(ours),
+      gaugeTypeId: await gaugeType(company),
       gaugeRole: "Standard",
       lastCalibrationDate: "2026-01-01",
       nextCalibrationDate: "2999-01-01"
     });
     expect(created.error).toBeNull();
     const id = (created.data as { id: string }).id;
-    expect(await gaugeOf(ours, id)).toMatchObject({
+    expect(await gaugeOf(company, id)).toMatchObject({
       gaugeCalibrationStatus: "In-Calibration"
     });
 
     // One date sent: judged with the stored other.
     await quality.updateGauge(ctx, { id, nextCalibrationDate: "2000-01-01" });
-    expect(await gaugeOf(ours, id)).toMatchObject({
+    expect(await gaugeOf(company, id)).toMatchObject({
       gaugeCalibrationStatus: "Out-of-Calibration"
     });
 
     // A failed calibration leaves the gauge Out-of-Calibration while its next
     // date is still ahead; a rename must not put it back In-Calibration.
-    await seed(ours, (trx) =>
+    await seed(company, (trx) =>
       trx
         .updateTable("gauge")
         .set({ nextCalibrationDate: "2999-01-01" })
@@ -316,23 +352,26 @@ describe("a gauge's calibration status", () => {
       gaugeCalibrationStatus: "In-Calibration"
     } as never);
     expect(renamed.error).toBeNull();
-    expect(await gaugeOf(ours, id)).toEqual({
+    expect(await gaugeOf(company, id)).toEqual({
       gaugeCalibrationStatus: "Out-of-Calibration",
       manufacturer: "Mitutoyo"
     });
   });
 
-  twoCompanyTest("of another company's gauge is not changed", async ({ theirs, as }) => {
-    const id = `${theirs.prefix}-gauge`;
-    const gaugeTypeId = await gaugeType(theirs);
-    await seed(theirs, (trx) =>
+  test("of another company's gauge is not changed", async ({
+    as,
+    otherCompany
+  }) => {
+    const id = `${otherCompany.prefix}-gauge`;
+    const gaugeTypeId = await gaugeType(otherCompany);
+    await seed(otherCompany, (trx) =>
       trx
         .insertInto("gauge")
         .values({
           id,
           gaugeId: "G-1",
           gaugeTypeId,
-          companyId: theirs.companyId,
+          companyId: otherCompany.companyId,
           createdBy: USER
         })
         .execute()
@@ -344,7 +383,7 @@ describe("a gauge's calibration status", () => {
     });
 
     expect(result.error?.category).toBe("notFound");
-    expect((await gaugeOf(theirs, id)).manufacturer).toBeNull();
+    expect((await gaugeOf(otherCompany, id)).manufacturer).toBeNull();
   });
 });
 
@@ -356,14 +395,17 @@ describe("an issue workflow", () => {
     priority: "Medium",
     source: "External"
   } as const;
-  const workflowsOf = (f: Fixture) =>
-    f.db
+  const workflowsOf = (company: Company) =>
+    company.db
       .selectFrom("nonConformanceWorkflow")
       .select(["id", "name"])
-      .where("companyId", "=", f.companyId)
+      .where("companyId", "=", company.companyId)
       .execute();
 
-  twoCompanyTest("is created with an id of its own, and answers it on an update too", async ({ ours, as }) => {
+  test("is created with an id of its own, and answers it on an update too", async ({
+    as,
+    company
+  }) => {
     const ctx = as.employee(WORKFLOWS);
     const created = await quality.createIssueWorkflow(ctx, {
       ...workflow,
@@ -379,20 +421,24 @@ describe("an issue workflow", () => {
       name: "Renamed"
     });
     expect(updated).toEqual({ data: { id }, error: null });
-    expect(await workflowsOf(ours)).toEqual([{ id, name: "Renamed" }]);
+    expect(await workflowsOf(company)).toEqual([{ id, name: "Renamed" }]);
   });
 
-  twoCompanyTest("of another company is not updated, nor any given another company's required action", async ({ ours, theirs, as }) => {
+  test("of another company is not updated, nor any given another company's required action", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
     const ctx = as.employee(WORKFLOWS);
-    const foreign = `${theirs.prefix}-ncw`;
-    const foreignAction = `${theirs.prefix}-nca`;
-    await seed(theirs, async (trx) => {
+    const foreign = `${otherCompany.prefix}-ncw`;
+    const foreignAction = `${otherCompany.prefix}-nca`;
+    await seed(otherCompany, async (trx) => {
       await trx
         .insertInto("nonConformanceWorkflow")
         .values({
           id: foreign,
           name: "Theirs",
-          companyId: theirs.companyId,
+          companyId: otherCompany.companyId,
           createdBy: USER
         })
         .execute();
@@ -401,7 +447,7 @@ describe("an issue workflow", () => {
         .values({
           id: foreignAction,
           name: "Contain",
-          companyId: theirs.companyId,
+          companyId: otherCompany.companyId,
           createdBy: USER
         })
         .execute();
@@ -426,8 +472,10 @@ describe("an issue workflow", () => {
     for (const result of results) {
       expect(result.error?.category).toBe("notFound");
     }
-    expect(await workflowsOf(theirs)).toEqual([{ id: foreign, name: "Theirs" }]);
-    expect(await workflowsOf(ours)).toEqual([{ id, name: workflow.name }]);
+    expect(await workflowsOf(otherCompany)).toEqual([
+      { id: foreign, name: "Theirs" }
+    ]);
+    expect(await workflowsOf(company)).toEqual([{ id, name: workflow.name }]);
   });
 });
 
@@ -441,22 +489,22 @@ describe("a risk", () => {
     severity: 3,
     likelihood: 2
   } as const;
-  const risksOf = (f: Fixture) =>
-    f.db
+  const risksOf = (company: Company) =>
+    company.db
       .selectFrom("riskRegister")
       .select(["id", "title", "assignee", "itemId", "sourceId", "notes"])
-      .where("companyId", "=", f.companyId)
+      .where("companyId", "=", company.companyId)
       .execute();
-  const quoteLine = async (f: Fixture) => {
-    const id = `${f.prefix}-quote-line`;
-    await seed(f, async (trx) => {
+  const quoteLine = async (company: Company) => {
+    const id = `${company.prefix}-quote-line`;
+    await seed(company, async (trx) => {
       await trx
         .insertInto("quote")
         .values({
-          id: `${f.prefix}-quote`,
+          id: `${company.prefix}-quote`,
           quoteId: "Q-1",
-          customerId: f.customerId,
-          companyId: f.companyId,
+          customerId: company.customerId,
+          companyId: company.companyId,
           createdBy: USER
         })
         .execute();
@@ -464,10 +512,10 @@ describe("a risk", () => {
         .insertInto("quoteLine")
         .values({
           id,
-          quoteId: `${f.prefix}-quote`,
-          itemId: f.partId,
+          quoteId: `${company.prefix}-quote`,
+          itemId: company.partId,
           description: "Bracket",
-          companyId: f.companyId,
+          companyId: company.companyId,
           createdBy: USER
         })
         .execute();
@@ -475,39 +523,51 @@ describe("a risk", () => {
     return id;
   };
 
-  twoCompanyTest("is recorded by a key with Create on quality.risks only", async ({ ours, as }) => {
+  test("is recorded by a key with Create on quality.risks only", async ({
+    as,
+    company
+  }) => {
     const viewer = await quality.createRisk(
       as.apiKey({ "quality.risks": ["view"] }),
       risk
     );
     expect(viewer.error?.category).toBe("forbidden");
-    expect(await risksOf(ours)).toEqual([]);
+    expect(await risksOf(company)).toEqual([]);
 
     const creator = await quality.createRisk(
       as.apiKey({ "quality.risks": ["create"] }),
       risk
     );
-    expect(await risksOf(ours)).toMatchObject([
+    expect(await risksOf(company)).toMatchObject([
       { id: creator.data!.id, title: risk.title, assignee: USER }
     ]);
   });
 
   // The register's itemId foreign key is single-column, and sourceId has none.
-  twoCompanyTest("names only records of the company", async ({ ours, theirs, as }) => {
+  test("names only records of the company", async ({
+    as,
+    company: ours,
+    otherCompany
+  }) => {
     const ctx = as.employee(RISKS);
-    const references = async (f: Fixture) => [
-      { source: "Item" as const, itemId: f.partId },
-      { source: "Item" as const, sourceId: f.partId },
-      { source: "Job" as const, sourceId: (await jobFixture(f)).jobId },
-      { source: "Customer" as const, sourceId: f.customerId },
-      { source: "Supplier" as const, sourceId: f.supplierId },
-      { source: "Work Center" as const, sourceId: await workCenterFixture(f) },
-      { source: "Quote Line" as const, sourceId: await quoteLine(f) }
+    const references = async (company: Company) => [
+      { source: "Item" as const, itemId: company.partId },
+      { source: "Item" as const, sourceId: company.partId },
+      { source: "Job" as const, sourceId: (await createJob(company)).jobId },
+      { source: "Customer" as const, sourceId: company.customerId },
+      { source: "Supplier" as const, sourceId: company.supplierId },
+      {
+        source: "Work Center" as const,
+        sourceId: await createWorkCenter(company)
+      },
+      { source: "Quote Line" as const, sourceId: await quoteLine(company) }
     ];
 
-    for (const reference of await references(theirs)) {
+    for (const reference of await references(otherCompany)) {
       const result = await quality.createRisk(ctx, { ...risk, ...reference });
-      expect(result.error?.category, JSON.stringify(reference)).toBe("notFound");
+      expect(result.error?.category, JSON.stringify(reference)).toBe(
+        "notFound"
+      );
     }
     expect(await risksOf(ours)).toEqual([]);
 
@@ -517,20 +577,28 @@ describe("a risk", () => {
     }
   });
 
-  twoCompanyTest("is given to an active employee of the company only, who is told", async ({ ours, theirs, as }) => {
+  test("is given to an active employee of the company only, who is told", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
     const ctx = as.employee(RISKS);
     const assign = (assignee: string) =>
       quality.createRisk(ctx, { ...risk, assignee });
 
-    expect((await assign(await person(theirs, "theirs"))).error?.category).toBe("rule");
-    expect((await assign(await person(ours, "gone", false))).error?.category).toBe("rule");
-    expect(await risksOf(ours)).toEqual([]);
+    expect(
+      (await assign(await person(otherCompany, "theirs"))).error?.category
+    ).toBe("rule");
+    expect(
+      (await assign(await person(company, "gone", false))).error?.category
+    ).toBe("rule");
+    expect(await risksOf(company)).toEqual([]);
 
-    const ada = await person(ours, "ada");
+    const ada = await person(company, "ada");
     const recorded = await assign(ada);
     expect(recorded.error).toBeNull();
     expect(
-      (await receivedEvents({ companyId: ours.companyId })).filter(
+      (await receivedEvents({ companyId: company.companyId })).filter(
         ({ data }) => data.documentId === recorded.data!.id
       )
     ).toHaveLength(1);
@@ -539,19 +607,23 @@ describe("a risk", () => {
   // Only a change is checked and written: the form posts the saved assignee
   // and references on every edit, and a write of what was read before the
   // save would undo another save made since.
-  twoCompanyTest("saves with an assignee who has left and an item since moved, unchanged", async ({ ours, theirs, as }) => {
+  test("saves with an assignee who has left and an item since moved, unchanged", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
     const ctx = as.employee(RISKS);
-    const gone = await person(ours, "gone");
+    const gone = await person(company, "gone");
     const created = await quality.createRisk(ctx, {
       ...risk,
       source: "Item",
-      itemId: ours.partId,
-      sourceId: ours.partId,
+      itemId: company.partId,
+      sourceId: company.partId,
       assignee: gone,
       notes: { type: "doc", content: [] } as never
     });
     const id = created.data!.id;
-    await seed(ours, async (trx) => {
+    await seed(company, async (trx) => {
       await trx
         .updateTable("employee")
         .set({ active: false })
@@ -560,41 +632,41 @@ describe("a risk", () => {
       // A reference the ownership check would refuse today.
       await trx
         .updateTable("riskRegister")
-        .set({ itemId: theirs.partId, sourceId: theirs.partId })
+        .set({ itemId: otherCompany.partId, sourceId: otherCompany.partId })
         .where("id", "=", id)
         .execute();
     });
-    const [stored] = await risksOf(ours);
+    const [stored] = await risksOf(company);
     const save = (sent: object) =>
       quality.updateRisk(ctx, {
         ...risk,
         id,
         source: "Item",
-        itemId: theirs.partId,
-        sourceId: theirs.partId,
+        itemId: otherCompany.partId,
+        sourceId: otherCompany.partId,
         assignee: gone,
         title: "Renamed",
         ...sent
       });
 
     expect(await save({})).toEqual({ data: { id }, error: null });
-    expect(await risksOf(ours)).toEqual([{ ...stored, title: "Renamed" }]);
+    expect(await risksOf(company)).toEqual([{ ...stored, title: "Renamed" }]);
 
     const changed = [
-      [{ assignee: await person(theirs, "theirs") }, "rule"],
-      [{ itemId: theirs.assemblyId }, "notFound"],
-      [{ sourceId: theirs.assemblyId }, "notFound"]
+      [{ assignee: await person(otherCompany, "theirs") }, "rule"],
+      [{ itemId: otherCompany.assemblyId }, "notFound"],
+      [{ sourceId: otherCompany.assemblyId }, "notFound"]
     ] as const;
     for (const [sent, category] of changed) {
       expect((await save(sent)).error?.category).toBe(category);
     }
-    expect(await risksOf(ours)).toEqual([{ ...stored, title: "Renamed" }]);
+    expect(await risksOf(company)).toEqual([{ ...stored, title: "Renamed" }]);
 
     expect((await save({ assignee: undefined })).error).toBeNull();
-    expect(await risksOf(ours)).toMatchObject([{ assignee: null }]);
+    expect(await risksOf(company)).toMatchObject([{ assignee: null }]);
   });
 
-  twoCompanyTest("is not saved when it cannot be read first", async ({ ours, as }) => {
+  test("is not saved when it cannot be read first", async ({ as, company }) => {
     const created = await quality.createRisk(as.employee(RISKS), risk);
     const unreadable = as.employee(RISKS, {
       caller: clientRefusing(
@@ -609,6 +681,6 @@ describe("a risk", () => {
     });
 
     expect(result.error).not.toBeNull();
-    expect(await risksOf(ours)).toMatchObject([{ title: risk.title }]);
+    expect(await risksOf(company)).toMatchObject([{ title: risk.title }]);
   });
 });

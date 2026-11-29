@@ -23,7 +23,12 @@ export function registerTestCarbon(modules: object) {
  * the route's own client as its caller client.
  */
 export function withTestApi<
-  A extends { client: unknown; companyId: string; companyGroupId?: string; userId?: string }
+  A extends {
+    client: unknown;
+    companyId: string;
+    companyGroupId?: string;
+    userId?: string;
+  }
 >(auth: A) {
   return {
     ...auth,

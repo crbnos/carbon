@@ -10,31 +10,29 @@
 import { untrackedDrawLockKey } from "@carbon/database/picked-consumption";
 import { strictBackflushLockKey } from "@carbon/database/strict-backflush";
 import { sql } from "kysely";
-import { expect } from "vitest";
 import {
-  alwaysPostFixture,
-  type Fixture,
-  jobFixture,
+  type Company,
+  createJob,
   seed,
   USER,
-  workCenterFixture
-} from "./fixtures/always-post";
-import { connectLocalTestDatabase, databaseTest } from "./fixtures/local-database";
+  createWorkCenter
+} from "./fixtures/company";
 import { backendPid, waitUntilBlocked } from "./fixtures/row-lock-race";
+import { expect, test } from "./test";
 
 /** A job drawing 2 of the part from `shelf`, which holds 10, in a company on
  *  strict backflush. */
-async function strictJob(f: Fixture) {
-  const shelf = `${f.prefix}-shelf`;
-  const job = await jobFixture(f);
-  await seed(f, async (trx) => {
+async function strictJob(company: Company) {
+  const shelf = `${company.prefix}-shelf`;
+  const job = await createJob(company);
+  await seed(company, async (trx) => {
     await trx
       .insertInto("storageUnit")
       .values({
         id: shelf,
         name: shelf,
-        locationId: f.locationId,
-        companyId: f.companyId,
+        locationId: company.locationId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -43,11 +41,11 @@ async function strictJob(f: Fixture) {
       .values({
         entryType: "Positive Adjmt.",
         documentType: "Inventory Receipt",
-        itemId: f.partId,
-        locationId: f.locationId,
+        itemId: company.partId,
+        locationId: company.locationId,
         storageUnitId: shelf,
         quantity: 10,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -59,60 +57,62 @@ async function strictJob(f: Fixture) {
     await trx
       .updateTable("companySettings")
       .set({ requireBackflushStorageUnit: true })
-      .where("id", "=", f.companyId)
+      .where("id", "=", company.companyId)
       .execute();
   });
-  await workCenterFixture(f);
+  await createWorkCenter(company);
   return { ...job, shelf };
 }
 
 for (const [name, keyOf] of [
   [
     "the untracked draw lock",
-    (f: Fixture) => untrackedDrawLockKey(f.companyId, f.locationId, f.partId)
+    (company: Company) =>
+      untrackedDrawLockKey(
+        company.companyId,
+        company.locationId,
+        company.partId
+      )
   ],
   [
     "the strict bin lock",
-    (f: Fixture, shelf: string) =>
-      strictBackflushLockKey(f.companyId, shelf, f.partId)
+    (company: Company, shelf: string) =>
+      strictBackflushLockKey(company.companyId, shelf, company.partId)
   ]
 ] as const) {
-  databaseTest(`the SQL backflush waits for ${name}`, async () => {
-    const f = await alwaysPostFixture();
-    const draw = await connectLocalTestDatabase();
-    const monitor = await connectLocalTestDatabase();
-    try {
-      const job = await strictJob(f);
-      const drawPid = await backendPid(draw);
-      const backflushPid = await backendPid(f.db);
-      let done = false;
-      let backflush: Promise<unknown> | undefined;
-      await draw.transaction().execute(async (trx) => {
-        await sql`SELECT pg_advisory_xact_lock(hashtextextended(${keyOf(f, job.shelf)}, 0))`.execute(
-          trx
-        );
-        backflush =
-          sql`SELECT backflush_job_materials(${job.jobId}, 1, ${f.companyId}, ${USER})`
-            .execute(f.db)
-            .finally(() => {
-              done = true;
-            });
-        void backflush.catch(() => {});
-        await waitUntilBlocked(monitor, drawPid, backflushPid, () => done);
-        expect(done).toBe(false);
-      });
-      await backflush;
-
-      const { rows } = await sql<{ quantity: number }>`
-        SELECT SUM("quantity") AS "quantity" FROM "itemLedger"
-        WHERE "companyId" = ${f.companyId} AND "itemId" = ${f.partId}`.execute(
-        f.db
+  test(`the SQL backflush waits for ${name}`, async ({
+    company,
+    connect,
+    db
+  }) => {
+    const draw = await connect();
+    const monitor = await connect();
+    const job = await strictJob(company);
+    const drawPid = await backendPid(draw);
+    const backflushPid = await backendPid(db);
+    let done = false;
+    let backflush: Promise<unknown> | undefined;
+    await draw.transaction().execute(async (trx) => {
+      await sql`SELECT pg_advisory_xact_lock(hashtextextended(${keyOf(company, job.shelf)}, 0))`.execute(
+        trx
       );
-      expect(Number(rows[0]!.quantity)).toBe(8);
-    } finally {
-      await draw.destroy();
-      await monitor.destroy();
-      await f.cleanup();
-    }
+      backflush =
+        sql`SELECT backflush_job_materials(${job.jobId}, 1, ${company.companyId}, ${USER})`
+          .execute(db)
+          .finally(() => {
+            done = true;
+          });
+      void backflush.catch(() => {});
+      await waitUntilBlocked(monitor, drawPid, backflushPid, () => done);
+      expect(done).toBe(false);
+    });
+    await backflush;
+
+    const { rows } = await sql<{ quantity: number }>`
+        SELECT SUM("quantity") AS "quantity" FROM "itemLedger"
+        WHERE "companyId" = ${company.companyId} AND "itemId" = ${company.partId}`.execute(
+      db
+    );
+    expect(Number(rows[0]!.quantity)).toBe(8);
   });
 }

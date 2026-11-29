@@ -8,23 +8,8 @@
 // company's accounting cutover: Provisional with no period before it, Posted
 // in the period of the posting date after it.
 
-import {
-  alwaysPostFixture,
-  expectPostedJournals,
-  expectProvisionalJournals,
-  type Fixture,
-  journalLinesOf,
-  newJournals,
-  seed,
-  stampCutover,
-  stockPart,
-  USER,
-  unwrap
-} from "./fixtures/always-post";
 import type { Database } from "@carbon/database";
-import { databaseTest } from "./fixtures/local-database";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { expect } from "vitest";
 import {
   postInventoryCount,
   postStockMovementCorrection
@@ -34,16 +19,29 @@ import {
   importStockQuantities,
   invokePosting
 } from "~/modules/shared/shared.service";
+import {
+  expectPostedJournals,
+  expectProvisionalJournals,
+  type Company,
+  journalLinesOf,
+  newJournals,
+  seed,
+  stampCutover,
+  USER,
+  unwrap
+} from "./fixtures/company";
+import { stockPart } from "./fixtures/documents";
+import { expect, test } from "./test";
 
 /** A nonconformance at the fixture's location. */
-async function nonConformance(f: Fixture, key: string): Promise<string> {
-  const id = `${f.prefix}-ncr-${key}`;
-  await seed(f, async (trx) => {
+async function nonConformance(company: Company, key: string): Promise<string> {
+  const id = `${company.prefix}-ncr-${key}`;
+  await seed(company, async (trx) => {
     const type = await trx
       .insertInto("nonConformanceType")
       .values({
-        name: `${f.prefix} damage ${key}`,
-        companyId: f.companyId,
+        name: `${company.prefix} damage ${key}`,
+        companyId: company.companyId,
         createdBy: USER
       })
       .returning("id")
@@ -55,10 +53,10 @@ async function nonConformance(f: Fixture, key: string): Promise<string> {
         nonConformanceId: `NCR-${key}`,
         name: "Damaged brackets",
         source: "Internal",
-        locationId: f.locationId,
+        locationId: company.locationId,
         nonConformanceTypeId: type.id,
-        openDate: f.today,
-        companyId: f.companyId,
+        openDate: company.today,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -67,17 +65,21 @@ async function nonConformance(f: Fixture, key: string): Promise<string> {
 }
 
 /** Scraps two parts on the nonconformance. */
-async function scrapOnNonConformance(f: Fixture, documentId: string) {
-  return newJournals(f, async () =>
+async function scrapOnNonConformance(company: Company, documentId: string) {
+  return newJournals(company, async () =>
     unwrap(
       await invokePosting(
-        f.service,
+        company.service,
         "post-nonconformance",
         {
           documentType: "Non-Conformance",
           documentId,
           movements: [
-            { itemId: f.partId, locationId: f.locationId, quantity: -2 }
+            {
+              itemId: company.partId,
+              locationId: company.locationId,
+              quantity: -2
+            }
           ]
         },
         postNonconformance
@@ -87,17 +89,17 @@ async function scrapOnNonConformance(f: Fixture, documentId: string) {
 }
 
 /** A Pending count of the part with a snapshot of 0 and 3 counted. */
-async function pendingCount(f: Fixture, key: string): Promise<string> {
-  const id = `${f.prefix}-count-${key}`;
-  await seed(f, async (trx) => {
+async function pendingCount(company: Company, key: string): Promise<string> {
+  const id = `${company.prefix}-count-${key}`;
+  await seed(company, async (trx) => {
     await trx
       .insertInto("inventoryCount")
       .values({
         id,
         inventoryCountId: `IC-${key}`,
-        locationId: f.locationId,
+        locationId: company.locationId,
         status: "Pending",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -105,11 +107,11 @@ async function pendingCount(f: Fixture, key: string): Promise<string> {
       .insertInto("inventoryCountLine")
       .values({
         inventoryCountId: id,
-        itemId: f.partId,
-        locationId: f.locationId,
+        itemId: company.partId,
+        locationId: company.locationId,
         systemQuantity: 0,
         countedQuantity: 3,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -117,122 +119,105 @@ async function pendingCount(f: Fixture, key: string): Promise<string> {
   return id;
 }
 
-databaseTest(
-  "a nonconformance scrap writes a Provisional journal before the cutover and a Posted one after it",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      await stockPart(f, 10);
+test("a nonconformance scrap writes a Provisional journal before the cutover and a Posted one after it", async ({
+  company
+}) => {
+  await stockPart(company, 10);
 
-      const before = await nonConformance(f, "1");
-      const provisional = await scrapOnNonConformance(f, before);
-      await expectProvisionalJournals(f, provisional, "Non-Conformance");
-      expect(await journalLinesOf(f, provisional)).toEqual([
-        {
-          accountId: f.account("inventory"),
-          amount: -20,
-          accountDefaultRole: null,
-          documentType: "Non-Conformance"
-        },
-        {
-          accountId: f.account("scrap"),
-          amount: 20,
-          accountDefaultRole: null,
-          documentType: "Non-Conformance"
-        }
-      ]);
-
-      const periodId = await stampCutover(f);
-      const after = await nonConformance(f, "2");
-      const posted = await scrapOnNonConformance(f, after);
-      await expectPostedJournals(f, posted, "Non-Conformance", periodId);
-    } finally {
-      await f.cleanup();
+  const before = await nonConformance(company, "1");
+  const provisional = await scrapOnNonConformance(company, before);
+  await expectProvisionalJournals(company, provisional, "Non-Conformance");
+  expect(await journalLinesOf(company, provisional)).toEqual([
+    {
+      accountId: company.account("inventory"),
+      amount: -20,
+      accountDefaultRole: null,
+      documentType: "Non-Conformance"
+    },
+    {
+      accountId: company.account("scrap"),
+      amount: 20,
+      accountDefaultRole: null,
+      documentType: "Non-Conformance"
     }
-  }
-);
+  ]);
 
-databaseTest(
-  "a nonconformance scrap with no scrap account default posts to the variance account before the cutover",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      await f.db
-        .updateTable("accountDefault")
-        .set({ scrapAccount: null })
-        .where("companyId", "=", f.companyId)
-        .execute();
-      await stockPart(f, 10);
+  const periodId = await stampCutover(company);
+  const after = await nonConformance(company, "2");
+  const posted = await scrapOnNonConformance(company, after);
+  await expectPostedJournals(company, posted, "Non-Conformance", periodId);
+});
 
-      const journals = await scrapOnNonConformance(
-        f,
-        await nonConformance(f, "1")
-      );
-      await expectProvisionalJournals(f, journals, "Non-Conformance");
-      expect(await journalLinesOf(f, journals)).toEqual([
-        {
-          accountId: f.account("adjustment-variance"),
-          amount: 20,
-          accountDefaultRole: null,
-          documentType: "Non-Conformance"
-        },
-        {
-          accountId: f.account("inventory"),
-          amount: -20,
-          accountDefaultRole: null,
-          documentType: "Non-Conformance"
-        }
-      ]);
-    } finally {
-      await f.cleanup();
+test("a nonconformance scrap with no scrap account default posts to the variance account before the cutover", async ({
+  company,
+  db
+}) => {
+  await db
+    .updateTable("accountDefault")
+    .set({ scrapAccount: null })
+    .where("companyId", "=", company.companyId)
+    .execute();
+  await stockPart(company, 10);
+
+  const journals = await scrapOnNonConformance(
+    company,
+    await nonConformance(company, "1")
+  );
+  await expectProvisionalJournals(company, journals, "Non-Conformance");
+  expect(await journalLinesOf(company, journals)).toEqual([
+    {
+      accountId: company.account("adjustment-variance"),
+      amount: 20,
+      accountDefaultRole: null,
+      documentType: "Non-Conformance"
+    },
+    {
+      accountId: company.account("inventory"),
+      amount: -20,
+      accountDefaultRole: null,
+      documentType: "Non-Conformance"
     }
-  }
-);
+  ]);
+});
 
-databaseTest(
-  "an inventory count writes a Provisional journal before the cutover and a Posted one after it",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const before = await pendingCount(f, "1");
-      const provisional = await newJournals(f, async () =>
-        unwrap(
-          await invokePosting(
-            f.service,
-            "post-inventory-count",
-            { inventoryCountId: before },
-            postInventoryCount
-          )
-        )
-      );
-      await expectProvisionalJournals(f, provisional, "Inventory Adjustment");
+test("an inventory count writes a Provisional journal before the cutover and a Posted one after it", async ({
+  company
+}) => {
+  const before = await pendingCount(company, "1");
+  const provisional = await newJournals(company, async () =>
+    unwrap(
+      await invokePosting(
+        company.service,
+        "post-inventory-count",
+        { inventoryCountId: before },
+        postInventoryCount
+      )
+    )
+  );
+  await expectProvisionalJournals(company, provisional, "Inventory Adjustment");
 
-      const periodId = await stampCutover(f);
-      const after = await pendingCount(f, "2");
-      const posted = await newJournals(f, async () =>
-        unwrap(
-          await invokePosting(
-            f.service,
-            "post-inventory-count",
-            { inventoryCountId: after },
-            postInventoryCount
-          )
-        )
-      );
-      await expectPostedJournals(f, posted, "Inventory Adjustment", periodId);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const periodId = await stampCutover(company);
+  const after = await pendingCount(company, "2");
+  const posted = await newJournals(company, async () =>
+    unwrap(
+      await invokePosting(
+        company.service,
+        "post-inventory-count",
+        { inventoryCountId: after },
+        postInventoryCount
+      )
+    )
+  );
+  await expectPostedJournals(company, posted, "Inventory Adjustment", periodId);
+});
 
 /** The latest positive adjustment of the part. */
-async function latestPositiveAdjustment(f: Fixture): Promise<string> {
-  const row = await f.db
+async function latestPositiveAdjustment(company: Company): Promise<string> {
+  const row = await company.db
     .selectFrom("itemLedger")
     .select("id")
-    .where("companyId", "=", f.companyId)
-    .where("itemId", "=", f.partId)
+    .where("companyId", "=", company.companyId)
+    .where("itemId", "=", company.partId)
     .where("entryType", "=", "Positive Adjmt.")
     .where("correctionOfItemLedgerId", "is", null)
     .orderBy("entryNumber", "desc")
@@ -241,7 +226,7 @@ async function latestPositiveAdjustment(f: Fixture): Promise<string> {
 }
 
 /** Imports 3 of the part as opening stock. */
-async function importThree(f: Fixture) {
+async function importThree(company: Company) {
   const summary = {
     inserted: 0,
     updated: 0,
@@ -249,19 +234,19 @@ async function importThree(f: Fixture) {
     skipped: [] as { row: number; reason: string }[]
   };
   await importStockQuantities(
-    f.db,
+    company.db,
     // The stock importer never reads its Supabase client.
     undefined as unknown as SupabaseClient<Database>,
     {
       table: "inventoryQuantity",
       mappedRecords: [
         {
-          readableId: `${f.prefix}-PART`,
-          locationId: f.locationId,
+          readableId: `${company.prefix}-PART`,
+          locationId: company.locationId,
           quantity: "3"
         }
       ],
-      companyId: f.companyId,
+      companyId: company.companyId,
       userId: USER,
       summary
     }
@@ -270,60 +255,48 @@ async function importThree(f: Fixture) {
   expect(summary.skipped).toEqual([]);
 }
 
-databaseTest(
-  "a stock movement correction writes a Provisional journal before the cutover and a Posted one after it",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      // A positive adjustment of 5 that should have been 6.
-      await stockPart(f, 5);
-      const before = await latestPositiveAdjustment(f);
-      const provisional = await newJournals(f, async () =>
-        unwrap(
-          await invokePosting(
-            f.service,
-            "correct-stock-movement",
-            { itemLedgerId: before, correctedQuantity: 6 },
-            postStockMovementCorrection
-          )
-        )
-      );
-      await expectProvisionalJournals(f, provisional, "Inventory Adjustment");
+test("a stock movement correction writes a Provisional journal before the cutover and a Posted one after it", async ({
+  company
+}) => {
+  // A positive adjustment of 5 that should have been 6.
+  await stockPart(company, 5);
+  const before = await latestPositiveAdjustment(company);
+  const provisional = await newJournals(company, async () =>
+    unwrap(
+      await invokePosting(
+        company.service,
+        "correct-stock-movement",
+        { itemLedgerId: before, correctedQuantity: 6 },
+        postStockMovementCorrection
+      )
+    )
+  );
+  await expectProvisionalJournals(company, provisional, "Inventory Adjustment");
 
-      const periodId = await stampCutover(f);
-      await stockPart(f, 5);
-      const after = await latestPositiveAdjustment(f);
-      expect(after).not.toBe(before);
-      const posted = await newJournals(f, async () =>
-        unwrap(
-          await invokePosting(
-            f.service,
-            "correct-stock-movement",
-            { itemLedgerId: after, correctedQuantity: 6 },
-            postStockMovementCorrection
-          )
-        )
-      );
-      await expectPostedJournals(f, posted, "Inventory Adjustment", periodId);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const periodId = await stampCutover(company);
+  await stockPart(company, 5);
+  const after = await latestPositiveAdjustment(company);
+  expect(after).not.toBe(before);
+  const posted = await newJournals(company, async () =>
+    unwrap(
+      await invokePosting(
+        company.service,
+        "correct-stock-movement",
+        { itemLedgerId: after, correctedQuantity: 6 },
+        postStockMovementCorrection
+      )
+    )
+  );
+  await expectPostedJournals(company, posted, "Inventory Adjustment", periodId);
+});
 
-databaseTest(
-  "a stock quantity CSV import writes a Provisional journal before the cutover and a Posted one after it",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const provisional = await newJournals(f, () => importThree(f));
-      await expectProvisionalJournals(f, provisional, "Inventory Adjustment");
+test("a stock quantity CSV import writes a Provisional journal before the cutover and a Posted one after it", async ({
+  company
+}) => {
+  const provisional = await newJournals(company, () => importThree(company));
+  await expectProvisionalJournals(company, provisional, "Inventory Adjustment");
 
-      const periodId = await stampCutover(f);
-      const posted = await newJournals(f, () => importThree(f));
-      await expectPostedJournals(f, posted, "Inventory Adjustment", periodId);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const periodId = await stampCutover(company);
+  const posted = await newJournals(company, () => importThree(company));
+  await expectPostedJournals(company, posted, "Inventory Adjustment", periodId);
+});

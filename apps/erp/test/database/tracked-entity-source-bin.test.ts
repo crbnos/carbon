@@ -10,33 +10,31 @@
 // already left.
 
 import { sql } from "kysely";
-import { afterAll, beforeAll, describe, expect } from "vitest";
-import {
-  alwaysPostFixture,
-  type Fixture,
-  seed,
-  USER,
-  unwrap
-} from "./fixtures/always-post";
-import { databaseTest, hasLocalDatabase } from "./fixtures/local-database";
+import { describe } from "vitest";
 import {
   postShipment,
   postStockTransfer
 } from "~/modules/inventory/inventory.service";
+import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
 import {
-  invokePosting,
-  invokeCreate
-} from "~/modules/shared/shared.service";
+  createCompany,
+  type Company,
+  seed,
+  USER,
+  unwrap
+} from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
 import { handlesOf } from "./fixtures/handles";
+import { expect, test } from "./test";
 describe.skipIf(!hasLocalDatabase)("tracked entity source bin", () => {
-  let f: Fixture;
+  let f: Company;
   let serialItemId: string;
   let batchItemId: string;
   let aftersales: string;
   let readyToSell: string;
 
-  beforeAll(async () => {
-    f = await alwaysPostFixture();
+  test.beforeAll(async ({ fileDb }) => {
+    f = await createCompany(fileDb);
     serialItemId = `${f.prefix}-serial`;
     batchItemId = `${f.prefix}-batch`;
     aftersales = `${f.prefix}-aftersales`;
@@ -93,10 +91,6 @@ describe.skipIf(!hasLocalDatabase)("tracked entity source bin", () => {
         ])
         .execute();
     });
-  });
-
-  afterAll(async () => {
-    await f?.cleanup();
   });
 
   /** A serial or batch on hand in `bin` (`null` = no storage unit), or with no stock. */
@@ -229,195 +223,177 @@ describe.skipIf(!hasLocalDatabase)("tracked entity source bin", () => {
     return shipment.id;
   }
 
-  databaseTest(
-    "a shipment takes the serial from the bin it is in, and a void puts it back there",
-    async () => {
-      const serial = await stockIn("ship", aftersales);
-      const shipmentId = await shipmentFor("ship", serial);
+  test("a shipment takes the serial from the bin it is in, and a void puts it back there", async () => {
+    const serial = await stockIn("ship", aftersales);
+    const shipmentId = await shipmentFor("ship", serial);
 
-      unwrap(
-        await invokePosting(
-          handlesOf(f.ctx),
-          "post-shipment",
-          { type: "post", shipmentId },
-          postShipment
-        )
-      );
-      expect(await onHand(serial)).toEqual({ [aftersales]: 0 });
-
-      unwrap(
-        await invokePosting(
-          handlesOf(f.ctx),
-          "post-shipment",
-          { type: "void", shipmentId },
-          postShipment
-        )
-      );
-      expect(await onHand(serial)).toEqual({ [aftersales]: 1 });
-    }
-  );
-
-  databaseTest(
-    "each serial shipped on a multi-unit line keeps a quantity of one",
-    async () => {
-      const first = await stockIn("ship-two-a", aftersales);
-      const second = await stockIn("ship-two-b", aftersales);
-      const shipmentId = await shipmentFor("ship-two", first, {
-        itemId: serialItemId,
-        quantity: 2
-      });
-      const line = await f.db
-        .selectFrom("shipmentLine")
-        .where("shipmentId", "=", shipmentId)
-        .select(["id", "shippedQuantity"])
-        .executeTakeFirstOrThrow();
-      expect(Number(line.shippedQuantity)).toBe(2);
-      await seed(f, (trx) =>
-        trx
-          .updateTable("trackedEntity")
-          .set({
-            attributes: JSON.stringify({
-              Shipment: shipmentId,
-              "Shipment Line": line.id,
-              "Shipment Line Index": 1
-            })
-          })
-          .where("id", "=", second)
-          .execute()
-      );
-
-      unwrap(
-        await invokePosting(
-          handlesOf(f.ctx),
-          "post-shipment",
-          { type: "post", shipmentId },
-          postShipment
-        )
-      );
-
-      const units = await f.db
-        .selectFrom("trackedEntity")
-        .where("id", "in", [first, second])
-        .select(["id", "quantity", "status"])
-        .orderBy("id")
-        .execute();
-      expect(units.map((u) => [Number(u.quantity), u.status])).toEqual([
-        [1, "Consumed"],
-        [1, "Consumed"]
-      ]);
-      const inputs = await f.db
-        .selectFrom("trackedActivityInput")
-        .where("trackedEntityId", "in", [first, second])
-        .select("quantity")
-        .execute();
-      expect(inputs.map((i) => Number(i.quantity))).toEqual([1, 1]);
-    }
-  );
-
-  databaseTest(
-    "a shipment takes a serial with no storage unit from no storage unit",
-    async () => {
-      const serial = await stockIn("ship-unassigned", null);
-      const shipmentId = await shipmentFor("ship-unassigned", serial);
-
-      unwrap(
-        await invokePosting(
-          handlesOf(f.ctx),
-          "post-shipment",
-          { type: "post", shipmentId },
-          postShipment
-        )
-      );
-      expect(await onHand(serial)).toEqual({ none: 0 });
-    }
-  );
-
-  databaseTest(
-    "a partial batch shipment splits and ships from the batch's own bin",
-    async () => {
-      const lot = { itemId: batchItemId, quantity: 10 };
-      const batch = await stockIn("ship-batch", aftersales, lot);
-      const shipmentId = await shipmentFor("ship-batch", batch, {
-        itemId: batchItemId,
-        quantity: 4
-      });
-
-      unwrap(
-        await invokePosting(
-          handlesOf(f.ctx),
-          "post-shipment",
-          { type: "post", shipmentId },
-          postShipment
-        )
-      );
-
-      const byBin = await f.db
-        .selectFrom("itemLedger")
-        .where("itemId", "=", batchItemId)
-        .where("companyId", "=", f.companyId)
-        .groupBy("storageUnitId")
-        .select([
-          "storageUnitId",
-          (eb) => eb.fn.sum<number>("quantity").as("q")
-        ])
-        .execute();
-      expect(
-        Object.fromEntries(byBin.map((r) => [r.storageUnitId, Number(r.q)]))
-      ).toEqual({ [aftersales]: 6 });
-      expect(await onHand(batch)).toEqual({ [aftersales]: 6 });
-    }
-  );
-
-  databaseTest(
-    "a shipment refuses a batch whose bin cannot cover the quantity",
-    async () => {
-      const lot = { itemId: batchItemId, quantity: 6 };
-      const batch = await stockIn("ship-batch-spread", aftersales, lot);
-      // The same batch also holds 4 in another bin, so 10 in total.
-      await seed(f, (trx) =>
-        trx
-          .insertInto("itemLedger")
-          .values({
-            itemId: batchItemId,
-            trackedEntityId: batch,
-            quantity: 4,
-            locationId: f.locationId,
-            storageUnitId: readyToSell,
-            entryType: "Positive Adjmt.",
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute()
-      );
-      await seed(f, (trx) =>
-        trx
-          .updateTable("trackedEntity")
-          .set({ quantity: 10 })
-          .where("id", "=", batch)
-          .execute()
-      );
-      const shipmentId = await shipmentFor("ship-batch-spread", batch, {
-        itemId: batchItemId,
-        quantity: 8
-      });
-
-      const result = await invokePosting(
+    unwrap(
+      await invokePosting(
         handlesOf(f.ctx),
         "post-shipment",
         { type: "post", shipmentId },
         postShipment
-      );
-      expect(result.error?.message).toMatch(
-        /SN-ship-batch-spread has only 6 in one storage unit, 8 needed/
-      );
-      expect(await onHand(batch)).toEqual({
-        [aftersales]: 6,
-        [readyToSell]: 4
-      });
-    }
-  );
+      )
+    );
+    expect(await onHand(serial)).toEqual({ [aftersales]: 0 });
 
-  databaseTest("a shipment refuses a serial with no stock", async () => {
+    unwrap(
+      await invokePosting(
+        handlesOf(f.ctx),
+        "post-shipment",
+        { type: "void", shipmentId },
+        postShipment
+      )
+    );
+    expect(await onHand(serial)).toEqual({ [aftersales]: 1 });
+  });
+
+  test("each serial shipped on a multi-unit line keeps a quantity of one", async () => {
+    const first = await stockIn("ship-two-a", aftersales);
+    const second = await stockIn("ship-two-b", aftersales);
+    const shipmentId = await shipmentFor("ship-two", first, {
+      itemId: serialItemId,
+      quantity: 2
+    });
+    const line = await f.db
+      .selectFrom("shipmentLine")
+      .where("shipmentId", "=", shipmentId)
+      .select(["id", "shippedQuantity"])
+      .executeTakeFirstOrThrow();
+    expect(Number(line.shippedQuantity)).toBe(2);
+    await seed(f, (trx) =>
+      trx
+        .updateTable("trackedEntity")
+        .set({
+          attributes: JSON.stringify({
+            Shipment: shipmentId,
+            "Shipment Line": line.id,
+            "Shipment Line Index": 1
+          })
+        })
+        .where("id", "=", second)
+        .execute()
+    );
+
+    unwrap(
+      await invokePosting(
+        handlesOf(f.ctx),
+        "post-shipment",
+        { type: "post", shipmentId },
+        postShipment
+      )
+    );
+
+    const units = await f.db
+      .selectFrom("trackedEntity")
+      .where("id", "in", [first, second])
+      .select(["id", "quantity", "status"])
+      .orderBy("id")
+      .execute();
+    expect(units.map((u) => [Number(u.quantity), u.status])).toEqual([
+      [1, "Consumed"],
+      [1, "Consumed"]
+    ]);
+    const inputs = await f.db
+      .selectFrom("trackedActivityInput")
+      .where("trackedEntityId", "in", [first, second])
+      .select("quantity")
+      .execute();
+    expect(inputs.map((i) => Number(i.quantity))).toEqual([1, 1]);
+  });
+
+  test("a shipment takes a serial with no storage unit from no storage unit", async () => {
+    const serial = await stockIn("ship-unassigned", null);
+    const shipmentId = await shipmentFor("ship-unassigned", serial);
+
+    unwrap(
+      await invokePosting(
+        handlesOf(f.ctx),
+        "post-shipment",
+        { type: "post", shipmentId },
+        postShipment
+      )
+    );
+    expect(await onHand(serial)).toEqual({ none: 0 });
+  });
+
+  test("a partial batch shipment splits and ships from the batch's own bin", async () => {
+    const lot = { itemId: batchItemId, quantity: 10 };
+    const batch = await stockIn("ship-batch", aftersales, lot);
+    const shipmentId = await shipmentFor("ship-batch", batch, {
+      itemId: batchItemId,
+      quantity: 4
+    });
+
+    unwrap(
+      await invokePosting(
+        handlesOf(f.ctx),
+        "post-shipment",
+        { type: "post", shipmentId },
+        postShipment
+      )
+    );
+
+    const byBin = await f.db
+      .selectFrom("itemLedger")
+      .where("itemId", "=", batchItemId)
+      .where("companyId", "=", f.companyId)
+      .groupBy("storageUnitId")
+      .select(["storageUnitId", (eb) => eb.fn.sum<number>("quantity").as("q")])
+      .execute();
+    expect(
+      Object.fromEntries(byBin.map((r) => [r.storageUnitId, Number(r.q)]))
+    ).toEqual({ [aftersales]: 6 });
+    expect(await onHand(batch)).toEqual({ [aftersales]: 6 });
+  });
+
+  test("a shipment refuses a batch whose bin cannot cover the quantity", async () => {
+    const lot = { itemId: batchItemId, quantity: 6 };
+    const batch = await stockIn("ship-batch-spread", aftersales, lot);
+    // The same batch also holds 4 in another bin, so 10 in total.
+    await seed(f, (trx) =>
+      trx
+        .insertInto("itemLedger")
+        .values({
+          itemId: batchItemId,
+          trackedEntityId: batch,
+          quantity: 4,
+          locationId: f.locationId,
+          storageUnitId: readyToSell,
+          entryType: "Positive Adjmt.",
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute()
+    );
+    await seed(f, (trx) =>
+      trx
+        .updateTable("trackedEntity")
+        .set({ quantity: 10 })
+        .where("id", "=", batch)
+        .execute()
+    );
+    const shipmentId = await shipmentFor("ship-batch-spread", batch, {
+      itemId: batchItemId,
+      quantity: 8
+    });
+
+    const result = await invokePosting(
+      handlesOf(f.ctx),
+      "post-shipment",
+      { type: "post", shipmentId },
+      postShipment
+    );
+    expect(result.error?.message).toMatch(
+      /SN-ship-batch-spread has only 6 in one storage unit, 8 needed/
+    );
+    expect(await onHand(batch)).toEqual({
+      [aftersales]: 6,
+      [readyToSell]: 4
+    });
+  });
+
+  test("a shipment refuses a serial with no stock", async () => {
     const serial = await stockIn("ship-empty", "none");
     const shipmentId = await shipmentFor("ship-empty", serial);
 
@@ -477,41 +453,33 @@ describe.skipIf(!hasLocalDatabase)("tracked entity source bin", () => {
       );
   }
 
-  databaseTest(
-    "a transfer pick moves the serial out of the line's source bin",
-    async () => {
-      const serial = await stockIn("pick", aftersales);
-      const pick = await transferLine("pick", aftersales);
+  test("a transfer pick moves the serial out of the line's source bin", async () => {
+    const serial = await stockIn("pick", aftersales);
+    const pick = await transferLine("pick", aftersales);
 
-      unwrap(await pick(serial));
-      expect(await onHand(serial)).toEqual({
-        [aftersales]: 0,
-        [readyToSell]: 1
-      });
-    }
-  );
+    unwrap(await pick(serial));
+    expect(await onHand(serial)).toEqual({
+      [aftersales]: 0,
+      [readyToSell]: 1
+    });
+  });
 
-  databaseTest(
-    "a transfer pick refuses a serial held in another bin",
-    async () => {
-      const serial = await stockIn("pick-elsewhere", readyToSell);
-      const pick = await transferLine("pick-elsewhere", aftersales);
+  test("a transfer pick refuses a serial held in another bin", async () => {
+    const serial = await stockIn("pick-elsewhere", readyToSell);
+    const pick = await transferLine("pick-elsewhere", aftersales);
 
-      const result = await pick(serial);
-      expect(result.error?.message).toMatch(
-        /SN-pick-elsewhere is not in this line's source storage unit/
-      );
-      expect(await onHand(serial)).toEqual({ [readyToSell]: 1 });
-    }
-  );
+    const result = await pick(serial);
+    expect(result.error?.message).toMatch(
+      /SN-pick-elsewhere is not in this line's source storage unit/
+    );
+    expect(await onHand(serial)).toEqual({ [readyToSell]: 1 });
+  });
 
-  databaseTest(
-    "the picker query lists only the source bin, and NULL is no storage unit",
-    async () => {
-      const unassigned = await stockIn("rpc-unassigned", null);
-      const binned = await stockIn("rpc-binned", aftersales);
-      const available = async (filter: boolean, bin: string | null) => {
-        const { rows } = await sql<{ trackedEntityId: string }>`
+  test("the picker query lists only the source bin, and NULL is no storage unit", async () => {
+    const unassigned = await stockIn("rpc-unassigned", null);
+    const binned = await stockIn("rpc-binned", aftersales);
+    const available = async (filter: boolean, bin: string | null) => {
+      const { rows } = await sql<{ trackedEntityId: string }>`
           SELECT "trackedEntityId" FROM get_available_tracked_entities(
             p_item_id => ${serialItemId},
             p_company_id => ${f.companyId},
@@ -519,30 +487,26 @@ describe.skipIf(!hasLocalDatabase)("tracked entity source bin", () => {
             p_filter_storage_unit => ${filter},
             p_storage_unit_id => ${bin}
           )`.execute(f.db);
-        return rows.map((r) => r.trackedEntityId);
-      };
+      return rows.map((r) => r.trackedEntityId);
+    };
 
-      expect(await available(true, null)).toContain(unassigned);
-      expect(await available(true, null)).not.toContain(binned);
-      expect(await available(true, aftersales)).toContain(binned);
-      expect(await available(true, aftersales)).not.toContain(unassigned);
-      expect(await available(false, null)).toEqual(
-        expect.arrayContaining([unassigned, binned])
-      );
-    }
-  );
+    expect(await available(true, null)).toContain(unassigned);
+    expect(await available(true, null)).not.toContain(binned);
+    expect(await available(true, aftersales)).toContain(binned);
+    expect(await available(true, aftersales)).not.toContain(unassigned);
+    expect(await available(false, null)).toEqual(
+      expect.arrayContaining([unassigned, binned])
+    );
+  });
 
-  databaseTest(
-    "an empty source bin means no storage unit, not any bin",
-    async () => {
-      const unassigned = await stockIn("pick-unassigned", null);
-      const binned = await stockIn("pick-binned", aftersales);
+  test("an empty source bin means no storage unit, not any bin", async () => {
+    const unassigned = await stockIn("pick-unassigned", null);
+    const binned = await stockIn("pick-binned", aftersales);
 
-      unwrap(await (await transferLine("pick-unassigned", null))(unassigned));
-      expect(await onHand(unassigned)).toEqual({ none: 0, [readyToSell]: 1 });
+    unwrap(await (await transferLine("pick-unassigned", null))(unassigned));
+    expect(await onHand(unassigned)).toEqual({ none: 0, [readyToSell]: 1 });
 
-      const result = await (await transferLine("pick-binned", null))(binned);
-      expect(result.error?.message).toMatch(/not in this line's source/);
-    }
-  );
+    const result = await (await transferLine("pick-binned", null))(binned);
+    expect(result.error?.message).toMatch(/not in this line's source/);
+  });
 });

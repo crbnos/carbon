@@ -6,23 +6,19 @@
 // part's own thumbnail so the render shows is a part edit.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { describe, expect } from "vitest";
+import { describe } from "vitest";
 import { regenerateModelThumbnail } from "~/modules/documents/documents.server";
 import { receivedEvents } from "../inngest-receiver";
-import {
-  alwaysPostFixture,
-  type Fixture,
-  seed,
-  USER
-} from "./fixtures/always-post";
-import { postgrestTest } from "./fixtures/local-supabase";
+import { createCompany, type Company, seed, USER } from "./fixtures/company";
+import { type Db } from "./fixtures/database";
+import { expect, test as base } from "./test";
 
-const ownThumbnail = (f: Fixture) =>
-  `${f.companyId}/thumbnails/${f.partId}/own.png`;
+const ownThumbnail = (company: Company) =>
+  `${company.companyId}/thumbnails/${company.partId}/own.png`;
 
 /** A company whose part has a model, and the part's own thumbnail if `own`. */
-async function modelledPart(own: boolean) {
-  const f = await alwaysPostFixture();
+async function createModelledPart(db: Db, own: boolean) {
+  const f = await createCompany(db);
   const modelUploadId = `${f.prefix}-model`;
   await seed(f, async (trx) => {
     await trx
@@ -44,119 +40,105 @@ async function modelledPart(own: boolean) {
   return { ...f, modelUploadId };
 }
 
-type ModelledPart = Awaited<ReturnType<typeof modelledPart>>;
+type ModelledPart = Awaited<ReturnType<typeof createModelledPart>>;
 
-const thumbnailTest = (
-  name: string,
-  own: boolean,
-  fn: (
-    f: ModelledPart,
-    regenerate: (
+const test = base.extend(
+  "regenerate",
+  ({ client }) =>
+    (
+      part: ModelledPart,
       partsUpdate: string[],
-      modelUploadId?: string
-    ) => ReturnType<typeof regenerateModelThumbnail>
-  ) => Promise<void>
-) =>
-  postgrestTest(name, async (client) => {
-    const f = await modelledPart(own);
-    try {
-      await fn(f, (partsUpdate, modelUploadId = f.modelUploadId) =>
-        regenerateModelThumbnail(
-          createServiceContext({
-            actor: {
-              type: "user",
-              role: "employee",
-              userId: USER,
-              permissions: {
-                "parts.parts": {
-                  view: [f.companyId],
-                  create: [],
-                  update: partsUpdate,
-                  delete: []
-                }
+      modelUploadId = part.modelUploadId
+    ) =>
+      regenerateModelThumbnail(
+        createServiceContext({
+          actor: {
+            type: "user",
+            role: "employee",
+            userId: USER,
+            permissions: {
+              "parts.parts": {
+                view: [part.companyId],
+                create: [],
+                update: partsUpdate,
+                delete: []
               }
-            },
-            company: { id: f.companyId, groupId: f.groupId },
-            caller: client,
-            system: () => client,
-            pg: () => f.db,
-            kv: () => {
-              throw new Error("Not read here");
             }
-          }),
-          { modelUploadId }
-        )
-      );
-    } finally {
-      await f.cleanup();
-    }
-  });
+          },
+          company: { id: part.companyId, groupId: part.groupId },
+          caller: client,
+          system: () => client,
+          pg: () => part.db,
+          kv: () => {
+            throw new Error("Not read here");
+          }
+        }),
+        { modelUploadId }
+      )
+);
 
-const partThumbnail = async (f: Fixture) =>
+const partThumbnail = async (company: Company) =>
   (
-    await f.db
+    await company.db
       .selectFrom("item")
       .select("thumbnailPath")
-      .where("id", "=", f.partId)
+      .where("id", "=", company.partId)
       .executeTakeFirstOrThrow()
   ).thumbnailPath;
 
 const renders = (modelId: string) => receivedEvents({ modelId });
 
 describe("regenerateModelThumbnail", () => {
-  thumbnailTest(
-    "refuses to replace a part's own thumbnail without parts update",
-    true,
-    async (f, regenerate) => {
-      const result = await regenerate([]);
+  test("refuses to replace a part's own thumbnail without parts update", async ({
+    regenerate,
+    db
+  }) => {
+    const part = await createModelledPart(db, true);
+    const result = await regenerate(part, []);
 
-      expect(result.error?.category).toBe("forbidden");
-      expect(await partThumbnail(f)).toBe(ownThumbnail(f));
-      expect(await renders(f.modelUploadId)).toEqual([]);
-    }
-  );
+    expect(result.error?.category).toBe("forbidden");
+    expect(await partThumbnail(part)).toBe(ownThumbnail(part));
+    expect(await renders(part.modelUploadId)).toEqual([]);
+  });
 
-  thumbnailTest(
-    "clears the part's thumbnail and draws the model's with parts update",
-    true,
-    async (f, regenerate) => {
-      const result = await regenerate([f.companyId]);
+  test("clears the part's thumbnail and draws the model's with parts update", async ({
+    regenerate,
+    db
+  }) => {
+    const part = await createModelledPart(db, true);
+    const result = await regenerate(part, [part.companyId]);
 
-      expect(result.error).toBeNull();
-      expect(await partThumbnail(f)).toBeNull();
-      expect(await renders(f.modelUploadId)).toEqual([
-        expect.objectContaining({
-          data: { modelId: f.modelUploadId, companyId: f.companyId }
-        })
-      ]);
-    }
-  );
+    expect(result.error).toBeNull();
+    expect(await partThumbnail(part)).toBeNull();
+    expect(await renders(part.modelUploadId)).toEqual([
+      expect.objectContaining({
+        data: { modelId: part.modelUploadId, companyId: part.companyId }
+      })
+    ]);
+  });
 
-  thumbnailTest(
-    "draws the model's thumbnail for any employee when no part has its own",
-    false,
-    async (f, regenerate) => {
-      const result = await regenerate([]);
+  test("draws the model's thumbnail for any employee when no part has its own", async ({
+    regenerate,
+    db
+  }) => {
+    const part = await createModelledPart(db, false);
+    const result = await regenerate(part, []);
 
-      expect(result.error).toBeNull();
-      expect(await renders(f.modelUploadId)).toHaveLength(1);
-    }
-  );
+    expect(result.error).toBeNull();
+    expect(await renders(part.modelUploadId)).toHaveLength(1);
+  });
 
-  thumbnailTest(
-    "refuses a model of another company",
-    false,
-    async (f, regenerate) => {
-      const other = await modelledPart(true);
-      try {
-        const result = await regenerate([f.companyId], other.modelUploadId);
+  test("refuses a model of another company", async ({ regenerate, db }) => {
+    const part = await createModelledPart(db, false);
+    const other = await createModelledPart(db, true);
+    const result = await regenerate(
+      part,
+      [part.companyId],
+      other.modelUploadId
+    );
 
-        expect(result.error?.category).toBe("notFound");
-        expect(await partThumbnail(other)).toBe(ownThumbnail(other));
-        expect(await renders(other.modelUploadId)).toEqual([]);
-      } finally {
-        await other.cleanup();
-      }
-    }
-  );
+    expect(result.error?.category).toBe("notFound");
+    expect(await partThumbnail(other)).toBe(ownThumbnail(other));
+    expect(await renders(other.modelUploadId)).toEqual([]);
+  });
 });

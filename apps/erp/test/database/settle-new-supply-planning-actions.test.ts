@@ -12,23 +12,19 @@
 // when what was ordered covers it; otherwise it keeps its status and drops to
 // the remainder.
 
-import { afterEach, beforeEach, describe, expect } from "vitest";
+import { describe } from "vitest";
 import { settleNewSupplyPlanningActions } from "~/modules/production/production.service";
-import {
-  alwaysPostFixture,
-  type Fixture,
-  USER
-} from "./fixtures/always-post";
-import { databaseTest, hasLocalDatabase } from "./fixtures/local-database";
+import { createCompany, type Company, USER } from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
 import { seedPlanningAction, seedPlanningWeeks } from "./fixtures/planning";
+import { expect, test } from "./test";
 
 type ActionType = "Order" | "Make";
 type Status = "Open" | "Dismissed" | "Actioned";
 
-let f: Fixture;
+let f: Company;
 let week1: string;
 let week2: string;
-let removeWeeks: () => Promise<void>;
 
 /** One new-supply action (no target order), Open in week 1 by default. */
 function action(
@@ -87,198 +83,155 @@ function settle(
 }
 
 describe.skipIf(!hasLocalDatabase)("settleNewSupplyPlanningActions", () => {
-  beforeEach(async () => {
-    f = await alwaysPostFixture();
+  test.beforeEach(async ({ fileDb }) => {
+    f = await createCompany(fileDb);
     const seeded = await seedPlanningWeeks(f, 2, "2293-01-01");
-    [week1, week2] = seeded.weeks.map((week) => week.id);
-    removeWeeks = seeded.cleanup;
+    [week1, week2] = seeded.map((week) => week.id);
   });
 
-  afterEach(async () => {
-    await removeWeeks();
-    await f.cleanup();
+  test("part of the action ordered keeps it open for the rest", async () => {
+    const id = await action({ suggestedQuantity: 120 }, "part");
+    const result = await settle([{ quantity: 50, planningActionId: id }]);
+    expect(result.data).toEqual([
+      expect.objectContaining({ id, status: "Open", suggestedQuantity: 70 })
+    ]);
+    expect(await read(id)).toEqual({ status: "Open", quantity: 70 });
   });
 
-  databaseTest(
-    "part of the action ordered keeps it open for the rest",
-    async () => {
-      const id = await action({ suggestedQuantity: 120 }, "part");
-      const result = await settle([{ quantity: 50, planningActionId: id }]);
-      expect(result.data).toEqual([
-        expect.objectContaining({ id, status: "Open", suggestedQuantity: 70 })
-      ]);
-      expect(await read(id)).toEqual({ status: "Open", quantity: 70 });
-    }
-  );
+  test("the jobs an action splits into are summed against it", async () => {
+    const id = await action({ suggestedQuantity: 120 }, "split");
+    await settle([
+      { quantity: 50, planningActionId: id },
+      { quantity: 50, planningActionId: id }
+    ]);
+    expect(await read(id)).toEqual({ status: "Open", quantity: 20 });
+    // ordering the last batch answers what is left
+    await settle([{ quantity: 20, planningActionId: id }]);
+    expect(await read(id)).toEqual({ status: "Actioned", quantity: 20 });
+  });
 
-  databaseTest(
-    "the jobs an action splits into are summed against it",
-    async () => {
-      const id = await action({ suggestedQuantity: 120 }, "split");
-      await settle([
-        { quantity: 50, planningActionId: id },
-        { quantity: 50, planningActionId: id }
-      ]);
-      expect(await read(id)).toEqual({ status: "Open", quantity: 20 });
-      // ordering the last batch answers what is left
-      await settle([{ quantity: 20, planningActionId: id }]);
-      expect(await read(id)).toEqual({ status: "Actioned", quantity: 20 });
-    }
-  );
+  test("names the orders that answered each action, by their place in the list", async () => {
+    const first = await action({ suggestedQuantity: 30 }, "first");
+    const second = await action(
+      { suggestedQuantity: 30, periodId: week2 },
+      "second"
+    );
+    // a zero order is skipped without moving the other orders' places
+    const result = await settle([
+      { quantity: 0, planningActionId: first },
+      { quantity: 10, planningActionId: second, periodId: week2 },
+      { quantity: 10, planningActionId: first },
+      { quantity: 5, periodId: week2 }
+    ]);
+    const byId = new Map(
+      (result.data ?? []).map((row) => [row.id, row.orderIndexes])
+    );
+    expect(byId.get(first)).toEqual([2]);
+    expect(byId.get(second)).toEqual([1, 3]);
+    expect(await read(second)).toEqual({ status: "Open", quantity: 15 });
+  });
 
-  databaseTest(
-    "names the orders that answered each action, by their place in the list",
-    async () => {
-      const first = await action({ suggestedQuantity: 30 }, "first");
-      const second = await action(
-        { suggestedQuantity: 30, periodId: week2 },
-        "second"
-      );
-      // a zero order is skipped without moving the other orders' places
-      const result = await settle([
-        { quantity: 0, planningActionId: first },
-        { quantity: 10, planningActionId: second, periodId: week2 },
-        { quantity: 10, planningActionId: first },
-        { quantity: 5, periodId: week2 }
-      ]);
-      const byId = new Map(
-        (result.data ?? []).map((row) => [row.id, row.orderIndexes])
-      );
-      expect(byId.get(first)).toEqual([2]);
-      expect(byId.get(second)).toEqual([1, 3]);
-      expect(await read(second)).toEqual({ status: "Open", quantity: 15 });
-    }
-  );
-
-  databaseTest("ordering more than suggested settles the action", async () => {
+  test("ordering more than suggested settles the action", async () => {
     const id = await action({ suggestedQuantity: 40 }, "over");
     await settle([{ quantity: 55, planningActionId: id }]);
     expect(await read(id)).toEqual({ status: "Actioned", quantity: 40 });
   });
 
-  databaseTest(
-    "quantities are compared at 5 places, not as floats",
-    async () => {
-      const id = await action({ suggestedQuantity: 0.3 }, "float");
-      await settle([
-        { quantity: 0.1, planningActionId: id },
-        { quantity: 0.2, planningActionId: id }
-      ]);
-      expect((await read(id)).status).toBe("Actioned");
-    }
-  );
+  test("quantities are compared at 5 places, not as floats", async () => {
+    const id = await action({ suggestedQuantity: 0.3 }, "float");
+    await settle([
+      { quantity: 0.1, planningActionId: id },
+      { quantity: 0.2, planningActionId: id }
+    ]);
+    expect((await read(id)).status).toBe("Actioned");
+  });
 
-  databaseTest(
-    "an order moved to another week still settles the week it came from",
-    async () => {
-      const origin = await action({ suggestedQuantity: 30 }, "origin");
-      const target = await action(
-        { suggestedQuantity: 30, periodId: week2 },
-        "target"
-      );
-      await settle([
-        { quantity: 30, planningActionId: origin, periodId: week2 }
-      ]);
-      expect(await read(origin)).toEqual({ status: "Actioned", quantity: 30 });
-      expect(await read(target)).toEqual({ status: "Open", quantity: 30 });
-    }
-  );
+  test("an order moved to another week still settles the week it came from", async () => {
+    const origin = await action({ suggestedQuantity: 30 }, "origin");
+    const target = await action(
+      { suggestedQuantity: 30, periodId: week2 },
+      "target"
+    );
+    await settle([{ quantity: 30, planningActionId: origin, periodId: week2 }]);
+    expect(await read(origin)).toEqual({ status: "Actioned", quantity: 30 });
+    expect(await read(target)).toEqual({ status: "Open", quantity: 30 });
+  });
 
-  databaseTest(
-    "a row the planner added settles its week's action by quantity",
-    async () => {
-      const id = await action({ suggestedQuantity: 80 }, "manual");
-      await settle([{ quantity: 30 }]);
-      expect(await read(id)).toEqual({ status: "Open", quantity: 50 });
-      await settle([{ quantity: 50 }]);
-      expect(await read(id)).toEqual({ status: "Actioned", quantity: 50 });
-    }
-  );
+  test("a row the planner added settles its week's action by quantity", async () => {
+    const id = await action({ suggestedQuantity: 80 }, "manual");
+    await settle([{ quantity: 30 }]);
+    expect(await read(id)).toEqual({ status: "Open", quantity: 50 });
+    await settle([{ quantity: 50 }]);
+    expect(await read(id)).toEqual({ status: "Actioned", quantity: 50 });
+  });
 
-  databaseTest(
-    "a suggestion and an added row on one action are summed once",
-    async () => {
-      const id = await action({ suggestedQuantity: 100 }, "mixed");
-      const result = await settle([
-        { quantity: 60, planningActionId: id },
-        { quantity: 40 }
-      ]);
-      expect(result.data).toHaveLength(1);
-      expect(await read(id)).toEqual({ status: "Actioned", quantity: 100 });
-    }
-  );
+  test("a suggestion and an added row on one action are summed once", async () => {
+    const id = await action({ suggestedQuantity: 100 }, "mixed");
+    const result = await settle([
+      { quantity: 60, planningActionId: id },
+      { quantity: 40 }
+    ]);
+    expect(result.data).toHaveLength(1);
+    expect(await read(id)).toEqual({ status: "Actioned", quantity: 100 });
+  });
 
-  databaseTest(
-    "an id MRP has since replaced settles nothing, not another action of its week",
-    async () => {
-      const id = await action({ suggestedQuantity: 60 }, "replaced");
-      const result = await settle([
-        { quantity: 25, planningActionId: `${f.prefix}-action-gone` }
-      ]);
-      expect(result.data).toEqual([]);
-      expect(await read(id)).toEqual({ status: "Open", quantity: 60 });
-    }
-  );
+  test("an id MRP has since replaced settles nothing, not another action of its week", async () => {
+    const id = await action({ suggestedQuantity: 60 }, "replaced");
+    const result = await settle([
+      { quantity: 25, planningActionId: `${f.prefix}-action-gone` }
+    ]);
+    expect(result.data).toEqual([]);
+    expect(await read(id)).toEqual({ status: "Open", quantity: 60 });
+  });
 
-  databaseTest(
-    "another item's action id never settles it, nor its own week's action",
-    async () => {
-      const otherItems = await action(
-        { suggestedQuantity: 10, itemId: f.assemblyId },
-        "other-item"
-      );
-      const own = await action({ suggestedQuantity: 10 }, "own-item");
-      await settle([{ quantity: 10, planningActionId: otherItems }]);
-      expect(await read(otherItems)).toEqual({ status: "Open", quantity: 10 });
-      expect(await read(own)).toEqual({ status: "Open", quantity: 10 });
-    }
-  );
+  test("another item's action id never settles it, nor its own week's action", async () => {
+    const otherItems = await action(
+      { suggestedQuantity: 10, itemId: f.assemblyId },
+      "other-item"
+    );
+    const own = await action({ suggestedQuantity: 10 }, "own-item");
+    await settle([{ quantity: 10, planningActionId: otherItems }]);
+    expect(await read(otherItems)).toEqual({ status: "Open", quantity: 10 });
+    expect(await read(own)).toEqual({ status: "Open", quantity: 10 });
+  });
 
-  databaseTest(
-    "a dismissed action ordered in part stays dismissed at the remainder",
-    async () => {
-      const id = await action(
-        { suggestedQuantity: 90, status: "Dismissed" },
-        "dismissed"
-      );
-      await settle([{ quantity: 40 }]);
-      expect(await read(id)).toEqual({ status: "Dismissed", quantity: 50 });
-      await settle([{ quantity: 50 }]);
-      expect(await read(id)).toEqual({ status: "Actioned", quantity: 50 });
-    }
-  );
+  test("a dismissed action ordered in part stays dismissed at the remainder", async () => {
+    const id = await action(
+      { suggestedQuantity: 90, status: "Dismissed" },
+      "dismissed"
+    );
+    await settle([{ quantity: 40 }]);
+    expect(await read(id)).toEqual({ status: "Dismissed", quantity: 50 });
+    await settle([{ quantity: 50 }]);
+    expect(await read(id)).toEqual({ status: "Actioned", quantity: 50 });
+  });
 
-  databaseTest(
-    "only the type, location and segment ordered are touched",
-    async () => {
-      const make = await action({ suggestedQuantity: 20 }, "make");
-      const order = await action(
-        { suggestedQuantity: 20, type: "Order" },
-        "order"
-      );
-      const elsewhere = await action(
-        { suggestedQuantity: 20, locationId: f.otherLocationId },
-        "elsewhere"
-      );
-      const project = await action(
-        { suggestedQuantity: 20, planningSegmentId: `${f.prefix}-project` },
-        "project"
-      );
-      await settle([{ quantity: 20 }]);
-      expect(await read(make)).toEqual({ status: "Actioned", quantity: 20 });
-      expect(await read(order)).toEqual({ status: "Open", quantity: 20 });
-      expect(await read(elsewhere)).toEqual({ status: "Open", quantity: 20 });
-      expect(await read(project)).toEqual({ status: "Open", quantity: 20 });
+  test("only the type, location and segment ordered are touched", async () => {
+    const make = await action({ suggestedQuantity: 20 }, "make");
+    const order = await action(
+      { suggestedQuantity: 20, type: "Order" },
+      "order"
+    );
+    const elsewhere = await action(
+      { suggestedQuantity: 20, locationId: f.otherLocationId },
+      "elsewhere"
+    );
+    const project = await action(
+      { suggestedQuantity: 20, planningSegmentId: `${f.prefix}-project` },
+      "project"
+    );
+    await settle([{ quantity: 20 }]);
+    expect(await read(make)).toEqual({ status: "Actioned", quantity: 20 });
+    expect(await read(order)).toEqual({ status: "Open", quantity: 20 });
+    expect(await read(elsewhere)).toEqual({ status: "Open", quantity: 20 });
+    expect(await read(project)).toEqual({ status: "Open", quantity: 20 });
 
-      // the project's own order settles the project's action
-      await settle([
-        { quantity: 20, planningSegmentId: `${f.prefix}-project` }
-      ]);
-      expect(await read(project)).toEqual({ status: "Actioned", quantity: 20 });
-    }
-  );
+    // the project's own order settles the project's action
+    await settle([{ quantity: 20, planningSegmentId: `${f.prefix}-project` }]);
+    expect(await read(project)).toEqual({ status: "Actioned", quantity: 20 });
+  });
 
-  databaseTest("an Actioned action is left as it is", async () => {
+  test("an Actioned action is left as it is", async () => {
     const id = await action(
       { suggestedQuantity: 50, status: "Actioned" },
       "actioned"
@@ -288,12 +241,12 @@ describe.skipIf(!hasLocalDatabase)("settleNewSupplyPlanningActions", () => {
     expect(await read(id)).toEqual({ status: "Actioned", quantity: 50 });
   });
 
-  databaseTest("nothing ordered changes nothing", async () => {
+  test("nothing ordered changes nothing", async () => {
     const id = await action({ suggestedQuantity: 50 }, "none");
     expect((await settle([])).data).toEqual([]);
-    expect((await settle([{ quantity: 0, planningActionId: id }])).data).toEqual(
-      []
-    );
+    expect(
+      (await settle([{ quantity: 0, planningActionId: id }])).data
+    ).toEqual([]);
     expect(await read(id)).toEqual({ status: "Open", quantity: 50 });
   });
 });

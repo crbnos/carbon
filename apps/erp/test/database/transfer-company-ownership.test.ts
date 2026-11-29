@@ -9,19 +9,15 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { sql } from "kysely";
-import { afterAll, beforeAll, beforeEach, describe, expect } from "vitest";
-import {
-  connectLocalTestDatabase,
-  databaseTest,
-  hasLocalDatabase,
-  removeTestRows
-} from "./fixtures/local-database";
-import { localServiceRoleClient } from "./fixtures/local-supabase";
+import { beforeEach, describe } from "vitest";
 import { transferCompanyOwnership } from "~/modules/settings/settings.server";
+import { type Db, testId, hasLocalDatabase } from "./fixtures/database";
+import { localServiceRoleClient } from "./fixtures/supabase";
+import { expect, test } from "./test";
 
 const client = hasLocalDatabase ? localServiceRoleClient() : null;
 
-const prefix = `owntest-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+const prefix = testId();
 const ids = {
   owner: `${prefix}-owner`,
   admin: `${prefix}-admin`,
@@ -35,7 +31,6 @@ const ids = {
   theirType: `${prefix}-their-type`
 };
 
-type Db = Awaited<ReturnType<typeof connectLocalTestDatabase>>;
 let db: Db;
 
 // Every caller holds Billing at Edit in our company: only ownership differs.
@@ -72,9 +67,9 @@ const ownerOfOurGroup = async () =>
       .executeTakeFirstOrThrow()
   ).ownerId;
 
-beforeAll(async () => {
+test.beforeAll(async ({ fileDb }) => {
   if (!client) return;
-  db = await connectLocalTestDatabase();
+  db = fileDb;
   await db.transaction().execute(async (trx) => {
     // No triggers: the employee type would want the groups a seed makes.
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
@@ -158,31 +153,6 @@ beforeAll(async () => {
   });
 });
 
-afterAll(async () => {
-  if (!client) return;
-  await removeTestRows(db, async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-    for (const companyId of [ids.ours, ids.theirs]) {
-      await trx.deleteFrom("company").where("id", "=", companyId).execute();
-      await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-        trx
-      );
-      await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${companyId}`)}`.execute(
-        trx
-      );
-    }
-    await trx
-      .deleteFrom("companyGroup")
-      .where("id", "in", [ids.ourGroup, ids.theirGroup])
-      .execute();
-    await trx
-      .deleteFrom("user")
-      .where("id", "in", [ids.owner, ids.admin, ids.next, ids.outsider])
-      .execute();
-  });
-  await db.destroy();
-});
-
 // Each test starts from the seeded owner, whatever ran before it.
 beforeEach(async () => {
   if (!client) return;
@@ -194,7 +164,7 @@ beforeEach(async () => {
 });
 
 describe("transferCompanyOwnership", () => {
-  databaseTest("refuses a caller who holds Billing at Edit but is not the owner", async () => {
+  test("refuses a caller who holds Billing at Edit but is not the owner", async () => {
     const result = await transferCompanyOwnership(as(ids.admin), {
       newOwnerId: ids.admin
     });
@@ -203,7 +173,7 @@ describe("transferCompanyOwnership", () => {
     expect(await ownerOfOurGroup()).toBe(ids.owner);
   });
 
-  databaseTest("refuses a new owner who is not an employee in the group", async () => {
+  test("refuses a new owner who is not an employee in the group", async () => {
     const result = await transferCompanyOwnership(as(ids.owner), {
       newOwnerId: ids.outsider
     });
@@ -212,7 +182,7 @@ describe("transferCompanyOwnership", () => {
     expect(await ownerOfOurGroup()).toBe(ids.owner);
   });
 
-  databaseTest("hands the owner's group to an employee of it", async () => {
+  test("hands the owner's group to an employee of it", async () => {
     const result = await transferCompanyOwnership(as(ids.owner), {
       newOwnerId: ids.next
     });
@@ -227,7 +197,7 @@ describe("transferCompanyOwnership", () => {
     expect(theirs.ownerId).toBe(ids.outsider);
   });
 
-  databaseTest("refuses the former owner afterwards", async () => {
+  test("refuses the former owner afterwards", async () => {
     const handed = await transferCompanyOwnership(as(ids.owner), {
       newOwnerId: ids.next
     });

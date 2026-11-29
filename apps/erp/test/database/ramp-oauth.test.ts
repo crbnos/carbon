@@ -5,14 +5,12 @@
 // The Ramp OAuth callback, end to end but for Ramp's own API.
 import { issueOAuthState } from "@carbon/auth/oauth-state.server";
 import { resolveIntegrationSecrets } from "@carbon/ee/integrations/secrets";
-import { afterEach, beforeEach, expect, vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 import { loader } from "~/routes/api+/integrations.ramp.oauth";
-import { alwaysPostFixture, type Fixture } from "./fixtures/always-post";
-import {
-  localServiceRoleClient,
-  postgrestTest
-} from "./fixtures/local-supabase";
+import { type Company } from "./fixtures/company";
 import { employeeSession } from "./fixtures/session";
+import { localServiceRoleClient } from "./fixtures/supabase";
+import { expect, test as base } from "./test";
 
 type Answer = (path: string, method: string) => Response | undefined;
 
@@ -90,73 +88,60 @@ type Callback = (options?: {
   replay?: string;
 }) => Promise<{ location: string; cookie: string; state: string }>;
 
-const oauthTest = (
-  name: string,
-  run: (f: Fixture, callback: Callback) => Promise<void>
-) =>
-  postgrestTest(name, async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const session = await employeeSession(f, [
-        {
-          module: "Settings",
-          page: "settings.integrations",
-          level: "Edit"
+/** The provider's redirect back, in a session that may edit integrations. */
+const test = base.extend("callback", async ({ company }): Promise<Callback> => {
+  const session = await employeeSession(company, [
+    { module: "Settings", page: "settings.integrations", level: "Edit" }
+  ]);
+  return async ({
+    mode,
+    state,
+    query = {},
+    replay
+  }: NonNullable<Parameters<Callback>[0]> = {}) => {
+    const issued = await issueOAuthState({
+      integrationId: "ramp",
+      userId: session.userId,
+      companyId: company.companyId,
+      mode
+    });
+    const url = new URL("http://localhost/api/integrations/ramp/oauth");
+    url.search = `${new URLSearchParams({
+      code: "code-1",
+      state: state ?? issued.state,
+      ...query
+    })}`;
+    const response = (await loader({
+      request: new Request(url, {
+        headers: {
+          Cookie: [session.headers.Cookie, replay ?? issued.cookie]
+            .map((cookie) => cookie.split(";")[0])
+            .join("; ")
         }
-      ]);
-      const callback: Callback = async ({
-        mode,
-        state,
-        query = {},
-        replay
-      }: NonNullable<Parameters<Callback>[0]> = {}) => {
-        const issued = await issueOAuthState({
-          integrationId: "ramp",
-          userId: session.userId,
-          companyId: f.companyId,
-          mode
-        });
-        const url = new URL("http://localhost/api/integrations/ramp/oauth");
-        url.search = `${new URLSearchParams({
-          code: "code-1",
-          state: state ?? issued.state,
-          ...query
-        })}`;
-        const response = (await loader({
-          request: new Request(url, {
-            headers: {
-              Cookie: [session.headers.Cookie, replay ?? issued.cookie]
-                .map((cookie) => cookie.split(";")[0])
-                .join("; ")
-            }
-          }),
-          params: {}
-        } as never)) as Response;
-        const location = new URL(response.headers.get("Location")!);
-        return {
-          location: location.pathname + location.search,
-          cookie: response.headers.get("Set-Cookie") ?? "",
-          state: issued.state
-        };
-      };
-      await run(f, callback);
-    } finally {
-      await f.cleanup();
-    }
-  });
+      }),
+      params: {}
+    } as never)) as Response;
+    const location = new URL(response.headers.get("Location")!);
+    return {
+      location: location.pathname + location.search,
+      cookie: response.headers.get("Set-Cookie") ?? "",
+      state: issued.state
+    };
+  };
+});
 
 /** What was stored, secrets and all. */
-async function stored(f: Fixture) {
-  const row = await f.db
+async function stored(company: Company) {
+  const row = await company.db
     .selectFrom("companyIntegration")
     .select(["metadata", "secretRef", "active"])
     .where("id", "=", "ramp")
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .executeTakeFirst();
   if (!row) return undefined;
   const metadata = (await resolveIntegrationSecrets(
     localServiceRoleClient()!,
-    f.companyId,
+    company.companyId,
     "ramp",
     row.metadata as never,
     row.secretRef
@@ -164,81 +149,84 @@ async function stored(f: Fixture) {
   return { active: row.active, metadata, column: JSON.stringify(row.metadata) };
 }
 
-oauthTest(
-  "stores what Ramp granted, its tokens in the vault, and only once",
-  async (f, callback) => {
-    const forged = await callback({ state: "forged" });
-    expect(forged.location).toBe(
-      `${INTEGRATIONS}?integration=ramp&error=invalid-state`
-    );
-    expect(forged.cookie).toContain("carbon-oauth-state=");
-    expect(calls).toEqual([]);
-    expect(await stored(f)).toBeUndefined();
+test("stores what Ramp granted, its tokens in the vault, and only once", async ({
+  company,
+  callback
+}) => {
+  const forged = await callback({ state: "forged" });
+  expect(forged.location).toBe(
+    `${INTEGRATIONS}?integration=ramp&error=invalid-state`
+  );
+  expect(forged.cookie).toContain("carbon-oauth-state=");
+  expect(calls).toEqual([]);
+  expect(await stored(company)).toBeUndefined();
 
-    const first = await callback();
-    expect(first.location).toBe(INTEGRATIONS);
-    const row = await stored(f);
-    expect(row).toMatchObject({
-      active: true,
-      metadata: {
-        credentials: {
-          type: "oauth2",
-          accessToken: "new-access",
-          refreshToken: "new-refresh"
-        },
-        grantedScopes: ["accounting:read", "bills:write"]
-      }
-    });
-    expect(row!.metadata).not.toHaveProperty("syncMode");
-    expect(row!.metadata).not.toHaveProperty("accountingConnectionProvider");
-    expect(row!.column).not.toMatch(/new-access|new-refresh/);
+  const first = await callback();
+  expect(first.location).toBe(INTEGRATIONS);
+  const row = await stored(company);
+  expect(row).toMatchObject({
+    active: true,
+    metadata: {
+      credentials: {
+        type: "oauth2",
+        accessToken: "new-access",
+        refreshToken: "new-refresh"
+      },
+      grantedScopes: ["accounting:read", "bills:write"]
+    }
+  });
+  expect(row!.metadata).not.toHaveProperty("syncMode");
+  expect(row!.metadata).not.toHaveProperty("accountingConnectionProvider");
+  expect(row!.column).not.toMatch(/new-access|new-refresh/);
 
-    const replay = await callback({ state: first.state, replay: first.cookie });
-    expect(replay.location).toContain("error=invalid-state");
-    expect(calls.filter((call) => call.endsWith("/token"))).toHaveLength(1);
-  }
-);
+  const replay = await callback({ state: first.state, replay: first.cookie });
+  expect(replay.location).toContain("error=invalid-state");
+  expect(calls.filter((call) => call.endsWith("/token"))).toHaveLength(1);
+});
 
 // A mode the user could edit would let push-only's narrow consent record a
 // provider install.
-oauthTest(
-  "takes the mode from the signed state and never from the query",
-  async (f, callback) => {
-    await callback({ query: { mode: "push-only" } });
-    expect((await stored(f))!.metadata).not.toHaveProperty("syncMode");
-    ramp = (path, method) =>
-      isConnections(path, method)
-        ? Response.json(connectedTo("Rillet"))
-        : undefined;
-    await callback({ mode: "push-only", query: { mode: "provider" } });
-    expect((await stored(f))!.metadata).toMatchObject({
-      syncMode: "push-only",
-      accountingConnectionProvider: "Rillet"
-    });
-  }
-);
+test("takes the mode from the signed state and never from the query", async ({
+  company,
+  callback
+}) => {
+  await callback({ query: { mode: "push-only" } });
+  expect((await stored(company))!.metadata).not.toHaveProperty("syncMode");
+  ramp = (path, method) =>
+    isConnections(path, method)
+      ? Response.json(connectedTo("Rillet"))
+      : undefined;
+  await callback({ mode: "push-only", query: { mode: "provider" } });
+  expect((await stored(company))!.metadata).toMatchObject({
+    syncMode: "push-only",
+    accountingConnectionProvider: "Rillet"
+  });
+});
 
 // The grant is already valid here: an informational read must not strand it.
-oauthTest(
-  "completes the install when Ramp's connections cannot be read",
-  async (f, callback) => {
-    ramp = (path, method) =>
-      isConnections(path, method)
-        ? Response.json({ error: "DEVELOPER_7100" }, { status: 403 })
-        : undefined;
-    const { location } = await callback({ mode: "push-only" });
-    expect(location).toBe(INTEGRATIONS);
-    expect((await stored(f))!.metadata).not.toHaveProperty(
-      "accountingConnectionProvider"
-    );
-  }
-);
+test("completes the install when Ramp's connections cannot be read", async ({
+  company,
+  callback
+}) => {
+  ramp = (path, method) =>
+    isConnections(path, method)
+      ? Response.json({ error: "DEVELOPER_7100" }, { status: 403 })
+      : undefined;
+  const { location } = await callback({ mode: "push-only" });
+  expect(location).toBe(INTEGRATIONS);
+  expect((await stored(company))!.metadata).not.toHaveProperty(
+    "accountingConnectionProvider"
+  );
+});
 
 const refused = () =>
   Response.json({ error: "provider-controlled detail" }, { status: 400 });
 
 // Only a stable code crosses the URL, never Ramp's text.
-oauthTest("answers each failure with its own code", async (f, callback) => {
+test("answers each failure with its own code", async ({
+  company,
+  callback
+}) => {
   const failsWith = async (error: string, mode?: string) =>
     expect((await callback({ mode })).location).toBe(
       `${INTEGRATIONS}?integration=ramp&error=${error}`
@@ -249,7 +237,7 @@ oauthTest("answers each failure with its own code", async (f, callback) => {
 
   ramp = (path) => (isToken(path) ? refused() : undefined);
   await failsWith("token-exchange");
-  expect(await stored(f)).toBeUndefined();
+  expect(await stored(company)).toBeUndefined();
 
   ramp = (path, method) =>
     isConnections(path, method)

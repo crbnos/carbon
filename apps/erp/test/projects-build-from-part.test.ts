@@ -119,7 +119,9 @@ describe("netBuildComponents", () => {
     ["service", "Service"],
     ["undo", "Unconsume"]
   ]);
-  const components = (args: Partial<Parameters<typeof netBuildComponents>[0]>) =>
+  const components = (
+    args: Partial<Parameters<typeof netBuildComponents>[0]>
+  ) =>
     netBuildComponents({
       consumed: [],
       given: [],

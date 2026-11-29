@@ -27,7 +27,7 @@ it.skipIf(!hasLocalDatabase)("writes the pegs", async () => {});`
   it.each([
     'const url = process.env["SUPABASE_DB_URL"];',
     "describe.skipIf(!process.env.SUPABASE_DB_URL)('x', () => {});",
-    'import { hasLocalDatabase } from "../test/database/fixtures/local-database";'
+    'import { hasLocalDatabase } from "../test/database/fixtures/database";'
   ])("flags %s", (source) => {
     expect(lines("packages/planning/src/run-order.test.ts", source)).toEqual([
       1

@@ -58,7 +58,10 @@ const parameter = (map: Map<string, ElementVerification>, id: string) =>
 const requirement = (map: Map<string, ElementVerification>, id: string) =>
   map.get(id) as RequirementVerification;
 
-function massBudget(secondChild: number, extra: Partial<VerificationElement> = {}) {
+function massBudget(
+  secondChild: number,
+  extra: Partial<VerificationElement> = {}
+) {
   return [
     element("SYS-1", "Parameter", {
       parameterSource: "Sum",
@@ -169,7 +172,9 @@ describe("computeVerification", () => {
   });
 
   it("applies a contingency in the direction of each target", () => {
-    const withContingency = massBudget(65, { parameterContingencyPercent: 0.1 });
+    const withContingency = massBudget(65, {
+      parameterContingencyPercent: 0.1
+    });
     const below = element("SYS-8", "Requirement", {
       targetOperator: "≤",
       targetValue: 120,

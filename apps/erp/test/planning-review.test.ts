@@ -78,9 +78,9 @@ describe("planningActionNeedsReview", () => {
       purchaseOrderStatus: null,
       jobId: "job-1"
     });
-    expect(planningActionNeedsReview({ ...jobAction, jobStatus: "Ready" })).toBe(
-      true
-    );
+    expect(
+      planningActionNeedsReview({ ...jobAction, jobStatus: "Ready" })
+    ).toBe(true);
     expect(
       planningActionNeedsReview({ ...jobAction, jobStatus: "Planned" })
     ).toBe(false);
@@ -106,7 +106,11 @@ describe("purchaseOrderPlanningMenu", () => {
         status: "To Receive",
         orderDate: "2026-09-01"
       })
-    ).toEqual({ canReopen: true, canReopenAsRevision: true, canFinalize: false });
+    ).toEqual({
+      canReopen: true,
+      canReopenAsRevision: true,
+      canFinalize: false
+    });
   });
 
   it("offers no revision on a PO that never reached the supplier", () => {
@@ -286,7 +290,9 @@ describe("Release", () => {
   });
 
   it("keeps a Release whose order status was not read", () => {
-    expect(isStaleRelease({ ...target, purchaseOrderStatus: null })).toBe(false);
+    expect(isStaleRelease({ ...target, purchaseOrderStatus: null })).toBe(
+      false
+    );
   });
 
   it("is never stale for another action type", () => {

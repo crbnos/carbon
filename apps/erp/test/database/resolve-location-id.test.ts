@@ -9,40 +9,47 @@
 // `workCenters` reads): it must belong to the caller's company.
 
 import { sql } from "kysely";
-import { expect } from "vitest";
 import { resolveLocationId } from "~/modules/shared/shared.service";
-import { seed, USER } from "./fixtures/always-post";
-import { twoCompanyTest } from "./two-companies";
+import { seed, USER } from "./fixtures/company";
+import { expect, test } from "./test";
 
-twoCompanyTest("a ?location= is taken only from the caller's company; any other falls back", async ({ ours, theirs, client }) => {
+test("a ?location= is taken only from the caller's company; any other falls back", async ({
+  client,
+  company,
+  otherCompany
+}) => {
   const resolve = (location?: string) =>
-    resolveLocationId(client, new Request("https://erp.test/x/priority/dates"), {
-      searchParams: new URLSearchParams(location ? { location } : {}),
-      userId: USER,
-      companyId: ours.companyId,
-      onDefaultsError: "/x/production",
-      onNoLocations: "/x/production"
-    });
+    resolveLocationId(
+      client,
+      new Request("https://erp.test/x/priority/dates"),
+      {
+        searchParams: new URLSearchParams(location ? { location } : {}),
+        userId: USER,
+        companyId: company.companyId,
+        onDefaultsError: "/x/production",
+        onNoLocations: "/x/production"
+      }
+    );
 
-  expect(await resolve(ours.otherLocationId)).toBe(ours.otherLocationId);
+  expect(await resolve(company.otherLocationId)).toBe(company.otherLocationId);
   // With no default, the company's first location.
-  expect(await resolve()).toBe(ours.locationId);
-  expect(await resolve(theirs.locationId)).toBe(ours.locationId);
+  expect(await resolve()).toBe(company.locationId);
+  expect(await resolve(otherCompany.locationId)).toBe(company.locationId);
 
   // The user's default is the location of their job.
-  await seed(ours, async (trx) => {
+  await seed(company, async (trx) => {
     // No triggers: an employee wants the groups a seed makes.
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
       .insertInto("employeeJob")
       .values({
         id: USER,
-        companyId: ours.companyId,
-        locationId: ours.otherLocationId
+        companyId: company.companyId,
+        locationId: company.otherLocationId
       })
       .execute();
   });
-  expect(await resolve()).toBe(ours.otherLocationId);
-  expect(await resolve(theirs.locationId)).toBe(ours.otherLocationId);
-  expect(await resolve("no-such-location")).toBe(ours.otherLocationId);
+  expect(await resolve()).toBe(company.otherLocationId);
+  expect(await resolve(otherCompany.locationId)).toBe(company.otherLocationId);
+  expect(await resolve("no-such-location")).toBe(company.otherLocationId);
 });

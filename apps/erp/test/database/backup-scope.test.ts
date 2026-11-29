@@ -4,9 +4,6 @@
 
 // Which rows a backup leaves out, and which a purge deletes for good. The SQL
 // runs on tables of the test's own, on its own connection.
-import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { sql } from "kysely";
-import { expect } from "vitest";
 import type { TableInfo } from "@packages/jobs/src/backups/schema";
 import {
   computeScopeExclusions,
@@ -14,9 +11,10 @@ import {
   findExportScopeViolationsDetailed,
   purgeScopeViolations
 } from "@packages/jobs/src/backups/scope";
-import { connectLocalTestDatabase, databaseTest } from "./fixtures/local-database";
+import { sql } from "kysely";
+import { type Db } from "./fixtures/database";
+import { expect, test } from "./test";
 
-type Db = Kysely<KyselyDatabase>;
 type Rows = Record<string, Record<string, string | null>[]>;
 
 const OURS = "ours";
@@ -71,24 +69,19 @@ const CATALOG = [
 const byName = new Map(CATALOG.map((one) => [one.name, one]));
 
 /** The catalog's tables, holding `rows`, on a connection of the test's own. */
-async function withTables(rows: Rows, run: (db: Db) => Promise<void>) {
-  const db = await connectLocalTestDatabase();
-  try {
-    for (const { name, columns } of CATALOG) {
-      await sql`CREATE TEMP TABLE ${sql.id(name)} (${sql.join(
-        columns.map((column) => sql`${sql.id(column.name)} text`)
-      )})`.execute(db);
-    }
-    for (const [name, values] of Object.entries(rows)) {
-      await db
-        .insertInto(name as never)
-        .values(values as never)
-        .execute();
-    }
-    await run(db);
-  } finally {
-    await db.destroy();
+async function withTables(db: Db, rows: Rows, run: (db: Db) => Promise<void>) {
+  for (const { name, columns } of CATALOG) {
+    await sql`CREATE TEMP TABLE ${sql.id(name)} (${sql.join(
+      columns.map((column) => sql`${sql.id(column.name)} text`)
+    )})`.execute(db);
   }
+  for (const [name, values] of Object.entries(rows)) {
+    await db
+      .insertInto(name as never)
+      .values(values as never)
+      .execute();
+  }
+  await run(db);
 }
 
 async function idsIn(db: Db) {
@@ -115,12 +108,22 @@ const CORRUPT: Rows = {
   scopeItem: ITEMS,
   scopeJob: [
     { id: "job", companyId: OURS, itemId: "item", createdBy: "nobody" },
-    { id: "shared-job", companyId: OURS, itemId: "shared-item", createdBy: "u" },
+    {
+      id: "shared-job",
+      companyId: OURS,
+      itemId: "shared-item",
+      createdBy: "u"
+    },
     // Refers to another company's item.
     { id: "bad-job", companyId: OURS, itemId: "their-item", createdBy: "u" },
     { id: "bad-job-2", companyId: OURS, itemId: "gone", createdBy: "u" },
     // Sound for them, and escaping by our scope; then the mirror image.
-    { id: "their-job", companyId: THEIRS, itemId: "their-item", createdBy: "u" },
+    {
+      id: "their-job",
+      companyId: THEIRS,
+      itemId: "their-item",
+      createdBy: "u"
+    },
     { id: "their-bad-job", companyId: THEIRS, itemId: "item", createdBy: "u" }
   ],
   scopeOperation: [
@@ -157,88 +160,94 @@ const CORRUPT: Rows = {
   ]
 };
 
-databaseTest(
-  "the guard counts each escaping reference, and each row once",
-  () =>
-    withTables(CORRUPT, async (db) => {
-      const { violations, rowsByTable } =
-        await findExportScopeViolationsDetailed(db, ...args);
-      expect(violations.sort((a, b) => (a.table + a.column < b.table + b.column ? -1 : 1))).toEqual([
-        { table: "scopeJob", column: "itemId", refTable: "scopeItem", rows: 2 },
-        {
-          table: "scopeOperation",
-          column: "itemId",
-          refTable: "scopeItem",
-          rows: 1
-        },
-        {
-          table: "scopeOperation",
-          column: "jobId",
-          refTable: "scopeJob",
-          rows: 1
-        }
-      ]);
-      expect(rowsByTable.sort((a, b) => (a.table < b.table ? -1 : 1))).toEqual([
-        { table: "scopeJob", rows: 2 },
-        { table: "scopeOperation", rows: 1 }
-      ]);
-    })
-);
+test("the guard counts each escaping reference, and each row once", ({ db }) =>
+  withTables(db, CORRUPT, async (db) => {
+    const { violations, rowsByTable } = await findExportScopeViolationsDetailed(
+      db,
+      ...args
+    );
+    expect(
+      violations.sort((a, b) =>
+        a.table + a.column < b.table + b.column ? -1 : 1
+      )
+    ).toEqual([
+      { table: "scopeJob", column: "itemId", refTable: "scopeItem", rows: 2 },
+      {
+        table: "scopeOperation",
+        column: "itemId",
+        refTable: "scopeItem",
+        rows: 1
+      },
+      {
+        table: "scopeOperation",
+        column: "jobId",
+        refTable: "scopeJob",
+        rows: 1
+      }
+    ]);
+    expect(rowsByTable.sort((a, b) => (a.table < b.table ? -1 : 1))).toEqual([
+      { table: "scopeJob", rows: 2 },
+      { table: "scopeOperation", rows: 1 }
+    ]);
+  }));
 
-databaseTest(
-  "an export leaves out the rows that escape, and the rows under them",
-  () =>
-    withTables(CORRUPT, async (db) => {
-      const exclusions = await computeScopeExclusions(db, ...args);
-      expect(Object.fromEntries(exclusions.excludedIds)).toEqual({
-        scopeJob: ["bad-job", "bad-job-2"],
-        scopeOperation: expect.arrayContaining(["orphaned", "twice-bad"])
-      });
-      expect(exclusions.perTable).toEqual([
-        { table: "scopeJob", rows: 2 },
-        { table: "scopeOperation", rows: 2 }
-      ]);
-      expect(
-        exclusions.summary.map((one) => [one.table, one.column, one.cause, one.rows])
-      ).toEqual([
-        ["scopeJob", "itemId", "violation", 2],
-        ["scopeOperation", "jobId", "violation", 1],
-        ["scopeOperation", "jobId", "cascade", 1],
-        ["scopeOperation", "itemId", "violation", 1]
-      ]);
-    })
-);
+test("an export leaves out the rows that escape, and the rows under them", ({
+  db
+}) =>
+  withTables(db, CORRUPT, async (db) => {
+    const exclusions = await computeScopeExclusions(db, ...args);
+    expect(Object.fromEntries(exclusions.excludedIds)).toEqual({
+      scopeJob: ["bad-job", "bad-job-2"],
+      scopeOperation: expect.arrayContaining(["orphaned", "twice-bad"])
+    });
+    expect(exclusions.perTable).toEqual([
+      { table: "scopeJob", rows: 2 },
+      { table: "scopeOperation", rows: 2 }
+    ]);
+    expect(
+      exclusions.summary.map((one) => [
+        one.table,
+        one.column,
+        one.cause,
+        one.rows
+      ])
+    ).toEqual([
+      ["scopeJob", "itemId", "violation", 2],
+      ["scopeOperation", "jobId", "violation", 1],
+      ["scopeOperation", "jobId", "cascade", 1],
+      ["scopeOperation", "itemId", "violation", 1]
+    ]);
+  }));
 
-databaseTest("a sound company leaves nothing out", () =>
-  withTables({ scopeItem: ITEMS }, async (db) => {
+test("a sound company leaves nothing out", ({ db }) =>
+  withTables(db, { scopeItem: ITEMS }, async (db) => {
     const exclusions = await computeScopeExclusions(db, ...args);
     expect(exclusions.perTable).toEqual([]);
     expect([...exclusions.predicates.keys()]).toEqual([]);
-  })
-);
+  }));
 
-databaseTest(
-  "a purge deletes exactly those rows, and none of another company's",
-  () =>
-    withTables(CORRUPT, async (db) => {
-      const { deleted } = await purgeScopeViolations(db, ...args);
-      // Children first.
-      expect(deleted).toEqual([
-        { table: "scopeOperation", rows: 2 },
-        { table: "scopeJob", rows: 2 }
-      ]);
-      expect(await idsIn(db)).toEqual({
-        scopeItem: ["item", "shared-item", "their-item"],
-        scopeJob: ["job", "shared-job", "their-bad-job", "their-job"],
-        scopeOperation: ["operation", "their-operation"],
-        scopeCurrency: []
-      });
-    })
-);
+test("a purge deletes exactly those rows, and none of another company's", ({
+  db
+}) =>
+  withTables(db, CORRUPT, async (db) => {
+    const { deleted } = await purgeScopeViolations(db, ...args);
+    // Children first.
+    expect(deleted).toEqual([
+      { table: "scopeOperation", rows: 2 },
+      { table: "scopeJob", rows: 2 }
+    ]);
+    expect(await idsIn(db)).toEqual({
+      scopeItem: ["item", "shared-item", "their-item"],
+      scopeJob: ["job", "shared-job", "their-bad-job", "their-job"],
+      scopeOperation: ["operation", "their-operation"],
+      scopeCurrency: []
+    });
+  }));
 
 // A group's rows are its other companies' too, and a delete is for good.
-databaseTest("a purge that would delete a group's rows deletes nothing", () =>
+test("a purge that would delete a group's rows deletes nothing", ({ db }) =>
   withTables(
+    db,
     {
       ...CORRUPT,
       scopeCurrency: [
@@ -252,40 +261,39 @@ databaseTest("a purge that would delete a group's rows deletes nothing", () =>
       );
       expect(await idsIn(db)).toEqual(before);
     }
-  )
-);
+  ));
 
-databaseTest(
-  "a restore drops the rows whose parent is gone, and no reference to a live one",
-  () =>
-    withTables(
-      {
-        scopeItem: ITEMS,
-        scopeJob: [
-          { id: "job", companyId: OURS, itemId: "item", createdBy: "gone" },
-          // Live, though another company's: the person decides about these.
-          { id: "cross", companyId: OURS, itemId: "their-item", createdBy: "u" },
-          { id: "dangling", companyId: OURS, itemId: "gone", createdBy: "u" },
-          { id: "theirs", companyId: THEIRS, itemId: "gone", createdBy: "u" }
-        ],
-        scopeOperation: [
-          {
-            id: "optional",
-            companyId: OURS,
-            jobId: "job",
-            itemId: "item",
-            toolId: "gone"
-          }
-        ]
-      },
-      async (db) => {
-        expect(await deleteDanglingRows(db, ...args)).toEqual([
-          { table: "scopeJob", rows: 1 }
-        ]);
-        expect(await idsIn(db)).toMatchObject({
-          scopeJob: ["cross", "job", "theirs"],
-          scopeOperation: ["optional"]
-        });
-      }
-    )
-);
+test("a restore drops the rows whose parent is gone, and no reference to a live one", ({
+  db
+}) =>
+  withTables(
+    db,
+    {
+      scopeItem: ITEMS,
+      scopeJob: [
+        { id: "job", companyId: OURS, itemId: "item", createdBy: "gone" },
+        // Live, though another company's: the person decides about these.
+        { id: "cross", companyId: OURS, itemId: "their-item", createdBy: "u" },
+        { id: "dangling", companyId: OURS, itemId: "gone", createdBy: "u" },
+        { id: "theirs", companyId: THEIRS, itemId: "gone", createdBy: "u" }
+      ],
+      scopeOperation: [
+        {
+          id: "optional",
+          companyId: OURS,
+          jobId: "job",
+          itemId: "item",
+          toolId: "gone"
+        }
+      ]
+    },
+    async (db) => {
+      expect(await deleteDanglingRows(db, ...args)).toEqual([
+        { table: "scopeJob", rows: 1 }
+      ]);
+      expect(await idsIn(db)).toMatchObject({
+        scopeJob: ["cross", "job", "theirs"],
+        scopeOperation: ["optional"]
+      });
+    }
+  ));

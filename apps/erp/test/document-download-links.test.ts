@@ -2,11 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { Actor } from "@carbon/api/service-fn.server";
 import {
   DownloadTokenExpiredError,
   verifyDownloadToken
 } from "@carbon/auth/download-token.server";
-import type { Actor } from "@carbon/api/service-fn.server";
 import { getCompanyPrivateBucket } from "@carbon/files";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getDocumentDownloadUrl } from "~/modules/documents/documents.server";
@@ -73,7 +73,11 @@ function storageClient(objects: Map<string, Set<string>>) {
     storage: {
       from: (bucket: string) => ({
         createSignedUploadUrl: async (path: string) => ({
-          data: { path, token: "upload", signedUrl: `https://storage.test/upload/${bucket}/${path}` },
+          data: {
+            path,
+            token: "upload",
+            signedUrl: `https://storage.test/upload/${bucket}/${path}`
+          },
           error: null
         }),
         createSignedUrl: async (path: string, expiresIn: number) =>
@@ -84,7 +88,10 @@ function storageClient(objects: Map<string, Set<string>>) {
                 },
                 error: null
               }
-            : { data: null, error: { statusCode: "404", message: "Object not found" } }
+            : {
+                data: null,
+                error: { statusCode: "404", message: "Object not found" }
+              }
       })
     }
   };
@@ -132,7 +139,10 @@ const rows = {
   ]
 };
 
-type Call = (ctx: unknown, input: unknown) => Promise<{
+type Call = (
+  ctx: unknown,
+  input: unknown
+) => Promise<{
   data: unknown;
   error: { category: string } | null;
 }>;
@@ -141,19 +151,38 @@ describe("a caller without access is refused", () => {
   it.each([
     ["documents", getDocumentDownloadUrl, { documentId: "doc-1" }],
     ["production", getJobDocumentDownloadUrl, { jobId: "j", name: "a.pdf" }],
-    ["sales", getOpportunityDocumentDownloadUrl, { opportunityId: "o", name: "a.pdf" }],
-    ["sales", getOpportunityLineDocumentDownloadUrl, { lineId: "l", name: "a.pdf" }],
-    ["purchasing", getSupplierInteractionDocumentDownloadUrl, { interactionId: "s", name: "a.pdf" }],
-    ["purchasing", getSupplierInteractionLineDocumentDownloadUrl, { lineId: "l", name: "a.pdf" }]
-  ] as const)("refuses a key without the %s view scope", async (module, op, input) => {
-    const others = MODULES.filter((m) => m !== module);
-    const { data, error } = await (op as never as Call)(
-      contextOf(key(others), { rows }),
-      input
-    );
-    expect(data).toBeNull();
-    expect(error?.category).toBe("forbidden");
-  });
+    [
+      "sales",
+      getOpportunityDocumentDownloadUrl,
+      { opportunityId: "o", name: "a.pdf" }
+    ],
+    [
+      "sales",
+      getOpportunityLineDocumentDownloadUrl,
+      { lineId: "l", name: "a.pdf" }
+    ],
+    [
+      "purchasing",
+      getSupplierInteractionDocumentDownloadUrl,
+      { interactionId: "s", name: "a.pdf" }
+    ],
+    [
+      "purchasing",
+      getSupplierInteractionLineDocumentDownloadUrl,
+      { lineId: "l", name: "a.pdf" }
+    ]
+  ] as const)(
+    "refuses a key without the %s view scope",
+    async (module, op, input) => {
+      const others = MODULES.filter((m) => m !== module);
+      const { data, error } = await (op as never as Call)(
+        contextOf(key(others), { rows }),
+        input
+      );
+      expect(data).toBeNull();
+      expect(error?.category).toBe("forbidden");
+    }
+  );
 
   it("refuses a document the caller's row-level security hides", async () => {
     const { data, error } = await getDocumentDownloadUrl(
@@ -248,24 +277,59 @@ describe("record file links", () => {
   // A download that signs another folder than its upload wrote passes every
   // other case here, since the fake bucket only answers for keys it holds.
   it.each([
-    ["items", createItemDocumentUploadUrl, getItemDocumentDownloadUrl, { itemId: "r-1" }],
-    ["production", createJobDocumentUploadUrl, getJobDocumentDownloadUrl, { jobId: "r-1" }],
-    ["sales opportunity", createOpportunityDocumentUploadUrl, getOpportunityDocumentDownloadUrl, { opportunityId: "r-1" }],
-    ["sales opportunity line", createOpportunityLineDocumentUploadUrl, getOpportunityLineDocumentDownloadUrl, { lineId: "r-1" }],
-    ["purchasing interaction", createSupplierInteractionDocumentUploadUrl, getSupplierInteractionDocumentDownloadUrl, { interactionId: "r-1" }],
-    ["purchasing interaction line", createSupplierInteractionLineDocumentUploadUrl, getSupplierInteractionLineDocumentDownloadUrl, { lineId: "r-1" }]
-  ] as const)("%s: signs the key its upload URL wrote", async (_name, upload, download, record) => {
-    const objects = new Map([[bucket, new Set<string>()]]);
-    const ctx = contextOf(SYSTEM, { objects });
-    const input = { ...record, name: "Spec sheet.pdf" };
+    [
+      "items",
+      createItemDocumentUploadUrl,
+      getItemDocumentDownloadUrl,
+      { itemId: "r-1" }
+    ],
+    [
+      "production",
+      createJobDocumentUploadUrl,
+      getJobDocumentDownloadUrl,
+      { jobId: "r-1" }
+    ],
+    [
+      "sales opportunity",
+      createOpportunityDocumentUploadUrl,
+      getOpportunityDocumentDownloadUrl,
+      { opportunityId: "r-1" }
+    ],
+    [
+      "sales opportunity line",
+      createOpportunityLineDocumentUploadUrl,
+      getOpportunityLineDocumentDownloadUrl,
+      { lineId: "r-1" }
+    ],
+    [
+      "purchasing interaction",
+      createSupplierInteractionDocumentUploadUrl,
+      getSupplierInteractionDocumentDownloadUrl,
+      { interactionId: "r-1" }
+    ],
+    [
+      "purchasing interaction line",
+      createSupplierInteractionLineDocumentUploadUrl,
+      getSupplierInteractionLineDocumentDownloadUrl,
+      { lineId: "r-1" }
+    ]
+  ] as const)(
+    "%s: signs the key its upload URL wrote",
+    async (_name, upload, download, record) => {
+      const objects = new Map([[bucket, new Set<string>()]]);
+      const ctx = contextOf(SYSTEM, { objects });
+      const input = { ...record, name: "Spec sheet.pdf" };
 
-    const uploaded = ((await (upload as any)(ctx, input)).data as { path: string }).path;
-    objects.get(bucket)!.add(uploaded);
+      const uploaded = (
+        (await (upload as any)(ctx, input)).data as { path: string }
+      ).path;
+      objects.get(bucket)!.add(uploaded);
 
-    const { data, error } = await (download as any)(ctx, input);
-    expect(error).toBeNull();
-    expect(data?.path).toBe(uploaded);
-  });
+      const { data, error } = await (download as any)(ctx, input);
+      expect(error).toBeNull();
+      expect(data?.path).toBe(uploaded);
+    }
+  );
 
   it("refuses a name that climbs out of the record's folder", async () => {
     const { data, error } = await getItemDocumentDownloadUrl(
@@ -278,7 +342,9 @@ describe("record file links", () => {
 
   it("refuses a file that is not there", async () => {
     const { data, error } = await getJobDocumentDownloadUrl(
-      contextOf(key(["production"]), { objects: new Map([[bucket, new Set()]]) }),
+      contextOf(key(["production"]), {
+        objects: new Map([[bucket, new Set()]])
+      }),
       { jobId: "job-1", name: "missing.pdf" }
     );
     expect(data).toBeNull();

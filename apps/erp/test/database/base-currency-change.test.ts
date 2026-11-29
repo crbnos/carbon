@@ -5,33 +5,28 @@
 // A base currency change relabels: every amount keeps its number, and the rows
 // written in the old base follow it to the new one in the same transaction.
 
-import { expect } from "vitest";
 import {
   getBaseCurrencyChangePreview,
   updateCompanyWithBaseCurrencyChange
 } from "~/modules/settings/settings.service";
-import {
-  connectLocalTestDatabase,
-  databaseTest,
-  removeTestRows
-} from "./fixtures/local-database";
-
-type Db = Awaited<ReturnType<typeof connectLocalTestDatabase>>;
+import { testId, type Db } from "./fixtures/database";
+import { expect, test } from "./test";
 
 const USER = "system";
 
 /** A company with no transactions in USD, with one of each row a change moves. */
-async function trialCompany(db: Db) {
-  const tag = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
+async function createTrialCompany(db: Db) {
+  const prefix = testId();
   const group = await db
     .insertInto("companyGroup")
-    .values({ name: `Base change ${tag}`, createdBy: USER })
+    .values({ id: `${prefix}-group`, name: prefix, createdBy: USER })
     .returning("id")
     .executeTakeFirstOrThrow();
   const company = await db
     .insertInto("company")
     .values({
-      name: `Base change ${tag}`,
+      id: `${prefix}-company`,
+      name: prefix,
       baseCurrencyCode: "USD",
       companyGroupId: group.id
     })
@@ -41,7 +36,8 @@ async function trialCompany(db: Db) {
   const elimination = await db
     .insertInto("company")
     .values({
-      name: `Base change ${tag} eliminations`,
+      id: `${prefix}-elimination`,
+      name: `${prefix} eliminations`,
       baseCurrencyCode: "USD",
       companyGroupId: group.id,
       parentCompanyId: companyId,
@@ -51,18 +47,28 @@ async function trialCompany(db: Db) {
     .executeTakeFirstOrThrow();
   const customer = await db
     .insertInto("customer")
-    .values({ name: "Customer", companyId, currencyCode: "USD", createdBy: USER })
+    .values({
+      name: "Customer",
+      companyId,
+      currencyCode: "USD",
+      createdBy: USER
+    })
     .returning("id")
     .executeTakeFirstOrThrow();
   const supplier = await db
     .insertInto("supplier")
-    .values({ name: "Supplier", companyId, currencyCode: "USD", createdBy: USER })
+    .values({
+      name: "Supplier",
+      companyId,
+      currencyCode: "USD",
+      createdBy: USER
+    })
     .returning("id")
     .executeTakeFirstOrThrow();
   const item = await db
     .insertInto("item")
     .values({
-      readableId: `BC-${tag}`,
+      readableId: `BC-${prefix}`,
       name: "Part",
       type: "Part",
       itemTrackingType: "Inventory",
@@ -200,37 +206,12 @@ async function trialCompany(db: Db) {
     };
   };
 
-  const cleanup = () =>
-    removeTestRows(db, async (trx) => {
-      for (const table of [
-        "customerItemRentalRate",
-        "itemRentalRate",
-        "itemUnitSalePrice",
-        "supplierPart",
-        "supplierBankAccount",
-        "exchangeRateOverride",
-        "customer",
-        "supplier",
-        "item"
-      ] as const) {
-        await trx.deleteFrom(table).where("companyId", "=", companyId).execute();
-      }
-      await trx.deleteFrom("company").where("id", "=", elimination.id).execute();
-      await trx.deleteFrom("company").where("id", "=", companyId).execute();
-      await trx
-        .deleteFrom("currency")
-        .where("companyGroupId", "=", group.id)
-        .execute();
-      await trx.deleteFrom("companyGroup").where("id", "=", group.id).execute();
-    });
-
   return {
     companyId,
     eliminationId: elimination.id,
     itemId: item.id,
     customerId: customer.id,
-    read,
-    cleanup
+    read
   };
 }
 
@@ -246,189 +227,140 @@ const change = (
     updatedBy: USER
   });
 
-databaseTest(
-  "a change moves the old base's records, prices, rental rates and elimination entity, clears the group's historical rates, and keeps every amount",
-  async () => {
-    const db = await connectLocalTestDatabase();
-    const f = await trialCompany(db);
-    try {
-      await change(db, f.companyId, "CAD");
-      expect(await f.read()).toEqual({
-        company: "CAD",
-        eliminationEntity: "CAD",
-        customer: "CAD",
-        supplier: "CAD",
-        supplierPart: "CAD",
-        bankAccount: "CAD",
-        salePrices: [{ currencyCode: "CAD", unitSalePrice: 12 }],
-        rentalRates: [{ currencyCode: "CAD", dayRate: 40 }],
-        customerRentalRates: [{ currencyCode: "CAD", dayRate: 35 }],
-        overrides: [],
-        activeCurrencies: ["CAD"],
-        historicalRates: []
-      });
-    } finally {
-      await f.cleanup();
-      await db.destroy();
-    }
-  }
-);
+test("a change moves the old base's records, prices, rental rates and elimination entity, clears the group's historical rates, and keeps every amount", async ({
+  db
+}) => {
+  const f = await createTrialCompany(db);
+  await change(db, f.companyId, "CAD");
+  expect(await f.read()).toEqual({
+    company: "CAD",
+    eliminationEntity: "CAD",
+    customer: "CAD",
+    supplier: "CAD",
+    supplierPart: "CAD",
+    bankAccount: "CAD",
+    salePrices: [{ currencyCode: "CAD", unitSalePrice: 12 }],
+    rentalRates: [{ currencyCode: "CAD", dayRate: 40 }],
+    customerRentalRates: [{ currencyCode: "CAD", dayRate: 35 }],
+    overrides: [],
+    activeCurrencies: ["CAD"],
+    historicalRates: []
+  });
+});
 
-databaseTest(
-  "keepRecordCurrencies leaves customers, suppliers, supplier parts and bank accounts in the old base",
-  async () => {
-    const db = await connectLocalTestDatabase();
-    const f = await trialCompany(db);
-    try {
-      await change(db, f.companyId, "CAD", true);
-      const after = await f.read();
-      expect({
-        customer: after.customer,
-        supplier: after.supplier,
-        supplierPart: after.supplierPart,
-        bankAccount: after.bankAccount,
-        salePrices: after.salePrices
-      }).toEqual({
-        customer: "USD",
-        supplier: "USD",
-        supplierPart: "USD",
-        bankAccount: "USD",
-        salePrices: [{ currencyCode: "CAD", unitSalePrice: 12 }]
-      });
-    } finally {
-      await f.cleanup();
-      await db.destroy();
-    }
-  }
-);
+test("keepRecordCurrencies leaves customers, suppliers, supplier parts and bank accounts in the old base", async ({
+  db
+}) => {
+  const f = await createTrialCompany(db);
+  await change(db, f.companyId, "CAD", true);
+  const after = await f.read();
+  expect({
+    customer: after.customer,
+    supplier: after.supplier,
+    supplierPart: after.supplierPart,
+    bankAccount: after.bankAccount,
+    salePrices: after.salePrices
+  }).toEqual({
+    customer: "USD",
+    supplier: "USD",
+    supplierPart: "USD",
+    bankAccount: "USD",
+    salePrices: [{ currencyCode: "CAD", unitSalePrice: 12 }]
+  });
+});
 
-databaseTest(
-  "an item or customer with rental rates already in the new base keeps both ladders",
-  async () => {
-    const db = await connectLocalTestDatabase();
-    const f = await trialCompany(db);
-    try {
-      await db
-        .insertInto("itemRentalRate")
-        .values({
-          itemId: f.itemId,
-          companyId: f.companyId,
-          currencyCode: "CAD",
-          dayRate: 55,
-          createdBy: USER
-        })
-        .execute();
-      await db
-        .insertInto("customerItemRentalRate")
-        .values({
-          itemId: f.itemId,
-          customerId: f.customerId,
-          companyId: f.companyId,
-          currencyCode: "CAD",
-          dayRate: 50,
-          createdBy: USER
-        })
-        .execute();
-      await change(db, f.companyId, "CAD");
-      const after = await f.read();
-      expect({
-        rentalRates: after.rentalRates,
-        customerRentalRates: after.customerRentalRates
-      }).toEqual({
-        rentalRates: [
-          { currencyCode: "CAD", dayRate: 55 },
-          { currencyCode: "USD", dayRate: 40 }
-        ],
-        customerRentalRates: [
-          { currencyCode: "CAD", dayRate: 50 },
-          { currencyCode: "USD", dayRate: 35 }
-        ]
-      });
-    } finally {
-      await f.cleanup();
-      await db.destroy();
-    }
-  }
-);
+test("an item or customer with rental rates already in the new base keeps both ladders", async ({
+  db
+}) => {
+  const f = await createTrialCompany(db);
+  await db
+    .insertInto("itemRentalRate")
+    .values({
+      itemId: f.itemId,
+      companyId: f.companyId,
+      currencyCode: "CAD",
+      dayRate: 55,
+      createdBy: USER
+    })
+    .execute();
+  await db
+    .insertInto("customerItemRentalRate")
+    .values({
+      itemId: f.itemId,
+      customerId: f.customerId,
+      companyId: f.companyId,
+      currencyCode: "CAD",
+      dayRate: 50,
+      createdBy: USER
+    })
+    .execute();
+  await change(db, f.companyId, "CAD");
+  const after = await f.read();
+  expect({
+    rentalRates: after.rentalRates,
+    customerRentalRates: after.customerRentalRates
+  }).toEqual({
+    rentalRates: [
+      { currencyCode: "CAD", dayRate: 55 },
+      { currencyCode: "USD", dayRate: 40 }
+    ],
+    customerRentalRates: [
+      { currencyCode: "CAD", dayRate: 50 },
+      { currencyCode: "USD", dayRate: 35 }
+    ]
+  });
+});
 
-databaseTest(
-  "a save that keeps the base deletes no exchange-rate override or historical rate",
-  async () => {
-    const db = await connectLocalTestDatabase();
-    const f = await trialCompany(db);
-    try {
-      await change(db, f.companyId, "USD");
-      const after = await f.read();
-      expect({
-        company: after.company,
-        overrides: after.overrides,
-        historicalRates: after.historicalRates
-      }).toEqual({
-        company: "USD",
-        overrides: [{ currencyCode: "EUR" }],
-        historicalRates: [{ code: "EUR", historicalExchangeRate: 1.1 }]
-      });
-    } finally {
-      await f.cleanup();
-      await db.destroy();
-    }
-  }
-);
+test("a save that keeps the base deletes no exchange-rate override or historical rate", async ({
+  db
+}) => {
+  const f = await createTrialCompany(db);
+  await change(db, f.companyId, "USD");
+  const after = await f.read();
+  expect({
+    company: after.company,
+    overrides: after.overrides,
+    historicalRates: after.historicalRates
+  }).toEqual({
+    company: "USD",
+    overrides: [{ currencyCode: "EUR" }],
+    historicalRates: [{ code: "EUR", historicalExchangeRate: 1.1 }]
+  });
+});
 
-databaseTest(
-  "the preview counts every record the keep switch keeps, bank accounts included",
-  async () => {
-    const db = await connectLocalTestDatabase();
-    const f = await trialCompany(db);
-    try {
-      const preview = await getBaseCurrencyChangePreview(db, f.companyId);
-      expect({
-        customers: preview.customers,
-        suppliers: preview.suppliers,
-        supplierParts: preview.supplierParts,
-        bankAccounts: preview.bankAccounts
-      }).toEqual({ customers: 1, suppliers: 1, supplierParts: 1, bankAccounts: 1 });
-    } finally {
-      await f.cleanup();
-      await db.destroy();
-    }
-  }
-);
+test("the preview counts every record the keep switch keeps, bank accounts included", async ({
+  db
+}) => {
+  const f = await createTrialCompany(db);
+  const preview = await getBaseCurrencyChangePreview(db, f.companyId);
+  expect({
+    customers: preview.customers,
+    suppliers: preview.suppliers,
+    supplierParts: preview.supplierParts,
+    bankAccounts: preview.bankAccounts
+  }).toEqual({ customers: 1, suppliers: 1, supplierParts: 1, bankAccounts: 1 });
+});
 
-databaseTest(
-  "a direct write of the base currency, outside the change path, is refused",
-  async () => {
-    const db = await connectLocalTestDatabase();
-    const f = await trialCompany(db);
-    try {
-      await expect(
-        db
-          .updateTable("company")
-          .set({ baseCurrencyCode: "CAD" })
-          .where("id", "=", f.companyId)
-          .execute()
-      ).rejects.toThrow(/changes only through the company settings/);
-      expect((await f.read()).company).toBe("USD");
-    } finally {
-      await f.cleanup();
-      await db.destroy();
-    }
-  }
-);
+test("a direct write of the base currency, outside the change path, is refused", async ({
+  db
+}) => {
+  const f = await createTrialCompany(db);
+  await expect(
+    db
+      .updateTable("company")
+      .set({ baseCurrencyCode: "CAD" })
+      .where("id", "=", f.companyId)
+      .execute()
+  ).rejects.toThrow(/changes only through the company settings/);
+  expect((await f.read()).company).toBe("USD");
+});
 
-databaseTest(
-  "a change of a company with a parent leaves the group's historical rates alone",
-  async () => {
-    const db = await connectLocalTestDatabase();
-    const f = await trialCompany(db);
-    try {
-      await change(db, f.eliminationId, "GBP");
-      expect((await f.read()).historicalRates).toEqual([
-        { code: "EUR", historicalExchangeRate: 1.1 }
-      ]);
-    } finally {
-      await f.cleanup();
-      await db.destroy();
-    }
-  }
-);
+test("a change of a company with a parent leaves the group's historical rates alone", async ({
+  db
+}) => {
+  const f = await createTrialCompany(db);
+  await change(db, f.eliminationId, "GBP");
+  expect((await f.read()).historicalRates).toEqual([
+    { code: "EUR", historicalExchangeRate: 1.1 }
+  ]);
+});

@@ -13,7 +13,10 @@ import { consensusByName, planInputs } from "./sweep/inputs";
 
 function filtersOf(source: string) {
   return Object.fromEntries(
-    parseServiceSource("mod", source).map((fn) => [fn.name, paramFilters(fn.node)])
+    parseServiceSource("mod", source).map((fn) => [
+      fn.name,
+      paramFilters(fn.node)
+    ])
   );
 }
 
@@ -43,7 +46,9 @@ describe("what a parameter is, read off the body", () => {
   `);
 
   it("ties a parameter to the column it is compared with", () => {
-    expect(filters.getJob).toEqual([{ path: "jobId", table: "job", column: "id" }]);
+    expect(filters.getJob).toEqual([
+      { path: "jobId", table: "job", column: "id" }
+    ]);
     // Reported outermost call first; the order carries no meaning.
     expect(filters.getLines).toHaveLength(2);
     expect(filters.getLines).toContainEqual({
@@ -231,7 +236,10 @@ describe("planning a tool's arguments", () => {
           code: { type: "string" },
           args: {
             type: "object",
-            properties: { report: { type: "string" }, active: { type: "boolean" } },
+            properties: {
+              report: { type: "string" },
+              active: { type: "boolean" }
+            },
             required: ["report", "active"]
           }
         },
@@ -250,7 +258,10 @@ describe("planning a tool's arguments", () => {
         properties: {
           args: {
             type: "object",
-            properties: { active: { type: "boolean" }, search: { type: "string" } },
+            properties: {
+              active: { type: "boolean" },
+              search: { type: "string" }
+            },
             required: ["active"]
           }
         },

@@ -4,19 +4,18 @@
 
 // The Right to Invoice synthesizer through the real proposal: the spec's
 // Phase 4b case, a rebuilt month, and a write-off catch-up.
-import { expect } from "vitest";
 import { proposeRevenueRecognitionRun } from "~/modules/accounting/accounting.service";
 import { reverseProjectLedgerRows } from "~/modules/projects/project-posting";
 import { createProjectBillingInvoices } from "~/modules/sales/sales.service";
 import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
-import { databaseTest } from "../fixtures/local-database";
-import { projectBillingTestFixture } from "../fixtures/project-billing";
-import { dropRecognitionRuns } from "../fixtures/run";
+import {
+  type BillingCompany,
+  createBillingCompany
+} from "../fixtures/project-billing";
+import { expect, test } from "../test";
 
-type Fixture = Awaited<ReturnType<typeof projectBillingTestFixture>>;
-
-async function propose(f: Fixture, periodEnd: string) {
+async function propose(f: BillingCompany, periodEnd: string) {
   const result = await invokePosting(
     handlesOf(f.ctx),
     "propose-revenue-recognition-run",
@@ -29,7 +28,7 @@ async function propose(f: Fixture, periodEnd: string) {
 }
 
 /** The run's rows, ordered for comparison. */
-async function runRows(f: Fixture, runId: string) {
+async function runRows(f: BillingCompany, runId: string) {
   const rows = await f.db
     .selectFrom("revenueRecognitionRunLine as l")
     .innerJoin("revenueRecognitionSchedule as s", (join) =>
@@ -60,7 +59,7 @@ async function runRows(f: Fixture, runId: string) {
 
 /** Deletes a Draft run the way `deleteRevenueRecognitionRun` does: release
  *  its rows, then delete its lines and the run. */
-async function deleteDraftRun(f: Fixture, runId: string) {
+async function deleteDraftRun(f: BillingCompany, runId: string) {
   await f.db.transaction().execute(async (trx) => {
     const lines = await trx
       .selectFrom("revenueRecognitionRunLine")
@@ -93,7 +92,7 @@ async function deleteDraftRun(f: Fixture, runId: string) {
 
 /** Sorted in JS, not by `ORDER BY`: the database's collation orders the
  *  mixed-case ids differently from the JS `.sort()` the tests compare with. */
-async function reliefs(f: Fixture) {
+async function reliefs(f: BillingCompany) {
   const rows = await f.db
     .selectFrom("projectCostRelief")
     .select(["projectLedgerId", "amount"])
@@ -115,7 +114,7 @@ async function reliefs(f: Fixture) {
  * labor item is invoiced, so the line's position holds 6,000.00 of Deferred
  * Revenue.
  */
-async function septemberWork(f: Fixture) {
+async function septemberWork(f: BillingCompany) {
   await f.addAccounting();
   const project = await f.addProject("rti", "P101");
   const { contractId, lineId } = await f.addContract({
@@ -209,212 +208,194 @@ async function septemberWork(f: Fixture) {
   return { project, lineId, rows, items };
 }
 
-databaseTest(
-  "Right to Invoice recognizes the work performed and relieves its WIP cost",
-  async () => {
-    const f = await projectBillingTestFixture();
-    try {
-      const { rows } = await septemberWork(f);
-      const runId = await propose(f, "2026-09-30");
+test("Right to Invoice recognizes the work performed and relieves its WIP cost", async ({
+  db
+}) => {
+  const company = await createBillingCompany(db);
 
-      expect(await runRows(f, runId)).toEqual([
-        {
-          type: "Accrual",
-          amount: 3000,
-          debitAccountId: f.account("contract-asset"),
-          creditAccountId: f.account("sales")
-        },
-        {
-          type: "Cost Relief",
-          amount: 5500,
-          debitAccountId: f.account("cogs"),
-          creditAccountId: f.account("wip")
-        },
-        {
-          type: "Deferral",
-          amount: 6000,
-          debitAccountId: f.account("deferred"),
-          creditAccountId: f.account("sales")
-        }
-      ]);
+  const { rows } = await septemberWork(company);
+  const runId = await propose(company, "2026-09-30");
 
-      const month = await f.db
-        .selectFrom("customerContractRevenue")
-        .select(["amount", "earnedToDate", "progress", "estimateAtCompletion"])
-        .where("companyId", "=", f.companyId)
-        .executeTakeFirstOrThrow();
-      expect(Number(month.amount)).toBe(9000);
-      expect(Number(month.earnedToDate)).toBe(9000);
-      expect(month.progress).toBeNull();
-      expect(month.estimateAtCompletion).toBeNull();
-
-      // The three WIP rows, once each; the expensed and journal-less rows not.
-      const wipRows = rows
-        .slice(0, 3)
-        .map((row) => row.id)
-        .sort();
-      expect((await reliefs(f)).map((r) => r.projectLedgerId)).toEqual(wipRows);
-    } finally {
-      await dropRecognitionRuns(f.db, f.companyId);
-      await f.cleanup();
+  expect(await runRows(company, runId)).toEqual([
+    {
+      type: "Accrual",
+      amount: 3000,
+      debitAccountId: company.account("contract-asset"),
+      creditAccountId: company.account("sales")
+    },
+    {
+      type: "Cost Relief",
+      amount: 5500,
+      debitAccountId: company.account("cogs"),
+      creditAccountId: company.account("wip")
+    },
+    {
+      type: "Deferral",
+      amount: 6000,
+      debitAccountId: company.account("deferred"),
+      creditAccountId: company.account("sales")
     }
-  }
-);
+  ]);
 
-databaseTest(
-  "proposing a month again after deleting its Draft run rebuilds the same rows and relieves each ledger row once",
-  async () => {
-    const f = await projectBillingTestFixture();
-    try {
-      await septemberWork(f);
-      const first = await propose(f, "2026-09-30");
-      const before = await runRows(f, first);
-      const reliefBefore = await reliefs(f);
+  const month = await db
+    .selectFrom("customerContractRevenue")
+    .select(["amount", "earnedToDate", "progress", "estimateAtCompletion"])
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  expect(Number(month.amount)).toBe(9000);
+  expect(Number(month.earnedToDate)).toBe(9000);
+  expect(month.progress).toBeNull();
+  expect(month.estimateAtCompletion).toBeNull();
 
-      await deleteDraftRun(f, first);
-      const second = await propose(f, "2026-09-30");
+  // The three WIP rows, once each; the expensed and journal-less rows not.
+  const wipRows = rows
+    .slice(0, 3)
+    .map((row) => row.id)
+    .sort();
+  expect((await reliefs(company)).map((r) => r.projectLedgerId)).toEqual(
+    wipRows
+  );
+});
 
-      expect(await runRows(f, second)).toEqual(before);
-      expect(await reliefs(f)).toEqual(reliefBefore);
-      const months = await f.db
-        .selectFrom("customerContractRevenue")
-        .select("amount")
-        .where("companyId", "=", f.companyId)
-        .execute();
-      expect(months.map((m) => Number(m.amount))).toEqual([9000]);
-    } finally {
-      await dropRecognitionRuns(f.db, f.companyId);
-      await f.cleanup();
+test("proposing a month again after deleting its Draft run rebuilds the same rows and relieves each ledger row once", async ({
+  db
+}) => {
+  const company = await createBillingCompany(db);
+
+  await septemberWork(company);
+  const first = await propose(company, "2026-09-30");
+  const before = await runRows(company, first);
+  const reliefBefore = await reliefs(company);
+
+  await deleteDraftRun(company, first);
+  const second = await propose(company, "2026-09-30");
+
+  expect(await runRows(company, second)).toEqual(before);
+  expect(await reliefs(company)).toEqual(reliefBefore);
+  const months = await db
+    .selectFrom("customerContractRevenue")
+    .select("amount")
+    .where("companyId", "=", company.companyId)
+    .execute();
+  expect(months.map((m) => Number(m.amount))).toEqual([9000]);
+});
+
+test("a write-off the next month recognizes a negative month", async ({
+  db
+}) => {
+  const company = await createBillingCompany(db);
+
+  const { items } = await septemberWork(company);
+  await propose(company, "2026-09-30");
+
+  const thousand = items.find((item) => Number(item.amount) === 1000)!;
+  await db
+    .updateTable("projectBillableItem")
+    .set({ status: "Written Off", statusReason: "Goodwill" })
+    .where("id", "=", thousand.id)
+    .where("companyId", "=", company.companyId)
+    .execute();
+
+  const october = await propose(company, "2026-10-31");
+  // September left 3,000.00 in Contract Assets; the catch-up draws on it.
+  expect(await runRows(company, october)).toEqual([
+    {
+      type: "Accrual",
+      amount: -1000,
+      debitAccountId: company.account("contract-asset"),
+      creditAccountId: company.account("sales")
     }
-  }
-);
+  ]);
+  const month = await db
+    .selectFrom("customerContractRevenue")
+    .select(["amount", "earnedToDate"])
+    .where("companyId", "=", company.companyId)
+    .where("periodStart", "=", "2026-10-01")
+    .executeTakeFirstOrThrow();
+  expect(Number(month.amount)).toBe(-1000);
+  expect(Number(month.earnedToDate)).toBe(8000);
+});
 
-databaseTest(
-  "a write-off the next month recognizes a negative month",
-  async () => {
-    const f = await projectBillingTestFixture();
-    try {
-      const { items } = await septemberWork(f);
-      await propose(f, "2026-09-30");
+test("a void after the run relieved a cost relieves its reversal in the next run", async ({
+  db
+}) => {
+  const company = await createBillingCompany(db);
 
-      const thousand = items.find((item) => Number(item.amount) === 1000)!;
-      await f.db
-        .updateTable("projectBillableItem")
-        .set({ status: "Written Off", statusReason: "Goodwill" })
-        .where("id", "=", thousand.id)
-        .where("companyId", "=", f.companyId)
-        .execute();
-
-      const october = await propose(f, "2026-10-31");
-      // September left 3,000.00 in Contract Assets; the catch-up draws on it.
-      expect(await runRows(f, october)).toEqual([
-        {
-          type: "Accrual",
-          amount: -1000,
-          debitAccountId: f.account("contract-asset"),
-          creditAccountId: f.account("sales")
-        }
-      ]);
-      const month = await f.db
-        .selectFrom("customerContractRevenue")
-        .select(["amount", "earnedToDate"])
-        .where("companyId", "=", f.companyId)
-        .where("periodStart", "=", "2026-10-01")
-        .executeTakeFirstOrThrow();
-      expect(Number(month.amount)).toBe(-1000);
-      expect(Number(month.earnedToDate)).toBe(8000);
-    } finally {
-      await dropRecognitionRuns(f.db, f.companyId);
-      await f.cleanup();
+  await company.addAccounting();
+  const project = await company.addProject("rtv", "P102");
+  await company.addContract({
+    key: "rtv",
+    projectId: project.projectId,
+    projectElementId: project.rootId,
+    materialHandlingPercent: 0.25
+  });
+  const [original] = await company.addJournalLines(
+    [{ account: "wip", amount: 1600 }],
+    "2026-09-10"
+  );
+  const [row] = await company.post([
+    {
+      projectId: project.projectId,
+      projectElementId: project.rootId,
+      costType: "Material",
+      amount: 1600,
+      postingDate: "2026-09-10",
+      journalLineId: original
     }
-  }
-);
+  ]);
 
-databaseTest(
-  "a void after the run relieved a cost relieves its reversal in the next run",
-  async () => {
-    const f = await projectBillingTestFixture();
-    try {
-      await f.addAccounting();
-      const project = await f.addProject("rtv", "P102");
-      await f.addContract({
-        key: "rtv",
-        projectId: project.projectId,
-        projectElementId: project.rootId,
-        materialHandlingPercent: 0.25
-      });
-      const [original] = await f.addJournalLines(
-        [{ account: "wip", amount: 1600 }],
-        "2026-09-10"
-      );
-      const [row] = await f.post([
-        {
-          projectId: project.projectId,
-          projectElementId: project.rootId,
-          costType: "Material",
-          amount: 1600,
-          postingDate: "2026-09-10",
-          journalLineId: original
-        }
-      ]);
+  // September relieves the cost from WIP.
+  await propose(company, "2026-09-30");
+  expect(
+    (await reliefs(company)).map((r) => [r.projectLedgerId, Number(r.amount)])
+  ).toEqual([[row!.id, 1600]]);
 
-      // September relieves the cost from WIP.
-      await propose(f, "2026-09-30");
-      expect(
-        (await reliefs(f)).map((r) => [r.projectLedgerId, Number(r.amount)])
-      ).toEqual([[row!.id, 1600]]);
+  // The void: its journal negates the line, and the reversal row names it.
+  const [voidLine] = await company.addJournalLines(
+    [{ account: "wip", amount: -1600 }],
+    "2026-10-05"
+  );
+  await db.transaction().execute((trx) =>
+    reverseProjectLedgerRows(trx, {
+      companyId: company.companyId,
+      documentType: row!.documentType,
+      documentId: row!.documentId,
+      postingDate: "2026-10-05",
+      userId: company.userId,
+      reversalLineIds: new Map([[original!, voidLine!]])
+    })
+  );
+  const reversal = await db
+    .selectFrom("projectLedger")
+    .select(["id", "journalLineId"])
+    .where("companyId", "=", company.companyId)
+    .where("reversalOfId", "=", row!.id)
+    .executeTakeFirstOrThrow();
+  expect(reversal.journalLineId).toBe(voidLine);
 
-      // The void: its journal negates the line, and the reversal row names it.
-      const [voidLine] = await f.addJournalLines(
-        [{ account: "wip", amount: -1600 }],
-        "2026-10-05"
-      );
-      await f.db.transaction().execute((trx) =>
-        reverseProjectLedgerRows(trx, {
-          companyId: f.companyId,
-          documentType: row!.documentType,
-          documentId: row!.documentId,
-          postingDate: "2026-10-05",
-          userId: f.userId,
-          reversalLineIds: new Map([[original!, voidLine!]])
-        })
-      );
-      const reversal = await f.db
-        .selectFrom("projectLedger")
-        .select(["id", "journalLineId"])
-        .where("companyId", "=", f.companyId)
-        .where("reversalOfId", "=", row!.id)
-        .executeTakeFirstOrThrow();
-      expect(reversal.journalLineId).toBe(voidLine);
-
-      // October relieves the reversal: WIP gets the 1,600.00 back.
-      const october = await propose(f, "2026-10-31");
-      expect(
-        (await runRows(f, october)).filter((r) => r.type === "Cost Relief")
-      ).toEqual([
-        {
-          type: "Cost Relief",
-          amount: -1600,
-          debitAccountId: f.account("cogs"),
-          creditAccountId: f.account("wip")
-        }
-      ]);
-      expect(
-        (await reliefs(f))
-          .map((r) => [r.projectLedgerId, Number(r.amount)])
-          .sort()
-      ).toEqual(
-        [
-          [row!.id, 1600],
-          [reversal.id, -1600]
-        ].sort()
-      );
-    } finally {
-      await dropRecognitionRuns(f.db, f.companyId);
-      await f.cleanup();
+  // October relieves the reversal: WIP gets the 1,600.00 back.
+  const october = await propose(company, "2026-10-31");
+  expect(
+    (await runRows(company, october)).filter((r) => r.type === "Cost Relief")
+  ).toEqual([
+    {
+      type: "Cost Relief",
+      amount: -1600,
+      debitAccountId: company.account("cogs"),
+      creditAccountId: company.account("wip")
     }
-  }
-);
+  ]);
+  expect(
+    (await reliefs(company))
+      .map((r) => [r.projectLedgerId, Number(r.amount)])
+      .sort()
+  ).toEqual(
+    [
+      [row!.id, 1600],
+      [reversal.id, -1600]
+    ].sort()
+  );
+});
 
 /**
  * Burden (Government Contracting 5b) on the September work: a memo Burden
@@ -422,7 +403,7 @@ databaseTest(
  * 2026-09-30 and one of 300.00 dated 2026-10-31. Burden items have no ledger
  * row.
  */
-async function septemberBurden(f: Fixture) {
+async function septemberBurden(f: BillingCompany) {
   const work = await septemberWork(f);
   const pool = await f.db
     .insertInto("indirectPool")
@@ -486,55 +467,45 @@ async function septemberBurden(f: Fixture) {
   return { ...work, burdenRowId: burdenRow.id };
 }
 
-databaseTest(
-  "Right to Invoice counts a burden item by its own posting date",
-  async () => {
-    const f = await projectBillingTestFixture();
-    try {
-      await septemberBurden(f);
-      await propose(f, "2026-09-30");
+test("Right to Invoice counts a burden item by its own posting date", async ({
+  db
+}) => {
+  const company = await createBillingCompany(db);
 
-      // 9,000.00 of items plus the 700.00 burden item of September; the
-      // October burden item waits for October.
-      const month = await f.db
-        .selectFrom("customerContractRevenue")
-        .select(["amount", "earnedToDate"])
-        .where("companyId", "=", f.companyId)
-        .executeTakeFirstOrThrow();
-      expect(Number(month.amount)).toBe(9700);
-      expect(Number(month.earnedToDate)).toBe(9700);
-    } finally {
-      await dropRecognitionRuns(f.db, f.companyId);
-      await f.cleanup();
-    }
-  }
-);
+  await septemberBurden(company);
+  await propose(company, "2026-09-30");
 
-databaseTest(
-  "a memo Burden row with no journal line gets no cost relief (5b decision B13)",
-  async () => {
-    const f = await projectBillingTestFixture();
-    try {
-      const { rows, burdenRowId } = await septemberBurden(f);
-      await propose(f, "2026-09-30");
+  // 9,000.00 of items plus the 700.00 burden item of September; the
+  // October burden item waits for October.
+  const month = await db
+    .selectFrom("customerContractRevenue")
+    .select(["amount", "earnedToDate"])
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  expect(Number(month.amount)).toBe(9700);
+  expect(Number(month.earnedToDate)).toBe(9700);
+});
 
-      const relieved = (await reliefs(f)).map((r) => r.projectLedgerId);
-      expect(relieved).not.toContain(burdenRowId);
-      expect(relieved).toEqual(
-        rows
-          .slice(0, 3)
-          .map((row) => row.id)
-          .sort()
-      );
-    } finally {
-      await dropRecognitionRuns(f.db, f.companyId);
-      await f.cleanup();
-    }
-  }
-);
+test("a memo Burden row with no journal line gets no cost relief (5b decision B13)", async ({
+  db
+}) => {
+  const company = await createBillingCompany(db);
+
+  const { rows, burdenRowId } = await septemberBurden(company);
+  await propose(company, "2026-09-30");
+
+  const relieved = (await reliefs(company)).map((r) => r.projectLedgerId);
+  expect(relieved).not.toContain(burdenRowId);
+  expect(relieved).toEqual(
+    rows
+      .slice(0, 3)
+      .map((row) => row.id)
+      .sort()
+  );
+});
 
 /** The invoice run of the project billing lines, as the nightly job runs it. */
-async function invoiceProjectBilling(f: Fixture, asOf: string) {
+async function invoiceProjectBilling(f: BillingCompany, asOf: string) {
   const result = await invokePosting(
     handlesOf(f.ctx),
     "create-project-billing-invoices",
@@ -546,82 +517,77 @@ async function invoiceProjectBilling(f: Fixture, asOf: string) {
   return result.data!;
 }
 
-databaseTest(
-  "Right to Invoice earns no item held for the funding limit until funding covers it (audit A6)",
-  async () => {
-    const f = await projectBillingTestFixture();
-    try {
-      await f.addAccounting();
-      const project = await f.addProject("fund", "P102");
-      const { lineId } = await f.addContract({
-        key: "fund",
-        projectId: project.projectId,
-        projectElementId: project.rootId,
-        materialHandlingPercent: 0,
-        fundedAmount: 1000
-      });
-      await f.post([
-        {
-          projectId: project.projectId,
-          projectElementId: project.childId,
-          costType: "Material",
-          amount: 1000,
-          postingDate: "2026-02-10"
-        },
-        {
-          projectId: project.projectId,
-          projectElementId: project.childId,
-          costType: "Material",
-          amount: 200,
-          postingDate: "2026-02-11"
-        }
-      ]);
+test("Right to Invoice earns no item held for the funding limit until funding covers it (audit A6)", async ({
+  db
+}) => {
+  const company = await createBillingCompany(db);
 
-      // February's invoice bills 1,000.00 and holds 200.00 for the funding.
-      await invoiceProjectBilling(f, "2026-03-05");
-      const held = (await f.items(project.projectId)).find(
-        (item) => Number(item.amount) === 200
-      )!;
-      expect(held.statusReason).toBe("Funding limit");
-
-      await propose(f, "2026-02-28");
-      const february = await f.db
-        .selectFrom("customerContractRevenue")
-        .select(["amount", "earnedToDate"])
-        .where("companyId", "=", f.companyId)
-        .where("customerContractLineId", "=", lineId)
-        .where("periodStart", "=", "2026-02-01")
-        .executeTakeFirstOrThrow();
-      expect(Number(february.earnedToDate)).toBe(1000);
-      expect(Number(february.amount)).toBe(1000);
-
-      // Funding covers the rest: the next invoice bills it, and the next
-      // month earns it (cumulative).
-      await f.db
-        .updateTable("customerContractLine")
-        .set({ fundedAmount: 1200 })
-        .where("id", "=", lineId)
-        .where("companyId", "=", f.companyId)
-        .execute();
-      await invoiceProjectBilling(f, "2026-04-05");
-      const released = (await f.items(project.projectId)).find(
-        (item) => item.id === held.id
-      )!;
-      expect(released.status).toBe("Billed");
-
-      await propose(f, "2026-03-31");
-      const march = await f.db
-        .selectFrom("customerContractRevenue")
-        .select(["amount", "earnedToDate"])
-        .where("companyId", "=", f.companyId)
-        .where("customerContractLineId", "=", lineId)
-        .where("periodStart", "=", "2026-03-01")
-        .executeTakeFirstOrThrow();
-      expect(Number(march.earnedToDate)).toBe(1200);
-      expect(Number(march.amount)).toBe(200);
-    } finally {
-      await dropRecognitionRuns(f.db, f.companyId);
-      await f.cleanup();
+  await company.addAccounting();
+  const project = await company.addProject("fund", "P102");
+  const { lineId } = await company.addContract({
+    key: "fund",
+    projectId: project.projectId,
+    projectElementId: project.rootId,
+    materialHandlingPercent: 0,
+    fundedAmount: 1000
+  });
+  await company.post([
+    {
+      projectId: project.projectId,
+      projectElementId: project.childId,
+      costType: "Material",
+      amount: 1000,
+      postingDate: "2026-02-10"
+    },
+    {
+      projectId: project.projectId,
+      projectElementId: project.childId,
+      costType: "Material",
+      amount: 200,
+      postingDate: "2026-02-11"
     }
-  }
-);
+  ]);
+
+  // February's invoice bills 1,000.00 and holds 200.00 for the funding.
+  await invoiceProjectBilling(company, "2026-03-05");
+  const held = (await company.items(project.projectId)).find(
+    (item) => Number(item.amount) === 200
+  )!;
+  expect(held.statusReason).toBe("Funding limit");
+
+  await propose(company, "2026-02-28");
+  const february = await db
+    .selectFrom("customerContractRevenue")
+    .select(["amount", "earnedToDate"])
+    .where("companyId", "=", company.companyId)
+    .where("customerContractLineId", "=", lineId)
+    .where("periodStart", "=", "2026-02-01")
+    .executeTakeFirstOrThrow();
+  expect(Number(february.earnedToDate)).toBe(1000);
+  expect(Number(february.amount)).toBe(1000);
+
+  // Funding covers the rest: the next invoice bills it, and the next
+  // month earns it (cumulative).
+  await db
+    .updateTable("customerContractLine")
+    .set({ fundedAmount: 1200 })
+    .where("id", "=", lineId)
+    .where("companyId", "=", company.companyId)
+    .execute();
+  await invoiceProjectBilling(company, "2026-04-05");
+  const released = (await company.items(project.projectId)).find(
+    (item) => item.id === held.id
+  )!;
+  expect(released.status).toBe("Billed");
+
+  await propose(company, "2026-03-31");
+  const march = await db
+    .selectFrom("customerContractRevenue")
+    .select(["amount", "earnedToDate"])
+    .where("companyId", "=", company.companyId)
+    .where("customerContractLineId", "=", lineId)
+    .where("periodStart", "=", "2026-03-01")
+    .executeTakeFirstOrThrow();
+  expect(Number(march.earnedToDate)).toBe(1200);
+  expect(Number(march.amount)).toBe(200);
+});

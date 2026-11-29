@@ -6,12 +6,10 @@ import { describe, expect, it } from "vitest";
 
 const { createJobOperation, getJobOrderStatusMap, updateJobOperation } =
   await import("~/modules/production/production.server");
-const { createQuoteOperation, updateQuoteOperation } = await import(
-  "~/modules/sales/sales.server"
-);
-const { fillOperationStandards } = await import(
-  "~/modules/shared/shared.service"
-);
+const { createQuoteOperation, updateQuoteOperation } =
+  await import("~/modules/sales/sales.server");
+const { fillOperationStandards } =
+  await import("~/modules/shared/shared.service");
 
 // Only the fields the published schema marks required. The API refused this
 // with "Setup unit is required" and eight more, for fields it lists as
@@ -46,7 +44,10 @@ describe("operation API input", () => {
     ["createJobOperation", createJobOperation, jobOperation],
     ["createQuoteOperation", createQuoteOperation, quoteOperation]
   ])("%s still needs an inspection plan", (_, fn, input) => {
-    const parsed = fn.input.safeParse({ ...input, operationType: "Inspection" });
+    const parsed = fn.input.safeParse({
+      ...input,
+      operationType: "Inspection"
+    });
     expect(parsed.success).toBe(false);
     expect(parsed.error?.issues[0]?.path).toEqual(["inspectionDocumentId"]);
   });

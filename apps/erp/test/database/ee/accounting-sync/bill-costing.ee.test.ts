@@ -15,15 +15,19 @@ import {
   XeroProvider
 } from "@carbon/ee/accounting";
 import { sql } from "kysely";
-import { afterAll, expect, vi } from "vitest";
-import { databaseTest } from "../../fixtures/local-database";
-import { paymentFixture } from "../../fixtures/payment";
-
-type Fixture = Awaited<ReturnType<typeof paymentFixture>>;
+import { afterAll, vi } from "vitest";
+import { seed } from "../../fixtures/company";
+import { type Db } from "../../fixtures/database";
+import {
+  createInvoicedCompany,
+  type InvoicedCompany
+} from "../../fixtures/payment";
+import { expect, test } from "../../test";
 
 type Lines = [account: string, amount: number, description: string][];
 
-async function billFixture(
+async function createBill(
+  db: Db,
   posting: { tax: number; lines: Lines; untaxedLine?: boolean } = {
     tax: 160,
     lines: [
@@ -33,11 +37,10 @@ async function billFixture(
     ]
   }
 ) {
-  const f = await paymentFixture();
+  const f = await createInvoicedCompany(db);
   const key = (name: string) => `${f.companyId}-${name}`;
   const billId = key("bill");
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed(f, async (trx) => {
     await trx
       .insertInto("supplier")
       .values({ id: key("supplier"), name: key("s"), companyId: f.companyId })
@@ -113,26 +116,25 @@ async function billFixture(
         .execute();
   });
   const journalId = await journal(f, billId, { lines: posting.lines });
-  return { ...f, key, billId, journalId, cleanup: () => f.cleanup() };
+  return { ...f, key, billId, journalId };
 }
 
 async function journal(
-  f: Fixture,
+  f: InvoicedCompany,
   documentId: string,
   options: {
     lines: Lines;
     status?: "Draft" | "Posted" | "Provisional" | "Superseded";
     sourceType?: "Purchase Invoice" | "Purchase Receipt";
     documentType?: "Invoice" | "Receipt";
-    }
+  }
 ) {
   const period = await f.db
     .selectFrom("accountingPeriod")
     .select("id")
     .where("companyId", "=", f.companyId)
     .executeTakeFirstOrThrow();
-  return f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  return seed(f, async (trx) => {
     const { id } = await trx
       .insertInto("journal")
       .values({
@@ -172,7 +174,7 @@ async function journal(
 }
 
 function taxLedger(
-  f: Fixture,
+  f: InvoicedCompany,
   billId: string,
   journalId: string,
   row: { source?: "Sales" | "Purchase"; recoverableAmount?: number } = {}
@@ -196,188 +198,167 @@ function taxLedger(
     .execute();
 }
 
-databaseTest(
-  "a bill costs its own company's Posted Purchase Invoice journal, and nothing else that names it",
-  async () => {
-    const f = await billFixture();
-    const other = await paymentFixture();
-    try {
-      const decoy = [["sales", 5, "Decoy"]] as Lines;
-      await journal(f, f.billId, { lines: decoy, status: "Draft" });
-      await journal(f, f.billId, { lines: decoy, status: "Superseded" });
-      await journal(f, f.billId, {
-        lines: decoy,
-        sourceType: "Purchase Receipt"
-      });
-      await journal(f, f.billId, { lines: decoy, documentType: "Receipt" });
-      await journal(f, f.invoiceId, { lines: decoy });
-      const otherJournal = await journal(other, f.billId, { lines: decoy });
+test("a bill costs its own company's Posted Purchase Invoice journal, and nothing else that names it", async ({
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+  const bill = await createBill(db);
+  const decoy = [["sales", 5, "Decoy"]] as Lines;
+  await journal(bill, bill.billId, { lines: decoy, status: "Draft" });
+  await journal(bill, bill.billId, { lines: decoy, status: "Superseded" });
+  await journal(bill, bill.billId, {
+    lines: decoy,
+    sourceType: "Purchase Receipt"
+  });
+  await journal(bill, bill.billId, { lines: decoy, documentType: "Receipt" });
+  await journal(bill, bill.invoiceId, { lines: decoy });
+  const otherJournal = await journal(company, bill.billId, { lines: decoy });
 
-      const dimension = await f.db
-        .insertInto("dimension")
-        .values({
-          name: f.key("dimension"),
-          companyGroupId: f.groupId,
-          createdBy: "system"
-        })
-        .returning("id")
-        .executeTakeFirstOrThrow();
-      const travel = await f.db
-        .selectFrom("journalLine")
-        .select("id")
-        .where("journalId", "=", f.journalId)
-        .where("description", "=", "Travel")
-        .executeTakeFirstOrThrow();
-      await f.db
-        .insertInto("journalLineDimension")
-        .values({
-          journalLineId: travel.id,
-          dimensionId: dimension.id,
-          valueId: "north",
-          companyId: f.companyId
-        })
-        .execute();
+  const dimension = await bill.db
+    .insertInto("dimension")
+    .values({
+      name: bill.key("dimension"),
+      companyGroupId: bill.groupId,
+      createdBy: "system"
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const travel = await bill.db
+    .selectFrom("journalLine")
+    .select("id")
+    .where("journalId", "=", bill.journalId)
+    .where("description", "=", "Travel")
+    .executeTakeFirstOrThrow();
+  await bill.db
+    .insertInto("journalLineDimension")
+    .values({
+      journalLineId: travel.id,
+      dimensionId: dimension.id,
+      valueId: "north",
+      companyId: bill.companyId
+    })
+    .execute();
 
-      await taxLedger(f, f.billId, f.journalId);
-      await taxLedger(f, f.billId, f.journalId, {
-        source: "Sales",
-        recoverableAmount: 1
-      });
-      await taxLedger(f, f.billId, otherJournal, { recoverableAmount: 2 });
-      await taxLedger(other, f.billId, f.journalId, { recoverableAmount: 3 });
+  await taxLedger(bill, bill.billId, bill.journalId);
+  await taxLedger(bill, bill.billId, bill.journalId, {
+    source: "Sales",
+    recoverableAmount: 1
+  });
+  await taxLedger(bill, bill.billId, otherJournal, { recoverableAmount: 2 });
+  await taxLedger(company, bill.billId, bill.journalId, {
+    recoverableAmount: 3
+  });
 
-      await expect(
-        loadBillCostingLines(f.db, {
-          companyId: f.companyId,
-          billId: f.billId
-        })
-      ).resolves.toEqual({
-        lines: [
-          {
-            id: travel.id,
-            accountId: f.account("travel"),
-            amount: 1000,
-            description: "Travel",
-            dimensions: [{ dimensionId: dimension.id, valueId: "north" }],
-            tax: { taxCodeId: null, taxPercent: 0.2 }
-          },
-          {
-            id: expect.any(String),
-            accountId: f.account("control"),
-            amount: 200,
-            description: "Tax Paid",
-            taxLeg: true,
-            tax: null
-          }
-        ],
-        payablesAccountId: f.account("employee-payable"),
-        currencyCode: "EUR",
-        exchangeRate: 0.8,
-        documentTotal: 960,
-        decimalPlaces: 2,
-        baseCurrencyCode: "USD",
-        postingDate: "2026-09-07",
-        taxLedger: [
-          {
-            documentLineId: f.key("line"),
-            taxCodeId: null,
-            taxCodeComponentId: null,
-            taxPercent: 0.2,
-            taxableAmount: 1000,
-            taxAmount: 200,
-            recoverableAmount: 200
-          }
-        ]
-      });
-    } finally {
-      await f.cleanup();
-      await other.cleanup();
-    }
-  }
-);
-
-databaseTest("another company cannot read the bill's costing", async () => {
-  const f = await billFixture();
-  const other = await paymentFixture();
-  try {
-    await expect(
-      loadBillCostingLines(f.db, {
-        companyId: other.companyId,
-        billId: f.billId
-      })
-    ).rejects.toThrow("are required");
-  } finally {
-    await f.cleanup();
-    await other.cleanup();
-  }
+  await expect(
+    loadBillCostingLines(bill.db, {
+      companyId: bill.companyId,
+      billId: bill.billId
+    })
+  ).resolves.toEqual({
+    lines: [
+      {
+        id: travel.id,
+        accountId: bill.account("travel"),
+        amount: 1000,
+        description: "Travel",
+        dimensions: [{ dimensionId: dimension.id, valueId: "north" }],
+        tax: { taxCodeId: null, taxPercent: 0.2 }
+      },
+      {
+        id: expect.any(String),
+        accountId: bill.account("control"),
+        amount: 200,
+        description: "Tax Paid",
+        taxLeg: true,
+        tax: null
+      }
+    ],
+    payablesAccountId: bill.account("employee-payable"),
+    currencyCode: "EUR",
+    exchangeRate: 0.8,
+    documentTotal: 960,
+    decimalPlaces: 2,
+    baseCurrencyCode: "USD",
+    postingDate: "2026-09-07",
+    taxLedger: [
+      {
+        documentLineId: bill.key("line"),
+        taxCodeId: null,
+        taxCodeComponentId: null,
+        taxPercent: 0.2,
+        taxableAmount: 1000,
+        taxAmount: 200,
+        recoverableAmount: 200
+      }
+    ]
+  });
 });
 
-databaseTest(
-  "a bill whose journal was superseded waits for its repost",
-  async () => {
-    const f = await billFixture();
-    try {
-      await f.db.transaction().execute(async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-        await trx
-          .updateTable("journal")
-          .set({ status: "Superseded" })
-          .where("id", "=", f.journalId)
-          .execute();
-      });
-      await expect(
-        loadBillCostingLines(f.db, {
-          companyId: f.companyId,
-          billId: f.billId
-        })
-      ).rejects.toMatchObject({
-        failure: { errorCode: "UNMAPPED_ACCOUNTS", warning: true }
-      });
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+test("another company cannot read the bill's costing", async ({ db }) => {
+  const company = await createInvoicedCompany(db);
+  const bill = await createBill(db);
+  await expect(
+    loadBillCostingLines(bill.db, {
+      companyId: company.companyId,
+      billId: bill.billId
+    })
+  ).rejects.toThrow("are required");
+});
 
-databaseTest(
-  "a bill in a currency its group does not hold borrows no other group's precision",
-  async () => {
-    const f = await billFixture();
-    const other = await paymentFixture();
-    try {
-      await f.db
-        .deleteFrom("currency")
-        .where("code", "=", "EUR")
-        .where("companyGroupId", "=", f.groupId)
-        .execute();
-      await expect(
-        loadBillCostingLines(f.db, {
-          companyId: f.companyId,
-          billId: f.billId
-        })
-      ).rejects.toThrow("Bill currency precision is required");
-    } finally {
-      await f.cleanup();
-      await other.cleanup();
-    }
-  }
-);
-
-databaseTest("a base-currency bill off rate 1 is refused", async () => {
-  const f = await billFixture();
-  try {
-    await f.db
-      .updateTable("purchaseInvoice")
-      .set({ currencyCode: "USD" })
-      .where("id", "=", f.billId)
+test("a bill whose journal was superseded waits for its repost", async ({
+  db
+}) => {
+  const bill = await createBill(db);
+  await seed(bill, async (trx) => {
+    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+    await trx
+      .updateTable("journal")
+      .set({ status: "Superseded" })
+      .where("id", "=", bill.journalId)
       .execute();
-    await expect(
-      loadBillCostingLines(f.db, { companyId: f.companyId, billId: f.billId })
-    ).rejects.toThrow("identity exchange rate");
-  } finally {
-    await f.cleanup();
-  }
+  });
+  await expect(
+    loadBillCostingLines(bill.db, {
+      companyId: bill.companyId,
+      billId: bill.billId
+    })
+  ).rejects.toMatchObject({
+    failure: { errorCode: "UNMAPPED_ACCOUNTS", warning: true }
+  });
+});
+
+test("a bill in a currency its group does not hold borrows no other group's precision", async ({
+  db
+}) => {
+  const bill = await createBill(db);
+  // Its group holds EUR.
+  await createInvoicedCompany(db);
+  await bill.db
+    .deleteFrom("currency")
+    .where("code", "=", "EUR")
+    .where("companyGroupId", "=", bill.groupId)
+    .execute();
+  await expect(
+    loadBillCostingLines(bill.db, {
+      companyId: bill.companyId,
+      billId: bill.billId
+    })
+  ).rejects.toThrow("Bill currency precision is required");
+});
+
+test("a base-currency bill off rate 1 is refused", async ({ db }) => {
+  const bill = await createBill(db);
+  await bill.db
+    .updateTable("purchaseInvoice")
+    .set({ currencyCode: "USD" })
+    .where("id", "=", bill.billId)
+    .execute();
+  await expect(
+    loadBillCostingLines(bill.db, {
+      companyId: bill.companyId,
+      billId: bill.billId
+    })
+  ).rejects.toThrow("identity exchange rate");
 });
 
 // ---------------------------------------------------------------------------
@@ -415,7 +396,7 @@ afterAll(() => vi.unstubAllGlobals());
 /** Pushes the bill to the company's Xero, whose vendor, accounts and tax codes
  *  are mapped; answers what was sent. */
 async function pushToXero(
-  f: Awaited<ReturnType<typeof billFixture>>,
+  f: Awaited<ReturnType<typeof createBill>>,
   calculationType: "Normal" | "Reverse Charge"
 ) {
   await f.db
@@ -443,14 +424,20 @@ async function pushToXero(
     companyId: f.companyId,
     integration: "xero",
     userId: "system",
-    mappings: ["travel", "control", "writeoff", "discount"].map((account, i) => ({
-      accountId: f.account(account),
-      externalId: `xero-${account}`,
-      externalCode: `49${i}`,
-      externalName: account
-    }))
+    mappings: ["travel", "control", "writeoff", "discount"].map(
+      (account, i) => ({
+        accountId: f.account(account),
+        externalId: `xero-${account}`,
+        externalCode: `49${i}`,
+        externalName: account
+      })
+    )
   });
-  const tax = (taxCodeId: string, externalId: string, externalRate: number) => ({
+  const tax = (
+    taxCodeId: string,
+    externalId: string,
+    externalRate: number
+  ) => ({
     entityType: "taxCode",
     entityId: `${taxCodeId}:purchase`,
     integration: "xero",
@@ -493,75 +480,65 @@ async function pushToXero(
   return sent.filter(({ tenant }) => tenant === f.companyId);
 }
 
-databaseTest(
-  "a posted bill reaches Xero as its journal's accounts in the bill's currency, its recoverable tax on the line",
-  async () => {
-    const f = await billFixture();
-    try {
-      expect(await pushToXero(f, "Normal")).toMatchObject([
-        { path: "/TaxRates" },
-        { path: "/Accounts" },
-        {
-          path: "/Invoices",
-          body: {
-            Invoices: [
+test("a posted bill reaches Xero as its journal's accounts in the bill's currency, its recoverable tax on the line", async ({
+  db
+}) => {
+  const bill = await createBill(db);
+  expect(await pushToXero(bill, "Normal")).toMatchObject([
+    { path: "/TaxRates" },
+    { path: "/Accounts" },
+    {
+      path: "/Invoices",
+      body: {
+        Invoices: [
+          {
+            Type: "ACCPAY",
+            InvoiceNumber: "AP-1",
+            Contact: { ContactID: "xero-contact" },
+            CurrencyCode: "EUR",
+            CurrencyRate: 0.8,
+            LineAmountTypes: "Exclusive",
+            LineItems: [
               {
-                Type: "ACCPAY",
-                InvoiceNumber: "AP-1",
-                Contact: { ContactID: "xero-contact" },
-                CurrencyCode: "EUR",
-                CurrencyRate: 0.8,
-                LineAmountTypes: "Exclusive",
-                LineItems: [
-                  {
-                    Description: "Travel",
-                    LineAmount: 800,
-                    AccountCode: "490",
-                    TaxType: "INPUT2",
-                    TaxAmount: 160
-                  }
-                ]
+                Description: "Travel",
+                LineAmount: 800,
+                AccountCode: "490",
+                TaxType: "INPUT2",
+                TaxAmount: 160
               }
             ]
           }
-        }
-      ]);
-    } finally {
-      await f.cleanup();
+        ]
+      }
     }
-  }
-);
+  ]);
+});
 
 // A company that maps the rate its untaxed lines go out at still sends a
 // reverse-charge bill tax-neutral.
-databaseTest(
-  "a reverse-charge bill reaches Xero with every leg at NONE, without reading the tax rates",
-  async () => {
-    const f = await billFixture({
-      tax: 0,
-      untaxedLine: true,
-      lines: [
-        ["travel", 1000, "Travel"],
-        ["control", 200, "Tax Paid"],
-        ["writeoff", -200, "Reverse Charge Tax"],
-        ["discount", 100, "Bank fee"],
-        ["employee-payable", 1100, "Accounts Payable"]
-      ]
-    });
-    try {
-      const requests = await pushToXero(f, "Reverse Charge");
-      expect(requests).toHaveLength(1);
-      const [bill] = (requests[0]!.body as { Invoices: Record<string, unknown>[] })
-        .Invoices;
-      expect(bill).not.toHaveProperty("LineAmountTypes");
-      expect(bill!.LineItems).toMatchObject([
-        { AccountCode: "490", LineAmount: 800, TaxType: "NONE" },
-        { AccountCode: "491", LineAmount: 160, TaxType: "NONE" },
-        { AccountCode: "492", LineAmount: -160, TaxType: "NONE" },
-        { AccountCode: "493", LineAmount: 80, TaxType: "NONE" }
-      ]);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+test("a reverse-charge bill reaches Xero with every leg at NONE, without reading the tax rates", async ({
+  db
+}) => {
+  const f = await createBill(db, {
+    tax: 0,
+    untaxedLine: true,
+    lines: [
+      ["travel", 1000, "Travel"],
+      ["control", 200, "Tax Paid"],
+      ["writeoff", -200, "Reverse Charge Tax"],
+      ["discount", 100, "Bank fee"],
+      ["employee-payable", 1100, "Accounts Payable"]
+    ]
+  });
+  const requests = await pushToXero(f, "Reverse Charge");
+  expect(requests).toHaveLength(1);
+  const [bill] = (requests[0]!.body as { Invoices: Record<string, unknown>[] })
+    .Invoices;
+  expect(bill).not.toHaveProperty("LineAmountTypes");
+  expect(bill!.LineItems).toMatchObject([
+    { AccountCode: "490", LineAmount: 800, TaxType: "NONE" },
+    { AccountCode: "491", LineAmount: 160, TaxType: "NONE" },
+    { AccountCode: "492", LineAmount: -160, TaxType: "NONE" },
+    { AccountCode: "493", LineAmount: 80, TaxType: "NONE" }
+  ]);
+});

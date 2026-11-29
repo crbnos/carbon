@@ -4,11 +4,14 @@
 
 // Runs against the local database; skipped without one.
 
-import { expect } from "vitest";
 import { getItemDocumentDownloadUrl } from "~/modules/items/items.server";
-import { twoCompanyTest } from "./two-companies";
+import { expect, test } from "./test";
 
-twoCompanyTest("an item's file link needs View on the item's page, and an item of the company", async ({ ours, theirs, as }) => {
+test("an item's file link needs View on the item's page, and an item of the company", async ({
+  as,
+  company,
+  otherCompany
+}) => {
   const link = (
     held: Parameters<typeof as.apiKey>[0],
     itemId: string,
@@ -20,12 +23,16 @@ twoCompanyTest("an item's file link needs View on the item's page, and an item o
     { "parts.tools": ["view"] }
   ];
   for (const held of others) {
-    expect((await link(held, ours.partId)).error?.category).toBe("forbidden");
+    expect((await link(held, company.partId)).error?.category).toBe(
+      "forbidden"
+    );
   }
   const parts = { "parts.parts": ["view" as const] };
-  expect((await link(parts, theirs.partId)).error?.category).toBe("notFound");
+  expect((await link(parts, otherCompany.partId)).error?.category).toBe(
+    "notFound"
+  );
   // Past the gate, where a name that leaves the item's folder is refused.
   expect(
-    (await link(parts, ours.partId, "../../secret.pdf")).error?.category
+    (await link(parts, company.partId, "../../secret.pdf")).error?.category
   ).toBe("validation");
 });

@@ -26,10 +26,7 @@ describe("resolveMatrixDrop", () => {
   it("makes no move when the chip is dropped back on its own cell", () => {
     expect(resolveMatrixDrop(chip, { to: { ...monday } })).toBeNull();
     expect(
-      resolveMatrixDrop(
-        { chipId: "job-1", from: "outside" },
-        { to: "outside" }
-      )
+      resolveMatrixDrop({ chipId: "job-1", from: "outside" }, { to: "outside" })
     ).toBeNull();
   });
 

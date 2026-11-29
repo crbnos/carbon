@@ -4,9 +4,8 @@
 
 import { describe, expect, it } from "vitest";
 
-const { billableItemActionValidator } = await import(
-  "~/modules/projects/projects.models"
-);
+const { billableItemActionValidator } =
+  await import("~/modules/projects/projects.models");
 const { contractLaborRateValidator, customerContractLineValidator } =
   await import("~/modules/sales/sales.models");
 

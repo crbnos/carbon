@@ -6,23 +6,35 @@
 // posts it (`resolveLeasePostingLine`): the liability takes the nominal
 // payment, and a line the posting would refuse is refused here too.
 
-import { expect } from "vitest";
-import { createLeaseInvoices, postLeaseAction as postLease } from "~/modules/purchasing/purchasing.service";
-import { databaseTest } from "../../fixtures/local-database";
-import { leaseFixture } from "../../fixtures/lease";
 import { buildLegacyPurchaseInvoiceJournals } from "~/modules/accounting/accounting.service";
+import {
+  createLeaseInvoices,
+  postLeaseAction as postLease
+} from "~/modules/purchasing/purchasing.service";
 import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../../fixtures/handles";
-
-type Fixture = Awaited<ReturnType<typeof leaseFixture>>;
+import { type Lease, createLease } from "../../fixtures/lease";
+import { expect, test } from "../../test";
 
 /** Drafts the invoices due by `asOf` and marks them posted with no journal,
  *  as an invoice posted before accounting was enabled. */
-async function legacyInvoices(f: Fixture, asOf: string): Promise<string[]> {
+async function legacyInvoices(f: Lease, asOf: string): Promise<string[]> {
   expect(
-    (await invokePosting(handlesOf(f.ctx), "post-lease", { type: "activate", leaseId: f.leaseId }, postLease)).error
+    (
+      await invokePosting(
+        handlesOf(f.ctx),
+        "post-lease",
+        { type: "activate", leaseId: f.leaseId },
+        postLease
+      )
+    ).error
   ).toBeNull();
-  const drafted = await invokePosting(handlesOf(f.ctx), "create-lease-invoices", { asOf }, createLeaseInvoices);
+  const drafted = await invokePosting(
+    handlesOf(f.ctx),
+    "create-lease-invoices",
+    { asOf },
+    createLeaseInvoices
+  );
   expect(drafted.data?.failures).toEqual([]);
   const invoiceIds = drafted.data!.invoiceIds;
   await f.db
@@ -41,7 +53,7 @@ async function legacyInvoices(f: Fixture, asOf: string): Promise<string[]> {
   return invoices.map((invoice) => invoice.id);
 }
 
-async function build(f: Fixture) {
+async function build(f: Lease) {
   const company = await f.db
     .selectFrom("company")
     .select("companyGroupId")
@@ -62,60 +74,50 @@ async function build(f: Fixture) {
   );
 }
 
-databaseTest(
-  "a legacy capitalized lease line debits the liability with the nominal payment and its tax to lease expense",
-  async () => {
-    const f = await leaseFixture();
-    try {
-      const [invoiceId] = await legacyInvoices(f, "2027-01-31");
-      await f.db
-        .updateTable("purchaseInvoiceLine")
-        .set({ supplierTaxAmount: 825 })
-        .where("companyId", "=", f.companyId)
-        .where("invoiceId", "=", invoiceId!)
-        .execute();
+test("a legacy capitalized lease line debits the liability with the nominal payment and its tax to lease expense", async ({
+  db
+}) => {
+  const lease = await createLease(db);
+  const [invoiceId] = await legacyInvoices(lease, "2027-01-31");
+  await db
+    .updateTable("purchaseInvoiceLine")
+    .set({ supplierTaxAmount: 825 })
+    .where("companyId", "=", lease.companyId)
+    .where("invoiceId", "=", invoiceId!)
+    .execute();
 
-      const [journal] = await build(f);
-      expect(
-        journal!.lines.map(({ accountId, amount }) => ({ accountId, amount }))
-      ).toEqual([
-        { accountId: f.accounts.liability, amount: -10000 },
-        { accountId: f.accounts.opex, amount: 825 },
-        { accountId: f.accounts.other, amount: 10825 }
-      ]);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const [journal] = await build(lease);
+  expect(
+    journal!.lines.map(({ accountId, amount }) => ({ accountId, amount }))
+  ).toEqual([
+    { accountId: lease.accounts.liability, amount: -10000 },
+    { accountId: lease.accounts.opex, amount: 825 },
+    { accountId: lease.accounts.other, amount: 10825 }
+  ]);
+});
 
-databaseTest(
-  "a legacy lease line naming a payment row another line bills is refused",
-  async () => {
-    const f = await leaseFixture();
-    try {
-      const [january, february] = await legacyInvoices(f, "2027-02-28");
-      const lineOf = (invoiceId: string) =>
-        f.db
-          .selectFrom("purchaseInvoiceLine")
-          .select(["id", "leasePaymentId"])
-          .where("companyId", "=", f.companyId)
-          .where("invoiceId", "=", invoiceId)
-          .executeTakeFirstOrThrow();
-      const januaryLine = await lineOf(january!);
-      const februaryLine = await lineOf(february!);
-      await f.db
-        .updateTable("purchaseInvoiceLine")
-        .set({ leasePaymentId: januaryLine.leasePaymentId })
-        .where("companyId", "=", f.companyId)
-        .where("id", "=", februaryLine.id)
-        .execute();
+test("a legacy lease line naming a payment row another line bills is refused", async ({
+  db
+}) => {
+  const lease = await createLease(db);
+  const [january, february] = await legacyInvoices(lease, "2027-02-28");
+  const lineOf = (invoiceId: string) =>
+    db
+      .selectFrom("purchaseInvoiceLine")
+      .select(["id", "leasePaymentId"])
+      .where("companyId", "=", lease.companyId)
+      .where("invoiceId", "=", invoiceId)
+      .executeTakeFirstOrThrow();
+  const januaryLine = await lineOf(january!);
+  const februaryLine = await lineOf(february!);
+  await db
+    .updateTable("purchaseInvoiceLine")
+    .set({ leasePaymentId: januaryLine.leasePaymentId })
+    .where("companyId", "=", lease.companyId)
+    .where("id", "=", februaryLine.id)
+    .execute();
 
-      await expect(build(f)).rejects.toThrow(
-        "payment is billed by another invoice line"
-      );
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  await expect(build(lease)).rejects.toThrow(
+    "payment is billed by another invoice line"
+  );
+});

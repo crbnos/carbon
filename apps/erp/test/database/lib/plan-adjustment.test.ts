@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { round } from "@carbon/utils";
-import { expect, it } from "vitest";
+import { expect, test } from "vitest";
 import {
   buildAdjustmentJournalLines,
   buildCostLedgerRow,
@@ -11,10 +11,9 @@ import {
   buildJournalLineDimensions,
   planIncreaseUnitCosts,
   planStockRows,
-  toJournalLineDocumentType
-} from "~/modules/shared/shared.service";
-import type { AdjustmentItemCost ,
-  computeCurrentUnitCost
+  toJournalLineDocumentType,
+  type AdjustmentItemCost,
+  type computeCurrentUnitCost
 } from "~/modules/shared/shared.service";
 const accountDefaults = {
   rawMaterialsAccount: "raw",
@@ -31,7 +30,7 @@ const plannedCosts = (
     round(increase.cost)
   );
 
-it("Standard: every row of an item costs the same, layers ignored", () => {
+test("Standard: every row of an item costs the same, layers ignored", () => {
   const itemCost = {
     costingMethod: "Standard" as const,
     unitCost: 3,
@@ -42,7 +41,7 @@ it("Standard: every row of an item costs the same, layers ignored", () => {
   expect(increases.map((i) => i.cost)).toEqual([10, 50, 5]);
 });
 
-it("Average: every row of an item costs the same, layers ignored", () => {
+test("Average: every row of an item costs the same, layers ignored", () => {
   const itemCost = {
     costingMethod: "Average" as const,
     unitCost: 7.25,
@@ -56,7 +55,7 @@ it("Average: every row of an item costs the same, layers ignored", () => {
   expect(increases.map((i) => i.unitCost)).toEqual([7.25, 7.25]);
 });
 
-it("FIFO: a layer added at the current average leaves it unchanged", () => {
+test("FIFO: a layer added at the current average leaves it unchanged", () => {
   // 100 @ $10 open. Every row books at $10 and the average stays $10, because
   // a layer of q units carrying q × $10 contributes exactly the average back.
   const itemCost = {
@@ -74,7 +73,7 @@ it("FIFO: a layer added at the current average leaves it unchanged", () => {
   expect(increases.map((i) => i.unitCost)).toEqual([10, 10, 10]);
 });
 
-it("FIFO: the first row seeds the fallback cost and later rows average over it", () => {
+test("FIFO: the first row seeds the fallback cost and later rows average over it", () => {
   const itemCost = {
     costingMethod: "FIFO" as const,
     unitCost: 4.5,
@@ -85,7 +84,7 @@ it("FIFO: the first row seeds the fallback cost and later rows average over it",
   expect(increases.map((i) => i.cost)).toEqual([9, 36]);
 });
 
-it("FIFO: a rounded layer cost carries into the next row, exactly as the per-row path does", () => {
+test("FIFO: a rounded layer cost carries into the next row, exactly as the per-row path does", () => {
   // The equivalence is only exact in real arithmetic: the layer is STORED at
   // round(q × u, 5), so a 1-unit row at 1/3 stores 0.33333 and the next row
   // averages over 0.33333, not over 1/3. A hoisted unit cost would book
@@ -99,7 +98,7 @@ it("FIFO: a rounded layer cost carries into the next row, exactly as the per-row
   expect(planned).toEqual([0.33333, 333.33]);
 });
 
-it("A zero-quantity row opens no layer for the next row to see", () => {
+test("A zero-quantity row opens no layer for the next row to see", () => {
   const itemCost = {
     costingMethod: "FIFO" as const,
     unitCost: 4,
@@ -111,7 +110,7 @@ it("A zero-quantity row opens no layer for the next row to see", () => {
   expect(increases.map((i) => i.unitCost)).toEqual([4, 4, 4]);
 });
 
-it("buildCostLedgerRow opens a layer on an increase and none on a decrease", () => {
+test("buildCostLedgerRow opens a layer on an increase and none on a decrease", () => {
   const increase = buildCostLedgerRow({
     entryType: "Positive Adjmt.",
     documentType: null,
@@ -142,7 +141,7 @@ it("buildCostLedgerRow opens a layer on an increase and none on a decrease", () 
   expect(decrease.remainingQuantity).toEqual(0);
 });
 
-it("buildAdjustmentJournalLines balances a gain against the variance account", () => {
+test("buildAdjustmentJournalLines balances a gain against the variance account", () => {
   const [inventory, offset] = buildAdjustmentJournalLines({
     journalId: "j1",
     documentId: "il1",
@@ -165,7 +164,7 @@ it("buildAdjustmentJournalLines balances a gain against the variance account", (
   expect(inventory.journalLineReference).toEqual(offset.journalLineReference);
 });
 
-it("buildAdjustmentJournalLines sends a Make item to finished goods", () => {
+test("buildAdjustmentJournalLines sends a Make item to finished goods", () => {
   const [inventory] = buildAdjustmentJournalLines({
     journalId: "j1",
     documentId: "il1",
@@ -180,7 +179,7 @@ it("buildAdjustmentJournalLines sends a Make item to finished goods", () => {
   expect(inventory.accountId).toEqual("fg");
 });
 
-it("toJournalLineDocumentType falls back for types the journal enum lacks", () => {
+test("toJournalLineDocumentType falls back for types the journal enum lacks", () => {
   expect(toJournalLineDocumentType(null)).toEqual("Inventory Adjustment");
   expect(toJournalLineDocumentType("Sales Invoice")).toEqual(
     "Inventory Adjustment"
@@ -191,7 +190,7 @@ it("toJournalLineDocumentType falls back for types the journal enum lacks", () =
   expect(toJournalLineDocumentType("Project Issue")).toEqual("Project Issue");
 });
 
-it("buildJournalLineDimensions tags every line with the active dimensions", () => {
+test("buildJournalLineDimensions tags every line with the active dimensions", () => {
   const rows = buildJournalLineDimensions({
     journalLineIds: ["l1", "l2"],
     dimensions: { Item: "d-item", Location: "d-loc" },
@@ -212,7 +211,7 @@ it("buildJournalLineDimensions tags every line with the active dimensions", () =
   ]);
 });
 
-it("buildJournalLineDimensions skips a dimension whose value is null", () => {
+test("buildJournalLineDimensions skips a dimension whose value is null", () => {
   const rows = buildJournalLineDimensions({
     journalLineIds: ["l1"],
     dimensions: {
@@ -229,7 +228,7 @@ it("buildJournalLineDimensions skips a dimension whose value is null", () => {
   expect(rows[0]!.dimensionId).toEqual("d-item");
 });
 
-it("buildItemLedgerRow rounds the quantity and defaults the optional columns", () => {
+test("buildItemLedgerRow rounds the quantity and defaults the optional columns", () => {
   const row = buildItemLedgerRow({
     postingDate: "2026-09-22",
     entryType: "Positive Adjmt.",
@@ -251,7 +250,7 @@ it("buildItemLedgerRow rounds the quantity and defaults the optional columns", (
   expect(row.trackedEntityId).toEqual("te1");
 });
 
-it("buildItemLedgerRow keeps a decrease signed and carries the passed columns", () => {
+test("buildItemLedgerRow keeps a decrease signed and carries the passed columns", () => {
   const row = buildItemLedgerRow({
     postingDate: "2026-09-22",
     entryType: "Negative Adjmt.",
@@ -292,25 +291,38 @@ const fifo = (unitCost: number): AdjustmentItemCost => ({
 // Open stock: 3 of a layer of 7 that cost 21.55 plus 1.30 of child cost, and
 // 12 that cost 149.99. A layer item's row takes the running average of what is
 // open, 159.78286 / 15 = 10.65219 first, and its rounded cost joins it.
-it.each([
+test.each([
   ["Standard", [2.5, 8.75, 0.3125, 2500, 42.5]],
   ["Average", [0.14286, 0.5, 0.01786, 142.85714, 2.42857]],
   ["FIFO", [10.65219, 37.28267, 1.33152, 10652.19043, 181.08724]],
   ["LIFO", [10.65219, 37.28267, 1.33152, 10652.19043, 181.08724]]
-] as const)("planIncreaseUnitCosts replays a file's rows: %s", (costingMethod, costs) => {
-  expect(
-    plannedCosts(
-      { costingMethod, unitCost: 1 / 7, standardCost: 2.5 },
-      [
-        { quantity: 7, remainingQuantity: 3, cost: 21.55, appliedChildCost: 1.3 },
-        { quantity: 12, remainingQuantity: 12, cost: 149.99, appliedChildCost: 0 }
-      ],
-      [1, 3.5, 0.125, 1000, 17]
-    )
-  ).toEqual(costs);
-});
+] as const)(
+  "planIncreaseUnitCosts replays a file's rows: %s",
+  (costingMethod, costs) => {
+    expect(
+      plannedCosts(
+        { costingMethod, unitCost: 1 / 7, standardCost: 2.5 },
+        [
+          {
+            quantity: 7,
+            remainingQuantity: 3,
+            cost: 21.55,
+            appliedChildCost: 1.3
+          },
+          {
+            quantity: 12,
+            remainingQuantity: 12,
+            cost: 149.99,
+            appliedChildCost: 0
+          }
+        ],
+        [1, 3.5, 0.125, 1000, 17]
+      )
+    ).toEqual(costs);
+  }
+);
 
-it("planStockRows scatters each item's replayed costs back onto its own rows", () => {
+test("planStockRows scatters each item's replayed costs back onto its own rows", () => {
   // A mixed file with one item's rows NOT adjacent. Item A's two rows differ
   // (the rounded-layer case), so a scatter that dropped or swapped an index
   // would put B's cost — or A's other row's cost — on the wrong row.
@@ -333,7 +345,7 @@ it("planStockRows scatters each item's replayed costs back onto its own rows", (
   expect(plans.map((p) => p.postsJournal)).toEqual([true, true, true]);
 });
 
-it("planStockRows replays several rows of ONE item in file order", () => {
+test("planStockRows replays several rows of ONE item in file order", () => {
   const quantities = [1, 1000, 3];
   const rows = quantities.map((quantity) => ({
     itemId: "A",
@@ -349,7 +361,7 @@ it("planStockRows replays several rows of ONE item in file order", () => {
   expect(plans.map((p) => round(p.cost))).toEqual([0.33333, 333.33, 0.99999]);
 });
 
-it("planStockRows values against the item's open layers", () => {
+test("planStockRows values against the item's open layers", () => {
   const plans = planStockRows({
     rows: [{ itemId: "A", quantity: 5, itemTrackingType: "Inventory" }],
     itemCosts: itemCosts({ A: fifo(1) }),
@@ -371,7 +383,7 @@ it("planStockRows values against the item's open layers", () => {
   expect(plans[0]!.cost).toEqual(50);
 });
 
-it("planStockRows: a zero-cost item plans a cost layer but no journal", () => {
+test("planStockRows: a zero-cost item plans a cost layer but no journal", () => {
   const plans = planStockRows({
     rows: [
       { itemId: "A", quantity: 5, itemTrackingType: "Inventory" },
@@ -400,7 +412,7 @@ it("planStockRows: a zero-cost item plans a cost layer but no journal", () => {
   expect(row.remainingQuantity).toEqual(5);
 });
 
-it("planStockRows: a Non-Inventory or zero-quantity row carries no value", () => {
+test("planStockRows: a Non-Inventory or zero-quantity row carries no value", () => {
   const plans = planStockRows({
     rows: [
       { itemId: "A", quantity: 5, itemTrackingType: "Non-Inventory" },

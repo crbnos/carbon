@@ -10,21 +10,21 @@ import {
   type RuntimeContext,
   resolveRef
 } from "@carbon/ee/workflows";
-import { sql } from "kysely";
-import { expect } from "vitest";
 import { createEntityLoader } from "@packages/jobs/src/workflows/engine/loader";
-import { type Fixture, seed } from "../fixtures/always-post";
-import { type TwoCompanies, twoCompanyTest } from "../two-companies";
+import { sql } from "kysely";
+import { type TwoCompanies } from "../fixtures/callers";
+import { type Company, seed } from "../fixtures/company";
+import { expect, test } from "../test";
 
 const loader = (t: TwoCompanies) =>
   createEntityLoader({
     client: t.client,
-    companyId: t.ours.companyId,
+    companyId: t.company.companyId,
     cache: new Map()
   });
 
 /** A user of `members`' companies. */
-async function person(name: string, members: [Fixture, ...Fixture[]]) {
+async function person(name: string, members: [Company, ...Company[]]) {
   const [f] = members;
   const id = `${f.prefix}-${name}`;
   await seed(f, async (trx) => {
@@ -52,54 +52,60 @@ async function person(name: string, members: [Fixture, ...Fixture[]]) {
   return id;
 }
 
-twoCompanyTest(
-  "reads a user of the company, though the user table has no companyId",
-  async (t) => {
-    const id = await person("both", [t.ours, t.theirs]);
-    const row = await loader(t).load("user", id);
-    expect(row).toMatchObject({ id, email: `${id}@example.com` });
-    expect(Object.keys(row ?? {})).not.toContain("userToCompany");
-  }
-);
-
-twoCompanyTest(
-  "does not read a user who belongs only to another company",
-  async (t) => {
-    const id = await person("elsewhere", [t.theirs]);
-    expect(await loader(t).load("user", id)).toBeNull();
-  }
-);
-
-twoCompanyTest("reads a record of the company, and no other's", async (t) => {
-  expect(await loader(t).load("item", t.ours.partId)).toMatchObject({
-    id: t.ours.partId
-  });
-  expect(await loader(t).load("item", t.theirs.partId)).toBeNull();
+test("reads a user of the company, though the user table has no companyId", async ({
+  companies,
+  company,
+  otherCompany
+}) => {
+  const id = await person("both", [company, otherCompany]);
+  const row = await loader(companies).load("user", id);
+  expect(row).toMatchObject({ id, email: `${id}@example.com` });
+  expect(Object.keys(row ?? {})).not.toContain("userToCompany");
 });
 
-twoCompanyTest(
-  "resolves a moment's user output to the user's name",
-  async (t) => {
-    const id = await person("named", [t.ours]);
-    const ctx = {
-      catalog: createWorkflowCatalog(),
-      loader: loader(t),
-      outputs: { trigger: { overriddenBy: entityValue("user", id) } }
-    } as unknown as RuntimeContext;
+test("does not read a user who belongs only to another company", async ({
+  companies,
+  otherCompany
+}) => {
+  const id = await person("elsewhere", [otherCompany]);
+  expect(await loader(companies).load("user", id)).toBeNull();
+});
 
-    expect(
-      await resolveRef(
-        {
-          kind: "ref",
-          nodeId: "trigger",
-          output: "overriddenBy",
-          path: ["fullName"]
-        },
-        ctx
-      )
-    ).toEqual({
-      ok: true,
-      value: { kind: "primitive", of: "string", value: "Ada named" }
-    });
-  }
-);
+test("reads a record of the company, and no other's", async ({
+  companies,
+  company,
+  otherCompany
+}) => {
+  expect(await loader(companies).load("item", company.partId)).toMatchObject({
+    id: company.partId
+  });
+  expect(await loader(companies).load("item", otherCompany.partId)).toBeNull();
+});
+
+test("resolves a moment's user output to the user's name", async ({
+  as,
+  companies,
+  company
+}) => {
+  const id = await person("named", [company]);
+  const ctx = {
+    catalog: createWorkflowCatalog(),
+    loader: loader(companies),
+    outputs: { trigger: { overriddenBy: entityValue("user", id) } }
+  } as unknown as RuntimeContext;
+
+  expect(
+    await resolveRef(
+      {
+        kind: "ref",
+        nodeId: "trigger",
+        output: "overriddenBy",
+        path: ["fullName"]
+      },
+      ctx
+    )
+  ).toEqual({
+    ok: true,
+    value: { kind: "primitive", of: "string", value: "Ada named" }
+  });
+});

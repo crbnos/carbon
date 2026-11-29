@@ -10,16 +10,6 @@ import { createServer } from "node:http";
 import { registerPostings } from "@carbon/api/postings.server";
 import type { Database } from "@carbon/database";
 import type { KyselyDatabase } from "@carbon/database/client";
-import { createClient } from "@supabase/supabase-js";
-import {
-  type Insertable,
-  Kysely,
-  PostgresDialect,
-  sql,
-  type Updateable
-} from "kysely";
-import { Pool } from "pg";
-import { afterAll, beforeAll, beforeEach, expect, vi } from "vitest";
 import {
   attachPostedInvoicePdf,
   emailPostedInvoice,
@@ -33,23 +23,32 @@ import {
   sendPostedInvoiceViaStripe
 } from "@packages/jobs/src/invoicing/automate-invoice";
 import { stripe } from "@packages/stripe/src/stripe.server";
+import { createClient } from "@supabase/supabase-js";
+import {
+  type Insertable,
+  Kysely,
+  PostgresDialect,
+  sql,
+  type Updateable
+} from "kysely";
+import { Pool } from "pg";
+import { afterAll, beforeAll, beforeEach, vi } from "vitest";
 import { postings } from "~/modules/postings.server";
 import { receivedEvents } from "../inngest-receiver";
+import { type TwoCompanies } from "./fixtures/callers";
 import {
-  alwaysPostFixture,
-  type Fixture,
+  createCompany,
+  type Company,
   seed,
   stampCutover,
   USER
-} from "./fixtures/always-post";
-import { withRefusedWrites } from "./fixtures/local-database";
-import { type TwoCompanies, twoCompanyTest } from "./two-companies";
+} from "./fixtures/company";
+import { withRefusedWrites } from "./fixtures/database";
+import { expect, test } from "./test";
 
 // Read once, at import.
 const smtp = await vi.hoisted(async () => {
-  const { startSmtp } = await import(
-    "@packages/lib/src/smtp-test-fixture"
-  );
+  const { startSmtp } = await import("@packages/lib/src/smtp-test-fixture");
   const server = await startSmtp();
   vi.stubEnv("SMTP_HOST", server.host);
   vi.stubEnv("SMTP_PORT", String(server.port));
@@ -114,10 +113,7 @@ beforeAll(async () => {
   };
   sdk._setApiField("host", "127.0.0.1");
   sdk._setApiField("protocol", "http");
-  sdk._setApiField(
-    "port",
-    (stripeServer.address() as { port: number }).port
-  );
+  sdk._setApiField("port", (stripeServer.address() as { port: number }).port);
 });
 
 beforeEach(() => {
@@ -176,15 +172,15 @@ function jobClient({ refuseStamp = false } = {}) {
 
 type InvoiceRow = Partial<Insertable<KyselyDatabase["salesInvoice"]>>;
 
-const invoiceId = (f: Fixture) => `${f.prefix}-invoice`;
+const invoiceId = (company: Company) => `${company.prefix}-invoice`;
 
 /** Rows as they are, whatever the triggers would do to them. */
 const put = <T extends keyof KyselyDatabase & string>(
-  f: Fixture,
+  company: Company,
   table: T,
   row: Insertable<KyselyDatabase[T]>
 ) =>
-  seed(f, async (trx) => {
+  seed(company, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
       .insertInto(table)
@@ -193,12 +189,12 @@ const put = <T extends keyof KyselyDatabase & string>(
   });
 
 const change = <T extends keyof KyselyDatabase & string>(
-  f: Fixture,
+  company: Company,
   table: T,
   id: string,
   set: Updateable<KyselyDatabase[T]>
 ) =>
-  seed(f, async (trx) => {
+  seed(company, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     // Typed by the parameters; the builder takes one table's type, since a
     // union of every table's columns is too deep.
@@ -211,41 +207,41 @@ const change = <T extends keyof KyselyDatabase & string>(
 
 /** A Draft invoice of one service at 100.00, to a customer whose invoice
  *  contact is ap@buyer.com. */
-async function draft(f: Fixture, row: InvoiceRow = {}) {
-  const id = invoiceId(f);
-  const by = { companyId: f.companyId, createdBy: USER };
-  await put(f, "contact", {
-    id: `${f.prefix}-contact`,
-    companyId: f.companyId,
+async function draft(company: Company, row: InvoiceRow = {}) {
+  const id = invoiceId(company);
+  const by = { companyId: company.companyId, createdBy: USER };
+  await put(company, "contact", {
+    id: `${company.prefix}-contact`,
+    companyId: company.companyId,
     email: "ap@buyer.com",
     firstName: "Ana",
     lastName: "Buyer",
     isCustomer: true
   });
-  await put(f, "customerContact", {
-    id: `${f.prefix}-customer-contact`,
-    customerId: f.customerId,
-    contactId: `${f.prefix}-contact`,
-    companyId: f.companyId
+  await put(company, "customerContact", {
+    id: `${company.prefix}-customer-contact`,
+    customerId: company.customerId,
+    contactId: `${company.prefix}-contact`,
+    companyId: company.companyId
   });
-  await put(f, "salesInvoice", {
+  await put(company, "salesInvoice", {
     id,
     invoiceId: "INV-1",
-    customerId: f.customerId,
-    invoiceCustomerId: f.customerId,
-    invoiceCustomerContactId: `${f.prefix}-customer-contact`,
-    opportunityId: `${f.prefix}-opportunity`,
+    customerId: company.customerId,
+    invoiceCustomerId: company.customerId,
+    invoiceCustomerContactId: `${company.prefix}-customer-contact`,
+    opportunityId: `${company.prefix}-opportunity`,
     currencyCode: "USD",
     exchangeRate: 1,
     status: "Draft",
     ...by,
     ...row
   });
-  await put(f, "salesInvoiceShipment", { id, shippingCost: 0, ...by });
-  await put(f, "salesInvoiceLine", {
+  await put(company, "salesInvoiceShipment", { id, shippingCost: 0, ...by });
+  await put(company, "salesInvoiceLine", {
     invoiceId: id,
     invoiceLineType: "Service",
-    itemId: f.serviceId,
+    itemId: company.serviceId,
     quantity: 1,
     unitPrice: 100,
     exchangeRate: 1,
@@ -256,24 +252,18 @@ async function draft(f: Fixture, row: InvoiceRow = {}) {
 }
 
 /** The invoice, as posting leaves it, with no journal behind it. */
-const posted = (f: Fixture, row: InvoiceRow = {}) =>
-  draft(f, { status: "Submitted", ...row });
+const posted = (company: Company, row: InvoiceRow = {}) =>
+  draft(company, { status: "Submitted", ...row });
 
-const invoiceOf = (f: Fixture) =>
-  f.db
+const invoiceOf = (company: Company) =>
+  company.db
     .selectFrom("salesInvoice")
-    .select([
-      "status",
-      "automationHoldReason",
-      "sentAt",
-      "sentTo",
-      "sendError"
-    ])
-    .where("id", "=", invoiceId(f))
+    .select(["status", "automationHoldReason", "sentAt", "sentTo", "sendError"])
+    .where("id", "=", invoiceId(company))
     .executeTakeFirstOrThrow();
 
-const documentsOf = (f: Fixture) =>
-  f.db
+const documentsOf = (company: Company) =>
+  company.db
     .selectFrom("document")
     .select([
       "path",
@@ -285,7 +275,7 @@ const documentsOf = (f: Fixture) =>
       "writeGroups",
       "createdBy"
     ])
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .execute();
 
 const NOT_SENT = { sentAt: null, sentTo: null };
@@ -295,175 +285,184 @@ const NOT_SENT = { sentAt: null, sentTo: null };
 // ---------------------------------------------------------------------------
 
 const contract = (
-  f: Fixture,
+  company: Company,
   row: Partial<Insertable<KyselyDatabase["customerContract"]>> = {}
 ) =>
-  put(f, "customerContract", {
-    id: `${f.prefix}-contract`,
+  put(company, "customerContract", {
+    id: `${company.prefix}-contract`,
     customerContractId: "C-1",
     name: "Contract",
-    customerId: f.customerId,
+    customerId: company.customerId,
     closeDate: "2026-01-01",
     startDate: "2026-01-01",
     currencyCode: "USD",
-    companyId: f.companyId,
+    companyId: company.companyId,
     createdBy: USER,
     ...row
   });
 
 const agreement = (
-  f: Fixture,
+  company: Company,
   row: Partial<Insertable<KyselyDatabase["rentalAgreement"]>> = {}
 ) =>
-  put(f, "rentalAgreement", {
-    id: `${f.prefix}-agreement`,
+  put(company, "rentalAgreement", {
+    id: `${company.prefix}-agreement`,
     rentalAgreementId: "RA-1",
-    customerId: f.customerId,
-    locationId: f.locationId,
+    customerId: company.customerId,
+    locationId: company.locationId,
     startDate: "2026-01-01",
     currencyCode: "USD",
     discountRate: 0,
-    companyId: f.companyId,
+    companyId: company.companyId,
     createdBy: USER,
     ...row
   } as Insertable<KyselyDatabase["rentalAgreement"]>);
 
-const billAgreement = (f: Fixture, agreementId: string) =>
-  seed(f, async (trx) => {
+const billAgreement = (company: Company, agreementId: string) =>
+  seed(company, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
       .updateTable("salesInvoiceLine")
       .set({ rentalAgreementId: agreementId })
-      .where("invoiceId", "=", invoiceId(f))
+      .where("invoiceId", "=", invoiceId(company))
       .execute();
   });
 
-twoCompanyTest(
-  "an invoice follows its contract's mode, else its rental agreement's",
-  async (t) => {
-    const f = t.ours;
-    await draft(f);
-    const mode = () =>
-      resolveInvoiceAutomation(t.client, f.companyId, invoiceId(f));
-    expect(await mode()).toBeNull();
+test("an invoice follows its contract's mode, else its rental agreement's", async ({
+  client,
+  company: f
+}) => {
+  await draft(f);
+  const mode = () =>
+    resolveInvoiceAutomation(client, f.companyId, invoiceId(f));
+  expect(await mode()).toBeNull();
 
-    await agreement(f, { invoiceAutomation: "Post and Email" });
-    await billAgreement(f, `${f.prefix}-agreement`);
-    expect(await mode()).toBe("Post and Email");
+  await agreement(f, { invoiceAutomation: "Post and Email" });
+  await billAgreement(f, `${f.prefix}-agreement`);
+  expect(await mode()).toBe("Post and Email");
 
-    await contract(f, { invoiceAutomation: "Post and Send via Stripe" });
-    await change(f, "salesInvoice", invoiceId(f), {
-      customerContractId: `${f.prefix}-contract`
-    });
-    expect(await mode()).toBe("Post and Send via Stripe");
-  }
-);
+  await contract(f, { invoiceAutomation: "Post and Send via Stripe" });
+  await change(f, "salesInvoice", invoiceId(f), {
+    customerContractId: `${f.prefix}-contract`
+  });
+  expect(await mode()).toBe("Post and Send via Stripe");
+});
 
-twoCompanyTest(
-  "another company's invoice, contract and agreement decide nothing",
-  async (t) => {
-    await draft(t.ours);
-    await draft(t.theirs);
-    await contract(t.theirs, { invoiceAutomation: "Post" });
-    await agreement(t.theirs, { invoiceAutomation: "Post" });
-    const mode = (id: string) =>
-      resolveInvoiceAutomation(t.client, t.ours.companyId, id);
+test("another company's invoice, contract and agreement decide nothing", async ({
+  client,
+  company,
+  otherCompany
+}) => {
+  await draft(company);
+  await draft(otherCompany);
+  await contract(otherCompany, { invoiceAutomation: "Post" });
+  await agreement(otherCompany, { invoiceAutomation: "Post" });
+  const mode = (id: string) =>
+    resolveInvoiceAutomation(client, company.companyId, id);
 
-    await billAgreement(t.theirs, `${t.theirs.prefix}-agreement`);
-    expect(await mode(invoiceId(t.theirs))).toBeNull();
+  await billAgreement(otherCompany, `${otherCompany.prefix}-agreement`);
+  expect(await mode(invoiceId(otherCompany))).toBeNull();
 
-    // Nor does theirs that names our contract.
-    await contract(t.ours, { invoiceAutomation: "Post" });
-    await change(t.theirs, "salesInvoice", invoiceId(t.theirs), {
-      customerContractId: `${t.ours.prefix}-contract`
-    });
-    expect(await mode(invoiceId(t.theirs))).toBeNull();
+  // Nor does theirs that names our contract.
+  await contract(company, { invoiceAutomation: "Post" });
+  await change(otherCompany, "salesInvoice", invoiceId(otherCompany), {
+    customerContractId: `${company.prefix}-contract`
+  });
+  expect(await mode(invoiceId(otherCompany))).toBeNull();
 
-    await billAgreement(t.ours, `${t.theirs.prefix}-agreement`);
-    expect(await mode(invoiceId(t.ours))).toBeNull();
+  await billAgreement(company, `${otherCompany.prefix}-agreement`);
+  expect(await mode(invoiceId(company))).toBeNull();
 
-    await change(t.ours, "salesInvoice", invoiceId(t.ours), {
-      customerContractId: `${t.theirs.prefix}-contract`
-    });
-    expect(await mode(invoiceId(t.ours))).toBeNull();
-  }
-);
+  await change(company, "salesInvoice", invoiceId(company), {
+    customerContractId: `${otherCompany.prefix}-contract`
+  });
+  expect(await mode(invoiceId(company))).toBeNull();
+});
 
 // ---------------------------------------------------------------------------
 // Posting
 // ---------------------------------------------------------------------------
 
-const post = (t: TwoCompanies, f: Fixture = t.ours, db = f.db) =>
+const post = (t: TwoCompanies, f: Company = t.company, db = f.db) =>
   postSalesInvoiceUnattended({
     client: t.client,
     db,
-    companyId: t.ours.companyId,
+    companyId: t.company.companyId,
     invoiceId: invoiceId(f)
   });
 
-const momentsOf = async (f: Fixture) =>
-  (await receivedEvents({ companyId: f.companyId })).filter(
+const momentsOf = async (company: Company) =>
+  (await receivedEvents({ companyId: company.companyId })).filter(
     ({ data }) => data.moment === "invoicing.salesInvoicePosted"
   );
 
-const journalsOf = (f: Fixture) =>
-  f.db
+const journalsOf = (company: Company) =>
+  company.db
     .selectFrom("journal")
     .select("id")
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .execute();
 
-twoCompanyTest("a Draft is posted, and announced once", async (t) => {
-  await draft(t.ours);
-  expect(await post(t)).toEqual({ outcome: "posted" });
-  expect(await invoiceOf(t.ours)).toMatchObject({
+test("a Draft is posted, and announced once", async ({
+  companies,
+  company
+}) => {
+  await draft(company);
+  expect(await post(companies)).toEqual({ outcome: "posted" });
+  expect(await invoiceOf(company)).toMatchObject({
     status: "Submitted",
     automationHoldReason: null
   });
-  expect(await journalsOf(t.ours)).toHaveLength(1);
+  expect(await journalsOf(company)).toHaveLength(1);
 
   // A retry reports it posted, and posts nothing again.
-  expect(await post(t)).toEqual({ outcome: "posted" });
-  expect(await journalsOf(t.ours)).toHaveLength(1);
-  expect((await momentsOf(t.ours)).map(({ data }) => data.outputs)).toEqual([
+  expect(await post(companies)).toEqual({ outcome: "posted" });
+  expect(await journalsOf(company)).toHaveLength(1);
+  expect((await momentsOf(company)).map(({ data }) => data.outputs)).toEqual([
     {
-      salesInvoice: { id: invoiceId(t.ours) },
+      salesInvoice: { id: invoiceId(company) },
       postedBy: { id: "system" }
     }
   ]);
 });
 
-twoCompanyTest("another company's Draft is not posted", async (t) => {
-  await draft(t.theirs);
-  expect(await post(t, t.theirs)).toEqual({
+test("another company's Draft is not posted", async ({
+  companies,
+  otherCompany
+}) => {
+  await draft(otherCompany);
+  expect(await post(companies, otherCompany)).toEqual({
     outcome: "skipped",
     reason: "Invoice not found"
   });
-  expect(await invoiceOf(t.theirs)).toMatchObject({ status: "Draft" });
+  expect(await invoiceOf(otherCompany)).toMatchObject({ status: "Draft" });
 });
 
-twoCompanyTest("a voided invoice is skipped", async (t) => {
-  await draft(t.ours, { status: "Voided" });
-  expect(await post(t)).toEqual({
+test("a voided invoice is skipped", async ({ companies, company }) => {
+  await draft(company, { status: "Voided" });
+  expect(await post(companies)).toEqual({
     outcome: "skipped",
     reason: "Invoice is Voided"
   });
 });
 
-twoCompanyTest("a draft on hold is left alone", async (t) => {
-  await draft(t.ours, { automationHoldReason: "Charges" });
-  expect(await post(t)).toEqual({ outcome: "held", reason: "Charges" });
-  expect(await invoiceOf(t.ours)).toMatchObject({ status: "Draft" });
+test("a draft on hold is left alone", async ({ companies, company }) => {
+  await draft(company, { automationHoldReason: "Charges" });
+  expect(await post(companies)).toEqual({ outcome: "held", reason: "Charges" });
+  expect(await invoiceOf(company)).toMatchObject({ status: "Draft" });
 });
 
 // Claiming it again could post it twice.
-twoCompanyTest("a claim a poster left Pending is reported, not taken", async (t) => {
-  await draft(t.ours, { status: "Pending" });
-  expect(await post(t)).toEqual({
+test("a claim a poster left Pending is reported, not taken", async ({
+  companies,
+  company
+}) => {
+  await draft(company, { status: "Pending" });
+  expect(await post(companies)).toEqual({
     outcome: "held",
     reason: INVOICE_POST_INTERRUPTED
   });
-  expect(await invoiceOf(t.ours)).toMatchObject({
+  expect(await invoiceOf(company)).toMatchObject({
     status: "Pending",
     automationHoldReason: null
   });
@@ -471,20 +470,25 @@ twoCompanyTest("a claim a poster left Pending is reported, not taken", async (t)
 
 /** A draft held for `reason`, with nothing posted. */
 async function expectHeld(t: TwoCompanies, reason: string) {
-  expect(await invoiceOf(t.ours)).toMatchObject({
+  expect(await invoiceOf(t.company)).toMatchObject({
     status: "Draft",
     automationHoldReason: reason
   });
-  expect(await journalsOf(t.ours)).toEqual([]);
-  expect(await momentsOf(t.ours)).toEqual([]);
+  expect(await journalsOf(t.company)).toEqual([]);
+  expect(await momentsOf(t.company)).toEqual([]);
 }
 
-twoCompanyTest("a sales rule that objects holds the draft", async (t) => {
-  await draft(t.ours);
-  const rule = async (f: Fixture, message: string) => {
-    const ruleId = `${f.prefix}-rule`;
-    const by = { companyId: f.companyId, createdBy: USER };
-    await put(f, "enforcementRule", {
+test("a sales rule that objects holds the draft", async ({
+  as,
+  companies,
+  company,
+  otherCompany
+}) => {
+  await draft(company);
+  const rule = async (company: Company, message: string) => {
+    const ruleId = `${company.prefix}-rule`;
+    const by = { companyId: company.companyId, createdBy: USER };
+    await put(company, "enforcementRule", {
       id: ruleId,
       family: "sales",
       name: message,
@@ -501,111 +505,114 @@ twoCompanyTest("a sales rule that objects holds the draft", async (t) => {
       ...by
     } as never);
     // Both name our item.
-    await put(f, "enforcementRuleItemAssignment", {
+    await put(company, "enforcementRuleItemAssignment", {
       ruleId,
-      itemId: t.ours.serviceId,
+      itemId: company.serviceId,
       ...by
     });
   };
-  await rule(t.theirs, "Another company's rule");
-  await rule(t.ours, "Not sold without a country");
+  await rule(otherCompany, "Another company's rule");
+  await rule(company, "Not sold without a country");
 
-  const result = await post(t);
+  const result = await post(companies);
   if (result.outcome !== "held") throw new Error(JSON.stringify(result));
   expect(result.reason).toMatch(/^Sales rule: /);
   expect(result.reason).not.toContain("Another company's");
-  await expectHeld(t, result.reason);
+  await expectHeld(companies, result.reason);
 });
 
-twoCompanyTest(
-  "a customer without the contact the company requires holds the draft",
-  async (t) => {
-    await draft(t.ours);
-    await change(t.ours, "contact", `${t.ours.prefix}-contact`, {
-      email: null
-    });
-    const requires = (f: Fixture) =>
-      change(f, "companySettings", f.companyId, {
-        requireCustomerContactAndLocation: true
-      } as never);
-    await requires(t.theirs);
-    expect(await post(t)).toEqual({ outcome: "posted" });
+test("a customer without the contact the company requires holds the draft", async ({
+  as,
+  client,
+  companies,
+  company,
+  db,
+  otherCompany
+}) => {
+  await draft(company);
+  await change(company, "contact", `${company.prefix}-contact`, {
+    email: null
+  });
+  const requires = (company: Company) =>
+    change(company, "companySettings", company.companyId, {
+      requireCustomerContactAndLocation: true
+    } as never);
+  await requires(otherCompany);
+  expect(await post(companies)).toEqual({ outcome: "posted" });
 
-    const other = await alwaysPostFixture();
-    try {
-      await draft(other);
-      await change(other, "contact", `${other.prefix}-contact`, {
-        email: null
-      });
-      await requires(other);
-      const result = await postSalesInvoiceUnattended({
-        client: t.client,
-        db: other.db,
-        companyId: other.companyId,
-        invoiceId: invoiceId(other)
-      });
-      expect(result).toMatchObject({
-        outcome: "held",
-        reason: expect.stringContaining("contact")
-      });
-      expect(await invoiceOf(other)).toMatchObject({ status: "Draft" });
-      expect(await journalsOf(other)).toEqual([]);
-    } finally {
-      await other.cleanup();
-    }
-  }
-);
+  const other = await createCompany(db);
+  await draft(other);
+  await change(other, "contact", `${other.prefix}-contact`, {
+    email: null
+  });
+  await requires(other);
+  const result = await postSalesInvoiceUnattended({
+    client: client,
+    db: other.db,
+    companyId: other.companyId,
+    invoiceId: invoiceId(other)
+  });
+  expect(result).toMatchObject({
+    outcome: "held",
+    reason: expect.stringContaining("contact")
+  });
+  expect(await invoiceOf(other)).toMatchObject({ status: "Draft" });
+  expect(await journalsOf(other)).toEqual([]);
+});
 
-twoCompanyTest(
-  "a post the database refuses goes back to Draft, held with the reason",
-  async (t) => {
-    await draft(t.ours);
-    const result = await withRefusedWrites(
-      t.ours.db,
-      "journal",
-      sql`"companyId" = ${sql.lit(t.ours.companyId)}`,
-      () => post(t)
-    );
-    expect(result).toEqual({
-      outcome: "held",
-      reason: "Posting failed"
-    });
-    await expectHeld(t, (result as { reason: string }).reason);
-  }
-);
+test("a post the database refuses goes back to Draft, held with the reason", async ({
+  as,
+  companies,
+  company
+}) => {
+  await draft(company);
+  const result = await withRefusedWrites(
+    company.db,
+    "journal",
+    sql`"companyId" = ${sql.lit(company.companyId)}`,
+    () => post(companies)
+  );
+  expect(result).toEqual({
+    outcome: "held",
+    reason: "Posting failed"
+  });
+  await expectHeld(companies, (result as { reason: string }).reason);
+});
 
-twoCompanyTest(
-  "a post into a closed period goes back to Draft, held with the posting's own words",
-  async (t) => {
-    await draft(t.ours);
-    const period = await stampCutover(t.ours);
-    await change(t.ours, "accountingPeriod", period, {
-      closeStatus: "Closed"
-    });
-    const result = await post(t);
-    expect(result).toEqual({
-      outcome: "held",
-      reason: expect.stringMatching(/period/i)
-    });
-    await expectHeld(t, (result as { reason: string }).reason);
-  }
-);
+test("a post into a closed period goes back to Draft, held with the posting's own words", async ({
+  as,
+  companies,
+  company
+}) => {
+  await draft(company);
+  const period = await stampCutover(company);
+  await change(company, "accountingPeriod", period, {
+    closeStatus: "Closed"
+  });
+  const result = await post(companies);
+  expect(result).toEqual({
+    outcome: "held",
+    reason: expect.stringMatching(/period/i)
+  });
+  await expectHeld(companies, (result as { reason: string }).reason);
+});
 
 // The posting never answered: the claim it took must not stay Pending.
-twoCompanyTest(
-  "a post that cannot reach its database goes back to Draft, held with the reason",
-  async (t) => {
-    await draft(t.ours);
-    const unreachable = new Kysely<KyselyDatabase>({
-      dialect: new PostgresDialect({
-        pool: new Pool({ host: "127.0.0.1", port: 1 })
-      })
-    });
-    const result = await post(t, t.ours, unreachable);
-    expect(result).toMatchObject({ outcome: "held" });
-    await expectHeld(t, (result as { reason: string }).reason);
-  }
-);
+test("a post that cannot reach its database goes back to Draft, held with the reason", async ({
+  as,
+  companies,
+  company
+}) => {
+  await draft(company);
+  const unreachable = new Kysely<KyselyDatabase>({
+    dialect: new PostgresDialect({
+      pool: new Pool({ host: "127.0.0.1", port: 1 })
+    })
+  });
+  const result = await post(companies, company, unreachable);
+  expect(result).toMatchObject({ outcome: "held" });
+  await expectHeld(companies, (result as { reason: string }).reason);
+});
 
 // ---------------------------------------------------------------------------
 // The PDF
@@ -614,101 +621,103 @@ twoCompanyTest(
 const attach = (
   t: TwoCompanies,
   client: ReturnType<typeof jobClient>["client"],
-  f: Fixture = t.ours
+  f: Company = t.company
 ) =>
   attachPostedInvoicePdf({
     client,
-    companyId: t.ours.companyId,
+    companyId: t.company.companyId,
     invoiceId: invoiceId(f)
   });
 
-twoCompanyTest(
-  "a posted invoice's PDF is filed under its opportunity, once however often it runs",
-  async (t) => {
-    const f = t.ours;
-    await posted(f);
-    const { client, uploads } = jobClient();
-    expect(await attach(t, client)).toEqual({ attached: true });
-    expect(await attach(t, client)).toEqual({ attached: true });
+test("a posted invoice's PDF is filed under its opportunity, once however often it runs", async ({
+  companies,
+  company: f
+}) => {
+  await posted(f);
+  const { client: job, uploads } = jobClient();
+  expect(await attach(companies, job)).toEqual({ attached: true });
+  expect(await attach(companies, job)).toEqual({ attached: true });
 
-    const name = `${f.prefix} - INV-1.pdf`;
-    const path = `${f.companyId}/opportunity/${f.prefix}-opportunity/${name}`;
-    expect(uploads).toEqual(
-      Array(2).fill({
-        path: `/storage/v1/object/${f.companyId}/${path}`,
-        type: "application/pdf",
-        start: "%PDF"
-      })
-    );
-    // With no recurring source it is no one's but the system's.
-    expect(await documentsOf(f)).toEqual([
-      {
-        path,
-        name,
-        type: "PDF",
-        sourceDocument: "Sales Invoice",
-        sourceDocumentId: invoiceId(f),
-        readGroups: ["system"],
-        writeGroups: ["system"],
-        createdBy: "system"
-      }
-    ]);
-  }
-);
+  const name = `${f.prefix} - INV-1.pdf`;
+  const path = `${f.companyId}/opportunity/${f.prefix}-opportunity/${name}`;
+  expect(uploads).toEqual(
+    Array(2).fill({
+      path: `/storage/v1/object/${f.companyId}/${path}`,
+      type: "application/pdf",
+      start: "%PDF"
+    })
+  );
+  // With no recurring source it is no one's but the system's.
+  expect(await documentsOf(f)).toEqual([
+    {
+      path,
+      name,
+      type: "PDF",
+      sourceDocument: "Sales Invoice",
+      sourceDocumentId: invoiceId(f),
+      readGroups: ["system"],
+      writeGroups: ["system"],
+      createdBy: "system"
+    }
+  ]);
+});
 
-twoCompanyTest(
-  "the PDF is its agreement's salesperson's to read, else its creator's",
-  async (t) => {
-    const f = t.ours;
-    await posted(f);
-    const { client } = jobClient();
-    await attach(t, client);
+test("the PDF is its agreement's salesperson's to read, else its creator's", async ({
+  companies,
+  company: f
+}) => {
+  await posted(f);
+  const { client: job } = jobClient();
+  await attach(companies, job);
 
-    // Filed before there was an owner to file it for.
-    await agreement(f, { createdBy: "user-creator", salesPersonId: null });
-    await billAgreement(f, `${f.prefix}-agreement`);
-    await attach(t, client);
-    expect(await documentsOf(f)).toMatchObject([
-      { readGroups: ["user-creator"], writeGroups: ["user-creator"] }
-    ]);
+  // Filed before there was an owner to file it for.
+  await agreement(f, { createdBy: "user-creator", salesPersonId: null });
+  await billAgreement(f, `${f.prefix}-agreement`);
+  await attach(companies, job);
+  expect(await documentsOf(f)).toMatchObject([
+    { readGroups: ["user-creator"], writeGroups: ["user-creator"] }
+  ]);
 
-    await change(f, "rentalAgreement", `${f.prefix}-agreement`, {
-      salesPersonId: "user-sales"
-    });
-    await attach(t, client);
-    expect(await documentsOf(f)).toMatchObject([
-      { readGroups: ["user-sales"], writeGroups: ["user-sales"] }
-    ]);
-  }
-);
+  await change(f, "rentalAgreement", `${f.prefix}-agreement`, {
+    salesPersonId: "user-sales"
+  });
+  await attach(companies, job);
+  expect(await documentsOf(f)).toMatchObject([
+    { readGroups: ["user-sales"], writeGroups: ["user-sales"] }
+  ]);
+});
 
-twoCompanyTest(
-  "another company's agreement gives no one the PDF",
-  async (t) => {
-    await posted(t.ours);
-    await agreement(t.theirs, { salesPersonId: "user-theirs" });
-    await billAgreement(t.ours, `${t.theirs.prefix}-agreement`);
-    const { client } = jobClient();
-    await attach(t, client);
-    expect(await documentsOf(t.ours)).toMatchObject([
-      { readGroups: ["system"] }
-    ]);
-  }
-);
+test("another company's agreement gives no one the PDF", async ({
+  companies,
+  company,
+  otherCompany
+}) => {
+  await posted(company);
+  await agreement(otherCompany, { salesPersonId: "user-theirs" });
+  await billAgreement(company, `${otherCompany.prefix}-agreement`);
+  const { client: job } = jobClient();
+  await attach(companies, job);
+  expect(await documentsOf(company)).toMatchObject([
+    { readGroups: ["system"] }
+  ]);
+});
 
-twoCompanyTest(
-  "no PDF is filed for a Draft, or for another company's invoice",
-  async (t) => {
-    await draft(t.ours);
-    await posted(t.theirs);
-    const { client, uploads } = jobClient();
-    expect(await attach(t, client)).toEqual({ attached: false });
-    expect(await attach(t, client, t.theirs)).toEqual({ attached: false });
-    expect(uploads).toEqual([]);
-    expect(await documentsOf(t.ours)).toEqual([]);
-    expect(await documentsOf(t.theirs)).toEqual([]);
-  }
-);
+test("no PDF is filed for a Draft, or for another company's invoice", async ({
+  companies,
+  company,
+  otherCompany
+}) => {
+  await draft(company);
+  await posted(otherCompany);
+  const { client: job, uploads } = jobClient();
+  expect(await attach(companies, job)).toEqual({ attached: false });
+  expect(await attach(companies, job, otherCompany)).toEqual({
+    attached: false
+  });
+  expect(uploads).toEqual([]);
+  expect(await documentsOf(company)).toEqual([]);
+  expect(await documentsOf(otherCompany)).toEqual([]);
+});
 
 // ---------------------------------------------------------------------------
 // Email
@@ -717,16 +726,16 @@ twoCompanyTest(
 const email = (
   t: TwoCompanies,
   { client } = jobClient(),
-  f: Fixture = t.ours
+  f: Company = t.company
 ) =>
   emailPostedInvoice({
     client,
-    companyId: t.ours.companyId,
+    companyId: t.company.companyId,
     invoiceId: invoiceId(f)
   });
 
-const receivables = (f: Fixture, address: string) =>
-  change(f, "companySettings", f.companyId, {
+const receivables = (company: Company, address: string) =>
+  change(company, "companySettings", company.companyId, {
     accountsReceivableEmail: address,
     defaultCustomerCc: ["ops@acme.com"]
   });
@@ -734,57 +743,63 @@ const receivables = (f: Fixture, address: string) =>
 const header = (name: string) =>
   smtp.received[0]?.message.match(new RegExp(`^${name}: (.*)$`, "m"))?.[1];
 
-twoCompanyTest(
-  "a posted invoice is emailed from the company with its PDF, and stamped sent",
-  async (t) => {
-    const f = t.ours;
-    await posted(f);
-    await receivables(f, "ar@acme.com");
-    await receivables(t.theirs, "ar@theirs.com");
-    const sentTo = "ap@buyer.com, ops@acme.com, ar@acme.com";
+test("a posted invoice is emailed from the company with its PDF, and stamped sent", async ({
+  companies,
+  company: f,
+  otherCompany
+}) => {
+  await posted(f);
+  await receivables(f, "ar@acme.com");
+  await receivables(otherCompany, "ar@theirs.com");
+  const sentTo = "ap@buyer.com, ops@acme.com, ar@acme.com";
 
-    expect(await email(t)).toEqual({ emailed: true, sentTo });
+  expect(await email(companies)).toEqual({ emailed: true, sentTo });
 
-    expect(smtp.received.map(({ to }) => to)).toEqual([
-      ["ap@buyer.com", "ops@acme.com", "ar@acme.com"]
-    ]);
-    expect(header("From")).toBe(`"${f.prefix}" <no-reply@carbon.ms>`);
-    expect(header("To")).toBe("ap@buyer.com");
-    expect(header("Reply-To")).toBe("ar@acme.com");
-    expect(header("Subject")).toBe(`Invoice INV-1 from ${f.prefix}`);
-    expect(smtp.received[0]?.message).toContain(`${f.prefix} - INV-1.pdf`);
-    expect(await invoiceOf(f)).toMatchObject({
-      sentAt: expect.anything(),
-      sentTo,
-      sendError: null
-    });
-    expect(await documentsOf(f)).toHaveLength(1);
+  expect(smtp.received.map(({ to }) => to)).toEqual([
+    ["ap@buyer.com", "ops@acme.com", "ar@acme.com"]
+  ]);
+  expect(header("From")).toBe(`"${f.prefix}" <no-reply@carbon.ms>`);
+  expect(header("To")).toBe("ap@buyer.com");
+  expect(header("Reply-To")).toBe("ar@acme.com");
+  expect(header("Subject")).toBe(`Invoice INV-1 from ${f.prefix}`);
+  expect(smtp.received[0]?.message).toContain(`${f.prefix} - INV-1.pdf`);
+  expect(await invoiceOf(f)).toMatchObject({
+    sentAt: expect.anything(),
+    sentTo,
+    sendError: null
+  });
+  expect(await documentsOf(f)).toHaveLength(1);
 
-    // Never twice.
-    expect(await email(t)).toEqual({ emailed: false });
-    expect(smtp.received).toHaveLength(1);
-  }
-);
+  // Never twice.
+  expect(await email(companies)).toEqual({ emailed: false });
+  expect(smtp.received).toHaveLength(1);
+});
 
-twoCompanyTest(
-  "an email after the PDF was filed sends it, and files no other",
-  async (t) => {
-    await posted(t.ours);
-    const job = jobClient();
-    await attach(t, job.client);
-    await email(t, job);
-    expect(smtp.received).toHaveLength(1);
-    expect(await documentsOf(t.ours)).toHaveLength(1);
-  }
-);
+test("an email after the PDF was filed sends it, and files no other", async ({
+  companies,
+  company
+}) => {
+  await posted(company);
+  const job = jobClient();
+  await attach(companies, job.client);
+  await email(companies, job);
+  expect(smtp.received).toHaveLength(1);
+  expect(await documentsOf(company)).toHaveLength(1);
+});
 
-twoCompanyTest("a Draft and another company's invoice are not emailed", async (t) => {
-  await draft(t.ours);
-  await posted(t.theirs);
-  expect(await email(t)).toEqual({ emailed: false });
-  expect(await email(t, jobClient(), t.theirs)).toEqual({ emailed: false });
+test("a Draft and another company's invoice are not emailed", async ({
+  companies,
+  company,
+  otherCompany
+}) => {
+  await draft(company);
+  await posted(otherCompany);
+  expect(await email(companies)).toEqual({ emailed: false });
+  expect(await email(companies, jobClient(), otherCompany)).toEqual({
+    emailed: false
+  });
   expect(smtp.received).toEqual([]);
-  expect(await invoiceOf(t.theirs)).toMatchObject({
+  expect(await invoiceOf(otherCompany)).toMatchObject({
     ...NOT_SENT,
     sendError: null
   });
@@ -797,219 +812,272 @@ async function expectSendError(
   sendError: string
 ) {
   expect(result).toEqual({ emailed: false, sendError });
-  expect(await invoiceOf(t.ours)).toMatchObject({ ...NOT_SENT, sendError });
+  expect(await invoiceOf(t.company)).toMatchObject({ ...NOT_SENT, sendError });
 }
 
-twoCompanyTest("an invoice contact with no email is said on the invoice", async (t) => {
-  await posted(t.ours);
-  await change(t.ours, "contact", `${t.ours.prefix}-contact`, { email: null });
-  await expectSendError(t, await email(t), INVOICE_SEND_NO_EMAIL);
+test("an invoice contact with no email is said on the invoice", async ({
+  companies,
+  company
+}) => {
+  await posted(company);
+  await change(company, "contact", `${company.prefix}-contact`, {
+    email: null
+  });
+  await expectSendError(
+    companies,
+    await email(companies),
+    INVOICE_SEND_NO_EMAIL
+  );
   expect(smtp.received).toEqual([]);
 });
 
-twoCompanyTest("mail the server refuses is said on the invoice", async (t) => {
-  await posted(t.ours);
+test("mail the server refuses is said on the invoice", async ({
+  as,
+  companies,
+  company
+}) => {
+  await posted(company);
   smtp.refusal = "550 mailbox unavailable";
-  const result = await email(t);
+  const result = await email(companies);
   expect(result).toMatchObject({
     sendError: expect.stringContaining("550 mailbox unavailable")
   });
   await expectSendError(
-    t,
+    companies,
     result,
     (result as { sendError: string }).sendError
   );
 });
 
 // Without `sentAt` it reads as unsent, and a Send would email it again.
-twoCompanyTest(
-  "an email whose sent stamp failed is an error, not a clean send",
-  async (t) => {
-    await posted(t.ours);
-    const result = await email(t, jobClient({ refuseStamp: true }));
-    expect(smtp.received).toHaveLength(1);
-    await expectSendError(
-      t,
-      result,
-      invoiceSentStampFailed("ap@buyer.com", "connection reset")
-    );
-  }
-);
+test("an email whose sent stamp failed is an error, not a clean send", async ({
+  companies,
+  company
+}) => {
+  await posted(company);
+  const result = await email(companies, jobClient({ refuseStamp: true }));
+  expect(smtp.received).toHaveLength(1);
+  await expectSendError(
+    companies,
+    result,
+    invoiceSentStampFailed("ap@buyer.com", "connection reset")
+  );
+});
 
 // ---------------------------------------------------------------------------
 // Stripe
 // ---------------------------------------------------------------------------
 
-const viaStripe = (t: TwoCompanies, f: Fixture = t.ours) =>
+const viaStripe = (t: TwoCompanies, f: Company = t.company) =>
   sendPostedInvoiceViaStripe({
     client: jobClient().client,
     db: f.db,
-    companyId: t.ours.companyId,
+    companyId: t.company.companyId,
     invoiceId: invoiceId(f)
   });
 
 /** `f`'s connected account. */
-const connectStripe = (f: Fixture, metadata: Record<string, unknown> = {}) =>
-  put(f, "companyIntegration", {
+const connectStripe = (
+  company: Company,
+  metadata: Record<string, unknown> = {}
+) =>
+  put(company, "companyIntegration", {
     id: "stripe-connect",
-    companyId: f.companyId,
+    companyId: company.companyId,
     active: true,
     metadata: JSON.stringify({
       chargesEnabled: true,
-      stripeAccountId: `acct_${f.prefix}`,
+      stripeAccountId: `acct_${company.prefix}`,
       ...metadata
     })
   });
 
 const linkStripe = (
-  f: Fixture,
+  company: Company,
   entityType: "customer" | "salesInvoice",
   entityId: string,
   externalId: string
 ) =>
-  put(f, "externalIntegrationMapping", {
+  put(company, "externalIntegrationMapping", {
     entityType,
     entityId,
     integration: "stripe-connect",
     externalId,
-    companyId: f.companyId,
+    companyId: company.companyId,
     createdBy: USER
   });
 
-const stripeLinksOf = (f: Fixture) =>
-  f.db
+const stripeLinksOf = (company: Company) =>
+  company.db
     .selectFrom("externalIntegrationMapping")
     .select("externalId")
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .where("entityType", "=", "salesInvoice")
-    .where("entityId", "=", invoiceId(f))
+    .where("entityId", "=", invoiceId(company))
     .execute();
 
 const sentInvoices = () =>
-  stripeApi.requests.filter(({ path }) => path === "POST /v1/invoices/in_1/send");
+  stripeApi.requests.filter(
+    ({ path }) => path === "POST /v1/invoices/in_1/send"
+  );
 
-twoCompanyTest(
-  "a posted invoice goes through our Stripe account to its customer, and is stamped sent",
-  async (t) => {
-    const f = t.ours;
-    await posted(f);
-    await connectStripe(f);
-    await connectStripe(t.theirs);
-    await linkStripe(f, "customer", f.customerId, "cus_ours");
+test("a posted invoice goes through our Stripe account to its customer, and is stamped sent", async ({
+  companies,
+  company: f,
+  otherCompany
+}) => {
+  await posted(f);
+  await connectStripe(f);
+  await connectStripe(otherCompany);
+  await linkStripe(f, "customer", f.customerId, "cus_ours");
 
-    expect(await viaStripe(t)).toEqual({ emailed: true, sentTo: "Stripe" });
+  expect(await viaStripe(companies)).toEqual({
+    emailed: true,
+    sentTo: "Stripe"
+  });
 
-    expect(new Set(stripeApi.requests.map(({ account }) => account))).toEqual(
-      new Set([`acct_${f.prefix}`])
-    );
-    const [created] = stripeApi.requests;
-    expect(created?.path).toBe("POST /v1/invoices");
-    expect(created?.body.get("customer")).toBe("cus_ours");
-    expect(created?.body.get("currency")).toBe("usd");
-    expect(sentInvoices()).toHaveLength(1);
-    expect(await invoiceOf(f)).toMatchObject({
-      sentAt: expect.anything(),
-      sentTo: "Stripe",
-      sendError: null
-    });
-    expect(await stripeLinksOf(f)).toEqual([{ externalId: "in_1" }]);
+  expect(new Set(stripeApi.requests.map(({ account }) => account))).toEqual(
+    new Set([`acct_${f.prefix}`])
+  );
+  const [created] = stripeApi.requests;
+  expect(created?.path).toBe("POST /v1/invoices");
+  expect(created?.body.get("customer")).toBe("cus_ours");
+  expect(created?.body.get("currency")).toBe("usd");
+  expect(sentInvoices()).toHaveLength(1);
+  expect(await invoiceOf(f)).toMatchObject({
+    sentAt: expect.anything(),
+    sentTo: "Stripe",
+    sendError: null
+  });
+  expect(await stripeLinksOf(f)).toEqual([{ externalId: "in_1" }]);
 
-    // Never twice.
-    expect(await viaStripe(t)).toEqual({ emailed: false });
-    expect(sentInvoices()).toHaveLength(1);
-  }
-);
+  // Never twice.
+  expect(await viaStripe(companies)).toEqual({ emailed: false });
+  expect(sentInvoices()).toHaveLength(1);
+});
 
 // The first send's stamp was lost: a second would bill the customer twice.
-twoCompanyTest(
-  "an invoice already linked to a Stripe invoice is stamped, not sent again",
-  async (t) => {
-    await posted(t.ours);
-    await connectStripe(t.ours);
-    await linkStripe(t.ours, "customer", t.ours.customerId, "cus_ours");
-    await linkStripe(t.ours, "salesInvoice", invoiceId(t.ours), "in_0");
-    expect(await viaStripe(t)).toEqual({ emailed: true, sentTo: "Stripe" });
-    expect(stripeApi.requests).toEqual([]);
-    expect(await invoiceOf(t.ours)).toMatchObject({ sentTo: "Stripe" });
-  }
-);
+test("an invoice already linked to a Stripe invoice is stamped, not sent again", async ({
+  companies,
+  company
+}) => {
+  await posted(company);
+  await connectStripe(company);
+  await linkStripe(company, "customer", company.customerId, "cus_ours");
+  await linkStripe(company, "salesInvoice", invoiceId(company), "in_0");
+  expect(await viaStripe(companies)).toEqual({
+    emailed: true,
+    sentTo: "Stripe"
+  });
+  expect(stripeApi.requests).toEqual([]);
+  expect(await invoiceOf(company)).toMatchObject({ sentTo: "Stripe" });
+});
 
-twoCompanyTest(
-  "a link another company holds for the same ids is not ours",
-  async (t) => {
-    await posted(t.ours);
-    await connectStripe(t.ours);
-    await linkStripe(t.theirs, "customer", t.ours.customerId, "cus_theirs");
-    await linkStripe(t.theirs, "salesInvoice", invoiceId(t.ours), "in_theirs");
-    await expectSendError(t, await viaStripe(t), INVOICE_SEND_NO_STRIPE);
-    expect(stripeApi.requests).toEqual([]);
-  }
-);
+test("a link another company holds for the same ids is not ours", async ({
+  companies,
+  company,
+  otherCompany
+}) => {
+  await posted(company);
+  await connectStripe(company);
+  await linkStripe(otherCompany, "customer", company.customerId, "cus_theirs");
+  await linkStripe(
+    otherCompany,
+    "salesInvoice",
+    invoiceId(company),
+    "in_theirs"
+  );
+  await expectSendError(
+    companies,
+    await viaStripe(companies),
+    INVOICE_SEND_NO_STRIPE
+  );
+  expect(stripeApi.requests).toEqual([]);
+});
 
-twoCompanyTest(
-  "the bill-to customer's own Stripe link decides, not the sold-to's",
-  async (t) => {
-    await posted(t.ours, { invoiceCustomerId: `${t.ours.prefix}-bill-to` });
-    await connectStripe(t.ours);
-    await linkStripe(t.ours, "customer", t.ours.customerId, "cus_sold_to");
-    await expectSendError(t, await viaStripe(t), INVOICE_SEND_NO_STRIPE);
-    expect(stripeApi.requests).toEqual([]);
-  }
-);
+test("the bill-to customer's own Stripe link decides, not the sold-to's", async ({
+  companies,
+  company
+}) => {
+  await posted(company, {
+    invoiceCustomerId: `${company.prefix}-bill-to`
+  });
+  await connectStripe(company);
+  await linkStripe(company, "customer", company.customerId, "cus_sold_to");
+  await expectSendError(
+    companies,
+    await viaStripe(companies),
+    INVOICE_SEND_NO_STRIPE
+  );
+  expect(stripeApi.requests).toEqual([]);
+});
 
-twoCompanyTest(
-  "a company whose Stripe account cannot charge yet sends nothing",
-  async (t) => {
-    await posted(t.ours);
-    await connectStripe(t.ours, { chargesEnabled: false });
-    await connectStripe(t.theirs);
-    await linkStripe(t.ours, "customer", t.ours.customerId, "cus_ours");
-    await expectSendError(
-      t,
-      await viaStripe(t),
-      INVOICE_SEND_STRIPE_NOT_CONNECTED
-    );
-    expect(stripeApi.requests).toEqual([]);
-  }
-);
+test("a company whose Stripe account cannot charge yet sends nothing", async ({
+  companies,
+  company,
+  otherCompany
+}) => {
+  await posted(company);
+  await connectStripe(company, { chargesEnabled: false });
+  await connectStripe(otherCompany);
+  await linkStripe(company, "customer", company.customerId, "cus_ours");
+  await expectSendError(
+    companies,
+    await viaStripe(companies),
+    INVOICE_SEND_STRIPE_NOT_CONNECTED
+  );
+  expect(stripeApi.requests).toEqual([]);
+});
 
-twoCompanyTest("a zero invoice is left unsent, with no error", async (t) => {
-  await posted(t.ours);
-  await connectStripe(t.ours);
-  await linkStripe(t.ours, "customer", t.ours.customerId, "cus_ours");
-  await seed(t.ours, async (trx) => {
+test("a zero invoice is left unsent, with no error", async ({
+  companies,
+  company
+}) => {
+  await posted(company);
+  await connectStripe(company);
+  await linkStripe(company, "customer", company.customerId, "cus_ours");
+  await seed(company, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
       .updateTable("salesInvoiceLine")
       .set({ unitPrice: 0 })
-      .where("invoiceId", "=", invoiceId(t.ours))
+      .where("invoiceId", "=", invoiceId(company))
       .execute();
   });
-  expect(await viaStripe(t)).toEqual({ emailed: false });
+  expect(await viaStripe(companies)).toEqual({ emailed: false });
   expect(stripeApi.requests).toEqual([]);
-  expect(await invoiceOf(t.ours)).toMatchObject({
+  expect(await invoiceOf(company)).toMatchObject({
     ...NOT_SENT,
     sendError: null
   });
 });
 
-twoCompanyTest("what Stripe refuses is said on the invoice", async (t) => {
-  await posted(t.ours);
-  await connectStripe(t.ours);
-  await linkStripe(t.ours, "customer", t.ours.customerId, "cus_ours");
+test("what Stripe refuses is said on the invoice", async ({
+  companies,
+  company
+}) => {
+  await posted(company);
+  await connectStripe(company);
+  await linkStripe(company, "customer", company.customerId, "cus_ours");
   stripeApi.refusal = "No such customer: cus_ours";
   await expectSendError(
-    t,
-    await viaStripe(t),
+    companies,
+    await viaStripe(companies),
     "No such customer: cus_ours"
   );
-  expect(await stripeLinksOf(t.ours)).toEqual([]);
+  expect(await stripeLinksOf(company)).toEqual([]);
 });
 
-twoCompanyTest("another company's invoice is not sent through Stripe", async (t) => {
-  await posted(t.theirs);
-  await connectStripe(t.ours);
-  await linkStripe(t.ours, "customer", t.theirs.customerId, "cus_ours");
-  expect(await viaStripe(t, t.theirs)).toEqual({ emailed: false });
+test("another company's invoice is not sent through Stripe", async ({
+  companies,
+  company,
+  otherCompany
+}) => {
+  await posted(otherCompany);
+  await connectStripe(company);
+  await linkStripe(company, "customer", otherCompany.customerId, "cus_ours");
+  expect(await viaStripe(companies, otherCompany)).toEqual({
+    emailed: false
+  });
   expect(stripeApi.requests).toEqual([]);
 });

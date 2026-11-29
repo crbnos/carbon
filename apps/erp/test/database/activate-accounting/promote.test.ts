@@ -2,125 +2,117 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { expect } from "vitest";
-import { databaseTest } from "../fixtures/local-database";
-import { activationFixture, USER } from "../fixtures/activation";
 import { repointStandInLines } from "~/modules/accounting/accounting.service";
-
-class Rollback extends Error {}
+import { createUnbookedCompany } from "../fixtures/accounting-activation";
+import { USER } from "../fixtures/company";
+import { expect, test } from "../test";
 
 // A sales invoice to a sister company posted before the cutover with an empty
 // shipping revenue default: its shipping line stands in on retained
 // earnings, and the elimination line the posting copied from it does too.
-databaseTest(
-  "re-pointing a stand-in line moves the intercompany elimination line copied from it",
-  async () => {
-    const f = await activationFixture();
-    try {
-      await f.db
-        .transaction()
-        .execute(async (trx) => {
-          await trx
-            .updateTable("accountDefault")
-            .set({ salesShippingRevenueAccount: f.account("shipping-revenue") })
-            .where("companyId", "=", f.companyId)
-            .execute();
-          const journal = await trx
-            .insertInto("journal")
-            .values({
-              journalEntryId: `${f.prefix}-JE-IC`,
-              description: "Sales Invoice INV-IC",
-              postingDate: f.today,
-              sourceType: "Sales Invoice",
-              status: "Provisional",
-              accountingPeriodId: null,
-              companyId: f.companyId,
-              createdBy: USER
-            })
-            .returning("id")
-            .executeTakeFirstOrThrow();
-          const line = await trx
-            .insertInto("journalLine")
-            .values({
-              journalId: journal.id,
-              accountId: f.account("retained-earnings"),
-              accountDefaultRole: "salesShippingRevenueAccount",
-              description: "Shipping Revenue",
-              amount: 15,
-              quantity: 1,
-              documentType: "Invoice",
-              documentId: `${f.prefix}-invoice-ic`,
-              journalLineReference: "ic-shipping",
-              companyId: f.companyId,
-              createdBy: USER
-            })
-            .returning("id")
-            .executeTakeFirstOrThrow();
-          const transaction = await trx
-            .insertInto("intercompanyTransaction")
-            .values({
-              companyGroupId: f.groupId,
-              sourceCompanyId: f.companyId,
-              targetCompanyId: f.companyId,
-              sourceJournalLineId: line.id,
-              amount: 15,
-              currencyCode: "USD",
-              status: "Unmatched"
-            })
-            .returning("id")
-            .executeTakeFirstOrThrow();
-          const elimination = await trx
-            .insertInto("intercompanyEliminationLine")
-            .values({
-              intercompanyTransactionId: transaction.id,
-              role: "Revenue",
-              journalLineId: line.id,
-              accountId: f.account("retained-earnings"),
-              amount: 15,
-              companyId: f.companyId,
-              createdBy: USER
-            })
-            .returning("id")
-            .executeTakeFirstOrThrow();
-          const defaults = await trx
-            .selectFrom("accountDefault")
-            .selectAll()
-            .where("companyId", "=", f.companyId)
-            .executeTakeFirstOrThrow();
+test("re-pointing a stand-in line moves the intercompany elimination line copied from it", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
 
-          await repointStandInLines(
-            trx,
-            f.companyId,
-            { journalIds: [journal.id] },
-            defaults
-          );
+  await db
+    .updateTable("accountDefault")
+    .set({
+      salesShippingRevenueAccount: company.account("shipping-revenue")
+    })
+    .where("companyId", "=", company.companyId)
+    .execute();
+  const journal = await db
+    .insertInto("journal")
+    .values({
+      journalEntryId: `${company.prefix}-JE-IC`,
+      description: "Sales Invoice INV-IC",
+      postingDate: company.today,
+      sourceType: "Sales Invoice",
+      status: "Provisional",
+      accountingPeriodId: null,
+      companyId: company.companyId,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const line = await db
+    .insertInto("journalLine")
+    .values({
+      journalId: journal.id,
+      accountId: company.account("retained-earnings"),
+      accountDefaultRole: "salesShippingRevenueAccount",
+      description: "Shipping Revenue",
+      amount: 15,
+      quantity: 1,
+      documentType: "Invoice",
+      documentId: `${company.prefix}-invoice-ic`,
+      journalLineReference: "ic-shipping",
+      companyId: company.companyId,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const transaction = await db
+    .insertInto("intercompanyTransaction")
+    .values({
+      companyGroupId: company.groupId,
+      sourceCompanyId: company.companyId,
+      targetCompanyId: company.companyId,
+      sourceJournalLineId: line.id,
+      amount: 15,
+      currencyCode: "USD",
+      status: "Unmatched"
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const elimination = await db
+    .insertInto("intercompanyEliminationLine")
+    .values({
+      intercompanyTransactionId: transaction.id,
+      role: "Revenue",
+      journalLineId: line.id,
+      accountId: company.account("retained-earnings"),
+      amount: 15,
+      companyId: company.companyId,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const defaults = await db
+    .selectFrom("accountDefault")
+    .selectAll()
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
 
-          expect(
-            await trx
-              .selectFrom("journalLine")
-              .select(["accountId", "accountDefaultRole"])
-              .where("id", "=", line.id)
-              .executeTakeFirstOrThrow()
-          ).toEqual({
-            accountId: f.account("shipping-revenue"),
-            accountDefaultRole: null
-          });
-          expect(
-            (
-              await trx
-                .selectFrom("intercompanyEliminationLine")
-                .select("accountId")
-                .where("id", "=", elimination.id)
-                .executeTakeFirstOrThrow()
-            ).accountId
-          ).toBe(f.account("shipping-revenue"));
-          throw new Rollback();
-        })
-        .catch((error) => {
-          if (!(error instanceof Rollback)) throw error;
-        });
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  await db
+    .transaction()
+    .execute((trx) =>
+      repointStandInLines(
+        trx,
+        company.companyId,
+        { journalIds: [journal.id] },
+        defaults
+      )
+    );
+
+  expect(
+    await db
+      .selectFrom("journalLine")
+      .select(["accountId", "accountDefaultRole"])
+      .where("id", "=", line.id)
+      .executeTakeFirstOrThrow()
+  ).toEqual({
+    accountId: company.account("shipping-revenue"),
+    accountDefaultRole: null
+  });
+  expect(
+    (
+      await db
+        .selectFrom("intercompanyEliminationLine")
+        .select("accountId")
+        .where("id", "=", elimination.id)
+        .executeTakeFirstOrThrow()
+    ).accountId
+  ).toBe(company.account("shipping-revenue"));
+});

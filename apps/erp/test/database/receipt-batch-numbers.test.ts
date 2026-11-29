@@ -4,26 +4,19 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { sql } from "kysely";
-import { expect } from "vitest";
 import { updateReceiptLines } from "~/modules/inventory/inventory.server";
 import { invokeCreate } from "~/modules/shared/shared.service";
-import {
-  alwaysPostFixture,
-  type Fixture,
-  seed,
-  USER,
-  unwrap
-} from "./fixtures/always-post";
+import { type Company, seed, USER, unwrap } from "./fixtures/company";
 import { handlesOf } from "./fixtures/handles";
-import { databaseTest } from "./fixtures/local-database";
-import { localServiceRoleClient } from "./fixtures/local-supabase";
+import { localServiceRoleClient } from "./fixtures/supabase";
+import { expect, test } from "./test";
 
 /** A purchase order with one batch line and one serial line. */
-async function purchaseOrder(f: Fixture) {
-  const purchaseOrderId = `${f.prefix}-po-batches`;
-  const batchItemId = `${f.prefix}-batch`;
-  const serialItemId = `${f.prefix}-serial`;
-  await seed(f, async (trx) => {
+async function purchaseOrder(company: Company) {
+  const purchaseOrderId = `${company.prefix}-po-batches`;
+  const batchItemId = `${company.prefix}-batch`;
+  const serialItemId = `${company.prefix}-serial`;
+  await seed(company, async (trx) => {
     await trx
       .insertInto("item")
       .values(
@@ -37,14 +30,14 @@ async function purchaseOrder(f: Fixture) {
           type: "Part" as const,
           itemTrackingType: tracking,
           replenishmentSystem: "Buy" as const,
-          companyId: f.companyId,
+          companyId: company.companyId,
           createdBy: USER
         }))
       )
       .execute();
     const interaction = await trx
       .insertInto("supplierInteraction")
-      .values({ supplierId: f.supplierId, companyId: f.companyId })
+      .values({ supplierId: company.supplierId, companyId: company.companyId })
       .returning("id")
       .executeTakeFirstOrThrow();
     await trx
@@ -52,11 +45,11 @@ async function purchaseOrder(f: Fixture) {
       .values({
         id: purchaseOrderId,
         purchaseOrderId: "PO-BATCHES",
-        supplierId: f.supplierId,
+        supplierId: company.supplierId,
         supplierInteractionId: interaction.id,
         currencyCode: "USD",
         exchangeRate: 1,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -64,8 +57,8 @@ async function purchaseOrder(f: Fixture) {
       .insertInto("purchaseOrderDelivery")
       .values({
         id: purchaseOrderId,
-        locationId: f.locationId,
-        companyId: f.companyId
+        locationId: company.locationId,
+        companyId: company.companyId
       })
       .execute();
     await trx
@@ -81,8 +74,8 @@ async function purchaseOrder(f: Fixture) {
           exchangeRate: 1,
           conversionFactor: 1,
           inventoryUnitOfMeasureCode: "EA",
-          locationId: f.locationId,
-          companyId: f.companyId,
+          locationId: company.locationId,
+          companyId: company.companyId,
           createdBy: USER
         }))
       )
@@ -91,121 +84,111 @@ async function purchaseOrder(f: Fixture) {
   return { purchaseOrderId, batchItemId };
 }
 
-async function receive(f: Fixture, purchaseOrderId: string, receiptId?: string) {
+async function receive(
+  company: Company,
+  purchaseOrderId: string,
+  receiptId?: string
+) {
   return unwrap(
-    await invokeCreate(handlesOf(f.ctx), {
+    await invokeCreate(handlesOf(company.ctx), {
       type: "receiptFromPurchaseOrder",
       purchaseOrderId,
-      locationId: f.locationId,
+      locationId: company.locationId,
       receiptId
     })
   ).id;
 }
 
-async function batchesOf(f: Fixture, receiptId: string) {
-  return f.db
+async function batchesOf(company: Company, receiptId: string) {
+  return company.db
     .selectFrom("trackedEntity")
     .select(["itemId", "readableId", "status", "quantity"])
     .where(sql<boolean>`attributes ->> 'Receipt' = ${receiptId}`)
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .execute();
 }
 
-databaseTest(
-  "a purchase order receipt numbers its batch from the purchase order and the day, -2 for a second delivery",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const { purchaseOrderId, batchItemId } = await purchaseOrder(f);
+test("a purchase order receipt numbers its batch from the purchase order and the day, -2 for a second delivery", async ({
+  company
+}) => {
+  const { purchaseOrderId, batchItemId } = await purchaseOrder(company);
 
-      const first = await receive(f, purchaseOrderId);
-      const [batch, ...rest] = await batchesOf(f, first);
-      expect(rest).toEqual([]);
-      expect(batch).toMatchObject({ itemId: batchItemId, status: "On Hold" });
-      expect(Number(batch!.quantity)).toBe(5);
-      expect(batch!.readableId).toMatch(/^PO-BATCHES-\d{8}$/);
+  const first = await receive(company, purchaseOrderId);
+  const [batch, ...rest] = await batchesOf(company, first);
+  expect(rest).toEqual([]);
+  expect(batch).toMatchObject({ itemId: batchItemId, status: "On Hold" });
+  expect(Number(batch!.quantity)).toBe(5);
+  expect(batch!.readableId).toMatch(/^PO-BATCHES-\d{8}$/);
 
-      const second = await receive(f, purchaseOrderId);
-      expect((await batchesOf(f, second)).map((b) => b.readableId)).toEqual([
-        `${batch!.readableId}-2`
-      ]);
+  const second = await receive(company, purchaseOrderId);
+  expect((await batchesOf(company, second)).map((b) => b.readableId)).toEqual([
+    `${batch!.readableId}-2`
+  ]);
 
-      // Rebuilding a draft replaces its batch rather than stacking a -3.
-      await receive(f, purchaseOrderId, second);
-      expect((await batchesOf(f, second)).map((b) => b.readableId)).toEqual([
-        `${batch!.readableId}-2`
-      ]);
-    } finally {
-      await f.cleanup();
+  // Rebuilding a draft replaces its batch rather than stacking a -3.
+  await receive(company, purchaseOrderId, second);
+  expect((await batchesOf(company, second)).map((b) => b.readableId)).toEqual([
+    `${batch!.readableId}-2`
+  ]);
+});
+
+test("with the setting off, a purchase order receipt leaves batch numbers to the receiver", async ({
+  company,
+  db
+}) => {
+  await db
+    .updateTable("companySettings")
+    .set({ receiptBatchNumbersFromPurchaseOrder: false })
+    .where("id", "=", company.companyId)
+    .execute();
+  const { purchaseOrderId } = await purchaseOrder(company);
+
+  expect(
+    await batchesOf(company, await receive(company, purchaseOrderId))
+  ).toEqual([]);
+});
+
+test("a generated batch follows its line's received quantity while the receipt is a draft", async ({
+  company,
+  db
+}) => {
+  await db
+    .updateTable("companySettings")
+    .set({ receiptQuantitiesStartAtZero: true })
+    .where("id", "=", company.companyId)
+    .execute();
+  const { purchaseOrderId, batchItemId } = await purchaseOrder(company);
+  const receiptId = await receive(company, purchaseOrderId);
+
+  const [atZero] = await batchesOf(company, receiptId);
+  expect(atZero).toMatchObject({ status: "Consumed" });
+  expect(Number(atZero!.quantity)).toBe(0);
+
+  const line = await db
+    .selectFrom("receiptLine")
+    .select("id")
+    .where("receiptId", "=", receiptId)
+    .where("itemId", "=", batchItemId)
+    .executeTakeFirstOrThrow();
+  const client = localServiceRoleClient()!;
+  const ctx = createServiceContext({
+    actor: { type: "system", onBehalfOf: USER },
+    company: { id: company.companyId, groupId: company.groupId },
+    caller: client,
+    system: () => client,
+    pg: () => db,
+    kv: () => {
+      throw new Error("No operation here reads the cache");
     }
-  }
-);
+  });
+  const updated = await updateReceiptLines(ctx, {
+    ids: [line.id],
+    field: "receivedQuantity",
+    value: "3"
+  });
+  expect(updated.error).toBeFalsy();
 
-databaseTest(
-  "with the setting off, a purchase order receipt leaves batch numbers to the receiver",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      await f.db
-        .updateTable("companySettings")
-        .set({ receiptBatchNumbersFromPurchaseOrder: false })
-        .where("id", "=", f.companyId)
-        .execute();
-      const { purchaseOrderId } = await purchaseOrder(f);
-
-      expect(await batchesOf(f, await receive(f, purchaseOrderId))).toEqual([]);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
-
-databaseTest(
-  "a generated batch follows its line's received quantity while the receipt is a draft",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      await f.db
-        .updateTable("companySettings")
-        .set({ receiptQuantitiesStartAtZero: true })
-        .where("id", "=", f.companyId)
-        .execute();
-      const { purchaseOrderId, batchItemId } = await purchaseOrder(f);
-      const receiptId = await receive(f, purchaseOrderId);
-
-      const [atZero] = await batchesOf(f, receiptId);
-      expect(atZero).toMatchObject({ status: "Consumed" });
-      expect(Number(atZero!.quantity)).toBe(0);
-
-      const line = await f.db
-        .selectFrom("receiptLine")
-        .select("id")
-        .where("receiptId", "=", receiptId)
-        .where("itemId", "=", batchItemId)
-        .executeTakeFirstOrThrow();
-      const client = localServiceRoleClient()!;
-      const ctx = createServiceContext({
-        actor: { type: "system", onBehalfOf: USER },
-        company: { id: f.companyId, groupId: f.groupId },
-        caller: client,
-        system: () => client,
-        pg: () => f.db,
-        kv: () => {
-          throw new Error("No operation here reads the cache");
-        }
-      });
-      const updated = await updateReceiptLines(ctx, {
-        ids: [line.id],
-        field: "receivedQuantity",
-        value: "3"
-      });
-      expect(updated.error).toBeFalsy();
-
-      const [received] = await batchesOf(f, receiptId);
-      expect(received).toMatchObject({ status: "On Hold" });
-      expect(Number(received!.quantity)).toBe(3);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const [received] = await batchesOf(company, receiptId);
+  expect(received).toMatchObject({ status: "On Hold" });
+  expect(Number(received!.quantity)).toBe(3);
+});

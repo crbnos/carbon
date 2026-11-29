@@ -7,18 +7,18 @@
 
 import type { Database } from "@carbon/database";
 import type { RampBill } from "@carbon/ee/ramp.server";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { sql } from "kysely";
-import { afterEach, beforeEach, describe, expect, vi } from "vitest";
 import { syncRampBills } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-bill";
 import {
   type RampBillDraft,
   stageOrResumeRampBill
 } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-bill-stage";
-import { seed, USER } from "./fixtures/always-post";
-import { withRefusedWrites } from "./fixtures/local-database";
-import { postgrestTest } from "./fixtures/local-supabase";
-import { loseNextOutcome, rampApi, rampFixture } from "./fixtures/ramp";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { sql } from "kysely";
+import { afterEach, beforeEach, describe, vi } from "vitest";
+import { seed, USER } from "./fixtures/company";
+import { type Db, withRefusedWrites } from "./fixtures/database";
+import { loseNextOutcome, rampApi, createRamp } from "./fixtures/ramp";
+import { expect, test } from "./test";
 
 let api: ReturnType<typeof rampApi>;
 beforeEach(() => {
@@ -30,8 +30,8 @@ afterEach(() => vi.restoreAllMocks());
 const BILL_SYNC = "BILL_SYNC";
 
 /** One coded bill of 100 USD in Ramp, and the Draft it stages. */
-async function billFixture(client: SupabaseClient<Database>) {
-  const f = await rampFixture(client);
+async function createBill(db: Db, client: SupabaseClient<Database>) {
+  const f = await createRamp(db, client);
   const token = `RAMP-BILL-TEST-${crypto.randomUUID()}`;
   const supplierName = `${f.prefix} supplier`;
   const bill: RampBill = {
@@ -104,17 +104,7 @@ async function billFixture(client: SupabaseClient<Database>) {
   };
 }
 
-type BillFixture = Awaited<ReturnType<typeof billFixture>>;
-
-const billTest = (name: string, fn: (t: BillFixture) => Promise<void>) =>
-  postgrestTest(name, async (client) => {
-    const t = await billFixture(client);
-    try {
-      await fn(t);
-    } finally {
-      await t.cleanup();
-    }
-  });
+type BillFixture = Awaited<ReturnType<typeof createBill>>;
 
 /** A purchase order of two lines of 10 at 20, known to Ramp, that the bill
  *  covers 5 of. */
@@ -165,276 +155,287 @@ async function orderBilled(t: BillFixture) {
 }
 
 describe("Ramp bill staging (Postgres)", () => {
-  billTest(
-    "keeps one mapped Draft after a posting failure, retries that same Draft, and posts it once",
-    async (t) => {
-      const { token, db, companyId } = t;
-      await withRefusedWrites(
-        db,
-        "journal",
-        sql`"companyId" = ${sql.lit(companyId)}`,
-        async () => {
-          for (let run = 0; run < 2; run++) {
-            expect(await t.sync()).toMatchObject({ created: 0, failed: 1 });
-          }
+  test("keeps one mapped Draft after a posting failure, retries that same Draft, and posts it once", async ({
+    db,
+    client
+  }) => {
+    const bill = await createBill(db, client);
+    const { token, companyId } = bill;
+    await withRefusedWrites(
+      db,
+      "journal",
+      sql`"companyId" = ${sql.lit(companyId)}`,
+      async () => {
+        for (let run = 0; run < 2; run++) {
+          expect(await bill.sync()).toMatchObject({ created: 0, failed: 1 });
         }
-      );
-      const invoices = await t.invoices();
-      expect(invoices).toEqual([{ id: expect.any(String), status: "Draft" }]);
-      const { id } = invoices[0]!;
-      expect(await t.mappedInvoice()).toBe(id);
-      expect(await t.journalsOf(id)).toEqual([]);
-
-      expect(await t.sync()).toMatchObject({ created: 1, failed: 0 });
-      expect(await t.invoices()).toEqual([{ id, status: "Open" }]);
-      expect(await t.journalsOf(id)).toHaveLength(1);
-      expect(api.confirmations()).toEqual([
-        ...[1, 2].map(() =>
-          expect.objectContaining({
-            sync_type: BILL_SYNC,
-            failed_syncs: [expect.objectContaining({ id: token })]
-          })
-        ),
-        expect.objectContaining({
-          sync_type: BILL_SYNC,
-          successful_syncs: [expect.objectContaining({ id: token })]
-        })
-      ]);
-    }
-  );
-
-  billTest(
-    "converges simultaneous deliveries of one source bill to one mapped invoice, posted once",
-    async (t) => {
-      const ctx = t.contextOn(t.pooled);
-      await Promise.all([
-        syncRampBills(ctx, t.ramp, undefined),
-        syncRampBills(ctx, t.ramp, undefined)
-      ]);
-      const invoices = await t.invoices();
-      expect(invoices).toEqual([{ id: expect.any(String), status: "Open" }]);
-      expect(await t.mappedInvoice()).toBe(invoices[0]!.id);
-      expect(await t.journalsOf(invoices[0]!.id)).toHaveLength(1);
-    }
-  );
-
-  billTest(
-    "rolls back the header, interaction, delivery and lines when the final mapping write fails",
-    async (t) => {
-      const { db, args, token, companyId, supplierId } = t;
-      await withRefusedWrites(
-        db,
-        "externalIntegrationMapping",
-        sql`"externalId" = ${sql.lit(token)}`,
-        () =>
-          expect(stageOrResumeRampBill(db, args)).rejects.toMatchObject({
-            code: "44000"
-          })
-      );
-      expect(await t.invoices()).toEqual([]);
-      expect(
-        await db
-          .selectFrom("supplierInteraction")
-          .select("id")
-          .where("companyId", "=", companyId)
-          .where("supplierId", "=", supplierId)
-          .execute()
-      ).toEqual([]);
-      for (const table of [
-        "purchaseInvoiceDelivery",
-        "purchaseInvoiceLine"
-      ] as const) {
-        expect(
-          await db
-            .selectFrom(table)
-            .select("id")
-            .where("companyId", "=", companyId)
-            .execute()
-        ).toEqual([]);
-      }
-      expect(await t.mappedInvoice()).toBeNull();
-    }
-  );
-
-  billTest(
-    "resumes a committed Draft after a crash and confirms only after an observed post",
-    async (t) => {
-      const staged = await stageOrResumeRampBill(t.db, t.args); // crash before posting
-      loseNextOutcome("post-purchase-invoice");
-      expect(await t.sync()).toMatchObject({ created: 1, failed: 0 });
-      expect(api.confirmations()).toEqual([
-        expect.objectContaining({
-          sync_type: BILL_SYNC,
-          successful_syncs: [expect.objectContaining({ id: t.token })]
-        })
-      ]);
-      expect(api.confirmations()[0]).not.toHaveProperty("failed_syncs");
-      expect(await t.mappedInvoice()).toBe(staged.invoiceRowId);
-      expect(await t.journalsOf(staged.invoiceRowId)).toHaveLength(1);
-    }
-  );
-
-  for (const status of ["Pending", "Voided"] as const) {
-    billTest(
-      `never posts or confirms a mapped ${status} invoice`,
-      async (t) => {
-        const staged = await stageOrResumeRampBill(t.db, t.args);
-        await t.setStatus(staged.invoiceRowId, status);
-        expect(await t.sync()).toMatchObject({
-          created: 0,
-          reconfirmed: 0,
-          failed: 1
-        });
-        expect(api.confirmations()).toEqual([
-          expect.objectContaining({
-            failed_syncs: [expect.objectContaining({ id: t.token })]
-          })
-        ]);
-        expect(api.confirmations()[0]).not.toHaveProperty("successful_syncs");
-        expect(await t.invoices()).toEqual([
-          { id: staged.invoiceRowId, status }
-        ]);
-        expect(await t.journalsOf(staged.invoiceRowId)).toEqual([]);
       }
     );
-  }
+    const invoices = await bill.invoices();
+    expect(invoices).toEqual([{ id: expect.any(String), status: "Draft" }]);
+    const { id } = invoices[0]!;
+    expect(await bill.mappedInvoice()).toBe(id);
+    expect(await bill.journalsOf(id)).toEqual([]);
 
-  billTest(
-    "adopts one exact legacy system Draft without changing its source mapping on collision",
-    async (t) => {
-      const { db, args, mapping } = t;
-      const staged = await stageOrResumeRampBill(db, args);
-      await mapping.unlink("bill", staged.invoiceRowId, "ramp");
-      expect((await stageOrResumeRampBill(db, args)).invoiceRowId).toBe(
-        staged.invoiceRowId
-      );
-      await expect(
-        stageOrResumeRampBill(db, {
-          ...args,
-          sourceId: `${args.sourceId}-other`
+    expect(await bill.sync()).toMatchObject({ created: 1, failed: 0 });
+    expect(await bill.invoices()).toEqual([{ id, status: "Open" }]);
+    expect(await bill.journalsOf(id)).toHaveLength(1);
+    expect(api.confirmations()).toEqual([
+      ...[1, 2].map(() =>
+        expect.objectContaining({
+          sync_type: BILL_SYNC,
+          failed_syncs: [expect.objectContaining({ id: token })]
         })
-      ).rejects.toThrow("different Ramp bill");
-      expect(await t.mappedInvoice()).toBe(staged.invoiceRowId);
-    }
-  );
+      ),
+      expect.objectContaining({
+        sync_type: BILL_SYNC,
+        successful_syncs: [expect.objectContaining({ id: token })]
+      })
+    ]);
+  });
 
-  billTest(
-    "uses Ramp-covered PO amounts, removes uncovered PO lines and adds an exactly coded adjustment",
-    async (t) => {
-      const { po, poLines } = await orderBilled(t);
-      t.bill.amount = { amount: 10500, currency_code: "USD" };
-      expect(await t.sync()).toMatchObject({ created: 1, failed: 0 });
-      const id = await t.mappedInvoice();
-      const lines = await t.db
-        .selectFrom("purchaseInvoiceLine")
-        .selectAll()
-        .where("companyId", "=", t.companyId)
-        .where("invoiceId", "=", id!)
-        .orderBy("sortOrder")
-        .execute();
-      expect(lines).toHaveLength(2);
-      expect(lines[0]).toMatchObject({
-        purchaseOrderId: po.id,
-        purchaseOrderLineId: poLines[0]!.id,
-        quantity: 5,
-        supplierUnitPrice: 20
-      });
-      expect(lines[1]).toMatchObject({
-        purchaseOrderId: null,
-        purchaseOrderLineId: null,
-        accountId: t.expenseAccountId,
-        quantity: 1,
-        supplierUnitPrice: 5
-      });
-    }
-  );
+  test("converges simultaneous deliveries of one source bill to one mapped invoice, posted once", async ({
+    client,
+    connect,
+    db
+  }) => {
+    const pooled = await connect({ maxConnections: 4 });
+    const bill = await createBill(db, client);
+    const ctx = bill.contextOn(pooled);
+    await Promise.all([
+      syncRampBills(ctx, bill.ramp, undefined),
+      syncRampBills(ctx, bill.ramp, undefined)
+    ]);
+    const invoices = await bill.invoices();
+    expect(invoices).toEqual([{ id: expect.any(String), status: "Open" }]);
+    expect(await bill.mappedInvoice()).toBe(invoices[0]!.id);
+    expect(await bill.journalsOf(invoices[0]!.id)).toHaveLength(1);
+  });
 
-  billTest(
-    "posts multi-PO bills standalone with a memo, posting only that bill",
-    async (t) => {
-      const { remotePoId } = await orderBilled(t);
-      t.bill.purchase_order_ids = [remotePoId, "another-po"];
-      expect(await t.sync()).toMatchObject({ created: 1, failed: 0 });
-      const id = await t.mappedInvoice();
-      const invoice = await t.db
-        .selectFrom("purchaseInvoice")
-        .select("internalNotes")
-        .where("companyId", "=", t.companyId)
-        .where("id", "=", id!)
-        .executeTakeFirstOrThrow();
-      expect(JSON.stringify(invoice.internalNotes)).toContain(
-        "posted standalone"
-      );
-      const lines = await t.db
-        .selectFrom("purchaseInvoiceLine")
-        .select("purchaseOrderId")
-        .where("companyId", "=", t.companyId)
-        .where("invoiceId", "=", id!)
-        .execute();
-      expect(lines).toEqual([{ purchaseOrderId: null }]);
+  test("rolls back the header, interaction, delivery and lines when the final mapping write fails", async ({
+    db,
+    client
+  }) => {
+    const bill = await createBill(db, client);
+    const { args, token, companyId, supplierId } = bill;
+    await withRefusedWrites(
+      db,
+      "externalIntegrationMapping",
+      sql`"externalId" = ${sql.lit(token)}`,
+      () =>
+        expect(stageOrResumeRampBill(db, args)).rejects.toMatchObject({
+          code: "44000"
+        })
+    );
+    expect(await bill.invoices()).toEqual([]);
+    expect(
+      await db
+        .selectFrom("supplierInteraction")
+        .select("id")
+        .where("companyId", "=", companyId)
+        .where("supplierId", "=", supplierId)
+        .execute()
+    ).toEqual([]);
+    for (const table of [
+      "purchaseInvoiceDelivery",
+      "purchaseInvoiceLine"
+    ] as const) {
       expect(
-        api.requests.filter((request) =>
-          request.path.includes("purchase-orders")
-        )
+        await db
+          .selectFrom(table)
+          .select("id")
+          .where("companyId", "=", companyId)
+          .execute()
       ).toEqual([]);
-      expect(await t.invoices()).toEqual([{ id, status: "Open" }]);
     }
-  );
+    expect(await bill.mappedInvoice()).toBeNull();
+  });
 
-  billTest(
-    "does not adopt an unrelated Draft just because it references the same PO",
-    async (t) => {
-      const { po, poLines } = await orderBilled(t);
-      const { args } = t;
-      const unrelated = await stageOrResumeRampBill(t.db, {
-        ...args,
-        sourceId: `${args.sourceId}-unrelated`,
-        supplierReference: "Other supplier reference",
-        purchaseOrderId: po.id,
-        lines: [{ ...args.lines[0]!, purchaseOrderLineId: poLines[1]!.id }]
-      });
-      await t.sync();
-      expect(await t.mappedInvoice()).toEqual(expect.any(String));
-      expect(await t.mappedInvoice()).not.toBe(unrelated.invoiceRowId);
-      const preserved = await t.db
-        .selectFrom("purchaseInvoice")
-        .select(["supplierReference", "status"])
-        .where("companyId", "=", t.companyId)
-        .where("id", "=", unrelated.invoiceRowId)
-        .executeTakeFirstOrThrow();
-      expect(preserved).toEqual({
-        supplierReference: "Other supplier reference",
-        status: "Draft"
-      });
-    }
-  );
+  test("resumes a committed Draft after a crash and confirms only after an observed post", async ({
+    db,
+    client
+  }) => {
+    const bill = await createBill(db, client);
+    const staged = await stageOrResumeRampBill(bill.db, bill.args); // crash before posting
+    loseNextOutcome("post-purchase-invoice");
+    expect(await bill.sync()).toMatchObject({ created: 1, failed: 0 });
+    expect(api.confirmations()).toEqual([
+      expect.objectContaining({
+        sync_type: BILL_SYNC,
+        successful_syncs: [expect.objectContaining({ id: bill.token })]
+      })
+    ]);
+    expect(api.confirmations()[0]).not.toHaveProperty("failed_syncs");
+    expect(await bill.mappedInvoice()).toBe(staged.invoiceRowId);
+    expect(await bill.journalsOf(staged.invoiceRowId)).toHaveLength(1);
+  });
 
-  billTest(
-    "rejects an incomplete legacy Draft instead of creating or confirming another invoice",
-    async (t) => {
-      const staged = await stageOrResumeRampBill(t.db, t.args);
-      await t.mapping.unlink("bill", staged.invoiceRowId, "ramp");
-      await t.db
-        .deleteFrom("purchaseInvoiceDelivery")
-        .where("companyId", "=", t.companyId)
-        .where("id", "=", staged.invoiceRowId)
-        .execute();
-      expect(await t.sync()).toMatchObject({
+  for (const status of ["Pending", "Voided"] as const) {
+    test(`never posts or confirms a mapped ${status} invoice`, async ({
+      db,
+      client
+    }) => {
+      const bill = await createBill(db, client);
+      const staged = await stageOrResumeRampBill(bill.db, bill.args);
+      await bill.setStatus(staged.invoiceRowId, status);
+      expect(await bill.sync()).toMatchObject({
         created: 0,
         reconfirmed: 0,
         failed: 1
       });
-      expect(await t.mappedInvoice()).toBeNull();
-      expect(await t.invoices()).toEqual([
-        { id: staged.invoiceRowId, status: "Draft" }
+      expect(api.confirmations()).toEqual([
+        expect.objectContaining({
+          failed_syncs: [expect.objectContaining({ id: bill.token })]
+        })
       ]);
-      expect(await t.journalsOf(staged.invoiceRowId)).toEqual([]);
       expect(api.confirmations()[0]).not.toHaveProperty("successful_syncs");
-    }
-  );
+      expect(await bill.invoices()).toEqual([
+        { id: staged.invoiceRowId, status }
+      ]);
+      expect(await bill.journalsOf(staged.invoiceRowId)).toEqual([]);
+    });
+  }
 
-  billTest("refuses ambiguous matching legacy Drafts", async (t) => {
-    const { db, args, mapping } = t;
+  test("adopts one exact legacy system Draft without changing its source mapping on collision", async ({
+    db,
+    client
+  }) => {
+    const bill = await createBill(db, client);
+    const { args, mapping } = bill;
+    const staged = await stageOrResumeRampBill(db, args);
+    await mapping.unlink("bill", staged.invoiceRowId, "ramp");
+    expect((await stageOrResumeRampBill(db, args)).invoiceRowId).toBe(
+      staged.invoiceRowId
+    );
+    await expect(
+      stageOrResumeRampBill(db, {
+        ...args,
+        sourceId: `${args.sourceId}-other`
+      })
+    ).rejects.toThrow("different Ramp bill");
+    expect(await bill.mappedInvoice()).toBe(staged.invoiceRowId);
+  });
+
+  test("uses Ramp-covered PO amounts, removes uncovered PO lines and adds an exactly coded adjustment", async ({
+    db,
+    client
+  }) => {
+    const bill = await createBill(db, client);
+    const { po, poLines } = await orderBilled(bill);
+    bill.bill.amount = { amount: 10500, currency_code: "USD" };
+    expect(await bill.sync()).toMatchObject({ created: 1, failed: 0 });
+    const id = await bill.mappedInvoice();
+    const lines = await bill.db
+      .selectFrom("purchaseInvoiceLine")
+      .selectAll()
+      .where("companyId", "=", bill.companyId)
+      .where("invoiceId", "=", id!)
+      .orderBy("sortOrder")
+      .execute();
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatchObject({
+      purchaseOrderId: po.id,
+      purchaseOrderLineId: poLines[0]!.id,
+      quantity: 5,
+      supplierUnitPrice: 20
+    });
+    expect(lines[1]).toMatchObject({
+      purchaseOrderId: null,
+      purchaseOrderLineId: null,
+      accountId: bill.expenseAccountId,
+      quantity: 1,
+      supplierUnitPrice: 5
+    });
+  });
+
+  test("posts multi-PO bills standalone with a memo, posting only that bill", async ({
+    db,
+    client
+  }) => {
+    const bill = await createBill(db, client);
+    const { remotePoId } = await orderBilled(bill);
+    bill.bill.purchase_order_ids = [remotePoId, "another-po"];
+    expect(await bill.sync()).toMatchObject({ created: 1, failed: 0 });
+    const id = await bill.mappedInvoice();
+    const invoice = await bill.db
+      .selectFrom("purchaseInvoice")
+      .select("internalNotes")
+      .where("companyId", "=", bill.companyId)
+      .where("id", "=", id!)
+      .executeTakeFirstOrThrow();
+    expect(JSON.stringify(invoice.internalNotes)).toContain(
+      "posted standalone"
+    );
+    const lines = await bill.db
+      .selectFrom("purchaseInvoiceLine")
+      .select("purchaseOrderId")
+      .where("companyId", "=", bill.companyId)
+      .where("invoiceId", "=", id!)
+      .execute();
+    expect(lines).toEqual([{ purchaseOrderId: null }]);
+    expect(
+      api.requests.filter((request) => request.path.includes("purchase-orders"))
+    ).toEqual([]);
+    expect(await bill.invoices()).toEqual([{ id, status: "Open" }]);
+  });
+
+  test("does not adopt an unrelated Draft just because it references the same PO", async ({
+    db,
+    client
+  }) => {
+    const bill = await createBill(db, client);
+    const { po, poLines } = await orderBilled(bill);
+    const { args } = bill;
+    const unrelated = await stageOrResumeRampBill(bill.db, {
+      ...args,
+      sourceId: `${args.sourceId}-unrelated`,
+      supplierReference: "Other supplier reference",
+      purchaseOrderId: po.id,
+      lines: [{ ...args.lines[0]!, purchaseOrderLineId: poLines[1]!.id }]
+    });
+    await bill.sync();
+    expect(await bill.mappedInvoice()).toEqual(expect.any(String));
+    expect(await bill.mappedInvoice()).not.toBe(unrelated.invoiceRowId);
+    const preserved = await bill.db
+      .selectFrom("purchaseInvoice")
+      .select(["supplierReference", "status"])
+      .where("companyId", "=", bill.companyId)
+      .where("id", "=", unrelated.invoiceRowId)
+      .executeTakeFirstOrThrow();
+    expect(preserved).toEqual({
+      supplierReference: "Other supplier reference",
+      status: "Draft"
+    });
+  });
+
+  test("rejects an incomplete legacy Draft instead of creating or confirming another invoice", async ({
+    db,
+    client
+  }) => {
+    const bill = await createBill(db, client);
+    const staged = await stageOrResumeRampBill(bill.db, bill.args);
+    await bill.mapping.unlink("bill", staged.invoiceRowId, "ramp");
+    await bill.db
+      .deleteFrom("purchaseInvoiceDelivery")
+      .where("companyId", "=", bill.companyId)
+      .where("id", "=", staged.invoiceRowId)
+      .execute();
+    expect(await bill.sync()).toMatchObject({
+      created: 0,
+      reconfirmed: 0,
+      failed: 1
+    });
+    expect(await bill.mappedInvoice()).toBeNull();
+    expect(await bill.invoices()).toEqual([
+      { id: staged.invoiceRowId, status: "Draft" }
+    ]);
+    expect(await bill.journalsOf(staged.invoiceRowId)).toEqual([]);
+    expect(api.confirmations()[0]).not.toHaveProperty("successful_syncs");
+  });
+
+  test("refuses ambiguous matching legacy Drafts", async ({ db, client }) => {
+    const bill = await createBill(db, client);
+    const { args, mapping } = bill;
     const first = await stageOrResumeRampBill(db, args);
     const second = await stageOrResumeRampBill(db, {
       ...args,
@@ -446,143 +447,145 @@ describe("Ramp bill staging (Postgres)", () => {
     await db
       .updateTable("purchaseInvoice")
       .set({ supplierReference: args.supplierReference })
-      .where("companyId", "=", t.companyId)
+      .where("companyId", "=", bill.companyId)
       .where("id", "=", second.invoiceRowId)
       .execute();
     await expect(stageOrResumeRampBill(db, args)).rejects.toThrow(
       "Ambiguous legacy"
     );
-    expect(await t.mappedInvoice()).toBeNull();
+    expect(await bill.mappedInvoice()).toBeNull();
   });
 
-  billTest(
-    "allows only one of two concurrent source ids to adopt a valid legacy Draft",
-    async (t) => {
-      const { args, mapping, pooled } = t;
-      const staged = await stageOrResumeRampBill(t.db, args);
-      await mapping.unlink("bill", staged.invoiceRowId, "ramp");
-      const outcomes = await Promise.allSettled([
-        stageOrResumeRampBill(pooled, args),
-        stageOrResumeRampBill(pooled, {
-          ...args,
-          sourceId: `${args.sourceId}-other`
-        })
-      ]);
-      expect(
-        outcomes.filter((outcome) => outcome.status === "fulfilled")
-      ).toHaveLength(1);
-      const failed = outcomes.find((outcome) => outcome.status === "rejected");
-      expect(failed?.reason.message).toContain("different Ramp bill");
-    }
-  );
-
-  billTest(
-    "refuses a mapped PO Draft whose equal total hides a different invoiced quantity",
-    async (t) => {
-      const { po, poLines } = await orderBilled(t);
-      const { db, args } = t;
-      const linked = {
+  test("allows only one of two concurrent source ids to adopt a valid legacy Draft", async ({
+    client,
+    connect,
+    db
+  }) => {
+    const pooled = await connect({ maxConnections: 4 });
+    const bill = await createBill(db, client);
+    const { args, mapping } = bill;
+    const staged = await stageOrResumeRampBill(bill.db, args);
+    await mapping.unlink("bill", staged.invoiceRowId, "ramp");
+    const outcomes = await Promise.allSettled([
+      stageOrResumeRampBill(pooled, args),
+      stageOrResumeRampBill(pooled, {
         ...args,
-        purchaseOrderId: po.id,
-        lines: [
-          {
-            ...args.lines[0]!,
-            purchaseOrderLineId: poLines[0]!.id,
-            quantity: 5
-          }
-        ]
-      };
-      const staged = await stageOrResumeRampBill(db, linked);
-      await db
-        .updateTable("purchaseInvoiceLine")
-        .set({ quantity: 10, supplierUnitPrice: 10 })
-        .where("companyId", "=", t.companyId)
-        .where("invoiceId", "=", staged.invoiceRowId)
-        .execute();
-      await expect(stageOrResumeRampBill(db, linked)).rejects.toThrow(
-        "complete Ramp bill lines"
-      );
-    }
-  );
+        sourceId: `${args.sourceId}-other`
+      })
+    ]);
+    expect(
+      outcomes.filter((outcome) => outcome.status === "fulfilled")
+    ).toHaveLength(1);
+    const failed = outcomes.find((outcome) => outcome.status === "rejected");
+    expect(failed?.reason.message).toContain("different Ramp bill");
+  });
 
-  billTest(
-    "does not adopt an unmapped posted invoice merely because supplier reference and total match",
-    async (t) => {
-      const { db, args } = t;
-      const staged = await stageOrResumeRampBill(db, args);
-      await t.mapping.unlink("bill", staged.invoiceRowId, "ramp");
-      await db
-        .updateTable("purchaseInvoiceLine")
-        .set({ supplierUnitPrice: 50 })
-        .where("companyId", "=", t.companyId)
-        .where("invoiceId", "=", staged.invoiceRowId)
-        .execute();
-      await db
-        .insertInto("purchaseInvoiceLine")
-        .values({
-          invoiceId: staged.invoiceRowId,
-          companyId: t.companyId,
-          createdBy: USER,
-          invoiceLineType: "G/L Account",
-          accountId: t.expenseAccountId,
-          quantity: 1,
-          supplierUnitPrice: 50,
-          sortOrder: 2
-        })
-        .execute();
-      await t.setStatus(staged.invoiceRowId, "Open");
-      await expect(stageOrResumeRampBill(db, args)).rejects.toThrow(
-        "not a valid legacy"
-      );
-      expect(await t.mappedInvoice()).toBeNull();
-    }
-  );
+  test("refuses a mapped PO Draft whose equal total hides a different invoiced quantity", async ({
+    db,
+    client
+  }) => {
+    const bill = await createBill(db, client);
+    const { po, poLines } = await orderBilled(bill);
+    const { args } = bill;
+    const linked = {
+      ...args,
+      purchaseOrderId: po.id,
+      lines: [
+        {
+          ...args.lines[0]!,
+          purchaseOrderLineId: poLines[0]!.id,
+          quantity: 5
+        }
+      ]
+    };
+    const staged = await stageOrResumeRampBill(db, linked);
+    await db
+      .updateTable("purchaseInvoiceLine")
+      .set({ quantity: 10, supplierUnitPrice: 10 })
+      .where("companyId", "=", bill.companyId)
+      .where("invoiceId", "=", staged.invoiceRowId)
+      .execute();
+    await expect(stageOrResumeRampBill(db, linked)).rejects.toThrow(
+      "complete Ramp bill lines"
+    );
+  });
 
-  billTest(
-    "stores foreign principal in supplier fields and lets generated fields convert to base",
-    async (t) => {
-      const staged = await stageOrResumeRampBill(t.db, {
-        ...t.args,
-        currencyCode: "EUR",
-        exchangeRate: 2
-      });
-      const line = await t.db
-        .selectFrom("purchaseInvoiceLine")
-        .select([
-          "supplierUnitPrice",
-          "unitPrice",
-          "totalAmount",
-          "exchangeRate"
-        ])
-        .where("companyId", "=", t.companyId)
-        .where("invoiceId", "=", staged.invoiceRowId)
-        .executeTakeFirstOrThrow();
-      expect(line).toMatchObject({
-        supplierUnitPrice: 100,
-        unitPrice: 50,
-        totalAmount: 50,
-        exchangeRate: 2
-      });
-    }
-  );
+  test("does not adopt an unmapped posted invoice merely because supplier reference and total match", async ({
+    db,
+    client
+  }) => {
+    const bill = await createBill(db, client);
+    const { args } = bill;
+    const staged = await stageOrResumeRampBill(db, args);
+    await bill.mapping.unlink("bill", staged.invoiceRowId, "ramp");
+    await db
+      .updateTable("purchaseInvoiceLine")
+      .set({ supplierUnitPrice: 50 })
+      .where("companyId", "=", bill.companyId)
+      .where("invoiceId", "=", staged.invoiceRowId)
+      .execute();
+    await db
+      .insertInto("purchaseInvoiceLine")
+      .values({
+        invoiceId: staged.invoiceRowId,
+        companyId: bill.companyId,
+        createdBy: USER,
+        invoiceLineType: "G/L Account",
+        accountId: bill.expenseAccountId,
+        quantity: 1,
+        supplierUnitPrice: 50,
+        sortOrder: 2
+      })
+      .execute();
+    await bill.setStatus(staged.invoiceRowId, "Open");
+    await expect(stageOrResumeRampBill(db, args)).rejects.toThrow(
+      "not a valid legacy"
+    );
+    expect(await bill.mappedInvoice()).toBeNull();
+  });
 
-  billTest(
-    "rejects a second bill reserving the same unposted PO line",
-    async (t) => {
-      const { po, poLines } = await orderBilled(t);
-      const linked = {
-        ...t.args,
-        purchaseOrderId: po.id,
-        lines: [{ ...t.args.lines[0]!, purchaseOrderLineId: poLines[0]!.id }]
-      };
-      await stageOrResumeRampBill(t.db, linked);
-      await expect(
-        stageOrResumeRampBill(t.db, {
-          ...linked,
-          sourceId: `${t.args.sourceId}-second`,
-          supplierReference: "Another bill"
-        })
-      ).rejects.toThrow("already reserved");
-    }
-  );
+  test("stores foreign principal in supplier fields and lets generated fields convert to base", async ({
+    db,
+    client
+  }) => {
+    const bill = await createBill(db, client);
+    const staged = await stageOrResumeRampBill(bill.db, {
+      ...bill.args,
+      currencyCode: "EUR",
+      exchangeRate: 2
+    });
+    const line = await bill.db
+      .selectFrom("purchaseInvoiceLine")
+      .select(["supplierUnitPrice", "unitPrice", "totalAmount", "exchangeRate"])
+      .where("companyId", "=", bill.companyId)
+      .where("invoiceId", "=", staged.invoiceRowId)
+      .executeTakeFirstOrThrow();
+    expect(line).toMatchObject({
+      supplierUnitPrice: 100,
+      unitPrice: 50,
+      totalAmount: 50,
+      exchangeRate: 2
+    });
+  });
+
+  test("rejects a second bill reserving the same unposted PO line", async ({
+    db,
+    client
+  }) => {
+    const bill = await createBill(db, client);
+    const { po, poLines } = await orderBilled(bill);
+    const linked = {
+      ...bill.args,
+      purchaseOrderId: po.id,
+      lines: [{ ...bill.args.lines[0]!, purchaseOrderLineId: poLines[0]!.id }]
+    };
+    await stageOrResumeRampBill(bill.db, linked);
+    await expect(
+      stageOrResumeRampBill(bill.db, {
+        ...linked,
+        sourceId: `${bill.args.sourceId}-second`,
+        supplierReference: "Another bill"
+      })
+    ).rejects.toThrow("already reserved");
+  });
 });

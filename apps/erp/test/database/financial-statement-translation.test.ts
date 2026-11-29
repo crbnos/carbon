@@ -6,15 +6,15 @@
 // The translation arithmetic is in `accounting.translation.test.ts`.
 import { computeReportPeriodBuckets } from "@carbon/utils";
 import { sql } from "kysely";
-import { expect } from "vitest";
 import {
   applyCtaToReportPeriodSeries,
   getFinancialStatementBalances,
   getFinancialStatementPeriodSeries
 } from "~/modules/accounting/accounting.service";
 import { NET_INCOME_ACCOUNT_ID } from "~/modules/accounting/types";
-import { postgrestTest } from "./fixtures/local-supabase";
-import { paymentFixture } from "./fixtures/payment";
+import { type Db } from "./fixtures/database";
+import { createInvoicedCompany } from "./fixtures/payment";
+import { expect, test } from "./test";
 
 // Rates are every test's: a currency pair and dates no other test reads.
 const SOURCE = "KMF";
@@ -35,8 +35,8 @@ const buckets = computeReportPeriodBuckets(
 
 /** A company whose books hold cash 80 against sales 100 and expenses 20, the
  *  last on an account now inactive, behind more accounts than one page. */
-async function statementFixture() {
-  const f = await paymentFixture();
+async function createStatement(db: Db) {
+  const f = await createInvoicedCompany(db);
   const id = (name: string) => `${f.companyId}-${name}`;
   await f.db.transaction().execute(async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
@@ -168,111 +168,107 @@ async function statementFixture() {
   return { ...f, id };
 }
 
-postgrestTest(
-  "a company's statements translate each period at its own rates and close with CTA",
-  async (client) => {
-    const f = await statementFixture();
-    try {
-      const source = await getFinancialStatementPeriodSeries(
-        client,
-        f.groupId,
-        f.companyId,
-        {
-          buckets,
-          includeCurrentYearEarnings: true,
-          translate: { targetCurrency: TARGET }
-        }
+test("a company's statements translate each period at its own rates and close with CTA", async ({
+  client,
+  db
+}) => {
+  const statement = await createStatement(db);
+  try {
+    const source = await getFinancialStatementPeriodSeries(
+      client,
+      statement.groupId,
+      statement.companyId,
+      {
+        buckets,
+        includeCurrentYearEarnings: true,
+        translate: { targetCurrency: TARGET }
+      }
+    );
+    expect(source.error).toBeNull();
+    // July is at par. August: cash 80 at 2, income 80 at 1.5.
+    expect(source.ctaByBucket).toEqual({ "2091-07": 0, "2091-08": 40 });
+    const cells = (chart: typeof source.data, bucket: string) =>
+      Object.fromEntries(
+        chart!.map((account) => [account.id, account.periods[bucket]])
       );
-      expect(source.error).toBeNull();
-      // July is at par. August: cash 80 at 2, income 80 at 1.5.
-      expect(source.ctaByBucket).toEqual({ "2091-07": 0, "2091-08": 40 });
-      const cells = (chart: typeof source.data, bucket: string) =>
-        Object.fromEntries(
-          chart!.map((account) => [account.id, account.periods[bucket]])
-        );
-      expect(
-        cells(source.data, "2091-08")[f.id("expense-group")]?.translatedBalance
-      ).toBe(30);
+    expect(
+      cells(source.data, "2091-08")[statement.id("expense-group")]
+        ?.translatedBalance
+    ).toBe(30);
 
-      const adjusted = await applyCtaToReportPeriodSeries(
-        client,
-        f.groupId,
-        f.companyId,
-        {
-          accounts: source.data!,
-          bucketKeys: buckets.map(({ key }) => key),
-          ctaByBucket: source.ctaByBucket
-        }
-      );
-      expect(adjusted.error).toBeNull();
-      expect(cells(adjusted.data, "2091-08")).toMatchObject({
-        [f.id("cash")]: { translatedBalance: 160 },
-        [NET_INCOME_ACCOUNT_ID]: {
-          balanceAtDate: 80,
-          translatedBalance: 120
-        },
-        [f.id("cta")]: { translatedBalance: 40 },
-        [f.id("equity")]: { translatedBalance: 160 },
-        [f.id("bs")]: { translatedBalance: 0 }
-      });
-      expect(cells(adjusted.data, "2091-07")).toMatchObject({
-        [f.id("cash")]: { translatedBalance: 80 },
-        [f.id("cta")]: { translatedBalance: 0 }
-      });
+    const adjusted = await applyCtaToReportPeriodSeries(
+      client,
+      statement.groupId,
+      statement.companyId,
+      {
+        accounts: source.data!,
+        bucketKeys: buckets.map(({ key }) => key),
+        ctaByBucket: source.ctaByBucket
+      }
+    );
+    expect(adjusted.error).toBeNull();
+    expect(cells(adjusted.data, "2091-08")).toMatchObject({
+      [statement.id("cash")]: { translatedBalance: 160 },
+      [NET_INCOME_ACCOUNT_ID]: {
+        balanceAtDate: 80,
+        translatedBalance: 120
+      },
+      [statement.id("cta")]: { translatedBalance: 40 },
+      [statement.id("equity")]: { translatedBalance: 160 },
+      [statement.id("bs")]: { translatedBalance: 0 }
+    });
+    expect(cells(adjusted.data, "2091-07")).toMatchObject({
+      [statement.id("cash")]: { translatedBalance: 80 },
+      [statement.id("cta")]: { translatedBalance: 0 }
+    });
 
-      const single = await getFinancialStatementBalances(
-        client,
-        f.groupId,
-        f.companyId,
-        {
-          startDate: "2091-08-01",
-          endDate: "2091-08-31",
-          includeCurrentYearEarnings: true
-        }
-      );
-      expect(
-        Object.fromEntries(
-          single.data!.map((account) => [account.id, account.balanceAtDate])
-        )
-      ).toMatchObject({
-        [f.id("expenses")]: 20,
-        [NET_INCOME_ACCOUNT_ID]: 80
-      });
-    } finally {
-      await f.db
-        .deleteFrom("exchangeRate")
-        .where("currencyCode", "in", [SOURCE, TARGET])
-        .where(
-          "effectiveDate",
-          "in",
-          RATES.map(([date]) => date)
-        )
-        .execute();
-      await f.cleanup();
-    }
+    const single = await getFinancialStatementBalances(
+      client,
+      statement.groupId,
+      statement.companyId,
+      {
+        startDate: "2091-08-01",
+        endDate: "2091-08-31",
+        includeCurrentYearEarnings: true
+      }
+    );
+    expect(
+      Object.fromEntries(
+        single.data!.map((account) => [account.id, account.balanceAtDate])
+      )
+    ).toMatchObject({
+      [statement.id("expenses")]: 20,
+      [NET_INCOME_ACCOUNT_ID]: 80
+    });
+  } finally {
+    await statement.db
+      .deleteFrom("exchangeRate")
+      .where("currencyCode", "in", [SOURCE, TARGET])
+      .where(
+        "effectiveDate",
+        "in",
+        RATES.map(([date]) => date)
+      )
+      .execute();
   }
-);
+});
 
-postgrestTest(
-  "a statement with no rate for its currency is refused, not partly translated",
-  async (client) => {
-    const f = await statementFixture();
-    try {
-      const result = await getFinancialStatementPeriodSeries(
-        client,
-        f.groupId,
-        f.companyId,
-        { buckets, translate: { targetCurrency: "no rate" } }
-      );
-      expect(result).toEqual({
-        data: null,
-        ctaByBucket: {},
-        error: {
-          message: expect.stringContaining("No exchange rate available")
-        }
-      });
-    } finally {
-      await f.cleanup();
+test("a statement with no rate for its currency is refused, not partly translated", async ({
+  client,
+  db
+}) => {
+  const statement = await createStatement(db);
+  const result = await getFinancialStatementPeriodSeries(
+    client,
+    statement.groupId,
+    statement.companyId,
+    { buckets, translate: { targetCurrency: "no rate" } }
+  );
+  expect(result).toEqual({
+    data: null,
+    ctaByBucket: {},
+    error: {
+      message: expect.stringContaining("No exchange rate available")
     }
-  }
-);
+  });
+});

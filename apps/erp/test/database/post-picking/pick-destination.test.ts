@@ -5,20 +5,20 @@
 // A release picking list can have lines with no lineside destination: a pick
 // takes it from the operation's work center at pick time.
 
-import { expect } from "vitest";
 import { postPicking as postPickingBody } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
+import { type Db } from "../fixtures/database";
 import { handlesOf } from "../fixtures/handles";
-import { databaseTest } from "../fixtures/local-database";
-import { projectPostingFixture } from "../fixtures/project-posting";
+import { createProjectCompany } from "../fixtures/project";
+import { expect, test } from "../test";
 
 type Ctx = Parameters<typeof handlesOf>[0];
 
 const postPicking = (ctx: Ctx, input: Parameters<typeof postPickingBody>[1]) =>
   invokePosting(handlesOf(ctx), "post-picking", input, postPickingBody);
 
-async function lineWithoutDestination(key: string) {
-  const f = await projectPostingFixture({ costTreatment: "Expense" });
+async function lineWithoutDestination(db: Db, key: string) {
+  const f = await createProjectCompany(db, { costTreatment: "Expense" });
   const { itemId, locationId } = await f.addStockedItem(key, {
     quantity: 4,
     unitCost: 10
@@ -63,80 +63,76 @@ async function lineWithoutDestination(key: string) {
   return { f, job, locationId, pickingListId, pickingListLineId };
 }
 
-databaseTest("a pick takes the destination from the operation's work center", async () => {
+test("a pick takes the destination from the operation's work center", async ({
+  db
+}) => {
   const { f, job, locationId, pickingListId, pickingListLineId } =
-    await lineWithoutDestination("resolve");
-  try {
-    expect(
-      (
-        await postPicking(f.ctx, {
-          type: "inventory",
-          pickingListId,
-          pickingListLineId,
-          quantity: 2,
-          locationId
-        })
-      ).error
-    ).toBeNull();
+    await lineWithoutDestination(db, "resolve");
+  expect(
+    (
+      await postPicking(f.ctx, {
+        type: "inventory",
+        pickingListId,
+        pickingListLineId,
+        quantity: 2,
+        locationId
+      })
+    ).error
+  ).toBeNull();
 
-    const lineside = await f.db
-      .selectFrom("storageUnit")
-      .select("id")
-      .where("companyId", "=", f.companyId)
-      .where("workCenterId", "=", job.workCenterId)
-      .executeTakeFirstOrThrow();
-    const line = await f.db
-      .selectFrom("pickingListLine")
-      .select(["toStorageUnitId", "quantityPicked"])
-      .where("id", "=", pickingListLineId)
-      .where("companyId", "=", f.companyId)
-      .executeTakeFirstOrThrow();
-    expect(line.toStorageUnitId).toBe(lineside.id);
-    expect(Number(line.quantityPicked)).toBe(2);
+  const lineside = await f.db
+    .selectFrom("storageUnit")
+    .select("id")
+    .where("companyId", "=", f.companyId)
+    .where("workCenterId", "=", job.workCenterId)
+    .executeTakeFirstOrThrow();
+  const line = await f.db
+    .selectFrom("pickingListLine")
+    .select(["toStorageUnitId", "quantityPicked"])
+    .where("id", "=", pickingListLineId)
+    .where("companyId", "=", f.companyId)
+    .executeTakeFirstOrThrow();
+  expect(line.toStorageUnitId).toBe(lineside.id);
+  expect(Number(line.quantityPicked)).toBe(2);
 
-    const placed = await f.db
-      .selectFrom("itemLedger")
-      .select("quantity")
-      .where("companyId", "=", f.companyId)
-      .where("documentLineId", "=", pickingListLineId)
-      .where("storageUnitId", "=", lineside.id)
-      .execute();
-    expect(placed.map((row) => Number(row.quantity))).toEqual([2]);
-  } finally {
-    await f.cleanup();
-  }
+  const placed = await f.db
+    .selectFrom("itemLedger")
+    .select("quantity")
+    .where("companyId", "=", f.companyId)
+    .where("documentLineId", "=", pickingListLineId)
+    .where("storageUnitId", "=", lineside.id)
+    .execute();
+  expect(placed.map((row) => Number(row.quantity))).toEqual([2]);
 });
 
-databaseTest("a pick is refused when the operation has no work center", async () => {
+test("a pick is refused when the operation has no work center", async ({
+  db
+}) => {
   const { f, job, locationId, pickingListId, pickingListLineId } =
-    await lineWithoutDestination("refuse");
-  try {
-    await f.db
-      .updateTable("jobOperation")
-      .set({ workCenterId: null })
-      .where("id", "=", job.operationId)
-      .where("companyId", "=", f.companyId)
-      .execute();
+    await lineWithoutDestination(db, "refuse");
+  await f.db
+    .updateTable("jobOperation")
+    .set({ workCenterId: null })
+    .where("id", "=", job.operationId)
+    .where("companyId", "=", f.companyId)
+    .execute();
 
-    const result = await postPicking(f.ctx, {
-      type: "inventory",
-      pickingListId,
-      pickingListLineId,
-      quantity: 2,
-      locationId
-    });
-    expect(result.error?.message).toContain(
-      "No lineside destination is set for this line"
-    );
+  const result = await postPicking(f.ctx, {
+    type: "inventory",
+    pickingListId,
+    pickingListLineId,
+    quantity: 2,
+    locationId
+  });
+  expect(result.error?.message).toContain(
+    "No lineside destination is set for this line"
+  );
 
-    const rows = await f.db
-      .selectFrom("itemLedger")
-      .select("id")
-      .where("companyId", "=", f.companyId)
-      .where("documentLineId", "=", pickingListLineId)
-      .execute();
-    expect(rows).toEqual([]);
-  } finally {
-    await f.cleanup();
-  }
+  const rows = await f.db
+    .selectFrom("itemLedger")
+    .select("id")
+    .where("companyId", "=", f.companyId)
+    .where("documentLineId", "=", pickingListLineId)
+    .execute();
+  expect(rows).toEqual([]);
 });

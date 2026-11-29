@@ -104,7 +104,9 @@ describe("buildLaborDistribution", () => {
   it("shows payroll of 4,000.00 against 3,900.00 of labor as a difference of -100.00", () => {
     const [employee] = buildLaborDistribution({
       labor: [labor({ hours: 39, amount: 3900 })],
-      timecards: [{ employeeId: "emp-1", employeeName: "Ada Lovelace", hours: 40 }],
+      timecards: [
+        { employeeId: "emp-1", employeeName: "Ada Lovelace", hours: 40 }
+      ],
       payroll: [
         {
           employeeId: "emp-1",

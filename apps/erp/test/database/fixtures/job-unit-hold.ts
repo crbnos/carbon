@@ -3,14 +3,14 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { sql } from "kysely";
-import { type Fixture, jobFixture, seed, USER } from "./always-post";
+import { type Company, createJob, seed, USER } from "./company";
 
 /**
  * A job of serial units SN-001…, each its own row and Available, as after an
  * earlier operation: the receipt ranks them by serial number alone.
  */
-export async function serialJob(f: Fixture, quantity: number) {
-  const job = await jobFixture(f, "hold");
+export async function serialJob(f: Company, quantity: number) {
+  const job = await createJob(f, "hold");
   const makeMethod = await f.db
     .selectFrom("jobMakeMethod")
     .select("id")
@@ -60,7 +60,7 @@ export async function serialJob(f: Fixture, quantity: number) {
   return { ...job, makeMethodId: makeMethod.id };
 }
 
-export async function holdUnits(f: Fixture, on: boolean) {
+export async function holdUnits(f: Company, on: boolean) {
   await seed(f, async (trx) => {
     await trx
       .updateTable("companySettings")
@@ -72,7 +72,7 @@ export async function holdUnits(f: Fixture, on: boolean) {
 
 /** An open issue linked to unit `number` (SN-00<number>). */
 export async function raiseIssue(
-  f: Fixture,
+  f: Company,
   number: number,
   issueNumber = number
 ) {
@@ -80,7 +80,7 @@ export async function raiseIssue(
 }
 
 export async function raiseIssueOnUnit(
-  f: Fixture,
+  f: Company,
   trackedEntityId: string,
   issueNumber: number
 ) {

@@ -2,21 +2,18 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { expect } from "vitest";
-import { databaseTest } from "../fixtures/local-database";
-import { paymentFixture } from "../fixtures/payment";
-import {
-  dropRecognitionRuns,
-  holdInDraftRun
-} from "../fixtures/run";
 import { previewRevenueRecognitionRun } from "~/modules/accounting/accounting.service";
 import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
-
-type Fixture = Awaited<ReturnType<typeof paymentFixture>>;
+import {
+  type InvoicedCompany,
+  createInvoicedCompany
+} from "../fixtures/payment";
+import { holdInDraftRun } from "../fixtures/run";
+import { expect, test } from "../test";
 
 async function deferral(
-  f: Fixture,
+  f: InvoicedCompany,
   key: string,
   scheduledDate: string,
   amount: number,
@@ -50,20 +47,25 @@ async function deferral(
 }
 
 async function preview(
-  f: Fixture,
+  f: InvoicedCompany,
   periodEnd: string,
   type: "Revenue Recognition" | "Lease" = "Revenue Recognition"
 ) {
-  const result = await invokePosting(handlesOf({
-        db: f.db,
-        companyId: f.companyId,
-        userId: "system"
-      }), "preview-revenue-recognition-run", { periodEnd, type }, previewRevenueRecognitionRun);
+  const result = await invokePosting(
+    handlesOf({
+      db: f.db,
+      companyId: f.companyId,
+      userId: "system"
+    }),
+    "preview-revenue-recognition-run",
+    { periodEnd, type },
+    previewRevenueRecognitionRun
+  );
   if (result.error) throw result.error;
   return result.data;
 }
 
-async function counts(f: Fixture) {
+async function counts(f: InvoicedCompany) {
   const [schedule, runs] = await Promise.all([
     f.db
       .selectFrom("revenueRecognitionSchedule")
@@ -79,53 +81,51 @@ async function counts(f: Fixture) {
   return { schedule: Number(schedule.n), runs: Number(runs.n) };
 }
 
-databaseTest(
-  "the preview counts what a new run would claim, and leaves nothing behind",
-  async () => {
-    const f = await paymentFixture();
-    try {
-      const held = await deferral(f, "aug", "2026-08-31", 100);
-      await holdInDraftRun(f.db, f.companyId, [held]);
-      await deferral(f, "sep", "2026-09-30", 50);
-      await deferral(f, "oct", "2026-10-31", 70);
-      const before = await counts(f);
+test("the preview counts what a new run would claim, and leaves nothing behind", async ({
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
 
-      // The September row is due and unclaimed; August is held by a run and
-      // October is not due yet.
-      expect(await preview(f, "2026-09-30")).toEqual({ count: 1, amount: 50 });
-      expect(await counts(f)).toEqual(before);
-    } finally {
-      await dropRecognitionRuns(f.db, f.companyId);
-      await f.cleanup();
-    }
-  }
-);
+  const held = await deferral(company, "aug", "2026-08-31", 100);
+  await holdInDraftRun(db, company.companyId, [held]);
+  await deferral(company, "sep", "2026-09-30", 50);
+  await deferral(company, "oct", "2026-10-31", 70);
+  const before = await counts(company);
 
-databaseTest("the preview of a period with nothing due is empty", async () => {
-  const f = await paymentFixture();
-  try {
-    await deferral(f, "oct", "2026-10-31", 70);
-    expect(await preview(f, "2026-09-30")).toEqual({ count: 0, amount: 0 });
-  } finally {
-    await f.cleanup();
-  }
+  // The September row is due and unclaimed; August is held by a run and
+  // October is not due yet.
+  expect(await preview(company, "2026-09-30")).toEqual({
+    count: 1,
+    amount: 50
+  });
+  expect(await counts(company)).toEqual(before);
 });
 
-databaseTest(
-  "a rental row is previewed by the lease run, never by the revenue run",
-  async () => {
-    const f = await paymentFixture();
-    try {
-      await deferral(f, "rent", "2026-09-30", 40, `${f.companyId}-rental-line`);
-      await deferral(f, "service", "2026-09-30", 60);
+test("the preview of a period with nothing due is empty", async ({ db }) => {
+  const company = await createInvoicedCompany(db);
+  await deferral(company, "oct", "2026-10-31", 70);
+  expect(await preview(company, "2026-09-30")).toEqual({ count: 0, amount: 0 });
+});
 
-      expect(await preview(f, "2026-09-30")).toEqual({ count: 1, amount: 60 });
-      expect(await preview(f, "2026-09-30", "Lease")).toEqual({
-        count: 1,
-        amount: 40
-      });
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+test("a rental row is previewed by the lease run, never by the revenue run", async ({
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+  await deferral(
+    company,
+    "rent",
+    "2026-09-30",
+    40,
+    `${company.companyId}-rental-line`
+  );
+  await deferral(company, "service", "2026-09-30", 60);
+
+  expect(await preview(company, "2026-09-30")).toEqual({
+    count: 1,
+    amount: 60
+  });
+  expect(await preview(company, "2026-09-30", "Lease")).toEqual({
+    count: 1,
+    amount: 40
+  });
+});

@@ -85,7 +85,8 @@ describe("a quality operation", () => {
     ],
     [
       "a gauge update's date that is not one",
-      () => updateGauge(ctx(), { id: "g-1", lastCalibrationDate: "2026-02-30x" })
+      () =>
+        updateGauge(ctx(), { id: "g-1", lastCalibrationDate: "2026-02-30x" })
     ],
     [
       "a severity below the form's scale",

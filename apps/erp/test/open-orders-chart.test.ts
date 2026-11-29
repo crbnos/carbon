@@ -10,7 +10,9 @@ import {
   openOrdersForChart
 } from "~/modules/purchasing/ui/Planning/open-orders-chart";
 
-const line = (overrides: Partial<OpenPurchaseOrder> = {}): OpenPurchaseOrder => ({
+const line = (
+  overrides: Partial<OpenPurchaseOrder> = {}
+): OpenPurchaseOrder => ({
   existingId: "po1",
   existingLineId: "pol1",
   existingReadableId: "PO000001",

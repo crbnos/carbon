@@ -9,31 +9,23 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { MissingAccountDefaultError } from "@carbon/database/journal-posting-status";
-import { expect, it } from "vitest";
-import { sql } from "kysely";
 import { postReimbursementTransaction } from "~/modules/accounting/accounting.service";
-import { sendPostedSalesInvoice } from "~/modules/invoicing/invoicing.service";
 import {
   payReimbursement,
   postPurchaseInvoice,
   postSalesInvoice
 } from "~/modules/invoicing/invoicing.server";
-import {
-  alwaysPostFixture,
-  type Fixture,
-  seed,
-  USER
-} from "./fixtures/always-post";
-import { hasLocalDatabase, removeTestRows } from "./fixtures/local-database";
-import { localServiceRoleClient } from "./fixtures/local-supabase";
-import { reimbursementFixture } from "./fixtures/post-reimbursement";
+import { sendPostedSalesInvoice } from "~/modules/invoicing/invoicing.service";
+import { type Company, seed, USER } from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
+import { createReimbursement } from "./fixtures/reimbursement";
+import { localServiceRoleClient } from "./fixtures/supabase";
+import { expect, test } from "./test";
 
 const client = hasLocalDatabase ? localServiceRoleClient() : null;
-const localTest = (name: string, fn: () => Promise<void>) =>
-  it.skipIf(!client)(name, fn, 60_000);
 
 /** The operation's context, as the system on behalf of the test user. */
-function contextOf(f: Pick<Fixture, "db" | "companyId" | "groupId">) {
+function contextOf(f: Pick<Company, "db" | "companyId" | "groupId">) {
   return createServiceContext({
     actor: { type: "system", onBehalfOf: USER },
     company: { id: f.companyId, groupId: f.groupId },
@@ -48,25 +40,25 @@ function contextOf(f: Pick<Fixture, "db" | "companyId" | "groupId">) {
 
 /** A sales invoice for one service line of 100, in `status`. */
 async function salesInvoice(
-  f: Fixture,
+  company: Company,
   key: string,
   options: {
     status?: "Draft" | "Pending";
     servicePeriod?: { start: string; end: string };
   } = {}
 ) {
-  const invoiceId = `${f.prefix}-sales-invoice-${key}`;
-  await seed(f, async (trx) => {
+  const invoiceId = `${company.prefix}-sales-invoice-${key}`;
+  await seed(company, async (trx) => {
     await trx
       .insertInto("salesInvoice")
       .values({
         id: invoiceId,
         invoiceId: `INV-${key}`,
-        customerId: f.customerId,
+        customerId: company.customerId,
         currencyCode: "USD",
         exchangeRate: 1,
         status: options.status ?? "Draft",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -75,7 +67,7 @@ async function salesInvoice(
       .values({
         id: invoiceId,
         shippingCost: 0,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -84,14 +76,14 @@ async function salesInvoice(
       .values({
         invoiceId,
         invoiceLineType: "Service",
-        itemId: f.serviceId,
+        itemId: company.serviceId,
         quantity: 1,
         unitPrice: 100,
         exchangeRate: 1,
         unitOfMeasureCode: "EA",
         serviceStartDate: options.servicePeriod?.start ?? null,
         serviceEndDate: options.servicePeriod?.end ?? null,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -99,8 +91,8 @@ async function salesInvoice(
   return invoiceId;
 }
 
-function salesInvoiceRow(f: Fixture, invoiceId: string) {
-  return f.db
+function salesInvoiceRow(company: Company, invoiceId: string) {
+  return company.db
     .selectFrom("salesInvoice")
     .select(["status", "postingDate", "sendError"])
     .where("id", "=", invoiceId)
@@ -109,16 +101,16 @@ function salesInvoiceRow(f: Fixture, invoiceId: string) {
 
 /** A purchase invoice with one G/L Account line of 60 on `accountId`. */
 async function purchaseInvoice(
-  f: Fixture,
+  company: Company,
   key: string,
   accountId: string,
   status: "Draft" | "Open" = "Draft"
 ) {
-  const invoiceId = `${f.prefix}-purchase-invoice-${key}`;
-  await seed(f, async (trx) => {
+  const invoiceId = `${company.prefix}-purchase-invoice-${key}`;
+  await seed(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
-      .values({ supplierId: f.supplierId, companyId: f.companyId })
+      .values({ supplierId: company.supplierId, companyId: company.companyId })
       .returning("id")
       .executeTakeFirstOrThrow();
     await trx
@@ -126,18 +118,18 @@ async function purchaseInvoice(
       .values({
         id: invoiceId,
         invoiceId: `PI-${key}`,
-        supplierId: f.supplierId,
+        supplierId: company.supplierId,
         supplierInteractionId: interaction.id,
         currencyCode: "USD",
         exchangeRate: 1,
         status,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
     await trx
       .insertInto("purchaseInvoiceDelivery")
-      .values({ id: invoiceId, companyId: f.companyId })
+      .values({ id: invoiceId, companyId: company.companyId })
       .execute();
     await trx
       .insertInto("purchaseInvoiceLine")
@@ -148,7 +140,7 @@ async function purchaseInvoice(
         quantity: 1,
         supplierUnitPrice: 60,
         exchangeRate: 1,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -156,8 +148,8 @@ async function purchaseInvoice(
   return invoiceId;
 }
 
-async function purchaseInvoiceStatus(f: Fixture, invoiceId: string) {
-  const row = await f.db
+async function purchaseInvoiceStatus(company: Company, invoiceId: string) {
+  const row = await company.db
     .selectFrom("purchaseInvoice")
     .select("status")
     .where("id", "=", invoiceId)
@@ -165,253 +157,194 @@ async function purchaseInvoiceStatus(f: Fixture, invoiceId: string) {
   return row.status;
 }
 
-localTest(
-  "a sales invoice whose post fails goes back to Draft with the posting's refusal",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      // Its schedule rows need the deferred revenue default, which is empty.
-      const invoiceId = await salesInvoice(f, "1", {
-        servicePeriod: { start: f.cutoverDate, end: f.periodEnd }
-      });
+test("a sales invoice whose post fails goes back to Draft with the posting's refusal", async ({
+  client,
+  company
+}) => {
+  // Its schedule rows need the deferred revenue default, which is empty.
+  const invoiceId = await salesInvoice(company, "1", {
+    servicePeriod: { start: company.cutoverDate, end: company.periodEnd }
+  });
 
-      const result = await postSalesInvoice(contextOf(f), { invoiceId });
+  const result = await postSalesInvoice(contextOf(company), { invoiceId });
 
-      expect(result.error?.message).toBe(
-        new MissingAccountDefaultError("deferredRevenueAccount").message
-      );
-      expect((await salesInvoiceRow(f, invoiceId)).status).toBe("Draft");
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  expect(result.error?.message).toBe(
+    new MissingAccountDefaultError("deferredRevenueAccount").message
+  );
+  expect((await salesInvoiceRow(company, invoiceId)).status).toBe("Draft");
+});
 
-localTest(
-  "a sales invoice that is no longer a Draft is refused and left as it is",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      // Pending is another post's claim: posting it again could post twice.
-      const invoiceId = await salesInvoice(f, "1", { status: "Pending" });
+test("a sales invoice that is no longer a Draft is refused and left as it is", async ({
+  client,
+  company
+}) => {
+  // Pending is another post's claim: posting it again could post twice.
+  const invoiceId = await salesInvoice(company, "1", { status: "Pending" });
 
-      const result = await postSalesInvoice(contextOf(f), { invoiceId });
+  const result = await postSalesInvoice(contextOf(company), { invoiceId });
 
-      expect(result.error?.category).toBe("conflict");
-      expect(await salesInvoiceRow(f, invoiceId)).toMatchObject({
-        status: "Pending",
-        postingDate: null
-      });
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  expect(result.error?.category).toBe("conflict");
+  expect(await salesInvoiceRow(company, invoiceId)).toMatchObject({
+    status: "Pending",
+    postingDate: null
+  });
+});
 
-localTest(
-  "an Email post whose contact has no email is refused before anything posts",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const invoiceId = await salesInvoice(f, "1");
-      // A real contact of the invoice's customer, saved with a name only.
-      const customerContactId = `${f.prefix}-contact-no-email`;
-      await seed(f, async (trx) => {
-        const contact = await trx
-          .insertInto("contact")
-          .values({
-            firstName: "No",
-            lastName: "Email",
-            isCustomer: true,
-            companyId: f.companyId
-          })
-          .returning("id")
-          .executeTakeFirstOrThrow();
-        await trx
-          .insertInto("customerContact")
-          .values({
-            id: customerContactId,
-            customerId: f.customerId,
-            contactId: contact.id,
-            companyId: f.companyId
-          })
-          .execute();
-      });
+test("an Email post whose contact has no email is refused before anything posts", async ({
+  client,
+  company
+}) => {
+  const invoiceId = await salesInvoice(company, "1");
+  // A real contact of the invoice's customer, saved with a name only.
+  const customerContactId = `${company.prefix}-contact-no-email`;
+  await seed(company, async (trx) => {
+    const contact = await trx
+      .insertInto("contact")
+      .values({
+        firstName: "No",
+        lastName: "Email",
+        isCustomer: true,
+        companyId: company.companyId
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto("customerContact")
+      .values({
+        id: customerContactId,
+        customerId: company.customerId,
+        contactId: contact.id,
+        companyId: company.companyId
+      })
+      .execute();
+  });
 
-      const result = await postSalesInvoice(contextOf(f), {
-        invoiceId,
-        notification: "Email",
-        customerContact: customerContactId
-      });
+  const result = await postSalesInvoice(contextOf(company), {
+    invoiceId,
+    notification: "Email",
+    customerContact: customerContactId
+  });
 
-      expect(result.error?.category).toBe("rule");
-      expect(await salesInvoiceRow(f, invoiceId)).toMatchObject({
-        status: "Draft",
-        postingDate: null,
-        sendError: null
-      });
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  expect(result.error?.category).toBe("rule");
+  expect(await salesInvoiceRow(company, invoiceId)).toMatchObject({
+    status: "Draft",
+    postingDate: null,
+    sendError: null
+  });
+});
 
-localTest(
-  "a send that fails after the post keeps the invoice posted, stamps the error and warns",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const invoiceId = await salesInvoice(f, "1");
-      const posted = await postSalesInvoice(contextOf(f), { invoiceId });
-      expect(posted.error).toBeNull();
+test("a send that fails after the post keeps the invoice posted, stamps the error and warns", async ({
+  client,
+  company,
+  db
+}) => {
+  const invoiceId = await salesInvoice(company, "1");
+  const posted = await postSalesInvoice(contextOf(company), { invoiceId });
+  expect(posted.error).toBeNull();
 
-      // The post refuses a contact it cannot email, so the send fails after
-      // the post only when it is called on its own: here, with no contact.
-      const warning = await sendPostedSalesInvoice(contextOf(f), {
-        invoiceId,
-        notification: "Email",
-        customerContact: `${f.prefix}-no-contact`,
-        stripeSend: null,
-        locale: "en-US"
-      });
+  // The post refuses a contact it cannot email, so the send fails after
+  // the post only when it is called on its own: here, with no contact.
+  const warning = await sendPostedSalesInvoice(contextOf(company), {
+    invoiceId,
+    notification: "Email",
+    customerContact: `${company.prefix}-no-contact`,
+    stripeSend: null,
+    locale: "en-US"
+  });
 
-      expect(warning).toEqual(expect.any(String));
-      const row = await salesInvoiceRow(f, invoiceId);
-      expect(row.status).toBe("Submitted");
-      expect(row.postingDate).toBe(f.today);
-      expect(row.sendError).toEqual(expect.any(String));
-    } finally {
-      // The PDF the post filed, when it got that far. The file goes first:
-      // Storage's delete trigger removes its document row, and would wait on
-      // this transaction if it had already deleted that row.
-      await removeTestRows(f.db, async (trx) => {
-        const filed = await trx
-          .selectFrom("document")
-          .select("path")
-          .where("companyId", "=", f.companyId)
-          .execute();
-        if (filed.length > 0) {
-          await client!.storage
-            .from(f.companyId)
-            .remove(filed.map((document) => document.path));
-        }
-        await trx
-          .deleteFrom("document")
-          .where("companyId", "=", f.companyId)
-          .execute();
-      });
-      await f.cleanup();
-    }
-  }
-);
+  expect(warning).toEqual(expect.any(String));
+  const row = await salesInvoiceRow(company, invoiceId);
+  expect(row.status).toBe("Submitted");
+  expect(row.postingDate).toBe(company.today);
+  expect(row.sendError).toEqual(expect.any(String));
+});
 
-localTest(
-  "a purchase invoice whose post fails goes back to Draft with the posting's refusal",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const groupAccountId = `${f.prefix}-group-account`;
-      await seed(f, (trx) =>
-        trx
-          .insertInto("account")
-          .values({
-            id: groupAccountId,
-            name: "group",
-            class: "Expense",
-            incomeBalance: "Income Statement",
-            isGroup: true,
-            companyGroupId: f.groupId,
-            createdBy: USER
-          })
-          .execute()
-      );
-      const invoiceId = await purchaseInvoice(f, "1", groupAccountId);
+test("a purchase invoice whose post fails goes back to Draft with the posting's refusal", async ({
+  client,
+  company
+}) => {
+  const groupAccountId = `${company.prefix}-group-account`;
+  await seed(company, (trx) =>
+    trx
+      .insertInto("account")
+      .values({
+        id: groupAccountId,
+        name: "group",
+        class: "Expense",
+        incomeBalance: "Income Statement",
+        isGroup: true,
+        companyGroupId: company.groupId,
+        createdBy: USER
+      })
+      .execute()
+  );
+  const invoiceId = await purchaseInvoice(company, "1", groupAccountId);
 
-      const result = await postPurchaseInvoice(contextOf(f), { invoiceId });
+  const result = await postPurchaseInvoice(contextOf(company), { invoiceId });
 
-      expect(result.error?.message).toBe("Cannot post to a group account");
-      expect(await purchaseInvoiceStatus(f, invoiceId)).toBe("Draft");
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  expect(result.error?.message).toBe("Cannot post to a group account");
+  expect(await purchaseInvoiceStatus(company, invoiceId)).toBe("Draft");
+});
 
-localTest(
-  "a posted purchase invoice is refused and left posted",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const invoiceId = await purchaseInvoice(
-        f,
-        "1",
-        f.account("supplies"),
-        "Open"
-      );
+test("a posted purchase invoice is refused and left posted", async ({
+  client,
+  company
+}) => {
+  const invoiceId = await purchaseInvoice(
+    company,
+    "1",
+    company.account("supplies"),
+    "Open"
+  );
 
-      const result = await postPurchaseInvoice(contextOf(f), { invoiceId });
+  const result = await postPurchaseInvoice(contextOf(company), { invoiceId });
 
-      expect(result.error?.category).toBe("conflict");
-      expect(await purchaseInvoiceStatus(f, invoiceId)).toBe("Open");
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  expect(result.error?.category).toBe("conflict");
+  expect(await purchaseInvoiceStatus(company, invoiceId)).toBe("Open");
+});
 
-localTest(
-  "a reimbursement payout whose post fails keeps the applied Draft payment and warns",
-  async () => {
-    const f = await reimbursementFixture();
-    try {
-      await postReimbursementTransaction(f.db, f.args);
-      await f.db
-        .insertInto("sequence")
-        .values({
-          table: "payment",
-          name: "Payment",
-          prefix: "PAY-",
-          companyId: f.companyId
-        })
-        .execute();
+test("a reimbursement payout whose post fails keeps the applied Draft payment and warns", async ({
+  client,
+  db
+}) => {
+  const reimbursement = await createReimbursement(db);
 
-      const result = await payReimbursement(contextOf(f), {
-        reimbursementId: f.reimbursementId,
-        amount: 620,
-        paymentDate: "2026-09-12",
-        // Not an Asset account: the post refuses it, after the application.
-        bankAccount: f.account("expense")
-      });
+  await postReimbursementTransaction(reimbursement.db, reimbursement.args);
+  await reimbursement.db
+    .insertInto("sequence")
+    .values({
+      table: "payment",
+      name: "Payment",
+      prefix: "PAY-",
+      companyId: reimbursement.companyId
+    })
+    .execute();
 
-      expect(result.error).toBeNull();
-      expect(result.data?.warning).toEqual(expect.any(String));
-      const payment = await f.db
-        .selectFrom("payment")
-        .select(["status", "employeeId"])
-        .where("id", "=", result.data!.paymentId)
-        .executeTakeFirstOrThrow();
-      expect(payment).toEqual({ status: "Draft", employeeId: f.employeeId });
-      const applied = await f.db
-        .selectFrom("invoiceSettlement")
-        .select(["targetReimbursementId", "sourceAmount"])
-        .where("paymentId", "=", result.data!.paymentId)
-        .execute();
-      expect(
-        applied.map((row) => [row.targetReimbursementId, Number(row.sourceAmount)])
-      ).toEqual([[f.reimbursementId, 620]]);
-    } finally {
-      await removeTestRows(f.db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        await trx
-          .deleteFrom("invoiceSettlement")
-          .where("companyId", "=", f.companyId)
-          .execute();
-        await trx
-          .deleteFrom("payment")
-          .where("companyId", "=", f.companyId)
-          .execute();
-      });
-      await f.cleanup();
-    }
-  }
-);
+  const result = await payReimbursement(contextOf(reimbursement), {
+    reimbursementId: reimbursement.reimbursementId,
+    amount: 620,
+    paymentDate: "2026-09-12",
+    // Not an Asset account: the post refuses it, after the application.
+    bankAccount: reimbursement.account("expense")
+  });
+
+  expect(result.error).toBeNull();
+  expect(result.data?.warning).toEqual(expect.any(String));
+  const payment = await reimbursement.db
+    .selectFrom("payment")
+    .select(["status", "employeeId"])
+    .where("id", "=", result.data!.paymentId)
+    .executeTakeFirstOrThrow();
+  expect(payment).toEqual({
+    status: "Draft",
+    employeeId: reimbursement.employeeId
+  });
+  const applied = await reimbursement.db
+    .selectFrom("invoiceSettlement")
+    .select(["targetReimbursementId", "sourceAmount"])
+    .where("paymentId", "=", result.data!.paymentId)
+    .execute();
+  expect(
+    applied.map((row) => [row.targetReimbursementId, Number(row.sourceAmount)])
+  ).toEqual([[reimbursement.reimbursementId, 620]]);
+});

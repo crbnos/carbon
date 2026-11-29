@@ -6,22 +6,17 @@
 // started); skipped without one. The maintenance dashboard counts dispatches
 // across every location, so the list its cards open must read the same rows.
 
-import { afterAll, beforeAll, describe, expect } from "vitest";
+import { describe } from "vitest";
 import { maintenanceDispatchesList } from "~/utils/list-registry/resources.server";
-import {
-  alwaysPostFixture,
-  type Fixture,
-  seed,
-  USER
-} from "./fixtures/always-post";
-import { hasLocalDatabase } from "./fixtures/local-database";
-import { postgrestTest } from "./fixtures/local-supabase";
+import { createCompany, type Company, seed, USER } from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
+import { expect, test } from "./test";
 
-let f: Fixture;
+let f: Company;
 
-beforeAll(async () => {
+test.beforeAll(async ({ fileDb }) => {
   if (!hasLocalDatabase) return;
-  f = await alwaysPostFixture();
+  f = await createCompany(fileDb);
   const dispatch = (
     key: string,
     locationId: string,
@@ -46,12 +41,7 @@ beforeAll(async () => {
       ])
       .execute()
   );
-}, 120_000);
-
-afterAll(async () => {
-  if (!hasLocalDatabase) return;
-  await f.cleanup();
-}, 120_000);
+});
 
 /** The dispatch ids the list shows for a URL search, filtered as the Open Reactive card is. */
 const openReactive = async (
@@ -73,26 +63,24 @@ const openReactive = async (
 };
 
 describe("maintenance dispatch list location scope", () => {
-  postgrestTest(
-    "lists every location's dispatches for location=all",
-    async (client) => {
-      expect(await openReactive(client, "location=all")).toEqual([
-        "HQ-OPEN",
-        "WH-OPEN"
-      ]);
-    }
-  );
-
-  postgrestTest("lists one location's dispatches for its id", async (client) => {
-    expect(
-      await openReactive(client, `location=${f.otherLocationId}`)
-    ).toEqual(["WH-OPEN"]);
+  test("lists every location's dispatches for location=all", async ({
+    client
+  }) => {
+    expect(await openReactive(client, "location=all")).toEqual([
+      "HQ-OPEN",
+      "WH-OPEN"
+    ]);
   });
 
-  postgrestTest(
-    "lists the first location by name when none is given",
-    async (client) => {
-      expect(await openReactive(client, "")).toEqual(["HQ-OPEN"]);
-    }
-  );
+  test("lists one location's dispatches for its id", async ({ client }) => {
+    expect(await openReactive(client, `location=${f.otherLocationId}`)).toEqual(
+      ["WH-OPEN"]
+    );
+  });
+
+  test("lists the first location by name when none is given", async ({
+    client
+  }) => {
+    expect(await openReactive(client, "")).toEqual(["HQ-OPEN"]);
+  });
 });

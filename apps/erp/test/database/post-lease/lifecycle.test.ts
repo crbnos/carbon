@@ -5,14 +5,14 @@
 // The rows Modify cuts are pinned with the shared cutter
 // (`../lib/lease-payment-rows.test.ts`).
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, test } from "vitest";
 import {
   leaseMonthStarting,
   straddledPeriod
 } from "~/modules/purchasing/purchasing.service";
 
 describe("leaseMonthStarting", () => {
-  it("accepts a lease month that starts on a clamped day", () => {
+  test("accepts a lease month that starts on a clamped day", () => {
     expect(leaseMonthStarting("2026-01-31", "2026-02-28")).toBe(1);
     expect(leaseMonthStarting("2026-01-31", "2026-03-31")).toBe(2);
     expect(leaseMonthStarting("2026-01-31", "2026-03-30")).toBeNull();
@@ -26,16 +26,16 @@ describe("straddledPeriod", () => {
     periodEnd: "2027-03-31"
   };
 
-  it("finds the payment period a date falls inside", () => {
+  test("finds the payment period a date falls inside", () => {
     expect(straddledPeriod([quarter], "2027-02-01")).toEqual(quarter);
   });
 
-  it("accepts the first day of a period and the day after its end", () => {
+  test("accepts the first day of a period and the day after its end", () => {
     expect(straddledPeriod([quarter], "2027-01-01")).toBeNull();
     expect(straddledPeriod([quarter], "2027-04-01")).toBeNull();
   });
 
-  it("ignores a purchase option or penalty row", () => {
+  test("ignores a purchase option or penalty row", () => {
     expect(
       straddledPeriod(
         [{ ...quarter, paymentType: "Purchase Option" }],

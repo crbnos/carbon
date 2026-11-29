@@ -2,11 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { InvalidInputError } from "@carbon/api/errors";
 import { debitSigned } from "@carbon/database/ledger";
 import { credit, debit, SCALE, splitLineTax } from "@carbon/utils";
-import { describe, expect, it } from "vitest";
-import { InvalidInputError } from "@carbon/api/errors";
-import { withPurchaseTax } from "~/modules/shared/shared.service";
+import { describe, expect, test } from "vitest";
 import {
   type BuildPurchaseInvoicePostingLinesInput,
   buildPurchaseInvoicePostingLines,
@@ -17,6 +16,7 @@ import {
   type PurchaseInvoicePostingLine,
   type PurchaseTaxLeg
 } from "~/modules/invoicing/invoicing.service";
+import { withPurchaseTax } from "~/modules/shared/shared.service";
 
 const accounts: BuildPurchaseInvoicePostingLinesInput["accounts"] = {
   goodsReceivedNotInvoicedAccount: "grni",
@@ -109,7 +109,7 @@ const summary = (lines: PurchaseInvoiceJournalLine[]) =>
   }));
 
 describe("buildPurchaseInvoicePostingLines", () => {
-  it("clears GR/IR at receipt cost and splits the variance between inventory and purchase variance", () => {
+  test("clears GR/IR at receipt cost and splits the variance between inventory and purchase variance", () => {
     // 10 received at 8, invoiced at 10: a variance of 20, 2 a unit. The
     // layer still holds 4 units, so 8 writes up inventory and 12 is PPV.
     const { lines, receivedVariances } = build([
@@ -167,7 +167,7 @@ describe("buildPurchaseInvoicePostingLines", () => {
     });
   });
 
-  it("writes up an Average item's inventory only for the units still on hand", () => {
+  test("writes up an Average item's inventory only for the units still on hand", () => {
     // Average costing never draws a receipt layer down, so the layer still
     // reads 10 remaining after 6 of the 10 were sold. On-hand (4) decides.
     const { lines, receivedVariances } = build([
@@ -200,7 +200,7 @@ describe("buildPurchaseInvoicePostingLines", () => {
     ]);
   });
 
-  it("shares an Average item's on-hand across the invoice's lines of that item", () => {
+  test("shares an Average item's on-hand across the invoice's lines of that item", () => {
     // Two lines of 5, each 2 a unit over receipt cost, with 6 on hand: the
     // first line's 5 units are on hand, then only 1 of the second's.
     const average = { ...part, costingMethod: "Average" as const };
@@ -244,7 +244,7 @@ describe("buildPurchaseInvoicePostingLines", () => {
     ]);
   });
 
-  it("skips the units an earlier invoice cleared and accrues the units not yet received", () => {
+  test("skips the units an earlier invoice cleared and accrues the units not yet received", () => {
     // Two receipts of 3 (at 6, then at 9); an earlier invoice cleared 3, so
     // this invoice of 5 clears the second receipt and accrues 2.
     const { lines, receivedVariances } = build([
@@ -285,7 +285,7 @@ describe("buildPurchaseInvoicePostingLines", () => {
     expect(receivedVariances.get("a")?.allocation.ppvShare).toBeCloseTo(3, 10);
   });
 
-  it("expenses an unreceived service to indirect cost with no accrual", () => {
+  test("expenses an unreceived service to indirect cost with no accrual", () => {
     const service = ordered("s", 2, 40, {});
     const { lines } = build([{ ...service, invoiceLineType: "Service" }]);
     expect(summary(lines)).toEqual([
@@ -294,7 +294,7 @@ describe("buildPurchaseInvoicePostingLines", () => {
     ]);
   });
 
-  it("shares a stored write-up across the lines of one item by their variance", () => {
+  test("shares a stored write-up across the lines of one item by their variance", () => {
     const writeUp = { coverage: { storedWriteUp: 6 } };
     const { lines } = build([
       ordered("a", 1, 30, {
@@ -319,7 +319,7 @@ describe("buildPurchaseInvoicePostingLines", () => {
     ]);
   });
 
-  it("refuses a received line whose item has no cost record", () => {
+  test("refuses a received line whose item has no cost record", () => {
     expect(() =>
       build([
         ordered(
@@ -333,7 +333,7 @@ describe("buildPurchaseInvoicePostingLines", () => {
     ).toThrow("Item item-1 on a purchase invoice has no cost record");
   });
 
-  it("posts a lease payment to the liability and a variable charge to expense", () => {
+  test("posts a lease payment to the liability and a variable charge to expense", () => {
     const base = { invoiceLineType: "Lease" as const, locationId: null };
     const { lines } = build([
       {
@@ -383,7 +383,7 @@ describe("buildPurchaseInvoicePostingLines", () => {
     );
   });
 
-  it("debits the lease liability with the nominal payment only, and its tax and freight to lease expense", () => {
+  test("debits the lease liability with the nominal payment only, and its tax and freight to lease expense", () => {
     // A 10,000 payment with 825 tax and 50 shipping on the line, and 100 of
     // header freight: the schedule took 10,000 out of the liability, so that
     // is all the liability takes. AP owes the whole 10,975.
@@ -452,7 +452,7 @@ describe("buildPurchaseInvoicePostingLines", () => {
     expect(-lines[0]!.amount + lines[1]!.amount - lines[2]!.amount).toBe(0);
   });
 
-  it("posts G/L and fixed asset lines", () => {
+  test("posts G/L and fixed asset lines", () => {
     const base = { invoiceLineType: "G/L Account" as const, locationId: null };
     const { lines, receivedVariances } = build([
       {
@@ -562,10 +562,14 @@ describe("buildPurchaseInvoicePostingLines", () => {
     expect(receivedVariances.has("fa-direct")).toBe(false);
   });
 
-  it("debits a balance sheet G/L line by its account's class", () => {
+  test("debits a balance sheet G/L line by its account's class", () => {
     const glLine = (
       id: string,
-      account: { id: string; name: string; class: "Equity" | "Liability" | "Asset" }
+      account: {
+        id: string;
+        name: string;
+        class: "Equity" | "Liability" | "Asset";
+      }
     ): PurchaseInvoicePostingLine => ({
       id,
       invoiceLineType: "G/L Account",
@@ -601,13 +605,16 @@ describe("buildPurchaseInvoicePostingLines", () => {
     const net = lines.reduce(
       (sum, line) =>
         sum +
-        debitSigned(classOf[line.accountId as keyof typeof classOf], line.amount),
+        debitSigned(
+          classOf[line.accountId as keyof typeof classOf],
+          line.amount
+        ),
       0
     );
     expect(net).toBeCloseTo(0, 6);
   });
 
-  it("capitalizes tax and line shipping, and converts a foreign header freight to base", () => {
+  test("capitalizes tax and line shipping, and converts a foreign header freight to base", () => {
     // EUR invoice at 0.5 EUR per USD: the header freight of 20 EUR is 40 USD,
     // shared 115 : 85 by line cost. Line amounts are already base.
     const postingAmounts = calculatePurchasePostingAmounts({
@@ -668,7 +675,7 @@ describe("buildPurchaseInvoicePostingLines", () => {
     expect(lines[2]!.documentLineReference).toBeUndefined();
   });
 
-  it("debits WIP for a direct line whose receipt is not posted with the invoice", () => {
+  test("debits WIP for a direct line whose receipt is not posted with the invoice", () => {
     const { lines } = build([
       {
         id: "part",
@@ -741,7 +748,7 @@ describe("recoverable purchase tax", () => {
     };
   }
 
-  it("debits Tax Paid with fully recoverable tax and keeps it out of cost", () => {
+  test("debits Tax Paid with fully recoverable tax and keeps it out of cost", () => {
     const { lines } = build([directLine([vat(1)])]);
     expect(summary(lines)).toEqual([
       { accountId: "raw", amount: debit("asset", 1000), quantity: 1 },
@@ -750,7 +757,7 @@ describe("recoverable purchase tax", () => {
     ]);
   });
 
-  it("splits 50% recoverable tax between cost and Tax Paid", () => {
+  test("splits 50% recoverable tax between cost and Tax Paid", () => {
     const { lines } = build([directLine([vat(0.5)])]);
     expect(summary(lines)).toEqual([
       { accountId: "raw", amount: debit("asset", 1100), quantity: 1 },
@@ -759,7 +766,7 @@ describe("recoverable purchase tax", () => {
     ]);
   });
 
-  it("posts the same journal as before when no tax is recoverable", () => {
+  test("posts the same journal as before when no tax is recoverable", () => {
     const { lines } = build([directLine([vat(0)])]);
     expect(summary(lines)).toEqual([
       { accountId: "raw", amount: debit("asset", 1200), quantity: 1 },
@@ -767,7 +774,7 @@ describe("recoverable purchase tax", () => {
     ]);
   });
 
-  it("self-assesses a reverse charge: Tax Paid and the reverse-charge account, AP net", () => {
+  test("self-assesses a reverse charge: Tax Paid and the reverse-charge account, AP net", () => {
     const { lines } = build([directLine([vat(1)], true)]);
     expect(summary(lines)).toEqual([
       { accountId: "raw", amount: debit("asset", 1000), quantity: 1 },
@@ -812,7 +819,7 @@ describe("recoverable purchase tax", () => {
       ...position
     });
 
-    it("self-assesses from the components and keeps AP net", () => {
+    test("self-assesses from the components and keeps AP net", () => {
       const [lineAmounts] = calculatePurchasePostingAmounts({
         lines: withPurchaseTax([line(0)], new Map([["use-tax", useTax]])),
         exchangeRate: 1,
@@ -840,7 +847,7 @@ describe("recoverable purchase tax", () => {
       ]);
     });
 
-    it("refuses a line that also carries a supplier tax amount", () => {
+    test("refuses a line that also carries a supplier tax amount", () => {
       expect(() =>
         withPurchaseTax([line(82.5)], new Map([["use-tax", useTax]]))
       ).toThrow(InvalidInputError);
@@ -849,7 +856,7 @@ describe("recoverable purchase tax", () => {
       ).toThrow(/Clear the line's tax amount/);
     });
 
-    it("names the refused line as the invoice lists it, never by its id", () => {
+    test("names the refused line as the invoice lists it, never by its id", () => {
       // Listed by sortOrder, then createdAt: the freight line is line 2
       // though it was created first.
       const lines = [
@@ -873,9 +880,7 @@ describe("recoverable purchase tax", () => {
       ];
       const refusal = () =>
         withPurchaseTax(lines, new Map([["use-tax", useTax]]));
-      expect(refusal).toThrow(
-        /Line 2 \(Freight services\)/
-      );
+      expect(refusal).toThrow(/Line 2 \(Freight services\)/);
       expect(refusal).not.toThrow(/freight-id/);
 
       // No description: the position alone.
@@ -888,7 +893,7 @@ describe("recoverable purchase tax", () => {
     });
   });
 
-  it("debits a liability-class Tax Paid account as a liability: one VAT control account", () => {
+  test("debits a liability-class Tax Paid account as a liability: one VAT control account", () => {
     const { lines } = build(
       [directLine([vat(1)])],
       new Map([["tax-paid", "Liability"]])

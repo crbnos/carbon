@@ -68,10 +68,7 @@ function plannedOrderTable(rows: Row[]) {
   return { from } as unknown as SupabaseClient<Database>;
 }
 
-const plannedOrder = (
-  id: string,
-  overrides: Partial<Row> = {}
-): Row => ({
+const plannedOrder = (id: string, overrides: Partial<Row> = {}): Row => ({
   id,
   companyId: "c1",
   itemId: "item-a",

@@ -2,23 +2,16 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { expect } from "vitest";
 import { getJobRequestItems } from "@mes/services/material-request.service";
-import {
-  alwaysPostFixture,
-  type Fixture,
-  jobFixture,
-  seed,
-  USER
-} from "../fixtures/always-post";
-import { postgrestTest } from "../fixtures/local-supabase";
+import { type Company, createJob, seed, USER } from "../fixtures/company";
+import { expect, test } from "../test";
 
 /** A job whose operation calls for two lines of one part, a tool, a kit of a
  *  gasket and a made bracket, and a subassembly with a part of its own. */
-async function requestJob(f: Fixture) {
-  const job = await jobFixture(f, "request");
-  const id = (key: string) => `${f.prefix}-${key}`;
-  const makeMethod = await f.db
+async function requestJob(company: Company) {
+  const job = await createJob(company, "request");
+  const id = (key: string) => `${company.prefix}-${key}`;
+  const makeMethod = await company.db
     .selectFrom("jobMakeMethod")
     .select("id")
     .where("jobId", "=", job.jobId)
@@ -40,7 +33,7 @@ async function requestJob(f: Fixture) {
     description: key,
     quantity: 1,
     unitOfMeasureCode: "EA",
-    companyId: f.companyId,
+    companyId: company.companyId,
     createdBy: USER
   });
   const method = (key: string) => ({
@@ -48,10 +41,10 @@ async function requestJob(f: Fixture) {
     jobId: job.jobId,
     itemId: id(key),
     parentMaterialId: id(`line-${key}`),
-    companyId: f.companyId,
+    companyId: company.companyId,
     createdBy: USER
   });
-  await seed(f, async (trx) => {
+  await seed(company, async (trx) => {
     await trx
       .insertInto("item")
       .values(
@@ -63,7 +56,7 @@ async function requestJob(f: Fixture) {
             type: key === "driver" ? ("Tool" as const) : ("Part" as const),
             itemTrackingType: "Inventory" as const,
             replenishmentSystem: "Buy" as const,
-            companyId: f.companyId,
+            companyId: company.companyId,
             createdBy: USER
           })
         )
@@ -72,7 +65,7 @@ async function requestJob(f: Fixture) {
     await trx
       .insertInto("jobMaterial")
       .values([
-        line("second-bracket", makeMethod.id, { itemId: f.partId }),
+        line("second-bracket", makeMethod.id, { itemId: company.partId }),
         line("kit", makeMethod.id, { kit: true, made: true }),
         line("subassembly", makeMethod.id, { made: true })
       ])
@@ -85,7 +78,7 @@ async function requestJob(f: Fixture) {
       .insertInto("jobMaterial")
       .values([
         line("gasket", id("method-kit")),
-        line("kit-bracket", id("method-kit"), { itemId: f.partId }),
+        line("kit-bracket", id("method-kit"), { itemId: company.partId }),
         line("made-part", id("method-kit"), { made: true }),
         line("sub-part", id("method-subassembly"))
       ])
@@ -96,7 +89,7 @@ async function requestJob(f: Fixture) {
         operationId: job.operationId,
         toolId: id("driver"),
         quantity: 1,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -104,83 +97,66 @@ async function requestJob(f: Fixture) {
   return { ...job, kitMethodId: id("method-kit") };
 }
 
-postgrestTest(
-  "an operation's requestable items are its materials, its kits' bought components and its tools, each once",
-  async (client) => {
-    const f = await alwaysPostFixture();
-    try {
-      const { operationId } = await requestJob(f);
-      const items = await getJobRequestItems(client, {
-        companyId: f.companyId,
-        jobOperationId: operationId
-      });
-      expect(items.error).toBeNull();
-      expect(items.data?.map((item) => item.name).sort()).toEqual([
-        "Bracket",
-        "driver",
-        "gasket",
-        "kit",
-        "subassembly"
-      ]);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+test("an operation's requestable items are its materials, its kits' bought components and its tools, each once", async ({
+  client,
+  company
+}) => {
+  const { operationId } = await requestJob(company);
+  const items = await getJobRequestItems(client, {
+    companyId: company.companyId,
+    jobOperationId: operationId
+  });
+  expect(items.error).toBeNull();
+  expect(items.data?.map((item) => item.name).sort()).toEqual([
+    "Bracket",
+    "driver",
+    "gasket",
+    "kit",
+    "subassembly"
+  ]);
+});
 
-postgrestTest(
-  "a kit offers no component line of another company",
-  async (client) => {
-    const f = await alwaysPostFixture();
-    const other = await alwaysPostFixture();
-    try {
-      const { jobId, operationId, kitMethodId } = await requestJob(f);
-      await seed(other, async (trx) => {
-        await trx
-          .insertInto("jobMaterial")
-          .values({
-            jobId,
-            jobMakeMethodId: kitMethodId,
-            itemId: other.partId,
-            itemType: "Part",
-            methodType: "Pull from Inventory",
-            description: "another company's part",
-            quantity: 1,
-            unitOfMeasureCode: "EA",
-            companyId: other.companyId,
-            createdBy: USER
-          })
-          .execute();
-      });
-      const items = await getJobRequestItems(client, {
-        companyId: f.companyId,
-        jobOperationId: operationId
-      });
-      expect(items.data?.map((item) => item.id)).not.toContain(other.partId);
-      expect(items.data).toHaveLength(5);
-    } finally {
-      await f.cleanup();
-      await other.cleanup();
-    }
-  }
-);
+test("a kit offers no component line of another company", async ({
+  client,
+  company,
+  otherCompany
+}) => {
+  const { jobId, operationId, kitMethodId } = await requestJob(company);
+  await seed(otherCompany, async (trx) => {
+    await trx
+      .insertInto("jobMaterial")
+      .values({
+        jobId,
+        jobMakeMethodId: kitMethodId,
+        itemId: otherCompany.partId,
+        itemType: "Part",
+        methodType: "Pull from Inventory",
+        description: "another company's part",
+        quantity: 1,
+        unitOfMeasureCode: "EA",
+        companyId: otherCompany.companyId,
+        createdBy: USER
+      })
+      .execute();
+  });
+  const items = await getJobRequestItems(client, {
+    companyId: company.companyId,
+    jobOperationId: operationId
+  });
+  expect(items.data?.map((item) => item.id)).not.toContain(otherCompany.partId);
+  expect(items.data).toHaveLength(5);
+});
 
-postgrestTest(
-  "another company's operation offers nothing to request",
-  async (client) => {
-    const f = await alwaysPostFixture();
-    const other = await alwaysPostFixture();
-    try {
-      const { operationId } = await requestJob(f);
-      expect(
-        await getJobRequestItems(client, {
-          companyId: other.companyId,
-          jobOperationId: operationId
-        })
-      ).toEqual({ data: [], error: null });
-    } finally {
-      await f.cleanup();
-      await other.cleanup();
-    }
-  }
-);
+test("another company's operation offers nothing to request", async ({
+  client,
+  company,
+  otherCompany
+}) => {
+  const { operationId } = await requestJob(company);
+  expect(
+    await getJobRequestItems(client, {
+      companyId: otherCompany.companyId,
+      jobOperationId: operationId
+    })
+  ).toEqual({ data: [], error: null });
+});

@@ -8,47 +8,37 @@
 import type { KyselyDatabase } from "@carbon/database/client";
 import { parseDate } from "@internationalized/date";
 import type { Insertable } from "kysely";
-import { type Fixture, seed, USER } from "./always-post";
+import { type Company, seed, USER } from "./company";
+import type { Db } from "./database";
 
 export type PlanningWeek = { id: string; startDate: string; endDate: string };
 
 /**
- * `count` consecutive weeks from `firstDay`, with ids `{prefix}-week-1`, ….
- * `period` has no company, so `cleanup` removes them; their planned orders
- * and planning actions go with them (ON DELETE CASCADE). Each test file
+ * `count` consecutive weeks from `firstDay`. `period` has no company: every test
+ * shares one row for a week, and a run's teardown removes them. Each test file
  * takes its own year: a test that looks up the week of a date reads every
- * company's periods.
+ * period.
  */
 export async function seedPlanningWeeks(
-  f: Fixture,
+  { db }: { db: Db },
   count: number,
   firstDay: string
-): Promise<{ weeks: PlanningWeek[]; cleanup: () => Promise<void> }> {
+): Promise<PlanningWeek[]> {
   const start = parseDate(firstDay);
-  const weeks = Array.from({ length: count }, (_, index) => ({
-    id: `${f.prefix}-week-${index + 1}`,
-    startDate: start.add({ weeks: index }).toString(),
-    endDate: start.add({ weeks: index, days: 6 }).toString()
-  }));
-  await seed(f, (trx) =>
-    trx
-      .insertInto("period")
-      .values(weeks.map((week) => ({ ...week, periodType: "Week" as const })))
-      .execute()
-  );
-  return {
-    weeks,
-    cleanup: async () => {
-      await f.db
-        .deleteFrom("period")
-        .where(
-          "id",
-          "in",
-          weeks.map((week) => week.id)
-        )
-        .execute();
-    }
-  };
+  const weeks = Array.from({ length: count }, (_, index) => {
+    const startDate = start.add({ weeks: index });
+    return {
+      id: `test-week-${startDate}`,
+      startDate: startDate.toString(),
+      endDate: startDate.add({ days: 6 }).toString()
+    };
+  });
+  await db
+    .insertInto("period")
+    .values(weeks.map((week) => ({ ...week, periodType: "Week" as const })))
+    .onConflict((oc) => oc.doNothing())
+    .execute();
+  return weeks;
 }
 
 type PlannedOrderRow = Insertable<KyselyDatabase["plannedOrder"]>;
@@ -59,7 +49,7 @@ type PlannedOrderRow = Insertable<KyselyDatabase["plannedOrder"]>;
  * A Firm one is stamped as firmed by the test user.
  */
 export async function seedPlannedOrder(
-  f: Fixture,
+  f: Company,
   overrides: { key: string; week: PlanningWeek } & Partial<
     Omit<PlannedOrderRow, "id" | "companyId">
   >
@@ -102,7 +92,7 @@ type PlanningActionRow = Insertable<KyselyDatabase["planningAction"]>;
  * `jobId` or `purchaseOrderLineId`); an Order or Make names none.
  */
 export async function seedPlanningAction(
-  f: Fixture,
+  f: Company,
   overrides: {
     key: string;
     type: PlanningActionRow["type"];
@@ -134,7 +124,7 @@ export async function seedPlanningAction(
 
 /** A Planned job of the fixture's part, id `{prefix}-job-{key}`. */
 export async function seedJob(
-  f: Fixture,
+  f: Company,
   args: { key: string; quantity: number }
 ): Promise<string> {
   const id = `${f.prefix}-job-${args.key}`;
@@ -159,7 +149,7 @@ export async function seedJob(
 
 /** Sets an item's scrap rate (a fraction: 0.15 = 15 %). */
 export async function seedScrapRate(
-  f: Fixture,
+  f: Company,
   itemId: string,
   scrapPercentage: number
 ): Promise<void> {

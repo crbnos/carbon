@@ -48,13 +48,12 @@ describe("time operations gated on company membership", () => {
     ["createTimesheetCorrection", () => createTimesheetCorrection, correction],
     ["setServiceJobDayHours", () => setServiceJobDayHours, dayHours]
   ] as const)("%s refuses a read-only API key", async (_name, op, input) => {
-    const { error } = await (op() as never as (
-      ctx: unknown,
-      input: unknown
-    ) => Promise<{ error: { category: string } | null }>)(
-      as({ sales: ["view"] }),
-      input
-    );
+    const { error } = await (
+      op() as never as (
+        ctx: unknown,
+        input: unknown
+      ) => Promise<{ error: { category: string } | null }>
+    )(as({ sales: ["view"] }), input);
     expect(error?.category).toBe("forbidden");
   });
 

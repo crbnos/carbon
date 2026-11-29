@@ -45,7 +45,10 @@ describe("deadlineTypeForDueDate", () => {
 });
 
 describe("nextJobDeadline", () => {
-  const soft = { dueDate: "2026-10-24", deadlineType: "Soft Deadline" } as const;
+  const soft = {
+    dueDate: "2026-10-24",
+    deadlineType: "Soft Deadline"
+  } as const;
   const undated = { dueDate: null, deadlineType: "No Deadline" } as const;
 
   it.each([

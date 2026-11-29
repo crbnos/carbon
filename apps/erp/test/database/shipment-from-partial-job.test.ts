@@ -15,26 +15,23 @@ import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
-import { afterAll, beforeAll, describe, expect } from "vitest";
+import { describe } from "vitest";
 import * as inventory from "~/modules/inventory/inventory.server";
 import { postShipment } from "~/modules/inventory/inventory.service";
+import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 import {
-  invokeCreate,
-  invokePosting
-} from "~/modules/shared/shared.service";
-import {
-  alwaysPostFixture,
-  type Fixture,
+  createCompany,
+  type Company,
   seed,
   USER,
   unwrap
-} from "./fixtures/always-post";
+} from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
 import { handlesOf } from "./fixtures/handles";
-import { databaseTest, hasLocalDatabase } from "./fixtures/local-database";
-import { postgrestTest } from "./fixtures/local-supabase";
+import { expect, test } from "./test";
 
 describe.skipIf(!hasLocalDatabase)("shipment from a partly built job", () => {
-  let f: Fixture;
+  let f: Company;
   let projectId: string;
   type Stock = "here" | "other location" | "project";
   type Unit = {
@@ -255,8 +252,8 @@ describe.skipIf(!hasLocalDatabase)("shipment from a partly built job", () => {
     return { itemId, jobId, salesOrderId, salesOrderLineId, unitIds };
   }
 
-  beforeAll(async () => {
-    f = await alwaysPostFixture();
+  test.beforeAll(async ({ fileDb }) => {
+    f = await createCompany(fileDb);
     projectId = `${f.prefix}-project`;
     await seed(f, async (trx) => {
       await trx
@@ -285,7 +282,11 @@ describe.skipIf(!hasLocalDatabase)("shipment from a partly built job", () => {
       1
     );
     unreceived = await seedScenario("unreceived", unreceivedUnits, 2);
-    unreceivedMixed = await seedScenario("unreceived-mixed", unreceivedUnits, 2);
+    unreceivedMixed = await seedScenario(
+      "unreceived-mixed",
+      unreceivedUnits,
+      2
+    );
     batch = await seedScenario("batch", batchLots, 3, "Batch");
     // The mixed order also ships an untracked part from stock.
     await seed(f, async (trx) => {
@@ -396,294 +397,267 @@ describe.skipIf(!hasLocalDatabase)("shipment from a partly built job", () => {
     { readableId: "SN-B2", index: "1" }
   ];
 
-  afterAll(async () => {
-    await f?.cleanup();
+  // Runs first: it does not post, so the job still has 2 to ship below.
+  test("a shipment from the sales order line tags only the serials it can post", async () => {
+    const shipment = unwrap(
+      await invokeCreate(handlesOf(f.ctx), {
+        type: "shipmentFromSalesOrderLine",
+        salesOrderLineId: main.salesOrderLineId,
+        locationId: f.locationId
+      })
+    );
+    expect(await taggedOn(shipment.id)).toEqual({
+      shippedQuantity: 2,
+      tagged: shippable
+    });
   });
 
-  // Runs first: it does not post, so the job still has 2 to ship below.
-  databaseTest(
-    "a shipment from the sales order line tags only the serials it can post",
-    async () => {
-      const shipment = unwrap(
-        await invokeCreate(handlesOf(f.ctx), {
-          type: "shipmentFromSalesOrderLine",
-          salesOrderLineId: main.salesOrderLineId,
-          locationId: f.locationId
-        })
-      );
-      expect(await taggedOn(shipment.id)).toEqual({
-        shippedQuantity: 2,
-        tagged: shippable
-      });
-    }
-  );
+  test("a batch line tags one lot it can post, never one an earlier shipment took", async () => {
+    const shipment = unwrap(
+      await invokeCreate(handlesOf(f.ctx), {
+        type: "shipmentFromSalesOrderLine",
+        salesOrderLineId: batch.salesOrderLineId,
+        locationId: f.locationId
+      })
+    );
+    expect(await taggedOn(shipment.id)).toEqual({
+      shippedQuantity: 3,
+      tagged: [{ readableId: "LOT-B1", index: "0" }]
+    });
+  });
 
-  databaseTest(
-    "a batch line tags one lot it can post, never one an earlier shipment took",
-    async () => {
-      const shipment = unwrap(
-        await invokeCreate(handlesOf(f.ctx), {
-          type: "shipmentFromSalesOrderLine",
-          salesOrderLineId: batch.salesOrderLineId,
-          locationId: f.locationId
-        })
-      );
-      expect(await taggedOn(shipment.id)).toEqual({
-        shippedQuantity: 3,
-        tagged: [{ readableId: "LOT-B1", index: "0" }]
-      });
-    }
-  );
+  test("a shipment from the sales order tags only the serials it can post, and posts", async () => {
+    const shipment = unwrap(
+      await invokeCreate(handlesOf(f.ctx), {
+        type: "shipmentFromSalesOrder",
+        salesOrderId: main.salesOrderId,
+        locationId: f.locationId
+      })
+    );
+    expect(await taggedOn(shipment.id)).toEqual({
+      shippedQuantity: 2,
+      tagged: shippable
+    });
 
-  databaseTest(
-    "a shipment from the sales order tags only the serials it can post, and posts",
-    async () => {
-      const shipment = unwrap(
-        await invokeCreate(handlesOf(f.ctx), {
-          type: "shipmentFromSalesOrder",
-          salesOrderId: main.salesOrderId,
-          locationId: f.locationId
-        })
-      );
-      expect(await taggedOn(shipment.id)).toEqual({
-        shippedQuantity: 2,
-        tagged: shippable
-      });
+    unwrap(
+      await invokePosting(
+        handlesOf(f.ctx),
+        "post-shipment",
+        { type: "post", shipmentId: shipment.id },
+        postShipment
+      )
+    );
+    expect(await shippedOut(shipment.id)).toEqual([
+      { readableId: "SN-B1", quantity: -1, status: "Consumed" },
+      { readableId: "SN-B2", quantity: -1, status: "Consumed" }
+    ]);
+    expect(await quantityShipped(main.jobId)).toBe(2);
+  });
 
-      unwrap(
-        await invokePosting(
-          handlesOf(f.ctx),
-          "post-shipment",
-          { type: "post", shipmentId: shipment.id },
-          postShipment
-        )
-      );
-      expect(await shippedOut(shipment.id)).toEqual([
-        { readableId: "SN-B1", quantity: -1, status: "Consumed" },
-        { readableId: "SN-B2", quantity: -1, status: "Consumed" }
-      ]);
-      expect(await quantityShipped(main.jobId)).toBe(2);
-    }
-  );
+  test("a serial line ships the units it tagged when fewer can ship than the job completed", async () => {
+    const shipment = unwrap(
+      await invokeCreate(handlesOf(f.ctx), {
+        type: "shipmentFromSalesOrder",
+        salesOrderId: short.salesOrderId,
+        locationId: f.locationId
+      })
+    );
+    expect(await taggedOn(shipment.id)).toEqual({
+      shippedQuantity: 1,
+      tagged: [{ readableId: "SN-D2", index: "0" }]
+    });
 
-  databaseTest(
-    "a serial line ships the units it tagged when fewer can ship than the job completed",
-    async () => {
-      const shipment = unwrap(
-        await invokeCreate(handlesOf(f.ctx), {
-          type: "shipmentFromSalesOrder",
-          salesOrderId: short.salesOrderId,
-          locationId: f.locationId
-        })
-      );
-      expect(await taggedOn(shipment.id)).toEqual({
-        shippedQuantity: 1,
-        tagged: [{ readableId: "SN-D2", index: "0" }]
-      });
+    unwrap(
+      await invokePosting(
+        handlesOf(f.ctx),
+        "post-shipment",
+        { type: "post", shipmentId: shipment.id },
+        postShipment
+      )
+    );
+    expect(await shippedOut(shipment.id)).toEqual([
+      { readableId: "SN-D2", quantity: -1, status: "Consumed" }
+    ]);
+    expect(await quantityShipped(short.jobId)).toBe(1);
+  });
 
-      unwrap(
-        await invokePosting(
-          handlesOf(f.ctx),
-          "post-shipment",
-          { type: "post", shipmentId: shipment.id },
-          postShipment
-        )
-      );
-      expect(await shippedOut(shipment.id)).toEqual([
-        { readableId: "SN-D2", quantity: -1, status: "Consumed" }
-      ]);
-      expect(await quantityShipped(short.jobId)).toBe(1);
-    }
-  );
+  test("a shipment moved to another location leaves the units it tagged at the first location in stock", async () => {
+    const created = unwrap(
+      await invokeCreate(handlesOf(f.ctx), {
+        type: "shipmentFromSalesOrderLine",
+        salesOrderLineId: moved.salesOrderLineId,
+        locationId: f.locationId
+      })
+    );
+    expect(await taggedOn(created.id)).toEqual({
+      shippedQuantity: 1,
+      tagged: [{ readableId: "SN-E1", index: "0" }]
+    });
 
-  databaseTest(
-    "a shipment moved to another location leaves the units it tagged at the first location in stock",
-    async () => {
-      const created = unwrap(
-        await invokeCreate(handlesOf(f.ctx), {
-          type: "shipmentFromSalesOrderLine",
-          salesOrderLineId: moved.salesOrderLineId,
-          locationId: f.locationId
-        })
-      );
-      expect(await taggedOn(created.id)).toEqual({
-        shippedQuantity: 1,
-        tagged: [{ readableId: "SN-E1", index: "0" }]
-      });
+    // The order line now ships from the other location, and the Draft is
+    // moved there, which rebuilds its lines.
+    await f.db
+      .updateTable("salesOrderLine")
+      .set({ locationId: f.otherLocationId })
+      .where("id", "=", moved.salesOrderLineId)
+      .where("companyId", "=", f.companyId)
+      .execute();
+    const shipment = unwrap(
+      await invokeCreate(handlesOf(f.ctx), {
+        type: "shipmentFromSalesOrderLine",
+        salesOrderLineId: moved.salesOrderLineId,
+        locationId: f.otherLocationId,
+        shipmentId: created.id
+      })
+    );
+    expect(await taggedOn(shipment.id)).toEqual({
+      shippedQuantity: 1,
+      tagged: [{ readableId: "SN-E2", index: "0" }]
+    });
+    // The rebuild cleared the old line's tag, not only the post below.
+    expect(await unit(moved, "SN-E1")).toMatchObject({ tagged: false });
 
-      // The order line now ships from the other location, and the Draft is
-      // moved there, which rebuilds its lines.
-      await f.db
-        .updateTable("salesOrderLine")
-        .set({ locationId: f.otherLocationId })
-        .where("id", "=", moved.salesOrderLineId)
-        .where("companyId", "=", f.companyId)
-        .execute();
-      const shipment = unwrap(
-        await invokeCreate(handlesOf(f.ctx), {
-          type: "shipmentFromSalesOrderLine",
-          salesOrderLineId: moved.salesOrderLineId,
-          locationId: f.otherLocationId,
-          shipmentId: created.id
-        })
-      );
-      expect(await taggedOn(shipment.id)).toEqual({
-        shippedQuantity: 1,
-        tagged: [{ readableId: "SN-E2", index: "0" }]
-      });
-      // The rebuild cleared the old line's tag, not only the post below.
-      expect(await unit(moved, "SN-E1")).toMatchObject({ tagged: false });
+    unwrap(
+      await invokePosting(
+        handlesOf(f.ctx),
+        "post-shipment",
+        { type: "post", shipmentId: shipment.id },
+        postShipment
+      )
+    );
+    expect(await shippedOut(shipment.id)).toEqual([
+      { readableId: "SN-E2", quantity: -1, status: "Consumed" }
+    ]);
+    expect(await unit(moved, "SN-E1")).toEqual({
+      status: "Available",
+      tagged: false,
+      onHand: 1
+    });
+  });
 
-      unwrap(
-        await invokePosting(
-          handlesOf(f.ctx),
-          "post-shipment",
-          { type: "post", shipmentId: shipment.id },
-          postShipment
-        )
-      );
-      expect(await shippedOut(shipment.id)).toEqual([
-        { readableId: "SN-E2", quantity: -1, status: "Consumed" }
-      ]);
-      expect(await unit(moved, "SN-E1")).toEqual({
-        status: "Available",
-        tagged: false,
-        onHand: 1
-      });
-    }
-  );
+  test("posting ignores and clears a unit tagged to a line the shipment no longer has", async () => {
+    const shipment = unwrap(
+      await invokeCreate(handlesOf(f.ctx), {
+        type: "shipmentFromSalesOrderLine",
+        salesOrderLineId: orphan.salesOrderLineId,
+        locationId: f.locationId
+      })
+    );
+    // A tag left by a line deleted before deletes cleared them.
+    await f.db
+      .updateTable("trackedEntity")
+      .set({
+        attributes: sql`attributes || jsonb_build_object('Shipment', ${shipment.id}::text, 'Shipment Line', 'deleted-line', 'Shipment Line Index', 0)`
+      })
+      .where("id", "=", orphan.unitIds["SN-F2"]!)
+      .where("companyId", "=", f.companyId)
+      .execute();
 
-  databaseTest(
-    "posting ignores and clears a unit tagged to a line the shipment no longer has",
-    async () => {
-      const shipment = unwrap(
-        await invokeCreate(handlesOf(f.ctx), {
-          type: "shipmentFromSalesOrderLine",
-          salesOrderLineId: orphan.salesOrderLineId,
-          locationId: f.locationId
-        })
-      );
-      // A tag left by a line deleted before deletes cleared them.
-      await f.db
-        .updateTable("trackedEntity")
-        .set({
-          attributes: sql`attributes || jsonb_build_object('Shipment', ${shipment.id}::text, 'Shipment Line', 'deleted-line', 'Shipment Line Index', 0)`
-        })
-        .where("id", "=", orphan.unitIds["SN-F2"]!)
-        .where("companyId", "=", f.companyId)
-        .execute();
+    unwrap(
+      await invokePosting(
+        handlesOf(f.ctx),
+        "post-shipment",
+        { type: "post", shipmentId: shipment.id },
+        postShipment
+      )
+    );
+    expect(await shippedOut(shipment.id)).toEqual([
+      { readableId: "SN-F1", quantity: -1, status: "Consumed" }
+    ]);
+    expect(await unit(orphan, "SN-F2")).toEqual({
+      status: "Available",
+      tagged: false,
+      onHand: 1
+    });
+  });
 
-      unwrap(
-        await invokePosting(
-          handlesOf(f.ctx),
-          "post-shipment",
-          { type: "post", shipmentId: shipment.id },
-          postShipment
-        )
-      );
-      expect(await shippedOut(shipment.id)).toEqual([
-        { readableId: "SN-F1", quantity: -1, status: "Consumed" }
-      ]);
-      expect(await unit(orphan, "SN-F2")).toEqual({
-        status: "Available",
-        tagged: false,
-        onHand: 1
-      });
-    }
-  );
+  test("the post operation refuses a serial line raised above its tagged serials before setting it Pending", async ({
+    client
+  }) => {
+    const shipment = unwrap(
+      await invokeCreate(handlesOf(f.ctx), {
+        type: "shipmentFromSalesOrderLine",
+        salesOrderLineId: mismatch.salesOrderLineId,
+        locationId: f.locationId
+      })
+    );
+    const line = await f.db
+      .selectFrom("shipmentLine")
+      .select("id")
+      .where("shipmentId", "=", shipment.id)
+      .where("companyId", "=", f.companyId)
+      .executeTakeFirstOrThrow();
 
-  postgrestTest(
-    "the post operation refuses a serial line raised above its tagged serials before setting it Pending",
-    async (client) => {
-      const shipment = unwrap(
-        await invokeCreate(handlesOf(f.ctx), {
-          type: "shipmentFromSalesOrderLine",
-          salesOrderLineId: mismatch.salesOrderLineId,
-          locationId: f.locationId
-        })
-      );
-      const line = await f.db
-        .selectFrom("shipmentLine")
-        .select("id")
-        .where("shipmentId", "=", shipment.id)
-        .where("companyId", "=", f.companyId)
-        .executeTakeFirstOrThrow();
+    const ctx = operationContext(client);
+    const raised = await inventory.updateShipmentLines(ctx, {
+      ids: [line.id],
+      field: "shippedQuantity",
+      value: "3"
+    });
+    expect(raised.error).toBeNull();
 
-      const ctx = operationContext(client);
-      const raised = await inventory.updateShipmentLines(ctx, {
-        ids: [line.id],
-        field: "shippedQuantity",
-        value: "3"
-      });
-      expect(raised.error).toBeNull();
+    const result = await inventory.postShipment(ctx, {
+      shipmentId: shipment.id,
+      acknowledged: true
+    });
+    expect(result.error?.category).toBe("rule");
+    const header = await f.db
+      .selectFrom("shipment")
+      .select(["status", "updatedAt"])
+      .where("id", "=", shipment.id)
+      .where("companyId", "=", f.companyId)
+      .executeTakeFirstOrThrow();
+    expect(header).toEqual({ status: "Draft", updatedAt: null });
+    expect(await shippedOut(shipment.id)).toEqual([]);
+    expect(await quantityShipped(mismatch.jobId)).toBe(0);
+  });
 
-      const result = await inventory.postShipment(ctx, {
-        shipmentId: shipment.id,
-        acknowledged: true
-      });
-      expect(result.error?.category).toBe("rule");
-      const header = await f.db
-        .selectFrom("shipment")
-        .select(["status", "updatedAt"])
-        .where("id", "=", shipment.id)
-        .where("companyId", "=", f.companyId)
-        .executeTakeFirstOrThrow();
-      expect(header).toEqual({ status: "Draft", updatedAt: null });
-      expect(await shippedOut(shipment.id)).toEqual([]);
-      expect(await quantityShipped(mismatch.jobId)).toBe(0);
-    }
-  );
+  test("deleting a shipment line clears its units' tags", async ({
+    client
+  }) => {
+    const shipment = unwrap(
+      await invokeCreate(handlesOf(f.ctx), {
+        type: "shipmentFromSalesOrderLine",
+        salesOrderLineId: lineDelete.salesOrderLineId,
+        locationId: f.locationId
+      })
+    );
+    const line = await f.db
+      .selectFrom("shipmentLine")
+      .select("id")
+      .where("shipmentId", "=", shipment.id)
+      .where("companyId", "=", f.companyId)
+      .executeTakeFirstOrThrow();
+    expect(await unit(lineDelete, "SN-G1")).toMatchObject({ tagged: true });
 
-  postgrestTest(
-    "deleting a shipment line clears its units' tags",
-    async (client) => {
-      const shipment = unwrap(
-        await invokeCreate(handlesOf(f.ctx), {
-          type: "shipmentFromSalesOrderLine",
-          salesOrderLineId: lineDelete.salesOrderLineId,
-          locationId: f.locationId
-        })
-      );
-      const line = await f.db
-        .selectFrom("shipmentLine")
-        .select("id")
-        .where("shipmentId", "=", shipment.id)
-        .where("companyId", "=", f.companyId)
-        .executeTakeFirstOrThrow();
-      expect(await unit(lineDelete, "SN-G1")).toMatchObject({ tagged: true });
+    const deleted = await inventory.deleteShipmentLine(
+      operationContext(client),
+      { shipmentLineId: line.id }
+    );
+    expect(deleted.error).toBeNull();
+    expect(await unit(lineDelete, "SN-G1")).toMatchObject({ tagged: false });
+  });
 
-      const deleted = await inventory.deleteShipmentLine(
-        operationContext(client),
-        { shipmentLineId: line.id }
-      );
-      expect(deleted.error).toBeNull();
-      expect(await unit(lineDelete, "SN-G1")).toMatchObject({ tagged: false });
-    }
-  );
+  test("deleting a shipment clears its units' tags", async ({ client }) => {
+    const shipment = unwrap(
+      await invokeCreate(handlesOf(f.ctx), {
+        type: "shipmentFromSalesOrderLine",
+        salesOrderLineId: shipmentDelete.salesOrderLineId,
+        locationId: f.locationId
+      })
+    );
+    expect(await unit(shipmentDelete, "SN-H1")).toMatchObject({
+      tagged: true
+    });
 
-  postgrestTest(
-    "deleting a shipment clears its units' tags",
-    async (client) => {
-      const shipment = unwrap(
-        await invokeCreate(handlesOf(f.ctx), {
-          type: "shipmentFromSalesOrderLine",
-          salesOrderLineId: shipmentDelete.salesOrderLineId,
-          locationId: f.locationId
-        })
-      );
-      expect(await unit(shipmentDelete, "SN-H1")).toMatchObject({
-        tagged: true
-      });
-
-      const deleted = await inventory.deleteShipment(operationContext(client), {
-        shipmentId: shipment.id
-      });
-      expect(deleted.error).toBeNull();
-      expect(await unit(shipmentDelete, "SN-H1")).toMatchObject({
-        tagged: false
-      });
-    }
-  );
+    const deleted = await inventory.deleteShipment(operationContext(client), {
+      shipmentId: shipment.id
+    });
+    expect(deleted.error).toBeNull();
+    expect(await unit(shipmentDelete, "SN-H1")).toMatchObject({
+      tagged: false
+    });
+  });
 
   async function shipmentsFor(salesOrderId: string) {
     return f.db
@@ -694,86 +668,74 @@ describe.skipIf(!hasLocalDatabase)("shipment from a partly built job", () => {
       .execute();
   }
 
-  databaseTest(
-    "a sales order whose only line has no units in stock is refused, and no empty shipment is left",
-    async () => {
-      const result = await invokeCreate(handlesOf(f.ctx), {
-        type: "shipmentFromSalesOrder",
-        salesOrderId: unreceived.salesOrderId,
+  test("a sales order whose only line has no units in stock is refused, and no empty shipment is left", async () => {
+    const result = await invokeCreate(handlesOf(f.ctx), {
+      type: "shipmentFromSalesOrder",
+      salesOrderId: unreceived.salesOrderId,
+      locationId: f.locationId
+    });
+    expect(result.data).toBeNull();
+    expect(result.error?.status).toBe(400);
+    expect(result.error?.message).toContain(`${f.prefix}-unreceived-SAT`);
+    expect(result.error?.message).toContain("Headquarters");
+    expect(await shipmentsFor(unreceived.salesOrderId)).toEqual([]);
+  });
+
+  test("a sales order line with no units in stock is refused, and no empty shipment is left", async () => {
+    const result = await invokeCreate(handlesOf(f.ctx), {
+      type: "shipmentFromSalesOrderLine",
+      salesOrderLineId: unreceived.salesOrderLineId,
+      locationId: f.locationId
+    });
+    expect(result.data).toBeNull();
+    expect(result.error?.status).toBe(400);
+    expect(result.error?.message).toContain(`${f.prefix}-unreceived-SAT`);
+    expect(await shipmentsFor(unreceived.salesOrderId)).toEqual([]);
+  });
+
+  test("rebuilding a Draft from a sales order with nothing to ship is refused and keeps the Draft as it was", async () => {
+    const draft = unwrap(
+      await invokeCreate(handlesOf(f.ctx), {
+        type: "shipmentDefault",
         locationId: f.locationId
-      });
-      expect(result.data).toBeNull();
-      expect(result.error?.status).toBe(400);
-      expect(result.error?.message).toContain(`${f.prefix}-unreceived-SAT`);
-      expect(result.error?.message).toContain("Headquarters");
-      expect(await shipmentsFor(unreceived.salesOrderId)).toEqual([]);
-    }
-  );
+      })
+    );
+    const result = await invokeCreate(handlesOf(f.ctx), {
+      type: "shipmentFromSalesOrder",
+      salesOrderId: unreceived.salesOrderId,
+      locationId: f.locationId,
+      shipmentId: draft.id
+    });
+    expect(result.error?.status).toBe(400);
+    const header = await f.db
+      .selectFrom("shipment")
+      .select(["status", "sourceDocumentId"])
+      .where("id", "=", draft.id)
+      .where("companyId", "=", f.companyId)
+      .executeTakeFirstOrThrow();
+    expect(header).toEqual({ status: "Draft", sourceDocumentId: null });
+  });
 
-  databaseTest(
-    "a sales order line with no units in stock is refused, and no empty shipment is left",
-    async () => {
-      const result = await invokeCreate(handlesOf(f.ctx), {
-        type: "shipmentFromSalesOrderLine",
-        salesOrderLineId: unreceived.salesOrderLineId,
-        locationId: f.locationId
-      });
-      expect(result.data).toBeNull();
-      expect(result.error?.status).toBe(400);
-      expect(result.error?.message).toContain(`${f.prefix}-unreceived-SAT`);
-      expect(await shipmentsFor(unreceived.salesOrderId)).toEqual([]);
-    }
-  );
-
-  databaseTest(
-    "rebuilding a Draft from a sales order with nothing to ship is refused and keeps the Draft as it was",
-    async () => {
-      const draft = unwrap(
-        await invokeCreate(handlesOf(f.ctx), {
-          type: "shipmentDefault",
-          locationId: f.locationId
-        })
-      );
-      const result = await invokeCreate(handlesOf(f.ctx), {
+  test("a sales order with other lines creates the shipment without the line and warns why", async () => {
+    const shipment = unwrap(
+      await invokeCreate(handlesOf(f.ctx), {
         type: "shipmentFromSalesOrder",
-        salesOrderId: unreceived.salesOrderId,
-        locationId: f.locationId,
-        shipmentId: draft.id
-      });
-      expect(result.error?.status).toBe(400);
-      const header = await f.db
-        .selectFrom("shipment")
-        .select(["status", "sourceDocumentId"])
-        .where("id", "=", draft.id)
-        .where("companyId", "=", f.companyId)
-        .executeTakeFirstOrThrow();
-      expect(header).toEqual({ status: "Draft", sourceDocumentId: null });
-    }
-  );
-
-  databaseTest(
-    "a sales order with other lines creates the shipment without the line and warns why",
-    async () => {
-      const shipment = unwrap(
-        await invokeCreate(handlesOf(f.ctx), {
-          type: "shipmentFromSalesOrder",
-          salesOrderId: unreceivedMixed.salesOrderId,
-          locationId: f.locationId
-        })
-      );
-      const lines = await f.db
-        .selectFrom("shipmentLine")
-        .select("lineId")
-        .where("shipmentId", "=", shipment.id)
-        .where("companyId", "=", f.companyId)
-        .execute();
-      expect(lines).toEqual([{ lineId: untrackedLineId }]);
-      expect(shipment.warnings).toHaveLength(1);
-      expect(shipment.warnings?.[0]).toContain(
-        `${f.prefix}-unreceived-mixed-SAT`
-      );
-    }
-  );
+        salesOrderId: unreceivedMixed.salesOrderId,
+        locationId: f.locationId
+      })
+    );
+    const lines = await f.db
+      .selectFrom("shipmentLine")
+      .select("lineId")
+      .where("shipmentId", "=", shipment.id)
+      .where("companyId", "=", f.companyId)
+      .execute();
+    expect(lines).toEqual([{ lineId: untrackedLineId }]);
+    expect(shipment.warnings).toHaveLength(1);
+    expect(shipment.warnings?.[0]).toContain(
+      `${f.prefix}-unreceived-mixed-SAT`
+    );
+  });
 
   // The system on behalf of the seeded user, over the local PostgREST: the
   // operation's own checks are what refuse.

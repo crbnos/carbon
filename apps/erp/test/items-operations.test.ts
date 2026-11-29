@@ -19,10 +19,13 @@ describe("setItemSourcing", () => {
   it.each<Parameters<typeof setItemSourcing>[1]>([
     { ids: ["i1"] },
     { ids: ["i1"], replenishmentSystem: "Make", sourcingType: "Drop Ship" }
-  ])("refuses a call that sets none, or more than one, of the three fields", async (input) => {
-    const result = await setItemSourcing(ctx(), input);
-    expect(result.error).toMatchObject({ category: "validation" });
-  });
+  ])(
+    "refuses a call that sets none, or more than one, of the three fields",
+    async (input) => {
+      const result = await setItemSourcing(ctx(), input);
+      expect(result.error).toMatchObject({ category: "validation" });
+    }
+  );
 });
 
 describe("updateMaterial", () => {

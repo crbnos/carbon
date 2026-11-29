@@ -4,21 +4,21 @@
 
 import { getCompanyTimeZone } from "@carbon/database";
 import { datetime } from "@carbon/utils";
-import { expect } from "vitest";
 import { SERVICE_LABOR_COST_RATE_MISSING } from "~/modules/service/service.service";
-import { databaseTest } from "../fixtures/local-database";
-import { serviceJobFixture } from "../fixtures/service-job";
-
-type Fixture = Awaited<ReturnType<typeof serviceJobFixture>>;
+import {
+  type ServiceCompany,
+  createServiceCompany
+} from "../fixtures/service-job";
+import { expect, test } from "../test";
 
 /** Runs `post-time` and returns the journal it wrote, or null. */
-async function postTime(f: Fixture, serviceJobId: string) {
+async function postTime(f: ServiceCompany, serviceJobId: string) {
   const posted = await f.postServiceJob({ action: "post-time", serviceJobId });
   expect(posted.error).toBeNull();
   return posted.data?.journalId ?? null;
 }
 
-async function jobFor(f: Fixture) {
+async function jobFor(f: ServiceCompany) {
   const { locationId } = await f.addStockedItem("unit", {
     quantity: 1,
     unitCost: 10
@@ -26,171 +26,145 @@ async function jobFor(f: Fixture) {
   return f.addJob({ locationId, coverage: "Billable" });
 }
 
-databaseTest(
-  "a closed entry posts hours × the cost rate, keyed by the entry",
-  async () => {
-    const f = await serviceJobFixture();
-    try {
-      const job = await jobFor(f);
-      const entry = await f.addTime(job.id, { hours: 1.5 });
+test("a closed entry posts hours × the cost rate, keyed by the entry", async ({
+  db
+}) => {
+  const company = await createServiceCompany(db);
+  const job = await jobFor(company);
+  const entry = await company.addTime(job.id, { hours: 1.5 });
 
-      const journalId = await postTime(f, job.id);
-      expect(journalId).not.toBeNull();
-      expect(await f.journalLines(journalId as string)).toEqual([
-        [f.account("cost-of-service"), 60],
-        [f.account("labor-absorption"), -60]
-      ]);
+  const journalId = await postTime(company, job.id);
+  expect(journalId).not.toBeNull();
+  expect(await company.journalLines(journalId as string)).toEqual([
+    [company.account("cost-of-service"), 60],
+    [company.account("labor-absorption"), -60]
+  ]);
 
-      const references = await f.db
-        .selectFrom("journalLine")
-        .select(["documentType", "documentId", "documentLineReference"])
-        .distinct()
-        .where("journalId", "=", journalId as string)
-        .execute();
-      expect(references).toEqual([
-        {
-          documentType: "Service Job",
-          documentId: job.id,
-          documentLineReference: `service-job-time:${entry.id}`
-        }
-      ]);
-      const journal = await f.db
-        .selectFrom("journal")
-        .select(["sourceType", "status"])
-        .where("id", "=", journalId as string)
-        .executeTakeFirstOrThrow();
-      expect(journal).toEqual({ sourceType: "Service Job", status: "Posted" });
-
-      // Nothing changed: no second journal.
-      expect(await postTime(f, job.id)).toBeNull();
-    } finally {
-      await f.cleanup();
+  const references = await db
+    .selectFrom("journalLine")
+    .select(["documentType", "documentId", "documentLineReference"])
+    .distinct()
+    .where("journalId", "=", journalId as string)
+    .execute();
+  expect(references).toEqual([
+    {
+      documentType: "Service Job",
+      documentId: job.id,
+      documentLineReference: `service-job-time:${entry.id}`
     }
-  }
-);
+  ]);
+  const journal = await db
+    .selectFrom("journal")
+    .select(["sourceType", "status"])
+    .where("id", "=", journalId as string)
+    .executeTakeFirstOrThrow();
+  expect(journal).toEqual({ sourceType: "Service Job", status: "Posted" });
 
-databaseTest("an edit posts the difference", async () => {
-  const f = await serviceJobFixture();
-  try {
-    const job = await jobFor(f);
-    const entry = await f.addTime(job.id, { hours: 1.5 });
-    await postTime(f, job.id);
-
-    await f.db
-      .updateTable("serviceJobTime")
-      .set({ hours: 2 })
-      .where("id", "=", entry.id)
-      .execute();
-    const edited = await postTime(f, job.id);
-    expect(await f.journalLines(edited as string)).toEqual([
-      [f.account("cost-of-service"), 20],
-      [f.account("labor-absorption"), -20]
-    ]);
-  } finally {
-    await f.cleanup();
-  }
+  // Nothing changed: no second journal.
+  expect(await postTime(company, job.id)).toBeNull();
 });
 
-databaseTest("a deleted entry reverses its cost", async () => {
-  const f = await serviceJobFixture();
-  try {
-    const job = await jobFor(f);
-    const entry = await f.addTime(job.id, { hours: 2 });
-    await postTime(f, job.id);
+test("an edit posts the difference", async ({ db }) => {
+  const company = await createServiceCompany(db);
+  const job = await jobFor(company);
+  const entry = await company.addTime(job.id, { hours: 1.5 });
+  await postTime(company, job.id);
 
-    await f.db.deleteFrom("serviceJobTime").where("id", "=", entry.id).execute();
-    const removed = await postTime(f, job.id);
-    expect(await f.journalLines(removed as string)).toEqual([
-      [f.account("labor-absorption"), 80],
-      [f.account("cost-of-service"), -80]
-    ]);
-
-    // The entry nets to 0 across its journals.
-    const net = await f.db
-      .selectFrom("journalLine")
-      .select((eb) => eb.fn.sum<number>("amount").as("amount"))
-      .where("documentLineReference", "=", `service-job-time:${entry.id}`)
-      .where("accountId", "=", f.account("cost-of-service"))
-      .executeTakeFirstOrThrow();
-    expect(Number(net.amount)).toBe(0);
-  } finally {
-    await f.cleanup();
-  }
+  await db
+    .updateTable("serviceJobTime")
+    .set({ hours: 2 })
+    .where("id", "=", entry.id)
+    .execute();
+  const edited = await postTime(company, job.id);
+  expect(await company.journalLines(edited as string)).toEqual([
+    [company.account("cost-of-service"), 20],
+    [company.account("labor-absorption"), -20]
+  ]);
 });
 
-databaseTest(
-  "a posted entry keeps its rate; a new entry takes the new one",
-  async () => {
-    const f = await serviceJobFixture();
-    try {
-      const job = await jobFor(f);
-      const first = await f.addTime(job.id, { hours: 1 });
-      await postTime(f, job.id);
+test("a deleted entry reverses its cost", async ({ db }) => {
+  const company = await createServiceCompany(db);
+  const job = await jobFor(company);
+  const entry = await company.addTime(job.id, { hours: 2 });
+  await postTime(company, job.id);
 
-      await f.db
-        .updateTable("companySettings")
-        .set({ serviceLaborCostRate: 50 })
-        .where("id", "=", f.companyId)
-        .execute();
-      const second = await f.addTime(job.id, { hours: 1 });
-      const journalId = await postTime(f, job.id);
-      expect(await f.journalLines(journalId as string)).toEqual([
-        [f.account("cost-of-service"), 50],
-        [f.account("labor-absorption"), -50]
-      ]);
+  await db.deleteFrom("serviceJobTime").where("id", "=", entry.id).execute();
+  const removed = await postTime(company, job.id);
+  expect(await company.journalLines(removed as string)).toEqual([
+    [company.account("labor-absorption"), 80],
+    [company.account("cost-of-service"), -80]
+  ]);
 
-      const rates = await f.db
-        .selectFrom("serviceJobTime")
-        .select(["id", "unitCost"])
-        .where("serviceJobId", "=", job.id)
-        .execute();
-      const rateOf = (id: string) =>
-        Number(rates.find((row) => row.id === id)?.unitCost);
-      expect(rateOf(first.id)).toBe(40);
-      expect(rateOf(second.id)).toBe(50);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
-
-databaseTest("a running clock posts nothing", async () => {
-  const f = await serviceJobFixture();
-  try {
-    const job = await jobFor(f);
-    const running = await f.addTime(job.id, { hours: 1, running: true });
-
-    expect(await postTime(f, job.id)).toBeNull();
-    const row = await f.db
-      .selectFrom("serviceJobTime")
-      .select(["unitCost"])
-      .where("id", "=", running.id)
-      .executeTakeFirstOrThrow();
-    expect(row.unitCost).toBeNull();
-  } finally {
-    await f.cleanup();
-  }
+  // The entry nets to 0 across its journals.
+  const net = await db
+    .selectFrom("journalLine")
+    .select((eb) => eb.fn.sum<number>("amount").as("amount"))
+    .where("documentLineReference", "=", `service-job-time:${entry.id}`)
+    .where("accountId", "=", company.account("cost-of-service"))
+    .executeTakeFirstOrThrow();
+  expect(Number(net.amount)).toBe(0);
 });
 
-databaseTest("an entry with no cost rate is refused", async () => {
-  const f = await serviceJobFixture();
-  try {
-    const job = await jobFor(f);
-    await f.db
-      .updateTable("companySettings")
-      .set({ serviceLaborCostRate: null })
-      .where("id", "=", f.companyId)
-      .execute();
-    await f.addTime(job.id, { hours: 1 });
+test("a posted entry keeps its rate; a new entry takes the new one", async ({
+  db
+}) => {
+  const company = await createServiceCompany(db);
+  const job = await jobFor(company);
+  const first = await company.addTime(job.id, { hours: 1 });
+  await postTime(company, job.id);
 
-    const refused = await f.postServiceJob({
-      action: "post-time",
-      serviceJobId: job.id
-    });
-    expect(refused.error?.message).toBe(SERVICE_LABOR_COST_RATE_MISSING);
-  } finally {
-    await f.cleanup();
-  }
+  await db
+    .updateTable("companySettings")
+    .set({ serviceLaborCostRate: 50 })
+    .where("id", "=", company.companyId)
+    .execute();
+  const second = await company.addTime(job.id, { hours: 1 });
+  const journalId = await postTime(company, job.id);
+  expect(await company.journalLines(journalId as string)).toEqual([
+    [company.account("cost-of-service"), 50],
+    [company.account("labor-absorption"), -50]
+  ]);
+
+  const rates = await db
+    .selectFrom("serviceJobTime")
+    .select(["id", "unitCost"])
+    .where("serviceJobId", "=", job.id)
+    .execute();
+  const rateOf = (id: string) =>
+    Number(rates.find((row) => row.id === id)?.unitCost);
+  expect(rateOf(first.id)).toBe(40);
+  expect(rateOf(second.id)).toBe(50);
+});
+
+test("a running clock posts nothing", async ({ db }) => {
+  const company = await createServiceCompany(db);
+  const job = await jobFor(company);
+  const running = await company.addTime(job.id, { hours: 1, running: true });
+
+  expect(await postTime(company, job.id)).toBeNull();
+  const row = await db
+    .selectFrom("serviceJobTime")
+    .select(["unitCost"])
+    .where("id", "=", running.id)
+    .executeTakeFirstOrThrow();
+  expect(row.unitCost).toBeNull();
+});
+
+test("an entry with no cost rate is refused", async ({ db }) => {
+  const company = await createServiceCompany(db);
+  const job = await jobFor(company);
+  await db
+    .updateTable("companySettings")
+    .set({ serviceLaborCostRate: null })
+    .where("id", "=", company.companyId)
+    .execute();
+  await company.addTime(job.id, { hours: 1 });
+
+  const refused = await company.postServiceJob({
+    action: "post-time",
+    serviceJobId: job.id
+  });
+  expect(refused.error?.message).toBe(SERVICE_LABOR_COST_RATE_MISSING);
 });
 
 /**
@@ -198,7 +172,10 @@ databaseTest("an entry with no cost rate is refused", async () => {
  * `february`, and the fixture's period from March 2025 on (it holds today).
  * Returns the two new periods' ids.
  */
-async function splitPeriods(f: Fixture, february: "Open" | "Closed" | "Locked") {
+async function splitPeriods(
+  f: ServiceCompany,
+  february: "Open" | "Closed" | "Locked"
+) {
   await f.db
     .updateTable("accountingPeriod")
     .set({ startDate: "2025-03-01" })
@@ -233,7 +210,7 @@ async function splitPeriods(f: Fixture, february: "Open" | "Closed" | "Locked") 
 
 /** A closed entry dated `entryDate`. */
 async function addTimeOn(
-  f: Fixture,
+  f: ServiceCompany,
   serviceJobId: string,
   args: { hours: number; entryDate: string }
 ) {
@@ -248,7 +225,7 @@ async function addTimeOn(
 }
 
 /** The job's time journals, oldest posting date first, with their lines. */
-async function timeJournals(f: Fixture, serviceJobId: string) {
+async function timeJournals(f: ServiceCompany, serviceJobId: string) {
   const journals = await f.db
     .selectFrom("journal")
     .select(["id", "postingDate", "accountingPeriodId"])
@@ -271,86 +248,76 @@ async function timeJournals(f: Fixture, serviceJobId: string) {
   );
 }
 
-async function companyToday(f: Fixture) {
+async function companyToday(f: ServiceCompany) {
   return datetime.today(await getCompanyTimeZone(f.db, f.companyId)).toString();
 }
 
 for (const closeStatus of ["Closed", "Locked"] as const) {
-  databaseTest(
-    `an entry in a ${closeStatus} period posts on today's date`,
-    async () => {
-      const f = await serviceJobFixture();
-      try {
-        await splitPeriods(f, closeStatus);
-        const job = await jobFor(f);
-        await addTimeOn(f, job.id, { hours: 1, entryDate: "2025-02-15" });
+  test(`an entry in a ${closeStatus} period posts on today's date`, async ({
+    db
+  }) => {
+    const company = await createServiceCompany(db);
+    await splitPeriods(company, closeStatus);
+    const job = await jobFor(company);
+    await addTimeOn(company, job.id, { hours: 1, entryDate: "2025-02-15" });
 
-        await postTime(f, job.id);
-        const journals = await timeJournals(f, job.id);
-        expect(journals).toEqual([
-          {
-            id: expect.any(String),
-            postingDate: await companyToday(f),
-            accountingPeriodId: `${f.prefix}-period`,
-            lines: [
-              [f.account("cost-of-service"), 40],
-              [f.account("labor-absorption"), -40]
-            ]
-          }
-        ]);
-      } finally {
-        await f.cleanup();
+    await postTime(company, job.id);
+    const journals = await timeJournals(company, job.id);
+    expect(journals).toEqual([
+      {
+        id: expect.any(String),
+        postingDate: await companyToday(company),
+        accountingPeriodId: `${company.prefix}-period`,
+        lines: [
+          [company.account("cost-of-service"), 40],
+          [company.account("labor-absorption"), -40]
+        ]
       }
-    }
-  );
+    ]);
+  });
 }
 
-databaseTest(
-  "entries on two dates post two journals, each balanced on its date",
-  async () => {
-    const f = await serviceJobFixture();
-    try {
-      const periods = await splitPeriods(f, "Open");
-      const job = await jobFor(f);
-      await addTimeOn(f, job.id, { hours: 1, entryDate: "2025-01-15" });
-      await addTimeOn(f, job.id, { hours: 2, entryDate: "2025-02-10" });
+test("entries on two dates post two journals, each balanced on its date", async ({
+  db
+}) => {
+  const company = await createServiceCompany(db);
+  const periods = await splitPeriods(company, "Open");
+  const job = await jobFor(company);
+  await addTimeOn(company, job.id, { hours: 1, entryDate: "2025-01-15" });
+  await addTimeOn(company, job.id, { hours: 2, entryDate: "2025-02-10" });
 
-      await postTime(f, job.id);
-      const journals = await timeJournals(f, job.id);
-      expect(
-        journals.map((journal) => ({
-          postingDate: journal.postingDate,
-          accountingPeriodId: journal.accountingPeriodId,
-          lines: journal.lines
-        }))
-      ).toEqual([
-        {
-          postingDate: "2025-01-15",
-          accountingPeriodId: periods.january,
-          lines: [
-            [f.account("cost-of-service"), 40],
-            [f.account("labor-absorption"), -40]
-          ]
-        },
-        {
-          postingDate: "2025-02-10",
-          accountingPeriodId: periods.february,
-          lines: [
-            [f.account("cost-of-service"), 80],
-            [f.account("labor-absorption"), -80]
-          ]
-        }
-      ]);
-      // Both accounts are Expense: a balanced journal sums to 0.
-      for (const journal of journals) {
-        const sum = journal.lines.reduce(
-          (total, [, amount]) => total + Number(amount),
-          0
-        );
-        expect(sum).toBe(0);
-      }
-    } finally {
-      await f.cleanup();
+  await postTime(company, job.id);
+  const journals = await timeJournals(company, job.id);
+  expect(
+    journals.map((journal) => ({
+      postingDate: journal.postingDate,
+      accountingPeriodId: journal.accountingPeriodId,
+      lines: journal.lines
+    }))
+  ).toEqual([
+    {
+      postingDate: "2025-01-15",
+      accountingPeriodId: periods.january,
+      lines: [
+        [company.account("cost-of-service"), 40],
+        [company.account("labor-absorption"), -40]
+      ]
+    },
+    {
+      postingDate: "2025-02-10",
+      accountingPeriodId: periods.february,
+      lines: [
+        [company.account("cost-of-service"), 80],
+        [company.account("labor-absorption"), -80]
+      ]
     }
+  ]);
+  // Both accounts are Expense: a balanced journal sums to 0.
+  for (const journal of journals) {
+    const sum = journal.lines.reduce(
+      (total, [, amount]) => total + Number(amount),
+      0
+    );
+    expect(sum).toBe(0);
   }
-);
+});

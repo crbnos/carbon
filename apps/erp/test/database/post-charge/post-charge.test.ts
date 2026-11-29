@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { AccountClass } from "@carbon/utils";
-import { expect, it } from "vitest";
+import { expect, test } from "vitest";
 import {
   type BuildChargeJournalInput,
   buildChargeJournal
@@ -61,7 +61,7 @@ const base = (
 // Charge — expense lines debited, card liability credited.
 // ---------------------------------------------------------------------------
 
-it("Charge with two split lines: DR each expense / CR card liability", () => {
+test("Charge with two split lines: DR each expense / CR card liability", () => {
   const { journalLines } = buildChargeJournal(
     base({
       transaction: {
@@ -94,7 +94,7 @@ it("Charge with two split lines: DR each expense / CR card liability", () => {
 // Credit — mirror image of a Charge.
 // ---------------------------------------------------------------------------
 
-it("Credit: CR expense line / DR card liability", () => {
+test("Credit: CR expense line / DR card liability", () => {
   const { journalLines } = buildChargeJournal(
     base({
       transaction: {
@@ -119,7 +119,7 @@ it("Credit: CR expense line / DR card liability", () => {
 // Payment — pay down the card liability from the bank asset.
 // ---------------------------------------------------------------------------
 
-it("Payment: DR card liability / CR bank asset", () => {
+test("Payment: DR card liability / CR bank asset", () => {
   const { journalLines } = buildChargeJournal(
     base({
       transaction: {
@@ -139,7 +139,7 @@ it("Payment: DR card liability / CR bank asset", () => {
   expect(Math.abs(debitCreditBalance(journalLines)) < 1e-9).toBeTruthy();
 });
 
-it("Payment rejects stored coding lines that would be ignored", () => {
+test("Payment rejects stored coding lines that would be ignored", () => {
   expect(() =>
     buildChargeJournal(
       base({
@@ -161,7 +161,7 @@ it("Payment rejects stored coding lines that would be ignored", () => {
 // Cashback — reduce the card liability, book the offset as income.
 // ---------------------------------------------------------------------------
 
-it("Cashback: DR card liability / CR revenue", () => {
+test("Cashback: DR card liability / CR revenue", () => {
   const { journalLines } = buildChargeJournal(
     base({
       transaction: {
@@ -181,7 +181,7 @@ it("Cashback: DR card liability / CR revenue", () => {
   expect(Math.abs(debitCreditBalance(journalLines)) < 1e-9).toBeTruthy();
 });
 
-it("Cashback rejects stored coding lines that would be ignored", () => {
+test("Cashback rejects stored coding lines that would be ignored", () => {
   expect(() =>
     buildChargeJournal(
       base({
@@ -203,7 +203,7 @@ it("Cashback rejects stored coding lines that would be ignored", () => {
 // Repayment — offset debited for the total, each line credited.
 // ---------------------------------------------------------------------------
 
-it("Repayment: DR bank offset / CR card liability line", () => {
+test("Repayment: DR bank offset / CR card liability line", () => {
   const { journalLines } = buildChargeJournal(
     base({
       transaction: {
@@ -228,7 +228,7 @@ it("Repayment: DR bank offset / CR card liability line", () => {
 // Imbalance refusal — line sum must equal the header amount.
 // ---------------------------------------------------------------------------
 
-it("throws when the line sum does not equal the header amount", () => {
+test("throws when the line sum does not equal the header amount", () => {
   expect(() =>
     buildChargeJournal(
       base({
@@ -250,7 +250,7 @@ it("throws when the line sum does not equal the header amount", () => {
 });
 
 for (const invalidAmount of [0, -10, Number.NaN, Number.POSITIVE_INFINITY]) {
-  it(`rejects invalid coding line amount ${invalidAmount}`, () => {
+  test(`rejects invalid coding line amount ${invalidAmount}`, () => {
     expect(() =>
       buildChargeJournal(
         base({
@@ -281,7 +281,7 @@ for (const invalidAmount of [0, -10, Number.NaN, Number.POSITIVE_INFINITY]) {
 // only the coding lines or only the card side, fails here.
 // ---------------------------------------------------------------------------
 
-it("Charge at exchangeRate 2: both the lines AND the card credit convert to base (÷ rate)", () => {
+test("Charge at exchangeRate 2: both the lines AND the card credit convert to base (÷ rate)", () => {
   const { journalLines } = buildChargeJournal(
     base({
       transaction: {
@@ -313,7 +313,7 @@ it("Charge at exchangeRate 2: both the lines AND the card credit convert to base
 // the card side from round(header) would post 1.0 here and this pins it.
 // ---------------------------------------------------------------------------
 
-it("Charge with three rounding lines: card side = Σ rounded lines, balances exactly", () => {
+test("Charge with three rounding lines: card side = Σ rounded lines, balances exactly", () => {
   const accounts: Record<string, { class: AccountClass }> = {
     card: { class: "Liability" },
     exp1: { class: "Expense" },

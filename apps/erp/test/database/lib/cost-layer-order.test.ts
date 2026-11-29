@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { expect, it } from "vitest";
+import { expect, test } from "vitest";
 
 import { orderLayersForConsumption } from "@carbon/database/cost-relief";
 import { leavingTrackedEntityIds } from "~/modules/shared/shared.service";
@@ -13,13 +13,13 @@ const layer = (id: string, trackedEntityId: string | null = null) => ({
 });
 const ids = (layers: { id: string }[]) => layers.map((l) => l.id);
 
-it("with no serial leaving, stamped layers go after every unstamped one", () => {
+test("with no serial leaving, stamped layers go after every unstamped one", () => {
   // FIFO order: a returned unit's layer (r1) sits between two receipts.
   const layers = [layer("a"), layer("r1", "unit-1"), layer("b")];
   expect(ids(orderLayersForConsumption(layers))).toEqual(["a", "b", "r1"]);
 });
 
-it("the serial leaving is relieved from its own layer first", () => {
+test("the serial leaving is relieved from its own layer first", () => {
   const layers = [layer("a"), layer("r1", "unit-1"), layer("b")];
   expect(ids(orderLayersForConsumption(layers, ["unit-1"]))).toEqual([
     "r1",
@@ -28,7 +28,7 @@ it("the serial leaving is relieved from its own layer first", () => {
   ]);
 });
 
-it("another unit's layer is the last resort", () => {
+test("another unit's layer is the last resort", () => {
   const layers = [layer("r2", "unit-2"), layer("a"), layer("r1", "unit-1")];
   expect(ids(orderLayersForConsumption(layers, ["unit-1"]))).toEqual([
     "r1",
@@ -37,7 +37,7 @@ it("another unit's layer is the last resort", () => {
   ]);
 });
 
-it("several units leaving keep their layers in the incoming order", () => {
+test("several units leaving keep their layers in the incoming order", () => {
   const layers = [
     layer("r3", "unit-3"),
     layer("a"),
@@ -52,7 +52,7 @@ it("several units leaving keep their layers in the incoming order", () => {
   ]);
 });
 
-it("the ids leaving are the item's outgoing tracked rows", () => {
+test("the ids leaving are the item's outgoing tracked rows", () => {
   const rows = [
     { itemId: "item", trackedEntityId: "unit-1", quantity: -1 },
     { itemId: "item", trackedEntityId: "unit-2", quantity: -1 },

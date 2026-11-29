@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, test } from "vitest";
 import {
   type LeaseAccount,
   type LeaseInvoiceLine,
@@ -72,7 +72,7 @@ const line: LeaseInvoiceLine = {
 const nominal = { nominalBaseCost: 10000, totalBaseCost: 10000 };
 
 describe("resolveLeasePostingLine", () => {
-  it("debits a capitalized payment's liability, its extras to operating lease expense", () => {
+  test("debits a capitalized payment's liability, its extras to operating lease expense", () => {
     expect(resolveLeasePostingLine(line, nominal, facts())).toEqual({
       leaseId: "lease-1",
       account: liability,
@@ -87,7 +87,7 @@ describe("resolveLeasePostingLine", () => {
     ).toBe(liability);
   });
 
-  it("expenses a short-term payment and a variable charge in full", () => {
+  test("expenses a short-term payment and a variable charge in full", () => {
     expect(
       resolveLeasePostingLine(
         line,
@@ -106,7 +106,7 @@ describe("resolveLeasePostingLine", () => {
     ).toEqual({ leaseId: "lease-1", account: variable, extrasAccount: null });
   });
 
-  it("refuses what the posting cannot book", () => {
+  test("refuses what the posting cannot book", () => {
     const refuse =
       (
         args: Partial<{

@@ -2,59 +2,27 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { sql } from "kysely";
-import {
-  connectLocalTestDatabase,
-  removeTestCompanies
-} from "./fixtures/local-database";
+import { insertCompany, locationOf, newCompany, seed } from "./company";
+import type { Db } from "./database";
 
 /**
  * A scratch company with one Transfer kanban: From storage unit A, To storage
  * unit B, quantity 5, replenishment level 10, and no stock anywhere.
- * `cleanup()` deletes the company (FK cascade) and closes the connection.
  */
-export async function kanbanFixture() {
-  const db = await connectLocalTestDatabase();
-  const prefix = `kbtest-${crypto
-    .randomUUID()
-    .replaceAll("-", "")
-    .slice(0, 12)}`;
-  const companyId = `${prefix}-company`;
-  const groupId = `${prefix}-group`;
+export async function createKanban(db: Db) {
+  const company = newCompany();
+  const { prefix, companyId } = company;
   const locationId = `${prefix}-location`;
   const fromId = `${prefix}-su-a`;
   const toId = `${prefix}-su-b`;
   const itemId = `${prefix}-item`;
   const kanbanId = `${prefix}-kanban`;
 
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-    await trx
-      .insertInto("companyGroup")
-      .values({ id: groupId, name: prefix, createdBy: "system" })
-      .execute();
-    await trx
-      .insertInto("company")
-      .values({
-        id: companyId,
-        name: prefix,
-        companyGroupId: groupId,
-        baseCurrencyCode: "USD",
-        timezone: "America/New_York"
-      })
-      .execute();
+  await seed({ db }, async (trx) => {
+    await insertCompany(trx, company, { sequences: { stockTransfer: "ST" } });
     await trx
       .insertInto("location")
-      .values({
-        id: locationId,
-        name: "Plant",
-        addressLine1: "1 Test Way",
-        city: "Testville",
-        postalCode: "00000",
-        timezone: "America/New_York",
-        companyId,
-        createdBy: "system"
-      })
+      .values(locationOf(company, locationId))
       .execute();
     await trx
       .insertInto("storageUnit")
@@ -90,18 +58,6 @@ export async function kanbanFixture() {
         unitOfMeasureCode: "EA",
         companyId,
         createdBy: "system"
-      })
-      .execute();
-    await trx
-      .insertInto("sequence")
-      .values({
-        table: "stockTransfer",
-        name: "Stock Transfer",
-        prefix: "ST",
-        next: 0,
-        size: 6,
-        step: 1,
-        companyId
       })
       .execute();
     await trx
@@ -147,10 +103,8 @@ export async function kanbanFixture() {
     /** One itemLedger row of `delta` at the To storage unit (B). */
     adjustToBin: (delta: number) => postLedger(toId, delta),
     /** One itemLedger row of `delta` at the From storage unit (A). */
-    adjustFromBin: (delta: number) => postLedger(fromId, delta),
-    async cleanup() {
-      await removeTestCompanies(db, [companyId]);
-      await db.destroy();
-    }
+    adjustFromBin: (delta: number) => postLedger(fromId, delta)
   };
 }
+
+export type Kanban = Awaited<ReturnType<typeof createKanban>>;

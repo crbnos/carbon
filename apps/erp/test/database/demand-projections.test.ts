@@ -5,24 +5,25 @@
 // @edition enterprise
 // Runs against the local database and PostgREST; skipped without them.
 
-import { describe, expect } from "vitest";
+import { describe } from "vitest";
 import { clearDemandProjections } from "~/modules/production/production.service";
-import { type Fixture, seed, USER } from "./fixtures/always-post";
+import { clientRefusing } from "./fixtures/callers";
+import { type Company, seed, USER } from "./fixtures/company";
 import { seedPlanningWeeks } from "./fixtures/planning";
-import { clientRefusing, twoCompanyTest } from "./two-companies";
+import { expect, test } from "./test";
 
 /** A forecast of 10 a week for the fixture's part. */
-const forecast = (f: Fixture, locationId: string, periodIds: string[]) =>
-  seed(f, (trx) =>
+const forecast = (company: Company, locationId: string, periodIds: string[]) =>
+  seed(company, (trx) =>
     trx
       .insertInto("demandProjection")
       .values(
         periodIds.map((periodId) => ({
-          itemId: f.partId,
+          itemId: company.partId,
           locationId,
           periodId,
           forecastQuantity: 10,
-          companyId: f.companyId,
+          companyId: company.companyId,
           createdBy: USER,
           updatedBy: USER
         }))
@@ -30,76 +31,78 @@ const forecast = (f: Fixture, locationId: string, periodIds: string[]) =>
       .execute()
   );
 
-const forecastWeeks = async (f: Fixture, locationId = f.locationId) =>
+const forecastWeeks = async (
+  company: Company,
+  locationId = company.locationId
+) =>
   (
-    await f.db
+    await company.db
       .selectFrom("demandProjection")
       .select("periodId")
-      .where("companyId", "=", f.companyId)
+      .where("companyId", "=", company.companyId)
       .where("locationId", "=", locationId)
       .orderBy("periodId")
       .execute()
   ).map((row) => row.periodId);
 
 describe("clearing demand forecasts", () => {
-  twoCompanyTest("removes the form's weeks of the item at the location, and answers each at 0", async ({ ours, theirs, as }) => {
-    const { weeks, cleanup } = await seedPlanningWeeks(ours, 3, "2298-03-03");
-    try {
-      const all = weeks.map((week) => week.id);
-      await forecast(ours, ours.locationId, all);
-      await forecast(ours, ours.otherLocationId, all);
-      await forecast(theirs, theirs.locationId, all);
-      const formWeeks = weeks.slice(0, 2);
-      const input = { itemId: ours.partId, locationId: ours.locationId };
+  test("removes the form's weeks of the item at the location, and answers each at 0", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const weeks = await seedPlanningWeeks(company, 3, "2298-03-03");
+    const all = weeks.map((week) => week.id);
+    await forecast(company, company.locationId, all);
+    await forecast(company, company.otherLocationId, all);
+    await forecast(otherCompany, otherCompany.locationId, all);
+    const formWeeks = weeks.slice(0, 2);
+    const input = { itemId: company.partId, locationId: company.locationId };
 
-      const result = await clearDemandProjections(
-        as.employee({}),
-        input,
-        formWeeks
-      );
+    const result = await clearDemandProjections(
+      as.employee({}),
+      input,
+      formWeeks
+    );
 
-      expect(result).toEqual({
-        ...input,
-        weeks: formWeeks.map((week) => ({
-          weekStart: week.startDate,
-          periodId: week.id,
-          quantity: 0
-        }))
-      });
-      expect(await forecastWeeks(ours)).toEqual([weeks[2]!.id]);
-      expect(await forecastWeeks(ours, ours.otherLocationId)).toEqual(all);
+    expect(result).toEqual({
+      ...input,
+      weeks: formWeeks.map((week) => ({
+        weekStart: week.startDate,
+        periodId: week.id,
+        quantity: 0
+      }))
+    });
+    expect(await forecastWeeks(company)).toEqual([weeks[2]!.id]);
+    expect(await forecastWeeks(company, company.otherLocationId)).toEqual(all);
 
-      await clearDemandProjections(
-        as.employee({}),
-        { itemId: theirs.partId, locationId: theirs.locationId },
-        weeks
-      );
-      expect(await forecastWeeks(theirs)).toEqual(all);
-    } finally {
-      await cleanup();
-    }
+    await clearDemandProjections(
+      as.employee({}),
+      { itemId: otherCompany.partId, locationId: otherCompany.locationId },
+      weeks
+    );
+    expect(await forecastWeeks(otherCompany)).toEqual(all);
   });
 
   // A delete per week, sent at once, left some weeks behind when one failed.
-  twoCompanyTest("removes no week when one cannot be removed", async ({ ours, as }) => {
-    const { weeks, cleanup } = await seedPlanningWeeks(ours, 2, "2298-05-05");
-    try {
-      const all = weeks.map((week) => week.id);
-      await forecast(ours, ours.locationId, all);
-      const caller = clientRefusing(
-        ({ method, query }) => method === "DELETE" && query.includes(all[1]!)
-      );
+  test("removes no week when one cannot be removed", async ({
+    as,
+    company
+  }) => {
+    const weeks = await seedPlanningWeeks(company, 2, "2298-05-05");
+    const all = weeks.map((week) => week.id);
+    await forecast(company, company.locationId, all);
+    const caller = clientRefusing(
+      ({ method, query }) => method === "DELETE" && query.includes(all[1]!)
+    );
 
-      const result = await clearDemandProjections(
-        as.employee({}, { caller }),
-        { itemId: ours.partId, locationId: ours.locationId },
-        weeks
-      );
+    const result = await clearDemandProjections(
+      as.employee({}, { caller }),
+      { itemId: company.partId, locationId: company.locationId },
+      weeks
+    );
 
-      expect(result).toMatchObject({ category: "internal" });
-      expect(await forecastWeeks(ours)).toEqual(all);
-    } finally {
-      await cleanup();
-    }
+    expect(result).toMatchObject({ category: "internal" });
+    expect(await forecastWeeks(company)).toEqual(all);
   });
 });

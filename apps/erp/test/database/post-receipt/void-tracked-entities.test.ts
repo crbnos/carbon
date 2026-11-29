@@ -16,31 +16,29 @@ import {
   idsWithStockHistory
 } from "@carbon/database/receipt-serials";
 import { sql } from "kysely";
-import { afterAll, beforeAll, describe, expect } from "vitest";
+import { describe } from "vitest";
 import { postReceipt } from "~/modules/inventory/inventory.service";
+import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 import {
-  invokeCreate,
-  invokePosting
-} from "~/modules/shared/shared.service";
-import {
-  alwaysPostFixture,
-  type Fixture,
+  createCompany,
+  type Company,
   seed,
   USER,
   unwrap
-} from "../fixtures/always-post";
+} from "../fixtures/company";
+import { hasLocalDatabase } from "../fixtures/database";
 import { handlesOf } from "../fixtures/handles";
-import { databaseTest, hasLocalDatabase } from "../fixtures/local-database";
+import { expect, test } from "../test";
 
 describe.skipIf(!hasLocalDatabase)("voiding a receipt", () => {
-  let f: Fixture;
+  let f: Company;
   let batchItemId: string;
   let serialItemId: string;
   let inspectedItemId: string;
   let otherBin: string;
 
-  beforeAll(async () => {
-    f = await alwaysPostFixture();
+  test.beforeAll(async ({ fileDb }) => {
+    f = await createCompany(fileDb);
     batchItemId = `${f.prefix}-batch`;
     serialItemId = `${f.prefix}-serial`;
     inspectedItemId = `${f.prefix}-tank`;
@@ -151,10 +149,6 @@ describe.skipIf(!hasLocalDatabase)("voiding a receipt", () => {
     });
   });
 
-  afterAll(async () => {
-    await f?.cleanup();
-  });
-
   /** A draft receipt for `quantity` of `itemId` on a new purchase order. */
   async function draftReceipt(key: string, itemId: string, quantity: number) {
     const purchaseOrderId = `${f.prefix}-po-${key}`;
@@ -228,91 +222,113 @@ describe.skipIf(!hasLocalDatabase)("voiding a receipt", () => {
       .execute();
   }
 
-  databaseTest(
-    "a voided batch receipt leaves its batch at zero, not Available",
-    async () => {
-      const { receiptId, receiptLineId } = await draftReceipt(
-        "batch",
-        batchItemId,
-        5
-      );
-      await sql`SELECT update_receipt_line_batch_tracking(
+  test("a voided batch receipt leaves its batch at zero, not Available", async () => {
+    const { receiptId, receiptLineId } = await draftReceipt(
+      "batch",
+      batchItemId,
+      5
+    );
+    await sql`SELECT update_receipt_line_batch_tracking(
         ${receiptLineId}, ${receiptId}, ${"LOT-1"}, ${5}
       )`.execute(f.db);
 
-      unwrap(await invokePosting(handlesOf(f.ctx), "post-receipt", { type: "post", receiptId }, postReceipt));
-      expect(
-        (await entitiesOf(receiptId)).map(({ status, quantity }) => ({
-          status,
-          quantity: Number(quantity)
-        }))
-      ).toEqual([{ status: "Available", quantity: 5 }]);
+    unwrap(
+      await invokePosting(
+        handlesOf(f.ctx),
+        "post-receipt",
+        { type: "post", receiptId },
+        postReceipt
+      )
+    );
+    expect(
+      (await entitiesOf(receiptId)).map(({ status, quantity }) => ({
+        status,
+        quantity: Number(quantity)
+      }))
+    ).toEqual([{ status: "Available", quantity: 5 }]);
 
-      unwrap(await invokePosting(handlesOf(f.ctx), "post-receipt", { type: "void", receiptId }, postReceipt));
-      const [lot] = await entitiesOf(receiptId);
-      expect({ status: lot!.status, quantity: Number(lot!.quantity) }).toEqual({
-        status: "Consumed",
-        quantity: 0
-      });
+    unwrap(
+      await invokePosting(
+        handlesOf(f.ctx),
+        "post-receipt",
+        { type: "void", receiptId },
+        postReceipt
+      )
+    );
+    const [lot] = await entitiesOf(receiptId);
+    expect({ status: lot!.status, quantity: Number(lot!.quantity) }).toEqual({
+      status: "Consumed",
+      quantity: 0
+    });
 
-      // The void activity records what was un-received, not the zero left.
-      const input = await f.db
-        .selectFrom("trackedActivityInput")
-        .innerJoin(
-          "trackedActivity",
-          "trackedActivity.id",
-          "trackedActivityInput.trackedActivityId"
-        )
-        .where("trackedActivityInput.trackedEntityId", "=", lot!.id)
-        .where("trackedActivity.type", "=", "Void Receipt")
-        .select("trackedActivityInput.quantity")
-        .executeTakeFirstOrThrow();
-      expect(Number(input.quantity)).toBe(5);
-    }
-  );
+    // The void activity records what was un-received, not the zero left.
+    const input = await f.db
+      .selectFrom("trackedActivityInput")
+      .innerJoin(
+        "trackedActivity",
+        "trackedActivity.id",
+        "trackedActivityInput.trackedActivityId"
+      )
+      .where("trackedActivityInput.trackedEntityId", "=", lot!.id)
+      .where("trackedActivity.type", "=", "Void Receipt")
+      .select("trackedActivityInput.quantity")
+      .executeTakeFirstOrThrow();
+    expect(Number(input.quantity)).toBe(5);
+  });
 
-  databaseTest(
-    "a voided serial receipt does not release a unit On Hold for inspection",
-    async () => {
-      const { receiptId, receiptLineId } = await draftReceipt(
-        "serial",
-        serialItemId,
-        2
-      );
-      for (const [index, serial] of ["SN-1", "SN-2"].entries()) {
-        await sql`SELECT update_receipt_line_serial_tracking(
+  test("a voided serial receipt does not release a unit On Hold for inspection", async () => {
+    const { receiptId, receiptLineId } = await draftReceipt(
+      "serial",
+      serialItemId,
+      2
+    );
+    for (const [index, serial] of ["SN-1", "SN-2"].entries()) {
+      await sql`SELECT update_receipt_line_serial_tracking(
           ${receiptLineId}, ${receiptId}, ${serial}, ${index}
         )`.execute(f.db);
-      }
-
-      unwrap(await invokePosting(handlesOf(f.ctx), "post-receipt", { type: "post", receiptId }, postReceipt));
-      // One unit waits on a receipt inspection, the other was rejected by it.
-      const [held, rejected] = await entitiesOf(receiptId);
-      await seed(f, async (trx) => {
-        await trx
-          .updateTable("trackedEntity")
-          .set({ status: "On Hold" })
-          .where("id", "=", held!.id)
-          .execute();
-        await trx
-          .updateTable("trackedEntity")
-          .set({ status: "Rejected" })
-          .where("id", "=", rejected!.id)
-          .execute();
-      });
-
-      unwrap(await invokePosting(handlesOf(f.ctx), "post-receipt", { type: "void", receiptId }, postReceipt));
-      expect(
-        (await entitiesOf(receiptId)).map(({ status, quantity }) => ({
-          status,
-          quantity: Number(quantity)
-        }))
-      ).toEqual([
-        { status: "Consumed", quantity: 0 },
-        { status: "Rejected", quantity: 0 }
-      ]);
     }
-  );
+
+    unwrap(
+      await invokePosting(
+        handlesOf(f.ctx),
+        "post-receipt",
+        { type: "post", receiptId },
+        postReceipt
+      )
+    );
+    // One unit waits on a receipt inspection, the other was rejected by it.
+    const [held, rejected] = await entitiesOf(receiptId);
+    await seed(f, async (trx) => {
+      await trx
+        .updateTable("trackedEntity")
+        .set({ status: "On Hold" })
+        .where("id", "=", held!.id)
+        .execute();
+      await trx
+        .updateTable("trackedEntity")
+        .set({ status: "Rejected" })
+        .where("id", "=", rejected!.id)
+        .execute();
+    });
+
+    unwrap(
+      await invokePosting(
+        handlesOf(f.ctx),
+        "post-receipt",
+        { type: "void", receiptId },
+        postReceipt
+      )
+    );
+    expect(
+      (await entitiesOf(receiptId)).map(({ status, quantity }) => ({
+        status,
+        quantity: Number(quantity)
+      }))
+    ).toEqual([
+      { status: "Consumed", quantity: 0 },
+      { status: "Rejected", quantity: 0 }
+    ]);
+  });
 
   async function onHand(itemId: string) {
     const rows = await f.db
@@ -342,165 +358,208 @@ describe.skipIf(!hasLocalDatabase)("voiding a receipt", () => {
     return receipt.status;
   }
 
-  databaseTest(
-    "refuses a void after the received batch moved to another bin",
-    async () => {
-      const { receiptId, receiptLineId } = await draftReceipt(
-        "moved",
-        batchItemId,
-        4
-      );
-      await sql`SELECT update_receipt_line_batch_tracking(
+  test("refuses a void after the received batch moved to another bin", async () => {
+    const { receiptId, receiptLineId } = await draftReceipt(
+      "moved",
+      batchItemId,
+      4
+    );
+    await sql`SELECT update_receipt_line_batch_tracking(
         ${receiptLineId}, ${receiptId}, ${"LOT-MOVED"}, ${4}
       )`.execute(f.db);
-      unwrap(await invokePosting(handlesOf(f.ctx), "post-receipt", { type: "post", receiptId }, postReceipt));
-      const [lot] = await entitiesOf(receiptId);
-      const before = await onHand(batchItemId);
-      const receivedBin = before[0]!.bin;
+    unwrap(
+      await invokePosting(
+        handlesOf(f.ctx),
+        "post-receipt",
+        { type: "post", receiptId },
+        postReceipt
+      )
+    );
+    const [lot] = await entitiesOf(receiptId);
+    const before = await onHand(batchItemId);
+    const receivedBin = before[0]!.bin;
 
-      // A stock transfer moves the whole batch to another bin.
-      await seed(f, (trx) =>
-        trx
-          .insertInto("itemLedger")
-          .values(
-            [
-              { storageUnitId: receivedBin, quantity: -4 },
-              { storageUnitId: otherBin, quantity: 4 }
-            ].map((move) => ({
-              ...move,
-              itemId: batchItemId,
-              trackedEntityId: lot!.id,
-              locationId: f.locationId,
-              entryType: "Transfer" as const,
-              documentType: "Direct Transfer" as const,
-              companyId: f.companyId,
-              createdBy: USER
-            }))
-          )
-          .execute()
-      );
-      const moved = await onHand(batchItemId);
+    // A stock transfer moves the whole batch to another bin.
+    await seed(f, (trx) =>
+      trx
+        .insertInto("itemLedger")
+        .values(
+          [
+            { storageUnitId: receivedBin, quantity: -4 },
+            { storageUnitId: otherBin, quantity: 4 }
+          ].map((move) => ({
+            ...move,
+            itemId: batchItemId,
+            trackedEntityId: lot!.id,
+            locationId: f.locationId,
+            entryType: "Transfer" as const,
+            documentType: "Direct Transfer" as const,
+            companyId: f.companyId,
+            createdBy: USER
+          }))
+        )
+        .execute()
+    );
+    const moved = await onHand(batchItemId);
 
-      const result = await invokePosting(handlesOf(f.ctx), "post-receipt", { type: "void", receiptId }, postReceipt);
-      expect(result.error?.message).toMatch(/moved, picked or shipped/);
-      expect(await receiptStatus(receiptId)).toBe("Posted");
-      expect(await onHand(batchItemId)).toEqual(moved);
-      const [after] = await entitiesOf(receiptId);
-      expect(after!.status).toBe("Available");
-    }
-  );
+    const result = await invokePosting(
+      handlesOf(f.ctx),
+      "post-receipt",
+      { type: "void", receiptId },
+      postReceipt
+    );
+    expect(result.error?.message).toMatch(/moved, picked or shipped/);
+    expect(await receiptStatus(receiptId)).toBe("Posted");
+    expect(await onHand(batchItemId)).toEqual(moved);
+    const [after] = await entitiesOf(receiptId);
+    expect(after!.status).toBe("Available");
+  });
 
-  databaseTest(
-    "a serial from a voided receipt can be received again as the same unit",
-    async () => {
-      const first = await draftReceipt("again-1", serialItemId, 1);
-      await sql`SELECT update_receipt_line_serial_tracking(
+  test("a serial from a voided receipt can be received again as the same unit", async () => {
+    const first = await draftReceipt("again-1", serialItemId, 1);
+    await sql`SELECT update_receipt_line_serial_tracking(
         ${first.receiptLineId}, ${first.receiptId}, ${"SN-AGAIN"}, ${0}
       )`.execute(f.db);
-      unwrap(
-        await invokePosting(handlesOf(f.ctx), "post-receipt", { type: "post", receiptId: first.receiptId }, postReceipt)
-      );
-      unwrap(
-        await invokePosting(handlesOf(f.ctx), "post-receipt", { type: "void", receiptId: first.receiptId }, postReceipt)
-      );
-      const [unit] = await entitiesOf(first.receiptId);
+    unwrap(
+      await invokePosting(
+        handlesOf(f.ctx),
+        "post-receipt",
+        { type: "post", receiptId: first.receiptId },
+        postReceipt
+      )
+    );
+    unwrap(
+      await invokePosting(
+        handlesOf(f.ctx),
+        "post-receipt",
+        { type: "void", receiptId: first.receiptId },
+        postReceipt
+      )
+    );
+    const [unit] = await entitiesOf(first.receiptId);
 
-      // Its movements are the receipt and its void, so it is free to receive.
-      expect(await idsWithStockHistory(f.db, f.companyId, [unit!.id])).toEqual(
-        new Set([unit!.id])
-      );
-      expect(
-        await idsWithLiveStockHistory(f.db, f.companyId, [unit!.id])
-      ).toEqual(new Set());
+    // Its movements are the receipt and its void, so it is free to receive.
+    expect(await idsWithStockHistory(f.db, f.companyId, [unit!.id])).toEqual(
+      new Set([unit!.id])
+    );
+    expect(
+      await idsWithLiveStockHistory(f.db, f.companyId, [unit!.id])
+    ).toEqual(new Set());
 
-      const second = await draftReceipt("again-2", serialItemId, 1);
-      await sql`SELECT update_receipt_line_serial_tracking(
+    const second = await draftReceipt("again-2", serialItemId, 1);
+    await sql`SELECT update_receipt_line_serial_tracking(
         p_receipt_line_id => ${second.receiptLineId},
         p_receipt_id => ${second.receiptId},
         p_serial_number => ${"SN-AGAIN"},
         p_index => ${0}::int,
         p_tracked_entity_id => ${unit!.id}::text
       )`.execute(f.db);
-      unwrap(
-        await invokePosting(handlesOf(f.ctx), "post-receipt", { type: "post", receiptId: second.receiptId }, postReceipt)
-      );
+    unwrap(
+      await invokePosting(
+        handlesOf(f.ctx),
+        "post-receipt",
+        { type: "post", receiptId: second.receiptId },
+        postReceipt
+      )
+    );
 
-      const [received] = await entitiesOf(second.receiptId);
-      expect(received!.id).toBe(unit!.id);
-      expect({
-        status: received!.status,
-        quantity: Number(received!.quantity)
-      }).toEqual({ status: "Available", quantity: 1 });
-      expect(
-        await idsWithLiveStockHistory(f.db, f.companyId, [unit!.id])
-      ).toEqual(new Set([unit!.id]));
-    }
-  );
+    const [received] = await entitiesOf(second.receiptId);
+    expect(received!.id).toBe(unit!.id);
+    expect({
+      status: received!.status,
+      quantity: Number(received!.quantity)
+    }).toEqual({ status: "Available", quantity: 1 });
+    expect(
+      await idsWithLiveStockHistory(f.db, f.companyId, [unit!.id])
+    ).toEqual(new Set([unit!.id]));
+  });
 
-  databaseTest(
-    "the inspection of a voided receipt can no longer be dispositioned",
-    async () => {
-      const { receiptId } = await draftReceipt("inspect", inspectedItemId, 2);
-      unwrap(await invokePosting(handlesOf(f.ctx), "post-receipt", { type: "post", receiptId }, postReceipt));
-      unwrap(await invokePosting(handlesOf(f.ctx), "post-receipt", { type: "void", receiptId }, postReceipt));
-      const lot = await f.db
-        .selectFrom("inspection")
-        .select("id")
-        .where("sourceDocumentId", "=", receiptId)
-        .executeTakeFirstOrThrow();
+  test("the inspection of a voided receipt can no longer be dispositioned", async () => {
+    const { receiptId } = await draftReceipt("inspect", inspectedItemId, 2);
+    unwrap(
+      await invokePosting(
+        handlesOf(f.ctx),
+        "post-receipt",
+        { type: "post", receiptId },
+        postReceipt
+      )
+    );
+    unwrap(
+      await invokePosting(
+        handlesOf(f.ctx),
+        "post-receipt",
+        { type: "void", receiptId },
+        postReceipt
+      )
+    );
+    const lot = await f.db
+      .selectFrom("inspection")
+      .select("id")
+      .where("sourceDocumentId", "=", receiptId)
+      .executeTakeFirstOrThrow();
 
-      const sample = await upsertInspectionSample(f.db, {
-        inspectionId: lot.id,
-        status: "Failed",
-        companyId: f.companyId,
-        inspectedBy: USER
-      });
-      expect(sample.error?.message).toBe(
-        "The receipt of this inspection was voided"
-      );
-      const reject = await dispositionInspection(f.db, {
-        id: lot.id,
-        decision: "Reject",
-        companyId: f.companyId,
-        dispositionedBy: USER
-      });
-      expect(reject.error?.message).toBe(
-        "The receipt of this inspection was voided"
-      );
-    }
-  );
+    const sample = await upsertInspectionSample(f.db, {
+      inspectionId: lot.id,
+      status: "Failed",
+      companyId: f.companyId,
+      inspectedBy: USER
+    });
+    expect(sample.error?.message).toBe(
+      "The receipt of this inspection was voided"
+    );
+    const reject = await dispositionInspection(f.db, {
+      id: lot.id,
+      decision: "Reject",
+      companyId: f.companyId,
+      dispositionedBy: USER
+    });
+    expect(reject.error?.message).toBe(
+      "The receipt of this inspection was voided"
+    );
+  });
 
-  databaseTest(
-    "refuses a void after an inspection rejected and wrote off untracked stock",
-    async () => {
-      const { receiptId } = await draftReceipt("rejected", inspectedItemId, 2);
-      unwrap(await invokePosting(handlesOf(f.ctx), "post-receipt", { type: "post", receiptId }, postReceipt));
-      const lot = await f.db
-        .selectFrom("inspection")
-        .select(["id", "inspectionId"])
-        .where("sourceDocumentId", "=", receiptId)
-        .executeTakeFirstOrThrow();
-      expect(
-        (
-          await upsertInspectionSample(f.db, {
-            inspectionId: lot.id,
-            status: "Failed",
-            companyId: f.companyId,
-            inspectedBy: USER
-          })
-        ).error
-      ).toBeNull();
-      const reject = await dispositionInspection(f.db, {
-        id: lot.id,
-        decision: "Reject",
-        companyId: f.companyId,
-        dispositionedBy: USER
-      });
-      expect(reject.data?.writeOff?.quantity).toBe(-2);
+  test("refuses a void after an inspection rejected and wrote off untracked stock", async () => {
+    const { receiptId } = await draftReceipt("rejected", inspectedItemId, 2);
+    unwrap(
+      await invokePosting(
+        handlesOf(f.ctx),
+        "post-receipt",
+        { type: "post", receiptId },
+        postReceipt
+      )
+    );
+    const lot = await f.db
+      .selectFrom("inspection")
+      .select(["id", "inspectionId"])
+      .where("sourceDocumentId", "=", receiptId)
+      .executeTakeFirstOrThrow();
+    expect(
+      (
+        await upsertInspectionSample(f.db, {
+          inspectionId: lot.id,
+          status: "Failed",
+          companyId: f.companyId,
+          inspectedBy: USER
+        })
+      ).error
+    ).toBeNull();
+    const reject = await dispositionInspection(f.db, {
+      id: lot.id,
+      decision: "Reject",
+      companyId: f.companyId,
+      dispositionedBy: USER
+    });
+    expect(reject.data?.writeOff?.quantity).toBe(-2);
 
-      const result = await invokePosting(handlesOf(f.ctx), "post-receipt", { type: "void", receiptId }, postReceipt);
-      expect(result.error?.message).toMatch(new RegExp(`${lot.inspectionId}.*wrote it off`));
-      expect(await receiptStatus(receiptId)).toBe("Posted");
-    }
-  );
+    const result = await invokePosting(
+      handlesOf(f.ctx),
+      "post-receipt",
+      { type: "void", receiptId },
+      postReceipt
+    );
+    expect(result.error?.message).toMatch(
+      new RegExp(`${lot.inspectionId}.*wrote it off`)
+    );
+    expect(await receiptStatus(receiptId)).toBe("Posted");
+  });
 });

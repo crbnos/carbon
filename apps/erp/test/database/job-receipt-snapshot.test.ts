@@ -7,33 +7,30 @@
 // receives, so the snapshot must agree with complete_job_to_inventory.
 
 import { sql } from "kysely";
-import { expect } from "vitest";
 import { getJobReceiptSnapshot } from "~/modules/production/production.service";
 import { getSerialCompleteChoice } from "~/modules/production/ui/Jobs/job-complete-logic";
-import {
-  alwaysPostFixture,
-  type Fixture,
-  jobFixture,
-  seed,
-  stockPart,
-  USER
-} from "./fixtures/always-post";
-import { databaseTest } from "./fixtures/local-database";
+import { type Company, createJob, seed, USER } from "./fixtures/company";
+import { stockPart } from "./fixtures/documents";
+import { expect, test } from "./test";
 
 /** A Ready serial job with one numbered single unit per serial. */
-async function numberedSerialJob(f: Fixture, key: string, serials: string[]) {
-  const job = await jobFixture(f, key);
-  const makeMethod = await f.db
+async function numberedSerialJob(
+  company: Company,
+  key: string,
+  serials: string[]
+) {
+  const job = await createJob(company, key);
+  const makeMethod = await company.db
     .selectFrom("jobMakeMethod")
     .select("id")
     .where("jobId", "=", job.jobId)
     .where("parentMaterialId", "is", null)
     .executeTakeFirstOrThrow();
-  await seed(f, async (trx) => {
+  await seed(company, async (trx) => {
     await trx
       .updateTable("item")
       .set({ itemTrackingType: "Serial" })
-      .where("id", "=", f.assemblyId)
+      .where("id", "=", company.assemblyId)
       .execute();
     await trx
       .updateTable("job")
@@ -52,7 +49,7 @@ async function numberedSerialJob(f: Fixture, key: string, serials: string[]) {
       .execute();
     await trx
       .deleteFrom("trackedEntity")
-      .where("companyId", "=", f.companyId)
+      .where("companyId", "=", company.companyId)
       .where(sql<boolean>`attributes->>'Job Make Method' = ${makeMethod.id}`)
       .execute();
     await trx
@@ -65,9 +62,9 @@ async function numberedSerialJob(f: Fixture, key: string, serials: string[]) {
           sourceDocument: "Job",
           sourceDocumentId: job.jobId,
           sourceDocumentReadableId: `J-${key}`,
-          itemId: f.assemblyId,
+          itemId: company.assemblyId,
           attributes: { Job: job.jobId, "Job Make Method": makeMethod.id },
-          companyId: f.companyId,
+          companyId: company.companyId,
           createdBy: USER
         }))
       )
@@ -76,22 +73,26 @@ async function numberedSerialJob(f: Fixture, key: string, serials: string[]) {
   return { ...job, makeMethodId: makeMethod.id };
 }
 
-async function units(f: Fixture, makeMethodId: string) {
-  return f.db
+async function units(company: Company, makeMethodId: string) {
+  return company.db
     .selectFrom("trackedEntity")
     .select(["id", "readableId", "quantity", "status", "createdAt"])
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .where(sql<boolean>`attributes->>'Job Make Method' = ${makeMethodId}`)
     .orderBy("readableId")
     .execute();
 }
 
-async function receivedSerials(f: Fixture, jobId: string) {
-  const rows = await f.db
+async function receivedSerials(company: Company, jobId: string) {
+  const rows = await company.db
     .selectFrom("itemLedger")
-    .innerJoin("trackedEntity", "trackedEntity.id", "itemLedger.trackedEntityId")
+    .innerJoin(
+      "trackedEntity",
+      "trackedEntity.id",
+      "itemLedger.trackedEntityId"
+    )
     .select("trackedEntity.readableId")
-    .where("itemLedger.companyId", "=", f.companyId)
+    .where("itemLedger.companyId", "=", company.companyId)
     .where("itemLedger.documentType", "=", "Job Receipt")
     .where("itemLedger.documentId", "=", jobId)
     .orderBy("trackedEntity.readableId")
@@ -101,16 +102,22 @@ async function receivedSerials(f: Fixture, jobId: string) {
 
 /** What the dialog decides from the snapshot and the job's units. */
 async function dialogChoice(
-  f: Fixture,
+  company: Company,
   job: { jobId: string; makeMethodId: string },
   jobQuantity: number
 ) {
-  const snapshot = await getJobReceiptSnapshot(f.db, job.jobId, f.companyId);
-  const trackedEntities = (await units(f, job.makeMethodId)).map((unit) => ({
-    ...unit,
-    quantity: Number(unit.quantity),
-    createdAt: String(unit.createdAt)
-  }));
+  const snapshot = await getJobReceiptSnapshot(
+    company.db,
+    job.jobId,
+    company.companyId
+  );
+  const trackedEntities = (await units(company, job.makeMethodId)).map(
+    (unit) => ({
+      ...unit,
+      quantity: Number(unit.quantity),
+      createdAt: String(unit.createdAt)
+    })
+  );
   return {
     snapshot,
     choice: getSerialCompleteChoice({
@@ -123,117 +130,115 @@ async function dialogChoice(
   };
 }
 
-databaseTest(
-  "offers a unit issued before receipt, and the completion receives what the dialog offers",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      await stockPart(f, 20);
-      const job = await numberedSerialJob(f, "issued", [
-        "SN-001",
-        "SN-002",
-        "SN-003",
-        "SN-004"
-      ]);
-      const [issued, neverLeftStock] = await units(f, job.makeMethodId);
+test("offers a unit issued before receipt, and the completion receives what the dialog offers", async ({
+  company,
+  db
+}) => {
+  await stockPart(company, 20);
+  const job = await numberedSerialJob(company, "issued", [
+    "SN-001",
+    "SN-002",
+    "SN-003",
+    "SN-004"
+  ]);
+  const [issued, neverLeftStock] = await units(company, job.makeMethodId);
 
-      await seed(f, async (trx) => {
-        // SN-001 was finished, then issued into another job: Consumed and
-        // booked out of stock, as the MES issue writes it.
-        await trx
-          .updateTable("trackedEntity")
-          .set({ status: "Consumed" })
-          .where("id", "in", [issued!.id, neverLeftStock!.id])
-          .execute();
-        await trx
-          .insertInto("itemLedger")
-          .values({
-            entryType: "Consumption",
-            documentType: "Job Consumption",
-            documentId: `${f.prefix}-parent-job`,
-            itemId: f.assemblyId,
-            quantity: -1,
-            locationId: f.locationId,
-            trackedEntityId: issued!.id,
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute();
-      });
+  await seed(company, async (trx) => {
+    // SN-001 was finished, then issued into another job: Consumed and
+    // booked out of stock, as the MES issue writes it.
+    await trx
+      .updateTable("trackedEntity")
+      .set({ status: "Consumed" })
+      .where("id", "in", [issued!.id, neverLeftStock!.id])
+      .execute();
+    await trx
+      .insertInto("itemLedger")
+      .values({
+        entryType: "Consumption",
+        documentType: "Job Consumption",
+        documentId: `${company.prefix}-parent-job`,
+        itemId: company.assemblyId,
+        quantity: -1,
+        locationId: company.locationId,
+        trackedEntityId: issued!.id,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+  });
 
-      const before = await dialogChoice(f, job, 4);
-      // SN-002 is Consumed but never left stock, so it is not received.
-      expect(before.snapshot?.issuedTrackedEntityIds).toEqual([issued!.id]);
-      expect(before.choice).toMatchObject({
-        mode: "serials",
-        serials: [{id: issued!.id, readableId:"SN-001"}, {readableId:"SN-003"}, {readableId:"SN-004"}]
-      });
+  const before = await dialogChoice(company, job, 4);
+  // SN-002 is Consumed but never left stock, so it is not received.
+  expect(before.snapshot?.issuedTrackedEntityIds).toEqual([issued!.id]);
+  expect(before.choice).toMatchObject({
+    mode: "serials",
+    serials: [
+      { id: issued!.id, readableId: "SN-001" },
+      { readableId: "SN-003" },
+      { readableId: "SN-004" }
+    ]
+  });
 
-      await sql`
+  await sql`
         SELECT complete_job_to_inventory(
           p_job_id := ${job.jobId},
           p_quantity_complete := ${3}::numeric,
-          p_company_id := ${f.companyId},
+          p_company_id := ${company.companyId},
           p_user_id := ${USER}
         )
-      `.execute(f.db);
+      `.execute(db);
 
-      expect(await receivedSerials(f, job.jobId)).toEqual([
-        "SN-001",
-        "SN-003",
-        "SN-004"
-      ]);
-      // A received issued unit is never offered again.
-      const after = await dialogChoice(f, job, 4);
-      expect(after.snapshot?.issuedTrackedEntityIds).toEqual([issued!.id]);
-      expect(after.choice).toEqual({ mode: "locked" });
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  expect(await receivedSerials(company, job.jobId)).toEqual([
+    "SN-001",
+    "SN-003",
+    "SN-004"
+  ]);
+  // A received issued unit is never offered again.
+  const after = await dialogChoice(company, job, 4);
+  expect(after.snapshot?.issuedTrackedEntityIds).toEqual([issued!.id]);
+  expect(after.choice).toEqual({ mode: "locked" });
+});
 
-databaseTest(
-  "leaves out an issued entity of more than one unit, which the completion never takes",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const job = await numberedSerialJob(f, "multi", ["SN-101", "SN-102"]);
-      const [multi, single] = await units(f, job.makeMethodId);
+test("leaves out an issued entity of more than one unit, which the completion never takes", async ({
+  company,
+  db
+}) => {
+  const job = await numberedSerialJob(company, "multi", ["SN-101", "SN-102"]);
+  const [multi, single] = await units(company, job.makeMethodId);
 
-      await seed(f, async (trx) => {
-        await trx
-          .updateTable("trackedEntity")
-          .set({ quantity: 2 })
-          .where("id", "=", multi!.id)
-          .execute();
-        await trx
-          .updateTable("trackedEntity")
-          .set({ status: "Consumed" })
-          .where("id", "in", [multi!.id, single!.id])
-          .execute();
-        await trx
-          .insertInto("itemLedger")
-          .values(
-            [multi!, single!].map((entity) => ({
-              entryType: "Consumption" as const,
-              documentType: "Job Consumption" as const,
-              documentId: `${f.prefix}-parent-job`,
-              itemId: f.assemblyId,
-              quantity: -1,
-              locationId: f.locationId,
-              trackedEntityId: entity.id,
-              companyId: f.companyId,
-              createdBy: USER
-            }))
-          )
-          .execute();
-      });
+  await seed(company, async (trx) => {
+    await trx
+      .updateTable("trackedEntity")
+      .set({ quantity: 2 })
+      .where("id", "=", multi!.id)
+      .execute();
+    await trx
+      .updateTable("trackedEntity")
+      .set({ status: "Consumed" })
+      .where("id", "in", [multi!.id, single!.id])
+      .execute();
+    await trx
+      .insertInto("itemLedger")
+      .values(
+        [multi!, single!].map((entity) => ({
+          entryType: "Consumption" as const,
+          documentType: "Job Consumption" as const,
+          documentId: `${company.prefix}-parent-job`,
+          itemId: company.assemblyId,
+          quantity: -1,
+          locationId: company.locationId,
+          trackedEntityId: entity.id,
+          companyId: company.companyId,
+          createdBy: USER
+        }))
+      )
+      .execute();
+  });
 
-      const snapshot = await getJobReceiptSnapshot(f.db, job.jobId, f.companyId);
-      expect(snapshot?.issuedTrackedEntityIds).toEqual([single!.id]);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const snapshot = await getJobReceiptSnapshot(
+    db,
+    job.jobId,
+    company.companyId
+  );
+  expect(snapshot?.issuedTrackedEntityIds).toEqual([single!.id]);
+});

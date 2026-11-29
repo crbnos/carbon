@@ -8,37 +8,35 @@
 // another company keeps, and when an older run saves nothing.
 
 import type { KyselyDatabase } from "@carbon/database/client";
-import type { Insertable } from "kysely";
-import { afterEach, beforeEach, describe, expect } from "vitest";
 import { persistLocationWrites } from "@packages/planning/src/scheduling/persist-location";
 import type { JobWrites } from "@packages/planning/src/scheduling/run-overlay";
+import type { Insertable } from "kysely";
+import { describe } from "vitest";
 import {
-  alwaysPostFixture,
-  type Fixture,
-  jobFixture,
+  createCompany,
+  type Company,
+  createJob,
   seed,
   USER,
-  workCenterFixture
-} from "./fixtures/always-post";
-import { databaseTest, hasLocalDatabase } from "./fixtures/local-database";
+  createWorkCenter
+} from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
+import { expect, test } from "./test";
 
 const RUN = "2289-01-05T10:00:00.000000Z";
 const HOUR = 3_600_000;
 
-type Job = Awaited<ReturnType<typeof jobFixture>>;
+type Job = Awaited<ReturnType<typeof createJob>>;
 type Reservation = Insertable<KyselyDatabase["capacityReservation"]>;
 
-let f: Fixture;
-let other: Fixture;
+let f: Company;
+let other: Company;
 let job: Job;
 let theirs: Job;
 let workCenterId: string;
 
 /** A run's writes for one job: its operation placed and reserved, ready. */
-const writes = (
-  of: Job,
-  overrides: Partial<JobWrites> = {}
-): JobWrites => ({
+const writes = (of: Job, overrides: Partial<JobWrites> = {}): JobWrites => ({
   jobId: of.jobId,
   jobStatus: "Ready",
   materialLinks: [],
@@ -150,57 +148,49 @@ const markStale = (of: Job, at: string | null) =>
     .execute();
 
 describe.skipIf(!hasLocalDatabase)("persistLocationWrites", () => {
-  beforeEach(async () => {
-    f = await alwaysPostFixture();
-    other = await alwaysPostFixture();
-    job = await jobFixture(f);
-    theirs = await jobFixture(other);
-    workCenterId = await workCenterFixture(f);
+  test.beforeEach(async ({ fileDb }) => {
+    f = await createCompany(fileDb);
+    other = await createCompany(fileDb);
+    job = await createJob(f);
+    theirs = await createJob(other);
+    workCenterId = await createWorkCenter(f);
   });
 
-  afterEach(async () => {
-    await other.cleanup();
-    await f.cleanup();
+  test("writes the jobs' plan and replaces their reservations, a failed job's too", async () => {
+    const failed = await createJob(f, "failed");
+    const untouched = await createJob(f, "untouched");
+    await reserve("replaced", job);
+    await reserve("failed job's", failed);
+    await reserve("another job's", untouched);
+    await reserve("scenario's", job, { scenarioId: "what-if" });
+
+    const result = await save(
+      [
+        writes(job, {
+          materialLinks: [
+            { materialId: job.materialId, jobOperationId: failed.operationId }
+          ]
+        })
+      ],
+      { failedJobIds: [failed.jobId] }
+    );
+
+    expect(result).toEqual({ skipped: false });
+    expect(await reservationNotes()).toEqual([
+      "another job's",
+      "scenario's",
+      "this run"
+    ]);
+    expect(await stored(job)).toMatchObject({
+      planned: true,
+      status: "Ready",
+      priority: 7,
+      materialLink: failed.operationId
+    });
   });
-
-  databaseTest(
-    "writes the jobs' plan and replaces their reservations, a failed job's too",
-    async () => {
-      const failed = await jobFixture(f, "failed");
-      const untouched = await jobFixture(f, "untouched");
-      await reserve("replaced", job);
-      await reserve("failed job's", failed);
-      await reserve("another job's", untouched);
-      await reserve("scenario's", job, { scenarioId: "what-if" });
-
-      const result = await save(
-        [
-          writes(job, {
-            materialLinks: [
-              { materialId: job.materialId, jobOperationId: failed.operationId }
-            ]
-          })
-        ],
-        { failedJobIds: [failed.jobId] }
-      );
-
-      expect(result).toEqual({ skipped: false });
-      expect(await reservationNotes()).toEqual([
-        "another job's",
-        "scenario's",
-        "this run"
-      ]);
-      expect(await stored(job)).toMatchObject({
-        planned: true,
-        status: "Ready",
-        priority: 7,
-        materialLink: failed.operationId
-      });
-    }
-  );
 
   // A member job's run must never destroy the batch's own reservation.
-  databaseTest("keeps a batch's reservation", async () => {
+  test("keeps a batch's reservation", async () => {
     const { processId } = await f.db
       .selectFrom("jobOperation")
       .select("processId")
@@ -224,7 +214,7 @@ describe.skipIf(!hasLocalDatabase)("persistLocationWrites", () => {
     expect(await reservationNotes()).toEqual(["batch's", "this run"]);
   });
 
-  databaseTest("never writes another company's rows", async () => {
+  test("never writes another company's rows", async () => {
     await markStale(theirs, "2289-01-05T09:00:00Z");
     // theirs on their own job, and theirs on the run's job
     await reserve("theirs", theirs, { companyId: other.companyId });
@@ -252,86 +242,76 @@ describe.skipIf(!hasLocalDatabase)("persistLocationWrites", () => {
     ]);
   });
 
-  databaseTest(
-    "rebuilds a job's dependencies and keeps its rework's and another company's",
-    async () => {
-      const operation = async (description: string) => {
-        const row = await f.db
-          .insertInto("jobOperation")
-          .columns([
-            "jobId",
-            "jobMakeMethodId",
-            "processId",
-            "description",
-            "companyId",
-            "createdBy"
-          ])
-          .expression((eb) =>
-            eb
-              .selectFrom("jobOperation")
-              .select([
-                "jobId",
-                "jobMakeMethodId",
-                "processId",
-                eb.val(description).as("description"),
-                "companyId",
-                "createdBy"
-              ])
-              .where("id", "=", job.operationId)
-          )
-          .returning("id")
-          .executeTakeFirstOrThrow();
-        return row.id;
-      };
-      const [a, b, rework] = [
-        job.operationId,
-        await operation("second"),
-        await operation("rework")
-      ];
-      const edge = (operationId: string, dependsOnId: string) => ({
-        operationId,
-        dependsOnId
-      });
-      await f.db
-        .insertInto("jobOperationDependency")
-        .values(
-          [
-            { ...edge(a, b), companyId: f.companyId },
-            { ...edge(rework, a), companyId: f.companyId },
-            { ...edge(a, rework), companyId: f.companyId },
-            { ...edge(b, rework), companyId: other.companyId }
-          ].map((row) => ({ ...row, jobId: job.jobId }))
-        )
-        .execute();
-
-      const plan = { reworkOpIds: [rework], edges: [edge(b, a)] };
-      await save([writes(job, { dependencies: plan })]);
-      const { dependencies } = await stored(job);
-      expect(dependencies).toHaveLength(4);
-      expect(dependencies).toEqual(
-        expect.arrayContaining([
-          edge(b, a),
-          edge(rework, a),
-          edge(a, rework),
-          edge(b, rework)
+  test("rebuilds a job's dependencies and keeps its rework's and another company's", async () => {
+    const operation = async (description: string) => {
+      const row = await f.db
+        .insertInto("jobOperation")
+        .columns([
+          "jobId",
+          "jobMakeMethodId",
+          "processId",
+          "description",
+          "companyId",
+          "createdBy"
         ])
-      );
+        .expression((eb) =>
+          eb
+            .selectFrom("jobOperation")
+            .select([
+              "jobId",
+              "jobMakeMethodId",
+              "processId",
+              eb.val(description).as("description"),
+              "companyId",
+              "createdBy"
+            ])
+            .where("id", "=", job.operationId)
+        )
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      return row.id;
+    };
+    const [a, b, rework] = [
+      job.operationId,
+      await operation("second"),
+      await operation("rework")
+    ];
+    const edge = (operationId: string, dependsOnId: string) => ({
+      operationId,
+      dependsOnId
+    });
+    await f.db
+      .insertInto("jobOperationDependency")
+      .values(
+        [
+          { ...edge(a, b), companyId: f.companyId },
+          { ...edge(rework, a), companyId: f.companyId },
+          { ...edge(a, rework), companyId: f.companyId },
+          { ...edge(b, rework), companyId: other.companyId }
+        ].map((row) => ({ ...row, jobId: job.jobId }))
+      )
+      .execute();
 
-      // with no rework, every edge is the run's to replace
-      await save([
-        writes(job, { dependencies: { reworkOpIds: [], edges: [] } })
-      ]);
-      expect((await stored(job)).dependencies).toEqual([edge(b, rework)]);
-    }
-  );
+    const plan = { reworkOpIds: [rework], edges: [edge(b, a)] };
+    await save([writes(job, { dependencies: plan })]);
+    const { dependencies } = await stored(job);
+    expect(dependencies).toHaveLength(4);
+    expect(dependencies).toEqual(
+      expect.arrayContaining([
+        edge(b, a),
+        edge(rework, a),
+        edge(a, rework),
+        edge(b, rework)
+      ])
+    );
 
-  for (const status of [
-    "Done",
-    "Canceled",
-    "In Progress",
-    "Paused"
-  ] as const) {
-    databaseTest(`never re-opens a ${status} operation`, async () => {
+    // with no rework, every edge is the run's to replace
+    await save([writes(job, { dependencies: { reworkOpIds: [], edges: [] } })]);
+    expect((await stored(job)).dependencies).toEqual([edge(b, rework)]);
+  });
+
+  for (const status of ["Done", "Canceled", "In Progress", "Paused"] as const) {
+    test(`never re-opens a ${status} operation`, async () => {
       await seed(f, (trx) =>
         trx
           .updateTable("jobOperation")
@@ -348,7 +328,7 @@ describe.skipIf(!hasLocalDatabase)("persistLocationWrites", () => {
     ["clears a stale mark stamped before the run started", "09:59:59", false],
     ["keeps one stamped after the run started", "10:00:01", true]
   ] as const) {
-    databaseTest(name, async () => {
+    test(name, async () => {
       await markStale(job, `2289-01-05T${markedAt}Z`);
       await save([writes(job)]);
       expect(await stored(job)).toMatchObject({
@@ -359,49 +339,43 @@ describe.skipIf(!hasLocalDatabase)("persistLocationWrites", () => {
     });
   }
 
-  databaseTest(
-    "a run that started earlier than the last one saved writes nothing",
-    async () => {
-      // a run with no jobs still records its start
-      expect(await save([])).toEqual({ skipped: false });
-      await reserve("newer run's", job);
-      const before = await stored(job);
+  test("a run that started earlier than the last one saved writes nothing", async () => {
+    // a run with no jobs still records its start
+    expect(await save([])).toEqual({ skipped: false });
+    await reserve("newer run's", job);
+    const before = await stored(job);
 
-      const older = "2289-01-05T09:59:59.999999Z";
-      expect(await save([writes(job)], { runStartedAt: older })).toEqual({
-        skipped: true
-      });
-      expect(await stored(job)).toEqual(before);
-      expect(await reservationNotes()).toEqual(["newer run's"]);
+    const older = "2289-01-05T09:59:59.999999Z";
+    expect(await save([writes(job)], { runStartedAt: older })).toEqual({
+      skipped: true
+    });
+    expect(await stored(job)).toEqual(before);
+    expect(await reservationNotes()).toEqual(["newer run's"]);
 
-      const newer = "2289-01-05T10:00:00.000001Z";
-      expect(await save([writes(job)], { runStartedAt: newer })).toEqual({
-        skipped: false
-      });
-      expect(await reservationNotes()).toEqual(["this run"]);
-    }
-  );
+    const newer = "2289-01-05T10:00:00.000001Z";
+    expect(await save([writes(job)], { runStartedAt: newer })).toEqual({
+      skipped: false
+    });
+    expect(await reservationNotes()).toEqual(["this run"]);
+  });
 
-  databaseTest(
-    "another location's or company's newer run does not stop this one",
-    async () => {
-      const newer = "2289-01-05T11:00:00Z";
-      await f.db
-        .insertInto("locationScheduleRun")
-        .values([
-          {
-            locationId: f.otherLocationId,
-            companyId: f.companyId,
-            lastRunStartedAt: newer
-          },
-          {
-            locationId: f.locationId,
-            companyId: other.companyId,
-            lastRunStartedAt: newer
-          }
-        ])
-        .execute();
-      expect(await save([writes(job)])).toEqual({ skipped: false });
-    }
-  );
+  test("another location's or company's newer run does not stop this one", async () => {
+    const newer = "2289-01-05T11:00:00Z";
+    await f.db
+      .insertInto("locationScheduleRun")
+      .values([
+        {
+          locationId: f.otherLocationId,
+          companyId: f.companyId,
+          lastRunStartedAt: newer
+        },
+        {
+          locationId: f.locationId,
+          companyId: other.companyId,
+          lastRunStartedAt: newer
+        }
+      ])
+      .execute();
+    expect(await save([writes(job)])).toEqual({ skipped: false });
+  });
 });

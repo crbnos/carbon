@@ -2,23 +2,20 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { sql } from "kysely";
-import { expect } from "vitest";
 import {
   generateInventoryCountLines,
   postInventoryCount,
   recordInventoryCountUnit
 } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
+import { seed } from "./fixtures/company";
 import { handlesOf } from "./fixtures/handles";
-import { databaseTest } from "./fixtures/local-database";
-import { projectPostingFixture } from "./fixtures/project-posting";
-
-type Fixture = Awaited<ReturnType<typeof projectPostingFixture>>;
+import { createProjectCompany, type ProjectCompany } from "./fixtures/project";
+import { expect, test } from "./test";
 
 /** Two bins at a location and a Draft count of it, taken after `stock` runs. */
 async function countOf(
-  f: Fixture,
+  f: ProjectCompany,
   stock: (args: {
     locationId: string;
     binA: string;
@@ -69,7 +66,7 @@ async function countOf(
 }
 
 const scan = (
-  f: Fixture,
+  f: ProjectCompany,
   inventoryCountId: string,
   args: { storageUnitId: string | null; code: string; quantity?: number }
 ) =>
@@ -80,166 +77,151 @@ const scan = (
     ...args
   });
 
-databaseTest(
-  "a count of an untracked item held by two owners in one bin spreads over both lines",
-  async () => {
-    const f = await projectPostingFixture({ costTreatment: "Contract" });
-    try {
-      await f.enableProjectStock();
-      const part = await f.addItem("part", { itemTrackingType: "Inventory" });
-      const { inventoryCountId, binA } = await countOf(
-        f,
-        async ({ locationId, binA }) => {
-          for (const [projectId, quantity] of [
-            [null, 10],
-            [f.projectId, 4]
-          ] as const) {
-            await f.addStripeStock({
-              itemId: part.itemId,
-              locationId,
-              projectId,
-              quantity,
-              unitCost: 10,
-              storageUnitId: binA
-            });
-          }
-        }
-      );
-
-      const readable = await f.db
-        .selectFrom("item")
-        .select("readableId")
-        .where("id", "=", part.itemId)
-        .executeTakeFirstOrThrow();
-      const outcome = await scan(f, inventoryCountId, {
-        storageUnitId: binA,
-        code: readable.readableId,
-        quantity: 14
-      });
-      expect(outcome?.outcome).toBe("counted");
-
-      const lines = await f.db
-        .selectFrom("inventoryCountLine")
-        .select(["systemQuantity", "countedQuantity"])
-        .where("inventoryCountId", "=", inventoryCountId)
-        .where("itemId", "=", part.itemId)
-        .execute();
-      // Nothing is short: neither owner's stock posts a variance.
-      expect(
-        lines.map((line) => Number(line.countedQuantity)).sort((a, b) => a - b)
-      ).toEqual([4, 10]);
-      expect(
-        lines.every(
-          (line) => Number(line.countedQuantity) === Number(line.systemQuantity)
-        )
-      ).toBe(true);
-    } finally {
-      await f.cleanup();
+test("a count of an untracked item held by two owners in one bin spreads over both lines", async ({
+  db
+}) => {
+  const f = await createProjectCompany(db, { costTreatment: "Contract" });
+  await f.enableProjectStock();
+  const part = await f.addItem("part", { itemTrackingType: "Inventory" });
+  const { inventoryCountId, binA } = await countOf(
+    f,
+    async ({ locationId, binA }) => {
+      for (const [projectId, quantity] of [
+        [null, 10],
+        [f.projectId, 4]
+      ] as const) {
+        await f.addStripeStock({
+          itemId: part.itemId,
+          locationId,
+          projectId,
+          quantity,
+          unitCost: 10,
+          storageUnitId: binA
+        });
+      }
     }
-  }
-);
+  );
 
-databaseTest(
-  "a serial of project stock counted in another bin moves within its owner's stock",
-  async () => {
-    const f = await projectPostingFixture({ costTreatment: "Contract" });
-    try {
-      await f.enableProjectStock();
-      const part = await f.addItem("part", { itemTrackingType: "Serial" });
-      const trackedEntityId = `${f.prefix}-serial`;
-      const { inventoryCountId, binA, binB } = await countOf(
-        f,
-        async ({ locationId, binA }) => {
-          await f.db.transaction().execute(async (trx) => {
-            await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-            await trx
-              .insertInto("trackedEntity")
-              .values({
-                id: trackedEntityId,
-                readableId: `${f.prefix}-SN-1`,
-                itemId: part.itemId,
-                quantity: 1,
-                status: "Available",
-                sourceDocument: "Item",
-                sourceDocumentId: part.itemId,
-                companyId: f.companyId,
-                createdBy: "system"
-              })
-              .execute();
-            await trx
-              .insertInto("itemLedger")
-              .values({
-                postingDate: "2026-01-01",
-                entryType: "Positive Adjmt.",
-                itemId: part.itemId,
-                locationId,
-                storageUnitId: binA,
-                trackedEntityId,
-                projectId: f.projectId,
-                quantity: 1,
-                companyId: f.companyId,
-                createdBy: "system"
-              })
-              .execute();
-          });
-        }
-      );
+  const readable = await f.db
+    .selectFrom("item")
+    .select("readableId")
+    .where("id", "=", part.itemId)
+    .executeTakeFirstOrThrow();
+  const outcome = await scan(f, inventoryCountId, {
+    storageUnitId: binA,
+    code: readable.readableId,
+    quantity: 14
+  });
+  expect(outcome?.outcome).toBe("counted");
 
-      await scan(f, inventoryCountId, {
-        storageUnitId: binB,
-        code: `${f.prefix}-SN-1`
+  const lines = await f.db
+    .selectFrom("inventoryCountLine")
+    .select(["systemQuantity", "countedQuantity"])
+    .where("inventoryCountId", "=", inventoryCountId)
+    .where("itemId", "=", part.itemId)
+    .execute();
+  // Nothing is short: neither owner's stock posts a variance.
+  expect(
+    lines.map((line) => Number(line.countedQuantity)).sort((a, b) => a - b)
+  ).toEqual([4, 10]);
+  expect(
+    lines.every(
+      (line) => Number(line.countedQuantity) === Number(line.systemQuantity)
+    )
+  ).toBe(true);
+});
+
+test("a serial of project stock counted in another bin moves within its owner's stock", async ({
+  db
+}) => {
+  const f = await createProjectCompany(db, { costTreatment: "Contract" });
+  await f.enableProjectStock();
+  const part = await f.addItem("part", { itemTrackingType: "Serial" });
+  const trackedEntityId = `${f.prefix}-serial`;
+  const { inventoryCountId, binA, binB } = await countOf(
+    f,
+    async ({ locationId, binA }) => {
+      await seed(f, async (trx) => {
+        await trx
+          .insertInto("trackedEntity")
+          .values({
+            id: trackedEntityId,
+            readableId: `${f.prefix}-SN-1`,
+            itemId: part.itemId,
+            quantity: 1,
+            status: "Available",
+            sourceDocument: "Item",
+            sourceDocumentId: part.itemId,
+            companyId: f.companyId,
+            createdBy: "system"
+          })
+          .execute();
+        await trx
+          .insertInto("itemLedger")
+          .values({
+            postingDate: "2026-01-01",
+            entryType: "Positive Adjmt.",
+            itemId: part.itemId,
+            locationId,
+            storageUnitId: binA,
+            trackedEntityId,
+            projectId: f.projectId,
+            quantity: 1,
+            companyId: f.companyId,
+            createdBy: "system"
+          })
+          .execute();
       });
-      const found = await f.db
-        .selectFrom("inventoryCountLine")
-        .select(["projectId", "foundDuringCount"])
-        .where("inventoryCountId", "=", inventoryCountId)
-        .where("storageUnitId", "=", binB)
-        .executeTakeFirstOrThrow();
-      expect(found).toEqual({
-        projectId: f.projectId,
-        foundDuringCount: true
-      });
-      await f.db
-        .updateTable("inventoryCountLine")
-        .set({ countedQuantity: 0 })
-        .where("inventoryCountId", "=", inventoryCountId)
-        .where("storageUnitId", "=", binA)
-        .where("trackedEntityId", "=", trackedEntityId)
-        .execute();
-      await f.db
-        .updateTable("inventoryCount")
-        .set({ status: "Pending" })
-        .where("id", "=", inventoryCountId)
-        .execute();
-
-      const posted = await invokePosting(
-        handlesOf(f.ctx),
-        "post-inventory-count",
-        { inventoryCountId },
-        postInventoryCount
-      );
-      expect(posted.error).toBeNull();
-
-      const moves = await f.db
-        .selectFrom("itemLedger")
-        .select(["storageUnitId", "quantity", "projectId"])
-        .where("companyId", "=", f.companyId)
-        .where("documentType", "=", "Inventory Count")
-        .where("documentId", "=", inventoryCountId)
-        .orderBy("quantity")
-        .execute();
-      expect(
-        moves.map((row) => [
-          row.storageUnitId,
-          Number(row.quantity),
-          row.projectId
-        ])
-      ).toEqual([
-        [binA, -1, f.projectId],
-        [binB, 1, f.projectId]
-      ]);
-    } finally {
-      await f.cleanup();
     }
-  }
-);
+  );
+
+  await scan(f, inventoryCountId, {
+    storageUnitId: binB,
+    code: `${f.prefix}-SN-1`
+  });
+  const found = await f.db
+    .selectFrom("inventoryCountLine")
+    .select(["projectId", "foundDuringCount"])
+    .where("inventoryCountId", "=", inventoryCountId)
+    .where("storageUnitId", "=", binB)
+    .executeTakeFirstOrThrow();
+  expect(found).toEqual({
+    projectId: f.projectId,
+    foundDuringCount: true
+  });
+  await f.db
+    .updateTable("inventoryCountLine")
+    .set({ countedQuantity: 0 })
+    .where("inventoryCountId", "=", inventoryCountId)
+    .where("storageUnitId", "=", binA)
+    .where("trackedEntityId", "=", trackedEntityId)
+    .execute();
+  await f.db
+    .updateTable("inventoryCount")
+    .set({ status: "Pending" })
+    .where("id", "=", inventoryCountId)
+    .execute();
+
+  const posted = await invokePosting(
+    handlesOf(f.ctx),
+    "post-inventory-count",
+    { inventoryCountId },
+    postInventoryCount
+  );
+  expect(posted.error).toBeNull();
+
+  const moves = await f.db
+    .selectFrom("itemLedger")
+    .select(["storageUnitId", "quantity", "projectId"])
+    .where("companyId", "=", f.companyId)
+    .where("documentType", "=", "Inventory Count")
+    .where("documentId", "=", inventoryCountId)
+    .orderBy("quantity")
+    .execute();
+  expect(
+    moves.map((row) => [row.storageUnitId, Number(row.quantity), row.projectId])
+  ).toEqual([
+    [binA, -1, f.projectId],
+    [binB, 1, f.projectId]
+  ]);
+});

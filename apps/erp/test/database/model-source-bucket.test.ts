@@ -6,58 +6,44 @@
 // The lookup reads on the jobs' own connection, so the object is committed.
 
 import { TEMP_STAGING_BUCKET } from "@carbon/files";
-import { sql } from "kysely";
-import { describe, expect } from "vitest";
 import { resolveModelSourceBucket } from "@packages/jobs/src/inngest/functions/tasks/assembler-client";
-import {
-  connectLocalTestDatabase,
-  databaseTest,
-  removeTestRows
-} from "./fixtures/local-database";
+import { sql } from "kysely";
+import { describe } from "vitest";
+import { type Db, testId } from "./fixtures/database";
+import { expect, test } from "./test";
 
 /** Runs `fn` with a file staged under a company's own folder. */
 async function withStagedFile(
+  db: Db,
   fn: (staged: { run: string; owner: string; path: string }) => Promise<void>
 ) {
-  const db = await connectLocalTestDatabase();
-  const run = crypto.randomUUID().slice(0, 8);
-  const owner = `t-${run}-owner`;
+  const run = testId();
+  const owner = `${run}-owner`;
   const path = `${owner}/models/${run}.step`;
-  try {
-    await sql`INSERT INTO storage.buckets (id, name) VALUES (${TEMP_STAGING_BUCKET}, ${TEMP_STAGING_BUCKET}) ON CONFLICT DO NOTHING`.execute(
-      db
-    );
-    await sql`INSERT INTO storage.objects (bucket_id, name) VALUES (${TEMP_STAGING_BUCKET}, ${path})`.execute(
-      db
-    );
-    await fn({ run, owner, path });
-  } finally {
-    await removeTestRows(db, async (trx) => {
-      await sql`SET LOCAL storage.allow_delete_query = 'true'`.execute(trx);
-      await sql`DELETE FROM storage.objects WHERE bucket_id = ${TEMP_STAGING_BUCKET} AND name = ${path}`.execute(
-        trx
-      );
-    });
-    await db.destroy();
-  }
+
+  await sql`INSERT INTO storage.buckets (id, name) VALUES (${TEMP_STAGING_BUCKET}, ${TEMP_STAGING_BUCKET}) ON CONFLICT DO NOTHING`.execute(
+    db
+  );
+  await sql`INSERT INTO storage.objects (bucket_id, name) VALUES (${TEMP_STAGING_BUCKET}, ${path})`.execute(
+    db
+  );
+  await fn({ run, owner, path });
 }
 
 describe("resolveModelSourceBucket", () => {
-  databaseTest("finds a staged file for the company that owns it", () =>
-    withStagedFile(async ({ owner, path }) => {
+  test("finds a staged file for the company that owns it", ({ db }) =>
+    withStagedFile(db, async ({ owner, path }) => {
       expect(await resolveModelSourceBucket(owner, path)).toBe(
         TEMP_STAGING_BUCKET
       );
-    })
-  );
+    }));
 
-  databaseTest("never finds it for a row in another company", () =>
-    withStagedFile(async ({ run, path }) => {
-      const other = `t-${run}-other`;
+  test("never finds it for a row in another company", ({ db }) =>
+    withStagedFile(db, async ({ run, path }) => {
+      const other = `${run}-other`;
       expect(await resolveModelSourceBucket(other, path)).toBeNull();
       expect(
         await resolveModelSourceBucket(other, `${other}/../${path}`)
       ).toBeNull();
-    })
-  );
+    }));
 });

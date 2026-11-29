@@ -5,11 +5,11 @@
 // A serial item and a batch item with units in 2 storage units at the
 // always-post fixture's location, for the inventory count tests.
 
-import { type Fixture, seed, USER } from "./always-post";
+import { type Company, seed, USER } from "./company";
 
 export type CountUnits = Awaited<ReturnType<typeof countUnits>>;
 
-export async function countUnits(f: Fixture) {
+export async function countUnits(f: Company) {
   const serialItemId = `${f.prefix}-serial`;
   const batchItemId = `${f.prefix}-batch`;
   const binA = `${f.prefix}-A1`;
@@ -44,21 +44,25 @@ export async function countUnits(f: Fixture) {
       .execute();
     await trx
       .insertInto("itemCost")
-      .values([serialItemId, batchItemId].map((itemId) => ({
-        itemId,
-        costingMethod: "FIFO" as const,
-        unitCost: 10,
-        companyId: f.companyId,
-        createdBy: USER
-      })))
+      .values(
+        [serialItemId, batchItemId].map((itemId) => ({
+          itemId,
+          costingMethod: "FIFO" as const,
+          unitCost: 10,
+          companyId: f.companyId,
+          createdBy: USER
+        }))
+      )
       .onConflict((oc) => oc.doNothing())
       .execute();
     await trx
       .insertInto("storageUnit")
-      .values([
-        { id: binA, name: "A1", locationId: f.locationId },
-        { id: binB, name: "B2", locationId: f.locationId }
-      ].map((unit) => ({ ...unit, companyId: f.companyId, createdBy: USER })))
+      .values(
+        [
+          { id: binA, name: "A1", locationId: f.locationId },
+          { id: binB, name: "B2", locationId: f.locationId }
+        ].map((unit) => ({ ...unit, companyId: f.companyId, createdBy: USER }))
+      )
       .execute();
 
     const units = [
@@ -113,7 +117,7 @@ export async function countUnits(f: Fixture) {
 
 /** A Draft count of the fixture's location, with its snapshot taken. */
 export async function draftCount(
-  f: Fixture,
+  f: Company,
   key: string,
   generate: (args: {
     inventoryCountId: string;

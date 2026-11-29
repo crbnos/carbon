@@ -27,15 +27,16 @@ import {
 } from "@carbon/ee/sso.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
-import { afterAll, beforeAll, describe, expect, vi } from "vitest";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 // Not in the package's exports: only its own flows may delete a provider.
 import { findOrphanedSsoProviders } from "@packages/ee/src/sso/provisioning.server";
+import { insertCompany, seed } from "../fixtures/company";
 import {
+  testId,
   connectLocalTestDatabase,
-  hasLocalDatabase,
-  removeTestRows
-} from "../fixtures/local-database";
-import { postgrestTest } from "../fixtures/local-supabase";
+  hasLocalDatabase
+} from "../fixtures/database";
+import { expect, test } from "../test";
 
 // `@carbon/env` reads these as it loads, so they are set before any import.
 const dns = vi.hoisted(() => {
@@ -60,9 +61,8 @@ vi.mock("node:dns/promises", async (importOriginal) => ({
 type Db = Awaited<ReturnType<typeof connectLocalTestDatabase>>;
 let db: Db;
 
-const prefix = `sso-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+const prefix = testId();
 const ADMIN = `${prefix}-admin`;
-const companies: string[] = [];
 const authUsers: string[] = [];
 const providers: string[] = [];
 let next = 0;
@@ -84,25 +84,19 @@ beforeAll(async () => {
     .execute();
 });
 
+// GoTrue's rows name no company, so the run's teardown does not see them.
 afterAll(async () => {
   if (!db) return;
-  await removeTestRows(db, async (trx) => {
-    await sql`DELETE FROM auth.sso_providers WHERE id = ANY(${providers}::uuid[])`.execute(
-      trx
-    );
-    await sql`DELETE FROM auth.users WHERE id::text = ANY(${authUsers}::text[])`.execute(
-      trx
-    );
-    await trx
-      .deleteFrom("user")
-      .where("id", "in", ["", ...authUsers])
-      .execute();
-    for (const id of companies) {
-      await trx.deleteFrom("company").where("id", "=", id).execute();
-      await trx.deleteFrom("companyGroup").where("id", "=", id).execute();
-    }
-    await trx.deleteFrom("user").where("id", "=", ADMIN).execute();
-  });
+  await sql`DELETE FROM auth.sso_providers WHERE id = ANY(${providers}::uuid[])`.execute(
+    db
+  );
+  await sql`DELETE FROM auth.users WHERE id::text = ANY(${authUsers})`.execute(
+    db
+  );
+  await db
+    .deleteFrom("user")
+    .where("id", "in", ["", ...authUsers])
+    .execute();
   await db.destroy();
 });
 
@@ -141,7 +135,9 @@ vi.stubGlobal(
             );
             for (const domain of body.domains as string[]) {
               await sql`INSERT INTO auth.sso_domains (id, sso_provider_id, domain)
-                VALUES (gen_random_uuid(), ${id}::uuid, ${domain})`.execute(trx);
+                VALUES (gen_random_uuid(), ${id}::uuid, ${domain})`.execute(
+                trx
+              );
             }
           });
         } catch (error) {
@@ -180,24 +176,9 @@ async function newProvider(): Promise<string> {
 
 async function newCompany(): Promise<string> {
   const id = `${prefix}-company-${next++}`;
-  companies.push(id);
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-    await trx
-      .insertInto("companyGroup")
-      .values({ id, name: id, createdBy: ADMIN })
-      .execute();
-    await trx
-      .insertInto("company")
-      .values({
-        id,
-        name: id,
-        companyGroupId: id,
-        baseCurrencyCode: "USD",
-        timezone: "America/New_York"
-      })
-      .execute();
-  });
+  await seed({ db }, (trx) =>
+    insertCompany(trx, { prefix: id, companyId: id, groupId: id })
+  );
   return id;
 }
 
@@ -310,58 +291,54 @@ const publishProof = (domain: string) =>
   );
 
 describe("isSsoRequiredForEmail", () => {
-  postgrestTest(
-    "is true for an active connection requiring SSO on a verified domain",
-    async (client) => {
-      const domain = newDomain();
-      await connect(await newCompany(), {
-        requireSso: true,
-        domains: { [domain]: "verified" }
-      });
+  test("is true for an active connection requiring SSO on a verified domain", async ({
+    client
+  }) => {
+    const domain = newDomain();
+    await connect(await newCompany(), {
+      requireSso: true,
+      domains: { [domain]: "verified" }
+    });
 
-      expect(await isSsoRequiredForEmail(client, `jane@${domain}`)).toBe(true);
-      expect(
-        await isSsoRequiredForEmail(client, `Jane@${domain.toUpperCase()}`)
-      ).toBe(true);
-      expect(await isSsoRequiredForEmail(client, `jane@sub.${domain}`)).toBe(
-        false
-      );
+    expect(await isSsoRequiredForEmail(client, `jane@${domain}`)).toBe(true);
+    expect(
+      await isSsoRequiredForEmail(client, `Jane@${domain.toUpperCase()}`)
+    ).toBe(true);
+    expect(await isSsoRequiredForEmail(client, `jane@sub.${domain}`)).toBe(
+      false
+    );
+  });
+
+  test("never locks a domain out on an unproven claim, a deactivated connection or an optional one", async ({
+    client
+  }) => {
+    const [pending, inactive, optional] = [
+      newDomain(),
+      newDomain(),
+      newDomain()
+    ];
+    // The company squatting on `optional` proves nothing by claiming it.
+    await connect(await newCompany(), {
+      requireSso: true,
+      domains: { [pending]: "pending", [optional]: "pending" }
+    });
+    await connect(await newCompany(), {
+      active: false,
+      requireSso: true,
+      domains: { [inactive]: "verified" }
+    });
+    await connect(await newCompany(), {
+      requireSso: false,
+      domains: { [optional]: "verified" }
+    });
+
+    for (const domain of [pending, inactive, optional, newDomain()]) {
+      expect(await isSsoRequiredForEmail(client, `jane@${domain}`)).toBe(false);
     }
-  );
-
-  postgrestTest(
-    "never locks a domain out on an unproven claim, a deactivated connection or an optional one",
-    async (client) => {
-      const [pending, inactive, optional] = [
-        newDomain(),
-        newDomain(),
-        newDomain()
-      ];
-      // The company squatting on `optional` proves nothing by claiming it.
-      await connect(await newCompany(), {
-        requireSso: true,
-        domains: { [pending]: "pending", [optional]: "pending" }
-      });
-      await connect(await newCompany(), {
-        active: false,
-        requireSso: true,
-        domains: { [inactive]: "verified" }
-      });
-      await connect(await newCompany(), {
-        requireSso: false,
-        domains: { [optional]: "verified" }
-      });
-
-      for (const domain of [pending, inactive, optional, newDomain()]) {
-        expect(await isSsoRequiredForEmail(client, `jane@${domain}`)).toBe(
-          false
-        );
-      }
-    }
-  );
+  });
 
   // A failed lookup must not lock out companies that have no SSO at all.
-  postgrestTest("is false when the lookup fails", async (client) => {
+  test("is false when the lookup fails", async ({ client }) => {
     const domain = newDomain();
     await connect(await newCompany(), {
       requireSso: true,
@@ -384,117 +361,113 @@ describe("getSsoAwareInviteLink", () => {
     return pathname + search;
   };
 
-  postgrestTest(
-    "sends a covered email to the login page of the inviting company's own connection only",
-    async (client) => {
-      const domain = newDomain();
-      const ours = await newCompany();
-      const theirs = await newCompany();
-      await connect(ours, { domains: { [domain]: "verified" } });
-      await connect(theirs);
+  test("sends a covered email to the login page of the inviting company's own connection only", async ({
+    client
+  }) => {
+    const domain = newDomain();
+    const ours = await newCompany();
+    const theirs = await newCompany();
+    await connect(ours, { domains: { [domain]: "verified" } });
+    await connect(theirs);
 
-      expect(await linkFor(client, `jane+x@${domain}`, ours)).toBe(
-        `/login?email=jane%2Bx%40${domain}`
-      );
-      expect(
-        await linkFor(client, `jane@${domain.toUpperCase()}`, ours)
-      ).toBe(`/login?email=jane%40${domain.toUpperCase()}`);
-      expect(await linkFor(client, `jane@${domain}`, theirs)).toBe(
-        "/invite/CODE"
-      );
-      expect(await linkFor(client, `jane@${newDomain()}`, ours)).toBe(
-        "/invite/CODE"
-      );
-      expect(await linkFor(client, "jane", ours)).toBe("/invite/CODE");
-    }
-  );
+    expect(await linkFor(client, `jane+x@${domain}`, ours)).toBe(
+      `/login?email=jane%2Bx%40${domain}`
+    );
+    expect(await linkFor(client, `jane@${domain.toUpperCase()}`, ours)).toBe(
+      `/login?email=jane%40${domain.toUpperCase()}`
+    );
+    expect(await linkFor(client, `jane@${domain}`, theirs)).toBe(
+      "/invite/CODE"
+    );
+    expect(await linkFor(client, `jane@${newDomain()}`, ours)).toBe(
+      "/invite/CODE"
+    );
+    expect(await linkFor(client, "jane", ours)).toBe("/invite/CODE");
+  });
 });
 
 describe("the connection reads", () => {
-  postgrestTest(
-    "answer the active connection with its verified domains and no other company's",
-    async (client) => {
-      const [verified, pending] = [newDomain(), newDomain()];
-      const ours = await newCompany();
-      await connect(ours, { active: false });
-      const { id, providerId } = await connect(ours, {
-        domains: { [verified]: "verified", [pending]: "pending" }
-      });
-      const inactive = await connect(await newCompany(), { active: false });
+  test("answer the active connection with its verified domains and no other company's", async ({
+    client
+  }) => {
+    const [verified, pending] = [newDomain(), newDomain()];
+    const ours = await newCompany();
+    await connect(ours, { active: false });
+    const { id, providerId } = await connect(ours, {
+      domains: { [verified]: "verified", [pending]: "pending" }
+    });
+    const inactive = await connect(await newCompany(), { active: false });
 
-      const byCompany = await getSsoConnection(client, ours);
-      expect(byCompany.data?.id).toBe(id);
-      expect(byCompany.data?.domains).toEqual([verified]);
-      expect(byCompany.data).not.toHaveProperty("ssoDomain");
+    const byCompany = await getSsoConnection(client, ours);
+    expect(byCompany.data?.id).toBe(id);
+    expect(byCompany.data?.domains).toEqual([verified]);
+    expect(byCompany.data).not.toHaveProperty("ssoDomain");
 
-      const byProvider = await getSsoConnectionByProviderId(client, providerId);
-      expect(byProvider.data?.companyId).toBe(ours);
-      expect(byProvider.data?.domains).toEqual([verified]);
-      expect(
-        await getSsoConnectionByProviderId(client, inactive.providerId)
-      ).toEqual({ data: null, error: null });
+    const byProvider = await getSsoConnectionByProviderId(client, providerId);
+    expect(byProvider.data?.companyId).toBe(ours);
+    expect(byProvider.data?.domains).toEqual([verified]);
+    expect(
+      await getSsoConnectionByProviderId(client, inactive.providerId)
+    ).toEqual({ data: null, error: null });
 
-      const byDomain = await getSsoConnectionByDomain(client, verified);
-      expect(byDomain.data?.id).toBe(id);
-      expect(await getSsoConnectionByDomain(client, pending)).toEqual({
-        data: null,
-        error: null
-      });
-    }
-  );
+    const byDomain = await getSsoConnectionByDomain(client, verified);
+    expect(byDomain.data?.id).toBe(id);
+    expect(await getSsoConnectionByDomain(client, pending)).toEqual({
+      data: null,
+      error: null
+    });
+  });
 });
 
 describe("addSsoDomain", () => {
-  postgrestTest(
-    "claims a lowercased domain as pending, whoever else has claimed it, once per company",
-    async (client) => {
-      const domain = newDomain();
-      const [ours, theirs] = [await newCompany(), await newCompany()];
-      const { id } = await connect(ours);
-      await connect(theirs, { domains: { [domain]: "verified" } });
-      const add = () =>
-        addSsoDomain(client, {
-          companyId: ours,
-          domain: ` ${domain.toUpperCase()} `,
-          userId: ADMIN
-        });
-
-      expect((await add()).error).toBeNull();
-      expect(await claims(ours)).toEqual([
-        { domain, status: "pending", connectionId: id }
-      ]);
-
-      const again = await add();
-      expect(again.data).toBeNull();
-      expect(again.error).toContain("already been added");
-      // Nothing it says may tell a tenant that another company holds a domain.
-      expect(again.error).not.toContain("another company");
-      expect(await claims(theirs)).toEqual([
-        expect.objectContaining({ domain, status: "verified" })
-      ]);
-    }
-  );
-
-  postgrestTest(
-    "clears a claim a deactivated connection left behind, and needs an active connection",
-    async (client) => {
-      const domain = newDomain();
-      const ours = await newCompany();
-      await connect(ours, {
-        active: false,
-        domains: { [domain]: "verified" }
+  test("claims a lowercased domain as pending, whoever else has claimed it, once per company", async ({
+    client
+  }) => {
+    const domain = newDomain();
+    const [ours, theirs] = [await newCompany(), await newCompany()];
+    const { id } = await connect(ours);
+    await connect(theirs, { domains: { [domain]: "verified" } });
+    const add = () =>
+      addSsoDomain(client, {
+        companyId: ours,
+        domain: ` ${domain.toUpperCase()} `,
+        userId: ADMIN
       });
-      const add = () =>
-        addSsoDomain(client, { companyId: ours, domain, userId: ADMIN });
 
-      expect((await add()).data).toBeNull();
-      const { id } = await connect(ours);
-      expect((await add()).error).toBeNull();
-      expect(await claims(ours)).toEqual([
-        { domain, status: "pending", connectionId: id }
-      ]);
-    }
-  );
+    expect((await add()).error).toBeNull();
+    expect(await claims(ours)).toEqual([
+      { domain, status: "pending", connectionId: id }
+    ]);
+
+    const again = await add();
+    expect(again.data).toBeNull();
+    expect(again.error).toContain("already been added");
+    // Nothing it says may tell a tenant that another company holds a domain.
+    expect(again.error).not.toContain("another company");
+    expect(await claims(theirs)).toEqual([
+      expect.objectContaining({ domain, status: "verified" })
+    ]);
+  });
+
+  test("clears a claim a deactivated connection left behind, and needs an active connection", async ({
+    client
+  }) => {
+    const domain = newDomain();
+    const ours = await newCompany();
+    await connect(ours, {
+      active: false,
+      domains: { [domain]: "verified" }
+    });
+    const add = () =>
+      addSsoDomain(client, { companyId: ours, domain, userId: ADMIN });
+
+    expect((await add()).data).toBeNull();
+    const { id } = await connect(ours);
+    expect((await add()).error).toBeNull();
+    expect(await claims(ours)).toEqual([
+      { domain, status: "pending", connectionId: id }
+    ]);
+  });
 });
 
 describe("verifySsoDomain", () => {
@@ -504,187 +477,182 @@ describe("verifySsoDomain", () => {
     domainId: string
   ) => verifySsoDomain(client, db, { companyId, domainId, userId: ADMIN });
 
-  postgrestTest(
-    "leaves the claim pending and GoTrue alone until the domain's owner publishes the record",
-    async (client) => {
-      const domain = newDomain();
-      const ours = await newCompany();
-      const { providerId } = await connect(ours, {
-        domains: { [domain]: "pending" }
-      });
-      const user = await authUser(`jane@${domain}`);
+  test("leaves the claim pending and GoTrue alone until the domain's owner publishes the record", async ({
+    client
+  }) => {
+    const domain = newDomain();
+    const ours = await newCompany();
+    const { providerId } = await connect(ours, {
+      domains: { [domain]: "pending" }
+    });
+    const user = await authUser(`jane@${domain}`);
 
-      expect(
-        await verify(client, ours, await claimId(ours, domain))
-      ).toEqual({ data: { verified: false, reason: "no_record" }, error: null });
-      expect((await claims(ours))[0]?.status).toBe("pending");
-      expect(await goTrueDomains(providerId)).toEqual([]);
-      expect(await providersOf(user)).toEqual([]);
-    }
-  );
+    expect(await verify(client, ours, await claimId(ours, domain))).toEqual({
+      data: { verified: false, reason: "no_record" },
+      error: null
+    });
+    expect((await claims(ours))[0]?.status).toBe("pending");
+    expect(await goTrueDomains(providerId)).toEqual([]);
+    expect(await providersOf(user)).toEqual([]);
+  });
 
-  postgrestTest(
-    "routes the proven domain and gives its existing users the identity to sign in with",
-    async (client) => {
-      const [domain, other, earlier] = [newDomain(), newDomain(), newDomain()];
-      const ours = await newCompany();
-      const { providerId } = await connect(ours, {
-        domains: { [domain]: "pending", [earlier]: "verified" }
-      });
-      publishProof(domain);
-      // GoTrue's duplicate of an account that exists: the owner is the one
-      // linked, whichever the database reads first.
-      const duplicate = await authUser(`jane@${domain}`, true);
-      const member = await authUser(`Jane@${domain}`);
-      const elsewhere = await authUser(`jane@${other}`);
-      const lookalike = await authUser(`jane@sub.${domain}`);
-      // A user of an earlier connection whose provider is gone: the dead
-      // identity goes, the new one comes.
-      const returning = await authUser(`returning@${domain}`, true);
-      await identity(
-        returning,
-        `sso:${crypto.randomUUID()}`,
-        `returning@${domain}`
-      );
+  test("routes the proven domain and gives its existing users the identity to sign in with", async ({
+    client
+  }) => {
+    const [domain, other, earlier] = [newDomain(), newDomain(), newDomain()];
+    const ours = await newCompany();
+    const { providerId } = await connect(ours, {
+      domains: { [domain]: "pending", [earlier]: "verified" }
+    });
+    publishProof(domain);
+    // GoTrue's duplicate of an account that exists: the owner is the one
+    // linked, whichever the database reads first.
+    const duplicate = await authUser(`jane@${domain}`, true);
+    const member = await authUser(`Jane@${domain}`);
+    const elsewhere = await authUser(`jane@${other}`);
+    const lookalike = await authUser(`jane@sub.${domain}`);
+    // A user of an earlier connection whose provider is gone: the dead
+    // identity goes, the new one comes.
+    const returning = await authUser(`returning@${domain}`, true);
+    await identity(
+      returning,
+      `sso:${crypto.randomUUID()}`,
+      `returning@${domain}`
+    );
 
-      expect(
-        await verify(client, ours, await claimId(ours, domain))
-      ).toEqual({ data: { verified: true }, error: null });
+    expect(await verify(client, ours, await claimId(ours, domain))).toEqual({
+      data: { verified: true },
+      error: null
+    });
 
-      expect(
-        (await claims(ours)).find((claim) => claim.domain === domain)?.status
-      ).toBe("verified");
-      expect(await goTrueDomains(providerId)).toEqual(
-        [domain, earlier].sort()
-      );
-      const linked = [`sso:${providerId}`];
-      expect(await providersOf(member)).toEqual(linked);
-      expect(await providersOf(returning)).toEqual(linked);
-      expect(await providersOf(duplicate)).toEqual([]);
-      expect(await providersOf(elsewhere)).toEqual([]);
-      expect(await providersOf(lookalike)).toEqual([]);
-    }
-  );
+    expect(
+      (await claims(ours)).find((claim) => claim.domain === domain)?.status
+    ).toBe("verified");
+    expect(await goTrueDomains(providerId)).toEqual([domain, earlier].sort());
+    const linked = [`sso:${providerId}`];
+    expect(await providersOf(member)).toEqual(linked);
+    expect(await providersOf(returning)).toEqual(linked);
+    expect(await providersOf(duplicate)).toEqual([]);
+    expect(await providersOf(elsewhere)).toEqual([]);
+    expect(await providersOf(lookalike)).toEqual([]);
+  });
 
-  postgrestTest(
-    "refuses a domain another company has verified, without saying so or looking it up",
-    async (client) => {
-      const domain = newDomain();
-      const [ours, theirs] = [await newCompany(), await newCompany()];
-      const { providerId } = await connect(ours, {
-        domains: { [domain]: "pending" }
-      });
-      const theirConnection = await connect(theirs, {
-        domains: { [domain]: "verified" }
-      });
-      publishProof(domain);
+  test("refuses a domain another company has verified, without saying so or looking it up", async ({
+    client
+  }) => {
+    const domain = newDomain();
+    const [ours, theirs] = [await newCompany(), await newCompany()];
+    const { providerId } = await connect(ours, {
+      domains: { [domain]: "pending" }
+    });
+    const theirConnection = await connect(theirs, {
+      domains: { [domain]: "verified" }
+    });
+    publishProof(domain);
 
-      expect(
-        await verify(client, ours, await claimId(ours, domain))
-      ).toEqual({ data: null, error: "Failed to verify domain" });
-      expect(dns.lookups.filter((host) => host.endsWith(domain))).toEqual([]);
-      expect(await goTrueDomains(providerId)).toEqual([]);
-      expect(await goTrueDomains(theirConnection.providerId)).toEqual([domain]);
-    }
-  );
+    expect(await verify(client, ours, await claimId(ours, domain))).toEqual({
+      data: null,
+      error: "Failed to verify domain"
+    });
+    expect(dns.lookups.filter((host) => host.endsWith(domain))).toEqual([]);
+    expect(await goTrueDomains(providerId)).toEqual([]);
+    expect(await goTrueDomains(theirConnection.providerId)).toEqual([domain]);
+  });
 
-  postgrestTest(
-    "does not find another company's claim, nor prove one under a deactivated connection",
-    async (client) => {
-      const [theirDomain, deadDomain] = [newDomain(), newDomain()];
-      const [ours, theirs] = [await newCompany(), await newCompany()];
-      await connect(ours, {
-        active: false,
-        domains: { [deadDomain]: "pending" }
-      });
-      const { providerId } = await connect(ours);
-      await connect(theirs, { domains: { [theirDomain]: "pending" } });
-      publishProof(theirDomain);
-      publishProof(deadDomain);
+  test("does not find another company's claim, nor prove one under a deactivated connection", async ({
+    client
+  }) => {
+    const [theirDomain, deadDomain] = [newDomain(), newDomain()];
+    const [ours, theirs] = [await newCompany(), await newCompany()];
+    await connect(ours, {
+      active: false,
+      domains: { [deadDomain]: "pending" }
+    });
+    const { providerId } = await connect(ours);
+    await connect(theirs, { domains: { [theirDomain]: "pending" } });
+    publishProof(theirDomain);
+    publishProof(deadDomain);
 
-      expect(
-        (await verify(client, ours, await claimId(theirs, theirDomain))).error
-      ).toBe("Domain not found");
-      expect(
-        (await verify(client, ours, await claimId(ours, deadDomain))).error
-      ).toBe("Domain is not part of the active connection");
-      expect((await claims(theirs))[0]?.status).toBe("pending");
-      expect(await goTrueDomains(providerId)).toEqual([]);
-    }
-  );
+    expect(
+      (await verify(client, ours, await claimId(theirs, theirDomain))).error
+    ).toBe("Domain not found");
+    expect(
+      (await verify(client, ours, await claimId(ours, deadDomain))).error
+    ).toBe("Domain is not part of the active connection");
+    expect((await claims(theirs))[0]?.status).toBe("pending");
+    expect(await goTrueDomains(providerId)).toEqual([]);
+  });
 
-  postgrestTest(
-    "takes the domain over from a provider a failed deactivate left alive",
-    async (client) => {
-      const domain = newDomain();
-      const ours = await newCompany();
-      const orphan = await connect(ours, { domains: { [domain]: "verified" } });
-      const user = await authUser(`jane@${domain}`);
-      await identity(user, `sso:${orphan.providerId}`, `jane@${domain}`);
-      await db
-        .updateTable("ssoConnection")
-        .set({ active: false })
-        .where("id", "=", orphan.id)
-        .where("companyId", "=", ours)
-        .execute();
-      const { id, providerId } = await connect(ours);
-      await addSsoDomain(client, { companyId: ours, domain, userId: ADMIN });
-      const claim = await db
-        .selectFrom("ssoDomain")
-        .select(["id", "verificationToken"])
-        .where("companyId", "=", ours)
-        .where("connectionId", "=", id)
-        .executeTakeFirstOrThrow();
-      dns.txt.set(
-        `_carbon-challenge.${domain}`,
-        `carbon-domain-verification=${claim.verificationToken}`
-      );
+  test("takes the domain over from a provider a failed deactivate left alive", async ({
+    client
+  }) => {
+    const domain = newDomain();
+    const ours = await newCompany();
+    const orphan = await connect(ours, { domains: { [domain]: "verified" } });
+    const user = await authUser(`jane@${domain}`);
+    await identity(user, `sso:${orphan.providerId}`, `jane@${domain}`);
+    await db
+      .updateTable("ssoConnection")
+      .set({ active: false })
+      .where("id", "=", orphan.id)
+      .where("companyId", "=", ours)
+      .execute();
+    const { id, providerId } = await connect(ours);
+    await addSsoDomain(client, { companyId: ours, domain, userId: ADMIN });
+    const claim = await db
+      .selectFrom("ssoDomain")
+      .select(["id", "verificationToken"])
+      .where("companyId", "=", ours)
+      .where("connectionId", "=", id)
+      .executeTakeFirstOrThrow();
+    dns.txt.set(
+      `_carbon-challenge.${domain}`,
+      `carbon-domain-verification=${claim.verificationToken}`
+    );
 
-      expect(await verify(client, ours, claim.id)).toEqual({
-        data: { verified: true },
-        error: null
-      });
-      expect(await providerExists(orphan.providerId)).toBe(false);
-      expect(await goTrueDomains(providerId)).toEqual([domain]);
-      expect(await providersOf(user)).toEqual([`sso:${providerId}`]);
-    }
-  );
+    expect(await verify(client, ours, claim.id)).toEqual({
+      data: { verified: true },
+      error: null
+    });
+    expect(await providerExists(orphan.providerId)).toBe(false);
+    expect(await goTrueDomains(providerId)).toEqual([domain]);
+    expect(await providersOf(user)).toEqual([`sso:${providerId}`]);
+  });
 });
 
 describe("removeSsoDomain", () => {
-  postgrestTest(
-    "stops routing the domain and removes its identities of this provider, and only those",
-    async (client) => {
-      const [domain, kept] = [newDomain(), newDomain()];
-      const ours = await newCompany();
-      const { providerId } = await connect(ours, {
-        domains: { [domain]: "verified", [kept]: "verified" }
-      });
-      const provider = `sso:${providerId}`;
-      const otherProvider = `sso:${await newProvider()}`;
-      const user = await authUser(`jane@${domain}`);
-      // What GoTrue stores after a sign-in: the IdP's own name id, with the
-      // email in the identity's data.
-      await identity(user, provider, `Jane@${domain}`);
-      await identity(user, otherProvider, `jane@${domain}`);
-      await identity(user, "email", `jane@${domain}`);
-      const keptUser = await authUser(`jane@${kept}`);
-      await identity(keptUser, provider, `jane@${kept}`);
+  test("stops routing the domain and removes its identities of this provider, and only those", async ({
+    client
+  }) => {
+    const [domain, kept] = [newDomain(), newDomain()];
+    const ours = await newCompany();
+    const { providerId } = await connect(ours, {
+      domains: { [domain]: "verified", [kept]: "verified" }
+    });
+    const provider = `sso:${providerId}`;
+    const otherProvider = `sso:${await newProvider()}`;
+    const user = await authUser(`jane@${domain}`);
+    // What GoTrue stores after a sign-in: the IdP's own name id, with the
+    // email in the identity's data.
+    await identity(user, provider, `Jane@${domain}`);
+    await identity(user, otherProvider, `jane@${domain}`);
+    await identity(user, "email", `jane@${domain}`);
+    const keptUser = await authUser(`jane@${kept}`);
+    await identity(keptUser, provider, `jane@${kept}`);
 
-      const result = await removeSsoDomain(client, db, {
-        companyId: ours,
-        domainId: await claimId(ours, domain)
-      });
+    const result = await removeSsoDomain(client, db, {
+      companyId: ours,
+      domainId: await claimId(ours, domain)
+    });
 
-      expect(result.error).toBeNull();
-      expect((await claims(ours)).map((claim) => claim.domain)).toEqual([kept]);
-      expect(await goTrueDomains(providerId)).toEqual([kept]);
-      expect(await providersOf(user)).toEqual(["email", otherProvider]);
-      expect(await providersOf(keptUser)).toEqual([provider]);
-    }
-  );
+    expect(result.error).toBeNull();
+    expect((await claims(ours)).map((claim) => claim.domain)).toEqual([kept]);
+    expect(await goTrueDomains(providerId)).toEqual([kept]);
+    expect(await providersOf(user)).toEqual(["email", otherProvider]);
+    expect(await providersOf(keptUser)).toEqual([provider]);
+  });
 
-  postgrestTest("does not find another company's claim", async (client) => {
+  test("does not find another company's claim", async ({ client }) => {
     const domain = newDomain();
     const [ours, theirs] = [await newCompany(), await newCompany()];
     await connect(ours);
@@ -728,200 +696,192 @@ describe("deactivateSsoConnection", () => {
         .executeTakeFirstOrThrow()
     ).active;
 
-  postgrestTest(
-    "turns the connection off, frees its domains and removes its identities",
-    async (client) => {
-      const f = await setUp();
+  test("turns the connection off, frees its domains and removes its identities", async ({
+    client
+  }) => {
+    const f = await setUp();
 
-      const result = await deactivateSsoConnection(client, db, {
-        companyId: f.ours,
-        userId: ADMIN
-      });
+    const result = await deactivateSsoConnection(client, db, {
+      companyId: f.ours,
+      userId: ADMIN
+    });
 
-      expect(result.error).toBeNull();
-      expect(await isActive(f.ours, f.id)).toBe(false);
-      expect(await claims(f.ours)).toEqual([]);
-      expect(await providerExists(f.providerId)).toBe(false);
-      expect(await providersOf(f.user)).toEqual([]);
-      expect((await claims(f.theirs)).map((c) => c.domain)).toEqual([
-        f.theirDomain
-      ]);
+    expect(result.error).toBeNull();
+    expect(await isActive(f.ours, f.id)).toBe(false);
+    expect(await claims(f.ours)).toEqual([]);
+    expect(await providerExists(f.providerId)).toBe(false);
+    expect(await providersOf(f.user)).toEqual([]);
+    expect((await claims(f.theirs)).map((c) => c.domain)).toEqual([
+      f.theirDomain
+    ]);
+  });
+
+  test("leaves everything as it was when GoTrue refuses to delete the provider", async ({
+    client
+  }) => {
+    const f = await setUp();
+    gotrue.down = "DELETE sso/providers";
+    try {
+      expect(
+        await deactivateSsoConnection(client, db, {
+          companyId: f.ours,
+          userId: ADMIN
+        })
+      ).toEqual({ data: null, error: "gotrue down" });
+    } finally {
+      gotrue.down = null;
     }
-  );
 
-  postgrestTest(
-    "leaves everything as it was when GoTrue refuses to delete the provider",
-    async (client) => {
-      const f = await setUp();
-      gotrue.down = "DELETE sso/providers";
-      try {
-        expect(
-          await deactivateSsoConnection(client, db, {
-            companyId: f.ours,
-            userId: ADMIN
-          })
-        ).toEqual({ data: null, error: "gotrue down" });
-      } finally {
-        gotrue.down = null;
-      }
-
-      expect(await isActive(f.ours, f.id)).toBe(true);
-      expect((await claims(f.ours)).map((c) => c.domain)).toEqual([f.domain]);
-      expect(await goTrueDomains(f.providerId)).toEqual([f.domain]);
-      expect(await providersOf(f.user)).toEqual([`sso:${f.providerId}`]);
-    }
-  );
+    expect(await isActive(f.ours, f.id)).toBe(true);
+    expect((await claims(f.ours)).map((c) => c.domain)).toEqual([f.domain]);
+    expect(await goTrueDomains(f.providerId)).toEqual([f.domain]);
+    expect(await providersOf(f.user)).toEqual([`sso:${f.providerId}`]);
+  });
 });
 
 // Its callers delete every provider it answers.
-postgrestTest(
-  "findOrphanedSsoProviders never answers the provider of an active connection",
-  async () => {
-    const [live, dead] = [newDomain(), newDomain()];
-    const ours = await newCompany();
-    const orphan = await connect(ours, { domains: { [dead]: "verified" } });
-    await db
-      .updateTable("ssoConnection")
-      .set({ active: false })
-      .where("id", "=", orphan.id)
-      .where("companyId", "=", ours)
-      .execute();
-    await connect(ours, { domains: { [live]: "verified" } });
+test("findOrphanedSsoProviders never answers the provider of an active connection", async ({
+  client
+}) => {
+  const [live, dead] = [newDomain(), newDomain()];
+  const ours = await newCompany();
+  const orphan = await connect(ours, { domains: { [dead]: "verified" } });
+  await db
+    .updateTable("ssoConnection")
+    .set({ active: false })
+    .where("id", "=", orphan.id)
+    .where("companyId", "=", ours)
+    .execute();
+  await connect(ours, { domains: { [live]: "verified" } });
 
-    const orphaned = (filter: { domain: string } | { companyId: string }) =>
-      findOrphanedSsoProviders(db, filter);
-    const found = { data: [orphan.providerId], error: null };
-    expect(await orphaned({ companyId: ours })).toEqual(found);
-    expect(await orphaned({ domain: dead.toUpperCase() })).toEqual(found);
-    expect(await orphaned({ domain: live })).toEqual({ data: [], error: null });
-  }
-);
+  const orphaned = (filter: { domain: string } | { companyId: string }) =>
+    findOrphanedSsoProviders(db, filter);
+  const found = { data: [orphan.providerId], error: null };
+  expect(await orphaned({ companyId: ours })).toEqual(found);
+  expect(await orphaned({ domain: dead.toUpperCase() })).toEqual(found);
+  expect(await orphaned({ domain: live })).toEqual({ data: [], error: null });
+});
 
 describe("upsertSsoConnection", () => {
   const metadataUrl = "https://idp.example/new";
 
-  postgrestTest(
-    "creates a connection with no domains, replacing what a failed deactivate left of this company's",
-    async (client) => {
-      const [ours, theirs] = [await newCompany(), await newCompany()];
-      const left = await connect(ours, {
-        active: false,
-        domains: { [newDomain()]: "verified" }
-      });
-      const theirLeft = await connect(theirs, {
-        active: false,
-        domains: { [newDomain()]: "pending" }
-      });
+  test("creates a connection with no domains, replacing what a failed deactivate left of this company's", async ({
+    client
+  }) => {
+    const [ours, theirs] = [await newCompany(), await newCompany()];
+    const left = await connect(ours, {
+      active: false,
+      domains: { [newDomain()]: "verified" }
+    });
+    const theirLeft = await connect(theirs, {
+      active: false,
+      domains: { [newDomain()]: "pending" }
+    });
 
-      const result = await upsertSsoConnection(client, db, {
-        companyId: ours,
-        metadataUrl,
-        userId: ADMIN
-      });
+    const result = await upsertSsoConnection(client, db, {
+      companyId: ours,
+      metadataUrl,
+      userId: ADMIN
+    });
 
-      expect(result.data).toMatchObject({
-        companyId: ours,
-        metadataUrl,
-        active: true,
-        requireSso: false
-      });
-      expect(await claims(ours)).toEqual([]);
-      expect(await providerExists(left.providerId)).toBe(false);
-      expect(await claims(theirs)).toHaveLength(1);
-      expect(await providerExists(theirLeft.providerId)).toBe(true);
-    }
-  );
+    expect(result.data).toMatchObject({
+      companyId: ours,
+      metadataUrl,
+      active: true,
+      requireSso: false
+    });
+    expect(await claims(ours)).toEqual([]);
+    expect(await providerExists(left.providerId)).toBe(false);
+    expect(await claims(theirs)).toHaveLength(1);
+    expect(await providerExists(theirLeft.providerId)).toBe(true);
+  });
 
-  postgrestTest(
-    "changes the metadata of the company's own connection and keeps its verified domains routed",
-    async (client) => {
-      const domain = newDomain();
-      const [ours, theirs] = [await newCompany(), await newCompany()];
-      const { id, providerId } = await connect(ours, {
-        domains: { [domain]: "verified", [newDomain()]: "pending" }
-      });
-      const other = await connect(theirs);
+  test("changes the metadata of the company's own connection and keeps its verified domains routed", async ({
+    client
+  }) => {
+    const domain = newDomain();
+    const [ours, theirs] = [await newCompany(), await newCompany()];
+    const { id, providerId } = await connect(ours, {
+      domains: { [domain]: "verified", [newDomain()]: "pending" }
+    });
+    const other = await connect(theirs);
 
-      const result = await upsertSsoConnection(client, db, {
-        companyId: ours,
-        metadataUrl,
-        userId: ADMIN
-      });
+    const result = await upsertSsoConnection(client, db, {
+      companyId: ours,
+      metadataUrl,
+      userId: ADMIN
+    });
 
-      expect(result.data).toMatchObject({ id, providerId, metadataUrl });
-      expect(await goTrueDomains(providerId)).toEqual([domain]);
-      const untouched = await getSsoConnection(client, theirs);
-      expect(untouched.data).toMatchObject({
-        id: other.id,
-        metadataUrl: "https://idp.example/metadata"
-      });
-    }
-  );
+    expect(result.data).toMatchObject({ id, providerId, metadataUrl });
+    expect(await goTrueDomains(providerId)).toEqual([domain]);
+    const untouched = await getSsoConnection(client, theirs);
+    expect(untouched.data).toMatchObject({
+      id: other.id,
+      metadataUrl: "https://idp.example/metadata"
+    });
+  });
 });
 
 describe("sign-in identities", () => {
-  postgrestTest(
-    "seedSsoIdentityForUser gives the user one identity per provider, however often it runs",
-    async () => {
-      const email = `Jane@${newDomain()}`;
-      const user = await authUser(email);
-      const providerId = await newProvider();
-      const seed = () =>
-        seedSsoIdentityForUser(db, { userId: user, email, providerId });
+  test("seedSsoIdentityForUser gives the user one identity per provider, however often it runs", async ({
+    client
+  }) => {
+    const email = `Jane@${newDomain()}`;
+    const user = await authUser(email);
+    const providerId = await newProvider();
+    const seed = () =>
+      seedSsoIdentityForUser(db, { userId: user, email, providerId });
 
-      expect(await seed()).toEqual({ data: { seeded: true }, error: null });
-      expect(await seed()).toEqual({ data: { seeded: false }, error: null });
-      const { rows } = await sql`SELECT provider, email FROM auth.identities
+    expect(await seed()).toEqual({ data: { seeded: true }, error: null });
+    expect(await seed()).toEqual({ data: { seeded: false }, error: null });
+    const { rows } = await sql`SELECT provider, email FROM auth.identities
         WHERE user_id = ${user}::uuid`.execute(db);
-      expect(rows).toEqual([
-        { provider: `sso:${providerId}`, email: email.toLowerCase() }
-      ]);
-    }
-  );
+    expect(rows).toEqual([
+      { provider: `sso:${providerId}`, email: email.toLowerCase() }
+    ]);
+  });
 
-  postgrestTest(
-    "seedSsoIdentityForUser answers with the failure instead of throwing",
-    async () => {
-      const result = await seedSsoIdentityForUser(db, {
-        userId: crypto.randomUUID(),
-        email: `jane@${newDomain()}`,
-        providerId: await newProvider()
-      });
-      expect(result.data).toBeNull();
-      expect(result.error).toContain("identities_user_id_fkey");
-    }
-  );
+  test("seedSsoIdentityForUser answers with the failure instead of throwing", async ({
+    client
+  }) => {
+    const result = await seedSsoIdentityForUser(db, {
+      userId: crypto.randomUUID(),
+      email: `jane@${newDomain()}`,
+      providerId: await newProvider()
+    });
+    expect(result.data).toBeNull();
+    expect(result.error).toContain("identities_user_id_fkey");
+  });
 
-  postgrestTest(
-    "linkSsoIdentityToUser moves the new SSO identity onto the account and drops its old one",
-    async () => {
-      const domain = newDomain();
-      const email = `jane@${domain}`;
-      const [account, duplicate, bystander] = [
-        await authUser(email),
-        await authUser(email, true),
-        await authUser(`bob@${domain}`)
-      ];
-      const [oldProvider, newProviderId] = [
-        `sso:${await newProvider()}`,
-        `sso:${await newProvider()}`
-      ];
-      await identity(account, "email", email);
-      await identity(account, oldProvider, email);
-      await identity(duplicate, newProviderId, email);
-      await identity(bystander, oldProvider, `bob@${domain}`);
+  test("linkSsoIdentityToUser moves the new SSO identity onto the account and drops its old one", async ({
+    client
+  }) => {
+    const domain = newDomain();
+    const email = `jane@${domain}`;
+    const [account, duplicate, bystander] = [
+      await authUser(email),
+      await authUser(email, true),
+      await authUser(`bob@${domain}`)
+    ];
+    const [oldProvider, newProviderId] = [
+      `sso:${await newProvider()}`,
+      `sso:${await newProvider()}`
+    ];
+    await identity(account, "email", email);
+    await identity(account, oldProvider, email);
+    await identity(duplicate, newProviderId, email);
+    await identity(bystander, oldProvider, `bob@${domain}`);
 
-      expect(
-        await linkSsoIdentityToUser(db, {
-          fromUserId: duplicate,
-          toUserId: account
-        })
-      ).toEqual({ data: { moved: 1 }, error: null });
-      expect(await providersOf(account)).toEqual(["email", newProviderId]);
-      expect(await providersOf(duplicate)).toEqual([]);
-      expect(await providersOf(bystander)).toEqual([oldProvider]);
-    }
-  );
+    expect(
+      await linkSsoIdentityToUser(db, {
+        fromUserId: duplicate,
+        toUserId: account
+      })
+    ).toEqual({ data: { moved: 1 }, error: null });
+    expect(await providersOf(account)).toEqual(["email", newProviderId]);
+    expect(await providersOf(duplicate)).toEqual([]);
+    expect(await providersOf(bystander)).toEqual([oldProvider]);
+  });
 });
 
 // What a refused SAML sign-in may delete: the account GoTrue made for that
@@ -970,41 +930,37 @@ describe("deleteJitSsoUser", () => {
   const everything = { auth: true, profile: true, permissions: true };
   const nothing = { auth: false, profile: false, permissions: false };
 
-  postgrestTest(
-    "deletes the account, its profile and its permissions, and no other account's",
-    async (client) => {
-      const { id } = await jitUser();
-      const other = await jitUser();
+  test("deletes the account, its profile and its permissions, and no other account's", async ({
+    client
+  }) => {
+    const { id } = await jitUser();
+    const other = await jitUser();
 
-      expect(
-        await deleteJitSsoUser(client, db, {
-          userId: id,
-          accessToken: token(id)
-        })
-      ).toEqual({ data: { deleted: true }, error: null });
-      expect(await left(id)).toEqual(nothing);
-      expect(await left(other.id)).toEqual(everything);
-    }
-  );
+    expect(
+      await deleteJitSsoUser(client, db, {
+        userId: id,
+        accessToken: token(id)
+      })
+    ).toEqual({ data: { deleted: true }, error: null });
+    expect(await left(id)).toEqual(nothing);
+    expect(await left(other.id)).toEqual(everything);
+  });
 
-  postgrestTest(
-    "keeps an account that belongs to a company",
-    async (client) => {
-      const { id } = await jitUser();
-      await db
-        .insertInto("userToCompany")
-        .values({ userId: id, companyId: await newCompany(), role: "employee" })
-        .execute();
+  test("keeps an account that belongs to a company", async ({ client }) => {
+    const { id } = await jitUser();
+    await db
+      .insertInto("userToCompany")
+      .values({ userId: id, companyId: await newCompany(), role: "employee" })
+      .execute();
 
-      expect(
-        await deleteJitSsoUser(client, db, {
-          userId: id,
-          accessToken: token(id)
-        })
-      ).toEqual({ data: { deleted: false }, error: null });
-      expect(await left(id)).toEqual(everything);
-    }
-  );
+    expect(
+      await deleteJitSsoUser(client, db, {
+        userId: id,
+        accessToken: token(id)
+      })
+    ).toEqual({ data: { deleted: false }, error: null });
+    expect(await left(id)).toEqual(everything);
+  });
 
   const kept: [
     string,
@@ -1029,47 +985,40 @@ describe("deleteJitSsoUser", () => {
       "is reached by a session that did not sign in through SAML",
       ({ id }) => token(id, "otp")
     ],
-    [
-      "is reached with another user's token",
-      () => token(crypto.randomUUID())
-    ],
+    ["is reached with another user's token", () => token(crypto.randomUUID())],
     ["is reached with an unreadable token", () => "not-a-jwt"]
   ];
   for (const [why, arrange] of kept) {
-    postgrestTest(
-      `keeps an account with no company that ${why}`,
-      async (client) => {
-        const user = await jitUser();
-        const accessToken = await arrange(user);
+    test(`keeps an account with no company that ${why}`, async ({ client }) => {
+      const user = await jitUser();
+      const accessToken = await arrange(user);
 
-        expect(
-          await deleteJitSsoUser(client, db, { userId: user.id, accessToken })
-        ).toEqual({ data: { deleted: false }, error: null });
-        expect(await left(user.id)).toEqual(everything);
-      }
-    );
+      expect(
+        await deleteJitSsoUser(client, db, { userId: user.id, accessToken })
+      ).toEqual({ data: { deleted: false }, error: null });
+      expect(await left(user.id)).toEqual(everything);
+    });
   }
 
   // A profile without its auth account can never be invited again; an auth
   // account without its profile heals on the next sign-in.
-  postgrestTest(
-    "returns GoTrue's failure with the profile already gone",
-    async (client) => {
-      const { id } = await jitUser();
-      gotrue.down = "DELETE users";
-      try {
-        expect(
-          await deleteJitSsoUser(client, db, {
-            userId: id,
-            accessToken: token(id)
-          })
-        ).toEqual({ data: null, error: "gotrue down" });
-      } finally {
-        gotrue.down = null;
-      }
-      expect(await left(id)).toEqual({ ...nothing, auth: true });
+  test("returns GoTrue's failure with the profile already gone", async ({
+    client
+  }) => {
+    const { id } = await jitUser();
+    gotrue.down = "DELETE users";
+    try {
+      expect(
+        await deleteJitSsoUser(client, db, {
+          userId: id,
+          accessToken: token(id)
+        })
+      ).toEqual({ data: null, error: "gotrue down" });
+    } finally {
+      gotrue.down = null;
     }
-  );
+    expect(await left(id)).toEqual({ ...nothing, auth: true });
+  });
 });
 
 // A first SAML sign-in that accepts an invite: what it grants, and when it may
@@ -1179,143 +1128,137 @@ describe("migrateUserToSso", () => {
     memberships: []
   };
 
-  postgrestTest(
-    "grants exactly the invite, and takes the email over from an inactive account",
-    async (client) => {
-      const f = await invited();
-      await addEmployee(f);
-      const oldId = `${prefix}-old-${next++}`;
-      authUsers.push(oldId);
-      await db
-        .insertInto("user")
-        .values({
-          id: oldId,
-          email: f.email,
-          firstName: "Old",
-          lastName: "Account",
-          active: false
-        })
-        .execute();
+  test("grants exactly the invite, and takes the email over from an inactive account", async ({
+    client
+  }) => {
+    const f = await invited();
+    await addEmployee(f);
+    const oldId = `${prefix}-old-${next++}`;
+    authUsers.push(oldId);
+    await db
+      .insertInto("user")
+      .values({
+        id: oldId,
+        email: f.email,
+        firstName: "Old",
+        lastName: "Account",
+        active: false
+      })
+      .execute();
 
-      expect(await accept(client, f)).toEqual({
-        data: { userId: f.newUserId, alreadyAccepted: false },
-        error: null
-      });
-      expect(await granted(f)).toEqual({
-        user: { email: f.email, active: true },
-        permissions: { sales_view: [f.companyId] },
-        memberships: [{ companyId: f.companyId, role: "employee" }],
-        employeeActive: true
-      });
-      const old = await db
-        .selectFrom("user")
-        .select("email")
-        .where("id", "=", oldId)
-        .executeTakeFirstOrThrow();
-      expect(old.email).toBe(`sso-archived+${oldId}+${f.email}`);
+    expect(await accept(client, f)).toEqual({
+      data: { userId: f.newUserId, alreadyAccepted: false },
+      error: null
+    });
+    expect(await granted(f)).toEqual({
+      user: { email: f.email, active: true },
+      permissions: { sales_view: [f.companyId] },
+      memberships: [{ companyId: f.companyId, role: "employee" }],
+      employeeActive: true
+    });
+    const old = await db
+      .selectFrom("user")
+      .select("email")
+      .where("id", "=", oldId)
+      .executeTakeFirstOrThrow();
+    expect(old.email).toBe(`sso-archived+${oldId}+${f.email}`);
 
-      // A second callback for the same sign-in finds it done.
-      expect(await accept(client, f)).toEqual({
-        data: { userId: f.newUserId, alreadyAccepted: true },
-        error: null
-      });
-    }
-  );
+    // A second callback for the same sign-in finds it done.
+    expect(await accept(client, f)).toEqual({
+      data: { userId: f.newUserId, alreadyAccepted: true },
+      error: null
+    });
+  });
 
-  postgrestTest(
-    "adds to what the account holds in its other companies, and activates nothing there",
-    async (client) => {
-      const f = await invited({ profile: true });
-      await addEmployee(f);
-      const elsewhere = { companyId: await newCompany(), newUserId: f.newUserId };
-      await addEmployee(elsewhere);
-      await db
-        .updateTable("userPermission")
-        .set({
-          permissions: JSON.stringify({
-            sales_view: [elsewhere.companyId],
-            parts_view: [elsewhere.companyId]
-          })
-        })
-        .where("id", "=", f.newUserId)
-        .execute();
-
-      expect((await accept(client, f)).error).toBeNull();
-      expect(await granted(f)).toEqual({
-        user: { email: f.email, active: true },
-        permissions: {
-          sales_view: [elsewhere.companyId, f.companyId],
+  test("adds to what the account holds in its other companies, and activates nothing there", async ({
+    client
+  }) => {
+    const f = await invited({ profile: true });
+    await addEmployee(f);
+    const elsewhere = { companyId: await newCompany(), newUserId: f.newUserId };
+    await addEmployee(elsewhere);
+    await db
+      .updateTable("userPermission")
+      .set({
+        permissions: JSON.stringify({
+          sales_view: [elsewhere.companyId],
           parts_view: [elsewhere.companyId]
-        },
-        memberships: [{ companyId: f.companyId, role: "employee" }],
-        employeeActive: true
-      });
-      expect((await granted(elsewhere)).employeeActive).toBe(false);
-    }
-  );
-
-  postgrestTest(
-    "grants nothing on a revoked invite, or one with no account to activate",
-    async (client) => {
-      const revoked = await invited({ revokedAt: "2026-01-01T00:00:00Z" });
-      await addEmployee(revoked);
-      expect((await accept(client, revoked)).error).toBe(
-        "Invite has been revoked"
-      );
-      expect(await granted(revoked)).toEqual({
-        ...nothingGranted,
-        employeeActive: false
-      });
-
-      const unprepared = await invited();
-      expect((await accept(client, unprepared)).error).toContain(
-        "No employee record exists for this invite"
-      );
-      expect(await granted(unprepared)).toEqual({
-        ...nothingGranted,
-        employeeActive: undefined
-      });
-      const invite = await db
-        .selectFrom("invite")
-        .select("acceptedAt")
-        .where("id", "=", unprepared.invite.id)
-        .executeTakeFirstOrThrow();
-      expect(invite.acceptedAt).toBeNull();
-    }
-  );
-
-  postgrestTest(
-    "never takes the email of an active account",
-    async (client) => {
-      const f = await invited();
-      await addEmployee(f);
-      const holder = `${prefix}-holder-${next++}`;
-      authUsers.push(holder);
-      await db
-        .insertInto("user")
-        .values({
-          id: holder,
-          email: f.email,
-          firstName: "Live",
-          lastName: "Account",
-          active: true
         })
-        .execute();
+      })
+      .where("id", "=", f.newUserId)
+      .execute();
 
-      const result = await accept(client, f);
+    expect((await accept(client, f)).error).toBeNull();
+    expect(await granted(f)).toEqual({
+      user: { email: f.email, active: true },
+      permissions: {
+        sales_view: [elsewhere.companyId, f.companyId],
+        parts_view: [elsewhere.companyId]
+      },
+      memberships: [{ companyId: f.companyId, role: "employee" }],
+      employeeActive: true
+    });
+    expect((await granted(elsewhere)).employeeActive).toBe(false);
+  });
 
-      expect(result.data).toBeNull();
-      expect(result.error).toContain("An active account already owns");
-      expect(await granted(f)).toEqual({
-        ...nothingGranted,
-        employeeActive: false
-      });
-      const kept = await db
-        .selectFrom("user")
-        .select("email")
-        .where("id", "=", holder)
-        .executeTakeFirstOrThrow();
-      expect(kept.email).toBe(f.email);
-    }
-  );
+  test("grants nothing on a revoked invite, or one with no account to activate", async ({
+    client
+  }) => {
+    const revoked = await invited({ revokedAt: "2026-01-01T00:00:00Z" });
+    await addEmployee(revoked);
+    expect((await accept(client, revoked)).error).toBe(
+      "Invite has been revoked"
+    );
+    expect(await granted(revoked)).toEqual({
+      ...nothingGranted,
+      employeeActive: false
+    });
+
+    const unprepared = await invited();
+    expect((await accept(client, unprepared)).error).toContain(
+      "No employee record exists for this invite"
+    );
+    expect(await granted(unprepared)).toEqual({
+      ...nothingGranted,
+      employeeActive: undefined
+    });
+    const invite = await db
+      .selectFrom("invite")
+      .select("acceptedAt")
+      .where("id", "=", unprepared.invite.id)
+      .executeTakeFirstOrThrow();
+    expect(invite.acceptedAt).toBeNull();
+  });
+
+  test("never takes the email of an active account", async ({ client }) => {
+    const f = await invited();
+    await addEmployee(f);
+    const holder = `${prefix}-holder-${next++}`;
+    authUsers.push(holder);
+    await db
+      .insertInto("user")
+      .values({
+        id: holder,
+        email: f.email,
+        firstName: "Live",
+        lastName: "Account",
+        active: true
+      })
+      .execute();
+
+    const result = await accept(client, f);
+
+    expect(result.data).toBeNull();
+    expect(result.error).toContain("An active account already owns");
+    expect(await granted(f)).toEqual({
+      ...nothingGranted,
+      employeeActive: false
+    });
+    const kept = await db
+      .selectFrom("user")
+      .select("email")
+      .where("id", "=", holder)
+      .executeTakeFirstOrThrow();
+    expect(kept.email).toBe(f.email);
+  });
 });

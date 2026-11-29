@@ -11,18 +11,7 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { sql } from "kysely";
-import { afterAll, beforeAll, describe, expect } from "vitest";
-import {
-  connectLocalTestDatabase,
-  databaseTest,
-  hasLocalDatabase,
-  removeTestRows
-} from "./fixtures/local-database";
-import {
-  localAnonClient,
-  localServiceRoleClient
-} from "./fixtures/local-supabase";
-import { pageClaims } from "../page-claims";
+import { describe } from "vitest";
 import {
   createSubsidiary,
   updateInventorySettings,
@@ -31,12 +20,17 @@ import {
   updatePurchasingSettings,
   updateResourcesSettings
 } from "~/modules/settings/settings.server";
+import { pageClaims } from "../page-claims";
+import { insertCompany } from "./fixtures/company";
+import { type Db, testId, hasLocalDatabase } from "./fixtures/database";
+import { localAnonClient, localServiceRoleClient } from "./fixtures/supabase";
+import { expect, test } from "./test";
 
 const client = hasLocalDatabase ? localServiceRoleClient() : null;
 /** A caller RLS refuses everything: a write that lands came as the system. */
 const anon = hasLocalDatabase ? localAnonClient() : null;
 
-const prefix = `settest-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+const prefix = testId();
 const ids = {
   user: `${prefix}-user`,
   ours: `${prefix}-ours`,
@@ -48,7 +42,6 @@ const ids = {
   theirEmployeeType: `${prefix}-their-type`
 };
 
-type Db = Awaited<ReturnType<typeof connectLocalTestDatabase>>;
 let db: Db;
 
 // A Carbon user who manages settings in our company only, and is an active
@@ -110,9 +103,9 @@ const locationOf = (id: string) =>
     .executeTakeFirstOrThrow();
 const theirLocation = () => locationOf(ids.theirLocation);
 
-beforeAll(async () => {
+test.beforeAll(async ({ fileDb }) => {
   if (!client) return;
-  db = await connectLocalTestDatabase();
+  db = fileDb;
   await db.transaction().execute(async (trx) => {
     // No triggers: the employee type would want the groups a seed makes.
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
@@ -125,28 +118,12 @@ beforeAll(async () => {
         lastName: "Test"
       })
       .execute();
-    await trx
-      .insertInto("companyGroup")
-      .values([
-        { id: ids.ourGroup, name: prefix, createdBy: ids.user },
-        { id: ids.theirGroup, name: prefix, createdBy: ids.user }
-      ])
-      .execute();
-    await trx
-      .insertInto("company")
-      .values(
-        [
-          [ids.ours, ids.ourGroup],
-          [ids.theirs, ids.theirGroup]
-        ].map(([id, companyGroupId]) => ({
-          id: id!,
-          name: id!,
-          companyGroupId,
-          baseCurrencyCode: "USD",
-          timezone: "America/New_York"
-        }))
-      )
-      .execute();
+    for (const [companyId, groupId] of [
+      [ids.ours, ids.ourGroup],
+      [ids.theirs, ids.theirGroup]
+    ] as const) {
+      await insertCompany(trx, { prefix: companyId, companyId, groupId });
+    }
     await trx
       .insertInto("location")
       .values(
@@ -192,40 +169,8 @@ beforeAll(async () => {
   });
 });
 
-afterAll(async () => {
-  if (!client) return;
-  await removeTestRows(db, async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-    // A subsidiary exists only when its test failed.
-    const subsidiaries = await trx
-      .selectFrom("company")
-      .select("id")
-      .where("name", "=", `${prefix}-subsidiary`)
-      .execute();
-    for (const companyId of [
-      ids.ours,
-      ids.theirs,
-      ...subsidiaries.map(({ id }) => id)
-    ]) {
-      await trx.deleteFrom("company").where("id", "=", companyId).execute();
-      await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-        trx
-      );
-      await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${companyId}`)}`.execute(
-        trx
-      );
-    }
-    await trx
-      .deleteFrom("companyGroup")
-      .where("id", "in", [ids.ourGroup, ids.theirGroup])
-      .execute();
-    await trx.deleteFrom("user").where("id", "=", ids.user).execute();
-  });
-  await db.destroy();
-});
-
 describe("a settings operation", () => {
-  databaseTest("refuses another company's location for staffing", async () => {
+  test("refuses another company's location for staffing", async () => {
     const result = await updateProductionSettings(ctx(), {
       locationStaffing: {
         locationId: ids.theirLocation,
@@ -237,7 +182,7 @@ describe("a settings operation", () => {
     expect((await theirLocation()).requiresStaffing).toBe(false);
   });
 
-  databaseTest("refuses an employee of another company as a responsible employee", async () => {
+  test("refuses an employee of another company as a responsible employee", async () => {
     const result = await updatePlanningSettings(ctx(), {
       defaultResponsibleEmployee: ids.user
     });
@@ -248,7 +193,7 @@ describe("a settings operation", () => {
     });
   });
 
-  databaseTest("refuses another company's location for its owner", async () => {
+  test("refuses another company's location for its owner", async () => {
     const result = await updatePlanningSettings(ctx(), {
       locationResponsibleEmployee: {
         locationId: ids.theirLocation,
@@ -261,7 +206,7 @@ describe("a settings operation", () => {
     expect((await theirLocation()).responsibleEmployee).toBe(ids.user);
   });
 
-  databaseTest("refuses a parent company from another company group", async () => {
+  test("refuses a parent company from another company group", async () => {
     const result = await createSubsidiary(ctx(), {
       name: `${prefix}-subsidiary`,
       addressLine1: "1 Main St",
@@ -281,7 +226,7 @@ describe("a settings operation", () => {
 });
 
 describe("a caller with one settings page only", () => {
-  databaseTest("saves Settings → Inventory", async () => {
+  test("saves Settings → Inventory", async () => {
     const result = await updateInventorySettings(
       pageOnly("settings.inventory"),
       { kanbanOutput: "label" }
@@ -296,7 +241,7 @@ describe("a caller with one settings page only", () => {
     expect(row.kanbanOutput).toBe("label");
   });
 
-  databaseTest("saves the payables billing address", async () => {
+  test("saves the payables billing address", async () => {
     const result = await updatePurchasingSettings(
       pageOnly("settings.purchasing"),
       { accountsPayableBillingAddress: { name: "Acme" } }
@@ -311,7 +256,7 @@ describe("a caller with one settings page only", () => {
     expect(row).toEqual({ name: "Acme", updatedBy: ids.user });
   });
 
-  databaseTest("moves the suggestion group on the company row", async () => {
+  test("moves the suggestion group on the company row", async () => {
     const result = await updateResourcesSettings(
       pageOnly("settings.resources"),
       { suggestionNotificationGroup: [ids.user] }
@@ -326,16 +271,13 @@ describe("a caller with one settings page only", () => {
     expect(row.suggestionNotificationGroup).toEqual([ids.user]);
   });
 
-  databaseTest("clears a location's planning owner", async () => {
-    const result = await updatePlanningSettings(
-      pageOnly("settings.planning"),
-      {
-        locationResponsibleEmployee: {
-          locationId: ids.ourLocation,
-          responsibleEmployee: null
-        }
+  test("clears a location's planning owner", async () => {
+    const result = await updatePlanningSettings(pageOnly("settings.planning"), {
+      locationResponsibleEmployee: {
+        locationId: ids.ourLocation,
+        responsibleEmployee: null
       }
-    );
+    });
 
     expect(result.error).toBeNull();
     expect((await locationOf(ids.ourLocation)).responsibleEmployee).toBeNull();

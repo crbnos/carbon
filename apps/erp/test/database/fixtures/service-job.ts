@@ -6,28 +6,28 @@
 // posting fixture's company (accounts, defaults, an open period, a cutover)
 // plus Cost of Service and Warranty Expense accounts, the service labor rates
 // (cost 40, bill 95 per hour), a customer, a Service item for charges, and
-// helpers for a job, its time, and an RMA line. Deleted by `cleanup()`.
+// helpers for a job, its time, and an RMA line.
 
 import type { Database } from "@carbon/database";
-import { sql } from "kysely";
-import { postServiceJob } from "~/modules/service/service.service";
 import { issueMaterial } from "~/modules/inventory/inventory.service";
+import { postServiceJob } from "~/modules/service/service.service";
 import { invokePosting } from "~/modules/shared/shared.service";
+import { seed } from "./company";
+import { type Db } from "./database";
 import { handlesOf } from "./handles";
-import { PROJECT_TEST_USER, projectPostingFixture } from "./project-posting";
+import { createProjectCompany, PROJECT_TEST_USER } from "./project";
 
 type Enums = Database["public"]["Enums"];
 
-export async function serviceJobFixture() {
-  const f = await projectPostingFixture();
-  const { db, companyId, prefix, account } = f;
+export async function createServiceCompany(db: Db) {
+  const f = await createProjectCompany(db);
+  const { companyId, prefix, account } = f;
   const USER = PROJECT_TEST_USER;
   const customerId = `${prefix}-customer`;
   const serviceItemId = `${prefix}-service-item`;
   let jobCount = 0;
 
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed({ db }, async (trx) => {
     await trx
       .insertInto("account")
       .values(
@@ -188,3 +188,5 @@ export async function serviceJobFixture() {
     }
   };
 }
+
+export type ServiceCompany = Awaited<ReturnType<typeof createServiceCompany>>;

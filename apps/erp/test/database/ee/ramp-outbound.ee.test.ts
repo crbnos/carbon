@@ -6,15 +6,19 @@
 // and bills to Ramp with the real syncers and the real client: only Ramp's API
 // is faked, and it keeps what it is sent.
 
-import { RampBillSyncer, RampPurchaseOrderSyncer } from "@carbon/ee/ramp/entities";
+import {
+  RampBillSyncer,
+  RampPurchaseOrderSyncer
+} from "@carbon/ee/ramp/entities";
 import { sql } from "kysely";
-import { describe, expect, vi } from "vitest";
+import { describe, vi } from "vitest";
 // Not in the package's exports.
 import { RampClient } from "@packages/ee/src/ramp/lib/client";
 import { RampIntegrationMetadataSchema } from "@packages/ee/src/ramp/lib/models";
 import { RampProvider } from "@packages/ee/src/ramp/lib/provider";
-import { alwaysPostFixture, type Fixture, USER } from "../fixtures/always-post";
-import { databaseTest } from "../fixtures/local-database";
+import { createCompany, type Company, USER, seed } from "../fixtures/company";
+import { type Db } from "../fixtures/database";
+import { expect, test } from "../test";
 
 type RampOrder = {
   id: string;
@@ -95,7 +99,8 @@ class RampBusiness {
       order.archived = true;
       return Response.json({});
     }
-    if (this.refuseUpdates) return problem(this.refuseUpdates, "DEVELOPER_7001");
+    if (this.refuseUpdates)
+      return problem(this.refuseUpdates, "DEVELOPER_7001");
     // Ramp refuses a whole update for one field only a create may carry.
     if (Object.keys(body).some((field) => field !== "line_items")) {
       return problem(422, "DEVELOPER_7001");
@@ -126,8 +131,8 @@ vi.stubGlobal(
   }
 );
 
-async function rampFixture() {
-  const f = await alwaysPostFixture();
+async function rampFixture(db: Db) {
+  const f = await createCompany(db);
   const token = `access-${f.companyId}`;
   const ramp = new RampBusiness();
   businesses.set(token, ramp);
@@ -137,7 +142,9 @@ async function rampFixture() {
     expiresAt: "2099-01-01T00:00:00.000Z"
   };
   // A new syncer each time, as each drain makes one.
-  const syncer = (Syncer: typeof RampPurchaseOrderSyncer | typeof RampBillSyncer) =>
+  const syncer = (
+    Syncer: typeof RampPurchaseOrderSyncer | typeof RampBillSyncer
+  ) =>
     new Syncer({
       database: f.db,
       companyId: f.companyId,
@@ -146,8 +153,7 @@ async function rampFixture() {
         f.companyId,
         RampIntegrationMetadataSchema.parse({ credentials, entityId: "ent_1" })
       ),
-      entityType:
-        Syncer === RampPurchaseOrderSyncer ? "purchaseOrder" : "bill",
+      entityType: Syncer === RampPurchaseOrderSyncer ? "purchaseOrder" : "bill",
       config: {
         enabled: true,
         direction: "push-to-accounting",
@@ -187,43 +193,38 @@ async function rampFixture() {
 
 type RampFixture = Awaited<ReturnType<typeof rampFixture>>;
 
-async function withRamp(run: (f: RampFixture) => Promise<void>) {
-  const f = await rampFixture();
-  try {
-    await run(f);
-  } finally {
-    await f.cleanup();
-  }
+async function withRamp(db: Db, run: (f: RampFixture) => Promise<void>) {
+  const f = await rampFixture(db);
+  await run(f);
 }
 
-const interaction = async (f: Fixture) =>
+const interaction = async (company: Company) =>
   (
-    await f.db
+    await company.db
       .insertInto("supplierInteraction")
-      .values({ supplierId: f.supplierId, companyId: f.companyId })
+      .values({ supplierId: company.supplierId, companyId: company.companyId })
       .returning("id")
       .executeTakeFirstOrThrow()
   ).id;
 
 /** A purchase order of 5 at 10.00, whose readable id is `PO000018`. */
 async function order(
-  f: Fixture,
+  company: Company,
   status: "To Receive" | "Draft" | "Closed" = "To Receive"
 ): Promise<string> {
-  const id = `${f.prefix}-po`;
-  const supplierInteractionId = await interaction(f);
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  const id = `${company.prefix}-po`;
+  const supplierInteractionId = await interaction(company);
+  await seed(company, async (trx) => {
     await trx
       .insertInto("purchaseOrder")
       .values({
         id,
         purchaseOrderId: "PO000018",
         status,
-        supplierId: f.supplierId,
+        supplierId: company.supplierId,
         supplierInteractionId,
         currencyCode: "USD",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -233,11 +234,11 @@ async function order(
         id: `${id}-line`,
         purchaseOrderId: id,
         purchaseOrderLineType: "Part",
-        itemId: f.partId,
+        itemId: company.partId,
         purchaseQuantity: 5,
         supplierUnitPrice: 10,
-        locationId: f.locationId,
-        companyId: f.companyId,
+        locationId: company.locationId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -257,8 +258,8 @@ const live = (f: RampFixture) =>
     }));
 
 describe("pushing a purchase order to Ramp", () => {
-  databaseTest("creates it once, then updates its lines in place", () =>
-    withRamp(async (f) => {
+  test("creates it once, then updates its lines in place", ({ db }) =>
+    withRamp(db, async (f) => {
       const id = await order(f);
       const inRamp = {
         id: "ramp-1",
@@ -283,13 +284,12 @@ describe("pushing a purchase order to Ramp", () => {
       await f.edit(id);
       expect(await f.pushOrder(id)).toMatchObject({ remoteId: "ramp-1" });
       expect(live(f)).toEqual([{ ...inRamp, lines: [[7, 10]] }]);
-    })
-  );
+    }));
 
   // Ramp refuses a second order under the number for good, so a push that
   // forgot the first one could never succeed again.
-  databaseTest("adopts the order a lost response created, however late", () =>
-    withRamp(async (f) => {
+  test("adopts the order a lost response created, however late", ({ db }) =>
+    withRamp(db, async (f) => {
       const id = await order(f);
       f.ramp.loseNextCreate = true;
       expect((await f.pushOrder(id)).status).toBe("error");
@@ -302,30 +302,28 @@ describe("pushing a purchase order to Ramp", () => {
       });
       expect(live(f)).toHaveLength(1);
       expect(await f.mapping("purchaseOrder", id)).toBe("ramp-1");
-    })
-  );
+    }));
 
-  databaseTest(
-    "creates a new one when Ramp no longer has the one it mapped, each time",
-    () =>
-      withRamp(async (f) => {
-        const id = await order(f);
-        await f.pushOrder(id);
-        for (const [gone, created] of [
-          ["ramp-1", "ramp-2"],
-          ["ramp-2", "ramp-3"]
-        ]) {
-          f.ramp.orders.find((o) => o.id === gone)!.archived = true;
-          await f.edit(id);
-          expect(await f.pushOrder(id)).toMatchObject({ remoteId: created });
-          expect(live(f).map((o) => o.id)).toEqual([created]);
-          expect(await f.mapping("purchaseOrder", id)).toBe(created);
-        }
-      })
-  );
+  test("creates a new one when Ramp no longer has the one it mapped, each time", ({
+    db
+  }) =>
+    withRamp(db, async (f) => {
+      const id = await order(f);
+      await f.pushOrder(id);
+      for (const [gone, created] of [
+        ["ramp-1", "ramp-2"],
+        ["ramp-2", "ramp-3"]
+      ]) {
+        f.ramp.orders.find((o) => o.id === gone)!.archived = true;
+        await f.edit(id);
+        expect(await f.pushOrder(id)).toMatchObject({ remoteId: created });
+        expect(live(f).map((o) => o.id)).toEqual([created]);
+        expect(await f.mapping("purchaseOrder", id)).toBe(created);
+      }
+    }));
 
-  databaseTest("does not recreate one Ramp refuses to update", () =>
-    withRamp(async (f) => {
+  test("does not recreate one Ramp refuses to update", ({ db }) =>
+    withRamp(db, async (f) => {
       const id = await order(f);
       await f.pushOrder(id);
       f.ramp.refuseUpdates = 422;
@@ -334,11 +332,10 @@ describe("pushing a purchase order to Ramp", () => {
       expect((await f.pushOrder(id)).status).toBe("error");
       expect(f.ramp.creates).toBe(1);
       expect(live(f).map((o) => o.id)).toEqual(["ramp-1"]);
-    })
-  );
+    }));
 
-  databaseTest("archives a closed one, and creates none to archive", () =>
-    withRamp(async (f) => {
+  test("archives a closed one, and creates none to archive", ({ db }) =>
+    withRamp(db, async (f) => {
       const id = await order(f);
       await f.pushOrder(id);
       await f.edit(id, "Closed");
@@ -346,31 +343,24 @@ describe("pushing a purchase order to Ramp", () => {
       expect((await f.pushOrder(id)).status).toBe("success");
       expect(live(f)).toEqual([]);
       expect(f.ramp.orders).toHaveLength(1);
-    })
-  );
+    }));
 
   for (const status of ["Draft", "Closed"] as const) {
-    databaseTest(`never creates one that is ${status}`, () =>
-      withRamp(async (f) => {
+    test(`never creates one that is ${status}`, ({ db }) =>
+      withRamp(db, async (f) => {
         const id = await order(f, status);
         expect((await f.pushOrder(id)).status).toBe("skipped");
         expect(f.ramp.orders).toEqual([]);
-      })
-    );
+      }));
   }
 
-  databaseTest("does not push another company's", () =>
-    withRamp(async (f) => {
-      const theirs = await alwaysPostFixture();
-      try {
-        const id = await order(theirs);
-        expect((await f.pushOrder(id)).status).toBe("error");
-        expect(f.ramp.requests).toBe(0);
-      } finally {
-        await theirs.cleanup();
-      }
-    })
-  );
+  test("does not push another company's", ({ db }) =>
+    withRamp(db, async (f) => {
+      const theirs = await createCompany(db);
+      const id = await order(theirs);
+      expect((await f.pushOrder(id)).status).toBe("error");
+      expect(f.ramp.requests).toBe(0);
+    }));
 });
 
 describe("pushing a bill to Ramp", () => {
@@ -388,8 +378,7 @@ describe("pushing a bill to Ramp", () => {
   ) => {
     const id = `${f.prefix}-invoice`;
     const supplierInteractionId = await interaction(f);
-    await f.db.transaction().execute(async (trx) => {
-      await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+    await seed(f, async (trx) => {
       if (employee) {
         // Its insert trigger wants the permission group `seed-company` makes.
         await sql`SET LOCAL session_replication_role = replica`.execute(trx);
@@ -437,38 +426,34 @@ describe("pushing a bill to Ramp", () => {
 
   // A draft bill can be neither changed nor made again, so reaching for Ramp
   // could only fail.
-  databaseTest("leaves one Ramp already has alone", () =>
-    withRamp(async (f) => {
+  test("leaves one Ramp already has alone", ({ db }) =>
+    withRamp(db, async (f) => {
       const result = await bill(f, { mappedTo: "draft_abc" });
       expect(result.status).toBe("skipped");
       expect(result.error).toContain("draft_abc");
       expect(f.ramp.requests).toBe(0);
-    })
-  );
+    }));
 
-  databaseTest("goes to Ramp with one it does not have", () =>
-    withRamp(async (f) => {
+  test("goes to Ramp with one it does not have", ({ db }) =>
+    withRamp(db, async (f) => {
       await bill(f, {});
       expect(f.ramp.requests).toBeGreaterThan(0);
-    })
-  );
+    }));
 
   // Whoever reads the sync needs the reason it is ineligible, not that Ramp
   // has it.
-  databaseTest("says a paid bill is paid", () =>
-    withRamp(async (f) => {
+  test("says a paid bill is paid", ({ db }) =>
+    withRamp(db, async (f) => {
       const result = await bill(f, { status: "Paid", mappedTo: "draft_abc" });
       expect(result.status).toBe("skipped");
       expect(result.error).toContain("Paid");
-    })
-  );
+    }));
 
-  databaseTest("never pushes an employee's reimbursement back", () =>
-    withRamp(async (f) => {
+  test("never pushes an employee's reimbursement back", ({ db }) =>
+    withRamp(db, async (f) => {
       const result = await bill(f, { employee: true, mappedTo: "draft_abc" });
       expect(result.status).toBe("skipped");
       expect(result.error).toContain("Employee");
       expect(f.ramp.requests).toBe(0);
-    })
-  );
+    }));
 });

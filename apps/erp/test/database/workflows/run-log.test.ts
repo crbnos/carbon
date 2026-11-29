@@ -6,8 +6,6 @@
 // it twice. An id is unique within a company only, so every write names both.
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { datetime } from "@carbon/utils";
-import { type Insertable, sql } from "kysely";
-import { expect } from "vitest";
 import {
   claimStep,
   failInterruptedSteps,
@@ -20,9 +18,10 @@ import {
   finishRun,
   loadRunContext
 } from "@packages/jobs/src/workflows/engine/log";
-import { type Fixture, seed, USER } from "../fixtures/always-post";
-import { connectLocalTestDatabase } from "../fixtures/local-database";
-import { type TwoCompanies, twoCompanyTest } from "../two-companies";
+import { type Insertable, sql } from "kysely";
+import { type TwoCompanies } from "../fixtures/callers";
+import { type Company, seed, USER } from "../fixtures/company";
+import { expect, test } from "../test";
 
 type RunRow = Partial<Insertable<KyselyDatabase["workflowRun"]>>;
 
@@ -31,8 +30,8 @@ const STARTED = datetime.timestamp();
 
 /** The same workflow, version and run, by the same ids, in both companies. */
 async function runs(t: TwoCompanies, row: RunRow = {}) {
-  const workflowId = `${t.ours.prefix}-wf`;
-  for (const f of [t.ours, t.theirs]) {
+  const workflowId = `${t.company.prefix}-wf`;
+  for (const f of [t.company, t.otherCompany]) {
     const { companyId } = f;
     await seed(f, async (trx) => {
       await sql`SET LOCAL session_replication_role = replica`.execute(trx);
@@ -78,31 +77,31 @@ async function runs(t: TwoCompanies, row: RunRow = {}) {
   }
 }
 
-const runOf = (f: Fixture) =>
-  f.db
+const runOf = (company: Company) =>
+  company.db
     .selectFrom("workflowRun")
     .select(["status", "statusReason", "error", "startedAt", "completedAt"])
     .where("id", "=", RUN)
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
 
-const stepsOf = (f: Fixture) =>
-  f.db
+const stepsOf = (company: Company) =>
+  company.db
     .selectFrom("workflowStepRun")
     .select(["nodeId", "itemKey", "status", "error", "input", "output"])
     .where("runId", "=", RUN)
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .orderBy("sequence")
     .execute();
 
 const claim = (
   db: Kysely<KyselyDatabase>,
-  f: Fixture,
+  company: Company,
   { nodeId = "act", itemKey = "", sequence = 1, input = {} as unknown } = {}
 ) =>
   claimStep(db, {
     runId: RUN,
-    companyId: f.companyId,
+    companyId: company.companyId,
     nodeId,
     nodeType: "action",
     itemKey,
@@ -110,44 +109,49 @@ const claim = (
     input
   });
 
-twoCompanyTest(
-  "a queued run is claimed once, however often it is delivered",
-  async (t) => {
-    await runs(t);
-    const other = await connectLocalTestDatabase();
-    try {
-      const claims = await Promise.all([
-        claimRun(t.ours.db, RUN, t.ours.companyId),
-        claimRun(other, RUN, t.ours.companyId)
-      ]);
-      expect(claims.sort()).toEqual([false, true]);
-    } finally {
-      await other.destroy();
-    }
-    expect(await runOf(t.ours)).toMatchObject({
-      status: "Running",
-      startedAt: expect.anything()
-    });
-    expect(await runOf(t.theirs)).toMatchObject({ status: "Queued" });
-  }
-);
-
-twoCompanyTest("a finished run is never claimed again", async (t) => {
-  await runs(t, { status: "Succeeded" });
-  expect(await claimRun(t.ours.db, RUN, t.ours.companyId)).toBe(false);
-  expect(await runOf(t.ours)).toMatchObject({ status: "Succeeded" });
+test("a queued run is claimed once, however often it is delivered", async ({
+  companies,
+  company,
+  connect,
+  otherCompany
+}) => {
+  await runs(companies);
+  const other = await connect();
+  const claims = await Promise.all([
+    claimRun(company.db, RUN, company.companyId),
+    claimRun(other, RUN, company.companyId)
+  ]);
+  expect(claims.sort()).toEqual([false, true]);
+  expect(await runOf(company)).toMatchObject({
+    status: "Running",
+    startedAt: expect.anything()
+  });
+  expect(await runOf(otherCompany)).toMatchObject({ status: "Queued" });
 });
 
-twoCompanyTest("a run is finished in its own company", async (t) => {
-  await runs(t, { status: "Running" });
-  await finishRun(t.ours.db, {
+test("a finished run is never claimed again", async ({
+  companies,
+  company
+}) => {
+  await runs(companies, { status: "Succeeded" });
+  expect(await claimRun(company.db, RUN, company.companyId)).toBe(false);
+  expect(await runOf(company)).toMatchObject({ status: "Succeeded" });
+});
+
+test("a run is finished in its own company", async ({
+  companies,
+  company,
+  otherCompany
+}) => {
+  await runs(companies, { status: "Running" });
+  await finishRun(company.db, {
     runId: RUN,
-    companyId: t.ours.companyId,
+    companyId: company.companyId,
     status: "Failed",
     error: "x".repeat(5000),
     startedAt: STARTED
   });
-  const finished = await runOf(t.ours);
+  const finished = await runOf(company);
   expect(finished).toMatchObject({
     status: "Failed",
     statusReason: null,
@@ -155,141 +159,152 @@ twoCompanyTest("a run is finished in its own company", async (t) => {
   });
   // Capped: a vendor can echo anything into it.
   expect(finished.error).toBe(`${"x".repeat(4096)}… 904 more characters`);
-  expect(await runOf(t.theirs)).toMatchObject({ status: "Running" });
+  expect(await runOf(otherCompany)).toMatchObject({ status: "Running" });
 });
 
-twoCompanyTest(
-  "a run is read with the version it was queued against, in its own company",
-  async (t) => {
-    await runs(t);
-    const context = await loadRunContext(t.ours.db, RUN, t.ours.companyId);
-    expect(context).toMatchObject({
-      run: { id: RUN, companyId: t.ours.companyId, status: "Queued" },
-      publishedVersionId: "published",
-      companyGroupId: t.ours.groupId,
-      version: { nodes: [{ id: `queued in ${t.ours.companyId}` }] }
-    });
-    expect(
-      await loadRunContext(t.ours.db, "missing", t.ours.companyId)
-    ).toBeNull();
-  }
-);
+test("a run is read with the version it was queued against, in its own company", async ({
+  companies,
+  company
+}) => {
+  await runs(companies);
+  const context = await loadRunContext(company.db, RUN, company.companyId);
+  expect(context).toMatchObject({
+    run: { id: RUN, companyId: company.companyId, status: "Queued" },
+    publishedVersionId: "published",
+    companyGroupId: company.groupId,
+    version: { nodes: [{ id: `queued in ${company.companyId}` }] }
+  });
+  expect(
+    await loadRunContext(company.db, "missing", company.companyId)
+  ).toBeNull();
+});
 
-twoCompanyTest(
-  "a crash fails a run still open, and leaves a finished one as it ended",
-  async (t) => {
-    await runs(t, { status: "Running" });
-    const crash = (f: Fixture) =>
-      failCrashedRun(f.db, RUN, f.companyId, "out of memory");
-    await crash(t.ours);
-    expect(await runOf(t.ours)).toMatchObject({
-      status: "Failed",
-      error: "out of memory"
-    });
-    expect(await runOf(t.theirs)).toMatchObject({ status: "Running" });
+test("a crash fails a run still open, and leaves a finished one as it ended", async ({
+  companies,
+  company,
+  otherCompany
+}) => {
+  await runs(companies, { status: "Running" });
+  const crash = (company: Company) =>
+    failCrashedRun(company.db, RUN, company.companyId, "out of memory");
+  await crash(company);
+  expect(await runOf(company)).toMatchObject({
+    status: "Failed",
+    error: "out of memory"
+  });
+  expect(await runOf(otherCompany)).toMatchObject({ status: "Running" });
 
-    await finishRun(t.theirs.db, {
-      runId: RUN,
-      companyId: t.theirs.companyId,
-      status: "Succeeded",
-      startedAt: STARTED
-    });
-    await crash(t.theirs);
-    expect(await runOf(t.theirs)).toMatchObject({
-      status: "Succeeded",
-      error: null
-    });
-  }
-);
-
-twoCompanyTest(
-  "a step is claimed once for each node and item, so a replay acts on nothing",
-  async (t) => {
-    await runs(t);
-    const other = await connectLocalTestDatabase();
-    try {
-      const claims = await Promise.all([
-        claim(t.ours.db, t.ours),
-        claim(other, t.ours)
-      ]);
-      expect(claims.map((one) => one.claimed).sort()).toEqual([false, true]);
-    } finally {
-      await other.destroy();
-    }
-    expect(await claim(t.ours.db, t.ours, { itemKey: "j1" })).toMatchObject({
-      claimed: true
-    });
-    expect(await claim(t.ours.db, t.ours, { nodeId: "next" })).toMatchObject({
-      claimed: true
-    });
-    // The same run id in another company is another run.
-    expect(await claim(t.theirs.db, t.theirs)).toMatchObject({ claimed: true });
-  }
-);
-
-twoCompanyTest(
-  "a step keeps no secret it was given or produced",
-  async (t) => {
-    await runs(t);
-    const claimed = await claim(t.ours.db, t.ours, {
-      input: { access_token: "at-1", title: "Kickoff" }
-    });
-    if (!claimed.claimed) throw new Error("not claimed");
-    await settleStep(t.ours.db, {
-      stepRunId: claimed.stepRunId,
-      companyId: t.ours.companyId,
-      status: "Succeeded",
-      output: { client_secret: "cs-1", id: "evt_1" },
-      startedAt: STARTED
-    });
-    expect(await stepsOf(t.ours)).toEqual([
-      {
-        nodeId: "act",
-        itemKey: "",
-        status: "Succeeded",
-        error: null,
-        input: { access_token: "[REDACTED]", title: "Kickoff" },
-        output: { client_secret: "[REDACTED]", id: "evt_1" }
-      }
-    ]);
-  }
-);
-
-twoCompanyTest("a step is settled in its own company only", async (t) => {
-  await runs(t);
-  const claimed = await claim(t.theirs.db, t.theirs);
-  if (!claimed.claimed) throw new Error("not claimed");
-  await settleStep(t.ours.db, {
-    stepRunId: claimed.stepRunId,
-    companyId: t.ours.companyId,
+  await finishRun(otherCompany.db, {
+    runId: RUN,
+    companyId: otherCompany.companyId,
     status: "Succeeded",
     startedAt: STARTED
   });
-  expect(await stepsOf(t.theirs)).toMatchObject([{ status: "Running" }]);
+  await crash(otherCompany);
+  expect(await runOf(otherCompany)).toMatchObject({
+    status: "Succeeded",
+    error: null
+  });
 });
 
-twoCompanyTest(
-  "a step left open fails as interrupted, and a settled one stays as it ended",
-  async (t) => {
-    await runs(t);
-    const done = await claim(t.ours.db, t.ours, { nodeId: "done" });
-    if (!done.claimed) throw new Error("not claimed");
-    await settleStep(t.ours.db, {
-      stepRunId: done.stepRunId,
-      companyId: t.ours.companyId,
-      status: "Succeeded",
-      startedAt: STARTED
-    });
-    await claim(t.ours.db, t.ours, { nodeId: "open", sequence: 2 });
-    await claim(t.theirs.db, t.theirs, { nodeId: "open" });
+test("a step is claimed once for each node and item, so a replay acts on nothing", async ({
+  companies,
+  company,
+  connect,
+  otherCompany
+}) => {
+  await runs(companies);
+  const other = await connect();
+  const claims = await Promise.all([
+    claim(company.db, company),
+    claim(other, company)
+  ]);
+  expect(claims.map((one) => one.claimed).sort()).toEqual([false, true]);
+  expect(await claim(company.db, company, { itemKey: "j1" })).toMatchObject({
+    claimed: true
+  });
+  expect(await claim(company.db, company, { nodeId: "next" })).toMatchObject({
+    claimed: true
+  });
+  // The same run id in another company is another run.
+  expect(await claim(otherCompany.db, otherCompany)).toMatchObject({
+    claimed: true
+  });
+});
 
-    expect(
-      await failInterruptedSteps(t.ours.db, RUN, t.ours.companyId)
-    ).toBe(1);
-    expect(await stepsOf(t.ours)).toMatchObject([
-      { nodeId: "done", status: "Succeeded", error: null },
-      { nodeId: "open", status: "Failed", error: INTERRUPTED }
-    ]);
-    expect(await stepsOf(t.theirs)).toMatchObject([{ status: "Running" }]);
-  }
-);
+test("a step keeps no secret it was given or produced", async ({
+  companies,
+  company
+}) => {
+  await runs(companies);
+  const claimed = await claim(company.db, company, {
+    input: { access_token: "at-1", title: "Kickoff" }
+  });
+  if (!claimed.claimed) throw new Error("not claimed");
+  await settleStep(company.db, {
+    stepRunId: claimed.stepRunId,
+    companyId: company.companyId,
+    status: "Succeeded",
+    output: { client_secret: "cs-1", id: "evt_1" },
+    startedAt: STARTED
+  });
+  expect(await stepsOf(company)).toEqual([
+    {
+      nodeId: "act",
+      itemKey: "",
+      status: "Succeeded",
+      error: null,
+      input: { access_token: "[REDACTED]", title: "Kickoff" },
+      output: { client_secret: "[REDACTED]", id: "evt_1" }
+    }
+  ]);
+});
+
+test("a step is settled in its own company only", async ({
+  companies,
+  company,
+  otherCompany
+}) => {
+  await runs(companies);
+  const claimed = await claim(otherCompany.db, otherCompany);
+  if (!claimed.claimed) throw new Error("not claimed");
+  await settleStep(company.db, {
+    stepRunId: claimed.stepRunId,
+    companyId: company.companyId,
+    status: "Succeeded",
+    startedAt: STARTED
+  });
+  expect(await stepsOf(otherCompany)).toMatchObject([{ status: "Running" }]);
+});
+
+test("a step left open fails as interrupted, and a settled one stays as it ended", async ({
+  companies,
+  company,
+  otherCompany
+}) => {
+  await runs(companies);
+  const done = await claim(company.db, company, {
+    nodeId: "done"
+  });
+  if (!done.claimed) throw new Error("not claimed");
+  await settleStep(company.db, {
+    stepRunId: done.stepRunId,
+    companyId: company.companyId,
+    status: "Succeeded",
+    startedAt: STARTED
+  });
+  await claim(company.db, company, {
+    nodeId: "open",
+    sequence: 2
+  });
+  await claim(otherCompany.db, otherCompany, { nodeId: "open" });
+
+  expect(await failInterruptedSteps(company.db, RUN, company.companyId)).toBe(
+    1
+  );
+  expect(await stepsOf(company)).toMatchObject([
+    { nodeId: "done", status: "Succeeded", error: null },
+    { nodeId: "open", status: "Failed", error: INTERRUPTED }
+  ]);
+  expect(await stepsOf(otherCompany)).toMatchObject([{ status: "Running" }]);
+});

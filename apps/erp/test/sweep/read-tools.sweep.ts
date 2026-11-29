@@ -20,10 +20,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { NO_ORIGIN } from "@carbon/api/service-fn.server";
 import { getUserScopedClient } from "@carbon/auth/client.server";
+import { getUserClaims } from "@carbon/auth/users.server";
 import { today } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
-import { getUserClaims } from "@carbon/auth/users.server";
 import { callOperation } from "~/routes/api+/v1+/lib/call.server";
 import { OPERATIONS } from "~/routes/api+/v1+/lib/operations.server";
 import { getDatabaseClient } from "~/services/database.server";
@@ -120,7 +120,10 @@ async function resolve(
   plan: Record<string, Planned>,
   sample: (from: Column) => Promise<unknown[]>,
   placeholder: (from: Column) => unknown
-): Promise<{ candidates: Array<Record<string, unknown>>; placeholder: string[] }> {
+): Promise<{
+  candidates: Array<Record<string, unknown>>;
+  placeholder: string[];
+}> {
   let sets = 1;
   const unmatched: string[] = [];
   const sampled = new Map<Planned, unknown[]>();
@@ -185,7 +188,10 @@ async function resolve(
   };
   const candidates = Array.from({ length: sets }, (_, index) =>
     Object.fromEntries(
-      Object.entries(plan).map(([name, planned]) => [name, build(planned, index)])
+      Object.entries(plan).map(([name, planned]) => [
+        name,
+        build(planned, index)
+      ])
     )
   );
   return { candidates, placeholder: unmatched };
@@ -286,8 +292,14 @@ describe("every read tool, against real data", () => {
           );
           if (!result.success) {
             // A single-row read that matched no row: try the next candidate.
-            if (result.category === "notFound" && Object.keys(args).length > 0) {
-              entry.outcome = { status: "not-found", ms: Math.round(performance.now() - started) };
+            if (
+              result.category === "notFound" &&
+              Object.keys(args).length > 0
+            ) {
+              entry.outcome = {
+                status: "not-found",
+                ms: Math.round(performance.now() - started)
+              };
               continue;
             }
             throw new Error(result.error);
@@ -319,8 +331,9 @@ describe("every read tool, against real data", () => {
       failed: failed.length,
       notFound: entries.filter((entry) => entry.outcome.status === "not-found")
         .length,
-      notCalled: entries.filter((entry) => entry.outcome.status === "not-called")
-        .length
+      notCalled: entries.filter(
+        (entry) => entry.outcome.status === "not-called"
+      ).length
     };
     mkdirSync(path.dirname(REPORT), { recursive: true });
     writeFileSync(REPORT, `${JSON.stringify({ summary, entries }, null, 1)}\n`);
@@ -362,7 +375,9 @@ describe("every read tool, against real data", () => {
       "tools that fail now and are not in the baseline"
     ).toEqual([]);
     expect(
-      Object.keys(known).filter((tool) => called.has(tool) && !(tool in failures)),
+      Object.keys(known).filter(
+        (tool) => called.has(tool) && !(tool in failures)
+      ),
       "tools the baseline lists as failing that now pass — remove them from it"
     ).toEqual([]);
   });

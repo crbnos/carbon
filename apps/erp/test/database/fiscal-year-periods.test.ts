@@ -8,37 +8,24 @@
 import { createHash } from "node:crypto";
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { sql } from "kysely";
-import { expect } from "vitest";
 import { createFiscalYearPeriods } from "~/modules/accounting/accounting.server";
-import {
-  connectLocalTestDatabase,
-  removeTestCompanies
-} from "./fixtures/local-database";
-import { localApiKeyClient, postgrestTest } from "./fixtures/local-supabase";
+import { insertCompany, seed } from "./fixtures/company";
+import { type Db, testId } from "./fixtures/database";
+import { localApiKeyClient } from "./fixtures/supabase";
+import { expect, test } from "./test";
 
 const USER = "system";
 
-async function companyFixture(startMonth: "July" | null) {
-  const db = await connectLocalTestDatabase();
-  const prefix = `fiscal-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+async function createCompany(db: Db, startMonth: "July" | null) {
+  const prefix = testId();
   const companyId = `${prefix}-company`;
   const groupId = `${prefix}-group`;
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-    await trx
-      .insertInto("companyGroup")
-      .values({ id: groupId, name: prefix, createdBy: USER })
-      .execute();
-    await trx
-      .insertInto("company")
-      .values({
-        id: companyId,
-        name: prefix,
-        companyGroupId: groupId,
-        baseCurrencyCode: "USD",
-        timezone: "America/New_York"
-      })
-      .execute();
+  await seed({ db }, async (trx) => {
+    await insertCompany(trx, {
+      prefix,
+      companyId,
+      groupId
+    });
     if (startMonth) {
       await trx
         .insertInto("fiscalYearSettings")
@@ -85,16 +72,12 @@ async function companyFixture(startMonth: "July" | null) {
         .where("companyId", "=", companyId)
         .orderBy("startDate")
         .execute();
-    },
-    async cleanup() {
-      await removeTestCompanies(db, [companyId]);
-      await db.destroy();
     }
   };
 }
 
 function contextOf(
-  f: Awaited<ReturnType<typeof companyFixture>>,
+  f: Awaited<ReturnType<typeof createCompany>>,
   system: unknown
 ) {
   return createServiceContext({
@@ -109,69 +92,57 @@ function contextOf(
   });
 }
 
-postgrestTest(
-  "a fiscal year starts in the settings' month for a key on Accounting Periods alone",
-  async (system) => {
-    const f = await companyFixture("July");
-    try {
-      const created = await createFiscalYearPeriods(contextOf(f, system), {
-        fiscalYear: 2027
-      });
-      expect(created.error).toBeNull();
-      expect(created.data!.ids).toHaveLength(12);
-      const periods = await f.periods();
-      expect([periods[0], periods.at(-1)]).toEqual([
-        { startDate: "2026-07-01", endDate: "2026-07-31" },
-        { startDate: "2027-06-01", endDate: "2027-06-30" }
-      ]);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+test("a fiscal year starts in the settings' month for a key on Accounting Periods alone", async ({
+  client,
+  db
+}) => {
+  const f = await createCompany(db, "July");
+  const created = await createFiscalYearPeriods(contextOf(f, client), {
+    fiscalYear: 2027
+  });
+  expect(created.error).toBeNull();
+  expect(created.data!.ids).toHaveLength(12);
+  const periods = await f.periods();
+  expect([periods[0], periods.at(-1)]).toEqual([
+    { startDate: "2026-07-01", endDate: "2026-07-31" },
+    { startDate: "2027-06-01", endDate: "2027-06-30" }
+  ]);
+});
 
-postgrestTest(
-  "a fiscal year starts in January for a company with no fiscal year settings",
-  async (system) => {
-    const f = await companyFixture(null);
-    try {
-      const created = await createFiscalYearPeriods(contextOf(f, system), {
-        fiscalYear: 2027
-      });
-      expect(created.error).toBeNull();
-      const periods = await f.periods();
-      expect([periods[0], periods.at(-1)]).toEqual([
-        { startDate: "2027-01-01", endDate: "2027-01-31" },
-        { startDate: "2027-12-01", endDate: "2027-12-31" }
-      ]);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+test("a fiscal year starts in January for a company with no fiscal year settings", async ({
+  client,
+  db
+}) => {
+  const f = await createCompany(db, null);
+  const created = await createFiscalYearPeriods(contextOf(f, client), {
+    fiscalYear: 2027
+  });
+  expect(created.error).toBeNull();
+  const periods = await f.periods();
+  expect([periods[0], periods.at(-1)]).toEqual([
+    { startDate: "2027-01-01", endDate: "2027-01-31" },
+    { startDate: "2027-12-01", endDate: "2027-12-31" }
+  ]);
+});
 
 // The dialog showed April 2026 – March 2027; the settings moved the start to
 // July before Generate, so the periods would have run July – June.
-postgrestTest(
-  "refuses a fiscal year shown from another start month, and creates no period",
-  async (system) => {
-    const f = await companyFixture("July");
-    try {
-      const refused = await createFiscalYearPeriods(contextOf(f, system), {
-        fiscalYear: 2027,
-        startMonth: 4
-      });
-      expect(refused.error?.category).toBe("rule");
-      expect(await f.periods()).toEqual([]);
+test("refuses a fiscal year shown from another start month, and creates no period", async ({
+  client,
+  db
+}) => {
+  const f = await createCompany(db, "July");
+  const refused = await createFiscalYearPeriods(contextOf(f, client), {
+    fiscalYear: 2027,
+    startMonth: 4
+  });
+  expect(refused.error?.category).toBe("rule");
+  expect(await f.periods()).toEqual([]);
 
-      const created = await createFiscalYearPeriods(contextOf(f, system), {
-        fiscalYear: 2027,
-        startMonth: 7
-      });
-      expect(created.error).toBeNull();
-      expect(created.data!.ids).toHaveLength(12);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const created = await createFiscalYearPeriods(contextOf(f, client), {
+    fiscalYear: 2027,
+    startMonth: 7
+  });
+  expect(created.error).toBeNull();
+  expect(created.data!.ids).toHaveLength(12);
+});

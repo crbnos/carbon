@@ -7,21 +7,21 @@
 // only, as a sales rule takes its own items.
 
 import { sql } from "kysely";
-import { describe, expect } from "vitest";
+import { describe } from "vitest";
 import * as sales from "~/modules/sales/sales.server";
-import { type Fixture, seed, USER } from "./fixtures/always-post";
-import { twoCompanyTest } from "./two-companies";
+import { type Company, seed, USER } from "./fixtures/company";
+import { expect, test } from "./test";
 
 const SALES = { sales: "all" } as const;
 
 /** One Draft of each document, and one of each record they can name. */
-async function documents(f: Fixture) {
-  const id = (key: string) => `${f.prefix}-${key}`;
-  await seed(f, async (trx) => {
+async function documents(company: Company) {
+  const id = (key: string) => `${company.prefix}-${key}`;
+  await seed(company, async (trx) => {
     const document = {
-      customerId: f.customerId,
+      customerId: company.customerId,
       currencyCode: "USD",
-      companyId: f.companyId,
+      companyId: company.companyId,
       createdBy: USER
     };
     await trx
@@ -38,34 +38,38 @@ async function documents(f: Fixture) {
         ...document,
         id: id("return"),
         salesReturnOrderId: "SRO-1",
-        orderDate: f.today
+        orderDate: company.today
       })
       .execute();
     await trx
       .insertInto("contact")
-      .values({ id: id("person"), firstName: "Ada", companyId: f.companyId })
+      .values({
+        id: id("person"),
+        firstName: "Ada",
+        companyId: company.companyId
+      })
       .execute();
     await trx
       .insertInto("address")
-      .values({ id: id("address"), companyId: f.companyId })
+      .values({ id: id("address"), companyId: company.companyId })
       .execute();
     await trx
       .insertInto("customerLocation")
       .values({
         id: id("customer-location"),
-        customerId: f.customerId,
+        customerId: company.customerId,
         addressId: id("address"),
         name: "Plant",
-        companyId: f.companyId
+        companyId: company.companyId
       })
       .execute();
     await trx
       .insertInto("customerContact")
       .values({
         id: id("contact"),
-        customerId: f.customerId,
+        customerId: company.customerId,
         contactId: id("person"),
-        companyId: f.companyId
+        companyId: company.companyId
       })
       .execute();
     // No triggers: the employee type would want the groups a seed makes.
@@ -81,14 +85,18 @@ async function documents(f: Fixture) {
       .execute();
     await trx
       .insertInto("employeeType")
-      .values({ id: id("employee-type"), name: "Test", companyId: f.companyId })
+      .values({
+        id: id("employee-type"),
+        name: "Test",
+        companyId: company.companyId
+      })
       .execute();
     await trx
       .insertInto("employee")
       .values({
         id: id("employee"),
         employeeTypeId: id("employee-type"),
-        companyId: f.companyId,
+        companyId: company.companyId,
         active: true
       })
       .execute();
@@ -98,11 +106,11 @@ async function documents(f: Fixture) {
     order: id("order"),
     return: id("return"),
     records: {
-      customer: f.customerId,
+      customer: company.customerId,
       order: id("order"),
       contact: id("contact"),
       customerLocation: id("customer-location"),
-      location: f.locationId,
+      location: company.locationId,
       employee: id("employee")
     }
   };
@@ -150,19 +158,28 @@ const TABLES = {
   return: "salesReturnOrder"
 } as const;
 
-const rowsOf = async (f: Fixture, document: "quote" | "order" | "return") =>
+const rowsOf = async (
+  company: Company,
+  document: "quote" | "order" | "return"
+) =>
   (
-    await f.db
+    await company.db
       .selectFrom(TABLES[document])
       .selectAll()
-      .where("companyId", "=", f.companyId)
+      .where("companyId", "=", company.companyId)
       .execute()
-  ).map(({ updatedAt: _, updatedBy: __, ...row }) => row as Record<string, unknown>);
+  ).map(
+    ({ updatedAt: _, updatedBy: __, ...row }) => row as Record<string, unknown>
+  );
 
 describe("a sales document's field", () => {
-  twoCompanyTest("names its own company's record, never another's", async ({ ours, theirs, as }) => {
-    const our = await documents(ours);
-    const their = await documents(theirs);
+  test("names its own company's record, never another's", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const our = await documents(company);
+    const their = await documents(otherCompany);
     const ctx = as.employee(SALES);
 
     for (const [document, field, record] of FIELDS) {
@@ -184,7 +201,7 @@ describe("a sales document's field", () => {
         our.records[record]
       );
       expect(own.error, `${document} ${field}`).toBeNull();
-      expect((await rowsOf(ours, document))[0]![field]).toBe(
+      expect((await rowsOf(company, document))[0]![field]).toBe(
         our.records[record]
       );
     }
@@ -192,46 +209,60 @@ describe("a sales document's field", () => {
 
   // The customer key is composite, so the database refuses the customer; the
   // read before it never copies the other company's currency.
-  twoCompanyTest("takes no other company's customer, nor its currency", async ({ ours, theirs, as }) => {
-    const our = await documents(ours);
-    await seed(theirs, (trx) =>
+  test("takes no other company's customer, nor its currency", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const our = await documents(company);
+    await seed(otherCompany, (trx) =>
       trx
         .updateTable("customer")
         .set({ currencyCode: "EUR" })
-        .where("id", "=", theirs.customerId)
+        .where("id", "=", otherCompany.customerId)
         .execute()
     );
-    const before = await rowsOf(ours, "quote");
+    const before = await rowsOf(company, "quote");
 
     const result = await set(
       as.employee(SALES),
       "quote",
       [our.quote],
       "customerId",
-      theirs.customerId
+      otherCompany.customerId
     );
 
     expect(result.error?.category).toBe("notFound");
-    expect(await rowsOf(ours, "quote")).toEqual(before);
+    expect(await rowsOf(company, "quote")).toEqual(before);
   });
 
-  twoCompanyTest("requires a customer", async ({ ours, as }) => {
-    const our = await documents(ours);
+  test("requires a customer", async ({ as, company }) => {
+    const our = await documents(company);
     const ctx = as.employee(SALES);
 
     for (const document of ["quote", "order", "return"] as const) {
-      const before = await rowsOf(ours, document);
+      const before = await rowsOf(company, document);
       for (const value of [null, ""]) {
-        const result = await set(ctx, document, [our[document]], "customerId", value);
+        const result = await set(
+          ctx,
+          document,
+          [our[document]],
+          "customerId",
+          value
+        );
         expect(result.error?.category, document).toBe("validation");
       }
-      expect(await rowsOf(ours, document)).toEqual(before);
+      expect(await rowsOf(company, document)).toEqual(before);
     }
   });
 
-  twoCompanyTest("answers the documents it reached, and is refused when it reaches none", async ({ ours, theirs, as }) => {
-    const our = await documents(ours);
-    const their = await documents(theirs);
+  test("answers the documents it reached, and is refused when it reaches none", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const our = await documents(company);
+    const their = await documents(otherCompany);
     const ctx = as.employee(SALES);
 
     for (const document of ["quote", "order", "return"] as const) {
@@ -251,7 +282,7 @@ describe("a sales document's field", () => {
         "PO-1"
       );
       expect(none.error?.category).toBe("notFound");
-      expect(await rowsOf(theirs, document)).toMatchObject([
+      expect(await rowsOf(otherCompany, document)).toMatchObject([
         { customerReference: null }
       ]);
     }
@@ -271,13 +302,17 @@ describe("a sales rule", () => {
       ]
     }
   };
-  async function rule(f: Fixture, family: "sales" | "storage", itemId?: string) {
-    const id = `${f.prefix}-${family}`;
-    await f.db
+  async function rule(
+    company: Company,
+    family: "sales" | "storage",
+    itemId?: string
+  ) {
+    const id = `${company.prefix}-${family}`;
+    await company.db
       .insertInto("enforcementRule")
       .values({
         id,
-        companyId: f.companyId,
+        companyId: company.companyId,
         family,
         name: id,
         message: "Blocked",
@@ -289,35 +324,44 @@ describe("a sales rule", () => {
       } as never)
       .execute();
     if (itemId) {
-      await f.db
+      await company.db
         .insertInto("enforcementRuleItemAssignment")
-        .values({ ruleId: id, itemId, companyId: f.companyId, createdBy: USER })
+        .values({
+          ruleId: id,
+          itemId,
+          companyId: company.companyId,
+          createdBy: USER
+        })
         .execute();
     }
     return id;
   }
-  const stateOf = async (f: Fixture) => ({
-    rules: await f.db
+  const stateOf = async (company: Company) => ({
+    rules: await company.db
       .selectFrom("enforcementRule")
       .select(["id", "name", "active"])
-      .where("companyId", "=", f.companyId)
+      .where("companyId", "=", company.companyId)
       .orderBy("id")
       .execute(),
-    pins: await f.db
+    pins: await company.db
       .selectFrom("enforcementRuleItemAssignment")
       .select(["ruleId", "itemId"])
-      .where("companyId", "=", f.companyId)
+      .where("companyId", "=", company.companyId)
       .execute()
   });
 
-  twoCompanyTest("is not changed, removed or pinned through another company's or a storage rule's id", async ({ ours, theirs, as }) => {
-    const storage = await rule(ours, "storage", ours.partId);
-    const foreign = await rule(theirs, "sales", theirs.partId);
-    const before = [await stateOf(ours), await stateOf(theirs)];
+  test("is not changed, removed or pinned through another company's or a storage rule's id", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const storage = await rule(company, "storage", company.partId);
+    const foreign = await rule(otherCompany, "sales", otherCompany.partId);
+    const before = [await stateOf(company), await stateOf(otherCompany)];
     const ctx = as.employee(SALES);
 
     for (const ruleId of [storage, foreign]) {
-      const itemId = ours.partId;
+      const itemId = company.partId;
       for (const result of [
         await sales.updateSalesRule(ctx, { ...input, id: ruleId }),
         await sales.deleteSalesRule(ctx, { id: ruleId }),
@@ -327,43 +371,52 @@ describe("a sales rule", () => {
         expect(result.error?.category).toBe("notFound");
       }
     }
-    expect([await stateOf(ours), await stateOf(theirs)]).toEqual(before);
+    expect([await stateOf(company), await stateOf(otherCompany)]).toEqual(
+      before
+    );
   });
 
-  twoCompanyTest("is not pinned to another company's item, nor unpinned from one it does not hold here", async ({ ours, theirs, as }) => {
-    const ruleId = await rule(ours, "sales");
+  test("is not pinned to another company's item, nor unpinned from one it does not hold here", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const ruleId = await rule(company, "sales");
     const ctx = as.employee(SALES);
 
     const pinned = await sales.assignSalesRule(ctx, {
       ruleId,
-      itemId: theirs.partId
+      itemId: otherCompany.partId
     });
     const unpinned = await sales.unassignSalesRule(ctx, {
       ruleId,
-      itemId: ours.partId
+      itemId: company.partId
     });
 
     expect(pinned.error?.category).toBe("notFound");
     expect(unpinned.error?.category).toBe("notFound");
-    expect((await stateOf(ours)).pins).toEqual([]);
+    expect((await stateOf(company)).pins).toEqual([]);
   });
 
   // The community edition has no sales rules: every write of the company's
   // own rule reaches the commercial lock, and is refused there.
-  twoCompanyTest("is refused with entitlement where the plan has none, and writes nothing", async ({ ours, as }) => {
-    const ruleId = await rule(ours, "sales", ours.partId);
-    const before = await stateOf(ours);
+  test("is refused with entitlement where the plan has none, and writes nothing", async ({
+    as,
+    company
+  }) => {
+    const ruleId = await rule(company, "sales", company.partId);
+    const before = await stateOf(company);
     const ctx = as.employee(SALES);
 
     for (const result of [
       await sales.createSalesRule(ctx, input),
       await sales.updateSalesRule(ctx, { ...input, id: ruleId }),
       await sales.deleteSalesRule(ctx, { id: ruleId }),
-      await sales.assignSalesRule(ctx, { ruleId, itemId: ours.assemblyId }),
-      await sales.unassignSalesRule(ctx, { ruleId, itemId: ours.partId })
+      await sales.assignSalesRule(ctx, { ruleId, itemId: company.assemblyId }),
+      await sales.unassignSalesRule(ctx, { ruleId, itemId: company.partId })
     ]) {
       expect(result.error?.category).toBe("entitlement");
     }
-    expect(await stateOf(ours)).toEqual(before);
+    expect(await stateOf(company)).toEqual(before);
   });
 });

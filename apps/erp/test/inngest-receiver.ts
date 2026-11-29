@@ -43,7 +43,9 @@ export default async function setup() {
   const received: ReceivedEvent[] = [];
   const refused = new Set<string>();
   const holds = ({ data }: ReceivedEvent, search: string) =>
-    [...new URLSearchParams(search)].every(([key, value]) => data?.[key] === value);
+    [...new URLSearchParams(search)].every(
+      ([key, value]) => data?.[key] === value
+    );
   const server = createServer((request, response) => {
     const { search } = new URL(request.url ?? "/", "http://receiver");
     response.setHeader("content-type", "application/json");

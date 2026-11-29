@@ -2,7 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { type Actor, createServiceContext } from "@carbon/api/service-fn.server";
+import {
+  type Actor,
+  createServiceContext
+} from "@carbon/api/service-fn.server";
 import { pageClaims } from "./page-claims";
 
 type Action = "view" | "create" | "update" | "delete";

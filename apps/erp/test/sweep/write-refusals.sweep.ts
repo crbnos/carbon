@@ -39,7 +39,12 @@ import {
 } from "~/routes/api+/v1+/lib/operations.server";
 import { getDatabaseClient } from "~/services/database.server";
 import { publishedParamFilters } from "../../../../scripts/lib/service-ast";
-import { type Column, consensusByName, type Planned, planInputs } from "./inputs";
+import {
+  type Column,
+  consensusByName,
+  type Planned,
+  planInputs
+} from "./inputs";
 import {
   companyGroupOf,
   describeError,
@@ -164,7 +169,14 @@ async function fingerprint(
   return prints;
 }
 
-const SEARCHED_TYPES = new Set(["text", "varchar", "citext", "json", "jsonb", "_text"]);
+const SEARCHED_TYPES = new Set([
+  "text",
+  "varchar",
+  "citext",
+  "json",
+  "jsonb",
+  "_text"
+]);
 
 /**
  * Tables holding the marker in a text, list or JSON column: what a tool wrote
@@ -282,18 +294,16 @@ describe("every update and delete, for a record that does not exist", () => {
       try {
         // A fresh token per call: the sweep outlives a user token's five minutes.
         const client = await getUserScopedClient(userId);
-        const ctx = serviceContext(
-          {
-            caller: "session",
-            userId,
-            role: "employee", // the sweep targets an employee (shared.ts)
-            permissions: claims.permissions,
-            companyId,
-            companyGroupId,
-            client,
-            origin: NO_ORIGIN
-          }
-        );
+        const ctx = serviceContext({
+          caller: "session",
+          userId,
+          role: "employee", // the sweep targets an employee (shared.ts)
+          permissions: claims.permissions,
+          companyId,
+          companyGroupId,
+          client,
+          origin: NO_ORIGIN
+        });
         const result = await withTimeout(fn(ctx, faked.args).then(toResult));
         const error = result.error as {
           category: string;
@@ -377,9 +387,15 @@ describe("every update and delete, for a record that does not exist", () => {
       : { succeeds: {}, noReason: {}, notCalled: {} };
     if (process.env.CARBON_SWEEP_UPDATE === "1") {
       // Keep the notes a person wrote for tools still in the same state.
-      const keep = (now: Record<string, string>, before: Record<string, string>) =>
+      const keep = (
+        now: Record<string, string>,
+        before: Record<string, string>
+      ) =>
         Object.fromEntries(
-          Object.entries(now).map(([tool, text]) => [tool, before[tool] ?? text])
+          Object.entries(now).map(([tool, text]) => [
+            tool,
+            before[tool] ?? text
+          ])
         );
       writeFileSync(
         BASELINE,
@@ -403,7 +419,8 @@ describe("every update and delete, for a record that does not exist", () => {
     ).toEqual([]);
     expect(
       of("threw").map(
-        (entry) => `${entry.tool}: ${(entry.outcome as { error: string }).error}`
+        (entry) =>
+          `${entry.tool}: ${(entry.outcome as { error: string }).error}`
       ),
       "tools that threw instead of returning an error"
     ).toEqual([]);

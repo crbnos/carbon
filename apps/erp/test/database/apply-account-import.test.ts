@@ -19,14 +19,12 @@ import {
 } from "@carbon/database/account-import";
 import type { KyselyDatabase } from "@carbon/database/client";
 import { type Insertable, type Kysely, sql, type Transaction } from "kysely";
-import { afterEach, describe, expect } from "vitest";
-import {
-  connectLocalTestDatabase,
-  databaseTest,
-  removeTestCompanies
-} from "./fixtures/local-database";
+import { describe } from "vitest";
 import { applyAccountImport } from "~/modules/accounting/accounting.service";
 import { invokePosting } from "~/modules/shared/shared.service";
+import { seed } from "./fixtures/company";
+import { type Db, testId } from "./fixtures/database";
+import { expect, test } from "./test";
 
 const USER = "system";
 
@@ -46,15 +44,13 @@ const GROUPS = {
   revenue: ["Revenue", "Revenue", "Income Statement", "is"]
 } as const;
 
-async function fixture({ cutover = false } = {}) {
-  const db = await connectLocalTestDatabase();
-  const prefix = `coa-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+async function fixture(db: Db, { cutover = false } = {}) {
+  const prefix = testId();
   const groupId = `${prefix}-group`;
   const companies = [`${prefix}-one`, `${prefix}-two`];
   const account = (number: string) => `${prefix}-${number}`;
 
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed({ db }, async (trx) => {
     await trx
       .insertInto("companyGroup")
       .values({ id: groupId, name: prefix, createdBy: USER })
@@ -173,15 +169,14 @@ async function fixture({ cutover = false } = {}) {
       .execute();
   });
 
-  const ctx = ({
+  const ctx = {
     db,
     companyId: companies[0]!,
     userId: USER
-  });
+  };
 
   async function provisionalLine(accountId: string, amount: number) {
-    await db.transaction().execute(async (trx) => {
-      await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+    await seed({ db }, async (trx) => {
       const j = await trx
         .insertInto("journal")
         .values({
@@ -242,8 +237,7 @@ async function fixture({ cutover = false } = {}) {
         })
         .execute();
     });
-    await db.transaction().execute(async (trx) => {
-      await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+    await seed({ db }, async (trx) => {
       await trx
         .insertInto("supplier")
         .values({
@@ -320,23 +314,16 @@ async function fixture({ cutover = false } = {}) {
     });
   }
 
-  async function cleanup() {
-    await removeTestCompanies(db, companies);
-    await db.destroy();
-  }
-
   return {
     db,
     companies,
     account,
     ctx,
     provisionalLine,
-    postedDocuments,
-    cleanup
+    postedDocuments
   };
 }
 
-type Fixture = Awaited<ReturnType<typeof fixture>>;
 type Trx = Transaction<KyselyDatabase>;
 
 /** The customer's chart. */
@@ -393,45 +380,43 @@ async function accountRow(db: Kysely<KyselyDatabase>, id: string) {
 }
 
 describe("apply-account-import", () => {
-  let f: Fixture | undefined;
-  afterEach(async () => {
-    await f?.cleanup();
-    f = undefined;
-  });
-
-  databaseTest(
-    "updates the accounts behind the defaults and deletes the rest",
-    async () => {
-      f = await fixture();
-      const result = await invokePosting(f.ctx, "apply-account-import", {
+  test("updates the accounts behind the defaults and deletes the rest", async ({
+    db
+  }) => {
+    const f = await fixture(db);
+    const result = await invokePosting(
+      f.ctx,
+      "apply-account-import",
+      {
         chart: customerChart(),
         defaults: defaultsFile(STANDARD, "10000"),
         resolutions: { targets: {} }
-      }, applyAccountImport);
-      expect(result.error).toBeNull();
-      expect(await accountRow(f.db, f.account("1010"))).toMatchObject({
-        number: "10000",
-        name: "Checking"
-      });
-      expect(await accountRow(f.db, f.account("4050"))).toMatchObject({
-        number: "40500",
-        name: "Freight"
-      });
-      expect(await accountRow(f.db, f.account("1900"))).toBeUndefined();
-      const defaults = await f.db
-        .selectFrom("accountDefault")
-        .select(["companyId", "receivablesAccount"])
-        .where("companyId", "in", f.companies)
-        .execute();
-      expect(defaults.map((d) => d.receivablesAccount)).toEqual([
-        f.account("1110"),
-        f.account("1110")
-      ]);
-    }
-  );
+      },
+      applyAccountImport
+    );
+    expect(result.error).toBeNull();
+    expect(await accountRow(f.db, f.account("1010"))).toMatchObject({
+      number: "10000",
+      name: "Checking"
+    });
+    expect(await accountRow(f.db, f.account("4050"))).toMatchObject({
+      number: "40500",
+      name: "Freight"
+    });
+    expect(await accountRow(f.db, f.account("1900"))).toBeUndefined();
+    const defaults = await f.db
+      .selectFrom("accountDefault")
+      .select(["companyId", "receivablesAccount"])
+      .where("companyId", "in", f.companies)
+      .execute();
+    expect(defaults.map((d) => d.receivablesAccount)).toEqual([
+      f.account("1110"),
+      f.account("1110")
+    ]);
+  });
 
-  databaseTest("two accounts may swap numbers", async () => {
-    f = await fixture();
+  test("two accounts may swap numbers", async ({ db }) => {
+    const f = await fixture(db);
     const chart = customerChart([
       ["1110", "Cash", "Asset", "Current Assets"],
       ["1010", "Receivables", "Asset", "Current Assets"],
@@ -440,207 +425,238 @@ describe("apply-account-import", () => {
       ["4010", "Sales", "Revenue", "Revenue"],
       ["4050", "Shipping Revenue", "Revenue", "Revenue"]
     ]);
-    const result = await invokePosting(f.ctx, "apply-account-import", {
-      chart,
-      defaults: defaultsFile(
-        {
-          receivablesAccount: "1010",
-          migrationClearingAccount: "3400",
-          retainedEarningsAccount: "3900",
-          salesAccount: "4010",
-          salesShippingRevenueAccount: "4050"
-        },
-        "1110"
-      ),
-      resolutions: { targets: {} }
-    }, applyAccountImport);
+    const result = await invokePosting(
+      f.ctx,
+      "apply-account-import",
+      {
+        chart,
+        defaults: defaultsFile(
+          {
+            receivablesAccount: "1010",
+            migrationClearingAccount: "3400",
+            retainedEarningsAccount: "3900",
+            salesAccount: "4010",
+            salesShippingRevenueAccount: "4050"
+          },
+          "1110"
+        ),
+        resolutions: { targets: {} }
+      },
+      applyAccountImport
+    );
     expect(result.error).toBeNull();
     expect((await accountRow(f.db, f.account("1010")))?.number).toBe("1110");
     expect((await accountRow(f.db, f.account("1110")))?.number).toBe("1010");
   });
 
-  databaseTest(
-    "a merge moves Provisional lines and deletes the source",
-    async () => {
-      f = await fixture();
-      await f.provisionalLine(f.account("4050"), 25);
-      const chart = customerChart().filter((r) => r.number !== "40500");
-      const result = await invokePosting(f.ctx, "apply-account-import", {
+  test("a merge moves Provisional lines and deletes the source", async ({
+    db
+  }) => {
+    const f = await fixture(db);
+    await f.provisionalLine(f.account("4050"), 25);
+    const chart = customerChart().filter((r) => r.number !== "40500");
+    const result = await invokePosting(
+      f.ctx,
+      "apply-account-import",
+      {
         chart,
         defaults: defaultsFile(
           { ...STANDARD, salesShippingRevenueAccount: "40000" },
           "10000"
         ),
         resolutions: { targets: {} }
-      }, applyAccountImport);
-      expect(result.error).toBeNull();
-      expect(await accountRow(f.db, f.account("4050"))).toBeUndefined();
-      const lines = await f.db
-        .selectFrom("journalLine")
-        .select("amount")
-        .where("accountId", "=", f.account("4010"))
+      },
+      applyAccountImport
+    );
+    expect(result.error).toBeNull();
+    expect(await accountRow(f.db, f.account("4050"))).toBeUndefined();
+    const lines = await f.db
+      .selectFrom("journalLine")
+      .select("amount")
+      .where("accountId", "=", f.account("4010"))
+      .execute();
+    expect(lines.map((l) => Number(l.amount))).toEqual([25]);
+  });
+
+  test("an account still in use needs a target, then merges into it", async ({
+    db
+  }) => {
+    const f = await fixture(db);
+    await f.provisionalLine(f.account("1900"), 10);
+    const chart = customerChart();
+    const input = {
+      chart,
+      defaults: defaultsFile(STANDARD, "10000"),
+      resolutions: { targets: {} as Record<string, number> }
+    };
+    const refused = await invokePosting(
+      f.ctx,
+      "apply-account-import",
+      input,
+      applyAccountImport
+    );
+    expect(refused.error?.message).toContain(
+      "0 error(s) and 1 account(s) that need a replacement"
+    );
+    expect(await accountRow(f.db, f.account("1900"))).toBeDefined();
+
+    input.resolutions.targets[f.account("1900")] = chart[0]!.line;
+    const result = await invokePosting(
+      f.ctx,
+      "apply-account-import",
+      input,
+      applyAccountImport
+    );
+    expect(result.error).toBeNull();
+    expect(await accountRow(f.db, f.account("1900"))).toBeUndefined();
+  });
+
+  test("a merge moves posted documents and their Provisional lines", async ({
+    db
+  }) => {
+    const f = await fixture(db);
+    await f.postedDocuments(f.account("1900"));
+    await f.provisionalLine(f.account("1900"), 10);
+    const chart = customerChart();
+    const input = {
+      chart,
+      defaults: defaultsFile(STANDARD, "10000"),
+      resolutions: { targets: {} as Record<string, number> }
+    };
+    // Posted documents are movable: the plan asks for a replacement and
+    // reports no error (before, they made the account history).
+    const refused = await invokePosting(
+      f.ctx,
+      "apply-account-import",
+      input,
+      applyAccountImport
+    );
+    expect(refused.error?.message).toContain(
+      "0 error(s) and 1 account(s) that need a replacement"
+    );
+
+    input.resolutions.targets[f.account("1900")] = chart[0]!.line;
+    const result = await invokePosting(
+      f.ctx,
+      "apply-account-import",
+      input,
+      applyAccountImport
+    );
+    expect(result.error).toBeNull();
+    expect(await accountRow(f.db, f.account("1900"))).toBeUndefined();
+    const payment = await f.db
+      .selectFrom("payment")
+      .select(["bankAccount", "status"])
+      .where("companyId", "=", f.companies[0]!)
+      .executeTakeFirstOrThrow();
+    expect(payment).toEqual({
+      bankAccount: f.account("1010"),
+      status: "Posted"
+    });
+    const charge = await f.db
+      .selectFrom("charge")
+      .select(["cardAccountId", "status"])
+      .where("companyId", "=", f.companies[0]!)
+      .executeTakeFirstOrThrow();
+    expect(charge).toEqual({
+      cardAccountId: f.account("1010"),
+      status: "Posted"
+    });
+    const reimbursement = await f.db
+      .selectFrom("reimbursement")
+      .select(["payableAccountId", "status"])
+      .where("companyId", "=", f.companies[0]!)
+      .executeTakeFirstOrThrow();
+    expect(reimbursement).toEqual({
+      payableAccountId: f.account("1010"),
+      status: "Posted"
+    });
+  });
+
+  test("the posted-document guards accept only the import's account change", async ({
+    db
+  }) => {
+    const f = await fixture(db);
+    await f.postedDocuments(f.account("1900"));
+    const { companies, account } = f;
+    /** Runs one update in a transaction, with or without the import flag. */
+    const attempt = (
+      update: (trx: Trx) => Promise<unknown>,
+      { flag = true, cutover = false } = {}
+    ) =>
+      db.transaction().execute(async (trx) => {
+        if (cutover) {
+          await trx
+            .updateTable("companySettings")
+            .set({ accountingCutoverDate: "2026-01-01" })
+            .where("id", "=", companies[0]!)
+            .execute();
+        }
+        if (flag) {
+          await sql`SELECT set_config('app.account_import', 'true', true)`.execute(
+            trx
+          );
+        }
+        await update(trx);
+        // Roll back: each attempt starts from the posted documents.
+        throw new Error("rolled back");
+      });
+    const moveCharge = (trx: Trx) =>
+      trx
+        .updateTable("charge")
+        .set({ cardAccountId: account("1010") })
+        .where("companyId", "=", companies[0]!)
         .execute();
-      expect(lines.map((l) => Number(l.amount))).toEqual([25]);
-    }
-  );
+    const moveReimbursement = (trx: Trx) =>
+      trx
+        .updateTable("reimbursement")
+        .set({ payableAccountId: account("1010") })
+        .where("companyId", "=", companies[0]!)
+        .execute();
 
-  databaseTest(
-    "an account still in use needs a target, then merges into it",
-    async () => {
-      f = await fixture();
-      await f.provisionalLine(f.account("1900"), 10);
-      const chart = customerChart();
-      const input = {
-        chart,
-        defaults: defaultsFile(STANDARD, "10000"),
-        resolutions: { targets: {} as Record<string, number> }
-      };
-      const refused = await invokePosting(f.ctx, "apply-account-import", input, applyAccountImport);
-      expect(refused.error?.message).toContain(
-        "0 error(s) and 1 account(s) that need a replacement"
-      );
-      expect(await accountRow(f.db, f.account("1900"))).toBeDefined();
-
-      input.resolutions.targets[f.account("1900")] = chart[0]!.line;
-      const result = await invokePosting(f.ctx, "apply-account-import", input, applyAccountImport);
-      expect(result.error).toBeNull();
-      expect(await accountRow(f.db, f.account("1900"))).toBeUndefined();
-    }
-  );
-
-  databaseTest(
-    "a merge moves posted documents and their Provisional lines",
-    async () => {
-      f = await fixture();
-      await f.postedDocuments(f.account("1900"));
-      await f.provisionalLine(f.account("1900"), 10);
-      const chart = customerChart();
-      const input = {
-        chart,
-        defaults: defaultsFile(STANDARD, "10000"),
-        resolutions: { targets: {} as Record<string, number> }
-      };
-      // Posted documents are movable: the plan asks for a replacement and
-      // reports no error (before, they made the account history).
-      const refused = await invokePosting(f.ctx, "apply-account-import", input, applyAccountImport);
-      expect(refused.error?.message).toContain(
-        "0 error(s) and 1 account(s) that need a replacement"
-      );
-
-      input.resolutions.targets[f.account("1900")] = chart[0]!.line;
-      const result = await invokePosting(f.ctx, "apply-account-import", input, applyAccountImport);
-      expect(result.error).toBeNull();
-      expect(await accountRow(f.db, f.account("1900"))).toBeUndefined();
-      const payment = await f.db
-        .selectFrom("payment")
-        .select(["bankAccount", "status"])
-        .where("companyId", "=", f.companies[0]!)
-        .executeTakeFirstOrThrow();
-      expect(payment).toEqual({
-        bankAccount: f.account("1010"),
-        status: "Posted"
-      });
-      const charge = await f.db
-        .selectFrom("charge")
-        .select(["cardAccountId", "status"])
-        .where("companyId", "=", f.companies[0]!)
-        .executeTakeFirstOrThrow();
-      expect(charge).toEqual({
-        cardAccountId: f.account("1010"),
-        status: "Posted"
-      });
-      const reimbursement = await f.db
-        .selectFrom("reimbursement")
-        .select(["payableAccountId", "status"])
-        .where("companyId", "=", f.companies[0]!)
-        .executeTakeFirstOrThrow();
-      expect(reimbursement).toEqual({
-        payableAccountId: f.account("1010"),
-        status: "Posted"
-      });
-    }
-  );
-
-  databaseTest(
-    "the posted-document guards accept only the import's account change",
-    async () => {
-      f = await fixture();
-      await f.postedDocuments(f.account("1900"));
-      const { db, companies, account } = f;
-      /** Runs one update in a transaction, with or without the import flag. */
-      const attempt = (
-        update: (trx: Trx) => Promise<unknown>,
-        { flag = true, cutover = false } = {}
-      ) =>
-        db.transaction().execute(async (trx) => {
-          if (cutover) {
-            await trx
-              .updateTable("companySettings")
-              .set({ accountingCutoverDate: "2026-01-01" })
-              .where("id", "=", companies[0]!)
-              .execute();
-          }
-          if (flag) {
-            await sql`SELECT set_config('app.account_import', 'true', true)`.execute(
-              trx
-            );
-          }
-          await update(trx);
-          // Roll back: each attempt starts from the posted documents.
-          throw new Error("rolled back");
-        });
-      const moveCharge = (trx: Trx) =>
+    // With the flag, the account change passes the guard.
+    await expect(attempt(moveCharge)).rejects.toThrow("rolled back");
+    await expect(attempt(moveReimbursement)).rejects.toThrow("rolled back");
+    // Without it, or once the company has a cutover, it does not.
+    await expect(attempt(moveCharge, { flag: false })).rejects.toThrow(
+      /cannot transition/
+    );
+    await expect(attempt(moveReimbursement, { flag: false })).rejects.toThrow(
+      /cannot transition/
+    );
+    await expect(attempt(moveCharge, { cutover: true })).rejects.toThrow(
+      /cannot transition/
+    );
+    // The flag never lets another column change.
+    await expect(
+      attempt((trx) =>
         trx
           .updateTable("charge")
-          .set({ cardAccountId: account("1010") })
+          .set({ amount: 99 })
           .where("companyId", "=", companies[0]!)
-          .execute();
-      const moveReimbursement = (trx: Trx) =>
-        trx
-          .updateTable("reimbursement")
-          .set({ payableAccountId: account("1010") })
-          .where("companyId", "=", companies[0]!)
-          .execute();
+          .execute()
+      )
+    ).rejects.toThrow(/cannot transition/);
+  });
 
-      // With the flag, the account change passes the guard.
-      await expect(attempt(moveCharge)).rejects.toThrow("rolled back");
-      await expect(attempt(moveReimbursement)).rejects.toThrow("rolled back");
-      // Without it, or once the company has a cutover, it does not.
-      await expect(attempt(moveCharge, { flag: false })).rejects.toThrow(
-        /cannot transition/
-      );
-      await expect(attempt(moveReimbursement, { flag: false })).rejects.toThrow(
-        /cannot transition/
-      );
-      await expect(attempt(moveCharge, { cutover: true })).rejects.toThrow(
-        /cannot transition/
-      );
-      // The flag never lets another column change.
-      await expect(
-        attempt((trx) =>
-          trx
-            .updateTable("charge")
-            .set({ amount: 99 })
-            .where("companyId", "=", companies[0]!)
-            .execute()
-        )
-      ).rejects.toThrow(/cannot transition/);
-    }
-  );
-
-  databaseTest("sets the fixed asset class accounts", async () => {
-    f = await fixture();
-    const result = await invokePosting(f.ctx, "apply-account-import", {
-      chart: customerChart(),
-      defaults: defaultsFile(
-        {
-          ...STANDARD,
-          [assetClassKey("Buildings", "assetAccountId")]: "11000"
-        },
-        "10000"
-      ),
-      resolutions: { targets: {} }
-    }, applyAccountImport);
+  test("sets the fixed asset class accounts", async ({ db }) => {
+    const f = await fixture(db);
+    const result = await invokePosting(
+      f.ctx,
+      "apply-account-import",
+      {
+        chart: customerChart(),
+        defaults: defaultsFile(
+          {
+            ...STANDARD,
+            [assetClassKey("Buildings", "assetAccountId")]: "11000"
+          },
+          "10000"
+        ),
+        resolutions: { targets: {} }
+      },
+      applyAccountImport
+    );
     expect(result.error).toBeNull();
     const fac = await f.db
       .selectFrom("fixedAssetClass")
@@ -651,44 +667,47 @@ describe("apply-account-import", () => {
     expect(fac.writeOffAccountId).toBe(f.account("1010"));
   });
 
-  databaseTest(
-    "refuses once a company of the group has activated accounting",
-    async () => {
-      f = await fixture({ cutover: true });
-      const result = await invokePosting(f.ctx, "apply-account-import", {
+  test("refuses once a company of the group has activated accounting", async ({
+    db
+  }) => {
+    const f = await fixture(db, { cutover: true });
+    const result = await invokePosting(
+      f.ctx,
+      "apply-account-import",
+      {
         chart: customerChart(),
         defaults: defaultsFile(STANDARD, "10000"),
         resolutions: { targets: {} }
-      }, applyAccountImport);
-      expect(result.error?.message).toContain("Accounting is already set up");
-      expect((await accountRow(f.db, f.account("1010")))?.number).toBe("1010");
-    }
-  );
+      },
+      applyAccountImport
+    );
+    expect(result.error?.message).toContain("Accounting is already set up");
+    expect((await accountRow(f.db, f.account("1010")))?.number).toBe("1010");
+  });
 
-  databaseTest(
-    "REFERENCE_POLICY classifies every foreign key to account",
-    async () => {
-      f = await fixture();
-      const { rows } = await sql<{ table: string; column: string }>`
+  test("REFERENCE_POLICY classifies every foreign key to account", async ({
+    db
+  }) => {
+    const f = await fixture(db);
+    const { rows } = await sql<{ table: string; column: string }>`
       SELECT c.conrelid::regclass::text AS "table", a.attname AS "column"
       FROM pg_constraint c
       JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
       WHERE c.contype = 'f' AND c.confrelid = '"account"'::regclass`.execute(
-        f.db
+      f.db
+    );
+    const classified = new Set(
+      REFERENCE_POLICY.map((r) => `${r.table}.${r.column}`)
+    );
+    const unclassified = rows
+      .map((r) => `${r.table.replaceAll('"', "")}.${r.column}`)
+      .filter(
+        (ref) =>
+          !classified.has(ref) &&
+          !UNCLASSIFIED_ACCOUNT_REFERENCES.some(
+            (u) => ref === u || ref.startsWith(`${u}.`)
+          )
       );
-      const classified = new Set(
-        REFERENCE_POLICY.map((r) => `${r.table}.${r.column}`)
-      );
-      const unclassified = rows
-        .map((r) => `${r.table.replaceAll('"', "")}.${r.column}`)
-        .filter(
-          (ref) =>
-            !classified.has(ref) &&
-            !UNCLASSIFIED_ACCOUNT_REFERENCES.some(
-              (u) => ref === u || ref.startsWith(`${u}.`)
-            )
-        );
-      expect(unclassified).toEqual([]);
-    }
-  );
+    expect(unclassified).toEqual([]);
+  });
 });

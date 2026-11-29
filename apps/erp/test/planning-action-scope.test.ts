@@ -86,7 +86,10 @@ describe("actionsOfTypes", () => {
 
   it.each([
     [["Expedite"], ["a", "c"]],
-    [["Cancel", "Defer"], ["b", "d"]],
+    [
+      ["Cancel", "Defer"],
+      ["b", "d"]
+    ],
     [["Order"], []]
   ])("keeps only actions of %j, in the original order", (types, ids) => {
     expect(actionsOfTypes(actions, types).map((a) => a.id)).toEqual(ids);

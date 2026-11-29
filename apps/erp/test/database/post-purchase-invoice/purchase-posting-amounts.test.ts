@@ -3,14 +3,14 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { round } from "@carbon/utils";
-import { expect, it } from "vitest";
+import { expect, test } from "vitest";
 import {
   calculatePurchasePostingAmounts,
   getInvoicedPurchaseQuantityAfterVoid,
   type PurchasePostingLine
 } from "~/modules/invoicing/invoicing.service";
 
-it("invoice void restores purchase-unit quantities when inventory UOM factor is five", () => {
+test("invoice void restores purchase-unit quantities when inventory UOM factor is five", () => {
   for (const [quantity, inventory] of [
     [2, 10],
     [1, 5]
@@ -52,7 +52,7 @@ for (const invoiceLineType of [
   "Fixed Asset",
   "G/L Account"
 ]) {
-  it(`${invoiceLineType}: document 110 at rate 1.10 posts 100 base`, () => {
+  test(`${invoiceLineType}: document 110 at rate 1.10 posts 100 base`, () => {
     const [amounts] = calculatePurchasePostingAmounts({
       lines: [line({ invoiceLineType })],
       exchangeRate: 1.1,
@@ -64,7 +64,7 @@ for (const invoiceLineType of [
   });
 }
 
-it("spreads freight, tax and FX over the inventory units of a non-1 UOM", () => {
+test("spreads freight, tax and FX over the inventory units of a non-1 UOM", () => {
   const purchaseQuantity = 2;
   const conversionFactor = 10;
   const [invoice] = calculatePurchasePostingAmounts({
@@ -87,7 +87,7 @@ it("spreads freight, tax and FX over the inventory units of a non-1 UOM", () => 
   expect(invoice!.inventoryUnitCost).toEqual(6.55);
 });
 
-it("header supplier freight is allocated by base cost and comment lines absorb none", () => {
+test("header supplier freight is allocated by base cost and comment lines absorb none", () => {
   const amounts = calculatePurchasePostingAmounts({
     lines: [
       line({ id: "a", unitPrice: 25 }),
@@ -105,7 +105,7 @@ it("header supplier freight is allocated by base cost and comment lines absorb n
   ]);
 });
 
-it("zero-cost freight allocation reconciles the final internal rounding unit", () => {
+test("zero-cost freight allocation reconciles the final internal rounding unit", () => {
   const amounts = calculatePurchasePostingAmounts({
     lines: ["a", "b", "c"].map((id) =>
       line({ id, invoiceLineType: "G/L Account", unitPrice: 0 })
@@ -121,7 +121,7 @@ it("zero-cost freight allocation reconciles the final internal rounding unit", (
   ).toEqual(0.01);
 });
 
-it("fractional quantities retain inventory-unit precision", () => {
+test("fractional quantities retain inventory-unit precision", () => {
   const [amounts] = calculatePurchasePostingAmounts({
     lines: [
       line({
@@ -141,7 +141,7 @@ it("fractional quantities retain inventory-unit precision", () => {
 });
 
 for (const exchangeRate of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
-  it(`invalid rate ${exchangeRate} refuses a purchase posting`, () => {
+  test(`invalid rate ${exchangeRate} refuses a purchase posting`, () => {
     expect(() =>
       calculatePurchasePostingAmounts({
         lines: [line()],
@@ -152,7 +152,7 @@ for (const exchangeRate of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
   });
 }
 
-it("an invalid UOM factor refuses a nonfinite inventory unit cost", () => {
+test("an invalid UOM factor refuses a nonfinite inventory unit cost", () => {
   expect(() =>
     calculatePurchasePostingAmounts({
       lines: [line({ conversionFactor: 0 })],
@@ -162,7 +162,7 @@ it("an invalid UOM factor refuses a nonfinite inventory unit cost", () => {
   ).toThrow("conversion factor");
 });
 
-it("nonfinite base costs cannot enter AP or an acquisition", () => {
+test("nonfinite base costs cannot enter AP or an acquisition", () => {
   expect(() =>
     calculatePurchasePostingAmounts({
       lines: [line({ unitPrice: Number.NaN })],
@@ -172,7 +172,7 @@ it("nonfinite base costs cannot enter AP or an acquisition", () => {
   ).toThrow("finite");
 });
 
-it("buyer matching value keeps supplier currency and excludes tax/header freight", () => {
+test("buyer matching value keeps supplier currency and excludes tax/header freight", () => {
   const source = {
     ...line({ shippingCost: 10, taxAmount: 20 }),
     supplierUnitPrice: 110,

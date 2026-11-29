@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { type Fixture, seed, USER } from "./always-post";
+import { type Company, seed, USER } from "./company";
 import { serialJob } from "./job-unit-hold";
 
 /**
@@ -12,7 +12,7 @@ import { serialJob } from "./job-unit-hold";
  * `done` are complete at it.
  */
 export async function mesFloor(
-  f: Fixture,
+  f: Company,
   {
     quantity = 3,
     later = true,
@@ -75,7 +75,7 @@ export async function mesFloor(
 /** An activity that consumed `inputs` and output `outputs`, recorded for an
  *  operation when `operationId` is given. */
 export async function addActivity(
-  f: Fixture,
+  f: Company,
   args: {
     type: string;
     operationId?: string;

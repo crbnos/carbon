@@ -11,7 +11,6 @@ import {
   planningOrderStart,
   planningOrderStartsInPast
 } from "~/modules/production/production.models";
-import { planningRowKey } from "~/modules/production/ui/Planning/planning-action-scope";
 import {
   draftsOfRefusedOrders,
   openNewSupplyActions,
@@ -22,6 +21,7 @@ import {
   supplierConversionFactor,
   withoutRowDraft
 } from "~/modules/production/ui/Planning/planned-orders-from-actions";
+import { planningRowKey } from "~/modules/production/ui/Planning/planning-action-scope";
 import { rowsReplannedByApply } from "~/modules/production/ui/Planning/usePlanningActions";
 
 type Action = Parameters<typeof plannedOrdersFromActions>[0][number];
@@ -302,9 +302,11 @@ describe("orders split back by the policy that sized them", () => {
 
   it("Demand-Based Reorder: one job per batch, spread across the week", () => {
     expect(
-      productionOrdersFromActions([make("Demand-Based Reorder", 120)], { item: {
-        lotSize: 50
-      } })
+      productionOrdersFromActions([make("Demand-Based Reorder", 120)], {
+        item: {
+          lotSize: 50
+        }
+      })
     ).toEqual([
       {
         startDate: "2026-09-27",
@@ -338,9 +340,11 @@ describe("orders split back by the policy that sized them", () => {
 
   it("keeps one job when the item has no batch size", () => {
     expect(
-      productionOrdersFromActions([make("Demand-Based Reorder", 120)], { item: {
-        lotSize: 0
-      } }).map((o) => o.quantity)
+      productionOrdersFromActions([make("Demand-Based Reorder", 120)], {
+        item: {
+          lotSize: 0
+        }
+      }).map((o) => o.quantity)
     ).toEqual([120]);
   });
 
@@ -358,33 +362,44 @@ describe("orders split back by the policy that sized them", () => {
 
   it("Maximum Quantity: never an order past the maximum order quantity", () => {
     expect(
-      productionOrdersFromActions([make("Maximum Quantity", 450)], { item: {
-        maximumOrderQuantity: 200,
-        lotSize: 50
-      } }).map((o) => o.quantity)
+      productionOrdersFromActions([make("Maximum Quantity", 450)], {
+        item: {
+          maximumOrderQuantity: 200,
+          lotSize: 50
+        }
+      }).map((o) => o.quantity)
     ).toEqual([200, 200, 50]);
   });
 
   it("Maximum Quantity keeps a lot-multiple order whole", () => {
     expect(
-      productionOrdersFromActions([make("Maximum Quantity", 100)], { item: {
-        lotSize: 50
-      } }).map((o) => o.quantity)
+      productionOrdersFromActions([make("Maximum Quantity", 100)], {
+        item: {
+          lotSize: 50
+        }
+      }).map((o) => o.quantity)
     ).toEqual([100]);
   });
 
   it("Stock Only is one order of the shortfall", () => {
     expect(
-      productionOrdersFromActions([make("Stock Only", 120)], { item: {
-        lotSize: 50
-      } }).map((o) => o.quantity)
+      productionOrdersFromActions([make("Stock Only", 120)], {
+        item: {
+          lotSize: 50
+        }
+      }).map((o) => o.quantity)
     ).toEqual([120]);
   });
 
   it("splits a purchase action before converting to purchase units", () => {
     expect(
       plannedOrdersFromActions(
-        [action({ policyName: "Fixed Reorder Quantity", suggestedQuantity: 120 })],
+        [
+          action({
+            policyName: "Fixed Reorder Quantity",
+            suggestedQuantity: 120
+          })
+        ],
         { conversionFactor: 20, item: { reorderQuantity: 50 } }
       ).map((o) => o.quantity)
     ).toEqual([3, 3, 1]);
@@ -433,12 +448,28 @@ describe("planningOrderStartsInPast", () => {
   const today = "2026-11-05";
 
   it.each([
-    ["starts yesterday", { startDate: "2026-11-04", dueDate: "2026-11-12" }, true],
+    [
+      "starts yesterday",
+      { startDate: "2026-11-04", dueDate: "2026-11-12" },
+      true
+    ],
     ["starts today", { startDate: "2026-11-05", dueDate: "2026-11-12" }, false],
-    ["starts tomorrow", { startDate: "2026-11-06", dueDate: "2026-11-13" }, false],
+    [
+      "starts tomorrow",
+      { startDate: "2026-11-06", dueDate: "2026-11-13" },
+      false
+    ],
     // no start: dated by its due date less the lead time, as the job would be
-    ["no start, due tomorrow", { startDate: null, dueDate: "2026-11-06" }, true],
-    ["no start, due a lead time away", { startDate: null, dueDate: "2026-11-12" }, false],
+    [
+      "no start, due tomorrow",
+      { startDate: null, dueDate: "2026-11-06" },
+      true
+    ],
+    [
+      "no start, due a lead time away",
+      { startDate: null, dueDate: "2026-11-12" },
+      false
+    ],
     ["no dates", { startDate: null, dueDate: null }, false]
   ] as const)("an order that %s is late: %s", (_, order, expected) => {
     expect(planningOrderStartsInPast(order, today, 7)).toBe(expected);
@@ -455,8 +486,16 @@ describe("planningOrderDatesAreValid", () => {
   it.each([
     ["two real days", { startDate: "2026-11-05", dueDate: "2026-11-12" }, true],
     ["no dates", { startDate: null, dueDate: null }, true],
-    ["an ISO timestamp", { startDate: null, dueDate: "2026-11-12T00:00:00Z" }, false],
-    ["a day that does not exist", { startDate: "2026-02-31", dueDate: null }, false],
+    [
+      "an ISO timestamp",
+      { startDate: null, dueDate: "2026-11-12T00:00:00Z" },
+      false
+    ],
+    [
+      "a day that does not exist",
+      { startDate: "2026-02-31", dueDate: null },
+      false
+    ],
     ["text", { startDate: "soon", dueDate: "2026-11-12" }, false]
   ] as const)("an order with %s is valid: %s", (_, order, expected) => {
     expect(planningOrderDatesAreValid(order)).toBe(expected);
@@ -546,15 +585,15 @@ describe("refusedOrdersOfRow", () => {
     expect(refusedOrdersOfRow({ id: "item3", orders: ["a"] }, refused)).toEqual(
       []
     );
-    expect(refusedOrdersOfRow({ id: "item1", orders: ["a"] }, undefined)).toEqual(
-      []
-    );
+    expect(
+      refusedOrdersOfRow({ id: "item1", orders: ["a"] }, undefined)
+    ).toEqual([]);
   });
 
   it("skips an index the sent orders do not have", () => {
-    expect(
-      refusedOrdersOfRow({ id: "item2", orders: ["a"] }, refused)
-    ).toEqual([]);
+    expect(refusedOrdersOfRow({ id: "item2", orders: ["a"] }, refused)).toEqual(
+      []
+    );
   });
 });
 
@@ -665,12 +704,15 @@ describe("suggestions from the week's planned orders", () => {
   });
 
   it("converts a Buy planned order to whole purchase units", () => {
-    const [order] = plannedOrdersFromActions([action({ suggestedQuantity: 25 })], {
-      conversionFactor: 12,
-      weeks,
-      todayDate: "2026-09-30",
-      plannedOrders: [plannedOrder({ id: "buy", quantity: 25 })]
-    });
+    const [order] = plannedOrdersFromActions(
+      [action({ suggestedQuantity: 25 })],
+      {
+        conversionFactor: 12,
+        weeks,
+        todayDate: "2026-09-30",
+        plannedOrders: [plannedOrder({ id: "buy", quantity: 25 })]
+      }
+    );
     expect(order).toMatchObject({
       quantity: 3,
       startDate: "2026-09-29",
@@ -744,7 +786,9 @@ describe("suggestions from the week's planned orders", () => {
         periodId,
         plannedOrderId
       }))
-    ).toEqual([{ quantity: 4, periodId: "last-week", plannedOrderId: "overdue" }]);
+    ).toEqual([
+      { quantity: 4, periodId: "last-week", plannedOrderId: "overdue" }
+    ]);
   });
 
   // Last week's action still stands for what is overdue now; the current
@@ -803,7 +847,14 @@ describe("suggestions from the week's planned orders", () => {
   // current week's action does not, so it must not offer them.
   it("keeps the overdue planned orders off the current week's action when last week's action was dismissed", () => {
     const orders = productionOrdersFromActions(
-      [action({ id: "current", type: "Make", periodId: "w0", suggestedQuantity: 5 })],
+      [
+        action({
+          id: "current",
+          type: "Make",
+          periodId: "w0",
+          suggestedQuantity: 5
+        })
+      ],
       {
         todayDate: "2026-09-30",
         weeks,
@@ -814,7 +865,12 @@ describe("suggestions from the week's planned orders", () => {
             periodId: "last-week",
             suggestedDate: "2026-09-24"
           },
-          { type: "Make", status: "Open", periodId: "w0", suggestedDate: "2026-10-01" }
+          {
+            type: "Make",
+            status: "Open",
+            periodId: "w0",
+            suggestedDate: "2026-10-01"
+          }
         ],
         plannedOrders: [
           plannedOrder({
@@ -833,7 +889,10 @@ describe("suggestions from the week's planned orders", () => {
       }
     );
     expect(
-      orders.map(({ plannedOrderId, quantity }) => ({ plannedOrderId, quantity }))
+      orders.map(({ plannedOrderId, quantity }) => ({
+        plannedOrderId,
+        quantity
+      }))
     ).toEqual([{ plannedOrderId: "this-week", quantity: 5 }]);
   });
 
@@ -903,7 +962,11 @@ describe("suggestions from the week's planned orders", () => {
         ]
       )
     ).toEqual([
-      { planningActionId: "two-weeks-ago", plannedOrderId: "overdue", quantity: 4 }
+      {
+        planningActionId: "two-weeks-ago",
+        plannedOrderId: "overdue",
+        quantity: 4
+      }
     ]);
   });
 
@@ -941,7 +1004,11 @@ describe("suggestions from the week's planned orders", () => {
             dueDate: "2026-10-12"
           }),
           // overdue: the first week's, never a later one's
-          plannedOrder({ id: "overdue", periodId: "w2", dueDate: "2026-09-20" }),
+          plannedOrder({
+            id: "overdue",
+            periodId: "w2",
+            dueDate: "2026-09-20"
+          }),
           // past the last week: no week's
           plannedOrder({ id: "beyond", periodId: "w2", dueDate: "2026-10-20" })
         ]
@@ -975,13 +1042,22 @@ describe("suggestions from the week's planned orders", () => {
       }
     );
     expect(
-      orders.map(({ quantity, plannedOrderId }) => ({ quantity, plannedOrderId }))
+      orders.map(({ quantity, plannedOrderId }) => ({
+        quantity,
+        plannedOrderId
+      }))
     ).toEqual([{ quantity: 6, plannedOrderId: "kept" }]);
   });
 
   it("splits the action by its policy, naming no planned order, when the week's planned orders do not add up to it", () => {
     const orders = productionOrdersFromActions(
-      [action({ type: "Make", suggestedQuantity: 20, policyName: "Demand-Based Reorder" })],
+      [
+        action({
+          type: "Make",
+          suggestedQuantity: 20,
+          policyName: "Demand-Based Reorder"
+        })
+      ],
       {
         item: { lotSize: 10 },
         todayDate: "2026-09-30",
@@ -990,7 +1066,10 @@ describe("suggestions from the week's planned orders", () => {
       }
     );
     expect(
-      orders.map(({ quantity, plannedOrderId }) => ({ quantity, plannedOrderId }))
+      orders.map(({ quantity, plannedOrderId }) => ({
+        quantity,
+        plannedOrderId
+      }))
     ).toEqual([
       { quantity: 10, plannedOrderId: undefined },
       { quantity: 10, plannedOrderId: undefined }
@@ -999,7 +1078,13 @@ describe("suggestions from the week's planned orders", () => {
 
   it("splits the action by its policy when its week has no planned order", () => {
     const orders = productionOrdersFromActions(
-      [action({ type: "Make", suggestedQuantity: 20, policyName: "Demand-Based Reorder" })],
+      [
+        action({
+          type: "Make",
+          suggestedQuantity: 20,
+          policyName: "Demand-Based Reorder"
+        })
+      ],
       {
         item: { lotSize: 10 },
         todayDate: "2026-09-30",
@@ -1008,7 +1093,10 @@ describe("suggestions from the week's planned orders", () => {
       }
     );
     expect(
-      orders.map(({ quantity, plannedOrderId }) => ({ quantity, plannedOrderId }))
+      orders.map(({ quantity, plannedOrderId }) => ({
+        quantity,
+        plannedOrderId
+      }))
     ).toEqual([
       { quantity: 10, plannedOrderId: undefined },
       { quantity: 10, plannedOrderId: undefined }

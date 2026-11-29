@@ -9,27 +9,28 @@
 // tube's shelf bin, posted to the scrap account, booked once however often
 // the request is retried.
 
-import { afterAll, beforeAll, describe, expect } from "vitest";
+import { describe } from "vitest";
 import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
 import {
-  type Fixture,
-  alwaysPostFixture,
-  jobFixture,
+  type Company,
+  createCompany,
+  createJob,
   seed,
   USER
-} from "./fixtures/always-post";
+} from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
 import { handlesOf } from "./fixtures/handles";
-import { databaseTest, hasLocalDatabase } from "./fixtures/local-database";
+import { expect, test } from "./test";
 
 describe.skipIf(!hasLocalDatabase)("scrap job part", () => {
-  let f: Fixture;
+  let f: Company;
   let kitItemId: string;
   let shelfId: string;
   let reasonId: string;
 
-  beforeAll(async () => {
-    f = await alwaysPostFixture();
+  test.beforeAll(async ({ fileDb }) => {
+    f = await createCompany(fileDb);
     kitItemId = `${f.prefix}-kit`;
     shelfId = `${f.prefix}-shelf`;
     const rackId = `${f.prefix}-rack`;
@@ -86,11 +87,9 @@ describe.skipIf(!hasLocalDatabase)("scrap job part", () => {
           }
         ])
         .onConflict((oc) =>
-          oc
-            .columns(["itemId", "locationId"])
-            .doUpdateSet((eb) => ({
-              defaultStorageUnitId: eb.ref("excluded.defaultStorageUnitId")
-            }))
+          oc.columns(["itemId", "locationId"]).doUpdateSet((eb) => ({
+            defaultStorageUnitId: eb.ref("excluded.defaultStorageUnitId")
+          }))
         )
         .execute();
       await trx
@@ -134,13 +133,9 @@ describe.skipIf(!hasLocalDatabase)("scrap job part", () => {
     ).id;
   });
 
-  afterAll(async () => {
-    await f?.cleanup();
-  });
-
   /** A job that pulls one kit at its operation. */
   async function jobWithKit(key: string) {
-    const job = await jobFixture(f, key);
+    const job = await createJob(f, key);
     const makeMethod = await f.db
       .selectFrom("jobMakeMethod")
       .select("id")
@@ -200,57 +195,54 @@ describe.skipIf(!hasLocalDatabase)("scrap job part", () => {
       .where("documentId", "=", jobId)
       .execute();
 
-  databaseTest(
-    "scraps two tubes of a kit from the shelf, once per key",
-    async () => {
-      const job = await jobWithKit("shelf");
-      const input = {
-        jobOperationId: job.operationId,
-        materialId: job.kitMaterialId,
-        itemId: f.partId,
-        quantity: 2,
-        replacement: "Shelf" as const,
-        idempotencyKey: `${f.prefix}-shelf`
-      };
+  test("scraps two tubes of a kit from the shelf, once per key", async () => {
+    const job = await jobWithKit("shelf");
+    const input = {
+      jobOperationId: job.operationId,
+      materialId: job.kitMaterialId,
+      itemId: f.partId,
+      quantity: 2,
+      replacement: "Shelf" as const,
+      idempotencyKey: `${f.prefix}-shelf`
+    };
 
-      const results = await Promise.all([scrap(input), scrap(input)]);
-      expect(results.map((r) => r.error)).toEqual([null, null]);
-      expect((await scrap(input)).error).toBeNull();
+    const results = await Promise.all([scrap(input), scrap(input)]);
+    expect(results.map((r) => r.error)).toEqual([null, null]);
+    expect((await scrap(input)).error).toBeNull();
 
-      const event = await f.db
-        .selectFrom("jobMaterialScrap")
-        .selectAll()
-        .where("idempotencyKey", "=", input.idempotencyKey)
-        .execute();
-      expect(event).toHaveLength(1);
-      expect(Number(event[0].quantity)).toBe(2);
-      expect(event[0].materialRequestId).toBeNull();
+    const event = await f.db
+      .selectFrom("jobMaterialScrap")
+      .selectAll()
+      .where("idempotencyKey", "=", input.idempotencyKey)
+      .execute();
+    expect(event).toHaveLength(1);
+    expect(Number(event[0].quantity)).toBe(2);
+    expect(event[0].materialRequestId).toBeNull();
 
-      const rows = await scrapRows(job.jobId);
-      expect(rows).toHaveLength(1);
-      expect(Number(rows[0].quantity)).toBe(-2);
-      expect(rows[0].storageUnitId).toBe(shelfId);
-      expect(rows[0].scrapReasonId).toBe(reasonId);
-      expect(rows[0].documentLineId).toBe(event[0].id);
+    const rows = await scrapRows(job.jobId);
+    expect(rows).toHaveLength(1);
+    expect(Number(rows[0].quantity)).toBe(-2);
+    expect(rows[0].storageUnitId).toBe(shelfId);
+    expect(rows[0].scrapReasonId).toBe(reasonId);
+    expect(rows[0].documentLineId).toBe(event[0].id);
 
-      // Two tubes at 4 to the scrap account; the kit line is untouched.
-      const scrapLines = await f.db
-        .selectFrom("journalLine")
-        .select("amount")
-        .where("accountId", "=", `${f.prefix}-scrap`)
-        .where("documentId", "=", job.jobId)
-        .execute();
-      expect(scrapLines.reduce((sum, l) => sum + Number(l.amount), 0)).toBe(8);
-      const kit = await f.db
-        .selectFrom("jobMaterial")
-        .select("quantityIssued")
-        .where("id", "=", job.kitMaterialId)
-        .executeTakeFirstOrThrow();
-      expect(Number(kit.quantityIssued ?? 0)).toBe(0);
-    }
-  );
+    // Two tubes at 4 to the scrap account; the kit line is untouched.
+    const scrapLines = await f.db
+      .selectFrom("journalLine")
+      .select("amount")
+      .where("accountId", "=", `${f.prefix}-scrap`)
+      .where("documentId", "=", job.jobId)
+      .execute();
+    expect(scrapLines.reduce((sum, l) => sum + Number(l.amount), 0)).toBe(8);
+    const kit = await f.db
+      .selectFrom("jobMaterial")
+      .select("quantityIssued")
+      .where("id", "=", job.kitMaterialId)
+      .executeTakeFirstOrThrow();
+    expect(Number(kit.quantityIssued ?? 0)).toBe(0);
+  });
 
-  databaseTest("asks the water spider for the replacements", async () => {
+  test("asks the water spider for the replacements", async () => {
     const job = await jobWithKit("spider");
     const result = await scrap({
       jobOperationId: job.operationId,
@@ -276,72 +268,66 @@ describe.skipIf(!hasLocalDatabase)("scrap job part", () => {
     });
   });
 
-  databaseTest(
-    "scraps a loose material mid-job and leaves what was issued alone",
-    async () => {
-      // Five tubes on the job, all issued; two get ruined at the weld.
-      const job = await jobFixture(f, "loose");
-      await f.db
-        .updateTable("jobMaterial")
-        .set({ quantity: 5, estimatedQuantity: 5, quantityIssued: 5 })
-        .where("id", "=", job.materialId)
-        .execute();
+  test("scraps a loose material mid-job and leaves what was issued alone", async () => {
+    // Five tubes on the job, all issued; two get ruined at the weld.
+    const job = await createJob(f, "loose");
+    await f.db
+      .updateTable("jobMaterial")
+      .set({ quantity: 5, estimatedQuantity: 5, quantityIssued: 5 })
+      .where("id", "=", job.materialId)
+      .execute();
 
-      const result = await scrap({
-        jobOperationId: job.operationId,
-        materialId: job.materialId,
-        itemId: f.partId,
-        quantity: 2,
-        replacement: "Shelf",
-        idempotencyKey: `${f.prefix}-loose`
-      });
-      expect(result.error).toBeNull();
+    const result = await scrap({
+      jobOperationId: job.operationId,
+      materialId: job.materialId,
+      itemId: f.partId,
+      quantity: 2,
+      replacement: "Shelf",
+      idempotencyKey: `${f.prefix}-loose`
+    });
+    expect(result.error).toBeNull();
 
-      const rows = await scrapRows(job.jobId);
-      expect(rows.map((r) => [Number(r.quantity), r.storageUnitId])).toEqual([
-        [-2, shelfId]
-      ]);
-      // The three good tubes and the two replacements still cover the five.
-      const tubes = await f.db
-        .selectFrom("jobMaterial")
-        .select("quantityIssued")
-        .where("id", "=", job.materialId)
-        .executeTakeFirstOrThrow();
-      expect(Number(tubes.quantityIssued)).toBe(5);
-    }
-  );
+    const rows = await scrapRows(job.jobId);
+    expect(rows.map((r) => [Number(r.quantity), r.storageUnitId])).toEqual([
+      [-2, shelfId]
+    ]);
+    // The three good tubes and the two replacements still cover the five.
+    const tubes = await f.db
+      .selectFrom("jobMaterial")
+      .select("quantityIssued")
+      .where("id", "=", job.materialId)
+      .executeTakeFirstOrThrow();
+    expect(Number(tubes.quantityIssued)).toBe(5);
+  });
 
-  databaseTest(
-    "scraps what one bad weld ruined in one go: tubes from the kit and a loose part",
-    async () => {
-      const job = await jobWithKit("weld");
-      const input = {
-        jobOperationId: job.operationId,
-        lines: [
-          { materialId: job.kitMaterialId, itemId: f.partId, quantity: 2 },
-          { materialId: job.materialId, itemId: f.partId, quantity: 1 }
-        ],
-        replacement: "Water Spider" as const,
-        idempotencyKey: `${f.prefix}-weld`
-      };
-      expect((await scrapLines(input)).error).toBeNull();
-      expect((await scrapLines(input)).error).toBeNull();
+  test("scraps what one bad weld ruined in one go: tubes from the kit and a loose part", async () => {
+    const job = await jobWithKit("weld");
+    const input = {
+      jobOperationId: job.operationId,
+      lines: [
+        { materialId: job.kitMaterialId, itemId: f.partId, quantity: 2 },
+        { materialId: job.materialId, itemId: f.partId, quantity: 1 }
+      ],
+      replacement: "Water Spider" as const,
+      idempotencyKey: `${f.prefix}-weld`
+    };
+    expect((await scrapLines(input)).error).toBeNull();
+    expect((await scrapLines(input)).error).toBeNull();
 
-      const rows = await scrapRows(job.jobId);
-      expect(
-        rows.map((r) => Number(r.quantity)).sort((a, b) => a - b)
-      ).toEqual([-2, -1]);
-      const requests = await f.db
-        .selectFrom("materialRequest")
-        .select("note")
-        .where("jobOperationId", "=", job.operationId)
-        .execute();
-      // The same part from the kit and the loose line: one request for both.
-      expect(requests.map((r) => r.note)).toEqual(["3 to replace scrap"]);
-    }
-  );
+    const rows = await scrapRows(job.jobId);
+    expect(rows.map((r) => Number(r.quantity)).sort((a, b) => a - b)).toEqual([
+      -2, -1
+    ]);
+    const requests = await f.db
+      .selectFrom("materialRequest")
+      .select("note")
+      .where("jobOperationId", "=", job.operationId)
+      .execute();
+    // The same part from the kit and the loose line: one request for both.
+    expect(requests.map((r) => r.note)).toEqual(["3 to replace scrap"]);
+  });
 
-  databaseTest("refuses a part that is not in the kit", async () => {
+  test("refuses a part that is not in the kit", async () => {
     const job = await jobWithKit("foreign");
     const result = await scrap({
       jobOperationId: job.operationId,

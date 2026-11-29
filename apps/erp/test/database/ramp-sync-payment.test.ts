@@ -5,20 +5,20 @@
 // Staging a Ramp bill payment, and the card transactions a card-paid bill
 // claims.
 
-import { describe, expect } from "vitest";
 import {
   CARD_BILL_PAYMENT_ENTITY,
   stageRampPaymentDraft
 } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-payment";
-import { USER } from "./fixtures/always-post";
-import { databaseTest } from "./fixtures/local-database";
-import { rampCompany } from "./fixtures/ramp";
+import { describe } from "vitest";
+import { USER } from "./fixtures/company";
+import { type Db } from "./fixtures/database";
+import { createRampCompany } from "./fixtures/ramp";
+import { expect, test } from "./test";
 
-async function paymentScope() {
-  const f = await rampCompany();
+async function createPayable(db: Db) {
+  const f = await createRampCompany(db);
   return {
     db: f.db,
-    cleanup: f.cleanup,
     fixture: {
       companyId: f.companyId,
       currencyCode: "EUR",
@@ -30,17 +30,7 @@ async function paymentScope() {
   };
 }
 
-type Scope = Awaited<ReturnType<typeof paymentScope>>;
-
-const paymentTest = (name: string, fn: (scope: Scope) => Promise<void>) =>
-  databaseTest(name, async () => {
-    const scope = await paymentScope();
-    try {
-      await fn(scope);
-    } finally {
-      await scope.cleanup();
-    }
-  });
+type Scope = Awaited<ReturnType<typeof createPayable>>;
 
 /** A Draft purchase invoice of 100 EUR, the bill `token` in Ramp. */
 async function stageInvoice(
@@ -111,154 +101,154 @@ async function stageInvoice(
 }
 
 describe("Ramp payment staging (Postgres)", () => {
-  paymentTest(
-    "resumes a real mapped Draft payment without changing its FX snapshot",
-    async (scope) => {
-      const { db, fixture } = scope;
-      const token = `RAMP-REIMB-TEST-${crypto.randomUUID()}`;
-      const invoice = await stageInvoice(scope, token);
-      const paymentId = `pay_test_${crypto.randomUUID()}`;
-      await db.transaction().execute(async (tx) => {
-        await tx
-          .insertInto("payment")
-          .values({
-            id: paymentId,
-            paymentId: `PAY-TEST-${token.slice(-8)}`,
-            paymentType: "Disbursement",
-            status: "Draft",
-            supplierId: fixture.supplierId,
-            paymentDate: "2026-09-11",
-            postingDate: "2026-09-11",
-            currencyCode: fixture.currencyCode,
-            exchangeRate: 1.1,
-            totalAmount: 50,
-            bankAccount: fixture.bankAccount,
-            reference: `${token}:payment`,
-            companyId: fixture.companyId,
-            createdBy: fixture.actorId
-          })
-          .execute();
-        await tx
-          .insertInto("invoiceSettlement")
-          .values({
-            paymentId,
-            targetPurchaseInvoiceId: invoice.invoiceRowId,
-            appliedAmount: 40,
-            sourceAmount: 50,
-            sourceExchangeRate: 1.1,
-            targetExchangeRate: 1.25,
-            appliedDate: "2026-09-11",
-            companyId: fixture.companyId,
-            createdBy: fixture.actorId
-          })
-          .execute();
-        await tx
-          .insertInto("externalIntegrationMapping")
-          .values({
-            entityType: "payment",
-            entityId: paymentId,
-            integration: "ramp",
-            externalId: `${token}:payment`,
-            companyId: fixture.companyId,
-            createdBy: fixture.actorId
-          })
-          .execute();
-      });
-
-      const result = await stageRampPaymentDraft(db, {
-        companyId: fixture.companyId,
-        actorId: fixture.actorId,
-        bankAccount: fixture.bankAccount,
-        paymentMappingId: `${token}:payment`,
-        normalized: {
-          family: "ap",
-          documentRemoteId: token,
-          paymentRemoteId: `${token}:payment`,
-          amount: 100,
-          currencyCode: fixture.currencyCode,
-          exchangeRate: 1.2,
-          paidDate: "2026-09-11",
-          reference: `${token}:payment`,
-          status: "settled"
-        }
-      });
-
-      expect(result).toEqual({ paymentRowId: paymentId, postAction: "post" });
-      const [payment, settlements, mappings] = await Promise.all([
-        db
-          .selectFrom("payment")
-          .select(["exchangeRate", "totalAmount"])
-          .where("id", "=", paymentId)
-          .where("companyId", "=", fixture.companyId)
-          .executeTakeFirstOrThrow(),
-        db
-          .selectFrom("invoiceSettlement")
-          .select(["sourceExchangeRate", "targetExchangeRate", "sourceAmount"])
-          .where("paymentId", "=", paymentId)
-          .where("companyId", "=", fixture.companyId)
-          .execute(),
-        db
-          .selectFrom("externalIntegrationMapping")
-          .select("id")
-          .where("externalId", "=", `${token}:payment`)
-          .where("companyId", "=", fixture.companyId)
-          .execute()
-      ]);
-      expect(payment).toEqual({ exchangeRate: 1.1, totalAmount: 100 });
-      expect(settlements).toEqual([
-        { sourceExchangeRate: 1.1, targetExchangeRate: 1.25, sourceAmount: 100 }
-      ]);
-      expect(mappings).toHaveLength(1);
-    }
-  );
-
-  paymentTest(
-    "rolls back a newly inserted payment when its mapping write conflicts",
-    async (scope) => {
-      const { db, fixture } = scope;
-      const token = `RAMP-REIMB-TEST-${crypto.randomUUID()}`;
-      await stageInvoice(scope, token);
-      await db
-        .insertInto("externalIntegrationMapping")
+  test("resumes a real mapped Draft payment without changing its FX snapshot", async ({
+    db
+  }) => {
+    const payable = await createPayable(db);
+    const { fixture } = payable;
+    const token = `RAMP-REIMB-TEST-${crypto.randomUUID()}`;
+    const invoice = await stageInvoice(payable, token);
+    const paymentId = `pay_test_${crypto.randomUUID()}`;
+    await db.transaction().execute(async (tx) => {
+      await tx
+        .insertInto("payment")
         .values({
-          entityType: "payment",
-          entityId: `pay_missing_${crypto.randomUUID()}`,
-          integration: "ramp",
-          externalId: `${token}:broken`,
+          id: paymentId,
+          paymentId: `PAY-TEST-${token.slice(-8)}`,
+          paymentType: "Disbursement",
+          status: "Draft",
+          supplierId: fixture.supplierId,
+          paymentDate: "2026-09-11",
+          postingDate: "2026-09-11",
+          currencyCode: fixture.currencyCode,
+          exchangeRate: 1.1,
+          totalAmount: 50,
+          bankAccount: fixture.bankAccount,
+          reference: `${token}:payment`,
           companyId: fixture.companyId,
           createdBy: fixture.actorId
         })
         .execute();
-
-      await expect(
-        stageRampPaymentDraft(db, {
+      await tx
+        .insertInto("invoiceSettlement")
+        .values({
+          paymentId,
+          targetPurchaseInvoiceId: invoice.invoiceRowId,
+          appliedAmount: 40,
+          sourceAmount: 50,
+          sourceExchangeRate: 1.1,
+          targetExchangeRate: 1.25,
+          appliedDate: "2026-09-11",
           companyId: fixture.companyId,
-          actorId: fixture.actorId,
-          bankAccount: fixture.bankAccount,
-          paymentMappingId: `${token}:broken`,
-          normalized: {
-            family: "ap",
-            documentRemoteId: token,
-            paymentRemoteId: `${token}:broken`,
-            amount: 100,
-            currencyCode: fixture.currencyCode,
-            exchangeRate: 1.2,
-            paidDate: "2026-09-11",
-            reference: `${token}:rollback`,
-            status: "settled"
-          }
+          createdBy: fixture.actorId
         })
-      ).rejects.toThrow();
-
-      const payments = await db
-        .selectFrom("payment")
-        .select("id")
-        .where("companyId", "=", fixture.companyId)
-        .where("reference", "=", `${token}:rollback`)
         .execute();
-      expect(payments).toEqual([]);
-    }
-  );
+      await tx
+        .insertInto("externalIntegrationMapping")
+        .values({
+          entityType: "payment",
+          entityId: paymentId,
+          integration: "ramp",
+          externalId: `${token}:payment`,
+          companyId: fixture.companyId,
+          createdBy: fixture.actorId
+        })
+        .execute();
+    });
+
+    const result = await stageRampPaymentDraft(db, {
+      companyId: fixture.companyId,
+      actorId: fixture.actorId,
+      bankAccount: fixture.bankAccount,
+      paymentMappingId: `${token}:payment`,
+      normalized: {
+        family: "ap",
+        documentRemoteId: token,
+        paymentRemoteId: `${token}:payment`,
+        amount: 100,
+        currencyCode: fixture.currencyCode,
+        exchangeRate: 1.2,
+        paidDate: "2026-09-11",
+        reference: `${token}:payment`,
+        status: "settled"
+      }
+    });
+
+    expect(result).toEqual({ paymentRowId: paymentId, postAction: "post" });
+    const [payment, settlements, mappings] = await Promise.all([
+      db
+        .selectFrom("payment")
+        .select(["exchangeRate", "totalAmount"])
+        .where("id", "=", paymentId)
+        .where("companyId", "=", fixture.companyId)
+        .executeTakeFirstOrThrow(),
+      db
+        .selectFrom("invoiceSettlement")
+        .select(["sourceExchangeRate", "targetExchangeRate", "sourceAmount"])
+        .where("paymentId", "=", paymentId)
+        .where("companyId", "=", fixture.companyId)
+        .execute(),
+      db
+        .selectFrom("externalIntegrationMapping")
+        .select("id")
+        .where("externalId", "=", `${token}:payment`)
+        .where("companyId", "=", fixture.companyId)
+        .execute()
+    ]);
+    expect(payment).toEqual({ exchangeRate: 1.1, totalAmount: 100 });
+    expect(settlements).toEqual([
+      { sourceExchangeRate: 1.1, targetExchangeRate: 1.25, sourceAmount: 100 }
+    ]);
+    expect(mappings).toHaveLength(1);
+  });
+
+  test("rolls back a newly inserted payment when its mapping write conflicts", async ({
+    db
+  }) => {
+    const payable = await createPayable(db);
+    const { fixture } = payable;
+    const token = `RAMP-REIMB-TEST-${crypto.randomUUID()}`;
+    await stageInvoice(payable, token);
+    await db
+      .insertInto("externalIntegrationMapping")
+      .values({
+        entityType: "payment",
+        entityId: `pay_missing_${crypto.randomUUID()}`,
+        integration: "ramp",
+        externalId: `${token}:broken`,
+        companyId: fixture.companyId,
+        createdBy: fixture.actorId
+      })
+      .execute();
+
+    await expect(
+      stageRampPaymentDraft(db, {
+        companyId: fixture.companyId,
+        actorId: fixture.actorId,
+        bankAccount: fixture.bankAccount,
+        paymentMappingId: `${token}:broken`,
+        normalized: {
+          family: "ap",
+          documentRemoteId: token,
+          paymentRemoteId: `${token}:broken`,
+          amount: 100,
+          currencyCode: fixture.currencyCode,
+          exchangeRate: 1.2,
+          paidDate: "2026-09-11",
+          reference: `${token}:rollback`,
+          status: "settled"
+        }
+      })
+    ).rejects.toThrow();
+
+    const payments = await db
+      .selectFrom("payment")
+      .select("id")
+      .where("companyId", "=", fixture.companyId)
+      .where("reference", "=", `${token}:rollback`)
+      .execute();
+    expect(payments).toEqual([]);
+  });
 
   describe("a card-paid bill claims its card transactions", () => {
     const stage = (
@@ -294,88 +284,84 @@ describe("Ramp payment staging (Postgres)", () => {
         .where("externalId", "in", transactionIds)
         .orderBy("externalId")
         .execute();
-    paymentTest(
-      "claims each transaction for the payment, once",
-      async (scope) => {
-        const token = `RAMP-REIMB-TEST-${crypto.randomUUID()}`;
-        const transactionIds = [`${token}:tx-a`, `${token}:tx-b`];
-        await stageInvoice(scope, token);
-        const first = await stage(scope, token, transactionIds);
-        // A retry restages the same Draft and keeps the same claims.
-        const again = await stage(scope, token, transactionIds);
-        expect(again.paymentRowId).toEqual(first.paymentRowId);
-        expect(await claimsOf(scope, transactionIds)).toEqual(
-          transactionIds.map((externalId) => ({
-            externalId,
-            entityId: `${first.paymentRowId}:${externalId}`
-          }))
-        );
-      }
-    );
+    test("claims each transaction for the payment, once", async ({ db }) => {
+      const payable = await createPayable(db);
+      const token = `RAMP-REIMB-TEST-${crypto.randomUUID()}`;
+      const transactionIds = [`${token}:tx-a`, `${token}:tx-b`];
+      await stageInvoice(payable, token);
+      const first = await stage(payable, token, transactionIds);
+      // A retry restages the same Draft and keeps the same claims.
+      const again = await stage(payable, token, transactionIds);
+      expect(again.paymentRowId).toEqual(first.paymentRowId);
+      expect(await claimsOf(payable, transactionIds)).toEqual(
+        transactionIds.map((externalId) => ({
+          externalId,
+          entityId: `${first.paymentRowId}:${externalId}`
+        }))
+      );
+    });
 
-    paymentTest(
-      "refuses a transaction already booked as a charge, and stages nothing",
-      async (scope) => {
-        const { db, fixture } = scope;
-        const token = `RAMP-REIMB-TEST-${crypto.randomUUID()}`;
-        const transactionIds = [`${token}:tx-a`];
-        await stageInvoice(scope, token);
-        const charge = await db
-          .insertInto("charge")
-          .values({
-            chargeId: `${token}-CHG`,
-            cardAccountId: fixture.bankAccount,
-            transactionDate: "2026-09-11",
-            currencyCode: fixture.currencyCode,
-            amount: 100,
-            companyId: fixture.companyId,
-            createdBy: fixture.actorId
-          })
-          .returning("id")
-          .executeTakeFirstOrThrow();
-        await db
-          .insertInto("externalIntegrationMapping")
-          .values({
-            entityType: "charge",
-            entityId: charge.id,
-            integration: "ramp",
-            externalId: transactionIds[0]!,
-            companyId: fixture.companyId,
-            createdBy: fixture.actorId
-          })
-          .execute();
+    test("refuses a transaction already booked as a charge, and stages nothing", async ({
+      db
+    }) => {
+      const payable = await createPayable(db);
+      const { fixture } = payable;
+      const token = `RAMP-REIMB-TEST-${crypto.randomUUID()}`;
+      const transactionIds = [`${token}:tx-a`];
+      await stageInvoice(payable, token);
+      const charge = await db
+        .insertInto("charge")
+        .values({
+          chargeId: `${token}-CHG`,
+          cardAccountId: fixture.bankAccount,
+          transactionDate: "2026-09-11",
+          currencyCode: fixture.currencyCode,
+          amount: 100,
+          companyId: fixture.companyId,
+          createdBy: fixture.actorId
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await db
+        .insertInto("externalIntegrationMapping")
+        .values({
+          entityType: "charge",
+          entityId: charge.id,
+          integration: "ramp",
+          externalId: transactionIds[0]!,
+          companyId: fixture.companyId,
+          createdBy: fixture.actorId
+        })
+        .execute();
 
-        await expect(stage(scope, token, transactionIds)).rejects.toThrow(
-          `is already booked as Draft charge ${token}-CHG. Delete that charge, then sync again`
-        );
-        const payments = await db
-          .selectFrom("payment")
-          .select("id")
-          .where("companyId", "=", fixture.companyId)
-          .where("reference", "=", `${token}:card`)
-          .execute();
-        expect(payments).toEqual([]);
-        expect(await claimsOf(scope, transactionIds)).toEqual([]);
-      }
-    );
+      await expect(stage(payable, token, transactionIds)).rejects.toThrow(
+        `is already booked as Draft charge ${token}-CHG. Delete that charge, then sync again`
+      );
+      const payments = await db
+        .selectFrom("payment")
+        .select("id")
+        .where("companyId", "=", fixture.companyId)
+        .where("reference", "=", `${token}:card`)
+        .execute();
+      expect(payments).toEqual([]);
+      expect(await claimsOf(payable, transactionIds)).toEqual([]);
+    });
 
-    paymentTest(
-      "refuses a transaction another payment claimed",
-      async (scope) => {
-        const token = `RAMP-REIMB-TEST-${crypto.randomUUID()}`;
-        const transactionIds = [`${token}:tx-a`];
-        await stageInvoice(scope, token);
-        const first = await stage(scope, token, transactionIds);
-        await expect(stage(scope, token, transactionIds, "-2")).rejects.toThrow(
-          "already paid another bill payment"
-        );
-        expect(await claimsOf(scope, transactionIds)).toEqual([
-          {
-            externalId: transactionIds[0],
-            entityId: `${first.paymentRowId}:${transactionIds[0]}`
-          }
-        ]);
-      }
-    );
+    test("refuses a transaction another payment claimed", async ({ db }) => {
+      const payable = await createPayable(db);
+      const token = `RAMP-REIMB-TEST-${crypto.randomUUID()}`;
+      const transactionIds = [`${token}:tx-a`];
+      await stageInvoice(payable, token);
+      const first = await stage(payable, token, transactionIds);
+      await expect(stage(payable, token, transactionIds, "-2")).rejects.toThrow(
+        "already paid another bill payment"
+      );
+      expect(await claimsOf(payable, transactionIds)).toEqual([
+        {
+          externalId: transactionIds[0],
+          entityId: `${first.paymentRowId}:${transactionIds[0]}`
+        }
+      ]);
+    });
   });
 });

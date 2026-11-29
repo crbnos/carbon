@@ -8,9 +8,8 @@
 import { signInternalCall } from "@carbon/api/internal-call";
 import { type Postings, registerPostings } from "@carbon/api/postings.server";
 import { redis } from "@carbon/kv";
-import { expect } from "vitest";
 import { action } from "~/routes/api+/internal.postings.$name";
-import { databaseTest } from "./fixtures/local-database";
+import { expect, test } from "./test";
 
 // The one posting the calls below reach, registered through the app's seam.
 const received: unknown[] = [];
@@ -30,34 +29,31 @@ const signed = (body: string) =>
     ""
   );
 
-databaseTest(
-  "refuses the same signed call twice, and accepts a new one",
-  async () => {
-    expect(await redis.ping()).toBe("PONG");
-    const body = JSON.stringify({
-      type: "jobOperation",
-      id: "op1",
-      quantity: 2
-    });
-    const send = async (headers: ReturnType<typeof signed>) =>
-      (
-        await action({
-          request: new Request("http://erp.test/api/internal/postings/issue", {
-            method: "POST",
-            headers,
-            body
-          }),
-          params: { name: "issue" },
-          context: {}
-        } as never)
-      ).status;
+test("refuses the same signed call twice, and accepts a new one", async () => {
+  expect(await redis.ping()).toBe("PONG");
+  const body = JSON.stringify({
+    type: "jobOperation",
+    id: "op1",
+    quantity: 2
+  });
+  const send = async (headers: ReturnType<typeof signed>) =>
+    (
+      await action({
+        request: new Request("http://erp.test/api/internal/postings/issue", {
+          method: "POST",
+          headers,
+          body
+        }),
+        params: { name: "issue" },
+        context: {}
+      } as never)
+    ).status;
 
-    const first = signed(body);
-    expect(await send(first)).toBe(200);
-    expect(await send(first)).toBe(409);
-    expect(received).toHaveLength(1);
+  const first = signed(body);
+  expect(await send(first)).toBe(200);
+  expect(await send(first)).toBe(409);
+  expect(received).toHaveLength(1);
 
-    expect(await send(signed(body))).toBe(200);
-    expect(received).toHaveLength(2);
-  }
-);
+  expect(await send(signed(body))).toBe(200);
+  expect(received).toHaveLength(2);
+});

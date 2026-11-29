@@ -5,11 +5,11 @@
 // The peg writer against the local database, in its own planning group.
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { expect } from "vitest";
 import type { GroupPegInput } from "@packages/ee/src/pegging/mrp-pegging";
 import { writeGroupPegs } from "@packages/ee/src/pegging/peg-writer";
-import { alwaysPostFixture, seed, USER } from "../fixtures/always-post";
-import { databaseTest } from "../fixtures/local-database";
+import { createCompany, seed, USER } from "../fixtures/company";
+import { type Db } from "../fixtures/database";
+import { expect, test } from "../test";
 
 type Group = {
   companyId: string;
@@ -21,55 +21,50 @@ type Group = {
 
 /** Runs `fn` in a transaction of a company with a planning group of 3 projects. */
 async function inGroup(
+  db: Db,
   fn: (trx: Kysely<KyselyDatabase>, group: Group) => Promise<void>
 ) {
-  const f = await alwaysPostFixture();
-  try {
-    const { companyId, locationId } = f;
-    const groupId = `${f.prefix}-planning-group`;
-    const projectIds = ["P-101", "P-102", "P-103"].map(
-      (name) => `${f.prefix}-${name}`
-    );
-    await seed(f, async (trx) => {
-      await trx
-        .insertInto("planningGroup")
-        .values({
-          id: groupId,
+  const f = await createCompany(db);
+  const { companyId, locationId } = f;
+  const groupId = `${f.prefix}-planning-group`;
+  const projectIds = ["P-101", "P-102", "P-103"].map(
+    (name) => `${f.prefix}-${name}`
+  );
+  await seed(f, async (trx) => {
+    await trx
+      .insertInto("planningGroup")
+      .values({
+        id: groupId,
+        companyId,
+        name: "Peg writer test",
+        locationId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .insertInto("project")
+      .values(
+        projectIds.map((id) => ({
+          id,
           companyId,
-          name: "Peg writer test",
+          name: id,
           locationId,
+          projectStock: true,
+          planningGroupId: groupId,
           createdBy: USER
-        })
-        .execute();
-      await trx
-        .insertInto("project")
-        .values(
-          projectIds.map((id) => ({
-            id,
-            companyId,
-            name: id,
-            locationId,
-            projectStock: true,
-            planningGroupId: groupId,
-            createdBy: USER
-          }))
-        )
-        .execute();
-    });
-    await f.db
-      .transaction()
-      .execute((trx) =>
-        fn(trx, {
-          companyId,
-          groupId,
-          itemId: f.partId,
-          locationId,
-          projectIds
-        })
-      );
-  } finally {
-    await f.cleanup();
-  }
+        }))
+      )
+      .execute();
+  });
+  await f.db.transaction().execute((trx) =>
+    fn(trx, {
+      companyId,
+      groupId,
+      itemId: f.partId,
+      locationId,
+      projectIds
+    })
+  );
 }
 
 function inputOf(group: Group, quantities: number[]): GroupPegInput {
@@ -114,8 +109,8 @@ function write(
   });
 }
 
-databaseTest("writes no peg change when a second run has the same inputs", () =>
-  inGroup(async (trx, group) => {
+test("writes no peg change when a second run has the same inputs", ({ db }) =>
+  inGroup(db, async (trx, group) => {
     const first = await write(trx, group, "run-1", [20, 30, 10]);
     expect(first).toMatchObject({ superseded: 0, inserted: 3 });
 
@@ -126,11 +121,10 @@ databaseTest("writes no peg change when a second run has the same inputs", () =>
       exceptionsSet: 0,
       exceptionsCleared: 0
     });
-  })
-);
+  }));
 
-databaseTest("supersedes 1 row and inserts 1 row when one demand changes", () =>
-  inGroup(async (trx, group) => {
+test("supersedes 1 row and inserts 1 row when one demand changes", ({ db }) =>
+  inGroup(db, async (trx, group) => {
     await write(trx, group, "run-1", [20, 30, 10]);
     const changed = await write(trx, group, "run-2", [20, 30, 5]);
     expect(changed).toMatchObject({ superseded: 1, inserted: 1 });
@@ -159,5 +153,4 @@ databaseTest("supersedes 1 row and inserts 1 row when one demand changes", () =>
       [10, "run-1", "run-2", false],
       [5, "run-2", null, true]
     ]);
-  })
-);
+  }));

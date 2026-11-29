@@ -10,14 +10,20 @@
 import { EMPTY_POSITION } from "@carbon/database/contract-position";
 import type { SalesPostingAccount } from "@carbon/database/sales-posting-amounts";
 import { sql } from "kysely";
-import { describe, expect, it } from "vitest";
-import { databaseTest } from "../fixtures/local-database";
-import { paymentFixture } from "../fixtures/payment";
+import { describe } from "vitest";
 import { proposeRevenueRecognitionRun } from "~/modules/accounting/accounting.service";
-import { dropRecognitionRuns } from "../fixtures/run";
-import { planContractInvoiceLine, postSalesInvoice } from "~/modules/invoicing/invoicing.service";
+import {
+  planContractInvoiceLine,
+  postSalesInvoice
+} from "~/modules/invoicing/invoicing.service";
 import { invokePosting } from "~/modules/shared/shared.service";
+import { seed } from "../fixtures/company";
 import { handlesOf } from "../fixtures/handles";
+import {
+  type InvoicedCompany,
+  createInvoicedCompany
+} from "../fixtures/payment";
+import { expect, test } from "../test";
 
 const leaf = (id: string, accountClass: string): SalesPostingAccount => ({
   id,
@@ -34,7 +40,7 @@ const accounts = {
 };
 
 describe("planContractInvoiceLine", () => {
-  it("defers a line billed ahead, with no reclass", () => {
+  test("defers a line billed ahead, with no reclass", () => {
     const plan = planContractInvoiceLine({
       position: EMPTY_POSITION,
       revenueBase: 3000,
@@ -55,7 +61,7 @@ describe("planContractInvoiceLine", () => {
     });
   });
 
-  it("clears an accrual first, defers the rest (spec acceptance)", () => {
+  test("clears an accrual first, defers the rest (spec acceptance)", () => {
     const plan = planContractInvoiceLine({
       position: { ...EMPTY_POSITION, assetAmount: 20_000, assetBase: 20_000 },
       revenueBase: 30_000,
@@ -72,7 +78,7 @@ describe("planContractInvoiceLine", () => {
     expect(plan.reclass).toEqual([]);
   });
 
-  it("books the FX difference of clearing an accrual carried at another rate", () => {
+  test("books the FX difference of clearing an accrual carried at another rate", () => {
     // 1,000 EUR accrued at 0.8 (1,250 USD), invoiced at 1.0 (1,000 USD): the
     // Contract Assets leg cannot exceed the line, so the rest is reclassed.
     const plan = planContractInvoiceLine({
@@ -89,7 +95,7 @@ describe("planContractInvoiceLine", () => {
     ]);
   });
 
-  it("releases Deferred Revenue first for a negative adjustment line", () => {
+  test("releases Deferred Revenue first for a negative adjustment line", () => {
     const plan = planContractInvoiceLine({
       position: { ...EMPTY_POSITION, deferredAmount: 300, deferredBase: 300 },
       revenueBase: -500,
@@ -110,12 +116,10 @@ describe("planContractInvoiceLine", () => {
   });
 });
 
-type Fixture = Awaited<ReturnType<typeof paymentFixture>>;
-
 /** An Active contract with one Recurring line, its revenue plan, and helpers
  *  to draft and post contract invoices against it. */
 async function contractFixture(
-  f: Fixture,
+  f: InvoicedCompany,
   input: {
     currencyCode?: "USD" | "EUR";
     revenue: { month: string; amount: number }[];
@@ -125,8 +129,7 @@ async function contractFixture(
   const contractId = `${f.companyId}-contract`;
   const lineId = `${f.companyId}-contract-line`;
   const itemId = `${f.companyId}-service`;
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed(f, async (trx) => {
     await trx
       .insertInto("account")
       .values(
@@ -235,8 +238,7 @@ async function contractFixture(
     async postInvoice(amount: number, rate = 1) {
       invoices += 1;
       const invoiceId = `${f.companyId}-contract-invoice-${invoices}`;
-      await f.db.transaction().execute(async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+      await seed(f, async (trx) => {
         await trx
           .insertInto("salesInvoice")
           .values({
@@ -277,16 +279,31 @@ async function contractFixture(
           })
           .execute();
       });
-      const result = await invokePosting(handlesOf(ctx), "post-sales-invoice", { type: "post", invoiceId }, postSalesInvoice);
+      const result = await invokePosting(
+        handlesOf(ctx),
+        "post-sales-invoice",
+        { type: "post", invoiceId },
+        postSalesInvoice
+      );
       if (result.error) throw result.error;
       return invoiceId;
     },
     async voidInvoice(invoiceId: string) {
-      const result = await invokePosting(handlesOf(ctx), "post-sales-invoice", { type: "void", invoiceId }, postSalesInvoice);
+      const result = await invokePosting(
+        handlesOf(ctx),
+        "post-sales-invoice",
+        { type: "void", invoiceId },
+        postSalesInvoice
+      );
       if (result.error) throw result.error;
     },
     async propose(periodEnd: string) {
-      const result = await invokePosting(handlesOf(ctx), "propose-revenue-recognition-run", { periodEnd }, proposeRevenueRecognitionRun);
+      const result = await invokePosting(
+        handlesOf(ctx),
+        "propose-revenue-recognition-run",
+        { periodEnd },
+        proposeRevenueRecognitionRun
+      );
       if (result.error) throw result.error;
       return result.data;
     },
@@ -362,232 +379,204 @@ async function contractFixture(
   };
 }
 
-databaseTest(
-  "a contract invoice billed ahead credits Deferred Revenue and the run releases it month by month",
-  async () => {
-    const f = await paymentFixture();
-    try {
-      const c = await contractFixture(f, {
-        revenue: [
-          { month: "2026-09", amount: 1000 },
-          { month: "2026-10", amount: 1000 },
-          { month: "2026-11", amount: 1000 }
-        ]
-      });
-      const invoiceId = await c.postInvoice(3000);
-      expect(
-        await c.journalByAccount(await c.invoiceJournalId(invoiceId))
-      ).toEqual({
-        [f.account("control")]: 3000,
-        [f.account("deferred")]: 3000
-      });
-      expect(await c.ledger()).toMatchObject([
-        { entryType: "Invoice", deferredAmount: 3000, assetAmount: 0 }
-      ]);
-      // No Service deferral rows: the line posted to its position.
-      expect(await c.schedule()).toEqual([]);
+test("a contract invoice billed ahead credits Deferred Revenue and the run releases it month by month", async ({
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
 
-      const run = await c.propose("2026-10-31");
-      expect(run?.lineCount).toBe(2);
-      const schedule = await c.schedule();
-      expect(schedule).toMatchObject([
-        {
-          type: "Deferral",
-          status: "Planned",
-          amount: 1000,
-          contractAmount: 1000,
-          debitAccountId: f.account("deferred"),
-          creditAccountId: f.account("sales"),
-          scheduledDate: "2026-09-30",
-          customerContractLineId: c.lineId
-        },
-        { type: "Deferral", amount: 1000, scheduledDate: "2026-10-31" }
-      ]);
-      expect(schedule.every((row) => row.runLineId)).toBe(true);
-      const ledger = await c.ledger();
-      expect(ledger.slice(1)).toMatchObject([
-        { entryType: "Recognition", deferredAmount: -1000, assetAmount: 0 },
-        { entryType: "Recognition", deferredAmount: -1000, assetAmount: 0 }
-      ]);
-      // Proposing the same period again synthesizes nothing new.
-      expect(await c.propose("2026-10-31")).toBeNull();
-      expect((await c.schedule()).length).toBe(2);
-    } finally {
-      await dropRecognitionRuns(f.db, f.companyId);
-      await f.cleanup();
+  const c = await contractFixture(company, {
+    revenue: [
+      { month: "2026-09", amount: 1000 },
+      { month: "2026-10", amount: 1000 },
+      { month: "2026-11", amount: 1000 }
+    ]
+  });
+  const invoiceId = await c.postInvoice(3000);
+  expect(await c.journalByAccount(await c.invoiceJournalId(invoiceId))).toEqual(
+    {
+      [company.account("control")]: 3000,
+      [company.account("deferred")]: 3000
     }
-  }
-);
+  );
+  expect(await c.ledger()).toMatchObject([
+    { entryType: "Invoice", deferredAmount: 3000, assetAmount: 0 }
+  ]);
+  // No Service deferral rows: the line posted to its position.
+  expect(await c.schedule()).toEqual([]);
 
-databaseTest(
-  "earned before billed: the run accrues Contract Assets and the invoice relieves them, deferring the rest",
-  async () => {
-    const f = await paymentFixture();
-    try {
-      const c = await contractFixture(f, {
-        revenue: [
-          { month: "2026-09", amount: 10_000 },
-          { month: "2026-10", amount: 10_000 },
-          { month: "2026-11", amount: 10_000 }
-        ]
-      });
-      await c.propose("2026-10-31");
-      expect(await c.schedule()).toMatchObject([
-        {
-          type: "Accrual",
-          amount: 10_000,
-          debitAccountId: f.account("contract-asset"),
-          creditAccountId: f.account("sales")
-        },
-        { type: "Accrual", amount: 10_000 }
-      ]);
+  const run = await c.propose("2026-10-31");
+  expect(run?.lineCount).toBe(2);
+  const schedule = await c.schedule();
+  expect(schedule).toMatchObject([
+    {
+      type: "Deferral",
+      status: "Planned",
+      amount: 1000,
+      contractAmount: 1000,
+      debitAccountId: company.account("deferred"),
+      creditAccountId: company.account("sales"),
+      scheduledDate: "2026-09-30",
+      customerContractLineId: c.lineId
+    },
+    { type: "Deferral", amount: 1000, scheduledDate: "2026-10-31" }
+  ]);
+  expect(schedule.every((row) => row.runLineId)).toBe(true);
+  const ledger = await c.ledger();
+  expect(ledger.slice(1)).toMatchObject([
+    { entryType: "Recognition", deferredAmount: -1000, assetAmount: 0 },
+    { entryType: "Recognition", deferredAmount: -1000, assetAmount: 0 }
+  ]);
+  // Proposing the same period again synthesizes nothing new.
+  expect(await c.propose("2026-10-31")).toBeNull();
+  expect((await c.schedule()).length).toBe(2);
+});
 
-      const invoiceId = await c.postInvoice(30_000);
-      // Spec acceptance: 2 × 10,000 accrued, a 30,000 invoice → Cr Contract
-      // Assets 20,000 / Cr Deferred Revenue 10,000.
-      expect(
-        await c.journalByAccount(await c.invoiceJournalId(invoiceId))
-      ).toEqual({
-        [f.account("control")]: 30_000,
-        [f.account("contract-asset")]: -20_000,
-        [f.account("deferred")]: 10_000
-      });
-      expect((await c.ledger()).at(-1)).toMatchObject({
-        entryType: "Invoice",
-        assetAmount: -20_000,
-        deferredAmount: 10_000
-      });
-    } finally {
-      await dropRecognitionRuns(f.db, f.companyId);
-      await f.cleanup();
+test("earned before billed: the run accrues Contract Assets and the invoice relieves them, deferring the rest", async ({
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+
+  const c = await contractFixture(company, {
+    revenue: [
+      { month: "2026-09", amount: 10_000 },
+      { month: "2026-10", amount: 10_000 },
+      { month: "2026-11", amount: 10_000 }
+    ]
+  });
+  await c.propose("2026-10-31");
+  expect(await c.schedule()).toMatchObject([
+    {
+      type: "Accrual",
+      amount: 10_000,
+      debitAccountId: company.account("contract-asset"),
+      creditAccountId: company.account("sales")
+    },
+    { type: "Accrual", amount: 10_000 }
+  ]);
+
+  const invoiceId = await c.postInvoice(30_000);
+  // Spec acceptance: 2 × 10,000 accrued, a 30,000 invoice → Cr Contract
+  // Assets 20,000 / Cr Deferred Revenue 10,000.
+  expect(await c.journalByAccount(await c.invoiceJournalId(invoiceId))).toEqual(
+    {
+      [company.account("control")]: 30_000,
+      [company.account("contract-asset")]: -20_000,
+      [company.account("deferred")]: 10_000
     }
-  }
-);
+  );
+  expect((await c.ledger()).at(-1)).toMatchObject({
+    entryType: "Invoice",
+    assetAmount: -20_000,
+    deferredAmount: 10_000
+  });
+});
 
-databaseTest(
-  "voiding a contract invoice after a recognition reclasses the negative deferred pool to Contract Assets",
-  async () => {
-    const f = await paymentFixture();
-    try {
-      const c = await contractFixture(f, {
-        revenue: [
-          { month: "2026-09", amount: 10_000 },
-          { month: "2026-10", amount: 10_000 },
-          { month: "2026-11", amount: 10_000 }
-        ]
-      });
-      const invoiceId = await c.postInvoice(30_000);
-      await c.propose("2026-09-30");
-      await c.voidInvoice(invoiceId);
+test("voiding a contract invoice after a recognition reclasses the negative deferred pool to Contract Assets", async ({
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
 
-      const voidJournal = await c.invoiceJournalId(
-        invoiceId,
-        "VOID Sales Invoice"
-      );
-      // The original legs reversed (AR −30,000, Deferred −30,000), then the
-      // −10,000 left on Deferred Revenue reclassed to Contract Assets.
-      expect(await c.journalByAccount(voidJournal)).toEqual({
-        [f.account("control")]: -30_000,
-        [f.account("deferred")]: -20_000,
-        [f.account("contract-asset")]: 10_000
-      });
-      const voidEntry = (await c.ledger()).at(-1)!;
-      expect(voidEntry).toMatchObject({
-        entryType: "Void",
-        deferredAmount: -20_000,
-        assetAmount: 10_000,
-        journalId: voidJournal
-      });
-      // Position: 0 invoiced − 10,000 recognized = 10,000 of Contract Assets.
-      const position = await f.db
-        .selectFrom("customerContractLedgerEntry")
-        .select([
-          sql<number>`SUM("deferredAmount")`.as("deferred"),
-          sql<number>`SUM("assetAmount")`.as("asset")
-        ])
-        .where("companyId", "=", f.companyId)
-        .executeTakeFirstOrThrow();
-      expect({
-        deferred: Number(position.deferred),
-        asset: Number(position.asset)
-      }).toEqual({ deferred: 0, asset: 10_000 });
-    } finally {
-      await dropRecognitionRuns(f.db, f.companyId);
-      await f.cleanup();
+  const c = await contractFixture(company, {
+    revenue: [
+      { month: "2026-09", amount: 10_000 },
+      { month: "2026-10", amount: 10_000 },
+      { month: "2026-11", amount: 10_000 }
+    ]
+  });
+  const invoiceId = await c.postInvoice(30_000);
+  await c.propose("2026-09-30");
+  await c.voidInvoice(invoiceId);
+
+  const voidJournal = await c.invoiceJournalId(invoiceId, "VOID Sales Invoice");
+  // The original legs reversed (AR −30,000, Deferred −30,000), then the
+  // −10,000 left on Deferred Revenue reclassed to Contract Assets.
+  expect(await c.journalByAccount(voidJournal)).toEqual({
+    [company.account("control")]: -30_000,
+    [company.account("deferred")]: -20_000,
+    [company.account("contract-asset")]: 10_000
+  });
+  const voidEntry = (await c.ledger()).at(-1)!;
+  expect(voidEntry).toMatchObject({
+    entryType: "Void",
+    deferredAmount: -20_000,
+    assetAmount: 10_000,
+    journalId: voidJournal
+  });
+  // Position: 0 invoiced − 10,000 recognized = 10,000 of Contract Assets.
+  const position = await db
+    .selectFrom("customerContractLedgerEntry")
+    .select([
+      sql<number>`SUM("deferredAmount")`.as("deferred"),
+      sql<number>`SUM("assetAmount")`.as("asset")
+    ])
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  expect({
+    deferred: Number(position.deferred),
+    asset: Number(position.asset)
+  }).toEqual({ deferred: 0, asset: 10_000 });
+});
+
+test("a EUR contract accrued at one rate and invoiced at another books realized FX, never revenue", async ({
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+
+  const c = await contractFixture(company, {
+    currencyCode: "EUR",
+    revenue: [{ month: "2026-09", amount: 1000 }]
+  });
+  // 0.8 EUR per USD at the run: 1,000 EUR accrues 1,250 USD.
+  await db
+    .insertInto("exchangeRateOverride")
+    .values({
+      companyId: company.companyId,
+      currencyCode: "EUR",
+      rate: 0.8,
+      createdBy: "system"
+    })
+    .execute();
+  await c.propose("2026-09-30");
+  expect(await c.schedule()).toMatchObject([
+    { type: "Accrual", amount: 1250, contractAmount: 1000 }
+  ]);
+
+  // Invoiced at 1.0: the receivable is 1,000 USD, the asset it clears
+  // was carried at 1,250 — a 250 realized loss.
+  const invoiceId = await c.postInvoice(1000, 1);
+  expect(await c.journalByAccount(await c.invoiceJournalId(invoiceId))).toEqual(
+    {
+      [company.account("control")]: 1000,
+      [company.account("contract-asset")]: -1250,
+      [company.account("loss")]: 250
     }
-  }
-);
+  );
+  expect((await c.ledger()).at(-1)).toMatchObject({
+    entryType: "Invoice",
+    assetAmount: -1000,
+    assetBase: -1250,
+    deferredAmount: 0
+  });
+});
 
-databaseTest(
-  "a EUR contract accrued at one rate and invoiced at another books realized FX, never revenue",
-  async () => {
-    const f = await paymentFixture();
-    try {
-      const c = await contractFixture(f, {
-        currencyCode: "EUR",
-        revenue: [{ month: "2026-09", amount: 1000 }]
-      });
-      // 0.8 EUR per USD at the run: 1,000 EUR accrues 1,250 USD.
-      await f.db
-        .insertInto("exchangeRateOverride")
-        .values({
-          companyId: f.companyId,
-          currencyCode: "EUR",
-          rate: 0.8,
-          createdBy: "system"
-        })
-        .execute();
-      await c.propose("2026-09-30");
-      expect(await c.schedule()).toMatchObject([
-        { type: "Accrual", amount: 1250, contractAmount: 1000 }
-      ]);
+test("a negative catch-up month raises the position, so its schedule row comes out negative", async ({
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
 
-      // Invoiced at 1.0: the receivable is 1,000 USD, the asset it clears
-      // was carried at 1,250 — a 250 realized loss.
-      const invoiceId = await c.postInvoice(1000, 1);
-      expect(
-        await c.journalByAccount(await c.invoiceJournalId(invoiceId))
-      ).toEqual({
-        [f.account("control")]: 1000,
-        [f.account("contract-asset")]: -1250,
-        [f.account("loss")]: 250
-      });
-      expect((await c.ledger()).at(-1)).toMatchObject({
-        entryType: "Invoice",
-        assetAmount: -1000,
-        assetBase: -1250,
-        deferredAmount: 0
-      });
-    } finally {
-      await dropRecognitionRuns(f.db, f.companyId);
-      await f.cleanup();
-    }
-  }
-);
-
-databaseTest(
-  "a negative catch-up month raises the position, so its schedule row comes out negative",
-  async () => {
-    const f = await paymentFixture();
-    try {
-      // September was recognized before a cancellation took it back.
-      const c = await contractFixture(f, {
-        revenue: [
-          { month: "2026-09", amount: 1000 },
-          { month: "2026-10", amount: -1000 }
-        ]
-      });
-      await c.propose("2026-10-31");
-      expect(await c.schedule()).toMatchObject([
-        { type: "Accrual", amount: 1000, scheduledDate: "2026-09-30" },
-        { type: "Accrual", amount: -1000, scheduledDate: "2026-10-31" }
-      ]);
-      expect(
-        (await c.ledger()).map((entry) => Number(entry.assetAmount))
-      ).toEqual([1000, -1000]);
-    } finally {
-      await dropRecognitionRuns(f.db, f.companyId);
-      await f.cleanup();
-    }
-  }
-);
+  // September was recognized before a cancellation took it back.
+  const c = await contractFixture(company, {
+    revenue: [
+      { month: "2026-09", amount: 1000 },
+      { month: "2026-10", amount: -1000 }
+    ]
+  });
+  await c.propose("2026-10-31");
+  expect(await c.schedule()).toMatchObject([
+    { type: "Accrual", amount: 1000, scheduledDate: "2026-09-30" },
+    { type: "Accrual", amount: -1000, scheduledDate: "2026-10-31" }
+  ]);
+  expect((await c.ledger()).map((entry) => Number(entry.assetAmount))).toEqual([
+    1000, -1000
+  ]);
+});

@@ -8,10 +8,10 @@ import { rowRule } from "@carbon/api/permissions";
 import { defineServiceFn, refusalOf } from "@carbon/api/service-fn.server";
 import type { KyselyDatabase } from "@carbon/database/client";
 import type { Insertable } from "kysely";
-import { expect } from "vitest";
 import { z } from "zod";
-import { type Fixture, seed, USER } from "./fixtures/always-post";
-import { type TwoCompanies, twoCompanyTest } from "./two-companies";
+import { type TwoCompanies } from "./fixtures/callers";
+import { type Company, seed, USER } from "./fixtures/company";
+import { expect, test } from "./test";
 
 type ItemType = NonNullable<Insertable<KyselyDatabase["item"]>["type"]>;
 
@@ -42,9 +42,9 @@ const toolEditor = (t: TwoCompanies) =>
     "parts.parts": ["view"]
   });
 
-async function item(f: Fixture, type: ItemType): Promise<string> {
-  const id = `${f.prefix}-a-${type.toLowerCase()}`;
-  await seed(f, (trx) =>
+async function item(company: Company, type: ItemType): Promise<string> {
+  const id = `${company.prefix}-a-${type.toLowerCase()}`;
+  await seed(company, (trx) =>
     trx
       .insertInto("item")
       .values({
@@ -54,7 +54,7 @@ async function item(f: Fixture, type: ItemType): Promise<string> {
         type,
         itemTrackingType: "Inventory",
         unitOfMeasureCode: "EA",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute()
@@ -63,16 +63,16 @@ async function item(f: Fixture, type: ItemType): Promise<string> {
 }
 
 /** `f`'s supplier part of `itemId`, which the database lets name any item. */
-async function supplierPart(f: Fixture, itemId: string): Promise<string> {
-  const id = `${f.prefix}-sp-${itemId}`;
-  await seed(f, (trx) =>
+async function supplierPart(company: Company, itemId: string): Promise<string> {
+  const id = `${company.prefix}-sp-${itemId}`;
+  await seed(company, (trx) =>
     trx
       .insertInto("supplierPart")
       .values({
         id,
         itemId,
-        supplierId: f.supplierId,
-        companyId: f.companyId,
+        supplierId: company.supplierId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute()
@@ -85,89 +85,95 @@ const FORBIDDEN = {
   message: "You do not have permission to do this"
 };
 
-twoCompanyTest("a row is checked against the page of its type", async (t) => {
-  const ctx = toolEditor(t);
-  expect(await setCost(ctx, { itemId: await item(t.ours, "Tool") })).toEqual({
+test("a row is checked against the page of its type", async ({
+  companies,
+  company
+}) => {
+  const ctx = toolEditor(companies);
+  expect(await setCost(ctx, { itemId: await item(company, "Tool") })).toEqual({
     data: "ran",
     error: null
   });
   expect(
-    (await setCost(ctx, { itemId: await item(t.ours, "Part") })).error
+    (await setCost(ctx, { itemId: await item(company, "Part") })).error
   ).toMatchObject(FORBIDDEN);
   // No page owns a fixture, so nothing the caller holds reaches it.
   expect(
-    (await setCost(ctx, { itemId: await item(t.ours, "Fixture") })).error
+    (await setCost(ctx, { itemId: await item(company, "Fixture") })).error
   ).toMatchObject(FORBIDDEN);
 });
 
-twoCompanyTest(
-  "another company's row and a row that does not exist are both not found",
-  async (t) => {
-    const theirs = await item(t.theirs, "Tool");
-    for (const itemId of [theirs, "missing"]) {
-      const { data, error } = await setCost(toolEditor(t), { itemId });
-      expect(data).toBeNull();
-      expect(error).toMatchObject({
-        category: "notFound",
-        status: 404,
-        message: `item ${itemId} was not found`
-      });
-    }
-  }
-);
-
-twoCompanyTest(
-  "a list is refused whole when one row is another company's",
-  async (t) => {
-    const ours = await supplierPart(t.ours, await item(t.ours, "Tool"));
-    const theirs = await supplierPart(t.theirs, await item(t.theirs, "Tool"));
-    const call = (ids: string[]) =>
-      deleteSupplierParts(toolEditor(t), { ids });
-
-    expect((await call([ours])).data).toBe("ran");
-    const { data, error } = await call([ours, theirs]);
+test("another company's row and a row that does not exist are both not found", async ({
+  companies,
+  otherCompany
+}) => {
+  const theirs = await item(otherCompany, "Tool");
+  for (const itemId of [theirs, "missing"]) {
+    const { data, error } = await setCost(toolEditor(companies), { itemId });
     expect(data).toBeNull();
-    expect(error?.category).toBe("notFound");
-  }
-);
-
-twoCompanyTest(
-  "a list needs the page of every row's type",
-  async (t) => {
-    const tool = await supplierPart(t.ours, await item(t.ours, "Tool"));
-    const part = await supplierPart(t.ours, await item(t.ours, "Part"));
-    const material = await supplierPart(
-      t.ours,
-      await item(t.ours, "Material")
-    );
-    const call = (ids: string[]) =>
-      deleteSupplierParts(toolEditor(t), { ids });
-
-    expect((await call([tool, part])).data).toBe("ran");
-    expect((await call([tool, material])).error).toMatchObject(FORBIDDEN);
-  }
-);
-
-twoCompanyTest(
-  "a row of ours that names another company's item is not found",
-  async (t) => {
-    const crossed = await supplierPart(t.ours, await item(t.theirs, "Tool"));
-    const { data, error } = await deleteSupplierParts(toolEditor(t), {
-      ids: [crossed]
+    expect(error).toMatchObject({
+      category: "notFound",
+      status: 404,
+      message: `item ${itemId} was not found`
     });
-    expect(data).toBeNull();
-    expect(error?.category).toBe("notFound");
   }
-);
+});
 
-twoCompanyTest("a body checks a rule only it can name", async (t) => {
-  const itemId = await item(t.ours, "Part");
+test("a list is refused whole when one row is another company's", async ({
+  companies,
+  company,
+  otherCompany
+}) => {
+  const ours = await supplierPart(company, await item(company, "Tool"));
+  const theirs = await supplierPart(
+    otherCompany,
+    await item(otherCompany, "Tool")
+  );
+  const call = (ids: string[]) =>
+    deleteSupplierParts(toolEditor(companies), { ids });
+
+  expect((await call([ours])).data).toBe("ran");
+  const { data, error } = await call([ours, theirs]);
+  expect(data).toBeNull();
+  expect(error?.category).toBe("notFound");
+});
+
+test("a list needs the page of every row's type", async ({
+  companies,
+  company
+}) => {
+  const tool = await supplierPart(company, await item(company, "Tool"));
+  const part = await supplierPart(company, await item(company, "Part"));
+  const material = await supplierPart(company, await item(company, "Material"));
+  const call = (ids: string[]) =>
+    deleteSupplierParts(toolEditor(companies), { ids });
+
+  expect((await call([tool, part])).data).toBe("ran");
+  expect((await call([tool, material])).error).toMatchObject(FORBIDDEN);
+});
+
+test("a row of ours that names another company's item is not found", async ({
+  companies,
+  company,
+  otherCompany
+}) => {
+  const crossed = await supplierPart(company, await item(otherCompany, "Tool"));
+  const { data, error } = await deleteSupplierParts(toolEditor(companies), {
+    ids: [crossed]
+  });
+  expect(data).toBeNull();
+  expect(error?.category).toBe("notFound");
+});
+
+test("a body checks a rule only it can name", async ({
+  companies,
+  company
+}) => {
+  const itemId = await item(company, "Part");
   const check = (level: "View" | "Edit") =>
-    refusalOf(
-      toolEditor(t),
-      rowRule("item", level, { id: "itemId" }),
-      { itemId }
-    );
+    refusalOf(toolEditor(companies), rowRule("item", level, { id: "itemId" }), {
+      itemId
+    });
   expect(await check("View")).toBeNull();
   expect((await check("Edit"))?.category).toBe("forbidden");
 });

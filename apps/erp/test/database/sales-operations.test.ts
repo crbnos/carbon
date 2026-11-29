@@ -7,21 +7,22 @@
 // rules are a commercial feature: what they hold back, and what a digital
 // quote's link may still do.
 
-import { describe, expect } from "vitest";
+import { describe } from "vitest";
 import * as sales from "~/modules/sales/sales.server";
-import { type Fixture, seed, USER } from "./fixtures/always-post";
-import { clientRefusing, twoCompanyTest } from "./two-companies";
+import { clientRefusing } from "./fixtures/callers";
+import { type Company, seed, USER } from "./fixtures/company";
+import { expect, test } from "./test";
 
 const SALES = { sales: "all" } as const;
 
 /** A rule no Part satisfies, on every quote and order line. */
-async function ruleAgainstParts(f: Fixture, severity: "error" | "warn") {
-  const id = `${f.prefix}-rule`;
-  await f.db
+async function ruleAgainstParts(company: Company, severity: "error" | "warn") {
+  const id = `${company.prefix}-rule`;
+  await company.db
     .insertInto("enforcementRule")
     .values({
       id,
-      companyId: f.companyId,
+      companyId: company.companyId,
       family: "sales",
       name: "No parts",
       message: "Not to this country",
@@ -37,8 +38,8 @@ async function ruleAgainstParts(f: Fixture, severity: "error" | "warn") {
   return id;
 }
 
-async function sequences(f: Fixture) {
-  await seed(f, (trx) =>
+async function sequences(company: Company) {
+  await seed(company, (trx) =>
     trx
       .insertInto("sequence")
       .values(
@@ -46,7 +47,7 @@ async function sequences(f: Fixture) {
           table,
           name: table,
           prefix: "X-",
-          companyId: f.companyId
+          companyId: company.companyId
         }))
       )
       .execute()
@@ -54,44 +55,44 @@ async function sequences(f: Fixture) {
 }
 
 /** A quote for 4 of the fixture's part at 25. */
-async function quote(f: Fixture, status: "Draft" | "Sent" | "Ordered") {
-  const id = `${f.prefix}-quote`;
-  const lineId = `${f.prefix}-quote-line`;
-  await sequences(f);
-  await seed(f, async (trx) => {
+async function quote(company: Company, status: "Draft" | "Sent" | "Ordered") {
+  const id = `${company.prefix}-quote`;
+  const lineId = `${company.prefix}-quote-line`;
+  await sequences(company);
+  await seed(company, async (trx) => {
     await trx
       .insertInto("quote")
       .values({
         id,
         quoteId: "Q-1",
-        customerId: f.customerId,
+        customerId: company.customerId,
         status,
         currencyCode: "USD",
         exchangeRate: 1,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
     await trx
       .insertInto("quotePayment")
-      .values({ id, companyId: f.companyId })
+      .values({ id, companyId: company.companyId })
       .execute();
     await trx
       .insertInto("quoteShipment")
-      .values({ id, companyId: f.companyId })
+      .values({ id, companyId: company.companyId })
       .execute();
     await trx
       .insertInto("quoteLine")
       .values({
         id: lineId,
         quoteId: id,
-        itemId: f.partId,
+        itemId: company.partId,
         itemType: "Part",
         description: "Bracket",
         methodType: "Pull from Inventory",
         unitOfMeasureCode: "EA",
         quantity: [4],
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -103,7 +104,7 @@ async function quote(f: Fixture, status: "Draft" | "Sent" | "Ordered") {
         quantity: 4,
         unitPrice: 25,
         leadTime: 0,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -111,19 +112,19 @@ async function quote(f: Fixture, status: "Draft" | "Sent" | "Ordered") {
   return { id, lineId };
 }
 
-async function rfq(f: Fixture) {
-  const id = `${f.prefix}-rfq`;
-  await sequences(f);
-  await seed(f, async (trx) => {
+async function rfq(company: Company) {
+  const id = `${company.prefix}-rfq`;
+  await sequences(company);
+  await seed(company, async (trx) => {
     await trx
       .insertInto("salesRfq")
       .values({
         id,
         rfqId: "RFQ-1",
-        customerId: f.customerId,
+        customerId: company.customerId,
         status: "Ready for Quote",
-        locationId: f.locationId,
-        companyId: f.companyId,
+        locationId: company.locationId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -132,10 +133,10 @@ async function rfq(f: Fixture) {
       .values({
         salesRfqId: id,
         customerPartId: "CP-1",
-        itemId: f.partId,
+        itemId: company.partId,
         quantity: [4],
         unitOfMeasureCode: "EA",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -143,17 +144,17 @@ async function rfq(f: Fixture) {
   return id;
 }
 
-async function order(f: Fixture) {
-  const id = `${f.prefix}-order`;
-  await seed(f, async (trx) => {
+async function order(company: Company) {
+  const id = `${company.prefix}-order`;
+  await seed(company, async (trx) => {
     await trx
       .insertInto("salesOrder")
       .values({
         id,
         salesOrderId: "SO-1",
-        customerId: f.customerId,
+        customerId: company.customerId,
         currencyCode: "USD",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -162,11 +163,11 @@ async function order(f: Fixture) {
       .values({
         salesOrderId: id,
         salesOrderLineType: "Part",
-        itemId: f.partId,
+        itemId: company.partId,
         saleQuantity: 4,
         unitPrice: 25,
-        locationId: f.locationId,
-        companyId: f.companyId,
+        locationId: company.locationId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -174,31 +175,34 @@ async function order(f: Fixture) {
   return id;
 }
 
-const quotesOf = (f: Fixture) =>
-  f.db
+const quotesOf = (company: Company) =>
+  company.db
     .selectFrom("quote")
     .select(["id", "status"])
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .execute();
 
-const ordersOf = (f: Fixture) =>
-  f.db
+const ordersOf = (company: Company) =>
+  company.db
     .selectFrom("salesOrder")
     .select("status")
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .execute();
 
-const recordedOf = (f: Fixture) =>
-  f.db
+const recordedOf = (company: Company) =>
+  company.db
     .selectFrom("enforcementRuleAcknowledgment")
     .select(["documentId", "outcome"])
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .execute();
 
 describe("converting an RFQ a sales rule fires on", () => {
-  twoCompanyTest("is refused for an error even when acknowledged, and converts nothing", async ({ ours, as }) => {
-    const ruleId = await ruleAgainstParts(ours, "error");
-    const id = await rfq(ours);
+  test("is refused for an error even when acknowledged, and converts nothing", async ({
+    as,
+    company
+  }) => {
+    const ruleId = await ruleAgainstParts(company, "error");
+    const id = await rfq(company);
 
     const result = await sales.convertSalesRfq(as.employee(SALES), {
       id,
@@ -209,28 +213,28 @@ describe("converting an RFQ a sales rule fires on", () => {
       violations: [{ ruleId, severity: "error" }],
       ruleNames: { [ruleId]: "No parts" }
     });
-    expect(await quotesOf(ours)).toEqual([]);
+    expect(await quotesOf(company)).toEqual([]);
   });
 
-  twoCompanyTest("holds a warning until it is acknowledged", async ({ ours, as }) => {
-    const ruleId = await ruleAgainstParts(ours, "warn");
-    const id = await rfq(ours);
+  test("holds a warning until it is acknowledged", async ({ as, company }) => {
+    const ruleId = await ruleAgainstParts(company, "warn");
+    const id = await rfq(company);
     const convert = (acknowledged: boolean) =>
       sales.convertSalesRfq(as.employee(SALES), { id, acknowledged });
 
     expect((await convert(false)).data).toMatchObject({
       violations: [{ ruleId, severity: "warn" }]
     });
-    expect(await quotesOf(ours)).toEqual([]);
+    expect(await quotesOf(company)).toEqual([]);
 
     const converted = await convert(true);
-    expect(await quotesOf(ours)).toEqual([
+    expect(await quotesOf(company)).toEqual([
       { id: (converted.data as { quoteId: string }).quoteId, status: "Draft" }
     ]);
   });
 
-  twoCompanyTest("is held when the rules cannot be read", async ({ ours, as }) => {
-    const id = await rfq(ours);
+  test("is held when the rules cannot be read", async ({ as, company }) => {
+    const id = await rfq(company);
 
     const result = await sales.convertSalesRfq(
       as.employee(SALES, {
@@ -242,7 +246,7 @@ describe("converting an RFQ a sales rule fires on", () => {
     expect(result.data).toMatchObject({
       violations: [{ ruleId: "__evaluation-error__", severity: "error" }]
     });
-    expect(await quotesOf(ours)).toEqual([]);
+    expect(await quotesOf(company)).toEqual([]);
   });
 });
 
@@ -253,10 +257,13 @@ describe("a document's status", () => {
     status: "Sent" | "Lost"
   ) => sales.setQuoteStatus(ctx, { quoteId, status });
 
-  twoCompanyTest("does not advance past an error, which is recorded; one that does not advance is not checked", async ({ ours, as }) => {
-    await ruleAgainstParts(ours, "error");
-    const { id } = await quote(ours, "Draft");
-    const orderId = await order(ours);
+  test("does not advance past an error, which is recorded; one that does not advance is not checked", async ({
+    as,
+    company
+  }) => {
+    await ruleAgainstParts(company, "error");
+    const { id } = await quote(company, "Draft");
+    const orderId = await order(company);
     const ctx = as.employee(SALES);
 
     const sent = await setQuote(ctx, id, "Sent");
@@ -264,8 +271,8 @@ describe("a document's status", () => {
       category: "rule",
       message: "Not to this country"
     });
-    expect(await quotesOf(ours)).toEqual([{ id, status: "Draft" }]);
-    expect(await recordedOf(ours)).toEqual([
+    expect(await quotesOf(company)).toEqual([{ id, status: "Draft" }]);
+    expect(await recordedOf(company)).toEqual([
       { documentId: id, outcome: "blocked" }
     ]);
 
@@ -274,26 +281,29 @@ describe("a document's status", () => {
       status: "To Ship and Invoice"
     });
     expect(confirmed.error?.category).toBe("rule");
-    expect(await ordersOf(ours)).toEqual([{ status: "Draft" }]);
+    expect(await ordersOf(company)).toEqual([{ status: "Draft" }]);
 
     expect((await setQuote(ctx, id, "Lost")).error).toBeNull();
-    expect(await quotesOf(ours)).toEqual([{ id, status: "Lost" }]);
+    expect(await quotesOf(company)).toEqual([{ id, status: "Lost" }]);
   });
 
   // A status change has nothing to acknowledge.
-  twoCompanyTest("advances past a warning", async ({ ours, as }) => {
-    await ruleAgainstParts(ours, "warn");
-    const { id } = await quote(ours, "Draft");
+  test("advances past a warning", async ({ as, company }) => {
+    await ruleAgainstParts(company, "warn");
+    const { id } = await quote(company, "Draft");
 
     const result = await setQuote(as.employee(SALES), id, "Sent");
 
     expect(result.data).toEqual({ quoteId: id, status: "Sent" });
-    expect(await quotesOf(ours)).toEqual([{ id, status: "Sent" }]);
+    expect(await quotesOf(company)).toEqual([{ id, status: "Sent" }]);
   });
 
-  twoCompanyTest("is not set on another company's document", async ({ theirs, as }) => {
-    const { id } = await quote(theirs, "Draft");
-    const salesOrderId = await order(theirs);
+  test("is not set on another company's document", async ({
+    as,
+    otherCompany
+  }) => {
+    const { id } = await quote(otherCompany, "Draft");
+    const salesOrderId = await order(otherCompany);
     const ctx = as.employee(SALES);
 
     const results = [
@@ -304,8 +314,8 @@ describe("a document's status", () => {
     for (const result of results) {
       expect(result.error?.category).toBe("notFound");
     }
-    expect(await quotesOf(theirs)).toEqual([{ id, status: "Draft" }]);
-    expect(await ordersOf(theirs)).toEqual([{ status: "Draft" }]);
+    expect(await quotesOf(otherCompany)).toEqual([{ id, status: "Draft" }]);
+    expect(await ordersOf(otherCompany)).toEqual([{ status: "Draft" }]);
   });
 });
 
@@ -334,27 +344,38 @@ describe("accepting a digital quote", () => {
     } as never);
 
   // Without this a replayed link makes a second order.
-  twoCompanyTest("makes one order, however often the link is used", async ({ ours, as }) => {
-    const sent = await quote(ours, "Sent");
+  test("makes one order, however often the link is used", async ({
+    as,
+    company
+  }) => {
+    const sent = await quote(company, "Sent");
 
     expect((await accept(as.system(), sent)).error).toBeNull();
-    expect(await ordersOf(ours)).toHaveLength(1);
-    expect(await quotesOf(ours)).toEqual([{ id: sent.id, status: "Ordered" }]);
+    expect(await ordersOf(company)).toHaveLength(1);
+    expect(await quotesOf(company)).toEqual([
+      { id: sent.id, status: "Ordered" }
+    ]);
 
     expect((await accept(as.system(), sent)).error?.category).toBe("rule");
-    expect(await ordersOf(ours)).toHaveLength(1);
+    expect(await ordersOf(company)).toHaveLength(1);
   });
 
-  twoCompanyTest("is refused with nothing selected, for another company's quote, and past a sales rule", async ({ ours, theirs, as }) => {
-    const sent = await quote(ours, "Sent");
-    const foreign = await quote(theirs, "Sent");
+  test("is refused with nothing selected, for another company's quote, and past a sales rule", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const sent = await quote(company, "Sent");
+    const foreign = await quote(otherCompany, "Sent");
 
     expect((await accept(as.system(), sent, 0)).error?.category).toBe("rule");
-    expect((await accept(as.system(), foreign)).error?.category).toBe("notFound");
-    await ruleAgainstParts(ours, "error");
+    expect((await accept(as.system(), foreign)).error?.category).toBe(
+      "notFound"
+    );
+    await ruleAgainstParts(company, "error");
     expect((await accept(as.system(), sent)).error?.category).toBe("rule");
 
-    expect(await ordersOf(ours)).toEqual([]);
-    expect(await ordersOf(theirs)).toEqual([]);
+    expect(await ordersOf(company)).toEqual([]);
+    expect(await ordersOf(otherCompany)).toEqual([]);
   });
 });

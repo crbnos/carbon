@@ -59,27 +59,24 @@ describe("orderPlannedPurchases", () => {
   // An existing line is changed through updateLine or Apply, which carry the
   // status and promised-date guards: ordering it again would duplicate it.
   it("refuses an order that names an existing line, before reading anything", async () => {
-    const result = await orderPlannedPurchases(
-      as({ purchasing: ["create"] }),
-      {
-        locationId: "loc-1",
-        items: [
-          {
-            id: "item-1",
-            orders: [
-              {
-                startDate: null,
-                dueDate: "2026-11-02",
-                periodId: "period-1",
-                quantity: 5,
-                supplierId: "supplier-1",
-                existingLineId: "pol-1"
-              }
-            ]
-          }
-        ]
-      }
-    );
+    const result = await orderPlannedPurchases(as({ purchasing: ["create"] }), {
+      locationId: "loc-1",
+      items: [
+        {
+          id: "item-1",
+          orders: [
+            {
+              startDate: null,
+              dueDate: "2026-11-02",
+              periodId: "period-1",
+              quantity: 5,
+              supplierId: "supplier-1",
+              existingLineId: "pol-1"
+            }
+          ]
+        }
+      ]
+    });
     expect(result.error).toMatchObject({
       category: "validation",
       message: "Existing orders are changed from the Open Orders list"

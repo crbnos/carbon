@@ -9,14 +9,11 @@ import {
   defineServiceFn
 } from "@carbon/api/service-fn.server";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import {
-  connectLocalTestDatabase,
-  databaseTest,
-  hasLocalDatabase
-} from "./fixtures/local-database";
 import { sql } from "kysely";
-import { afterAll, beforeAll, describe, expect } from "vitest";
+import { describe } from "vitest";
 import { z } from "zod";
+import { hasLocalDatabase } from "./fixtures/database";
+import { expect, test } from "./test";
 
 let db: Kysely<KyselyDatabase>;
 
@@ -59,18 +56,15 @@ const written = async (id: string) =>
   ).rows[0]?.n;
 
 describe("ctx.transaction with a composed service function", () => {
-  beforeAll(async () => {
+  test.beforeAll(async ({ fileDb }) => {
     if (!hasLocalDatabase) return;
-    db = await connectLocalTestDatabase();
+    db = fileDb;
     // One connection (the fixture's pool holds one), so the temp table is
     // the transaction's own.
     await sql`CREATE TEMP TABLE service_fn_tx_probe (id text)`.execute(db);
   });
-  afterAll(async () => {
-    await db?.destroy();
-  });
 
-  databaseTest("rolls back what it wrote when it refuses", async () => {
+  test("rolls back what it wrote when it refuses", async () => {
     const id = crypto.randomUUID();
     const result = await contextOn(db).transaction((tx) =>
       writeThenRefuse(tx, { id, refuse: true })
@@ -83,7 +77,7 @@ describe("ctx.transaction with a composed service function", () => {
     expect(await written(id)).toBe(0);
   });
 
-  databaseTest("commits what it wrote when it succeeds", async () => {
+  test("commits what it wrote when it succeeds", async () => {
     const id = crypto.randomUUID();
     const result = await contextOn(db).transaction((tx) =>
       writeThenRefuse(tx, { id, refuse: false })
@@ -92,7 +86,7 @@ describe("ctx.transaction with a composed service function", () => {
     expect(await written(id)).toBe(1);
   });
 
-  databaseTest("rolls back the outer transaction a joined refusal is returned from", async () => {
+  test("rolls back the outer transaction a joined refusal is returned from", async () => {
     const outer = crypto.randomUUID();
     const inner = crypto.randomUUID();
     const result = await contextOn(db).transaction(async (tx) => {
@@ -107,7 +101,7 @@ describe("ctx.transaction with a composed service function", () => {
     expect(await written(inner)).toBe(0);
   });
 
-  databaseTest("rolls back and rethrows when the body throws", async () => {
+  test("rolls back and rethrows when the body throws", async () => {
     const id = crypto.randomUUID();
     await expect(
       contextOn(db).transaction(async (tx) => {
@@ -118,7 +112,7 @@ describe("ctx.transaction with a composed service function", () => {
     expect(await written(id)).toBe(0);
   });
 
-  databaseTest("answers a bare refusal its body returns", async () => {
+  test("answers a bare refusal its body returns", async () => {
     const id = crypto.randomUUID();
     const result = await contextOn(db).transaction(async (tx) => {
       await writeThenRefuse(tx, { id, refuse: false });
@@ -128,7 +122,7 @@ describe("ctx.transaction with a composed service function", () => {
     expect(await written(id)).toBe(0);
   });
 
-  databaseTest("commits a joined transaction with the outer one", async () => {
+  test("commits a joined transaction with the outer one", async () => {
     const id = crypto.randomUUID();
     const result = await contextOn(db).transaction((tx) =>
       tx.transaction((same) => writeThenRefuse(same, { id, refuse: false }))
@@ -138,13 +132,13 @@ describe("ctx.transaction with a composed service function", () => {
   });
 
   // It runs as the caller, on another connection: its writes would stay.
-  databaseTest("refuses the caller's client inside it", async () => {
+  test("refuses the caller's client inside it", async () => {
     await expect(
       contextOn(db).transaction(async (tx) => tx.asCaller.supabase)
     ).rejects.toThrow("not part of the transaction");
   });
 
-  databaseTest("keeps the request's origin for its body", async () => {
+  test("keeps the request's origin for its body", async () => {
     const result = await contextOn(db).transaction(async (tx) => tx.origin);
     expect(result.data).toEqual(origin);
   });

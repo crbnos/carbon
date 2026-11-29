@@ -8,29 +8,24 @@
 // A lock a run holds on one connection while it works on another hung a run
 // on a one-connection pool. A fixture's pool has one connection.
 
-import { sql } from "kysely";
-import { expect } from "vitest";
 import { runMrp } from "@packages/planning/src/mrp/mrp";
-import { alwaysPostFixture, USER } from "./fixtures/always-post";
-import { postgrestTest } from "./fixtures/local-supabase";
+import { sql } from "kysely";
+import { USER } from "./fixtures/company";
+import { expect, test } from "./test";
 
-postgrestTest(
-  "an MRP run needs one connection and leaves no lock on it",
-  async (client) => {
-    const f = await alwaysPostFixture();
-    try {
-      await runMrp(client, f.db, {
-        type: "company",
-        id: f.companyId,
-        companyId: f.companyId,
-        userId: USER
-      });
-      const { rows } = await sql`
+test("an MRP run needs one connection and leaves no lock on it", async ({
+  client,
+  company,
+  db
+}) => {
+  await runMrp(client, db, {
+    type: "company",
+    id: company.companyId,
+    companyId: company.companyId,
+    userId: USER
+  });
+  const { rows } = await sql`
         SELECT 1 FROM pg_locks
-        WHERE pid = pg_backend_pid() AND locktype = 'advisory'`.execute(f.db);
-      expect(rows).toEqual([]);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+        WHERE pid = pg_backend_pid() AND locktype = 'advisory'`.execute(db);
+  expect(rows).toEqual([]);
+});

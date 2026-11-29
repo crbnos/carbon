@@ -13,31 +13,27 @@ import {
   getMigrationClearing,
   saveOpeningTrialBalance
 } from "@carbon/database/accounting-cutover-reads";
-import { sql } from "kysely";
-import { expect } from "vitest";
-import { databaseTest } from "../fixtures/local-database";
-import { postPurchaseInvoice } from "~/modules/invoicing/invoicing.service";
-import { postReceipt } from "~/modules/inventory/inventory.service";
 import { activateAccounting } from "~/modules/accounting/accounting.service";
+import { postReceipt } from "~/modules/inventory/inventory.service";
+import { postPurchaseInvoice } from "~/modules/invoicing/invoicing.service";
+import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
 import {
-  activationFixture,
-  type Fixture,
+  type UnbookedCompany,
   glBalance,
   moveBeforeCutover,
-  USER,
-  unwrap
-} from "../fixtures/activation";
-import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
+  createUnbookedCompany
+} from "../fixtures/accounting-activation";
+import { USER, unwrap, seed } from "../fixtures/company";
 import { handlesOf } from "../fixtures/handles";
+import { expect, test } from "../test";
 
 /** A purchase order for 5 parts at `unitPrice`; returns its line id. */
-async function orderFiveParts(f: Fixture, unitPrice: number) {
-  const purchaseOrderId = `${f.prefix}-po`;
-  const line = await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+async function orderFiveParts(company: UnbookedCompany, unitPrice: number) {
+  const purchaseOrderId = `${company.prefix}-po`;
+  const line = await seed(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
-      .values({ supplierId: f.supplierId, companyId: f.companyId })
+      .values({ supplierId: company.supplierId, companyId: company.companyId })
       .returning("id")
       .executeTakeFirstOrThrow();
     await trx
@@ -45,12 +41,12 @@ async function orderFiveParts(f: Fixture, unitPrice: number) {
       .values({
         id: purchaseOrderId,
         purchaseOrderId: "PO-1",
-        supplierId: f.supplierId,
+        supplierId: company.supplierId,
         supplierInteractionId: interaction.id,
         currencyCode: "USD",
         exchangeRate: 1,
         status: "To Receive and Invoice",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -58,8 +54,8 @@ async function orderFiveParts(f: Fixture, unitPrice: number) {
       .insertInto("purchaseOrderDelivery")
       .values({
         id: purchaseOrderId,
-        locationId: f.locationId,
-        companyId: f.companyId
+        locationId: company.locationId,
+        companyId: company.companyId
       })
       .execute();
     return trx
@@ -67,14 +63,14 @@ async function orderFiveParts(f: Fixture, unitPrice: number) {
       .values({
         purchaseOrderId,
         purchaseOrderLineType: "Part",
-        itemId: f.partId,
+        itemId: company.partId,
         purchaseQuantity: 5,
         supplierUnitPrice: unitPrice,
         exchangeRate: 1,
         conversionFactor: 1,
         inventoryUnitOfMeasureCode: "EA",
-        locationId: f.locationId,
-        companyId: f.companyId,
+        locationId: company.locationId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .returning("id")
@@ -85,16 +81,15 @@ async function orderFiveParts(f: Fixture, unitPrice: number) {
 
 /** Invoices the 5 ordered parts at `unitPrice`, none of them received. */
 async function invoiceFiveParts(
-  f: Fixture,
+  company: UnbookedCompany,
   order: { purchaseOrderId: string; purchaseOrderLineId: string },
   unitPrice: number
 ) {
-  const invoiceId = `${f.prefix}-purchase-invoice`;
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  const invoiceId = `${company.prefix}-purchase-invoice`;
+  await seed(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
-      .values({ supplierId: f.supplierId, companyId: f.companyId })
+      .values({ supplierId: company.supplierId, companyId: company.companyId })
       .returning("id")
       .executeTakeFirstOrThrow();
     await trx
@@ -102,25 +97,25 @@ async function invoiceFiveParts(
       .values({
         id: invoiceId,
         invoiceId: "PI-1",
-        supplierId: f.supplierId,
+        supplierId: company.supplierId,
         supplierInteractionId: interaction.id,
         currencyCode: "USD",
         exchangeRate: 1,
         status: "Draft",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
     await trx
       .insertInto("purchaseInvoiceDelivery")
-      .values({ id: invoiceId, companyId: f.companyId })
+      .values({ id: invoiceId, companyId: company.companyId })
       .execute();
     await trx
       .insertInto("purchaseInvoiceLine")
       .values({
         invoiceId,
         invoiceLineType: "Part",
-        itemId: f.partId,
+        itemId: company.partId,
         purchaseOrderId: order.purchaseOrderId,
         purchaseOrderLineId: order.purchaseOrderLineId,
         quantity: 5,
@@ -129,127 +124,146 @@ async function invoiceFiveParts(
         conversionFactor: 1,
         inventoryUnitOfMeasureCode: "EA",
         purchaseUnitOfMeasureCode: "EA",
-        locationId: f.locationId,
-        companyId: f.companyId,
+        locationId: company.locationId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
   });
-  unwrap(await invokePosting(handlesOf(f.ctx), "post-purchase-invoice", { type: "post", invoiceId }, postPurchaseInvoice));
+  unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "post-purchase-invoice",
+      { type: "post", invoiceId },
+      postPurchaseInvoice
+    )
+  );
   return invoiceId;
 }
 
-databaseTest(
-  "a receipt after the enable clears the GR/IR accrual of an invoice posted before it, at the invoice's cost",
-  async () => {
-    const f = await activationFixture();
-    try {
-      // Before the cutover: 5 parts ordered at 8 and invoiced at 9, none
-      // received. The invoice accrues 45 on GR/IR.
-      const order = await orderFiveParts(f, 8);
-      const invoiceId = await invoiceFiveParts(f, order, 9);
-      await moveBeforeCutover(f);
-      await f.db.transaction().execute(async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        await trx
-          .updateTable("purchaseInvoice")
-          .set({ postingDate: f.beforeCutover, dateIssued: f.beforeCutover })
-          .where("companyId", "=", f.companyId)
-          .where("id", "=", invoiceId)
-          .execute();
-      });
+test("a receipt after the enable clears the GR/IR accrual of an invoice posted before it, at the invoice's cost", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  // Before the cutover: 5 parts ordered at 8 and invoiced at 9, none
+  // received. The invoice accrues 45 on GR/IR.
+  const order = await orderFiveParts(company, 8);
+  const invoiceId = await invoiceFiveParts(company, order, 9);
+  await moveBeforeCutover(company);
+  await seed({ db }, async (trx) => {
+    await trx
+      .updateTable("purchaseInvoice")
+      .set({
+        postingDate: company.beforeCutover,
+        dateIssued: company.beforeCutover
+      })
+      .where("companyId", "=", company.companyId)
+      .where("id", "=", invoiceId)
+      .execute();
+  });
 
-      // The prior system's trial balance: the payable and the accrual.
-      await f.db
-        .updateTable("accountDefault")
-        .set({ scrapAccount: f.account("scrap") })
-        .where("companyId", "=", f.companyId)
-        .execute();
-      const args = { companyId: f.companyId, cutoverDate: f.cutoverDate };
-      expect(await getCutoverInventory(f.db, args)).toEqual([]);
-      await saveOpeningTrialBalance(f.db, {
+  // The prior system's trial balance: the payable and the accrual.
+  await db
+    .updateTable("accountDefault")
+    .set({ scrapAccount: company.account("scrap") })
+    .where("companyId", "=", company.companyId)
+    .execute();
+  const args = {
+    companyId: company.companyId,
+    cutoverDate: company.cutoverDate
+  };
+  expect(await getCutoverInventory(db, args)).toEqual([]);
+  await saveOpeningTrialBalance(db, {
+    ...args,
+    userId: USER,
+    lines: [
+      { accountId: company.account("grni"), debit: 45, credit: 0 },
+      { accountId: company.account("payables"), debit: 0, credit: 45 }
+    ]
+  });
+
+  // Carbon opens the accrual on GR/IR, so GR/IR ties at 45.
+  const reference = `purchase-invoice:${order.purchaseOrderLineId}`;
+  const clearing = await getMigrationClearing(db, args);
+  expect(
+    clearing.items.filter(
+      (item) => item.openItemType === "Invoiced Not Received"
+    )
+  ).toEqual([
+    expect.objectContaining({
+      accountId: company.account("grni"),
+      amount: -45,
+      documentLineReference: reference,
+      description: "GR/IR Clearing",
+      quantity: 5,
+      accrual: true
+    })
+  ]);
+  expect(
+    clearing.rows.find((row) => row.accountId === company.account("grni"))
+  ).toMatchObject({ trialBalance: 45, carbon: 45, difference: 0 });
+  expect(clearing.total).toBe(0);
+
+  unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "activate-accounting",
+      {
         ...args,
-        userId: USER,
-        lines: [
-          { accountId: f.account("grni"), debit: 45, credit: 0 },
-          { accountId: f.account("payables"), debit: 0, credit: 45 }
-        ]
-      });
+        confirmation: company.companyName
+      },
+      activateAccounting
+    )
+  );
 
-      // Carbon opens the accrual on GR/IR, so GR/IR ties at 45.
-      const reference = `purchase-invoice:${order.purchaseOrderLineId}`;
-      const clearing = await getMigrationClearing(f.db, args);
-      expect(
-        clearing.items.filter(
-          (item) => item.openItemType === "Invoiced Not Received"
-        )
-      ).toEqual([
-        expect.objectContaining({
-          accountId: f.account("grni"),
-          amount: -45,
-          documentLineReference: reference,
-          description: "GR/IR Clearing",
-          quantity: 5,
-          accrual: true
-        })
-      ]);
-      expect(
-        clearing.rows.find((row) => row.accountId === f.account("grni"))
-      ).toMatchObject({ trialBalance: 45, carbon: 45, difference: 0 });
-      expect(clearing.total).toBe(0);
+  // The opening journal's accrual line, keyed as the invoice wrote it.
+  const accrualLines = await db
+    .selectFrom("journalLine as line")
+    .innerJoin("journal", (join) =>
+      join
+        .onRef("journal.id", "=", "line.journalId")
+        .onRef("journal.companyId", "=", "line.companyId")
+    )
+    .select(["line.amount", "line.quantity", "journal.sourceType"])
+    .where("line.companyId", "=", company.companyId)
+    .where("line.accountId", "=", company.account("grni"))
+    .where("line.documentLineReference", "=", reference)
+    .where("line.accrual", "=", true)
+    .where("journal.status", "=", "Posted")
+    .execute();
+  expect(accrualLines).toEqual([
+    { amount: -45, quantity: 5, sourceType: "Opening Balance" }
+  ]);
+  expect(await glBalance(company, "grni")).toBeCloseTo(-45, 6);
+  expect(await glBalance(company, "migration-clearing")).toBeCloseTo(0, 6);
 
-      unwrap(
-        await invokePosting(handlesOf(f.ctx), "activate-accounting", {
-                    ...args,
-                    confirmation: f.companyName
-                  }, activateAccounting)
-      );
+  // After the cutover: the 5 parts arrive. The receipt costs them at
+  // the accrual (9), not the PO price (8), and clears the accrual.
+  const receipt = unwrap(
+    await invokeCreate(handlesOf(company.ctx), {
+      type: "receiptFromPurchaseOrder",
+      purchaseOrderId: order.purchaseOrderId,
+      locationId: company.locationId
+    })
+  );
+  unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "post-receipt",
+      { type: "post", receiptId: receipt.id },
+      postReceipt
+    )
+  );
 
-      // The opening journal's accrual line, keyed as the invoice wrote it.
-      const accrualLines = await f.db
-        .selectFrom("journalLine as line")
-        .innerJoin("journal", (join) =>
-          join
-            .onRef("journal.id", "=", "line.journalId")
-            .onRef("journal.companyId", "=", "line.companyId")
-        )
-        .select(["line.amount", "line.quantity", "journal.sourceType"])
-        .where("line.companyId", "=", f.companyId)
-        .where("line.accountId", "=", f.account("grni"))
-        .where("line.documentLineReference", "=", reference)
-        .where("line.accrual", "=", true)
-        .where("journal.status", "=", "Posted")
-        .execute();
-      expect(accrualLines).toEqual([
-        { amount: -45, quantity: 5, sourceType: "Opening Balance" }
-      ]);
-      expect(await glBalance(f, "grni")).toBeCloseTo(-45, 6);
-      expect(await glBalance(f, "migration-clearing")).toBeCloseTo(0, 6);
-
-      // After the cutover: the 5 parts arrive. The receipt costs them at
-      // the accrual (9), not the PO price (8), and clears the accrual.
-      const receipt = unwrap(
-        await invokeCreate(handlesOf(f.ctx), {
-                              type: "receiptFromPurchaseOrder",
-                              purchaseOrderId: order.purchaseOrderId,
-                              locationId: f.locationId
-                            })
-      );
-      unwrap(await invokePosting(handlesOf(f.ctx), "post-receipt", { type: "post", receiptId: receipt.id }, postReceipt));
-
-      const layer = await f.db
-        .selectFrom("costLedger")
-        .select(["quantity", "cost"])
-        .where("companyId", "=", f.companyId)
-        .where("documentId", "=", receipt.id)
-        .executeTakeFirstOrThrow();
-      expect(Number(layer.quantity)).toBe(5);
-      expect(Number(layer.cost)).toBeCloseTo(45, 6);
-      expect(await glBalance(f, "grni")).toBeCloseTo(0, 6);
-      expect(await glBalance(f, "inventory")).toBeCloseTo(45, 6);
-      expect(await glBalance(f, "payables")).toBeCloseTo(45, 6);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const layer = await db
+    .selectFrom("costLedger")
+    .select(["quantity", "cost"])
+    .where("companyId", "=", company.companyId)
+    .where("documentId", "=", receipt.id)
+    .executeTakeFirstOrThrow();
+  expect(Number(layer.quantity)).toBe(5);
+  expect(Number(layer.cost)).toBeCloseTo(45, 6);
+  expect(await glBalance(company, "grni")).toBeCloseTo(0, 6);
+  expect(await glBalance(company, "inventory")).toBeCloseTo(45, 6);
+  expect(await glBalance(company, "payables")).toBeCloseTo(45, 6);
+});

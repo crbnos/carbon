@@ -6,61 +6,55 @@
 // A stock correction refuses a movement dated before the cutover: its value
 // sits in the opening balance.
 
+import { postStockMovementCorrection } from "~/modules/inventory/inventory.service";
 import {
-  activationFixture,
+  STOCK_CORRECTION_BEFORE_CUTOVER_ERROR,
+  invokePosting
+} from "~/modules/shared/shared.service";
+import {
   moveBeforeCutover,
   receiveFiveParts,
-  USER
-} from "./fixtures/activation";
-import { STOCK_CORRECTION_BEFORE_CUTOVER_ERROR } from "~/modules/shared/shared.service";
-import { databaseTest } from "./fixtures/local-database";
-import { sql } from "kysely";
-import { expect } from "vitest";
-import { postStockMovementCorrection } from "~/modules/inventory/inventory.service";
-import { invokePosting } from "~/modules/shared/shared.service";
+  createUnbookedCompany
+} from "./fixtures/accounting-activation";
+import { USER, seed } from "./fixtures/company";
+import { expect, test } from "./test";
 
-databaseTest(
-  "a stock correction of a movement dated before the cutover is refused",
-  async () => {
-    const f = await activationFixture();
-    try {
-      await receiveFiveParts(f, { id: "po-1", unitPrice: 8 });
-      await moveBeforeCutover(f);
-      // The company has a cutover; the receipt is dated the day before it.
-      await f.db.transaction().execute(async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        await trx
-          .updateTable("companySettings")
-          .set({ accountingCutoverDate: f.cutoverDate })
-          .where("id", "=", f.companyId)
-          .execute();
-      });
-      const movement = await f.db
-        .selectFrom("itemLedger")
-        .select("id")
-        .where("companyId", "=", f.companyId)
-        .where("itemId", "=", f.partId)
-        .where("quantity", ">", 0)
-        .executeTakeFirstOrThrow();
+test("a stock correction of a movement dated before the cutover is refused", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  await receiveFiveParts(company, { id: "po-1", unitPrice: 8 });
+  await moveBeforeCutover(company);
+  // The company has a cutover; the receipt is dated the day before it.
+  await seed({ db }, async (trx) => {
+    await trx
+      .updateTable("companySettings")
+      .set({ accountingCutoverDate: company.cutoverDate })
+      .where("id", "=", company.companyId)
+      .execute();
+  });
+  const movement = await db
+    .selectFrom("itemLedger")
+    .select("id")
+    .where("companyId", "=", company.companyId)
+    .where("itemId", "=", company.partId)
+    .where("quantity", ">", 0)
+    .executeTakeFirstOrThrow();
 
-      const result = await invokePosting(
-        { db: f.db, companyId: f.companyId, userId: USER },
-        "correct-stock-movement",
-        { itemLedgerId: movement.id, correctedQuantity: 4 },
-        postStockMovementCorrection
-      );
+  const result = await invokePosting(
+    { db: db, companyId: company.companyId, userId: USER },
+    "correct-stock-movement",
+    { itemLedgerId: movement.id, correctedQuantity: 4 },
+    postStockMovementCorrection
+  );
 
-      expect(result.error?.message).toBe(STOCK_CORRECTION_BEFORE_CUTOVER_ERROR);
-      // Nothing was written: the movement has no correction.
-      const corrections = await f.db
-        .selectFrom("itemLedger")
-        .select("id")
-        .where("companyId", "=", f.companyId)
-        .where("correctionOfItemLedgerId", "=", movement.id)
-        .execute();
-      expect(corrections).toEqual([]);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  expect(result.error?.message).toBe(STOCK_CORRECTION_BEFORE_CUTOVER_ERROR);
+  // Nothing was written: the movement has no correction.
+  const corrections = await db
+    .selectFrom("itemLedger")
+    .select("id")
+    .where("companyId", "=", company.companyId)
+    .where("correctionOfItemLedgerId", "=", movement.id)
+    .execute();
+  expect(corrections).toEqual([]);
+});

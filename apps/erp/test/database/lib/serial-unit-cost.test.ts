@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, test } from "vitest";
 import {
   serialUnitCost,
   type UnitCostLayer
@@ -24,7 +24,7 @@ const layer = (
 });
 
 describe("serialUnitCost", () => {
-  it("values a unit at its own layer before the queue", () => {
+  test("values a unit at its own layer before the queue", () => {
     expect(
       serialUnitCost({
         itemCost: fifo,
@@ -35,7 +35,7 @@ describe("serialUnitCost", () => {
     ).toEqual(60);
   });
 
-  it("values an unstamped unit at the head of the queue, never another unit's layer", () => {
+  test("values an unstamped unit at the head of the queue, never another unit's layer", () => {
     expect(
       serialUnitCost({
         itemCost: fifo,
@@ -46,7 +46,7 @@ describe("serialUnitCost", () => {
     ).toEqual(40);
   });
 
-  it("adds the layer's price corrections", () => {
+  test("adds the layer's price corrections", () => {
     expect(
       serialUnitCost({
         itemCost: fifo,
@@ -59,7 +59,7 @@ describe("serialUnitCost", () => {
     ).toEqual(45);
   });
 
-  it("falls back to the item's unit cost when no layer is open", () => {
+  test("falls back to the item's unit cost when no layer is open", () => {
     expect(
       serialUnitCost({
         itemCost: fifo,
@@ -70,7 +70,7 @@ describe("serialUnitCost", () => {
     ).toEqual(100);
   });
 
-  it("values Standard and Average items at the item's cost", () => {
+  test("values Standard and Average items at the item's cost", () => {
     const args = {
       layers: [layer("a", 40, "SN-1")],
       childrenByLayer: new Map(),

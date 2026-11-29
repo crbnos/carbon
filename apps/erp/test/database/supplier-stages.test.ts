@@ -6,20 +6,18 @@
 // reads them, and what deleting one leaves behind.
 
 import { sql } from "kysely";
-import { expect } from "vitest";
-import { fixture, type PurchasingFixture, test } from "./fixtures/purchasing";
-import { removeTestRows } from "./fixtures/local-database";
+import { testId } from "./fixtures/database";
+import { type Buyer, createBuyer } from "./fixtures/purchasing";
+import { expect, test } from "./test";
 
 // @edition enterprise: approval rules are a commercial feature, off in the
 // community edition the other tests run (vitest.config.ts).
 
-const purchasing = await import(
-  "~/modules/purchasing/purchasing.server"
-);
+const purchasing = await import("~/modules/purchasing/purchasing.server");
 
 // Rolled back: sets the role and JWT the app's real caller has, so RLS applies.
 async function asUser<T>(
-  f: PurchasingFixture,
+  f: Buyer,
   userId: string,
   read: (trx: typeof f.db) => Promise<T>
 ) {
@@ -40,133 +38,122 @@ async function asUser<T>(
   return result as T;
 }
 
-test("only an employee of the company reads its stages", async () => {
-  const f = await fixture();
+test("only an employee of the company reads its stages", async ({ db }) => {
+  const buyer = await createBuyer(db);
   const portalUser = crypto.randomUUID();
   const employee = crypto.randomUUID();
   const ownEmployee = crypto.randomUUID();
-  try {
-    await sql`
+
+  await sql`
       INSERT INTO "supplierStage" (id, name, "companyId", "createdBy")
-      VALUES (${`${f.ids.supplier}-stage`}, 'Sampling', ${f.companyId}, 'system')
-    `.execute(f.db);
-    await sql`
+      VALUES (${`${buyer.ids.supplier}-stage`}, 'Sampling', ${buyer.companyId}, 'system')
+    `.execute(db);
+  await sql`
       INSERT INTO "user" (id, email, "firstName", "lastName") VALUES
-        (${portalUser}, ${`${portalUser}@example.test`}, 'Portal', 'User'),
-        (${employee}, ${`${employee}@example.test`}, 'Other', 'Employee'),
-        (${ownEmployee}, ${`${ownEmployee}@example.test`}, 'Own', 'Employee')
-    `.execute(f.db);
-    await sql`
+        (${portalUser}, ${`${testId()}@example.test`}, 'Portal', 'User'),
+        (${employee}, ${`${testId()}@example.test`}, 'Other', 'Employee'),
+        (${ownEmployee}, ${`${testId()}@example.test`}, 'Own', 'Employee')
+    `.execute(db);
+  await sql`
       INSERT INTO "userToCompany" ("userId", "companyId", role) VALUES
-        (${portalUser}, ${f.companyId}, 'supplier'),
-        (${employee}, ${f.otherCompanyId}, 'employee'),
-        (${ownEmployee}, ${f.companyId}, 'employee')
-    `.execute(f.db);
+        (${portalUser}, ${buyer.companyId}, 'supplier'),
+        (${employee}, ${buyer.otherCompanyId}, 'employee'),
+        (${ownEmployee}, ${buyer.companyId}, 'employee')
+    `.execute(db);
 
-    const stages = (trx: typeof f.db) =>
-      trx
-        .selectFrom("supplierStage")
-        .select("id")
-        .where("companyId", "=", f.companyId)
-        .execute();
+  const stages = (trx: typeof buyer.db) =>
+    trx
+      .selectFrom("supplierStage")
+      .select("id")
+      .where("companyId", "=", buyer.companyId)
+      .execute();
 
-    // The positive read proves the policies exist and the caller is applied:
-    // with no policy, or no user, every read is empty.
-    expect(await asUser(f, ownEmployee, stages)).toEqual([
-      { id: `${f.ids.supplier}-stage` }
-    ]);
-    expect(await asUser(f, portalUser, stages)).toEqual([]);
-    expect(await asUser(f, employee, stages)).toEqual([]);
-  } finally {
-    await removeTestRows(f.db, (trx) =>
-      sql`
-        DELETE FROM "user" WHERE id IN (${portalUser}, ${employee}, ${ownEmployee})
-      `.execute(trx)
-    );
-    await f.cleanup();
-  }
+  // The positive read proves the policies exist and the caller is applied:
+  // with no policy, or no user, every read is empty.
+  expect(await asUser(buyer, ownEmployee, stages)).toEqual([
+    { id: `${buyer.ids.supplier}-stage` }
+  ]);
+  expect(await asUser(buyer, portalUser, stages)).toEqual([]);
+  expect(await asUser(buyer, employee, stages)).toEqual([]);
 });
 
-test("deleting a stage clears it and leaves the supplier status", async () => {
-  const f = await fixture();
-  try {
-    const stage = `${f.ids.supplier}-stage`;
-    await sql`
+test("deleting a stage clears it and leaves the supplier status", async ({
+  db
+}) => {
+  const buyer = await createBuyer(db);
+  const stage = `${buyer.ids.supplier}-stage`;
+  await sql`
       INSERT INTO "supplierStage" (id, name, "companyId", "createdBy")
-      VALUES (${stage}, 'Sampling', ${f.companyId}, 'system')
-    `.execute(f.db);
-    await sql`
+      VALUES (${stage}, 'Sampling', ${buyer.companyId}, 'system')
+    `.execute(db);
+  await sql`
       UPDATE "supplier" SET "supplierStageId" = ${stage}, "supplierStatus" = 'Pending'
-      WHERE id = ${f.ids.supplier}
-    `.execute(f.db);
+      WHERE id = ${buyer.ids.supplier}
+    `.execute(db);
 
-    await sql`DELETE FROM "supplierStage" WHERE id = ${stage}`.execute(f.db);
+  await sql`DELETE FROM "supplierStage" WHERE id = ${stage}`.execute(db);
 
-    const supplier = await f.db
-      .selectFrom("supplier")
-      .select(["supplierStageId", "supplierStatus", "companyId"])
-      .where("id", "=", f.ids.supplier)
-      .executeTakeFirst();
-    expect(supplier).toEqual({
-      supplierStageId: null,
-      supplierStatus: "Pending",
-      companyId: f.companyId
-    });
-  } finally {
-    await f.cleanup();
-  }
+  const supplier = await db
+    .selectFrom("supplier")
+    .select(["supplierStageId", "supplierStatus", "companyId"])
+    .where("id", "=", buyer.ids.supplier)
+    .executeTakeFirst();
+  expect(supplier).toEqual({
+    supplierStageId: null,
+    supplierStatus: "Pending",
+    companyId: buyer.companyId
+  });
 });
 
-test("a supplier cannot take another company's stage", async () => {
-  const f = await fixture();
-  try {
-    const stage = `${f.ids.supplier}-other-stage`;
-    await sql`
+test("a supplier cannot take another company's stage", async ({ db }) => {
+  const buyer = await createBuyer(db);
+  const stage = `${buyer.ids.supplier}-other-stage`;
+  await sql`
       INSERT INTO "supplierStage" (id, name, "companyId", "createdBy")
-      VALUES (${stage}, 'Sampling', ${f.otherCompanyId}, 'system')
-    `.execute(f.db);
+      VALUES (${stage}, 'Sampling', ${buyer.otherCompanyId}, 'system')
+    `.execute(db);
 
-    await expect(
-      sql`
-        UPDATE "supplier" SET "supplierStageId" = ${stage} WHERE id = ${f.ids.supplier}
-      `.execute(f.db)
-    ).rejects.toThrow(/supplier_supplierStageId_fkey/);
-  } finally {
-    await f.cleanup();
-  }
+  await expect(
+    sql`
+        UPDATE "supplier" SET "supplierStageId" = ${stage} WHERE id = ${buyer.ids.supplier}
+      `.execute(db)
+  ).rejects.toThrow(/supplier_supplierStageId_fkey/);
 });
 
-test("renaming a stage keeps its color, and null clears it", async () => {
-  const f = await fixture();
-  try {
-    const stage = `${f.ids.supplier}-colored-stage`;
-    await sql`
+test("renaming a stage keeps its color, and null clears it", async ({ db }) => {
+  const buyer = await createBuyer(db);
+  const stage = `${buyer.ids.supplier}-colored-stage`;
+  await sql`
       INSERT INTO "supplierStage" (id, name, color, "companyId", "createdBy")
-      VALUES (${stage}, 'Sampling', 'green', ${f.companyId}, 'system')
-    `.execute(f.db);
-    const colorOf = async () =>
-      (
-        await f.db
-          .selectFrom("supplierStage")
-          .select("color")
-          .where("id", "=", stage)
-          .executeTakeFirstOrThrow()
-      ).color;
+      VALUES (${stage}, 'Sampling', 'green', ${buyer.companyId}, 'system')
+    `.execute(db);
+  const colorOf = async () =>
+    (
+      await db
+        .selectFrom("supplierStage")
+        .select("color")
+        .where("id", "=", stage)
+        .executeTakeFirstOrThrow()
+    ).color;
 
-    const renamed = await purchasing.updateSupplierStage(
-      f.contextAs("system"),
-      { id: stage, name: "Trial" }
-    );
-    expect(renamed.error).toBeNull();
-    expect(await colorOf()).toBe("green");
+  const renamed = await purchasing.updateSupplierStage(
+    buyer.contextAs("system"),
+    {
+      id: stage,
+      name: "Trial"
+    }
+  );
+  expect(renamed.error).toBeNull();
+  expect(await colorOf()).toBe("green");
 
-    const cleared = await purchasing.updateSupplierStage(
-      f.contextAs("system"),
-      { id: stage, name: "Trial", color: null }
-    );
-    expect(cleared.error).toBeNull();
-    expect(await colorOf()).toBeNull();
-  } finally {
-    await f.cleanup();
-  }
+  const cleared = await purchasing.updateSupplierStage(
+    buyer.contextAs("system"),
+    {
+      id: stage,
+      name: "Trial",
+      color: null
+    }
+  );
+  expect(cleared.error).toBeNull();
+  expect(await colorOf()).toBeNull();
 });

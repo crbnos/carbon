@@ -51,8 +51,14 @@ describe("a contract line write's refusal", () => {
 
   it.each([
     ["CONTRACT_LINE_TAX", "Tax code TC has no rate in force on 2026-10-01"],
-    ["CONTRACT_LINE_NOT_SERVICE", "A service contract line must be a Service item"],
-    ["CONTRACT_LINE_NUMBER_TAKEN", "Another line of this contract has the number 0001"]
+    [
+      "CONTRACT_LINE_NOT_SERVICE",
+      "A service contract line must be a Service item"
+    ],
+    [
+      "CONTRACT_LINE_NUMBER_TAKEN",
+      "Another line of this contract has the number 0001"
+    ]
   ])("is a rule with its own message for %s", (code, message) => {
     expect(contractLineWriteResult(ctx, refused(code, message))).toMatchObject({
       category: "rule",

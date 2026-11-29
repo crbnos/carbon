@@ -9,8 +9,6 @@
 // the write was running.
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import type { Insertable } from "kysely";
-import { afterEach, beforeEach, describe, expect } from "vitest";
 import {
   readPlannedOrderSnapshot,
   writePlannedOrderDiff
@@ -19,26 +17,19 @@ import {
   type GeneratedPlannedOrder,
   plannedOrderNaturalKey
 } from "@packages/planning/src/mrp/planned-orders";
-import {
-  alwaysPostFixture,
-  type Fixture,
-  seed,
-  USER
-} from "./fixtures/always-post";
-import {
-  connectLocalTestDatabase,
-  databaseTest,
-  hasLocalDatabase
-} from "./fixtures/local-database";
+import type { Insertable } from "kysely";
+import { describe } from "vitest";
+import { createCompany, type Company, seed, USER } from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
 import { type PlanningWeek, seedPlanningWeeks } from "./fixtures/planning";
 import { backendPid, waitUntilBlocked } from "./fixtures/row-lock-race";
+import { expect, test } from "./test";
 
 type PlannedOrderRow = Insertable<KyselyDatabase["plannedOrder"]>;
 
-let f: Fixture;
-let other: Fixture;
+let f: Company;
+let other: Company;
 let week: PlanningWeek;
-let removeWeeks: () => Promise<void>;
 
 /**
  * A Planned Make order of 10 for the fixture's part and location, whichever
@@ -133,159 +124,139 @@ async function ordersOf(companyId: string) {
 }
 
 describe.skipIf(!hasLocalDatabase)("writePlannedOrderDiff", () => {
-  beforeEach(async () => {
-    f = await alwaysPostFixture();
-    other = await alwaysPostFixture();
+  test.beforeEach(async ({ fileDb }) => {
+    f = await createCompany(fileDb);
+    other = await createCompany(fileDb);
     const seeded = await seedPlanningWeeks(f, 1, "2291-01-01");
-    week = seeded.weeks[0]!;
-    removeWeeks = seeded.cleanup;
+    week = seeded[0]!;
   });
 
-  afterEach(async () => {
-    // the planned orders go with the period (ON DELETE CASCADE)
-    await removeWeeks();
-    await other.cleanup();
-    await f.cleanup();
+  test("updates, deletes, inserts and leaves alone the rows the diff names", async () => {
+    await seedRows(
+      row("same", { splitIndex: 0, updatedBy: null }),
+      row("changed", { splitIndex: 1 }),
+      row("gone", { splitIndex: 2 }),
+      row("held", { splitIndex: 3 })
+    );
+    // "same" was stored by a run that wrote the trace, so write it first.
+    await write([generated(0, 10), generated(1, 10)], {
+      heldPlannedOrderIds: ["gone", "held"].map((k) => `${f.prefix}-${k}`)
+    });
+    await f.db
+      .updateTable("plannedOrder")
+      .set({ updatedBy: null })
+      .where("companyId", "=", f.companyId)
+      .execute();
+
+    const idByKey = await write(
+      [generated(0, 10), generated(1, 15), generated(4, 4)],
+      { heldPlannedOrderIds: [`${f.prefix}-held`] }
+    );
+
+    const inserted = idByKey.get(generated(4, 4).naturalKey)!;
+    expect(await ordersOf(f.companyId)).toEqual([
+      [`${f.prefix}-same`, "Planned", 10, null],
+      [`${f.prefix}-changed`, "Planned", 15, USER],
+      [`${f.prefix}-held`, "Planned", 10, null],
+      [inserted, "Planned", 4, null]
+    ]);
+    expect(idByKey).toEqual(
+      new Map([
+        [generated(0, 10).naturalKey, `${f.prefix}-same`],
+        [generated(1, 15).naturalKey, `${f.prefix}-changed`],
+        [generated(4, 4).naturalKey, inserted]
+      ])
+    );
   });
 
-  databaseTest(
-    "updates, deletes, inserts and leaves alone the rows the diff names",
-    async () => {
-      await seedRows(
-        row("same", { splitIndex: 0, updatedBy: null }),
-        row("changed", { splitIndex: 1 }),
-        row("gone", { splitIndex: 2 }),
-        row("held", { splitIndex: 3 })
-      );
-      // "same" was stored by a run that wrote the trace, so write it first.
-      await write([generated(0, 10), generated(1, 10)], {
-        heldPlannedOrderIds: ["gone", "held"].map((k) => `${f.prefix}-${k}`)
-      });
-      await f.db
-        .updateTable("plannedOrder")
-        .set({ updatedBy: null })
-        .where("companyId", "=", f.companyId)
-        .execute();
+  test("never reads or writes another company's rows, even on the same ids and natural keys", async () => {
+    await seedRows(
+      row("updated", { splitIndex: 0 }),
+      row("deleted", { splitIndex: 1 })
+    );
+    const twin = { companyId: other.companyId };
+    await seedRows(
+      row("updated", { ...twin, splitIndex: 0 }),
+      row("deleted", { ...twin, splitIndex: 1 }),
+      // on the key the run inserts: it must not be taken for the run's row
+      row("theirs", { ...twin, splitIndex: 2 }),
+      row("firmed", { ...twin, splitIndex: 3 })
+    );
+    // a change to their planned orders is no change to the run's own
+    const snapshot = await readPlannedOrderSnapshot(f.db, f.companyId);
+    await f.db
+      .updateTable("plannedOrder")
+      .set({ ...firm, updatedAt: "2291-01-01T00:00:00Z" })
+      .where("companyId", "=", other.companyId)
+      .where("id", "=", `${f.prefix}-firmed`)
+      .execute();
+    const theirs = await ordersOf(other.companyId);
 
-      const idByKey = await write(
-        [generated(0, 10), generated(1, 15), generated(4, 4)],
-        { heldPlannedOrderIds: [`${f.prefix}-held`] }
-      );
+    const idByKey = await write([generated(0, 15), generated(2, 4)], {
+      snapshot
+    });
 
-      const inserted = idByKey.get(generated(4, 4).naturalKey)!;
-      expect(await ordersOf(f.companyId)).toEqual([
-        [`${f.prefix}-same`, "Planned", 10, null],
-        [`${f.prefix}-changed`, "Planned", 15, USER],
-        [`${f.prefix}-held`, "Planned", 10, null],
-        [inserted, "Planned", 4, null]
-      ]);
-      expect(idByKey).toEqual(
-        new Map([
-          [generated(0, 10).naturalKey, `${f.prefix}-same`],
-          [generated(1, 15).naturalKey, `${f.prefix}-changed`],
-          [generated(4, 4).naturalKey, inserted]
-        ])
-      );
-    }
-  );
+    expect(await ordersOf(other.companyId)).toEqual(theirs);
+    const inserted = idByKey.get(generated(2, 4).naturalKey)!;
+    expect(inserted).not.toBe(`${f.prefix}-theirs`);
+    expect(await ordersOf(f.companyId)).toEqual([
+      [`${f.prefix}-updated`, "Planned", 15, USER],
+      [inserted, "Planned", 4, null]
+    ]);
+  });
 
-  databaseTest(
-    "never reads or writes another company's rows, even on the same ids and natural keys",
-    async () => {
-      await seedRows(
-        row("updated", { splitIndex: 0 }),
-        row("deleted", { splitIndex: 1 })
-      );
-      const twin = { companyId: other.companyId };
-      await seedRows(
-        row("updated", { ...twin, splitIndex: 0 }),
-        row("deleted", { ...twin, splitIndex: 1 }),
-        // on the key the run inserts: it must not be taken for the run's row
-        row("theirs", { ...twin, splitIndex: 2 }),
-        row("firmed", { ...twin, splitIndex: 3 })
-      );
-      // a change to their planned orders is no change to the run's own
-      const snapshot = await readPlannedOrderSnapshot(f.db, f.companyId);
-      await f.db
-        .updateTable("plannedOrder")
-        .set({ ...firm, updatedAt: "2291-01-01T00:00:00Z" })
-        .where("companyId", "=", other.companyId)
-        .where("id", "=", `${f.prefix}-firmed`)
-        .execute();
-      const theirs = await ordersOf(other.companyId);
+  test("diffs only the locations the run planned, and writes nothing without one", async () => {
+    const elsewhere = row("elsewhere", {
+      locationId: f.otherLocationId,
+      splitIndex: 1
+    });
+    await seedRows(row("own"), elsewhere);
 
-      const idByKey = await write([generated(0, 15), generated(2, 4)], {
-        snapshot
-      });
+    await write([], { locationIds: [] });
+    expect((await ordersOf(f.companyId)).map(([id]) => id)).toEqual([
+      `${f.prefix}-own`,
+      elsewhere.id
+    ]);
 
-      expect(await ordersOf(other.companyId)).toEqual(theirs);
-      const inserted = idByKey.get(generated(2, 4).naturalKey)!;
-      expect(inserted).not.toBe(`${f.prefix}-theirs`);
-      expect(await ordersOf(f.companyId)).toEqual([
-        [`${f.prefix}-updated`, "Planned", 15, USER],
-        [inserted, "Planned", 4, null]
-      ]);
-    }
-  );
+    await write([generated(5, 3, f.otherLocationId)]);
+    expect(await ordersOf(f.companyId)).toEqual([
+      [elsewhere.id, "Planned", 10, null]
+    ]);
+  });
 
-  databaseTest(
-    "diffs only the locations the run planned, and writes nothing without one",
-    async () => {
-      const elsewhere = row("elsewhere", {
-        locationId: f.otherLocationId,
-        splitIndex: 1
-      });
-      await seedRows(row("own"), elsewhere);
+  test("never touches a Firm or Converted row, even on the natural key it plans", async () => {
+    const jobId = `${f.prefix}-job`;
+    await seed(f, (trx) =>
+      trx
+        .insertInto("job")
+        .values({
+          id: jobId,
+          jobId: "J-CONVERTED",
+          itemId: f.partId,
+          quantity: 10,
+          unitOfMeasureCode: "EA",
+          locationId: f.locationId,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute()
+    );
+    await seedRows(
+      row("firm", { ...firm, splitIndex: 0, quantity: 99 }),
+      row("converted", { status: "Converted", jobId, splitIndex: 1 })
+    );
 
-      await write([], { locationIds: [] });
-      expect((await ordersOf(f.companyId)).map(([id]) => id)).toEqual([
-        `${f.prefix}-own`,
-        elsewhere.id
-      ]);
+    const idByKey = await write([generated(0, 15)]);
 
-      await write([generated(5, 3, f.otherLocationId)]);
-      expect(await ordersOf(f.companyId)).toEqual([
-        [elsewhere.id, "Planned", 10, null]
-      ]);
-    }
-  );
-
-  databaseTest(
-    "never touches a Firm or Converted row, even on the natural key it plans",
-    async () => {
-      const jobId = `${f.prefix}-job`;
-      await seed(f, (trx) =>
-        trx
-          .insertInto("job")
-          .values({
-            id: jobId,
-            jobId: "J-CONVERTED",
-            itemId: f.partId,
-            quantity: 10,
-            unitOfMeasureCode: "EA",
-            locationId: f.locationId,
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute()
-      );
-      await seedRows(
-        row("firm", { ...firm, splitIndex: 0, quantity: 99 }),
-        row("converted", { status: "Converted", jobId, splitIndex: 1 })
-      );
-
-      const idByKey = await write([generated(0, 15)]);
-
-      const inserted = idByKey.get(generated(0, 15).naturalKey)!;
-      expect((await ordersOf(f.companyId)).sort()).toEqual(
-        [
-          [`${f.prefix}-firm`, "Firm", 99, null],
-          [`${f.prefix}-converted`, "Converted", 10, null],
-          [inserted, "Planned", 15, null]
-        ].sort()
-      );
-    }
-  );
+    const inserted = idByKey.get(generated(0, 15).naturalKey)!;
+    expect((await ordersOf(f.companyId)).sort()).toEqual(
+      [
+        [`${f.prefix}-firm`, "Firm", 99, null],
+        [`${f.prefix}-converted`, "Converted", 10, null],
+        [inserted, "Planned", 15, null]
+      ].sort()
+    );
+  });
 
   // A firm that does not take the planning lock (a direct write) can commit
   // between the write's read and its UPDATE or DELETE.
@@ -293,40 +264,34 @@ describe.skipIf(!hasLocalDatabase)("writePlannedOrderDiff", () => {
     ["update", () => [generated(0, 15)]],
     ["delete", () => []]
   ] as const) {
-    databaseTest(
-      `its ${name} leaves a row firmed after the read as the person left it`,
-      async () => {
-        await seedRows(row("raced"));
-        const person: Kysely<KyselyDatabase> = await connectLocalTestDatabase();
-        const monitor = await connectLocalTestDatabase();
-        try {
-          const runPid = await backendPid(f.db);
-          const personPid = await backendPid(person);
-          let writing: Promise<unknown> | undefined;
-          await person.transaction().execute(async (trx) => {
-            await trx
-              .updateTable("plannedOrder")
-              .set(firm)
-              .where("companyId", "=", f.companyId)
-              .execute();
-            let done = false;
-            writing = write(orders()).finally(() => {
-              done = true;
-            });
-            void writing.catch(() => {});
-            await waitUntilBlocked(monitor, personPid, runPid, () => done);
-            expect(done).toBe(false);
-          });
-          await writing;
+    test(`its ${name} leaves a row firmed after the read as the person left it`, async ({
+      connect
+    }) => {
+      await seedRows(row("raced"));
+      const person: Kysely<KyselyDatabase> = await connect();
+      const monitor = await connect();
+      const runPid = await backendPid(f.db);
+      const personPid = await backendPid(person);
+      let writing: Promise<unknown> | undefined;
+      await person.transaction().execute(async (trx) => {
+        await trx
+          .updateTable("plannedOrder")
+          .set(firm)
+          .where("companyId", "=", f.companyId)
+          .execute();
+        let done = false;
+        writing = write(orders()).finally(() => {
+          done = true;
+        });
+        void writing.catch(() => {});
+        await waitUntilBlocked(monitor, personPid, runPid, () => done);
+        expect(done).toBe(false);
+      });
+      await writing;
 
-          expect(await ordersOf(f.companyId)).toEqual([
-            [`${f.prefix}-raced`, "Firm", 10, null]
-          ]);
-        } finally {
-          await person.destroy();
-          await monitor.destroy();
-        }
-      }
-    );
+      expect(await ordersOf(f.companyId)).toEqual([
+        [`${f.prefix}-raced`, "Firm", 10, null]
+      ]);
+    });
   }
 });

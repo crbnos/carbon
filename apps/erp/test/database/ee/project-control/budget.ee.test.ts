@@ -12,21 +12,22 @@ import {
   buildAcwpExport,
   checkBudgetAvailability
 } from "@carbon/ee/project-control.server";
-import { describe, expect } from "vitest";
-import { databaseTest } from "../../fixtures/local-database";
+import { describe } from "vitest";
+import { type Db } from "../../fixtures/database";
 import {
+  type ProjectCompany,
   PROJECT_TEST_USER as USER,
-  projectPostingFixture
-} from "../../fixtures/project-posting";
+  createProjectCompany
+} from "../../fixtures/project";
+import { expect, test } from "../../test";
 
-type Fixture = Awaited<ReturnType<typeof projectPostingFixture>>;
 /** The check reads no plan row in Enterprise; it has no use for a client. */
 const noClient = {} as never;
 
 /** Cost charged to one project's element: an open PO line, a pegged share of a
  *  planning group's PO line, and posted labor. */
 async function addCost(
-  f: Fixture,
+  f: ProjectCompany,
   args: {
     projectId: string;
     elementId: string;
@@ -70,7 +71,7 @@ async function addCost(
 }
 
 async function purchaseLine(
-  f: Fixture,
+  f: ProjectCompany,
   key: string,
   args: {
     locationId: string;
@@ -127,7 +128,7 @@ async function purchaseLine(
 }
 
 async function peg(
-  f: Fixture,
+  f: ProjectCompany,
   args: {
     planningGroupId: string;
     locationId: string;
@@ -166,7 +167,7 @@ async function peg(
 }
 
 async function ledger(
-  f: Fixture,
+  f: ProjectCompany,
   args: {
     projectId: string;
     elementId: string;
@@ -219,10 +220,10 @@ async function ledger(
  *  of cost (a 4,000 PO line, 2,000 of pegged group supply, 3,000 of labor),
  *  all on the element two levels below it that takes the charge. Another
  *  company holds a project and elements under the same ids, with cost on each. */
-async function budgetFixture() {
+async function budgetFixture(db: Db) {
   const [f, other] = [
-    await projectPostingFixture(),
-    await projectPostingFixture()
+    await createProjectCompany(db),
+    await createProjectCompany(db)
   ];
   const ids = {
     projectId: f.projectId,
@@ -301,16 +302,12 @@ async function budgetFixture() {
             excludePurchaseOrderLineIds
           }
         ]
-      }),
-    async cleanup() {
-      await f.cleanup();
-      await other.cleanup();
-    }
+      })
   };
 }
 
 const element = (
-  f: Fixture,
+  f: ProjectCompany,
   projectId: string,
   id: string,
   parentId: string | null,
@@ -335,250 +332,234 @@ const element = (
     .execute();
 
 async function withBudget(
+  db: Db,
   run: (f: Awaited<ReturnType<typeof budgetFixture>>) => Promise<void>
 ) {
-  const f = await budgetFixture();
-  try {
-    await run(f);
-  } finally {
-    await f.cleanup();
-  }
+  const f = await budgetFixture(db);
+  await run(f);
 }
 
 const OK = { status: "ok", overruns: [] };
 
 describe("checkBudgetAvailability", () => {
-  databaseTest(
-    "blocks a purchase that takes the nearest budgeted element over, on this company's cost only",
-    () =>
-      withBudget(async (f) => {
-        // 9,000.00 of cost: 1,000.00 fits exactly, a cent more does not.
-        expect(await f.check(1000)).toEqual(OK);
-        expect(await f.check(1500)).toEqual({
-          status: "block",
-          overruns: [
-            {
-              projectId: f.projectId,
-              projectName: "Test project",
-              elementId: f.rootId,
-              readableId: "TP-1",
-              elementName: "Design",
-              budget: 10000,
-              projected: 10500,
-              overBy: 500,
-              budgetControl: "Block",
-              ownerId: USER
-            }
-          ]
-        });
-        expect((await f.check(1000.01)).status).toBe("block");
-      })
-  );
+  test("blocks a purchase that takes the nearest budgeted element over, on this company's cost only", ({
+    db
+  }) =>
+    withBudget(db, async (f) => {
+      // 9,000.00 of cost: 1,000.00 fits exactly, a cent more does not.
+      expect(await f.check(1000)).toEqual(OK);
+      expect(await f.check(1500)).toEqual({
+        status: "block",
+        overruns: [
+          {
+            projectId: f.projectId,
+            projectName: "Test project",
+            elementId: f.rootId,
+            readableId: "TP-1",
+            elementName: "Design",
+            budget: 10000,
+            projected: 10500,
+            overBy: 500,
+            budgetControl: "Block",
+            ownerId: USER
+          }
+        ]
+      });
+      expect((await f.check(1000.01)).status).toBe("block");
+    }));
 
-  databaseTest(
-    "counts only what is still open and current, and no burden",
-    () =>
-      withBudget(async (f) => {
-        const { locationId, itemId, planningGroupId } = f.cost;
-        const charge = { projectId: f.projectId, elementId: f.leafId };
-        const line = (
-          key: string,
-          rest: Omit<
-            Parameters<typeof purchaseLine>[2],
-            "locationId" | "itemId"
-          >
-        ) => purchaseLine(f.fixture, key, { locationId, itemId, ...rest });
-        const pegOn = (supplyId: string, rest: object) =>
-          peg(f.fixture, {
-            ...charge,
-            planningGroupId,
-            locationId,
-            itemId,
-            supplyId,
-            quantity: 1,
-            ...rest
-          });
-
-        await line("draft", { unitPrice: 9999, status: "Draft", charge });
-        await line("closed", { unitPrice: 9999, status: "Closed", charge });
-        // Over-received: nothing is left to receive, and it frees nothing.
-        await line("over", { unitPrice: 50, quantity: 2, received: 9, charge });
-        // 10 of 100 received at 2.00: 180.00 is open.
-        await line("part", {
-          unitPrice: 2,
-          quantity: 100,
-          received: 10,
-          charge
-        });
-        const groupLine = await line("group", {
-          unitPrice: 30,
-          conversionFactor: 5,
-          planningGroupId,
-          status: "Planned"
-        });
-        // 20 pegged pieces of a box of 5 at 30.00 a box: 120.00.
-        await pegOn(groupLine.lineId, { quantity: 20, state: "Manual" });
-        await pegOn(groupLine.lineId, { quantity: 9999, superseded: true });
-        await pegOn(groupLine.lineId, { quantity: 9999, state: "Hard" });
-        const draftGroupLine = await line("draft-group", {
-          unitPrice: 9999,
-          planningGroupId,
-          status: "Draft"
-        });
-        await pegOn(draftGroupLine.lineId, {});
-        await ledger(f.fixture, {
+  test("counts only what is still open and current, and no burden", ({ db }) =>
+    withBudget(db, async (f) => {
+      const { locationId, itemId, planningGroupId } = f.cost;
+      const charge = { projectId: f.projectId, elementId: f.leafId };
+      const line = (
+        key: string,
+        rest: Omit<Parameters<typeof purchaseLine>[2], "locationId" | "itemId">
+      ) => purchaseLine(f.fixture, key, { locationId, itemId, ...rest });
+      const pegOn = (supplyId: string, rest: object) =>
+        peg(f.fixture, {
           ...charge,
-          costType: "Burden",
-          amount: 9999
-        });
-        // A credit counts: 100.00 of material taken back.
-        await ledger(f.fixture, {
-          ...charge,
-          costType: "Material",
-          amount: -100
+          planningGroupId,
+          locationId,
+          itemId,
+          supplyId,
+          quantity: 1,
+          ...rest
         });
 
-        // 9,000 + 180 + 120 − 100 = 9,200.
-        expect(await f.check(800)).toEqual(OK);
-        expect((await f.check(801)).overruns[0]).toMatchObject({
-          projected: 10001,
-          overBy: 1
-        });
-      })
-  );
+      await line("draft", { unitPrice: 9999, status: "Draft", charge });
+      await line("closed", { unitPrice: 9999, status: "Closed", charge });
+      // Over-received: nothing is left to receive, and it frees nothing.
+      await line("over", { unitPrice: 50, quantity: 2, received: 9, charge });
+      // 10 of 100 received at 2.00: 180.00 is open.
+      await line("part", {
+        unitPrice: 2,
+        quantity: 100,
+        received: 10,
+        charge
+      });
+      const groupLine = await line("group", {
+        unitPrice: 30,
+        conversionFactor: 5,
+        planningGroupId,
+        status: "Planned"
+      });
+      // 20 pegged pieces of a box of 5 at 30.00 a box: 120.00.
+      await pegOn(groupLine.lineId, { quantity: 20, state: "Manual" });
+      await pegOn(groupLine.lineId, { quantity: 9999, superseded: true });
+      await pegOn(groupLine.lineId, { quantity: 9999, state: "Hard" });
+      const draftGroupLine = await line("draft-group", {
+        unitPrice: 9999,
+        planningGroupId,
+        status: "Draft"
+      });
+      await pegOn(draftGroupLine.lineId, {});
+      await ledger(f.fixture, {
+        ...charge,
+        costType: "Burden",
+        amount: 9999
+      });
+      // A credit counts: 100.00 of material taken back.
+      await ledger(f.fixture, {
+        ...charge,
+        costType: "Material",
+        amount: -100
+      });
 
-  databaseTest(
-    "leaves out the lines a save replaces, its own and a group's",
-    () =>
-      withBudget(async (f) => {
-        // 9,000 − 4,000 − 2,000 = 3,000 of cost is left.
-        const excludePurchaseOrderLineIds = [
-          f.cost.own.lineId,
-          f.cost.grouped.lineId
-        ];
-        expect(await f.check(7000, { excludePurchaseOrderLineIds })).toEqual(
-          OK
-        );
-        expect(
-          (await f.check(7001, { excludePurchaseOrderLineIds })).overruns[0]
-        ).toMatchObject({ projected: 10001 });
-      })
-  );
+      // 9,000 + 180 + 120 − 100 = 9,200.
+      expect(await f.check(800)).toEqual(OK);
+      expect((await f.check(801)).overruns[0]).toMatchObject({
+        projected: 10001,
+        overBy: 1
+      });
+    }));
 
-  databaseTest(
-    "warns where the project only warns, or the charge is time, and stays within the tolerance",
-    () =>
-      withBudget(async (f) => {
-        const project = (values: {
-          budgetControl?: "Warn" | "None" | "Block";
-          budgetTolerancePercent?: number;
-        }) =>
-          f.db
-            .updateTable("project")
-            .set(values)
-            .where("id", "=", f.projectId)
-            .where("companyId", "=", f.companyId)
-            .execute();
+  test("leaves out the lines a save replaces, its own and a group's", ({
+    db
+  }) =>
+    withBudget(db, async (f) => {
+      // 9,000 − 4,000 − 2,000 = 3,000 of cost is left.
+      const excludePurchaseOrderLineIds = [
+        f.cost.own.lineId,
+        f.cost.grouped.lineId
+      ];
+      expect(await f.check(7000, { excludePurchaseOrderLineIds })).toEqual(OK);
+      expect(
+        (await f.check(7001, { excludePurchaseOrderLineIds })).overruns[0]
+      ).toMatchObject({ projected: 10001 });
+    }));
 
-        expect((await f.check(1500, { source: "timesheet" })).status).toBe(
-          "warn"
-        );
-        await project({ budgetControl: "Warn" });
-        expect((await f.check(1500)).status).toBe("warn");
-        await project({ budgetControl: "None" });
-        expect(await f.check(1500)).toEqual(OK);
-        await project({ budgetControl: "Block", budgetTolerancePercent: 0.05 });
-        expect(await f.check(1500)).toEqual(OK);
-        expect((await f.check(1501)).status).toBe("block");
-      })
-  );
-
-  databaseTest(
-    "lets through a charge that adds no cost, or has no budget above it",
-    () =>
-      withBudget(async (f) => {
-        await ledger(f.fixture, {
-          projectId: f.projectId,
-          elementId: f.leafId,
-          costType: "Labor",
-          amount: 50000
-        });
-        expect((await f.check(1)).status).toBe("block");
-        expect(await f.check(0)).toEqual(OK);
-        expect(await f.check(-500)).toEqual(OK);
-
-        await f.db
-          .updateTable("projectElement")
-          .set({ budget: null })
-          .where("id", "=", f.rootId)
+  test("warns where the project only warns, or the charge is time, and stays within the tolerance", ({
+    db
+  }) =>
+    withBudget(db, async (f) => {
+      const project = (values: {
+        budgetControl?: "Warn" | "None" | "Block";
+        budgetTolerancePercent?: number;
+      }) =>
+        f.db
+          .updateTable("project")
+          .set(values)
+          .where("id", "=", f.projectId)
           .where("companyId", "=", f.companyId)
           .execute();
-        expect(await f.check(1)).toEqual(OK);
-      })
-  );
+
+      expect((await f.check(1500, { source: "timesheet" })).status).toBe(
+        "warn"
+      );
+      await project({ budgetControl: "Warn" });
+      expect((await f.check(1500)).status).toBe("warn");
+      await project({ budgetControl: "None" });
+      expect(await f.check(1500)).toEqual(OK);
+      await project({ budgetControl: "Block", budgetTolerancePercent: 0.05 });
+      expect(await f.check(1500)).toEqual(OK);
+      expect((await f.check(1501)).status).toBe("block");
+    }));
+
+  test("lets through a charge that adds no cost, or has no budget above it", ({
+    db
+  }) =>
+    withBudget(db, async (f) => {
+      await ledger(f.fixture, {
+        projectId: f.projectId,
+        elementId: f.leafId,
+        costType: "Labor",
+        amount: 50000
+      });
+      expect((await f.check(1)).status).toBe("block");
+      expect(await f.check(0)).toEqual(OK);
+      expect(await f.check(-500)).toEqual(OK);
+
+      await f.db
+        .updateTable("projectElement")
+        .set({ budget: null })
+        .where("id", "=", f.rootId)
+        .where("companyId", "=", f.companyId)
+        .execute();
+      expect(await f.check(1)).toEqual(OK);
+    }));
 });
 
 describe("buildAcwpExport", () => {
-  databaseTest(
-    "refuses an open period and exports a closed one's cost, burden marked",
-    () =>
-      withBudget(async (f) => {
-        const period = (
-          companyId = f.companyId,
-          accountingPeriodId = `${f.prefix}-period`
-        ) =>
-          buildAcwpExport(f.db, noClient, {
-            companyId,
-            accountingPeriodId,
-            projectId: f.projectId
-          });
-        await ledger(f.fixture, {
-          projectId: f.projectId,
-          elementId: f.leafId,
-          costType: "Burden",
-          amount: 600
+  test("refuses an open period and exports a closed one's cost, burden marked", ({
+    db
+  }) =>
+    withBudget(db, async (f) => {
+      const period = (
+        companyId = f.companyId,
+        accountingPeriodId = `${f.prefix}-period`
+      ) =>
+        buildAcwpExport(f.db, noClient, {
+          companyId,
+          accountingPeriodId,
+          projectId: f.projectId
         });
+      await ledger(f.fixture, {
+        projectId: f.projectId,
+        elementId: f.leafId,
+        costType: "Burden",
+        amount: 600
+      });
 
-        expect(await period()).toEqual({
-          data: null,
-          error: { message: ACWP_PERIOD_NOT_CLOSED }
-        });
+      expect(await period()).toEqual({
+        data: null,
+        error: { message: ACWP_PERIOD_NOT_CLOSED }
+      });
 
-        await f.db
-          .updateTable("accountingPeriod")
-          .set({ closeStatus: "Closed" })
-          .where("id", "=", `${f.prefix}-period`)
-          .execute();
-        const result = await period();
-        expect(result.data?.rows).toEqual([
-          [
-            "TP",
-            `${f.prefix}-S-3`,
-            "S-3",
-            "",
-            2099,
-            1,
-            "Labor",
-            "Direct",
-            1,
-            3000
-          ],
-          [
-            "TP",
-            `${f.prefix}-S-3`,
-            "S-3",
-            "",
-            2099,
-            1,
-            "Overhead",
-            "Burden",
-            "",
-            600
-          ]
-        ]);
-        await expect(period("another-company")).rejects.toThrow(
-          "The accounting period could not be found"
-        );
-      })
-  );
+      await f.db
+        .updateTable("accountingPeriod")
+        .set({ closeStatus: "Closed" })
+        .where("id", "=", `${f.prefix}-period`)
+        .execute();
+      const result = await period();
+      expect(result.data?.rows).toEqual([
+        [
+          "TP",
+          `${f.prefix}-S-3`,
+          "S-3",
+          "",
+          2099,
+          1,
+          "Labor",
+          "Direct",
+          1,
+          3000
+        ],
+        [
+          "TP",
+          `${f.prefix}-S-3`,
+          "S-3",
+          "",
+          2099,
+          1,
+          "Overhead",
+          "Burden",
+          "",
+          600
+        ]
+      ]);
+      await expect(period("another-company")).rejects.toThrow(
+        "The accounting period could not be found"
+      );
+    }));
 });

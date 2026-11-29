@@ -18,7 +18,7 @@ export const databaseTestsHome = defineCheck({
     deprecates:
       "a test that skips itself on process.env.SUPABASE_DB_URL or a hasLocalDatabase constant of its own",
     replacedBy:
-      "databaseTest / postgrestTest in apps/erp/test/database, importing the code by relative path (.claude/rules/testing.md → Database tests)",
+      "the `test` of apps/erp/test/database, importing the code as `~/` or `@packages/` (.claude/rules/testing.md → Database tests)",
     since: "2026-11-29",
     incidents: ["89ef32a3fc"]
   },
@@ -30,7 +30,7 @@ export const databaseTestsHome = defineCheck({
       pattern:
         /\bprocess\.env(?:\.SUPABASE_DB_URL\b|\[["'`]SUPABASE_DB_URL["'`]\])|\bhasLocalDatabase\b/g,
       message:
-        "CI has no database outside apps/erp/test/database, so this test never runs there. Move it: use databaseTest or postgrestTest (.claude/rules/testing.md → Database tests)"
+        "CI has no database outside apps/erp/test/database, so this test never runs there. Move it there and use that folder's `test` (.claude/rules/testing.md → Database tests)"
     }
   ]
 });

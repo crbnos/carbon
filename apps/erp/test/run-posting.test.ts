@@ -36,7 +36,12 @@ describe("a posting's refusal", () => {
     const ctx = testContext({
       actor: { type: "system", onBehalfOf: "user-1" }
     });
-    const fromContext = await invokePosting(ctx, "issue", noChildren, issueMaterial);
+    const fromContext = await invokePosting(
+      ctx,
+      "issue",
+      noChildren,
+      issueMaterial
+    );
 
     for (const result of [fromHandles, fromContext]) {
       expect(result.error).toMatchObject({
@@ -47,9 +52,14 @@ describe("a posting's refusal", () => {
   });
 
   it("is a 500 from a posting that names no status of its own", async () => {
-    const result = await invokePosting(handles, "test-posting", {}, async () => {
-      throw new Error("Children are required");
-    });
+    const result = await invokePosting(
+      handles,
+      "test-posting",
+      {},
+      async () => {
+        throw new Error("Children are required");
+      }
+    );
 
     expect(result.error).toMatchObject({ status: 500 });
   });

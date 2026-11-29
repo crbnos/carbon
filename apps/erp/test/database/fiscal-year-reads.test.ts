@@ -4,28 +4,29 @@
 
 // Runs against the local database and PostgREST; skipped without them.
 
-import { describe, expect } from "vitest";
+import { describe } from "vitest";
 import { createFiscalYearPeriods } from "~/modules/accounting/accounting.server";
-import { type Fixture, seed, USER } from "./fixtures/always-post";
-import { clientRefusing, twoCompanyTest } from "./two-companies";
+import { clientRefusing } from "./fixtures/callers";
+import { type Company, seed, USER } from "./fixtures/company";
+import { expect, test } from "./test";
 
 const ACCOUNTING = { accounting: "all" } as const;
 
-const periodsOf = (f: Fixture) =>
-  f.db
+const periodsOf = (company: Company) =>
+  company.db
     .selectFrom("accountingPeriod")
     .select(["id", "periodNumber"])
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .where("fiscalYear", "=", 2026)
     .orderBy("periodNumber")
     .execute();
 
-async function fiscalYear(f: Fixture) {
-  await seed(f, (trx) =>
+async function fiscalYear(company: Company) {
+  await seed(company, (trx) =>
     trx
       .insertInto("fiscalYearSettings")
       .values({
-        companyId: f.companyId,
+        companyId: company.companyId,
         startMonth: "January",
         taxStartMonth: "January",
         updatedBy: USER
@@ -36,13 +37,13 @@ async function fiscalYear(f: Fixture) {
 }
 
 describe("creating a fiscal year's periods", () => {
-  twoCompanyTest("answers the ids of the periods it created", async ({ ours, as }) => {
-    await fiscalYear(ours);
+  test("answers the ids of the periods it created", async ({ as, company }) => {
+    await fiscalYear(company);
     const create = () =>
       createFiscalYearPeriods(as.employee(ACCOUNTING), { fiscalYear: 2026 });
 
     const first = await create();
-    const periods = await periodsOf(ours);
+    const periods = await periodsOf(company);
     expect(periods.map((period) => period.periodNumber)).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
     ]);
@@ -50,16 +51,16 @@ describe("creating a fiscal year's periods", () => {
       periods.map((period) => period.id).sort()
     );
 
-    await seed(ours, (trx) =>
+    await seed(company, (trx) =>
       trx
         .deleteFrom("accountingPeriod")
-        .where("companyId", "=", ours.companyId)
+        .where("companyId", "=", company.companyId)
         .where("periodNumber", ">", 10)
         .execute()
     );
     const second = await create();
     expect([...second.data!.ids].sort()).toEqual(
-      (await periodsOf(ours))
+      (await periodsOf(company))
         .filter((period) => period.periodNumber! > 10)
         .map((period) => period.id)
         .sort()
@@ -67,8 +68,11 @@ describe("creating a fiscal year's periods", () => {
   });
 
   // A failed read of the start month must not start the year in January.
-  twoCompanyTest("creates none when its settings cannot be read", async ({ ours, as }) => {
-    await fiscalYear(ours);
+  test("creates none when its settings cannot be read", async ({
+    as,
+    company
+  }) => {
+    await fiscalYear(company);
     const refusing = clientRefusing(
       ({ path }) => path === "fiscalYearSettings"
     );
@@ -79,6 +83,6 @@ describe("creating a fiscal year's periods", () => {
     );
 
     expect(result.error).not.toBeNull();
-    expect(await periodsOf(ours)).toEqual([]);
+    expect(await periodsOf(company)).toEqual([]);
   });
 });

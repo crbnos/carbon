@@ -22,7 +22,9 @@ const from = (table: string, column = "id"): Planned => ({
  * of that name. Keep it short: an entry here is something the published tool
  * does not say about itself.
  */
-export function givenInputs(today: string): Record<string, Record<string, Planned>> {
+export function givenInputs(
+  today: string
+): Record<string, Record<string, Planned>> {
   return {
     accounting_getDimensionPivotLines: { filters: value([]) },
     // The details come from a SQL function, so the body names no table.

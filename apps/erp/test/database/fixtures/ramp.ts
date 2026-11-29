@@ -21,11 +21,11 @@ import {
   type RampIntegrationMetadata,
   type RampTransaction
 } from "@carbon/ee/ramp.server";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RampSyncContext } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-shared";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { postings } from "~/modules/postings.server";
-import { alwaysPostFixture, seed, USER } from "./always-post";
-import { connectLocalTestDatabase } from "./local-database";
+import { createCompany, seed, USER } from "./company";
+import type { Db } from "./database";
 
 /** The postings whose next outcome is lost after they ran: the caller cannot
  *  tell a commit from a failure. */
@@ -114,11 +114,10 @@ const CREDENTIALS = {
   clientSecret: "ramp-test-secret"
 };
 
-/** An `alwaysPostFixture` company with the number sequences and second
- *  currency a Ramp document needs. `pooled` has connections for a race. */
-export async function rampCompany() {
-  const f = await alwaysPostFixture();
-  const pooled = await connectLocalTestDatabase({ maxConnections: 4 });
+/** A `createCompany` company with the number sequences and second
+ *  currency a Ramp document needs. */
+export async function createRampCompany(db: Db) {
+  const f = await createCompany(db);
   const { companyId, groupId } = f;
   await seed(f, async (trx) => {
     await trx
@@ -149,22 +148,17 @@ export async function rampCompany() {
   });
   return {
     ...f,
-    pooled,
-    mapping: createMappingService(f.db, companyId),
-    async cleanup() {
-      await pooled.destroy();
-      await f.cleanup();
-    }
+    mapping: createMappingService(f.db, companyId)
   };
 }
 
-export type RampCompany = Awaited<ReturnType<typeof rampCompany>>;
+export type RampCompany = Awaited<ReturnType<typeof createRampCompany>>;
 
-/** A `rampCompany` that installed Ramp, and the context a run syncs it with. */
-export async function rampFixture(client: SupabaseClient<Database>) {
+/** A `createRampCompany` that installed Ramp, and the context a run syncs it with. */
+export async function createRamp(db: Db, client: SupabaseClient<Database>) {
   // Every time: another file of this worker may have registered its own.
   registerPostings(ambiguousPostings);
-  const f = await rampCompany();
+  const f = await createRampCompany(db);
   const { companyId, groupId } = f;
   await seed(f, (trx) =>
     trx
@@ -230,12 +224,8 @@ export async function rampFixture(client: SupabaseClient<Database>) {
         .where("documentId", "=", documentId)
         .execute();
       return rows.map((row) => row.journalId);
-    },
-    async cleanup() {
-      lostOutcomes.clear();
-      await f.cleanup();
     }
   };
 }
 
-export type RampFixture = Awaited<ReturnType<typeof rampFixture>>;
+export type Ramp = Awaited<ReturnType<typeof createRamp>>;

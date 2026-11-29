@@ -10,21 +10,13 @@
 // Soft peg. Every moved peg is superseded, never updated in place.
 
 import { sql } from "kysely";
-import { afterEach, beforeEach, describe, expect } from "vitest";
+import { describe } from "vitest";
 import { moveActionPegsToSupply } from "~/modules/projects/projects.service";
-import {
-  alwaysPostFixture,
-  type Fixture,
-  seed,
-  USER
-} from "./fixtures/always-post";
-import {
-  databaseTest,
-  hasLocalDatabase,
-  removeTestRows
-} from "./fixtures/local-database";
+import { createCompany, type Company, seed, USER } from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
+import { expect, test } from "./test";
 
-let f: Fixture;
+let f: Company;
 let groupId: string;
 let projectA: string;
 let projectB: string;
@@ -102,8 +94,8 @@ async function supersededCount() {
 }
 
 describe.skipIf(!hasLocalDatabase)("moveActionPegsToSupply", () => {
-  beforeEach(async () => {
-    f = await alwaysPostFixture();
+  test.beforeEach(async ({ fileDb }) => {
+    f = await createCompany(fileDb);
     groupId = `${f.prefix}-group-plan`;
     projectA = `${f.prefix}-project-a`;
     projectB = `${f.prefix}-project-b`;
@@ -140,47 +132,33 @@ describe.skipIf(!hasLocalDatabase)("moveActionPegsToSupply", () => {
     });
   });
 
-  afterEach(async () => {
-    await removeTestRows(f.db, async (trx) => {
-      await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-      await trx
-        .deleteFrom("projectPeg")
-        .where("companyId", "=", f.companyId)
-        .execute();
-      await trx.deleteFrom("user").where("id", "=", planner).execute();
+  test("moves every peg onto the job that covers the whole action", async () => {
+    await pegOnAction("pa_1", projectA, 20, "2026-11-10");
+    await pegOnAction("pa_1", projectB, 30, "2026-11-12");
+    const result = await moveActionPegsToSupply(f.db, {
+      companyId: f.companyId,
+      userId: planner,
+      moves: [
+        {
+          planningActionId: "pa_1",
+          supplyType: "Job",
+          supplies: [
+            { supplyId: "job_1", quantity: 50, dueDate: "2026-11-30" }
+          ],
+          keepRemainder: false
+        }
+      ]
     });
-    await f.cleanup();
+    expect(result).toEqual({ moved: 2, error: null });
+    expect(await currentPegs()).toEqual([
+      { supply: "Job:job_1", projectId: projectA, quantity: 20, state: "Soft" },
+      { supply: "Job:job_1", projectId: projectB, quantity: 30, state: "Soft" }
+    ]);
+    expect(await supersededCount()).toBe(2);
+    expect(await currentPegAuthors()).toEqual([planner, planner]);
   });
 
-  databaseTest(
-    "moves every peg onto the job that covers the whole action",
-    async () => {
-      await pegOnAction("pa_1", projectA, 20, "2026-11-10");
-      await pegOnAction("pa_1", projectB, 30, "2026-11-12");
-      const result = await moveActionPegsToSupply(f.db, {
-        companyId: f.companyId,
-        userId: planner,
-        moves: [
-          {
-            planningActionId: "pa_1",
-            supplyType: "Job",
-            supplies: [{ supplyId: "job_1", quantity: 50, dueDate: "2026-11-30" }],
-            keepRemainder: false
-          }
-        ]
-      });
-      expect(result).toEqual({ moved: 2, error: null });
-      expect(await currentPegs()).toEqual([
-        { supply: "Job:job_1", projectId: projectA, quantity: 20, state: "Soft" },
-        { supply: "Job:job_1", projectId: projectB, quantity: 30, state: "Soft" }
-      ]);
-      expect(await supersededCount()).toBe(2);
-      expect(await currentPegAuthors()).toEqual([planner, planner]);
-    }
-  );
-
-  databaseTest("an order with no supplies moves nothing", async () => {
+  test("an order with no supplies moves nothing", async () => {
     await pegOnAction("pa_1", projectA, 10, "2026-11-10");
     for (const moves of [
       [],
@@ -212,111 +190,109 @@ describe.skipIf(!hasLocalDatabase)("moveActionPegsToSupply", () => {
     expect(await supersededCount()).toBe(0);
   });
 
-  databaseTest(
-    "splits the pegs across the jobs a week was ordered as, earliest need first",
-    async () => {
-      await pegOnAction("pa_1", projectB, 30, "2026-11-20");
-      await pegOnAction("pa_1", projectA, 40, "2026-11-05");
-      await moveActionPegsToSupply(f.db, {
-        companyId: f.companyId,
-        userId: USER,
-        moves: [
-          {
-            planningActionId: "pa_1",
-            supplyType: "Job",
-            supplies: [
-              { supplyId: "job_1", quantity: 50, dueDate: "2026-11-30" },
-              { supplyId: "job_2", quantity: 20, dueDate: "2026-11-30" }
-            ],
-            keepRemainder: false
-          }
-        ]
-      });
-      // A needs 40 first: all of it on job_1; B's 30 is job_1's last 10 and 20
-      // on job_2
-      expect(await currentPegs()).toEqual([
-        { supply: "Job:job_1", projectId: projectA, quantity: 40, state: "Soft" },
-        { supply: "Job:job_1", projectId: projectB, quantity: 10, state: "Soft" },
-        { supply: "Job:job_2", projectId: projectB, quantity: 20, state: "Soft" }
-      ]);
-    }
-  );
-
-  databaseTest(
-    "leaves what a partial order does not cover on the open action",
-    async () => {
-      await pegOnAction("pa_1", projectA, 20, "2026-11-10");
-      await pegOnAction("pa_1", projectB, 30, "2026-11-12");
-      await moveActionPegsToSupply(f.db, {
-        companyId: f.companyId,
-        userId: USER,
-        moves: [
-          {
-            planningActionId: "pa_1",
-            supplyType: "Purchase Order Line",
-            supplies: [{ supplyId: "pol_1", quantity: 35, dueDate: "2026-11-30" }],
-            keepRemainder: true
-          }
-        ]
-      });
-      expect(await currentPegs()).toEqual([
+  test("splits the pegs across the jobs a week was ordered as, earliest need first", async () => {
+    await pegOnAction("pa_1", projectB, 30, "2026-11-20");
+    await pegOnAction("pa_1", projectA, 40, "2026-11-05");
+    await moveActionPegsToSupply(f.db, {
+      companyId: f.companyId,
+      userId: USER,
+      moves: [
         {
-          supply: "Planning Action:pa_1",
-          projectId: projectB,
-          quantity: 15,
-          state: "Soft"
-        },
-        {
-          supply: "Purchase Order Line:pol_1",
-          projectId: projectA,
-          quantity: 20,
-          state: "Soft"
-        },
-        {
-          supply: "Purchase Order Line:pol_1",
-          projectId: projectB,
-          quantity: 15,
-          state: "Soft"
+          planningActionId: "pa_1",
+          supplyType: "Job",
+          supplies: [
+            { supplyId: "job_1", quantity: 50, dueDate: "2026-11-30" },
+            { supplyId: "job_2", quantity: 20, dueDate: "2026-11-30" }
+          ],
+          keepRemainder: false
         }
-      ]);
+      ]
+    });
+    // A needs 40 first: all of it on job_1; B's 30 is job_1's last 10 and 20
+    // on job_2
+    expect(await currentPegs()).toEqual([
+      { supply: "Job:job_1", projectId: projectA, quantity: 40, state: "Soft" },
+      { supply: "Job:job_1", projectId: projectB, quantity: 10, state: "Soft" },
+      { supply: "Job:job_2", projectId: projectB, quantity: 20, state: "Soft" }
+    ]);
+  });
 
-      // the next order for the rest moves the remainder too
-      await moveActionPegsToSupply(f.db, {
-        companyId: f.companyId,
-        userId: USER,
-        moves: [
-          {
-            planningActionId: "pa_1",
-            supplyType: "Purchase Order Line",
-            supplies: [{ supplyId: "pol_2", quantity: 15, dueDate: "2026-11-30" }],
-            keepRemainder: false
-          }
-        ]
-      });
-      expect(await currentPegs()).toEqual([
+  test("leaves what a partial order does not cover on the open action", async () => {
+    await pegOnAction("pa_1", projectA, 20, "2026-11-10");
+    await pegOnAction("pa_1", projectB, 30, "2026-11-12");
+    await moveActionPegsToSupply(f.db, {
+      companyId: f.companyId,
+      userId: USER,
+      moves: [
         {
-          supply: "Purchase Order Line:pol_1",
-          projectId: projectA,
-          quantity: 20,
-          state: "Soft"
-        },
-        {
-          supply: "Purchase Order Line:pol_1",
-          projectId: projectB,
-          quantity: 15,
-          state: "Soft"
-        },
-        {
-          supply: "Purchase Order Line:pol_2",
-          projectId: projectB,
-          quantity: 15,
-          state: "Soft"
+          planningActionId: "pa_1",
+          supplyType: "Purchase Order Line",
+          supplies: [
+            { supplyId: "pol_1", quantity: 35, dueDate: "2026-11-30" }
+          ],
+          keepRemainder: true
         }
-      ]);
-    }
-  );
+      ]
+    });
+    expect(await currentPegs()).toEqual([
+      {
+        supply: "Planning Action:pa_1",
+        projectId: projectB,
+        quantity: 15,
+        state: "Soft"
+      },
+      {
+        supply: "Purchase Order Line:pol_1",
+        projectId: projectA,
+        quantity: 20,
+        state: "Soft"
+      },
+      {
+        supply: "Purchase Order Line:pol_1",
+        projectId: projectB,
+        quantity: 15,
+        state: "Soft"
+      }
+    ]);
 
-  databaseTest("never touches another action's pegs", async () => {
+    // the next order for the rest moves the remainder too
+    await moveActionPegsToSupply(f.db, {
+      companyId: f.companyId,
+      userId: USER,
+      moves: [
+        {
+          planningActionId: "pa_1",
+          supplyType: "Purchase Order Line",
+          supplies: [
+            { supplyId: "pol_2", quantity: 15, dueDate: "2026-11-30" }
+          ],
+          keepRemainder: false
+        }
+      ]
+    });
+    expect(await currentPegs()).toEqual([
+      {
+        supply: "Purchase Order Line:pol_1",
+        projectId: projectA,
+        quantity: 20,
+        state: "Soft"
+      },
+      {
+        supply: "Purchase Order Line:pol_1",
+        projectId: projectB,
+        quantity: 15,
+        state: "Soft"
+      },
+      {
+        supply: "Purchase Order Line:pol_2",
+        projectId: projectB,
+        quantity: 15,
+        state: "Soft"
+      }
+    ]);
+  });
+
+  test("never touches another action's pegs", async () => {
     await pegOnAction("pa_1", projectA, 10, "2026-11-10");
     await pegOnAction("pa_2", projectB, 10, "2026-11-10");
     await moveActionPegsToSupply(f.db, {
@@ -326,7 +302,9 @@ describe.skipIf(!hasLocalDatabase)("moveActionPegsToSupply", () => {
         {
           planningActionId: "pa_1",
           supplyType: "Job",
-          supplies: [{ supplyId: "job_1", quantity: 10, dueDate: "2026-11-30" }],
+          supplies: [
+            { supplyId: "job_1", quantity: 10, dueDate: "2026-11-30" }
+          ],
           keepRemainder: false
         }
       ]

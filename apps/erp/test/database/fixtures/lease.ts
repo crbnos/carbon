@@ -8,13 +8,10 @@
 // 2027-01-01, 10,000 a month in arrears, 6 %, no escalation).
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { OPTIONAL_DEFAULT_ROLES } from "@carbon/database/journal-posting-status";
 import { generateLeasePayments } from "@carbon/utils";
-import type { Insertable } from "kysely";
-import { sql } from "kysely";
-import { connectLocalTestDatabase, removeTestCompanies } from "./local-database";
-import type { PostingHandles } from "@carbon/api/postings.server";
-
-const USER = "system";
+import { insertCompany, locationOf, newCompany, USER, seed } from "./company";
+import type { Db } from "./database";
 
 export type LeaseFixtureAsset = {
   paymentAmount?: number; // default 10,000
@@ -37,42 +34,29 @@ export type LeaseFixtureOptions = LeaseFixtureAsset & {
   assets?: LeaseFixtureAsset[];
 };
 
-export type LeaseFixtureAccount =
-  | "other"
-  | "rou"
-  | "accumulated"
-  | "liability"
-  | "opex"
-  | "amortization"
-  | "interest"
-  | "gain"
-  | "loss"
-  | "ppe";
+const ACCOUNTS = {
+  other: "Asset",
+  rou: "Asset",
+  accumulated: "Asset",
+  liability: "Liability",
+  opex: "Expense",
+  amortization: "Expense",
+  interest: "Expense",
+  gain: "Revenue",
+  loss: "Expense",
+  ppe: "Asset"
+} as const;
 
-export async function leaseFixture(options: LeaseFixtureOptions = {}): Promise<{
-  db: Kysely<KyselyDatabase>;
-  ctx: PostingHandles;
-  companyId: string;
-  leaseId: string;
-  /** The `leaseLine` ids, in the order of `assets`. */
-  lineIds: string[];
-  supplierId: string;
-  assetClassId: string;
-  accounts: Record<LeaseFixtureAccount, string>;
-  cleanup(): Promise<void>;
-}> {
+export type LeaseAccount = keyof typeof ACCOUNTS;
+
+export async function createLease(db: Db, options: LeaseFixtureOptions = {}) {
   const commencementDate = options.commencementDate ?? "2027-01-01";
   const endDate =
     options.endDate === undefined ? "2029-12-31" : options.endDate;
   const timing = options.timing ?? "Arrears";
   const annualEscalationPercent = options.annualEscalationPercent ?? 0;
-  const db = await connectLocalTestDatabase();
-  const prefix = `leasefx-${crypto
-    .randomUUID()
-    .replaceAll("-", "")
-    .slice(0, 12)}`;
-  const companyId = `${prefix}-company`;
-  const groupId = `${prefix}-group`;
+  const company = newCompany<LeaseAccount>();
+  const { prefix, companyId } = company;
   const supplierId = `${prefix}-supplier`;
   const locationId = `${prefix}-location`;
   const assetClassId = `${prefix}-class`;
@@ -80,132 +64,48 @@ export async function leaseFixture(options: LeaseFixtureOptions = {}): Promise<{
   const assets = options.assets ?? [options];
   const lineIds = assets.map((_, index) => `${prefix}-line-${index}`);
 
-  const accountSpecs = {
-    other: "Asset",
-    rou: "Asset",
-    accumulated: "Asset",
-    liability: "Liability",
-    opex: "Expense",
-    amortization: "Expense",
-    interest: "Expense",
-    gain: "Revenue",
-    loss: "Expense",
-    ppe: "Asset"
-  } as const;
   const accounts = Object.fromEntries(
-    Object.keys(accountSpecs).map((key) => [key, `${prefix}-acct-${key}`])
-  ) as Record<keyof typeof accountSpecs, string>;
+    Object.keys(ACCOUNTS).map((name) => [
+      name,
+      company.account(name as LeaseAccount)
+    ])
+  ) as Record<LeaseAccount, string>;
 
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-    await trx
-      .insertInto("companyGroup")
-      .values({ id: groupId, name: prefix, createdBy: USER })
-      .execute();
-    await trx
-      .insertInto("company")
-      .values({
-        id: companyId,
-        name: prefix,
-        companyGroupId: groupId,
-        baseCurrencyCode: "USD",
-        timezone: "America/New_York"
-      })
-      .execute();
-    await trx
-      .insertInto("currency")
-      .values({
-        code: "USD",
-        decimalPlaces: 2,
-        companyGroupId: groupId,
-        createdBy: USER
-      })
-      .execute();
-    await trx
-      .insertInto("companySettings")
-      .values({ id: companyId, accountingCutoverDate: "2026-01-01" })
-      .onConflict((oc) =>
-        oc.column("id").doUpdateSet({ accountingCutoverDate: "2026-01-01" })
-      )
-      .execute();
-    await trx
-      .insertInto("sequence")
-      .values([
-        { table: "lease", name: "Lease", prefix: "LSE", companyId },
-        { table: "leaseRun", name: "Lease Run", prefix: "LR", companyId },
-        { table: "fixedAsset", name: "Fixed Asset", prefix: "FA", companyId },
-        {
-          table: "purchaseInvoice",
-          name: "Purchase Invoice",
-          prefix: "PI",
-          companyId
-        },
-        {
-          table: "journalEntry",
-          name: "Journal Entry",
-          prefix: "JE-",
-          companyId
-        }
-      ])
-      .execute();
+  await seed({ db }, async (trx) => {
+    await insertCompany(trx, company, {
+      accounts: ACCOUNTS,
+      defaults: {
+        ...Object.fromEntries(
+          OPTIONAL_DEFAULT_ROLES.map((column) => [column, "other" as const])
+        ),
+        otherwise: "other",
+        rightOfUseAssetAccount: "rou",
+        accumulatedRightOfUseAmortizationAccount: "accumulated",
+        leaseLiabilityAccount: "liability",
+        operatingLeaseExpenseAccount: "opex",
+        variableLeaseExpenseAccount: "opex",
+        rightOfUseAmortizationExpenseAccount: "amortization",
+        leaseInterestExpenseAccount: "interest",
+        assetGainOnDisposalAccount: "gain",
+        assetLossOnDisposalAccount: "loss"
+      },
+      cutover: "2026-01-01",
+      sequences: {
+        lease: "LSE",
+        leaseRun: "LR",
+        fixedAsset: "FA",
+        purchaseInvoice: "PI",
+        journalEntry: "JE-"
+      }
+    });
     await trx
       .insertInto("supplier")
       .values({ id: supplierId, name: prefix, companyId })
       .execute();
     await trx
       .insertInto("location")
-      .values({
-        id: locationId,
-        name: "Headquarters",
-        addressLine1: "1 Main St",
-        city: "Springfield",
-        postalCode: "00000",
-        timezone: "America/New_York",
-        companyId,
-        createdBy: USER
-      })
+      .values(locationOf(company, locationId))
       .execute();
-    await trx
-      .insertInto("account")
-      .values(
-        Object.entries(accountSpecs).map(([key, accountClass]) => ({
-          id: accounts[key as keyof typeof accountSpecs],
-          name: `${prefix} ${key}`,
-          class: accountClass,
-          incomeBalance:
-            accountClass === "Asset" || accountClass === "Liability"
-              ? ("Balance Sheet" as const)
-              : ("Income Statement" as const),
-          companyGroupId: groupId,
-          createdBy: USER
-        }))
-      )
-      .execute();
-
-    // Every account default points at `other`; the lessee ones at their own.
-    const accountColumns = await sql<{ column_name: string }>`
-      SELECT column_name FROM information_schema.columns
-      WHERE table_schema = 'public' AND table_name = 'accountDefault'
-        AND column_name LIKE '%Account'`.execute(trx);
-    await trx
-      .insertInto("accountDefault")
-      .values({
-        companyId,
-        ...Object.fromEntries(
-          accountColumns.rows.map((row) => [row.column_name, accounts.other])
-        ),
-        rightOfUseAssetAccount: accounts.rou,
-        accumulatedRightOfUseAmortizationAccount: accounts.accumulated,
-        leaseLiabilityAccount: accounts.liability,
-        operatingLeaseExpenseAccount: accounts.opex,
-        variableLeaseExpenseAccount: accounts.opex,
-        rightOfUseAmortizationExpenseAccount: accounts.amortization,
-        leaseInterestExpenseAccount: accounts.interest,
-        assetGainOnDisposalAccount: accounts.gain,
-        assetLossOnDisposalAccount: accounts.loss
-      } as unknown as Insertable<KyselyDatabase["accountDefault"]>)
-      .execute();
-
     await trx
       .insertInto("fixedAssetClass")
       .values({
@@ -303,11 +203,7 @@ export async function leaseFixture(options: LeaseFixtureOptions = {}): Promise<{
     lineIds,
     supplierId,
     assetClassId,
-    accounts,
-    async cleanup() {
-      await removeTestCompanies(db, [companyId]);
-      await db.destroy();
-    }
+    accounts
   };
 }
 
@@ -325,3 +221,5 @@ export async function postScheduleThrough(
     .where("scheduledDate", "<=", args.through)
     .execute();
 }
+
+export type Lease = Awaited<ReturnType<typeof createLease>>;

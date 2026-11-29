@@ -7,31 +7,35 @@
 // refused, and what each step leaves behind when a later one fails.
 
 import { sql } from "kysely";
-import { describe, expect } from "vitest";
+import { describe } from "vitest";
 import * as production from "~/modules/production/production.server";
 import { receivedEvents } from "../inngest-receiver";
+import { clientRefusing } from "./fixtures/callers";
 import {
-  type Fixture,
-  jobFixture,
+  type Company,
+  createJob,
   seed,
   USER,
-  workCenterFixture
-} from "./fixtures/always-post";
-import { withRefusedWrites } from "./fixtures/local-database";
-import { clientRefusing, twoCompanyTest } from "./two-companies";
+  createWorkCenter
+} from "./fixtures/company";
+import { withRefusedWrites } from "./fixtures/database";
+import { expect, test } from "./test";
 
 const JOBS = { "production.jobs": "all" } as const;
-const BATCHES = { "production.batches": "all", "production.jobs": "all" } as const;
+const BATCHES = {
+  "production.batches": "all",
+  "production.jobs": "all"
+} as const;
 
 type JobStatus = "Draft" | "Planned" | "Ready" | "In Progress" | "Cancelled";
 
 async function job(
-  f: Fixture,
+  company: Company,
   key: string,
   row: { status?: JobStatus; locationId?: string } = {}
 ) {
-  const made = await jobFixture(f, key, 4);
-  await seed(f, (trx) =>
+  const made = await createJob(company, key, 4);
+  await seed(company, (trx) =>
     trx
       .updateTable("job")
       .set({ status: "Planned", ...row })
@@ -41,26 +45,26 @@ async function job(
   return made;
 }
 
-const jobsOf = async (f: Fixture) =>
+const jobsOf = async (company: Company) =>
   Object.fromEntries(
     (
-      await f.db
+      await company.db
         .selectFrom("job")
         .select(["id", "status", "releasedDate"])
-        .where("companyId", "=", f.companyId)
+        .where("companyId", "=", company.companyId)
         .execute()
     ).map(({ id, ...row }) => [id, row])
   );
 
-const statusesOf = async (f: Fixture) =>
+const statusesOf = async (company: Company) =>
   Object.fromEntries(
-    Object.entries(await jobsOf(f)).map(([id, row]) => [id, row.status])
+    Object.entries(await jobsOf(company)).map(([id, row]) => [id, row.status])
   );
 
 /** How much of the material the job's last recalculation asked for. */
-const requirementOf = async (f: Fixture, materialId: string) =>
+const requirementOf = async (company: Company, materialId: string) =>
   (
-    await f.db
+    await company.db
       .selectFrom("jobMaterial")
       .select("estimatedQuantity")
       .where("id", "=", materialId)
@@ -68,33 +72,33 @@ const requirementOf = async (f: Fixture, materialId: string) =>
   ).estimatedQuantity;
 
 /** What the last MRP run counted: the part's demand, the assembly's supply. */
-const mrpOf = async (f: Fixture) => ({
+const mrpOf = async (company: Company) => ({
   demand: (
-    await f.db
+    await company.db
       .selectFrom("demandActual")
       .select("actualQuantity")
-      .where("companyId", "=", f.companyId)
-      .where("itemId", "=", f.partId)
+      .where("companyId", "=", company.companyId)
+      .where("itemId", "=", company.partId)
       .where("actualQuantity", ">", 0)
       .execute()
   ).map((row) => row.actualQuantity),
   supply: (
-    await f.db
+    await company.db
       .selectFrom("supplyActual")
       .select("actualQuantity")
-      .where("companyId", "=", f.companyId)
-      .where("itemId", "=", f.assemblyId)
+      .where("companyId", "=", company.companyId)
+      .where("itemId", "=", company.assemblyId)
       .where("actualQuantity", ">", 0)
       .execute()
   ).map((row) => row.actualQuantity)
 });
 
-const scheduledLocations = async (f: Fixture) =>
+const scheduledLocations = async (company: Company) =>
   (
-    await f.db
+    await company.db
       .selectFrom("locationScheduleRun")
       .select("locationId")
-      .where("companyId", "=", f.companyId)
+      .where("companyId", "=", company.companyId)
       .execute()
   )
     .map((row) => row.locationId)
@@ -114,8 +118,11 @@ describe("releaseCheckedJobs", () => {
       purchaseOrdersBySupplierId: {}
     });
 
-  twoCompanyTest("recalculates and plans the job, then makes it Ready", async ({ ours, as }) => {
-    const { jobId, materialId } = await job(ours, "1");
+  test("recalculates and plans the job, then makes it Ready", async ({
+    as,
+    company
+  }) => {
+    const { jobId, materialId } = await job(company, "1");
 
     const result = await release(as.employee(JOBS), [jobId]);
 
@@ -125,28 +132,31 @@ describe("releaseCheckedJobs", () => {
       releasedJobIds: [jobId],
       warnings: []
     });
-    expect(await jobsOf(ours)).toEqual({
+    expect(await jobsOf(company)).toEqual({
       [jobId]: { status: "Ready", releasedDate: expect.anything() }
     });
     // Two of the part for each of 4 assemblies, and MRP saw that demand.
-    expect(await requirementOf(ours, materialId)).toBe(8);
-    expect(await mrpOf(ours)).toEqual({ demand: [8], supply: [4] });
+    expect(await requirementOf(company, materialId)).toBe(8);
+    expect(await mrpOf(company)).toEqual({ demand: [8], supply: [4] });
   });
 
-  twoCompanyTest("releases past a failed MRP run", async ({ ours, as }) => {
-    const { jobId } = await job(ours, "1");
+  test("releases past a failed MRP run", async ({ as, company }) => {
+    const { jobId } = await job(company, "1");
 
     const result = await release(as.employee(JOBS, { system: withoutMrp() }), [
       jobId
     ]);
 
-    expect(result.data).toMatchObject({ failure: null, releasedJobIds: [jobId] });
-    expect(await mrpOf(ours)).toEqual({ demand: [], supply: [] });
+    expect(result.data).toMatchObject({
+      failure: null,
+      releasedJobIds: [jobId]
+    });
+    expect(await mrpOf(company)).toEqual({ demand: [], supply: [] });
   });
 
-  twoCompanyTest("stops at a job no longer Draft or Planned", async ({ ours, as }) => {
-    const cancelled = await job(ours, "1", { status: "Cancelled" });
-    const planned = await job(ours, "2");
+  test("stops at a job no longer Draft or Planned", async ({ as, company }) => {
+    const cancelled = await job(company, "1", { status: "Cancelled" });
+    const planned = await job(company, "2");
 
     const result = await release(as.employee(JOBS), [
       cancelled.jobId,
@@ -157,23 +167,26 @@ describe("releaseCheckedJobs", () => {
       failure: { category: "conflict" },
       releasedJobIds: []
     });
-    expect(await statusesOf(ours)).toEqual({
+    expect(await statusesOf(company)).toEqual({
       [cancelled.jobId]: "Cancelled",
       [planned.jobId]: "Planned"
     });
   });
 
-  twoCompanyTest("never releases another company's job", async ({ theirs, as }) => {
-    const { jobId } = await job(theirs, "1");
+  test("never releases another company's job", async ({ as, otherCompany }) => {
+    const { jobId } = await job(otherCompany, "1");
 
     const result = await release(as.employee(JOBS), [jobId]);
 
     expect(result.data?.releasedJobIds ?? []).toEqual([]);
-    expect(await statusesOf(theirs)).toEqual({ [jobId]: "Planned" });
+    expect(await statusesOf(otherCompany)).toEqual({ [jobId]: "Planned" });
   });
 
-  twoCompanyTest("reports a failed release-date write on a job that is released", async ({ ours, as }) => {
-    const { jobId } = await job(ours, "1");
+  test("reports a failed release-date write on a job that is released", async ({
+    as,
+    company
+  }) => {
+    const { jobId } = await job(company, "1");
 
     const result = await release(
       as.employee(JOBS, {
@@ -188,7 +201,7 @@ describe("releaseCheckedJobs", () => {
       failure: { category: "internal" },
       releasedJobIds: [jobId]
     });
-    expect(await jobsOf(ours)).toEqual({
+    expect(await jobsOf(company)).toEqual({
       [jobId]: { status: "Ready", releasedDate: null }
     });
   });
@@ -197,54 +210,69 @@ describe("releaseCheckedJobs", () => {
 // The planning drawer's Plan on a Draft job: MRP must never count a job as
 // supply while its requirements are stale.
 describe("planDraftJob", () => {
-  twoCompanyTest("recalculates the job, makes it Planned, then runs MRP", async ({ ours, as }) => {
-    const { jobId, materialId } = await job(ours, "1", { status: "Draft" });
+  test("recalculates the job, makes it Planned, then runs MRP", async ({
+    as,
+    company
+  }) => {
+    const { jobId, materialId } = await job(company, "1", { status: "Draft" });
 
     const result = await production.planDraftJob(as.employee(JOBS), { jobId });
 
     expect(result).toEqual({ data: { warning: null }, error: null });
-    expect(await statusesOf(ours)).toEqual({ [jobId]: "Planned" });
-    expect(await requirementOf(ours, materialId)).toBe(8);
+    expect(await statusesOf(company)).toEqual({ [jobId]: "Planned" });
+    expect(await requirementOf(company, materialId)).toBe(8);
     // A Draft job is no supply: MRP ran after the job was Planned.
-    expect(await mrpOf(ours)).toEqual({ demand: [8], supply: [4] });
+    expect(await mrpOf(company)).toEqual({ demand: [8], supply: [4] });
   });
 
-  twoCompanyTest("refuses a job that is not Draft, or another company's, before recalculating it", async ({ ours, theirs, as }) => {
-    const planned = await job(ours, "1");
-    const foreign = await job(theirs, "1", { status: "Draft" });
+  test("refuses a job that is not Draft, or another company's, before recalculating it", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const planned = await job(company, "1");
+    const foreign = await job(otherCompany, "1", { status: "Draft" });
     const plan = (jobId: string) =>
       production.planDraftJob(as.employee(JOBS), { jobId });
 
     expect((await plan(planned.jobId)).error?.category).toBe("conflict");
     expect((await plan(foreign.jobId)).error?.category).toBe("notFound");
-    expect(await requirementOf(ours, planned.materialId)).toBe(2);
-    expect(await requirementOf(theirs, foreign.materialId)).toBe(2);
-    expect(await statusesOf(theirs)).toEqual({ [foreign.jobId]: "Draft" });
+    expect(await requirementOf(company, planned.materialId)).toBe(2);
+    expect(await requirementOf(otherCompany, foreign.materialId)).toBe(2);
+    expect(await statusesOf(otherCompany)).toEqual({
+      [foreign.jobId]: "Draft"
+    });
   });
 
-  twoCompanyTest("leaves the job Draft, and runs no MRP, when the recalculation fails", async ({ ours, as }) => {
-    const { jobId, materialId } = await job(ours, "1", { status: "Draft" });
+  test("leaves the job Draft, and runs no MRP, when the recalculation fails", async ({
+    as,
+    company
+  }) => {
+    const { jobId, materialId } = await job(company, "1", { status: "Draft" });
 
     const result = await withRefusedWrites(
-      ours.db,
+      company.db,
       "jobMaterial",
       sql`"estimatedQuantity" = 8`,
       () => production.planDraftJob(as.employee(JOBS), { jobId })
     );
 
     expect(result.error?.category).toBe("internal");
-    expect(await statusesOf(ours)).toEqual({ [jobId]: "Draft" });
-    expect(await requirementOf(ours, materialId)).toBe(2);
-    expect(await mrpOf(ours)).toEqual({ demand: [], supply: [] });
+    expect(await statusesOf(company)).toEqual({ [jobId]: "Draft" });
+    expect(await requirementOf(company, materialId)).toBe(2);
+    expect(await mrpOf(company)).toEqual({ demand: [], supply: [] });
   });
 
-  twoCompanyTest("runs no MRP when the job left Draft during the recalculation", async ({ ours, as }) => {
-    const { jobId } = await job(ours, "1", { status: "Draft" });
+  test("runs no MRP when the job left Draft during the recalculation", async ({
+    as,
+    company
+  }) => {
+    const { jobId } = await job(company, "1", { status: "Draft" });
     const ctx = as.employee(JOBS, {
       // Someone else releases the job just before its status is written.
       caller: clientRefusing(async ({ method, path }) => {
         if (method === "PATCH" && path === "job") {
-          await ours.db
+          await company.db
             .updateTable("job")
             .set({ status: "Ready" })
             .where("id", "=", jobId)
@@ -257,12 +285,15 @@ describe("planDraftJob", () => {
     const result = await production.planDraftJob(ctx, { jobId });
 
     expect(result.error?.category).toBe("conflict");
-    expect(await statusesOf(ours)).toEqual({ [jobId]: "Ready" });
-    expect(await mrpOf(ours)).toEqual({ demand: [], supply: [] });
+    expect(await statusesOf(company)).toEqual({ [jobId]: "Ready" });
+    expect(await mrpOf(company)).toEqual({ demand: [], supply: [] });
   });
 
-  twoCompanyTest("keeps the job Planned and warns when MRP fails", async ({ ours, as }) => {
-    const { jobId } = await job(ours, "1", { status: "Draft" });
+  test("keeps the job Planned and warns when MRP fails", async ({
+    as,
+    company
+  }) => {
+    const { jobId } = await job(company, "1", { status: "Draft" });
 
     const result = await production.planDraftJob(
       as.employee(JOBS, { system: withoutMrp() }),
@@ -270,13 +301,13 @@ describe("planDraftJob", () => {
     );
 
     expect(result.data?.warning).toEqual(expect.any(String));
-    expect(await statusesOf(ours)).toEqual({ [jobId]: "Planned" });
+    expect(await statusesOf(company)).toEqual({ [jobId]: "Planned" });
   });
 });
 
 /** Makes the job's operation outside work of the fixture's supplier. */
-async function outsource(f: Fixture, operationId: string) {
-  await seed(f, async (trx) => {
+async function outsource(company: Company, operationId: string) {
+  await seed(company, async (trx) => {
     const { processId } = await trx
       .selectFrom("jobOperation")
       .select("processId")
@@ -285,9 +316,9 @@ async function outsource(f: Fixture, operationId: string) {
     const supplierProcess = await trx
       .insertInto("supplierProcess")
       .values({
-        supplierId: f.supplierId,
+        supplierId: company.supplierId,
         processId: processId!,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .returning("id")
@@ -306,15 +337,15 @@ async function outsource(f: Fixture, operationId: string) {
         table: "purchaseOrder",
         name: "Purchase Order",
         prefix: "PO-",
-        companyId: f.companyId
+        companyId: company.companyId
       })
       .onConflict((oc) => oc.doNothing())
       .execute();
   });
 }
 
-const purchaseOrdersOf = (f: Fixture) =>
-  f.db
+const purchaseOrdersOf = (company: Company) =>
+  company.db
     .selectFrom("purchaseOrder")
     .innerJoin(
       "purchaseOrderLine",
@@ -322,16 +353,22 @@ const purchaseOrdersOf = (f: Fixture) =>
       "purchaseOrder.id"
     )
     .select(["purchaseOrder.id", "purchaseOrderLine.jobOperationId"])
-    .where("purchaseOrder.companyId", "=", f.companyId)
+    .where("purchaseOrder.companyId", "=", company.companyId)
     .execute();
 
 describe("releaseJobs", () => {
-  twoCompanyTest("releases Draft and Planned jobs in job order, schedules each location once, and lists the rest", async ({ ours, theirs, as }) => {
-    const second = await job(ours, "2");
-    const first = await job(ours, "1", { status: "Draft" });
-    const elsewhere = await job(ours, "3", { locationId: ours.otherLocationId });
-    const started = await job(ours, "4", { status: "In Progress" });
-    const foreign = await job(theirs, "1");
+  test("releases Draft and Planned jobs in job order, schedules each location once, and lists the rest", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const second = await job(company, "2");
+    const first = await job(company, "1", { status: "Draft" });
+    const elsewhere = await job(company, "3", {
+      locationId: company.otherLocationId
+    });
+    const started = await job(company, "4", { status: "In Progress" });
+    const foreign = await job(otherCompany, "1");
 
     const { data } = await production.releaseJobs(as.employee(JOBS), {
       jobIds: [second, first, elsewhere, started, foreign].map((j) => j.jobId)
@@ -357,22 +394,27 @@ describe("releaseJobs", () => {
       scheduled: true,
       purchaseOrdersBySupplierId: {}
     });
-    expect(await statusesOf(ours)).toEqual({
+    expect(await statusesOf(company)).toEqual({
       [first.jobId]: "Ready",
       [second.jobId]: "Ready",
       [elsewhere.jobId]: "Ready",
       [started.jobId]: "In Progress"
     });
-    expect(await statusesOf(theirs)).toEqual({ [foreign.jobId]: "Planned" });
-    expect(await scheduledLocations(ours)).toEqual(
-      [ours.locationId, ours.otherLocationId].sort()
+    expect(await statusesOf(otherCompany)).toEqual({
+      [foreign.jobId]: "Planned"
+    });
+    expect(await scheduledLocations(company)).toEqual(
+      [company.locationId, company.otherLocationId].sort()
     );
   });
 
-  twoCompanyTest("names a job that is not ready and still releases the others", async ({ ours, as }) => {
-    const unready = await job(ours, "1");
-    const ready = await job(ours, "2");
-    await seed(ours, (trx) =>
+  test("names a job that is not ready and still releases the others", async ({
+    as,
+    company
+  }) => {
+    const unready = await job(company, "1");
+    const ready = await job(company, "2");
+    await seed(company, (trx) =>
       trx
         .deleteFrom("jobOperation")
         .where("id", "=", unready.operationId)
@@ -387,31 +429,39 @@ describe("releaseJobs", () => {
     expect(data?.failed).toEqual([
       { jobId: unready.jobId, readableId: "J-1", message: expect.any(String) }
     ]);
-    expect(await statusesOf(ours)).toMatchObject({ [unready.jobId]: "Planned" });
+    expect(await statusesOf(company)).toMatchObject({
+      [unready.jobId]: "Planned"
+    });
   });
 
-  twoCompanyTest("says so when the released jobs could not be scheduled", async ({ ours, as }) => {
-    const { jobId } = await job(ours, "1");
+  test("says so when the released jobs could not be scheduled", async ({
+    as,
+    company
+  }) => {
+    const { jobId } = await job(company, "1");
 
     const { data } = await withRefusedWrites(
-      ours.db,
+      company.db,
       "locationScheduleRun",
       sql`true`,
       () => production.releaseJobs(as.employee(JOBS), { jobIds: [jobId] })
     );
 
     expect(data).toMatchObject({ released: [{ jobId }], scheduled: false });
-    expect(await statusesOf(ours)).toEqual({ [jobId]: "Ready" });
+    expect(await statusesOf(company)).toEqual({ [jobId]: "Ready" });
   });
 
-  twoCompanyTest("puts its jobs' outside work on one purchase order, which a later call keeps or must choose", async ({ ours, as }) => {
+  test("puts its jobs' outside work on one purchase order, which a later call keeps or must choose", async ({
+    as,
+    company
+  }) => {
     const jobs = [
-      await job(ours, "1"),
-      await job(ours, "2"),
-      await job(ours, "3"),
-      await job(ours, "4")
+      await job(company, "1"),
+      await job(company, "2"),
+      await job(company, "3"),
+      await job(company, "4")
     ];
-    for (const { operationId } of jobs) await outsource(ours, operationId);
+    for (const { operationId } of jobs) await outsource(company, operationId);
     const [first, second, third, fourth] = jobs as [
       (typeof jobs)[0],
       (typeof jobs)[0],
@@ -424,49 +474,53 @@ describe("releaseJobs", () => {
         purchaseOrdersBySupplierId?: Record<string, string>;
         carriedPurchaseOrders?: Record<string, string>;
       }
-    ) =>
-      production.releaseJobs(as.employee(JOBS), { jobIds, ...choice });
+    ) => production.releaseJobs(as.employee(JOBS), { jobIds, ...choice });
 
     const started = await release([first.jobId, second.jobId], {});
     expect(started.data?.released).toHaveLength(2);
-    const [order] = await purchaseOrdersOf(ours);
+    const [order] = await purchaseOrdersOf(company);
     const orderId = order!.id;
     expect(started.data?.purchaseOrdersBySupplierId).toEqual({
-      [ours.supplierId]: orderId
+      [company.supplierId]: orderId
     });
 
     // The order is now a Draft of the supplier: nobody chose for this call.
     const unchosen = await release([third.jobId], {});
-    expect(unchosen.data?.failed.map((ref) => ref.jobId)).toEqual([third.jobId]);
+    expect(unchosen.data?.failed.map((ref) => ref.jobId)).toEqual([
+      third.jobId
+    ]);
 
     // A background release's next slice carries its own order on.
     const carried = await release([third.jobId], {
-      carriedPurchaseOrders: { [ours.supplierId]: orderId, other: "po-2" }
+      carriedPurchaseOrders: { [company.supplierId]: orderId, other: "po-2" }
     });
     expect(carried.data?.released).toHaveLength(1);
     expect(carried.data?.purchaseOrdersBySupplierId).toEqual({
-      [ours.supplierId]: orderId,
+      [company.supplierId]: orderId,
       other: "po-2"
     });
 
     const chosen = await release([fourth.jobId], {
-      purchaseOrdersBySupplierId: { [ours.supplierId]: orderId }
+      purchaseOrdersBySupplierId: { [company.supplierId]: orderId }
     });
     expect(chosen.data?.released).toHaveLength(1);
 
-    const lines = await purchaseOrdersOf(ours);
+    const lines = await purchaseOrdersOf(company);
     expect(new Set(lines.map((line) => line.id))).toEqual(new Set([orderId]));
     expect(lines.map((line) => line.jobOperationId).sort()).toEqual(
       jobs.map((j) => j.operationId).sort()
     );
   });
 
-  twoCompanyTest("counts and schedules a job released before its purchase orders failed", async ({ ours, as }) => {
-    const { jobId, operationId } = await job(ours, "1");
-    await outsource(ours, operationId);
+  test("counts and schedules a job released before its purchase orders failed", async ({
+    as,
+    company
+  }) => {
+    const { jobId, operationId } = await job(company, "1");
+    await outsource(company, operationId);
 
     const { data } = await withRefusedWrites(
-      ours.db,
+      company.db,
       "purchaseOrder",
       sql`true`,
       () => production.releaseJobs(as.employee(JOBS), { jobIds: [jobId] })
@@ -474,13 +528,16 @@ describe("releaseJobs", () => {
 
     expect(data?.released.map((ref) => ref.jobId)).toEqual([jobId]);
     expect(data?.warnings.map((ref) => ref.jobId)).toEqual([jobId]);
-    expect(await statusesOf(ours)).toEqual({ [jobId]: "Ready" });
-    expect(await scheduledLocations(ours)).toEqual([ours.locationId]);
+    expect(await statusesOf(company)).toEqual({ [jobId]: "Ready" });
+    expect(await scheduledLocations(company)).toEqual([company.locationId]);
   });
 
-  twoCompanyTest("refuses a supplier choice for an operation of another job, and releases nothing", async ({ ours, as }) => {
-    const { jobId } = await job(ours, "1");
-    const other = await job(ours, "2");
+  test("refuses a supplier choice for an operation of another job, and releases nothing", async ({
+    as,
+    company
+  }) => {
+    const { jobId } = await job(company, "1");
+    const other = await job(company, "2");
 
     const { error } = await production.releaseJobs(as.employee(JOBS), {
       jobIds: [jobId],
@@ -488,7 +545,7 @@ describe("releaseJobs", () => {
     });
 
     expect(error?.category).toBe("validation");
-    expect(await statusesOf(ours)).toEqual({
+    expect(await statusesOf(company)).toEqual({
       [jobId]: "Planned",
       [other.jobId]: "Planned"
     });
@@ -498,14 +555,14 @@ describe("releaseJobs", () => {
 describe("releaseBatches", () => {
   /** A Planned batch over one job's operation. */
   async function batch(
-    f: Fixture,
+    company: Company,
     key: string,
     status: "Planned" | "Completed" = "Planned"
   ) {
-    const made = await job(f, key);
-    const workCenterId = await workCenterFixtureNamed(f, key);
-    const batchId = `${f.prefix}-batch-${key}`;
-    await seed(f, async (trx) => {
+    const made = await job(company, key);
+    const workCenterId = await workCenterFixtureNamed(company, key);
+    const batchId = `${company.prefix}-batch-${key}`;
+    await seed(company, async (trx) => {
       const { processId } = await trx
         .selectFrom("jobOperation")
         .select("processId")
@@ -519,8 +576,8 @@ describe("releaseBatches", () => {
           status,
           processId: processId!,
           workCenterId,
-          locationId: f.locationId,
-          companyId: f.companyId,
+          locationId: company.locationId,
+          companyId: company.companyId,
           createdBy: USER
         })
         .execute();
@@ -532,38 +589,42 @@ describe("releaseBatches", () => {
     });
     return { ...made, batchId, workCenterId };
   }
-  const workCenterFixtureNamed = async (f: Fixture, key: string) => {
-    const id = await workCenterFixture(f);
-    await f.db
+  const workCenterFixtureNamed = async (company: Company, key: string) => {
+    const id = await createWorkCenter(company);
+    await company.db
       .updateTable("workCenter")
-      .set({ name: `${f.prefix} bench ${key}` })
+      .set({ name: `${company.prefix} bench ${key}` })
       .where("id", "=", id)
       .execute();
     return id;
   };
-  const batchStatuses = async (f: Fixture) =>
+  const batchStatuses = async (company: Company) =>
     Object.fromEntries(
       (
-        await f.db
+        await company.db
           .selectFrom("jobOperationBatch")
           .select(["id", "status"])
-          .where("companyId", "=", f.companyId)
+          .where("companyId", "=", company.companyId)
           .execute()
       ).map((row) => [row.id, row.status])
     );
 
-  twoCompanyTest("releases a batch's jobs and the batch, tells the scheduler, and leaves the rest", async ({ ours, theirs, as }) => {
-    const ready = await batch(ours, "1");
-    const done = await batch(ours, "2", "Completed");
-    const unready = await batch(ours, "3");
-    const foreign = await batch(theirs, "1");
-    await seed(ours, (trx) =>
+  test("releases a batch's jobs and the batch, tells the scheduler, and leaves the rest", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const ready = await batch(company, "1");
+    const done = await batch(company, "2", "Completed");
+    const unready = await batch(company, "3");
+    const foreign = await batch(otherCompany, "1");
+    await seed(company, (trx) =>
       trx
         .insertInto("jobMakeMethod")
         .values({
           jobId: unready.jobId,
-          itemId: ours.assemblyId,
-          companyId: ours.companyId,
+          itemId: company.assemblyId,
+          companyId: company.companyId,
           createdBy: USER
         })
         .execute()
@@ -592,30 +653,36 @@ describe("releaseBatches", () => {
         message: expect.any(String)
       }
     ]);
-    expect(await statusesOf(ours)).toMatchObject({
+    expect(await statusesOf(company)).toMatchObject({
       [ready.jobId]: "Ready",
       [unready.jobId]: "Planned"
     });
-    expect(await batchStatuses(ours)).toEqual({
+    expect(await batchStatuses(company)).toEqual({
       [ready.batchId]: "Active",
       [done.batchId]: "Completed",
       [unready.batchId]: "Planned"
     });
-    expect(await batchStatuses(theirs)).toEqual({ [foreign.batchId]: "Planned" });
+    expect(await batchStatuses(otherCompany)).toEqual({
+      [foreign.batchId]: "Planned"
+    });
     expect(
-      (await receivedEvents({ companyId: ours.companyId }))
+      (await receivedEvents({ companyId: company.companyId }))
         .filter(({ name }) => name === "carbon/schedule.inputs.changed")
         .map(({ data }) => data.entityId)
     ).toEqual([ready.workCenterId]);
   });
 
-  twoCompanyTest("puts its batches' outside work on one purchase order, which a later call keeps or must choose", async ({ ours, as }) => {
+  test("puts its batches' outside work on one purchase order, which a later call keeps or must choose", async ({
+    as,
+    company
+  }) => {
     const batches = [
-      await batch(ours, "1"),
-      await batch(ours, "2"),
-      await batch(ours, "3")
+      await batch(company, "1"),
+      await batch(company, "2"),
+      await batch(company, "3")
     ];
-    for (const { operationId } of batches) await outsource(ours, operationId);
+    for (const { operationId } of batches)
+      await outsource(company, operationId);
     const [first, second, third] = batches.map((b) => b.batchId);
     const release = (
       batchIds: string[],
@@ -628,18 +695,20 @@ describe("releaseBatches", () => {
 
     const started = await release([first!, second!]);
     expect(started.data?.released).toHaveLength(2);
-    const [order] = await purchaseOrdersOf(ours);
+    const [order] = await purchaseOrdersOf(company);
     expect(started.data?.purchaseOrdersBySupplierId).toEqual({
-      [ours.supplierId]: order!.id
+      [company.supplierId]: order!.id
     });
 
     const unchosen = await release([third!]);
     expect(unchosen.data?.failed.map((ref) => ref.batchId)).toEqual([third]);
 
-    const carried = await release([third!], { [ours.supplierId]: order!.id });
+    const carried = await release([third!], {
+      [company.supplierId]: order!.id
+    });
     expect(carried.data?.released.map((ref) => ref.batchId)).toEqual([third]);
     expect(
-      new Set((await purchaseOrdersOf(ours)).map((line) => line.id))
+      new Set((await purchaseOrdersOf(company)).map((line) => line.id))
     ).toEqual(new Set([order!.id]));
   });
 });

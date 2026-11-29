@@ -7,21 +7,17 @@
 // order's oldest Draft receipt, not start another one.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe } from "vitest";
 import * as inventory from "~/modules/inventory/inventory.server";
-import {
-  alwaysPostFixture,
-  type Fixture,
-  seed,
-  USER
-} from "./fixtures/always-post";
-import { hasLocalDatabase } from "./fixtures/local-database";
-import { localServiceRoleClient } from "./fixtures/local-supabase";
+import { createCompany, type Company, seed, USER } from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
+import { localServiceRoleClient } from "./fixtures/supabase";
+import { expect, test } from "./test";
 
 const client = hasLocalDatabase ? localServiceRoleClient() : null;
 const describeLocal = describe.skipIf(!client);
 
-let f: Fixture;
+let f: Company;
 let ids: ReturnType<typeof idsOf>;
 
 const idsOf = (prefix: string) => ({
@@ -62,9 +58,9 @@ const draftReceipt = (
   createdAt
 });
 
-beforeAll(async () => {
+test.beforeAll(async ({ fileDb }) => {
   if (!client) return;
-  f = await alwaysPostFixture();
+  f = await createCompany(fileDb);
   ids = idsOf(f.prefix);
   await seed(f, async (trx) => {
     const interaction = await trx
@@ -110,12 +106,7 @@ beforeAll(async () => {
       ])
       .execute();
   });
-}, 60_000);
-
-afterAll(async () => {
-  if (!client) return;
-  await f.cleanup();
-}, 60_000);
+});
 
 const receiptCount = async () =>
   (
@@ -127,7 +118,7 @@ const receiptCount = async () =>
   ).length;
 
 describeLocal("Receive on a purchase order", () => {
-  it("opens the order's oldest Draft receipt and creates none", async () => {
+  test("opens the order's oldest Draft receipt and creates none", async () => {
     const before = await receiptCount();
 
     const result = await inventory.createReceipt(ctx(), {

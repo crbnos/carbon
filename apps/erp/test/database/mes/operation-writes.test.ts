@@ -9,7 +9,6 @@
 // posted.
 
 import { getSessionFlash } from "@carbon/auth/session.server";
-import { afterAll, beforeAll, expect, vi } from "vitest";
 import {
   completeOperationQuantity,
   scrapOperationQuantity
@@ -24,24 +23,16 @@ import {
 } from "@mes/services/kanban-scan.server";
 import { finishJobOperation } from "@mes/services/operations.service";
 import { productionEventAction } from "@mes/services/production-event.server";
-import {
-  completeAllSteps,
-  recordStep
-} from "@mes/services/step-record.server";
+import { completeAllSteps, recordStep } from "@mes/services/step-record.server";
 import { issueTravelerUnit } from "@mes/services/traveler.server";
 import { SELECT_UNIT_FIRST } from "@mes/services/work-unit.server";
-import {
-  alwaysPostFixture,
-  type Fixture,
-  seed,
-  USER
-} from "../fixtures/always-post";
+import { afterAll, beforeAll, vi } from "vitest";
+import { receivedEvents } from "../../inngest-receiver";
+import { type Company, seed, USER } from "../fixtures/company";
 import { interceptErpPostings } from "../fixtures/erp-postings";
 import { holdUnits, raiseIssue } from "../fixtures/job-unit-hold";
-import { waitUntil } from "../fixtures/local-database";
-import { postgrestTest } from "../fixtures/local-supabase";
 import { addActivity, mesFloor } from "../fixtures/mes-floor";
-import { receivedEvents } from "../../inngest-receiver";
+import { expect, test } from "../test";
 
 type Client = Parameters<typeof issueTravelerUnit>[0];
 type Floor = Awaited<ReturnType<typeof mesFloor>>;
@@ -74,7 +65,7 @@ async function toast(response: unknown) {
   return flash?.result.message;
 }
 
-async function setUp(client: Client, f: Fixture, floor: Floor) {
+async function setUp(client: Client, company: Company, floor: Floor) {
   const posts: { name: string; input: Record<string, unknown> }[] = [];
   const numbered: string[] = [];
   const post = async (
@@ -88,8 +79,8 @@ async function setUp(client: Client, f: Fixture, floor: Floor) {
   const noDatabase = () => {
     throw new Error("neither machine time nor an untracked part");
   };
-  const step = { id: `${f.prefix}-step` };
-  await seed(f, async (trx) => {
+  const step = { id: `${company.prefix}-step` };
+  await seed(company, async (trx) => {
     await trx
       .insertInto("jobOperationStep")
       .values({
@@ -97,17 +88,17 @@ async function setUp(client: Client, f: Fixture, floor: Floor) {
         operationId: floor.operationId,
         name: "Check the seal",
         type: "Value",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
   });
   return {
-    f,
+    f: company,
     ...floor,
     op: floor.operationId,
     stepId: step.id,
-    caller: { companyId: f.companyId, userId: USER },
+    caller: { companyId: company.companyId, userId: USER },
     /** What the ERP was asked to post. */
     posts,
     /** The units numbered on first touch. */
@@ -126,25 +117,25 @@ async function setUp(client: Client, f: Fixture, floor: Floor) {
     /** Every row a write here makes. */
     rows: async () => ({
       posts: posts.length,
-      timers: await f.db
+      timers: await company.db
         .selectFrom("productionEvent")
         .select(["id", "type"])
-        .where("companyId", "=", f.companyId)
+        .where("companyId", "=", company.companyId)
         .execute(),
-      quantities: await f.db
+      quantities: await company.db
         .selectFrom("productionQuantity")
         .select("id")
-        .where("companyId", "=", f.companyId)
+        .where("companyId", "=", company.companyId)
         .execute(),
-      records: await f.db
+      records: await company.db
         .selectFrom("jobOperationStepRecord")
         .select(["jobOperationStepId", "index"])
-        .where("companyId", "=", f.companyId)
+        .where("companyId", "=", company.companyId)
         .execute(),
-      outputs: await f.db
+      outputs: await company.db
         .selectFrom("trackedActivityOutput")
         .select(["trackedActivityId", "trackedEntityId"])
-        .where("companyId", "=", f.companyId)
+        .where("companyId", "=", company.companyId)
         .execute()
     })
   };
@@ -153,22 +144,11 @@ async function setUp(client: Client, f: Fixture, floor: Floor) {
 type Scene = Awaited<ReturnType<typeof setUp>>;
 
 /** Unit 1 is done here and units 2 and 3 are open, unless `floor` says. */
-function unitWriteTest(
-  name: string,
-  floor: Parameters<typeof mesFloor>[1],
-  run: (scene: Scene) => Promise<void>
-) {
-  postgrestTest(name, async (client) => {
-    const f = await alwaysPostFixture();
-    try {
-      await run(
-        await setUp(client, f, await mesFloor(f, { done: [1], ...floor }))
-      );
-    } finally {
-      await f.cleanup();
-    }
-  });
-}
+const createScene = async (
+  client: Client,
+  company: Company,
+  floor: Parameters<typeof mesFloor>[1]
+) => setUp(client, company, await mesFloor(company, { done: [1], ...floor }));
 
 /** Runs `write` and expects it to change nothing. Returns its answer. */
 async function refused<T>(scene: Scene, write: () => Promise<T>): Promise<T> {
@@ -235,83 +215,86 @@ const end = ({ deps, caller, op }: Scene, query = "") =>
     operationId: op
   });
 
-unitWriteTest(
-  "a kanban Complete scan asks for the unit instead of completing one nobody picked",
-  LATER,
-  async (scene) => {
-    const response = await refused(scene, () => end(scene));
-    expect(location(response)).toBe(`/x/operation/${scene.op}`);
-  }
-);
+test("a kanban Complete scan asks for the unit instead of completing one nobody picked", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, LATER);
+  const response = await refused(scene, () => end(scene));
+  expect(location(response)).toBe(`/x/operation/${scene.op}`);
+});
 
-unitWriteTest(
-  "a kanban Complete scan completes the unit the screen held",
-  LATER,
-  async (scene) => {
-    await end(scene, `?trackedEntityId=${scene.unit(3)}`);
-    expect(scene.posts).toEqual([
-      {
-        name: "issue",
-        input: {
-          type: "jobOperationSerialComplete",
-          quantity: 1,
-          jobOperationId: scene.op,
-          trackedEntityId: scene.unit(3),
-          notes: "Generated by QR code"
-        }
+test("a kanban Complete scan completes the unit the screen held", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, LATER);
+  await end(scene, `?trackedEntityId=${scene.unit(3)}`);
+  expect(scene.posts).toEqual([
+    {
+      name: "issue",
+      input: {
+        type: "jobOperationSerialComplete",
+        quantity: 1,
+        jobOperationId: scene.op,
+        trackedEntityId: scene.unit(3),
+        notes: "Generated by QR code"
       }
-    ]);
-  }
-);
+    }
+  ]);
+});
 
-unitWriteTest(
-  "a kanban Complete scan completes the next unit in order on the first operation",
-  FIRST,
-  async (scene) => {
-    await end(scene);
-    expect(scene.posts.map(({ input }) => input.trackedEntityId)).toEqual([
-      scene.unit(2)
-    ]);
-  }
-);
+test("a kanban Complete scan completes the next unit in order on the first operation", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, FIRST);
+  await end(scene);
+  expect(scene.posts.map(({ input }) => input.trackedEntityId)).toEqual([
+    scene.unit(2)
+  ]);
+});
 
 for (const type of ["Complete", "Produce"]) {
-  unitWriteTest(
-    `a kanban Complete scan skips a serial credited only by a prior ${type}`,
-    { later: false, done: [] },
-    async (scene) => {
-      const { f, op, unit } = scene;
-      await addActivity(f, { type, operationId: op, outputs: [unit(1)] });
-      await end(scene);
-      expect(scene.posts.map(({ input }) => input.trackedEntityId)).toEqual([
-        unit(2)
-      ]);
-    }
-  );
-}
-
-unitWriteTest(
-  "a kanban Complete scan completes nothing for a unit on hold",
-  LATER,
-  async (scene) => {
-    await hold(scene, 3);
-    const query = `?trackedEntityId=${scene.unit(3)}`;
-    const response = await refused(scene, () => end(scene, query));
-    expect(location(response)).toBe(`/x/operation/${scene.op}${query}`);
-  }
-);
-
-unitWriteTest(
-  "a kanban Complete scan skips a unit on hold for the next unit",
-  FIRST,
-  async (scene) => {
-    await hold(scene, 2);
+  test(`a kanban Complete scan skips a serial credited only by a prior ${type}`, async ({
+    client,
+    company
+  }) => {
+    const scene = await createScene(client, company, {
+      later: false,
+      done: []
+    });
+    const { f, op, unit } = scene;
+    await addActivity(f, { type, operationId: op, outputs: [unit(1)] });
     await end(scene);
     expect(scene.posts.map(({ input }) => input.trackedEntityId)).toEqual([
-      scene.unit(3)
+      unit(2)
     ]);
-  }
-);
+  });
+}
+
+test("a kanban Complete scan completes nothing for a unit on hold", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, LATER);
+  await hold(scene, 3);
+  const query = `?trackedEntityId=${scene.unit(3)}`;
+  const response = await refused(scene, () => end(scene, query));
+  expect(location(response)).toBe(`/x/operation/${scene.op}${query}`);
+});
+
+test("a kanban Complete scan skips a unit on hold for the next unit", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, FIRST);
+  await hold(scene, 2);
+  await end(scene);
+  expect(scene.posts.map(({ input }) => input.trackedEntityId)).toEqual([
+    scene.unit(3)
+  ]);
+});
 
 // --- timers -----------------------------------------------------------------
 
@@ -319,39 +302,39 @@ unitWriteTest(
 const stamped = async (scene: Scene) =>
   (await scene.rows()).outputs.map((output) => output.trackedEntityId);
 
-unitWriteTest(
-  "a kanban Start scan starts the timer with no unit on a later operation",
-  LATER,
-  async (scene) => {
-    const { deps, caller, op } = scene;
-    const thrown = await startOperationByScan(deps, {
-      ...caller,
-      request: get(`/x/start/${op}`),
-      operationId: op
-    }).catch((response: unknown) => response);
-    expect(location(thrown)).toContain(`/x/operation/${op}`);
-    expect((await scene.rows()).timers).toHaveLength(1);
-    // No unit is stamped on the timer: the screen asks for it next.
-    expect(await stamped(scene)).toEqual([]);
-  }
-);
+test("a kanban Start scan starts the timer with no unit on a later operation", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, LATER);
+  const { deps, caller, op } = scene;
+  const thrown = await startOperationByScan(deps, {
+    ...caller,
+    request: get(`/x/start/${op}`),
+    operationId: op
+  }).catch((response: unknown) => response);
+  expect(location(thrown)).toContain(`/x/operation/${op}`);
+  expect((await scene.rows()).timers).toHaveLength(1);
+  // No unit is stamped on the timer: the screen asks for it next.
+  expect(await stamped(scene)).toEqual([]);
+});
 
-unitWriteTest(
-  "a kanban Start scan starts no timer on a unit on hold",
-  LATER,
-  async (scene) => {
-    const { deps, caller, op, unit } = scene;
-    await hold(scene, 2);
-    const thrown = await refused(scene, () =>
-      startOperationByScan(deps, {
-        ...caller,
-        request: get(`/x/start/${op}?trackedEntityId=${unit(2)}`),
-        operationId: op
-      }).catch((response: unknown) => response)
-    );
-    expect(location(thrown)).toContain(`/x/operation/${op}`);
-  }
-);
+test("a kanban Start scan starts no timer on a unit on hold", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, LATER);
+  const { deps, caller, op, unit } = scene;
+  await hold(scene, 2);
+  const thrown = await refused(scene, () =>
+    startOperationByScan(deps, {
+      ...caller,
+      request: get(`/x/start/${op}?trackedEntityId=${unit(2)}`),
+      operationId: op
+    }).catch((response: unknown) => response)
+  );
+  expect(location(thrown)).toContain(`/x/operation/${op}`);
+});
 
 const start = ({ deps, caller, op }: Scene, fields = {}) =>
   productionEventAction(deps, {
@@ -364,136 +347,142 @@ const start = ({ deps, caller, op }: Scene, fields = {}) =>
     })
   });
 
-unitWriteTest(
-  "Start runs a later operation's timer on no unit when none was picked",
-  LATER,
-  async (scene) => {
-    expect(await toast(await start(scene))).toBe("Started labor");
-    expect((await scene.rows()).timers).toHaveLength(1);
-    expect(await stamped(scene)).toEqual([]);
-    expect(scene.numbered).toEqual([]);
-  }
-);
+test("Start runs a later operation's timer on no unit when none was picked", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, LATER);
+  expect(await toast(await start(scene))).toBe("Started labor");
+  expect((await scene.rows()).timers).toHaveLength(1);
+  expect(await stamped(scene)).toEqual([]);
+  expect(scene.numbered).toEqual([]);
+});
 
-unitWriteTest(
-  "Start runs a first operation's timer on the next open unit, not the finished one shown",
-  FIRST,
-  async (scene) => {
-    const { unit } = scene;
-    const response = await start(scene, { trackedEntityId: unit(1) });
-    expect(await toast(response)).toMatch(/on the next open unit/);
-    expect(await stamped(scene)).toEqual([unit(2)]);
-    expect(scene.numbered).toEqual([unit(2)]);
-  }
-);
+test("Start runs a first operation's timer on the next open unit, not the finished one shown", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, FIRST);
+  const { unit } = scene;
+  const response = await start(scene, { trackedEntityId: unit(1) });
+  expect(await toast(response)).toMatch(/on the next open unit/);
+  expect(await stamped(scene)).toEqual([unit(2)]);
+  expect(scene.numbered).toEqual([unit(2)]);
+});
 
-unitWriteTest(
-  "Start runs no timer on a unit of another job",
-  LATER,
-  async (scene) => {
-    const response = await refused(scene, () =>
-      start(scene, { trackedEntityId: "another-jobs-unit" })
-    );
-    expect(await toast(response)).toMatch(/not part of this job/);
-  }
-);
+test("Start runs no timer on a unit of another job", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, LATER);
+  const response = await refused(scene, () =>
+    start(scene, { trackedEntityId: "another-jobs-unit" })
+  );
+  expect(await toast(response)).toMatch(/not part of this job/);
+});
 
-unitWriteTest(
-  "Start runs on no unit, and says so, when every unit is done",
-  { later: false, done: [1, 2, 3] },
-  async (scene) => {
-    const response = await start(scene, { trackedEntityId: scene.unit(1) });
-    expect(await toast(response)).toMatch(/with no unit/);
-    expect((await scene.rows()).timers).toHaveLength(1);
-    expect(await stamped(scene)).toEqual([]);
-  }
-);
+test("Start runs on no unit, and says so, when every unit is done", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, {
+    later: false,
+    done: [1, 2, 3]
+  });
+  const response = await start(scene, { trackedEntityId: scene.unit(1) });
+  expect(await toast(response)).toMatch(/with no unit/);
+  expect((await scene.rows()).timers).toHaveLength(1);
+  expect(await stamped(scene)).toEqual([]);
+});
 
 // --- Log completed (complete route) -----------------------------------------
 
-const complete = ({ deps, caller, op }: Scene, fields: Record<string, string>) =>
+const complete = (
+  { deps, caller, op }: Scene,
+  fields: Record<string, string>
+) =>
   completeOperationQuantity(deps, {
     ...caller,
     permissions: {},
     request: form({ jobOperationId: op, quantity: "1", ...fields })
   });
 
-unitWriteTest(
-  "Complete refuses a serial completion that names no unit",
-  LATER,
-  async (scene) => {
-    const response = await refused(scene, () =>
-      complete(scene, { trackingType: "Serial" })
-    );
-    expect(await toast(response)).toBe(SELECT_UNIT_FIRST);
-  }
-);
+test("Complete refuses a serial completion that names no unit", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, LATER);
+  const response = await refused(scene, () =>
+    complete(scene, { trackingType: "Serial" })
+  );
+  expect(await toast(response)).toBe(SELECT_UNIT_FIRST);
+});
 
-unitWriteTest(
-  "Complete refuses the empty serial from a stale form even with one eligible sibling",
-  FIRST,
-  async (scene) => {
-    await hold(scene, 2);
-    const response = await refused(scene, () =>
-      complete(scene, { trackingType: "Serial", trackedEntityId: "" })
-    );
-    expect(await toast(response)).toBe(SELECT_UNIT_FIRST);
-  }
-);
+test("Complete refuses the empty serial from a stale form even with one eligible sibling", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, FIRST);
+  await hold(scene, 2);
+  const response = await refused(scene, () =>
+    complete(scene, { trackingType: "Serial", trackedEntityId: "" })
+  );
+  expect(await toast(response)).toBe(SELECT_UNIT_FIRST);
+});
 
-unitWriteTest(
-  "Complete refuses a unit on hold for an open quality issue",
-  LATER,
-  async (scene) => {
-    await hold(scene, 2);
+test("Complete refuses a unit on hold for an open quality issue", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, LATER);
+  await hold(scene, 2);
+  const response = await refused(scene, () =>
+    complete(scene, { trackedEntityId: scene.unit(2) })
+  );
+  expect(await toast(response)).toContain("NCR-2");
+});
+
+for (const disposition of ["Scrap", "Return to Supplier"] as const) {
+  test(`Complete refuses a serial dispositioned ${disposition}`, async ({
+    client,
+    company
+  }) => {
+    const scene = await createScene(client, company, LATER);
+    await dispositioned(scene, 2, disposition);
     const response = await refused(scene, () =>
       complete(scene, { trackedEntityId: scene.unit(2) })
     );
-    expect(await toast(response)).toContain("NCR-2");
-  }
-);
-
-for (const disposition of ["Scrap", "Return to Supplier"] as const) {
-  unitWriteTest(
-    `Complete refuses a serial dispositioned ${disposition}`,
-    LATER,
-    async (scene) => {
-      await dispositioned(scene, 2, disposition);
-      const response = await refused(scene, () =>
-        complete(scene, { trackedEntityId: scene.unit(2) })
-      );
-      expect(await toast(response)).toContain(disposition);
-    }
-  );
+    expect(await toast(response)).toContain(disposition);
+  });
 }
 
-unitWriteTest(
-  "Complete refuses a unit already complete here",
-  LATER,
-  async (scene) => {
-    const response = await refused(scene, () =>
-      complete(scene, { trackedEntityId: scene.unit(1) })
-    );
-    expect(await toast(response)).toMatch(/already complete/);
-  }
-);
+test("Complete refuses a unit already complete here", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, LATER);
+  const response = await refused(scene, () =>
+    complete(scene, { trackedEntityId: scene.unit(1) })
+  );
+  expect(await toast(response)).toMatch(/already complete/);
+});
 
-unitWriteTest(
-  "Complete posts the named unit, whatever the form says about tracking",
-  LATER,
-  async (scene) => {
-    await complete(scene, { trackedEntityId: scene.unit(2) });
-    expect(scene.posts).toMatchObject([
-      {
-        name: "issue",
-        input: {
-          type: "jobOperationSerialComplete",
-          trackedEntityId: scene.unit(2)
-        }
+test("Complete posts the named unit, whatever the form says about tracking", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, LATER);
+  await complete(scene, { trackedEntityId: scene.unit(2) });
+  expect(scene.posts).toMatchObject([
+    {
+      name: "issue",
+      input: {
+        type: "jobOperationSerialComplete",
+        trackedEntityId: scene.unit(2)
       }
-    ]);
-  }
-);
+    }
+  ]);
+});
 
 // --- Scrap (scrap route) ----------------------------------------------------
 
@@ -508,23 +497,18 @@ const scrap = ({ deps, caller, op }: Scene, fields = {}) =>
     })
   });
 
-unitWriteTest(
-  "Scrap scraps only a named open unit",
-  LATER,
-  async (scene) => {
-    await refused(scene, () => scrap(scene));
-    await refused(scene, () =>
-      scrap(scene, { trackedEntityId: scene.unit(1) })
-    );
-    await scrap(scene, { trackedEntityId: scene.unit(3) });
-    expect(scene.posts).toMatchObject([
-      {
-        name: "issue",
-        input: { type: "jobOperationScrap", trackedEntityId: scene.unit(3) }
-      }
-    ]);
-  }
-);
+test("Scrap scraps only a named open unit", async ({ client, company }) => {
+  const scene = await createScene(client, company, LATER);
+  await refused(scene, () => scrap(scene));
+  await refused(scene, () => scrap(scene, { trackedEntityId: scene.unit(1) }));
+  await scrap(scene, { trackedEntityId: scene.unit(3) });
+  expect(scene.posts).toMatchObject([
+    {
+      name: "issue",
+      input: { type: "jobOperationScrap", trackedEntityId: scene.unit(3) }
+    }
+  ]);
+});
 
 // --- step records -----------------------------------------------------------
 
@@ -536,24 +520,24 @@ const record = ({ deps, caller, stepId }: Scene, fields = {}) =>
 const recorded = async (scene: Scene) =>
   (await scene.rows()).records.map(({ index }) => index);
 
-unitWriteTest(
-  "a step of a later operation is recorded for the named unit, never by index alone",
-  LATER,
-  async (scene) => {
-    await refused(scene, () => record(scene, { index: "0" }));
-    await record(scene, { index: "0", trackedEntityId: scene.unit(3) });
-    expect(await recorded(scene)).toEqual([2]);
-  }
-);
+test("a step of a later operation is recorded for the named unit, never by index alone", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, LATER);
+  await refused(scene, () => record(scene, { index: "0" }));
+  await record(scene, { index: "0", trackedEntityId: scene.unit(3) });
+  expect(await recorded(scene)).toEqual([2]);
+});
 
-unitWriteTest(
-  "an older tablet's step is recorded by its index on the first operation",
-  FIRST,
-  async (scene) => {
-    await record(scene, { index: "1" });
-    expect(await recorded(scene)).toEqual([1]);
-  }
-);
+test("an older tablet's step is recorded by its index on the first operation", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, FIRST);
+  await record(scene, { index: "1" });
+  expect(await recorded(scene)).toEqual([1]);
+});
 
 const completeAll = ({ deps, caller, op }: Scene, fields = {}) =>
   completeAllSteps(deps, {
@@ -561,39 +545,37 @@ const completeAll = ({ deps, caller, op }: Scene, fields = {}) =>
     request: form({ operationId: op, ...fields })
   });
 
-unitWriteTest(
-  "Complete all steps records for the held open unit only",
-  LATER,
-  async (scene) => {
-    const unheld = await refused(scene, () =>
-      completeAll(scene, { index: "1" })
-    );
-    expect(await toast(unheld)).toBe(SELECT_UNIT_FIRST);
-    await refused(scene, () =>
-      completeAll(scene, { index: "0", trackedEntityId: scene.unit(1) })
-    );
-    await completeAll(scene, { index: "0", trackedEntityId: scene.unit(3) });
-    expect(await recorded(scene)).toEqual([2]);
-  }
-);
+test("Complete all steps records for the held open unit only", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, LATER);
+  const unheld = await refused(scene, () => completeAll(scene, { index: "1" }));
+  expect(await toast(unheld)).toBe(SELECT_UNIT_FIRST);
+  await refused(scene, () =>
+    completeAll(scene, { index: "0", trackedEntityId: scene.unit(1) })
+  );
+  await completeAll(scene, { index: "0", trackedEntityId: scene.unit(3) });
+  expect(await recorded(scene)).toEqual([2]);
+});
 
 // --- scans ------------------------------------------------------------------
 
-unitWriteTest(
-  "an item sticker scan issues nothing and asks for the unit",
-  LATER,
-  async (scene) => {
-    const { caller, op, f, deps } = scene;
-    const answer = await refused(scene, () =>
-      issueScannedItem(caller, { jobOperationId: op, itemId: f.partId }, deps)
-    );
-    expect(answer).toEqual({
-      success: false,
-      message: SELECT_UNIT_FIRST,
-      pickUnit: true
-    });
-  }
-);
+test("an item sticker scan issues nothing and asks for the unit", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, LATER);
+  const { caller, op, f, deps } = scene;
+  const answer = await refused(scene, () =>
+    issueScannedItem(caller, { jobOperationId: op, itemId: f.partId }, deps)
+  );
+  expect(answer).toEqual({
+    success: false,
+    message: SELECT_UNIT_FIRST,
+    pickUnit: true
+  });
+});
 
 const claim = (scene: Scene, parent: string, heldUnitId: string | null) =>
   issueTravelerUnit(
@@ -611,105 +593,104 @@ const claim = (scene: Scene, parent: string, heldUnitId: string | null) =>
     scene.deps.post
   );
 
-unitWriteTest(
-  "a traveler scan issues into no unit the operator did not hold",
-  LATER,
-  async (scene) => {
-    expect(
-      await refused(scene, () => claim(scene, scene.unit(3), null))
-    ).toEqual({
+test("a traveler scan issues into no unit the operator did not hold", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, LATER);
+  expect(await refused(scene, () => claim(scene, scene.unit(3), null))).toEqual(
+    {
       error: SELECT_UNIT_FIRST,
       retryable: false,
       pickUnit: true
-    });
-  }
-);
+    }
+  );
+});
 
-unitWriteTest(
-  "a traveler scan issues into no unit already credited at its operation",
-  LATER,
-  async (scene) => {
-    const { f, op, unit } = scene;
-    await addActivity(f, {
-      type: "Produce",
-      operationId: op,
-      outputs: [unit(3)]
-    });
-    const answer = await refused(scene, () =>
-      claim(scene, unit(3), unit(3))
-    );
-    expect(answer.error).toMatch(/already complete/i);
-  }
-);
+test("a traveler scan issues into no unit already credited at its operation", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, LATER);
+  const { f, op, unit } = scene;
+  await addActivity(f, {
+    type: "Produce",
+    operationId: op,
+    outputs: [unit(3)]
+  });
+  const answer = await refused(scene, () => claim(scene, unit(3), unit(3)));
+  expect(answer.error).toMatch(/already complete/i);
+});
 
 // --- Unconsume (unconsume route) --------------------------------------------
 
-unitWriteTest(
-  "Unconsume gives back only what a unit of the operation consumed, from a finished unit too",
-  LATER,
-  async (scene) => {
-    const { f, caller, deps, unit, materialId } = scene;
-    const part = (key: string) => `${f.prefix}-part-${key}`;
-    const stranger = part("stranger");
-    await seed(f, async (trx) => {
-      await trx
-        .insertInto("trackedEntity")
-        .values(
-          [part("1"), part("2"), stranger].map((id) => ({
-            id,
-            readableId: id,
-            quantity: 1,
-            status: "Consumed" as const,
-            sourceDocument: "Item",
-            sourceDocumentId: f.partId,
-            itemId: f.partId,
-            companyId: f.companyId,
-            createdBy: USER
-          }))
-        )
-        .execute();
+test("Unconsume gives back only what a unit of the operation consumed, from a finished unit too", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, LATER);
+  const { f, caller, deps, unit, materialId } = scene;
+  const part = (key: string) => `${f.prefix}-part-${key}`;
+  const stranger = part("stranger");
+  await seed(f, async (trx) => {
+    await trx
+      .insertInto("trackedEntity")
+      .values(
+        [part("1"), part("2"), stranger].map((id) => ({
+          id,
+          readableId: id,
+          quantity: 1,
+          status: "Consumed" as const,
+          sourceDocument: "Item",
+          sourceDocumentId: f.partId,
+          itemId: f.partId,
+          companyId: f.companyId,
+          createdBy: USER
+        }))
+      )
+      .execute();
+  });
+  for (const [input, output] of [
+    [part("1"), unit(1)],
+    // A unit that is not this operation's.
+    [part("2"), stranger]
+  ] as const) {
+    await addActivity(f, {
+      type: "Consume",
+      inputs: [input],
+      outputs: [output]
     });
-    for (const [input, output] of [
-      [part("1"), unit(1)],
-      // A unit that is not this operation's.
-      [part("2"), stranger]
-    ] as const) {
-      await addActivity(f, {
-        type: "Consume",
-        inputs: [input],
-        outputs: [output]
-      });
-    }
-    const unconsume = (parentTrackedEntityId: string, child: string) =>
-      unconsumeFromUnit(
-        caller,
-        {
-          materialId,
-          parentTrackedEntityId,
-          children: [{ trackedEntityId: child, quantity: 1 }]
-        },
-        deps
-      );
-    for (const [parent, child] of [
-      [unit(2), part("1")],
-      [stranger, part("2")]
-    ] as const) {
-      expect(
-        await refused(scene, () => unconsume(parent, child))
-      ).toMatchObject({ data: { success: false }, init: { status: 400 } });
-    }
-    await unconsume(unit(1), part("1"));
-    expect(scene.posts).toMatchObject([
-      {
-        name: "issue",
-        input: {
-          type: "unconsumeTrackedEntities",
-          parentTrackedEntityId: unit(1)
-        }
-      }
-    ]);
   }
-);
+  const unconsume = (parentTrackedEntityId: string, child: string) =>
+    unconsumeFromUnit(
+      caller,
+      {
+        materialId,
+        parentTrackedEntityId,
+        children: [{ trackedEntityId: child, quantity: 1 }]
+      },
+      deps
+    );
+  for (const [parent, child] of [
+    [unit(2), part("1")],
+    [stranger, part("2")]
+  ] as const) {
+    expect(await refused(scene, () => unconsume(parent, child))).toMatchObject({
+      data: { success: false },
+      init: { status: 400 }
+    });
+  }
+  await unconsume(unit(1), part("1"));
+  expect(scene.posts).toMatchObject([
+    {
+      name: "issue",
+      input: {
+        type: "unconsumeTrackedEntities",
+        parentTrackedEntityId: unit(1)
+      }
+    }
+  ]);
+});
 
 // --- Finish -----------------------------------------------------------------
 
@@ -748,83 +729,84 @@ const operationStatus = async ({ f, op }: Scene) =>
       .executeTakeFirstOrThrow()
   ).status;
 
-unitWriteTest(
-  "Finish posts the unposted timers, the running one it stops too, and returns the picked remainders, as the system",
-  LATER,
-  async (scene) => {
-    const { f, op, jobId, deps } = scene;
-    const stopped = await addTimer(scene, "stopped");
-    const running = await addTimer(scene, "running", { running: true });
-    await addTimer(scene, "posted", { postedToGL: true });
-    const args = { jobOperationId: op, companyId: f.companyId, userId: USER };
-    expect((await finishJobOperation(deps.client, args)).error).toBeNull();
+test("Finish posts the unposted timers, the running one it stops too, and returns the picked remainders, as the system", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, LATER);
+  const { f, op, jobId, deps } = scene;
+  const stopped = await addTimer(scene, "stopped");
+  const running = await addTimer(scene, "running", { running: true });
+  await addTimer(scene, "posted", { postedToGL: true });
+  const args = { jobOperationId: op, companyId: f.companyId, userId: USER };
+  expect((await finishJobOperation(deps.client, args)).error).toBeNull();
 
-    expect(await operationStatus(scene)).toBe("Done");
-    const postings = await waitUntil("the postings", async () => {
+  expect(await operationStatus(scene)).toBe("Done");
+  const postings = await vi.waitUntil(
+    async () => {
       const found = erp.sentFor(f.companyId);
       return found.length >= 3 && found;
-    });
-    expect(postings.map(({ name, input }) => ({ name, input }))).toEqual(
-      expect.arrayContaining([
-        {
-          name: "post-picking",
-          input: { type: "returnOperationRemainders", ...args }
-        },
-        {
-          name: "post-production-event",
-          input: { productionEventId: stopped }
-        },
-        {
-          name: "post-production-event",
-          input: { productionEventId: running }
-        }
-      ])
-    );
-    expect(postings).toHaveLength(3);
-    for (const { caller } of postings) {
-      expect(caller).toMatchObject({
-        companyId: f.companyId,
-        userId: USER,
-        mode: "system"
-      });
-    }
-    expect(await receivedEvents({ companyId: f.companyId })).toMatchObject([
+    },
+    { timeout: 10_000 }
+  );
+  expect(postings.map(({ name, input }) => ({ name, input }))).toEqual(
+    expect.arrayContaining([
       {
-        name: "carbon/workflow-moment.raised",
-        data: {
-          moment: "production.jobOperationCompleted",
-          outputs: {
-            job: { id: jobId },
-            jobOperation: { id: op },
-            completedBy: { id: USER }
-          },
-          actorId: USER
-        }
+        name: "post-picking",
+        input: { type: "returnOperationRemainders", ...args }
+      },
+      {
+        name: "post-production-event",
+        input: { productionEventId: stopped }
+      },
+      {
+        name: "post-production-event",
+        input: { productionEventId: running }
       }
-    ]);
+    ])
+  );
+  expect(postings).toHaveLength(3);
+  for (const { caller } of postings) {
+    expect(caller).toMatchObject({
+      companyId: f.companyId,
+      userId: USER,
+      mode: "system"
+    });
   }
-);
-
-unitWriteTest(
-  "Finish refuses another company's operation and does nothing",
-  LATER,
-  async (scene) => {
-    const { op, deps } = scene;
-    await addTimer(scene, "timer");
-    const other = await alwaysPostFixture();
-    try {
-      const before = await operationStatus(scene);
-      const finished = await finishJobOperation(deps.client, {
-        jobOperationId: op,
-        companyId: other.companyId,
-        userId: USER
-      });
-      expect(finished).toMatchObject({ status: 404 });
-      expect(await operationStatus(scene)).toBe(before);
-      expect(erp.sentFor(other.companyId)).toEqual([]);
-      expect(await receivedEvents({ companyId: other.companyId })).toEqual([]);
-    } finally {
-      await other.cleanup();
+  expect(await receivedEvents({ companyId: f.companyId })).toMatchObject([
+    {
+      name: "carbon/workflow-moment.raised",
+      data: {
+        moment: "production.jobOperationCompleted",
+        outputs: {
+          job: { id: jobId },
+          jobOperation: { id: op },
+          completedBy: { id: USER }
+        },
+        actorId: USER
+      }
     }
-  }
-);
+  ]);
+});
+
+test("Finish refuses another company's operation and does nothing", async ({
+  client,
+  company,
+  otherCompany
+}) => {
+  const scene = await createScene(client, company, LATER);
+  const { op, deps } = scene;
+  await addTimer(scene, "timer");
+  const before = await operationStatus(scene);
+  const finished = await finishJobOperation(deps.client, {
+    jobOperationId: op,
+    companyId: otherCompany.companyId,
+    userId: USER
+  });
+  expect(finished).toMatchObject({ status: 404 });
+  expect(await operationStatus(scene)).toBe(before);
+  expect(erp.sentFor(otherCompany.companyId)).toEqual([]);
+  expect(await receivedEvents({ companyId: otherCompany.companyId })).toEqual(
+    []
+  );
+});

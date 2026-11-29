@@ -15,7 +15,11 @@ const ctx = testContext();
 describe("timeCardError", () => {
   it("returns a helper's refusal as a rule the caller can read", () => {
     expect(
-      timeCardError(ctx, { message: "Already clocked in" }, "Failed to clock in")
+      timeCardError(
+        ctx,
+        { message: "Already clocked in" },
+        "Failed to clock in"
+      )
     ).toMatchObject({ category: "rule", message: "Already clocked in" });
   });
 

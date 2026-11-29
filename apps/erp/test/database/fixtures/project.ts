@@ -5,205 +5,74 @@
 // A scratch company for the project posting regressions: accounts and
 // account defaults, an open accounting period, the Project, ProjectElement and
 // Employee dimensions, a labor category, and one Released Expense project with
-// its states and one chargeable element. Deleted by `cleanup()`. Ported from
+// its states and one chargeable element. Ported from
 // `packages/server-functions/src/lib/project-posting-test-fixture.ts`.
 
 import type { Database } from "@carbon/database";
-import type { KyselyDatabase } from "@carbon/database/client";
-import type { Insertable } from "kysely";
-import { sql } from "kysely";
+import { insertCompany, newCompany, USER, locationOf, seed } from "./company";
+import type { Db } from "./database";
 import { systemServiceOf } from "./handles";
-import { connectLocalTestDatabase, removeTestCompanies } from "./local-database";
 
-export const PROJECT_TEST_USER = "system";
+export { USER as PROJECT_TEST_USER };
 
-// Every NOT NULL account column on `accountDefault`. The ones a test reads are
-// overridden with their own account; the rest point at one filler account.
-const ACCOUNT_DEFAULT_COLUMNS = [
-  "salesAccount",
-  "salesDiscountAccount",
-  "costOfGoodsSoldAccount",
-  "purchaseVarianceAccount",
-  "inventoryAdjustmentVarianceAccount",
-  "materialVarianceAccount",
-  "laborAndMachineVarianceAccount",
-  "indirectCostAccount",
-  "maintenanceAccount",
-  "assetDepreciationExpenseAccount",
-  "serviceChargeAccount",
-  "interestAccount",
-  "supplierPaymentDiscountAccount",
-  "customerPaymentDiscountAccount",
-  "roundingAccount",
-  "assetAquisitionCostAccount",
-  "assetAquisitionCostOnDisposalAccount",
-  "accumulatedDepreciationAccount",
-  "accumulatedDepreciationOnDisposalAccount",
-  "workInProgressAccount",
-  "receivablesAccount",
-  "bankCashAccount",
-  "bankLocalCurrencyAccount",
-  "bankForeignCurrencyAccount",
-  "prepaymentAccount",
-  "payablesAccount",
-  "taxReceivedAccount",
-  "taxPaidAccount",
-  "reverseChargeSalesTaxPayableAccount",
-  "retainedEarningsAccount",
-  "goodsReceivedNotInvoicedAccount",
-  "overheadVarianceAccount",
-  "lotSizeVarianceAccount",
-  "subcontractingVarianceAccount",
-  "currencyTranslationAccount",
-  "customerWriteOffAccount",
-  "supplierWriteOffAccount",
-  "realizedExchangeGainAccount",
-  "realizedExchangeLossAccount",
-  "supplierPrepaymentAccount",
-  "rawMaterialsAccount",
-  "finishedGoodsAccount",
-  "assetGainOnDisposalAccount",
-  "assetLossOnDisposalAccount"
-];
+const ACCOUNTS = {
+  misc: "Expense",
+  "project-expense": "Expense",
+  "project-wip": "Asset",
+  "labor-absorption": "Expense",
+  "overhead-absorption": "Expense",
+  wip: "Asset",
+  inventory: "Asset",
+  indirect: "Expense",
+  "adjustment-variance": "Expense",
+  grni: "Liability",
+  payables: "Liability",
+  ppv: "Expense",
+  cip: "Asset",
+  machinery: "Asset"
+} as const;
 
-type AccountClass = Database["public"]["Enums"]["glAccountClass"];
-
-export async function projectPostingFixture(
+export async function createProjectCompany(
+  db: Db,
   options: {
     costTreatment?: Database["public"]["Enums"]["projectCostTreatment"];
   } = {}
 ) {
-  const db = await connectLocalTestDatabase();
-  const prefix = `projtest-${crypto
-    .randomUUID()
-    .replaceAll("-", "")
-    .slice(0, 12)}`;
-  const companyId = `${prefix}-company`;
-  const groupId = `${prefix}-group`;
+  const company = newCompany();
+  const { prefix, companyId, groupId, account } = company;
   const projectId = `${prefix}-project`;
   const elementId = `${prefix}-element`;
   const laborCategoryId = `${prefix}-labor`;
-  const account = (name: string) => `${prefix}-${name}`;
   const state = (name: string) => `${prefix}-state-${name}`;
   const dimension = (entityType: string) => `${prefix}-dim-${entityType}`;
-  const USER = PROJECT_TEST_USER;
 
-  const accounts: [string, string, AccountClass][] = [
-    ["misc", "Filler", "Expense"],
-    ["project-expense", "Project expense", "Expense"],
-    ["project-wip", "Project work in progress", "Asset"],
-    ["labor-absorption", "Labor absorption", "Expense"],
-    ["overhead-absorption", "Overhead absorption", "Expense"],
-    ["wip", "Work in progress", "Asset"],
-    ["inventory", "Inventory", "Asset"],
-    ["indirect", "Indirect cost", "Expense"],
-    ["adjustment-variance", "Inventory adjustment variance", "Expense"],
-    ["grni", "Goods received not invoiced", "Liability"],
-    ["payables", "Accounts payable", "Liability"],
-    ["ppv", "Purchase price variance", "Expense"],
-    ["cip", "Construction in progress", "Asset"],
-    ["machinery", "Machinery", "Asset"]
-  ];
-
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-    await trx
-      .insertInto("companyGroup")
-      .values({ id: groupId, name: prefix, createdBy: USER })
-      .execute();
-    await trx
-      .insertInto("company")
-      .values({
-        id: companyId,
-        name: prefix,
-        companyGroupId: groupId,
-        baseCurrencyCode: "USD",
-        timezone: "America/New_York"
-      })
-      .execute();
+  await seed({ db }, async (trx) => {
+    await insertCompany(trx, company, {
+      accounts: ACCOUNTS,
+      defaults: {
+        otherwise: "misc",
+        workInProgressAccount: "wip",
+        rawMaterialsAccount: "inventory",
+        finishedGoodsAccount: "inventory",
+        indirectCostAccount: "indirect",
+        inventoryAdjustmentVarianceAccount: "adjustment-variance",
+        laborAbsorptionAccount: "labor-absorption",
+        overheadAbsorptionAccount: "overhead-absorption",
+        goodsReceivedNotInvoicedAccount: "grni",
+        payablesAccount: "payables",
+        purchaseVarianceAccount: "ppv",
+        projectExpenseAccount: "project-expense",
+        projectWorkInProgressAccount: "project-wip"
+      },
+      // Every journal posts as Posted. A test of a company before its cutover
+      // sets the date back to null.
+      cutover: "2000-01-01",
+      period: { startDate: "2000-01-01", endDate: "2099-12-31" },
+      sequences: { journalEntry: "JE-" }
+    });
     await trx
       .insertInto("unitOfMeasure")
       .values({ code: "EA", name: "Each", companyId, createdBy: USER })
-      .execute();
-    await trx
-      .insertInto("currency")
-      .values({
-        code: "USD",
-        decimalPlaces: 2,
-        companyGroupId: groupId,
-        createdBy: USER
-      })
-      .execute();
-    await trx
-      .insertInto("account")
-      .values(
-        accounts.map(([key, name, accountClass]) => ({
-          id: account(key),
-          name,
-          class: accountClass,
-          incomeBalance:
-            accountClass === "Asset" ||
-            accountClass === "Liability" ||
-            accountClass === "Equity"
-              ? ("Balance Sheet" as const)
-              : ("Income Statement" as const),
-          companyGroupId: groupId,
-          createdBy: USER
-        }))
-      )
-      .execute();
-    await trx
-      .insertInto("accountDefault")
-      .values({
-        companyId,
-        ...Object.fromEntries(
-          ACCOUNT_DEFAULT_COLUMNS.map((column) => [column, account("misc")])
-        ),
-        workInProgressAccount: account("wip"),
-        rawMaterialsAccount: account("inventory"),
-        finishedGoodsAccount: account("inventory"),
-        indirectCostAccount: account("indirect"),
-        inventoryAdjustmentVarianceAccount: account("adjustment-variance"),
-        laborAbsorptionAccount: account("labor-absorption"),
-        overheadAbsorptionAccount: account("overhead-absorption"),
-        goodsReceivedNotInvoicedAccount: account("grni"),
-        payablesAccount: account("payables"),
-        purchaseVarianceAccount: account("ppv"),
-        projectExpenseAccount: account("project-expense"),
-        projectWorkInProgressAccount: account("project-wip")
-      } as unknown as Insertable<KyselyDatabase["accountDefault"]>)
-      .execute();
-    await trx
-      .insertInto("companySettings")
-      // A cutover inside the test period: every journal posts Posted. A test
-      // of a company before its cutover sets the date back to null.
-      .values({ id: companyId, accountingCutoverDate: "2000-01-01" })
-      .onConflict((oc) =>
-        oc.column("id").doUpdateSet({ accountingCutoverDate: "2000-01-01" })
-      )
-      .execute();
-    await trx
-      .insertInto("accountingPeriod")
-      .values({
-        id: `${prefix}-period`,
-        startDate: "2000-01-01",
-        endDate: "2099-12-31",
-        fiscalYear: 2099,
-        periodNumber: 1,
-        status: "Active",
-        closeStatus: "Open",
-        companyId,
-        createdBy: USER
-      })
-      .execute();
-    await trx
-      .insertInto("sequence")
-      .values({
-        table: "journalEntry",
-        name: "Project journals",
-        prefix: "PROJTEST-",
-        companyId
-      })
       .execute();
     await trx
       .insertInto("dimension")
@@ -319,8 +188,7 @@ export async function projectPostingFixture(
       const cipClassId = `${prefix}-class-cip`;
       const classId = `${prefix}-class-machinery`;
       const fixedAssetId = `${prefix}-asset-${crypto.randomUUID().slice(0, 8)}`;
-      await db.transaction().execute(async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+      await seed({ db }, async (trx) => {
         const accountColumns = {
           accumulatedDepreciationAccountId: account("misc"),
           depreciationExpenseAccountId: account("misc"),
@@ -406,20 +274,10 @@ export async function projectPostingFixture(
     ) {
       const locationId = `${prefix}-location-${key}`;
       const itemId = `${prefix}-item-${key}`;
-      await db.transaction().execute(async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+      await seed({ db }, async (trx) => {
         await trx
           .insertInto("location")
-          .values({
-            id: locationId,
-            name: `Plant ${key}`,
-            addressLine1: "1 Main St",
-            city: "Springfield",
-            postalCode: "00000",
-            timezone: "America/New_York",
-            companyId,
-            createdBy: USER
-          })
+          .values(locationOf({ companyId }, locationId, `Plant ${key}`))
           .execute();
         await trx
           .insertInto("item")
@@ -497,8 +355,7 @@ export async function projectPostingFixture(
       postingDate?: string;
     }) {
       const postingDate = args.postingDate ?? "2026-01-01";
-      return db.transaction().execute(async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+      return seed({ db }, async (trx) => {
         const ledger = await trx
           .insertInto("itemLedger")
           .values({
@@ -555,8 +412,7 @@ export async function projectPostingFixture(
       const materialId = `${prefix}-mat-${key}`;
       const workCenterId = `${prefix}-wc-${key}`;
       const finishedItemId = `${prefix}-fg-${key}`;
-      await db.transaction().execute(async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+      await seed({ db }, async (trx) => {
         await trx
           .insertInto("item")
           .values({
@@ -679,8 +535,7 @@ export async function projectPostingFixture(
           `${prefix}-member-${member.key}`
         ])
       );
-      await db.transaction().execute(async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+      await seed({ db }, async (trx) => {
         await trx
           .insertInto("planningGroup")
           .values({
@@ -753,8 +608,7 @@ export async function projectPostingFixture(
       }
     ) {
       const itemId = `${prefix}-item-${key}`;
-      await db.transaction().execute(async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+      await seed({ db }, async (trx) => {
         await trx
           .insertInto("item")
           .values({
@@ -803,8 +657,7 @@ export async function projectPostingFixture(
       const lineIds = args.lines.map(
         (_, index) => `${prefix}-pol-${key}-${index}`
       );
-      await db.transaction().execute(async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+      await seed({ db }, async (trx) => {
         await trx
           .insertInto("supplier")
           .values({ id: supplierId, name: `Supplier ${key}`, companyId })
@@ -874,8 +727,7 @@ export async function projectPostingFixture(
       const receiptLineIds = args.lines.map(
         (_, index) => `${prefix}-rl-${key}-${index}`
       );
-      await db.transaction().execute(async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+      await seed({ db }, async (trx) => {
         await trx
           .insertInto("receipt")
           .values({
@@ -934,8 +786,7 @@ export async function projectPostingFixture(
       const lineIds = args.lines.map(
         (_, index) => `${prefix}-pil-${key}-${index}`
       );
-      await db.transaction().execute(async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+      await seed({ db }, async (trx) => {
         const interaction = await trx
           .insertInto("supplierInteraction")
           .values({ supplierId: args.supplierId, companyId })
@@ -983,10 +834,8 @@ export async function projectPostingFixture(
           .execute();
       });
       return { invoiceId, lineIds };
-    },
-    async cleanup() {
-      await removeTestCompanies(db, [companyId]);
-      await db.destroy();
     }
   };
 }
+
+export type ProjectCompany = Awaited<ReturnType<typeof createProjectCompany>>;

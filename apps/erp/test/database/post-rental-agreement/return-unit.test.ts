@@ -7,18 +7,12 @@
 // periods after the return are dropped.
 
 import { sql } from "kysely";
-import { expect } from "vitest";
-import { databaseTest } from "../fixtures/local-database";
 import { postReceipt } from "~/modules/inventory/inventory.service";
-import { rentalFixture } from "../fixtures/rental";
-import {
-  invokePosting,
-  invokeCreate
-} from "~/modules/shared/shared.service";
+import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
-type Fixture = Awaited<ReturnType<typeof rentalFixture>>;
-
-async function returnUnitOnSeptember20(f: Fixture) {
+import { type Rental, createRental } from "../fixtures/rental";
+import { expect, test } from "../test";
+async function returnUnitOnSeptember20(f: Rental) {
   const receipt = await invokeCreate(handlesOf(f.ctx), {
     type: "receiptFromRentalAgreement",
     rentalAgreementId: f.agreementId,
@@ -37,81 +31,73 @@ async function returnUnitOnSeptember20(f: Fixture) {
   );
 }
 
-databaseTest(
-  "an early return of an Advance unit re-cuts its periods",
-  async () => {
-    const f = await rentalFixture();
-    const lineId = f.lineIds[0]!;
-    try {
-      await f.db
-        .updateTable("rentalAgreementLine")
-        .set({ status: "On Rent", deliveredAt: "2026-09-01" })
-        .where("id", "=", lineId)
-        .where("companyId", "=", f.companyId)
-        .execute();
+test("an early return of an Advance unit re-cuts its periods", async ({
+  db
+}) => {
+  const rental = await createRental(db);
+  const lineId = rental.lineIds[0]!;
+  await db
+    .updateTable("rentalAgreementLine")
+    .set({ status: "On Rent", deliveredAt: "2026-09-01" })
+    .where("id", "=", lineId)
+    .where("companyId", "=", rental.companyId)
+    .execute();
 
-      const result = await returnUnitOnSeptember20(f);
-      expect(result.error).toBeNull();
+  const result = await returnUnitOnSeptember20(rental);
+  expect(result.error).toBeNull();
 
-      const periodRows = await f.db
-        .selectFrom("rentalBillingPeriod")
-        .select([
-          sql<string>`"periodStart"::text`.as("periodStart"),
-          sql<string>`"periodEnd"::text`.as("periodEnd"),
-          "days",
-          "amount",
-          "isAdjustment",
-          "status",
-          "rateUnitApplied",
-          sql<string>`"dueOn"::text`.as("dueOn")
-        ])
-        .where("rentalAgreementLineId", "=", lineId)
-        .where("companyId", "=", f.companyId)
-        .orderBy("periodStart")
-        .orderBy("isAdjustment")
-        .execute();
-      const periods = periodRows.map((row) => ({
-        ...row,
-        amount: Number(row.amount)
-      }));
+  const periodRows = await db
+    .selectFrom("rentalBillingPeriod")
+    .select([
+      sql<string>`"periodStart"::text`.as("periodStart"),
+      sql<string>`"periodEnd"::text`.as("periodEnd"),
+      "days",
+      "amount",
+      "isAdjustment",
+      "status",
+      "rateUnitApplied",
+      sql<string>`"dueOn"::text`.as("dueOn")
+    ])
+    .where("rentalAgreementLineId", "=", lineId)
+    .where("companyId", "=", rental.companyId)
+    .orderBy("periodStart")
+    .orderBy("isAdjustment")
+    .execute();
+  const periods = periodRows.map((row) => ({
+    ...row,
+    amount: Number(row.amount)
+  }));
 
-      const line = await f.db
-        .selectFrom("rentalAgreementLine")
-        .select([
-          "status",
-          sql<string | null>`"returnedAt"::text`.as("returnedAt")
-        ])
-        .where("id", "=", lineId)
-        .where("companyId", "=", f.companyId)
-        .executeTakeFirstOrThrow();
+  const line = await db
+    .selectFrom("rentalAgreementLine")
+    .select(["status", sql<string | null>`"returnedAt"::text`.as("returnedAt")])
+    .where("id", "=", lineId)
+    .where("companyId", "=", rental.companyId)
+    .executeTakeFirstOrThrow();
 
-      // Sep (30 days, 300) was invoiced in advance; used Sep 1-20 = 20 days:
-      // 300 * 20/30 - 300 = -100. October, after the return, is dropped.
-      expect(periods).toEqual([
-        {
-          periodStart: "2026-09-01",
-          periodEnd: "2026-09-30",
-          days: 30,
-          amount: 300,
-          isAdjustment: false,
-          status: "Invoiced",
-          rateUnitApplied: null,
-          dueOn: "2026-09-01"
-        },
-        {
-          periodStart: "2026-09-01",
-          periodEnd: "2026-09-30",
-          days: 20,
-          amount: -100,
-          isAdjustment: true,
-          status: "Pending",
-          rateUnitApplied: "Month",
-          dueOn: "2026-09-20"
-        }
-      ]);
-      expect(line).toEqual({ status: "Returned", returnedAt: "2026-09-20" });
-    } finally {
-      await f.cleanup();
+  // Sep (30 days, 300) was invoiced in advance; used Sep 1-20 = 20 days:
+  // 300 * 20/30 - 300 = -100. October, after the return, is dropped.
+  expect(periods).toEqual([
+    {
+      periodStart: "2026-09-01",
+      periodEnd: "2026-09-30",
+      days: 30,
+      amount: 300,
+      isAdjustment: false,
+      status: "Invoiced",
+      rateUnitApplied: null,
+      dueOn: "2026-09-01"
+    },
+    {
+      periodStart: "2026-09-01",
+      periodEnd: "2026-09-30",
+      days: 20,
+      amount: -100,
+      isAdjustment: true,
+      status: "Pending",
+      rateUnitApplied: "Month",
+      dueOn: "2026-09-20"
     }
-  }
-);
+  ]);
+  expect(line).toEqual({ status: "Returned", returnedAt: "2026-09-20" });
+});

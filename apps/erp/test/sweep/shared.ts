@@ -45,12 +45,16 @@ export async function target(db: Db) {
 
 export async function companyGroupOf(db: Db, companyId: string) {
   const company = await sql<{ companyGroupId: string }>`
-    select "companyGroupId" from "company" where "id" = ${companyId}`.execute(db);
+    select "companyGroupId" from "company" where "id" = ${companyId}`.execute(
+    db
+  );
   const companyGroupId = company.rows[0]?.companyGroupId;
   if (!companyGroupId) {
     // Dispatching with no group would fail the group-scoped tools for a
     // reason that is the setup's, and a person could then baseline them.
-    throw new Error(`Company ${companyId} not found, or it has no company group.`);
+    throw new Error(
+      `Company ${companyId} not found, or it has no company group.`
+    );
   }
   return companyGroupId;
 }
@@ -155,7 +159,10 @@ export async function schemaDrift(db: Db) {
 
 export async function refuseDrift(db: Db) {
   const drift = await schemaDrift(db);
-  if (drift.notApplied.length > 0 && process.env.CARBON_SWEEP_ALLOW_DRIFT !== "1") {
+  if (
+    drift.notApplied.length > 0 &&
+    process.env.CARBON_SWEEP_ALLOW_DRIFT !== "1"
+  ) {
     throw new Error(
       `The stack has not applied ${drift.notApplied.length} migration(s) on this branch (${drift.notApplied.join(", ")}). Run pnpm db:migrate, or set CARBON_SWEEP_ALLOW_DRIFT=1 to sweep anyway.`
     );

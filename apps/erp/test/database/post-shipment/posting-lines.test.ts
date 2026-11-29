@@ -5,7 +5,7 @@
 // The shipment journal builders: the lines `post-shipment` writes and the
 // legacy backfill rebuilds, from plain facts.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, test } from "vitest";
 import {
   buildReturnShipmentJournal,
   buildSalesShipmentJournal,
@@ -49,7 +49,7 @@ const salesShipment = (
   });
 
 describe("buildSalesShipmentJournal", () => {
-  it("shares an item's relieved cost across its lines by quantity, the last line taking the remainder", () => {
+  test("shares an item's relieved cost across its lines by quantity, the last line taking the remainder", () => {
     const lines = [
       line({ shipmentLineId: "sl-1", shippedQuantity: 1 }),
       line({ shipmentLineId: "sl-2", shippedQuantity: 2 })
@@ -94,7 +94,7 @@ describe("buildSalesShipmentJournal", () => {
     }
   });
 
-  it("writes the pair at zero cost, and no pair for a Non-Inventory, unshipped or itemless line", () => {
+  test("writes the pair at zero cost, and no pair for a Non-Inventory, unshipped or itemless line", () => {
     const journal = salesShipment(
       [
         line({
@@ -121,7 +121,7 @@ describe("buildSalesShipmentJournal", () => {
     ]);
   });
 
-  it("debits a line's override account in place of COGS: a warranty replacement", () => {
+  test("debits a line's override account in place of COGS: a warranty replacement", () => {
     const journal = salesShipment(
       [
         line({
@@ -149,7 +149,7 @@ describe("buildSalesShipmentJournal", () => {
     ]);
   });
 
-  it("removes a sold fixed asset after the item pairs", () => {
+  test("removes a sold fixed asset after the item pairs", () => {
     const journal = buildSalesShipmentJournal({
       shipmentId: "shp-1",
       shipmentReadableId: "SHP-001",
@@ -227,7 +227,7 @@ describe("buildReturnShipmentJournal", () => {
       items
     });
 
-  it("debits COGS against inventory for a sales return, one pair per item, at zero cost too", () => {
+  test("debits COGS against inventory for a sales return, one pair per item, at zero cost too", () => {
     const journal = returnShipment("Sales Return Order");
 
     expect(journal.description).toBe("Return Shipment SHP-002");
@@ -259,7 +259,7 @@ describe("buildReturnShipmentJournal", () => {
     });
   });
 
-  it("debits GR/IR against inventory for a purchase return", () => {
+  test("debits GR/IR against inventory for a purchase return", () => {
     const journal = returnShipment("Purchase Return Order");
 
     expect(journal.description).toBe("Purchase Return Shipment SHP-002");
@@ -282,5 +282,4 @@ describe("buildReturnShipmentJournal", () => {
   });
 });
 
-describe("journalLineDimensionRows of a shipment journal", () => {
-});
+describe("journalLineDimensionRows of a shipment journal", () => {});

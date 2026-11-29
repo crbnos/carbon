@@ -110,7 +110,10 @@ export const postRun = defineServiceFn({
   });
 
 describe("buildServiceFnTools", () => {
-  const tools = toolsFor({ "/m/production.ts": PRODUCTION, "/m/router.ts": ROUTER });
+  const tools = toolsFor({
+    "/m/production.ts": PRODUCTION,
+    "/m/router.ts": ROUTER
+  });
   const cancel = tools.find((tool) => tool.name === "production_cancelJob");
 
   it("publishes only the leaves tagged @mcp, named module_function", () => {
@@ -274,9 +277,9 @@ describe("buildServiceFnTools", () => {
       `{ by: "type", rules: { a: { "accounting.leases": "View" }, b: { "sales.quotes": "View" } } }`
     );
     expect(split?.permission).toEqual({ module: null, actions: [] });
-    expect(() =>
-      gated(`{ by: "type", rules: { a: "system" } }`)
-    ).toThrow("a published keyed permission names a literal page gate");
+    expect(() => gated(`{ by: "type", rules: { a: "system" } }`)).toThrow(
+      "a published keyed permission names a literal page gate"
+    );
   });
 
   // A row rule comes from a helper call: the reader takes the pages from
@@ -372,7 +375,8 @@ let loose = "Not a const.";`,
       }
     });
     expect(
-      (rename?.schema as { properties: Record<string, object> }).properties.other
+      (rename?.schema as { properties: Record<string, object> }).properties
+        .other
     ).not.toHaveProperty("description");
   });
 

@@ -5,19 +5,19 @@
 // The daily job's lease writes: stamping the reminded dates, and expiring the
 // leases that have run their course.
 
-import { describe, expect } from "vitest";
 import {
   dueLeaseReminders,
   expireLeases,
   stampLeaseReminders
 } from "@packages/jobs/src/invoicing/lease-reminders";
-import { alwaysPostFixture, type Fixture, USER } from "./fixtures/always-post";
-import { databaseTest } from "./fixtures/local-database";
+import { describe } from "vitest";
+import { type Company, USER } from "./fixtures/company";
+import { expect, test } from "./test";
 
 /** An Active lease with one Active asset; `rouLeft` is the asset's last
  *  schedule line's closing right-of-use asset. */
 async function insertLease(
-  f: Fixture,
+  company: Company,
   args: {
     key: string;
     endDate: string;
@@ -26,8 +26,8 @@ async function insertLease(
     rouLeft?: number;
   }
 ): Promise<string> {
-  const { db, companyId, supplierId } = f;
-  const id = `${f.prefix}-${args.key}`;
+  const { db, companyId, supplierId } = company;
+  const id = `${company.prefix}-${args.key}`;
   const lineId = `${id}-line`;
   await db
     .insertInto("lease")
@@ -95,7 +95,7 @@ async function insertLease(
   return id;
 }
 
-async function statusOf({ db, companyId }: Fixture, id: string) {
+async function statusOf({ db, companyId }: Company, id: string) {
   const lease = await db
     .selectFrom("lease")
     .select("status")
@@ -112,100 +112,88 @@ async function statusOf({ db, companyId }: Fixture, id: string) {
 }
 
 describe("lease writes of the daily job", () => {
-  databaseTest(
-    "stamps the reminded dates, but not a date moved since it was read",
-    async () => {
-      const f = await alwaysPostFixture();
-      const { db, companyId } = f;
-      try {
-        const id = await insertLease(f, {
-          key: "remind",
+  test("stamps the reminded dates, but not a date moved since it was read", async ({
+    company
+  }) => {
+    const { db, companyId } = company;
+    const id = await insertLease(company, {
+      key: "remind",
+      noticeDate: "2027-02-01",
+      endDate: "2027-03-31",
+      pendingPayment: true
+    });
+    const reminders = dueLeaseReminders(
+      [
+        {
+          id,
           noticeDate: "2027-02-01",
           endDate: "2027-03-31",
-          pendingPayment: true
-        });
-        const reminders = dueLeaseReminders(
-          [
-            {
-              id,
-              noticeDate: "2027-02-01",
-              endDate: "2027-03-31",
-              noticeRemindedFor: null,
-              endRemindedFor: null
-            }
-          ],
-          "2027-01-15",
-          90
-        );
-        expect(reminders.map((r) => r.kind)).toEqual(["notice", "end"]);
-
-        // The notice date moves after the job read it: the new date is still
-        // to be reminded.
-        await db
-          .updateTable("lease")
-          .set({ noticeDate: "2027-02-15" })
-          .where("companyId", "=", companyId)
-          .where("id", "=", id)
-          .execute();
-        await stampLeaseReminders(db, companyId, reminders);
-
-        const lease = await db
-          .selectFrom("lease")
-          .select(["noticeRemindedFor", "endRemindedFor"])
-          .where("companyId", "=", companyId)
-          .where("id", "=", id)
-          .executeTakeFirstOrThrow();
-        expect(lease).toEqual({
           noticeRemindedFor: null,
-          endRemindedFor: "2027-03-31"
-        });
-      } finally {
-        await f.cleanup();
-      }
-    }
-  );
+          endRemindedFor: null
+        }
+      ],
+      "2027-01-15",
+      90
+    );
+    expect(reminders.map((r) => r.kind)).toEqual(["notice", "end"]);
 
-  databaseTest(
-    "expires a lease past its end only when nothing is left to bill or amortize",
-    async () => {
-      const f = await alwaysPostFixture();
-      const { db, companyId } = f;
-      try {
-        const done = await insertLease(f, {
-          key: "done",
-          endDate: "2027-06-30"
-        });
-        // A residue under half a cent is fully amortized.
-        const residue = await insertLease(f, {
-          key: "residue",
-          endDate: "2027-06-30",
-          rouLeft: 0.001
-        });
-        const unbilled = await insertLease(f, {
-          key: "unbilled",
-          endDate: "2027-06-30",
-          pendingPayment: true
-        });
-        const owned = await insertLease(f, {
-          key: "owned",
-          endDate: "2027-06-30",
-          rouLeft: 4000
-        });
-        const running = await insertLease(f, {
-          key: "running",
-          endDate: "2027-07-01"
-        });
+    // The notice date moves after the job read it: the new date is still
+    // to be reminded.
+    await db
+      .updateTable("lease")
+      .set({ noticeDate: "2027-02-15" })
+      .where("companyId", "=", companyId)
+      .where("id", "=", id)
+      .execute();
+    await stampLeaseReminders(db, companyId, reminders);
 
-        expect(await expireLeases(db, companyId, "2027-07-01")).toBe(2);
+    const lease = await db
+      .selectFrom("lease")
+      .select(["noticeRemindedFor", "endRemindedFor"])
+      .where("companyId", "=", companyId)
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+    expect(lease).toEqual({
+      noticeRemindedFor: null,
+      endRemindedFor: "2027-03-31"
+    });
+  });
 
-        expect(await statusOf(f, done)).toEqual(["Expired", "Expired"]);
-        expect(await statusOf(f, residue)).toEqual(["Expired", "Expired"]);
-        expect(await statusOf(f, unbilled)).toEqual(["Active", "Active"]);
-        expect(await statusOf(f, owned)).toEqual(["Active", "Active"]);
-        expect(await statusOf(f, running)).toEqual(["Active", "Active"]);
-      } finally {
-        await f.cleanup();
-      }
-    }
-  );
+  test("expires a lease past its end only when nothing is left to bill or amortize", async ({
+    company
+  }) => {
+    const { db, companyId } = company;
+    const done = await insertLease(company, {
+      key: "done",
+      endDate: "2027-06-30"
+    });
+    // A residue under half a cent is fully amortized.
+    const residue = await insertLease(company, {
+      key: "residue",
+      endDate: "2027-06-30",
+      rouLeft: 0.001
+    });
+    const unbilled = await insertLease(company, {
+      key: "unbilled",
+      endDate: "2027-06-30",
+      pendingPayment: true
+    });
+    const owned = await insertLease(company, {
+      key: "owned",
+      endDate: "2027-06-30",
+      rouLeft: 4000
+    });
+    const running = await insertLease(company, {
+      key: "running",
+      endDate: "2027-07-01"
+    });
+
+    expect(await expireLeases(db, companyId, "2027-07-01")).toBe(2);
+
+    expect(await statusOf(company, done)).toEqual(["Expired", "Expired"]);
+    expect(await statusOf(company, residue)).toEqual(["Expired", "Expired"]);
+    expect(await statusOf(company, unbilled)).toEqual(["Active", "Active"]);
+    expect(await statusOf(company, owned)).toEqual(["Active", "Active"]);
+    expect(await statusOf(company, running)).toEqual(["Active", "Active"]);
+  });
 });

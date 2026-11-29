@@ -4,8 +4,6 @@
 
 import type { KyselyDatabase } from "@carbon/database/client";
 import { chunkArray } from "@carbon/utils";
-import { type Kysely, sql } from "kysely";
-import { describe, expect } from "vitest";
 import {
   dropCompanyTables,
   dropOrphanCompanyTables,
@@ -15,16 +13,12 @@ import {
   canSetReplicationRole,
   getCompanyTableCatalog
 } from "@packages/jobs/src/inngest/functions/tasks/company-backup";
-import {
-  alwaysPostFixture,
-  type Fixture,
-  receiveFromPurchaseOrder,
-  stampCutover
-} from "./fixtures/always-post";
-import {
-  databaseTest,
-  inRolledBackTransaction
-} from "./fixtures/local-database";
+import { type Kysely, sql } from "kysely";
+import { describe } from "vitest";
+import { createCompany, type Company, stampCutover } from "./fixtures/company";
+import { type Db } from "./fixtures/database";
+import { receiveFromPurchaseOrder } from "./fixtures/documents";
+import { expect, test } from "./test";
 
 /** Rows whose foreign key points at a row that no longer exists, per constraint. */
 async function danglingForeignKeys(
@@ -69,8 +63,8 @@ async function danglingForeignKeys(
 }
 
 /** A company with a Posted journal, which a plain cascade cannot delete. */
-async function postedCompany(): Promise<Fixture> {
-  const f = await alwaysPostFixture();
+async function createPostedCompany(db: Db): Promise<Company> {
+  const f = await createCompany(db);
   await stampCutover(f);
   await receiveFromPurchaseOrder(f);
   // A system account, which only a wipe in replica mode deletes.
@@ -91,105 +85,96 @@ const postedJournals = (db: Kysely<KyselyDatabase>, companyId: string) =>
     .execute();
 
 describe("purgeCompany (Postgres)", () => {
-  databaseTest(
-    "deletes a company, posted journals included, leaving no dangling rows and no other company's",
-    async () => {
-      const f = await postedCompany();
-      const other = await postedCompany();
-      try {
-        const replica = await canSetReplicationRole(f.db);
-        expect(replica).toBe(true);
-        const catalog = await getCompanyTableCatalog(f.db);
-        const others = await postedJournals(f.db, other.companyId);
-        expect(others).not.toEqual([]);
-        expect(await postedJournals(f.db, f.companyId)).not.toEqual([]);
+  test("deletes a company, posted journals included, leaving no dangling rows and no other company's", async ({
+    db,
+    transaction
+  }) => {
+    const otherCompany = await createPostedCompany(db);
+    const company = await createPostedCompany(db);
+    const replica = await canSetReplicationRole(company.db);
+    expect(replica).toBe(true);
+    const catalog = await getCompanyTableCatalog(company.db);
+    const others = await postedJournals(company.db, otherCompany.companyId);
+    expect(others).not.toEqual([]);
+    expect(await postedJournals(company.db, company.companyId)).not.toEqual([]);
 
-        await inRolledBackTransaction(async ({ db }) => {
-          // Every read sees the database as it is now: no other test's commit
-          // can add or remove a dangling row between the two counts.
-          await sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ`.execute(
-            db
-          );
-          const before = await danglingForeignKeys(db);
-          await db
-            .transaction()
-            .execute((trx) =>
-              purgeCompany(trx, catalog, f.companyId, { replica })
-            );
+    // Every read sees the database as it is now: no other test's commit
+    // can add or remove a dangling row between the two counts.
+    await sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ`.execute(
+      transaction.db
+    );
+    const before = await danglingForeignKeys(transaction.db);
+    await transaction.db
+      .transaction()
+      .execute((trx) =>
+        purgeCompany(trx, catalog, company.companyId, { replica })
+      );
 
-          const left = await db
-            .selectFrom("company")
-            .select("id")
-            .where("id", "in", [f.companyId, other.companyId])
-            .execute();
-          expect(left).toEqual([{ id: other.companyId }]);
-          const groups = await db
-            .selectFrom("companyGroup")
-            .select("id")
-            .where("id", "in", [f.groupId, other.groupId])
-            .execute();
-          expect(groups).toEqual([{ id: other.groupId }]);
-          expect(await postedJournals(db, other.companyId)).toEqual(others);
+    const left = await transaction.db
+      .selectFrom("company")
+      .select("id")
+      .where("id", "in", [company.companyId, otherCompany.companyId])
+      .execute();
+    expect(left).toEqual([{ id: otherCompany.companyId }]);
+    const groups = await transaction.db
+      .selectFrom("companyGroup")
+      .select("id")
+      .where("id", "in", [company.groupId, otherCompany.groupId])
+      .execute();
+    expect(groups).toEqual([{ id: otherCompany.groupId }]);
+    expect(
+      await postedJournals(transaction.db, otherCompany.companyId)
+    ).toEqual(others);
 
-          await dropCompanyTables(db, f.companyId);
-          const tables = await sql<{ search: string | null }>`
-          SELECT to_regclass(${`public."searchIndex_${f.companyId}"`})::text AS search`.execute(
-            db
-          );
-          expect(tables.rows[0]!.search).toBeNull();
+    await dropCompanyTables(transaction.db, company.companyId);
+    const tables = await sql<{ search: string | null }>`
+        SELECT to_regclass(${`public."searchIndex_${company.companyId}"`})::text AS search`.execute(
+      transaction.db
+    );
+    expect(tables.rows[0]!.search).toBeNull();
 
-          const after = await danglingForeignKeys(db);
-          const added = [...after].filter(
-            ([key, n]) => n > (before.get(key) ?? 0)
-          );
-          expect(added).toEqual([]);
-        });
-      } finally {
-        await f.cleanup();
-        await other.cleanup();
-      }
+    const after = await danglingForeignKeys(transaction.db);
+    const added = [...after].filter(([key, n]) => n > (before.get(key) ?? 0));
+    expect(added).toEqual([]);
+  });
+
+  test("drops a company table whose company is gone, and no other", async ({
+    transaction: { db }
+  }) => {
+    const run = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
+    const orphan = `searchIndex_purgetest${run}`;
+    // Shares the prefix, but the rest is not a company id: never dropped.
+    const staging = `searchIndex_staging_${run}`;
+    const company = await db
+      .insertInto("company")
+      .values({
+        id: `purgelive${run}`,
+        name: "Purge live",
+        baseCurrencyCode: "USD"
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    for (const name of [orphan, staging]) {
+      await sql`CREATE TABLE public.${sql.id(name)} (id text)`.execute(db);
     }
-  );
+    await sql`CREATE TABLE IF NOT EXISTS public.${sql.id(`searchIndex_${company.id}`)} (id text)`.execute(
+      db
+    );
 
-  databaseTest(
-    "drops a company table whose company is gone, and no other",
-    () =>
-      inRolledBackTransaction(async ({ db }) => {
-        const run = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
-        const orphan = `searchIndex_purgetest${run}`;
-        // Shares the prefix, but the rest is not a company id: never dropped.
-        const staging = `searchIndex_staging_${run}`;
-        const company = await db
-          .insertInto("company")
-          .values({
-            id: `purgelive${run}`,
-            name: "Purge live",
-            baseCurrencyCode: "USD"
-          })
-          .returning("id")
-          .executeTakeFirstOrThrow();
-        for (const name of [orphan, staging]) {
-          await sql`CREATE TABLE public.${sql.id(name)} (id text)`.execute(db);
-        }
-        await sql`CREATE TABLE IF NOT EXISTS public.${sql.id(`searchIndex_${company.id}`)} (id text)`.execute(
-          db
-        );
+    const dropped = await dropOrphanCompanyTables(db, 10_000);
 
-        const dropped = await dropOrphanCompanyTables(db, 10_000);
-
-        expect(dropped).toContain(orphan);
-        expect(dropped).not.toContain(staging);
-        const live = await sql<{ name: string }>`
+    expect(dropped).toContain(orphan);
+    expect(dropped).not.toContain(staging);
+    const live = await sql<{ name: string }>`
         SELECT 'searchIndex_' || id AS name FROM "company"`.execute(db);
-        expect(live.rows).toContainEqual({ name: `searchIndex_${company.id}` });
-        for (const { name } of live.rows) expect(dropped).not.toContain(name);
-        const left = await sql<{ n: number }>`
+    expect(live.rows).toContainEqual({ name: `searchIndex_${company.id}` });
+    for (const { name } of live.rows) expect(dropped).not.toContain(name);
+    const left = await sql<{ n: number }>`
         SELECT count(*)::int AS n FROM pg_class c
         JOIN pg_namespace ns ON ns.oid = c.relnamespace
         WHERE ns.nspname = 'public' AND c.relname = ANY(${dropped})`.execute(
-          db
-        );
-        expect(left.rows[0]!.n).toBe(0);
-      })
-  );
+      db
+    );
+    expect(left.rows[0]!.n).toBe(0);
+  });
 });

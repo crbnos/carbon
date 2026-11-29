@@ -11,8 +11,6 @@ import {
   resolveSyncConfig
 } from "@carbon/ee/accounting";
 import { asCarbonOwnedSettings } from "@carbon/ee/sync";
-import { type Insertable, sql } from "kysely";
-import { expect } from "vitest";
 import {
   drainSyncOperations,
   loadChargePolicyInputs,
@@ -20,20 +18,22 @@ import {
   resolveMemoJournalParty,
   resolvePaymentJournalFamily
 } from "@packages/jobs/src/inngest/functions/integrations/accounting-sync-operations";
-import { type Fixture, seed, USER } from "./fixtures/always-post";
-import { type TwoCompanies, twoCompanyTest } from "./two-companies";
+import { type Insertable, sql } from "kysely";
+import { type TwoCompanies } from "./fixtures/callers";
+import { type Company, seed, USER } from "./fixtures/company";
+import { expect, test } from "./test";
 
 const put = <T extends keyof KyselyDatabase & string>(
-  f: Fixture,
+  company: Company,
   table: T,
   rows: Partial<Insertable<KyselyDatabase[T]>>[]
 ) =>
-  seed(f, async (trx) => {
+  seed(company, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
       .insertInto(table)
       .values(
-        rows.map((row) => ({ companyId: f.companyId, ...row })) as never
+        rows.map((row) => ({ companyId: company.companyId, ...row })) as never
       )
       .execute();
   });
@@ -41,15 +41,15 @@ const put = <T extends keyof KyselyDatabase & string>(
 let references = 0;
 /** A line of the journal `journalId`, in `f`'s company. */
 const line = (
-  f: Fixture,
+  company: Company,
   journalId: string,
   row: Partial<Insertable<KyselyDatabase["journalLine"]>>
 ) =>
-  put(f, "journalLine", [
+  put(company, "journalLine", [
     {
       journalId,
       amount: 1,
-      journalLineReference: `${f.prefix}-${++references}`,
+      journalLineReference: `${company.prefix}-${++references}`,
       ...row
     }
   ]);
@@ -58,168 +58,167 @@ const line = (
 // Payments
 // ---------------------------------------------------------------------------
 
-const controlAccounts = (f: Fixture) =>
-  f.db
+const controlAccounts = (company: Company) =>
+  company.db
     .updateTable("accountDefault")
     .set({
-      receivablesAccount: f.account("receivables"),
-      payablesAccount: f.account("payables")
+      receivablesAccount: company.account("receivables"),
+      payablesAccount: company.account("payables")
     })
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .execute();
 
 /** A payment journal touching each of `accounts`. */
-async function payment(f: Fixture, id: string, accounts: string[]) {
-  for (const accountId of accounts) await line(f, id, { accountId });
+async function payment(company: Company, id: string, accounts: string[]) {
+  for (const accountId of accounts) await line(company, id, { accountId });
   return id;
 }
 
-twoCompanyTest(
-  "a payment journal's side is the one control account it touches, in its own company",
-  async (t) => {
-    const f = t.ours;
-    await controlAccounts(f);
-    const side = (journalId: string) =>
-      resolvePaymentJournalFamily(t.client, {
-        companyId: f.companyId,
-        journalId
-      });
-    const [ar, ap, bank] = [
-      f.account("receivables"),
-      f.account("payables"),
-      f.account("bank")
-    ];
-    const id = (name: string) => `${f.prefix}-${name}`;
-
-    expect(await side(await payment(f, id("ar"), [bank, ar]))).toBe("ar");
-    expect(await side(await payment(f, id("ap"), [bank, ap]))).toBe("ap");
-    expect(await side(await payment(f, id("none"), [bank]))).toBeNull();
-    expect(await side(await payment(f, id("both"), [ar, ap]))).toBeNull();
-
-    // Lines of another company on the same journal id count for nothing.
-    await payment(t.theirs, id("theirs"), [ar]);
-    expect(await side(id("theirs"))).toBeNull();
-  }
-);
-
-twoCompanyTest(
-  "a payment whose side cannot be told is parked when the two sides post differently",
-  async (t) => {
-    const f = t.ours;
-    await controlAccounts(f);
-    const metadata = {
-      syncConfig: {
-        entities: {
-          journalEntry: { enabled: true, direction: "push-to-accounting" },
-          invoice: { enabled: false }
-        }
-      },
-      settings: {
-        postingSync: {
-          enabled: true,
-          families: { ar: "journals", ap: "documents" }
-        }
-      }
-    };
-    const plan = (journalId: string) =>
-      planJournalPostingOperation({
-        effective: {
-          settings: asCarbonOwnedSettings(resolvePostingSyncSettings(metadata)),
-          syncConfig: resolveSyncConfig(metadata)
-        },
-        client: t.client,
-        companyId: f.companyId,
-        event: {
-          operation: "INSERT",
-          recordId: journalId,
-          new: {
-            id: journalId,
-            status: "Posted",
-            reversalOfId: null,
-            sourceType: "Payment"
-          },
-          old: null
-        },
-        integrationMetadata: metadata
-      });
-    const bank = f.account("bank");
-
-    const customer = await payment(f, `${f.prefix}-ar`, [
-      bank,
-      f.account("receivables")
-    ]);
-    expect(await plan(customer)).toMatchObject({ action: "push" });
-
-    const unknown = await payment(f, `${f.prefix}-none`, [bank]);
-    expect(await plan(unknown)).toMatchObject({
-      action: "terminal",
-      request: { errorCode: "PAYMENT_FAMILY_UNRESOLVED" }
+test("a payment journal's side is the one control account it touches, in its own company", async ({
+  client,
+  company: f,
+  otherCompany
+}) => {
+  await controlAccounts(f);
+  const side = (journalId: string) =>
+    resolvePaymentJournalFamily(client, {
+      companyId: f.companyId,
+      journalId
     });
-  }
-);
+  const [ar, ap, bank] = [
+    f.account("receivables"),
+    f.account("payables"),
+    f.account("bank")
+  ];
+  const id = (name: string) => `${f.prefix}-${name}`;
+
+  expect(await side(await payment(f, id("ar"), [bank, ar]))).toBe("ar");
+  expect(await side(await payment(f, id("ap"), [bank, ap]))).toBe("ap");
+  expect(await side(await payment(f, id("none"), [bank]))).toBeNull();
+  expect(await side(await payment(f, id("both"), [ar, ap]))).toBeNull();
+
+  // Lines of another f on the same journal id count for nothing.
+  await payment(otherCompany, id("theirs"), [ar]);
+  expect(await side(id("theirs"))).toBeNull();
+});
+
+test("a payment whose side cannot be told is parked when the two sides post differently", async ({
+  client,
+  company: f
+}) => {
+  await controlAccounts(f);
+  const metadata = {
+    syncConfig: {
+      entities: {
+        journalEntry: { enabled: true, direction: "push-to-accounting" },
+        invoice: { enabled: false }
+      }
+    },
+    settings: {
+      postingSync: {
+        enabled: true,
+        families: { ar: "journals", ap: "documents" }
+      }
+    }
+  };
+  const plan = (journalId: string) =>
+    planJournalPostingOperation({
+      effective: {
+        settings: asCarbonOwnedSettings(resolvePostingSyncSettings(metadata)),
+        syncConfig: resolveSyncConfig(metadata)
+      },
+      client: client,
+      companyId: f.companyId,
+      event: {
+        operation: "INSERT",
+        recordId: journalId,
+        new: {
+          id: journalId,
+          status: "Posted",
+          reversalOfId: null,
+          sourceType: "Payment"
+        },
+        old: null
+      },
+      integrationMetadata: metadata
+    });
+  const bank = f.account("bank");
+
+  const customer = await payment(f, `${f.prefix}-ar`, [
+    bank,
+    f.account("receivables")
+  ]);
+  expect(await plan(customer)).toMatchObject({ action: "push" });
+
+  const unknown = await payment(f, `${f.prefix}-none`, [bank]);
+  expect(await plan(unknown)).toMatchObject({
+    action: "terminal",
+    request: { errorCode: "PAYMENT_FAMILY_UNRESOLVED" }
+  });
+});
 
 // ---------------------------------------------------------------------------
 // Memos
 // ---------------------------------------------------------------------------
 
-twoCompanyTest(
-  "a memo journal and its void name the same party, and no other company's memo",
-  async (t) => {
-    const f = t.ours;
-    const memo = (
-      of: Fixture,
-      name: string,
-      row: Partial<Insertable<KyselyDatabase["memo"]>>
-    ) =>
-      put(of, "memo", [
-        {
-          id: `${of.prefix}-${name}`,
-          memoId: name,
-          direction: "Credit",
-          memoDate: "2026-01-01",
-          currencyCode: "USD",
-          amount: 1,
-          createdBy: USER,
-          ...row
-        }
-      ]);
-    const id = (name: string) => `${f.prefix}-${name}`;
-    const memoLine = (of: Fixture, journalId: string, documentId: string) =>
-      line(of, journalId, { documentType: "Memo", documentId } as never);
-    const party = (journalId: string) =>
-      resolveMemoJournalParty(t.client, {
-        companyId: f.companyId,
-        journalId
-      });
-
-    await memo(f, "linked", {
-      supplierId: f.supplierId,
-      journalId: id("posted")
+test("a memo journal and its void name the same party, and no other company's memo", async ({
+  client,
+  company: f,
+  otherCompany
+}) => {
+  const memo = (
+    of: Company,
+    name: string,
+    row: Partial<Insertable<KyselyDatabase["memo"]>>
+  ) =>
+    put(of, "memo", [
+      {
+        id: `${of.prefix}-${name}`,
+        memoId: name,
+        direction: "Credit",
+        memoDate: "2026-01-01",
+        currencyCode: "USD",
+        amount: 1,
+        createdBy: USER,
+        ...row
+      }
+    ]);
+  const id = (name: string) => `${f.prefix}-${name}`;
+  const memoLine = (of: Company, journalId: string, documentId: string) =>
+    line(of, journalId, { documentType: "Memo", documentId } as never);
+  const party = (journalId: string) =>
+    resolveMemoJournalParty(client, {
+      companyId: f.companyId,
+      journalId
     });
-    await memoLine(f, id("posted"), id("linked"));
-    // A void is a journal of its own; the memo still names the first.
-    await memoLine(f, id("void"), id("linked"));
-    expect(await party(id("posted"))).toBe("supplier");
-    expect(await party(id("void"))).toBe("supplier");
 
-    await memo(f, "unlinked", {
-      customerId: f.customerId,
-      journalId: id("no-link")
-    });
-    expect(await party(id("no-link"))).toBe("customer");
-    expect(await party(id("no-memo"))).toBeNull();
+  await memo(f, "linked", {
+    supplierId: f.supplierId,
+    journalId: id("posted")
+  });
+  await memoLine(f, id("posted"), id("linked"));
+  // A void is a journal of its own; the memo still names the first.
+  await memoLine(f, id("void"), id("linked"));
+  expect(await party(id("posted"))).toBe("supplier");
+  expect(await party(id("void"))).toBe("supplier");
 
-    await memo(t.theirs, "theirs", {
-      customerId: t.theirs.customerId,
-      journalId: id("their-journal")
-    });
-    await memoLine(t.theirs, id("their-line"), id("linked"));
-    await memoLine(f, id("their-memo"), `${t.theirs.prefix}-theirs`);
-    expect(await party(id("their-journal"))).toBeNull();
-    expect(await party(id("their-line"))).toBeNull();
-    expect(await party(id("their-memo"))).toBeNull();
-  }
-);
+  await memo(f, "unlinked", {
+    customerId: f.customerId,
+    journalId: id("no-link")
+  });
+  expect(await party(id("no-link"))).toBe("customer");
+  expect(await party(id("no-memo"))).toBeNull();
+
+  await memo(otherCompany, "theirs", {
+    customerId: otherCompany.customerId,
+    journalId: id("their-journal")
+  });
+  await memoLine(otherCompany, id("their-line"), id("linked"));
+  await memoLine(f, id("their-memo"), `${otherCompany.prefix}-theirs`);
+  expect(await party(id("their-journal"))).toBeNull();
+  expect(await party(id("their-line"))).toBeNull();
+  expect(await party(id("their-memo"))).toBeNull();
+});
 
 // ---------------------------------------------------------------------------
 // Charges
@@ -227,15 +226,15 @@ twoCompanyTest(
 
 /** A posted card charge, with the same id in whichever company. */
 const charge = (
-  f: Fixture,
+  company: Company,
   id: string,
   row: Partial<Insertable<KyselyDatabase["charge"]>>
 ) =>
-  put(f, "charge", [
+  put(company, "charge", [
     {
       id,
       chargeId: id,
-      cardAccountId: f.account("bank"),
+      cardAccountId: company.account("bank"),
       transactionDate: "2026-01-01",
       postingDate: "2026-01-01",
       postedAt: "2026-01-01T00:00:00Z",
@@ -249,49 +248,46 @@ const charge = (
     }
   ]);
 
-const chargeLine = (f: Fixture, journalId: string, documentId: string) =>
-  line(f, journalId, { documentType: "Charge", documentId } as never);
+const chargeLine = (company: Company, journalId: string, documentId: string) =>
+  line(company, journalId, { documentType: "Charge", documentId } as never);
 
-twoCompanyTest(
-  "a charge's journal and its void carry the charge, our own though another has its id",
-  async (t) => {
-    const f = t.ours;
-    const id = (name: string) => `${f.prefix}-${name}`;
-    await charge(f, "ch_linked", {
-      supplierId: f.supplierId,
-      journalId: id("post")
-    });
-    await charge(t.theirs, "ch_linked", { supplierId: null, type: "Credit" });
-    for (const journal of ["post", "void"]) {
-      await chargeLine(f, id(journal), "ch_linked");
-    }
-    // No line names it: the charge's own journal does.
-    await charge(f, "ch_unlinked", { supplierId: null, journalId: id("own") });
-    await charge(t.theirs, "ch_theirs", { journalId: id("their-own") });
-    await chargeLine(t.theirs, id("their-line"), "ch_linked");
-
-    const inputs = await loadChargePolicyInputs(t.client, {
-      companyId: f.companyId,
-      journalIds: [
-        "post",
-        "void",
-        "own",
-        "their-own",
-        "their-line",
-        "other"
-      ].map(id)
-    });
-
-    expect(Object.fromEntries(inputs)).toEqual({
-      [id("post")]: { type: "Charge", hasSupplier: true },
-      [id("void")]: { type: "Charge", hasSupplier: true },
-      [id("own")]: { type: "Charge", hasSupplier: false }
-    });
+test("a charge's journal and its void carry the charge, our own though another has its id", async ({
+  client,
+  company: f,
+  otherCompany
+}) => {
+  const id = (name: string) => `${f.prefix}-${name}`;
+  await charge(f, "ch_linked", {
+    supplierId: f.supplierId,
+    journalId: id("post")
+  });
+  await charge(otherCompany, "ch_linked", { supplierId: null, type: "Credit" });
+  for (const journal of ["post", "void"]) {
+    await chargeLine(f, id(journal), "ch_linked");
   }
-);
+  // No line names it: the charge's own journal does.
+  await charge(f, "ch_unlinked", { supplierId: null, journalId: id("own") });
+  await charge(otherCompany, "ch_theirs", { journalId: id("their-own") });
+  await chargeLine(otherCompany, id("their-line"), "ch_linked");
 
-twoCompanyTest("a charge past PostgREST's row cap is still found", async (t) => {
-  const f = t.ours;
+  const inputs = await loadChargePolicyInputs(client, {
+    companyId: f.companyId,
+    journalIds: ["post", "void", "own", "their-own", "their-line", "other"].map(
+      id
+    )
+  });
+
+  expect(Object.fromEntries(inputs)).toEqual({
+    [id("post")]: { type: "Charge", hasSupplier: true },
+    [id("void")]: { type: "Charge", hasSupplier: true },
+    [id("own")]: { type: "Charge", hasSupplier: false }
+  });
+});
+
+test("a charge past PostgREST's row cap is still found", async ({
+  client,
+  company: f
+}) => {
   const id = (name: string) => `${f.prefix}-${name}`;
   await put(
     f,
@@ -317,7 +313,7 @@ twoCompanyTest("a charge past PostgREST's row cap is still found", async (t) => 
       documentId: "ch_tail"
     }
   ]);
-  const inputs = await loadChargePolicyInputs(t.client, {
+  const inputs = await loadChargePolicyInputs(client, {
     companyId: f.companyId,
     journalIds: [id("padding"), id("tail")]
   });
@@ -334,7 +330,7 @@ async function drainedWhileOff(
   t: TwoCompanies,
   only?: Parameters<typeof drainSyncOperations>[0]["only"]
 ) {
-  for (const f of [t.ours, t.theirs]) {
+  for (const f of [t.company, t.otherCompany]) {
     await put(
       f,
       "accountingSyncOperation",
@@ -358,52 +354,51 @@ async function drainedWhileOff(
   }
   const summary = await drainSyncOperations({
     client: t.client,
-    database: t.ours.db as never,
-    companyId: t.ours.companyId,
+    database: t.company.db as never,
+    companyId: t.company.companyId,
     integration: "xero",
     // Nothing is sent: what is claimed fails at its first provider call.
     provider: {} as never,
     integrationMetadata: { settings: { syncEnabled: false } },
     only
   });
-  const touched = async (f: Fixture) =>
+  const touched = async (company: Company) =>
     (
-      await f.db
+      await company.db
         .selectFrom("accountingSyncOperation")
         .select("id")
-        .where("companyId", "=", f.companyId)
+        .where("companyId", "=", company.companyId)
         .where("status", "!=", "Pending")
         .orderBy("id")
         .execute()
     ).map((row) => row.id);
   return {
     claimed: summary.claimed,
-    ours: await touched(t.ours),
-    theirs: await touched(t.theirs)
+    ours: await touched(t.company),
+    theirs: await touched(t.otherCompany)
   };
 }
 
 const NOTHING = { claimed: 0, ours: [], theirs: [] };
 
-twoCompanyTest("a drain takes nothing while sync is off", async (t) => {
-  expect(await drainedWhileOff(t)).toEqual(NOTHING);
+test("a drain takes nothing while sync is off", async ({ companies }) => {
+  expect(await drainedWhileOff(companies)).toEqual(NOTHING);
 });
 
-twoCompanyTest(
-  "a customer import takes only its own pulls while sync is off",
-  async (t) => {
-    expect(
-      await drainedWhileOff(t, {
-        entityTypes: ["customer"],
-        direction: "pull-from-accounting"
-      })
-    ).toMatchObject({ ours: ["pull-customer"], theirs: [] });
-  }
-);
-
-twoCompanyTest("a push waits while sync is off, scoped or not", async (t) => {
+test("a customer import takes only its own pulls while sync is off", async ({
+  companies
+}) => {
   expect(
-    await drainedWhileOff(t, {
+    await drainedWhileOff(companies, {
+      entityTypes: ["customer"],
+      direction: "pull-from-accounting"
+    })
+  ).toMatchObject({ ours: ["pull-customer"], theirs: [] });
+});
+
+test("a push waits while sync is off, scoped or not", async ({ companies }) => {
+  expect(
+    await drainedWhileOff(companies, {
       entityTypes: ["customer"],
       direction: "push-to-accounting"
     })

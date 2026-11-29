@@ -12,21 +12,22 @@ import {
   createServiceContext
 } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { ExpandedClaims } from "@carbon/database/access";
-import { afterAll, beforeAll, describe, expect } from "vitest";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { describe } from "vitest";
 import { JOB_LOCKED_MESSAGE } from "~/modules/production/production.models";
 import * as production from "~/modules/production/production.server";
+import { pageClaims } from "../page-claims";
 import {
-  alwaysPostFixture,
-  type Fixture,
-  jobFixture,
+  createCompany,
+  type Company,
+  createJob,
   seed,
   USER
-} from "./fixtures/always-post";
-import { databaseTest, hasLocalDatabase } from "./fixtures/local-database";
-import { localServiceRoleClient } from "./fixtures/local-supabase";
-import { pageClaims } from "../page-claims";
+} from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
+import { localServiceRoleClient } from "./fixtures/supabase";
+import { expect, test } from "./test";
 
 const client = hasLocalDatabase ? localServiceRoleClient() : null;
 
@@ -65,8 +66,8 @@ const unreachableCaller = createClient<Database>(
   }
 );
 
-let f: Fixture;
-let job: Awaited<ReturnType<typeof jobFixture>>;
+let f: Company;
+let job: Awaited<ReturnType<typeof createJob>>;
 let methodId = "";
 let operationId = "";
 let heldItemId = "";
@@ -87,10 +88,10 @@ function contextFor(
   });
 }
 
-beforeAll(async () => {
+test.beforeAll(async ({ fileDb }) => {
   if (!client) return;
-  f = await alwaysPostFixture();
-  job = await jobFixture(f);
+  f = await createCompany(fileDb);
+  job = await createJob(f);
   heldItemId = `${f.prefix}-held`;
   await seed(f, async (trx) => {
     // The assembly's revision is released and its method Active.
@@ -167,12 +168,7 @@ beforeAll(async () => {
       })
       .execute();
   });
-}, 60_000);
-
-afterAll(async () => {
-  if (!client) return;
-  await f.cleanup();
-}, 60_000);
+});
 
 const stepOrders = async () =>
   (
@@ -195,104 +191,92 @@ const jobsOfItem = async (itemId: string) =>
   ).length;
 
 describe("published production operations hold their routes' checks", () => {
-  databaseTest(
-    "runs MRP only with Edit on Material Planning, with the service role",
-    async () => {
-      const mrp = { type: "company", id: f.companyId } as const;
-      const inventory = await production.runMRP(
-        contextFor(holdingModule("inventory")),
-        mrp
-      );
-      const planner = await production.runMRP(
-        contextFor(holding("production.materialPlanning"), unreachableCaller),
-        mrp
-      );
+  test("runs MRP only with Edit on Material Planning, with the service role", async () => {
+    const mrp = { type: "company", id: f.companyId } as const;
+    const inventory = await production.runMRP(
+      contextFor(holdingModule("inventory")),
+      mrp
+    );
+    const planner = await production.runMRP(
+      contextFor(holding("production.materialPlanning"), unreachableCaller),
+      mrp
+    );
 
-      expect(inventory.error?.category).toBe("forbidden");
-      expect(planner.error).toBeNull();
-    }
-  );
+    expect(inventory.error?.category).toBe("forbidden");
+    expect(planner.error).toBeNull();
+  });
 
-  databaseTest(
-    "reorders a method's steps only with Edit on the item's page, on a Draft method",
-    async () => {
-      const updates = [
-        { id: `${f.prefix}-step-1`, sortOrder: 2 },
-        { id: `${f.prefix}-step-2`, sortOrder: 1 }
-      ];
-      const productionOnly = await production.updateMethodOperationStepOrder(
-        contextFor(holdingModule("production")),
-        { operationId, updates }
-      );
-      // The assembly is a Part: Edit on Parts passes the gate, and the
-      // Active method is then refused by the Draft rule.
-      const partsEditor = await production.updateMethodOperationStepOrder(
-        contextFor(holding("parts.parts")),
-        { operationId, updates }
-      );
+  test("reorders a method's steps only with Edit on the item's page, on a Draft method", async () => {
+    const updates = [
+      { id: `${f.prefix}-step-1`, sortOrder: 2 },
+      { id: `${f.prefix}-step-2`, sortOrder: 1 }
+    ];
+    const productionOnly = await production.updateMethodOperationStepOrder(
+      contextFor(holdingModule("production")),
+      { operationId, updates }
+    );
+    // The assembly is a Part: Edit on Parts passes the gate, and the
+    // Active method is then refused by the Draft rule.
+    const partsEditor = await production.updateMethodOperationStepOrder(
+      contextFor(holding("parts.parts")),
+      { operationId, updates }
+    );
 
-      expect(productionOnly.error?.category).toBe("forbidden");
-      expect(partsEditor.error?.category).toBe("rule");
-      expect(await stepOrders()).toEqual([1, 2]);
-    }
-  );
+    expect(productionOnly.error?.category).toBe("forbidden");
+    expect(partsEditor.error?.category).toBe("rule");
+    expect(await stepOrders()).toEqual([1, 2]);
+  });
 
-  databaseTest(
-    "reorders a quote operation's steps only with Edit on Quotes and Jobs",
-    async () => {
-      const input = {
-        operationId,
-        updates: [{ id: `${f.prefix}-step-1`, sortOrder: 2 }]
-      };
-      const productionOnly = await production.updateQuoteOperationStepOrder(
-        contextFor(holdingModule("production")),
-        input
-      );
-      const quotesOnly = await production.updateQuoteOperationStepOrder(
-        contextFor(holding("sales.quotes")),
-        input
-      );
-      const both = await production.updateQuoteOperationStepOrder(
-        contextFor(holding("sales.quotes", "production.jobs")),
-        input
-      );
+  test("reorders a quote operation's steps only with Edit on Quotes and Jobs", async () => {
+    const input = {
+      operationId,
+      updates: [{ id: `${f.prefix}-step-1`, sortOrder: 2 }]
+    };
+    const productionOnly = await production.updateQuoteOperationStepOrder(
+      contextFor(holdingModule("production")),
+      input
+    );
+    const quotesOnly = await production.updateQuoteOperationStepOrder(
+      contextFor(holding("sales.quotes")),
+      input
+    );
+    const both = await production.updateQuoteOperationStepOrder(
+      contextFor(holding("sales.quotes", "production.jobs")),
+      input
+    );
 
-      expect(productionOnly.error?.category).toBe("forbidden");
-      expect(quotesOnly.error?.category).toBe("forbidden");
-      // Past the gate, the reorder refuses a step that is on no quote operation.
-      expect(both.error?.category).toBe("internal");
-    }
-  );
+    expect(productionOnly.error?.category).toBe("forbidden");
+    expect(quotesOnly.error?.category).toBe("forbidden");
+    // Past the gate, the reorder refuses a step that is on no quote operation.
+    expect(both.error?.category).toBe("internal");
+  });
 
-  databaseTest(
-    "saves a job's method onto an item only with Edit on the item's page and Jobs, outside the revision lock",
-    async () => {
-      const input = { sourceId: job.jobId, targetId: methodId };
-      const productionOnly = await production.upsertMakeMethodFromJob(
-        contextFor(holdingModule("production")),
-        input
-      );
-      const partsOnly = await production.upsertMakeMethodFromJob(
-        contextFor(holding("parts.parts")),
-        input
-      );
-      const released = await production.upsertMakeMethodFromJob(
-        contextFor(holding("parts.parts", "production.jobs")),
-        input
-      );
-      const subAssembly = await production.upsertMakeMethodFromJobMethod(
-        contextFor(),
-        input
-      );
+  test("saves a job's method onto an item only with Edit on the item's page and Jobs, outside the revision lock", async () => {
+    const input = { sourceId: job.jobId, targetId: methodId };
+    const productionOnly = await production.upsertMakeMethodFromJob(
+      contextFor(holdingModule("production")),
+      input
+    );
+    const partsOnly = await production.upsertMakeMethodFromJob(
+      contextFor(holding("parts.parts")),
+      input
+    );
+    const released = await production.upsertMakeMethodFromJob(
+      contextFor(holding("parts.parts", "production.jobs")),
+      input
+    );
+    const subAssembly = await production.upsertMakeMethodFromJobMethod(
+      contextFor(),
+      input
+    );
 
-      expect(productionOnly.error?.category).toBe("forbidden");
-      expect(partsOnly.error?.category).toBe("forbidden");
-      expect(released.error?.category).toBe("rule");
-      expect(subAssembly.error?.category).toBe("rule");
-    }
-  );
+    expect(productionOnly.error?.category).toBe("forbidden");
+    expect(partsOnly.error?.category).toBe("forbidden");
+    expect(released.error?.category).toBe("rule");
+    expect(subAssembly.error?.category).toBe("rule");
+  });
 
-  databaseTest("creates a job only as Draft or Planned", async () => {
+  test("creates a job only as Draft or Planned", async () => {
     const result = await production.insertJob(contextFor(), {
       itemId: f.assemblyId,
       quantity: 1,
@@ -303,7 +287,7 @@ describe("published production operations hold their routes' checks", () => {
     expect(await jobsOfItem(f.assemblyId)).toBe(1);
   });
 
-  databaseTest("makes no job for an item an unreleased change notice holds", async () => {
+  test("makes no job for an item an unreleased change notice holds", async () => {
     const ctx = contextFor();
     const single = await production.insertJob(ctx, {
       itemId: heldItemId,
@@ -342,7 +326,7 @@ describe("published production operations hold their routes' checks", () => {
     expect(await jobsOfItem(heldItemId)).toBe(0);
   });
 
-  databaseTest("converts no sales order line whose item an unreleased change notice holds", async () => {
+  test("converts no sales order line whose item an unreleased change notice holds", async () => {
     const salesOrderId = `${f.prefix}-so-held`;
     await seed(f, async (trx) => {
       await trx
@@ -375,17 +359,16 @@ describe("published production operations hold their routes' checks", () => {
         .execute();
     });
 
-    const result = await production.convertSalesOrderLinesToJobs(
-      contextFor(),
-      { orderId: salesOrderId }
-    );
+    const result = await production.convertSalesOrderLinesToJobs(contextFor(), {
+      orderId: salesOrderId
+    });
 
     expect(result.error?.category).toBe("rule");
     expect(result.error?.message).toContain(`${f.prefix}-CO`);
     expect(await jobsOfItem(heldItemId)).toBe(0);
   });
 
-  databaseTest("refuses a locked job's method writes", async () => {
+  test("refuses a locked job's method writes", async () => {
     await seed(f, (trx) =>
       trx
         .updateTable("job")

@@ -9,7 +9,7 @@ import { createServiceContext } from "@carbon/api/service-fn.server";
 import { dispositionInspection } from "@carbon/database/quality";
 import { refreshReceiptInspectionStatuses } from "@carbon/jobs/backups";
 import { sql } from "kysely";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe } from "vitest";
 import {
   completeStockTransfer,
   getReceiptPutAwayLines,
@@ -24,19 +24,15 @@ import {
   splitIssueItem
 } from "~/modules/quality/quality.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import {
-  alwaysPostFixture,
-  draftReceiptFromPurchaseOrder,
-  type Fixture,
-  seed,
-  USER
-} from "./fixtures/always-post";
+import { createCompany, type Company, seed, USER } from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
+import { draftReceiptFromPurchaseOrder } from "./fixtures/documents";
 import { handlesOf } from "./fixtures/handles";
-import { hasLocalDatabase, removeTestRows } from "./fixtures/local-database";
-import { localServiceRoleClient } from "./fixtures/local-supabase";
+import { localServiceRoleClient } from "./fixtures/supabase";
+import { expect, test } from "./test";
 
 describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
-  let f: Fixture;
+  let f: Company;
   let rejectedUnit: string;
   let shelf: string;
   const unitOf = (key: string) => `${f.prefix}-qc-${key}`;
@@ -53,8 +49,8 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
     "again"
   ];
 
-  beforeAll(async () => {
-    f = await alwaysPostFixture();
+  test.beforeAll(async ({ fileDb }) => {
+    f = await createCompany(fileDb);
     rejectedUnit = `${f.prefix}-mrb`;
     shelf = `${f.prefix}-shelf`;
     await seed(f, async (trx) => {
@@ -156,26 +152,6 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
     });
   });
 
-  afterAll(async () => {
-    if (!f) return;
-    await removeTestRows(f.db, async (trx) => {
-      await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-      await trx
-        .deleteFrom("inspection")
-        .where("companyId", "=", f.companyId)
-        .execute();
-      await trx
-        .deleteFrom("itemInspectionDocumentAssignment")
-        .where("companyId", "=", f.companyId)
-        .execute();
-      await trx
-        .deleteFrom("inspectionDocument")
-        .where("companyId", "=", f.companyId)
-        .execute();
-    });
-    await f.cleanup();
-  });
-
   const client = hasLocalDatabase ? localServiceRoleClient() : null;
   const stackContext = () =>
     createServiceContext({
@@ -233,10 +209,10 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
 
   const close = async (issueId: string) => {
     const closed = await closeIssue(client!, f.db, {
-        nonConformanceId: issueId,
-        companyId: f.companyId,
-        userId: USER
-      });
+      nonConformanceId: issueId,
+      companyId: f.companyId,
+      userId: USER
+    });
     expect(closed.error).toBeNull();
   };
 
@@ -267,15 +243,15 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
         .executeTakeFirstOrThrow()
     ).rejectedAtInspection;
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "Use As Is on a rejected lot puts it away, and the receipt waits for it",
     async () => {
       const { receiptId, lotId } = await receiveInto("keep");
       const rejected = await quality.rejectInspection(stackContext(), {
-          id: lotId,
-          createNcr: true,
-          reason: "Transit damage"
-        });
+        id: lotId,
+        createNcr: true,
+        reason: "Transit damage"
+      });
       expect(rejected.error).toBeNull();
       const issueId = rejected.data!.issueId!;
       expect(await putAwayLines(receiptId)).toEqual([]);
@@ -306,17 +282,17 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
       expect(await putAwayLines(receiptId)).toEqual([]);
 
       const pick = await invokePosting(
-          handlesOf(f.ctx),
-          "post-stock-transfer",
-          {
-            type: "inventory",
-            stockTransferId: created.created.id,
-            stockTransferLineId: line.id,
-            quantity: 10,
-            locationId: f.locationId
-          },
-          postStockTransfer
-        );
+        handlesOf(f.ctx),
+        "post-stock-transfer",
+        {
+          type: "inventory",
+          stockTransferId: created.created.id,
+          stockTransferLineId: line.id,
+          quantity: 10,
+          locationId: f.locationId
+        },
+        postStockTransfer
+      );
       expect(pick.error).toBeNull();
       const transfer = await f.db
         .selectFrom("stockTransfer")
@@ -336,19 +312,18 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
       expect(await receiptStatus(receiptId)).toBe("Put Away");
       // Its lot stays Failed, so the receipt stays rejected at inspection.
       expect(await rejectedAtInspection(receiptId)).toBe(true);
-    },
-    120_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "Use As Is on a Partial lot's remainder puts it away from the rejected unit",
     async () => {
       const { receiptId, lotId } = await receiveInto("part");
       const partial = await quality.partialInspection(stackContext(), {
-          id: lotId,
-          acceptedQuantity: 6,
-          createNcr: true
-        });
+        id: lotId,
+        acceptedQuantity: 6,
+        createNcr: true
+      });
       expect(partial.error).toBeNull();
       const issueId = partial.data!.issueId!;
       expect(await putAwayLines(receiptId)).toEqual([
@@ -362,11 +337,10 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
         { from: rejectedUnit, to: shelf, quantity: 4 }
       ]);
       expect(await receiptStatus(receiptId)).toBe("Partially Passed");
-    },
-    120_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "two rejected lots on one NCR: only the lot Use As Is restored into goes to Put Away",
     async () => {
       const [first, second] = [
@@ -392,17 +366,17 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
           .execute()
       );
       const rejected = await quality.rejectInspection(stackContext(), {
-          id: first!.lotId,
-          createNcr: true,
-          reason: "Transit damage"
-        });
+        id: first!.lotId,
+        createNcr: true,
+        reason: "Transit damage"
+      });
       expect(rejected.error).toBeNull();
       const issueId = rejected.data!.issueId!;
       const other = await quality.rejectInspection(stackContext(), {
-          id: second!.lotId,
-          createNcr: false,
-          reason: "Transit damage"
-        });
+        id: second!.lotId,
+        createNcr: false,
+        reason: "Transit damage"
+      });
       expect(other.error).toBeNull();
       await seed(f, async (trx) => {
         await trx
@@ -442,8 +416,7 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
       expect(await putAwayLines(first!.receiptId)).toEqual([]);
       expect(await receiptStatus(second!.receiptId)).toBe("Inspection Failed");
       expect(await receiptStatus(first!.receiptId)).toBe("Inspection Failed");
-    },
-    120_000
+    }
   );
 
   // A serial line on the receipt of `key`, its units On Hold in the line's
@@ -582,7 +555,7 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
         .execute()
     );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a unit an Accept rejected goes to Put Away once its NCR keeps it",
     async () => {
       const [passed, failed] = ["a1", "a2"].map((k) => `${f.prefix}-sn-${k}`);
@@ -592,12 +565,12 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
       ]);
       await sample(lot, { [passed!]: "Passed", [failed!]: "Failed" });
       const accepted = await dispositionInspection(f.db, {
-          id: lot,
-          decision: "Accept",
-          companyId: f.companyId,
-          dispositionedBy: USER,
-          requireSource: "Receipt"
-        });
+        id: lot,
+        decision: "Accept",
+        companyId: f.companyId,
+        dispositionedBy: USER,
+        requireSource: "Receipt"
+      });
       expect(accepted.error).toBeNull();
       expect(await putAwayLines(receiptId)).toEqual([
         { from: unitOf("acc"), to: shelf, quantity: 1 }
@@ -676,12 +649,12 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
       expect(await receiptStatus(receiptId)).toBe("Put Away");
 
       const opened = await openInspectionNcr(stackContext(), {
-          id: lot,
-          title: "Failed units",
-          outcome: "Lot accepted",
-          quantity: 1,
-          trackedEntityIds: [failed!]
-        });
+        id: lot,
+        title: "Failed units",
+        outcome: "Lot accepted",
+        quantity: 1,
+        trackedEntityIds: [failed!]
+      });
       if (!("issueId" in opened)) throw opened;
       await dispose(opened.issueId, "Use As Is");
       await close(opened.issueId);
@@ -691,11 +664,10 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
       expect(await putAwayLines(receiptId)).toEqual([
         { from: unitOf("acc"), to: shelf, quantity: 1 }
       ]);
-    },
-    120_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "of a serial Partial's rejected units, only the one kept goes to Put Away",
     async () => {
       const [passed, kept, scrapped] = ["s1", "s2", "s3"].map(
@@ -712,9 +684,9 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
         [scrapped!]: "Failed"
       });
       const partial = await quality.partialInspection(stackContext(), {
-          id: lot,
-          createNcr: true
-        });
+        id: lot,
+        createNcr: true
+      });
       expect(partial.error).toBeNull();
       const issueId = partial.data!.issueId!;
       expect(await putAwayLines(receiptId)).toEqual([
@@ -727,11 +699,11 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
         .where("nonConformanceId", "=", issueId)
         .executeTakeFirstOrThrow();
       const split = await splitIssueItem(f.db, {
-          id: row.id,
-          companyId: f.companyId,
-          userId: USER,
-          entityAssignments: [{ trackedEntityId: scrapped!, quantity: 1 }]
-        });
+        id: row.id,
+        companyId: f.companyId,
+        userId: USER,
+        entityAssignments: [{ trackedEntityId: scrapped!, quantity: 1 }]
+      });
       expect(split.error).toBeNull();
       await dispose(issueId, "Use As Is", row.id);
       await dispose(issueId, "Scrap", split.data!.id);
@@ -754,11 +726,10 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
         { id: kept, status: "Available" },
         { id: scrapped, status: "Rejected" }
       ]);
-    },
-    120_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a Put Away line takes only the units it offers, not a Rework unit beside them",
     async () => {
       const [passed, kept, reworked] = ["p1", "p2", "p3"].map(
@@ -775,9 +746,9 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
         [reworked!]: "Failed"
       });
       const partial = await quality.partialInspection(stackContext(), {
-          id: lot,
-          createNcr: true
-        });
+        id: lot,
+        createNcr: true
+      });
       expect(partial.error).toBeNull();
       const issueId = partial.data!.issueId!;
       const row = await f.db
@@ -786,11 +757,11 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
         .where("nonConformanceId", "=", issueId)
         .executeTakeFirstOrThrow();
       const split = await splitIssueItem(f.db, {
-          id: row.id,
-          companyId: f.companyId,
-          userId: USER,
-          entityAssignments: [{ trackedEntityId: reworked!, quantity: 1 }]
-        });
+        id: row.id,
+        companyId: f.companyId,
+        userId: USER,
+        entityAssignments: [{ trackedEntityId: reworked!, quantity: 1 }]
+      });
       expect(split.error).toBeNull();
       await dispose(issueId, "Use As Is", row.id);
       await dispose(issueId, "Rework", split.data!.id);
@@ -816,17 +787,17 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
       )!;
       const pick = (lineId: string, trackedEntityId: string) =>
         invokePosting(
-            handlesOf(f.ctx),
-            "post-stock-transfer",
-            {
-              type: "serial",
-              stockTransferId: created.created.id,
-              stockTransferLineId: lineId,
-              trackedEntityId,
-              locationId: f.locationId
-            },
-            postStockTransfer
-          );
+          handlesOf(f.ctx),
+          "post-stock-transfer",
+          {
+            type: "serial",
+            stockTransferId: created.created.id,
+            stockTransferLineId: lineId,
+            trackedEntityId,
+            locationId: f.locationId
+          },
+          postStockTransfer
+        );
 
       // The Rework unit sits in the rejected unit beside the kept one.
       expect((await pick(fromRejected.id, reworked!)).error?.message).toMatch(
@@ -841,7 +812,10 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
         (
           await f.db
             .selectFrom("itemLedger")
-            .select(["storageUnitId", sql<number>`SUM("quantity")`.as("quantity")])
+            .select([
+              "storageUnitId",
+              sql<number>`SUM("quantity")`.as("quantity")
+            ])
             .where("trackedEntityId", "=", trackedEntityId)
             .where("companyId", "=", f.companyId)
             .groupBy("storageUnitId")
@@ -852,8 +826,7 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
       expect(await at(passed!)).toEqual([shelf]);
       expect(await at(reworked!)).toEqual([rejectedUnit]);
       expect(await receiptStatus(receiptId)).toBe("Put Away");
-    },
-    120_000
+    }
   );
 
   // A receipt already put away (its serial lot accepted and moved to the
@@ -871,20 +844,20 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
       .where("companyId", "=", f.companyId)
       .executeTakeFirstOrThrow();
     const rejected = await quality.rejectInspection(stackContext(), {
-        id: untracked.id,
-        createNcr: true,
-        reason: "Transit damage"
-      });
+      id: untracked.id,
+      createNcr: true,
+      reason: "Transit damage"
+    });
     expect(rejected.error).toBeNull();
 
     await sample(lot, { [unit]: "Passed" });
     const accepted = await dispositionInspection(f.db, {
-        id: lot,
-        decision: "Accept",
-        companyId: f.companyId,
-        dispositionedBy: USER,
-        requireSource: "Receipt"
-      });
+      id: lot,
+      decision: "Accept",
+      companyId: f.companyId,
+      dispositionedBy: USER,
+      requireSource: "Receipt"
+    });
     expect(accepted.error).toBeNull();
     await seed(f, async (trx) => {
       await trx
@@ -952,7 +925,7 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
     };
   };
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "Use As Is on a rejected lot reopens a receipt already put away",
     async () => {
       const { receiptId, issueId } = await putAwayBesideRejected("again");
@@ -963,11 +936,10 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
       expect(await putAwayLines(receiptId)).toEqual([
         { from: unitOf("again"), to: shelf, quantity: 10 }
       ]);
-    },
-    120_000
+    }
   );
 
-  it.skipIf(!client)(
+  test.skipIf(!client)(
     "a lot from before the hold keeps its Use As Is part out of the receipt's status",
     async () => {
       const { receiptId, issueId, untrackedLotId } =
@@ -986,7 +958,6 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
       // Put Away never offers such a lot, so the receipt does not wait for it.
       expect(await putAwayLines(receiptId)).toEqual([]);
       expect(await receiptStatus(receiptId)).toBe("Put Away");
-    },
-    120_000
+    }
   );
 });

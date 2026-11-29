@@ -13,14 +13,10 @@ import {
   DATASETS,
   resolveCompanyTimeZone
 } from "@carbon/database/datasets";
+import { seedCompanyReferenceData } from "@packages/database/src/datasets/bootstrap";
 import { type Kysely, sql } from "kysely";
 import type { PoolClient } from "pg";
-import { expect } from "vitest";
-import { seedCompanyReferenceData } from "@packages/database/src/datasets/bootstrap";
-import {
-  databaseTest,
-  inRolledBackTransaction
-} from "./fixtures/local-database";
+import { expect, test as base } from "./test";
 
 const USER = "system";
 const DATE = "2026-09-11";
@@ -29,40 +25,30 @@ type Db = Kysely<KyselyDatabase>;
 type Company = Awaited<ReturnType<typeof seedCompanyReferenceData>>;
 
 /** A company with its reference data and no business data, and its wipe. */
-async function inCompany(
-  fn: (args: {
-    db: Db;
-    company: Company;
-    other: Company;
-    wipe: () => Promise<void>;
-    apply: () => Promise<void>;
-  }) => Promise<void>
-) {
-  await inRolledBackTransaction(async ({ db, client }) => {
-    const pg = client as unknown as PoolClient;
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(db);
-    const seedCompany = (companyName: string) =>
-      seedCompanyReferenceData(pg, { userId: USER, companyName });
-    const company = await seedCompany("Wipe Test");
-    const other = await seedCompany("Wipe Test Other");
-    const run = async (wipeFirst: boolean, tiers: number[] | null) =>
-      applyDatasetTiers(pg, {
-        companyId: company.companyId,
-        userId: USER,
-        dataset: DATASETS.satellite,
-        timeZone: await resolveCompanyTimeZone(pg, company.companyId),
-        wipeFirst,
-        tiers
-      });
-    await fn({
-      db,
-      company,
-      other,
-      wipe: () => run(true, []),
-      apply: () => run(false, null)
+const test = base.extend("demo", async ({ transaction: { db, client } }) => {
+  const pg = client as unknown as PoolClient;
+  await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(db);
+  const seedCompany = (companyName: string) =>
+    seedCompanyReferenceData(pg, { userId: USER, companyName });
+  const company = await seedCompany("Wipe Test");
+  const other = await seedCompany("Wipe Test Other");
+  const run = async (wipeFirst: boolean, tiers: number[] | null) =>
+    applyDatasetTiers(pg, {
+      companyId: company.companyId,
+      userId: USER,
+      dataset: DATASETS.satellite,
+      timeZone: await resolveCompanyTimeZone(pg, company.companyId),
+      wipeFirst,
+      tiers
     });
-  });
-}
+  return {
+    db,
+    company,
+    other,
+    wipe: () => run(true, []),
+    apply: () => run(false, null)
+  };
+});
 
 async function employee(db: Db, companyId: string) {
   const { id } = await db
@@ -171,103 +157,100 @@ const count = async (
 };
 
 for (const status of ["Posted", "Voided"] as const) {
-  databaseTest(`refuses a company with a ${status} reimbursement`, () =>
-    inCompany(async ({ db, company, wipe }) => {
-      await insertReimbursement(db, company.companyId, status);
-      await insertCustomer(db, company.companyId, null);
-      await expect(wipe()).rejects.toThrow("posted or voided reimbursement");
-      expect(await count(db, "customer", company.companyId)).toBe(1);
-    })
-  );
+  test(`refuses a company with a ${status} reimbursement`, async ({
+    demo: { db, company, wipe }
+  }) => {
+    await insertReimbursement(db, company.companyId, status);
+    await insertCustomer(db, company.companyId, null);
+    await expect(wipe()).rejects.toThrow("posted or voided reimbursement");
+    expect(await count(db, "customer", company.companyId)).toBe(1);
+  });
 
-  databaseTest(`refuses a company with a ${status} charge`, () =>
-    inCompany(async ({ db, company, wipe }) => {
-      await insertCharge(db, company, status);
-      await expect(wipe()).rejects.toThrow("posted or voided charge");
-    })
-  );
+  test(`refuses a company with a ${status} charge`, async ({
+    demo: { db, company, wipe }
+  }) => {
+    await insertCharge(db, company, status);
+    await expect(wipe()).rejects.toThrow("posted or voided charge");
+  });
 }
 
 for (const [name, insert] of [
   ["customer", insertCustomer],
   ["supplier", insertSupplier]
 ] as const) {
-  databaseTest(`refuses a company with an intercompany ${name}`, () =>
-    inCompany(async ({ db, company, other, wipe }) => {
-      await insert(db, company.companyId, other.companyId);
-      await expect(wipe()).rejects.toThrow("intercompany partners");
-      expect(await count(db, name, company.companyId)).toBe(1);
-    })
-  );
+  test(`refuses a company with an intercompany ${name}`, async ({
+    demo: { db, company, other, wipe }
+  }) => {
+    await insert(db, company.companyId, other.companyId);
+    await expect(wipe()).rejects.toThrow("intercompany partners");
+    expect(await count(db, name, company.companyId)).toBe(1);
+  });
 }
 
-databaseTest(
-  "wipes Draft documents and partners of its own, and nothing of another company",
-  () =>
-    inCompany(async ({ db, company, other, wipe }) => {
-      for (const c of [company, other]) {
-        await insertReimbursement(db, c.companyId, "Draft");
-        await insertCharge(db, c, "Draft");
-        await insertCustomer(db, c.companyId, null);
-      }
-      // what a wipe refuses for, in the other company only
-      await advance(db, "reimbursement", other.companyId, "Posted");
-      await advance(db, "charge", other.companyId, "Posted");
-      await insertSupplier(db, other.companyId, company.companyId);
+test("wipes Draft documents and partners of its own, and nothing of another company", async ({
+  demo: { db, company, other, wipe }
+}) => {
+  for (const c of [company, other]) {
+    await insertReimbursement(db, c.companyId, "Draft");
+    await insertCharge(db, c, "Draft");
+    await insertCustomer(db, c.companyId, null);
+  }
+  // what a wipe refuses for, in the other company only
+  await advance(db, "reimbursement", other.companyId, "Posted");
+  await advance(db, "charge", other.companyId, "Posted");
+  await insertSupplier(db, other.companyId, company.companyId);
 
-      await wipe();
+  await wipe();
 
-      const left = async (companyId: string) => ({
-        reimbursements: await count(db, "reimbursement", companyId),
-        charges: await count(db, "charge", companyId),
-        customers: await count(db, "customer", companyId),
-        suppliers: await count(db, "supplier", companyId)
-      });
-      expect(await left(company.companyId)).toEqual({
-        reimbursements: 0,
-        charges: 0,
-        customers: 0,
-        suppliers: 0
-      });
-      expect(await left(other.companyId)).toEqual({
-        reimbursements: 1,
-        charges: 1,
-        customers: 1,
-        suppliers: 1
-      });
-    })
-);
+  const left = async (companyId: string) => ({
+    reimbursements: await count(db, "reimbursement", companyId),
+    charges: await count(db, "charge", companyId),
+    customers: await count(db, "customer", companyId),
+    suppliers: await count(db, "supplier", companyId)
+  });
+  expect(await left(company.companyId)).toEqual({
+    reimbursements: 0,
+    charges: 0,
+    customers: 0,
+    suppliers: 0
+  });
+  expect(await left(other.companyId)).toEqual({
+    reimbursements: 1,
+    charges: 1,
+    customers: 1,
+    suppliers: 1
+  });
+});
 
-databaseTest(
-  "reverses the documents' posted journals and deletes their tax ledger rows",
-  () =>
-    inCompany(async ({ db, company, other, wipe, apply }) => {
-      await apply();
-      const taxRow = async (companyId: string, journalId: string) =>
-        db
-          .insertInto("taxLedger")
-          .values({
-            source: "Sales",
-            documentType: "Sales Invoice",
-            documentId: "document",
-            journalId,
-            postingDate: DATE,
-            companyId,
-            createdBy: USER
-          })
-          .execute();
-      const journal = await db
-        .selectFrom("journal")
-        .select("id")
-        .where("companyId", "=", company.companyId)
-        .where("sourceType", "=", "Sales Invoice")
-        .executeTakeFirstOrThrow();
-      await taxRow(company.companyId, journal.id);
-      await taxRow(other.companyId, journal.id);
+test("reverses the documents' posted journals and deletes their tax ledger rows", async ({
+  demo: { db, company, other, wipe, apply }
+}) => {
+  await apply();
+  const taxRow = async (companyId: string, journalId: string) =>
+    db
+      .insertInto("taxLedger")
+      .values({
+        source: "Sales",
+        documentType: "Sales Invoice",
+        documentId: "document",
+        journalId,
+        postingDate: DATE,
+        companyId,
+        createdBy: USER
+      })
+      .execute();
+  const journal = await db
+    .selectFrom("journal")
+    .select("id")
+    .where("companyId", "=", company.companyId)
+    .where("sourceType", "=", "Sales Invoice")
+    .executeTakeFirstOrThrow();
+  await taxRow(company.companyId, journal.id);
+  await taxRow(other.companyId, journal.id);
 
-      // the GL by account, of the journals of documents
-      const balances = async () => {
-        const { rows } = await sql<{ amount: number }>`
+  // the GL by account, of the journals of documents
+  const balances = async () => {
+    const { rows } = await sql<{ amount: number }>`
           SELECT l."accountId", SUM(l."amount") AS "amount"
           FROM "journalLine" l
           JOIN "journal" j ON j."id" = l."journalId"
@@ -275,14 +258,13 @@ databaseTest(
             AND j."sourceType" IN ('Sales Invoice', 'Purchase Invoice',
               'Payment', 'Purchase Receipt', 'Sales Shipment')
           GROUP BY l."accountId"`.execute(db);
-        return rows.map((row) => Number(row.amount)).filter((n) => n !== 0);
-      };
-      expect(await balances()).not.toEqual([]);
+    return rows.map((row) => Number(row.amount)).filter((n) => n !== 0);
+  };
+  expect(await balances()).not.toEqual([]);
 
-      await wipe();
+  await wipe();
 
-      expect(await balances()).toEqual([]);
-      expect(await count(db, "taxLedger", company.companyId)).toBe(0);
-      expect(await count(db, "taxLedger", other.companyId)).toBe(1);
-    })
-);
+  expect(await balances()).toEqual([]);
+  expect(await count(db, "taxLedger", company.companyId)).toBe(0);
+  expect(await count(db, "taxLedger", other.companyId)).toBe(1);
+});

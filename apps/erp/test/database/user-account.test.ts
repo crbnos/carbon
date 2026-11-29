@@ -5,28 +5,30 @@
 // Runs against the local database and PostgREST; skipped without them. There
 // is no file storage here: each delete sent to it is recorded.
 
-import { describe, expect } from "vitest";
+import { describe } from "vitest";
+import { DataType } from "~/modules/shared/types";
 import {
   deleteAttributeValue,
   updateOwnAvatar,
   upsertAttributeValue
 } from "~/modules/users/users.server";
-import { DataType } from "~/modules/shared/types";
-import { type Fixture, seed } from "./fixtures/always-post";
-import { clientRefusing, twoCompanyTest } from "./two-companies";
+import { clientRefusing } from "./fixtures/callers";
+import { type Company, seed } from "./fixtures/company";
+import { testId } from "./fixtures/database";
+import { expect, test } from "./test";
 
 const GENERATED = "dicebear:voxel-art:3f2b8c4e-6a1d-4f7e-9b2c:1e3a8a";
 // Anyone holding a grant in the company is a member of it.
 const MEMBER = { documents: ["view"] } as const;
 
-async function person(f: Fixture, avatarUrl?: string) {
+async function person(company: Company, avatarUrl?: string) {
   const id = crypto.randomUUID();
-  await seed(f, (trx) =>
+  await seed(company, (trx) =>
     trx
       .insertInto("user")
       .values({
         id,
-        email: `${id}@carbon.ms`,
+        email: `${testId()}@carbon.ms`,
         firstName: "Sam",
         lastName: "Test",
         avatarUrl: avatarUrl?.replace("{id}", id)
@@ -42,14 +44,34 @@ async function person(f: Fixture, avatarUrl?: string) {
 describe("changing one's own avatar", () => {
   for (const [name, previous, next, removed] of [
     ["deletes the photo it replaced", "{id}.webp", GENERATED, ["{id}.webp"]],
-    ["deletes nothing that was generated", "dicebear:croodles-neutral:abc", GENERATED, []],
-    ["keeps a photo the new upload overwrote in place", "{id}.webp", "{id}.webp", []],
-    ["deletes an old upload with another extension", "{id}.webp", "{id}.png", ["{id}.webp"]],
-    ["refuses another user's file, and deletes nothing", "{id}.webp", "someone-else.webp", null],
+    [
+      "deletes nothing that was generated",
+      "dicebear:croodles-neutral:abc",
+      GENERATED,
+      []
+    ],
+    [
+      "keeps a photo the new upload overwrote in place",
+      "{id}.webp",
+      "{id}.webp",
+      []
+    ],
+    [
+      "deletes an old upload with another extension",
+      "{id}.webp",
+      "{id}.png",
+      ["{id}.webp"]
+    ],
+    [
+      "refuses another user's file, and deletes nothing",
+      "{id}.webp",
+      "someone-else.webp",
+      null
+    ],
     ["keeps the photo when the save fails", "{id}.webp", GENERATED, null]
   ] as const) {
-    twoCompanyTest(name, async ({ ours, as }) => {
-      const userId = await person(ours, previous);
+    test(name, async ({ as, company }) => {
+      const userId = await person(company, previous);
       const own = (path: string) => path.replace("{id}", userId);
       const deleted: string[] = [];
       const caller = clientRefusing(async ({ method, path, body }) => {
@@ -64,15 +86,18 @@ describe("changing one's own avatar", () => {
         );
       });
       const avatar = () =>
-        ours.db
+        company.db
           .selectFrom("user")
           .select("avatarUrl")
           .where("id", "=", userId)
           .executeTakeFirstOrThrow();
 
-      const result = await updateOwnAvatar(as.employee(MEMBER, { userId, caller }), {
-        path: own(next)
-      });
+      const result = await updateOwnAvatar(
+        as.employee(MEMBER, { userId, caller }),
+        {
+          path: own(next)
+        }
+      );
 
       expect(result.error === null).toBe(removed !== null);
       expect(deleted).toEqual((removed ?? []).map(own));
@@ -86,15 +111,15 @@ describe("changing one's own avatar", () => {
 // Anyone with Edit on People → Attributes may change anyone's attribute
 // values; others only their own, of an attribute marked as self-managed.
 describe("an attribute's value", () => {
-  async function attribute(f: Fixture, canSelfManage: boolean) {
-    const id = `${f.prefix}-attribute`;
-    await seed(f, async (trx) => {
+  async function attribute(company: Company, canSelfManage: boolean) {
+    const id = `${company.prefix}-attribute`;
+    await seed(company, async (trx) => {
       await trx
         .insertInto("userAttributeCategory")
         .values({
-          id: `${f.prefix}-category`,
+          id: `${company.prefix}-category`,
           name: "Personal",
-          companyId: f.companyId,
+          companyId: company.companyId,
           createdBy: "system"
         } as never)
         .execute();
@@ -103,7 +128,7 @@ describe("an attribute's value", () => {
         .values({
           id,
           name: "Color",
-          userAttributeCategoryId: `${f.prefix}-category`,
+          userAttributeCategoryId: `${company.prefix}-category`,
           attributeDataTypeId: DataType.Text,
           canSelfManage,
           createdBy: "system"
@@ -112,8 +137,8 @@ describe("an attribute's value", () => {
     });
     return id;
   }
-  const valuesOf = (f: Fixture, userAttributeId: string) =>
-    f.db
+  const valuesOf = (company: Company, userAttributeId: string) =>
+    company.db
       .selectFrom("userAttributeValue")
       .select(["userId", "valueText"])
       .where("userAttributeId", "=", userAttributeId)
@@ -125,10 +150,13 @@ describe("an attribute's value", () => {
     value: "Blue"
   });
 
-  twoCompanyTest("of another person is changed only with Edit on Attributes", async ({ ours, as }) => {
-    const userId = await person(ours);
-    const other = await person(ours);
-    const id = await attribute(ours, true);
+  test("of another person is changed only with Edit on Attributes", async ({
+    as,
+    company
+  }) => {
+    const userId = await person(company);
+    const other = await person(company);
+    const id = await attribute(company, true);
 
     for (const held of [
       MEMBER,
@@ -142,32 +170,36 @@ describe("an attribute's value", () => {
       );
       expect(refused.error?.category).toBe("forbidden");
     }
-    expect(await valuesOf(ours, id)).toEqual([]);
+    expect(await valuesOf(company, id)).toEqual([]);
 
     const changed = await upsertAttributeValue(
       as.employee({ "people.attributes": ["update"] }, { userId }),
       value(id, other)
     );
     expect(changed.error).toBeNull();
-    expect(await valuesOf(ours, id)).toEqual([
+    expect(await valuesOf(company, id)).toEqual([
       { userId: other, valueText: "Blue" }
     ]);
   });
 
-  twoCompanyTest("of one's own is changed only where self-managed", async ({ ours, theirs, as }) => {
-    const userId = await person(ours);
+  test("of one's own is changed only where self-managed", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    const userId = await person(company);
     const ctx = as.employee(MEMBER, { userId });
-    const selfManaged = await attribute(ours, true);
-    const managed = await attribute(theirs, false);
+    const selfManaged = await attribute(company, true);
+    const managed = await attribute(otherCompany, false);
 
     const own = await upsertAttributeValue(ctx, value(selfManaged, userId));
     expect(own.error).toBeNull();
-    expect(await valuesOf(ours, selfManaged)).toEqual([
+    expect(await valuesOf(company, selfManaged)).toEqual([
       { userId, valueText: "Blue" }
     ]);
 
-    const userAttributeValueId = `${ours.prefix}-value`;
-    await seed(ours, (trx) =>
+    const userAttributeValueId = `${company.prefix}-value`;
+    await seed(company, (trx) =>
       trx
         .insertInto("userAttributeValue")
         .values({
@@ -190,7 +222,7 @@ describe("an attribute's value", () => {
     for (const result of results) {
       expect(result.error?.category).toBe("forbidden");
     }
-    expect(await valuesOf(ours, managed)).toEqual([
+    expect(await valuesOf(company, managed)).toEqual([
       { userId, valueText: "Kept" }
     ]);
   });

@@ -10,7 +10,6 @@ import type { Database } from "@carbon/database";
 import type { ExpandedClaims } from "@carbon/database/access";
 import { createClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
-import { expect, it } from "vitest";
 import {
   bulkUpdatePermissions,
   createGroup,
@@ -27,12 +26,10 @@ import {
 } from "~/modules/users/users.service";
 import { receivedEvents, refusingEvents } from "../inngest-receiver";
 import { pageClaims } from "../page-claims";
-import {
-  connectLocalTestDatabase,
-  hasLocalDatabase,
-  removeTestRows
-} from "./fixtures/local-database";
-import { localServiceRoleClient } from "./fixtures/local-supabase";
+import { insertCompany } from "./fixtures/company";
+import { testId, type Db } from "./fixtures/database";
+import { localServiceRoleClient } from "./fixtures/supabase";
+import { expect, test } from "./test";
 
 type Role = "employee" | "customer" | "supplier";
 type Grants = Record<
@@ -47,19 +44,13 @@ const REVOKED_AT = "2026-11-24T11:00:00+00:00";
 const ACCEPTED_AT = "2026-11-24T10:00:00+00:00";
 
 /** Two companies, ours and theirs, each with an employee type and a group. */
-async function peopleFixture() {
-  const db = await connectLocalTestDatabase();
-  const prefix = `people-${crypto.randomUUID().slice(0, 8)}`;
+async function createPeople(db: Db) {
+  const prefix = testId();
   const ours = `${prefix}-ours`;
   const theirs = `${prefix}-theirs`;
   const admin = `${prefix}-admin`;
-  const userIds: string[] = [];
   /** Writes rows in any state, without the interceptors' side effects. */
-  const seed = async (
-    write: (
-      trx: Parameters<Parameters<typeof removeTestRows>[1]>[0]
-    ) => Promise<unknown>
-  ) => {
+  const seed = async (write: (trx: Db) => Promise<unknown>) => {
     await db.transaction().execute(async (trx) => {
       await sql`SET LOCAL session_replication_role = replica`.execute(trx);
       await write(trx);
@@ -67,20 +58,11 @@ async function peopleFixture() {
   };
   await seed(async (trx) => {
     for (const id of [ours, theirs]) {
-      await trx
-        .insertInto("companyGroup")
-        .values({ id: `${id}-grp`, name: id, createdBy: "system" })
-        .execute();
-      await trx
-        .insertInto("company")
-        .values({
-          id,
-          name: id,
-          companyGroupId: `${id}-grp`,
-          baseCurrencyCode: "USD",
-          timezone: "America/New_York"
-        })
-        .execute();
+      await insertCompany(trx, {
+        prefix: id,
+        companyId: id,
+        groupId: `${id}-grp`
+      });
       await trx
         .insertInto("employeeType")
         .values({ id: `${id}-type`, name: "Employee", companyId: id })
@@ -98,7 +80,6 @@ async function peopleFixture() {
   const email = (id: string) => `${id}@example.com`;
   const person = async (name: string) => {
     const id = `${prefix}-${name}`;
-    userIds.push(id);
     await seed((trx) =>
       trx
         .insertInto("user")
@@ -309,43 +290,11 @@ async function peopleFixture() {
         .where("groupId", "=", groupId)
         .orderBy("memberGroupId")
         .orderBy("memberUserId")
-        .execute(),
-    async cleanup() {
-      await removeTestRows(db, async (trx) => {
-        await trx
-          .deleteFrom("company")
-          .where("id", "in", [ours, theirs])
-          .execute();
-        await trx
-          .deleteFrom("companyGroup")
-          .where("id", "in", [`${ours}-grp`, `${theirs}-grp`])
-          .execute();
-        await trx.deleteFrom("user").where("id", "in", userIds).execute();
-        await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${ours}`)}`.execute(
-          trx
-        );
-      });
-      await db.destroy();
-    }
+        .execute()
   };
 }
 
-type Fixture = Awaited<ReturnType<typeof peopleFixture>>;
-
-const hasStack = hasLocalDatabase && Boolean(localServiceRoleClient());
-const peopleTest = (name: string, run: (f: Fixture) => Promise<void>) =>
-  it.skipIf(!hasStack)(
-    name,
-    async () => {
-      const f = await peopleFixture();
-      try {
-        await run(f);
-      } finally {
-        await f.cleanup();
-      }
-    },
-    60_000
-  );
+type Fixture = Awaited<ReturnType<typeof createPeople>>;
 
 const deactivation = (f: Fixture, id: string, revokedAt: unknown) => ({
   id,
@@ -356,610 +305,655 @@ const deactivation = (f: Fixture, id: string, revokedAt: unknown) => ({
   revokedAt
 });
 
-peopleTest(
-  "revoking one invite deactivates its user and audits the request's origin",
-  async (f) => {
-    const [id] = await f.invited("a");
-    await f.member(id!, f.theirs);
-    await f.employee(id!, f.theirs, true);
-    await f.seed((trx) =>
-      trx
-        .insertInto("membership")
-        .values({ groupId: `${f.ours}-welders`, memberUserId: id })
-        .execute()
-    );
-    const result = await revokeInvites(f.as({ users: { delete: [f.ours] } }), {
+test("revoking one invite deactivates its user and audits the request's origin", async ({
+  db,
+  client: _client
+}) => {
+  const people = await createPeople(db);
+  const [id] = await people.invited("a");
+  await people.member(id!, people.theirs);
+  await people.employee(id!, people.theirs, true);
+  await people.seed((trx) =>
+    trx
+      .insertInto("membership")
+      .values({ groupId: `${people.ours}-welders`, memberUserId: id })
+      .execute()
+  );
+  const result = await revokeInvites(
+    people.as({ users: { delete: [people.ours] } }),
+    {
       userIds: [id!],
       ...FORGED
-    } as never);
-    expect(result).toEqual({ data: { revoked: 1 }, error: null });
-    expect(await f.stateOf(id!)).toMatchObject({
-      revokedAt: expect.any(String),
-      active: false
-    });
-    expect(await f.stateOf(id!, f.theirs)).toMatchObject({
-      active: true,
-      isMember: true
-    });
-    expect(await f.membersOf(`${f.ours}-welders`)).toEqual([]);
-    expect(await f.queued()).toEqual([]);
-    expect(await f.auditedInvites()).toEqual([
-      {
-        recordId: `${id}-${f.ours}`,
-        metadata: { ipAddress: ORIGIN.ip, userAgent: ORIGIN.userAgent }
-      }
-    ]);
-  }
-);
+    } as never
+  );
+  expect(result).toEqual({ data: { revoked: 1 }, error: null });
+  expect(await people.stateOf(id!)).toMatchObject({
+    revokedAt: expect.any(String),
+    active: false
+  });
+  expect(await people.stateOf(id!, people.theirs)).toMatchObject({
+    active: true,
+    isMember: true
+  });
+  expect(await people.membersOf(`${people.ours}-welders`)).toEqual([]);
+  expect(await people.queued()).toEqual([]);
+  expect(await people.auditedInvites()).toEqual([
+    {
+      recordId: `${id}-${people.ours}`,
+      metadata: { ipAddress: ORIGIN.ip, userAgent: ORIGIN.userAgent }
+    }
+  ]);
+});
 
-peopleTest(
-  "revoking several invites queues their deactivations with the request's IP",
-  async (f) => {
-    const [a, b] = await f.invited("a", "b");
-    const result = await revokeInvites(f.as({ users: { delete: [f.ours] } }), {
+test("revoking several invites queues their deactivations with the request's IP", async ({
+  db,
+  client: _client
+}) => {
+  const people = await createPeople(db);
+  const [a, b] = await people.invited("a", "b");
+  const result = await revokeInvites(
+    people.as({ users: { delete: [people.ours] } }),
+    {
       userIds: [a!, b!],
       ...FORGED
-    } as never);
-    expect(result).toEqual({ data: { revoked: 2 }, error: null });
-    expect((await f.auditedInvites()).map((row) => row.metadata)).toEqual([
-      { ipAddress: ORIGIN.ip, userAgent: ORIGIN.userAgent },
-      { ipAddress: ORIGIN.ip, userAgent: ORIGIN.userAgent }
-    ]);
-    const queued = await f.queued();
-    expect(queued).toEqual([
-      deactivation(f, a!, expect.any(String)),
-      deactivation(f, b!, queued[0]!.revokedAt)
-    ]);
-  }
-);
+    } as never
+  );
+  expect(result).toEqual({ data: { revoked: 2 }, error: null });
+  expect((await people.auditedInvites()).map((row) => row.metadata)).toEqual([
+    { ipAddress: ORIGIN.ip, userAgent: ORIGIN.userAgent },
+    { ipAddress: ORIGIN.ip, userAgent: ORIGIN.userAgent }
+  ]);
+  const queued = await people.queued();
+  expect(queued).toEqual([
+    deactivation(people, a!, expect.any(String)),
+    deactivation(people, b!, queued[0]!.revokedAt)
+  ]);
+});
 
 // The revoke is decided at its write: an acceptance after the check keeps the
 // account active and the invite accepted.
-peopleTest(
-  "revoking leaves an invite accepted after the check, and its account, alone",
-  async (f) => {
-    for (const others of [[], ["c", "d"]]) {
-      const name = `late-${others.length}`;
-      const [id, ...rest] = await f.invited(name, ...others);
-      // Past the check's reads, before the revocation is written.
-      const client = f.clientThat("invite", () => f.accept(id!), "PATCH");
-      const result = await revokeInvites(
-        f.as({ users: { delete: [f.ours] } }, client),
-        { userIds: [id!, ...rest] }
-      );
-      expect(result).toEqual({ data: { revoked: rest.length }, error: null });
-      expect(await f.stateOf(id!)).toMatchObject({
-        revokedAt: null,
-        active: true,
-        isMember: true
-      });
-      expect((await f.queued()).map((event) => event.id)).toEqual(rest);
-    }
+test("revoking leaves an invite accepted after the check, and its account, alone", async ({
+  db,
+  client: _client
+}) => {
+  const people = await createPeople(db);
+  for (const others of [[], ["c", "d"]]) {
+    const name = `late-${others.length}`;
+    const [id, ...rest] = await people.invited(name, ...others);
+    // Past the check's reads, before the revocation is written.
+    const client = people.clientThat(
+      "invite",
+      () => people.accept(id!),
+      "PATCH"
+    );
+    const result = await revokeInvites(
+      people.as({ users: { delete: [people.ours] } }, client),
+      { userIds: [id!, ...rest] }
+    );
+    expect(result).toEqual({ data: { revoked: rest.length }, error: null });
+    expect(await people.stateOf(id!)).toMatchObject({
+      revokedAt: null,
+      active: true,
+      isMember: true
+    });
+    expect((await people.queued()).map((event) => event.id)).toEqual(rest);
   }
-);
+});
 
 // The send can reject after Inngest accepted the events: an invite whose
 // deactivation may still run is never reopened.
-peopleTest(
-  "invites stay revoked when queuing their deactivation fails, and a second revoke finishes it",
-  async (f) => {
-    const [a, b] = await f.invited("a", "b");
-    const ctx = f.as({ users: { delete: [f.ours] } });
-    const failed = await refusingEvents({ companyId: f.ours }, () =>
-      revokeInvites(ctx, { userIds: [a!, b!] })
-    );
-    expect(failed.error?.category).toBe("internal");
-    const stamps = [
-      (await f.stateOf(a!)).revokedAt,
-      (await f.stateOf(b!)).revokedAt
-    ];
-    expect(stamps).toEqual([expect.any(String), expect.any(String)]);
-    expect(await f.queued()).toEqual([]);
-    expect(await f.auditedInvites()).toHaveLength(2);
+test("invites stay revoked when queuing their deactivation fails, and a second revoke finishes it", async ({
+  db,
+  client: _client
+}) => {
+  const people = await createPeople(db);
+  const [a, b] = await people.invited("a", "b");
+  const ctx = people.as({ users: { delete: [people.ours] } });
+  const failed = await refusingEvents({ companyId: people.ours }, () =>
+    revokeInvites(ctx, { userIds: [a!, b!] })
+  );
+  expect(failed.error?.category).toBe("internal");
+  const stamps = [
+    (await people.stateOf(a!)).revokedAt,
+    (await people.stateOf(b!)).revokedAt
+  ];
+  expect(stamps).toEqual([expect.any(String), expect.any(String)]);
+  expect(await people.queued()).toEqual([]);
+  expect(await people.auditedInvites()).toHaveLength(2);
 
-    const retried = await revokeInvites(ctx, { userIds: [a!, b!] });
-    expect(retried).toEqual({ data: { revoked: 0 }, error: null });
-    expect((await f.queued()).map((event) => event.id)).toEqual([a, b]);
-    expect([
-      (await f.stateOf(a!)).revokedAt,
-      (await f.stateOf(b!)).revokedAt
-    ]).toEqual(stamps);
-    expect(await f.auditedInvites()).toHaveLength(2);
-  }
-);
+  const retried = await revokeInvites(ctx, { userIds: [a!, b!] });
+  expect(retried).toEqual({ data: { revoked: 0 }, error: null });
+  expect((await people.queued()).map((event) => event.id)).toEqual([a, b]);
+  expect([
+    (await people.stateOf(a!)).revokedAt,
+    (await people.stateOf(b!)).revokedAt
+  ]).toEqual(stamps);
+  expect(await people.auditedInvites()).toHaveLength(2);
+});
 
 // The person keeps groups and overrides until the deactivation runs.
-peopleTest(
-  "revoking an invite revoked earlier deactivates its user without revoking again",
-  async (f) => {
-    const id = await f.person("a");
-    await f.invite(id, { revokedAt: REVOKED_AT });
-    await f.employee(id);
-    await f.seed(async (trx) => {
-      await trx
-        .insertInto("membership")
-        .values([
-          { groupId: `${f.ours}-welders`, memberUserId: id },
-          { groupId: `${f.theirs}-welders`, memberUserId: id }
-        ])
-        .execute();
-      await trx
-        .insertInto("permission")
-        .values(
-          [f.ours, f.theirs].map((companyId) => ({
-            userId: id,
-            companyId,
-            module: "Sales" as const,
-            level: "View" as const,
-            createdBy: f.admin
-          }))
-        )
-        .execute();
-    });
-    const result = await revokeInvites(f.as({ users: { delete: [f.ours] } }), {
-      userIds: [id]
-    });
-    expect(result).toEqual({ data: { revoked: 0 }, error: null });
-    expect((await f.stateOf(id)).revokedAt).toBe(REVOKED_AT);
-    expect(await f.membersOf(`${f.ours}-welders`)).toEqual([]);
-    // The other company's group and override are not this one's to remove.
-    expect(await f.membersOf(`${f.theirs}-welders`)).toHaveLength(1);
-    const permissions = await f.db
-      .selectFrom("permission")
-      .select("companyId")
-      .where("userId", "=", id)
+test("revoking an invite revoked earlier deactivates its user without revoking again", async ({
+  db,
+  client: _client
+}) => {
+  const people = await createPeople(db);
+  const id = await people.person("a");
+  await people.invite(id, { revokedAt: REVOKED_AT });
+  await people.employee(id);
+  await people.seed(async (trx) => {
+    await trx
+      .insertInto("membership")
+      .values([
+        { groupId: `${people.ours}-welders`, memberUserId: id },
+        { groupId: `${people.theirs}-welders`, memberUserId: id }
+      ])
       .execute();
-    expect(permissions).toEqual([{ companyId: f.theirs }]);
-  }
-);
-
-peopleTest(
-  "revoking refuses a member, an accepted invite, another company's invite and no one",
-  async (f) => {
-    const revoke = (userIds: string[]) =>
-      revokeInvites(f.as({ users: { delete: [f.ours] } }), { userIds });
-    const [pending] = await f.invited("pending");
-    const active = await f.person("active");
-    await f.invite(active);
-    await f.member(active);
-    const accepted = await f.person("accepted");
-    await f.invite(accepted, { acceptedAt: ACCEPTED_AT });
-    const elsewhere = await f.person("elsewhere");
-    await f.invite(elsewhere, { companyId: f.theirs });
-    await f.employee(elsewhere, f.theirs);
-
-    for (const id of [active, accepted]) {
-      expect((await revoke([id])).error?.category).toBe("rule");
+    await trx
+      .insertInto("permission")
+      .values(
+        [people.ours, people.theirs].map((companyId) => ({
+          userId: id,
+          companyId,
+          module: "Sales" as const,
+          level: "View" as const,
+          createdBy: people.admin
+        }))
+      )
+      .execute();
+  });
+  const result = await revokeInvites(
+    people.as({ users: { delete: [people.ours] } }),
+    {
+      userIds: [id]
     }
-    for (const ids of [
-      [pending!, elsewhere],
-      [pending!, "nobody"]
-    ]) {
-      const { error } = await revoke(ids);
-      expect(error?.category).toBe("notFound");
-      // Users are read across companies: the email is not the caller's to see.
-      expect(error?.message).not.toContain(f.email(elsewhere));
-    }
-    expect((await f.stateOf(elsewhere, f.theirs)).revokedAt).toBeNull();
-    expect((await f.stateOf(pending!)).revokedAt).toBeNull();
+  );
+  expect(result).toEqual({ data: { revoked: 0 }, error: null });
+  expect((await people.stateOf(id)).revokedAt).toBe(REVOKED_AT);
+  expect(await people.membersOf(`${people.ours}-welders`)).toEqual([]);
+  // The other company's group and override are not this one's to remove.
+  expect(await people.membersOf(`${people.theirs}-welders`)).toHaveLength(1);
+  const permissions = await people.db
+    .selectFrom("permission")
+    .select("companyId")
+    .where("userId", "=", id)
+    .execute();
+  expect(permissions).toEqual([{ companyId: people.theirs }]);
+});
 
-    const forbidden = await revokeInvites(
-      f.as({ users: { create: [f.ours] } }),
-      { userIds: [pending!] }
-    );
-    expect(forbidden.error?.category).toBe("forbidden");
+test("revoking refuses a member, an accepted invite, another company's invite and no one", async ({
+  db,
+  client: _client
+}) => {
+  const people = await createPeople(db);
+  const revoke = (userIds: string[]) =>
+    revokeInvites(people.as({ users: { delete: [people.ours] } }), { userIds });
+  const [pending] = await people.invited("pending");
+  const active = await people.person("active");
+  await people.invite(active);
+  await people.member(active);
+  const accepted = await people.person("accepted");
+  await people.invite(accepted, { acceptedAt: ACCEPTED_AT });
+  const elsewhere = await people.person("elsewhere");
+  await people.invite(elsewhere, { companyId: people.theirs });
+  await people.employee(elsewhere, people.theirs);
+
+  for (const id of [active, accepted]) {
+    expect((await revoke([id])).error?.category).toBe("rule");
   }
-);
+  for (const ids of [
+    [pending!, elsewhere],
+    [pending!, "nobody"]
+  ]) {
+    const { error } = await revoke(ids);
+    expect(error?.category).toBe("notFound");
+    // Users are read across companies: the email is not the caller's to see.
+    expect(error?.message).not.toContain(people.email(elsewhere));
+  }
+  expect((await people.stateOf(elsewhere, people.theirs)).revokedAt).toBeNull();
+  expect((await people.stateOf(pending!)).revokedAt).toBeNull();
+
+  const forbidden = await revokeInvites(
+    people.as({ users: { create: [people.ours] } }),
+    { userIds: [pending!] }
+  );
+  expect(forbidden.error?.category).toBe("forbidden");
+});
 
 // Resending clears the acceptance, and accepting again would merge the
 // invite's grants back over what an admin removed since.
-peopleTest(
-  "resending refuses an active account, a deactivated contact, and a person this company did not invite",
-  async (f) => {
-    const resend = (userIds: string[]) =>
-      resendInvites(f.as({ users: { create: [f.ours] } }), { userIds });
-    const [pending] = await f.invited("pending");
-    const active = await f.person("active");
-    await f.invite(active, { acceptedAt: ACCEPTED_AT });
-    await f.employee(active, f.ours, true);
-    await f.member(active);
-    const contact = await f.person("contact");
-    await f.invite(contact, { role: "customer" });
-    const elsewhere = await f.person("elsewhere");
-    await f.invite(elsewhere, { companyId: f.theirs });
-    await f.employee(elsewhere, f.theirs);
+test("resending refuses an active account, a deactivated contact, and a person this company did not invite", async ({
+  db,
+  client: _client
+}) => {
+  const people = await createPeople(db);
+  const resend = (userIds: string[]) =>
+    resendInvites(people.as({ users: { create: [people.ours] } }), { userIds });
+  const [pending] = await people.invited("pending");
+  const active = await people.person("active");
+  await people.invite(active, { acceptedAt: ACCEPTED_AT });
+  await people.employee(active, people.ours, true);
+  await people.member(active);
+  const contact = await people.person("contact");
+  await people.invite(contact, { role: "customer" });
+  const elsewhere = await people.person("elsewhere");
+  await people.invite(elsewhere, { companyId: people.theirs });
+  await people.employee(elsewhere, people.theirs);
 
-    for (const [id, category] of [
-      [active, "rule"],
-      [contact, "rule"],
-      [elsewhere, "notFound"],
-      ["nobody", "notFound"]
-    ] as const) {
-      for (const ids of [[id], [pending!, id]]) {
-        expect((await resend(ids)).error?.category).toBe(category);
-      }
+  for (const [id, category] of [
+    [active, "rule"],
+    [contact, "rule"],
+    [elsewhere, "notFound"],
+    ["nobody", "notFound"]
+  ] as const) {
+    for (const ids of [[id], [pending!, id]]) {
+      expect((await resend(ids)).error?.category).toBe(category);
     }
-    expect(await f.queued()).toEqual([]);
-    expect(await f.emails()).toEqual([]);
-    expect(await f.stateOf(active)).toMatchObject({
-      code: `${active}-${f.ours}`,
-      acceptedAt: ACCEPTED_AT
-    });
   }
-);
+  expect(await people.queued()).toEqual([]);
+  expect(await people.emails()).toEqual([]);
+  expect(await people.stateOf(active)).toMatchObject({
+    code: `${active}-${people.ours}`,
+    acceptedAt: ACCEPTED_AT
+  });
+});
 
 // The job runs later: it may clear only the revocation the request saw.
-peopleTest(
-  "resending several queues each with the request's origin and its revocation",
-  async (f) => {
-    const [a] = await f.invited("a");
-    const b = await f.person("b");
-    await f.invite(b, { revokedAt: REVOKED_AT });
-    await f.employee(b);
-    const result = await resendInvites(f.as({ users: { create: [f.ours] } }), {
+test("resending several queues each with the request's origin and its revocation", async ({
+  db,
+  client: _client
+}) => {
+  const people = await createPeople(db);
+  const [a] = await people.invited("a");
+  const b = await people.person("b");
+  await people.invite(b, { revokedAt: REVOKED_AT });
+  await people.employee(b);
+  const result = await resendInvites(
+    people.as({ users: { create: [people.ours] } }),
+    {
       userIds: [a!, b],
       ...FORGED
-    } as never);
-    expect(result).toEqual({ data: { queued: true }, error: null });
-    const event = {
-      type: "resend",
-      companyId: f.ours,
-      location: ORIGIN.city,
-      ip: ORIGIN.ip
-    };
-    expect(await f.queued()).toEqual([
-      { ...event, id: a, revokedAt: null },
-      { ...event, id: b, revokedAt: REVOKED_AT }
-    ]);
-  }
-);
+    } as never
+  );
+  expect(result).toEqual({ data: { queued: true }, error: null });
+  const event = {
+    type: "resend",
+    companyId: people.ours,
+    location: ORIGIN.city,
+    ip: ORIGIN.ip
+  };
+  expect(await people.queued()).toEqual([
+    { ...event, id: a, revokedAt: null },
+    { ...event, id: b, revokedAt: REVOKED_AT }
+  ]);
+});
 
-peopleTest(
-  "resending to a user named twice sends one new link, from the request's origin",
-  async (f) => {
-    const [id] = await f.invited("a");
-    const result = await resendInvites(f.as({ users: { create: [f.ours] } }), {
+test("resending to a user named twice sends one new link, from the request's origin", async ({
+  db,
+  client: _client
+}) => {
+  const people = await createPeople(db);
+  const [id] = await people.invited("a");
+  const result = await resendInvites(
+    people.as({ users: { create: [people.ours] } }),
+    {
       userIds: [id!, id!],
       ...FORGED
-    } as never);
-    expect(result).toEqual({ data: { queued: false }, error: null });
-    expect(await f.queued()).toEqual([]);
-    const { code } = await f.stateOf(id!);
-    expect(code).not.toBe(`${id}-${f.ours}`);
-    const emails = await f.emails();
-    expect(emails.map((email) => email.to)).toEqual([f.email(id!)]);
-    expect(emails[0]!.text).toContain(code);
-    expect(emails[0]!.text).toContain(ORIGIN.ip);
-    expect(emails[0]!.text).not.toContain(FORGED.ip);
-  }
-);
+    } as never
+  );
+  expect(result).toEqual({ data: { queued: false }, error: null });
+  expect(await people.queued()).toEqual([]);
+  const { code } = await people.stateOf(id!);
+  expect(code).not.toBe(`${id}-${people.ours}`);
+  const emails = await people.emails();
+  expect(emails.map((email) => email.to)).toEqual([people.email(id!)]);
+  expect(emails[0]!.text).toContain(code);
+  expect(emails[0]!.text).toContain(ORIGIN.ip);
+  expect(emails[0]!.text).not.toContain(FORGED.ip);
+});
 
 // The refresh is decided at its write: no new code and no email.
-peopleTest(
-  "resending sends nothing for an invite accepted or revoked after the check",
-  async (f) => {
-    const [accepted, revoked] = await f.invited("accepted", "revoked");
-    const revoke = () =>
-      f.seed((trx) =>
-        trx
-          .updateTable("invite")
-          .set({ revokedAt: REVOKED_AT })
-          .where("id", "=", `${revoked}-${f.ours}`)
-          .execute()
-      );
-    for (const [id, then, category, state] of [
-      [
-        accepted!,
-        () => f.accept(accepted!),
-        "rule",
-        { acceptedAt: ACCEPTED_AT }
-      ],
-      [revoked!, revoke, "conflict", { revokedAt: REVOKED_AT }]
-    ] as const) {
-      const result = await resendInvites(
-        f.as({ users: { create: [f.ours] } }, f.clientThat("company", then)),
-        { userIds: [id] }
-      );
-      expect(result.error?.category).toBe(category);
-      expect(await f.stateOf(id)).toMatchObject({
-        code: `${id}-${f.ours}`,
-        ...state
-      });
-    }
-    expect(await f.emails()).toEqual([]);
+test("resending sends nothing for an invite accepted or revoked after the check", async ({
+  db,
+  client: _client
+}) => {
+  const people = await createPeople(db);
+  const [accepted, revoked] = await people.invited("accepted", "revoked");
+  const revoke = () =>
+    people.seed((trx) =>
+      trx
+        .updateTable("invite")
+        .set({ revokedAt: REVOKED_AT })
+        .where("id", "=", `${revoked}-${people.ours}`)
+        .execute()
+    );
+  for (const [id, then, category, state] of [
+    [
+      accepted!,
+      () => people.accept(accepted!),
+      "rule",
+      { acceptedAt: ACCEPTED_AT }
+    ],
+    [revoked!, revoke, "conflict", { revokedAt: REVOKED_AT }]
+  ] as const) {
+    const result = await resendInvites(
+      people.as(
+        { users: { create: [people.ours] } },
+        people.clientThat("company", then)
+      ),
+      { userIds: [id] }
+    );
+    expect(result.error?.category).toBe(category);
+    expect(await people.stateOf(id)).toMatchObject({
+      code: `${id}-${people.ours}`,
+      ...state
+    });
   }
-);
+  expect(await people.emails()).toEqual([]);
+});
 
 // The table's bulk Send Invites queues through this read.
-peopleTest(
-  "a user's revocation is read from this company's invite, not another's",
-  async (f) => {
-    const [a, b] = [await f.person("a"), await f.person("b")];
-    await f.invite(a, { companyId: f.theirs });
-    await f.invite(a, { revokedAt: REVOKED_AT });
-    await f.invite(b);
-    await f.invite(b, { companyId: f.theirs, revokedAt: REVOKED_AT });
-    const revokedAt = await readInviteRevocations(
-      localServiceRoleClient()!,
-      f.ours,
-      [a, b, a]
-    );
-    expect(Object.fromEntries(revokedAt)).toEqual({
-      [a]: REVOKED_AT,
-      [b]: null
+test("a user's revocation is read from this company's invite, not another's", async ({
+  db,
+  client: _client
+}) => {
+  const people = await createPeople(db);
+  const [a, b] = [await people.person("a"), await people.person("b")];
+  await people.invite(a, { companyId: people.theirs });
+  await people.invite(a, { revokedAt: REVOKED_AT });
+  await people.invite(b);
+  await people.invite(b, { companyId: people.theirs, revokedAt: REVOKED_AT });
+  const revokedAt = await readInviteRevocations(
+    localServiceRoleClient()!,
+    people.ours,
+    [a, b, a]
+  );
+  expect(Object.fromEntries(revokedAt)).toEqual({
+    [a]: REVOKED_AT,
+    [b]: null
+  });
+});
+
+test("deactivating refuses a person of another company and takes every kind of tie to this one", async ({
+  db,
+  client: _client
+}) => {
+  const people = await createPeople(db);
+  const deactivate = (userIds: string[]) =>
+    deactivateUsers(people.as({ users: { delete: [people.ours] } }), {
+      userIds
     });
+  const member = await people.person("member");
+  await people.member(member);
+  const employee = await people.person("employee");
+  await people.employee(employee);
+  const invitee = await people.person("invitee");
+  await people.invite(invitee);
+  const customer = await people.person("customer");
+  const elsewhere = await people.person("elsewhere");
+  await people.member(elsewhere, people.theirs);
+  await people.employee(elsewhere, people.theirs, true);
+  await people.invite(elsewhere, { companyId: people.theirs });
+  await people.seed((trx) =>
+    trx
+      .insertInto("customerAccount")
+      .values({ id: customer, customerId: "none", companyId: people.ours })
+      .execute()
+  );
+
+  for (const ids of [[elsewhere], [member, elsewhere]]) {
+    expect((await deactivate(ids)).error?.category).toBe("notFound");
   }
-);
+  expect(await people.queued()).toEqual([]);
+  expect(await people.stateOf(elsewhere, people.theirs)).toMatchObject({
+    active: true,
+    isMember: true,
+    revokedAt: null
+  });
 
-peopleTest(
-  "deactivating refuses a person of another company and takes every kind of tie to this one",
-  async (f) => {
-    const deactivate = (userIds: string[]) =>
-      deactivateUsers(f.as({ users: { delete: [f.ours] } }), { userIds });
-    const member = await f.person("member");
-    await f.member(member);
-    const employee = await f.person("employee");
-    await f.employee(employee);
-    const invitee = await f.person("invitee");
-    await f.invite(invitee);
-    const customer = await f.person("customer");
-    const elsewhere = await f.person("elsewhere");
-    await f.member(elsewhere, f.theirs);
-    await f.employee(elsewhere, f.theirs, true);
-    await f.invite(elsewhere, { companyId: f.theirs });
-    await f.seed((trx) =>
-      trx
-        .insertInto("customerAccount")
-        .values({ id: customer, customerId: "none", companyId: f.ours })
-        .execute()
-    );
+  const ids = [member, employee, invitee, customer];
+  expect((await deactivate(ids)).data?.queued).toBe(true);
+  expect((await people.queued()).map((event) => event.id)).toEqual(ids);
 
-    for (const ids of [[elsewhere], [member, elsewhere]]) {
-      expect((await deactivate(ids)).error?.category).toBe("notFound");
+  expect((await deactivate([people.admin])).error?.category).toBe("rule");
+});
+
+test("a bulk permission change takes the company's employees and carries the request's IP", async ({
+  db,
+  client: _client
+}) => {
+  const people = await createPeople(db);
+  const [a] = await people.invited("a");
+  const elsewhere = await people.person("elsewhere");
+  await people.employee(elsewhere, people.theirs);
+  const grants = [{ module: "Sales", page: null, level: "View" }];
+  const change = (userIds: string[]) =>
+    bulkUpdatePermissions(people.as({ users: { update: [people.ours] } }), {
+      editType: "add",
+      userIds,
+      grants,
+      ...FORGED
+    } as never);
+  expect((await change([a!, elsewhere])).error?.category).toBe("notFound");
+  expect(await people.queued()).toEqual([]);
+
+  expect(await change([a!, a!])).toEqual({ data: { count: 1 }, error: null });
+  expect(await people.queued()).toEqual([
+    {
+      id: a,
+      grants,
+      addOnly: true,
+      companyId: people.ours,
+      actorId: people.admin,
+      ip: ORIGIN.ip
     }
-    expect(await f.queued()).toEqual([]);
-    expect(await f.stateOf(elsewhere, f.theirs)).toMatchObject({
-      active: true,
-      isMember: true,
-      revokedAt: null
-    });
-
-    const ids = [member, employee, invitee, customer];
-    expect((await deactivate(ids)).data?.queued).toBe(true);
-    expect((await f.queued()).map((event) => event.id)).toEqual(ids);
-
-    expect((await deactivate([f.admin])).error?.category).toBe("rule");
-  }
-);
-
-peopleTest(
-  "a bulk permission change takes the company's employees and carries the request's IP",
-  async (f) => {
-    const [a] = await f.invited("a");
-    const elsewhere = await f.person("elsewhere");
-    await f.employee(elsewhere, f.theirs);
-    const grants = [{ module: "Sales", page: null, level: "View" }];
-    const change = (userIds: string[]) =>
-      bulkUpdatePermissions(f.as({ users: { update: [f.ours] } }), {
-        editType: "add",
-        userIds,
-        grants,
-        ...FORGED
-      } as never);
-    expect((await change([a!, elsewhere])).error?.category).toBe("notFound");
-    expect(await f.queued()).toEqual([]);
-
-    expect(await change([a!, a!])).toEqual({ data: { count: 1 }, error: null });
-    expect(await f.queued()).toEqual([
-      {
-        id: a,
-        grants,
-        addOnly: true,
-        companyId: f.ours,
-        actorId: f.admin,
-        ip: ORIGIN.ip
-      }
-    ]);
-  }
-);
+  ]);
+});
 
 // Members are written with the service role, keyed on global ids.
-peopleTest(
-  "a group takes only the company's people and groups, once each",
-  async (f) => {
-    const [a] = await f.invited("a");
-    const elsewhere = await f.person("elsewhere");
-    await f.employee(elsewhere, f.theirs);
-    const welders = `${f.ours}-welders`;
-    const editor = { users: { view: [f.ours], update: [f.ours] } };
-    const update = (
-      selections: string[],
-      id = welders,
-      grants: Grants = editor
-    ) => updateGroup(f.as(grants), { id, name: "Fitters", selections });
+test("a group takes only the company's people and groups, once each", async ({
+  db,
+  client: _client
+}) => {
+  const people = await createPeople(db);
+  const [a] = await people.invited("a");
+  const elsewhere = await people.person("elsewhere");
+  await people.employee(elsewhere, people.theirs);
+  const welders = `${people.ours}-welders`;
+  const editor = { users: { view: [people.ours], update: [people.ours] } };
+  const update = (
+    selections: string[],
+    id = welders,
+    grants: Grants = editor
+  ) => updateGroup(people.as(grants), { id, name: "Fitters", selections });
 
-    const refused = [
-      [[`user_${a}`], `${f.theirs}-welders`, "notFound"],
-      [[`user_${a}`, `user_${elsewhere}`], welders, "notFound"],
-      [[`user_${a}`, `group_${f.theirs}-welders`], welders, "notFound"],
-      [[`user_${a}`, `group_${welders}`], welders, "validation"]
-    ] as const;
-    for (const [selections, id, category] of refused) {
-      expect((await update([...selections], id)).error?.category).toBe(
-        category
-      );
-    }
-    expect(
-      (await update([`user_${a}`], welders, { users: { view: [f.ours] } }))
-        .error?.category
-    ).toBe("forbidden");
-    for (const id of [welders, `${f.theirs}-welders`]) {
-      expect(await f.membersOf(id)).toEqual([]);
-    }
-
-    const painters = `${f.ours}-painters`;
-    const selections = [
-      `user_${a}`,
-      `group_${painters}`,
-      `user_${a}`,
-      `group_${painters}`
-    ];
-    expect(await update(selections)).toEqual({
-      data: { id: welders },
-      error: null
-    });
-    expect(await f.membersOf(welders)).toEqual([
-      { memberGroupId: painters, memberUserId: null },
-      { memberGroupId: null, memberUserId: a }
-    ]);
-    await update([`user_${a}`]);
-    expect(await f.membersOf(welders)).toEqual([
-      { memberGroupId: null, memberUserId: a }
-    ]);
-    const names = await f.db
-      .selectFrom("group")
-      .select(["companyId", "name"])
-      .where("id", "in", [welders, `${f.theirs}-welders`])
-      .orderBy("companyId")
-      .execute();
-    expect(names).toEqual([
-      { companyId: f.ours, name: "Fitters" },
-      { companyId: f.theirs, name: "Welders" }
-    ]);
-
-    const creator = { users: { create: [f.ours], update: [f.ours] } };
-    const foreign = await createGroup(f.as(creator), {
-      name: "Night shift",
-      selections: [`user_${elsewhere}`]
-    });
-    expect(foreign.error?.category).toBe("notFound");
-    const created = await createGroup(f.as(creator), {
-      name: "Night shift",
-      selections: [`user_${a}`, `user_${a}`]
-    });
-    expect(created.error).toBeNull();
-    expect(await f.membersOf(created.data!.id)).toEqual([
-      { memberGroupId: null, memberUserId: a }
-    ]);
-    expect(
-      await f.db
-        .selectFrom("group")
-        .select(["id", "companyId"])
-        .where("name", "=", "Night shift")
-        .where("companyId", "in", [f.ours, f.theirs])
-        .execute()
-    ).toEqual([{ id: created.data!.id, companyId: f.ours }]);
+  const refused = [
+    [[`user_${a}`], `${people.theirs}-welders`, "notFound"],
+    [[`user_${a}`, `user_${elsewhere}`], welders, "notFound"],
+    [[`user_${a}`, `group_${people.theirs}-welders`], welders, "notFound"],
+    [[`user_${a}`, `group_${welders}`], welders, "validation"]
+  ] as const;
+  for (const [selections, id, category] of refused) {
+    expect((await update([...selections], id)).error?.category).toBe(category);
   }
-);
+  expect(
+    (await update([`user_${a}`], welders, { users: { view: [people.ours] } }))
+      .error?.category
+  ).toBe("forbidden");
+  for (const id of [welders, `${people.theirs}-welders`]) {
+    expect(await people.membersOf(id)).toEqual([]);
+  }
+
+  const painters = `${people.ours}-painters`;
+  const selections = [
+    `user_${a}`,
+    `group_${painters}`,
+    `user_${a}`,
+    `group_${painters}`
+  ];
+  expect(await update(selections)).toEqual({
+    data: { id: welders },
+    error: null
+  });
+  expect(await people.membersOf(welders)).toEqual([
+    { memberGroupId: painters, memberUserId: null },
+    { memberGroupId: null, memberUserId: a }
+  ]);
+  await update([`user_${a}`]);
+  expect(await people.membersOf(welders)).toEqual([
+    { memberGroupId: null, memberUserId: a }
+  ]);
+  const names = await people.db
+    .selectFrom("group")
+    .select(["companyId", "name"])
+    .where("id", "in", [welders, `${people.theirs}-welders`])
+    .orderBy("companyId")
+    .execute();
+  expect(names).toEqual([
+    { companyId: people.ours, name: "Fitters" },
+    { companyId: people.theirs, name: "Welders" }
+  ]);
+
+  const creator = { users: { create: [people.ours], update: [people.ours] } };
+  const foreign = await createGroup(people.as(creator), {
+    name: "Night shift",
+    selections: [`user_${elsewhere}`]
+  });
+  expect(foreign.error?.category).toBe("notFound");
+  const created = await createGroup(people.as(creator), {
+    name: "Night shift",
+    selections: [`user_${a}`, `user_${a}`]
+  });
+  expect(created.error).toBeNull();
+  expect(await people.membersOf(created.data!.id)).toEqual([
+    { memberGroupId: null, memberUserId: a }
+  ]);
+  expect(
+    await people.db
+      .selectFrom("group")
+      .select(["id", "companyId"])
+      .where("name", "=", "Night shift")
+      .where("companyId", "in", [people.ours, people.theirs])
+      .execute()
+  ).toEqual([{ id: created.data!.id, companyId: people.ours }]);
+});
 
 // A second account insert fails, and its rollback deactivated the account the
 // person already had.
-peopleTest(
-  "a portal invite refuses a person already tied to the company, and another party's contact",
-  async (f) => {
-    const id = await f.person("contact");
-    const contactId = `${f.prefix}-contact`;
-    await f.seed(async (trx) => {
-      await trx
-        .insertInto("contact")
-        .values({
-          id: contactId,
-          companyId: f.ours,
-          email: f.email(id).toUpperCase()
-        })
-        .execute();
-      await trx
-        .insertInto("customerContact")
-        .values({
-          id: contactId,
-          contactId,
-          customerId: "customer",
-          companyId: f.ours
-        })
-        .execute();
-      await trx
-        .insertInto("supplierContact")
-        .values({
-          id: contactId,
-          contactId,
-          supplierId: "supplier",
-          companyId: f.ours
-        })
-        .execute();
+test("a portal invite refuses a person already tied to the company, and another party's contact", async ({
+  db,
+  client: _client
+}) => {
+  const people = await createPeople(db);
+  const id = await people.person("contact");
+  const contactId = `${people.prefix}-contact`;
+  await people.seed(async (trx) => {
+    await trx
+      .insertInto("contact")
+      .values({
+        id: contactId,
+        companyId: people.ours,
+        email: people.email(id).toUpperCase()
+      })
+      .execute();
+    await trx
+      .insertInto("customerContact")
+      .values({
+        id: contactId,
+        contactId,
+        customerId: "customer",
+        companyId: people.ours
+      })
+      .execute();
+    await trx
+      .insertInto("supplierContact")
+      .values({
+        id: contactId,
+        contactId,
+        supplierId: "supplier",
+        companyId: people.ours
+      })
+      .execute();
+  });
+  const all = {
+    view: [people.ours],
+    create: [people.ours],
+    update: [people.ours]
+  };
+  const admin = {
+    users: { create: [people.ours] },
+    sales: all,
+    purchasing: all
+  };
+  const inviteCustomer = (grants: Grants = admin, customerId = "customer") =>
+    inviteCustomerContact(people.as(grants), {
+      customerContactId: contactId,
+      customerId
     });
-    const all = { view: [f.ours], create: [f.ours], update: [f.ours] };
-    const admin = { users: { create: [f.ours] }, sales: all, purchasing: all };
-    const inviteCustomer = (grants: Grants = admin, customerId = "customer") =>
-      inviteCustomerContact(f.as(grants), {
-        customerContactId: contactId,
-        customerId
-      });
-    const inviteSupplier = () =>
-      inviteSupplierContact(f.as(admin), {
-        supplierContactId: contactId,
-        supplierId: "supplier"
-      });
+  const inviteSupplier = () =>
+    inviteSupplierContact(people.as(admin), {
+      supplierContactId: contactId,
+      supplierId: "supplier"
+    });
 
-    expect((await inviteCustomer(admin, "other")).error?.category).toBe(
-      "notFound"
-    );
-    // The account and its invite are written beside each other, under the
-    // caller's row-level security.
+  expect((await inviteCustomer(admin, "other")).error?.category).toBe(
+    "notFound"
+  );
+  // The account and its invite are written beside each other, under the
+  // caller's row-level security.
+  expect(
+    (await inviteCustomer({ users: { create: [people.ours] } })).error?.category
+  ).toBe("forbidden");
+
+  // Ties to another company do not stand in the way.
+  await people.member(id, people.theirs, "customer");
+  await people.invite(id, { companyId: people.theirs });
+  const portal = (
+    role: "customer" | "supplier"
+  ): Parameters<typeof refuseUninvitableContact>[1] =>
+    role === "customer"
+      ? { role, id: contactId, customerId: "customer" }
+      : { role, id: contactId, supplierId: "supplier" };
+  for (const role of ["customer", "supplier"] as const) {
     expect(
-      (await inviteCustomer({ users: { create: [f.ours] } })).error?.category
-    ).toBe("forbidden");
-
-    // Ties to another company do not stand in the way.
-    await f.member(id, f.theirs, "customer");
-    await f.invite(id, { companyId: f.theirs });
-    const portal = (
-      role: "customer" | "supplier"
-    ): Parameters<typeof refuseUninvitableContact>[1] =>
-      role === "customer"
-        ? { role, id: contactId, customerId: "customer" }
-        : { role, id: contactId, supplierId: "supplier" };
-    for (const role of ["customer", "supplier"] as const) {
-      expect(
-        await refuseUninvitableContact(f.as(admin), portal(role))
-      ).toBeNull();
-    }
-
-    // The invite is upserted on (email, company): it would take the portal
-    // role in place of the pending employee invite.
-    await f.invite(id);
-    for (const invite of [inviteCustomer, inviteSupplier]) {
-      expect((await invite()).error?.category).toBe("conflict");
-    }
-    expect((await f.stateOf(id)).role).toBe("employee");
-
-    await f.seed((trx) =>
-      trx.deleteFrom("invite").where("id", "=", `${id}-${f.ours}`).execute()
-    );
-    const accounts = [
-      [
-        "customerAccount",
-        { id, customerId: "customer", companyId: f.ours },
-        inviteCustomer
-      ],
-      [
-        "supplierAccount",
-        { id, supplierId: "supplier", companyId: f.ours },
-        inviteSupplier
-      ]
-    ] as const;
-    for (const [table, account, invite] of accounts) {
-      await f.seed((trx) =>
-        trx
-          .insertInto(table)
-          .values(account as never)
-          .execute()
-      );
-      expect((await invite()).error?.category).toBe("conflict");
-    }
-    await f.seed((trx) =>
-      trx.deleteFrom("customerAccount").where("id", "=", id).execute()
-    );
-    await f.member(id);
-    expect((await inviteCustomer()).error?.category).toBe("conflict");
+      await refuseUninvitableContact(people.as(admin), portal(role))
+    ).toBeNull();
   }
-);
+
+  // The invite is upserted on (email, company): it would take the portal
+  // role in place of the pending employee invite.
+  await people.invite(id);
+  for (const invite of [inviteCustomer, inviteSupplier]) {
+    expect((await invite()).error?.category).toBe("conflict");
+  }
+  expect((await people.stateOf(id)).role).toBe("employee");
+
+  await people.seed((trx) =>
+    trx.deleteFrom("invite").where("id", "=", `${id}-${people.ours}`).execute()
+  );
+  const accounts = [
+    [
+      "customerAccount",
+      { id, customerId: "customer", companyId: people.ours },
+      inviteCustomer
+    ],
+    [
+      "supplierAccount",
+      { id, supplierId: "supplier", companyId: people.ours },
+      inviteSupplier
+    ]
+  ] as const;
+  for (const [table, account, invite] of accounts) {
+    await people.seed((trx) =>
+      trx
+        .insertInto(table)
+        .values(account as never)
+        .execute()
+    );
+    expect((await invite()).error?.category).toBe("conflict");
+  }
+  await people.seed((trx) =>
+    trx.deleteFrom("customerAccount").where("id", "=", id).execute()
+  );
+  await people.member(id);
+  expect((await inviteCustomer()).error?.category).toBe("conflict");
+});
