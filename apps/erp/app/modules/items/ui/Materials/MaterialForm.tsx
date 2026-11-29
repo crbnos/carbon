@@ -15,11 +15,8 @@ import {
   ModalCardTitle,
   toast
 } from "@carbon/react";
-import {
-  getMaterialDescription,
-  getMaterialId,
-  INPUT_FORMAT
-} from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
+import { getMaterialDescription, getMaterialId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
 import { useEffect, useId, useState } from "react";

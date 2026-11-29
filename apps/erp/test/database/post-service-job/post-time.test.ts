@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCompanyTimeZone } from "@carbon/database";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { SERVICE_LABOR_COST_RATE_MISSING } from "~/modules/service/service.service";
 import {
   type ServiceCompany,

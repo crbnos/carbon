@@ -5,7 +5,7 @@
 // The run log: the two tables that say what a workflow did, and stop it doing
 // it twice. An id is unique within a company only, so every write names both.
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import {
   claimStep,
   failInterruptedSteps,

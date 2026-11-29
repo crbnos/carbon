@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { JSONContent } from "@carbon/react";
-import { tiptapToHTML } from "@carbon/utils";
+import { tiptapToHTML } from "@carbon/utils/tiptap";
 import { Section, Text } from "react-email";
 import { getEmailInlineStyles, getEmailThemeClasses } from "./Theme";
 

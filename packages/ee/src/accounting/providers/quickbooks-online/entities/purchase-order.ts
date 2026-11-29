@@ -3,16 +3,14 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
+import { deriveRate, round, SCALE } from "@carbon/database/precision";
 import {
-  deriveRate,
   effectiveComponents,
   effectiveTaxPercent,
   recoverableTax,
-  round,
-  SCALE,
   splitLineTax,
   type TaxComponentInput
-} from "@carbon/utils";
+} from "@carbon/database/tax-components";
 import { createMappingService } from "../../../core/external-mapping";
 import {
   getTaxCodeMappings,

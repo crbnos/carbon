@@ -44,11 +44,11 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
+import { stripSpecialCharacters } from "@carbon/utils/string";
 import {
   documentHasImages,
-  parseMentionsFromDocument,
-  stripSpecialCharacters
-} from "@carbon/utils";
+  parseMentionsFromDocument
+} from "@carbon/utils/tiptap";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
 import { nanoid } from "nanoid";

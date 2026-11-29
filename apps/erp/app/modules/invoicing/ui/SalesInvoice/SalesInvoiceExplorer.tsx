@@ -17,7 +17,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { distinctItemText, getItemReadableId } from "@carbon/utils";
+import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import {

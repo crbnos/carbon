@@ -2,15 +2,14 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
 import {
   assertCurrencyDecimals,
   assertExchangeRate,
-  classifyAccountingPostingRole,
-  round,
-  SCALE,
   toDocumentAmount
-} from "@carbon/utils";
+} from "@carbon/database/accounting-currency";
+import { classifyAccountingPostingRole } from "@carbon/database/accounting-posting";
+import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
+import { round, SCALE } from "@carbon/database/precision";
 import { loadJournalLineDimensions } from "./dimension-mapping";
 import {
   JournalEntrySyncError,

@@ -24,8 +24,8 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import type { SalesOrderForProductionCheck } from "@carbon/utils";
-import { hasLinesRequiringJobs } from "@carbon/utils";
+import type { SalesOrderForProductionCheck } from "@carbon/utils/status";
+import { hasLinesRequiringJobs } from "@carbon/utils/status";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Suspense, useMemo, useState } from "react";
 import {

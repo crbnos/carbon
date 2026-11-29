@@ -6,7 +6,7 @@ import { getAppUrl } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { issueOAuthState } from "@carbon/auth/oauth-state.server";
 import { getIntegrationIdsByRole, integrations } from "@carbon/ee";
-import { redirectExternal } from "@carbon/utils";
+import { redirectExternal } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import {
   buildIntegrationOAuthUrl,

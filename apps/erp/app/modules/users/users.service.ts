@@ -84,16 +84,15 @@ import {
 import { updateSubscriptionQuantityForCompany } from "@carbon/stripe/stripe.server";
 import {
   chunkArray,
-  datetime,
-  Edition,
-  getClientIp,
   indexBy,
   indexByMapped,
-  isOwnSignaturePath,
-  pluckUnique,
-  requireAffected,
-  SIGNATURES_BUCKET
-} from "@carbon/utils";
+  pluckUnique
+} from "@carbon/utils/arrays";
+import { datetime } from "@carbon/utils/datetime";
+import { getClientIp } from "@carbon/utils/headers";
+import { requireAffected } from "@carbon/utils/require-affected";
+import { isOwnSignaturePath, SIGNATURES_BUCKET } from "@carbon/utils/signature";
+import { Edition } from "@carbon/utils/types";
 import { now, parseAbsolute } from "@internationalized/date";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { nanoid } from "nanoid";

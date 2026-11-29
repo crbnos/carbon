@@ -14,7 +14,7 @@ import {
   Thead,
   Tr
 } from "@carbon/react";
-import { formatPercent } from "@carbon/utils";
+import { formatPercent } from "@carbon/utils/format";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ReactNode } from "react";

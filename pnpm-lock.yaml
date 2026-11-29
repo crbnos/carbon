@@ -4115,6 +4115,9 @@ importers:
 
   packages/viewer:
     dependencies:
+      '@carbon/database':
+        specifier: workspace:*
+        version: link:../database
       '@carbon/files':
         specifier: workspace:*
         version: link:../files

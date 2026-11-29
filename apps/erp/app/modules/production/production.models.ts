@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
-import { groupBy } from "@carbon/utils";
+import { groupBy } from "@carbon/utils/object";
 import { parseDate } from "@internationalized/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
@@ -291,7 +291,7 @@ export function pastStartRefusalMessages(
 }
 
 // The one definition lives in @carbon/utils, shared with the OEE sync.
-export { isJobLocked, JOB_LOCKED_STATUSES } from "@carbon/utils";
+export { isJobLocked, JOB_LOCKED_STATUSES } from "@carbon/utils/job-status";
 
 /** The statuses a job can be deleted in (`deleteJobs`, and every Delete
  *  menu). "Due Today" and "Overdue" are deprecated statuses that old jobs

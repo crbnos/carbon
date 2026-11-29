@@ -43,13 +43,11 @@ import {
   VStack
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
-import {
-  datetime,
-  formatQuantity,
-  isServiceJobLocked,
-  redirect,
-  stripSpecialCharacters
-} from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { formatQuantity } from "@carbon/utils/format";
+import { redirect } from "@carbon/utils/redirect";
+import { isServiceJobLocked } from "@carbon/utils/service-job";
+import { stripSpecialCharacters } from "@carbon/utils/string";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { nanoid } from "nanoid";

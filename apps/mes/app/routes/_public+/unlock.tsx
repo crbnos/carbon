@@ -39,7 +39,8 @@ import {
   toast,
   VStack
 } from "@carbon/react";
-import { getClientIp, redirect } from "@carbon/utils";
+import { getClientIp } from "@carbon/utils/headers";
+import { redirect } from "@carbon/utils/redirect";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   browserSupportsWebAuthn,

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { wbsTemplate } from "@carbon/utils";
+import { wbsTemplate } from "@carbon/utils/wbs-templates";
 import { describe, expect, it } from "vitest";
 import {
   diffPlanSnapshots,

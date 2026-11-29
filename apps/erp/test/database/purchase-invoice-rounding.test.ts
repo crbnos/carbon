@@ -7,7 +7,7 @@
 // it, and matching the other lines removes it. On a posted invoice the change
 // is also posted, so payables and the invoice balance follow it.
 
-import { round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
 import { describe } from "vitest";
 import {
   adjustPurchaseInvoiceRounding,

@@ -16,7 +16,7 @@ import {
   saveOpeningTrialBalance
 } from "@carbon/database/accounting-cutover-reads";
 import { REIMBURSEMENT_PAYABLE_POSTING_DESCRIPTION } from "@carbon/database/accounting-posting";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { describe } from "vitest";
 import {
   postReceipt,

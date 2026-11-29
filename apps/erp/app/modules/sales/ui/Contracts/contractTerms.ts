@@ -6,7 +6,7 @@ import type {
   ContractLineTerms,
   ContractPlannedInvoice,
   ContractTerms
-} from "@carbon/utils";
+} from "@carbon/database/contract-schedule";
 import type {
   Contract,
   ContractCredit,

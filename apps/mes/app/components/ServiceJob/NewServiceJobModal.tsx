@@ -28,7 +28,7 @@ import {
   Spinner,
   VStack
 } from "@carbon/react";
-import { suggestCoverage } from "@carbon/utils";
+import { suggestCoverage } from "@carbon/utils/service-job";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
 import { LuCheck, LuQrCode } from "react-icons/lu";

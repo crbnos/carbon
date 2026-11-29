@@ -4,11 +4,13 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { round } from "@carbon/database/precision";
 import {
   loadUnsavedSalesInvoiceDocument,
   renderSalesInvoicePdf
 } from "@carbon/lib/sales-invoice-document.server";
-import { datetime, getPreferenceHeaders, round } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { getPreferenceHeaders } from "@carbon/utils/headers";
 import type { LoaderFunctionArgs } from "react-router";
 import { computeInvoiceDateDue } from "~/modules/invoicing/invoicing.service";
 import { getRentalNextInvoice } from "~/modules/sales/sales.service";

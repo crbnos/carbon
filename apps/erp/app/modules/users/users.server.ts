@@ -33,15 +33,12 @@ import {
 } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
 import { updateSubscriptionQuantityForCompany } from "@carbon/stripe/stripe.server";
-import {
-  datetime,
-  isAllowedAvatarValue,
-  isOwnAvatarUpload,
-  isOwnSignaturePath,
-  pluckUnique,
-  requireAffected,
-  requiresItarEntityCertification
-} from "@carbon/utils";
+import { pluckUnique } from "@carbon/utils/arrays";
+import { isAllowedAvatarValue, isOwnAvatarUpload } from "@carbon/utils/avatar";
+import { requiresItarEntityCertification } from "@carbon/utils/const";
+import { datetime } from "@carbon/utils/datetime";
+import { requireAffected } from "@carbon/utils/require-affected";
+import { isOwnSignaturePath } from "@carbon/utils/signature";
 import { z } from "zod";
 import {
   refuseKeyWithout,

@@ -12,7 +12,7 @@ import {
   ModalOverlay,
   ModalTitle
 } from "@carbon/react";
-import type { Violation } from "@carbon/utils";
+import type { Violation } from "@carbon/utils/rules";
 import { useMemo } from "react";
 import { LuOctagonAlert, LuTriangleAlert } from "react-icons/lu";
 

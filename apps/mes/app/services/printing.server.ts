@@ -11,7 +11,7 @@ import {
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
 import { getCachedPrinterConfig } from "@carbon/printing/printing.server";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { isLastOperationOfMakeMethod } from "~/services/operations.service";
 import { isFirstOperationOfMakeMethod } from "~/services/work-unit.server";
 

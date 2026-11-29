@@ -69,7 +69,7 @@ import {
   type IntegrationTopology
 } from "@carbon/ee/sync";
 import { getLogger } from "@carbon/logger";
-import { groupBy } from "@carbon/utils";
+import { groupBy } from "@carbon/utils/object";
 import { parseDate } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
 

@@ -10,8 +10,8 @@ import {
   pageById,
   userActor
 } from "@carbon/database/access";
+import { RoundingMode, round } from "@carbon/database/precision";
 import type { Feature } from "@carbon/ee/plan";
-import { RoundingMode, round } from "@carbon/utils";
 import { nanoid } from "nanoid";
 
 /**

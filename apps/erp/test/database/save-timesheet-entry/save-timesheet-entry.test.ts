@@ -2,7 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { datetime, TIMESHEET_REFUSAL_NOT_DRAFT } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { TIMESHEET_REFUSAL_NOT_DRAFT } from "@carbon/utils/timekeeping";
 import { sql } from "kysely";
 import {
   saveTimesheetEntry,

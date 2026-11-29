@@ -4,7 +4,7 @@
 
 import { posting } from "@carbon/api/postings.server";
 import type { KyselyTx } from "@carbon/database/client";
-import { round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
 import { sql } from "kysely";
 import { createMappingService } from "./external-mapping";
 import { ProviderID } from "./models";

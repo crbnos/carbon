@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { computePlanningOrders } from "@carbon/utils";
+import { computePlanningOrders } from "@carbon/utils/planning-sizing";
 import { describe, expect, it } from "vitest";
 import {
   convertOrdersToIncreases,

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Badge, Heading, HStack } from "@carbon/react";
-import { formatDurationMilliseconds } from "@carbon/utils";
+import { formatDurationMilliseconds } from "@carbon/utils/duration";
 import { Trans } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { LuTimer } from "react-icons/lu";

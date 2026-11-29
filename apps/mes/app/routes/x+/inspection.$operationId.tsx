@@ -14,7 +14,7 @@ import {
 } from "@carbon/database/quality";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData, useParams } from "react-router";
 import { InspectionView } from "~/components/Inspection/InspectionView";

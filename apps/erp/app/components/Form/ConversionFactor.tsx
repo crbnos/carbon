@@ -27,7 +27,7 @@ import {
   NumberInputStepper,
   VStack
 } from "@carbon/react";
-import { SCALE_FORMAT } from "@carbon/utils";
+import { SCALE_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ElementRef } from "react";
 import { forwardRef, useEffect, useMemo, useRef, useState } from "react";

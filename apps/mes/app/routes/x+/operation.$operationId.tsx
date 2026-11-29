@@ -45,7 +45,7 @@ import { operationUnits } from "~/utils/workUnit";
 
 type ExpiredEntityPolicy = "Warn" | "Block" | "BlockWithOverride";
 
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { makeDurations } from "~/utils/durations";
 import type { Handle } from "~/utils/handle";
 import {

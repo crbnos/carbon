@@ -43,14 +43,10 @@ import {
   TabsTrigger,
   toast
 } from "@carbon/react";
-import {
-  formatDate,
-  getItemReadableId,
-  INPUT_FORMAT,
-  INPUT_STEP,
-  SCALE_FORMAT,
-  type Violation
-} from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
+import { INPUT_FORMAT, INPUT_STEP, SCALE_FORMAT } from "@carbon/utils/format";
+import { getItemReadableId } from "@carbon/utils/items";
+import type { Violation } from "@carbon/utils/rules";
 import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
 import { useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";

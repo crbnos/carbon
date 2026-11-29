@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
-import { redirect, redirectBeforeLoaders } from "@carbon/utils";
+import { redirect, redirectBeforeLoaders } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import { draftLeaseSetupPath } from "~/modules/purchasing/purchasing.service";
 import { path } from "~/utils/path";

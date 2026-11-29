@@ -11,7 +11,7 @@
 
 import type { Database } from "@carbon/database";
 import type { KyselyDatabase } from "@carbon/database/client";
-import { EPSILON, round } from "@carbon/utils";
+import { EPSILON, round } from "@carbon/database/precision";
 import { type Kysely, sql, type Transaction } from "kysely";
 
 type Db = Kysely<KyselyDatabase> | Transaction<KyselyDatabase>;

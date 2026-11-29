@@ -7,7 +7,7 @@ import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
 import { useRouteDialog, useUrlParams } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { getLocalTimeZone, today } from "@internationalized/date";
 import type { FileObject } from "@supabase/storage-js";
 import { nanoid } from "nanoid";

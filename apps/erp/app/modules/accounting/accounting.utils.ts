@@ -5,18 +5,18 @@
 import { journalReference } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
 import { dayBeforeCutover } from "@carbon/database/accounting-cutover";
+import { applyRate, equals, round } from "@carbon/database/precision";
 import {
-  applyRate,
   chargedTaxPercent,
   effectiveComponents,
   effectiveTaxPercent,
-  equals,
-  type PeriodPostingSource,
-  round,
   type TaxCodeInput,
-  type TaxComponentInput,
+  type TaxComponentInput
+} from "@carbon/database/tax-components";
+import {
+  type PeriodPostingSource,
   toStoredAmount
-} from "@carbon/utils";
+} from "@carbon/utils/accounting";
 import {
   CalendarDate,
   endOfMonth,

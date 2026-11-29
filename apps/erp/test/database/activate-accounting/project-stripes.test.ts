@@ -6,7 +6,7 @@
 // (`calculateCOGS` relieves a stripe from its own layers only), and a
 // project stock transfer after the cutover moves its re-costed cost at cost.
 
-import { round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
 import { sql } from "kysely";
 import {
   buildCostLedgerRow,

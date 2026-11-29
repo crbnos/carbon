@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getLogger } from "@carbon/logger";
-import { Edition } from "@carbon/utils";
+import { Edition } from "@carbon/utils/types";
 import { CarbonEdition, SUPABASE_ANON_KEY, SUPABASE_URL } from "../config/env";
 
 // The list ships with this package and is bundled into the consuming app (ERP /

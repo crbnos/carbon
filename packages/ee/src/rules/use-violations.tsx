@@ -3,7 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { toast } from "@carbon/react";
-import type { Violation } from "@carbon/utils";
+import type { Violation } from "@carbon/utils/rules";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import RuleViolationModal from "./violation-modal";

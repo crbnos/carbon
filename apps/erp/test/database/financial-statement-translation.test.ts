@@ -4,7 +4,7 @@
 
 // A company's statements in another currency: each period at its own rates.
 // The translation arithmetic is in `accounting.translation.test.ts`.
-import { computeReportPeriodBuckets } from "@carbon/utils";
+import { computeReportPeriodBuckets } from "@carbon/utils/accounting";
 import { sql } from "kysely";
 import {
   applyCtaToReportPeriodSeries,

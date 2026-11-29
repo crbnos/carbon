@@ -2,8 +2,12 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import {
+  assertExchangeRate,
+  toBaseAmount
+} from "@carbon/database/accounting-currency";
 import type { KyselyTx } from "@carbon/database/client";
-import { assertExchangeRate, datetime, toBaseAmount } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { sql } from "kysely";
 import {
   getAccountMappings,

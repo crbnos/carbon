@@ -15,22 +15,18 @@ import {
   lockMachinePress,
   recordManualMachinePress
 } from "@carbon/database/machine-time";
+import { round } from "@carbon/database/precision";
 import { storage } from "@carbon/files";
 import type { WorkSource } from "@carbon/lib/telemetry";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
-import {
-  async,
-  datetime,
-  type FlatTree,
-  flattenTree,
-  generateBomIds,
-  requireAffected,
-  round,
-  type TrackedActivityAttributes
-} from "@carbon/utils";
+import { async } from "@carbon/utils/async";
+import { type FlatTree, flattenTree, generateBomIds } from "@carbon/utils/bom";
+import { datetime } from "@carbon/utils/datetime";
+import { requireAffected } from "@carbon/utils/require-affected";
+import type { TrackedActivityAttributes } from "@carbon/utils/types";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { nanoid } from "nanoid";
 import type { z } from "zod";

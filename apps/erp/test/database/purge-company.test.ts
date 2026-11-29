@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { KyselyDatabase } from "@carbon/database/client";
-import { chunkArray } from "@carbon/utils";
+import { chunkArray } from "@carbon/utils/arrays";
 import {
   dropCompanyTables,
   dropOrphanCompanyTables,

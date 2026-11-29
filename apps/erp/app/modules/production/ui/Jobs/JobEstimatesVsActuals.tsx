@@ -36,7 +36,8 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
-import { formatDurationMilliseconds, getItemReadableId } from "@carbon/utils";
+import { formatDurationMilliseconds } from "@carbon/utils/duration";
+import { getItemReadableId } from "@carbon/utils/items";
 import {
   getLocalTimeZone,
   now,

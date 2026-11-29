@@ -30,7 +30,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { groupBy } from "@carbon/utils";
+import { groupBy } from "@carbon/utils/object";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import { BsExclamationSquareFill } from "react-icons/bs";

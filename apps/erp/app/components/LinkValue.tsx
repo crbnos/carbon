@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { cn } from "@carbon/react";
-import { toLinkLabel, toSafeHref } from "@carbon/utils";
+import { toLinkLabel, toSafeHref } from "@carbon/utils/url";
 import { LuExternalLink } from "react-icons/lu";
 
 type LinkValueProps = {

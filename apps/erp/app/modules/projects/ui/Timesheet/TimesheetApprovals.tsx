@@ -31,7 +31,7 @@ import {
   Thead,
   Tr
 } from "@carbon/react";
-import { weekStartOf } from "@carbon/utils";
+import { weekStartOf } from "@carbon/utils/timekeeping";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";

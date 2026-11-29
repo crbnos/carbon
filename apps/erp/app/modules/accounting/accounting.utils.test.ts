@@ -2,7 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { round, toDisplayCredit, toDisplayDebit } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
+import { toDisplayCredit, toDisplayDebit } from "@carbon/utils/accounting";
 import { endOfMonth, parseDate } from "@internationalized/date";
 import { describe, expect, it } from "vitest";
 import { accountClassMatchesIncomeBalance } from "./accounting.models";

@@ -9,7 +9,7 @@
 
 import type { Database } from "@carbon/database";
 import type { KyselyDatabase } from "@carbon/database/client";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { endOfMonth } from "@internationalized/date";
 import { type Insertable, sql, type Transaction } from "kysely";
 import { expect } from "vitest";

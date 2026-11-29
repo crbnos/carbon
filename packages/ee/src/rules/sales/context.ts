@@ -8,7 +8,7 @@
 // environment. `server.ts` owns the DB I/O and calls `buildSalesRuleLineContext`
 // with the rows it loaded. Mirrors `../storage/context.ts`.
 
-import type { RuleContext, SalesRuleSurface } from "@carbon/utils";
+import type { RuleContext, SalesRuleSurface } from "@carbon/utils/rules";
 
 export type SalesRuleLineInput = {
   /** Diagnostic identifier — not used in eval. */

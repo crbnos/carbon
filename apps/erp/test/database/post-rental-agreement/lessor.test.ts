@@ -5,14 +5,14 @@
 import { round } from "@carbon/database/precision";
 import {
   buildLessorSchedule,
-  generateRentalBillingPeriods,
   netInvestmentExceedsFairValue,
   certainPurchaseOption,
   classifyRentalLine,
   leasePaymentTerms,
   salesTypeRequirementError,
   wholeMonthsInTerm
-} from "@carbon/utils";
+} from "@carbon/utils/lessor-lease";
+import { generateRentalBillingPeriods } from "@carbon/utils/rental-periods";
 import { expect, test } from "vitest";
 import {
   activationBillingThrough,

@@ -10,11 +10,11 @@
 
 import type { KyselyDatabase } from "@carbon/database/client";
 import {
-  CONTRACT_HOLD_ADJUSTMENT,
   horizon,
-  planInvoiceSchedule,
-  round
-} from "@carbon/utils";
+  planInvoiceSchedule
+} from "@carbon/database/contract-schedule";
+import { round } from "@carbon/database/precision";
+import { CONTRACT_HOLD_ADJUSTMENT } from "@carbon/utils/contract-invoice-plan";
 import { type Kysely, sql } from "kysely";
 import {
   buildProjectLedgerRow,

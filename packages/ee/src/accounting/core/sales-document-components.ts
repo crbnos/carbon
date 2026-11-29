@@ -3,15 +3,19 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import {
-  allocateSalesHeaderShipping,
   assertExchangeRate,
-  calculateSalesPostingAmounts,
+  toDocumentAmount
+} from "@carbon/database/accounting-currency";
+import {
   distributeRoundingResidual,
   EPSILON,
   round,
-  SCALE,
-  toDocumentAmount
-} from "@carbon/utils";
+  SCALE
+} from "@carbon/database/precision";
+import {
+  allocateSalesHeaderShipping,
+  calculateSalesPostingAmounts
+} from "@carbon/database/sales-posting-amounts";
 import { JournalEntrySyncError } from "./posting";
 import type { Accounting } from "./types";
 

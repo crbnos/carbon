@@ -8,7 +8,7 @@ import {
   endSensorMachineTime,
   lockWorkCenterDevice
 } from "@carbon/database/machine-time";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { PostgresDriver } from "kysely";
 import { WEBHOOK_SIGNING_SECRET_KEY } from "../integrations/secrets";
 import { postEndedMachineEvents } from "../oee/service.server";

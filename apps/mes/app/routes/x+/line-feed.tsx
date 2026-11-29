@@ -17,7 +17,7 @@ import {
   DrawerTitle,
   Input
 } from "@carbon/react";
-import { formatQuantity } from "@carbon/utils";
+import { formatQuantity } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ReactNode } from "react";

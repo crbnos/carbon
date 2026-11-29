@@ -15,7 +15,7 @@ import {
   HStack,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuSquareUser, LuUsers } from "react-icons/lu";

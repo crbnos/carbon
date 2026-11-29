@@ -4,7 +4,9 @@
 
 import { InvalidInputError } from "@carbon/api/errors";
 import { debitSigned } from "@carbon/database/ledger";
-import { credit, debit, SCALE, splitLineTax } from "@carbon/utils";
+import { SCALE } from "@carbon/database/precision";
+import { splitLineTax } from "@carbon/database/tax-components";
+import { credit, debit } from "@carbon/utils/accounting";
 import { describe, expect, test } from "vitest";
 import {
   type BuildPurchaseInvoicePostingLinesInput,

@@ -11,7 +11,7 @@ import {
   verifyDownloadToken
 } from "@carbon/auth/download-token.server";
 import { storage } from "@carbon/files";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import { recordDocumentDownload } from "~/modules/documents/documents.server";
 import { shareLinkContext } from "~/modules/service-context.server";

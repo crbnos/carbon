@@ -34,14 +34,9 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import {
-  distinctItemText,
-  getItemReadableId,
-  INPUT_FORMAT,
-  INPUT_STEP,
-  taxableBase,
-  taxPairFromPercent
-} from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
+import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
+import { taxableBase, taxPairFromPercent } from "@carbon/utils/tax";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";

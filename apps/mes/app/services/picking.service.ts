@@ -4,7 +4,8 @@
 
 import type { Database } from "@carbon/database";
 import { fetchAllRecords } from "@carbon/database";
-import { getErrorMessage, requireAffected } from "@carbon/utils";
+import { getErrorMessage } from "@carbon/utils/errors";
+import { requireAffected } from "@carbon/utils/require-affected";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type ErpPostingInput, erpPosting } from "~/services/erp";
 import { isPickingListLocked } from "~/services/models";

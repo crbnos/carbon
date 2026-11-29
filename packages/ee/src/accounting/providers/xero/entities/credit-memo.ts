@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import type { Database } from "@carbon/database";
 import type { KyselyTx } from "@carbon/database/client";
-import { deriveRate, round } from "@carbon/utils";
+import { deriveRate, round } from "@carbon/database/precision";
 import { loadAccountCodesById } from "../../../core/account-mapping";
 import {
   loadMemoRecoverableShare,

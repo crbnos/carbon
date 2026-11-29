@@ -27,7 +27,7 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import {
   endOfMonth,
   endOfWeek,

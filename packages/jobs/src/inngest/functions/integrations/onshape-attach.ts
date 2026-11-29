@@ -10,7 +10,7 @@ import {
   TEMP_STAGING_BUCKET
 } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
-import { isUniqueViolation } from "@carbon/utils";
+import { isUniqueViolation } from "@carbon/utils/errors";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { resolveModelSourceBucket } from "../tasks/assembler-client";
 import {

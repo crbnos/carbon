@@ -22,7 +22,8 @@ import {
   toastError,
   VStack
 } from "@carbon/react";
-import { getFileSizeLimit, INPUT_FORMAT } from "@carbon/utils";
+import { getFileSizeLimit } from "@carbon/utils/const";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";

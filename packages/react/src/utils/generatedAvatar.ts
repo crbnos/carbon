@@ -3,8 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getLogger } from "@carbon/logger";
-import type { GeneratedAvatarStyle } from "@carbon/utils";
-import { parseGeneratedAvatar } from "@carbon/utils";
+import type { GeneratedAvatarStyle } from "@carbon/utils/avatar";
+import { parseGeneratedAvatar } from "@carbon/utils/avatar";
 import type { Style } from "@dicebear/core";
 import { useEffect, useSyncExternalStore } from "react";
 

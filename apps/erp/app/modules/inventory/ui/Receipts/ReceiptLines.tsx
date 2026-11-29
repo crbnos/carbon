@@ -50,8 +50,8 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import type { TrackedEntityAttributes } from "@carbon/utils";
-import { getItemReadableId } from "@carbon/utils";
+import { getItemReadableId } from "@carbon/utils/items";
+import type { TrackedEntityAttributes } from "@carbon/utils/types";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";

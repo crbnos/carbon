@@ -14,7 +14,7 @@ import { holdsGate } from "@carbon/database/access";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { data } from "react-router";
 import type { erpPosting } from "~/services/erp";

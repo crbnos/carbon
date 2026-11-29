@@ -52,7 +52,8 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { datetime, formatDate } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
+import { datetime } from "@carbon/utils/datetime";
 import type { ReactNode, RefObject } from "react";
 import {
   useCallback,

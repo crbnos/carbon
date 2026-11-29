@@ -8,7 +8,7 @@
 // zero-net pair of rows, which bills nothing and gives the revenue run a
 // Project WIP row to relieve. Audit `.ai/runs/2026-10-22-project-accounting-audit.md` (C2).
 
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { sql } from "kysely";
 import {
   loadProgressLines,

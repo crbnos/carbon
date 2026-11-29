@@ -8,7 +8,7 @@
 
 import type { Database } from "@carbon/database";
 import { MissingAccountDefaultError } from "@carbon/database/journal-posting-status";
-import type { SalesPostingAccount } from "@carbon/utils";
+import type { SalesPostingAccount } from "@carbon/database/sales-posting-amounts";
 import { describe, expect, test } from "vitest";
 import {
   planSalesInvoiceAccounts,

@@ -15,7 +15,7 @@ import {
   assertPostingStatusUnchanged,
   POSTING_STATUS_CHANGED_ERROR
 } from "@carbon/database/journal-posting-status";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { sql } from "kysely";
 import { postReimbursementTransaction } from "~/modules/accounting/accounting.service";
 import { postShipment } from "~/modules/inventory/inventory.service";

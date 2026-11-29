@@ -29,12 +29,8 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import {
-  distinctItemText,
-  getItemReadableId,
-  INPUT_FORMAT,
-  INPUT_STEP
-} from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
+import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { BsThreeDotsVertical } from "react-icons/bs";

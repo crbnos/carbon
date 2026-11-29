@@ -19,7 +19,7 @@ import {
 } from "@carbon/ee/workflows";
 import { validator } from "@carbon/form";
 import { executeManualWorkflowRun, ownerRefusal } from "@carbon/jobs/inngest";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 import {

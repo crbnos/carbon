@@ -7,7 +7,7 @@
 // Runs against the local database (SUPABASE_DB_URL); skipped without one.
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { dispositionInspection } from "@carbon/database/quality";
-import { describeCause, reasonText } from "@carbon/utils";
+import { describeCause, reasonText } from "@carbon/utils/error-reason";
 import { sql } from "kysely";
 import { describe } from "vitest";
 import * as inventory from "~/modules/inventory/inventory.server";

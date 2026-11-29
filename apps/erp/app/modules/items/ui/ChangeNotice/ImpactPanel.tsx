@@ -11,7 +11,7 @@ import {
   HStack,
   VStack
 } from "@carbon/react";
-import { distinctItemText } from "@carbon/utils";
+import { distinctItemText } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuCircleCheck } from "react-icons/lu";
 import { UsedInItem, type UsedInNode } from "../Item/UsedIn";

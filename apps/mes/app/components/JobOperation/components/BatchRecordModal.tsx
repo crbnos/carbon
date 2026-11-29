@@ -19,7 +19,8 @@ import {
   Switch,
   toastError
 } from "@carbon/react";
-import { datetime, stripSpecialCharacters } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { stripSpecialCharacters } from "@carbon/utils/string";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { nanoid } from "nanoid";
 import { useState } from "react";

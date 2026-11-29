@@ -50,11 +50,9 @@ import {
   useShortcutKeys,
   useViewport
 } from "@carbon/react";
-import {
-  distinctItemText,
-  documentHasImages,
-  formatDurationMilliseconds
-} from "@carbon/utils";
+import { formatDurationMilliseconds } from "@carbon/utils/duration";
+import { distinctItemText } from "@carbon/utils/items";
+import { documentHasImages } from "@carbon/utils/tiptap";
 import type { AssemblyStep, CameraPose, Fastener } from "@carbon/viewer";
 import {
   AssemblyPlayer,

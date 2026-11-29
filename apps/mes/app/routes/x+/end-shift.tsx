@@ -6,7 +6,7 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { clearConsolePinIn } from "@carbon/auth/console-pin.server";
 import { getLogger } from "@carbon/logger";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { endProductionEvents } from "~/services/operations.service";

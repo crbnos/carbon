@@ -3,7 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { Database } from "@carbon/database";
-import { equals, round } from "@carbon/utils";
+import { equals, round } from "@carbon/database/precision";
 import { parseDate } from "@internationalized/date";
 import type { IndirectPoolType } from "../indirect-rates/models";
 import {

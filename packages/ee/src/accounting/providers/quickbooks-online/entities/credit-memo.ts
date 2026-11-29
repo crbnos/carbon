@@ -3,7 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
-import { deriveRate } from "@carbon/utils";
+import { deriveRate } from "@carbon/database/precision";
 import {
   CREDIT_REASON_ITEM_ENTITY_TYPE,
   resolveCreditReasonItem

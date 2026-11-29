@@ -16,7 +16,8 @@ import {
 } from "@carbon/ee/ramp.server";
 import { rampOnInstall } from "@carbon/ee/ramp/hooks.server";
 import { getLogger } from "@carbon/logger";
-import { isUniqueViolation, redirectExternal } from "@carbon/utils";
+import { isUniqueViolation } from "@carbon/utils/errors";
+import { redirectExternal } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import type { IntegrationErrorCode } from "~/modules/settings/integration-errors";
 import { integrationErrorSearch } from "~/modules/settings/integration-errors";

@@ -21,7 +21,7 @@ import {
 
   it("accepts the @carbon/utils redirect and other react-router imports", () => {
     expect(
-      scanRedirect(`import { redirect, redirectExternal } from "@carbon/utils";
+      scanRedirect(`import { redirect, redirectExternal } from "@carbon/utils/redirect";
 import { data, useNavigate } from "react-router";
 import type { LoaderFunctionArgs } from "react-router";`)
     ).toEqual([]);

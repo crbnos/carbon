@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { INSPECTION_DRAWING_HIDDEN_STORAGE_KEY } from "@carbon/utils";
+import { INSPECTION_DRAWING_HIDDEN_STORAGE_KEY } from "@carbon/utils/inspection-entry";
 import { useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {

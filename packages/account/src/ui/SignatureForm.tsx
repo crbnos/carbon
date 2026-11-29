@@ -25,7 +25,7 @@ import {
   TabsTrigger,
   toast
 } from "@carbon/react";
-import { SIGNATURES_BUCKET } from "@carbon/utils";
+import { SIGNATURES_BUCKET } from "@carbon/utils/signature";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { DragEvent } from "react";
 import { useEffect, useRef, useState } from "react";

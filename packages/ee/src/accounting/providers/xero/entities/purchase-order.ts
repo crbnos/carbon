@@ -3,7 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { KyselyTx } from "@carbon/database/client";
-import { distributeRoundingResidual } from "@carbon/utils";
+import { distributeRoundingResidual } from "@carbon/database/precision";
 import { createMappingService } from "../../../core/external-mapping";
 import {
   type Accounting,

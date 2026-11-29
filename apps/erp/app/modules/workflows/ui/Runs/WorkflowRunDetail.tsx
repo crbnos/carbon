@@ -4,7 +4,8 @@
 
 import { readWorkflowVersion } from "@carbon/ee/workflows";
 import { Alert, AlertDescription, AlertTitle, Badge, cn } from "@carbon/react";
-import { formatDateTime, formatDurationMilliseconds } from "@carbon/utils";
+import { formatDateTime } from "@carbon/utils/date";
+import { formatDurationMilliseconds } from "@carbon/utils/duration";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuCircleAlert, LuCircleSlash, LuTriangle } from "react-icons/lu";

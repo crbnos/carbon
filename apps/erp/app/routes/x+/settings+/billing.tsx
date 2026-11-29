@@ -25,7 +25,8 @@ import {
   useEdition,
   VStack
 } from "@carbon/react";
-import { Edition, redirectExternal } from "@carbon/utils";
+import { redirectExternal } from "@carbon/utils/redirect";
+import { Edition } from "@carbon/utils/types";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";

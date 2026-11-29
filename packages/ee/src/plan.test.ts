@@ -2,7 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { Edition, normalizePlanId, Plan } from "@carbon/utils";
+import { Edition, normalizePlanId, Plan } from "@carbon/utils/types";
 import { describe, expect, it } from "vitest";
 import {
   FEATURE_PLANS,

@@ -16,7 +16,8 @@ import {
   STRIPE_BYPASS_COMPANY_IDS
 } from "@carbon/env";
 import { flags } from "@carbon/env/flags.server";
-import { Edition, normalizePlanId, Plan, redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
+import { Edition, normalizePlanId, Plan } from "@carbon/utils/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   defaultUpgradeMessage,

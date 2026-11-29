@@ -7,7 +7,7 @@ import {
   type Section6765Row,
   section6765FilingRows,
   section6765OfficerWages
-} from "@carbon/utils";
+} from "@carbon/utils/rd-tax";
 import { msg } from "@lingui/core/macro";
 import { Plural, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";

@@ -15,7 +15,7 @@ import {
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { Button, RecordOutlet, ScrollArea } from "@carbon/react";
-import { redirectExternal } from "@carbon/utils";
+import { redirectExternal } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { LuHistory } from "react-icons/lu";

@@ -3,7 +3,8 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { Database } from "@carbon/database";
-import { isUniqueViolation, quoteFilterValue } from "@carbon/utils";
+import { isUniqueViolation } from "@carbon/utils/errors";
+import { quoteFilterValue } from "@carbon/utils/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { SYNC_OPERATION_ALLOWED_TRANSITIONS } from "./models";
 import type {

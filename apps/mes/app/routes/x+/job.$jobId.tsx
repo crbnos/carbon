@@ -14,7 +14,7 @@ import {
   useLocalStorage,
   useViewport
 } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuArrowLeft, LuList, LuWorkflow } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";

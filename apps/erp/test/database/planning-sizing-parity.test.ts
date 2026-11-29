@@ -10,7 +10,7 @@
 import {
   computePlanningOrders,
   type PlanningSizingParams
-} from "@carbon/utils";
+} from "@carbon/utils/planning-sizing";
 import { sql } from "kysely";
 import { type Db } from "./fixtures/database";
 import { expect, test } from "./test";

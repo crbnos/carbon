@@ -3,6 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  toBaseAmount,
+  toDocumentAmount
+} from "@carbon/database/accounting-currency";
+import { EPSILON, round } from "@carbon/database/precision";
+import {
   Button,
   Card,
   CardContent,
@@ -14,18 +19,14 @@ import {
   cn,
   HStack
 } from "@carbon/react";
+import { formatDate } from "@carbon/utils/date";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import {
   allocatePaymentFunding,
-  EPSILON,
   type FundingScope,
   type FundingSource,
-  formatDate,
-  fundingScopeCovers,
-  INPUT_FORMAT,
-  round,
-  toBaseAmount,
-  toDocumentAmount
-} from "@carbon/utils";
+  fundingScopeCovers
+} from "@carbon/utils/payment-funding";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { PostgrestSingleResponse } from "@supabase/supabase-js";

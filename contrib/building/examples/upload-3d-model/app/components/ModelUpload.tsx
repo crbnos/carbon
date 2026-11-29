@@ -1,5 +1,5 @@
+import { convertKbToString } from "@carbon/files";
 import { cn, Spinner, toast } from "@carbon/react";
-import { convertKbToString } from "@carbon/utils";
 import { useDropzone } from "react-dropzone";
 import { LuCloudUpload } from "react-icons/lu";
 

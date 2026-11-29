@@ -12,7 +12,7 @@ import {
 } from "@carbon/database/project-plan";
 import { TiptapText } from "@carbon/files/markdown";
 import { getLogger } from "@carbon/logger";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getJiraClient } from "../jira/lib/client";
 import { adfToTiptap } from "../jira/lib/richtext";

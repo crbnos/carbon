@@ -3,9 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { EPSILON, round } from "@carbon/database/precision";
 import { evaluateLinesForSurface, isBlocked } from "@carbon/ee/rules.server";
 import { getLogger } from "@carbon/logger";
-import { EPSILON, round } from "@carbon/utils";
 import { data } from "react-router";
 import { itemScanTotals, planItemScanIssue } from "~/utils/itemScan";
 import { erpPosting } from "./erp";

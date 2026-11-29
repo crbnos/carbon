@@ -7,7 +7,7 @@
 // again, with no document. Refused for a unit that is not Pending, one treated
 // as a sale, one on an open rental document, and a future date.
 
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { sql } from "kysely";
 import { postRentalAgreement } from "~/modules/sales/sales.service";
 import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";

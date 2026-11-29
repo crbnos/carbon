@@ -26,7 +26,8 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import { datetime, redirect } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { redirect } from "@carbon/utils/redirect";
 import {
   getLocalTimeZone,
   now,

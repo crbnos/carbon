@@ -27,7 +27,7 @@ import {
 } from "@carbon/ee/workflows";
 import { workflowsEnabledForCompany } from "@carbon/ee/workflows.server";
 import { NotificationEvent } from "@carbon/notifications";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { NonRetriableError } from "inngest";
 import { getJobDatabaseClient, type JobDatabase } from "../../db";
 import { buildNotificationLink } from "../../inngest/functions/notifications/content";

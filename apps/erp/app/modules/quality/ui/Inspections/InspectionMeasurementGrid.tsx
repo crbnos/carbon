@@ -30,14 +30,14 @@ import {
   TruncatedTooltipText,
   toast
 } from "@carbon/react";
-import type { InspectionGridLayout } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
+import type { InspectionGridLayout } from "@carbon/utils/inspection-entry";
 import {
   compareSamplesByCreation,
   defaultInspectionGridLayout,
   formatReading,
   formatSpecLabel,
   formatToleranceLimits,
-  INPUT_FORMAT,
   INSPECTION_GRID_LAYOUT_STORAGE_KEY,
   isInspectionGridLayout,
   isMultiCellPaste,
@@ -47,7 +47,7 @@ import {
   passAllTargets,
   placeSamples,
   planPaste
-} from "@carbon/utils";
+} from "@carbon/utils/inspection-entry";
 import { useLingui } from "@lingui/react/macro";
 import type { PostgrestSingleResponse } from "@supabase/supabase-js";
 import type { ColumnDef } from "@tanstack/react-table";

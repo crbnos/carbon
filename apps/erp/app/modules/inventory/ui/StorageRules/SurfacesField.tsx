@@ -14,7 +14,7 @@ import {
   SURFACES_BY_TARGET_TYPE,
   TRANSACTION_SURFACES,
   type TransactionSurface
-} from "@carbon/utils";
+} from "@carbon/utils/rules";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect } from "react";
 import {

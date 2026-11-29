@@ -26,7 +26,8 @@ import {
   toast,
   VStack
 } from "@carbon/react";
-import { formatDate, INPUT_FORMAT } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuCheck, LuList, LuQrCode } from "react-icons/lu";

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { round } from "@carbon/database/precision";
 import { convertUnitPrice } from "@carbon/database/supplier-part-price";
 import {
   Combobox,
@@ -39,13 +40,9 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import {
-  distinctItemText,
-  getItemReadableId,
-  INPUT_FORMAT,
-  round,
-  taxPairFromPercent
-} from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
+import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
+import { taxPairFromPercent } from "@carbon/utils/tax";
 import { getLocalTimeZone, today } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";

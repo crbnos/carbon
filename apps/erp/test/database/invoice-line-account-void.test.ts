@@ -8,7 +8,7 @@
 // the lines it read before the change committed.
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
 import { sql } from "kysely";
 import {
   changeInvoiceLineAccount,

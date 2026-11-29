@@ -5,6 +5,7 @@
 import type { Result } from "@carbon/auth";
 import { useCarbon } from "@carbon/auth";
 import type { Database } from "@carbon/database";
+import { round } from "@carbon/database/precision";
 import { convertKbToString } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
@@ -67,13 +68,9 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
-import {
-  batchPlanBreakdown,
-  convertDateStringToIsoString,
-  formatDate,
-  formatDurationMilliseconds,
-  round
-} from "@carbon/utils";
+import { batchPlanBreakdown } from "@carbon/utils/batch-duration";
+import { convertDateStringToIsoString, formatDate } from "@carbon/utils/date";
+import { formatDurationMilliseconds } from "@carbon/utils/duration";
 import { ModelPreview } from "@carbon/viewer/model-preview";
 import { modelPreviewUrls } from "@carbon/viewer/model-upload-preview";
 import { OptimizeProgress } from "@carbon/viewer/optimize-progress";

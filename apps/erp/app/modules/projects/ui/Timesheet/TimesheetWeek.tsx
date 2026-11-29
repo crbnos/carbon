@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { equals } from "@carbon/database/precision";
 import {
   Button,
   cn,
@@ -25,11 +26,8 @@ import {
   useDisclosure
 } from "@carbon/react";
 import { WeekHoursChart, weekHoursTones } from "@carbon/react/WeekHours";
-import {
-  equals,
-  formatDurationHours,
-  timesheetCellReasons
-} from "@carbon/utils";
+import { formatDurationHours } from "@carbon/utils/duration";
+import { timesheetCellReasons } from "@carbon/utils/timekeeping";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestSingleResponse } from "@supabase/supabase-js";
 import type { ReactNode } from "react";

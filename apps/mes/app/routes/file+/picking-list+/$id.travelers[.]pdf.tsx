@@ -5,7 +5,8 @@
 import { authorize } from "@carbon/auth/auth.server";
 import { getPickingListTravelerEntities } from "@carbon/database/travelers";
 import { ProductLabelPDF } from "@carbon/documents/pdf";
-import { labelSizes, redirect } from "@carbon/utils";
+import { labelSizes } from "@carbon/utils/labels";
+import { redirect } from "@carbon/utils/redirect";
 import { renderToStream } from "@react-pdf/renderer";
 import type { LoaderFunctionArgs } from "react-router";
 import {

@@ -26,7 +26,7 @@ import {
   ToggleGroupItem,
   toast
 } from "@carbon/react";
-import type { InspectionGridLayout } from "@carbon/utils";
+import type { InspectionGridLayout } from "@carbon/utils/inspection-entry";
 import {
   compareSamplesByCreation,
   defaultInspectionGridLayout,
@@ -42,7 +42,7 @@ import {
   passAllTargets,
   placeSamples,
   planPaste
-} from "@carbon/utils";
+} from "@carbon/utils/inspection-entry";
 import { useLingui } from "@lingui/react/macro";
 import type { MutableRefObject, ReactNode } from "react";
 import {

@@ -16,7 +16,7 @@ import {
   TooltipTrigger,
   useRouteData
 } from "@carbon/react";
-import { convertDateStringToIsoString } from "@carbon/utils";
+import { convertDateStringToIsoString } from "@carbon/utils/date";
 import { getLocalTimeZone, today } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { cva } from "class-variance-authority";

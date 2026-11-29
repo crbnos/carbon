@@ -7,6 +7,7 @@
 import { InvalidInputError, ServerFnError } from "@carbon/api/errors";
 import type { Database } from "@carbon/database";
 import type { KyselyDatabase as DB } from "@carbon/database/client";
+import { round } from "@carbon/database/precision";
 import { inOrder } from "@carbon/database/rows";
 import {
   activationRefusalMessage,
@@ -18,7 +19,6 @@ import {
   summarizeList
 } from "@carbon/database/strict-backflush";
 import { getLogger } from "@carbon/logger";
-import { round } from "@carbon/utils";
 import { type Kysely, sql } from "kysely";
 
 const logger = getLogger("erp", "strict-backflush");

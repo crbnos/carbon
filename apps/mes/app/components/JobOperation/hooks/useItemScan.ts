@@ -4,7 +4,7 @@
 
 import { useAction } from "@carbon/query";
 import { toast, useKeyboardWedge } from "@carbon/react";
-import { formatQuantity } from "@carbon/utils";
+import { formatQuantity } from "@carbon/utils/format";
 import { useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { useEffect, useRef } from "react";

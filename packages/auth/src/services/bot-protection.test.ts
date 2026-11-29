@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { Edition } from "@carbon/utils";
+import { Edition } from "@carbon/utils/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveBotProtection } from "./bot-protection.server";
 

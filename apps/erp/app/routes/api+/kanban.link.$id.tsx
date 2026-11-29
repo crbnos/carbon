@@ -5,7 +5,7 @@
 import { dataOrThrow } from "@carbon/api/carbon.server";
 import { notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
-import { redirect, redirectExternal } from "@carbon/utils";
+import { redirect, redirectExternal } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import { getKanban } from "~/modules/inventory/inventory.service";
 import { path } from "~/utils/path";

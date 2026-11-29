@@ -16,7 +16,7 @@ import {
   saveOpeningTrialBalance,
   updateCutoverAccumulatedDepreciation
 } from "@carbon/database/accounting-cutover-reads";
-import { round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
 import { endOfMonth, parseDate } from "@internationalized/date";
 import { sql } from "kysely";
 import { activateAccounting } from "~/modules/accounting/accounting.service";

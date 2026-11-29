@@ -18,8 +18,11 @@ import {
   toastError,
   VStack
 } from "@carbon/react";
-import type { DefaultRentalRates, RateUnit } from "@carbon/utils";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
+import type {
+  DefaultRentalRates,
+  RateUnit
+} from "@carbon/utils/rental-periods";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import { LuChevronDown, LuChevronRight } from "react-icons/lu";

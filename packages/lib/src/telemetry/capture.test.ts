@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { async } from "@carbon/utils";
+import { async } from "@carbon/utils/async";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { captureWorkEvent, trackWorkEvent, workEventRequest } from "./capture";
 import type { WorkEventName, WorkEvents } from "./events";

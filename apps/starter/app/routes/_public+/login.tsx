@@ -34,7 +34,8 @@ import {
   useBotProtection,
   VStack
 } from "@carbon/react";
-import { getClientIp, redirect } from "@carbon/utils";
+import { getClientIp } from "@carbon/utils/headers";
+import { redirect } from "@carbon/utils/redirect";
 import { LuCircleAlert } from "react-icons/lu";
 import type {
   ActionFunctionArgs,

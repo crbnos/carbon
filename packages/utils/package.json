@@ -25,9 +25,7 @@
     "vitest": "catalog:"
   },
   "exports": {
-    ".": "./src/index.ts",
-    "./favicon": "./src/favicon.ts",
-    "./status-colors": "./src/status-colors.ts"
+    "./*": "./src/*.ts"
   },
   "private": true,
   "scripts": {

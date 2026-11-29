@@ -22,7 +22,8 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { datetime, richTextToPlainText } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { richTextToPlainText } from "@carbon/utils/tiptap";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LuCirclePlus } from "react-icons/lu";

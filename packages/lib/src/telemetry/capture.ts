@@ -8,7 +8,7 @@ import {
   POSTHOG_PROJECT_PUBLIC_KEY
 } from "@carbon/env";
 import { getLogger } from "@carbon/logger";
-import { async } from "@carbon/utils";
+import { async } from "@carbon/utils/async";
 import {
   WORK_EVENT_MODULE,
   WORK_EVENT_RECORD_KEY,

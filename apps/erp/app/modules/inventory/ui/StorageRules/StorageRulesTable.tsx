@@ -10,7 +10,7 @@ import {
   MenuItem,
   Status
 } from "@carbon/react";
-import type { TransactionSurface } from "@carbon/utils";
+import type { TransactionSurface } from "@carbon/utils/rules";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo } from "react";

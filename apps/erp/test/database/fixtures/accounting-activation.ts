@@ -17,7 +17,7 @@ import {
 import { GL_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
 import type { KyselyDatabase } from "@carbon/database/client";
 import { OPTIONAL_DEFAULT_ROLES } from "@carbon/database/journal-posting-status";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { type Kysely, sql } from "kysely";
 import { expect } from "vitest";
 import {

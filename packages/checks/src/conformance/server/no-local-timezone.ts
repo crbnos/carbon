@@ -36,7 +36,7 @@ export const noLocalTimezone = defineCheck({
     "Server code derives calendar days via datetime.today(tz), never the process clock or UTC-slicing.",
   provenance: {
     deprecates: "getLocalTimeZone() / toISOString() day-slicing in server code",
-    replacedBy: "@carbon/utils datetime + company/location timezone",
+    replacedBy: "@carbon/utils/datetime + company/location timezone",
     since: "20260805020925_company-timezone.sql",
     // getScheduledEmployeesToday rostered the server's day of week, and
     // getWeeklyHoursForEmployees cut the payroll week at process-zone midnight.

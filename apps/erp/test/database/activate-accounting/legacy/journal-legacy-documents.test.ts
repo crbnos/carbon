@@ -11,7 +11,7 @@
 
 import type { Database } from "@carbon/database";
 import { LEGACY_DOCUMENT_FAMILIES } from "@carbon/database/legacy-documents";
-import { formatPeriodLabel } from "@carbon/utils";
+import { formatPeriodLabel } from "@carbon/utils/accounting";
 import { sql } from "kysely";
 import {
   repairLegacyJournals as journalLegacyDocuments,

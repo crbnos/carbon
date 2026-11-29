@@ -8,7 +8,7 @@ import {
   getDocumentEdit
 } from "@carbon/lib/document-edit.server";
 import { getLogger } from "@carbon/logger";
-import { getPreferenceHeaders } from "@carbon/utils";
+import { getPreferenceHeaders } from "@carbon/utils/headers";
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 import {

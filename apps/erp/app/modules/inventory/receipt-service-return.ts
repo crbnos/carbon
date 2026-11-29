@@ -15,7 +15,8 @@ import type { Database } from "@carbon/database";
 import type { KyselyDatabase as DB } from "@carbon/database/client";
 import { toJson } from "@carbon/database/json";
 import * as sequence from "@carbon/database/sequence";
-import { datetime, textToRichTextDoc } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { textToRichTextDoc } from "@carbon/utils/tiptap";
 import type { Transaction } from "kysely";
 
 type ReturnLineType = Database["public"]["Enums"]["returnType"];

@@ -22,7 +22,7 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
-import { formatSpecLabel } from "@carbon/utils";
+import { formatSpecLabel } from "@carbon/utils/inspection-entry";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LuCheck, LuScan, LuX } from "react-icons/lu";

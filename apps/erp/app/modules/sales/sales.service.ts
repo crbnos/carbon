@@ -56,8 +56,14 @@ import {
   renewedEndDate,
   rowPricing,
   suggestAmendmentType,
-  validateScheduleEdit
+  validateScheduleEdit,
+  billingBasisMismatch,
+  billingBasisMismatchMessages,
+  contractLineItemTypeAllowed,
+  contractLineItemTypeMessage,
+  suggestContractType
 } from "@carbon/database/contract-schedule";
+import type { ContractBillingBasis } from "@carbon/database/contract-schedule";
 import type { OptionalDefaultRole } from "@carbon/database/journal-posting-status";
 import {
   type AutomaticJournalStatus,
@@ -68,7 +74,9 @@ import { toJson } from "@carbon/database/json";
 import {
   assertBalanced,
   distributeRoundingResidual,
-  equals
+  equals,
+  EPSILON,
+  round
 } from "@carbon/database/precision";
 import { lockIssueDispositions } from "@carbon/database/quality";
 import { monthEnd } from "@carbon/database/revenue-schedule";
@@ -77,7 +85,9 @@ import { getNextSequence, getNextSequences } from "@carbon/database/sequence";
 import {
   chargedTaxPercent,
   effectiveComponents,
-  type TaxCodeInput
+  type TaxCodeInput,
+  groupByTaxRate,
+  memoAmounts
 } from "@carbon/database/tax-components";
 import { QuoteEmail } from "@carbon/documents/email";
 import { getQuoteDisplayId } from "@carbon/documents/pdf";
@@ -109,66 +119,61 @@ import type {
   DeliveryDateResult,
   ExtraDemand
 } from "@carbon/planning";
-import type {
-  ContractBillingBasis,
-  PickPartial,
-  Violation
-} from "@carbon/utils";
+import { EMAIL_ATTACHMENT_URL_SECONDS } from "@carbon/utils/const";
 import {
-  BILLABLE_REASON_FUNDING_LIMIT,
-  billingBasisMismatch,
-  billingBasisMismatchMessages,
-  billingHorizon,
-  buildJournalLineDimensionInserts,
+  parseLineItemNumber,
+  sumFunding
+} from "@carbon/utils/contract-funding";
+import { contractInvoiceHold } from "@carbon/utils/contract-invoice-plan";
+import { lineRevenueDates } from "@carbon/utils/contract-revenue";
+import { formatDate } from "@carbon/utils/date";
+import { datetime } from "@carbon/utils/datetime";
+import { isForeignKeyViolation } from "@carbon/utils/errors";
+import { DEFAULT_CURRENCY_DECIMALS, formatPercent } from "@carbon/utils/format";
+import { buildJournalLineDimensionInserts } from "@carbon/utils/journal-dimensions";
+import {
   buildLessorSchedule,
   type ClassificationInputs,
   certainPurchaseOption,
   classifyRentalLine,
-  contractInvoiceHold,
-  contractLineItemTypeAllowed,
-  contractLineItemTypeMessage,
-  DEFAULT_CURRENCY_DECIMALS,
-  datetime,
-  EMAIL_ATTACHMENT_URL_SECONDS,
-  EPSILON,
-  type ExistingBillingPeriod,
   earnsInterest,
-  effectiveInvoiceAutomation,
-  formatDate,
-  formatPercent,
-  generatePeriodsForPending,
-  generateRentalBillingPeriods,
-  getSalesReturnOrderStatus,
-  groupByTaxRate,
-  type InvoiceAutomation,
-  isForeignKeyViolation,
   type LeasePaymentTerms,
   type LessorClassification,
   type LessorScheduleLine,
   leasePaymentTerms,
-  lineRevenueDates,
-  memoAmounts,
-  type PeriodSpec,
-  type PlannedInvoice,
+  salesTypeRequirementError
+} from "@carbon/utils/lessor-lease";
+import {
+  BILLABLE_REASON_FUNDING_LIMIT,
   type ProjectInvoicePlanItem,
-  parseLineItemNumber,
-  planAgreementRentalInvoices,
   planProjectInvoiceLines,
   projectInvoiceHold,
+  takeWithinFunding
+} from "@carbon/utils/project-billing";
+import {
+  effectiveInvoiceAutomation,
+  type InvoiceAutomation,
+  type PlannedInvoice,
+  planAgreementRentalInvoices,
   RENTAL_HOLD_EARLY_INVOICE,
-  type RentalBillingCycle,
   type RentalInvoiceLineValues,
   rentalInvoiceTotals,
-  rentLineDescription,
-  requireAffected,
-  round,
-  salesTypeRequirementError,
-  searchFilter,
-  suggestContractType,
-  suggestCoverage,
-  sumFunding,
-  takeWithinFunding
-} from "@carbon/utils";
+  rentLineDescription
+} from "@carbon/utils/rental-invoice-plan";
+import {
+  billingHorizon,
+  type ExistingBillingPeriod,
+  generatePeriodsForPending,
+  generateRentalBillingPeriods,
+  type PeriodSpec,
+  type RentalBillingCycle
+} from "@carbon/utils/rental-periods";
+import { requireAffected } from "@carbon/utils/require-affected";
+import type { Violation } from "@carbon/utils/rules";
+import { suggestCoverage } from "@carbon/utils/service-job";
+import { getSalesReturnOrderStatus } from "@carbon/utils/status";
+import { searchFilter } from "@carbon/utils/supabase";
+import type { PickPartial } from "@carbon/utils/types";
 import { parseDate } from "@internationalized/date";
 import type { FileObject } from "@supabase/storage-js";
 import type {

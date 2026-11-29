@@ -13,7 +13,7 @@ import {
   TooltipContent,
   TooltipTrigger
 } from "@carbon/react";
-import { convertDateStringToIsoString } from "@carbon/utils";
+import { convertDateStringToIsoString } from "@carbon/utils/date";
 import { useLingui } from "@lingui/react/macro";
 import { cva } from "class-variance-authority";
 import { LuCalendarDays, LuCirclePlay, LuClipboardCheck } from "react-icons/lu";

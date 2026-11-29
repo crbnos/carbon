@@ -8,7 +8,7 @@
 // invoice line in base currency. A charge shares the rent's invoice unless it
 // is invoiced separately, which drafts it on its own held invoice.
 
-import { RENTAL_HOLD_CHARGES } from "@carbon/utils";
+import { RENTAL_HOLD_CHARGES } from "@carbon/utils/rental-invoice-plan";
 import {
   createRentalInvoices,
   getRentalNextInvoice

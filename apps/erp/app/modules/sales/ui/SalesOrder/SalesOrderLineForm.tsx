@@ -5,6 +5,7 @@
 import { useCarbon } from "@carbon/auth";
 import { useRuleViolations } from "@carbon/ee/rules";
 
+import { equals, round } from "@carbon/database/precision";
 import { Combobox, ValidatedForm } from "@carbon/form";
 import {
   Badge,
@@ -39,14 +40,8 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import {
-  distinctItemText,
-  equals,
-  getItemReadableId,
-  INPUT_FORMAT,
-  INPUT_STEP,
-  round
-} from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
+import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useState } from "react";

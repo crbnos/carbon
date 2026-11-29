@@ -1,6 +1,7 @@
 {
   "name": "@carbon/viewer",
   "dependencies": {
+    "@carbon/database": "workspace:*",
     "@carbon/files": "workspace:*",
     "@carbon/react": "workspace:*",
     "@carbon/utils": "workspace:*",

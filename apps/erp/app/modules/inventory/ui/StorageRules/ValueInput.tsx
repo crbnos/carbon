@@ -15,7 +15,8 @@ import {
   PopoverContent,
   PopoverTrigger
 } from "@carbon/react";
-import type { FieldDef, Operator } from "@carbon/utils";
+import type { FieldDef } from "@carbon/utils/field-registry";
+import type { Operator } from "@carbon/utils/rules";
 import { useLingui } from "@lingui/react/macro";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import {

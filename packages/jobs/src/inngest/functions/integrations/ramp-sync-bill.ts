@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { posting } from "@carbon/api/postings.server";
+import { round } from "@carbon/database/precision";
 import {
   codeSelections,
   confirmSyncs,
@@ -12,7 +13,6 @@ import {
 } from "@carbon/ee/ramp.server";
 import { storage } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
-import { round } from "@carbon/utils";
 import {
   isPostedRampBill,
   type RampBillLine,

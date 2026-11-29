@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { ValueOptionsLoader } from "@carbon/utils";
+import type { ValueOptionsLoader } from "@carbon/utils/field-registry";
 import { useMemo } from "react";
 import { useCountries } from "~/components/Form/Country";
 import { useCustomerStatuses } from "~/components/Form/CustomerStatus";

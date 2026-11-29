@@ -7,7 +7,7 @@ import type { Database } from "@carbon/database";
 import { getOnshapeClient } from "@carbon/ee/onshape";
 import type { OnshapeOAuthIntegrationId } from "@carbon/ee/onshape/integration-id";
 import { TEMP_STAGING_BUCKET } from "@carbon/files";
-import { getFileSizeLimit } from "@carbon/utils";
+import { getFileSizeLimit } from "@carbon/utils/const";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NonRetriableError } from "inngest";
 import { inngest } from "../../client";

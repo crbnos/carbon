@@ -6,7 +6,7 @@ import {
   DEFAULT_LABEL_DPI,
   type LabelSize,
   type ProductLabelItem
-} from "@carbon/utils";
+} from "@carbon/utils/labels";
 import {
   buildLabelVars,
   type LabelCompany

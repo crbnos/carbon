@@ -37,13 +37,13 @@ import {
   useViewport
 } from "@carbon/react";
 import {
-  datetime,
   formatDate,
   formatDateTime,
   fromLocalDateTime,
-  requireAffected,
   toLocalDateTime
-} from "@carbon/utils";
+} from "@carbon/utils/date";
+import { datetime } from "@carbon/utils/datetime";
+import { requireAffected } from "@carbon/utils/require-affected";
 import type { CalendarDateTime } from "@internationalized/date";
 import { toCalendarDateTime } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";

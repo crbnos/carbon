@@ -26,7 +26,7 @@ describe("no-raw-rounding", () => {
 
   it("allows the precision module's helpers", () => {
     const src = [
-      'import { round, scrapAllowance } from "@carbon/utils";',
+      'import { round, scrapAllowance } from "@carbon/database/precision";',
       "const a = round(x);",
       "const b = scrapAllowance(target, rate);"
     ].join("\n");

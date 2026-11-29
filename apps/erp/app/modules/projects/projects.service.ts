@@ -47,6 +47,7 @@ import { fetchAll } from "@carbon/database/fetch-all";
 import { journalPostingStatus } from "@carbon/database/journal-posting-status";
 import { toJson } from "@carbon/database/json";
 import { planReturnToDrawnBins } from "@carbon/database/picked-consumption";
+import { equals, round, SCALE } from "@carbon/database/precision";
 import { completedAtForGroup } from "@carbon/database/project-plan";
 import { inOrder, rpcRows, single } from "@carbon/database/rows";
 import { getStrictBackflushSettings } from "@carbon/database/strict-backflush";
@@ -63,36 +64,34 @@ import {
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
+import { accountTypeFromClass, credit, debit } from "@carbon/utils/accounting";
+import { datetime } from "@carbon/utils/datetime";
+import { settleQuantity } from "@carbon/utils/entity-drain";
+import { isUniqueViolation } from "@carbon/utils/errors";
+import { buildJournalLineDimensionInserts } from "@carbon/utils/journal-dimensions";
+import { BILLABLE_REASON_NO_BILL_RATE } from "@carbon/utils/project-billing";
+import { taxYearBounds } from "@carbon/utils/rd-tax";
 import {
-  accountTypeFromClass,
-  BILLABLE_REASON_NO_BILL_RATE,
-  buildJournalLineDimensionInserts,
-  certificationTextFor,
-  computeWbsCodes,
-  credit,
-  datetime,
-  debit,
-  dilutionFactor,
-  equals,
   groupServiceTimeRows,
+  isServiceJobLocked
+} from "@carbon/utils/service-job";
+import { searchFilter } from "@carbon/utils/supabase";
+import {
+  certificationTextFor,
+  dilutionFactor,
   heldProjectRefusal,
   isEntryDateAllowed,
-  isServiceJobLocked,
-  isUniqueViolation,
-  isValidWbsCode,
   nextEntryStatus,
-  round,
-  SCALE,
-  searchFilter,
-  settleQuantity,
   TIMESHEET_REFUSAL_NOT_DRAFT,
   type TimesheetEntryStatus,
-  taxYearBounds,
   timecardShortfall,
-  timesheetWeek,
+  timesheetWeek
+} from "@carbon/utils/timekeeping";
+import { computeWbsCodes, isValidWbsCode } from "@carbon/utils/wbs";
+import {
   wbsTemplate,
   wbsTemplateParentCode
-} from "@carbon/utils";
+} from "@carbon/utils/wbs-templates";
 import { endOfMonth, parseDate } from "@internationalized/date";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { type Selectable, sql, type Transaction } from "kysely";

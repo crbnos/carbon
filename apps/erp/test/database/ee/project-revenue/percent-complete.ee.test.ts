@@ -9,7 +9,7 @@
 // relieves each ledger row once.
 
 import { generateCostPlusItems } from "@carbon/ee/project-revenue.server";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { endOfMonth } from "@internationalized/date";
 import {
   postRevenueRecognitionRun,

@@ -27,7 +27,8 @@ import {
   useRouteData,
   useSidebar
 } from "@carbon/react";
-import { modeValidator, ROOT_ACTION_SAVE } from "@carbon/utils";
+import { ROOT_ACTION_SAVE } from "@carbon/utils/revalidate";
+import { modeValidator } from "@carbon/utils/types";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef } from "react";
 import {

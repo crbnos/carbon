@@ -7,7 +7,7 @@
 // same receipt keeps its valued receipt. Voiding the receipt cancels a job
 // with no work on it, and refuses one with work.
 
-import { textToRichTextDoc } from "@carbon/utils";
+import { textToRichTextDoc } from "@carbon/utils/tiptap";
 import { invokeCreate } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 import { createReturnsCompany } from "../fixtures/service-return";

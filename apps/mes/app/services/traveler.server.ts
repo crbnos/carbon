@@ -10,7 +10,8 @@ import {
   getLocationTimeZone
 } from "@carbon/database";
 import { getLogger } from "@carbon/logger";
-import { datetime, resolveTrackedEntityBins } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { resolveTrackedEntityBins } from "@carbon/utils/resolve-tracked-entity-bin";
 import { erpPosting } from "~/services/erp";
 import {
   getIssueLotStock,

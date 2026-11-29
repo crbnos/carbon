@@ -9,7 +9,7 @@
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { OPTIONAL_DEFAULT_ROLES } from "@carbon/database/journal-posting-status";
-import { generateLeasePayments } from "@carbon/utils";
+import { generateLeasePayments } from "@carbon/utils/lease-math";
 import { insertCompany, locationOf, newCompany, USER, seed } from "./company";
 import type { Db } from "./database";
 

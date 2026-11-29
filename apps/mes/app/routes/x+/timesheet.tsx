@@ -5,6 +5,7 @@
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getCompanyTimeZone } from "@carbon/database";
+import { equals } from "@carbon/database/precision";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { useAction } from "@carbon/query";
@@ -29,18 +30,19 @@ import {
   useDisclosure
 } from "@carbon/react";
 import { WeekHoursChart, weekHoursTones } from "@carbon/react/WeekHours";
+import { formatDate } from "@carbon/utils/date";
+import { INPUT_FORMAT } from "@carbon/utils/format";
+import type {
+  ServiceTimeRow,
+  ServiceTimeRowJob
+} from "@carbon/utils/service-job";
+import { TIMESHEET_ENTRY_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 import {
   certificationTextFor,
-  equals,
-  formatDate,
-  INPUT_FORMAT,
-  type ServiceTimeRow,
-  type ServiceTimeRowJob,
-  TIMESHEET_ENTRY_STATUS_COLOR_MAP,
   timesheetCellReasons,
   timesheetWeek,
   weekStartOf
-} from "@carbon/utils";
+} from "@carbon/utils/timekeeping";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";

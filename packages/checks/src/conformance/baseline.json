@@ -1704,7 +1704,6 @@
   "test-mocks-own-module::packages/auth/src/lib/supabase/client.test.ts::vi.mock(\"@carbon/logger/span\")",
   "test-mocks-own-module::packages/ee/src/ramp/config.test.ts::vi.mock(\"@carbon/auth\")",
   "test-mocks-own-module::packages/ee/src/ramp/config.test.ts::vi.mock(\"@carbon/react\")",
-  "test-mocks-own-module::packages/env/src/index.test.ts::vi.doMock(\"@carbon/utils\")",
   "test-reads-source::apps/erp/test/mcp-manifest-cache-inputs.test.ts::importedSpecifiers(file)",
   "test-reads-source::apps/erp/test/mcp-manifest-cache-inputs.test.ts::readFileSync(file, \"utf8\")",
   "test-reads-source::apps/erp/test/mcp-manifest-cache-inputs.test.ts::resolveImport(file, fileName)",

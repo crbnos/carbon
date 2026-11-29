@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { resolveBatchRules } from "@carbon/utils";
+import { resolveBatchRules } from "@carbon/utils/batch-compatibility";
 import { parseDate } from "@internationalized/date";
 import { describe, expect, it } from "vitest";
 import type { BatchCandidate, BatchMaterial } from "~/modules/production/types";

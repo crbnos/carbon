@@ -52,7 +52,8 @@ import {
   useMode,
   VStack
 } from "@carbon/react";
-import { formatCityStatePostalCode, moneyFormatOptions } from "@carbon/utils";
+import { formatCityStatePostalCode } from "@carbon/utils/address";
+import { moneyFormatOptions } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { PostgrestResponse } from "@supabase/supabase-js";

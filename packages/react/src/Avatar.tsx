@@ -3,7 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 "use client";
-import { getColorByValue, parseGeneratedAvatar } from "@carbon/utils";
+import { parseGeneratedAvatar } from "@carbon/utils/avatar";
+import { getColorByValue } from "@carbon/utils/color";
 import type { VariantProps } from "class-variance-authority";
 import { cva } from "class-variance-authority";
 import type {

@@ -27,7 +27,7 @@ import {
   toFormFields
 } from "@carbon/onboarding/ui";
 import { RecordOutlet } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { LoaderFunctionArgs } from "react-router";

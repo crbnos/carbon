@@ -2,7 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { equals, round } from "@carbon/utils";
+import { equals, round } from "@carbon/database/precision";
 import { CalendarDate, endOfMonth } from "@internationalized/date";
 import {
   BASE_TYPE_BUCKETS,

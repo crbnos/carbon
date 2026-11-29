@@ -13,7 +13,7 @@
 import { NO_ORIGIN, toResult } from "@carbon/api/service-fn.server";
 import { getUserScopedClient } from "@carbon/auth/client.server";
 import { getUserClaims } from "@carbon/auth/users.server";
-import { NOT_APPLIED_TEXT, reasonText } from "@carbon/utils";
+import { NOT_APPLIED_TEXT, reasonText } from "@carbon/utils/error-reason";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 import { router } from "~/modules/router.server";

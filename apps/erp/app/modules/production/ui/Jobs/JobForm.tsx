@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { scrapAllowance } from "@carbon/database/precision";
 import { InputControlled, ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -29,7 +30,6 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { scrapAllowance } from "@carbon/utils";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuDiamond, LuLayers } from "react-icons/lu";

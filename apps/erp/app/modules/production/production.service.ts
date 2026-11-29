@@ -66,6 +66,7 @@ import {
 } from "@carbon/database/methods";
 import { effectiveReplenishment } from "@carbon/database/mrp-engine";
 import { lockCompanyPlanning } from "@carbon/database/planning-lock";
+import { equals, round, scrapAllowance } from "@carbon/database/precision";
 import type * as rows from "@carbon/database/rows";
 import {
   inOrder,
@@ -133,35 +134,31 @@ import {
   subtractIntervals
 } from "@carbon/planning";
 import type { JSONContent } from "@carbon/react";
+import { credit, debit } from "@carbon/utils/accounting";
+import { chunkArray } from "@carbon/utils/arrays";
+import { nameSimilarity } from "@carbon/utils/assembly-units";
+import { async } from "@carbon/utils/async";
+import {
+  BATCH_RULE_DIMENSIONS,
+  type BatchRules,
+  type MemberValueSets,
+  mustViolations,
+  resolveBatchRules
+} from "@carbon/utils/batch-compatibility";
 import {
   assertAllOperationsClaimed,
   assertBatchCompletionMembership,
   assertBatchWorkCenterMutable,
-  async,
-  BATCH_RULE_DIMENSIONS,
-  type BatchRules,
   buildBatchCompletionPlan,
-  chunkArray,
-  credit,
-  datetime,
-  debit,
-  equals,
-  getErrorMessage,
-  groupBy,
-  HOUR_MS,
-  isUniqueViolation,
-  type MemberValueSets,
-  mustViolations,
-  nameSimilarity,
-  planBatchCompletion,
-  plannedOrderWeekIndex,
-  requireAffected,
-  resolveBatchRules,
-  round,
-  scrapAllowance,
-  searchFilter,
-  unchecked
-} from "@carbon/utils";
+  planBatchCompletion
+} from "@carbon/utils/batch-time-split";
+import { HOUR_MS } from "@carbon/utils/date";
+import { datetime } from "@carbon/utils/datetime";
+import { getErrorMessage, isUniqueViolation } from "@carbon/utils/errors";
+import { groupBy, unchecked } from "@carbon/utils/object";
+import { plannedOrderWeekIndex } from "@carbon/utils/planning-time-fence";
+import { requireAffected } from "@carbon/utils/require-affected";
+import { searchFilter } from "@carbon/utils/supabase";
 import {
   type AssemblyGraph,
   type AssemblyGraphIndex,

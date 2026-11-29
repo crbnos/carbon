@@ -14,7 +14,7 @@ import {
   ModalTitle,
   toast
 } from "@carbon/react";
-import { isPlannedOrderHeld } from "@carbon/utils";
+import { isPlannedOrderHeld } from "@carbon/utils/planning-time-fence";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
