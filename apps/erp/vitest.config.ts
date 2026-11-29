@@ -136,8 +136,7 @@ const filesEveryTestDependsOn = [
   // How the Lingui plugin compiles the messages of the modules under test.
   "lingui.config.js",
   // How CI builds the database and runs the tests.
-  ".github/workflows/database-tests.yml",
-  "apps/erp/test/database/ci.ts"
+  ".github/workflows/database-tests.yml"
 ];
 
 export default defineConfig({

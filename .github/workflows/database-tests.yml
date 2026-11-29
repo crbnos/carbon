@@ -56,6 +56,8 @@ jobs:
       CARBON_WORKTREE: ci-db
       # localhost URLs: portless asks for sudo to bind its proxy.
       CARBON_PORTLESS: "0"
+      # The base the pull request merges into; other runs take every file.
+      CHANGED: ${{ github.event_name == 'pull_request' && '--changed=HEAD^1' || '' }}
     steps:
       # This job runs the pull request's code, so the token is not left in
       # .git/config for it to read.
@@ -84,20 +86,26 @@ jobs:
             node-modules-
       - run: pnpm install --frozen-lockfile
 
-      # Hands SELECTED (how many files) and CHANGED (the vitest argument) to the
-      # steps below, and says why. With none, the database is not built.
+      # A change that affects no test file does not build the database. The list
+      # goes to a file, not a pipe, so a vitest that fails fails the step.
       - name: Choose the test files
         working-directory: apps/erp
-        run: node test/database/ci.ts choose
+        run: |
+          pnpm exec vitest list test/database --filesOnly $CHANGED > "$RUNNER_TEMP/test-files"
+          cat "$RUNNER_TEMP/test-files"
+          echo "TEST_FILES=$(wc -l < "$RUNNER_TEMP/test-files")" >> "$GITHUB_ENV"
 
       # An empty database with every migration, PostgREST on it, and the triggers
       # no test reads turned off. The nightly run also boots GoTrue, Storage and
       # Realtime and leaves their triggers on. Hands SUPABASE_DB_URL to the tests.
       - name: Build the test database
-        if: env.SELECTED != '0'
+        if: env.TEST_FILES != '0'
         run: packages/dev/bin/crbn migrate --for-tests ${{ github.event_name == 'schedule' && '--all-triggers' || '' }}
 
+      # Without SUPABASE_DB_URL every test would skip, and the run would pass.
       - name: Database tests
-        if: env.SELECTED != '0'
+        if: env.TEST_FILES != '0'
         working-directory: apps/erp
-        run: node test/database/ci.ts run
+        run: |
+          : "${SUPABASE_DB_URL:?crbn migrate --for-tests did not set it}"
+          pnpm exec vitest run test/database $CHANGED
