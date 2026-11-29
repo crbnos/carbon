@@ -4,9 +4,10 @@
 
 import { linguiWithoutIdQuery } from "@carbon/dev/vite";
 import { lingui } from "@lingui/vite-plugin";
-import { existsSync, globSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseEnv } from "node:util";
+import { globSync } from "tinyglobby";
 import type { Plugin } from "vite";
 import { configDefaults, defineConfig } from "vitest/config";
 

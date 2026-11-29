@@ -3,8 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join, matchesGlob, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { parseSync } from "oxc-parser";
+import picomatch from "picomatch";
 import { describe, expect, it } from "vitest";
 
 // The tool manifest is CACHED by turbo (`//#generate:mcp` in the root
@@ -25,8 +26,8 @@ const MODULES = join(APP, "modules");
 const inputs: string[] = JSON.parse(
   readFileSync(join(ROOT, "turbo.json"), "utf8")
 ).tasks["//#generate:mcp"].inputs;
-const covered = (file: string) =>
-  inputs.some((glob) => matchesGlob(relative(ROOT, file), glob));
+const isInput = picomatch(inputs);
+const covered = (file: string) => isInput(relative(ROOT, file));
 
 // @carbon/* → its directory, from the workspace's own package.json files.
 const packageDirs = new Map<string, string>();

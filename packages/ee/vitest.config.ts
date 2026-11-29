@@ -2,8 +2,9 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { globSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import shared from "@carbon/config/vitest";
+import { globSync } from "tinyglobby";
 import { defineConfig } from "vitest/config";
 
 // Commercial features are off in the community edition, which an unset

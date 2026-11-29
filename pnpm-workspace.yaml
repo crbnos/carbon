@@ -140,6 +140,7 @@ catalog:
   '@tiptap/pm': 2.27.2
   '@tiptap/react': 2.27.2
   '@tiptap/starter-kit': 2.27.2
+  '@types/picomatch': 4.0.3
   '@types/react': 18.3.28
   '@types/react-dom': 18.3.7
   '@types/node': '24'
@@ -167,6 +168,7 @@ catalog:
   nodemon: 3.1.14
   non.geist: 1.0.4
   npm-run-all: 4.1.5
+  picomatch: 4.0.7
   posthog-js: 1.438.9
   react: 18.3.1
   react-dom: 18.3.1
@@ -185,6 +187,7 @@ catalog:
   tailwind-scrollbar-hide: 4.0.0
   tailwindcss: 4.3.0
   tailwindcss-animate: 1.0.7
+  tinyglobby: 0.2.17
   tsx: 4.21.0
   typescript: 7.1.0-beta
   vite: 8.3.3
