@@ -9,6 +9,7 @@ import type {
   ProviderCredentials
 } from "../../../core/types";
 import { AccountingApiError, RatelimitError } from "../../../core/utils";
+import { jsonResponse } from "../../provider-test-fixture";
 import type { RilletJournalEntryCreate } from "../models";
 import {
   buildRilletIdempotencyKey,
@@ -17,13 +18,6 @@ import {
   RILLET_API_VERSION,
   RilletProvider
 } from "../provider";
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" }
-  });
-}
 
 function makeProvider(overrides?: {
   environment?: "production" | "sandbox";
@@ -324,55 +318,6 @@ describe("RilletProvider chart of accounts", () => {
 
     const provider = makeProvider();
     await expect(provider.listChartOfAccounts()).resolves.toEqual([]);
-  });
-});
-
-describe("RilletProvider field values", () => {
-  it("recovers the existing value when the create 400s with already-exists", async () => {
-    // POST /fields/{id}/values is NOT idempotent server-side (sandbox-verified
-    // 2026-08-14): a value provisioned by an earlier instance or seeded in the
-    // Rillet UI 400s. The provider must fall back to GET /fields and return
-    // the existing value instead of failing the whole document push.
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse(
-        {
-          title: "Bad Request",
-          status: 400,
-          detail: 'Value "Headquarters" already exists'
-        },
-        400
-      )
-    );
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse({
-        fields: [
-          {
-            id: "field-1",
-            name: "Location",
-            values: [{ id: "val-1", name: "Headquarters" }]
-          }
-        ]
-      })
-    );
-
-    const provider = makeProvider();
-    await expect(
-      provider.upsertFieldValue("field-1", "Headquarters")
-    ).resolves.toMatchObject({ id: "val-1", name: "Headquarters" });
-
-    const urls = fetchMock.mock.calls.map((call) => call[0] as string);
-    expect(urls[0]).toContain("/fields/field-1/values");
-    expect(urls[1]).toContain("/fields");
-  });
-
-  it("rethrows a non-duplicate failure without listing fields", async () => {
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse({ title: "Unauthorized", status: 401 }, 401)
-    );
-
-    const provider = makeProvider();
-    await expect(provider.upsertFieldValue("field-1", "HQ")).rejects.toThrow();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 

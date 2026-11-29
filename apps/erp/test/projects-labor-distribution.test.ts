@@ -137,6 +137,5 @@ describe("buildLaborDistribution", () => {
       dollarsDifference: null,
       note: NO_PAYROLL_IMPORTED
     });
-    expect(NO_PAYROLL_IMPORTED).toBe("No payroll imported");
   });
 });

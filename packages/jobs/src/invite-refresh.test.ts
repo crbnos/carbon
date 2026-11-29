@@ -235,6 +235,28 @@ describe("refreshResentInvite", () => {
     });
   });
 
+  it("reads and changes no other company's invite or membership of the person", async () => {
+    // First, so a read that drops the company finds theirs.
+    const theirs = invite({
+      companyId: "cmp_2",
+      code: "their-code",
+      createdBy: "their-admin"
+    });
+    const tables = {
+      invite: [theirs, invite()],
+      userToCompany: [{ userId: "usr_1", companyId: "cmp_2" }]
+    };
+    const before = structuredClone(theirs);
+
+    expect(await refresh(tables)).toEqual({
+      code: tables.invite[1]!.code,
+      createdBy: "usr_admin"
+    });
+
+    expect(theirs).toEqual(before);
+    expect(tables.invite[1]!.code).not.toBe("code-sent");
+  });
+
   it("refuses a person with no invite in the company", async () => {
     expect(await refresh({ invite: [], userToCompany: [] })).toEqual({
       failure: "noInvite",
@@ -323,6 +345,16 @@ describe("resendInvite", () => {
     return { result: await run(), delivered };
   }
 
+  it("delivers our company's code, whatever another's invite says", async () => {
+    const db = tables();
+    db.invite!.unshift(invite({ companyId: "cmp_2", code: "their-code" }));
+
+    const { result, delivered } = await resendWithRetry(db);
+
+    expect(result).toHaveProperty("outcome", "done");
+    expect(delivered.map((sent) => sent.code)).toEqual([db.invite![1]!.code]);
+  });
+
   // The refresh cleared the revocation; refreshing again on the retry would
   // read it gone, refuse, and send nothing.
   it("delivers the refreshed code when a delivery is retried", async () => {
@@ -407,6 +439,13 @@ describe("revocationStands", () => {
     ["the invite was accepted", { acceptedAt: ACCEPTED_NOW }]
   ])("lapses once %s", async (_label, change) => {
     expect(await stands(change)).toBe(false);
+  });
+
+  it("is another company's neither to hold nor to lapse", async () => {
+    expect(await stands({}, [{ userId: "usr_1", companyId: "cmp_2" }])).toBe(
+      true
+    );
+    expect(await stands({ companyId: "cmp_2" })).toBe(false);
   });
 
   it("lapses once the person has a membership in the company", async () => {

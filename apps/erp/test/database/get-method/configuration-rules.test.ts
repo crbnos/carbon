@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { remapRuleField, ruleFieldReferences } from "../../../app/modules/production/production.service";
+import { remapRuleField, ruleFieldReferences } from "~/modules/production/production.service";
 
 // A version copy: method m1 → m2, material a → b, operation x → y.
 const idMap = new Map([

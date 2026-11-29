@@ -7,8 +7,8 @@ import { expect } from "vitest";
 import {
   createTimesheetCorrection,
   postTimesheet
-} from "../../../app/modules/projects/projects.service";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+} from "~/modules/projects/projects.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 import { databaseTest } from "../fixtures/local-database";
 import {

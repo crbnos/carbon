@@ -14,13 +14,13 @@ import { expect } from "vitest";
 import {
   loadProgressLines,
   selectUnrelievedCost
-} from "../../../app/modules/accounting/project-revenue";
+} from "~/modules/accounting/project-revenue";
 import {
   issueMaterial,
   postReceipt as postReceiptBody
-} from "../../../app/modules/inventory/inventory.service";
-import { postProjectIssue } from "../../../app/modules/projects/projects.service";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+} from "~/modules/inventory/inventory.service";
+import { postProjectIssue } from "~/modules/projects/projects.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 import { databaseTest } from "../fixtures/local-database";
 import { projectPostingFixture } from "../fixtures/project-posting";

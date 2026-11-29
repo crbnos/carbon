@@ -10,7 +10,7 @@ import {
   type LeasePostingPayment,
   type LeaseStatus,
   resolveLeasePostingLine
-} from "../../../app/modules/invoicing/invoicing.service";
+} from "~/modules/invoicing/invoicing.service";
 
 const liability: LeaseAccount = {
   id: "liability",

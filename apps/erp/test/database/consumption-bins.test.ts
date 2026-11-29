@@ -7,8 +7,8 @@
 // made so far still need, so a unit's material is never issued twice.
 // Runs against the local database (SUPABASE_DB_URL); skipped without one.
 import { afterAll, beforeAll, describe, expect } from "vitest";
-import { issueMaterial as issue } from "../../app/modules/inventory/inventory.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   type Fixture,

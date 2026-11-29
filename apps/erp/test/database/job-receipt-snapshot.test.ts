@@ -8,8 +8,8 @@
 
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { getJobReceiptSnapshot } from "../../app/modules/production/production.service";
-import { getSerialCompleteChoice } from "../../app/modules/production/ui/Jobs/job-complete-logic";
+import { getJobReceiptSnapshot } from "~/modules/production/production.service";
+import { getSerialCompleteChoice } from "~/modules/production/ui/Jobs/job-complete-logic";
 import {
   alwaysPostFixture,
   type Fixture,

@@ -15,9 +15,9 @@ import { GL_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
 import { sql } from "kysely";
 import { expect } from "vitest";
 import { databaseTest } from "../fixtures/local-database";
-import { postCharge, activateAccounting } from "../../../app/modules/accounting/accounting.service";
-import { postMemo, postPayment, postSalesInvoice } from "../../../app/modules/invoicing/invoicing.service";
-import { postReceipt } from "../../../app/modules/inventory/inventory.service";
+import { postCharge, activateAccounting } from "~/modules/accounting/accounting.service";
+import { postMemo, postPayment, postSalesInvoice } from "~/modules/invoicing/invoicing.service";
+import { postReceipt } from "~/modules/inventory/inventory.service";
 import {
   type AccountName,
   activationFixture,
@@ -30,7 +30,7 @@ import {
   USER,
   unwrap
 } from "../fixtures/activation";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 
 /** Sets the scrap default the fixture leaves empty, saves a trial balance

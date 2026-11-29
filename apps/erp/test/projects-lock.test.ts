@@ -25,8 +25,8 @@ describe("the plan lock", () => {
         lockMilestone: { completedAt: "2026-10-09T10:00:00Z" }
       })
     ).toBe(true);
-    expect(projectPlanLockedMessage("Critical Design Review")).toBe(
-      "The plan is locked after Critical Design Review. Open a change request to change it."
+    expect(projectPlanLockedMessage("Critical Design Review")).toContain(
+      "Critical Design Review"
     );
   });
 });

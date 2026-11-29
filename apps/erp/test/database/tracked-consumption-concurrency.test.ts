@@ -5,8 +5,8 @@
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { issueMaterial } from "../../app/modules/inventory/inventory.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+import { issueMaterial } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   type Fixture,

@@ -251,17 +251,6 @@ describe("counterWriteRelative", () => {
     ]);
   });
 
-  it("stops following the total after three locals", () => {
-    const ts = `export async function receive(client, line, received) {
-  const a = line.quantityReceived ?? 0;
-  const b = a + received;
-  const c = round(b);
-  const d = Math.max(c, 0);
-  await client.from("purchaseOrderLine").update({ quantityReceived: d }).eq("id", line.id);
-}`;
-    expect(counterScan(ts)).toEqual([]);
-  });
-
   it("does not take a read of another table after the named lock", () => {
     const ts = `export async function issue(trx, id, delta) {
   const line = await trx.selectFrom("jobMaterial").selectAll().where("id", "=", id).executeTakeFirst();

@@ -11,11 +11,11 @@ import {
   createServiceContext
 } from "@carbon/api/service-fn.server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import * as production from "../../app/modules/production/production.server";
+import * as production from "~/modules/production/production.server";
 import {
   jobMethodReplacementRefusal,
   upsertJobMethod
-} from "../../app/modules/production/production.service";
+} from "~/modules/production/production.service";
 import {
   alwaysPostFixture,
   type Fixture,

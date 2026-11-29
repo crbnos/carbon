@@ -4,8 +4,8 @@
 
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { postReceipt as postReceiptBody } from "../../app/modules/inventory/inventory.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+import { postReceipt as postReceiptBody } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { USER } from "./fixtures/always-post";
 import { handlesOf } from "./fixtures/handles";
 import { databaseTest, removeTestRows } from "./fixtures/local-database";

@@ -23,10 +23,10 @@ import { afterEach, describe, expect } from "vitest";
 import {
   connectLocalTestDatabase,
   databaseTest,
-  removeTestRows
+  removeTestCompanies
 } from "./fixtures/local-database";
-import { applyAccountImport } from "../../app/modules/accounting/accounting.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+import { applyAccountImport } from "~/modules/accounting/accounting.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 const USER = "system";
 
@@ -321,44 +321,7 @@ async function fixture({ cutover = false } = {}) {
   }
 
   async function cleanup() {
-    await removeTestRows(db, async (trx) => {
-      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-      await trx
-        .deleteFrom("journalLine")
-        .where("companyId", "in", companies)
-        .execute();
-      await trx
-        .deleteFrom("journal")
-        .where("companyId", "in", companies)
-        .execute();
-      await trx
-        .deleteFrom("fixedAssetClass")
-        .where("companyId", "in", companies)
-        .execute();
-      await trx
-        .deleteFrom("accountDefault")
-        .where("companyId", "in", companies)
-        .execute();
-      await trx
-        .deleteFrom("account")
-        .where("companyGroupId", "=", groupId)
-        .execute();
-      // Every other row of the scratch companies (the supplier's side rows).
-      const { rows: tables } = await sql<{ table: string }>`
-        SELECT c.table_name AS "table" FROM information_schema.columns c
-        JOIN information_schema.tables t
-          ON t.table_schema = c.table_schema AND t.table_name = c.table_name
-        WHERE c.table_schema = 'public' AND c.column_name = 'companyId'
-          AND t.table_type = 'BASE TABLE' AND c.table_name <> 'company'`.execute(
-        trx
-      );
-      for (const { table } of tables) {
-        await sql`DELETE FROM ${sql.table(table)}
-          WHERE "companyId" IN (${sql.join(companies)})`.execute(trx);
-      }
-      await trx.deleteFrom("company").where("id", "in", companies).execute();
-      await trx.deleteFrom("companyGroup").where("id", "=", groupId).execute();
-    });
+    await removeTestCompanies(db, companies);
     await db.destroy();
   }
 

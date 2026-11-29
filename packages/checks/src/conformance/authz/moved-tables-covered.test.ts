@@ -42,7 +42,7 @@ const gapsAfter = (...migrations: string[]) =>
       base: BASE,
       registry
     })
-    .map((v) => v.message);
+    .map((v) => v.snippet);
 
 const COVERED = [
   policy(
@@ -55,10 +55,8 @@ const COVERED = [
   )
 ].join("\n");
 
-const NO_WRITE =
-  "demandForecast moved from Inventory to production.forecasts, and no write policy checks a page of Inventory: list it in its page's alsoWrittenBy with a page of Inventory, then run authz migration";
-const NO_READ =
-  "demandForecast moved from Inventory to production.forecasts, and its SELECT admits no page of Inventory: list it in the readers of a page of Inventory, then run authz migration";
+const NO_WRITE = "demandForecast write";
+const NO_READ = "demandForecast read";
 
 describe("movedTablesCovered", () => {
   it("passes a moved table whose policies still admit its old module", () => {

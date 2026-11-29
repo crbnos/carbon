@@ -25,7 +25,7 @@ import {
   salesTypeReturnError,
   scheduleBillingPeriods,
   settledClassification
-} from "../../../app/modules/sales/sales.service";
+} from "~/modules/sales/sales.service";
 /** USD: rent is billed, and so valued, in cents. */
 const DECIMALS = 2;
 

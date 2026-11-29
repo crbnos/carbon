@@ -221,6 +221,19 @@ export async function postRampInvoice(
     .eq("id", invoiceRowId)
     .eq("companyId", ctx.companyId)
     .maybeSingle();
+  return observedPost(readableId, observed, postError);
+}
+
+/** What a post came to, by the invoice read back after it: a lost response can
+ *  still have posted, and a clean one need not have. */
+export function observedPost(
+  readableId: string,
+  observed: {
+    data: { status: Parameters<typeof isPostedRampBill>[0] } | null;
+    error: { message: string } | null;
+  },
+  postError: string | undefined
+): { readableId: string } | { fail: string } {
   if (
     observed.error ||
     !observed.data ||

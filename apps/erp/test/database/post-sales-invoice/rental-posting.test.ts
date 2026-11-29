@@ -11,7 +11,7 @@ import {
   purchaseOptionSettlement,
   type RentalLinePlanInput,
   rentalScheduleRows
-} from "../../../app/modules/invoicing/invoicing.service";
+} from "~/modules/invoicing/invoicing.service";
 
 const account = (id: string, accountClass: string) => ({
   id,

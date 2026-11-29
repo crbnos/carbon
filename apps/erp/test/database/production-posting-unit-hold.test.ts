@@ -7,13 +7,13 @@ import { expect } from "vitest";
 import {
   fetchActivityStepRecords,
   issueMaterial
-} from "../../app/modules/inventory/inventory.service";
+} from "~/modules/inventory/inventory.service";
 import {
   batchOperation,
   triggerCorrection,
   triggerRework
-} from "../../app/modules/production/production.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+} from "~/modules/production/production.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   type Fixture,
@@ -29,7 +29,7 @@ import {
   serialJob
 } from "./fixtures/job-unit-hold";
 import { postgrestTest } from "./fixtures/local-supabase";
-import { stepRecordsForSelection } from "../../app/modules/inventory/ui/Traceability/stepRecords";
+import { stepRecordsForSelection } from "~/modules/inventory/ui/Traceability/stepRecords";
 import {
   connectLocalTestDatabase,
   databaseTest,
@@ -670,9 +670,6 @@ async function activeSerialBatch(f: Fixture, quantity: number) {
   });
   await holdUnits(f, true);
   const issueId = await raiseIssue(f, 1);
-  await sql`SELECT set_config('app.sync_in_progress', 'false', false)`.execute(
-    f.db
-  );
   // Exactly what batch.$batchId.complete sends for a serial member.
   const submit = (produced: number) =>
     invokePosting(

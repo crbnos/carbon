@@ -7,7 +7,7 @@
 // across every location, so the list its cards open must read the same rows.
 
 import { afterAll, beforeAll, describe, expect } from "vitest";
-import { maintenanceDispatchesList } from "../../app/utils/list-registry/resources.server";
+import { maintenanceDispatchesList } from "~/utils/list-registry/resources.server";
 import {
   alwaysPostFixture,
   type Fixture,

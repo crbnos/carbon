@@ -2,12 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
-
-// The models import the glossary, whose `msg` macro only runs compiled.
-vi.mock("@lingui/core/macro", () => ({
-  msg: (strings: TemplateStringsArray) => ({ id: strings.join("") })
-}));
+import { describe, expect, it } from "vitest";
 import {
   startingPurchaseOrders,
   jobReleaseProblems,
@@ -16,8 +11,8 @@ import {
   outsideOperationsNeedingPurchaseOrders,
   resolveOperationSupplier,
   type SupplierProcessRef
-} from "../app/modules/production/ui/Jobs/job-release-logic";
-import { makeToAssetReleaseError } from "../app/modules/production/production.models";
+} from "~/modules/production/ui/Jobs/job-release-logic";
+import { makeToAssetReleaseError } from "~/modules/production/production.models";
 
 const op = (
   id: string,

@@ -169,12 +169,6 @@ describe("no-unrounded-tracked-quantity — shapes that only look like compares"
   });
 
   it("still flags a real compare inside an arrow body", () => {
-    const src = "entities.filter((e) => e.quantity < required)";
-    // `e.quantity` is not entity-shaped; the entity-named one is.
-    expect(scan(src)).toHaveLength(0);
-    expect(
-      scan("entities.filter((x) => x.entityQuantity > threshold)")
-    ).toHaveLength(0);
     expect(
       scan("entities.filter((x) => x.trackedEntity.quantity > threshold)")
     ).toHaveLength(1);

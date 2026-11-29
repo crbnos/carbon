@@ -13,7 +13,7 @@ import type {
   SwaggerSchema
 } from "./build";
 import { buildCatalog, validateCatalogInputs } from "./build";
-import { REGISTRY_ENTRIES, WORKFLOW_ENTITY_REGISTRY } from "./entities";
+import { WORKFLOW_ENTITY_REGISTRY } from "./entities";
 import { WORKFLOW_MOMENTS } from "./moments";
 import { WORKFLOW_OPERATIONS } from "./operations";
 
@@ -88,22 +88,6 @@ const moments: Record<string, MomentDeclarationLike> = {
     }
   }
 };
-
-/** Every registry table stubbed, so these tests never import `@carbon/database` as a value. */
-function realDefinitions(): SwaggerSchema["definitions"] {
-  const definitions: SwaggerSchema["definitions"] = {};
-  for (const entry of Object.values(REGISTRY_ENTRIES)) {
-    const properties: Record<string, typeof text> = { id: text };
-    for (const column of [
-      ...Object.keys(entry.watch ?? {}),
-      ...Object.keys(entry.write ?? {})
-    ]) {
-      properties[column] = text;
-    }
-    definitions[entry.table] = { properties };
-  }
-  return definitions;
-}
 
 describe("buildCatalog — record events", () => {
   const built = buildCatalog(registry, moments, {}, {}, schema, testPages);
@@ -537,7 +521,7 @@ describe("validateCatalogInputs", () => {
         WORKFLOW_MOMENTS,
         WORKFLOW_ACTIONS,
         WORKFLOW_OPERATIONS,
-        { definitions: realDefinitions() }
+        swaggerDocsSchema as SwaggerSchema
       )
     ).toEqual([]);
   });
@@ -800,7 +784,7 @@ describe("buildCatalog — the real hand-written inputs", () => {
     WORKFLOW_MOMENTS,
     WORKFLOW_ACTIONS,
     WORKFLOW_OPERATIONS,
-    { definitions: realDefinitions() }
+    swaggerDocsSchema as SwaggerSchema
   );
 
   it("labels every real event, action and operation", () => {

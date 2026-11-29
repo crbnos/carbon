@@ -2,45 +2,29 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+// @edition enterprise
 // The commercial Percent Complete synthesizer through the real revenue
 // recognition proposal: the spec's Phase 4b cases (Percent Complete, the next
 // month's catch-up, the ceiling, the loss provision), a rebuilt month that
-// relieves each ledger row once, and the degrade without PROJECT_REVENUE.
-// The feature check reads the company's plan; it is the one stubbed boundary.
+// relieves each ledger row once.
 
 import { datetime } from "@carbon/utils";
 import { endOfMonth } from "@internationalized/date";
-import { beforeEach, expect, vi } from "vitest";
+import { expect } from "vitest";
 import { generateCostPlusItems } from "@carbon/ee/project-revenue.server";
 import {
   postRevenueRecognitionRun,
   proposeRevenueRecognitionRun
-} from "../../../../app/modules/accounting/accounting.service";
-import { postProjectIssue } from "../../../../app/modules/projects/projects.service";
-import { invokePosting } from "../../../../app/modules/shared/shared.service";
+} from "~/modules/accounting/accounting.service";
+import { postProjectIssue } from "~/modules/projects/projects.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../../fixtures/handles";
 import { databaseTest, removeTestRows } from "../../fixtures/local-database";
 import { projectBillingTestFixture } from "../../fixtures/project-billing";
 
-const plan = vi.hoisted(() => ({ hasProjectRevenue: true }));
-
-vi.mock("@carbon/auth/client.server", () => ({
-  getCarbonServiceRole: () => ({})
-}));
-vi.mock("@carbon/ee/plan.server", () => ({
-  companyHasFeature: vi.fn(async () => plan.hasProjectRevenue)
-}));
-
 type Fixture = Awaited<ReturnType<typeof projectBillingTestFixture>>;
 
-beforeEach(() => {
-  plan.hasProjectRevenue = true;
-});
-
 async function fixture() {
-  // The revenue run always runs the commercial synthesizers
-  // (`runRowSynthesizers`); the stubbed feature check decides whether they
-  // write anything.
   const f = await projectBillingTestFixture();
   await f.addAccounting();
   return f;
@@ -449,34 +433,6 @@ databaseTest(
         .where("companyId", "=", f.companyId)
         .execute();
       expect(months.map((row) => Number(row.amount))).toEqual([27000]);
-    } finally {
-      await cleanup(f);
-    }
-  }
-);
-
-databaseTest(
-  "without PROJECT_REVENUE the run writes no Percent Complete month",
-  async () => {
-    plan.hasProjectRevenue = false;
-    const f = await fixture();
-    try {
-      const { project } = await percentCompleteLine(f, {
-        key: "pc6",
-        billingMethod: "Cost Plus",
-        estimateAtCompletion: 100000
-      });
-      await postCost(f, project, 25000, "2026-09-10");
-      await propose(f, "2026-09-30");
-
-      const months = await f.db
-        .selectFrom("customerContractRevenue")
-        .select("id")
-        .where("companyId", "=", f.companyId)
-        .execute();
-      expect(months).toEqual([]);
-      expect(await reliefs(f)).toEqual([]);
-      expect(await f.items(project.projectId)).toEqual([]);
     } finally {
       await cleanup(f);
     }

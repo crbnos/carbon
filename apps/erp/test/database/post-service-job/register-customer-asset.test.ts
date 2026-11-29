@@ -4,7 +4,7 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { expect } from "vitest";
-import { registerCustomerAsset } from "../../../app/modules/service/service.server";
+import { registerCustomerAsset } from "~/modules/service/service.server";
 import { databaseTest } from "../fixtures/local-database";
 import { localServiceRoleClient } from "../fixtures/local-supabase";
 import { serviceJobFixture } from "../fixtures/service-job";

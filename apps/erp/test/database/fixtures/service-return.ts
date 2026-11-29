@@ -13,11 +13,11 @@ import { sql } from "kysely";
 import {
   postReceipt,
   postShipment
-} from "../../../app/modules/inventory/inventory.service";
+} from "~/modules/inventory/inventory.service";
 import {
   invokeCreate,
   invokePosting
-} from "../../../app/modules/shared/shared.service";
+} from "~/modules/shared/shared.service";
 import { handlesOf } from "./handles";
 import { PROJECT_TEST_USER } from "./project-posting";
 import { serviceJobFixture } from "./service-job";

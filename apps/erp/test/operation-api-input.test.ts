@@ -2,26 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
-
-// Only so the server modules load in a test process.
-vi.mock("@lingui/core/macro", () => ({
-  msg: (strings: TemplateStringsArray) => ({ id: strings.join("") })
-}));
-vi.mock("@carbon/env", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@carbon/env")>()),
-  ASSEMBLER_SERVICE_URL: ""
-}));
-vi.mock("@carbon/jobs", () => ({ trigger: vi.fn(), batchTrigger: vi.fn() }));
-vi.mock("@carbon/planning", () => ({ runLocationSchedule: vi.fn() }));
+import { describe, expect, it } from "vitest";
 
 const { createJobOperation, getJobOrderStatusMap, updateJobOperation } =
-  await import("../app/modules/production/production.server");
+  await import("~/modules/production/production.server");
 const { createQuoteOperation, updateQuoteOperation } = await import(
-  "../app/modules/sales/sales.server"
+  "~/modules/sales/sales.server"
 );
 const { fillOperationStandards } = await import(
-  "../app/modules/shared/shared.service"
+  "~/modules/shared/shared.service"
 );
 
 // Only the fields the published schema marks required. The API refused this

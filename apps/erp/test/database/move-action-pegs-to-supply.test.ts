@@ -11,7 +11,7 @@
 
 import { sql } from "kysely";
 import { afterEach, beforeEach, describe, expect } from "vitest";
-import { moveActionPegsToSupply } from "../../app/modules/projects/projects.service";
+import { moveActionPegsToSupply } from "~/modules/projects/projects.service";
 import {
   alwaysPostFixture,
   type Fixture,

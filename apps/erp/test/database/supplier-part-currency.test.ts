@@ -7,10 +7,10 @@ import { expect } from "vitest";
 import {
   connectLocalTestDatabase,
   databaseTest,
-  removeTestRows
+  removeTestCompanies
 } from "./fixtures/local-database";
-import { updatePurchasedPrices } from "../../app/modules/purchasing/purchasing.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+import { updatePurchasedPrices } from "~/modules/purchasing/purchasing.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 // A USD company buying one part from a supplier on a EUR purchase order at
 // 0.8 EUR per USD: 8 EUR a box of 2.
@@ -78,17 +78,7 @@ async function fixture() {
         .where("supplierId", "=", ids.supplier)
         .executeTakeFirst(),
     async cleanup() {
-      await removeTestRows(db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        await trx.deleteFrom("company").where("id", "=", companyId).execute();
-        await trx
-          .deleteFrom("companyGroup")
-          .where("id", "=", `${p}-group`)
-          .execute();
-        await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-          trx
-        );
-      });
+      await removeTestCompanies(db, [companyId]);
       await db.destroy();
     }
   };

@@ -19,14 +19,14 @@ import {
 import { now } from "@internationalized/date";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
-import { issueMaterial as issue } from "../../app/modules/inventory/inventory.service";
+import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
 import {
   completeJob,
   releaseCheckedJobs
-} from "../../app/modules/production/production.server";
-import { closeIssue } from "../../app/modules/quality/quality.service";
-import { assignJobSerialNumbers } from "../../app/modules/production/production.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+} from "~/modules/production/production.server";
+import { closeIssue } from "~/modules/quality/quality.service";
+import { assignJobSerialNumbers } from "~/modules/production/production.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   type Fixture,

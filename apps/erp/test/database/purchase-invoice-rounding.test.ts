@@ -13,8 +13,8 @@ import {
   adjustPurchaseInvoiceRounding,
   postPurchaseInvoice,
   ROUNDING_LINE_DESCRIPTION
-} from "../../app/modules/invoicing/invoicing.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+} from "~/modules/invoicing/invoicing.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   type Fixture,

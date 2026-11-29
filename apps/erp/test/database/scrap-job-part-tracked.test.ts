@@ -9,8 +9,8 @@
 // scanned in.
 
 import { afterAll, beforeAll, describe, expect } from "vitest";
-import { issueMaterial as issue } from "../../app/modules/inventory/inventory.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   type Fixture,

@@ -2,44 +2,44 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { getPostgresClient } from "@carbon/database/client";
-import { pageClaims } from "./page-claims";
 import {
   DownloadTokenExpiredError,
   verifyDownloadToken
 } from "@carbon/auth/download-token.server";
-import { type Actor, createServiceContext } from "@carbon/api/service-fn.server";
+import type { Actor } from "@carbon/api/service-fn.server";
 import { getCompanyPrivateBucket } from "@carbon/files";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getDocumentDownloadUrl } from "../app/modules/documents/documents.server";
+import { getDocumentDownloadUrl } from "~/modules/documents/documents.server";
 import {
   createItemDocumentUploadUrl,
   getItemDocumentDownloadUrl
-} from "../app/modules/items/items.server";
+} from "~/modules/items/items.server";
 import {
   createJobDocumentUploadUrl,
   getJobDocumentDownloadUrl
-} from "../app/modules/production/production.server";
+} from "~/modules/production/production.server";
 import {
   createSupplierInteractionDocumentUploadUrl,
   createSupplierInteractionLineDocumentUploadUrl,
   getSupplierInteractionDocumentDownloadUrl,
   getSupplierInteractionLineDocumentDownloadUrl
-} from "../app/modules/purchasing/purchasing.server";
+} from "~/modules/purchasing/purchasing.server";
 import {
   createOpportunityDocumentUploadUrl,
   createOpportunityLineDocumentUploadUrl,
   getOpportunityDocumentDownloadUrl,
   getOpportunityLineDocumentDownloadUrl
-} from "../app/modules/sales/sales.server";
-import { ERP_URL } from "../app/utils/path";
+} from "~/modules/sales/sales.server";
+import { ERP_URL } from "~/utils/path";
+import { apiKey, testContext } from "./test-context";
 
 // No database: the caller's rows and the company bucket are in-memory fakes
-// that keep their contents and apply the filters a read sends.
+// that keep their contents and apply the filters a read sends. An item's page
+// is read from its row, so its gate is in `test/database/item-document-links`.
 
 const COMPANY = "company-1";
 const OTHER = "company-2";
-const MODULES = ["documents", "parts", "production", "sales", "purchasing"];
+const MODULES = ["documents", "production", "sales", "purchasing"];
 
 type Row = Record<string, unknown>;
 
@@ -90,47 +90,17 @@ function storageClient(objects: Map<string, Set<string>>) {
   };
 }
 
-const key = (views: string[]): Extract<Actor, { type: "apiKey" }> => ({
-  type: "apiKey",
-  createdBy: "key-creator",
-  permissions: pageClaims(
+const key = (views: string[]) =>
+  apiKey(
     Object.fromEntries(
-    MODULES.map((module) => [
-      module,
-      {
-        view: views.includes(module) ? [COMPANY] : [],
-        create: views.includes(module) ? [COMPANY] : [],
-        update: [],
-        delete: []
-      }
-    ])
-  )
-  )
-});
+      MODULES.map((module) => [
+        module,
+        views.includes(module) ? ["view" as const, "create" as const] : []
+      ])
+    )
+  );
 
-/** Every item the item gates read is a Part, at the Postgres wire. */
-const partsDatabase = (() => {
-  const connection = {
-    executeQuery: async () => ({
-      rows: ["i", "item-1", "r-1"].map((id) => ({ id, type: "Part" }))
-    }),
-    // oxlint-disable-next-line require-yield -- never streamed
-    streamQuery: async function* () {
-      throw new Error("not streamed");
-    }
-  };
-  const done = async () => undefined;
-  class Driver {
-    init = done;
-    acquireConnection = async () => connection;
-    beginTransaction = done;
-    commitTransaction = done;
-    rollbackTransaction = done;
-    releaseConnection = done;
-    destroy = done;
-  }
-  return getPostgresClient({} as never, Driver as never);
-})();
+const SYSTEM: Actor = { type: "system", onBehalfOf: "user-1" };
 
 function contextOf(
   actor: Actor,
@@ -140,16 +110,10 @@ function contextOf(
   }: { rows?: Record<string, Row[]>; objects?: Map<string, Set<string>> } = {}
 ) {
   const files = storageClient(objects);
-  return createServiceContext({
+  return testContext({
     actor,
-    company: { id: COMPANY, groupId: "group-1" },
-    caller: { ...rowsClient(rows), ...files } as never,
-    system: () => files as never,
-    // The item gates read the item's type, which picks its page.
-    pg: () => partsDatabase,
-    kv: () => {
-      throw new Error("No cache here");
-    }
+    caller: { ...rowsClient(rows), ...files },
+    system: files
   });
 }
 
@@ -176,7 +140,6 @@ type Call = (ctx: unknown, input: unknown) => Promise<{
 describe("a caller without access is refused", () => {
   it.each([
     ["documents", getDocumentDownloadUrl, { documentId: "doc-1" }],
-    ["parts", getItemDocumentDownloadUrl, { itemId: "i", name: "a.pdf" }],
     ["production", getJobDocumentDownloadUrl, { jobId: "j", name: "a.pdf" }],
     ["sales", getOpportunityDocumentDownloadUrl, { opportunityId: "o", name: "a.pdf" }],
     ["sales", getOpportunityLineDocumentDownloadUrl, { lineId: "l", name: "a.pdf" }],
@@ -264,7 +227,7 @@ describe("record file links", () => {
 
   it("signs, for an hour, the key the upload URL gave the same name", async () => {
     const objects = new Map([[bucket, new Set<string>()]]);
-    const ctx = contextOf(key(["parts"]), { objects });
+    const ctx = contextOf(SYSTEM, { objects });
     const input = { itemId: "item-1", name: "Bracket rev B.pdf" };
 
     const upload = await createItemDocumentUploadUrl(ctx, input);
@@ -285,15 +248,15 @@ describe("record file links", () => {
   // A download that signs another folder than its upload wrote passes every
   // other case here, since the fake bucket only answers for keys it holds.
   it.each([
-    ["items", "parts", createItemDocumentUploadUrl, getItemDocumentDownloadUrl, { itemId: "r-1" }],
-    ["production", "production", createJobDocumentUploadUrl, getJobDocumentDownloadUrl, { jobId: "r-1" }],
-    ["sales opportunity", "sales", createOpportunityDocumentUploadUrl, getOpportunityDocumentDownloadUrl, { opportunityId: "r-1" }],
-    ["sales opportunity line", "sales", createOpportunityLineDocumentUploadUrl, getOpportunityLineDocumentDownloadUrl, { lineId: "r-1" }],
-    ["purchasing interaction", "purchasing", createSupplierInteractionDocumentUploadUrl, getSupplierInteractionDocumentDownloadUrl, { interactionId: "r-1" }],
-    ["purchasing interaction line", "purchasing", createSupplierInteractionLineDocumentUploadUrl, getSupplierInteractionLineDocumentDownloadUrl, { lineId: "r-1" }]
-  ] as const)("%s: signs the key its upload URL wrote", async (_name, scope, upload, download, record) => {
+    ["items", createItemDocumentUploadUrl, getItemDocumentDownloadUrl, { itemId: "r-1" }],
+    ["production", createJobDocumentUploadUrl, getJobDocumentDownloadUrl, { jobId: "r-1" }],
+    ["sales opportunity", createOpportunityDocumentUploadUrl, getOpportunityDocumentDownloadUrl, { opportunityId: "r-1" }],
+    ["sales opportunity line", createOpportunityLineDocumentUploadUrl, getOpportunityLineDocumentDownloadUrl, { lineId: "r-1" }],
+    ["purchasing interaction", createSupplierInteractionDocumentUploadUrl, getSupplierInteractionDocumentDownloadUrl, { interactionId: "r-1" }],
+    ["purchasing interaction line", createSupplierInteractionLineDocumentUploadUrl, getSupplierInteractionLineDocumentDownloadUrl, { lineId: "r-1" }]
+  ] as const)("%s: signs the key its upload URL wrote", async (_name, upload, download, record) => {
     const objects = new Map([[bucket, new Set<string>()]]);
-    const ctx = contextOf(key([scope]), { objects });
+    const ctx = contextOf(SYSTEM, { objects });
     const input = { ...record, name: "Spec sheet.pdf" };
 
     const uploaded = ((await (upload as any)(ctx, input)).data as { path: string }).path;
@@ -306,7 +269,7 @@ describe("record file links", () => {
 
   it("refuses a name that climbs out of the record's folder", async () => {
     const { data, error } = await getItemDocumentDownloadUrl(
-      contextOf(key(["parts"])),
+      contextOf(SYSTEM),
       { itemId: "item-1", name: "../../item-2/secret.pdf" }
     );
     expect(data).toBeNull();

@@ -2,11 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyLicenseHeader, LICENSE_HEADERS } from "../../license-headers";
 import { openRepo } from "../../repo";
@@ -72,10 +71,6 @@ describe("spdxLicenseHeader", () => {
 });
 
 describe("spdxLicenseHeader.run", () => {
-  const packageDir = resolve(
-    dirname(fileURLToPath(import.meta.url)),
-    "../../.."
-  );
   let root: string;
 
   beforeEach(() => {
@@ -98,14 +93,4 @@ describe("spdxLicenseHeader.run", () => {
       "apps/erp/app/env.d.ts"
     ]);
   });
-
-  it("finds nothing once the fixer has run", () => {
-    const fixer = spawnSync(
-      join(packageDir, "node_modules/.bin/tsx"),
-      [join(packageDir, "src/scripts/license-headers.ts"), "--root", root],
-      { encoding: "utf8", env: { ...process.env, INIT_CWD: root } }
-    );
-    expect(fixer.status).toBe(0);
-    expect(spdxLicenseHeader.run(openRepo(root))).toEqual([]);
-  }, 30_000);
 });

@@ -4,13 +4,13 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { expect } from "vitest";
-import { postReceipt as postReceiptBody } from "../../app/modules/inventory/inventory.service";
+import { postReceipt as postReceiptBody } from "~/modules/inventory/inventory.service";
 import {
   createProjectPurchaseOrderLine,
   createPurchaseOrderLineFromMaterial
-} from "../../app/modules/projects/projects.server";
-import { NEW_PURCHASE_ORDER } from "../../app/modules/projects/projects.models";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+} from "~/modules/projects/projects.server";
+import { NEW_PURCHASE_ORDER } from "~/modules/projects/projects.models";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "./fixtures/handles";
 import { databaseTest } from "./fixtures/local-database";
 import { localServiceRoleClient } from "./fixtures/local-supabase";

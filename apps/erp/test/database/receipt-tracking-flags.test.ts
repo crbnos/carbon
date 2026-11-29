@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { expect } from "vitest";
-import { invokeCreate } from "../../app/modules/shared/shared.service";
+import { invokeCreate } from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   type Fixture,

@@ -14,8 +14,8 @@ import {
   getLinkableCostLines,
   getServiceJobItems,
   upsertServiceJobCharge
-} from "../../../app/modules/service/service.server";
-import { isChargeCostLinkTaken } from "../../../app/modules/service/service.service";
+} from "~/modules/service/service.server";
+import { isChargeCostLinkTaken } from "~/modules/service/service.service";
 import { hasLocalDatabase } from "../fixtures/local-database";
 import { localServiceRoleClient } from "../fixtures/local-supabase";
 import { PROJECT_TEST_USER } from "../fixtures/project-posting";

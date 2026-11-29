@@ -9,7 +9,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { type Kysely, sql } from "kysely";
 import { describe, expect, it } from "vitest";
 import { resolvePermissions } from "@carbon/api/permissions";
-import { claimsFor, type PageGate, pageById } from "@carbon/database/access";
+import { type PageGate, pageById } from "@carbon/database/access";
 import {
   connectLocalTestDatabase,
   databaseTest,

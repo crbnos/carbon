@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { expect, it } from "vitest";
-import { resolveUnscrapUnitCost } from "../../../app/modules/inventory/inventory.service";
+import { resolveUnscrapUnitCost } from "~/modules/inventory/inventory.service";
 
 it("single negative scrap row resolves its unit cost", () => {
   expect(resolveUnscrapUnitCost([{ quantity: -10, cost: -70 }])).toEqual(7);

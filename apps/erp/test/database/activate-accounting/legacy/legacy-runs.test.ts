@@ -21,9 +21,9 @@ import { endOfMonth, parseDate } from "@internationalized/date";
 import { sql } from "kysely";
 import { expect } from "vitest";
 import { databaseTest } from "../../fixtures/local-database";
-import { postSalesInvoice } from "../../../../app/modules/invoicing/invoicing.service";
-import { postShipment } from "../../../../app/modules/inventory/inventory.service";
-import { activateAccounting } from "../../../../app/modules/accounting/accounting.service";
+import { postSalesInvoice } from "~/modules/invoicing/invoicing.service";
+import { postShipment } from "~/modules/inventory/inventory.service";
+import { activateAccounting } from "~/modules/accounting/accounting.service";
 import {
   activationFixture,
   type Fixture,
@@ -34,7 +34,7 @@ import {
   USER,
   unwrap
 } from "../../fixtures/activation";
-import { invokePosting, invokeCreate } from "../../../../app/modules/shared/shared.service";
+import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
 import { handlesOf } from "../../fixtures/handles";
 databaseTest(
   "enabling accounting writes legacy depreciation and scrap journals again, and the opening takes out the depreciation after the cutover",

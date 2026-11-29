@@ -7,12 +7,12 @@
 
 import { expect } from "vitest";
 import { databaseTest } from "../fixtures/local-database";
-import { postRentalAgreement as postRentalAgreement } from "../../../app/modules/sales/sales.service";
+import { postRentalAgreement } from "~/modules/sales/sales.service";
 import { rentalFixture } from "../fixtures/rental";
 import {
   invokePosting,
   invokeCreate
-} from "../../../app/modules/shared/shared.service";
+} from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 databaseTest(
   "an open rental receipt refuses the agreement's close",

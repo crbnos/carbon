@@ -28,11 +28,11 @@ import {
 import {
   postShipment,
   trackedShipmentSourceBins
-} from "../../app/modules/inventory/inventory.service";
+} from "~/modules/inventory/inventory.service";
 import {
   invokeCreate,
   invokePosting
-} from "../../app/modules/shared/shared.service";
+} from "~/modules/shared/shared.service";
 
 describe.skipIf(!hasLocalDatabase)("return shipment tracked bins", () => {
   let f: Fixture;

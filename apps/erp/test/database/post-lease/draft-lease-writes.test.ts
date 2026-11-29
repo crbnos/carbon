@@ -12,7 +12,7 @@ import {
   regenerateLeasePayments,
   saveDraftLeaseLine,
   updateDraftLease
-} from "../../../app/modules/purchasing/purchasing.service";
+} from "~/modules/purchasing/purchasing.service";
 import { leaseFixture } from "../fixtures/lease";
 import { databaseTest } from "../fixtures/local-database";
 

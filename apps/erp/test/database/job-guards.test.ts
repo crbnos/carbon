@@ -15,8 +15,8 @@ import type { Database } from "@carbon/database";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { ExpandedClaims } from "@carbon/database/access";
 import { afterAll, beforeAll, describe, expect } from "vitest";
-import { JOB_LOCKED_MESSAGE } from "../../app/modules/production/production.models";
-import * as production from "../../app/modules/production/production.server";
+import { JOB_LOCKED_MESSAGE } from "~/modules/production/production.models";
+import * as production from "~/modules/production/production.server";
 import {
   alwaysPostFixture,
   type Fixture,

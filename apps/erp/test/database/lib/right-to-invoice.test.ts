@@ -5,10 +5,10 @@
 // The Right to Invoice synthesizer through the real proposal: the spec's
 // Phase 4b case, a rebuilt month, and a write-off catch-up.
 import { expect } from "vitest";
-import { proposeRevenueRecognitionRun } from "../../../app/modules/accounting/accounting.service";
-import { reverseProjectLedgerRows } from "../../../app/modules/projects/project-posting";
-import { createProjectBillingInvoices } from "../../../app/modules/sales/sales.service";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+import { proposeRevenueRecognitionRun } from "~/modules/accounting/accounting.service";
+import { reverseProjectLedgerRows } from "~/modules/projects/project-posting";
+import { createProjectBillingInvoices } from "~/modules/sales/sales.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 import { databaseTest } from "../fixtures/local-database";
 import { projectBillingTestFixture } from "../fixtures/project-billing";

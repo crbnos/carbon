@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { shortfallAction } from "../app/modules/production/production.models";
+import { shortfallAction } from "~/modules/production/production.models";
 
 // The job materials Status badge says "Make N" or "Order N" for a short line.
 

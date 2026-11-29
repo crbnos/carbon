@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 import {
   createServiceJob,
   updateServiceJob
-} from "../../../app/modules/service/service.server";
+} from "~/modules/service/service.server";
 import { hasLocalDatabase } from "../fixtures/local-database";
 import { localServiceRoleClient } from "../fixtures/local-supabase";
 import { PROJECT_TEST_USER } from "../fixtures/project-posting";

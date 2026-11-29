@@ -10,7 +10,7 @@ import {
   postJournalEntry,
   reopenAccountingPeriod,
   unlockAccountingPeriod
-} from "../../app/modules/accounting/accounting.service";
+} from "~/modules/accounting/accounting.service";
 import { postgrestTest } from "./fixtures/local-supabase";
 import { paymentFixture } from "./fixtures/payment";
 

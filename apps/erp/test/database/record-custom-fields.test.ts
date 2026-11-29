@@ -10,11 +10,11 @@ import { createHash } from "node:crypto";
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { setRecordCustomFields } from "../../app/modules/settings/settings.server";
-import { DataType } from "../../app/modules/shared/types";
+import { setRecordCustomFields } from "~/modules/settings/settings.server";
+import { DataType } from "~/modules/shared/types";
 import {
   connectLocalTestDatabase,
-  removeTestRows
+  removeTestCompanies
 } from "./fixtures/local-database";
 import { localApiKeyClient, postgrestTest } from "./fixtures/local-supabase";
 
@@ -117,20 +117,7 @@ async function companyFixture() {
       return row.customFields;
     },
     async cleanup() {
-      await removeTestRows(db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        await trx.deleteFrom("company").where("id", "=", companyId).execute();
-        await trx
-          .deleteFrom("companyGroup")
-          .where("id", "=", groupId)
-          .execute();
-        await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-          trx
-        );
-        await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${companyId}`)}`.execute(
-          trx
-        );
-      });
+      await removeTestCompanies(db, [companyId]);
       await db.destroy();
     }
   };

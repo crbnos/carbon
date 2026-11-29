@@ -12,10 +12,10 @@ import { expect, it } from "vitest";
 import {
   connectLocalTestDatabase,
   hasLocalDatabase,
-  removeTestRows
+  removeTestCompanies
 } from "./fixtures/local-database";
 import { localServiceRoleClient } from "./fixtures/local-supabase";
-import * as sales from "../../app/modules/sales/sales.server";
+import * as sales from "~/modules/sales/sales.server";
 
 const client = hasLocalDatabase ? localServiceRoleClient() : null;
 const test = (name: string, fn: () => Promise<void>) =>
@@ -102,25 +102,7 @@ async function fixture() {
         .where("companyId", "in", [own.id, other.id])
         .execute(),
     async cleanup() {
-      await removeTestRows(db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        await trx
-          .deleteFrom("company")
-          .where("id", "in", [own.id, other.id])
-          .execute();
-        await trx
-          .deleteFrom("companyGroup")
-          .where("id", "in", [own.groupId, other.groupId])
-          .execute();
-        for (const id of [own.id, other.id]) {
-          await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${id}`)}`.execute(
-            trx
-          );
-          await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${id}`)}`.execute(
-            trx
-          );
-        }
-      });
+      await removeTestCompanies(db, [own.id, other.id]);
       await db.destroy();
     }
   };

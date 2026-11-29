@@ -2,23 +2,19 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+// @edition enterprise
 // Every ICE schedule against the local database: each reader runs its SQL,
-// and Schedules A, B, G and H read the seeded values back. The feature check
-// reads the company's plan; it is the one stubbed boundary.
+// and Schedules A, B, G and H read the seeded values back.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { expect, vi } from "vitest";
+import { expect } from "vitest";
 import { databaseTest } from "../../fixtures/local-database";
 import { projectBillingTestFixture } from "../../fixtures/project-billing";
-
-vi.mock("@carbon/ee/plan.server", () => ({
-  companyHasFeature: vi.fn(async () => true)
-}));
 
 import { ICE_SCHEDULES } from "@carbon/ee/indirect-rates";
 import { buildIceSchedule } from "@carbon/ee/indirect-rates.server";
 
-// requireEntitlement passes the client to the stubbed feature check only.
+// Read only by the plan check, which an enterprise company skips.
 const client = {} as SupabaseClient;
 
 databaseTest(

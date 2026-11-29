@@ -17,7 +17,7 @@ import { pageClaims } from "../page-claims";
 import {
   applyPlannedOrderTargets,
   runMRP
-} from "../../app/modules/production/production.service";
+} from "~/modules/production/production.service";
 import {
   applyPlanningActions,
   dismissProductionPlanningActions,
@@ -25,11 +25,11 @@ import {
   reopenProductionPlanningActions,
   unfirmPlannedOrder,
   updatePlannedOrder
-} from "../../app/modules/production/production.server";
+} from "~/modules/production/production.server";
 import {
   applyPlanningActions as applyPurchasingPlanningActions,
   dismissPurchasingPlanningActions
-} from "../../app/modules/purchasing/purchasing.server";
+} from "~/modules/purchasing/purchasing.server";
 import {
   alwaysPostFixture,
   type Fixture,

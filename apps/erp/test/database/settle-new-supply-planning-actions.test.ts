@@ -13,7 +13,7 @@
 // the remainder.
 
 import { afterEach, beforeEach, describe, expect } from "vitest";
-import { settleNewSupplyPlanningActions } from "../../app/modules/production/production.service";
+import { settleNewSupplyPlanningActions } from "~/modules/production/production.service";
 import {
   alwaysPostFixture,
   type Fixture,

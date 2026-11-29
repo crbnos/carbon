@@ -4,7 +4,7 @@
 
 import { expect } from "vitest";
 import { databaseTest } from "../fixtures/local-database";
-import { postMemoTransaction, postPaymentTransaction } from "../../../app/modules/invoicing/invoicing.service";
+import { postMemoTransaction, postPaymentTransaction } from "~/modules/invoicing/invoicing.service";
 import { paymentFixture } from "../fixtures/payment";
 type Fixture = Awaited<ReturnType<typeof paymentFixture>>;
 async function party(f: Fixture, isAR: boolean) {

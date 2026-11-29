@@ -7,14 +7,20 @@
 // real by refusing the step slide insert (`withRefusedWrites`).
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { claimsFor } from "@carbon/database/access";
 import { sql } from "kysely";
 import { expect, it } from "vitest";
-import { createMethodVersion } from "../../app/modules/items/items.server";
+import "~/modules/carbon.server";
+import {
+  activateMethodVersion,
+  createMethodVersion
+} from "~/modules/items/items.server";
 import {
   createChangeNoticeDraftMethod,
   createMakeMethodVersion
-} from "../../app/modules/items/items.service";
-import { ensureDraftMakeMethod } from "../../app/modules/settings/settings.service";
+} from "~/modules/items/items.service";
+import { ensureDraftMakeMethod } from "~/modules/settings/settings.service";
+import { action as activate } from "~/routes/x+/items+/methods+/versions.activate.$id";
 import {
   alwaysPostFixture,
   type Fixture,
@@ -26,6 +32,7 @@ import {
   localAnonClient,
   localServiceRoleClient
 } from "./fixtures/local-supabase";
+import { employeeSession } from "./fixtures/session";
 
 const system = hasLocalDatabase ? localServiceRoleClient() : null;
 const refused = hasLocalDatabase ? localAnonClient() : null;
@@ -517,4 +524,80 @@ versionTest("the Onshape Draft leaves nothing behind when its marker cannot be w
     lines: await companyLines(f),
     mappings: await onshapeMappings(f)
   }).toEqual(before);
+});
+
+// The route admits Edit on any item page and the activation runs as the
+// system: the operation checks the page of the method's own item type.
+versionTest("is activated only by someone with Edit on the item type's page", async (f) => {
+  const source = await sourceMethod(f, "Active");
+  const draft = await createMakeMethodVersion(
+    system!,
+    f.db,
+    version(f, source)
+  );
+  const draftId = draft.data!.id;
+  const edits = (page: string) =>
+    employeeSession(f, [{ module: "Parts", page, level: "Edit" }]);
+
+  const { headers } = await edits("parts.tools");
+  const refusal = await activate({
+    request: new Request(
+      `http://localhost/x/items/methods/versions/activate/${draftId}?methodToReplace=${source}`,
+      {
+        method: "POST",
+        headers: {
+          ...headers,
+          referer: `http://localhost/x/part/${f.assemblyId}/make/${source}`
+        }
+      }
+    ),
+    params: { id: draftId },
+    context: {}
+  } as unknown as Parameters<typeof activate>[0]);
+  expect(refusal).toEqual({
+    success: false,
+    message: expect.stringMatching(/permission/i)
+  });
+  expect(await versions(f)).toMatchObject([
+    { id: source, status: "Active" },
+    { id: draftId, status: "Draft" }
+  ]);
+
+  const editor = await edits("parts.parts");
+  const activated = await activateMethodVersion(
+    createServiceContext({
+      actor: {
+        type: "user",
+        userId: editor.userId,
+        role: "employee",
+        permissions: claimsFor(
+          {
+            role: "employee",
+            grants: [
+              {
+                subject: "role",
+                module: "Parts",
+                page: "parts.parts",
+                level: "Edit"
+              }
+            ]
+          },
+          f.companyId
+        ).permissions
+      },
+      company: { id: f.companyId, groupId: f.groupId },
+      caller: editor.client as never,
+      system: () => system as never,
+      pg: () => f.db as never,
+      kv: () => {
+        throw new Error("No kv in a database test");
+      }
+    }),
+    { id: draftId }
+  );
+  expect(activated.error).toBeNull();
+  expect(await versions(f)).toMatchObject([
+    { id: source, status: "Archived" },
+    { id: draftId, status: "Active" }
+  ]);
 });

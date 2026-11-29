@@ -5,7 +5,7 @@
 import { expect, it } from "vitest";
 
 import { orderLayersForConsumption } from "@carbon/database/cost-relief";
-import { leavingTrackedEntityIds } from "../../../app/modules/shared/shared.service";
+import { leavingTrackedEntityIds } from "~/modules/shared/shared.service";
 
 const layer = (id: string, trackedEntityId: string | null = null) => ({
   id,

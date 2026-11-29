@@ -5,7 +5,7 @@
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { calculateCOGS } from "../../app/modules/shared/shared.service";
+import { calculateCOGS } from "~/modules/shared/shared.service";
 import { alwaysPostFixture, jobFixture, seed, USER } from "./fixtures/always-post";
 import {
   connectLocalTestDatabase,

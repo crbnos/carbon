@@ -8,7 +8,7 @@
 // it (the API, MCP) keeps the stored fence; one that sends it writes it.
 
 import { afterEach, beforeEach, describe, expect } from "vitest";
-import { upsertLocation } from "../../app/modules/resources/resources.service";
+import { upsertLocation } from "~/modules/resources/resources.service";
 import { alwaysPostFixture, type Fixture, USER } from "./fixtures/always-post";
 import { hasLocalDatabase } from "./fixtures/local-database";
 import { postgrestTest } from "./fixtures/local-supabase";

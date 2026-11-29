@@ -15,7 +15,7 @@ import { fixture, test } from "./fixtures/purchasing";
 // community edition the other tests run (vitest.config.ts).
 
 const purchasing = await import(
-  "../../app/modules/purchasing/purchasing.server"
+  "~/modules/purchasing/purchasing.server"
 );
 
 test("a delete that fails leaves the approval requests pending", async () => {

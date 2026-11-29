@@ -20,12 +20,12 @@ import { expect } from "vitest";
 import {
   buildProjectLedgerRow,
   insertProjectLedgerRows
-} from "../../../app/modules/projects/project-posting";
+} from "~/modules/projects/project-posting";
 import {
   contractLineFormValues,
   customerContractLineValidator,
   mergeContractLineChanges
-} from "../../../app/modules/sales/sales.models";
+} from "~/modules/sales/sales.models";
 import {
   CONTRACT_LINE_CHANGED,
   type ContractCancellationResult,
@@ -36,14 +36,14 @@ import {
   toLineTerms,
   toTerms,
   updateContractLine
-} from "../../../app/modules/sales/sales.service";
-import * as sales from "../../../app/modules/sales/sales.server";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+} from "~/modules/sales/sales.service";
+import * as sales from "~/modules/sales/sales.server";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 import {
   connectLocalTestDatabase,
   databaseTest,
-  removeTestRows
+  removeTestCompanies
 } from "../fixtures/local-database";
 import { operationContext, postgrestTest } from "../fixtures/local-supabase";
 
@@ -272,20 +272,7 @@ async function contractFixture() {
       return { contractId: id, lineId: `${id}-line` };
     },
     async cleanup() {
-      await removeTestRows(db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        await trx.deleteFrom("company").where("id", "=", companyId).execute();
-        await trx
-          .deleteFrom("companyGroup")
-          .where("id", "=", groupId)
-          .execute();
-        await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-          trx
-        );
-        await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${companyId}`)}`.execute(
-          trx
-        );
-      });
+      await removeTestCompanies(db, [companyId]);
       await db.destroy();
     }
   };

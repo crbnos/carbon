@@ -11,7 +11,7 @@ import { fixture, test } from "./fixtures/purchasing";
 import { localServiceRoleClient } from "./fixtures/local-supabase";
 
 const { getMethodTree, getMethodTreeArray } = await import(
-  "../../app/modules/items/items.service"
+  "~/modules/items/items.service"
 );
 
 const LINES = 1100;

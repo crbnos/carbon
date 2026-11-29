@@ -9,7 +9,7 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { describe, expect, it } from "vitest";
-import { updateServiceJob } from "../../../app/modules/service/service.server";
+import { updateServiceJob } from "~/modules/service/service.server";
 import { hasLocalDatabase } from "../fixtures/local-database";
 import { localServiceRoleClient } from "../fixtures/local-supabase";
 import { PROJECT_TEST_USER } from "../fixtures/project-posting";

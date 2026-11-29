@@ -72,7 +72,7 @@ describe("posting permissions", () => {
   // the system (quote → order, RFQ → quote, warehouse transfers).
   it("a conversion needs Create on the page of the document it makes", async () => {
     const { convertDocumentPermission } = await import(
-      "../app/modules/shared/shared.service"
+      "~/modules/shared/shared.service"
     );
     const made: Record<string, string> = {
       purchaseOrderToPurchaseInvoice: "invoicing.purchaseInvoices",

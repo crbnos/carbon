@@ -9,7 +9,7 @@
 
 import { textToRichTextDoc } from "@carbon/utils";
 import { expect } from "vitest";
-import { invokeCreate } from "../../../app/modules/shared/shared.service";
+import { invokeCreate } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 import { databaseTest } from "../fixtures/local-database";
 import { serviceReturnFixture } from "../fixtures/service-return";

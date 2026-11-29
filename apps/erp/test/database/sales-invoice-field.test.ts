@@ -17,7 +17,7 @@ import { expect } from "vitest";
 import {
   updatePurchaseInvoiceField,
   updateSalesInvoiceField
-} from "../../app/modules/invoicing/invoicing.server";
+} from "~/modules/invoicing/invoicing.server";
 import { alwaysPostFixture, seed, USER } from "./fixtures/always-post";
 import {
   connectLocalTestDatabase,

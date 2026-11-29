@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import metadata from "../app/routes/api+/mcp+/lib/tool-metadata.json";
+import metadata from "~/routes/api+/mcp+/lib/tool-metadata.json";
 
 // A create whose input requires the new row's `id` makes an API caller invent
 // one, and a reused or copied id fails the insert. The table makes one; a form

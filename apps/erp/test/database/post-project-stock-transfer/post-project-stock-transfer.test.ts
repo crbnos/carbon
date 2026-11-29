@@ -5,13 +5,13 @@
 import { round } from "@carbon/utils";
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { postProjectStockTransfer } from "../../../app/modules/projects/projects.service";
+import { postProjectStockTransfer } from "~/modules/projects/projects.service";
 import {
   buildAdjustmentJournalLines,
   createAdjustmentJournal,
   invokePosting,
   resolveAccountingPeriod
-} from "../../../app/modules/shared/shared.service";
+} from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 import { databaseTest } from "../fixtures/local-database";
 import { projectPostingFixture } from "../fixtures/project-posting";

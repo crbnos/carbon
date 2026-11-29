@@ -16,15 +16,15 @@ import {
   stockPart,
   unwrap
 } from "./fixtures/always-post";
-import { issueMaterial as issue } from "../../app/modules/inventory/inventory.service";
+import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
 import { databaseTest } from "./fixtures/local-database";
 import { sql } from "kysely";
 import { expect } from "vitest";
 import {
   closeJob,
   postProductionEvent
-} from "../../app/modules/production/production.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+} from "~/modules/production/production.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "./fixtures/handles";
 import { projectPostingFixture } from "./fixtures/project-posting";
 

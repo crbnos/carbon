@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   type PlanningQuantityLine,
   planningQuantityChange
-} from "../app/modules/purchasing/purchasing.models";
+} from "~/modules/purchasing/purchasing.models";
 
 // 2.00 a purchase unit, 10 inventory units per purchase unit, 10% tax.
 const base = (

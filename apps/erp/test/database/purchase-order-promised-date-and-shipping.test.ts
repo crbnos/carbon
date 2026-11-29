@@ -16,7 +16,7 @@ import { fixture, type PurchasingFixture, test } from "./fixtures/purchasing";
 // community edition the other tests run (vitest.config.ts).
 
 const purchasing = await import(
-  "../../app/modules/purchasing/purchasing.server"
+  "~/modules/purchasing/purchasing.server"
 );
 
 async function requirePromisedDate(f: PurchasingFixture) {

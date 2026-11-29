@@ -4,7 +4,7 @@
 
 import { parseDate } from "@internationalized/date";
 import { expect } from "vitest";
-import { getOrCreatePeriods } from "../../app/modules/shared/shared.service";
+import { getOrCreatePeriods } from "~/modules/shared/shared.service";
 import {
   connectLocalTestDatabase,
   databaseTest

@@ -10,13 +10,13 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { sql } from "kysely";
 import { expect, it } from "vitest";
-import * as quality from "../../app/modules/quality/quality.server";
+import * as quality from "~/modules/quality/quality.server";
 import {
   activateInspectionDocumentVersion,
   copyInspectionDocumentAsVersion,
   deleteInspectionDocument,
   replaceInspectionDocumentParameters
-} from "../../app/modules/quality/quality.service";
+} from "~/modules/quality/quality.service";
 import {
   alwaysPostFixture,
   type Fixture,

@@ -3,8 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { expect } from "vitest";
-import * as purchasing from "../../app/modules/purchasing/purchasing.server";
-import { shortClosePurchaseOrderLine } from "../../app/modules/purchasing/purchasing.service";
+import * as purchasing from "~/modules/purchasing/purchasing.server";
+import { shortClosePurchaseOrderLine } from "~/modules/purchasing/purchasing.service";
 import {
   alwaysPostFixture,
   type Fixture,

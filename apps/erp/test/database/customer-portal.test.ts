@@ -21,10 +21,10 @@ import { postgrestTest } from "./fixtures/local-supabase";
 // community edition the other tests run (vitest.config.ts).
 
 const { getJobOperationFileRecord } = await import(
-  "../../app/modules/production/production.service"
+  "~/modules/production/production.service"
 );
 const { getActiveCustomerPortal, getExternalSalesOrderLines } = await import(
-  "../../app/modules/sales/sales.service"
+  "~/modules/sales/sales.service"
 );
 
 let f: Fixture;

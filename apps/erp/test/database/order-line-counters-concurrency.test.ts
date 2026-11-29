@@ -10,12 +10,12 @@
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { postReceipt } from "../../app/modules/inventory/inventory.service";
-import { postSalesInvoice } from "../../app/modules/invoicing/invoicing.service";
+import { postReceipt } from "~/modules/inventory/inventory.service";
+import { postSalesInvoice } from "~/modules/invoicing/invoicing.service";
 import {
   invokeCreate,
   invokePosting
-} from "../../app/modules/shared/shared.service";
+} from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   draftReceiptFromPurchaseOrder,

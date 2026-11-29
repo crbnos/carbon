@@ -9,12 +9,12 @@
 import { sql } from "kysely";
 import { expect } from "vitest";
 import { databaseTest } from "../fixtures/local-database";
-import { postReceipt } from "../../../app/modules/inventory/inventory.service";
+import { postReceipt } from "~/modules/inventory/inventory.service";
 import { rentalFixture } from "../fixtures/rental";
 import {
   invokePosting,
   invokeCreate
-} from "../../../app/modules/shared/shared.service";
+} from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 type Fixture = Awaited<ReturnType<typeof rentalFixture>>;
 

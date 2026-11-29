@@ -16,8 +16,8 @@ import { STOCK_CORRECTION_BEFORE_CUTOVER_ERROR } from "~/modules/shared/shared.s
 import { databaseTest } from "./fixtures/local-database";
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { postStockMovementCorrection } from "../../app/modules/inventory/inventory.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+import { postStockMovementCorrection } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 databaseTest(
   "a stock correction of a movement dated before the cutover is refused",

@@ -6,14 +6,13 @@
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { unitOfMeasureCatalog } from "@carbon/database/units-of-measure";
-import { sql } from "kysely";
 import { expect } from "vitest";
 import {
   connectLocalTestDatabase,
   databaseTest
 } from "./fixtures/local-database";
-import { seedCompany } from "../../app/modules/settings/settings.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+import { seedCompany } from "~/modules/settings/settings.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 class Rollback extends Error {}
 
@@ -36,10 +35,6 @@ databaseTest(
   "seeds a company inserted without a group, as creating a company does",
   async () => {
     const db = await connectLocalTestDatabase();
-    // The app's insert and seed run with every interceptor on.
-    await sql`SELECT set_config('app.sync_in_progress', 'false', false)`.execute(
-      db
-    );
     const prefix = `seedtest-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
     const companyId = `${prefix}-company`;
     const userId = `${prefix}-user`;
@@ -107,9 +102,6 @@ databaseTest(
   "seeds every standard unit, those of the company's measurement system active",
   async () => {
     const db = await connectLocalTestDatabase();
-    await sql`SELECT set_config('app.sync_in_progress', 'false', false)`.execute(
-      db
-    );
     // Country decides; with no country, the base currency does.
     const cases = [
       { suffix: "no", countryCode: "NO", baseCurrencyCode: "NOK", metric: true },

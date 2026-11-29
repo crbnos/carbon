@@ -2,58 +2,25 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { pageClaims } from "./page-claims";
-import { type Actor, createServiceContext } from "@carbon/api/service-fn.server";
 import { describe, expect, it } from "vitest";
 import {
   createTimesheetCorrection,
   logTimesheetEntry,
   saveTimesheetEntry
-} from "../app/modules/projects/projects.server";
+} from "~/modules/projects/projects.server";
 import {
   deleteContractFunding,
   upsertContractFunding
-} from "../app/modules/sales/sales.server";
-import { setServiceJobDayHours } from "../app/modules/service/service.server";
+} from "~/modules/sales/sales.server";
+import { setServiceJobDayHours } from "~/modules/service/service.server";
+import { apiKey, testContext } from "./test-context";
 
-// These run with no database: a refusal at the gate never reaches a client, and
-// a call past the gate fails on the empty clients with another category.
+// No handle is reachable: a refusal at the gate never reaches one, and a call
+// past the gate fails on the first in another category.
 
-const COMPANY = "company-1";
-const noScope: Record<"view" | "create" | "update" | "delete", string[]> = {
-  view: [],
-  create: [],
-  update: [],
-  delete: []
-};
+type Held = Parameters<typeof apiKey>[0];
 
-const key = (
-  scopes: Record<string, Partial<typeof noScope>>
-): Extract<Actor, { type: "apiKey" }> => ({
-  type: "apiKey",
-  createdBy: "user-1",
-  // Module grants, expanded to every page of the module.
-  permissions: pageClaims(
-    Object.fromEntries(
-      Object.entries(scopes).map(([module, actions]) => [
-        module,
-        { ...noScope, ...actions }
-      ])
-    )
-  )
-});
-
-const contextOf = (actor: Actor) =>
-  createServiceContext({
-    actor,
-    company: { id: COMPANY, groupId: "group-1" },
-    caller: {} as never,
-    system: () => ({}) as never,
-    pg: () => ({}) as never,
-    kv: () => ({}) as never
-  });
-
-const salesViewKey = key({ sales: { view: [COMPANY] } });
+const as = (held: Held) => testContext({ actor: apiKey(held) });
 
 const logTime = {
   projectId: "p",
@@ -85,7 +52,7 @@ describe("time operations gated on company membership", () => {
       ctx: unknown,
       input: unknown
     ) => Promise<{ error: { category: string } | null }>)(
-      contextOf(salesViewKey),
+      as({ sales: ["view"] }),
       input
     );
     expect(error?.category).toBe("forbidden");
@@ -93,7 +60,7 @@ describe("time operations gated on company membership", () => {
 
   it("lets a key with the module's update scope past the refusal", async () => {
     const { error } = await setServiceJobDayHours(
-      contextOf(key({ service: { update: [COMPANY] } })),
+      as({ service: ["update"] }),
       dayHours
     );
     expect(error?.category).not.toBe("forbidden");
@@ -103,14 +70,14 @@ describe("time operations gated on company membership", () => {
 describe("contract funding actions", () => {
   it("refuses a delete to a caller with update but not delete", async () => {
     const { error } = await deleteContractFunding(
-      contextOf(key({ sales: { view: [COMPANY], update: [COMPANY] } })),
+      as({ sales: ["view", "update"] }),
       { id: "funding-1" }
     );
     expect(error?.category).toBe("forbidden");
   });
 
   it("refuses a save to a caller with only view", async () => {
-    const { error } = await upsertContractFunding(contextOf(salesViewKey), {
+    const { error } = await upsertContractFunding(as({ sales: ["view"] }), {
       customerContractLineId: "line-1",
       modificationNumber: "P00001",
       fundedDate: "2026-11-02",

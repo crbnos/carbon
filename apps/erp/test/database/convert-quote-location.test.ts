@@ -20,7 +20,7 @@ import { databaseTest } from "./fixtures/local-database";
 import {
   convertDocument,
   invokePosting
-} from "../../app/modules/shared/shared.service";
+} from "~/modules/shared/shared.service";
 
 // A Sent quote of one Pull from Inventory line for 4 of the fixture's part,
 // converted to a sales order. Returns the order id.

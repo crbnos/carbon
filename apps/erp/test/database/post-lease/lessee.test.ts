@@ -11,7 +11,7 @@ import {
   purchaseLines,
   remeasurementLines,
   terminationLines
-} from "../../../app/modules/purchasing/purchasing.service";
+} from "~/modules/purchasing/purchasing.service";
 
 const accounts: LesseeAccounts = {
   rightOfUseAsset: { id: "rou", class: "Asset" },

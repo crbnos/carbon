@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { chartedOrderQuantity } from "../app/modules/production/ui/Planning/planning-increase";
+import { chartedOrderQuantity } from "~/modules/production/ui/Planning/planning-increase";
 
 const increase = (
   periodId: string,

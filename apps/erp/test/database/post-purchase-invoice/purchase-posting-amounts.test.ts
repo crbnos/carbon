@@ -8,7 +8,7 @@ import {
   calculatePurchasePostingAmounts,
   getInvoicedPurchaseQuantityAfterVoid,
   type PurchasePostingLine
-} from "../../../app/modules/invoicing/invoicing.service";
+} from "~/modules/invoicing/invoicing.service";
 
 it("invoice void restores purchase-unit quantities when inventory UOM factor is five", () => {
   for (const [quantity, inventory] of [

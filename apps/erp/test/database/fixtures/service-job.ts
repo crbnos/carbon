@@ -10,9 +10,9 @@
 
 import type { Database } from "@carbon/database";
 import { sql } from "kysely";
-import { postServiceJob } from "../../../app/modules/service/service.service";
-import { issueMaterial } from "../../../app/modules/inventory/inventory.service";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+import { postServiceJob } from "~/modules/service/service.service";
+import { issueMaterial } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "./handles";
 import { PROJECT_TEST_USER, projectPostingFixture } from "./project-posting";
 

@@ -11,13 +11,13 @@ import { createServiceContext } from "@carbon/api/service-fn.server";
 import { MissingAccountDefaultError } from "@carbon/database/journal-posting-status";
 import { expect, it } from "vitest";
 import { sql } from "kysely";
-import { postReimbursementTransaction } from "../../app/modules/accounting/accounting.service";
-import { sendPostedSalesInvoice } from "../../app/modules/invoicing/invoicing.service";
+import { postReimbursementTransaction } from "~/modules/accounting/accounting.service";
+import { sendPostedSalesInvoice } from "~/modules/invoicing/invoicing.service";
 import {
   payReimbursement,
   postPurchaseInvoice,
   postSalesInvoice
-} from "../../app/modules/invoicing/invoicing.server";
+} from "~/modules/invoicing/invoicing.server";
 import {
   alwaysPostFixture,
   type Fixture,

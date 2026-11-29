@@ -12,11 +12,11 @@ import { expect } from "vitest";
 import { databaseTest } from "../fixtures/local-database";
 import { FILLER_ACCOUNT_DEFAULTS } from "../fixtures/post-reimbursement";
 import { rentalFixture } from "../fixtures/rental";
-import { postReceipt } from "../../../app/modules/inventory/inventory.service";
+import { postReceipt } from "~/modules/inventory/inventory.service";
 import {
   invokePosting,
   invokeCreate
-} from "../../../app/modules/shared/shared.service";
+} from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 type Fixture = Awaited<ReturnType<typeof rentalFixture>>;
 

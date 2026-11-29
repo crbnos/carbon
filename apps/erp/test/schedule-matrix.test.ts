@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { resolveMatrixDrop } from "../app/components/ScheduleMatrix/resolveMatrixDrop";
+import { resolveMatrixDrop } from "~/components/ScheduleMatrix/resolveMatrixDrop";
 
 const monday = { rowId: "emp-1", date: "2026-10-19" };
 const tuesday = { rowId: "emp-1", date: "2026-10-20" };

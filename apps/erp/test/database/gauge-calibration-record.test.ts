@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   createGaugeCalibrationRecord,
   updateGaugeCalibrationRecord
-} from "../../app/modules/quality/quality.server";
+} from "~/modules/quality/quality.server";
 import {
   connectLocalTestDatabase,
   hasLocalDatabase,

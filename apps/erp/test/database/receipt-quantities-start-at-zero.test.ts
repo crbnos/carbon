@@ -3,11 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { expect } from "vitest";
-import { postReceipt } from "../../app/modules/inventory/inventory.service";
+import { postReceipt } from "~/modules/inventory/inventory.service";
 import {
   invokeCreate,
   invokePosting
-} from "../../app/modules/shared/shared.service";
+} from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   type Fixture,

@@ -9,7 +9,7 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { describe, expect, it } from "vitest";
-import { completeOperation } from "../../app/modules/production/production.server";
+import { completeOperation } from "~/modules/production/production.server";
 import {
   alwaysPostFixture,
   type Fixture,

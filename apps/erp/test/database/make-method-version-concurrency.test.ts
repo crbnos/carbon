@@ -14,11 +14,11 @@ import { expect } from "vitest";
 import {
   createMakeMethodVersion,
   syncMakeMethod
-} from "../../app/modules/items/items.service";
+} from "~/modules/items/items.service";
 import {
   convertDocument,
   invokePosting
-} from "../../app/modules/shared/shared.service";
+} from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   type Fixture,

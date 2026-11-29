@@ -20,7 +20,7 @@ import {
   unitLabel,
   unitReturnValidator,
   unpricedUnitError
-} from "../../../app/modules/sales/sales.service";
+} from "~/modules/sales/sales.service";
 
 const scope = {
   rentalAgreementId: "rag_1"

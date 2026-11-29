@@ -6,8 +6,8 @@
 // averages its cost into the stock on hand, and voiding it takes it out again.
 
 import { expect } from "vitest";
-import { postReceipt } from "../../app/modules/inventory/inventory.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+import { postReceipt } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   type Fixture,

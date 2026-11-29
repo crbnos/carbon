@@ -18,8 +18,8 @@ import {
   postReceipt,
   postStockTransfer,
   unheldInspectedLineRefusal
-} from "../../app/modules/inventory/inventory.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+} from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   draftReceiptFromPurchaseOrder,
@@ -28,7 +28,7 @@ import {
   seed,
   USER
 } from "./fixtures/always-post";
-import * as inventory from "../../app/modules/inventory/inventory.server";
+import * as inventory from "~/modules/inventory/inventory.server";
 import { handlesOf } from "./fixtures/handles";
 import {
   databaseTest,
@@ -197,28 +197,12 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold", () => {
       ).quantity
     );
 
-  // The fixture's connection runs with the sync flag on, which the guard
-  // steps aside for (dataset apply, restore). Turn it off to reach the guard.
-  const withGuard = async <T>(run: () => Promise<T>): Promise<T> => {
-    await sql`SELECT set_config('app.sync_in_progress', 'false', false)`.execute(
-      f.db
-    );
-    try {
-      return await run();
-    } finally {
-      await sql`SELECT set_config('app.sync_in_progress', 'true', false)`.execute(
-        f.db
-      );
-    }
-  };
-
   const adjust = (
     adjustmentType: "Positive Adjmt." | "Negative Adjmt.",
     storageUnitId: string,
     quantity: number
   ) =>
-    withGuard(() =>
-      invokePosting(
+    invokePosting(
         handlesOf(f.ctx),
         "post-inventory-adjustment",
         {
@@ -229,8 +213,7 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold", () => {
           quantity
         },
         postInventoryAdjustment
-      )
-    );
+      );
 
   const takeOut = (quantity: number) =>
     adjust("Negative Adjmt.", inspectionUnit, quantity);
@@ -273,16 +256,14 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold", () => {
     "a Partial lot frees what passed and moves the rest to the rejected unit, still held",
     async () => {
       const lot = await lotOf();
-      const partial = await withGuard(() =>
-        dispositionInspection(f.db, {
+      const partial = await dispositionInspection(f.db, {
           id: lot.id,
           decision: "Partial",
           acceptedQuantity: 7,
           companyId: f.companyId,
           dispositionedBy: USER,
           requireSource: "Receipt"
-        })
-      );
+        });
       expect(partial.error).toBeNull();
       expect(partial.data?.rejectedQuantity).toBe(3);
 
@@ -298,8 +279,7 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold", () => {
       // The 7 that passed may move; the 3 rejected may not.
       expect((await takeOut(7)).error).toBeNull();
       expect((await adjust("Positive Adjmt.", inspectionUnit, 7)).error).toBeNull();
-      const rejectedMove = await withGuard(() =>
-        invokePosting(
+      const rejectedMove = await invokePosting(
           handlesOf(f.ctx),
           "post-inventory-adjustment",
           {
@@ -310,8 +290,7 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold", () => {
             quantity: 1
           },
           postInventoryAdjustment
-        )
-      );
+        );
       expect(refusal(rejectedMove.error)).toMatch(/held for inspection/);
     }
   );
@@ -370,8 +349,7 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold", () => {
       toStorageUnitId: shelf
     });
     expect(line.receiptLineId).not.toBeNull();
-    const pick = await withGuard(() =>
-      invokePosting(
+    const pick = await invokePosting(
         handlesOf(f.ctx),
         "post-stock-transfer",
         {
@@ -382,8 +360,7 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold", () => {
           locationId: f.locationId
         },
         postStockTransfer
-      )
-    );
+      );
     expect(pick.error).toBeNull();
     // A transfer picked in full completes itself; one picked short is
     // completed by hand.
@@ -607,14 +584,12 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold", () => {
 
   databaseTest("voiding a receipt cancels its open lot", async () => {
     const voided = await receiveFromPurchaseOrder(f, "voided");
-    const posted = await withGuard(() =>
-      invokePosting(
+    const posted = await invokePosting(
         handlesOf(f.ctx),
         "post-receipt",
         { type: "void", receiptId: voided },
         postReceipt
-      )
-    );
+      );
     expect(posted.error).toBeNull();
     const lot = await f.db
       .selectFrom("inspection")
@@ -642,14 +617,12 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold", () => {
           .where("companyId", "=", f.companyId)
           .execute()
       );
-      const posted = await withGuard(() =>
-        invokePosting(
+      const posted = await invokePosting(
           handlesOf(f.ctx),
           "post-receipt",
           { type: "void", receiptId: voided },
           postReceipt
-        )
-      );
+        );
       expect(posted.error).toBeNull();
       const receipt = await f.db
         .selectFrom("receipt")

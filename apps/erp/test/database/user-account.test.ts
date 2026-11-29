@@ -1,0 +1,197 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+// Runs against the local database and PostgREST; skipped without them. There
+// is no file storage here: each delete sent to it is recorded.
+
+import { describe, expect } from "vitest";
+import {
+  deleteAttributeValue,
+  updateOwnAvatar,
+  upsertAttributeValue
+} from "~/modules/users/users.server";
+import { DataType } from "~/modules/shared/types";
+import { type Fixture, seed } from "./fixtures/always-post";
+import { clientRefusing, twoCompanyTest } from "./two-companies";
+
+const GENERATED = "dicebear:voxel-art:3f2b8c4e-6a1d-4f7e-9b2c:1e3a8a";
+// Anyone holding a grant in the company is a member of it.
+const MEMBER = { documents: ["view"] } as const;
+
+async function person(f: Fixture, avatarUrl?: string) {
+  const id = crypto.randomUUID();
+  await seed(f, (trx) =>
+    trx
+      .insertInto("user")
+      .values({
+        id,
+        email: `${id}@carbon.ms`,
+        firstName: "Sam",
+        lastName: "Test",
+        avatarUrl: avatarUrl?.replace("{id}", id)
+      })
+      .execute()
+  );
+  return id;
+}
+
+// Saving the avatar saves the new value, then deletes the photo it replaced:
+// deleting first and then failing the save left avatarUrl pointing at a file
+// that no longer existed.
+describe("changing one's own avatar", () => {
+  for (const [name, previous, next, removed] of [
+    ["deletes the photo it replaced", "{id}.webp", GENERATED, ["{id}.webp"]],
+    ["deletes nothing that was generated", "dicebear:croodles-neutral:abc", GENERATED, []],
+    ["keeps a photo the new upload overwrote in place", "{id}.webp", "{id}.webp", []],
+    ["deletes an old upload with another extension", "{id}.webp", "{id}.png", ["{id}.webp"]],
+    ["refuses another user's file, and deletes nothing", "{id}.webp", "someone-else.webp", null],
+    ["keeps the photo when the save fails", "{id}.webp", GENERATED, null]
+  ] as const) {
+    twoCompanyTest(name, async ({ ours, as }) => {
+      const userId = await person(ours, previous);
+      const own = (path: string) => path.replace("{id}", userId);
+      const deleted: string[] = [];
+      const caller = clientRefusing(async ({ method, path, body }) => {
+        if (path.includes("storage/v1")) {
+          // The new value is saved before anything is deleted.
+          expect((await avatar()).avatarUrl).toBe(own(next));
+          deleted.push(...JSON.parse(body).prefixes);
+          return true;
+        }
+        return (
+          name.includes("save fails") && method === "PATCH" && path === "user"
+        );
+      });
+      const avatar = () =>
+        ours.db
+          .selectFrom("user")
+          .select("avatarUrl")
+          .where("id", "=", userId)
+          .executeTakeFirstOrThrow();
+
+      const result = await updateOwnAvatar(as.employee(MEMBER, { userId, caller }), {
+        path: own(next)
+      });
+
+      expect(result.error === null).toBe(removed !== null);
+      expect(deleted).toEqual((removed ?? []).map(own));
+      expect(await avatar()).toEqual({
+        avatarUrl: own(removed === null ? previous : next)
+      });
+    });
+  }
+});
+
+// Anyone with Edit on People → Attributes may change anyone's attribute
+// values; others only their own, of an attribute marked as self-managed.
+describe("an attribute's value", () => {
+  async function attribute(f: Fixture, canSelfManage: boolean) {
+    const id = `${f.prefix}-attribute`;
+    await seed(f, async (trx) => {
+      await trx
+        .insertInto("userAttributeCategory")
+        .values({
+          id: `${f.prefix}-category`,
+          name: "Personal",
+          companyId: f.companyId,
+          createdBy: "system"
+        } as never)
+        .execute();
+      await trx
+        .insertInto("userAttribute")
+        .values({
+          id,
+          name: "Color",
+          userAttributeCategoryId: `${f.prefix}-category`,
+          attributeDataTypeId: DataType.Text,
+          canSelfManage,
+          createdBy: "system"
+        })
+        .execute();
+    });
+    return id;
+  }
+  const valuesOf = (f: Fixture, userAttributeId: string) =>
+    f.db
+      .selectFrom("userAttributeValue")
+      .select(["userId", "valueText"])
+      .where("userAttributeId", "=", userAttributeId)
+      .execute();
+  const value = (userAttributeId: string, userId: string) => ({
+    userAttributeId,
+    userId,
+    type: "text",
+    value: "Blue"
+  });
+
+  twoCompanyTest("of another person is changed only with Edit on Attributes", async ({ ours, as }) => {
+    const userId = await person(ours);
+    const other = await person(ours);
+    const id = await attribute(ours, true);
+
+    for (const held of [
+      MEMBER,
+      // The registry put attributes on People → Attributes: resources no
+      // longer reaches them.
+      { resources: ["update"] }
+    ] as const) {
+      const refused = await upsertAttributeValue(
+        as.employee(held, { userId }),
+        value(id, other)
+      );
+      expect(refused.error?.category).toBe("forbidden");
+    }
+    expect(await valuesOf(ours, id)).toEqual([]);
+
+    const changed = await upsertAttributeValue(
+      as.employee({ "people.attributes": ["update"] }, { userId }),
+      value(id, other)
+    );
+    expect(changed.error).toBeNull();
+    expect(await valuesOf(ours, id)).toEqual([
+      { userId: other, valueText: "Blue" }
+    ]);
+  });
+
+  twoCompanyTest("of one's own is changed only where self-managed", async ({ ours, theirs, as }) => {
+    const userId = await person(ours);
+    const ctx = as.employee(MEMBER, { userId });
+    const selfManaged = await attribute(ours, true);
+    const managed = await attribute(theirs, false);
+
+    const own = await upsertAttributeValue(ctx, value(selfManaged, userId));
+    expect(own.error).toBeNull();
+    expect(await valuesOf(ours, selfManaged)).toEqual([
+      { userId, valueText: "Blue" }
+    ]);
+
+    const userAttributeValueId = `${ours.prefix}-value`;
+    await seed(ours, (trx) =>
+      trx
+        .insertInto("userAttributeValue")
+        .values({
+          id: userAttributeValueId,
+          userAttributeId: managed,
+          userId,
+          valueText: "Kept",
+          createdBy: "system"
+        })
+        .execute()
+    );
+    const results = [
+      await upsertAttributeValue(ctx, value(managed, userId)),
+      await deleteAttributeValue(ctx, {
+        userId,
+        userAttributeId: managed,
+        userAttributeValueId
+      })
+    ];
+    for (const result of results) {
+      expect(result.error?.category).toBe("forbidden");
+    }
+    expect(await valuesOf(ours, managed)).toEqual([
+      { userId, valueText: "Kept" }
+    ]);
+  });
+});

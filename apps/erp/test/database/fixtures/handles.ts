@@ -6,7 +6,7 @@ import {
   createServiceContext,
   type ServiceContext
 } from "@carbon/api/service-fn.server";
-import type { PostingHandles } from "../../../app/modules/shared/shared.service";
+import type { PostingHandles } from "~/modules/shared/shared.service";
 
 /** The handles a fixture's context holds, for a ported posting run as the system. */
 export function handlesOf(ctx: {

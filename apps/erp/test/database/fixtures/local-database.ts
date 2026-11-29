@@ -8,6 +8,7 @@
 // the app's client reads with, in node-postgres' process-wide registry.
 import "@carbon/database/client";
 import type { KyselyDatabase } from "@carbon/database/client";
+import type { Catalog } from "@packages/jobs/src/inngest/functions/tasks/company-backup";
 import {
   Kysely,
   PostgresDialect,
@@ -15,7 +16,7 @@ import {
   sql,
   type Transaction
 } from "kysely";
-import { Pool, type PoolClient } from "pg";
+import { type Client, Pool, type PoolClient } from "pg";
 import { expect, it } from "vitest";
 
 const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
@@ -41,14 +42,49 @@ export const hasLocalDatabase: boolean = (() => {
  *  database time. */
 const isDisposableDatabase = Boolean(process.env.CI);
 
-/** Removes a test's rows in one transaction, or does nothing on a disposable
- *  database. It never closes `db`: the caller still destroys it. */
+/** Removes a test's rows in one transaction, with the interceptors that would
+ *  refuse it off, or does nothing on a disposable database. It never closes
+ *  `db`: the caller still destroys it. */
 export async function removeTestRows(
   db: Kysely<KyselyDatabase>,
   remove: (trx: Transaction<KyselyDatabase>) => Promise<unknown>
 ): Promise<void> {
   if (isDisposableDatabase) return;
-  await db.transaction().execute(remove);
+  await db.transaction().execute(async (trx) => {
+    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+    await remove(trx);
+  });
+}
+
+/** The tables the purge walks, read once for the worker. */
+let companyTables: Promise<Catalog> | undefined;
+
+/** Removes whole test companies, as the nightly cleanup purges one: every
+ *  posted document, guarded or RESTRICT-held row included. A `DELETE FROM
+ *  company` is refused by those, and its cascade takes ten times as long. Does
+ *  nothing on a disposable database, and never closes `db`. */
+export async function removeTestCompanies(
+  db: Kysely<KyselyDatabase>,
+  companyIds: readonly string[]
+): Promise<void> {
+  if (isDisposableDatabase) return;
+  const [{ dropCompanyTables, purgeCompany }, { getCompanyTableCatalog }] =
+    await Promise.all([
+      import(
+        "@packages/jobs/src/inngest/functions/scheduled/purge-company"
+      ),
+      import(
+        "@packages/jobs/src/inngest/functions/tasks/company-backup"
+      )
+    ]);
+  companyTables ??= getCompanyTableCatalog(db);
+  const catalog = await companyTables;
+  await db.transaction().execute(async (trx) => {
+    for (const companyId of companyIds) {
+      await purgeCompany(trx, catalog, companyId, { replica: true });
+      await dropCompanyTables(trx, companyId);
+    }
+  });
 }
 
 /** Reads until `read` returns something other than undefined, null or false,
@@ -87,11 +123,6 @@ let workerConnections: Pool | undefined;
 function warmConnections(databaseUrl: string): Pool {
   workerConnections ??= new Pool({
     connectionString: databaseUrl,
-    // Locally, trigger suppression on every connection, and the value RESET
-    // ALL gives back. CI runs every trigger, as production does.
-    options: isDisposableDatabase
-      ? undefined
-      : "-c app.sync_in_progress=true",
     // No cap of its own: a test holding a lock on one connection while it
     // waits for a second would deadlock with tests waiting on that lock.
     // max_connections is the limit.
@@ -169,22 +200,83 @@ function lease(connections: Pool, size: number) {
   };
 }
 
-/** Fixture connections have trigger suppression on. An edit-lock test needs a
- * second connection because its advisory lock intentionally holds the first.
+function localDatabaseUrl(): string {
+  const databaseUrl = process.env.SUPABASE_DB_URL;
+  if (!databaseUrl || !hasLocalDatabase) {
+    throw new Error("These regressions require a local SUPABASE_DB_URL");
+  }
+  return databaseUrl;
+}
+
+/** Every trigger runs on a fixture's connection, as it does in production.
+ * Setup that must skip them says so in its own transaction
+ * (`SET LOCAL "app.sync_in_progress"`), never for the session. An edit-lock
+ * test needs a second connection because its advisory lock intentionally holds the first.
  * One connection by default: requests in the real seam share it, as they
  * share one transaction's connection in production. */
 export async function connectLocalTestDatabase({
   maxConnections = 1
 }: { maxConnections?: number } = {}) {
-  const databaseUrl = process.env.SUPABASE_DB_URL;
-  if (!databaseUrl || !LOCAL_HOSTS.includes(new URL(databaseUrl).hostname)) {
-    throw new Error("These regressions require a local SUPABASE_DB_URL");
-  }
   return new Kysely<KyselyDatabase>({
     dialect: new PostgresDialect({
-      pool: lease(warmConnections(databaseUrl), maxConnections)
+      pool: lease(warmConnections(localDatabaseUrl()), maxConnections)
     })
   });
+}
+
+/** BEGIN, COMMIT and ROLLBACK as a savepoint of the transaction already open. */
+const NESTED_TRANSACTION = {
+  begin: "SAVEPOINT nested",
+  start: "SAVEPOINT nested",
+  commit: "RELEASE SAVEPOINT nested",
+  rollback: "ROLLBACK TO SAVEPOINT nested; RELEASE SAVEPOINT nested"
+};
+
+function nested(statement: unknown): unknown {
+  if (typeof statement !== "string") return statement;
+  const transaction = /^\s*(begin|start|commit|rollback)\b(?!\s+to\b)/i.exec(
+    statement
+  )?.[1];
+  return transaction
+    ? NESTED_TRANSACTION[
+        transaction.toLowerCase() as keyof typeof NESTED_TRANSACTION
+      ]
+    : statement;
+}
+
+/**
+ * Runs `fn` in one transaction that is always rolled back, so it writes
+ * nothing. A transaction the code under test opens, on `db` or on `client`,
+ * is a savepoint inside it. For a test that needs no second connection and
+ * whose rows, or DDL on a table of its own, must never reach another test.
+ * A lock it takes is held to the end, so it must not write to a row or a
+ * table another test uses.
+ */
+export async function inRolledBackTransaction<T>(
+  fn: (transaction: {
+    db: Kysely<KyselyDatabase>;
+    client: Client;
+  }) => Promise<T>
+): Promise<T> {
+  const connection = lease(warmConnections(localDatabaseUrl()), 1);
+  const outer = await connection.connect();
+  const client = Object.assign(Object.create(outer), {
+    release: () => undefined,
+    query: (statement: unknown, ...rest: unknown[]) =>
+      Reflect.apply(outer.query, outer, [nested(statement), ...rest])
+  });
+  const db = new Kysely<KyselyDatabase>({
+    dialect: new PostgresDialect({
+      pool: { connect: async () => client, end: async () => undefined }
+    })
+  });
+  try {
+    await outer.query("BEGIN");
+    return await fn({ db, client });
+  } finally {
+    // Giving the connection back rolls it back.
+    await connection.end();
+  }
 }
 
 /**

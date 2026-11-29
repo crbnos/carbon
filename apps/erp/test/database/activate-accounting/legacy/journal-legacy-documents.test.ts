@@ -14,10 +14,10 @@ import { LEGACY_DOCUMENT_FAMILIES } from "@carbon/database/legacy-documents";
 import { formatPeriodLabel } from "@carbon/utils";
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { repairLegacyJournals as journalLegacyDocuments, activateAccounting } from "../../../../app/modules/accounting/accounting.service";
+import { repairLegacyJournals as journalLegacyDocuments, activateAccounting } from "~/modules/accounting/accounting.service";
 import { ACCOUNTING_NOT_STARTED } from "~/modules/shared/shared.service";
 import { databaseTest } from "../../fixtures/local-database";
-import { postPayment, postPurchaseInvoice } from "../../../../app/modules/invoicing/invoicing.service";
+import { postPayment, postPurchaseInvoice } from "~/modules/invoicing/invoicing.service";
 import {
   activationFixture,
   type Fixture,
@@ -33,7 +33,7 @@ import {
   USER,
   unwrap
 } from "../../fixtures/activation";
-import { invokePosting } from "../../../../app/modules/shared/shared.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../../fixtures/handles";
 
 type SourceType = Database["public"]["Enums"]["journalEntrySourceType"];

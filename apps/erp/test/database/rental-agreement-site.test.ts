@@ -11,13 +11,13 @@
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { sql } from "kysely";
 import { expect } from "vitest";
-import * as sales from "../../app/modules/sales/sales.server";
+import * as sales from "~/modules/sales/sales.server";
 import {
   draftEarlyRentalInvoice,
   previewEarlyRentalInvoice,
   insertRentalAgreement,
   updateRentalAgreement
-} from "../../app/modules/sales/sales.service";
+} from "~/modules/sales/sales.service";
 import { operationContext, postgrestTest } from "./fixtures/local-supabase";
 import { rentalFixture } from "./fixtures/rental";
 

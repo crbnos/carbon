@@ -16,14 +16,14 @@ import {
   insertReceiptPutAway,
   postReceipt,
   postStockTransfer
-} from "../../app/modules/inventory/inventory.service";
-import * as quality from "../../app/modules/quality/quality.server";
+} from "~/modules/inventory/inventory.service";
+import * as quality from "~/modules/quality/quality.server";
 import {
   closeIssue,
   openInspectionNcr,
   splitIssueItem
-} from "../../app/modules/quality/quality.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+} from "~/modules/quality/quality.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   draftReceiptFromPurchaseOrder,
@@ -176,19 +176,6 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
     await f.cleanup();
   });
 
-  const withGuard = async <T>(run: () => Promise<T>): Promise<T> => {
-    await sql`SELECT set_config('app.sync_in_progress', 'false', false)`.execute(
-      f.db
-    );
-    try {
-      return await run();
-    } finally {
-      await sql`SELECT set_config('app.sync_in_progress', 'true', false)`.execute(
-        f.db
-      );
-    }
-  };
-
   const client = hasLocalDatabase ? localServiceRoleClient() : null;
   const stackContext = () =>
     createServiceContext({
@@ -245,13 +232,11 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
     );
 
   const close = async (issueId: string) => {
-    const closed = await withGuard(() =>
-      closeIssue(client!, f.db, {
+    const closed = await closeIssue(client!, f.db, {
         nonConformanceId: issueId,
         companyId: f.companyId,
         userId: USER
-      })
-    );
+      });
     expect(closed.error).toBeNull();
   };
 
@@ -286,13 +271,11 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
     "Use As Is on a rejected lot puts it away, and the receipt waits for it",
     async () => {
       const { receiptId, lotId } = await receiveInto("keep");
-      const rejected = await withGuard(() =>
-        quality.rejectInspection(stackContext(), {
+      const rejected = await quality.rejectInspection(stackContext(), {
           id: lotId,
           createNcr: true,
           reason: "Transit damage"
-        })
-      );
+        });
       expect(rejected.error).toBeNull();
       const issueId = rejected.data!.issueId!;
       expect(await putAwayLines(receiptId)).toEqual([]);
@@ -322,8 +305,7 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
       // The open transfer speaks for the whole lot.
       expect(await putAwayLines(receiptId)).toEqual([]);
 
-      const pick = await withGuard(() =>
-        invokePosting(
+      const pick = await invokePosting(
           handlesOf(f.ctx),
           "post-stock-transfer",
           {
@@ -334,8 +316,7 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
             locationId: f.locationId
           },
           postStockTransfer
-        )
-      );
+        );
       expect(pick.error).toBeNull();
       const transfer = await f.db
         .selectFrom("stockTransfer")
@@ -363,13 +344,11 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
     "Use As Is on a Partial lot's remainder puts it away from the rejected unit",
     async () => {
       const { receiptId, lotId } = await receiveInto("part");
-      const partial = await withGuard(() =>
-        quality.partialInspection(stackContext(), {
+      const partial = await quality.partialInspection(stackContext(), {
           id: lotId,
           acceptedQuantity: 6,
           createNcr: true
-        })
-      );
+        });
       expect(partial.error).toBeNull();
       const issueId = partial.data!.issueId!;
       expect(await putAwayLines(receiptId)).toEqual([
@@ -412,22 +391,18 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
           })
           .execute()
       );
-      const rejected = await withGuard(() =>
-        quality.rejectInspection(stackContext(), {
+      const rejected = await quality.rejectInspection(stackContext(), {
           id: first!.lotId,
           createNcr: true,
           reason: "Transit damage"
-        })
-      );
+        });
       expect(rejected.error).toBeNull();
       const issueId = rejected.data!.issueId!;
-      const other = await withGuard(() =>
-        quality.rejectInspection(stackContext(), {
+      const other = await quality.rejectInspection(stackContext(), {
           id: second!.lotId,
           createNcr: false,
           reason: "Transit damage"
-        })
-      );
+        });
       expect(other.error).toBeNull();
       await seed(f, async (trx) => {
         await trx
@@ -616,15 +591,13 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
         failed!
       ]);
       await sample(lot, { [passed!]: "Passed", [failed!]: "Failed" });
-      const accepted = await withGuard(() =>
-        dispositionInspection(f.db, {
+      const accepted = await dispositionInspection(f.db, {
           id: lot,
           decision: "Accept",
           companyId: f.companyId,
           dispositionedBy: USER,
           requireSource: "Receipt"
-        })
-      );
+        });
       expect(accepted.error).toBeNull();
       expect(await putAwayLines(receiptId)).toEqual([
         { from: unitOf("acc"), to: shelf, quantity: 1 }
@@ -702,15 +675,13 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
       expect(await rejectedAtInspection(receiptId)).toBe(true);
       expect(await receiptStatus(receiptId)).toBe("Put Away");
 
-      const opened = await withGuard(() =>
-        openInspectionNcr(stackContext(), {
+      const opened = await openInspectionNcr(stackContext(), {
           id: lot,
           title: "Failed units",
           outcome: "Lot accepted",
           quantity: 1,
           trackedEntityIds: [failed!]
-        })
-      );
+        });
       if (!("issueId" in opened)) throw opened;
       await dispose(opened.issueId, "Use As Is");
       await close(opened.issueId);
@@ -740,12 +711,10 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
         [kept!]: "Failed",
         [scrapped!]: "Failed"
       });
-      const partial = await withGuard(() =>
-        quality.partialInspection(stackContext(), {
+      const partial = await quality.partialInspection(stackContext(), {
           id: lot,
           createNcr: true
-        })
-      );
+        });
       expect(partial.error).toBeNull();
       const issueId = partial.data!.issueId!;
       expect(await putAwayLines(receiptId)).toEqual([
@@ -757,14 +726,12 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
         .select("id")
         .where("nonConformanceId", "=", issueId)
         .executeTakeFirstOrThrow();
-      const split = await withGuard(() =>
-        splitIssueItem(f.db, {
+      const split = await splitIssueItem(f.db, {
           id: row.id,
           companyId: f.companyId,
           userId: USER,
           entityAssignments: [{ trackedEntityId: scrapped!, quantity: 1 }]
-        })
-      );
+        });
       expect(split.error).toBeNull();
       await dispose(issueId, "Use As Is", row.id);
       await dispose(issueId, "Scrap", split.data!.id);
@@ -807,12 +774,10 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
         [kept!]: "Failed",
         [reworked!]: "Failed"
       });
-      const partial = await withGuard(() =>
-        quality.partialInspection(stackContext(), {
+      const partial = await quality.partialInspection(stackContext(), {
           id: lot,
           createNcr: true
-        })
-      );
+        });
       expect(partial.error).toBeNull();
       const issueId = partial.data!.issueId!;
       const row = await f.db
@@ -820,14 +785,12 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
         .select("id")
         .where("nonConformanceId", "=", issueId)
         .executeTakeFirstOrThrow();
-      const split = await withGuard(() =>
-        splitIssueItem(f.db, {
+      const split = await splitIssueItem(f.db, {
           id: row.id,
           companyId: f.companyId,
           userId: USER,
           entityAssignments: [{ trackedEntityId: reworked!, quantity: 1 }]
-        })
-      );
+        });
       expect(split.error).toBeNull();
       await dispose(issueId, "Use As Is", row.id);
       await dispose(issueId, "Rework", split.data!.id);
@@ -852,8 +815,7 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
         (line) => line.fromStorageUnitId === unitOf("pick")
       )!;
       const pick = (lineId: string, trackedEntityId: string) =>
-        withGuard(() =>
-          invokePosting(
+        invokePosting(
             handlesOf(f.ctx),
             "post-stock-transfer",
             {
@@ -864,8 +826,7 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
               locationId: f.locationId
             },
             postStockTransfer
-          )
-        );
+          );
 
       // The Rework unit sits in the rejected unit beside the kept one.
       expect((await pick(fromRejected.id, reworked!)).error?.message).toMatch(
@@ -909,25 +870,21 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
       .where("id", "!=", lot)
       .where("companyId", "=", f.companyId)
       .executeTakeFirstOrThrow();
-    const rejected = await withGuard(() =>
-      quality.rejectInspection(stackContext(), {
+    const rejected = await quality.rejectInspection(stackContext(), {
         id: untracked.id,
         createNcr: true,
         reason: "Transit damage"
-      })
-    );
+      });
     expect(rejected.error).toBeNull();
 
     await sample(lot, { [unit]: "Passed" });
-    const accepted = await withGuard(() =>
-      dispositionInspection(f.db, {
+    const accepted = await dispositionInspection(f.db, {
         id: lot,
         decision: "Accept",
         companyId: f.companyId,
         dispositionedBy: USER,
         requireSource: "Receipt"
-      })
-    );
+      });
     expect(accepted.error).toBeNull();
     await seed(f, async (trx) => {
       await trx

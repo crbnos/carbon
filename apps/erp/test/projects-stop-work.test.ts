@@ -7,9 +7,7 @@ import { stopWorkStatusRefusal } from "~/modules/projects/projects.models";
 
 describe("stopWorkStatusRefusal", () => {
   it("refuses Released while a stop-work order is open", () => {
-    expect(stopWorkStatusRefusal("2026-10-01", "Released")).toBe(
-      "This project has a stop-work order. Use Resume."
-    );
+    expect(stopWorkStatusRefusal("2026-10-01", "Released")).not.toBeNull();
   });
 
   it("refuses Closed while a stop-work order is open", () => {

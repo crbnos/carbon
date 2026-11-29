@@ -26,12 +26,12 @@ import {
   unwrap,
   workCenterFixture
 } from "./fixtures/always-post";
-import { issueMaterial as issue } from "../../app/modules/inventory/inventory.service";
+import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
 import { TIME_ENTRY_BEFORE_CUTOVER_ERROR } from "~/modules/shared/shared.service";
 import { databaseTest } from "./fixtures/local-database";
-import { postMaintenanceEvent } from "../../app/modules/resources/resources.service";
-import { postProductionEvent } from "../../app/modules/production/production.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+import { postMaintenanceEvent } from "~/modules/resources/resources.service";
+import { postProductionEvent } from "~/modules/production/production.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "./fixtures/handles";
 
 /** A completed one-hour labor event on the job's operation. */

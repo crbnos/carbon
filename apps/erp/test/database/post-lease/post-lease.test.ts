@@ -6,9 +6,9 @@ import { sql } from "kysely";
 import { expect } from "vitest";
 import { databaseTest } from "../fixtures/local-database";
 import { holdInDraftRun } from "../fixtures/run";
-import { postLeaseAction as postLease } from "../../../app/modules/purchasing/purchasing.service";
+import { postLeaseAction as postLease } from "~/modules/purchasing/purchasing.service";
 import { leaseFixture, postScheduleThrough } from "../fixtures/lease";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 
 type Fixture = Awaited<ReturnType<typeof leaseFixture>>;

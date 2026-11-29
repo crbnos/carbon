@@ -7,7 +7,7 @@ import { expect, it } from "vitest";
 import {
   type BuildReimbursementJournalInput,
   buildReimbursementJournal
-} from "../../../app/modules/accounting/accounting.service";
+} from "~/modules/accounting/accounting.service";
 
 // Golden-master tests for the GL journal an employee reimbursement posts. Each
 // asserts the exact natural-balance-signed `amount` on each line (expense

@@ -370,11 +370,3 @@ export function holdUntilIssued(
 export function stopWorkEnd(orderDate: string): string {
   return parseDate(orderDate).add({ days: STOP_WORK_DAYS }).toString();
 }
-
-/** The days left on a stop-work order on `today`; 0 once it has ended. */
-export function stopWorkDaysLeft(today: string, orderDate: string): number {
-  return Math.max(
-    0,
-    parseDate(stopWorkEnd(orderDate)).compare(parseDate(today))
-  );
-}

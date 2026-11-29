@@ -4,8 +4,8 @@
 
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { issueMaterial } from "../../app/modules/inventory/inventory.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+import { issueMaterial } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "./fixtures/handles";
 import {
   connectLocalTestDatabase,
@@ -14,13 +14,13 @@ import {
 import {
   completeJob,
   reopenJob
-} from "../../app/modules/production/production.server";
+} from "~/modules/production/production.server";
 import {
   isSerialReceiptBlockedByHolds,
   getReceiptConfirmation,
   getTrackedReceiptQuantity
-} from "../../app/modules/production/ui/Jobs/job-complete-logic";
-import { getJobReceiptPreview } from "../../app/modules/production/production.service";
+} from "~/modules/production/ui/Jobs/job-complete-logic";
+import { getJobReceiptPreview } from "~/modules/production/production.service";
 import {
   alwaysPostFixture,
   type Fixture,
@@ -212,9 +212,6 @@ postgrestTest(
           .where("id", "=", operationId)
           .execute()
       );
-      await sql`SELECT set_config('app.sync_in_progress', 'false', false)`.execute(
-        f.db
-      );
       const preview = await dialogConfirmation(f, jobId);
       const {
         rows: [mes]
@@ -302,9 +299,6 @@ postgrestTest(
           })
           .where("id", "=", operationId)
           .execute()
-      );
-      await sql`SELECT set_config('app.sync_in_progress', 'false', false)`.execute(
-        f.db
       );
       const confirmation = await dialogConfirmation(f, jobId);
       const completeSerial = () =>

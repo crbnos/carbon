@@ -17,8 +17,8 @@ import { expect } from "vitest";
 import {
   activateAccounting,
   postAssetTransfer
-} from "../../../app/modules/accounting/accounting.service";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+} from "~/modules/accounting/accounting.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
   activationFixture,
   type Fixture,

@@ -5,9 +5,9 @@
 import type { KyselyDatabase } from "@carbon/database/client";
 import { sql, type Transaction } from "kysely";
 import { expect } from "vitest";
-import { insertProductionQuantityIfCurrent } from "../../../mes/app/services/production-quantity.server";
-import { issueMaterial } from "../../app/modules/inventory/inventory.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+import { insertProductionQuantityIfCurrent } from "@mes/services/production-quantity.server";
+import { issueMaterial } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   jobFixture,
@@ -124,11 +124,6 @@ for (const first of [
             await addInspection(trx, f, inspectionId, jobId, operationId);
           }
         });
-        for (const db of [f.db, scrapDb]) {
-          await sql`SELECT set_config('app.sync_in_progress', 'false', false)`.execute(
-            db
-          );
-        }
         const complete = (trackedEntityId: string) =>
           invokePosting(
             handlesOf(f.ctx),
@@ -298,9 +293,6 @@ postgrestTest(
           .execute();
         await addInspection(trx, f, inspectionId, jobId, operationId);
       });
-      await sql`SELECT set_config('app.sync_in_progress', 'false', false)`.execute(
-        f.db
-      );
       const worked = await invokePosting(
         handlesOf(f.ctx),
         "issue",
@@ -447,9 +439,6 @@ postgrestTest(
           .execute();
         await addInspection(trx, f, inspectionId, jobId, operationId);
       });
-      await sql`SELECT set_config('app.sync_in_progress', 'false', false)`.execute(
-        f.db
-      );
       const payload = {
         jobOperationId: operationId,
         companyId: f.companyId,

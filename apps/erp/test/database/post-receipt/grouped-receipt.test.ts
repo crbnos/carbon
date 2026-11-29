@@ -6,9 +6,9 @@ import { describe, expect, it } from "vitest";
 import {
   stripeCostLedgerRows,
   stripeItemLedgerRows
-} from "../../../app/modules/inventory/grouped-receipt";
-import { postReceipt as postReceiptBody } from "../../../app/modules/inventory/inventory.service";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+} from "~/modules/inventory/grouped-receipt";
+import { postReceipt as postReceiptBody } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 import { databaseTest } from "../fixtures/local-database";
 import { projectPostingFixture } from "../fixtures/project-posting";

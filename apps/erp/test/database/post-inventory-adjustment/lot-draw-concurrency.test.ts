@@ -12,8 +12,8 @@
 import type { KyselyTx } from "@carbon/database/client";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect } from "vitest";
-import { postInventoryAdjustment as postInventoryAdjustmentBody } from "../../../app/modules/inventory/inventory.service";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+import { postInventoryAdjustment as postInventoryAdjustmentBody } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   type Fixture,

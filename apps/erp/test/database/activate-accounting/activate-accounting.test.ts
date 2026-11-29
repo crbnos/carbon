@@ -17,9 +17,9 @@ import { REIMBURSEMENT_PAYABLE_POSTING_DESCRIPTION } from "@carbon/database/acco
 import { sql } from "kysely";
 import { expect } from "vitest";
 import { databaseTest } from "../fixtures/local-database";
-import { postInventoryAdjustment } from "../../../app/modules/inventory/inventory.service";
-import { postPayment, postSalesInvoice } from "../../../app/modules/invoicing/invoicing.service";
-import { activateAccounting } from "../../../app/modules/accounting/accounting.service";
+import { postInventoryAdjustment } from "~/modules/inventory/inventory.service";
+import { postPayment, postSalesInvoice } from "~/modules/invoicing/invoicing.service";
+import { activateAccounting } from "~/modules/accounting/accounting.service";
 import {
   activationFixture,
   debitOf,
@@ -36,7 +36,7 @@ import {
   USER,
   unwrap
 } from "../fixtures/activation";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 databaseTest(
   "enabling accounting splits the Provisional ledger at the cutover and opens it with one journal",

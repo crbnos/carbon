@@ -2,16 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
-
-vi.mock("@carbon/content/glossary", () => ({
-  terms: {},
-  getEntry: vi.fn(),
-  lookupEntry: vi.fn(),
-  hasEntry: vi.fn(),
-  termSlug: vi.fn(),
-  glossaryEntries: () => []
-}));
+import { describe, expect, it } from "vitest";
 
 import {
   isPlanningActionLate,
@@ -20,7 +11,7 @@ import {
   planningActionNeedsReview,
   purchaseOrderPlanningMenu,
   type ReviewableAction
-} from "../app/modules/production/ui/Planning/planning-review";
+} from "~/modules/production/ui/Planning/planning-review";
 
 const poAction = (overrides: Partial<ReviewableAction>): ReviewableAction => ({
   type: "Increase",

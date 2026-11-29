@@ -2,20 +2,16 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+// @edition enterprise
 // The rate run against the local database: it reads the YTD GL and project
 // ledger cost, and writes the Actual rates, the statement and the period run.
-// The feature check reads the company's plan; it is the one stubbed boundary.
 
 import { sql } from "kysely";
-import { expect, vi } from "vitest";
+import { expect } from "vitest";
 import {
   connectLocalTestDatabase,
   databaseTest
 } from "../../fixtures/local-database";
-
-vi.mock("@carbon/ee/plan.server", () => ({
-  companyHasFeature: vi.fn(async () => true)
-}));
 
 import { computeIndirectRates } from "@carbon/ee/indirect-rates.server";
 

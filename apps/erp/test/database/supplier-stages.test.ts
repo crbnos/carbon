@@ -14,7 +14,7 @@ import { removeTestRows } from "./fixtures/local-database";
 // community edition the other tests run (vitest.config.ts).
 
 const purchasing = await import(
-  "../../app/modules/purchasing/purchasing.server"
+  "~/modules/purchasing/purchasing.server"
 );
 
 // Rolled back: sets the role and JWT the app's real caller has, so RLS applies.

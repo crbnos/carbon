@@ -28,12 +28,12 @@ import { expect } from "vitest";
 import {
   postInventoryCount,
   postStockMovementCorrection
-} from "../../app/modules/inventory/inventory.service";
-import { postNonconformance } from "../../app/modules/quality/quality.service";
+} from "~/modules/inventory/inventory.service";
+import { postNonconformance } from "~/modules/quality/quality.service";
 import {
   importStockQuantities,
   invokePosting
-} from "../../app/modules/shared/shared.service";
+} from "~/modules/shared/shared.service";
 
 /** A nonconformance at the fixture's location. */
 async function nonConformance(f: Fixture, key: string): Promise<string> {

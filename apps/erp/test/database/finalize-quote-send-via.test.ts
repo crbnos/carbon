@@ -8,7 +8,7 @@
 // started); skipped without one.
 
 import { afterAll, beforeAll, expect } from "vitest";
-import { finalizeQuote } from "../../app/modules/sales/sales.service";
+import { finalizeQuote } from "~/modules/sales/sales.service";
 import {
   alwaysPostFixture,
   type Fixture,

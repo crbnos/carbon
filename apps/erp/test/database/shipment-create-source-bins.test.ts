@@ -11,11 +11,11 @@
 // (quarantine, rejected) first: returned and rejected stock is set aside there.
 
 import { afterAll, beforeAll, describe, expect } from "vitest";
-import { postShipment } from "../../app/modules/inventory/inventory.service";
+import { postShipment } from "~/modules/inventory/inventory.service";
 import {
   invokeCreate,
   invokePosting
-} from "../../app/modules/shared/shared.service";
+} from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   type Fixture,

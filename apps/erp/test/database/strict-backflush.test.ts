@@ -8,17 +8,17 @@ import {
   dryRunJobOperationIssues,
   issueMaterial,
   postInventoryAdjustment as postInventoryAdjustmentBody
-} from "../../app/modules/inventory/inventory.service";
+} from "~/modules/inventory/inventory.service";
 import {
   getMethod as getMethodBody,
   getJobReleaseReadiness
-} from "../../app/modules/production/production.service";
+} from "~/modules/production/production.service";
 import {
   getActiveMethodsMissingPullFrom,
   getStrictBackflushGapCounts
-} from "../../app/modules/settings/settings.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
-import { assertMethodHasPullFrom } from "../../app/modules/shared/strict-backflush";
+} from "~/modules/settings/settings.service";
+import { invokePosting } from "~/modules/shared/shared.service";
+import { assertMethodHasPullFrom } from "~/modules/shared/strict-backflush";
 import {
   alwaysPostFixture,
   type Fixture,

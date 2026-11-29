@@ -196,14 +196,6 @@ export function loadGeneratedAvatarStyle(
   return load;
 }
 
-/**
- * The SVG data URI for a generated-avatar value (`dicebear:<style>:<seed>`),
- * or `undefined` when the value is not one, or its style has not loaded yet.
- */
-export function generatedAvatarDataUri(value: string): string | undefined {
-  return renderReadyState(value)?.src;
-}
-
 const LOADING: GeneratedAvatarState = { status: "loading" };
 const FAILED: GeneratedAvatarState = { status: "failed" };
 

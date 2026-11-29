@@ -7,13 +7,13 @@ import { expect } from "vitest";
 import {
   connectLocalTestDatabase,
   databaseTest,
-  removeTestRows
+  removeTestCompanies
 } from "./fixtures/local-database";
 import {
   finalizePurchasingRfq,
   finalizeSupplierQuote
-} from "../../app/modules/purchasing/purchasing.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+} from "~/modules/purchasing/purchasing.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 // One company with two suppliers, one bought part, a Draft RFQ for it and a
 // supplier quote with two price breaks (purchase unit = 2 inventory units).
@@ -98,17 +98,7 @@ async function fixture() {
     ids,
     ctx: { db, companyId, userId: "system" },
     async cleanup() {
-      await removeTestRows(db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        await trx.deleteFrom("company").where("id", "=", companyId).execute();
-        await trx
-          .deleteFrom("companyGroup")
-          .where("id", "=", `${p}-group`)
-          .execute();
-        await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-          trx
-        );
-      });
+      await removeTestCompanies(db, [companyId]);
       await db.destroy();
     }
   };

@@ -9,7 +9,7 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { updateJobBatchNumber } from "../../app/modules/production/production.server";
+import { updateJobBatchNumber } from "~/modules/production/production.server";
 import {
   alwaysPostFixture,
   type Fixture,

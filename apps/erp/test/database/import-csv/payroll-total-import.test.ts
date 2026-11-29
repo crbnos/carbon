@@ -4,11 +4,11 @@
 
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { importPayrollTotals } from "../../../app/modules/shared/payroll-total-import";
+import { importPayrollTotals } from "~/modules/shared/payroll-total-import";
 import {
   connectLocalTestDatabase,
   databaseTest,
-  removeTestRows
+  removeTestCompanies
 } from "../fixtures/local-database";
 
 const USER = "system";
@@ -112,14 +112,7 @@ databaseTest(
         ])
       ).toEqual([[4350.5, 82, USER, USER]]);
     } finally {
-      await removeTestRows(db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        await trx.deleteFrom("company").where("id", "=", companyId).execute();
-        await trx
-          .deleteFrom("companyGroup")
-          .where("id", "=", groupId)
-          .execute();
-      });
+      await removeTestCompanies(db, [companyId]);
       await db.destroy();
     }
   }

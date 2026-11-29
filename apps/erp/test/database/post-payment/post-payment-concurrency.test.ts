@@ -6,7 +6,7 @@ import { expect } from "vitest";
 import { sql } from "kysely";
 import { databaseTest } from "../fixtures/local-database";
 import { paymentFixture } from "../fixtures/payment";
-import { postPaymentTransaction } from "../../../app/modules/invoicing/invoicing.service";
+import { postPaymentTransaction } from "~/modules/invoicing/invoicing.service";
 
 databaseTest(
   "independent concurrent invoice consumers cannot overspend one posted credit source",

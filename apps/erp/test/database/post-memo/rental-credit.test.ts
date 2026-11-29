@@ -3,8 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import type { RentalScheduleFact } from "../../../app/modules/invoicing/invoicing.service";
-import { planRentalCredit, type RentalCreditPeriod } from "../../../app/modules/invoicing/invoicing.service";
+import type { RentalScheduleFact } from "~/modules/invoicing/invoicing.service";
+import { planRentalCredit, type RentalCreditPeriod } from "~/modules/invoicing/invoicing.service";
 
 /** USD. */
 const DECIMALS = 2;

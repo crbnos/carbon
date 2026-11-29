@@ -19,14 +19,14 @@ import {
   readPlannedOrderSnapshot,
   retryOnPlannedOrderChange,
   writePlannedOrderDiff
-} from "../../../../packages/planning/src/mrp/planned-order-write";
+} from "@packages/planning/src/mrp/planned-order-write";
 import {
   type GeneratedPlannedOrder,
   plannedOrderNaturalKey
-} from "../../../../packages/planning/src/mrp/planned-orders";
-import { writePlanningActions } from "../../../../packages/planning/src/mrp/planning-action-write";
-import { firmPlannedOrder } from "../../app/modules/production/production.server";
-import { convertPlannedOrdersForActions } from "../../app/modules/production/production.service";
+} from "@packages/planning/src/mrp/planned-orders";
+import { writePlanningActions } from "@packages/planning/src/mrp/planning-action-write";
+import { firmPlannedOrder } from "~/modules/production/production.server";
+import { convertPlannedOrdersForActions } from "~/modules/production/production.service";
 import {
   alwaysPostFixture,
   type Fixture,

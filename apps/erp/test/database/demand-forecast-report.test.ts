@@ -3,8 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { expect } from "vitest";
-import { getDemandForecastReport } from "../../app/modules/production/production.service";
-import { decodeCursor } from "../../app/utils/cursor";
+import { getDemandForecastReport } from "~/modules/production/production.service";
+import { decodeCursor } from "~/utils/cursor";
 import { alwaysPostFixture, USER } from "./fixtures/always-post";
 import { databaseTest } from "./fixtures/local-database";
 

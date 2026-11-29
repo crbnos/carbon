@@ -2,31 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
-
-// sales.models loads @carbon/onboarding, which builds Lingui `msg`
-// descriptors at module load; the macro is not transformed under plain
-// vitest (as in sales.models.test.ts).
-vi.mock("@lingui/core/macro", () => ({
-  msg: (strings: TemplateStringsArray | string, ...values: unknown[]) =>
-    Array.isArray(strings)
-      ? strings.reduce(
-          (acc, s, i) => acc + s + (i < values.length ? String(values[i]) : ""),
-          ""
-        )
-      : String(strings)
-}));
-
-vi.mock("@carbon/content/glossary", () => ({
-  glossaryEntries: () => [],
-  terms: {}
-}));
+import { describe, expect, it } from "vitest";
 
 const { billableItemActionValidator } = await import(
-  "../app/modules/projects/projects.models"
+  "~/modules/projects/projects.models"
 );
 const { contractLaborRateValidator, customerContractLineValidator } =
-  await import("../app/modules/sales/sales.models");
+  await import("~/modules/sales/sales.models");
 
 const fixedLine = {
   customerContractId: "con_1",

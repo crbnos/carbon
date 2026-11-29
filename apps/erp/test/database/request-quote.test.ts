@@ -20,9 +20,9 @@ import { pageClaims } from "../page-claims";
 // community edition the other tests run (vitest.config.ts).
 
 const purchasing = await import(
-  "../../app/modules/purchasing/purchasing.server"
+  "~/modules/purchasing/purchasing.server"
 );
-const service = await import("../../app/modules/purchasing/purchasing.service");
+const service = await import("~/modules/purchasing/purchasing.service");
 
 async function secondSupplierAndSequence(
   f: PurchasingFixture

@@ -12,7 +12,7 @@ import { expect } from "vitest";
 import {
   buildCostLedgerRow,
   buildItemLedgerRow
-} from "../../../app/modules/shared/shared.service";
+} from "~/modules/shared/shared.service";
 import {
   activationFixture,
   enableWithStockAtTen,

@@ -15,7 +15,7 @@ import {
   buildLegacyRecognitionJournals,
   type DepreciationRunLineRow,
   type RecognitionRow
-} from "../../../../app/modules/accounting/accounting.service";
+} from "~/modules/accounting/accounting.service";
 
 function runLine(
   overrides: Partial<DepreciationRunLineRow>

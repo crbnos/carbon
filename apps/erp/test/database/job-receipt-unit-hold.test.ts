@@ -8,15 +8,15 @@
 // units are, and it follows once its issue is closed. A completion names no
 // unit (a finish by hand, the ERP's Complete), so the receipt itself decides.
 
-import { issueMaterial } from "../../app/modules/inventory/inventory.service";
-import { closeIssue as dispositionIssue } from "../../app/modules/quality/quality.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+import { issueMaterial } from "~/modules/inventory/inventory.service";
+import { closeIssue as dispositionIssue } from "~/modules/quality/quality.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf, systemServiceOf } from "./fixtures/handles";
 import { postgrestTest } from "./fixtures/local-supabase";
 import {
   getJobReceiptHolds,
   triggerRework
-} from "../../app/modules/production/production.service";
+} from "~/modules/production/production.service";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 import {
@@ -71,10 +71,6 @@ async function terminalJob(f: Fixture, quantity: number) {
       .where("companyId", "=", f.companyId)
       .execute();
   });
-  // The fixture normally disables interceptors. Exercise the full last-operation write.
-  await sql`SELECT set_config('app.sync_in_progress', 'false', false)`.execute(
-    f.db
-  );
   return job;
 }
 
@@ -555,9 +551,6 @@ describe.skipIf(!hasLocalDatabase)("job receipt with a unit on hold", () => {
         })
       ).rejects.toThrow("roll back authenticated terminal receipt");
     } finally {
-      await sql`SELECT set_config('app.sync_in_progress', 'true', false)`.execute(
-        f.db
-      );
       await f.cleanup();
     }
   });
@@ -601,9 +594,6 @@ describe.skipIf(!hasLocalDatabase)("job receipt with a unit on hold", () => {
         ]);
         expect(await received(f, job.jobId)).toEqual(["SN-002", "SN-003"]);
       } finally {
-        await sql`SELECT set_config('app.sync_in_progress', 'true', false)`.execute(
-          f.db
-        );
         await f.cleanup();
       }
     });
@@ -674,9 +664,6 @@ describe.skipIf(!hasLocalDatabase)("job receipt with a unit on hold", () => {
           expect(await received(f, job.jobId)).toEqual(["SN-002", "SN-003"]);
         }
       } finally {
-        await sql`SELECT set_config('app.sync_in_progress', 'true', false)`.execute(
-          f.db
-        );
         await f.cleanup();
       }
     });
@@ -807,9 +794,6 @@ describe.skipIf(!hasLocalDatabase)("job receipt with a unit on hold", () => {
         }).toEqual({ error: null, status: "Completed", quantity: 3 });
         expect(await received(f, job.jobId)).toEqual(["SN-001", "SN-002"]);
       } finally {
-        await sql`SELECT set_config('app.sync_in_progress', 'true', false)`.execute(
-          f.db
-        );
         await f.cleanup();
       }
     }
@@ -862,9 +846,6 @@ describe.skipIf(!hasLocalDatabase)("job receipt with a unit on hold", () => {
         quantityReceivedToInventory: 2
       });
     } finally {
-      await sql`SELECT set_config('app.sync_in_progress', 'true', false)`.execute(
-        f.db
-      );
       await f.cleanup();
     }
   });
@@ -897,9 +878,6 @@ describe.skipIf(!hasLocalDatabase)("job receipt with a unit on hold", () => {
         quantityReceivedToInventory: 1
       });
     } finally {
-      await sql`SELECT set_config('app.sync_in_progress', 'true', false)`.execute(
-        f.db
-      );
       await f.cleanup();
     }
   });
@@ -952,9 +930,6 @@ describe.skipIf(!hasLocalDatabase)("job receipt with a unit on hold", () => {
       );
       expect(await received(f, job.jobId)).toEqual([]);
     } finally {
-      await sql`SELECT set_config('app.sync_in_progress', 'true', false)`.execute(
-        f.db
-      );
       await f.cleanup();
     }
   });
@@ -1072,9 +1047,6 @@ describe.skipIf(!hasLocalDatabase)("job receipt with a unit on hold", () => {
             .execute()
         ).toEqual([]);
       } finally {
-        await sql`SELECT set_config('app.sync_in_progress', 'true', false)`.execute(
-          f.db
-        );
         await f.cleanup();
       }
     });
@@ -1153,9 +1125,6 @@ postgrestTest(
         receipts: []
       });
     } finally {
-      await sql`SELECT set_config('app.sync_in_progress', 'true', false)`.execute(
-        f.db
-      );
       await f.cleanup();
     }
   }

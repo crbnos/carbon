@@ -201,25 +201,6 @@ describe("findDanglingReferences", () => {
     expect(result).toEqual([]);
   });
 
-  it("still flags a missing NOT-NULL FK into an ordinary company table (revert did not loosen general closure)", () => {
-    // A non-reference company table (item) is NOT in the deferral set, so a
-    // dangling NOT-NULL ref to it is a fatal closure gap, as before.
-    const result = findDanglingReferences(catalog([ITEM, NCI]), {
-      item: [],
-      nonConformanceItem: [{ id: "nc1", itemId: "gone", companyId: "c1" }]
-    });
-    expect(result).toEqual([
-      {
-        table: "nonConformanceItem",
-        column: "itemId",
-        refTable: "item",
-        fatal: true,
-        sampleValue: "gone",
-        count: 1
-      }
-    ]);
-  });
-
   it("ignores a null FK value", () => {
     const nciNullable = table(
       "nonConformanceItem",

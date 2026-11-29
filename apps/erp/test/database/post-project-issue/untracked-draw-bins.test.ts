@@ -12,11 +12,11 @@
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { postProjectIssue } from "../../../app/modules/projects/projects.service";
+import { postProjectIssue } from "~/modules/projects/projects.service";
 import {
   invokePosting,
   lockUntrackedDraws
-} from "../../../app/modules/shared/shared.service";
+} from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 import {
   connectLocalTestDatabase,

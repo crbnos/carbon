@@ -13,11 +13,11 @@ import { datetime } from "@carbon/utils";
 import { endOfMonth } from "@internationalized/date";
 import { type Insertable, sql, type Transaction } from "kysely";
 import { expect } from "vitest";
-import { connectLocalTestDatabase, removeTestRows } from "./local-database";
-import { postInventoryAdjustment, postReceipt, postShipment } from "../../../app/modules/inventory/inventory.service";
-import { postMemo, postPayment, postPurchaseInvoice, postSalesInvoice } from "../../../app/modules/invoicing/invoicing.service";
+import { connectLocalTestDatabase, removeTestCompanies } from "./local-database";
+import { postInventoryAdjustment, postReceipt, postShipment } from "~/modules/inventory/inventory.service";
+import { postMemo, postPayment, postPurchaseInvoice, postSalesInvoice } from "~/modules/invoicing/invoicing.service";
 import { FILLER_ACCOUNT_DEFAULTS } from "./post-reimbursement";
-import { invokePosting, invokeCreate } from "../../../app/modules/shared/shared.service";
+import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
 import { handlesOf } from "./handles";
 export const USER = "system";
 export const TIME_ZONE = "America/New_York";
@@ -272,39 +272,7 @@ export async function alwaysPostFixture() {
     supplierId,
     account,
     async cleanup() {
-      await removeTestRows(db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        // The posted-invoice deletion guards refuse a cascade delete of a
-        // posted invoice. Walk the test's invoices back to Draft first.
-        await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-        await trx
-          .updateTable("salesInvoice")
-          .set({ status: "Draft" })
-          .where("companyId", "=", companyId)
-          .execute();
-        await trx
-          .updateTable("purchaseInvoice")
-          .set({ status: "Draft" })
-          .where("companyId", "=", companyId)
-          .execute();
-        await trx
-          .updateTable("journal")
-          .set({ status: "Draft" })
-          .where("companyId", "=", companyId)
-          .execute();
-        await sql`SET LOCAL session_replication_role = origin`.execute(trx);
-        await trx.deleteFrom("company").where("id", "=", companyId).execute();
-        await trx
-          .deleteFrom("companyGroup")
-          .where("id", "=", groupId)
-          .execute();
-        await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-          trx
-        );
-        await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${companyId}`)}`.execute(
-          trx
-        );
-      });
+      await removeTestCompanies(db, [companyId]);
       await db.destroy();
     }
   };

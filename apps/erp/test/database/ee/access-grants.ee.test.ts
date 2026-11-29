@@ -2,50 +2,30 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+// @edition enterprise
 // Runs against the local stack (SUPABASE_DB_URL, and Redis for the cache
 // case); skipped without one. The one grant write (`writeAccessGrants`) and
 // the API key operations that reach it: what it refuses, and what a save
-// clears. The plan check is the one stubbed boundary.
+// clears.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { getPermissionCacheKey } from "@carbon/auth/users.server";
 import { pagesOf } from "@carbon/database/access";
 import type { KyselyTx } from "@carbon/database/client";
+import {
+  adminRemovalRefusal,
+  writeAccessGrants
+} from "@carbon/ee/permissions.server";
+import { redis } from "@carbon/kv";
 import { sql } from "kysely";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect } from "vitest";
+import { createApiKey } from "~/modules/settings/settings.server";
 import {
   connectLocalTestDatabase,
   databaseTest,
   hasLocalDatabase,
   removeTestRows
 } from "../fixtures/local-database";
-
-vi.mock("@carbon/ee/plan.server", () => ({
-  companyHasFeature: vi.fn(async () => true)
-}));
-// The unit-test config stubs Redis; the cache case needs the local one.
-const redisUrl = await vi.hoisted(async () => {
-  const { existsSync, readFileSync } = await import("node:fs");
-  for (const file of [".env.local", "../../.env.local"]) {
-    if (!existsSync(file)) continue;
-    const match = readFileSync(file, "utf8").match(/^REDIS_URL=(.+)$/m);
-    if (match?.[1]) return match[1].trim();
-  }
-  return null;
-});
-vi.mock("@carbon/env", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  ...(redisUrl ? { REDIS_URL: redisUrl } : {})
-}));
-
-const { adminRemovalRefusal, writeAccessGrants } = await import(
-  "@carbon/ee/permissions.server"
-);
-const { companyHasFeature } = await import("@carbon/ee/plan.server");
-const { createApiKey } = await import(
-  "../../../app/modules/settings/settings.server"
-);
-const { getPermissionCacheKey } = await import("@carbon/auth/users.server");
-const { redis } = await import("@carbon/kv");
 
 const prefix = `grants-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
 const ids = {
@@ -85,7 +65,7 @@ const settingsEditor = () =>
       )
     },
     company: { id: ids.ours, groupId: ids.ourGroup },
-    // The plan check is stubbed; nothing else reads these.
+    // An enterprise company skips the plan check; nothing else reads these.
     caller: {} as never,
     system: () => ({}) as never,
     pg: () => db,
@@ -306,7 +286,7 @@ describe("createApiKey", () => {
 });
 
 describe("a role save", () => {
-  it.skipIf(!hasLocalDatabase || !redisUrl)(
+  databaseTest(
     "clears the claims of every member of the role",
     async () => {
       const cached = getPermissionCacheKey(ids.user);
@@ -321,13 +301,12 @@ describe("a role save", () => {
       });
       expect(error).toBeNull();
       expect(await redis.get(cached)).toBeNull();
-    },
-    60_000
+    }
   );
 });
 
 // Converting a console operator: the user row and the type move commit or
-// roll back together, and choosing a type needs no Permissions plan.
+// roll back together.
 describe("a type move that keeps the grants", () => {
   const renameMover = (lastName: string) => (tx: KyselyTx) =>
     tx
@@ -360,7 +339,7 @@ describe("a type move that keeps the grants", () => {
       .where("companyId", "=", ids.ours)
       .execute();
 
-  databaseTest("moves the person and writes their row, keeping their own grants, without the Permissions plan", async () => {
+  databaseTest("moves the person and writes their row, keeping their own grants", async () => {
     const own = await writeAccessGrants({} as never, db, {
       companyId: ids.ours,
       subject: { userId: ids.mover },
@@ -369,12 +348,7 @@ describe("a type move that keeps the grants", () => {
     });
     expect(own.error).toBeNull();
 
-    vi.mocked(companyHasFeature).mockResolvedValue(false);
-    try {
-      expect((await move(ids.otherType)).error).toBeNull();
-    } finally {
-      vi.mocked(companyHasFeature).mockResolvedValue(true);
-    }
+    expect((await move(ids.otherType)).error).toBeNull();
     expect(await mover()).toEqual({
       employeeTypeId: ids.otherType,
       lastName: "Moved"
@@ -406,7 +380,7 @@ describe("a type move that keeps the grants", () => {
     }
   });
 
-  it.skipIf(!hasLocalDatabase || !redisUrl)(
+  databaseTest(
     "clears the person's claims after a move, and leaves them after a refused one",
     async () => {
       const cached = getPermissionCacheKey(ids.mover);
@@ -416,8 +390,7 @@ describe("a type move that keeps the grants", () => {
 
       expect((await move(ids.ourType)).error).toBeNull();
       expect(await redis.get(cached)).toBeNull();
-    },
-    60_000
+    }
   );
 });
 

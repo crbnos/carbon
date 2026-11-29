@@ -10,8 +10,8 @@
 // asset under construction.
 
 import { expect } from "vitest";
-import { proposeRevenueRecognitionRun } from "../../../app/modules/accounting/accounting.service";
-import { closeProject } from "../../../app/modules/projects/projects.service";
+import { proposeRevenueRecognitionRun } from "~/modules/accounting/accounting.service";
+import { closeProject } from "~/modules/projects/projects.service";
 import { databaseTest } from "../fixtures/local-database";
 import { projectBillingTestFixture } from "../fixtures/project-billing";
 import { dropRecognitionRuns } from "../fixtures/run";

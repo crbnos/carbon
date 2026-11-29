@@ -8,7 +8,7 @@ import {
   type LaborGroup,
   maintenanceLaborCost,
   withoutSupersededEntries
-} from "../../../app/modules/resources/resources.service";
+} from "~/modules/resources/resources.service";
 
 const WC_A = { dimensionId: "dim-wc", valueId: "wc-a" };
 const WC_B = { dimensionId: "dim-wc", valueId: "wc-b" };

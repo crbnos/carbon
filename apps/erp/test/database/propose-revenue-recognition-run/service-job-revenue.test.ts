@@ -10,7 +10,7 @@ import { expect } from "vitest";
 import {
   SERVICE_REVENUE_CONTRACT_ASSETS_MISSING,
   synthesizeServiceJobRevenue
-} from "../../../app/modules/accounting/accounting.service";
+} from "~/modules/accounting/accounting.service";
 import { databaseTest, removeTestRows } from "../fixtures/local-database";
 import { serviceJobFixture } from "../fixtures/service-job";
 

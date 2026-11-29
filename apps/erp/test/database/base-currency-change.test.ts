@@ -9,7 +9,7 @@ import { expect } from "vitest";
 import {
   getBaseCurrencyChangePreview,
   updateCompanyWithBaseCurrencyChange
-} from "../../app/modules/settings/settings.service";
+} from "~/modules/settings/settings.service";
 import {
   connectLocalTestDatabase,
   databaseTest,

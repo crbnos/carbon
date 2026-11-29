@@ -8,12 +8,12 @@
 
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { activateAccounting } from "../../../../app/modules/accounting/accounting.service";
+import { activateAccounting } from "~/modules/accounting/accounting.service";
 import {
   postPurchaseInvoice,
   postSalesInvoice
-} from "../../../../app/modules/invoicing/invoicing.service";
-import { invokePosting } from "../../../../app/modules/shared/shared.service";
+} from "~/modules/invoicing/invoicing.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
   activationFixture,
   deleteJournals,

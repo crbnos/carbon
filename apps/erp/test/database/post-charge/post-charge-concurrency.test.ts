@@ -6,7 +6,7 @@ import { sql } from "kysely";
 import { expect } from "vitest";
 import { databaseTest } from "../fixtures/local-database";
 import { chargeFixture } from "../fixtures/post-charge";
-import { postChargeTransaction } from "../../../app/modules/accounting/accounting.service";
+import { postChargeTransaction } from "~/modules/accounting/accounting.service";
 
 databaseTest(
   "an edit started after posting's parent lock waits and then refuses",

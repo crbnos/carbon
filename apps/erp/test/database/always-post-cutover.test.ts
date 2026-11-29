@@ -34,11 +34,11 @@ import {
   REIMBURSEMENT_VOID_BEFORE_CUTOVER_ERROR
 } from "~/modules/shared/shared.service";
 import { databaseTest } from "./fixtures/local-database";
-import { postPurchaseInvoice } from "../../app/modules/invoicing/invoicing.service";
+import { postPurchaseInvoice } from "~/modules/invoicing/invoicing.service";
 import { reimbursementFixture } from "./fixtures/post-reimbursement";
-import { postReimbursementTransaction } from "../../app/modules/accounting/accounting.service";
-import { postShipment } from "../../app/modules/inventory/inventory.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+import { postReimbursementTransaction } from "~/modules/accounting/accounting.service";
+import { postShipment } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "./fixtures/handles";
 
 /** Re-dates every posted row of the company to the day before the cutover,

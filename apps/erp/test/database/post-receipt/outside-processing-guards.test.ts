@@ -6,11 +6,11 @@
 // close while it is still to receive, and a job whose cost is its project's.
 // Runs against the local database (SUPABASE_DB_URL); skipped without one.
 import { expect } from "vitest";
-import { postAssetTransfer } from "../../../app/modules/accounting/accounting.service";
-import { postReceipt } from "../../../app/modules/inventory/inventory.service";
-import { closeJob } from "../../../app/modules/production/production.server";
-import { createPurchaseOrderLine } from "../../../app/modules/purchasing/purchasing.server";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+import { postAssetTransfer } from "~/modules/accounting/accounting.service";
+import { postReceipt } from "~/modules/inventory/inventory.service";
+import { closeJob } from "~/modules/production/production.server";
+import { createPurchaseOrderLine } from "~/modules/purchasing/purchasing.server";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   jobFixture,
@@ -28,7 +28,6 @@ import {
   completeJob,
   draftReceipt,
   jobReceived,
-  operation,
   outsideProcessingOrder,
   receive,
   wipAccount

@@ -10,8 +10,8 @@
 // that bin.
 
 import { afterAll, beforeAll, describe, expect } from "vitest";
-import { postSalesInvoice } from "../../app/modules/invoicing/invoicing.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+import { postSalesInvoice } from "~/modules/invoicing/invoicing.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   type Fixture,

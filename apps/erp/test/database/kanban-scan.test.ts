@@ -6,7 +6,7 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { expect, it } from "vitest";
-import { scanKanban } from "../../app/modules/inventory/inventory.server";
+import { scanKanban } from "~/modules/inventory/inventory.server";
 import {
   alwaysPostFixture,
   type Fixture,

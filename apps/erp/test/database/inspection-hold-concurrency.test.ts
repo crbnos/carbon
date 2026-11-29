@@ -5,11 +5,11 @@
 import { dispositionInspection } from "@carbon/database/quality";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect } from "vitest";
-import { postReceipt } from "../../app/modules/inventory/inventory.service";
+import { postReceipt } from "~/modules/inventory/inventory.service";
 import {
   invokeCreate,
   invokePosting
-} from "../../app/modules/shared/shared.service";
+} from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   draftReceiptFromPurchaseOrder,
@@ -29,9 +29,6 @@ import {
 
 async function connectWithTriggers() {
   const db = await connectLocalTestDatabase();
-  await sql`SELECT set_config('app.sync_in_progress', 'false', false)`.execute(
-    db
-  );
   return db;
 }
 

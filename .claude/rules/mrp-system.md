@@ -308,7 +308,7 @@ Phase-7 write) and throws on failure.
      are already committed. The write is `writePlanningActionDiff`
      (`planning-action-write.ts`, with `naturalKey`, `keyPeriodFor`,
      `diffPlanningActions`, `writePlanningActions` and `writePegs`;
-     RecordingDriver-tested in `planning-actions.write.test.ts`). Under the lock,
+     tested in `apps/erp/test/database/planning-actions-write.test.ts`). Under the lock,
      `writePlanningActions` first reads which of the jobs, PO lines and planned
      orders the candidates name still exist (one `FOR KEY SHARE` read per kind,
      `withLiveTargets`) and drops a candidate whose order is gone, so a document
@@ -600,7 +600,7 @@ Actions filter and `latestOrderDate` (`20261126091514`).
   retrying in step, then the run fails with "Run MRP again". Any other error is
   not retried. Without it a convert that
   committed between the run's read and its write was overwritten (a converted
-  week planned again is a second Make). Tested in `planned-order-write.write.test.ts`.
+  week planned again is a second Make). Tested in `apps/erp/test/database/planned-order-write.test.ts`.
 - **Diff-write.** `writePlannedOrderDiff(trx, …)` (`planned-order-write.ts`) is the
   first write of the Phase-7 transaction, after only the `mrp:` lock and the
   newest-run check (*Planning actions* above): it takes the planning lock, runs the
@@ -610,10 +610,9 @@ Actions filter and `latestOrderDate` (`20261126091514`).
   never touches Firm, Converted or held rows (every DELETE / UPDATE re-checks
   `status = 'Planned'`). Set-based, 500 rows a statement, every statement scoped by
   `companyId`. Returns natural key → id for the worklist (`withPlannedOrderIds`
-  then names each new Order / Make's id). RecordingDriver-tested in
-  `planned-order-write.write.test.ts`; `planned-order-write.database.test.ts`
-  proves a failed later statement of the transaction leaves the previous planned
-  orders unchanged. A dataset apply drops `plannedOrder`
+  then names each new Order / Make's id). Tested in
+  `apps/erp/test/database/planned-order-write.test.ts`, with the failed later
+  statement that leaves the previous planned orders unchanged. A dataset apply drops `plannedOrder`
   (`TRANSIENT_MRP_TABLES`, `datasets/wipe.ts`); a backup keeps it (Firm rows are
   planner state).
 - **The planning lock.** `pg_advisory_xact_lock(hashtextextended('planning-actions:<companyId>', 0))`

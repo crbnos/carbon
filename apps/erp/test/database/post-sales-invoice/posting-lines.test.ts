@@ -14,7 +14,7 @@ import {
   planSalesInvoiceAccounts,
   resolveSalesInvoiceAccounts,
   type SalesInvoiceAccountNeeds,
-  type SalesInvoiceAccounts, buildSalesInvoiceJournal, fillDirectCogs, isDirectItemLine, postingAccountNeeds, postingLineRevenue, type SalesInvoiceJournalFacts, type SalesInvoiceLine, salesLineDimensions } from "../../../app/modules/invoicing/invoicing.service";
+  type SalesInvoiceAccounts, buildSalesInvoiceJournal, fillDirectCogs, isDirectItemLine, postingAccountNeeds, postingLineRevenue, type SalesInvoiceJournalFacts, type SalesInvoiceLine, salesLineDimensions } from "~/modules/invoicing/invoicing.service";
 type AccountDefaults = Database["public"]["Tables"]["accountDefault"]["Row"];
 type Status = "Provisional" | "Posted";
 

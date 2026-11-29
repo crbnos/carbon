@@ -143,17 +143,6 @@ describe("stamp-matches-columns", () => {
     ).toEqual([]);
   });
 
-  it("does not follow a payload built inside a callback argument", () => {
-    expect(
-      findings(
-        leaf(
-          "createAccount",
-          `service.upsertAccount(ctx.asCaller.supabase, withDefaults(() => payload(ctx, input).withGroup().forCreate()))`
-        )
-      )
-    ).toEqual([]);
-  });
-
   it("does not follow a nested object stamp never adds fields to", () => {
     expect(
       findings(

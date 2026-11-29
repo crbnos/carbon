@@ -12,12 +12,12 @@ import { FILLER_ACCOUNT_DEFAULTS } from "./fixtures/post-reimbursement";
 import {
   postAssetTransfer,
   previewAssetCapitalization
-} from "../../app/modules/accounting/accounting.service";
+} from "~/modules/accounting/accounting.service";
 import {
   previewSerialUnitCosts,
   recostSerialUnit
-} from "../../app/modules/inventory/inventory.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+} from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 type Fixture = Awaited<ReturnType<typeof chargeFixture>>;
 

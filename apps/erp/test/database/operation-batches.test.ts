@@ -18,7 +18,7 @@ import { expect } from "vitest";
 import {
   createBatch,
   updateBatch
-} from "../../app/modules/production/production.server";
+} from "~/modules/production/production.server";
 import {
   alwaysPostFixture,
   type Fixture,

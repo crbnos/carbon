@@ -17,13 +17,8 @@ vi.mock("node:dns/promises", () => ({
   }
 }));
 
-const {
-  checkDomainVerification,
-  generateVerificationToken,
-  getTxtRecord,
-  TXT_HOST_PREFIX,
-  TXT_VALUE_PREFIX
-} = await import("./verification.server");
+const { checkDomainVerification, generateVerificationToken, getTxtRecord } =
+  await import("./verification.server");
 
 function dnsError(code: string) {
   const e = new Error(code) as NodeJS.ErrnoException;
@@ -45,25 +40,26 @@ describe("generateVerificationToken", () => {
   });
 });
 
+// What customers have published in their DNS: it may never change.
 describe("getTxtRecord", () => {
   it("builds the underscore challenge host and prefixed value", () => {
     expect(getTxtRecord("acme.com", "abc123")).toEqual({
-      host: `${TXT_HOST_PREFIX}.acme.com`,
-      value: `${TXT_VALUE_PREFIX}=abc123`
+      host: "_carbon-challenge.acme.com",
+      value: "carbon-domain-verification=abc123"
     });
   });
 });
 
 describe("checkDomainVerification", () => {
   const token = "a".repeat(32);
-  const expected = `${TXT_VALUE_PREFIX}=${token}`;
+  const expected = `carbon-domain-verification=${token}`;
 
   it("verifies when a TXT record matches the token exactly", async () => {
     resolveTxt.mockResolvedValue([["unrelated"], [expected]]);
     await expect(checkDomainVerification("acme.com", token)).resolves.toEqual({
       verified: true
     });
-    expect(resolveTxt).toHaveBeenCalledWith(`${TXT_HOST_PREFIX}.acme.com`);
+    expect(resolveTxt).toHaveBeenCalledWith("_carbon-challenge.acme.com");
   });
 
   it("joins a chunked TXT record before comparing (255-byte chunk split)", async () => {
@@ -77,7 +73,9 @@ describe("checkDomainVerification", () => {
   });
 
   it("reports token_mismatch when records exist but none match", async () => {
-    resolveTxt.mockResolvedValue([[`${TXT_VALUE_PREFIX}=${"b".repeat(32)}`]]);
+    resolveTxt.mockResolvedValue([
+      [`carbon-domain-verification=${"b".repeat(32)}`]
+    ]);
     await expect(checkDomainVerification("acme.com", token)).resolves.toEqual({
       verified: false,
       reason: "token_mismatch"

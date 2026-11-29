@@ -10,17 +10,17 @@
 
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { postShipment } from "../../../app/modules/inventory/inventory.service";
-import { postCustomerContract } from "../../../app/modules/sales/sales.service";
+import { postShipment } from "~/modules/inventory/inventory.service";
+import { postCustomerContract } from "~/modules/sales/sales.service";
 import {
   invokeCreate,
   invokePosting
-} from "../../../app/modules/shared/shared.service";
+} from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 import {
   connectLocalTestDatabase,
   databaseTest,
-  removeTestRows
+  removeTestCompanies
 } from "../fixtures/local-database";
 
 const USER = "system";
@@ -308,20 +308,7 @@ async function deliveryFixture() {
         );
     },
     async cleanup() {
-      await removeTestRows(db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        await trx.deleteFrom("company").where("id", "=", companyId).execute();
-        await trx
-          .deleteFrom("companyGroup")
-          .where("id", "=", groupId)
-          .execute();
-        await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-          trx
-        );
-        await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${companyId}`)}`.execute(
-          trx
-        );
-      });
+      await removeTestCompanies(db, [companyId]);
       await db.destroy();
     }
   };

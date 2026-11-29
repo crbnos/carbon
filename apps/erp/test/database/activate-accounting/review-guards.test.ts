@@ -7,8 +7,8 @@
 
 import { getMigrationClearing, saveOpeningTrialBalance } from "@carbon/database/accounting-cutover-reads";
 import { expect } from "vitest";
-import { activateAccounting } from "../../../app/modules/accounting/accounting.service";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+import { activateAccounting } from "~/modules/accounting/accounting.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 import { databaseTest } from "../fixtures/local-database";
 import { activationFixture, USER } from "../fixtures/activation";

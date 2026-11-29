@@ -11,7 +11,7 @@ import { it } from "vitest";
 import {
   connectLocalTestDatabase,
   hasLocalDatabase,
-  removeTestRows
+  removeTestCompanies
 } from "./local-database";
 import { localServiceRoleClient } from "./local-supabase";
 
@@ -154,25 +154,7 @@ export async function fixture(setup: Setup = {}) {
         .orderBy("requestedAt")
         .execute(),
     async cleanup() {
-      await removeTestRows(db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        await trx
-          .deleteFrom("company")
-          .where("id", "in", [companyId, otherCompanyId])
-          .execute();
-        await trx
-          .deleteFrom("companyGroup")
-          .where("id", "in", [groupId, otherGroupId])
-          .execute();
-        for (const id of [companyId, otherCompanyId]) {
-          await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${id}`)}`.execute(
-            trx
-          );
-          await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${id}`)}`.execute(
-            trx
-          );
-        }
-      });
+      await removeTestCompanies(db, [companyId, otherCompanyId]);
       await db.destroy();
     }
   };

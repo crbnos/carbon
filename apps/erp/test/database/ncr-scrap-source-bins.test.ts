@@ -9,9 +9,8 @@
 // then the other bins, fullest first. Before, it always booked "no storage
 // unit", which went negative while the real bin kept its stock.
 
-import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect } from "vitest";
-import { closeIssue } from "../../app/modules/quality/quality.service";
+import { closeIssue } from "~/modules/quality/quality.service";
 import {
   alwaysPostFixture,
   type Fixture,
@@ -70,20 +69,6 @@ describe.skipIf(!hasLocalDatabase)("NCR scrap source bins", () => {
   afterAll(async () => {
     await f?.cleanup();
   });
-
-  // The hold guard and the ledger handlers run, as in the app.
-  const withGuard = async <T>(run: () => Promise<T>): Promise<T> => {
-    await sql`SELECT set_config('app.sync_in_progress', 'false', false)`.execute(
-      f.db
-    );
-    try {
-      return await run();
-    } finally {
-      await sql`SELECT set_config('app.sync_in_progress', 'true', false)`.execute(
-        f.db
-      );
-    }
-  };
 
   /** An untracked part with the given on-hand per bin (null: no bin). */
   async function itemWithStock(
@@ -174,13 +159,11 @@ describe.skipIf(!hasLocalDatabase)("NCR scrap source bins", () => {
   }
 
   const close = (client: Parameters<typeof closeIssue>[0], issueId: string) =>
-    withGuard(() =>
-      closeIssue(client, f.db, {
+    closeIssue(client, f.db, {
         nonConformanceId: issueId,
         companyId: f.companyId,
         userId: USER
-      })
-    );
+      });
 
   async function writeOffs(issueId: string) {
     const rows = await f.db

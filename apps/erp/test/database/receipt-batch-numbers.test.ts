@@ -5,8 +5,8 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { updateReceiptLines } from "../../app/modules/inventory/inventory.server";
-import { invokeCreate } from "../../app/modules/shared/shared.service";
+import { updateReceiptLines } from "~/modules/inventory/inventory.server";
+import { invokeCreate } from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   type Fixture,

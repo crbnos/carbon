@@ -6,7 +6,7 @@ import { expect } from "vitest";
 import {
   SERVICE_DAY_HAS_CLOCK_TIME,
   setServiceJobDayHours
-} from "../../../app/modules/service/service.service";
+} from "~/modules/service/service.service";
 import { databaseTest } from "../fixtures/local-database";
 import { PROJECT_TEST_USER } from "../fixtures/project-posting";
 import { serviceJobFixture } from "../fixtures/service-job";

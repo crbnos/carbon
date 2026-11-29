@@ -9,13 +9,13 @@
 
 import { sql } from "kysely";
 import { afterEach, describe, expect } from "vitest";
-import { LOCKED_REVISION_MESSAGE } from "../../app/modules/items/items.service";
-import { importMethods } from "../../app/modules/shared/shared.service";
-import type { MethodRowsAdded } from "../../app/modules/shared/types";
+import { LOCKED_REVISION_MESSAGE } from "~/modules/items/items.service";
+import { importMethods } from "~/modules/shared/shared.service";
+import type { MethodRowsAdded } from "~/modules/shared/types";
 import {
   connectLocalTestDatabase,
   databaseTest,
-  removeTestRows
+  removeTestCompanies
 } from "./fixtures/local-database";
 
 const USER = "system";
@@ -321,20 +321,7 @@ async function fixture() {
         .execute();
     },
     async cleanup() {
-      await removeTestRows(db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        await trx.deleteFrom("company").where("id", "=", companyId).execute();
-        await trx
-          .deleteFrom("companyGroup")
-          .where("id", "=", groupId)
-          .execute();
-        await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-          trx
-        );
-        await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${companyId}`)}`.execute(
-          trx
-        );
-      });
+      await removeTestCompanies(db, [companyId]);
       await db.destroy();
     }
   };

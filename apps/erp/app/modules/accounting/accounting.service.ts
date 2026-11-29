@@ -6686,6 +6686,17 @@ export async function translateCompanyBalances(
     return { data: null, cta: 0, error: ratesError.message };
   }
 
+  return translateBalances(ratesData, companyId, targetCurrency, balances);
+}
+
+/** Each leaf's translated balance and the CTA that closes them, at the rates
+ *  `getConsolidationRates` answered. */
+export function translateBalances(
+  ratesData: unknown,
+  companyId: string,
+  targetCurrency: string,
+  balances: Parameters<typeof translateCompanyBalances>[6]
+): Awaited<ReturnType<typeof translateCompanyBalances>> {
   const rates = (Array.isArray(ratesData) ? ratesData[0] : ratesData) as
     | {
         sourceCurrency: string | null;

@@ -2,16 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
-
-vi.mock("@carbon/content/glossary", () => ({
-  terms: {},
-  getEntry: vi.fn(),
-  lookupEntry: vi.fn(),
-  hasEntry: vi.fn(),
-  termSlug: vi.fn(),
-  glossaryEntries: () => []
-}));
+import { describe, expect, it } from "vitest";
 
 import {
   classifyPlanningOrders,
@@ -19,8 +10,8 @@ import {
   planningOrderDatesAreValid,
   planningOrderStart,
   planningOrderStartsInPast
-} from "../app/modules/production/production.models";
-import { planningRowKey } from "../app/modules/production/ui/Planning/planning-action-scope";
+} from "~/modules/production/production.models";
+import { planningRowKey } from "~/modules/production/ui/Planning/planning-action-scope";
 import {
   draftsOfRefusedOrders,
   openNewSupplyActions,
@@ -30,8 +21,8 @@ import {
   refusedOrdersOfRow,
   supplierConversionFactor,
   withoutRowDraft
-} from "../app/modules/production/ui/Planning/planned-orders-from-actions";
-import { rowsReplannedByApply } from "../app/modules/production/ui/Planning/usePlanningActions";
+} from "~/modules/production/ui/Planning/planned-orders-from-actions";
+import { rowsReplannedByApply } from "~/modules/production/ui/Planning/usePlanningActions";
 
 type Action = Parameters<typeof plannedOrdersFromActions>[0][number];
 

@@ -12,8 +12,8 @@ import {
   TIMESHEET_HOURS_REQUIRED,
   TIMESHEET_LATE_REASON_REQUIRED,
   TIMESHEET_SUPERVISOR_ENTRY_REFUSED
-} from "../../../app/modules/projects/projects.service";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+} from "~/modules/projects/projects.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 import { databaseTest, removeTestRows } from "../fixtures/local-database";
 import {

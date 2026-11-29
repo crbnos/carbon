@@ -7,7 +7,7 @@ import {
   rescheduledFromToday,
   withDatesInStep,
   withStartDate
-} from "../app/modules/production/ui/Planning/suggested-order-dates";
+} from "~/modules/production/ui/Planning/suggested-order-dates";
 
 const TODAY = "2026-11-05";
 const LEAD = 7;

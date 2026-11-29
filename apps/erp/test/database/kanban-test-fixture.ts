@@ -5,7 +5,7 @@
 import { sql } from "kysely";
 import {
   connectLocalTestDatabase,
-  removeTestRows
+  removeTestCompanies
 } from "./fixtures/local-database";
 
 /**
@@ -149,20 +149,7 @@ export async function kanbanFixture() {
     /** One itemLedger row of `delta` at the From storage unit (A). */
     adjustFromBin: (delta: number) => postLedger(fromId, delta),
     async cleanup() {
-      await removeTestRows(db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        await trx.deleteFrom("company").where("id", "=", companyId).execute();
-        await trx
-          .deleteFrom("companyGroup")
-          .where("id", "=", groupId)
-          .execute();
-        await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-          trx
-        );
-        await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${companyId}`)}`.execute(
-          trx
-        );
-      });
+      await removeTestCompanies(db, [companyId]);
       await db.destroy();
     }
   };

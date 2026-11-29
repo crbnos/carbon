@@ -12,7 +12,7 @@ import { sql } from "kysely";
 import { expect } from "vitest";
 import { databaseTest } from "../fixtures/local-database";
 import { paymentFixture } from "../fixtures/payment";
-import { postPaymentTransaction } from "../../../app/modules/invoicing/invoicing.service";
+import { postPaymentTransaction } from "~/modules/invoicing/invoicing.service";
 
 type Fixture = Awaited<ReturnType<typeof paymentFixture>>;
 

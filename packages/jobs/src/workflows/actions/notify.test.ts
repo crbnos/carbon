@@ -8,140 +8,82 @@ import {
   NotificationDestination,
   NotificationEvent
 } from "@carbon/notifications";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { runNotifyAction } from "./notify";
+import { describe, expect, it } from "vitest";
+import { notifyEvent } from "./notify";
 
-const { triggerMock } = vi.hoisted(() => ({ triggerMock: vi.fn() }));
-vi.mock("@carbon/lib/trigger", () => ({ trigger: triggerMock }));
+const text = (value: string) => primitiveValue("string", value);
 
-function run(inputs: Record<string, RuntimeValue>) {
-  return runNotifyAction({
+/** A step that notifies one person, "Order held". */
+const base = (overrides: Record<string, RuntimeValue> = {}) =>
+  notifyEvent({
     companyId: "cmp_1",
     runId: "run_1",
-    inputs
+    inputs: {
+      user: entityValue("user", "usr_1"),
+      subject: text("Order held"),
+      ...overrides
+    }
   });
+
+function sent(overrides?: Record<string, RuntimeValue>) {
+  const event = base(overrides);
+  if (!event.ok) throw new Error(event.error);
+  return event.payload;
 }
 
-const subject = primitiveValue("string", "Order held");
+const channels = (...names: string[]) =>
+  listValue({ kind: "primitive", of: "string" }, names.map(text)).value;
 
-describe("runNotifyAction", () => {
-  beforeEach(() => {
-    triggerMock.mockReset();
-    triggerMock.mockResolvedValue(undefined);
-  });
-
-  it("sends one event naming the person when only a user is given", async () => {
-    const outcome = await run({ user: entityValue("user", "usr_1"), subject });
-
-    expect(outcome).toEqual({
-      ok: true,
-      outputs: {},
-      summary: "Notified 1 recipient(s)."
+describe("notifyEvent", () => {
+  // No sender: the notify job drops the sender from the recipients, and the
+  // owner must hear from their own workflow. No destinations: the job then
+  // uses the default channels for this event.
+  it("names the person, the company and the run, and no sender or channel", () => {
+    expect(sent()).toStrictEqual({
+      body: undefined,
+      companyId: "cmp_1",
+      documentId: "run_1",
+      event: NotificationEvent.Workflow,
+      recipient: { type: "group", groupIds: ["usr_1"] },
+      title: "Order held"
     });
-    expect(triggerMock).toHaveBeenCalledTimes(1);
-    expect(triggerMock).toHaveBeenCalledWith(
-      "notify",
-      expect.objectContaining({
-        event: NotificationEvent.Workflow,
-        recipient: { type: "group", groupIds: ["usr_1"] },
-        title: "Order held"
+  });
+
+  it("sends one event to a person and a role, about the record named", () => {
+    expect(
+      sent({
+        role: entityValue("group", "grp_1"),
+        message: text("Please review it."),
+        aboutId: text("job_1"),
+        aboutType: text("job")
       })
-    );
-  });
-
-  // The notify job drops the sender from the recipients so nobody hears about their own
-  // action. Naming the owner here made "notify me when X happens" — the common case —
-  // deliver nothing while the step still reported success.
-  it("names no sender, so the owner can be notified by their own workflow", async () => {
-    await run({ user: entityValue("user", "usr_owner"), subject });
-
-    expect(triggerMock.mock.calls[0]?.[1]).not.toHaveProperty("from");
-  });
-
-  it("sends one event carrying both ids when a user and a role are given", async () => {
-    await run({
-      user: entityValue("user", "usr_1"),
-      role: entityValue("group", "grp_1"),
-      subject,
-      message: primitiveValue("string", "Please review it.")
+    ).toMatchObject({
+      body: "Please review it.",
+      documentId: "job_1",
+      documentType: "job",
+      recipient: { type: "group", groupIds: ["usr_1", "grp_1"] }
     });
-
-    expect(triggerMock).toHaveBeenCalledTimes(1);
-    expect(triggerMock).toHaveBeenCalledWith(
-      "notify",
-      expect.objectContaining({
-        body: "Please review it.",
-        recipient: { type: "group", groupIds: ["usr_1", "grp_1"] }
-      })
-    );
   });
 
-  it("refuses and sends nothing when neither a user nor a role is given", async () => {
-    const outcome = await run({ subject });
+  it.each([
+    [
+      ["inApp", "slack", "slack"],
+      [NotificationDestination.InApp, NotificationDestination.Slack]
+    ],
+    [["inApp", "carrier-pigeon"], [NotificationDestination.InApp]],
+    // None the job knows: its default channels.
+    [["carrier-pigeon"], undefined]
+  ])("sends %o through %o", (names, destinations) => {
+    expect(sent({ channels: channels(...names) })).toStrictEqual({
+      ...sent(),
+      ...(destinations && { destinations })
+    });
+  });
 
-    expect(outcome).toEqual({
+  it("refuses when there is neither a person nor a role", () => {
+    expect(base({ user: text("usr_1") })).toEqual({
       ok: false,
       error: "This step has nobody to notify."
     });
-    expect(triggerMock).not.toHaveBeenCalled();
-  });
-
-  const channels = (...names: string[]) =>
-    listValue(
-      { kind: "primitive", of: "string" },
-      names.map((name) => primitiveValue("string", name))
-    ).value;
-
-  it("passes the chosen channels through as destinations", async () => {
-    await run({
-      user: entityValue("user", "usr_1"),
-      subject,
-      channels: channels("inApp", "slack")
-    });
-
-    expect(triggerMock).toHaveBeenCalledWith(
-      "notify",
-      expect.objectContaining({
-        destinations: [
-          NotificationDestination.InApp,
-          NotificationDestination.Slack
-        ]
-      })
-    );
-  });
-
-  // An absent field is the job's "use the default map for this event", which is what a
-  // node saved before the input existed still means.
-  it("omits destinations when no channel is chosen or none is recognised", async () => {
-    await run({ user: entityValue("user", "usr_1"), subject });
-    expect(triggerMock.mock.calls[0]?.[1]).not.toHaveProperty("destinations");
-
-    triggerMock.mockClear();
-    await run({
-      user: entityValue("user", "usr_1"),
-      subject,
-      channels: channels("carrier-pigeon")
-    });
-    expect(triggerMock.mock.calls[0]?.[1]).not.toHaveProperty("destinations");
-  });
-
-  it("falls back to the run id as the document when no record is named", async () => {
-    await run({ user: entityValue("user", "usr_1"), subject });
-    expect(triggerMock).toHaveBeenCalledWith(
-      "notify",
-      expect.objectContaining({ documentId: "run_1" })
-    );
-
-    triggerMock.mockClear();
-    await run({
-      user: entityValue("user", "usr_1"),
-      subject,
-      aboutId: primitiveValue("string", "job_1"),
-      aboutType: primitiveValue("string", "job")
-    });
-    expect(triggerMock).toHaveBeenCalledWith(
-      "notify",
-      expect.objectContaining({ documentId: "job_1", documentType: "job" })
-    );
   });
 });

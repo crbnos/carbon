@@ -4,7 +4,7 @@
 
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { SERVICE_JOB_UNIT_LEFT_ERROR } from "../../../app/modules/service/service.service";
+import { SERVICE_JOB_UNIT_LEFT_ERROR } from "~/modules/service/service.service";
 import { databaseTest } from "../fixtures/local-database";
 import { PROJECT_TEST_USER } from "../fixtures/project-posting";
 import { serviceJobFixture } from "../fixtures/service-job";

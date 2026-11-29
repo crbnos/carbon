@@ -14,7 +14,7 @@ import { expect, it } from "vitest";
 import {
   connectLocalTestDatabase,
   hasLocalDatabase,
-  removeTestRows
+  removeTestCompanies
 } from "./fixtures/local-database";
 import { localServiceRoleClient } from "./fixtures/local-supabase";
 
@@ -22,13 +22,13 @@ import { localServiceRoleClient } from "./fixtures/local-supabase";
 // community edition the other tests run (vitest.config.ts).
 
 const purchasing = await import(
-  "../../app/modules/purchasing/purchasing.server"
+  "~/modules/purchasing/purchasing.server"
 );
 const purchasingService = await import(
-  "../../app/modules/purchasing/purchasing.service"
+  "~/modules/purchasing/purchasing.service"
 );
-const inventory = await import("../../app/modules/inventory/inventory.server");
-const invoicing = await import("../../app/modules/invoicing/invoicing.server");
+const inventory = await import("~/modules/inventory/inventory.server");
+const invoicing = await import("~/modules/invoicing/invoicing.server");
 
 const client = hasLocalDatabase ? localServiceRoleClient() : null;
 const live = it.skipIf(!client);
@@ -211,20 +211,7 @@ async function fixture(setup: Setup = {}) {
           rows.map((r) => ({ ...r, amount: Number(r.amount) }))
         ),
     async cleanup() {
-      await removeTestRows(db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        await trx.deleteFrom("company").where("id", "=", companyId).execute();
-        await trx
-          .deleteFrom("companyGroup")
-          .where("id", "=", groupId)
-          .execute();
-        await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-          trx
-        );
-        await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${companyId}`)}`.execute(
-          trx
-        );
-      });
+      await removeTestCompanies(db, [companyId]);
       await db.destroy();
     }
   };

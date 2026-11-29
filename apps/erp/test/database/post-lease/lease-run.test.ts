@@ -9,7 +9,7 @@ import { expect } from "vitest";
 import {
   postRevenueRecognitionRun,
   reverseRevenueRecognitionRun
-} from "../../../app/modules/accounting/accounting.service";
+} from "~/modules/accounting/accounting.service";
 import { leaseFixture } from "../fixtures/lease";
 import { databaseTest } from "../fixtures/local-database";
 import { holdInDraftRun } from "../fixtures/run";

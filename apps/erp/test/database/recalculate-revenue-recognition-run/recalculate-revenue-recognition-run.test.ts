@@ -7,12 +7,12 @@ import { expect, test } from "vitest";
 import { databaseTest } from "../fixtures/local-database";
 import { paymentFixture } from "../fixtures/payment";
 import {
-  proposeRevenueRecognitionRunInput, proposeRevenueRecognitionRun, recalculateRevenueRecognitionRun } from "../../../app/modules/accounting/accounting.service";
+  proposeRevenueRecognitionRunInput, proposeRevenueRecognitionRun, recalculateRevenueRecognitionRun } from "~/modules/accounting/accounting.service";
 import {
   dropRecognitionRuns,
   holdInDraftRun
 } from "../fixtures/run";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 
 type Fixture = Awaited<ReturnType<typeof paymentFixture>>;

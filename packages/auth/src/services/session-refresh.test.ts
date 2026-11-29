@@ -11,29 +11,13 @@ import {
   it,
   vi
 } from "vitest";
+import { testRedis } from "../../../kv/src/redis-test-fixture";
 import { refreshAccessToken } from "./auth.server";
 
 // The module reads its configuration once, at import.
 vi.hoisted(() => {
   vi.stubEnv("DOMAIN", "localhost");
-  vi.stubEnv("SESSION_SECRET", "test-session-secret");
-  vi.stubEnv("SUPABASE_URL", "http://supabase.test");
-  vi.stubEnv("SUPABASE_ANON_KEY", "anon-key");
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role-key");
 });
-
-// Redis as an in-memory map.
-const kv = vi.hoisted(() => ({ entries: new Map<string, string>() }));
-vi.mock("@carbon/kv", () => ({
-  redis: {
-    get: async (key: string) => kv.entries.get(key) ?? null,
-    set: async (key: string, value: string) => {
-      kv.entries.set(key, value);
-      return "OK";
-    },
-    del: async (key: string) => Number(kv.entries.delete(key))
-  }
-}));
 
 // GoTrue's token endpoint: each refresh token rotates to `<token>-next`.
 const refreshes: string[] = [];
@@ -62,8 +46,8 @@ const fakeGoTrue = async (input: RequestInfo | URL, init?: RequestInit) => {
   );
 };
 
-beforeEach(() => {
-  kv.entries.clear();
+beforeEach(async () => {
+  await testRedis.flushall();
   refreshes.length = 0;
   status = 200;
   vi.stubGlobal("fetch", fakeGoTrue);

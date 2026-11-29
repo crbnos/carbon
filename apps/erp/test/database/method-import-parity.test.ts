@@ -15,19 +15,19 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   methodMaterialValidator,
   methodOperationValidator
-} from "../../app/modules/items/items.models";
+} from "~/modules/items/items.models";
 import {
   upsertMethodMaterial,
   upsertMethodOperation,
   upsertMethodOperationParameter,
   upsertMethodOperationStep,
   upsertMethodOperationTool
-} from "../../app/modules/items/items.service";
+} from "~/modules/items/items.service";
 import {
   operationParameterValidator,
   operationStepValidator,
   operationToolValidator
-} from "../../app/modules/shared/shared.models";
+} from "~/modules/shared/shared.models";
 import { hasLocalDatabase } from "./fixtures/local-database";
 import { localServiceRoleClient } from "./fixtures/local-supabase";
 import {

@@ -13,8 +13,8 @@ import {
   postInventoryCount,
   recordInventoryCountUnit,
   removeInventoryCountUnit
-} from "../../app/modules/inventory/inventory.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+} from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   type Fixture,

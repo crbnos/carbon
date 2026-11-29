@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { sql } from "kysely";
 import {
   deleteRows,
   insertRows,
@@ -11,12 +12,11 @@ import {
   selectRows,
   updateRows
 } from "@carbon/database/rows";
-import { sql } from "kysely";
 import { expect } from "vitest";
 import {
   connectLocalTestDatabase,
   databaseTest,
-  removeTestRows
+  removeTestCompanies
 } from "../fixtures/local-database";
 
 databaseTest(
@@ -24,8 +24,8 @@ databaseTest(
   async () => {
     const db = await connectLocalTestDatabase();
     const prefix = `rows-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+    const ids = [`${prefix}-a`, `${prefix}-b`];
     try {
-      const ids = [`${prefix}-a`, `${prefix}-b`];
       await db
         .insertInto("companyGroup")
         .values({ id: `${prefix}-group`, name: prefix, createdBy: "system" })
@@ -104,14 +104,7 @@ databaseTest(
         undefined
       );
     } finally {
-      await removeTestRows(db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        await trx.deleteFrom("company").where("id", "like", `${prefix}-%`).execute();
-        await trx
-          .deleteFrom("companyGroup")
-          .where("id", "=", `${prefix}-group`)
-          .execute();
-      });
+      await removeTestCompanies(db, ids);
       await db.destroy();
     }
   }

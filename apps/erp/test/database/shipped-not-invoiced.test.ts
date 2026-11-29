@@ -4,7 +4,7 @@
 
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { getShippedNotInvoiced } from "../../app/modules/accounting/accounting.service";
+import { getShippedNotInvoiced } from "~/modules/accounting/accounting.service";
 import {
   connectLocalTestDatabase,
   databaseTest

@@ -7,9 +7,9 @@
 // (SUPABASE_DB_URL and its PostgREST); skipped without one.
 
 import { afterAll, beforeAll, describe, expect } from "vitest";
-import { adjustInventory } from "../../../app/modules/inventory/inventory.server";
-import { postInventoryAdjustment } from "../../../app/modules/inventory/inventory.service";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+import { adjustInventory } from "~/modules/inventory/inventory.server";
+import { postInventoryAdjustment } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   type Fixture,

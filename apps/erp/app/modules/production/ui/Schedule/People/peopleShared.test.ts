@@ -30,13 +30,6 @@ describe("editorDayRows", () => {
     ).toEqual(["stamped-day", "unstamped"]);
   });
 
-  it("keeps rows of the save's shift that a filter on another shift hides", () => {
-    // the page shows the night shift; Ann's editor saves her own (day) shift
-    expect(
-      editorDayRows(rows, "ann", "2026-10-28", "day", employeeShiftId)
-    ).toHaveLength(2);
-  });
-
   it("keeps every row of the day when the save has no shift", () => {
     expect(
       editorDayRows(rows, "ann", "2026-10-28", null, {}).map((r) => r.id)

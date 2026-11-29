@@ -24,11 +24,11 @@ import { databaseTest } from "./fixtures/local-database";
 import {
   postReceipt,
   postShipment
-} from "../../app/modules/inventory/inventory.service";
+} from "~/modules/inventory/inventory.service";
 import {
   invokePosting,
   invokeCreate
-} from "../../app/modules/shared/shared.service";
+} from "~/modules/shared/shared.service";
 import { handlesOf } from "./fixtures/handles";
 
 /** Ships two parts back to the supplier on a purchase return order. */

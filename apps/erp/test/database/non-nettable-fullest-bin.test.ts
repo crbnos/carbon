@@ -13,14 +13,14 @@ import { afterAll, beforeAll, describe, expect } from "vitest";
 import {
   issueMaterial as issue,
   postPicking
-} from "../../app/modules/inventory/inventory.service";
-import { upsertMethodMaterial } from "../../app/modules/items/items.service";
+} from "~/modules/inventory/inventory.service";
+import { upsertMethodMaterial } from "~/modules/items/items.service";
 import {
   getStorageUnitId,
   getStorageUnitWithHighestQuantity,
   invokePosting,
   updatePickMethodDefaultStorageUnitIfNeeded
-} from "../../app/modules/shared/shared.service";
+} from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   type Fixture,

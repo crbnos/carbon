@@ -12,7 +12,7 @@ import { expect } from "vitest";
 import {
   postRevenueRecognitionRun,
   proposeRevenueRecognitionRun
-} from "../../../app/modules/accounting/accounting.service";
+} from "~/modules/accounting/accounting.service";
 import { databaseTest } from "../fixtures/local-database";
 import { projectBillingTestFixture } from "../fixtures/project-billing";
 import { dropRecognitionRuns } from "../fixtures/run";

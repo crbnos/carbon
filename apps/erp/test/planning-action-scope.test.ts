@@ -13,7 +13,7 @@ import {
   resolvePlanningActionScope,
   resolvePlanningSegmentScope,
   withPlanningActions
-} from "../app/modules/production/ui/Planning/planning-action-scope";
+} from "~/modules/production/ui/Planning/planning-action-scope";
 
 const partFilter = { column: "type", operator: "eq", value: "Part" };
 

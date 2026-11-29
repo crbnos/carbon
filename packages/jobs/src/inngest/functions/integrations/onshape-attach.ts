@@ -266,7 +266,8 @@ async function upsertSyncedDocument(
 
 export async function attachOnshapeAssetsToItem(
   carbon: CarbonClient,
-  input: AttachOnshapeAssetsInput
+  input: AttachOnshapeAssetsInput,
+  sourceBucketOf = resolveModelSourceBucket
 ): Promise<AttachOnshapeAssetsResult> {
   const { companyId, createdBy, itemId, sourceDocument } = input;
 
@@ -373,10 +374,7 @@ export async function attachOnshapeAssetsToItem(
         // The raw source is in the company bucket once durable, else in
         // temp-staging. Copy it into the company bucket so the preserved file
         // sits with the item's documents.
-        const priorBucket = await resolveModelSourceBucket(
-          companyId,
-          priorSourcePath
-        );
+        const priorBucket = await sourceBucketOf(companyId, priorSourcePath);
         const copied = priorBucket
           ? await carbon.storage
               .from(priorBucket)

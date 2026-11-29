@@ -8,7 +8,7 @@
 
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { scrapServiceReturnLine } from "../../../app/modules/sales/sales.service";
+import { scrapServiceReturnLine } from "~/modules/sales/sales.service";
 import { databaseTest } from "../fixtures/local-database";
 import { PROJECT_TEST_USER } from "../fixtures/project-posting";
 import { serviceReturnFixture } from "../fixtures/service-return";

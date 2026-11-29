@@ -2,22 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
-
-vi.mock("@carbon/content/glossary", () => ({
-  terms: {},
-  getEntry: vi.fn(),
-  lookupEntry: vi.fn(),
-  hasEntry: vi.fn(),
-  termSlug: vi.fn(),
-  glossaryEntries: () => []
-}));
+import { describe, expect, it } from "vitest";
 
 import {
   type ChartedLineAction,
   type OpenPurchaseOrder,
   openOrdersForChart
-} from "../app/modules/purchasing/ui/Planning/open-orders-chart";
+} from "~/modules/purchasing/ui/Planning/open-orders-chart";
 
 const line = (overrides: Partial<OpenPurchaseOrder> = {}): OpenPurchaseOrder => ({
   existingId: "po1",

@@ -6,11 +6,11 @@
 // database: the account each Lease line debits, and the lines it refuses.
 
 import { expect } from "vitest";
-import { createLeaseInvoices, postLeaseAction as postLease } from "../../../app/modules/purchasing/purchasing.service";
+import { createLeaseInvoices, postLeaseAction as postLease } from "~/modules/purchasing/purchasing.service";
 import { databaseTest } from "../fixtures/local-database";
 import { leaseFixture } from "../fixtures/lease";
-import { postPurchaseInvoice } from "../../../app/modules/invoicing/invoicing.service";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+import { postPurchaseInvoice } from "~/modules/invoicing/invoicing.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 
 type Fixture = Awaited<ReturnType<typeof leaseFixture>>;

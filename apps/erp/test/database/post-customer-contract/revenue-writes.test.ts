@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest";
 import {
   type BilledTotals,
   changedRevenueLines
-} from "../../../app/modules/sales/sales.service";
-import type { ContractLineRow } from "../../../app/modules/sales/sales.service";
+} from "~/modules/sales/sales.service";
+import type { ContractLineRow } from "~/modules/sales/sales.service";
 
 const line = (overrides: Partial<ContractLineRow>): ContractLineRow =>
   ({

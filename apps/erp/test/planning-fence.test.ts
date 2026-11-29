@@ -8,7 +8,7 @@ import {
   effectiveFenceDate,
   isInsideFence,
   splitOrdersByFence
-} from "../app/modules/production/ui/Planning/planning-fence";
+} from "~/modules/production/ui/Planning/planning-fence";
 
 describe("isInsideFence", () => {
   it("has no fence when the fence date is null", () => {

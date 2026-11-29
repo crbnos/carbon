@@ -8,9 +8,9 @@ import { databaseTest } from "../fixtures/local-database";
 import {
   postLeaseAction as postLease,
   createLeaseInvoices
-} from "../../../app/modules/purchasing/purchasing.service";
+} from "~/modules/purchasing/purchasing.service";
 import { leaseFixture } from "../fixtures/lease";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 
 type Fixture = Awaited<ReturnType<typeof leaseFixture>>;

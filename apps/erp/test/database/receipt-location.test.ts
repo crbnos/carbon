@@ -6,7 +6,7 @@
 // rebuild must keep the location the user chose, not fall back to the order's.
 
 import { expect } from "vitest";
-import { invokeCreate } from "../../app/modules/shared/shared.service";
+import { invokeCreate } from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   type Fixture,

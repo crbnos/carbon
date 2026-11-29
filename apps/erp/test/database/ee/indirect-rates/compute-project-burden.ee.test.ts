@@ -2,19 +2,15 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-// The burden run and the burden billing run against the local database. The
-// feature check reads the company's plan; it is the one stubbed boundary.
+// @edition enterprise
+// The burden run and the burden billing run against the local database.
 
 import { registerPostings } from "@carbon/api/postings.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { expect, vi } from "vitest";
-import { postings } from "../../../../app/modules/postings.server";
+import { expect } from "vitest";
+import { postings } from "~/modules/postings.server";
 import { databaseTest } from "../../fixtures/local-database";
 import { projectBillingTestFixture } from "../../fixtures/project-billing";
-
-vi.mock("@carbon/ee/plan.server", () => ({
-  companyHasFeature: vi.fn(async () => true)
-}));
 
 import {
   BURDEN_PERIOD_NOT_LOCKED,

@@ -2,11 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { Database } from "@carbon/database";
+import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import {
   chooseSyncMethod,
   diffMethod,
-  duplicateMethodOperationStep,
   getItemDemand,
   getLockVerdict,
   getUnreleasedChangeOrderIssue,
@@ -288,182 +289,6 @@ describe("diffMethod — operation children", () => {
   });
 });
 
-// ── duplicateMethodOperationStep: link-carrying copy ─────────────────────────
-// Tiny fake supabase client mirroring the chain shapes this function uses:
-// canned rows for selects, records inserts.
-function makeFakeClient(opts: {
-  rows: Record<string, Record<string, unknown>[]>;
-  newIdByTable?: Record<string, string>;
-  errorOnInsert?: string;
-}) {
-  const inserts: { table: string; rows: Record<string, unknown>[] }[] = [];
-
-  function resolve(state: {
-    table: string;
-    op?: "insert";
-    filters: Record<string, unknown>;
-    insertRows?: Record<string, unknown>[];
-    single: boolean;
-  }) {
-    if (state.op === "insert") {
-      inserts.push({ table: state.table, rows: state.insertRows ?? [] });
-      if (opts.errorOnInsert === state.table) {
-        return {
-          data: null,
-          error: { message: `insert failed: ${state.table}` }
-        };
-      }
-      if (state.single) {
-        const id = opts.newIdByTable?.[state.table] ?? `new_${state.table}`;
-        return { data: { id }, error: null };
-      }
-      return { data: null, error: null };
-    }
-    let data = opts.rows[state.table] ?? [];
-    for (const [col, val] of Object.entries(state.filters)) {
-      data = data.filter((r) => r[col] === val);
-    }
-    return state.single
-      ? { data: data[0] ?? null, error: null }
-      : { data, error: null };
-  }
-
-  function builder(table: string) {
-    const state = {
-      table,
-      filters: {} as Record<string, unknown>,
-      op: undefined as "insert" | undefined,
-      insertRows: undefined as Record<string, unknown>[] | undefined,
-      single: false
-    };
-    const b = {
-      select: () => b,
-      eq: (col: string, val: unknown) => {
-        state.filters[col] = val;
-        return b;
-      },
-      insert: (rows: Record<string, unknown> | Record<string, unknown>[]) => {
-        state.op = "insert";
-        state.insertRows = Array.isArray(rows) ? rows : [rows];
-        return b;
-      },
-      single: () => {
-        state.single = true;
-        return Promise.resolve(resolve(state));
-      },
-      then: (onF: (v: unknown) => unknown, onR?: (e: unknown) => unknown) =>
-        Promise.resolve(resolve(state)).then(onF, onR)
-    };
-    return b;
-  }
-
-  return { client: { from: builder } as never, inserts };
-}
-
-describe("duplicateMethodOperationStep", () => {
-  function sourceRows() {
-    return {
-      methodOperationStep: [
-        {
-          id: "step-1",
-          operationId: "op-1",
-          name: "Deburr",
-          description: null,
-          type: "Task",
-          unitOfMeasureCode: null,
-          minValue: null,
-          maxValue: null,
-          listValues: null,
-          sortOrder: 2
-        },
-        { id: "step-2", operationId: "op-1", sortOrder: 5 }
-      ],
-      methodOperationStepSlide: [
-        {
-          stepId: "step-1",
-          imagePath: "/x.png",
-          modelUploadId: null,
-          caption: "c",
-          sortOrder: 1,
-          size: "medium",
-          annotations: "[]"
-        }
-      ],
-      methodOperationToolStep: [
-        { methodOperationToolId: "tool-1", methodOperationStepId: "step-1" }
-      ],
-      methodMaterialStep: [
-        {
-          methodMaterialId: "mat-1",
-          methodOperationStepId: "step-1",
-          quantity: 5
-        }
-      ]
-    };
-  }
-
-  it("copies the step and carries its slides/tool-links/material-links onto the clone", async () => {
-    const { client, inserts } = makeFakeClient({
-      rows: sourceRows(),
-      newIdByTable: { methodOperationStep: "step-new" }
-    });
-
-    const result = await duplicateMethodOperationStep(client, {
-      id: "step-1",
-      companyId: "c1",
-      createdBy: "u1"
-    });
-    expect(result.error).toBeNull();
-    expect(result.data).toEqual({ id: "step-new" });
-
-    expect(
-      inserts.find((i) => i.table === "methodOperationStep")?.rows[0]
-    ).toMatchObject({
-      operationId: "op-1",
-      name: "Deburr (copy)",
-      sortOrder: 6, // max sibling sortOrder (5) + 1
-      companyId: "c1",
-      createdBy: "u1"
-    });
-    expect(
-      inserts.find((i) => i.table === "methodOperationStepSlide")?.rows[0]
-    ).toMatchObject({ stepId: "step-new", imagePath: "/x.png" });
-    expect(
-      inserts.find((i) => i.table === "methodOperationToolStep")?.rows
-    ).toEqual([
-      { methodOperationToolId: "tool-1", methodOperationStepId: "step-new" }
-    ]);
-    expect(inserts.find((i) => i.table === "methodMaterialStep")?.rows).toEqual(
-      [
-        {
-          methodMaterialId: "mat-1",
-          methodOperationStepId: "step-new",
-          quantity: 5
-        }
-      ]
-    );
-  });
-
-  it("aborts and surfaces the error if a child copy fails (no further inserts)", async () => {
-    const { client, inserts } = makeFakeClient({
-      rows: sourceRows(),
-      newIdByTable: { methodOperationStep: "step-new" },
-      errorOnInsert: "methodOperationToolStep"
-    });
-
-    const result = await duplicateMethodOperationStep(client, {
-      id: "step-1",
-      companyId: "c1",
-      createdBy: "u1"
-    });
-
-    expect(result.data).toBeNull();
-    expect(result.error).not.toBeNull();
-    // Tool-link copy failed → the material-link copy must never run.
-    expect(inserts.some((i) => i.table === "methodMaterialStep")).toBe(false);
-  });
-});
-
 // A supplierPart row as the diff reads it (every column, as `select("*")`).
 function supplierPart(over: Record<string, unknown> = {}) {
   return {
@@ -595,70 +420,50 @@ describe("diffMethod — attributes", () => {
   });
 });
 
-describe("getItemDemand", () => {
-  // Answers every table with its rows, or with the error given for it.
-  function mockClient(
-    rowsByTable: Record<string, unknown[]>,
-    errorsByTable: Record<string, unknown> = {}
-  ) {
-    return {
-      client: {
-        from: (table: string) => {
-          const builder: any = {
-            select: () => builder,
-            eq: () => builder,
-            in: () => builder,
-            order: () => builder,
-            then: (resolve: (v: unknown) => void) =>
-              resolve(
-                errorsByTable[table]
-                  ? { data: null, error: errorsByTable[table] }
-                  : { data: rowsByTable[table] ?? [], error: null }
-              )
-          };
-          return builder;
+// A read that did not answer says nothing about the item.
+describe("reads that fail", () => {
+  const failing = (table: string, rows: Record<string, unknown[]> = {}) =>
+    createClient<Database>("http://items.test", "key", {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: {
+        fetch: async (input) => {
+          const read = new URL(String(input)).pathname.split("/").at(-1)!;
+          return read === table
+            ? Response.json({ message: "Down", code: "XX000" }, { status: 400 })
+            : Response.json(rows[read] ?? []);
         }
-      } as any
-    };
-  }
-
-  const args = {
-    itemId: "item_1",
-    locationId: "loc_1",
-    companyId: "co_1",
-    periods: ["p1", "p2"]
-  };
-
-  it("returns the projection rows as `projections`, defaulting every series to []", async () => {
-    const projectionRow = {
-      id: "dp_1",
-      itemId: "item_1",
-      locationId: "loc_1",
-      periodId: "p1",
-      forecastQuantity: 40
-    };
-    const { client } = mockClient({ demandProjection: [projectionRow] });
-
-    const demand = await getItemDemand(client, args);
-
-    expect(demand).toEqual({
-      actuals: [],
-      forecasts: [],
-      projections: [projectionRow],
-      error: null
+      }
     });
-  });
+  const owned = {
+    item: [{ id: "item_1", readableIdWithRevision: "P1", changeOrderId: "co" }]
+  };
+  const args = { itemId: "item_1", companyId: "company_1" };
 
-  it("tells an item with no demand apart from a failed read", async () => {
-    const empty = await getItemDemand(mockClient({}).client, args);
-    expect(empty.error).toBeNull();
+  it.each(["demandActual", "demandForecast", "demandProjection"])(
+    "answers a failed read of %s as an error, not as no demand",
+    async (table) => {
+      const demand = await getItemDemand(failing(table), {
+        ...args,
+        locationId: "loc_1",
+        periods: ["p1"]
+      });
+      expect(demand.error?.message).toBe("Down");
+    }
+  );
 
-    const failure = { message: "permission denied for table demandForecast" };
-    const failed = await getItemDemand(
-      mockClient({}, { demandForecast: failure }).client,
-      args
+  it.each([
+    ["items", "item", {}],
+    ["their change orders", "changeOrder", owned]
+  ])("blocks the write when the read of %s fails", async (_, table, rows) => {
+    const client = failing(table, rows);
+    const checked = await getUnreleasedChangeOrderItems(client, {
+      itemIds: ["item_1"],
+      companyId: "company_1"
+    });
+    expect(checked).toEqual({ data: [], error: expect.any(String) });
+    expect(await getUnreleasedChangeOrderIssue(client, args)).toBe(
+      checked.error
     );
-    expect(failed.error).toBe(failure);
   });
 });
 
@@ -799,247 +604,5 @@ describe("pickSyncDraft", () => {
       pickSyncDraft([{ id: "v2", version: 2, changeOrderId: "co_1" }])
     ).toBeNull();
     expect(pickSyncDraft([])).toBeNull();
-  });
-});
-
-type Row = Record<string, unknown> | null;
-
-// PostgREST's `max_rows`, mirrored so a read that asks for too much silently
-// comes back short — exactly the failure the batching exists to avoid.
-const MAX_ROWS = 1000;
-
-// Stands in for the two list reads the batch guard makes. Supabase builders are
-// thenables, so the chain resolves on await without a terminal method. Each
-// read is answered from the ids its own `in` filter carries, sliced to the
-// `range` page fetchAllByIds asks for and truncated at MAX_ROWS, so a guard
-// that stopped batching or paging visibly drops rows.
-function fakeListClient(
-  rows: { item?: Row[]; changeOrder?: Row[] },
-  errors: { item?: boolean; changeOrder?: boolean } = {}
-) {
-  return {
-    from(table: string) {
-      const failed = errors[table as keyof typeof errors] === true;
-      const all = rows[table as keyof typeof rows] ?? [];
-      let requested: string[] | null = null;
-      let page: [number, number] | null = null;
-      const builder = {
-        select: () => builder,
-        in: (_column: string, ids: string[]) => {
-          requested = ids;
-          return builder;
-        },
-        eq: () => builder,
-        order: () => builder,
-        range: (from: number, to: number) => {
-          page = [from, to];
-          return builder;
-        },
-        then: (
-          resolve: (value: {
-            data: Row[] | null;
-            error: { message: string } | null;
-          }) => unknown
-        ) =>
-          resolve({
-            data: failed
-              ? null
-              : all
-                  .filter(
-                    (row) => !requested || requested.includes(row?.id as string)
-                  )
-                  .slice(page?.[0] ?? 0, page ? page[1] + 1 : undefined)
-                  .slice(0, MAX_ROWS),
-            error: failed ? { message: `failed to read ${table}` } : null
-          })
-      };
-      return builder;
-    }
-  } as never;
-}
-
-const companyId = "company_1";
-const args = { itemId: "item_1", companyId };
-
-describe("getUnreleasedChangeOrderItems", () => {
-  it("reads nothing when given no ids", async () => {
-    const client = fakeListClient({ item: [{ id: "item_1" }] });
-
-    expect(
-      await getUnreleasedChangeOrderItems(client, { itemIds: [], companyId })
-    ).toEqual({ data: [], error: null });
-  });
-
-  it("passes items that no change order owns", async () => {
-    const client = fakeListClient({
-      item: [
-        {
-          id: "item_1",
-          readableIdWithRevision: "P000001",
-          changeOrderId: null
-        }
-      ]
-    });
-
-    expect(
-      await getUnreleasedChangeOrderItems(client, {
-        itemIds: ["item_1"],
-        companyId
-      })
-    ).toEqual({ data: [], error: null });
-  });
-
-  // Release leaves changeOrderId in place as a provenance link, so the column
-  // alone cannot answer "is this still a draft" — the status decides.
-  it("returns only the items whose change order is unreleased", async () => {
-    const client = fakeListClient({
-      item: [
-        {
-          id: "item_1",
-          readableIdWithRevision: "P000001.A",
-          changeOrderId: "co_open"
-        },
-        {
-          id: "item_2",
-          readableIdWithRevision: "P000002.B",
-          changeOrderId: "co_done"
-        }
-      ],
-      changeOrder: [
-        {
-          id: "co_open",
-          changeOrderId: "ECO-000001",
-          status: "Implementation"
-        },
-        { id: "co_done", changeOrderId: "ECO-000002", status: "Done" }
-      ]
-    });
-
-    expect(
-      await getUnreleasedChangeOrderItems(client, {
-        itemIds: ["item_1", "item_2"],
-        companyId
-      })
-    ).toEqual({
-      data: [
-        {
-          itemId: "item_1",
-          itemName: "P000001.A",
-          changeOrderReadableId: "ECO-000001"
-        }
-      ],
-      error: null
-    });
-  });
-
-  // PostgREST caps a response at 1000 rows, so the guard walks the ids in
-  // batches. Without that, an item past the cap reads as unowned and activates.
-  it("finds an offending item past the response cap", async () => {
-    const itemIds = Array.from({ length: 1200 }, (_, i) => `item_${i}`);
-    const client = fakeListClient({
-      item: itemIds.map((id) => ({
-        id,
-        readableIdWithRevision: id,
-        changeOrderId: id === "item_1100" ? "co_open" : null
-      })),
-      changeOrder: [
-        { id: "co_open", changeOrderId: "ECO-000001", status: "Draft" }
-      ]
-    });
-
-    expect(
-      await getUnreleasedChangeOrderItems(client, { itemIds, companyId })
-    ).toEqual({
-      data: [
-        {
-          itemId: "item_1100",
-          itemName: "item_1100",
-          changeOrderReadableId: "ECO-000001"
-        }
-      ],
-      error: null
-    });
-  });
-
-  // A read that did not answer says nothing about the items, so callers block
-  // rather than wave the write through on a database blip.
-  it("reports an error when the item read fails", async () => {
-    const client = fakeListClient({}, { item: true });
-
-    expect(
-      await getUnreleasedChangeOrderItems(client, {
-        itemIds: ["item_1"],
-        companyId
-      })
-    ).toEqual({
-      data: [],
-      error: "These items could not be checked against their change orders."
-    });
-  });
-
-  it("reports an error when the change order read fails", async () => {
-    const client = fakeListClient(
-      {
-        item: [
-          {
-            id: "item_1",
-            readableIdWithRevision: "P000001.A",
-            changeOrderId: "co_open"
-          }
-        ]
-      },
-      { changeOrder: true }
-    );
-
-    expect(
-      await getUnreleasedChangeOrderItems(client, {
-        itemIds: ["item_1"],
-        companyId
-      })
-    ).toEqual({
-      data: [],
-      error: "These items could not be checked against their change orders."
-    });
-  });
-});
-
-describe("getUnreleasedChangeOrderIssue", () => {
-  it("names the change order still holding the item", async () => {
-    const client = fakeListClient({
-      item: [
-        {
-          id: "item_1",
-          readableIdWithRevision: "P000001.A",
-          changeOrderId: "co_open"
-        }
-      ],
-      changeOrder: [
-        { id: "co_open", changeOrderId: "ECO-000001", status: "Draft" }
-      ]
-    });
-
-    expect(await getUnreleasedChangeOrderIssue(client, args)).toBe(
-      "P000001.A was created by change order ECO-000001, which has not been released yet."
-    );
-  });
-
-  // Narrow on purpose — the guard does not judge `active`. Inactive items are
-  // allowed onto these documents today, and that is a separate decision.
-  it("passes an inactive item that no change order owns", async () => {
-    const client = fakeListClient({
-      item: [
-        { id: "item_1", readableIdWithRevision: "P000001", changeOrderId: null }
-      ]
-    });
-
-    expect(await getUnreleasedChangeOrderIssue(client, args)).toBeNull();
-  });
-
-  it("blocks when the check could not be made", async () => {
-    const client = fakeListClient({}, { item: true });
-
-    expect(await getUnreleasedChangeOrderIssue(client, args)).toBe(
-      "These items could not be checked against their change orders."
-    );
   });
 });

@@ -10,7 +10,7 @@
 
 import { databaseTest } from "./fixtures/local-database";
 import { expect } from "vitest";
-import { updateJobOperationOrder } from "../../app/modules/production/production.service";
+import { updateJobOperationOrder } from "~/modules/production/production.service";
 import {
   alwaysPostFixture,
   type Fixture,

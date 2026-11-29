@@ -12,7 +12,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { it } from "vitest";
 import { hasLocalDatabase } from "./local-database";
 
-function localEnv(): Record<string, string> | null {
+export function localEnv(): Record<string, string> | null {
   const file = [".env.local", "../../.env.local"].find((path) =>
     existsSync(path)
   );
@@ -43,6 +43,15 @@ export function localAnonClient(): SupabaseClient<Database> | null {
 /** A local caller whose permissions come from its API key. */
 export function localApiKeyClient(rawKey: string): SupabaseClient<Database> | null {
   return localClient("SUPABASE_ANON_KEY", {"carbon-key": rawKey});
+}
+
+/** A local user, whose permissions come from their access token. */
+export function localUserClient(
+  accessToken: string
+): SupabaseClient<Database> | null {
+  return localClient("SUPABASE_ANON_KEY", {
+    Authorization: `Bearer ${accessToken}`
+  });
 }
 
 function localClient(

@@ -7,8 +7,8 @@
 // skipped without one.
 
 import { afterAll, beforeAll, describe, expect } from "vitest";
-import { issueMaterial } from "../../../app/modules/inventory/inventory.service";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+import { issueMaterial } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 import { databaseTest, hasLocalDatabase } from "../fixtures/local-database";
 import {

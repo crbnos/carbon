@@ -8,7 +8,7 @@ import {
   type JobMovement,
   planLegacyJobCosts,
   type StoredJobCost
-} from "../../../../app/modules/accounting/accounting.service";
+} from "~/modules/accounting/accounting.service";
 
 const DAY = "2026-10-02";
 

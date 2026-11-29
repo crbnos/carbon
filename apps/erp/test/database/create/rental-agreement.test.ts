@@ -9,7 +9,7 @@ import { sql } from "kysely";
 import { expect } from "vitest";
 import { databaseTest } from "../fixtures/local-database";
 import { rentalFixture } from "../fixtures/rental";
-import { invokeCreate } from "../../../app/modules/shared/shared.service";
+import { invokeCreate } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 
 type Fixture = Awaited<ReturnType<typeof rentalFixture>>;

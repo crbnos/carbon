@@ -3,8 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { expect } from "vitest";
-import { postProductionEvent as postProductionEventBody } from "../../../app/modules/production/production.service";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+import { postProductionEvent as postProductionEventBody } from "~/modules/production/production.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 import { databaseTest } from "../fixtures/local-database";
 import {

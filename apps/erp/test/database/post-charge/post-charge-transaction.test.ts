@@ -4,7 +4,7 @@
 
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { postChargeTransaction } from "../../../app/modules/accounting/accounting.service";
+import { postChargeTransaction } from "~/modules/accounting/accounting.service";
 import { databaseTest, withRefusedWrites } from "../fixtures/local-database";
 import { chargeFixture } from "../fixtures/post-charge";
 import { projectPostingFixture } from "../fixtures/project-posting";

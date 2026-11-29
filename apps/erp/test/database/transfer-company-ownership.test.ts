@@ -17,7 +17,7 @@ import {
   removeTestRows
 } from "./fixtures/local-database";
 import { localServiceRoleClient } from "./fixtures/local-supabase";
-import { transferCompanyOwnership } from "../../app/modules/settings/settings.server";
+import { transferCompanyOwnership } from "~/modules/settings/settings.server";
 
 const client = hasLocalDatabase ? localServiceRoleClient() : null;
 

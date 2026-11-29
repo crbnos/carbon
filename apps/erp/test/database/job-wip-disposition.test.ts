@@ -6,16 +6,16 @@ import type { Database } from "@carbon/database";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { assignSerialNumbers } from "../../app/modules/production/production.service";
+import { assignSerialNumbers } from "~/modules/production/production.service";
 import {
   createIssueAssociation,
   deleteIssue
-} from "../../app/modules/quality/quality.server";
+} from "~/modules/quality/quality.server";
 import {
   closeIssue,
   deleteIssueAssociation,
   linkJobOperationLot
-} from "../../app/modules/quality/quality.service";
+} from "~/modules/quality/quality.service";
 import {
   alwaysPostFixture,
   type Fixture,

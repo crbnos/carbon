@@ -17,7 +17,7 @@ import {
   type ProjectPostingProject,
   resolveProjectPostingAccount,
   reverseBillableItem
-} from "../../../app/modules/projects/project-posting";
+} from "~/modules/projects/project-posting";
 import { databaseTest } from "../fixtures/local-database";
 import { projectBillingTestFixture } from "../fixtures/project-billing";
 

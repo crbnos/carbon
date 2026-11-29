@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import {
   leaseMonthStarting,
   straddledPeriod
-} from "../../../app/modules/purchasing/purchasing.service";
+} from "~/modules/purchasing/purchasing.service";
 
 describe("leaseMonthStarting", () => {
   it("accepts a lease month that starts on a clamped day", () => {

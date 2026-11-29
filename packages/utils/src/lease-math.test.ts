@@ -955,9 +955,7 @@ describe("measureLesseeAsset", () => {
       shortTermExpedient: true,
       thresholds: THRESHOLDS
     });
-    expect(measured.liability).toBe(
-      presentValueOfPayments({ payments: points(TERMS), annualRate: 6 })
-    );
+    expect(measured.liability).toBeCloseTo(328710.16, 2);
     expect(measured.termMonths).toBe(36);
     expect(measured.classification).toBe("Operating");
   });

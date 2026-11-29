@@ -5,8 +5,8 @@
 // An outside processing order for a job, its receipts, and what they leave
 // in the ledger. Shared by the post-receipt/outside-processing-*.test.ts files.
 import { sql } from "kysely";
-import { postReceipt } from "../../../app/modules/inventory/inventory.service";
-import { invokeCreate, invokePosting } from "../../../app/modules/shared/shared.service";
+import { postReceipt } from "~/modules/inventory/inventory.service";
+import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 import {
   type Fixture,
   jobFixture,

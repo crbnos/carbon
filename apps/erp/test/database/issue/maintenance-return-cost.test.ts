@@ -6,7 +6,7 @@ import { expect, it } from "vitest";
 import {
   resolveMaintenanceReturnCost,
   returnableIssueRows
-} from "../../../app/modules/inventory/inventory.service";
+} from "~/modules/inventory/inventory.service";
 
 it("a full return reverses at the issued unit cost", () => {
   expect(

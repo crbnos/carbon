@@ -196,7 +196,7 @@ ON DELETE SET NULL) and no PDF; each feature names its PMI item
   `deleteUnusedPmiInspectionPlans` (`@carbon/database/quality`), which deletes
   the items' PMI plans no `inspection` used, so an automatic plan never trips
   `partId`'s RESTRICT; a used one still refuses the delete. Pinned, with
-  `createPmiInspectionPlan`, by `packages/database/src/pmi-inspection-plan.test.ts`;
+  `createPmiInspectionPlan`, by `apps/erp/test/database/pmi-inspection-plan.test.ts`;
   the trigger by `supabase/tests/pmi-inspection-plans.test.sql`; the mapping
   against `valuateMeasurement` by `packages/jobs/.../pmi-inspection-plan.test.ts`.
 - **Screens.** `InspectionView` (ERP and MES) shows `ModelUploadPreview`

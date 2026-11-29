@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 import {
   getDrawerPlannedOrders,
   getRowPlannedOrders
-} from "../app/modules/production/production.utils";
+} from "~/modules/production/production.utils";
 
 const MAX_ROWS = 1000;
 

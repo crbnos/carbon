@@ -9,7 +9,7 @@ import { paymentFixture } from "../fixtures/payment";
 import {
   deletePayment,
   postPaymentTransaction
-} from "../../../app/modules/invoicing/invoicing.service";
+} from "~/modules/invoicing/invoicing.service";
 
 // The fixture's payment is dated 2026-09-01 and posted on 2026-09-07.
 databaseTest("a payment posts on its payment date", async () => {

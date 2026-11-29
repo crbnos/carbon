@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect } from "vitest";
 import {
   convertPlannedOrdersForActions,
   settleNewSupplyPlanningActions
-} from "../../app/modules/production/production.service";
+} from "~/modules/production/production.service";
 import {
   alwaysPostFixture,
   type Fixture,

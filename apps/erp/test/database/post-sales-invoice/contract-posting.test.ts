@@ -13,10 +13,10 @@ import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 import { databaseTest } from "../fixtures/local-database";
 import { paymentFixture } from "../fixtures/payment";
-import { proposeRevenueRecognitionRun } from "../../../app/modules/accounting/accounting.service";
+import { proposeRevenueRecognitionRun } from "~/modules/accounting/accounting.service";
 import { dropRecognitionRuns } from "../fixtures/run";
-import { planContractInvoiceLine, postSalesInvoice } from "../../../app/modules/invoicing/invoicing.service";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+import { planContractInvoiceLine, postSalesInvoice } from "~/modules/invoicing/invoicing.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 
 const leaf = (id: string, accountClass: string): SalesPostingAccount => ({

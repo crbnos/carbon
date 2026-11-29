@@ -14,7 +14,7 @@ import {
   movePeopleWeek,
   setPeopleDay,
   upsertPeopleAssignment
-} from "../../app/modules/production/production.service";
+} from "~/modules/production/production.service";
 import { alwaysPostFixture, type Fixture, USER } from "./fixtures/always-post";
 import { databaseTest } from "./fixtures/local-database";
 

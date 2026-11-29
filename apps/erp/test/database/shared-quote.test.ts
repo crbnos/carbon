@@ -7,7 +7,7 @@
 // what getSharedQuote returns is what anyone holding the link gets.
 
 import { afterAll, beforeAll, expect } from "vitest";
-import { getSharedQuote } from "../../app/modules/sales/sales.service";
+import { getSharedQuote } from "~/modules/sales/sales.service";
 import { alwaysPostFixture, type Fixture, seed, USER } from "./fixtures/always-post";
 import { hasLocalDatabase } from "./fixtures/local-database";
 import { postgrestTest } from "./fixtures/local-supabase";

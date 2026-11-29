@@ -89,42 +89,31 @@ describe("synthesizeFallbackMotion", () => {
     expect(motion.distance).toBeGreaterThan(0);
   });
 
-  it("escapes sideways-then-up from under an overhang", () => {
-    // Component under a canopy that blocks +Z and walls blocking +X/-X/±Y at its
-    // level, open toward -X above the walls... simpler: canopy over the component
-    // only; the component must hop +X past the canopy edge, then exit +Z
+  it("exits sideways from under an overhang", () => {
     const leaves = [
       leaf("base", { min: [-50, -50, 0], max: [50, 50, 10] }),
-      // canopy directly above the component, wider than it on -X/±Y so the only
-      // short hop past its footprint is +X
+      // Above the component, so only the lateral sweeps at its level are free.
       leaf("canopy", { min: [-50, -50, 30], max: [20, 50, 40] }),
       leaf("component", { min: [-10, -10, 10], max: [10, 10, 20] })
     ];
     const index = indexAssemblyGraph(graphOf(leaves));
 
-    const motion = synthesizeFallbackMotion(
-      index,
-      ["component"],
-      allExcept(leaves, ["component"])
-    );
-    expect(motion).not.toBeNull();
-    // The component exits +X (only unobstructed straight direction: -X/±Y sweep
-    // under the canopy... all lateral sweeps at z10-20 are actually free of
-    // the canopy at z30 — so this stays linear along a lateral axis
-    expect(motion?.type).toBe("linear");
+    // Out along +X, so inserted along -X: 60 to clear the base, 5 to spare.
+    expect(
+      synthesizeFallbackMotion(
+        index,
+        ["component"],
+        allExcept(leaves, ["component"])
+      )
+    ).toEqual({ type: "linear", direction: [-1, -0, -0], distance: 65 });
   });
 
-  it("hops past blockers when every straight exit is obstructed", () => {
-    // The component is ringed by boxes at its own level on all four sides and
-    // covered above and below by slabs that leave a gap over the +X blocker:
-    // straight exits all collide; the escape is +X after hopping... instead
-    // craft the canonical case: blockers above AND laterally except one hop
+  it("takes the only straight exit that is clear", () => {
     const leaves = [
       leaf("component", { min: [-10, -10, 10], max: [10, 10, 20] }),
-      // slabs above and below, spanning the whole footprint
       leaf("above", { min: [-40, -40, 25], max: [40, 40, 35] }),
       leaf("below", { min: [-40, -40, -5], max: [40, 40, 5] }),
-      // lateral blockers on -X and ±Y at the component's level
+      // Walls on -X and both Y sides leave +X open.
       leaf("wallNX", { min: [-40, -40, 5], max: [-20, 40, 25] }),
       leaf("wallPY", { min: [-40, 20, 5], max: [40, 40, 25] }),
       leaf("wallNY", { min: [-40, -40, 5], max: [40, -20, 25] })
@@ -136,7 +125,6 @@ describe("synthesizeFallbackMotion", () => {
       ["component"],
       allExcept(leaves, ["component"])
     );
-    // +X at the component's level is the only clear straight exit
     expect(motion?.type).toBe("linear");
     if (motion?.type !== "linear") throw new Error("expected linear");
     expect(motion.direction).toEqual([-1, -0, -0]);

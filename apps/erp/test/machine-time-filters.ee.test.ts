@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   machineTimeQueueKeyset,
   parseMachineTimeListFilters
-} from "../app/modules/production/ui/MachineTime/machine-time-filters.ee";
+} from "~/modules/production/ui/MachineTime/machine-time-filters.ee";
 
 function parse(query: string) {
   return parseMachineTimeListFilters(new URLSearchParams(query));

@@ -12,11 +12,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   connectLocalTestDatabase,
   hasLocalDatabase,
-  removeTestRows
+  removeTestCompanies
 } from "./fixtures/local-database";
-import * as inventory from "../../app/modules/inventory/inventory.server";
-import * as items from "../../app/modules/items/items.server";
-import { LOCKED_REVISION_MESSAGE } from "../../app/modules/items/items.service";
+import * as inventory from "~/modules/inventory/inventory.server";
+import * as items from "~/modules/items/items.server";
+import { LOCKED_REVISION_MESSAGE } from "~/modules/items/items.service";
 import { localServiceRoleClient } from "./fixtures/local-supabase";
 
 const client = hasLocalDatabase ? localServiceRoleClient() : null;
@@ -248,17 +248,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (!client) return;
-  await removeTestRows(db, async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-    await trx.deleteFrom("company").where("id", "=", ids.company).execute();
-    await trx.deleteFrom("companyGroup").where("id", "=", ids.group).execute();
-    await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${ids.company}`)}`.execute(
-      trx
-    );
-    await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${ids.company}`)}`.execute(
-      trx
-    );
-  });
+  await removeTestCompanies(db, [ids.company]);
   await db.destroy();
 }, 60_000);
 

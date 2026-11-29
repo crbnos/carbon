@@ -9,8 +9,8 @@
 
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { issueMaterial as issue } from "../../../../app/modules/inventory/inventory.service";
-import { repairLegacyJournals as journalLegacyDocuments, activateAccounting } from "../../../../app/modules/accounting/accounting.service";
+import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
+import { repairLegacyJournals as journalLegacyDocuments, activateAccounting } from "~/modules/accounting/accounting.service";
 import { bookAdjustment } from "~/modules/shared/shared.service";
 import { databaseTest } from "../../fixtures/local-database";
 import {
@@ -25,7 +25,7 @@ import {
   USER,
   unwrap
 } from "../../fixtures/activation";
-import { invokePosting } from "../../../../app/modules/shared/shared.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../../fixtures/handles";
 databaseTest(
   "the enable's re-cost leaves a job return out of the layers",

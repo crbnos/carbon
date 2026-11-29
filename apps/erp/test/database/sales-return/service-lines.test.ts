@@ -12,7 +12,7 @@ import {
   createReplacementSalesOrder,
   createSalesReturnOrderCredit,
   getCreditableQuantities
-} from "../../../app/modules/sales/sales.service";
+} from "~/modules/sales/sales.service";
 import { postgrestTest } from "../fixtures/local-supabase";
 import { PROJECT_TEST_USER } from "../fixtures/project-posting";
 import { serviceReturnFixture } from "../fixtures/service-return";

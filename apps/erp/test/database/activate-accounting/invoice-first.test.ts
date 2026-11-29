@@ -16,9 +16,9 @@ import {
 import { sql } from "kysely";
 import { expect } from "vitest";
 import { databaseTest } from "../fixtures/local-database";
-import { postPurchaseInvoice } from "../../../app/modules/invoicing/invoicing.service";
-import { postReceipt } from "../../../app/modules/inventory/inventory.service";
-import { activateAccounting } from "../../../app/modules/accounting/accounting.service";
+import { postPurchaseInvoice } from "~/modules/invoicing/invoicing.service";
+import { postReceipt } from "~/modules/inventory/inventory.service";
+import { activateAccounting } from "~/modules/accounting/accounting.service";
 import {
   activationFixture,
   type Fixture,
@@ -27,7 +27,7 @@ import {
   USER,
   unwrap
 } from "../fixtures/activation";
-import { invokePosting, invokeCreate } from "../../../app/modules/shared/shared.service";
+import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 
 /** A purchase order for 5 parts at `unitPrice`; returns its line id. */

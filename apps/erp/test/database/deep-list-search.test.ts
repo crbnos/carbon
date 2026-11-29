@@ -8,12 +8,12 @@
 // through the same service the list page calls.
 
 import { afterAll, beforeAll, describe, expect } from "vitest";
-import { getPurchaseOrders } from "../../app/modules/purchasing/purchasing.service";
+import { getPurchaseOrders } from "~/modules/purchasing/purchasing.service";
 import {
   matchingSearchLines,
   searchLinesOf,
   searchTerms
-} from "../../app/utils/search";
+} from "~/utils/search";
 import {
   alwaysPostFixture,
   type Fixture,

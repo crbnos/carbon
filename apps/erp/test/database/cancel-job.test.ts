@@ -13,10 +13,10 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { SUPABASE_SERVICE_ROLE_KEY } from "@carbon/env";
 import { databaseTest, hasLocalDatabase } from "./fixtures/local-database";
-import { postPicking } from "../../app/modules/inventory/inventory.service";
+import { postPicking } from "~/modules/inventory/inventory.service";
 import { createClient } from "@supabase/supabase-js";
 import { expect, it } from "vitest";
-import { cancelJob } from "../../app/modules/production/production.server";
+import { cancelJob } from "~/modules/production/production.server";
 import {
   alwaysPostFixture,
   type Fixture,
@@ -26,7 +26,7 @@ import {
   USER,
   unwrap
 } from "./fixtures/always-post";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "./fixtures/handles";
 import { localServiceRoleClient } from "./fixtures/local-supabase";
 

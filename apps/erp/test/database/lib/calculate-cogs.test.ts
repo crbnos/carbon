@@ -6,7 +6,7 @@ import { expect } from "vitest";
 
 import { databaseTest } from "../fixtures/local-database";
 import { chargeFixture } from "../fixtures/post-charge";
-import { calculateCOGS } from "../../../app/modules/shared/shared.service";
+import { calculateCOGS } from "~/modules/shared/shared.service";
 
 class Rollback extends Error {}
 

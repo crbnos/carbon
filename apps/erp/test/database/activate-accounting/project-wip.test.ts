@@ -12,8 +12,8 @@ import {
 } from "@carbon/database/accounting-cutover-reads";
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { activateAccounting } from "../../../app/modules/accounting/accounting.service";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+import { activateAccounting } from "~/modules/accounting/accounting.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
   activationFixture,
   type Fixture,

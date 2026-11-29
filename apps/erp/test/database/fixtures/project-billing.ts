@@ -19,9 +19,9 @@ import { sql } from "kysely";
 import {
   buildProjectLedgerRow,
   insertProjectLedgerRows
-} from "../../../app/modules/projects/project-posting";
+} from "~/modules/projects/project-posting";
 import { systemServiceOf } from "./handles";
-import { connectLocalTestDatabase, removeTestRows } from "./local-database";
+import { connectLocalTestDatabase, removeTestCompanies } from "./local-database";
 
 const USER = "system";
 
@@ -519,28 +519,7 @@ export async function projectBillingTestFixture() {
     post,
     items,
     async cleanup() {
-      await removeTestRows(db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        // A Posted journal (a real Project Issue) refuses a delete.
-        await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-        await trx
-          .updateTable("journal")
-          .set({ status: "Draft" })
-          .where("companyId", "=", companyId)
-          .execute();
-        await sql`SET LOCAL session_replication_role = origin`.execute(trx);
-        await trx.deleteFrom("company").where("id", "=", companyId).execute();
-        await trx
-          .deleteFrom("companyGroup")
-          .where("id", "=", groupId)
-          .execute();
-        await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-          trx
-        );
-        await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${companyId}`)}`.execute(
-          trx
-        );
-      });
+      await removeTestCompanies(db, [companyId]);
       await db.destroy();
     }
   };

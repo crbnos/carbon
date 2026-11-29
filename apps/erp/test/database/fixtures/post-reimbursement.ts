@@ -5,7 +5,7 @@
 import type { KyselyDatabase } from "@carbon/database/client";
 import type { Insertable } from "kysely";
 import { sql } from "kysely";
-import { connectLocalTestDatabase, removeTestRows } from "./local-database";
+import { connectLocalTestDatabase, removeTestCompanies } from "./local-database";
 
 // Every NOT NULL account column on `accountDefault` other than the two this
 // suite actually exercises. They are pointed at one filler posting account so
@@ -338,42 +338,7 @@ export async function reimbursementFixture(
     projectDimensionId,
     connect: connectLocalTestDatabase,
     async cleanup() {
-      await removeTestRows(db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        // The draft guard and the posted-journal immutability triggers both
-        // refuse the teardown writes below; disabling them is the same escape
-        // hatch the charge fixture uses.
-        await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-        await trx
-          .updateTable("reimbursement")
-          .set({
-            status: "Draft",
-            journalId: null,
-            postedAt: null,
-            postedBy: null,
-            voidedAt: null,
-            voidedBy: null
-          })
-          .where("companyId", "=", companyId)
-          .execute();
-        await trx
-          .updateTable("journal")
-          .set({ status: "Draft" })
-          .where("companyId", "=", companyId)
-          .execute();
-        await sql`SET LOCAL session_replication_role = origin`.execute(trx);
-        await trx.deleteFrom("company").where("id", "=", companyId).execute();
-        await trx
-          .deleteFrom("companyGroup")
-          .where("id", "=", groupId)
-          .execute();
-        await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-          trx
-        );
-        await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${companyId}`)}`.execute(
-          trx
-        );
-      });
+      await removeTestCompanies(db, [companyId]);
       await db.destroy();
     }
   };

@@ -14,7 +14,7 @@ import {
   postPaymentTransaction,
   replaceInvoiceSettlements,
   rebuildPaymentJournals
-} from "../../../app/modules/invoicing/invoicing.service";
+} from "~/modules/invoicing/invoicing.service";
 import { databaseTest } from "../fixtures/local-database";
 import { paymentFixture } from "../fixtures/payment";
 import { localApiKeyClient, postgrestTest } from "../fixtures/local-supabase";

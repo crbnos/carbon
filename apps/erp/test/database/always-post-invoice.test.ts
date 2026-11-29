@@ -29,8 +29,8 @@ import {
   databaseTest,
   removeTestRows
 } from "./fixtures/local-database";
-import { postSalesInvoice } from "../../app/modules/invoicing/invoicing.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+import { postSalesInvoice } from "~/modules/invoicing/invoicing.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "./fixtures/handles";
 
 /** A Draft service invoice to the fixture's customer for 100, with shipping

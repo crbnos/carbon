@@ -9,14 +9,14 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import * as documents from "../../app/modules/documents/documents.server";
-import * as items from "../../app/modules/items/items.server";
-import * as itemsService from "../../app/modules/items/items.service";
-import * as quality from "../../app/modules/quality/quality.server";
+import * as documents from "~/modules/documents/documents.server";
+import * as items from "~/modules/items/items.server";
+import * as itemsService from "~/modules/items/items.service";
+import * as quality from "~/modules/quality/quality.server";
 import {
   connectLocalTestDatabase,
   hasLocalDatabase,
-  removeTestRows
+  removeTestCompanies
 } from "./fixtures/local-database";
 import { localServiceRoleClient } from "./fixtures/local-supabase";
 
@@ -195,22 +195,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (!client) return;
-  await removeTestRows(db, async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-    for (const [companyId, groupId] of [
-      [ids.company, ids.group],
-      [ids.otherCompany, ids.otherGroup]
-    ]) {
-      await trx.deleteFrom("company").where("id", "=", companyId).execute();
-      await trx.deleteFrom("companyGroup").where("id", "=", groupId).execute();
-      await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-        trx
-      );
-      await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${companyId}`)}`.execute(
-        trx
-      );
-    }
-  });
+  await removeTestCompanies(db, [ids.company, ids.otherCompany]);
   await db.destroy();
 }, 60_000);
 

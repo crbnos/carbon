@@ -3,8 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { expect } from "vitest";
-import { createProjectBillingInvoices } from "../../../app/modules/sales/sales.service";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+import { createProjectBillingInvoices } from "~/modules/sales/sales.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 import { databaseTest } from "../fixtures/local-database";
 import { projectBillingTestFixture } from "../fixtures/project-billing";

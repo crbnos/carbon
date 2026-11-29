@@ -24,8 +24,8 @@ import {
   pickUntrackedStockTransferLines,
   postStockTransfer,
   StockTransferPickRefusal
-} from "../../app/modules/inventory/inventory.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+} from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 describe.skipIf(!hasLocalDatabase)("stock transfer pick stock check", () => {
   let f: Fixture;

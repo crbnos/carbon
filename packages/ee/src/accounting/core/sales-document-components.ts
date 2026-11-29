@@ -76,13 +76,6 @@ export function isRevenueComponent(component: SalesDocumentComponent): boolean {
   );
 }
 
-/** Does this document have any component that posts to sales revenue? */
-export function hasRevenueComponent(
-  components: readonly SalesDocumentComponent[]
-): boolean {
-  return components.some(isRevenueComponent);
-}
-
 /**
  * Does this revenue component post to Service Revenue rather than to the
  * Sales account? Every revenue component of a service job line does: its

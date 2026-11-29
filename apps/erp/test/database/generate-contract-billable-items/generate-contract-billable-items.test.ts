@@ -4,8 +4,8 @@
 
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { generateContractBillableItems } from "../../../app/modules/sales/sales.service";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+import { generateContractBillableItems } from "~/modules/sales/sales.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 import { databaseTest } from "../fixtures/local-database";
 import { projectBillingTestFixture } from "../fixtures/project-billing";

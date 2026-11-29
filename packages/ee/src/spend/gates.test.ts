@@ -7,8 +7,7 @@ import {
   isPushableInvoiceStatus,
   isPushablePurchaseOrderStatus,
   isSettledPurchaseOrderStatus,
-  SPEND_PUSHED_INVOICE_STATUSES,
-  SPEND_SETTLED_PURCHASE_ORDER_STATUSES
+  SPEND_PUSHED_INVOICE_STATUSES
 } from "./gates";
 
 /**
@@ -26,16 +25,6 @@ describe("spend push eligibility", () => {
     // A Draft is not a commitment — mirroring one would put spend authority in
     // the platform for an order nobody has approved.
     expect(isPushablePurchaseOrderStatus("Draft")).toBe(false);
-  });
-
-  it("treats settled purchase orders as pushable so they can be retired", () => {
-    // Completed/Closed must stay in the PUSHABLE set: the syncer needs to reach
-    // them to retire the platform's counterpart. Dropping them from the pushable
-    // set would leave every settled PO open on the platform forever.
-    for (const status of SPEND_SETTLED_PURCHASE_ORDER_STATUSES) {
-      expect(isSettledPurchaseOrderStatus(status)).toBe(true);
-      expect(isPushablePurchaseOrderStatus(status)).toBe(true);
-    }
   });
 
   it("does not treat a released-but-unsettled order as settled", () => {

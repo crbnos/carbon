@@ -14,14 +14,14 @@ import { expect } from "vitest";
 import {
   connectLocalTestDatabase,
   databaseTest,
-  removeTestRows
+  removeTestCompanies
 } from "./fixtures/local-database";
 import { rentalFixture } from "./fixtures/rental";
 import {
   createRentalInvoices,
   getRentalNextInvoice
-} from "../../app/modules/sales/sales.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+} from "~/modules/sales/sales.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 const USER = "system";
 
@@ -288,20 +288,7 @@ async function closedAgreementFixture({
     chargeId,
     taxCodeId,
     async cleanup() {
-      await removeTestRows(db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        await trx.deleteFrom("company").where("id", "=", companyId).execute();
-        await trx
-          .deleteFrom("companyGroup")
-          .where("id", "=", groupId)
-          .execute();
-        await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-          trx
-        );
-        await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${companyId}`)}`.execute(
-          trx
-        );
-      });
+      await removeTestCompanies(db, [companyId]);
       await db.destroy();
     }
   };

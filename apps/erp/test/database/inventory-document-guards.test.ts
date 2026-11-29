@@ -10,7 +10,7 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import * as inventory from "../../app/modules/inventory/inventory.server";
+import * as inventory from "~/modules/inventory/inventory.server";
 import {
   alwaysPostFixture,
   type Fixture,
@@ -19,7 +19,7 @@ import {
   shipSalesOrder,
   USER
 } from "./fixtures/always-post";
-import { hasLocalDatabase, removeTestRows } from "./fixtures/local-database";
+import { hasLocalDatabase, removeTestCompanies } from "./fixtures/local-database";
 import { localServiceRoleClient } from "./fixtures/local-supabase";
 
 const client = hasLocalDatabase ? localServiceRoleClient() : null;
@@ -257,23 +257,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (!client) return;
-  await removeTestRows(f.db, async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-    await trx
-      .deleteFrom("company")
-      .where("id", "=", ids.otherCompany)
-      .execute();
-    await trx
-      .deleteFrom("companyGroup")
-      .where("id", "=", ids.otherGroup)
-      .execute();
-    await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${ids.otherCompany}`)}`.execute(
-      trx
-    );
-    await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${ids.otherCompany}`)}`.execute(
-      trx
-    );
-  });
+  await removeTestCompanies(f.db, [ids.otherCompany]);
   await f.cleanup();
 }, 60_000);
 

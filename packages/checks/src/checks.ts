@@ -58,6 +58,7 @@ import { noLocalTimezone } from "./conformance/server/no-local-timezone";
 import { noRawForwardedHeaders } from "./conformance/server/no-raw-forwarded-headers";
 import { noRawRedirect } from "./conformance/server/no-raw-redirect";
 import { noZeroConcurrency } from "./conformance/server/no-zero-concurrency";
+import { databaseTestsHome } from "./conformance/tests/database-tests-home";
 import { noSilentTestPass } from "./conformance/tests/no-silent-test-pass";
 import { testMocksOwnModule } from "./conformance/tests/test-mocks-own-module";
 import { testReadsSource } from "./conformance/tests/test-reads-source";
@@ -129,6 +130,7 @@ export const CHECKS: Check[] = [
   noLocalTimezone,
   noIntegrationIdBranching,
   testMocksOwnModule,
+  databaseTestsHome,
   testReadsSource,
   noSilentTestPass,
   noNoopOpenChange,

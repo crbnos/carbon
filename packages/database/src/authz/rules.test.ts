@@ -272,6 +272,21 @@ describe("render: actions become page keys", () => {
       ])
     );
 
+  // The two checks below follow these reads: with none found, they pass.
+  test("finds the tables a policy's subqueries read", () => {
+    const reads = selectReads();
+    expect(reads.get("apiKeyRateLimit")).toEqual(new Set(["apiKey"]));
+    expect(reads.get("companyGroup")).toEqual(
+      new Set(["company", "userToCompany"])
+    );
+    expect(
+      tablesRead(policy(render(company(), "methodMaterial"), "UPDATE"))
+    ).toEqual(new Set(["makeMethod", "item"]));
+    expect(
+      [...reads.values()].filter((tables) => tables.size > 0).length
+    ).toBeGreaterThan(25);
+  });
+
   test("no table's SELECT policy reaches back to itself", () => {
     // A policy subquery runs under the SELECT policies of the table it reads,
     // so a cycle of SELECT policies is what Postgres refuses as recursion.

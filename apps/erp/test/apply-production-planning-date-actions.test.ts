@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   nextJobPriority,
   planJobDateMoves
-} from "../app/modules/production/production.service";
+} from "~/modules/production/production.service";
 
 // Deadline types rank ASAP < Hard < Soft < No Deadline.
 describe("nextJobPriority", () => {

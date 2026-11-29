@@ -4,7 +4,7 @@
 
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { postReimbursementTransaction } from "../../../app/modules/accounting/accounting.service";
+import { postReimbursementTransaction } from "~/modules/accounting/accounting.service";
 import { databaseTest } from "../fixtures/local-database";
 import { reimbursementFixture } from "../fixtures/post-reimbursement";
 import { projectPostingFixture } from "../fixtures/project-posting";

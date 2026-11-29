@@ -11,7 +11,7 @@ import {
   buildSalesShipmentJournal,
   type SalesShipmentLine,
   shippedQuantityByItem
-} from "../../../app/modules/inventory/inventory.service";
+} from "~/modules/inventory/inventory.service";
 
 const defaults = {
   costOfGoodsSoldAccount: "COGS",

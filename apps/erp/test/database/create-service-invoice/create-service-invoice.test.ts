@@ -4,13 +4,13 @@
 
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { postSalesInvoice } from "../../../app/modules/invoicing/invoicing.service";
+import { postSalesInvoice } from "~/modules/invoicing/invoicing.service";
 import {
   deleteSalesInvoiceLineReleasingRentals,
   deleteSalesInvoiceReleasingRentals
-} from "../../../app/modules/sales/sales.service";
-import { createServiceInvoice } from "../../../app/modules/service/service.service";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+} from "~/modules/sales/sales.service";
+import { createServiceInvoice } from "~/modules/service/service.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 import { databaseTest, removeTestRows } from "../fixtures/local-database";
 import { PROJECT_TEST_USER } from "../fixtures/project-posting";

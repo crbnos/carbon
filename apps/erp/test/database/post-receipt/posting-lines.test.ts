@@ -10,7 +10,7 @@ import {
   type PurchaseReceiptLine,
   purchaseReceiptLineCosts,
   type ReceiptJournalLine
-} from "../../../app/modules/inventory/inventory.service";
+} from "~/modules/inventory/inventory.service";
 
 const accounts = {
   goodsReceivedNotInvoicedAccount: "grni",

@@ -7,9 +7,9 @@ import { expect } from "vitest";
 import {
   postChargeTransaction,
   postReimbursementTransaction
-} from "../../app/modules/accounting/accounting.service";
-import { postPurchaseInvoice } from "../../app/modules/invoicing/invoicing.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+} from "~/modules/accounting/accounting.service";
+import { postPurchaseInvoice } from "~/modules/invoicing/invoicing.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "./fixtures/handles";
 import { databaseTest } from "./fixtures/local-database";
 import { projectPostingFixture } from "./fixtures/project-posting";

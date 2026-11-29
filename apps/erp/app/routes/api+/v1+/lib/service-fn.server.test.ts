@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { defineServiceFn } from "@carbon/api/service-fn.server";
+import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import type { AuthedContext } from "./base.server";
@@ -99,24 +100,24 @@ describe("callServiceFn", () => {
   );
 
   it("filters an update on a company table by the caller's company", async () => {
-    const filters: [string, string][] = [];
-    const builder = {
-      update: () => builder,
-      eq: (column: string, value: string) => {
-        filters.push([column, value]);
-        return builder;
+    const requests: URL[] = [];
+    const client = createClient("http://localhost:54321", "anon-key", {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: {
+        fetch: async (input) => {
+          requests.push(new URL(String(input)));
+          return Response.json([]);
+        }
       }
-    };
+    });
     const touch = defineServiceFn({
       input: z.object({ jobId: z.string() }),
       permission: { "production.jobs": "Edit" },
       async run(ctx, { jobId }) {
-        const client = ctx.asCaller.supabase as unknown as {
-          from(table: string): {
-            update(row: object): { eq(c: string, v: string): unknown };
-          };
-        };
-        client.from("job").update({ name: "x" }).eq("id", jobId);
+        await ctx.asCaller.supabase
+          .from("job")
+          .update({ notes: "x" })
+          .eq("id", jobId);
         return { jobId };
       }
     });
@@ -126,15 +127,14 @@ describe("callServiceFn", () => {
       single,
       {
         ...caller("session"),
-        client: { from: () => builder } as unknown as AuthedContext["client"]
+        client: client as unknown as AuthedContext["client"]
       },
       { jobId: "j1" }
     );
 
-    expect(filters).toEqual([
-      ["companyId", "c1"],
-      ["id", "j1"]
-    ]);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.searchParams.get("id")).toBe("eq.j1");
+    expect(requests[0]?.searchParams.get("companyId")).toBe("eq.c1");
   });
 
   // The invite email and the audit log show these, so they come from the

@@ -12,9 +12,9 @@ import {
   getForceDeleteDocument,
   postPurchaseInvoice,
   reverseDocumentByJournal
-} from "../../../app/modules/invoicing/invoicing.service";
-import { resolveForceDeleteReversalAccounting } from "../../../app/modules/purchasing/purchasing.service";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+} from "~/modules/invoicing/invoicing.service";
+import { resolveForceDeleteReversalAccounting } from "~/modules/purchasing/purchasing.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   type Fixture,

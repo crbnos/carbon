@@ -18,7 +18,7 @@ import { localServiceRoleClient } from "./fixtures/local-supabase";
 import {
   updateSavedViewOrder,
   upsertSavedView
-} from "../../app/modules/shared/shared.server";
+} from "~/modules/shared/shared.server";
 
 const client = hasLocalDatabase ? localServiceRoleClient() : null;
 

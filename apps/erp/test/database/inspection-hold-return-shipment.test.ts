@@ -4,11 +4,11 @@
 
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { postShipment } from "../../app/modules/inventory/inventory.service";
+import { postShipment } from "~/modules/inventory/inventory.service";
 import {
   invokeCreate,
   invokePosting
-} from "../../app/modules/shared/shared.service";
+} from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   seed,
@@ -89,18 +89,11 @@ databaseTest(
           .where("companyId", "=", f.companyId)
           .execute()
       );
-
-      await sql`SELECT set_config('app.sync_in_progress', 'false', false)`.execute(
-        f.db
-      );
       const posted = await invokePosting(
         handlesOf(f.ctx),
         "post-shipment",
         { type: "post", shipmentId: shipment.id },
         postShipment
-      );
-      await sql`SELECT set_config('app.sync_in_progress', 'true', false)`.execute(
-        f.db
       );
 
       expect(posted.error).toBeNull();

@@ -16,12 +16,12 @@ import type { Database } from "@carbon/database";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect } from "vitest";
-import * as inventory from "../../app/modules/inventory/inventory.server";
-import { postShipment } from "../../app/modules/inventory/inventory.service";
+import * as inventory from "~/modules/inventory/inventory.server";
+import { postShipment } from "~/modules/inventory/inventory.service";
 import {
   invokeCreate,
   invokePosting
-} from "../../app/modules/shared/shared.service";
+} from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   type Fixture,

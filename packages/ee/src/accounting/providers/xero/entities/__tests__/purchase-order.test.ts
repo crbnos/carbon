@@ -2,7 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Xero } from "../../models";
 import { xeroItemCode } from "../item";
 import {
@@ -11,6 +11,7 @@ import {
   type XeroPurchaseOrderLine,
   xeroPurchaseOrderLineParts
 } from "../purchase-order";
+import { taxMapping, warning, xeroPush } from "./xero-push-test-fixture";
 
 /**
  * A PO line names its item by `ItemCode`, which Xero resolves against the
@@ -63,63 +64,31 @@ const XERO_TAX_RATES: Xero.TaxRate[] = [
   { TaxType: "NONE", Name: "No VAT", EffectiveRate: 0 }
 ];
 
-function makePurchaseOrderSyncer(
-  itemRow: {
-    readableId: string;
-    readableIdWithRevision: string | null;
-  },
-  taxMappings: Array<{
-    entityId: string;
-    externalId: string;
-    metadata: unknown;
-  }> = [],
-  options: {
-    /** Account-mapping rows (Carbon account → Xero code). */
-    accountMappings?: Array<{ accountId: string; externalCode: string }>;
-    chart?: Xero.Account[];
-  } = {}
-) {
-  const database = {
-    selectFrom: (table: string) => {
-      const query: Record<string, unknown> = {
-        select: () => query,
-        where: () => query,
-        leftJoin: () => query,
-        orderBy: () => query,
-        executeTakeFirst: async () => itemRow,
-        execute: async () =>
-          table === "externalIntegrationMapping as m"
-            ? (options.accountMappings ?? []).map((row) => ({
-                id: `m-${row.accountId}`,
-                accountId: row.accountId,
-                externalId: `${row.accountId}-remote`,
-                metadata: { externalCode: row.externalCode }
-              }))
-            : // The tax-code mapping read.
-              taxMappings
-      };
-      return query;
+const UK20 = taxMapping("tc_uk20:purchase", "INPUT2", 0.2);
+const UK0 = taxMapping("tc_uk0:purchase", "ZERORATEDINPUT", 0);
+
+const orderPush = (options: Parameters<typeof xeroPush>[2] = {}) =>
+  xeroPush<XeroPurchaseOrder, Xero.PurchaseOrder>(
+    PurchaseOrderSyncer,
+    "purchaseOrder",
+    {
+      linked: { "item:item-1": "xero-item-1" },
+      taxRates: XERO_TAX_RATES,
+      ...options,
+      rows: {
+        item: [
+          {
+            id: "item-1",
+            readableId: "PRT-1",
+            readableIdWithRevision: "PRT-1.A"
+          }
+        ],
+        ...options.rows
+      }
     }
-  };
-  const syncer = new PurchaseOrderSyncer({
-    database: database as never,
-    companyId: "company-1",
-    provider: {
-      id: "xero",
-      listChartOfAccounts: async () => options.chart ?? [],
-      listTaxRates: async () => XERO_TAX_RATES
-    } as never,
-    config: { enabled: true, direction: "push-to-accounting", owner: "carbon" },
-    entityType: "purchaseOrder"
-  });
-  const internals = syncer as unknown as Record<string, unknown>;
-  internals.getRemoteId = async () => null;
-  internals.ensureDependencySynced = vi.fn(async () => "xero-item-1");
-  return syncer as unknown as {
-    mapToRemote(local: XeroPurchaseOrder): Promise<Xero.PurchaseOrder>;
-    ensureDependencySynced: unknown;
-  };
-}
+  );
+
+afterEach(() => vi.unstubAllGlobals());
 
 const purchaseOrder = (
   line: Partial<XeroPurchaseOrderLine>
@@ -162,43 +131,27 @@ const purchaseOrder = (
 
 describe("Xero PurchaseOrderSyncer.mapToRemote (line ItemCode)", () => {
   it("sends the code the item was pushed under, revision included", async () => {
-    const payload = await makePurchaseOrderSyncer({
-      readableId: "PRT-001374",
-      readableIdWithRevision: "PRT-001374.A"
-    }).mapToRemote(purchaseOrder({}));
+    const payload = await orderPush().map(purchaseOrder({}));
 
-    expect(payload.LineItems?.[0]?.ItemCode).toBe("PRT-001374.A");
+    expect(payload.LineItems?.[0]?.ItemCode).toBe("PRT-1.A");
   });
 
   it("sends no ItemCode on a line without an item", async () => {
-    const payload = await makePurchaseOrderSyncer({
-      readableId: "unused",
-      readableIdWithRevision: null
-    }).mapToRemote(purchaseOrder({ itemId: null }));
+    const payload = await orderPush().map(purchaseOrder({ itemId: null }));
 
     expect(payload.LineItems?.[0]?.ItemCode).toBeUndefined();
   });
 });
 
 describe("Xero PurchaseOrderSyncer.mapToRemote (TaxType)", () => {
-  const item = { readableId: "PRT-1", readableIdWithRevision: null };
-
   it("sends NONE on an untaxed line", async () => {
-    const payload = await makePurchaseOrderSyncer(item).mapToRemote(
-      purchaseOrder({})
-    );
+    const payload = await orderPush().map(purchaseOrder({}));
     expect(payload.LineItems?.[0]?.TaxType).toBe("NONE");
     expect(payload.LineAmountTypes).toBeUndefined();
   });
 
   it("sends the code's mapped purchase TaxType on a taxed line", async () => {
-    const payload = await makePurchaseOrderSyncer(item, [
-      {
-        entityId: "tc_uk20:purchase",
-        externalId: "INPUT2",
-        metadata: { externalName: "20% (VAT on Expenses)", externalRate: 0.2 }
-      }
-    ]).mapToRemote(
+    const payload = await orderPush({ taxMappings: [UK20] }).map(
       // £10 + £2 shipping, taxed at 20%: £2.40.
       purchaseOrder({
         taxCodeId: "tc_uk20",
@@ -218,13 +171,7 @@ describe("Xero PurchaseOrderSyncer.mapToRemote (TaxType)", () => {
   });
 
   it("sends a zero-rated line at its mapped rate, Exclusive", async () => {
-    const payload = await makePurchaseOrderSyncer(item, [
-      {
-        entityId: "tc_uk0:purchase",
-        externalId: "ZERORATEDINPUT",
-        metadata: { externalName: "Zero Rated Expenses", externalRate: 0 }
-      }
-    ]).mapToRemote(
+    const payload = await orderPush({ taxMappings: [UK0] }).map(
       purchaseOrder({ taxCodeId: "tc_uk0", taxPercent: 0, taxAmount: 0 })
     );
     expect(payload.LineAmountTypes).toBe("Exclusive");
@@ -235,38 +182,71 @@ describe("Xero PurchaseOrderSyncer.mapToRemote (TaxType)", () => {
   });
 
   it("matches a legacy 20% line to the one 20% expense rate", async () => {
-    const payload = await makePurchaseOrderSyncer(item).mapToRemote(
+    const payload = await orderPush().map(
       purchaseOrder({ taxPercent: 0.2, taxAmount: 2 })
     );
     expect(payload.LineItems?.[0]?.TaxType).toBe("INPUT2");
   });
 
   it("stops an unmapped code with the Warning before the item is provisioned", async () => {
-    const syncer = makePurchaseOrderSyncer(item);
+    const push = orderPush({ linked: {} });
     await expect(
-      syncer.mapToRemote(
+      push.map(
         purchaseOrder({ taxCodeId: "tc_uk20", taxPercent: 0.2, taxAmount: 2 })
       )
-    ).rejects.toMatchObject({
-      failure: { errorCode: "UNMAPPED_TAX_CODES", warning: true }
-    });
-    expect(syncer.ensureDependencySynced).not.toHaveBeenCalled();
+    ).rejects.toMatchObject(warning("UNMAPPED_TAX_CODES"));
+    expect(push.requests.filter(({ method }) => method !== "GET")).toEqual([]);
+  });
+
+  it("sends an untaxed line at the purchase rate the company maps for no tax code", async () => {
+    const payload = await orderPush({
+      taxMappings: [taxMapping("noTaxCode:purchase", "ZERORATEDINPUT", 0)],
+      rows: {
+        taxCode: [
+          {
+            id: "tc_uk20",
+            companyId: "company-1",
+            name: "UK 20%",
+            active: true,
+            calculationType: "Normal",
+            usedForSales: false,
+            usedForPurchase: true
+          }
+        ]
+      }
+    }).map(purchaseOrder({}));
+    expect(payload.LineItems?.[0]?.TaxType).toBe("ZERORATEDINPUT");
+  });
+
+  it("sends a Reverse Charge line at NONE", async () => {
+    const payload = await orderPush({
+      taxMappings: [UK20],
+      rows: {
+        taxCode: [
+          {
+            id: "tc_uk20",
+            companyId: "company-1",
+            name: "Reverse",
+            active: true,
+            calculationType: "Reverse Charge",
+            usedForSales: false,
+            usedForPurchase: true
+          }
+        ]
+      }
+    }).map(
+      purchaseOrder({ taxCodeId: "tc_uk20", taxPercent: 0, taxAmount: 0 })
+    );
+    expect(payload.LineItems?.[0]?.TaxType).toBe("NONE");
   });
 });
 
-const UK20 = {
-  entityId: "tc_uk20:purchase",
-  externalId: "INPUT2",
-  metadata: { externalName: "20% (VAT on Expenses)", externalRate: 0.2 }
-};
-
 describe("Xero PurchaseOrderSyncer.mapToRemote (account-class check)", () => {
-  const item = { readableId: "PRT-1", readableIdWithRevision: null };
   // Carbon's account number 2100 is also a liability code in this Xero chart.
   const chart = [
     { Code: "2100", Class: "LIABILITY" },
     { Code: "5000", Class: "EXPENSE" }
-  ] as Xero.Account[];
+  ];
   const taxedLine = {
     taxCodeId: "tc_uk20",
     taxPercent: 0.2,
@@ -276,38 +256,36 @@ describe("Xero PurchaseOrderSyncer.mapToRemote (account-class check)", () => {
   };
 
   it("does not refuse a line whose Carbon account number merely matches a Xero code", async () => {
-    const payload = await makePurchaseOrderSyncer(item, [UK20], {
+    const payload = await orderPush({
+      taxMappings: [UK20],
       chart,
-      accountMappings: [{ accountId: "acct_cogs", externalCode: "5000" }]
-    }).mapToRemote(purchaseOrder(taxedLine));
+      accounts: { acct_cogs: "5000" }
+    }).map(purchaseOrder(taxedLine));
     expect(payload.LineItems?.[0]?.TaxType).toBe("INPUT2");
   });
 
   it("does not refuse a line whose account has no mapping", async () => {
-    const payload = await makePurchaseOrderSyncer(item, [UK20], {
-      chart
-    }).mapToRemote(purchaseOrder(taxedLine));
+    const payload = await orderPush({ taxMappings: [UK20], chart }).map(
+      purchaseOrder(taxedLine)
+    );
     expect(payload.LineItems?.[0]?.TaxType).toBe("INPUT2");
   });
 
   it("refuses a line whose account mapping names that same Xero liability code", async () => {
     await expect(
-      makePurchaseOrderSyncer(item, [UK20], {
+      orderPush({
+        taxMappings: [UK20],
         chart,
-        accountMappings: [{ accountId: "acct_cogs", externalCode: "2100" }]
-      }).mapToRemote(purchaseOrder(taxedLine))
-    ).rejects.toMatchObject({
-      failure: { errorCode: "UNMAPPED_TAX_CODES", warning: true }
-    });
+        accounts: { acct_cogs: "2100" }
+      }).map(purchaseOrder(taxedLine))
+    ).rejects.toMatchObject(warning("UNMAPPED_TAX_CODES"));
   });
 });
 
 describe("Xero PurchaseOrderSyncer.mapToRemote (order currency and shipping)", () => {
-  const item = { readableId: "PRT-1", readableIdWithRevision: null };
-
   it("sends shipping as its own line, each line's tax on its own LineAmount", async () => {
     // EUR 10 + EUR 2 shipping at 20%: EUR 2.40 on the line.
-    const payload = await makePurchaseOrderSyncer(item, [UK20]).mapToRemote({
+    const payload = await orderPush({ taxMappings: [UK20] }).map({
       ...purchaseOrder({
         taxCodeId: "tc_uk20",
         taxPercent: 0.2,
@@ -329,7 +307,7 @@ describe("Xero PurchaseOrderSyncer.mapToRemote (order currency and shipping)", (
         line.ItemCode
       ])
     ).toEqual([
-      ["Bracket", 1, 10, 10, "INPUT2", 2, "PRT-1"],
+      ["Bracket", 1, 10, 10, "INPUT2", 2, "PRT-1.A"],
       ["Shipping: Bracket", 1, 2, 2, "INPUT2", 0.4, undefined]
     ]);
   });

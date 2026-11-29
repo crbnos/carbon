@@ -9,8 +9,8 @@ import {
   dropRecognitionRuns,
   holdInDraftRun
 } from "../fixtures/run";
-import { previewRevenueRecognitionRun } from "../../../app/modules/accounting/accounting.service";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+import { previewRevenueRecognitionRun } from "~/modules/accounting/accounting.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 
 type Fixture = Awaited<ReturnType<typeof paymentFixture>>;

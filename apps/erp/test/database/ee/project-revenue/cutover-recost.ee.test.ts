@@ -2,15 +2,15 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+// @edition enterprise
 // The accounting enable re-costs a Project Issue posted after the cutover.
 // Cost Plus billing and the project cost summary read the project ledger,
-// so both show the re-costed cost. The feature check reads the company's
-// plan; it is the one stubbed boundary.
+// so both show the re-costed cost.
 
 import { sql } from "kysely";
-import { expect, vi } from "vitest";
-import { postProjectIssue } from "../../../../app/modules/projects/projects.service";
-import { invokePosting } from "../../../../app/modules/shared/shared.service";
+import { expect } from "vitest";
+import { postProjectIssue } from "~/modules/projects/projects.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
   activationFixture,
   addReleasedProject,
@@ -22,13 +22,6 @@ import {
 } from "../../fixtures/activation";
 import { handlesOf } from "../../fixtures/handles";
 import { databaseTest } from "../../fixtures/local-database";
-
-vi.mock("@carbon/auth/client.server", () => ({
-  getCarbonServiceRole: () => ({})
-}));
-vi.mock("@carbon/ee/plan.server", () => ({
-  companyHasFeature: vi.fn(async () => true)
-}));
 
 import { generateCostPlusItems } from "@carbon/ee/project-revenue.server";
 

@@ -27,9 +27,9 @@ import {
 import {
   issueMaterial as issue,
   postInventoryAdjustment
-} from "../../app/modules/inventory/inventory.service";
+} from "~/modules/inventory/inventory.service";
 import { databaseTest } from "./fixtures/local-database";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "./fixtures/handles";
 
 /** Every journal the filter selects is Provisional, has no accounting period

@@ -9,7 +9,7 @@ import { sql } from "kysely";
 import { expect } from "vitest";
 import { databaseTest, removeTestRows } from "../fixtures/local-database";
 import { paymentFixture } from "../fixtures/payment";
-import { postPaymentTransaction, rebuildPaymentJournals } from "../../../app/modules/invoicing/invoicing.service";
+import { postPaymentTransaction, rebuildPaymentJournals } from "~/modules/invoicing/invoicing.service";
 type Fixture = Awaited<ReturnType<typeof paymentFixture>>;
 
 /** The journal's lines, in a fixed order, with what the parity compares. */

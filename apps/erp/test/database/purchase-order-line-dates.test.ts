@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { expect } from "vitest";
-import { cascadePurchaseOrderDateToLines } from "../../app/modules/purchasing/purchasing.service";
+import { cascadePurchaseOrderDateToLines } from "~/modules/purchasing/purchasing.service";
 import {
   alwaysPostFixture,
   type Fixture,

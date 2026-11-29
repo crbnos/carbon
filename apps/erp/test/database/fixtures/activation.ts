@@ -19,14 +19,14 @@ import { OPTIONAL_DEFAULT_ROLES } from "@carbon/database/journal-posting-status"
 import { datetime } from "@carbon/utils";
 import { type Insertable, type Kysely, sql } from "kysely";
 import { expect } from "vitest";
-import { connectLocalTestDatabase, removeTestRows } from "./local-database";
-import { postPayment, postSalesInvoice } from "../../../app/modules/invoicing/invoicing.service";
-import { postReceipt, postShipment } from "../../../app/modules/inventory/inventory.service";
-import { postReimbursement, activateAccounting } from "../../../app/modules/accounting/accounting.service";
+import { connectLocalTestDatabase, removeTestCompanies } from "./local-database";
+import { postPayment, postSalesInvoice } from "~/modules/invoicing/invoicing.service";
+import { postReceipt, postShipment } from "~/modules/inventory/inventory.service";
+import { postReimbursement, activateAccounting } from "~/modules/accounting/accounting.service";
 import { FILLER_ACCOUNT_DEFAULTS } from "./post-reimbursement";
 import type { PostingHandles } from "@carbon/api/postings.server";
-import type { LegacyJournalCounts } from "../../../app/modules/accounting/accounting.service";
-import { invokePosting, invokeCreate } from "../../../app/modules/shared/shared.service";
+import type { LegacyJournalCounts } from "~/modules/accounting/accounting.service";
+import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
 import { handlesOf } from "./handles";
 type SourceType = Database["public"]["Enums"]["journalEntrySourceType"];
 
@@ -255,69 +255,7 @@ export async function activationFixture() {
     supplierId,
     account,
     async cleanup() {
-      await removeTestRows(db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        // Posted and Superseded journals are immutable, and a Closed period
-        // refuses their delete. Walk them back with triggers off, then let
-        // the company delete cascade normally.
-        await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-        await trx
-          .updateTable("journal")
-          .set({ status: "Draft" })
-          .where("companyId", "=", companyId)
-          .execute();
-        await trx
-          .updateTable("accountingPeriod")
-          .set({ closeStatus: "Open", closedAt: null })
-          .where("companyId", "=", companyId)
-          .execute();
-        await trx
-          .updateTable("salesInvoice")
-          .set({ status: "Draft" })
-          .where("companyId", "=", companyId)
-          .execute();
-        await trx
-          .updateTable("purchaseInvoice")
-          .set({ status: "Draft" })
-          .where("companyId", "=", companyId)
-          .execute();
-        await trx
-          .updateTable("charge")
-          .set({
-            status: "Draft",
-            journalId: null,
-            postedAt: null,
-            postedBy: null,
-            voidedAt: null,
-            voidedBy: null
-          })
-          .where("companyId", "=", companyId)
-          .execute();
-        // `reimbursement_draft_guard` refuses to delete a Posted row.
-        await trx
-          .updateTable("reimbursement")
-          .set({
-            status: "Draft",
-            journalId: null,
-            postingDate: null,
-            postedAt: null,
-            postedBy: null
-          })
-          .where("companyId", "=", companyId)
-          .execute();
-        await sql`SET LOCAL session_replication_role = origin`.execute(trx);
-        await trx.deleteFrom("company").where("id", "=", companyId).execute();
-        await trx
-          .deleteFrom("companyGroup")
-          .where("id", "=", groupId)
-          .execute();
-        await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-          trx
-        );
-        await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${companyId}`)}`.execute(
-          trx
-        );
-      });
+      await removeTestCompanies(db, [companyId]);
       await db.destroy();
     }
   };

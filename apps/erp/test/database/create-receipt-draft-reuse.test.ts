@@ -8,7 +8,7 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import * as inventory from "../../app/modules/inventory/inventory.server";
+import * as inventory from "~/modules/inventory/inventory.server";
 import {
   alwaysPostFixture,
   type Fixture,

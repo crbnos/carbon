@@ -17,11 +17,11 @@ import {
 } from "@carbon/database/receipt-serials";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect } from "vitest";
-import { postReceipt } from "../../../app/modules/inventory/inventory.service";
+import { postReceipt } from "~/modules/inventory/inventory.service";
 import {
   invokeCreate,
   invokePosting
-} from "../../../app/modules/shared/shared.service";
+} from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   type Fixture,

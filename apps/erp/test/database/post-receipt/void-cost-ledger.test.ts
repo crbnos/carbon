@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   planReceiptVoidCostLedger,
   type ReceiptCostLedgerRow
-} from "../../../app/modules/inventory/inventory.service";
+} from "~/modules/inventory/inventory.service";
 
 function row(overrides: Partial<ReceiptCostLedgerRow>): ReceiptCostLedgerRow {
   return {

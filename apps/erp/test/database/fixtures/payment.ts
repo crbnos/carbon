@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { sql } from "kysely";
-import { connectLocalTestDatabase, removeTestRows } from "./local-database";
+import { connectLocalTestDatabase, removeTestCompanies } from "./local-database";
 
 export async function paymentFixture() {
   const db = await connectLocalTestDatabase();
@@ -548,44 +548,7 @@ export async function paymentFixture() {
       return id;
     },
     async cleanup() {
-      await removeTestRows(db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        // Test-owned committed journals are immutable. Temporarily bypass only
-        // for their cleanup status update; restore normal FK cascades immediately.
-        await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-        await trx
-          .updateTable("journal")
-          .set({ status: "Draft" })
-          .where("companyId", "=", companyId)
-          .execute();
-        // `reimbursement_draft_guard` refuses to DELETE a Posted row, and the
-        // company delete below cascades into it. Walk them back to Draft here,
-        // inside the same trigger-free window, so the cascade stays a normal
-        // FK cascade rather than needing triggers off for the whole teardown.
-        await trx
-          .updateTable("reimbursement")
-          .set({
-            status: "Draft",
-            journalId: null,
-            postingDate: null,
-            postedAt: null,
-            postedBy: null
-          })
-          .where("companyId", "=", companyId)
-          .execute();
-        await sql`SET LOCAL session_replication_role = origin`.execute(trx);
-        await trx.deleteFrom("company").where("id", "=", companyId).execute();
-        await trx
-          .deleteFrom("companyGroup")
-          .where("id", "=", groupId)
-          .execute();
-        await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-          trx
-        );
-        await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${companyId}`)}`.execute(
-          trx
-        );
-      });
+      await removeTestCompanies(db, [companyId]);
       await db.destroy();
     }
   };

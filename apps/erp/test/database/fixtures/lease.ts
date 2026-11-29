@@ -11,7 +11,7 @@ import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { generateLeasePayments } from "@carbon/utils";
 import type { Insertable } from "kysely";
 import { sql } from "kysely";
-import { connectLocalTestDatabase, removeTestRows } from "./local-database";
+import { connectLocalTestDatabase, removeTestCompanies } from "./local-database";
 import type { PostingHandles } from "@carbon/api/postings.server";
 
 const USER = "system";
@@ -305,34 +305,7 @@ export async function leaseFixture(options: LeaseFixtureOptions = {}): Promise<{
     assetClassId,
     accounts,
     async cleanup() {
-      await removeTestRows(db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        // Run lines hold their schedule rows ON DELETE RESTRICT.
-        await trx
-          .deleteFrom("revenueRecognitionRun")
-          .where("companyId", "=", companyId)
-          .execute();
-        // Posted journals are immutable: step them back to Draft first, as
-        // the charge fixture does.
-        await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-        await trx
-          .updateTable("journal")
-          .set({ status: "Draft" })
-          .where("companyId", "=", companyId)
-          .execute();
-        await sql`SET LOCAL session_replication_role = origin`.execute(trx);
-        await trx.deleteFrom("company").where("id", "=", companyId).execute();
-        await trx
-          .deleteFrom("companyGroup")
-          .where("id", "=", groupId)
-          .execute();
-        await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-          trx
-        );
-        await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${companyId}`)}`.execute(
-          trx
-        );
-      });
+      await removeTestCompanies(db, [companyId]);
       await db.destroy();
     }
   };

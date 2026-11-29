@@ -6,7 +6,6 @@ import { wbsTemplate } from "@carbon/utils";
 import { describe, expect, it } from "vitest";
 import {
   diffPlanSnapshots,
-  PLAN_LAYER_FIELDS,
   type ProjectPlanSnapshot,
   parseElementPlanFieldValue,
   wbsTemplateElementType
@@ -27,10 +26,6 @@ describe("wbsTemplateElementType", () => {
 });
 
 describe("wbsCode as a plan-layer field", () => {
-  it("is in the element's plan layer", () => {
-    expect(PLAN_LAYER_FIELDS.projectElement).toContain("wbsCode");
-  });
-
   it("sees no change between an old baseline without the key and a null code", () => {
     const element = { id: "pje_1", parentId: null, name: "Bus" };
     const base = {

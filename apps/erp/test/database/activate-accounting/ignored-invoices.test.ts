@@ -16,8 +16,8 @@ import {
 import { sql } from "kysely";
 import { expect } from "vitest";
 import { databaseTest } from "../fixtures/local-database";
-import { postPayment } from "../../../app/modules/invoicing/invoicing.service";
-import { activateAccounting } from "../../../app/modules/accounting/accounting.service";
+import { postPayment } from "~/modules/invoicing/invoicing.service";
+import { activateAccounting } from "~/modules/accounting/accounting.service";
 import {
   activationFixture,
   moveBeforeCutover,
@@ -26,7 +26,7 @@ import {
   USER,
   unwrap
 } from "../fixtures/activation";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 
 databaseTest(

@@ -9,7 +9,7 @@
 import { LEGACY_DOCUMENT_FAMILIES } from "@carbon/database/legacy-documents";
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { issueMaterial as issue } from "../../../../app/modules/inventory/inventory.service";
+import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
 import { databaseTest } from "../../fixtures/local-database";
 import {
   activationFixture,
@@ -24,7 +24,7 @@ import {
   USER,
   unwrap
 } from "../../fixtures/activation";
-import { invokePosting } from "../../../../app/modules/shared/shared.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../../fixtures/handles";
 
 const NONE = Object.fromEntries(

@@ -158,11 +158,12 @@ Interaction belongs in a browser playbook.
   cleanly with no local database; never `if (!client) return;` inside a test,
   which turns green without running. Each fixture makes its own company, so
   tests do not see each other's rows.
-- `connectLocalTestDatabase` is ONE connection with triggers suppressed. Two
-  `Promise.all` posts over it are serialized, so it cannot test a race: open a
-  second connection (`post-payment-concurrency.test.ts`). And with triggers off,
-  raw inserts can build states the app never produces; reach a state through
-  the real operations where you can.
+- `connectLocalTestDatabase` is ONE connection, and every trigger runs on it.
+  Two `Promise.all` posts over it are serialized, so it cannot test a race: open
+  a second connection (`post-payment-concurrency.test.ts`). Setup that must skip
+  the triggers says `SET LOCAL "app.sync_in_progress"` in its own transaction,
+  never for the session: such rows can be states the app never produces, so
+  reach a state through the real operations where you can.
 - Call the real operation (`postReceipt`, the RPC, an insert as a role) and
   assert the business outcome (ledger rows, balances, what the role may see).
   Re-reading a row the test itself just inserted proves nothing.
@@ -195,8 +196,20 @@ Interaction belongs in a browser playbook.
   files run with `CARBON_EDITION` set. Never write `process.env` in a test file.
 - To wait on the database use `waitUntil` (`fixtures/local-database.ts`), not
   `expect.poll`: it fails at random while a file's tests run together.
-- Inngest events go to a local receiver that drops them
-  (`apps/erp/test/inngest-receiver.ts`), never to Inngest's cloud.
+- Inngest events go to a local receiver (`apps/erp/test/inngest-receiver.ts`),
+  never to Inngest's cloud. Assert what was sent with `receivedEvents({ companyId })`,
+  and a failing send with `refusingEvents`. Never mock `trigger` or the client.
+- Import the app as `~/…`. A package file it does not export is `@packages/…`
+  (`@packages/jobs/src/…`) and the MES app is `@mes/…`: aliases of
+  `apps/erp/tsconfig.json` for tests alone (`no-restricted-imports` refuses them
+  in `app/`). Never a `../../../../` path.
+- A test of MES code that writes lives in `test/database/mes`. The MES app's own
+  `~/` is not the ERP's, so the ERP typecheck leaves that folder out.
+- `removeTestCompanies(db, [companyId])` is the teardown of a whole company: the
+  production purge, which no posted document or RESTRICT key refuses.
+- A test that creates or drops a trigger or policy runs alone (`ALONE` in
+  `apps/erp/vitest.config.ts`): Supabase's hook on those locks
+  `storage.buckets` and `realtime.messages` until the transaction ends.
 - Run: `SUPABASE_DB_URL=… pnpm --filter erp exec vitest run test/database/<file>`.
 - CI: the Database tests workflow (`.github/workflows/database-tests.yml`)
   runs on every pull request that changes `apps/erp` or a package, on one
@@ -216,8 +229,8 @@ Interaction belongs in a browser playbook.
   search-index triggers, and fails when a test fails
   or when the database or PostgREST is missing, so the suite cannot skip
   unseen. The nightly run boots GoTrue, Storage and Realtime too and leaves
-  every trigger on. A test that mocks `@carbon/env` with the local `REDIS_URL`
-  (`ee/access-grants.ee.test.ts`) reaches the stack's real Redis, so CI boots it.
+  those triggers on. The
+  database tests get the stack's real Redis, so CI boots it.
 - So a database test reaches the code it tests through imports: never read a
   source file, and never import by a computed path (``import(`./${name}`)``);
   `--changed` follows neither, and the test would not run when that code
@@ -242,7 +255,10 @@ Delete it or move it to the seam. Don't edit it until it passes again.
 `packages/checks` flags, outside its own directory:
 
 - `test-reads-source`: a test reading `.sql`, `.ts` or `.tsx` files as text
-- `test-mocks-own-module`: `vi.mock` / `vi.doMock` of a relative or `~/` path
+- `test-mocks-own-module`: `vi.mock` / `vi.doMock` of a relative or `~/` path, of
+  a `@carbon/*` package, or of a package that does not resolve
+- `database-tests-home`: a test outside `apps/erp/test/database` that skips
+  itself without a database, so no CI job runs it
 - `no-silent-test-pass`: a bare `return` guarded by a missing-value test
   (`if (!client) return;`, `== null`, `.length === 0`) at the top of a test
   case's callback, which reports the case passed without running it. Use

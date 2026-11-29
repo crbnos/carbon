@@ -5,7 +5,7 @@
 import { getCompanyTimeZone } from "@carbon/database";
 import { datetime } from "@carbon/utils";
 import { expect } from "vitest";
-import { SERVICE_LABOR_COST_RATE_MISSING } from "../../../app/modules/service/service.service";
+import { SERVICE_LABOR_COST_RATE_MISSING } from "~/modules/service/service.service";
 import { databaseTest } from "../fixtures/local-database";
 import { serviceJobFixture } from "../fixtures/service-job";
 

@@ -4,7 +4,7 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { expect } from "vitest";
-import { approveTimesheetEntries } from "../../../app/modules/projects/projects.server";
+import { approveTimesheetEntries } from "~/modules/projects/projects.server";
 import { databaseTest } from "../fixtures/local-database";
 import { localServiceRoleClient } from "../fixtures/local-supabase";
 import {

@@ -195,6 +195,56 @@ type RilletPayment =
   | Rillet.BillPayment
   | Rillet.ReimbursementPayment;
 
+/** Rillet payment + composite entity id → the family-agnostic payment. */
+export function normalizeRilletPayment(
+  remote: RilletPayment,
+  entityId: string
+): NormalizedPayment {
+  const { family, documentRemoteId, paymentRemoteId } =
+    parseRilletPaymentSyncEntityId(entityId);
+
+  if (family === "ap") {
+    const bill = remote as Rillet.BillPayment;
+    const paidDate = (
+      bill.date ??
+      bill.payment_date ??
+      bill.updated_at ??
+      bill.created_at ??
+      new Date().toISOString()
+    ).slice(0, 10);
+
+    return {
+      family: "ap",
+      documentRemoteId,
+      paymentRemoteId,
+      amount: getRilletPaymentAmount(bill),
+      currencyCode: getRilletPaymentCurrency(bill),
+      exchangeRate: null,
+      paidDate,
+      // The Rillet bill-payment id is the human/provider reference.
+      reference: paymentRemoteId,
+      status: bill.status === "FAILED" ? "failed" : "settled"
+    };
+  }
+
+  const local = mapRilletPaymentToLocal(remote as Rillet.InvoicePayment);
+
+  return {
+    family: "ar",
+    documentRemoteId,
+    paymentRemoteId,
+    amount: local.amount ?? 0,
+    currencyCode: local.currencyCode ?? null,
+    exchangeRate: null,
+    paidDate: local.date ?? new Date().toISOString().slice(0, 10),
+    reference: paymentRemoteId,
+    status:
+      (remote as Rillet.InvoicePayment).status === "FAILED"
+        ? "failed"
+        : "settled"
+  };
+}
+
 export class RilletPaymentSyncer extends PaymentSyncerBase<RilletPayment> {
   private get rilletProvider(): RilletProvider {
     return this.provider as RilletProvider;
@@ -423,49 +473,7 @@ export class RilletPaymentSyncer extends PaymentSyncerBase<RilletPayment> {
     remote: RilletPayment,
     entityId: string
   ): NormalizedPayment {
-    const { family, documentRemoteId, paymentRemoteId } =
-      parseRilletPaymentSyncEntityId(entityId);
-
-    if (family === "ap") {
-      const bill = remote as Rillet.BillPayment;
-      const paidDate = (
-        bill.date ??
-        bill.payment_date ??
-        bill.updated_at ??
-        bill.created_at ??
-        new Date().toISOString()
-      ).slice(0, 10);
-
-      return {
-        family: "ap",
-        documentRemoteId,
-        paymentRemoteId,
-        amount: getRilletPaymentAmount(bill),
-        currencyCode: getRilletPaymentCurrency(bill),
-        exchangeRate: null,
-        paidDate,
-        // The Rillet bill-payment id is the human/provider reference.
-        reference: paymentRemoteId,
-        status: bill.status === "FAILED" ? "failed" : "settled"
-      };
-    }
-
-    const local = mapRilletPaymentToLocal(remote as Rillet.InvoicePayment);
-
-    return {
-      family: "ar",
-      documentRemoteId,
-      paymentRemoteId,
-      amount: local.amount ?? 0,
-      currencyCode: local.currencyCode ?? null,
-      exchangeRate: null,
-      paidDate: local.date ?? new Date().toISOString().slice(0, 10),
-      reference: paymentRemoteId,
-      status:
-        (remote as Rillet.InvoicePayment).status === "FAILED"
-          ? "failed"
-          : "settled"
-    };
+    return normalizeRilletPayment(remote, entityId);
   }
 
   // =================================================================

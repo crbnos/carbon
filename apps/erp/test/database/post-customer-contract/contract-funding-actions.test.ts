@@ -6,7 +6,7 @@ import { expect } from "vitest";
 import {
   deleteContractFunding,
   upsertContractFunding
-} from "../../../app/modules/sales/sales.service";
+} from "~/modules/sales/sales.service";
 import { databaseTest } from "../fixtures/local-database";
 import { projectBillingTestFixture } from "../fixtures/project-billing";
 

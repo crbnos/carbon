@@ -7,11 +7,10 @@ import {
   parseAbsolute,
   parseDate
 } from "@internationalized/date";
-import { it } from "vitest";
+import { expect, it } from "vitest";
 import { expandCalendar } from "./calendar-utils.ts";
 import { DependencyGraphImpl } from "./dependency-manager.ts";
 import { calendarAdapters, computeNeedByDates } from "./need-by-calculator.ts";
-import { assert, assertEquals } from "./test-helpers.ts";
 import type { ScheduledOperation } from "./types.ts";
 
 // ---------------------------------------------------------------------------
@@ -101,10 +100,10 @@ it("null jobDueDate: every operation maps to null (nothing is due)", () => {
     null
   );
 
-  assertEquals(result.size, 3);
-  assertEquals(result.get("op1"), null);
-  assertEquals(result.get("op2"), null);
-  assertEquals(result.get("op3"), null);
+  expect(result.size).toBe(3);
+  expect(result.get("op1")).toBeNull();
+  expect(result.get("op2")).toBeNull();
+  expect(result.get("op3")).toBeNull();
 });
 
 it("leaf anchor: serial 3-op chain due Friday gets Wed/Thu/Fri need-bys", () => {
@@ -123,9 +122,9 @@ it("leaf anchor: serial 3-op chain due Friday gets Wed/Thu/Fri need-bys", () => 
     "2026-01-16"
   );
 
-  assertEquals(result.get("op3"), "2026-01-16"); // leaf = job due date
-  assertEquals(result.get("op2"), "2026-01-15"); // op3's need-by start
-  assertEquals(result.get("op1"), "2026-01-14");
+  expect(result.get("op3")).toBe("2026-01-16"); // leaf = job due date
+  expect(result.get("op2")).toBe("2026-01-15"); // op3's need-by start
+  expect(result.get("op1")).toBe("2026-01-14");
 });
 
 it("min-dependent constraint: a feeder with two consumers takes the earliest", () => {
@@ -144,9 +143,9 @@ it("min-dependent constraint: a feeder with two consumers takes the earliest", (
     "2026-01-16"
   );
 
-  assertEquals(result.get("b"), "2026-01-16"); // start 2026-01-15
-  assertEquals(result.get("c"), "2026-01-16"); // start 2026-01-13 (3 working days)
-  assertEquals(result.get("a"), "2026-01-13"); // min(01-15, 01-13)
+  expect(result.get("b")).toBe("2026-01-16"); // start 2026-01-15
+  expect(result.get("c")).toBe("2026-01-16"); // start 2026-01-13 (3 working days)
+  expect(result.get("a")).toBe("2026-01-13"); // min(01-15, 01-13)
 });
 
 it("operationLeadTime on the consumer pulls feeders earlier, in working days", () => {
@@ -156,14 +155,14 @@ it("operationLeadTime on the consumer pulls feeders earlier, in working days", (
     makeOp({ id: "b", order: 2, operationLeadTime: 2 })
   ];
   const result = needBy(ops, [["b", "a"]], "2026-01-16");
-  assertEquals(result.get("b"), "2026-01-16");
-  assertEquals(result.get("a"), "2026-01-13");
+  expect(result.get("b")).toBe("2026-01-16");
+  expect(result.get("a")).toBe("2026-01-13");
 
   // Working days, not calendar days: from a Monday start (2026-01-12) the
   // 2-day gap crosses the weekend and lands Thursday 2026-01-08.
   const weekendCrossing = needBy(ops, [["b", "a"]], "2026-01-13");
-  assertEquals(weekendCrossing.get("b"), "2026-01-13"); // start Monday 01-12
-  assertEquals(weekendCrossing.get("a"), "2026-01-08");
+  expect(weekendCrossing.get("b")).toBe("2026-01-13"); // start Monday 01-12
+  expect(weekendCrossing.get("a")).toBe("2026-01-08");
 });
 
 it("a subassembly is due when its parent op starts — only its own routing pulls it back", () => {
@@ -183,9 +182,9 @@ it("a subassembly is due when its parent op starts — only its own routing pull
     ],
     "2026-01-16"
   );
-  assertEquals(result.get("fit"), "2026-01-16"); // start 01-15
-  assertEquals(result.get("bend"), "2026-01-15"); // start 01-14
-  assertEquals(result.get("weld"), "2026-01-14");
+  expect(result.get("fit")).toBe("2026-01-16"); // start 01-15
+  expect(result.get("bend")).toBe("2026-01-15"); // start 01-14
+  expect(result.get("weld")).toBe("2026-01-14");
 });
 
 it("With Previous: copies its partner's target dates; upstream chains off the copy", () => {
@@ -214,12 +213,12 @@ it("With Previous: copies its partner's target dates; upstream chains off the co
     "2026-01-16"
   );
 
-  assertEquals(result.get("d"), "2026-01-16"); // leaf; start 2026-01-15
-  assertEquals(result.get("p"), "2026-01-15");
-  assertEquals(result.get("x"), "2026-01-15"); // copied from P, not 3-day-derived
+  expect(result.get("d")).toBe("2026-01-16"); // leaf; start 2026-01-15
+  expect(result.get("p")).toBe("2026-01-15");
+  expect(result.get("x")).toBe("2026-01-15"); // copied from P, not 3-day-derived
   // U derives from the COPIED start (2026-01-14). Had X computed its own
   // 3-day start (2026-01-12), U would have been due 01-12.
-  assertEquals(result.get("u"), "2026-01-14");
+  expect(result.get("u")).toBe("2026-01-14");
 });
 
 it("calendar day lengths: a 16h work center halves the day count of an 8h one", () => {
@@ -243,8 +242,8 @@ it("calendar day lengths: a 16h work center halves the day count of an 8h one", 
     { calendarHoursPerDay: hoursPerDay }
   );
 
-  assertEquals(result.get("f1"), "2026-01-12"); // l1 start: 4 working days back
-  assertEquals(result.get("f2"), "2026-01-14"); // l2 start: 2 working days back
+  expect(result.get("f1")).toBe("2026-01-12"); // l1 start: 4 working days back
+  expect(result.get("f2")).toBe("2026-01-14"); // l2 start: 2 working days back
 });
 
 it("zero-hour days: a work center closed Fridays lands targets on Thursday", () => {
@@ -263,8 +262,8 @@ it("zero-hour days: a work center closed Fridays lands targets on Thursday", () 
     workingDayTest: noFridays
   });
 
-  assertEquals(result.get("l"), "2026-01-19");
-  assertEquals(result.get("f"), "2026-01-15"); // Thursday, not Friday
+  expect(result.get("l")).toBe("2026-01-19");
+  expect(result.get("f")).toBe("2026-01-15"); // Thursday, not Friday
 });
 
 it("manual pin: stored dueDate passes through unchanged and propagates upstream", () => {
@@ -288,11 +287,11 @@ it("manual pin: stored dueDate passes through unchanged and propagates upstream"
     "2026-01-16"
   );
 
-  assertEquals(result.get("c"), "2026-01-16");
-  assertEquals(result.get("b"), "2026-01-09"); // the pin, byte-identical
+  expect(result.get("c")).toBe("2026-01-16");
+  expect(result.get("b")).toBe("2026-01-09"); // the pin, byte-identical
   // A chains off the PIN's start (01-08), not off C's chain (which would
   // have put B due 01-15 and A due 01-14).
-  assertEquals(result.get("a"), "2026-01-08");
+  expect(result.get("a")).toBe("2026-01-08");
 });
 
 // ---------------------------------------------------------------------------
@@ -340,10 +339,10 @@ it("calendarAdapters: hours per day from window minutes per weekday", () => {
     "UTC"
   );
 
-  assertEquals(calendarHoursPerDay("wc8"), 8);
-  assertEquals(calendarHoursPerDay("wc16"), 16);
-  assertEquals(calendarHoursPerDay("closed"), 1);
-  assertEquals(calendarHoursPerDay(null), 8); // location fallback
+  expect(calendarHoursPerDay("wc8")).toBe(8);
+  expect(calendarHoursPerDay("wc16")).toBe(16);
+  expect(calendarHoursPerDay("closed")).toBe(1);
+  expect(calendarHoursPerDay(null)).toBe(8); // location fallback
 });
 
 it("calendarAdapters: workingDayTest covers open dates, weekends and closed days fail", () => {
@@ -369,15 +368,15 @@ it("calendarAdapters: workingDayTest covers open dates, weekends and closed days
     "UTC"
   );
 
-  assert(workingDayTest("wc-nofri", "2026-01-08")); // Thursday
-  assert(!workingDayTest("wc-nofri", "2026-01-09")); // Friday: closed
-  assert(!workingDayTest("wc-nofri", "2026-01-10")); // Saturday
-  assertEquals(calendarHoursPerDay("wc-nofri"), 8); // Mon-Thu average
+  expect(workingDayTest("wc-nofri", "2026-01-08")).toBe(true); // Thursday
+  expect(workingDayTest("wc-nofri", "2026-01-09")).toBe(false); // Friday: closed
+  expect(workingDayTest("wc-nofri", "2026-01-10")).toBe(false); // Saturday
+  expect(calendarHoursPerDay("wc-nofri")).toBe(8); // Mon-Thu average
 
-  assert(workingDayTest(null, "2026-01-09")); // location works Fridays
-  assert(!workingDayTest(null, "2026-01-11")); // Sunday
+  expect(workingDayTest(null, "2026-01-09")).toBe(true); // location works Fridays
+  expect(workingDayTest(null, "2026-01-11")).toBe(false); // Sunday
   // Unknown work center id falls back to the location calendar.
-  assert(workingDayTest("unknown-wc", "2026-01-09"));
+  expect(workingDayTest("unknown-wc", "2026-01-09")).toBe(true);
 });
 
 it("integration: adapter-derived calendars drive the Friday-closed walk", () => {
@@ -408,8 +407,8 @@ it("integration: adapter-derived calendars drive the Friday-closed walk", () => 
   ];
   const result = needBy(ops, [["l", "f"]], "2026-01-19", adapters);
 
-  assertEquals(result.get("l"), "2026-01-19");
-  assertEquals(result.get("f"), "2026-01-15"); // Thursday: 01-16 is closed for wc-nofri
+  expect(result.get("l")).toBe("2026-01-19");
+  expect(result.get("f")).toBe("2026-01-15"); // Thursday: 01-16 is closed for wc-nofri
 });
 
 it("regression: targets at/before the windows range resolve via the weekly pattern (no year runaway)", () => {
@@ -434,6 +433,6 @@ it("regression: targets at/before the windows range resolve via the weekly patte
   // both BEFORE the windows range, resolvable only via the weekday pattern.
   const result = needBy(ops, [["last", "first"]], "2026-01-05", adapters);
 
-  assertEquals(result.get("last"), "2026-01-05");
-  assertEquals(result.get("first"), "2026-01-02"); // prior Friday, not 2025/2024
+  expect(result.get("last")).toBe("2026-01-05");
+  expect(result.get("first")).toBe("2026-01-02"); // prior Friday, not 2025/2024
 });

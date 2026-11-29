@@ -9,7 +9,7 @@ import {
   getOperationRuns,
   getOperationTimeDistributions,
   operationKey
-} from "../../app/modules/production/operation-time-analysis";
+} from "~/modules/production/operation-time-analysis";
 import { alwaysPostFixture, jobFixture, USER } from "./fixtures/always-post";
 import { databaseTest } from "./fixtures/local-database";
 

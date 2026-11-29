@@ -117,25 +117,36 @@ export const movedTablesCovered = defineCheck({
             .join("\n");
         const writes = sqlOf(["INSERT", "UPDATE", "DELETE", "ALL"]);
         const reads = sqlOf(["SELECT", "ALL"]);
-        const gap = (from: string, problem: string, fix: string) => {
+        const gap = (
+          access: "read" | "write",
+          from: string,
+          problem: string,
+          fix: string
+        ) => {
           const label = registry.label(from);
           violations.push({
             file: `${pagesDir}/${registry.moduleOf(owner)}.ts`,
             line: 0,
-            snippet: table,
+            snippet: `${table} ${access}`,
             message: `${table} moved from ${label} to ${owners.join(", ")}, and ${problem} page of ${label}: ${fix} a page of ${label}, then run authz migration`
           });
         };
         for (const from of left(before.write))
           if (!writeKey(from).test(writes))
             gap(
+              "write",
               from,
               "no write policy checks a",
               "list it in its page's alsoWrittenBy with"
             );
         for (const from of left(before.read))
           if (!readKey(from).test(reads))
-            gap(from, "its SELECT admits no", "list it in the readers of");
+            gap(
+              "read",
+              from,
+              "its SELECT admits no",
+              "list it in the readers of"
+            );
       }
       return violations;
     };

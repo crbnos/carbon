@@ -1407,40 +1407,6 @@ export function getNettedPositiveCents(
 }
 
 /**
- * Compare per-month debit totals (cents). A month drifts when the absolute
- * difference exceeds 0.01 (strictly more than one cent — a single rounding
- * cent is tolerated). Months present on either side participate; a missing
- * side counts as zero.
- */
-export function compareMonthlyTotals(args: {
-  carbonCentsByMonth: ReadonlyMap<string, number>;
-  providerCentsByMonth: ReadonlyMap<string, number>;
-}): Array<Extract<ReconciliationDriftEntry, { type: "mismatch" }>> {
-  const months = new Set([
-    ...args.carbonCentsByMonth.keys(),
-    ...args.providerCentsByMonth.keys()
-  ]);
-
-  const drift: Array<Extract<ReconciliationDriftEntry, { type: "mismatch" }>> =
-    [];
-
-  for (const month of [...months].sort()) {
-    const carbonCents = args.carbonCentsByMonth.get(month) ?? 0;
-    const providerCents = args.providerCentsByMonth.get(month) ?? 0;
-    if (Math.abs(carbonCents - providerCents) > 1) {
-      drift.push({
-        type: "mismatch",
-        month,
-        carbonTotal: carbonCents / 100,
-        providerTotal: providerCents / 100
-      });
-    }
-  }
-
-  return drift;
-}
-
-/**
  * Merge `lastReconciliation` into
  * `metadata.settings.postingSync.lastReconciliation` without clobbering any
  * other key: credentials, syncConfig, sibling settings keys and the stored

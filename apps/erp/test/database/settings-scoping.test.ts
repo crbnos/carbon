@@ -30,7 +30,7 @@ import {
   updateProductionSettings,
   updatePurchasingSettings,
   updateResourcesSettings
-} from "../../app/modules/settings/settings.server";
+} from "~/modules/settings/settings.server";
 
 const client = hasLocalDatabase ? localServiceRoleClient() : null;
 /** A caller RLS refuses everything: a write that lands came as the system. */

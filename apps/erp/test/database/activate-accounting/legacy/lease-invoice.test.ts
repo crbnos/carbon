@@ -7,11 +7,11 @@
 // payment, and a line the posting would refuse is refused here too.
 
 import { expect } from "vitest";
-import { createLeaseInvoices, postLeaseAction as postLease } from "../../../../app/modules/purchasing/purchasing.service";
+import { createLeaseInvoices, postLeaseAction as postLease } from "~/modules/purchasing/purchasing.service";
 import { databaseTest } from "../../fixtures/local-database";
 import { leaseFixture } from "../../fixtures/lease";
-import { buildLegacyPurchaseInvoiceJournals } from "../../../../app/modules/accounting/accounting.service";
-import { invokePosting } from "../../../../app/modules/shared/shared.service";
+import { buildLegacyPurchaseInvoiceJournals } from "~/modules/accounting/accounting.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import { handlesOf } from "../../fixtures/handles";
 
 type Fixture = Awaited<ReturnType<typeof leaseFixture>>;

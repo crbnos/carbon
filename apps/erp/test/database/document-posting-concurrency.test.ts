@@ -17,13 +17,13 @@ import { expect, it } from "vitest";
 import {
   postReceipt,
   postShipment
-} from "../../app/modules/inventory/inventory.service";
-import { postPurchaseInvoice as postPurchaseInvoiceOperation } from "../../app/modules/invoicing/invoicing.server";
-import { postPurchaseInvoice } from "../../app/modules/invoicing/invoicing.service";
+} from "~/modules/inventory/inventory.service";
+import { postPurchaseInvoice as postPurchaseInvoiceOperation } from "~/modules/invoicing/invoicing.server";
+import { postPurchaseInvoice } from "~/modules/invoicing/invoicing.service";
 import {
   invokeCreate,
   invokePosting
-} from "../../app/modules/shared/shared.service";
+} from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   draftReceiptFromPurchaseOrder,

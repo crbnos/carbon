@@ -54,15 +54,26 @@ const DATABASE_TEST_TIMEOUT = 60_000;
 const DATABASE_WORKERS = 3;
 // Vitest runs projects with different worker limits in separate groups.
 const DATABASE_GROUP = { groupOrder: 1 };
+// Supabase's hook on creating or dropping a trigger or policy locks storage.buckets and
+// realtime.messages to the end of the transaction, so a test that does
+// deadlocks with every other test's company and broadcast. They run after the
+// rest, one at a time.
+const ALONE = [
+  "test/database/authz-sync.test.ts",
+  "test/database/event-attachments.test.ts",
+  // Its audit rows: a company's first audit write creates its table, and an
+  // entry whose DDL deadlocks is skipped.
+  "test/database/user-operations.test.ts"
+];
 // The auth package's clients and the posting gate read the API's URL and key
-// from `@carbon/env`, so the database tests get the local stack's. Without one
-// the stubs below stand.
+// from `@carbon/env`, so the database tests get the local stack's, and its Redis,
+// which CI boots too. Without a stack the stubs below stand.
 const localStackEnv = (): Record<string, string> => {
   const file = [".env.local", "../../.env.local"]
     .map((path) => resolve(import.meta.dirname, path))
     .find(existsSync);
   if (!file) return {};
-  const { PORT_API, SUPABASE_SERVICE_ROLE_KEY } = parseEnv(
+  const { PORT_API, REDIS_URL, SUPABASE_SERVICE_ROLE_KEY } = parseEnv(
     readFileSync(file, "utf8")
   );
   if (!PORT_API || !SUPABASE_SERVICE_ROLE_KEY) return {};
@@ -70,7 +81,8 @@ const localStackEnv = (): Record<string, string> => {
   return {
     SUPABASE_URL: url,
     SUPABASE_INTERNAL_URL: url,
-    SUPABASE_SERVICE_ROLE_KEY
+    SUPABASE_SERVICE_ROLE_KEY,
+    ...(REDIS_URL ? { REDIS_URL } : {})
   };
 };
 const databaseEnv = localStackEnv();
@@ -94,7 +106,9 @@ const isEnterprise = (file: string) =>
   /^\/\/ @edition enterprise\b/m.test(
     readFileSync(`${import.meta.dirname}/${file}`, "utf8")
   );
-const databaseShared = shared.filter(usesDatabase);
+const databaseShared = shared.filter(
+  (file) => usesDatabase(file) && !ALONE.includes(file)
+);
 const databaseCommunity = databaseShared.filter((file) => !isEnterprise(file));
 
 // `--changed` (CI's Database tests on a pull request) runs only the test
@@ -155,7 +169,9 @@ export default defineConfig({
         extends: true,
         test: {
           name: "database isolated",
-          include: isolated.filter(usesDatabase),
+          include: isolated.filter(
+            (file) => usesDatabase(file) && !ALONE.includes(file)
+          ),
           testTimeout: DATABASE_TEST_TIMEOUT,
           maxWorkers: DATABASE_WORKERS,
           sequence: DATABASE_GROUP,
@@ -191,6 +207,17 @@ export default defineConfig({
       {
         extends: true,
         test: {
+          name: "database alone",
+          include: ALONE,
+          testTimeout: DATABASE_TEST_TIMEOUT,
+          maxWorkers: 1,
+          sequence: { groupOrder: 2 },
+          env: { ...databaseEnv, CARBON_EDITION: "enterprise" }
+        }
+      },
+      {
+        extends: true,
+        test: {
           name: "database enterprise",
           include: databaseShared.filter(isEnterprise),
           isolate: false,
@@ -216,16 +243,18 @@ export default defineConfig({
     env: {
       INNGEST_SIGNING_KEY: "test",
       INNGEST_EVENT_KEY: "test",
-      SUPABASE_URL: "http://localhost",
+      // Nothing listens there, so a request a test did not stub fails on every
+      // machine, whatever runs on the developer's port 80.
+      SUPABASE_URL: "http://127.0.0.1:9",
       SUPABASE_ANON_KEY: "test",
       SUPABASE_SERVICE_ROLE_KEY: "test",
-      SUPABASE_API_URL: "http://localhost",
+      SUPABASE_API_URL: "http://127.0.0.1:9",
       // A real local database URL from the environment runs the database
       // tests (test/database); the stub is not a local host, so they skip.
       SUPABASE_DB_URL:
         process.env.SUPABASE_DB_URL ?? "postgresql://stub.invalid/postgres",
       SESSION_SECRET: "test",
-      // No Redis, as on CI: a test that reaches it hangs here too, rather
+      // No Redis outside the database tests, as on CI: a test that reaches it hangs here too, rather
       // than passing against a developer's local Redis and failing on CI.
       REDIS_URL: "redis://stub.invalid"
     }

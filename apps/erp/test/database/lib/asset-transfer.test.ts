@@ -8,7 +8,7 @@ import {
   buildCapitalizationLines,
   buildOffsetLines,
   buildReturnToInventoryLines
-} from "../../../app/modules/shared/shared.service";
+} from "~/modules/shared/shared.service";
 
 const accounts = {
   assetAccountId: "acct_fixed_asset",

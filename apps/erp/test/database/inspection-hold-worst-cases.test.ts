@@ -17,9 +17,9 @@ import {
   postInventoryAdjustment,
   postReceipt,
   refuseShippingOpenLotStock
-} from "../../app/modules/inventory/inventory.service";
-import * as quality from "../../app/modules/quality/quality.server";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+} from "~/modules/inventory/inventory.service";
+import * as quality from "~/modules/quality/quality.server";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
   alwaysPostFixture,
   draftReceiptFromPurchaseOrder,
@@ -144,19 +144,6 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold worst cases", () =>
     await f.cleanup();
   });
 
-  const withGuard = async <T>(run: () => Promise<T>): Promise<T> => {
-    await sql`SELECT set_config('app.sync_in_progress', 'false', false)`.execute(
-      f.db
-    );
-    try {
-      return await run();
-    } finally {
-      await sql`SELECT set_config('app.sync_in_progress', 'true', false)`.execute(
-        f.db
-      );
-    }
-  };
-
   const receiveInto = async (key: string) => {
     const receiptId = await draftReceiptFromPurchaseOrder(f, key);
     await seed(f, (trx) =>
@@ -188,8 +175,7 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold worst cases", () =>
     decision: "Accept" | "Reject" | "Partial",
     acceptedQuantity?: number
   ) =>
-    withGuard(() =>
-      dispositionInspection(f.db, {
+    dispositionInspection(f.db, {
         id: lotId,
         decision,
         reason: decision === "Reject" ? "Suspected counterfeit" : undefined,
@@ -197,8 +183,7 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold worst cases", () =>
         companyId: f.companyId,
         dispositionedBy: USER,
         requireSource: "Receipt"
-      })
-    );
+      });
 
   const statusOf = async (lotId: string) =>
     (
@@ -236,8 +221,7 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold worst cases", () =>
       .execute();
 
   const takeOut = (storageUnitId: string, quantity: number) =>
-    withGuard(() =>
-      invokePosting(
+    invokePosting(
         handlesOf(f.ctx),
         "post-inventory-adjustment",
         {
@@ -248,8 +232,7 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold worst cases", () =>
           quantity
         },
         postInventoryAdjustment
-      )
-    );
+      );
 
     databaseTest(
     "a rejected lot is decided once; repeating Reject moves no stock",
@@ -295,13 +278,11 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold worst cases", () =>
     async () => {
       const { lotId } = await receiveInto("j");
       const reject = () =>
-        withGuard(() =>
-          quality.rejectInspection(f.service, {
+        quality.rejectInspection(f.service, {
             id: lotId,
             createNcr: false,
             reason: "Suspected counterfeit"
-          })
-        );
+          });
 
       const defaults = await f.db
         .selectFrom("accountDefault")
@@ -475,13 +456,11 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold worst cases", () =>
           .where("companyId", "=", f.companyId)
           .execute()
       );
-      const rejected = await withGuard(() =>
-        quality.rejectInspection(f.service, {
+      const rejected = await quality.rejectInspection(f.service, {
           id: other.lotId,
           createNcr: false,
           reason: "Suspected counterfeit"
-        })
-      );
+        });
       expect(rejected.error).toBeNull();
       expect(await stripesAt(unitOf("e2"))).toEqual({ [projectId]: 0 });
     }
@@ -618,15 +597,13 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold worst cases", () =>
         [passed!, "Passed"],
         [failed!, "Failed"]
       ] as const) {
-        const sample = await withGuard(() =>
-          upsertInspectionSample(f.db, {
+        const sample = await upsertInspectionSample(f.db, {
             inspectionId: lot,
             trackedEntityId: unit,
             status,
             companyId: f.companyId,
             inspectedBy: USER
-          })
-        );
+          });
         expect(sample.error).toBeNull();
       }
       expect(await statusOf(lot)).toBe("In Progress");
@@ -635,14 +612,12 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold worst cases", () =>
         { id: failed, status: "On Hold" }
       ]);
       await expect(
-        withGuard(() =>
-          f.db
+        f.db
             .updateTable("trackedEntity")
             .set({ status: "Available" })
             .where("id", "=", passed!)
             .where("companyId", "=", f.companyId)
             .execute()
-        )
       ).rejects.toThrow(/held for inspection/);
 
       expect((await decide(lot, "Accept")).error).toBeNull();
@@ -750,14 +725,12 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold worst cases", () =>
       });
       await settleOtherLots(lot, await receiptOf(lot));
       await expect(
-        withGuard(() =>
-          f.db
+        f.db
             .updateTable("storageUnit")
             .set({ active: false })
             .where("id", "=", unitOf("spn"))
             .where("companyId", "=", f.companyId)
             .execute()
-        )
       ).resolves.toBeDefined();
       const unit = await f.db
         .selectFrom("storageUnit")
@@ -792,14 +765,12 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold worst cases", () =>
           .execute()
       );
       expect((await decide(lot, "Reject")).error).toBeNull();
-      const voided = await withGuard(() =>
-        invokePosting(
+      const voided = await invokePosting(
           handlesOf(f.ctx),
           "post-receipt",
           { type: "void", receiptId },
           postReceipt
-        )
-      );
+        );
       expect(voided.error).toBeNull();
       const onHand = await f.db
         .selectFrom("itemLedger")
@@ -820,13 +791,11 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold worst cases", () =>
       const held = `${f.prefix}-sn-del`;
       const lot = await serialLot("del", [held], { status: "Pending" });
       await expect(
-        withGuard(() =>
-          f.db
+        f.db
             .deleteFrom("trackedEntity")
             .where("id", "=", held)
             .where("companyId", "=", f.companyId)
             .execute()
-        )
       ).rejects.toThrow(/held for inspection/);
       expect(await statusOf(lot)).toBe("Pending");
     }
@@ -925,7 +894,7 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold worst cases", () =>
     60_000
   );
   const returnShip = (storageUnitId: string, quantity: number) =>
-    withGuard(async () => {
+    (async () => {
       const rollback = new Error("rollback");
       try {
         await f.db.transaction().execute(async (trx) => {
@@ -951,7 +920,7 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold worst cases", () =>
         return (error as Error).message;
       }
       return null;
-    });
+    })();
 
   databaseTest(
     "a return shipment refuses stock an open lot holds and ships a Partial remainder",

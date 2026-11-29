@@ -12,12 +12,11 @@ import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import {
   connectLocalTestDatabase,
   databaseTest,
-  removeTestRows
+  removeTestCompanies
 } from "./fixtures/local-database";
 import { createClient } from "@supabase/supabase-js";
-import { sql } from "kysely";
 import { expect } from "vitest";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 type Scratch = {
   db: Kysely<KyselyDatabase>;
@@ -96,13 +95,7 @@ async function withScratch(
       })
     });
   } finally {
-    await removeTestRows(db, async (trx) => {
-      await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-      await trx.deleteFrom("permission").where("companyId", "=", companyId).execute();
-      await trx.deleteFrom("apiKey").where("companyId", "=", companyId).execute();
-      await trx.deleteFrom("company").where("id", "=", companyId).execute();
-      await trx.deleteFrom("companyGroup").where("id", "=", groupId).execute();
-    });
+    await removeTestCompanies(db, [companyId]);
     await db.destroy();
   }
 }

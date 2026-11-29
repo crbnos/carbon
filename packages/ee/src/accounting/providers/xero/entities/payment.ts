@@ -94,6 +94,28 @@ export function getXeroPaymentDate(raw: string | undefined): string {
   return raw.slice(0, 10);
 }
 
+/** Xero payment + composite entity id → the family-agnostic payment. */
+export function normalizeXeroPayment(
+  remote: Xero.Payment,
+  entityId: string
+): NormalizedPayment {
+  const { family, documentRemoteId, paymentRemoteId } =
+    parseXeroPaymentSyncEntityId(entityId);
+
+  return {
+    family,
+    documentRemoteId,
+    paymentRemoteId,
+    amount: remote.Amount ?? 0,
+    currencyCode: remote.Invoice?.CurrencyCode ?? null,
+    exchangeRate: remote.CurrencyRate ?? null,
+    paidDate: getXeroPaymentDate(remote.Date),
+    // The Xero PaymentID is the human/provider reference.
+    reference: paymentRemoteId,
+    status: remote.Status === "DELETED" ? "void" : "settled"
+  };
+}
+
 export class XeroPaymentSyncer extends PaymentSyncerBase<Xero.Payment> {
   private get xeroProvider(): XeroProvider {
     return this.provider as XeroProvider;
@@ -217,21 +239,7 @@ export class XeroPaymentSyncer extends PaymentSyncerBase<Xero.Payment> {
     remote: Xero.Payment,
     entityId: string
   ): NormalizedPayment {
-    const { family, documentRemoteId, paymentRemoteId } =
-      parseXeroPaymentSyncEntityId(entityId);
-
-    return {
-      family,
-      documentRemoteId,
-      paymentRemoteId,
-      amount: remote.Amount ?? 0,
-      currencyCode: remote.Invoice?.CurrencyCode ?? null,
-      exchangeRate: remote.CurrencyRate ?? null,
-      paidDate: getXeroPaymentDate(remote.Date),
-      // The Xero PaymentID is the human/provider reference.
-      reference: paymentRemoteId,
-      status: remote.Status === "DELETED" ? "void" : "settled"
-    };
+    return normalizeXeroPayment(remote, entityId);
   }
 
   // =================================================================

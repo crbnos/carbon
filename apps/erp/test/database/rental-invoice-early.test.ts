@@ -11,22 +11,22 @@ import type { ExpandedClaims } from "@carbon/database/access";
 import { RENTAL_HOLD_EARLY_INVOICE } from "@carbon/utils";
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { findInvoicesToAutomate } from "../../../../packages/jobs/src/invoicing/automate-invoice";
+import { findInvoicesToAutomate } from "@packages/jobs/src/invoicing/automate-invoice";
 import { databaseTest } from "./fixtures/local-database";
 import {
   localServiceRoleClient,
   postgrestTest
 } from "./fixtures/local-supabase";
 import { rentalFixture } from "./fixtures/rental";
-import * as sales from "../../app/modules/sales/sales.server";
+import * as sales from "~/modules/sales/sales.server";
 import {
   createRentalInvoices,
   deleteSalesInvoiceReleasingRentals,
   draftEarlyRentalInvoice,
   previewEarlyRentalInvoice,
   RentalEarlyInvoiceRefusal
-} from "../../app/modules/sales/sales.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+} from "~/modules/sales/sales.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 type RentalFixture = Awaited<ReturnType<typeof rentalFixture>>;
 

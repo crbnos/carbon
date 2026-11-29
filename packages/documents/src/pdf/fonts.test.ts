@@ -2,12 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { Font, renderToBuffer, Text } from "@react-pdf/renderer";
+import { Font, Text } from "@react-pdf/renderer";
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 import { documentSettingsSchema } from "../template/schema";
 import Template from "./components/Template";
 import { BUILT_IN_FONTS, getSafeFontFamily } from "./fonts";
+import { printed } from "./printed-test-fixture";
 
 // Letters outside the "latin" subset that real addresses carry: Polish,
 // Czech, Hungarian, Romanian, Turkish. "Przemyśl" printed as "Przemy[".
@@ -60,14 +61,14 @@ describe("getSafeFontFamily", () => {
     expect(getSafeFontFamily("Comic Sans")[0]).toBe("Helvetica");
   });
 
-  it("renders a document with Central European text", async () => {
-    const pdf = await renderToBuffer(
+  it("prints a document with Central European text", async () => {
+    const { lines } = await printed(
       createElement(
         Template,
         { title: "Invoice", meta: {} as never, fontFamily: "Inter" },
         createElement(Text, null, `Przemyśl ${CENTRAL_EUROPEAN}`)
-      ) as never
+      )
     );
-    expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
+    expect(lines).toContain(`Przemyśl ${CENTRAL_EUROPEAN}`);
   });
 });

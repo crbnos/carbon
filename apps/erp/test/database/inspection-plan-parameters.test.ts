@@ -8,7 +8,7 @@
 // another plan's row.
 
 import { expect } from "vitest";
-import { replaceInspectionDocumentParameters } from "../../app/modules/quality/quality.service";
+import { replaceInspectionDocumentParameters } from "~/modules/quality/quality.service";
 import {
   alwaysPostFixture,
   type Fixture,

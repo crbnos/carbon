@@ -5,7 +5,7 @@
 import { expect } from "vitest";
 import { databaseTest } from "../fixtures/local-database";
 import { activationFixture, USER } from "../fixtures/activation";
-import { repointStandInLines } from "../../../app/modules/accounting/accounting.service";
+import { repointStandInLines } from "~/modules/accounting/accounting.service";
 
 class Rollback extends Error {}
 
