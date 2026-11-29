@@ -114,11 +114,14 @@ jobs:
             echo "$selected of $total database test files are affected by this change"
           else
             # For the log: the changed files that match the config's triggers.
-            triggers=$(git diff --name-only "$base" | node --input-type=module -e '
-              import { readFileSync } from "node:fs";
+            triggers=$(BASE="$base" node --input-type=module -e '
+              import { execFileSync } from "node:child_process";
               import { matchesGlob, resolve } from "node:path";
               const { default: config } = await import(resolve("vitest.config.ts"));
-              const changed = readFileSync(0, "utf8").split("\n").filter(Boolean);
+              const changed = execFileSync("git", ["diff", "--name-only", process.env.BASE], {
+                encoding: "utf8",
+                maxBuffer: 1 << 26,
+              }).split("\n").filter(Boolean);
               const matches = (file) =>
                 config.test.forceRerunTriggers.some((glob) => matchesGlob(resolve("../..", file), glob));
               const found = changed.filter(matches);
