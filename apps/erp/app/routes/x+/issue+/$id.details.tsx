@@ -34,7 +34,7 @@ import { requireUnlocked } from "~/utils/lockedGuard.server";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, api } = await authorize(
+  const { client, api, companyId } = await authorize(
     request,
     { "quality.issues": "View" },
     { bypassRls: true }
