@@ -10,6 +10,7 @@ import {
   Array as ArrayInput,
   Input,
   useAutofillQuery,
+  usePick,
   ValidatedForm
 } from "@carbon/form";
 import { useAction, useRevalidator } from "@carbon/query";
@@ -1133,15 +1134,21 @@ function OperationForm({
     }
   });
 
-  // Picking a work center fills its units.
+  // Picking a work center fills its units. One the process brought does not:
+  // the units are the process's then.
+  const [workCenterPick, pickWorkCenter] = usePick();
   const workCenterAutofill = useAutofillQuery({
-    key: ["item-operation-work-center", processData.workCenterId],
-    enabled: !!processData.workCenterId,
+    key: [
+      "item-operation-work-center",
+      workCenterPick.value,
+      workCenterPick.count
+    ],
+    enabled: !!workCenterPick.value,
     query: async () => {
       const workCenter = await carbon
         .from("workCenter")
         .select("*")
-        .eq("id", processData.workCenterId)
+        .eq("id", workCenterPick.value)
         .single();
       if (workCenter.error) throw workCenter.error;
       return workCenter.data;
@@ -1329,6 +1336,7 @@ function OperationForm({
                 if (value) {
                   const workCenterId = value.value as string;
                   setProcessData((d) => ({ ...d, workCenterId }));
+                  pickWorkCenter(workCenterId);
                 }
               }}
             />

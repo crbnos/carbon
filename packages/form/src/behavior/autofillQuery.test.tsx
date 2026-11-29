@@ -11,7 +11,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { Combobox, InputControlled, NumberControlled } from "../components";
-import { useAutofillQuery } from "../useAutofillQuery";
+import { useAutofillQuery, usePick } from "../useAutofillQuery";
 import { ValidatedForm } from "../ValidatedForm";
 import { renderForm } from "./renderForm";
 
@@ -42,18 +42,21 @@ const items = [
 function LineForm({
   opening,
   onFill,
-  errorMessage
+  errorMessage,
+  fallback
 }: {
   opening?: string;
   onFill?: (answer: Answer) => void;
   errorMessage?: string;
+  fallback?: Partial<Answer>;
 }) {
-  const [itemId, setItemId] = useState(opening);
+  const [item, pickItem] = usePick(opening);
+  const itemId = item.value;
   const [line, setLine] = useState({ description: "Saved", quantity: 7 });
   const autofill = useAutofillQuery({
-    key: ["test-line", itemId],
+    key: ["test-line", itemId, item.count],
     enabled: Boolean(itemId),
-    query: () => lookup(itemId!),
+    query: () => lookup(itemId),
     errorMessage,
     values: line,
     fields: (answer: Answer) => ({
@@ -63,6 +66,10 @@ function LineForm({
     onFill: (patch, answer) => {
       setLine((current) => ({ ...current, ...patch }));
       onFill?.(answer);
+    },
+    fallback: fallback && {
+      values: fallback,
+      onFill: (patch) => setLine((current) => ({ ...current, ...patch }))
     }
   });
   return (
@@ -71,10 +78,10 @@ function LineForm({
       defaultValues={{ description: "Saved", quantity: 7 }}
       method="post"
     >
-      <button type="button" onClick={() => setItemId("a")}>
+      <button type="button" onClick={() => pickItem("a")}>
         Pick Alpha
       </button>
-      <button type="button" onClick={() => setItemId("b")}>
+      <button type="button" onClick={() => pickItem("b")}>
         Pick Beta
       </button>
       <Combobox
@@ -218,6 +225,45 @@ describe("useAutofillQuery", () => {
       "Couldn't load the details",
       expect.objectContaining({ description: expect.anything() })
     );
+    expect(description()).toBe("Saved");
+  });
+
+  it("puts the fallback in the unchanged fields when the lookup fails", async () => {
+    vi.spyOn(toast, "error").mockImplementation(() => "");
+    renderLine({ fallback: { description: "", quantity: 1 } });
+    await pick("Alpha");
+    await userEvent.clear(screen.getByLabelText("Description"));
+    await userEvent.type(screen.getByLabelText("Description"), "Typed");
+    await vi.waitFor(() => expect(lookups.has("a")).toBe(true));
+    await act(async () => lookups.get("a")!.fail(new Error("offline")));
+
+    await vi.waitFor(() => expect(posted("quantity")).toEqual(["1"]));
+    expect(description()).toBe("Typed");
+  });
+
+  it("looks up again when the value it holds is picked again", async () => {
+    renderLine();
+    await pick("Alpha");
+    await answer("a", { description: "Alpha part", quantity: 5 });
+    await vi.waitFor(() => expect(posted("quantity")).toEqual(["5"]));
+
+    lookups.delete("a");
+    await pick("Alpha");
+    await answer("a", { description: "Alpha part", quantity: 9 });
+    await vi.waitFor(() => expect(posted("quantity")).toEqual(["9"]));
+  });
+
+  it("never fills from an answer another form got", async () => {
+    const first = renderLine();
+    await pick("Alpha");
+    await answer("a", { description: "Customer A's price", quantity: 5 });
+    await vi.waitFor(() => expect(posted("quantity")).toEqual(["5"]));
+    first.unmount();
+
+    lookups.delete("a");
+    renderLine();
+    await pick("Alpha");
+    await vi.waitFor(() => expect(lookups.has("a")).toBe(true));
     expect(description()).toBe("Saved");
   });
 

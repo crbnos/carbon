@@ -454,9 +454,9 @@ export default function App() {
                     env={env}
                   >
                     <Outlet />
-                    {/* Says which page opened and moves focus to it on navigation. */}
                     {/* Tells end-to-end tests when the page is hydrated. */}
                     <AppState />
+                    {/* Says which page opened and moves focus to it on navigation. */}
                     <RouteAnnouncer />
                     {/* Closed menus and dialogs unmount at once in a hidden tab. */}
                     <DocumentHiddenMotion />

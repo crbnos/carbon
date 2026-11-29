@@ -213,7 +213,7 @@ const QuoteLineForm = ({
   // Picking an item fills its description, method, unit and customer part,
   // and loads its configuration parameters when it needs configuring.
   const itemAutofill = useAutofillQuery({
-    key: ["quote-line", itemData.itemId, customerId],
+    key: ["quote-line", itemData.itemId],
     enabled: Boolean(itemData.itemId),
     query: async () => {
       const [item, customerPart, itemReplenishment] = await Promise.all([
@@ -318,8 +318,7 @@ const QuoteLineForm = ({
     key: [
       "quote-line-customer-part",
       typedCustomerPart.id,
-      typedCustomerPart.revision,
-      customerId
+      typedCustomerPart.revision
     ],
     enabled: Boolean(typedCustomerPart.id && customerId),
     query: async () => {

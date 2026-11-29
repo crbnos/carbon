@@ -8,6 +8,7 @@ import {
   Array as ArrayInput,
   Input,
   useAutofillQuery,
+  usePick,
   ValidatedForm
 } from "@carbon/form";
 import { useAction } from "@carbon/query";
@@ -1824,20 +1825,18 @@ function OperationForm({
   });
 
   // Picking a work center fills its rates and units.
-  const [workCenterId, setWorkCenterId] = useState(
-    item.data.workCenterId ?? ""
-  );
+  const [workCenter, pickWorkCenter] = usePick(item.data.workCenterId ?? "");
   const workCenterAutofill = useAutofillQuery({
-    key: ["quote-operation-work-center", workCenterId],
-    enabled: Boolean(workCenterId),
+    key: ["quote-operation-work-center", workCenter.value, workCenter.count],
+    enabled: Boolean(workCenter.value),
     query: async () => {
-      const workCenter = await carbon
+      const picked = await carbon
         .from("workCenter")
         .select("*")
-        .eq("id", workCenterId)
+        .eq("id", workCenter.value)
         .single();
-      if (workCenter.error) throw workCenter.error;
-      return workCenter.data;
+      if (picked.error) throw picked.error;
+      return picked.data;
     },
     values: processData,
     fields: (workCenter) => ({
@@ -1853,20 +1852,24 @@ function OperationForm({
   });
 
   // Picking a supplier process fills its minimum cost and lead time.
-  const [supplierProcessId, setSupplierProcessId] = useState(
+  const [supplierProcess, pickSupplierProcess] = usePick(
     item.data.operationSupplierProcessId ?? ""
   );
   const supplierProcessAutofill = useAutofillQuery({
-    key: ["quote-operation-supplier-process", supplierProcessId],
-    enabled: Boolean(supplierProcessId),
+    key: [
+      "quote-operation-supplier-process",
+      supplierProcess.value,
+      supplierProcess.count
+    ],
+    enabled: Boolean(supplierProcess.value),
     query: async () => {
-      const supplierProcess = await carbon
+      const picked = await carbon
         .from("supplierProcess")
         .select("*")
-        .eq("id", supplierProcessId)
+        .eq("id", supplierProcess.value)
         .single();
-      if (supplierProcess.error) throw supplierProcess.error;
-      return supplierProcess.data;
+      if (picked.error) throw picked.error;
+      return picked.data;
     },
     values: processData,
     fields: (supplierProcess) => ({
@@ -1958,7 +1961,7 @@ function OperationForm({
               isLoading={supplierProcessAutofill.isFetching}
               onChange={(value) => {
                 if (value) {
-                  setSupplierProcessId(value?.value as string);
+                  pickSupplierProcess(value?.value as string);
                 }
               }}
             />
@@ -2010,7 +2013,7 @@ function OperationForm({
             isLoading={workCenterAutofill.isFetching}
             onChange={(value) => {
               if (value) {
-                setWorkCenterId(value?.value as string);
+                pickWorkCenter(value?.value as string);
               }
             }}
             termId="work-center"

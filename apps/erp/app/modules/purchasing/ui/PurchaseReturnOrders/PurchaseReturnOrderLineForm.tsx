@@ -185,7 +185,7 @@ const PurchaseReturnOrderLineForm = ({
   // Picking an item fills its unit, tracking type and the supplier's price,
   // per inventory unit in the return's currency.
   const itemAutofill = useAutofillQuery({
-    key: ["purchase-return-order-line", itemData.itemId, supplierId],
+    key: ["purchase-return-order-line", itemData.itemId],
     enabled: Boolean(itemData.itemId),
     query: async () => {
       const [item, supplierPart] = await Promise.all([

@@ -134,7 +134,7 @@ const SupplierQuoteLineForm = ({
   // Picking a part fills its description and units, and the supplier's part
   // number while that is empty.
   const itemAutofill = useAutofillQuery({
-    key: ["supplier-quote-line", itemData.itemId, supplierId],
+    key: ["supplier-quote-line", itemData.itemId],
     enabled: Boolean(itemData.itemId),
     query: async () => {
       const [item, supplierPart] = await Promise.all([
@@ -185,7 +185,7 @@ const SupplierQuoteLineForm = ({
   // A supplier part number typed while no part is picked picks its part.
   const [typedPartNumber, setTypedPartNumber] = useState("");
   useAutofillQuery({
-    key: ["supplier-quote-line-part-number", typedPartNumber, supplierId],
+    key: ["supplier-quote-line-part-number", typedPartNumber],
     enabled: Boolean(typedPartNumber && supplierId),
     query: async () => {
       const supplierPart = await carbon

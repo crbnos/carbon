@@ -449,6 +449,20 @@ const SalesOrderLineForm = ({
         setItemTaxCodeId("");
         setItemTaxPercent(0);
       }
+    },
+    fallback: {
+      values: {
+        description: "",
+        methodType: "",
+        unitPrice: 0,
+        uom: "EA",
+        modelUploadId: null,
+        priceListId: null,
+        priceListName: null,
+        priceTrace: null,
+        storageUnitId: ""
+      },
+      onFill: (patch) => setItemData((d) => ({ ...d, ...patch }))
     }
   });
 

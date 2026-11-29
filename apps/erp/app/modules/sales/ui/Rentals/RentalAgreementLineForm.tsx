@@ -148,7 +148,7 @@ const RentalAgreementLineForm = ({
     if (itemId) setRateItemId(itemId);
   };
   const ratesAutofill = useAutofillQuery({
-    key: ["rental-line-rates", rateItemId, customerId, currencyCode, startDate],
+    key: ["rental-line-rates", rateItemId],
     enabled: Boolean(rateItemId),
     query: async () => {
       const { data, error } = await getDefaultRentalRates(carbon, {

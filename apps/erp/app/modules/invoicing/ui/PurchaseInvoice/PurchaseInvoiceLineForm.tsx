@@ -483,7 +483,7 @@ const PurchaseInvoiceLineForm = ({
   // Picking an item fills its description, price, units and tax. A field the
   // person changed since the pick keeps their value.
   const itemAutofill = useAutofillQuery({
-    key: ["purchase-invoice-line", itemData.itemId, supplierId],
+    key: ["purchase-invoice-line", itemData.itemId],
     enabled: Boolean(itemData.itemId),
     query: () => {
       if (![...itemType, "Fixture"].includes(lineType)) {
@@ -510,6 +510,19 @@ const PurchaseInvoiceLineForm = ({
       setItemData((d) => ({ ...d, ...patch }));
       if (answer.itemType) setLineType(answer.itemType);
       if (answer.pricingError) toast.error(answer.pricingError);
+    },
+    fallback: {
+      values: {
+        description: "",
+        supplierUnitPrice: 0,
+        fallbackUnitPrice: 0,
+        pricing: null,
+        purchaseUom: "EA",
+        inventoryUom: "EA",
+        conversionFactor: 1,
+        storageUnitId: null
+      },
+      onFill: (patch) => setItemData((d) => ({ ...d, ...patch }))
     }
   });
 

@@ -104,7 +104,7 @@ const SalesRFQLineForm = ({
 
   // Picking a part fills its description, unit and customer part.
   const itemAutofill = useAutofillQuery({
-    key: ["sales-rfq-line", itemData.itemId, customerId],
+    key: ["sales-rfq-line", itemData.itemId],
     enabled: Boolean(itemData.itemId),
     query: async () => {
       const [item, customerPart] = await Promise.all([
@@ -149,8 +149,7 @@ const SalesRFQLineForm = ({
     key: [
       "sales-rfq-line-customer-part",
       typedCustomerPart.id,
-      typedCustomerPart.revision,
-      customerId
+      typedCustomerPart.revision
     ],
     enabled: Boolean(typedCustomerPart.id && customerId),
     query: async () => {

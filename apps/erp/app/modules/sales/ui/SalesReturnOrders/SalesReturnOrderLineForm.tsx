@@ -269,7 +269,7 @@ const SalesReturnOrderLineForm = ({
 
   // Picking an item fills its unit, tracking type and credit-basis price.
   const itemAutofill = useAutofillQuery({
-    key: ["sales-return-order-line", itemData.itemId, customerId],
+    key: ["sales-return-order-line", itemData.itemId],
     enabled: Boolean(itemData.itemId),
     query: async () => {
       const itemId = itemData.itemId;

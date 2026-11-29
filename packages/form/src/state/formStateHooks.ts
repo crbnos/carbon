@@ -6,6 +6,8 @@ import type { FormApi } from "@rvf/react";
 import { useFormContext as useRvfFormContext } from "@rvf/react";
 import { useMemo } from "react";
 import { useInternalFormContext } from "../internal/formContext";
+import { requestSubmit } from "../internal/logic/requestSubmit";
+import { useDeepEqualsMemo } from "../internal/util";
 import type {
   FieldErrors,
   TouchedFields,
@@ -29,13 +31,11 @@ export type FormState = {
 export const useFormState = (): FormState => {
   const form = useRvfFormContext<any>();
   const { action, subaction } = useInternalFormContext("useFormState");
-  const {
-    fieldErrors,
-    isSubmitting,
-    hasBeenSubmitted,
-    touchedFields,
-    isValid
-  } = form.formState;
+  const { isSubmitting, hasBeenSubmitted, touchedFields, isValid } =
+    form.formState;
+  // RVF builds the errors anew on every read. One object while they are equal,
+  // so an effect on them runs when they change, not on every render.
+  const fieldErrors = useDeepEqualsMemo(form.formState.fieldErrors);
   const defaultValues = form.defaultValue() as FormState["defaultValues"];
 
   return useMemo(
@@ -140,7 +140,10 @@ export const useFormHelpers = (): FormHelpers => {
       reset: () => form.resetForm(),
       // Through the form element, so a programmatic submit takes the same
       // path as a click: the double-submit guard, onSubmit and its event.
-      submit: () => form.scope().__store__.formRef.current?.requestSubmit(),
+      submit: () => {
+        const element = form.scope().__store__.formRef.current;
+        if (element) requestSubmit(element);
+      },
       getValues: () => {
         const element = form.scope().__store__.formRef.current;
         return element ? new FormData(element) : new FormData();

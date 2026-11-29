@@ -7,7 +7,7 @@ import type { BeforeSubmitApi, ValidationResult } from "@rvf/react";
 import { FormProvider, useForm } from "@rvf/react";
 import type React from "react";
 import type { ComponentProps, FormEvent } from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useEffect, useMemo, useRef, useState } from "react";
 import type { FetcherWithComponents } from "react-router";
 import {
   type Form as ReactRouterForm,
@@ -27,6 +27,7 @@ import { InternalFormContext } from "./internal/formContext";
 import { FormErrorAlert } from "./internal/FormErrorAlert";
 import { useRegisterFormScope } from "./internal/formRegistry";
 import { FormStateContext } from "./internal/formStateContext";
+import { isProgrammaticSubmit } from "./internal/logic/requestSubmit";
 import type { MultiValueMap } from "./internal/MultiValueMap";
 import { useMultiValueMap } from "./internal/MultiValueMap";
 import { mergeRefs, useDeepEqualsMemo } from "./internal/util";
@@ -198,17 +199,30 @@ type ValidationErrorResponse = {
   formId?: string;
 };
 
-/** The field errors an action returned for this form, matched by form id. */
+/**
+ * The field errors an action returned for this form. A fetcher's answer is its
+ * form's own. A route action's answer may be for another form on the page, which
+ * it names by id; most actions name none (`validationError({ fieldErrors })`).
+ */
 function readValidationErrorResponse(
   id: string | undefined,
-  data: unknown
+  data: unknown,
+  isFetcher: boolean
 ): ValidationErrorResponse | undefined {
   const response = data as Partial<ValidationErrorResponse> | undefined;
   if (!response?.fieldErrors) return undefined;
-  if (id === response.formId || (id == null && response.formId == null))
-    return response as ValidationErrorResponse;
-  return undefined;
+  if (!isFetcher && response.formId && response.formId !== id) return undefined;
+  return response as ValidationErrorResponse;
 }
+
+/**
+ * Enter in a form that has one text box and no submit button (a property that
+ * saves on blur). The browser submits it with no button; the form has nothing
+ * to post.
+ */
+const isImplicitSubmit = (event: FormEvent<HTMLFormElement>) =>
+  !(event.nativeEvent as SubmitEvent).submitter &&
+  !isProgrammaticSubmit(event.currentTarget);
 
 function formEventProxy<T extends object>(event: T): T {
   let defaultPrevented = false;
@@ -267,11 +281,13 @@ export function ValidatedForm<
   ...rest
 }: FormProps<DataType, Subaction>) {
   const defaultValues = useDeepEqualsMemo(unMemoizedDefaults);
+  const latestDefaults = useRef(defaultValues);
+  latestDefaults.current = defaultValues;
   const formRef = useRef<HTMLFormElement>(null);
   const submitEvent = useRef<FormEvent<HTMLFormElement> | null>(null);
-  // Set by a submit; the next validation (the submit's) runs the additional
-  // validators too, then clears it. Field validation never runs them.
-  const runAdditionalValidators = useRef(false);
+  // The values a submit validates. Validating them runs the additional
+  // validators too; a field's own validation, even one still running, does not.
+  const submittedValues = useRef<unknown>(null);
   const additionalValidators = useRef(
     new Map<string, AdditionalValidateFunction>()
   );
@@ -285,8 +301,7 @@ export function ValidatedForm<
         const result = (await schemaValidator.validate(
           data as never
         )) as ValidationResult<DataType>;
-        if (!runAdditionalValidators.current) return result;
-        runAdditionalValidators.current = false;
+        if (data !== submittedValues.current) return result;
 
         const formData = formRef.current
           ? new FormData(formRef.current)
@@ -320,11 +335,14 @@ export function ValidatedForm<
   const actionData = useActionData();
   const serverResponse = readValidationErrorResponse(
     id,
-    fetcher ? fetcher.data : actionData
+    fetcher ? fetcher.data : actionData,
+    fetcher !== undefined
   );
 
   // A post resolves when the router settles, and rejects when the action
-  // answered with field errors. RVF ends the submission on either.
+  // answered with field errors. RVF ends the submission on either. The router
+  // renders its states in transitions, so React may never render the busy one:
+  // the submit's own promise then says it is over, once its answer is rendered.
   const submitWithRouter = useSubmit();
   const navigation = useNavigation();
   const isRouterBusy = fetcher
@@ -333,8 +351,10 @@ export function ValidatedForm<
   const pendingPost = useRef<{
     resolve: () => void;
     reject: () => void;
+    /** The busy state was rendered, or the submit's promise settled. */
     started: boolean;
   } | null>(null);
+  const [, renderAnswer] = useState(0);
   useEffect(() => {
     const pending = pendingPost.current;
     if (!pending) return;
@@ -354,7 +374,8 @@ export function ValidatedForm<
     submitter: { formMethod?: string; formEnctype?: string } = {}
   ) =>
     new Promise<void>((resolve, reject) => {
-      pendingPost.current = { resolve, reject, started: false };
+      const pending = { resolve, reject, started: false };
+      pendingPost.current = pending;
       if (id) formData.set(FORM_ID_FIELD, id);
       const options = {
         method: (submitter.formMethod ?? method) as never,
@@ -368,9 +389,21 @@ export function ValidatedForm<
         state,
         viewTransition
       };
-      if (fetcher) fetcher.submit(formData, options);
-      else submitWithRouter(formData, options);
+      const answered = fetcher
+        ? fetcher.submit(formData, options)
+        : submitWithRouter(formData, options);
+      void Promise.resolve(answered).finally(() => {
+        // In a transition, after the router's own: both render together.
+        pending.started = true;
+        startTransition(() => renderAnswer((n) => n + 1));
+      });
     });
+
+  // One object, so RVF writes its options to the store only when they change.
+  const otherFormProps = useMemo(
+    () => ({ method, encType }),
+    [method, encType]
+  );
 
   const form = useForm({
     validator: formValidator,
@@ -379,11 +412,10 @@ export function ValidatedForm<
       {}) as never,
     serverValidationErrors: serverResponse?.fieldErrors,
     handleSubmit: post,
-    otherFormProps: { method, encType },
+    otherFormProps,
     action,
     id,
     reloadDocument,
-    resetAfterSubmit,
     // Carbon focuses invalid fields itself: it knows custom focus handlers
     // and the scroll container of a drawer.
     disableFocusOnError: true,
@@ -393,6 +425,7 @@ export function ValidatedForm<
       whenSubmitted: "onChange"
     },
     onBeforeSubmit: async (api: BeforeSubmitApi<any, any>) => {
+      submittedValues.current = api.unvalidatedData;
       const data = await api.getValidatedData();
       if (onSubmit) {
         const event = formEventProxy(
@@ -405,14 +438,28 @@ export function ValidatedForm<
     },
     onInvalidSubmit: () => focusErrors(form.transient.formState.fieldErrors),
     onSubmitSuccess: async () => {
+      // Saved: nothing is unsaved any more.
+      store.getState().setAllDirty({});
+      store.getState().setAllTouched({});
       await onAfterSubmit?.();
     },
     // The router rejects with no reason when the action answers with field
-    // errors. That still ends the submission, as it always did.
+    // errors. That still ends the submission, as it always did. Anything else
+    // was thrown by a handler: RVF caught it, so it is raised again here.
     onSubmitFailure: async (error: unknown) => {
       if (error === undefined) await onAfterSubmit?.();
+      else void Promise.reject(error);
     }
   } as never);
+  const { store } = form.scope().__store__;
+
+  // Not RVF's own option, which resets before it marks the form submitted: the
+  // emptied form would show an error in every required field on the next key.
+  const { submitStatus } = form.formState;
+  useEffect(() => {
+    if (resetAfterSubmit && submitStatus === "success")
+      formRef.current?.reset();
+  }, [resetAfterSubmit, submitStatus]);
 
   useRegisterFormScope(id, form.scope() as never, form);
 
@@ -467,24 +514,34 @@ export function ValidatedForm<
     []
   );
 
+  const formProps = form.getFormProps({
+    ref: mergeRefs([formRef, formRefProp]),
+    onSubmit: (event) => {
+      // A submit already in flight owns this form. The server action of
+      // the first one runs to completion even if the browser aborts it,
+      // so a second post is a second set of side effects.
+      if (form.transient.formState.isSubmitting || isImplicitSubmit(event)) {
+        event.preventDefault();
+        return;
+      }
+      submitEvent.current = event;
+    },
+    onReset: (event) => {
+      onReset?.(event);
+      if (event.defaultPrevented) return;
+      // To the defaults as they are now: the store keeps the first ones.
+      store.getState().reset((latestDefaults.current ?? {}) as never);
+    }
+  });
+
   return (
     <FormProvider scope={form.scope()}>
       <form
-        {...form.getFormProps({
-          ref: mergeRefs([formRef, formRefProp]),
-          onSubmit: (event) => {
-            // A submit already in flight owns this form. The server action of
-            // the first one runs to completion even if the browser aborts it,
-            // so a second post is a second set of side effects.
-            if (form.transient.formState.isSubmitting) {
-              event.preventDefault();
-              return;
-            }
-            submitEvent.current = event;
-            runAdditionalValidators.current = true;
-          },
-          onReset
-        })}
+        {...formProps}
+        onSubmit={(event) => {
+          // React bubbles the submit of a form in a portal inside this one.
+          if (event.target === event.currentTarget) formProps.onSubmit(event);
+        }}
         // Busy while this form's own post runs. End-to-end tests wait on it.
         aria-busy={form.formState.isSubmitting || undefined}
         {...rest}

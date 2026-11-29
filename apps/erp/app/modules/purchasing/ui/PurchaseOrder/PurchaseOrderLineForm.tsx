@@ -485,7 +485,7 @@ const PurchaseOrderLineForm = ({
   // Picking an item fills its description, price, units, dates and tax. A
   // field the person changed since the pick keeps their value.
   const itemAutofill = useAutofillQuery({
-    key: ["purchase-order-line", itemData.itemId, supplierId],
+    key: ["purchase-order-line", itemData.itemId],
     enabled: Boolean(itemData.itemId),
     query: () =>
       getPurchaseLineDefaults(carbon, {
@@ -499,11 +499,29 @@ const PurchaseOrderLineForm = ({
         defaultTax
       }),
     values: itemData,
-    fields: (answer) => answer.values,
+    fields: (answer) => ({
+      ...answer.values,
+      // Without a location there is no storage unit to look up.
+      ...(locationId ? {} : { storageUnitId: null })
+    }),
     onFill: (patch, answer) => {
       setItemData((d) => ({ ...d, ...patch }));
       if (answer.itemType) setLineType(answer.itemType);
       if (answer.pricingError) toast.error(answer.pricingError);
+    },
+    fallback: {
+      values: {
+        description: "",
+        supplierUnitPrice: 0,
+        fallbackUnitPrice: 0,
+        pricing: null,
+        purchaseUom: "EA",
+        inventoryUom: "EA",
+        conversionFactor: 1,
+        supplierPartId: "",
+        storageUnitId: null
+      },
+      onFill: (patch) => setItemData((d) => ({ ...d, ...patch }))
     }
   });
 
