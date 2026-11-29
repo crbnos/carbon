@@ -186,11 +186,17 @@ const main = defineCommand({
           description:
             "Regenerate db types + swagger after migrations (use --no-regen to skip)"
         },
-        services: {
+        "for-tests": {
           type: "boolean",
-          default: true,
+          default: false,
           description:
-            "CI: boot GoTrue, Storage and Realtime for the schemas they build (use --no-services to load those from packages/dev/docker/service-schemas.sql)"
+            "CI: build the database the ERP's database tests run on. Boots only Postgres, Redis, PostgREST and the gateway, and turns off the triggers no test reads"
+        },
+        "all-triggers": {
+          type: "boolean",
+          default: false,
+          description:
+            "With --for-tests: boot GoTrue, Storage and Realtime too, and leave their triggers on"
         },
         "dump-service-schemas": {
           type: "boolean",
@@ -211,7 +217,8 @@ const main = defineCommand({
           : migrate({
               regen: args.regen !== false,
               ci: runsInCi,
-              services: args.services !== false,
+              forTests: args["for-tests"] === true,
+              allTriggers: args["all-triggers"] === true,
               dumpSchemas: args["dump-service-schemas"] === true
             })
     }),

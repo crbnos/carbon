@@ -234,14 +234,14 @@ Interaction belongs in a browser playbook.
   (`forceRerunTriggers` in `apps/erp/vitest.config.ts`). A manual run and the
   nightly run on main run the whole suite. The log says which, and why. With
   none affected, the job passes and says so without building a database.
-  Otherwise it migrates an empty database (`crbn migrate --no-regen
-  --no-services`: Postgres, Redis, PostgREST and the gateway, with the auth,
-  storage and realtime schemas loaded from a file), turns off the broadcast and
-  search-index triggers, and fails when a test fails
-  or when the database or PostgREST is missing, so the suite cannot skip
-  unseen. The nightly run boots GoTrue, Storage and Realtime too and leaves
-  those triggers on. The
-  database tests get the stack's real Redis, so CI boots it.
+  Otherwise `crbn migrate --for-tests` builds an empty database: Postgres, Redis,
+  PostgREST and the gateway, with the auth, storage and realtime schemas loaded
+  from a file and the broadcast and search-index triggers off
+  (`packages/dev/src/services/test-database.ts`). The nightly run adds
+  `--all-triggers`: GoTrue, Storage and Realtime too, with their triggers on.
+  `apps/erp/test/database/ci.ts` chooses the files and runs them, and fails a run
+  whose tests skipped, so the suite cannot skip unseen. The database tests get
+  the stack's real Redis, so CI boots it.
 - So a database test reaches the code it tests through imports: never read a
   source file, and never import by a computed path (``import(`./${name}`)``);
   `--changed` follows neither, and the test would not run when that code

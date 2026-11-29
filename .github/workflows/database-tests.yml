@@ -15,7 +15,7 @@ name: Database tests
 # Only Postgres, PostgREST behind the gateway, and Redis run: the tests reach
 # nothing else. The schemas GoTrue, Storage and Realtime would build are loaded
 # from packages/dev/docker/service-schemas.sql, which Database types checks.
-# The nightly run boots those services and leaves those triggers on.
+# The nightly run boots those services and leaves their triggers on.
 on:
   pull_request:
     branches: [main]
@@ -84,151 +84,20 @@ jobs:
             node-modules-
       - run: pnpm install --frozen-lockfile
 
-      # Writes the files to run to SELECTED (count) and the `--changed`
-      # argument to CHANGED, and says why. With none, the database is not built.
+      # Hands SELECTED (how many files) and CHANGED (the vitest argument) to the
+      # steps below, and says why. With none, the database is not built.
       - name: Choose the test files
         working-directory: apps/erp
-        env:
-          EVENT: ${{ github.event_name }}
-        run: |
-          count() { node -p "require('$1').length"; }
-          pnpm exec vitest list --filesOnly test/database --json="$RUNNER_TEMP/all.json"
-          total=$(count "$RUNNER_TEMP/all.json")
-          if [ "$EVENT" != pull_request ]; then
-            echo "The whole suite, $total test files: a $EVENT run"
-            echo "SELECTED=$total" >> "$GITHUB_ENV"
-            exit 0
-          fi
-          if [ "$(git rev-list --parents -n 1 HEAD | wc -w)" -ne 3 ]; then
-            echo "::error::HEAD is not the pull request's merge commit, so what it changed is unknown" >&2
-            exit 1
-          fi
-          base=$(git rev-parse HEAD^1)
-          pnpm exec vitest list --filesOnly test/database --changed="$base" --json="$RUNNER_TEMP/selected.json"
-          selected=$(count "$RUNNER_TEMP/selected.json")
-          echo "CHANGED=--changed=$base" >> "$GITHUB_ENV"
-          echo "SELECTED=$selected" >> "$GITHUB_ENV"
-          if [ "$selected" -eq 0 ]; then
-            echo "No database test is affected by this change"
-          elif [ "$selected" -lt "$total" ]; then
-            echo "$selected of $total database test files are affected by this change"
-          else
-            # For the log: the changed files that match the config's triggers.
-            triggers=$(BASE="$base" node --input-type=module -e '
-              import { execFileSync } from "node:child_process";
-              import { matchesGlob, resolve } from "node:path";
-              const { default: config } = await import(resolve("vitest.config.ts"));
-              const changed = execFileSync("git", ["diff", "--name-only", process.env.BASE], {
-                encoding: "utf8",
-                maxBuffer: 1 << 26,
-              }).split("\n").filter(Boolean);
-              const matches = (file) =>
-                config.test.forceRerunTriggers.some((glob) => matchesGlob(resolve("../..", file), glob));
-              const found = changed.filter(matches);
-              const more = found.length > 5 ? ` and ${found.length - 5} more` : "";
-              console.log(found.slice(0, 5).join(", ") + more);
-            ')
-            if [ -n "$triggers" ]; then
-              echo "The whole suite, $total test files: every database test depends on $triggers"
-            else
-              echo "The whole suite, $total test files: every one imports a changed file"
-            fi
-          fi
+        run: node test/database/ci.ts choose
 
-      # With CI set, boots Postgres and Redis, applies every migration to a
-      # fresh database, then starts PostgREST and the gateway and returns once
-      # they answer, leaving them running. The nightly run also boots Storage,
-      # GoTrue and Realtime. The types and swagger are Database types' to check.
-      - name: Migrate an empty database and start PostgREST
+      # An empty database with every migration, PostgREST on it, and the triggers
+      # no test reads turned off. The nightly run also boots GoTrue, Storage and
+      # Realtime and leaves their triggers on. Hands SUPABASE_DB_URL to the tests.
+      - name: Build the test database
         if: env.SELECTED != '0'
-        run: packages/dev/bin/crbn migrate --no-regen ${{ github.event_name != 'schedule' && '--no-services' || '' }}
-
-      # Without a local database the suite skips every test and passes, so
-      # this fails the job instead.
-      - name: The database and PostgREST answer
-        if: env.SELECTED != '0'
-        run: |
-          value() { grep -E "^$1=" .env.local | tail -1 | cut -d= -f2-; }
-          db_url=$(value SUPABASE_DB_URL)
-          port=$(value PORT_API)
-          key=$(value SUPABASE_SERVICE_ROLE_KEY)
-          if [ -z "$db_url" ] || [ -z "$port" ] || [ -z "$key" ]; then
-            echo "::error::crbn did not write SUPABASE_DB_URL, PORT_API and SUPABASE_SERVICE_ROLE_KEY to .env.local" >&2
-            exit 1
-          fi
-          case "$db_url" in
-            postgresql://*@127.0.0.1:*|postgresql://*@localhost:*) ;;
-            *)
-              echo "::error::SUPABASE_DB_URL is not a local database: the tests would skip" >&2
-              exit 1
-              ;;
-          esac
-          migrations=$(psql "$db_url" -Atc 'SELECT count(*) FROM supabase_migrations.schema_migrations')
-          if [ "${migrations:-0}" -eq 0 ]; then
-            echo "::error::The database has no migrations applied" >&2
-            exit 1
-          fi
-          # crbn waited for it; this holds the tests to the port they read.
-          if ! curl -fsS -o /dev/null -H "apikey: $key" "http://localhost:$port/rest/v1/"; then
-            echo "::error::PostgREST does not answer on http://localhost:$port/rest/v1/" >&2
-            exit 1
-          fi
-          echo "$migrations migrations applied; PostgREST answers on port $port"
-          echo "SUPABASE_DB_URL=$db_url" >> "$GITHUB_ENV"
-
-      # Supabase's DDL watch has PostgREST reload its whole schema cache for each
-      # new table. A new company makes one, and the suite makes a thousand
-      # companies: its reads then fail while PostgREST reloads. Off in the
-      # nightly run too. The event triggers belong to supabase_admin.
-      - name: Stop PostgREST reloading for each new company
-        if: env.SELECTED != '0'
-        run: |
-          admin_url=$(echo "$SUPABASE_DB_URL" | sed 's#://postgres:#://supabase_admin:#')
-          echo "ADMIN_DB_URL=$admin_url" >> "$GITHUB_ENV"
-          psql "$admin_url" -v ON_ERROR_STOP=1 \
-            -c 'ALTER EVENT TRIGGER pgrst_ddl_watch DISABLE' \
-            -c 'ALTER EVENT TRIGGER pgrst_drop_watch DISABLE'
-
-      # Turns off the work done for listeners this job does not run, about
-      # half the tests' time, and keeps every business trigger. The nightly run
-      # leaves it all on, so a trigger of these that breaks a write fails there.
-      # - The realtime broadcast triggers notify browsers, and no test listens.
-      # - A new company's search table and its SEARCH and EMBEDDING
-      #   subscriptions feed Inngest's search jobs. Each write then queues an
-      #   event for them through pgmq and pg_net. No trigger writes to the
-      #   search tables, and no test reads them.
-      # The database is thrown away with the job.
-      - name: Turn off the side effects no database test reads
-        if: env.SELECTED != '0' && github.event_name != 'schedule'
-        run: |
-          psql "$ADMIN_DB_URL" -v ON_ERROR_STOP=1 <<'SQL'
-          ALTER TABLE public.company DISABLE TRIGGER company_search_index_trigger;
-          DO $$
-          DECLARE t record;
-          BEGIN
-            FOR t IN
-              SELECT tg.tgrelid::regclass AS tbl, tg.tgname
-                FROM pg_trigger tg JOIN pg_proc p ON p.oid = tg.tgfoid
-               WHERE NOT tg.tgisinternal
-                 AND p.proname IN ('broadcast_table_changes', 'broadcast_reference_changes')
-            LOOP
-              EXECUTE format('ALTER TABLE %s DISABLE TRIGGER %I', t.tbl, t.tgname);
-            END LOOP;
-          END $$;
-          SQL
+        run: packages/dev/bin/crbn migrate --for-tests ${{ github.event_name == 'schedule' && '--all-triggers' || '' }}
 
       - name: Database tests
         if: env.SELECTED != '0'
         working-directory: apps/erp
-        run: |
-          report="$RUNNER_TEMP/database-tests.json"
-          pnpm exec vitest run test/database $CHANGED --reporter=default --reporter=json --outputFile="$report"
-          # A run whose cases skipped passes too: hold it to having run them.
-          REPORT="$report" node -e '
-            const r = JSON.parse(require("node:fs").readFileSync(process.env.REPORT, "utf8"));
-            console.log(`${r.testResults.length} files: ${r.numPassedTests} passed, ${r.numPendingTests} skipped`);
-            if (r.numPassedTests === 0 || r.numPendingTests > r.numPassedTests / 10) {
-              console.error("::error::The database tests skipped: they found no database or PostgREST");
-              process.exit(1);
-            }
-          '
+        run: node test/database/ci.ts run

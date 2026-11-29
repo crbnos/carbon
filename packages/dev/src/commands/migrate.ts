@@ -31,6 +31,7 @@ import {
   loadServiceSchemas
 } from "../services/service-schemas.js";
 import { provisionWorktreeData } from "../services/shared-db.js";
+import { testDatabase } from "../services/test-database.js";
 import { currentStack, type Stack } from "../stack.js";
 import type { StackMode } from "../topology.js";
 import { tasks } from "../ui.js";
@@ -83,29 +84,35 @@ export function standaloneServices(
 // migrations write into, migrate, and stop them again. `ci` boots fewer of
 // them and leaves them running with PostgREST and the gateway, once the API
 // answers.
-// `services: false` boots neither GoTrue, Storage nor Realtime, and
-// `dumpSchemas` writes the file that stands in for them.
+// `forTests` builds the database the ERP's database tests run on: no types, and
+// boots neither GoTrue, Storage nor Realtime unless `allTriggers`. `dumpSchemas`
+// writes the file that stands in for them.
 export async function migrate(
   opts: {
     regen?: boolean;
     ci?: boolean;
-    services?: boolean;
+    forTests?: boolean;
+    allTriggers?: boolean;
     dumpSchemas?: boolean;
   } = {}
 ) {
-  const regen = opts.regen ?? true;
   const ci = opts.ci ?? false;
-  const noServices = opts.services === false;
+  const forTests = opts.forTests ?? false;
+  const allTriggers = opts.allTriggers ?? false;
   const dumpSchemas = opts.dumpSchemas ?? false;
+  const regen = !forTests && (opts.regen ?? true);
   intro("Carbon · dev migrate");
-  if ((noServices || dumpSchemas) && !ci) {
+  if ((forTests || dumpSchemas) && !ci) {
     throw new Error(
-      "--no-services and --dump-service-schemas need a fresh database and a throwaway stack: they run only with CI set"
+      "--for-tests and --dump-service-schemas need a fresh database and a throwaway stack: they run only with CI set"
     );
   }
-  if (noServices && dumpSchemas) {
+  if (allTriggers && !forTests) {
+    throw new Error("--all-triggers goes with --for-tests");
+  }
+  if (forTests && dumpSchemas) {
     throw new Error(
-      "--dump-service-schemas reads the schemas the services build: run it without --no-services"
+      "--dump-service-schemas reads the schemas the services build: run it without --for-tests"
     );
   }
 
@@ -120,6 +127,11 @@ export async function migrate(
       (await tryConnect("127.0.0.1", stack.ports.PORT_API, 500));
     // The shared Postgres is up for every worktree: this one's stack is up
     // when its gateway answers. Never boot or stop it then.
+    if (apiUp && forTests) {
+      throw new Error(
+        "--for-tests prepares a throwaway database, and this worktree's stack is up"
+      );
+    }
     if (apiUp || (stack.mode === "isolated" && !ci)) {
       if (apiUp) await waitForServiceSchemas(db);
       return migrateRunning(stack, regen, apiUp);
@@ -133,7 +145,13 @@ export async function migrate(
   // Compose reads .env.local: without one, no `crbn up` ran here yet.
   if (!existsSync(join(stack.root, ".env.local")))
     stack = await provision(stack);
-  return migrateStandalone(stack, { regen, ci, noServices, dumpSchemas });
+  return migrateStandalone(stack, {
+    regen,
+    ci,
+    noServices: forTests && !allTriggers,
+    dumpSchemas,
+    tests: forTests ? { allTriggers } : null
+  });
 }
 
 async function migrateRunning(stack: Stack, regen: boolean, swagger: boolean) {
@@ -175,8 +193,15 @@ async function migrateStandalone(
     regen,
     ci,
     noServices,
-    dumpSchemas
-  }: { regen: boolean; ci: boolean; noServices: boolean; dumpSchemas: boolean }
+    dumpSchemas,
+    tests
+  }: {
+    regen: boolean;
+    ci: boolean;
+    noServices: boolean;
+    dumpSchemas: boolean;
+    tests: { allTriggers: boolean } | null;
+  }
 ) {
   const db = stack.db!;
   // Null after `crbn down --purge`: it releases the slot and keeps .env.local.
@@ -186,9 +211,9 @@ async function migrateStandalone(
       "in CI, migrate needs this worktree's slot, which `crbn down --purge` released: run `crbn up` first"
     );
   }
-  if ((noServices || dumpSchemas) && stack.mode !== "shared") {
+  if ((tests || dumpSchemas) && stack.mode !== "shared") {
     throw new Error(
-      "--no-services and --dump-service-schemas work on a shared-mode stack only"
+      "--for-tests and --dump-service-schemas work on a shared-mode stack only"
     );
   }
   const services = standaloneServices(stack.mode, ci, noServices);
@@ -251,6 +276,8 @@ async function migrateStandalone(
     }
     if (ci && startApi) {
       await startApi();
+      // After the API answers: PostgREST has read the schema, and reloads no more.
+      if (tests) log.info(await testDatabase(db, tests));
       serving = true;
     }
   } finally {
