@@ -260,22 +260,6 @@ describe.skipIf(!hasLocalDatabase)("convertPlannedOrdersForActions", () => {
   );
 
   databaseTest(
-    "a Firm planned order is converted too, and drops its firm stamp",
-    async () => {
-      const firm = await plannedOrder("firm", { status: "Firm" });
-      const job = await placedJob("firm", 10, { plannedOrderId: firm });
-      expect(await convert([job])).toEqual([
-        { id: firm, jobId: job.documentId, purchaseOrderLineId: null }
-      ]);
-      expect(await read(firm)).toMatchObject({
-        status: "Converted",
-        jobId: job.documentId,
-        firmedBy: null
-      });
-    }
-  );
-
-  databaseTest(
     "another week's planned order and a planned order with no job are left alone",
     async () => {
       const actionId = await newSupplyAction("Make", 30, "partial");

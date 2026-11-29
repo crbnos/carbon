@@ -15,23 +15,47 @@ import { sql } from "kysely";
 import { expect } from "vitest";
 import {
   connectLocalTestDatabase,
-  databaseTest
+  databaseTest,
+  removeTestRows
 } from "../fixtures/local-database";
 
 databaseTest(
   "selectRows returns rows the way PostgREST does, with embeds",
   async () => {
     const db = await connectLocalTestDatabase();
+    const prefix = `rows-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
     try {
-      const companies = await db
-        .selectFrom("company")
-        .select(["id"])
-        .orderBy("id")
-        .limit(2)
+      const ids = [`${prefix}-a`, `${prefix}-b`];
+      await db
+        .insertInto("companyGroup")
+        .values({ id: `${prefix}-group`, name: prefix, createdBy: "system" })
         .execute();
-      const ids = companies.map((company) => company.id);
-      // With no company every assertion below would hold of nothing.
-      expect(ids).not.toHaveLength(0);
+      await db
+        .insertInto("company")
+        .values(
+          ids.map((id) => ({
+            id,
+            name: id,
+            companyGroupId: `${prefix}-group`,
+            baseCurrencyCode: "USD",
+            timezone: "UTC"
+          }))
+        )
+        .execute();
+      // One has a location, the other none.
+      await db
+        .insertInto("location")
+        .values({
+          id: `${prefix}-location`,
+          name: "Headquarters",
+          addressLine1: "1 Main St",
+          city: "Boston",
+          postalCode: "02110",
+          timezone: "UTC",
+          companyId: ids[0]!,
+          createdBy: "system"
+        })
+        .execute();
 
       type Row = Record<string, unknown> & { id: string; location: Row[] };
       const rows = await selectRows<"company", Row>(
@@ -46,7 +70,9 @@ databaseTest(
 
       expect(rows.map((row) => row.id)).toEqual(ids);
       for (const row of rows) {
-        expect(row.location.every((l) => l.companyId === row.id)).toBe(true);
+        expect(row.location.map((l) => l.id)).toEqual(
+          row.id === ids[0] ? [`${prefix}-location`] : []
+        );
         // A timestamp is a string, never a Date cut to the millisecond.
         for (const record of [row, ...row.location]) {
           for (const [column, value] of Object.entries(record)) {
@@ -78,6 +104,14 @@ databaseTest(
         undefined
       );
     } finally {
+      await removeTestRows(db, async (trx) => {
+        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+        await trx.deleteFrom("company").where("id", "like", `${prefix}-%`).execute();
+        await trx
+          .deleteFrom("companyGroup")
+          .where("id", "=", `${prefix}-group`)
+          .execute();
+      });
       await db.destroy();
     }
   }

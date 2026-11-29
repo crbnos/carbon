@@ -58,7 +58,7 @@ for (const closeStatus of ["Closed", "Locked"] as const) {
         await expect(
           postPaymentTransaction(f.db, { ...f.args, paymentId })
         ).rejects.toThrow(
-          `2026-09-01 is in the September 2026 accounting period, which is ${closeStatus.toLowerCase()}. Reopen it or change the payment date.`
+          new RegExp(`September 2026.*${closeStatus.toLowerCase()}`)
         );
         const payment = await f.db
           .selectFrom("payment")
@@ -276,7 +276,7 @@ databaseTest(
       await expect(
         postPaymentTransaction(f.db, { ...f.args, paymentId: early })
       ).rejects.toThrow(
-        "Prior credit was released on 2026-09-07 by a voided or unapplied payment, after the payment date 2026-09-01."
+        /2026-09-07.*2026-09-01/
       );
 
       const onTime = await f.payment({

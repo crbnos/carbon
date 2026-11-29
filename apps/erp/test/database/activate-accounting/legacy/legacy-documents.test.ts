@@ -599,14 +599,6 @@ databaseTest(
     const f = await activationFixture();
     try {
       await legacyShipmentWithNoCostRow(f);
-      // Today's unit cost is 12: the re-cost moves the shipment to the
-      // opening layer's 10.
-      await f.db
-        .updateTable("itemCost")
-        .set({ unitCost: 12 })
-        .where("itemId", "=", f.partId)
-        .where("companyId", "=", f.companyId)
-        .execute();
       const result = await enableWithStockAtTen(f);
       expect(result.legacyJournals).toMatchObject({
         salesShipments: 1,
@@ -625,8 +617,15 @@ databaseTest(
     const f = await activationFixture();
     try {
       await legacyShipmentWithNoCostRow(f);
-      // Today's unit cost is nothing, so the shipment's pair posts at zero
+      // No layer is open and today's unit cost is nothing, so the shipment's
+      // pair posts at zero
       // and the re-cost takes its sign from the cost of goods account.
+      await f.db
+        .updateTable("costLedger")
+        .set({ remainingQuantity: 0 })
+        .where("companyId", "=", f.companyId)
+        .where("itemLedgerType", "=", "Purchase")
+        .execute();
       await f.db
         .updateTable("itemCost")
         .set({ unitCost: 0 })
@@ -638,6 +637,15 @@ databaseTest(
         salesShipments: 1,
         movementCostRows: 1
       });
+      const original = await f.db
+        .selectFrom("journalLine")
+        .innerJoin("journal", "journal.id", "journalLine.journalId")
+        .select("journalLine.amount")
+        .where("journalLine.companyId", "=", f.companyId)
+        .where("journal.sourceType", "=", "Sales Shipment")
+        .where("journal.description", "!=", "Cutover recost")
+        .execute();
+      expect(original.map((line) => Number(line.amount))).toEqual([0, 0]);
       const recost = await f.db
         .selectFrom("journal")
         .select(["sourceType", "status"])

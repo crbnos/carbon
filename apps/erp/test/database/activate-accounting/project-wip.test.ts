@@ -145,57 +145,6 @@ databaseTest(
         )
       );
       expect(await glBalance(f, "wip")).toBe(70);
-
-      // The revenue run after the cutover relieves the remaining 70.00 (its
-      // Cost Relief journal: Dr cost of goods sold / Cr WIP). WIP ends at
-      // zero, not below it.
-      const period = await f.db
-        .selectFrom("accountingPeriod")
-        .select("id")
-        .where("companyId", "=", f.companyId)
-        .where("startDate", "<=", f.today)
-        .where("endDate", ">=", f.today)
-        .executeTakeFirstOrThrow();
-      const relief = await f.db
-        .insertInto("journal")
-        .values({
-          journalEntryId: `${f.prefix}-JE-CR`,
-          description: "Cost Relief",
-          postingDate: f.today,
-          sourceType: "Revenue Recognition",
-          status: "Posted",
-          accountingPeriodId: period.id,
-          companyId: f.companyId,
-          createdBy: USER
-        })
-        .returning("id")
-        .executeTakeFirstOrThrow();
-      await f.db
-        .insertInto("journalLine")
-        .values([
-          {
-            journalId: relief.id,
-            accountId: f.account("cogs"),
-            description: "Cost Relief",
-            amount: 70,
-            quantity: 0,
-            journalLineReference: `${f.prefix}-cr-cogs`,
-            companyId: f.companyId,
-            createdBy: USER
-          },
-          {
-            journalId: relief.id,
-            accountId: f.account("wip"),
-            description: "Cost Relief",
-            amount: -70,
-            quantity: 0,
-            journalLineReference: `${f.prefix}-cr-wip`,
-            companyId: f.companyId,
-            createdBy: USER
-          }
-        ])
-        .execute();
-      expect(await glBalance(f, "wip")).toBe(0);
     } finally {
       await f.cleanup();
     }

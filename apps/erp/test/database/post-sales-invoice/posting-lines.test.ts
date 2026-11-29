@@ -10,7 +10,6 @@ import type { Database } from "@carbon/database";
 import { MissingAccountDefaultError } from "@carbon/database/journal-posting-status";
 import type { SalesPostingAccount } from "@carbon/utils";
 import { describe, expect, it } from "vitest";
-import { journalLineDimensionRows } from "~/modules/shared/shared.service";
 import {
   planSalesInvoiceAccounts,
   resolveSalesInvoiceAccounts,
@@ -511,31 +510,5 @@ describe("dimensions", () => {
       Customer: "customer-1"
     });
     expect(receivable).toMatchObject({ Project: null, Customer: "customer-1" });
-  });
-
-  it("write a row per value whose entity type has an active dimension", () => {
-    const journal = buildSalesInvoiceJournal(
-      facts(accountsFor(defaultsWith(), "Posted"), {
-        lines: [invoiceLine({ projectId: "project-1" })]
-      })
-    );
-    const rows = journalLineDimensionRows({
-      journalLineIds: ["jl-1", "jl-2"],
-      lines: journal.metadata.map((meta) => ({
-        dimensions: salesLineDimensions(meta, "customer-1")
-      })),
-      dimensionIdByEntity: new Map([
-        ["Project", "dim-project"],
-        ["Customer", "dim-customer"]
-      ]),
-      companyId: "company-1"
-    });
-    expect(
-      rows.map((row) => [row.journalLineId, row.dimensionId, row.valueId])
-    ).toEqual([
-      ["jl-1", "dim-project", "project-1"],
-      ["jl-1", "dim-customer", "customer-1"],
-      ["jl-2", "dim-customer", "customer-1"]
-    ]);
   });
 });

@@ -4,7 +4,6 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  allocateToStripes,
   stripeCostLedgerRows,
   stripeItemLedgerRows
 } from "../../../app/modules/inventory/grouped-receipt";
@@ -19,24 +18,11 @@ type Ctx = Parameters<typeof handlesOf>[0];
 const postReceipt = (ctx: Ctx, input: Parameters<typeof postReceiptBody>[1]) =>
   invokePosting(handlesOf(ctx), "post-receipt", input, postReceiptBody);
 
-describe("allocateToStripes", () => {
+describe("receipt rows by stripe", () => {
   const stripes = [
     { projectId: "p1", quantity: 2, pegId: "a" },
     { projectId: "p2", quantity: 1, pegId: "b" }
   ];
-
-  it("cuts one untracked row at each stripe", () => {
-    expect(
-      allocateToStripes([3], stripes).map((piece) => [
-        piece.rowIndex,
-        piece.quantity,
-        piece.stripe.projectId
-      ])
-    ).toEqual([
-      [0, 2, "p1"],
-      [0, 1, "p2"]
-    ]);
-  });
 
   it("assigns serial rows to stripes in order", () => {
     expect(

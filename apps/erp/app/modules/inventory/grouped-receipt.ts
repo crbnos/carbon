@@ -100,7 +100,7 @@ export interface StripePiece {
  * gives 2 pieces. What the stripes do not cover goes to the last stripe; the
  * caller passes stripes that add up to the rows, so that is float noise only.
  */
-export function allocateToStripes(
+function allocateToStripes(
   quantities: readonly number[],
   stripes: readonly PegStripe[]
 ): StripePiece[] {

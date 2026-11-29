@@ -5561,7 +5561,7 @@ class TimesheetRefusal extends ServerFnError {
 }
 
 /** "Your entries account for X h of Y h on your timecards". */
-export function timecardShortfallMessage(
+function timecardShortfallMessage(
   entryHours: number,
   timecardHours: number
 ): string {
@@ -5569,7 +5569,7 @@ export function timecardShortfallMessage(
 }
 
 /** The SHA-256 hex of a certification text, as `timesheetCertification.textHash`. */
-export function certificationTextHash(text: string): string {
+function certificationTextHash(text: string): string {
   return createHash("sha256").update(text, "utf8").digest("hex");
 }
 

@@ -22,10 +22,14 @@ import {
   purchaseOrderStatusType
 } from "./purchasing.models";
 
-const UNRELEASED = purchaseOrderStatusType.filter(
-  (status) =>
-    !(PURCHASE_ORDER_RELEASED_STATUSES as readonly string[]).includes(status)
-);
+const UNRELEASED = [
+  "Draft",
+  "Planned",
+  "Needs Approval",
+  "To Review",
+  "Rejected",
+  "Closed"
+] as const;
 
 describe("purchaseOrderFundsRefusal", () => {
   const order = (

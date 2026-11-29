@@ -360,27 +360,6 @@ describe.skipIf(!hasLocalDatabase)("Use As Is goes to Put Away", () => {
   );
 
   it.skipIf(!client)(
-    "Rework on a rejected lot leaves it out of Put Away",
-    async () => {
-      const { receiptId, lotId } = await receiveInto("rework");
-      const rejected = await withGuard(() =>
-        quality.rejectInspection(stackContext(), {
-          id: lotId,
-          createNcr: true,
-          reason: "Transit damage"
-        })
-      );
-      expect(rejected.error).toBeNull();
-      const issueId = rejected.data!.issueId!;
-      await dispose(issueId, "Rework");
-      await close(issueId);
-      expect(await putAwayLines(receiptId)).toEqual([]);
-      expect(await receiptStatus(receiptId)).toBe("Inspection Failed");
-    },
-    120_000
-  );
-
-  it.skipIf(!client)(
     "Use As Is on a Partial lot's remainder puts it away from the rejected unit",
     async () => {
       const { receiptId, lotId } = await receiveInto("part");

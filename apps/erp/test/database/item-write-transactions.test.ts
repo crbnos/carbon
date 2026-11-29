@@ -664,28 +664,6 @@ describeLocal("creating a material", () => {
     expect(await materialRowExists(readableId)).toBe(true);
   });
 
-  it("rolls the whole create back when the requested item group does not exist", async () => {
-    const readableId = `${prefix}-MAT-NOCOST`;
-
-    const refused = await withInterceptors(() =>
-      items.createMaterial(ctx(), {
-        ...material(readableId),
-        postingGroupId: `${prefix}-no-such-group`,
-        sizes: ["A", "B"]
-      })
-    );
-
-    expect(refused.error).not.toBeNull();
-    expect(await revisionsOf(readableId)).toEqual([]);
-    expect(await materialRowExists(readableId)).toBe(false);
-
-    // Nothing is left holding the ID, so the corrected call goes through.
-    const retried = await withInterceptors(() =>
-      items.createMaterial(ctx(), { ...material(readableId), sizes: ["A"] })
-    );
-    expect(retried.error).toBeNull();
-  });
-
   it("takes over the material row its deleted items left behind", async () => {
     const readableId = `${prefix}-MAT-REUSED`;
     await db

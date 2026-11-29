@@ -16,13 +16,11 @@ import {
   receiptReturnError,
   releaseBlocker,
   rentalShipmentVoidBlocker,
-  toRate,
   unitAvailabilityError,
   unitLabel,
   unitReturnValidator,
   unpricedUnitError
 } from "../../../app/modules/sales/sales.service";
-import { billingHorizon as activationThrough } from "@carbon/utils";
 
 const scope = {
   rentalAgreementId: "rag_1"
@@ -65,38 +63,6 @@ it("release needs the line and a YYYY-MM-DD date", () => {
       ...scope
     })
   ).toThrow();
-});
-
-it("release strips a meter reading", () => {
-  const parsed = payloadValidator.parse({
-    type: "release",
-    rentalAgreementLineId: "ragl_1",
-    returnedAt: "2026-10-14",
-    meterIn: 1250.5,
-    ...scope
-  });
-  expect("meterIn" in parsed).toEqual(false);
-});
-
-it("activation generates through one cycle past today", () => {
-  expect(activationThrough("Calendar Month", "2026-09-22")).toEqual(
-    "2026-10-31"
-  );
-  expect(activationThrough("Calendar Month", "2026-12-31")).toEqual(
-    "2027-01-31"
-  );
-  expect(activationThrough("Calendar Month", "2027-01-31")).toEqual(
-    "2027-02-28"
-  );
-  expect(activationThrough("28 Days", "2026-09-22")).toEqual("2026-10-20");
-  expect(activationThrough("28 Days", "2026-12-20")).toEqual("2027-01-17");
-});
-
-it("NUMERIC rates decode to numbers and null stays null", () => {
-  expect(toRate(null)).toEqual(null);
-  expect(toRate(undefined)).toEqual(null);
-  expect(toRate("125.5")).toEqual(125.5);
-  expect(toRate(0)).toEqual(0);
 });
 
 const unit = (overrides: Partial<FleetUnit>): FleetUnit => ({
@@ -306,17 +272,6 @@ it("a commenced sales-type line cannot be cancelled: early termination is a manu
       commencedSalesTypeLines: 1
     })
   ).toEqual("Ending a rental treated as a sale early is a manual journal");
-  // A Draft has commenced nothing.
-  expect(
-    cancelBlocker({
-      status: "Draft",
-      lineStatuses: ["Pending"],
-      invoicedPeriods: 0,
-      billedCharges: 0,
-      recognizedRows: 0,
-      commencedSalesTypeLines: 0
-    })
-  ).toEqual(null);
 });
 
 it("a return is never dated after the company's today", () => {

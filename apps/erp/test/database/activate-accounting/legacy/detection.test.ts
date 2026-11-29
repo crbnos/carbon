@@ -4,8 +4,7 @@
 
 // What the detection finds and what the enable writes agree (spec section
 // 5a): every legacy document found gets a journal and is not found again,
-// and a rebuilt movement journal is kept out of provider sync only when the
-// provider may already hold its original.
+// and every journal the enable writes again is kept out of provider sync.
 
 import { LEGACY_DOCUMENT_FAMILIES } from "@carbon/database/legacy-documents";
 import { sql } from "kysely";

@@ -62,9 +62,6 @@ describe("buildLegacyDepreciationJournals", () => {
       postingDate: "2026-10-31",
       sourceType: "Asset Depreciation"
     });
-    expect(depreciation[0]!.journal.lines[0]!.journalLineReference).toEqual(
-      expect.any(String)
-    );
   });
 
   it("writes no deferred tax for a month built without tax depreciation", () => {

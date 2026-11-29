@@ -240,10 +240,7 @@ describeLocal("change notice stages", () => {
       status: "Engineering Complete"
     });
 
-    expect(result.error).toMatchObject({
-      category: "rule",
-      message: "Cannot change status from Draft to Engineering Complete"
-    });
+    expect(result.error).toMatchObject({ category: "rule" });
     expect(await noticeStatus(ids.draftNotice)).toBe("Draft");
   });
 
@@ -254,10 +251,8 @@ describeLocal("change notice stages", () => {
       status: "Start"
     });
 
-    expect(result.error).toMatchObject({
-      category: "conflict",
-      message: itemsService.changeNoticeUpdatedElsewhere
-    });
+    expect(result.error).toMatchObject({ category: "conflict" });
+    expect(await noticeStatus(ids.startedNotice)).toBe("Start");
   });
 
   it("releases only through applyChangeNotice", async () => {

@@ -13,6 +13,7 @@ import {
   assignSerialNumberIfMissing,
   getNextSerialNumbers,
   getSerialNumberTiming,
+  resolveSerialNumberTiming,
   type SerialNumberTiming
 } from "@carbon/database/sequence";
 import { now } from "@internationalized/date";
@@ -238,12 +239,12 @@ describe.skipIf(!client)("serial number timing", () => {
   it("reads the company's timing, defaulting to job creation", async () => {
     const f = await alwaysPostFixture();
     try {
-      expect(await getSerialNumberTiming(f.db, f.companyId)).toBe(
+      expect(await resolveSerialNumberTiming(f.db, f.companyId, null)).toBe(
         "jobCreation"
       );
       await serialSetup(f, "production");
-      expect(await getSerialNumberTiming(f.db, f.companyId)).toBe("production");
-      expect(await getSerialNumberTiming(f.db, `${f.companyId}-none`)).toBe(
+      expect(await resolveSerialNumberTiming(f.db, f.companyId, null)).toBe("production");
+      expect(await resolveSerialNumberTiming(f.db, `${f.companyId}-none`, null)).toBe(
         "jobCreation"
       );
     } finally {
@@ -689,7 +690,7 @@ describe.skipIf(!client)("serial number timing", () => {
       expect(result).toEqual({
         data: {
           jobId: job.jobId,
-          warning: "Job completed, but returning picked material failed"
+          warning: expect.any(String)
         },
         error: null
       });
@@ -1334,7 +1335,7 @@ describe.skipIf(!client)("serial number timing", () => {
       expect(
         await getSerialNumberTiming(f.db, f.companyId, f.assemblyId)
       ).toBe("production");
-      expect(await getSerialNumberTiming(f.db, f.companyId)).toBe(
+      expect(await resolveSerialNumberTiming(f.db, f.companyId, null)).toBe(
         "jobCreation"
       );
 

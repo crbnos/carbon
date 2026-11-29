@@ -13,7 +13,6 @@
 import { getActivationReadiness } from "@carbon/database/accounting-cutover-reads";
 import {
   assertPostingStatusUnchanged,
-  DEFAULT_FALLBACKS,
   POSTING_STATUS_CHANGED_ERROR
 } from "@carbon/database/journal-posting-status";
 import { datetime } from "@carbon/utils";
@@ -249,11 +248,20 @@ databaseTest(
     try {
       // Every default with a fallback is empty; so is the labor absorption
       // default, which has none.
+      const fallbackRoles = [
+        "costOfServiceAccount",
+        "employeeReimbursementsPayableAccount",
+        "intercompanyPayablesAccount",
+        "intercompanyReceivablesAccount",
+        "salesReturnsAccount",
+        "scrapAccount",
+        "serviceRevenueAccount"
+      ];
       await f.db
         .updateTable("accountDefault")
         .set(
           Object.fromEntries(
-            Object.keys(DEFAULT_FALLBACKS).map((role) => [role, null])
+            fallbackRoles.map((role) => [role, null])
           )
         )
         .where("companyId", "=", f.companyId)
@@ -266,7 +274,7 @@ databaseTest(
         .find((check) => check.key === "account-defaults")!
         .items.map((item) => item.id);
       expect(flagged).toContain("laborAbsorptionAccount");
-      for (const role of Object.keys(DEFAULT_FALLBACKS)) {
+      for (const role of fallbackRoles) {
         expect(flagged).not.toContain(role);
       }
     } finally {

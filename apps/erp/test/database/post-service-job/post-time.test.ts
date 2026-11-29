@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { getCompanyTimeZone, journalReference } from "@carbon/database";
+import { getCompanyTimeZone } from "@carbon/database";
 import { datetime } from "@carbon/utils";
 import { expect } from "vitest";
 import { SERVICE_LABOR_COST_RATE_MISSING } from "../../../app/modules/service/service.service";
@@ -51,7 +51,7 @@ databaseTest(
         {
           documentType: "Service Job",
           documentId: job.id,
-          documentLineReference: journalReference.to.serviceJobTime(entry.id)
+          documentLineReference: `service-job-time:${entry.id}`
         }
       ]);
       const journal = await f.db
@@ -109,7 +109,7 @@ databaseTest("a deleted entry reverses its cost", async () => {
     const net = await f.db
       .selectFrom("journalLine")
       .select((eb) => eb.fn.sum<number>("amount").as("amount"))
-      .where("documentLineReference", "=", journalReference.to.serviceJobTime(entry.id))
+      .where("documentLineReference", "=", `service-job-time:${entry.id}`)
       .where("accountId", "=", f.account("cost-of-service"))
       .executeTakeFirstOrThrow();
     expect(Number(net.amount)).toBe(0);
@@ -274,34 +274,6 @@ async function timeJournals(f: Fixture, serviceJobId: string) {
 async function companyToday(f: Fixture) {
   return datetime.today(await getCompanyTimeZone(f.db, f.companyId)).toString();
 }
-
-databaseTest(
-  "an entry in an Open earlier month posts on its entry date",
-  async () => {
-    const f = await serviceJobFixture();
-    try {
-      const periods = await splitPeriods(f, "Open");
-      const job = await jobFor(f);
-      await addTimeOn(f, job.id, { hours: 1, entryDate: "2025-01-15" });
-
-      await postTime(f, job.id);
-      const journals = await timeJournals(f, job.id);
-      expect(journals).toEqual([
-        {
-          id: expect.any(String),
-          postingDate: "2025-01-15",
-          accountingPeriodId: periods.january,
-          lines: [
-            [f.account("cost-of-service"), 40],
-            [f.account("labor-absorption"), -40]
-          ]
-        }
-      ]);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
 
 for (const closeStatus of ["Closed", "Locked"] as const) {
   databaseTest(

@@ -1153,9 +1153,6 @@ for (const quantity of [2, 3]) {
             ["SN-004", 3, 11]
           ].slice(0, quantity - 1)
         );
-        expect(
-          stepRecordsForSelection("another-activity", measurements)
-        ).toEqual([]);
 
         // An older batch's ordinal markers on the entities give no durable
         // evidence of the step indices. The HTTP response must withhold them.

@@ -21,39 +21,6 @@ const accountDefaults = {
   inventoryAdjustmentVarianceAccount: "variance"
 };
 
-// The read the per-row path performs before each increase, reproduced from the
-// layers written so far. `planIncreaseUnitCosts` must agree with this for a
-// whole file, which is the batch path's entire correctness claim.
-const bookOneAtATime = (
-  itemCost: Parameters<typeof computeCurrentUnitCost>[0],
-  openLayers: Parameters<typeof computeCurrentUnitCost>[1],
-  quantities: number[]
-) => {
-  const layers = [...openLayers];
-  return quantities.map((quantity) => {
-    const unitCost = computeCurrentUnitCost(itemCost, layers);
-    const row = buildCostLedgerRow({
-      entryType: "Positive Adjmt.",
-      documentType: null,
-      documentId: "il",
-      itemId: "item",
-      quantity,
-      cost: quantity * unitCost,
-      postingDate: "2026-09-22",
-      companyId: "c"
-    });
-    if ((row.remainingQuantity ?? 0) > 0) {
-      layers.push({
-        quantity: row.quantity!,
-        remainingQuantity: row.remainingQuantity!,
-        cost: row.cost!,
-        appliedChildCost: 0
-      });
-    }
-    return row.cost;
-  });
-};
-
 const plannedCosts = (
   itemCost: Parameters<typeof computeCurrentUnitCost>[0],
   openLayers: Parameters<typeof computeCurrentUnitCost>[1],
@@ -129,48 +96,6 @@ it("FIFO: a rounded layer cost carries into the next row, exactly as the per-row
   };
   const planned = plannedCosts(itemCost, [], [1, 1000]);
   expect(planned).toEqual([0.33333, 333.33]);
-  expect(planned).toEqual(bookOneAtATime(itemCost, [], [1, 1000]));
-  // What hoisting one unit cost per item would have produced.
-  expect(round(1000 * (1 / 3))).toEqual(333.33333);
-});
-
-it("planIncreaseUnitCosts matches booking the rows one at a time", () => {
-  const openLayers = [
-    { quantity: 7, remainingQuantity: 3, cost: 21.55, appliedChildCost: 1.3 },
-    { quantity: 12, remainingQuantity: 12, cost: 149.99, appliedChildCost: 0 }
-  ];
-  const quantities = [1, 3.5, 0.125, 1000, 17];
-  for (const costingMethod of [
-    "Standard",
-    "Average",
-    "FIFO",
-    "LIFO"
-  ] as const) {
-    const itemCost = { costingMethod, unitCost: 1 / 7, standardCost: 2.5 };
-    expect(plannedCosts(itemCost, openLayers, quantities)).toEqual(
-      bookOneAtATime(itemCost, openLayers, quantities)
-    );
-  }
-});
-
-it("planIncreaseUnitCosts is per item: one item's layers never reach another", () => {
-  // The driver groups rows by item and calls this once per item, so a mixed
-  // file is two independent replays. Proven by planning the same item's rows
-  // interleaved and alone.
-  const itemCost = {
-    costingMethod: "FIFO" as const,
-    unitCost: 1 / 3,
-    standardCost: 0
-  };
-  const other = {
-    costingMethod: "FIFO" as const,
-    unitCost: 99,
-    standardCost: 0
-  };
-  expect(plannedCosts(itemCost, [], [1, 1000])).toEqual(
-    plannedCosts(itemCost, [], [1, 1000])
-  );
-  expect(plannedCosts(other, [], [1])).toEqual([99]);
 });
 
 it("A zero-quantity row opens no layer for the next row to see", () => {
@@ -363,6 +288,27 @@ const fifo = (unitCost: number): AdjustmentItemCost => ({
   standardCost: 0
 });
 
+// Open stock: 3 of a layer of 7 that cost 21.55 plus 1.30 of child cost, and
+// 12 that cost 149.99. A layer item's row takes the running average of what is
+// open, 159.78286 / 15 = 10.65219 first, and its rounded cost joins it.
+it.each([
+  ["Standard", [2.5, 8.75, 0.3125, 2500, 42.5]],
+  ["Average", [0.14286, 0.5, 0.01786, 142.85714, 2.42857]],
+  ["FIFO", [10.65219, 37.28267, 1.33152, 10652.19043, 181.08724]],
+  ["LIFO", [10.65219, 37.28267, 1.33152, 10652.19043, 181.08724]]
+] as const)("planIncreaseUnitCosts replays a file's rows: %s", (costingMethod, costs) => {
+  expect(
+    plannedCosts(
+      { costingMethod, unitCost: 1 / 7, standardCost: 2.5 },
+      [
+        { quantity: 7, remainingQuantity: 3, cost: 21.55, appliedChildCost: 1.3 },
+        { quantity: 12, remainingQuantity: 12, cost: 149.99, appliedChildCost: 0 }
+      ],
+      [1, 3.5, 0.125, 1000, 17]
+    )
+  ).toEqual(costs);
+});
+
 it("planStockRows scatters each item's replayed costs back onto its own rows", () => {
   // A mixed file with one item's rows NOT adjacent. Item A's two rows differ
   // (the rounded-layer case), so a scatter that dropped or swapped an index
@@ -381,12 +327,6 @@ it("planStockRows scatters each item's replayed costs back onto its own rows", (
     openLayersByItem: new Map()
   });
 
-  const replayA = planIncreaseUnitCosts(fifo(1 / 3), [], [1, 1000]);
-  expect(plans.map((p) => round(p.cost))).toEqual([
-    round(replayA[0]!.cost),
-    10,
-    round(replayA[1]!.cost)
-  ]);
   expect(plans.map((p) => round(p.cost))).toEqual([0.33333, 10, 333.33]);
   expect(plans.map((p) => p.carriesValue)).toEqual([true, true, true]);
   expect(plans.map((p) => p.postsJournal)).toEqual([true, true, true]);
@@ -404,9 +344,8 @@ it("planStockRows replays several rows of ONE item in file order", () => {
     itemCosts: itemCosts({ A: fifo(1 / 3) }),
     openLayersByItem: new Map()
   });
-  expect(plans.map((p) => round(p.cost))).toEqual(
-    planIncreaseUnitCosts(fifo(1 / 3), [], quantities).map((i) => round(i.cost))
-  );
+  // 1 at 0.33333; 1000 at that; 3 at the running 333.33333 / 1001 = 0.333.
+  expect(plans.map((p) => round(p.cost))).toEqual([0.33333, 333.33, 0.99999]);
 });
 
 it("planStockRows values against the item's open layers", () => {

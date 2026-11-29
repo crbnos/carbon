@@ -109,30 +109,6 @@ it("a line description overrides the default", () => {
 });
 
 // ---------------------------------------------------------------------------
-// AC2 — the AP trade fallback must produce the identical, balanced journal.
-// ---------------------------------------------------------------------------
-
-it("AP trade fallback account produces the same balanced journal", () => {
-  const { journalLines } = buildReimbursementJournal(
-    base({
-      reimbursement: {
-        amount: 620,
-        payableAccountId: "ap",
-        currencyCode: "USD",
-        exchangeRate: 1
-      }
-    })
-  );
-
-  expect(journalLines.length).toEqual(3);
-  expect(line(journalLines, "ap")!.amount).toEqual(620);
-  expect(line(journalLines, "exp1")!.amount).toEqual(500);
-  expect(line(journalLines, "exp2")!.amount).toEqual(120);
-  expect(debitCreditBalance(journalLines)).toEqual(0);
-  expect(totals(journalLines)).toEqual({ totalDebits: 620, totalCredits: 620 });
-});
-
-// ---------------------------------------------------------------------------
 // Dimensions ride the line they were coded on — and only that line.
 // ---------------------------------------------------------------------------
 

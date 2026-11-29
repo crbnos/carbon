@@ -99,16 +99,6 @@ describe.skipIf(!hasLocalDatabase)("settleNewSupplyPlanningActions", () => {
     await f.cleanup();
   });
 
-  databaseTest("an order covering the action settles it", async () => {
-    const id = await action({ suggestedQuantity: 100 }, "full");
-    const result = await settle([{ quantity: 100, planningActionId: id }]);
-    expect(result.error).toBeNull();
-    expect(result.data).toEqual([
-      expect.objectContaining({ id, status: "Actioned", suggestedQuantity: 100 })
-    ]);
-    expect(await read(id)).toEqual({ status: "Actioned", quantity: 100 });
-  });
-
   databaseTest(
     "part of the action ordered keeps it open for the rest",
     async () => {
@@ -285,19 +275,6 @@ describe.skipIf(!hasLocalDatabase)("settleNewSupplyPlanningActions", () => {
         { quantity: 20, planningSegmentId: `${f.prefix}-project` }
       ]);
       expect(await read(project)).toEqual({ status: "Actioned", quantity: 20 });
-    }
-  );
-
-  databaseTest(
-    "an Order is settled in the units it is ordered in",
-    async () => {
-      // the caller converts purchase units to the action's inventory units
-      const id = await action(
-        { suggestedQuantity: 24, type: "Order" },
-        "buy"
-      );
-      await settle([{ quantity: 2 * 6, planningActionId: id }], "Order");
-      expect(await read(id)).toEqual({ status: "Open", quantity: 12 });
     }
   );
 

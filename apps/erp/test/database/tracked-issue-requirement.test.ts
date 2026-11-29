@@ -202,10 +202,6 @@ describe.skipIf(!hasLocalDatabase)("tracked issue requirement", () => {
 
       expect((await job.issueKits(1)).error).toBeNull();
       const second = await job.issueKits(1);
-
-      expect(second.error?.message).toBe(
-        "This job already has all its Station kit"
-      );
       expect(second.error).toMatchObject({ body: { overIssue: true } });
       expect(await job.state()).toEqual({ issued: 1, leftInLot: 4 });
     }

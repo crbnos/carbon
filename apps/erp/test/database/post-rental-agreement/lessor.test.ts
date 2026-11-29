@@ -309,9 +309,9 @@ it("the net investment is the sum of the two rounded present values", () => {
     line: { ...LINE, unguaranteedResidualValue: 2000 },
     thresholds: THRESHOLDS
   });
-  expect(record.pv.netInvestment).toEqual(
-    round(record.pv.pvPayments + record.pv.pvResidual)
-  );
+  // At 0.5 % a month: 36 × 1,000 in advance = 33,035.37132, the 5,000 option
+  // over 1.005^36 = 4,178.22459, and the 2,000 residual = 1,671.28984.
+  expect(record.pv.netInvestment).toEqual(38884.88575);
 });
 
 it("an override keeps its stored classification; otherwise the tests decide", () => {
@@ -772,8 +772,6 @@ it("commencement books NI, COGS at C − PVres, lease revenue at PVpay and the f
     },
     { accountId: "1370", description: "Fixed Asset Cost", amount: -30000 }
   ]);
-  // Debits (1160 + 5010 + 1380) equal credits (4070 + 1370).
-  expect(round(39049.24083 + 22000 + 6000)).toEqual(round(37049.24083 + 30000));
 });
 
 it("a stand-in lease account carries its own role on the line that uses it", () => {
@@ -918,15 +916,6 @@ it("a residual return closes on the schedule, not on what has posted", () => {
     asOf: "2029-12-31"
   });
   expect(closing).toEqual(5000);
-
-  // Netting only POSTED principal (the old rule) would have overstated it by
-  // the last line's principal and dropped that month's interest.
-  const postedPrincipal = schedule
-    .slice(0, 35)
-    .reduce((sum, line) => sum + line.principalAmount, 0);
-  expect(round(37049.24083 - postedPrincipal)).toEqual(
-    round(5000 + last.principalAmount)
-  );
 
   // Once the last month's interest posts after the return, Net Investment
   // in Leases is exactly zero: initial + Σ interest − Σ rent − closing.

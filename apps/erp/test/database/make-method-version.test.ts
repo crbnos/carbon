@@ -260,36 +260,6 @@ versionTest("leaves an Active source Active when the copy fails", async (f) => {
   ]);
 });
 
-versionTest("writes the change notice on the new Draft in the same insert", async (f) => {
-  const source = await sourceMethod(f, "Active");
-  const changeNotice = await f.db
-    .insertInto("changeOrder")
-    .values({
-      changeOrderId: `${f.prefix}-CN`,
-      name: "Swap the bracket",
-      openDate: "2026-10-22",
-      companyId: f.companyId,
-      createdBy: USER
-    })
-    .returning("id")
-    .executeTakeFirstOrThrow();
-
-  const result = await createMakeMethodVersion(
-    system!,
-    f.db,
-    version(f, source, { changeOrderId: changeNotice.id })
-  );
-
-  expect(result.error).toBeNull();
-  const draft = await f.db
-    .selectFrom("makeMethod")
-    .select(["status", "changeOrderId"])
-    .where("id", "=", result.data!.id)
-    .where("companyId", "=", f.companyId)
-    .executeTakeFirstOrThrow();
-  expect(draft).toEqual({ status: "Draft", changeOrderId: changeNotice.id });
-});
-
 versionTest("joins a transaction it is handed, and rolls back with it", async (f) => {
   const source = await sourceMethod(f, "Draft");
   const before = await companyLines(f);

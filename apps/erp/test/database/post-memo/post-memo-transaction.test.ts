@@ -124,7 +124,7 @@ databaseTest(
   }
 );
 databaseTest(
-  "memo refuses invalid precision and invalid posting accounts without writes",
+  "memo refuses a missing currency and invalid posting accounts without writes",
   async () => {
     const f = await paymentFixture();
     try {

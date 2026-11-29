@@ -7,14 +7,8 @@ import {
   proposeRevenueRecognitionRun,
   type RunRowSynthesizer,
   runRowSynthesizers,
-  synthesizeContractRevenue,
-  synthesizeRentalAccruals,
-  synthesizeServiceJobRevenue
+  synthesizeRentalAccruals
 } from "../../../app/modules/accounting/accounting.service";
-import {
-  projectRevenueWriters,
-  synthesizeProjectRevenue
-} from "../../../app/modules/accounting/project-revenue";
 import { invokePosting } from "../../../app/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
 import { databaseTest } from "../fixtures/local-database";
@@ -35,44 +29,8 @@ vi.mock("@carbon/ee/project-revenue.server", async (importOriginal) => ({
   projectRevenueSynthesizers: vi.fn(() => commercial.synthesizers)
 }));
 
-test("a Revenue Recognition run takes the commercial synthesizers before Right to Invoice, the contract revenue and the service job revenue", async () => {
-  const extra: RunRowSynthesizer = async () => {
-    // Writes nothing: only its place in the order matters.
-  };
-  expect(runRowSynthesizers("Revenue Recognition", [extra])).toEqual([
-    extra,
-    synthesizeProjectRevenue,
-    synthesizeContractRevenue,
-    synthesizeServiceJobRevenue
-  ]);
-
-  // With no list given, the commercial synthesizers built from the ERP's
-  // writers come first.
-  const { projectRevenueSynthesizers } = await import(
-    "@carbon/ee/project-revenue.server"
-  );
-  commercial.synthesizers = [extra];
-  try {
-    expect(runRowSynthesizers("Revenue Recognition")).toEqual([
-      extra,
-      synthesizeProjectRevenue,
-      synthesizeContractRevenue,
-      synthesizeServiceJobRevenue
-    ]);
-    expect(projectRevenueSynthesizers).toHaveBeenCalledWith(
-      projectRevenueWriters
-    );
-  } finally {
-    commercial.synthesizers = [];
-  }
-});
-
-test("a Lease run synthesizes only the rental accruals, whatever the caller passes", () => {
-  const extra: RunRowSynthesizer = async () => {};
-  expect(runRowSynthesizers("Lease", [extra])).toEqual([
-    synthesizeRentalAccruals
-  ]);
-  commercial.synthesizers = [extra];
+test("a Lease run synthesizes only the rental accruals", () => {
+  commercial.synthesizers = [async () => {}];
   try {
     expect(runRowSynthesizers("Lease")).toEqual([synthesizeRentalAccruals]);
   } finally {

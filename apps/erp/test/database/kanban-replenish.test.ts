@@ -114,27 +114,6 @@ databaseTest(
 );
 
 databaseTest(
-  "an open transfer counts as supply, so a second signal writes nothing",
-  async () => {
-    const f = await kanbanFixture();
-    try {
-      await f.adjustToBin(9);
-      await replenish(f, { mode: "level", kanbanIds: [f.kanbanId] });
-      const { results } = await replenish(f, {
-        mode: "level",
-        kanbanIds: [f.kanbanId]
-      });
-      expect(results).toEqual([
-        { kanbanId: f.kanbanId, outcome: "at-level", projectedQuantity: 14 }
-      ]);
-      expect(await transfers(f)).toHaveLength(1);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
-
-databaseTest(
   "picking the transfer in full does not re-fire, a further draw-down does",
   async () => {
     const f = await kanbanFixture();

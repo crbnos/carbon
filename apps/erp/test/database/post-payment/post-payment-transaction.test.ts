@@ -866,7 +866,7 @@ databaseTest(
 );
 
 databaseTest(
-  "a reimbursement posted with accounting disabled cannot be paid out once accounting is on",
+  "a reimbursement with no control account of its own cannot be paid out",
   async () => {
     const f = await paymentFixture();
     try {

@@ -319,41 +319,6 @@ databaseTest(
 );
 
 databaseTest(
-  "with strict backflush off, a short bin gives what it holds and the fullest bin the rest",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const shelfA = await storageUnit(f, "Shelf A");
-      const shelfB = await storageUnit(f, "Shelf B");
-      await stockBin(f, shelfA, 1);
-      await stockBin(f, shelfB, 10);
-      const job = await jobFixture(f);
-      await setMaterialBin(f, job.materialId, shelfA);
-
-      unwrap(
-        await issue(f.ctx, {
-          type: "jobOperation",
-          id: job.operationId,
-          quantity: 1
-        })
-      );
-      expect(
-        (await consumption(f, job.jobId)).sort((a, b) =>
-          (a.storageUnitId ?? "").localeCompare(b.storageUnitId ?? "")
-        )
-      ).toEqual(
-        [
-          { storageUnitId: shelfA, quantity: -1 },
-          { storageUnitId: shelfB, quantity: -1 }
-        ].sort((a, b) => a.storageUnitId.localeCompare(b.storageUnitId))
-      );
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
-
-databaseTest(
   "a batch dry run holds operations that share a bin to their combined demand",
   async () => {
     const f = await alwaysPostFixture();

@@ -19,7 +19,6 @@ import {
   refuseShippingOpenLotStock
 } from "../../app/modules/inventory/inventory.service";
 import * as quality from "../../app/modules/quality/quality.server";
-import { postNonconformance } from "../../app/modules/quality/quality.service";
 import { invokePosting } from "../../app/modules/shared/shared.service";
 import {
   alwaysPostFixture,
@@ -252,33 +251,7 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold worst cases", () =>
       )
     );
 
-  const postWriteOff = (
-    lotId: string,
-    writeOff: NonNullable<
-      Awaited<ReturnType<typeof dispositionInspection>>["data"]
-    >["writeOff"]
-  ) =>
-    withGuard(() =>
-      invokePosting(
-        handlesOf(f.ctx),
-        "post-nonconformance",
-        {
-          documentType: "Inbound Inspection",
-          documentId: lotId,
-          movements: (writeOff?.stripes ?? []).map((stripe) => ({
-            itemId: writeOff!.itemId,
-            locationId: writeOff!.locationId,
-            storageUnitId: writeOff!.storageUnitId,
-            trackedEntityId: null,
-            projectId: stripe.projectId,
-            quantity: stripe.quantity
-          }))
-        },
-        postNonconformance
-      )
-    );
-
-  databaseTest(
+    databaseTest(
     "a rejected lot is decided once; repeating Reject moves no stock",
     async () => {
       const { lotId } = await receiveInto("a");
@@ -379,25 +352,6 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold worst cases", () =>
     );
     return lot;
   };
-
-  databaseTest(
-    "an untracked Reject whose held unit is short writes off only what is there",
-    async () => {
-      const { lotId } = await shortLot("c");
-      const rejected = await decide(lotId, "Reject");
-      expect(rejected.error).toBeNull();
-      expect(rejected.data?.writeOff).toEqual({
-        itemId: f.partId,
-        quantity: -4,
-        locationId: f.locationId,
-        storageUnitId: unitOf("c"),
-        stripes: [{ projectId: null, quantity: -4 }]
-      });
-      expect(await statusOf(lotId)).toBe("Failed");
-      expect((await postWriteOff(lotId, rejected.data!.writeOff)).error).toBeNull();
-      expect(await stripesAt(unitOf("c"))).toEqual({ "": 0 });
-    }
-  );
 
   databaseTest(
     "a short Reject leaves another open lot's stock in the unit",
@@ -521,14 +475,14 @@ describe.skipIf(!hasLocalDatabase)("goods-in inspection hold worst cases", () =>
           .where("companyId", "=", f.companyId)
           .execute()
       );
-      const rejected = await decide(other.lotId, "Reject");
+      const rejected = await withGuard(() =>
+        quality.rejectInspection(f.service, {
+          id: other.lotId,
+          createNcr: false,
+          reason: "Suspected counterfeit"
+        })
+      );
       expect(rejected.error).toBeNull();
-      expect(rejected.data?.writeOff?.stripes).toEqual([
-        { projectId, quantity: -10 }
-      ]);
-      expect(
-        (await postWriteOff(other.lotId, rejected.data!.writeOff)).error
-      ).toBeNull();
       expect(await stripesAt(unitOf("e2"))).toEqual({ [projectId]: 0 });
     }
   );

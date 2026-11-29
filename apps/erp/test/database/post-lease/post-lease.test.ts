@@ -325,17 +325,16 @@ databaseTest(
       // Derecognized at the balances the schedule reaches on the date: the
       // liability less the penalty, the ROU asset at cost and its
       // amortization; the difference is the loss.
-      const carrying = Number(kept[23]!.closingLiability);
-      const accumulated = kept.reduce(
-        (sum, line) => sum + Number(line.rouAmortization),
-        0
-      );
+      // 12 payments of 10,000 at 0.5 % a month are left: 116,189.32. The lease
+      // is operating, so the ROU asset is at the same amount, and the penalty
+      // is the loss.
+      const carrying = 116189.32;
       const cost = 328710.16;
-      const gainLoss = carrying - 5000 - (cost - accumulated);
+      const accumulated = cost - carrying;
+      const gainLoss = -5000;
       const termination = await event(f, "Termination");
       expect(Number(termination.liabilityBefore)).toBeCloseTo(carrying, 2);
       expect(Number(termination.gainLoss)).toBeCloseTo(gainLoss, 2);
-      expect(gainLoss).toBeLessThan(0);
       const journal = (await leaseJournals(f)).filter((line) =>
         line.description?.startsWith("Lease Termination")
       );

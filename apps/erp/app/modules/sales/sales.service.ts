@@ -19692,14 +19692,6 @@ export const RENTABLE_ASSET_STATUSES: ReadonlySet<
   validatorsEnums["fixedAssetStatus"]
 > = new Set(["Active", "Fully Depreciated"] as const);
 
-/** A NUMERIC rate as the billing math reads it: null stays null (no rate),
- *  anything else is a number. */
-export function toRate(
-  value: number | string | null | undefined
-): number | null {
-  return value === null || value === undefined ? null : Number(value);
-}
-
 /** What `fleetAssets` says about one unit a line names. */
 export type FleetUnit = {
   fixedAssetId: string;

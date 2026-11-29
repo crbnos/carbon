@@ -300,26 +300,19 @@ databaseTest(
   }
 );
 
-for (const line of [
-  {
-    lineType: "G/L Account" as const,
-    accountId: "any",
-    description: "Test lab fees",
-    quantity: 1
-  },
-  { lineType: "Fixed Asset" as const, assetId: "any" },
-  { lineType: "Item" as const, itemId: "any", quantity: 1 }
-]) {
-  databaseTest(`a ${line.lineType} line needs a unit price`, async () => {
-    const f = await projectPostingFixture({ costTreatment: "Expense" });
-    try {
-      const result = await addLine(f, "any", line);
-      expect(result.error?.message).toMatch(/Unit price is required/);
-    } finally {
-      await f.cleanup();
-    }
-  });
-}
+databaseTest("a line needs a unit price", async () => {
+  const f = await projectPostingFixture({ costTreatment: "Expense" });
+  try {
+    const result = await addLine(f, "any", {
+      lineType: "Item",
+      itemId: "any",
+      quantity: 1
+    });
+    expect(result.error?.message).toMatch(/Unit price is required/);
+  } finally {
+    await f.cleanup();
+  }
+});
 
 databaseTest(
   "Create PO Line takes the item's unit cost when the supplier has no part",

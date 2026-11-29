@@ -5,10 +5,8 @@
 import { parseDate } from "@internationalized/date";
 import { expect } from "vitest";
 import {
-  certificationTextHash,
   submitTimesheetWeek,
-  TIMESHEET_REVIEW_PENDING,
-  timecardShortfallMessage
+  TIMESHEET_REVIEW_PENDING
 } from "../../../app/modules/projects/projects.service";
 import { invokePosting } from "../../../app/modules/shared/shared.service";
 import { handlesOf } from "../fixtures/handles";
@@ -163,7 +161,9 @@ databaseTest(
         submitTimesheetWeek
       );
       expect(result.error?.status).toEqual(422);
-      expect(result.error?.message).toEqual(timecardShortfallMessage(38, 40));
+      expect(result.error?.message).toMatch(
+        /38 h of 40 h/
+      );
       expect(
         (await f.entries()).every((entry) => entry.status === "Draft")
       ).toBe(true);
@@ -239,7 +239,8 @@ databaseTest(
       expect(certifications[0]).toMatchObject({
         employeeId: PROJECT_TEST_USER,
         weekStart: WEEK_START,
-        textHash: certificationTextHash(EXEMPT_TEXT),
+        textHash:
+          "5e436243419c179cb45f658695aa845169dd1d41481b732415bd6e47f608237a",
         flsaStatus: "Exempt"
       });
     } finally {

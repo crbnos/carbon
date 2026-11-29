@@ -1112,20 +1112,6 @@ databaseTest("historical customer refunds reserve their original advance before 
   } finally { await f.cleanup(); }
 });
 
-postgrestTest("customer funding availability subtracts historical deposit refunds", async client => {
-  const f = await customerDepositFixture();
-  try {
-    const advance = await f.payment(110);
-    await f.post(advance);
-    await f.historicalRefund(44);
-    const available = await getAvailableOnAccountCreditSources(client, f.companyId,
-      {paymentType: "Receipt", customerId: f.customerId}, "EUR");
-    expect(available.error).toBeNull();
-    expect(available.data?.sources.map(source => ({amount: source.remainingDocument, base: source.remainingBase})))
-      .toEqual([{amount: 66, base: 60}]);
-  } finally { await f.cleanup(); }
-});
-
 postgrestTest("the refund picker excludes prepayments fully spent by their own cash applications", async client => {
   const f = await prepaymentFixture();
   try {

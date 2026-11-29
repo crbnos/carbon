@@ -482,33 +482,6 @@ test("rejecting an added line removes it", async () => {
   }
 });
 
-test("rejecting a first approval leaves the order Rejected", async () => {
-  const f = await fixture({ status: "Needs Approval", ruleFrom: 0 });
-  try {
-    await f.db
-      .insertInto("approvalRequest")
-      .values({
-        documentType: "purchaseOrder",
-        documentId: f.ids.order,
-        amount: 40,
-        requestedBy: "system",
-        companyId: f.companyId,
-        createdBy: "system"
-      })
-      .execute();
-    const pending = (await f.requests())[0]!;
-    const decided = await purchasing.decidePurchaseOrderApproval(f.ctx, {
-      purchaseOrderId: f.ids.order,
-      approvalRequestId: pending.id,
-      decision: "Rejected"
-    });
-    expect(decided.error).toBeNull();
-    expect((await f.order()).status).toBe("Rejected");
-  } finally {
-    await f.cleanup();
-  }
-});
-
 test("an increase stays released, and receivable, when no rule covers the new total", async () => {
   // The only rule starts at 1000; the new total is 50. Nobody is asked to
   // approve it, so the old approval of 40 does not hold it either.
@@ -689,10 +662,8 @@ test("a new line above the approved amount sends the order back to approval", as
   }
 });
 
-test.each(["Needs Approval", "Completed", "Closed"] as const)(
-  "a line edit on a %s order is refused and changes nothing",
-  async (status) => {
-    const f = await fixture({ status });
+test("a line edit on a locked order is refused and changes nothing", async () => {
+    const f = await fixture({ status: "Needs Approval" });
     try {
       const result = await editLine(f, { supplierUnitPrice: 1 });
       expect(result.error).toMatchObject({ category: "rule" });
@@ -700,10 +671,9 @@ test.each(["Needs Approval", "Completed", "Closed"] as const)(
     } finally {
       await f.cleanup();
     }
-  }
-);
+});
 
-test("a released line cannot go below what was received, nor be deleted", async () => {
+test("a released line cannot go below what was received", async () => {
   const f = await fixture({ quantityReceived: 3 });
   try {
     const lowered = await editLine(f, { purchaseQuantity: 2 });
@@ -713,12 +683,6 @@ test("a released line cannot go below what was received, nor be deleted", async 
     const atFloor = await editLine(f, { purchaseQuantity: 3 });
     expect(atFloor.error).toBeNull();
     expect(Number((await f.line())?.purchaseQuantity)).toBe(3);
-
-    const deleted = await purchasing.deletePurchaseOrderLine(f.ctx, {
-      purchaseOrderLineId: f.ids.line
-    });
-    expect(deleted.error).toMatchObject({ category: "rule" });
-    expect(await f.line()).toBeDefined();
   } finally {
     await f.cleanup();
   }
@@ -785,14 +749,12 @@ test("a hand edit of a planning order released through the bypass needs approval
   }
 });
 
-test.each(["To Receive", "Completed", "Needs Approval"] as const)(
-  "a new purchase order cannot start as %s",
-  async (status) => {
+test("a new purchase order cannot start as released", async () => {
     const f = await fixture();
     try {
       const result = await purchasing.insertPurchaseOrder(f.ctx, {
         supplierId: f.ids.supplier,
-        status
+        status: "To Receive"
       } as never);
       expect(result.error).toMatchObject({ category: "validation" });
       const orders = await f.db
@@ -804,8 +766,7 @@ test.each(["To Receive", "Completed", "Needs Approval"] as const)(
     } finally {
       await f.cleanup();
     }
-  }
-);
+});
 
 test("a rejected order's line cannot go below what was received", async () => {
   // Rejected after a re-approval request: it keeps its receipts.

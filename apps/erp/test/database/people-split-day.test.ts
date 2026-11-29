@@ -188,41 +188,6 @@ databaseTest("a matrix move onto a day at another station splits that day", asyn
   }
 });
 
-databaseTest("a week move onto a station the person also works that day adds the hours", async () => {
-  const { f, lathe, mill } = await peopleFixture();
-  try {
-    await f.db
-      .insertInto("peopleAssignment")
-      .values(
-        [lathe, mill].map((workCenterId) => ({
-          companyId: f.companyId,
-          locationId: f.locationId,
-          workCenterId,
-          employeeId: USER,
-          date: DAY,
-          shiftId: null,
-          hours: 4,
-          createdBy: USER
-        }))
-      )
-      .execute();
-
-    const result = await movePeopleWeek(f.db, {
-      companyId: f.companyId,
-      employeeId: USER,
-      fromWorkCenterId: lathe,
-      workCenterId: mill,
-      weekStart: DAY,
-      shiftId: null
-    });
-
-    expect(result).toEqual({ moved: 0, merged: 1 });
-    expect(await dayRows(f, DAY)).toEqual([{ workCenterId: mill, hours: 8 }]);
-  } finally {
-    await f.cleanup();
-  }
-});
-
 databaseTest("a week move keeps the overtime of the row it merges away", async () => {
   const { f, lathe, mill } = await peopleFixture();
   try {
@@ -246,7 +211,7 @@ databaseTest("a week move keeps the overtime of the row it merges away", async (
       )
       .execute();
 
-    await movePeopleWeek(f.db, {
+    const result = await movePeopleWeek(f.db, {
       companyId: f.companyId,
       employeeId: USER,
       fromWorkCenterId: lathe,
@@ -255,6 +220,7 @@ databaseTest("a week move keeps the overtime of the row it merges away", async (
       shiftId: null
     });
 
+    expect(result).toEqual({ moved: 0, merged: 1 });
     const rows = await f.db
       .selectFrom("peopleAssignment")
       .select(["workCenterId", "hours", "overtimeHours"])

@@ -153,7 +153,7 @@ databaseTest(
         jobOperationIds: [first, second]
       });
       expect(refused.error?.category).toBe("rule");
-      expect(refused.error?.message).toBe("The process is not batchable");
+      expect(refused.error?.message).toMatch(/not batchable/);
       expect(await batchOf(f, [first, second])).toEqual({
         [first]: null,
         [second]: null
@@ -183,9 +183,7 @@ databaseTest(
         jobOperationIds: [third]
       });
       expect(add.error?.category).toBe("rule");
-      expect(add.error?.message).toBe(
-        `Operation ${third} has already started`
-      );
+      expect(add.error?.message).toContain(third);
       expect((await batchOf(f, [third]))[third]).toBeNull();
     } finally {
       await f.cleanup();

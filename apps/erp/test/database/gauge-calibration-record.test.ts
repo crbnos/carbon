@@ -339,7 +339,6 @@ describeLocal("a calibration record operation", () => {
   it(
     "refuses a Pass on a calibration that requires repair, and saves nothing",
     async () => {
-      const before = await gauge(ids.ourGauge);
       const created = await createGaugeCalibrationRecord(ctx(), {
         ...calibration,
         dateCalibrated: "2402-01-01",
@@ -372,7 +371,6 @@ describeLocal("a calibration record operation", () => {
         .where("dateCalibrated", "in", ["2402-01-01", "2402-03-01"])
         .execute();
       expect(refused).toEqual([]);
-      expect(before.lastCalibrationDate).not.toBe("2402-03-01");
       expect((await gauge(ids.ourGauge)).lastCalibrationDate).toBe(
         "2402-02-01"
       );
@@ -688,7 +686,6 @@ describeLocal("a calibration record's supplier and approver", () => {
         ])
         .where("id", "=", id)
         .executeTakeFirstOrThrow();
-    const before = await fields();
 
     const updated = await updateGaugeCalibrationRecord(ctx(), {
       ...on,
@@ -703,7 +700,15 @@ describeLocal("a calibration record's supplier and approver", () => {
       temperature: null,
       humidity: null,
       measurementStandard: null,
-      notes: before.notes
+      notes: {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [{ type: "text", text: "Checked against block 3" }]
+          }
+        ]
+      }
     });
   }, TIMEOUT);
 

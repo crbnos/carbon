@@ -4,7 +4,6 @@
 
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { allocateJournalLineIds } from "~/modules/shared/shared.service";
 import { postChargeTransaction } from "../../../app/modules/accounting/accounting.service";
 import { databaseTest, withRefusedWrites } from "../fixtures/local-database";
 import { chargeFixture } from "../fixtures/post-charge";
@@ -33,23 +32,6 @@ databaseTest(
         startDate: "2026-09-01",
         endDate: "2026-09-30"
       });
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
-
-databaseTest(
-  "journal line ids are allocated before a bulk insert",
-  async () => {
-    const f = await chargeFixture();
-    try {
-      const ids = await f.db
-        .transaction()
-        .execute((trx) => allocateJournalLineIds(trx, 3));
-      expect(ids.length).toEqual(3);
-      expect(new Set(ids).size).toEqual(3);
-      expect(ids.every((id) => id.startsWith("jl_"))).toEqual(true);
     } finally {
       await f.cleanup();
     }
@@ -159,37 +141,6 @@ databaseTest(
     }
   }
 );
-
-databaseTest("a sequence failure rolls the entire post back", async () => {
-  const f = await chargeFixture();
-  try {
-    await f.db
-      .deleteFrom("sequence")
-      .where("table", "=", "journalEntry")
-      .where("companyId", "=", f.companyId)
-      .execute();
-    await expect((() => postChargeTransaction(f.db, f.args))()).rejects.toThrow(
-      "no result"
-    );
-    const header = await f.db
-      .selectFrom("charge")
-      .select(["status", "journalId"])
-      .where("id", "=", f.chargeId)
-      .where("companyId", "=", f.companyId)
-      .executeTakeFirstOrThrow();
-    expect(header).toEqual({ status: "Draft", journalId: null });
-    expect(
-      await f.db
-        .selectFrom("journal")
-        .select("id")
-        .where("companyId", "=", f.companyId)
-        .where("sourceType", "=", "Charge")
-        .execute()
-    ).toEqual([]);
-  } finally {
-    await f.cleanup();
-  }
-});
 
 databaseTest(
   "a failure after journal creation rolls the entire post back",

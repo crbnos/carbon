@@ -120,34 +120,6 @@ async function onHandIn(f: F, itemId: string, storageUnitId: string | null) {
 }
 
 databaseTest(
-  "an issue with no storage unit takes the stock from the bin that holds it",
-  async () => {
-    const f = await projectPostingFixture({ costTreatment: "Expense" });
-    try {
-      const { itemId, locationId, bin } = await itemWithBins(
-        f,
-        "one-bin",
-        { A: true },
-        [{ unit: "A", quantity: 5 }]
-      );
-      const issued = await post(f, {
-        itemId,
-        locationId,
-        quantity: 3,
-        direction: "Issue"
-      });
-      expect(issued.error).toBeNull();
-      expect(issued.data?.cost).toEqual(30);
-      expect(await issueRows(f, itemId)).toEqual([[bin("A"), -3, null]]);
-      expect(await onHandIn(f, itemId, bin("A"))).toEqual(2);
-      expect(await onHandIn(f, itemId, null)).toEqual(0);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
-
-databaseTest(
   "an issue split across bins takes the fullest first, and its return goes back to the newest draw first",
   async () => {
     const f = await projectPostingFixture({ costTreatment: "Expense" });

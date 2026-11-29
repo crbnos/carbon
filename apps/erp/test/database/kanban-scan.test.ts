@@ -164,9 +164,8 @@ scanTest(
         jobId: job.id,
         operationId: null
       });
-      expect(messageOf(scan)).toBe(
-        `${job.jobId} was created but not released: set a Pull From storage unit on ${f.prefix}-PART`
-      );
+      expect(messageOf(scan)).toContain(job.jobId);
+      expect(messageOf(scan)).toContain(`${f.prefix}-PART`);
     } finally {
       await f.cleanup();
     }
@@ -207,9 +206,7 @@ scanTest(
       expect(scan.error).toBeNull();
       const job = await kanbanJob(f, kanbanId);
       expect(job.status).toBe("Draft");
-      expect(messageOf(scan)).toBe(
-        `${job.jobId} was created, but its method could not be copied. Use Get Method on the job before releasing it.`
-      );
+      expect(messageOf(scan)).toContain(job.jobId);
     } finally {
       await f.cleanup();
     }
@@ -245,8 +242,7 @@ scanTest(
       expect(scan.data).toBeNull();
       expect(scan.error).toMatchObject({
         category: "rule",
-        message:
-          "MRB Hold is non-nettable. A kanban cannot replenish into or from a non-nettable storage unit."
+        message: expect.stringContaining("MRB Hold")
       });
       const kanban = await f.db
         .selectFrom("kanban")

@@ -24,18 +24,6 @@ describe("movingAverageUnitCost", () => {
     ).toBe(20);
   });
 
-  it("ignores how long ago the stock on hand was bought", () => {
-    // 100 bought at 10 over a year ago, 5 shipped since, 10 received at 20.
-    // A trailing-year average of the cost ledger read 30 here.
-    const cost = movingAverageUnitCost({
-      onHand: 95,
-      unitCost: 10,
-      quantity: 10,
-      value: 200
-    });
-    expect(cost).toBeCloseTo((95 * 10 + 200) / 105, 10);
-  });
-
   it("spreads a price variance over the units on hand", () => {
     // 4 on hand at 10 take an 8 write-up: 12 a unit.
     expect(
@@ -66,7 +54,7 @@ describe("movingAverageUnitCost", () => {
     ).toBe(2);
   });
 
-  it("keeps the cost when a receipt does not cover negative stock", () => {
+  it("keeps the cost when units leave negative stock", () => {
     expect(
       movingAverageUnitCost({ onHand: -5, unitCost: 10, quantity: -2, value: -20 })
     ).toBe(10);

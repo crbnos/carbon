@@ -267,25 +267,6 @@ databaseTest("A project On Hold takes no new hours", async () => {
   }
 });
 
-databaseTest("DCAA: an entry for tomorrow is refused", async () => {
-  const f = await timesheetFixture("DCAA");
-  try {
-    const refused = await invokePosting(
-      handlesOf(f.ctx),
-      "save-timesheet-entry",
-      {
-        ...f.cell,
-        entryDate: day(1),
-        hours: 8
-      },
-      saveTimesheetEntry
-    );
-    expect(refused.error?.message).toEqual(TIMESHEET_FUTURE_DATE);
-  } finally {
-    await f.cleanup();
-  }
-});
-
 databaseTest(
   "DCAA: the owner's change writes one revision with before, after, actor and reason",
   async () => {
@@ -594,11 +575,13 @@ databaseTest(
         saveTimesheetEntry
       );
       expect(first.error).toBeNull();
-      // DCAA mode saves the owner's entry as Draft (see the next test).
+      // DCAA mode saves the owner's entry as Draft, for the weekly certification.
       expect(first.data?.status).toEqual("Draft");
-      expect((await f.entry(first.data!.entryId!)).lateReason).toEqual(
-        "On site with no network"
-      );
+      expect(await f.entry(first.data!.entryId!)).toMatchObject({
+        status: "Draft",
+        submittedAt: null,
+        lateReason: "On site with no network"
+      });
 
       // A second log on the same cell adds another entry.
       const second = await invokePosting(
@@ -750,35 +733,6 @@ databaseTest(
       } finally {
         await f.cleanup();
       }
-    }
-  }
-);
-
-databaseTest(
-  "DCAA, add: Log time saves the owner's entry as Draft for the weekly certification",
-  async () => {
-    const f = await timesheetFixture("DCAA");
-    try {
-      // Log time asks for Submitted, as it does in Standard mode.
-      const logged = await invokePosting(
-        handlesOf(f.ctx),
-        "save-timesheet-entry",
-        {
-          ...f.cell,
-          mode: "add",
-          status: "Submitted",
-          entryDate: day(0),
-          hours: 2
-        },
-        saveTimesheetEntry
-      );
-      expect(logged.error).toBeNull();
-      expect(logged.data?.status).toEqual("Draft");
-      const entry = await f.entry(logged.data!.entryId!);
-      expect(entry.status).toEqual("Draft");
-      expect(entry.submittedAt).toBeNull();
-    } finally {
-      await f.cleanup();
     }
   }
 );

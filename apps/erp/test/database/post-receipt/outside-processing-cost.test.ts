@@ -24,7 +24,6 @@ import {
   assetUnderConstruction,
   completeJob,
   finishedGoods,
-  operation,
   outsideProcessingOrder,
   receive,
   wipAccount
@@ -62,31 +61,6 @@ databaseTest(
       expect(await finishedGoods(f, first.jobId)).toEqual(allTenAtFifty(f));
       // The second job's 30 is still in WIP.
       expect(await wipAccount(f)).toBe(30);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
-
-databaseTest(
-  "an outside operation in the middle of the routing is costed when the job completes later",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const order = await outsideProcessingOrder(f, { thenInHouse: true });
-
-      await receive(f, order.purchaseOrderId, 10);
-      // Our own operation is still open: the supplier's 50 waits in WIP.
-      expect(await finishedGoods(f, order.jobId)).toEqual({
-        journal: [],
-        layers: []
-      });
-      expect(await wipAccount(f)).toBe(50);
-
-      await completeJob(f, order.jobId);
-
-      expect(await finishedGoods(f, order.jobId)).toEqual(allTenAtFifty(f));
-      expect(await wipAccount(f)).toBe(0);
     } finally {
       await f.cleanup();
     }

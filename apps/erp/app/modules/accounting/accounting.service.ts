@@ -21877,10 +21877,7 @@ type ProjectLedgerRow = Database["public"]["Tables"]["projectLedger"]["Row"];
  * books the difference as Payback Variance, and the re-cost cannot move that
  * variance with it.
  */
-export function paybackRecostRefusal(
-  transferId: string,
-  postingDate: string
-): string {
+function paybackRecostRefusal(transferId: string, postingDate: string): string {
   return `The cutover changes the cost of project stock payback ${transferId}, posted ${postingDate}. Carbon cannot re-cost a payback. Pick a cutover date after ${postingDate}.`;
 }
 
@@ -23929,20 +23926,17 @@ export async function synthesizeContractRevenue(
 
 /** The synthesizers a run of `type` runs before it selects its rows. A lease
  *  run synthesizes rental accruals; a revenue recognition run synthesizes
- *  project, contract and service job revenue. Neither ever runs the other's. `extra` is
+ *  project, contract and service job revenue. Neither ever runs the other's. First is
  *  the commercial project revenue synthesizer (`@carbon/ee`, decision R1),
- *  which degrades to nothing without PROJECT_REVENUE; a test passes its own.
+ *  which degrades to nothing without PROJECT_REVENUE.
  *  It runs, in a revenue recognition run, before the Right to Invoice and
  *  contract synthesizers: the contract synthesizer moves the month rows both
  *  project synthesizers write through the contract position. */
-export function runRowSynthesizers(
-  type: RunType,
-  extra: RunRowSynthesizer[] = projectRevenueSynthesizers(projectRevenueWriters)
-): RunRowSynthesizer[] {
+export function runRowSynthesizers(type: RunType): RunRowSynthesizer[] {
   return type === "Lease"
     ? [synthesizeRentalAccruals]
     : [
-        ...extra,
+        ...projectRevenueSynthesizers(projectRevenueWriters),
         synthesizeProjectRevenue,
         synthesizeContractRevenue,
         synthesizeServiceJobRevenue

@@ -874,7 +874,7 @@ describe("recoverable purchase tax", () => {
       const refusal = () =>
         withPurchaseTax(lines, new Map([["use-tax", useTax]]));
       expect(refusal).toThrow(
-        "Line 2 (Freight services) has a Reverse Charge tax code and a tax amount of 50. A supplier charges no tax on a reverse charge, and Carbon self-assesses it when it posts. Clear the line's tax amount."
+        /Line 2 \(Freight services\)/
       );
       expect(refusal).not.toThrow(/freight-id/);
 

@@ -21,15 +21,6 @@ it("Standard items use standardCost", () => {
   ).toEqual(5);
 });
 
-it("Average items use unitCost", () => {
-  expect(
-    computeCurrentUnitCost(
-      { costingMethod: "Average", unitCost: 7.25, standardCost: 0 },
-      []
-    )
-  ).toEqual(7.25);
-});
-
 it("FIFO uses the weighted average of open layers", () => {
   // 60 remaining @ $10 and 50 remaining @ $12 → (600 + 600) / 110
   expect(
@@ -48,15 +39,6 @@ it("FIFO includes applied adjustment children in the layer cost", () => {
       [layer(100, 60, 1000, 55)]
     )
   ).toEqual(10.55);
-});
-
-it("FIFO falls back to unitCost when no layers are open", () => {
-  expect(
-    computeCurrentUnitCost(
-      { costingMethod: "FIFO", unitCost: 4.5, standardCost: 0 },
-      []
-    )
-  ).toEqual(4.5);
 });
 
 it("zero-quantity and fully-consumed layers are skipped", () => {

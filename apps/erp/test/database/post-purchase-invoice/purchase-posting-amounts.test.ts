@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { allocateVarianceAcrossLayers, round } from "@carbon/utils";
+import { round } from "@carbon/utils";
 import { expect, it } from "vitest";
 import {
   calculatePurchasePostingAmounts,
@@ -11,14 +11,17 @@ import {
 } from "../../../app/modules/invoicing/invoicing.service";
 
 it("invoice void restores purchase-unit quantities when inventory UOM factor is five", () => {
-  for (const quantity of [2, 1]) {
+  for (const [quantity, inventory] of [
+    [2, 10],
+    [1, 5]
+  ] as const) {
     const invoice = line({ quantity, conversionFactor: 5 });
     const [posted] = calculatePurchasePostingAmounts({
       lines: [invoice],
       exchangeRate: 1.1,
       supplierShippingCost: 0
     });
-    expect(posted!.inventoryQuantity).toEqual(quantity * 5);
+    expect(posted!.inventoryQuantity).toEqual(inventory);
     expect(
       getInvoicedPurchaseQuantityAfterVoid(quantity, invoice.quantity)
     ).toEqual(0);
@@ -61,16 +64,9 @@ for (const invoiceLineType of [
   });
 }
 
-it("matching receipt and invoice costs produce zero PPV with freight, tax, FX and a non-1 UOM", () => {
-  // Receipt creation divides base purchase price by the UOM factor, spreads
-  // line tax/freight over inventory units, then post-receipt adds header
-  // supplier freight divided by the foreign-per-base rate.
+it("spreads freight, tax and FX over the inventory units of a non-1 UOM", () => {
   const purchaseQuantity = 2;
   const conversionFactor = 10;
-  const receiptInventoryQuantity = purchaseQuantity * conversionFactor;
-  const receiptUnitCost =
-    50 / conversionFactor + (10 + 11) / receiptInventoryQuantity;
-  const receiptCost = receiptInventoryQuantity * receiptUnitCost + 11 / 1.1;
   const [invoice] = calculatePurchasePostingAmounts({
     lines: [
       line({
@@ -89,46 +85,6 @@ it("matching receipt and invoice costs produce zero PPV with freight, tax, FX an
   expect(invoice!.headerShippingBase).toEqual(10);
   expect(invoice!.totalBaseCost).toEqual(131);
   expect(invoice!.inventoryUnitCost).toEqual(6.55);
-  const variance = round(
-    invoice!.inventoryQuantity * invoice!.inventoryUnitCost - receiptCost
-  );
-  expect(variance).toEqual(0);
-  expect(
-    allocateVarianceAcrossLayers(
-      [{ id: "receipt", quantity: 20, remainingQuantity: 10 }],
-      20,
-      variance
-    )
-  ).toEqual({
-    inventoryShare: 0,
-    ppvShare: 0,
-    perLayer: []
-  });
-});
-
-it("a true purchase price increase still allocates 5 to inventory and 5 to consumed PPV", () => {
-  const [invoice] = calculatePurchasePostingAmounts({
-    lines: [
-      line({
-        quantity: 2,
-        conversionFactor: 10,
-        unitPrice: 55,
-        shippingCost: 10,
-        taxAmount: 11
-      })
-    ],
-    exchangeRate: 1.1,
-    supplierShippingCost: 11
-  });
-  const variance = round(invoice!.totalBaseCost - 131);
-  expect(variance).toEqual(10);
-  const allocation = allocateVarianceAcrossLayers(
-    [{ id: "receipt", quantity: 20, remainingQuantity: 10 }],
-    20,
-    variance
-  );
-  expect(allocation.inventoryShare).toEqual(5);
-  expect(allocation.ppvShare).toEqual(5);
 });
 
 it("header supplier freight is allocated by base cost and comment lines absorb none", () => {

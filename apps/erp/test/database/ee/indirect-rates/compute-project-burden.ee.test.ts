@@ -434,7 +434,7 @@ databaseTest(
 );
 
 databaseTest(
-  "deactivating a pool keeps the burden it already posted, and its billing",
+  "deactivating a pool keeps the burden it already posted",
   async () => {
     const b = await burdenFixture();
     try {

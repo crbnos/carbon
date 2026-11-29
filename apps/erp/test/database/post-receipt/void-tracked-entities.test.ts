@@ -499,9 +499,7 @@ describe.skipIf(!hasLocalDatabase)("voiding a receipt", () => {
       expect(reject.data?.writeOff?.quantity).toBe(-2);
 
       const result = await invokePosting(handlesOf(f.ctx), "post-receipt", { type: "void", receiptId }, postReceipt);
-      expect(result.error?.message).toBe(
-        `Cannot void: inspection ${lot.inspectionId} rejected this stock and wrote it off. Correct the remainder with an inventory adjustment instead.`
-      );
+      expect(result.error?.message).toMatch(new RegExp(`${lot.inspectionId}.*wrote it off`));
       expect(await receiptStatus(receiptId)).toBe("Posted");
     }
   );

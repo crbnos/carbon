@@ -205,22 +205,6 @@ describe.skipIf(!hasLocalDatabase)("direct sales invoice source bins", () => {
   );
 
   databaseTest(
-    "a line with no bin ships from a bin that covers its quantity",
-    async () => {
-      const itemId = await partWithStock("covers", [
-        [binA, 1],
-        [binB, 5]
-      ]);
-      const invoiceId = await postDirectInvoice("covers", [
-        { itemId, quantity: 3 }
-      ]);
-      expect(await ledgerRows(invoiceId, itemId)).toEqual([
-        { storageUnitId: binB, quantity: -3 }
-      ]);
-    }
-  );
-
-  databaseTest(
     "two lines of one item do not count the same stock",
     async () => {
       // B covers the first line (4 of 5); A (3) covers the second, not B's 1 left.

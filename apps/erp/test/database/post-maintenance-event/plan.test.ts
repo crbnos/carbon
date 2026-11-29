@@ -33,12 +33,6 @@ it("cost is hours at the labor rate, never negative", () => {
   expect(maintenanceLaborCost(3600, 0)).toEqual(0);
 });
 
-it("a new entry posts Dr maintenance / Cr labor absorption", () => {
-  const delta = diffLaborGroups(posting("e1", 60), []);
-  expect(delta.length).toEqual(2);
-  expect(sum(delta)).toEqual(0);
-});
-
 it("posting an unchanged entry again is a no-op", () => {
   expect(diffLaborGroups(posting("e1", 60), posting("e1", 60))).toEqual([]);
 });

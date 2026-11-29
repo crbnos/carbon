@@ -57,7 +57,7 @@ databaseTest(
       // relief with nothing remaining: it opened no layer.
       expect(await costRows(f, job.jobId)).toEqual([
         { quantity: -2, cost: -20, remainingQuantity: 0 },
-        { quantity: 1, cost: expect.any(Number), remainingQuantity: 0 }
+        { quantity: 1, cost: 10, remainingQuantity: 0 }
       ]);
       expect(await openingRemaining(f)).toBe(8);
     } finally {

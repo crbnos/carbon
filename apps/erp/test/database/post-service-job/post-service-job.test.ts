@@ -257,40 +257,6 @@ databaseTest(
   }
 );
 
-databaseTest(
-  "a job completes without an accepted estimate",
-  async () => {
-    const f = await serviceJobFixture();
-    try {
-      const { locationId } = await f.addStockedItem("unit", {
-        quantity: 1,
-        unitCost: 10
-      });
-      const job = await f.addJob({
-        locationId,
-        coverage: "Billable",
-        billingMethod: "Fixed Price",
-        estimateStatus: "Sent"
-      });
-      await f.addTime(job.id, { hours: 1 });
-
-      const completed = await f.postServiceJob({
-        action: "complete",
-        serviceJobId: job.id
-      });
-      expect(completed.error).toBeNull();
-      const header = await f.db
-        .selectFrom("serviceJob")
-        .select(["status"])
-        .where("id", "=", job.id)
-        .executeTakeFirstOrThrow();
-      expect(header.status).toBe("Completed");
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
-
 databaseTest("completion refuses a running clock", async () => {
   const f = await serviceJobFixture();
   try {

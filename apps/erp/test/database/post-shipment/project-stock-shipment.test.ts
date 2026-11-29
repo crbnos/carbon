@@ -5,7 +5,6 @@
 // Project stock (Projects Phase 2a): returns, counts and customer shipments
 // keep to the stripe of the stock they move.
 
-import { assertEntitiesInCommonStock } from "@carbon/api/stock-stripes";
 import { sql } from "kysely";
 import { expect } from "vitest";
 import {
@@ -300,8 +299,73 @@ databaseTest(
         unitCost: 1
       });
       const lotId = `${f.prefix}-ship-lot`;
+      const customerId = `${f.prefix}-ship-customer`;
+      const orderId = `${f.prefix}-ship-order`;
+      const orderLineId = `${f.prefix}-ship-order-line`;
+      const shipmentId = `${f.prefix}-ship`;
+      const shipmentLineId = `${f.prefix}-ship-line`;
       await f.db.transaction().execute(async (trx) => {
         await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+        await trx
+          .insertInto("customer")
+          .values({ id: customerId, name: "Customer", companyId: f.companyId })
+          .execute();
+        await trx
+          .insertInto("salesOrder")
+          .values({
+            id: orderId,
+            salesOrderId: `${f.prefix}-SO`,
+            status: "To Ship",
+            customerId,
+            currencyCode: "USD",
+            companyId: f.companyId,
+            createdBy: "system"
+          })
+          .execute();
+        await trx
+          .insertInto("salesOrderLine")
+          .values({
+            id: orderLineId,
+            salesOrderId: orderId,
+            salesOrderLineType: "Part",
+            itemId,
+            saleQuantity: 2,
+            unitPrice: 10,
+            locationId,
+            companyId: f.companyId,
+            createdBy: "system"
+          })
+          .execute();
+        await trx
+          .insertInto("shipment")
+          .values({
+            id: shipmentId,
+            shipmentId: `${f.prefix}-SH-LOT`,
+            sourceDocument: "Sales Order",
+            sourceDocumentId: orderId,
+            customerId,
+            locationId,
+            companyId: f.companyId,
+            createdBy: "system"
+          })
+          .execute();
+        await trx
+          .insertInto("shipmentLine")
+          .values({
+            id: shipmentLineId,
+            shipmentId,
+            lineId: orderLineId,
+            itemId,
+            orderQuantity: 2,
+            shippedQuantity: 2,
+            requiresBatchTracking: true,
+            unitOfMeasure: "EA",
+            unitPrice: 10,
+            locationId,
+            companyId: f.companyId,
+            createdBy: "system"
+          })
+          .execute();
         await trx
           .insertInto("trackedEntity")
           .values({
@@ -312,6 +376,10 @@ databaseTest(
             status: "Available",
             sourceDocument: "Item",
             sourceDocumentId: itemId,
+            attributes: JSON.stringify({
+              Shipment: shipmentId,
+              "Shipment Line": shipmentLineId
+            }),
             companyId: f.companyId,
             createdBy: "system"
           })
@@ -330,11 +398,16 @@ databaseTest(
         .where("id", "=", itemLedgerId)
         .execute();
 
-      await expect(
-        assertEntitiesInCommonStock(f.db, f.companyId, [
-          { id: lotId, readableId: "LOT-SHIP" }
-        ])
-      ).rejects.toThrow(/LOT-SHIP is in the stock of project/);
+      const shipped = await postShipment(f.ctx, { type: "post", shipmentId });
+      expect(shipped.error?.message).toMatch(
+        /LOT-SHIP is in the stock of project/
+      );
+      const { status } = await f.db
+        .selectFrom("shipment")
+        .select("status")
+        .where("id", "=", shipmentId)
+        .executeTakeFirstOrThrow();
+      expect(status).toBe("Draft");
     } finally {
       await f.cleanup();
     }

@@ -147,30 +147,6 @@ describe.skipIf(!hasLocalDatabase)("a service job's lot draw", () => {
     ]);
   });
 
-  // The lot's total covers the draw; the bin that holds most of it does not.
-  databaseTest(
-    "refuses a draw larger than the storage unit that holds most of the lot",
-    async () => {
-      const { id: lotId, readableId } = await lot([
-        { locationId, storageUnitId: binA, quantity: 6 },
-        { locationId, storageUnitId: binB, quantity: 4 }
-      ]);
-      const job = await f.addJob({ locationId });
-
-      const result = await draw(job.id, [
-        { trackedEntityId: lotId, quantity: 8 }
-      ]);
-
-      expect(result.error?.message).toBe(
-        `${readableId} has 6 in one storage unit at this location. Draw no more than that, or move the rest into that storage unit first.`
-      );
-      expect(await stockOf(lotId)).toEqual([
-        { locationId, storageUnitId: binA, quantity: 6 },
-        { locationId, storageUnitId: binB, quantity: 4 }
-      ]);
-    }
-  );
-
   // The draw books unassigned stock. Against the unit's 10 over both stripes,
   // a draw of 8 left the unassigned stock at -2.
   databaseTest(

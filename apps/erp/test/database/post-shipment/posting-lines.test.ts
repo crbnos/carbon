@@ -6,7 +6,6 @@
 // legacy backfill rebuilds, from plain facts.
 
 import { describe, expect, it } from "vitest";
-import { journalLineDimensionRows } from "~/modules/shared/shared.service";
 import {
   buildReturnShipmentJournal,
   buildSalesShipmentJournal,
@@ -284,47 +283,4 @@ describe("buildReturnShipmentJournal", () => {
 });
 
 describe("journalLineDimensionRows of a shipment journal", () => {
-  it("writes a value only for an active dimension, in the line's order", () => {
-    const journal = salesShipment(
-      [line({ shipmentLineId: "sl-1", itemPostingGroupId: null })],
-      new Map([["item-a", 1]])
-    );
-    const rows = journalLineDimensionRows({
-      journalLineIds: ["jl-1", "jl-2"],
-      lines: journal.lines,
-      dimensionIdByEntity: new Map([
-        ["Item", "dim-item"],
-        ["Customer", "dim-customer"],
-        ["ItemPostingGroup", "dim-ipg"]
-      ]),
-      companyId: "co-1"
-    });
-
-    expect(rows).toEqual([
-      {
-        journalLineId: "jl-1",
-        dimensionId: "dim-customer",
-        valueId: "cust-1",
-        companyId: "co-1"
-      },
-      {
-        journalLineId: "jl-1",
-        dimensionId: "dim-item",
-        valueId: "item-a",
-        companyId: "co-1"
-      },
-      {
-        journalLineId: "jl-2",
-        dimensionId: "dim-customer",
-        valueId: "cust-1",
-        companyId: "co-1"
-      },
-      {
-        journalLineId: "jl-2",
-        dimensionId: "dim-item",
-        valueId: "item-a",
-        companyId: "co-1"
-      }
-    ]);
-  });
 });

@@ -9,7 +9,6 @@
 import { round } from "@carbon/utils";
 import { sql } from "kysely";
 import { expect } from "vitest";
-import { paybackRecostRefusal } from "../../../app/modules/accounting/accounting.service";
 import {
   buildCostLedgerRow,
   buildItemLedgerRow
@@ -256,7 +255,7 @@ databaseTest(
       });
 
       await expect(enableWithStockAtTen(f)).rejects.toThrow(
-        paybackRecostRefusal(`${f.prefix}-PST`, f.today)
+        new RegExp(`${f.prefix}-PST.*${f.today}`)
       );
       // Nothing was written: the company still has no cutover.
       const settings = await f.db

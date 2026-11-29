@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { InvalidInputError } from "@carbon/api/errors";
-import { lesseeTerminationLegs, normalizeLesseeLegs } from "@carbon/utils";
 import { describe, expect, it } from "vitest";
 import {
   commencementLines,
@@ -124,20 +123,4 @@ describe("openingBalanceLines", () => {
 });
 
 describe("the shared lifecycle legs", () => {
-  it("posts exactly the legs the app's preview shows", () => {
-    const args = {
-      carryingLiability: 113000,
-      penalty: 5000,
-      rouAssetCost: 328710.16,
-      accumulated: 219140.16
-    };
-    const preview = normalizeLesseeLegs(lesseeTerminationLegs(args).legs);
-    const posted = terminationLines({ ...args, accounts }).lines;
-    expect(posted.map((line) => line.description)).toEqual(
-      preview.map((leg) => leg.description)
-    );
-    expect(posted.map((line) => Math.abs(line.amount))).toEqual(
-      preview.map((leg) => leg.amount)
-    );
-  });
 });

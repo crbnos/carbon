@@ -183,8 +183,19 @@ databaseTest("an item code of a serial item asks for the serial", async () => {
 databaseTest("a storage unit of another location is refused", async () => {
   const { f, units, scan } = await setup();
   try {
+    const elsewhere = `${f.prefix}-elsewhere`;
+    await f.db
+      .insertInto("storageUnit")
+      .values({
+        id: elsewhere,
+        name: "Elsewhere",
+        locationId: f.otherLocationId,
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .execute();
     expect(
-      await scan({ storageUnitId: "not-a-bin", code: units.number("SN-1") })
+      await scan({ storageUnitId: elsewhere, code: units.number("SN-1") })
     ).toEqual({ outcome: "wrongStorageUnit" });
   } finally {
     await f.cleanup();
@@ -219,6 +230,11 @@ databaseTest(
           companyId: f.companyId
         })
       ).toEqual({ id: added.lineId });
+      const again = await scan({
+        storageUnitId: units.binA,
+        code: units.number("SN-3")
+      });
+      if (again?.outcome !== "added") throw new Error("setup failed");
 
       await f.db
         .updateTable("inventoryCount")
@@ -228,6 +244,12 @@ databaseTest(
       expect(
         await scan({ storageUnitId: units.binA, code: units.number("SN-2") })
       ).toBeNull();
+      expect(
+        await removeInventoryCountUnit(f.db, {
+          lineId: again.lineId,
+          companyId: f.companyId
+        })
+      ).toBeUndefined();
     } finally {
       await f.cleanup();
     }
@@ -450,11 +472,11 @@ databaseTest(
       expect(posted.error).toBeNull();
       const batches = await f.db
         .selectFrom("trackedEntity")
-        .select(["id", "quantity"])
+        .select("quantity")
         .where("companyId", "=", f.companyId)
         .where("readableId", "=", code)
         .execute();
-      expect(batches).toEqual([{ id: batches[0].id, quantity: 5 }]);
+      expect(batches).toEqual([{ quantity: 5 }]);
     } finally {
       await f.cleanup();
     }
