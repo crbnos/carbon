@@ -533,7 +533,7 @@ export class SalesOrderSyncer extends BaseEntitySyncer<
   // 9. SHOULD SYNC: Only sync orders past Draft/Needs Approval
   // =================================================================
 
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<XeroSalesOrder, Xero.Quote>
   ): boolean | string {
     if (context.direction === "push" && context.localEntity) {

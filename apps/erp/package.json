@@ -183,7 +183,7 @@
     "lint": "oxlint --fix",
     "start": "NODE_ENV=production node ./server/node.ts",
     "test": "vitest run",
-    "typecheck": "react-router typegen && ../../packages/dev/bin/heavy-lock tsc --noEmit",
+    "typecheck": "react-router typegen && ../../packages/dev/bin/heavy-lock tsc --noEmit --checkers 2",
     "typegen": "react-router typegen"
   },
   "sideEffects": [

@@ -2397,7 +2397,8 @@ export const seedQualityDocuments = defineServiceFn({
 
     // Loaded here, not at import: the templates are a large literal that
     // only this operation reads.
-    const { documents } = await import("./quality-document-templates");
+    const { default: documents } =
+      await import("./quality-document-templates.json");
     const inserted = await client.from("qualityDocument").insert(
       documents.map((document) => ({
         ...document,

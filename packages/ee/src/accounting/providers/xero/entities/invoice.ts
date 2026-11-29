@@ -163,7 +163,7 @@ export class SalesInvoiceSyncer extends BaseEntitySyncer<
   }
 
   // A synced invoice voided in Carbon is voided in Xero, not pushed again.
-  async pushToAccounting(entityId: string): Promise<SyncResult> {
+  override async pushToAccounting(entityId: string): Promise<SyncResult> {
     if (this.config.enabled) {
       const voids = await this.pushVoids([entityId]);
       if (voids.results[0]) return voids.results[0];
@@ -171,7 +171,9 @@ export class SalesInvoiceSyncer extends BaseEntitySyncer<
     return super.pushToAccounting(entityId);
   }
 
-  async pushBatchToAccounting(entityIds: string[]): Promise<BatchSyncResult> {
+  override async pushBatchToAccounting(
+    entityIds: string[]
+  ): Promise<BatchSyncResult> {
     if (!this.config.enabled) return super.pushBatchToAccounting(entityIds);
     const voids = await this.pushVoids(entityIds);
     const rest =
@@ -272,7 +274,7 @@ export class SalesInvoiceSyncer extends BaseEntitySyncer<
   // The entityType "invoice" maps to the salesInvoice table
   // =================================================================
 
-  protected async linkEntities(
+  protected override async linkEntities(
     tx: KyselyTx,
     localId: string,
     remoteId: string,
@@ -628,7 +630,7 @@ export class SalesInvoiceSyncer extends BaseEntitySyncer<
    * Determine if an invoice should be synced based on its status.
    * Only invoices with syncable statuses (not Draft or Cancelled) are synced.
    */
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<Accounting.SalesInvoice, Xero.Invoice>
   ): boolean | string {
     // For push operations, check the local entity status

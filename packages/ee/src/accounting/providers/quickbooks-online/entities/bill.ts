@@ -168,7 +168,7 @@ export class QboBillSyncer extends BaseEntitySyncer<
   //    SyncToken/LastUpdatedTime recorded on the mapping (Xero pattern)
   // =================================================================
 
-  protected async linkEntities(
+  protected override async linkEntities(
     tx: KyselyTx,
     localId: string,
     remoteId: string,
@@ -369,7 +369,7 @@ export class QboBillSyncer extends BaseEntitySyncer<
   // 5. SHOULD SYNC (posted-bill gate on push)
   // =================================================================
 
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<Accounting.Bill, Qbo.Bill>
   ): boolean | string {
     if (context.direction === "push" && context.localEntity) {

@@ -162,7 +162,7 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
    * When ANY payment mapping already carries this remote id, refresh its sync
    * timestamps and leave the row alone; only a genuinely new pull links.
    */
-  protected async linkEntities(
+  protected override async linkEntities(
     tx: KyselyTx,
     localId: string,
     remoteId: string,
@@ -186,12 +186,14 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
     await super.linkEntities(tx, localId, remoteId, remoteUpdatedAt);
   }
 
-  async pullFromAccounting(remoteId: string): Promise<SyncResult> {
+  override async pullFromAccounting(remoteId: string): Promise<SyncResult> {
     const result = await super.pullFromAccounting(remoteId);
     return this.applyPostPayment(remoteId, result);
   }
 
-  async pullBatchFromAccounting(remoteIds: string[]): Promise<BatchSyncResult> {
+  override async pullBatchFromAccounting(
+    remoteIds: string[]
+  ): Promise<BatchSyncResult> {
     const batch = await super.pullBatchFromAccounting(remoteIds);
 
     const results: SyncResult[] = [];
@@ -413,7 +415,7 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
     throw new Error(PAYMENT_PULL_ONLY_MESSAGE);
   }
 
-  async pushToAccounting(entityId: string): Promise<SyncResult> {
+  override async pushToAccounting(entityId: string): Promise<SyncResult> {
     if (!this.supportsPaymentPush) {
       return {
         status: "error",
@@ -721,7 +723,9 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
     };
   }
 
-  async pushBatchToAccounting(entityIds: string[]): Promise<BatchSyncResult> {
+  override async pushBatchToAccounting(
+    entityIds: string[]
+  ): Promise<BatchSyncResult> {
     const results: SyncResult[] = [];
     for (const entityId of entityIds) {
       results.push(await this.pushToAccounting(entityId));

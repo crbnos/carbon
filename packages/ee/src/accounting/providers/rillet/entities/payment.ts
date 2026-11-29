@@ -201,10 +201,12 @@ export class RilletPaymentSyncer extends PaymentSyncerBase<RilletPayment> {
   }
 
   /** Rillet accepts Carbon-born payments back out (Phase G). */
-  protected supportsPaymentPush = true;
-  protected supportsPaymentVoidPush = true;
+  protected override supportsPaymentPush = true;
+  protected override supportsPaymentVoidPush = true;
 
-  protected async voidRemotePayment(compositeId: string): Promise<void> {
+  protected override async voidRemotePayment(
+    compositeId: string
+  ): Promise<void> {
     const { kind, documentRemoteId, paymentRemoteId } =
       parseRilletPaymentSyncEntityId(compositeId);
     if (kind === "reimbursement") {
@@ -345,7 +347,7 @@ export class RilletPaymentSyncer extends PaymentSyncerBase<RilletPayment> {
     return Number.isNaN(parsed.getTime()) ? null : parsed;
   }
 
-  protected async shouldSync(
+  protected override async shouldSync(
     context: ShouldSyncContext<RilletPayment, RilletPayment>
   ): Promise<boolean | string> {
     // Push is gated entirely in PaymentSyncerBase.pushToAccounting (origin,
@@ -478,7 +480,7 @@ export class RilletPaymentSyncer extends PaymentSyncerBase<RilletPayment> {
    * account code → UNMAPPED_ACCOUNTS Warning (map it on the integration settings
    * page). Otherwise POSTs the payment and returns its id + the composite mapping id.
    */
-  protected async pushRemotePayment(
+  protected override async pushRemotePayment(
     context: PaymentPushContext
   ): Promise<{ remoteId: string; compositeEntityId: string }> {
     const documentLabel = PAYMENT_TARGET_LABELS[context.targetEntityType];

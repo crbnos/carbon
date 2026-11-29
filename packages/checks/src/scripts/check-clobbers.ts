@@ -47,7 +47,6 @@ function main() {
       `Could not compute merge-base with ${mainRef}. Fetch it first (git fetch origin main).`
     );
     process.exit(2);
-    return;
   }
   const branchFiles = filesChanged(root, base, "HEAD")
     .map((p) => readAt(root, "HEAD", p))

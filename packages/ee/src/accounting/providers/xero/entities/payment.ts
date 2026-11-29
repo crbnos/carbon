@@ -100,7 +100,7 @@ export class XeroPaymentSyncer extends PaymentSyncerBase<Xero.Payment> {
   }
 
   /** Xero accepts Carbon-born payments back out (Phase G). */
-  protected supportsPaymentPush = true;
+  protected override supportsPaymentPush = true;
 
   /** Carbon account.id → Xero account code, read once per syncer instance. */
   private accountCodesByIdPromise?: Promise<Map<string, string>>;
@@ -166,7 +166,7 @@ export class XeroPaymentSyncer extends PaymentSyncerBase<Xero.Payment> {
     return Number.isNaN(parsed.getTime()) ? null : parsed;
   }
 
-  protected async shouldSync(
+  protected override async shouldSync(
     context: ShouldSyncContext<Xero.Payment, Xero.Payment>
   ): Promise<boolean | string> {
     // Push is gated entirely in PaymentSyncerBase.pushToAccounting (origin,
@@ -250,7 +250,7 @@ export class XeroPaymentSyncer extends PaymentSyncerBase<Xero.Payment> {
    * non-bank code surfaces a fixable Warning instead of an opaque Xero 400. AR
    * (ACCREC) and AP (ACCPAY) both settle through the same /Payments call.
    */
-  protected async pushRemotePayment(
+  protected override async pushRemotePayment(
     context: PaymentPushContext
   ): Promise<{ remoteId: string; compositeEntityId: string }> {
     // An employee reimbursement IS a Xero ACCPAY invoice (see

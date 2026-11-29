@@ -842,7 +842,7 @@ export class PurchaseOrderSyncer extends BaseEntitySyncer<
   // 9. SHOULD SYNC: Only sync POs that are past Draft/Planned status
   // =================================================================
 
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<XeroPurchaseOrder, Xero.PurchaseOrder>
   ): boolean | string {
     if (context.direction === "push" && context.localEntity) {

@@ -660,7 +660,7 @@ export abstract class RilletEntitySyncer<
    * JournalEntrySyncError returns its structured failure on
    * `SyncResult.error` instead of a flattened string.
    */
-  async pushToAccounting(entityId: string): Promise<SyncResult> {
+  override async pushToAccounting(entityId: string): Promise<SyncResult> {
     if (!this.config.enabled) {
       return {
         status: "skipped",
@@ -766,7 +766,9 @@ export abstract class RilletEntitySyncer<
    * so a sequential loop costs nothing — and Rillet has no bulk endpoint
    * to lose.
    */
-  async pushBatchToAccounting(entityIds: string[]): Promise<BatchSyncResult> {
+  override async pushBatchToAccounting(
+    entityIds: string[]
+  ): Promise<BatchSyncResult> {
     const results: SyncResult[] = [];
 
     for (const entityId of entityIds) {
@@ -817,7 +819,7 @@ export abstract class RilletPushOnlyEntitySyncer<
     );
   }
 
-  async pullFromAccounting(remoteId: string): Promise<SyncResult> {
+  override async pullFromAccounting(remoteId: string): Promise<SyncResult> {
     return {
       status: "error",
       action: "none",
@@ -826,7 +828,9 @@ export abstract class RilletPushOnlyEntitySyncer<
     };
   }
 
-  async pullBatchFromAccounting(remoteIds: string[]): Promise<BatchSyncResult> {
+  override async pullBatchFromAccounting(
+    remoteIds: string[]
+  ): Promise<BatchSyncResult> {
     const results: SyncResult[] = remoteIds.map((remoteId) => ({
       status: "error",
       action: "none",
@@ -1086,7 +1090,7 @@ export abstract class RilletTransactionSyncer<
     return { fieldIdByDimensionId, fieldValueIdsByValue };
   }
 
-  async pushToAccounting(entityId: string): Promise<SyncResult> {
+  override async pushToAccounting(entityId: string): Promise<SyncResult> {
     if (!this.config.enabled) {
       return {
         status: "skipped",

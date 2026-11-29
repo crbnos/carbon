@@ -724,7 +724,7 @@ export class QboPurchaseOrderSyncer extends BaseEntitySyncer<
   // 9. SHOULD SYNC (same gate as the Xero counterpart)
   // =================================================================
 
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<Accounting.PurchaseOrder, Qbo.PurchaseOrder>
   ): boolean | string {
     if (context.direction === "push" && context.localEntity) {

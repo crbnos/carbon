@@ -269,11 +269,11 @@ export class RilletSalesInvoiceSyncer extends RilletTransactionSyncer<
   // 1. LOCAL FETCH (Single + Batch)
   // =================================================================
 
-  protected isVoided(local: Accounting.SalesInvoice): boolean {
+  protected override isVoided(local: Accounting.SalesInvoice): boolean {
     return local.status === "Voided";
   }
 
-  protected async deleteRemote(remoteId: string): Promise<void> {
+  protected override async deleteRemote(remoteId: string): Promise<void> {
     await this.rilletProvider.deleteInvoice(remoteId);
   }
 
@@ -317,7 +317,7 @@ export class RilletSalesInvoiceSyncer extends RilletTransactionSyncer<
   // 3. SHOULD SYNC (posted-invoice gate)
   // =================================================================
 
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<Accounting.SalesInvoice, Rillet.Invoice>
   ): boolean | string {
     if (context.direction === "pull") {

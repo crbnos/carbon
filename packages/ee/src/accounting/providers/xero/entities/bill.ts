@@ -136,7 +136,7 @@ export class BillSyncer extends BaseEntitySyncer<
   }
 
   // A synced bill voided in Carbon is voided in Xero, not pushed again.
-  async pushToAccounting(entityId: string): Promise<SyncResult> {
+  override async pushToAccounting(entityId: string): Promise<SyncResult> {
     if (this.config.enabled) {
       const voids = await this.pushVoids([entityId]);
       if (voids.results[0]) return voids.results[0];
@@ -144,7 +144,9 @@ export class BillSyncer extends BaseEntitySyncer<
     return super.pushToAccounting(entityId);
   }
 
-  async pushBatchToAccounting(entityIds: string[]): Promise<BatchSyncResult> {
+  override async pushBatchToAccounting(
+    entityIds: string[]
+  ): Promise<BatchSyncResult> {
     if (!this.config.enabled) return super.pushBatchToAccounting(entityIds);
     const voids = await this.pushVoids(entityIds);
     const rest =
@@ -169,7 +171,7 @@ export class BillSyncer extends BaseEntitySyncer<
   // The entityType "bill" maps to the purchaseInvoice table
   // =================================================================
 
-  protected async linkEntities(
+  protected override async linkEntities(
     tx: KyselyTx,
     localId: string,
     remoteId: string,
@@ -392,7 +394,7 @@ export class BillSyncer extends BaseEntitySyncer<
   // SHOULD SYNC (posted-bill gate on push)
   // =================================================================
 
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<Accounting.Bill, Xero.Invoice>
   ): boolean | string {
     if (context.direction === "push" && context.localEntity) {

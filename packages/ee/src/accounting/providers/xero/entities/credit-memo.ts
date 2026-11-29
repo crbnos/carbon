@@ -531,7 +531,7 @@ export abstract class XeroCreditNoteSyncerBase extends BaseEntitySyncer<
   // 4. SHOULD SYNC — party, v1 increaser limit, posted gate
   // =================================================================
 
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<XeroMemoSource, Xero.CreditNote>
   ): boolean | string {
     if (context.direction !== "push" || !context.localEntity) return true;

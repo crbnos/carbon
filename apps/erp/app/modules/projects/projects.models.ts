@@ -2217,8 +2217,9 @@ export function evaluateFormula(
           case "/":
             if (right === 0) return fail("Division by zero");
             return left / right;
+          default:
+            return fail("Unknown operator");
         }
-        return fail("Unknown operator");
       }
       case "call": {
         const values = node.args.map(evaluate);

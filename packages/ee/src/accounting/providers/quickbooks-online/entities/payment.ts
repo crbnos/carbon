@@ -146,7 +146,7 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
   }
 
   /** QBO accepts Carbon-born payments back out (Phase G). */
-  protected supportsPaymentPush = true;
+  protected override supportsPaymentPush = true;
 
   /** Carbon account.id → QBO AccountRef, read once per syncer instance. */
   private accountRefsByIdPromise?: Promise<Map<string, Qbo.Ref>>;
@@ -206,7 +206,7 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
     return parseQboDate(remote.MetaData?.LastUpdatedTime);
   }
 
-  protected async shouldSync(
+  protected override async shouldSync(
     context: ShouldSyncContext<QboPayment, QboPayment>
   ): Promise<boolean | string> {
     // Push is gated entirely in PaymentSyncerBase.pushToAccounting (origin,
@@ -307,7 +307,7 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
    * AR → POST /payment; each links its `Amount` to the Bill/Invoice via
    * LinkedTxn. Returns the created id + the composite mapping id.
    */
-  protected async pushRemotePayment(
+  protected override async pushRemotePayment(
     context: PaymentPushContext
   ): Promise<{ remoteId: string; compositeEntityId: string }> {
     // An employee reimbursement IS a QBO Bill (see entities/reimbursement.ts),

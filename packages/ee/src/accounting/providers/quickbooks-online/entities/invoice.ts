@@ -242,7 +242,7 @@ export class QboSalesInvoiceSyncer extends BaseEntitySyncer<
   // 1. ID MAPPING — mapping metadata records the DocNumber carrier
   // =================================================================
 
-  protected async linkEntities(
+  protected override async linkEntities(
     tx: KyselyTx,
     localId: string,
     remoteId: string,
@@ -543,7 +543,7 @@ export class QboSalesInvoiceSyncer extends BaseEntitySyncer<
   // 9. SHOULD SYNC (same gate as the Xero counterpart)
   // =================================================================
 
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<Accounting.SalesInvoice, Qbo.Invoice>
   ): boolean | string {
     if (context.direction === "push" && context.localEntity) {

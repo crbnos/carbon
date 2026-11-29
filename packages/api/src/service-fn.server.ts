@@ -66,7 +66,7 @@ export class CarbonError<
   C extends ErrorCategory = ErrorCategory
 > extends Error {
   readonly category: C;
-  readonly cause?: unknown;
+  override readonly cause?: unknown;
   readonly title?: string;
   readonly reason?: FailureReason;
 

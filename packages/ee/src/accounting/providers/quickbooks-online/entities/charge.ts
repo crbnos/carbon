@@ -215,7 +215,7 @@ export class QboChargeSyncer extends ChargeSyncerBase<
   Qbo.Purchase,
   QboWriteOmit
 > {
-  protected readonly updateMappedCharges = true;
+  protected override readonly updateMappedCharges = true;
   // Per-instance caches — a drain reuses one syncer across its claimed
   // operations, so settings, account refs and the dimension-value lookup are
   // each fetched at most once per drain
@@ -348,7 +348,7 @@ export class QboChargeSyncer extends ChargeSyncerBase<
   //    SyncToken/LastUpdatedTime recorded on the mapping (bill pattern)
   // =================================================================
 
-  protected async linkEntities(
+  protected override async linkEntities(
     tx: KyselyTx,
     localId: string,
     remoteId: string,
@@ -433,7 +433,7 @@ export class QboChargeSyncer extends ChargeSyncerBase<
   // 5. SHOULD SYNC — mirrors isDocBackedCharge exactly
   // =================================================================
 
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<QboCardCharge, Qbo.Purchase>
   ): boolean | string {
     if (context.direction === "pull") {
