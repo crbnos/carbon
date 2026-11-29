@@ -9,6 +9,7 @@ import {
 } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { hasLocalDatabase } from "./database";
 
 export function localEnv(): Record<string, string> | null {
   const file = [".env.local", "../../.env.local"].find((path) =>
@@ -27,7 +28,8 @@ export function localEnv(): Record<string, string> | null {
  * The local stack's PostgREST, as the service role, from the `.env.local` that
  * `crbn up` writes. The unit-test config stubs SUPABASE_URL and the key, so a
  * service function's Supabase reads need the real values from that file. Null
- * when there is no local stack: the tests that need it skip.
+ * when there is no local stack: the tests that need it skip. On CI a database
+ * without PostgREST throws, since a run whose tests skipped passes.
  */
 export function localServiceRoleClient(): SupabaseClient<Database> | null {
   return localClient("SUPABASE_SERVICE_ROLE_KEY");
@@ -61,7 +63,12 @@ function localClient(
   const env = localEnv();
   const port = env?.PORT_API;
   const key = env?.[keyName];
-  if (!port || !key) return null;
+  if (!port || !key) {
+    if (process.env.CI && hasLocalDatabase) {
+      throw new Error(`.env.local names no PORT_API and ${keyName}`);
+    }
+    return null;
+  }
   return createClient<Database>(`http://localhost:${port}`, key, {
     auth: { autoRefreshToken: false, persistSession: false },
     global: { headers }

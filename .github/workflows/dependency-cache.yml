@@ -5,7 +5,7 @@ name: Dependency cache
 # that pull request only, so each one used to save its own 530 MB copy and
 # the repository's 10 GB filled with copies of the same lockfile.
 #
-# Checks, Database types and Database tests only restore it. A pull request
+# Checks, Database types, Database tests and Docs only restore it. A pull request
 # that changes the lockfile restores the newest copy and lets
 # `pnpm install --frozen-lockfile` add and remove the difference.
 #

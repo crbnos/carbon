@@ -4,9 +4,10 @@
 
 import { linguiWithoutIdQuery } from "@carbon/dev/vite";
 import { lingui } from "@lingui/vite-plugin";
-import { existsSync, globSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseEnv } from "node:util";
+import { globSync } from "tinyglobby";
 import type { Plugin } from "vite";
 import { configDefaults, defineConfig } from "vitest/config";
 
@@ -136,8 +137,7 @@ const filesEveryTestDependsOn = [
   // How the Lingui plugin compiles the messages of the modules under test.
   "lingui.config.js",
   // How CI builds the database and runs the tests.
-  ".github/workflows/database-tests.yml",
-  "apps/erp/test/database/ci.ts"
+  ".github/workflows/database-tests.yml"
 ];
 
 export default defineConfig({

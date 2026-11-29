@@ -321,6 +321,9 @@ catalogs:
     tailwindcss-animate:
       specifier: 1.0.7
       version: 1.0.7
+    tinyglobby:
+      specifier: 0.2.17
+      version: 0.2.17
     tsx:
       specifier: 4.21.0
       version: 4.21.0
@@ -499,6 +502,9 @@ importers:
       supabase:
         specifier: 'catalog:'
         version: 2.89.0(patch_hash=f278052dbb83b89896a8f742e486a879c8f00b1b22e188717aeb199b1f1a4b4c)
+      tinyglobby:
+        specifier: 'catalog:'
+        version: 0.2.17
       ts-morph:
         specifier: 28.0.0
         version: 28.0.0
@@ -1150,6 +1156,9 @@ importers:
       tiny-invariant:
         specifier: 1.3.3
         version: 1.3.3
+      tinyglobby:
+        specifier: 'catalog:'
+        version: 0.2.17
       tus-js-client:
         specifier: 4.3.1
         version: 4.3.1
@@ -2682,6 +2691,9 @@ importers:
       supabase:
         specifier: 'catalog:'
         version: 2.89.0(patch_hash=f278052dbb83b89896a8f742e486a879c8f00b1b22e188717aeb199b1f1a4b4c)
+      tinyglobby:
+        specifier: 'catalog:'
+        version: 0.2.17
       typescript:
         specifier: 'catalog:'
         version: 7.1.0-beta
