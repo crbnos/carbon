@@ -188,13 +188,19 @@ Interaction belongs in a browser playbook.
   State a later test in the same file needs restored (a shared fixture's
   setting) is not cleanup: restore it directly.
 - A posting run from handles (`invokePosting(handlesOf(…))`) builds its
-  service-role client from `@carbon/env`, which the unit-test config stubs.
-  If the posting reads through PostgREST (the purchase order funds gate),
-  mock `@carbon/env` with `localServiceRoleEnv()` (`fixtures/local-supabase.ts`).
+  service-role client from `@carbon/env`, which the vitest config points at the
+  local stack for every database test. Never mock `@carbon/env` for it: a file
+  with a `vi.mock` loads the whole app again for itself.
+- A file that tests a commercial feature says `// @edition enterprise`; those
+  files run with `CARBON_EDITION` set. Never write `process.env` in a test file.
+- To wait on the database use `waitUntil` (`fixtures/local-database.ts`), not
+  `expect.poll`: it fails at random while a file's tests run together.
+- Inngest events go to a local receiver that drops them
+  (`apps/erp/test/inngest-receiver.ts`), never to Inngest's cloud.
 - Run: `SUPABASE_DB_URL=… pnpm --filter erp exec vitest run test/database/<file>`.
 - CI: the Database tests workflow (`.github/workflows/database-tests.yml`)
-  runs on every pull request that changes `apps/erp` or a package, half the
-  files on each of two runners (`vitest --shard`). A pull request runs only
+  runs on every pull request that changes `apps/erp` or a package, on one
+  runner. A pull request runs only
   the test files its change affects (`vitest --changed`, against the base it
   merges into): those that import a changed file. It runs the whole suite when
   it changes a file every test depends on without importing it: anything under
@@ -204,11 +210,13 @@ Interaction belongs in a browser playbook.
   (`forceRerunTriggers` in `apps/erp/vitest.config.ts`). A manual run and the
   nightly run on main run the whole suite. The log says which, and why. With
   none affected, the job passes and says so without building a database.
-  Otherwise each runner migrates an empty database (`crbn migrate --no-regen`;
-  with `CI` set crbn boots only the shared Postgres, Storage and Redis, plus
-  GoTrue and Realtime, and leaves the API running), and fails when a test fails
+  Otherwise it migrates an empty database (`crbn migrate --no-regen
+  --no-services`: Postgres, Redis, PostgREST and the gateway, with the auth,
+  storage and realtime schemas loaded from a file), turns off the broadcast and
+  search-index triggers, and fails when a test fails
   or when the database or PostgREST is missing, so the suite cannot skip
-  unseen. A test that mocks `@carbon/env` with the local `REDIS_URL`
+  unseen. The nightly run boots GoTrue, Storage and Realtime too and leaves
+  every trigger on. A test that mocks `@carbon/env` with the local `REDIS_URL`
   (`ee/access-grants.ee.test.ts`) reaches the stack's real Redis, so CI boots it.
 - So a database test reaches the code it tests through imports: never read a
   source file, and never import by a computed path (``import(`./${name}`)``);

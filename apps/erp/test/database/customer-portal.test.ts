@@ -6,7 +6,7 @@
 // started); skipped without one. The customer portal is an open link, so what
 // its reads return is what anyone holding the link sees.
 
-import { afterAll, beforeAll, describe, expect, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect } from "vitest";
 import {
   alwaysPostFixture,
   type Fixture,
@@ -17,11 +17,8 @@ import {
 import { hasLocalDatabase } from "./fixtures/local-database";
 import { postgrestTest } from "./fixtures/local-supabase";
 
-// The portal is a commercial feature, off in the community edition that an
-// unset CARBON_EDITION reads as. Set before @carbon/env is imported.
-vi.hoisted(() => {
-  process.env.CARBON_EDITION = "enterprise";
-});
+// @edition enterprise: the portal is a commercial feature, off in the
+// community edition the other tests run (vitest.config.ts).
 
 const { getJobOperationFileRecord } = await import(
   "../../app/modules/production/production.service"

@@ -186,6 +186,18 @@ const main = defineCommand({
           description:
             "Regenerate db types + swagger after migrations (use --no-regen to skip)"
         },
+        services: {
+          type: "boolean",
+          default: true,
+          description:
+            "CI: boot GoTrue, Storage and Realtime for the schemas they build (use --no-services to load those from packages/dev/docker/service-schemas.sql)"
+        },
+        "dump-service-schemas": {
+          type: "boolean",
+          default: false,
+          description:
+            "CI: write packages/dev/docker/service-schemas.sql from the booted services"
+        },
         force: {
           type: "boolean",
           default: false,
@@ -196,7 +208,12 @@ const main = defineCommand({
       run: ({ args }) =>
         args.force
           ? reset()
-          : migrate({ regen: args.regen !== false, ci: runsInCi })
+          : migrate({
+              regen: args.regen !== false,
+              ci: runsInCi,
+              services: args.services !== false,
+              dumpSchemas: args["dump-service-schemas"] === true
+            })
     }),
     restore: defineCommand({
       meta: {

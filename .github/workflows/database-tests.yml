@@ -12,10 +12,10 @@ name: Database tests
 # it (`forceRerunTriggers` in apps/erp/vitest.config.ts). A manual run and the
 # nightly run on main run the whole suite.
 #
-# Two runners each take half the test files (`vitest --shard`). The tests are
-# bound by the runner's CPUs, which Postgres shares, so a second runner about
-# halves the eight minutes they take; each pays the install and migration
-# again.
+# Only Postgres, PostgREST behind the gateway, and Redis run: the tests reach
+# nothing else. The schemas GoTrue, Storage and Realtime would build are loaded
+# from packages/dev/docker/service-schemas.sql, which Database types checks.
+# The nightly run boots those services and leaves every trigger on.
 on:
   pull_request:
     branches: [main]
@@ -47,14 +47,9 @@ concurrency:
 
 jobs:
   database-tests:
-    name: Database tests (${{ matrix.shard }}/2)
+    name: Database tests
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy:
-      # A failure in one half does not hide the other half's.
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
     env:
       CARBON_DEV_YES: "1"
       # The stack's name; otherwise taken from the checkout directory.
@@ -76,7 +71,7 @@ jobs:
         with:
           node-version-file: .nvmrc
       # Restore only: Dependency cache (dependency-cache.yml) saves it on
-      # main, so the two shards never race to save one key.
+      # main.
       - uses: actions/cache/restore@v6
         with:
           path: |
@@ -138,13 +133,13 @@ jobs:
             fi
           fi
 
-      # With CI set, boots only the shared Postgres, Storage and Redis, GoTrue and Realtime,
-      # applies every migration to a fresh database, then starts PostgREST and
-      # the gateway and returns once they answer, leaving them running. The
-      # types and swagger are Database types' to check.
+      # With CI set, boots Postgres and Redis, applies every migration to a
+      # fresh database, then starts PostgREST and the gateway and returns once
+      # they answer, leaving them running. The nightly run also boots Storage,
+      # GoTrue and Realtime. The types and swagger are Database types' to check.
       - name: Migrate an empty database and start PostgREST
         if: env.SELECTED != '0'
-        run: packages/dev/bin/crbn migrate --no-regen
+        run: packages/dev/bin/crbn migrate --no-regen ${{ github.event_name != 'schedule' && '--no-services' || '' }}
 
       # Without a local database the suite skips every test and passes, so
       # this fails the job instead.
@@ -179,33 +174,49 @@ jobs:
           echo "$migrations migrations applied; PostgREST answers on port $port"
           echo "SUPABASE_DB_URL=$db_url" >> "$GITHUB_ENV"
 
-      # Each company a test creates gets its own search table, and Supabase's
-      # DDL watch has PostgREST reload its whole schema cache for it: more CPU
-      # than Postgres spends on the tests, and slower with every company. No
-      # test reads those tables through PostgREST (the search functions do),
-      # and this database is thrown away with the job. The event triggers
-      # belong to supabase_admin.
-      - name: Stop PostgREST reloading for each test's tables
-        if: env.SELECTED != '0'
+      # Turns off the work done for listeners this job does not run, about
+      # half the tests' time, and keeps every business trigger. The nightly run
+      # leaves it all on, so a trigger of these that breaks a write fails there.
+      # - The realtime broadcast triggers notify browsers, and no test listens.
+      # - A new company's search table and its SEARCH and EMBEDDING
+      #   subscriptions feed Inngest's search jobs. Each write then queues an
+      #   event for them through pgmq and pg_net. No trigger writes to the
+      #   search tables, and no test reads them.
+      # - Supabase's DDL watch has PostgREST reload its whole schema cache for
+      #   each new table.
+      # The database is thrown away with the job. The event triggers belong to
+      # supabase_admin.
+      - name: Turn off the side effects no database test reads
+        if: env.SELECTED != '0' && github.event_name != 'schedule'
         run: |
           admin_url=$(echo "$SUPABASE_DB_URL" | sed 's#://postgres:#://supabase_admin:#')
-          psql "$admin_url" -v ON_ERROR_STOP=1 -c 'ALTER EVENT TRIGGER pgrst_ddl_watch DISABLE' -c 'ALTER EVENT TRIGGER pgrst_drop_watch DISABLE'
+          psql "$admin_url" -v ON_ERROR_STOP=1 <<'SQL'
+          ALTER EVENT TRIGGER pgrst_ddl_watch DISABLE;
+          ALTER EVENT TRIGGER pgrst_drop_watch DISABLE;
+          ALTER TABLE public.company DISABLE TRIGGER company_search_index_trigger;
+          DO $$
+          DECLARE t record;
+          BEGIN
+            FOR t IN
+              SELECT tg.tgrelid::regclass AS tbl, tg.tgname
+                FROM pg_trigger tg JOIN pg_proc p ON p.oid = tg.tgfoid
+               WHERE NOT tg.tgisinternal
+                 AND p.proname IN ('broadcast_table_changes', 'broadcast_reference_changes')
+            LOOP
+              EXECUTE format('ALTER TABLE %s DISABLE TRIGGER %I', t.tbl, t.tgname);
+            END LOOP;
+          END $$;
+          SQL
 
       - name: Database tests
         if: env.SELECTED != '0'
         working-directory: apps/erp
         run: |
           report="$RUNNER_TEMP/database-tests.json"
-          pnpm exec vitest run test/database $CHANGED --shard=${{ matrix.shard }}/2 --reporter=default --reporter=json --outputFile="$report"
+          pnpm exec vitest run test/database $CHANGED --reporter=default --reporter=json --outputFile="$report"
           # A run whose cases skipped passes too: hold it to having run them.
-          # Vitest splits two or more files so each runner gets one; only a
-          # single chosen file leaves a runner with none.
           REPORT="$report" node -e '
             const r = JSON.parse(require("node:fs").readFileSync(process.env.REPORT, "utf8"));
-            if (r.testResults.length === 0 && Number(process.env.SELECTED) < 2) {
-              console.log("The one affected test file runs on the other runner");
-              process.exit(0);
-            }
             console.log(`${r.testResults.length} files: ${r.numPassedTests} passed, ${r.numPendingTests} skipped`);
             if (r.numPassedTests === 0 || r.numPendingTests > r.numPassedTests / 10) {
               console.error("::error::The database tests skipped: they found no database or PostgREST");

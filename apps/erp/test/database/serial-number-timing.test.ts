@@ -17,7 +17,7 @@ import {
 } from "@carbon/database/sequence";
 import { now } from "@internationalized/date";
 import { sql } from "kysely";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { issueMaterial as issue } from "../../app/modules/inventory/inventory.service";
 import {
   completeJob,
@@ -36,21 +36,17 @@ import {
   USER,
   unwrap
 } from "./fixtures/always-post";
-import { connectLocalTestDatabase } from "./fixtures/local-database";
+import {
+  connectLocalTestDatabase,
+  hasLocalDatabase,
+  waitUntil
+} from "./fixtures/local-database";
 import { handlesOf } from "./fixtures/handles";
 import { holdUnits, raiseIssueOnUnit } from "./fixtures/job-unit-hold";
-import { hasLocalDatabase } from "./fixtures/local-database";
 import {
   localApiKeyClient,
   localServiceRoleClient
 } from "./fixtures/local-supabase";
-
-// Release recalculates the job and numbers it through postings, and the
-// posting gate tells the system by its key.
-vi.mock("@carbon/env", async (importOriginal) => {
-  const { localSupabaseEnv } = await import("./fixtures/local-supabase");
-  return { ...(await importOriginal<object>()), ...localSupabaseEnv() };
-});
 
 const client = hasLocalDatabase ? localServiceRoleClient() : null;
 
@@ -1303,16 +1299,14 @@ describe.skipIf(!client)("serial number timing", () => {
           userId: USER,
           at: "jobRelease"
         });
-        await expect
-          .poll(async () => {
+        await waitUntil("release numbering to wait for the seed", async () => {
             const { rows } = await sql<{
               waiting: boolean;
             }>`SELECT pg_backend_pid() = ANY(pg_blocking_pids(${connection!.pid})) AS waiting`.execute(
               trx
             );
             return rows[0]!.waiting;
-          })
-          .toBe(true);
+          });
       });
       expect(await assignment).toBe(true);
       expect(await drawn(f)).toBe(0);

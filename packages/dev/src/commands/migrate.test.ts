@@ -29,6 +29,14 @@ describe("standaloneServices", () => {
     });
   });
 
+  it("boots only Postgres, Redis and the API with no services", () => {
+    expect(standaloneServices("shared", true, true)).toEqual({
+      shared: ["postgres", "redis"],
+      migration: [],
+      api: ["postgrest", "api-gw"]
+    });
+  });
+
   it("boots the same worktree services in CI or not", () => {
     for (const mode of ["shared", "isolated"] as const) {
       const { migration, api } = standaloneServices(mode, false);

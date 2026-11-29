@@ -20,10 +20,7 @@ import {
   hasLocalDatabase,
   removeTestRows
 } from "./fixtures/local-database";
-import {
-  localServiceRoleClient,
-  localServiceRoleEnv
-} from "./fixtures/local-supabase";
+import { localServiceRoleClient } from "./fixtures/local-supabase";
 
 const client = hasLocalDatabase ? localServiceRoleClient() : null;
 const describeLocal = describe.skipIf(!client);
@@ -74,10 +71,9 @@ const ctx = ({
 /** The local service-role client, with every read of the `materials` view
  *  held until `until` settles. */
 function holdingMaterialsReads(until: Promise<unknown>) {
-  const env = localServiceRoleEnv();
   return createClient<Database>(
-    env.SUPABASE_URL!,
-    env.SUPABASE_SERVICE_ROLE_KEY!,
+    process.env.SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
     {
       auth: { autoRefreshToken: false, persistSession: false },
       global: {

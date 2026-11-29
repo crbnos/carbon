@@ -8,14 +8,11 @@
 // route, so the operation is what has to refuse.
 
 import { sql } from "kysely";
-import { expect, vi } from "vitest";
+import { expect } from "vitest";
 import { fixture, test } from "./fixtures/purchasing";
 
-// Approval rules are a commercial feature, off in the community edition that
-// an unset CARBON_EDITION reads as. Set before @carbon/env is imported.
-vi.hoisted(() => {
-  process.env.CARBON_EDITION = "enterprise";
-});
+// @edition enterprise: approval rules are a commercial feature, off in the
+// community edition the other tests run (vitest.config.ts).
 
 const purchasing = await import(
   "../../app/modules/purchasing/purchasing.server"

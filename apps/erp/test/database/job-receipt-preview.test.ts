@@ -240,29 +240,21 @@ postgrestTest(
           },
           issueMaterial
         );
-        await expect
-          .poll(
-            async () =>
+        await waitUntil("the MES completion to wait for the operation", async () =>
               (
                 await sql<{
                   waiting: boolean;
                 }>`SELECT pg_backend_pid() = ANY(pg_blocking_pids(${mes!.pid})) AS waiting`.execute(
                   trx
                 )
-              ).rows[0]?.waiting
-          )
-          .toBe(true);
+              ).rows[0]?.waiting);
         manual = submit(f, jobId, preview);
-        await expect
-          .poll(
-            async () =>
+        await waitUntil("the ERP completion to wait for the MES one", async () =>
               (
                 await sql<{ waiting: boolean }>`
         SELECT EXISTS (SELECT 1 FROM pg_locks l WHERE NOT l.granted AND ${mes!.pid} = ANY(pg_blocking_pids(l.pid))) AS waiting
       `.execute(trx)
-              ).rows[0]?.waiting
-          )
-          .toBe(true);
+              ).rows[0]?.waiting);
       });
       expect((await posting)?.error).toBeNull();
       expect((await manual)?.error?.message).toMatch(/reopen/i);

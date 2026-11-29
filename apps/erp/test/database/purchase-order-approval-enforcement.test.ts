@@ -10,7 +10,7 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { sql } from "kysely";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import {
   connectLocalTestDatabase,
   hasLocalDatabase,
@@ -18,21 +18,8 @@ import {
 } from "./fixtures/local-database";
 import { localServiceRoleClient } from "./fixtures/local-supabase";
 
-// Approval rules are a commercial feature, off in the community edition that
-// an unset CARBON_EDITION reads as. Set before @carbon/env is imported.
-vi.hoisted(() => {
-  process.env.CARBON_EDITION = "enterprise";
-});
-
-// A posting run through the local service-role client is recognised as the
-// system only when the key matches the one @carbon/env holds.
-vi.mock("@carbon/env", async (importOriginal) => {
-  const { localServiceRoleKey } = await import("./fixtures/local-supabase");
-  return {
-    ...(await importOriginal<object>()),
-    SUPABASE_SERVICE_ROLE_KEY: localServiceRoleKey() ?? "test"
-  };
-});
+// @edition enterprise: approval rules are a commercial feature, off in the
+// community edition the other tests run (vitest.config.ts).
 
 const purchasing = await import(
   "../../app/modules/purchasing/purchasing.server"

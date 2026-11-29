@@ -29,7 +29,8 @@ import {
 import { holdUnits, raiseIssue, serialJob } from "./fixtures/job-unit-hold";
 import {
   connectLocalTestDatabase,
-  hasLocalDatabase
+  hasLocalDatabase,
+  waitUntil
 } from "./fixtures/local-database";
 
 async function completeToInventory(
@@ -469,16 +470,14 @@ describe.skipIf(!hasLocalDatabase)("job receipt with a unit on hold", () => {
           p_company_id := ${f.companyId}, p_user_id := ${USER})`.execute(
             second
           );
-        await expect
-          .poll(async () => {
+        await waitUntil("the receipt to wait for the unit", async () => {
             const { rows } = await sql<{
               waiting: boolean;
             }>`SELECT pg_backend_pid() = ANY(pg_blocking_pids(${backend!.pid})) AS waiting`.execute(
               trx
             );
             return rows[0]!.waiting;
-          })
-          .toBe(true);
+          });
         await trx
           .updateTable("nonConformance")
           .set({ status: "Closed" })

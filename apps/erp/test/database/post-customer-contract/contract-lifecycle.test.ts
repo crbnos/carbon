@@ -16,7 +16,7 @@ import {
   round
 } from "@carbon/utils";
 import { type Kysely, sql } from "kysely";
-import { expect, vi } from "vitest";
+import { expect } from "vitest";
 import {
   buildProjectLedgerRow,
   insertProjectLedgerRows
@@ -46,16 +46,6 @@ import {
   removeTestRows
 } from "../fixtures/local-database";
 import { operationContext, postgrestTest } from "../fixtures/local-supabase";
-
-// A posting run through the local service-role client is recognised as the
-// system only when the key matches the one @carbon/env holds.
-vi.mock("@carbon/env", async (importOriginal) => {
-  const { localServiceRoleKey } = await import("../fixtures/local-supabase");
-  return {
-    ...(await importOriginal<object>()),
-    SUPABASE_SERVICE_ROLE_KEY: localServiceRoleKey() ?? "test"
-  };
-});
 
 const USER = "system";
 

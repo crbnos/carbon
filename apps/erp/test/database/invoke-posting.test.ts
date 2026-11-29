@@ -16,15 +16,8 @@ import {
 } from "./fixtures/local-database";
 import { createClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
-import { expect, vi } from "vitest";
+import { expect } from "vitest";
 import { invokePosting } from "../../app/modules/shared/shared.service";
-
-// An API key is authenticated through the auth package's service-role
-// client, so that client reads the local stack.
-vi.mock("@carbon/env", async (importOriginal) => {
-  const { localSupabaseEnv } = await import("./fixtures/local-supabase");
-  return { ...(await importOriginal<object>()), ...localSupabaseEnv() };
-});
 
 type Scratch = {
   db: Kysely<KyselyDatabase>;

@@ -10,7 +10,7 @@ import {
   type Actor,
   createServiceContext
 } from "@carbon/api/service-fn.server";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as production from "../../app/modules/production/production.server";
 import {
   jobMethodReplacementRefusal,
@@ -25,15 +25,6 @@ import {
 } from "./fixtures/always-post";
 import { hasLocalDatabase } from "./fixtures/local-database";
 import { localServiceRoleClient } from "./fixtures/local-supabase";
-
-// Get Method runs as a posting, and the posting gate tells the system by its key.
-vi.mock("@carbon/env", async (importOriginal) => {
-  const { localServiceRoleKey } = await import("./fixtures/local-supabase");
-  return {
-    ...(await importOriginal<object>()),
-    SUPABASE_SERVICE_ROLE_KEY: localServiceRoleKey() ?? "test"
-  };
-});
 
 const client = hasLocalDatabase ? localServiceRoleClient() : null;
 const describeLocal = describe.skipIf(!client);

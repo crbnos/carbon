@@ -7,7 +7,7 @@ import type { Database } from "@carbon/database";
 import type { KyselyDatabase } from "@carbon/database/client";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { type Kysely, sql } from "kysely";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { resolvePermissions } from "@carbon/api/permissions";
 import { claimsFor, type PageGate, pageById } from "@carbon/database/access";
 import {
@@ -22,17 +22,6 @@ import {
   type PostingCredential,
   postingCredential
 } from "~/modules/shared/shared.service";
-
-// An API key is authenticated through the auth package's service-role
-// client, so that client reads the local stack.
-vi.mock("@carbon/env", async (importOriginal) => {
-  const { localSupabaseEnv } = await import("./fixtures/local-supabase");
-  return {
-    ...(await importOriginal<object>()),
-    SUPABASE_SERVICE_ROLE_KEY: "service-role-key",
-    ...localSupabaseEnv()
-  };
-});
 
 const jwt = (payload: object) =>
   `h.${Buffer.from(JSON.stringify(payload)).toString("base64url")}.s`;

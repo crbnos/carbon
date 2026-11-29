@@ -67,7 +67,17 @@ jobs:
           CARBON_DEV_YES: "1"
           # The stack's name; otherwise taken from the checkout directory.
           CARBON_WORKTREE: ci-types
-        run: packages/dev/bin/crbn migrate
+        run: packages/dev/bin/crbn migrate --dump-service-schemas
+
+      # The Database tests load this file instead of booting those services.
+      - name: The committed service schemas match the services
+        run: |
+          file=packages/dev/docker/service-schemas.sql
+          if ! git diff --quiet -- $file; then
+            git --no-pager diff -- $file | head -200
+            echo "::error::$file does not match what this branch's GoTrue, Storage and Realtime build. With CI=1, run packages/dev/bin/crbn migrate --no-regen --dump-service-schemas on a machine with no crbn stack, and commit the file." >&2
+            exit 1
+          fi
 
       - name: Committed types and swagger match the migrations
         run: |
