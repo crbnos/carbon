@@ -6046,7 +6046,7 @@ export const classifyRentalUnit = defineServiceFn({
         }
       ]);
     } catch (err) {
-      logger.warning("audit write skipped for a classification override", {
+      logger.error("audit write skipped for a classification override", {
         error: err
       });
     }

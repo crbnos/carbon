@@ -156,7 +156,7 @@ export async function recordItarCertification({
       }
     ]);
   } catch (err) {
-    logger.warning("Audit write skipped for a {type} certification", {
+    logger.error("Audit write skipped for a {type} certification", {
       type,
       error: err
     });

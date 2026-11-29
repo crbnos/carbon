@@ -9236,7 +9236,7 @@ export async function writeClassificationOverride(
       }
     ]);
   } catch (err) {
-    logger.warning("audit write skipped for a lease classification override", {
+    logger.error("audit write skipped for a lease classification override", {
       error: err
     });
   }
@@ -10240,7 +10240,7 @@ export async function auditForceDelete(
       }
     ]);
   } catch (err) {
-    logger.warning("audit write skipped for a purchase order force delete", {
+    logger.error("audit write skipped for a purchase order force delete", {
       error: err
     });
   }

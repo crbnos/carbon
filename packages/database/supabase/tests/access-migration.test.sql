@@ -384,23 +384,29 @@ BEGIN
 END;
 $printing$;
 
--- Audit log tables re-secured after the page-key secure_audit_log_table (20261111050003).
+-- Audit log tables re-secured after the page-key secure_audit_log_table
+-- (20261111050003). It drops a policy on the module key; today it writes none.
 DO $audit$
+DECLARE
+  tbl text := 'auditLog_' || current_setting('test.company');
 BEGIN
-  EXECUTE format('CREATE TABLE IF NOT EXISTS %I (id text)', 'auditLog_' || current_setting('test.company'));
+  EXECUTE format('CREATE TABLE IF NOT EXISTS %I (id text)', tbl);
+  EXECUTE format(
+    'CREATE POLICY "SELECT" ON %I FOR SELECT USING (
+       %L = ANY ((SELECT get_companies_with_employee_permission(''settings_view''))::text[]))',
+    tbl, current_setting('test.company'));
 END;
 $audit$;
 \i packages/database/supabase/migrations/20261111050003_audit-log-page-policy.sql
 DO $auditproof$
 BEGIN
-  IF NOT EXISTS (
+  IF EXISTS (
     SELECT 1 FROM pg_policies
     WHERE schemaname = 'public' AND tablename = 'auditLog_' || current_setting('test.company')
-      AND policyname = 'SELECT' AND qual LIKE '%settings.auditLogs_view%'
   ) THEN
-    RAISE EXCEPTION 'the audit log read policy must name settings.auditLogs_view';
+    RAISE EXCEPTION 'the audit log read policy on the module key must be dropped';
   END IF;
-  RAISE NOTICE 'audit log tables: read policy on the Audit Logs page';
+  RAISE NOTICE 'audit log tables: no read policy on the module key';
 END;
 $auditproof$;
 

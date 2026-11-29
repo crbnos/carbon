@@ -1110,7 +1110,7 @@ export async function acceptInvite(
         }
       ]);
     } catch (err) {
-      logger.warning("Audit write skipped for an accepted invite", {
+      logger.error("Audit write skipped for an accepted invite", {
         error: err
       });
     }
@@ -2963,7 +2963,7 @@ export async function auditRevokedInvites(
       }))
     );
   } catch (err) {
-    logger.warning("Audit write skipped for a revoked invite", { error: err });
+    logger.error("Audit write skipped for a revoked invite", { error: err });
   }
 }
 
@@ -3506,7 +3506,7 @@ export async function recordItarCertification(
       }
     ]);
   } catch (err) {
-    logger.warning("Audit write skipped for a {type} cert acknowledgement", {
+    logger.error("Audit write skipped for a {type} cert acknowledgement", {
       type: certification.type,
       error: err
     });
