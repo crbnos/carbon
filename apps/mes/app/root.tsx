@@ -422,7 +422,7 @@ export default function App() {
                   >
                     <Outlet />
                     {/* Says which page opened and moves focus to it on navigation. */}
-                    {/* Tells end-to-end tests when the app is idle. */}
+                    {/* Tells end-to-end tests when the page is hydrated. */}
                     <AppState />
                     <RouteAnnouncer />
                     {/* Closed menus and dialogs unmount at once in a hidden tab. */}

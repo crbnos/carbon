@@ -14,7 +14,7 @@ export const noLiteralTestId = defineCheck({
   files: typescript,
   id: "no-literal-test-id",
   description:
-    "A data-testid comes from the test id list (@carbon/testing/ids), never a string",
+    "A data-testid comes from the test id list (@carbon/testing), never a string",
   provenance: {
     deprecates: 'data-testid="some-id" typed at the element',
     replacedBy:

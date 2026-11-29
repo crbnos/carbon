@@ -5411,16 +5411,6 @@ separately and keep Turbo cache hits distinct from TypeScript incremental runs.
 
 **Applies to:** `projectExpenseRefusal` / `getChargeCostRefusal`, and any action the UI disables with a reason the server decides by cost treatment or date.
 
-## A `TooltipTrigger` around a button needs `asChild`, or the page fails to hydrate
-
-**Context:** The new job page (`/x/job/new`) logged "Hydration failed because the initial UI does not match what was rendered on the server" on every load. The item field's "Change Type" menu sat in `<TooltipTrigger>` without `asChild`, and its icon button inside it.
-
-**Problem:** `TooltipTrigger` without `asChild` renders a `<button>` of its own. A button inside it is a button inside a button. The browser's HTML parser closes the outer button before the inner one, so the server's DOM never matches React's tree, and React throws the server HTML away and renders the whole document again on the client. Anything a user (or an end-to-end test) touched in between is replaced under them.
-
-**Rule:** Give `TooltipTrigger` `asChild` whenever its child is interactive (a button, a menu or popover trigger, a link, a switch). Around a control that can be disabled, wrap it in a `<span>` and make the span the trigger: a disabled control takes no hover, so the tooltip would never show.
-
-**Applies to:** `apps/erp/app/components/Form/Item.tsx` (fixed), `KanbanCodeLinks.tsx`, `QuoteLinePricing.tsx`, and any new tooltip around a control.
-
 ## A race test that relies on Promise.all can pass without the lock
 
 **Context:** Database tests for postings that read a row, then write from that read (a lot split, a serial increase, a calibration update).

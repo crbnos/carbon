@@ -71,7 +71,7 @@ export const LOADER = LOADER_QUERY_KEY;
 export const SELF_REFRESHED = "self-refreshed";
 
 /** First segment of a form autofill read (`useAutofillQuery` in `@carbon/form`). */
-export const AUTOFILL = "autofill";
+const AUTOFILL = "autofill";
 
 /** The cache key of a form autofill read: one entry per company and pick. */
 export const autofillQueryKey = (

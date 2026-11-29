@@ -2831,9 +2831,6 @@ importers:
       lodash.get:
         specifier: 4.4.2
         version: 4.4.2
-      nanoid:
-        specifier: 'catalog:'
-        version: 5.1.16
       react-icons:
         specifier: 'catalog:'
         version: 5.6.0(react@18.3.1)
@@ -2846,15 +2843,9 @@ importers:
       remeda:
         specifier: 1.61.0
         version: 1.61.0
-      tiny-invariant:
-        specifier: 1.3.3
-        version: 1.3.3
       zod:
         specifier: 'catalog:'
         version: 4.6.6
-      zustand:
-        specifier: 'catalog:'
-        version: 5.0.12(@types/react@18.3.28)(immer@9.0.21)(react@18.3.1)(use-sync-external-store@1.7.0(react@18.3.1))
     devDependencies:
       '@carbon/config':
         specifier: workspace:*
@@ -2901,9 +2892,6 @@ importers:
       fetch-blob:
         specifier: 3.2.0
         version: 3.2.0
-      immer:
-        specifier: 9.0.21
-        version: 9.0.21
       jsdom:
         specifier: 26.1.0
         version: 26.1.0
@@ -13599,9 +13587,6 @@ packages:
 
   immer@10.2.0:
     resolution: {integrity: sha512-d/+XTN3zfODyjr89gM3mPq1WNX2B8pYsu7eORitdwyA2sBubnTl3laYlBk4sXY5FUa5qTZGBDPJICVbvqzjlbw==}
-
-  immer@9.0.21:
-    resolution: {integrity: sha512-bc4NBHqOqSfRW7POMkHd51LvClaeMXpm8dx0e8oE2GORbq5aRK7Bxl4FyzVLdGtLmvLKL7BTDBG5ACQm4HWjTA==}
 
   import-fresh@3.3.1:
     resolution: {integrity: sha512-TR3KfrTZTYLPB6jUjfx6MF9WcWrHL9su5TObK4ZkYgBdWKPOFoSoQIdEuTuR82pmtxH2spWG9h6etwfr1pLBqQ==}
@@ -28403,8 +28388,6 @@ snapshots:
 
   immer@10.2.0: {}
 
-  immer@9.0.21: {}
-
   import-fresh@3.3.1:
     dependencies:
       parent-module: 1.0.1
@@ -33347,13 +33330,6 @@ snapshots:
     optionalDependencies:
       '@types/react': 18.3.28
       immer: 10.2.0
-      react: 18.3.1
-      use-sync-external-store: 1.7.0(react@18.3.1)
-
-  zustand@5.0.12(@types/react@18.3.28)(immer@9.0.21)(react@18.3.1)(use-sync-external-store@1.7.0(react@18.3.1)):
-    optionalDependencies:
-      '@types/react': 18.3.28
-      immer: 9.0.21
       react: 18.3.1
       use-sync-external-store: 1.7.0(react@18.3.1)
 

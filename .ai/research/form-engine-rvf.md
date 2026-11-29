@@ -1,6 +1,6 @@
 # Research: a form engine under `@carbon/form`
 
-Date: 2026-11-25. Question: which headless form library can replace the engine inside `@carbon/form` without a change to its API or to the UI. Companion file: `form-lookup-defaults.md` (how libraries fill fields from data that arrives late).
+Date: 2026-11-25. Question: which headless form library can replace the engine inside `@carbon/form` without a change to its API or to the UI.
 
 ## What Carbon has today
 

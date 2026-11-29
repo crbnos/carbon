@@ -165,7 +165,7 @@ Each handler's fetch code moves into a named read function, next to the form or 
 | A value typed before a pick | The pick's value wins | Resolved with the user earlier on 2026-11-25 (Open Questions 5). |
 | Fields during a lookup | Editable, and a typed value wins | Resolved with the user earlier on 2026-11-25 (Open Questions 6). |
 | Where the lookup's loading state shows | On the picker only | Resolved with the user earlier on 2026-11-25 (Open Questions 7). |
-| The lookup pattern | A query keyed by the pick, whose answer fills only the unchanged fields | Resolved with the user (Open Questions 8). React Hook Form's `keepDirtyValues` and TanStack Query's keyed answers set the two rules. Research: `.ai/research/form-lookup-defaults.md`. |
+| The lookup pattern | A query keyed by the pick, whose answer fills only the unchanged fields | Resolved with the user (Open Questions 8). React Hook Form's `keepDirtyValues` and TanStack Query's keyed answers set the two rules. |
 | Where the lookup hook lives | `@carbon/form`, with `@carbon/query` as a workspace dependency | It serves forms, and `@carbon/form` has Lingui for its toast and the React test setup. It takes the company-scoped key from `@carbon/query/cache`. Both apps already provide a TanStack Query client. |
 | What the hook fills | The form's React state, through `onFill` | Resolved with the user (Open Questions 10). The lookup forms derive tax, tier prices and titles from that state. Moving the fields into the form store would rewrite that code in 56 forms. |
 | The key that a form opens with | Fills nothing | The handlers run today only on a pick. An edit form must keep its saved price and quantity. |
@@ -267,7 +267,6 @@ The fixes that a person notices:
 ## Research
 
 - `.ai/research/form-engine-rvf.md`: the 3 candidates, the trials and the findings that change the work.
-- `.ai/research/form-lookup-defaults.md`: how form libraries fill fields from data that arrives late.
 
 ## Changelog
 
@@ -284,4 +283,4 @@ The fixes that a person notices:
 - 2026-11-25: Corrected while building Task 17. The hook records the form's values at the pick and fills a field only while its value matches. Clearing dirty state at the pick needed the field names before an answer. The hook takes `formId` outside its form. The 3 text and number `*Controlled` components follow the form's value when they get no `value` prop.
 - 2026-11-25: Phase 2 now uses `useAutofillQuery()`: a query keyed by the pick, with defaults for the unchanged fields. It replaces `useFillFromLookup()`, which nobody built. Every moved form gets a browser check. Phase 1 facts corrected to what was built: `@rvf/react` only, no `@rvf/react-router`, no server-rendering configuration.
 - 2026-11-25: Corrected while planning: `ArrayNumeric` is in 4 line forms (not 3 array forms). `validateField` stays in the API, so its caller does not change. The lookup helper is a hook, `useFillFromLookup()`. The phase 1 end-to-end gate allows the known lookup race.
-- 2026-11-25: Created. The user answered questions 1 to 4 first (`.ai/runs/2026-11-25-grill-rvf-swap.md`) and questions 5 to 7 earlier the same day. This spec replaces the `useLookup` spec of the same day. Claude deleted that spec before anyone built it.
+- 2026-11-25: Created. The user answered questions 1 to 4 first and questions 5 to 7 earlier the same day. This spec replaces the `useLookup` spec of the same day. Claude deleted that spec before anyone built it.
