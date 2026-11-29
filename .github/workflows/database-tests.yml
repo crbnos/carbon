@@ -15,7 +15,7 @@ name: Database tests
 # Only Postgres, PostgREST behind the gateway, and Redis run: the tests reach
 # nothing else. The schemas GoTrue, Storage and Realtime would build are loaded
 # from packages/dev/docker/service-schemas.sql, which Database types checks.
-# The nightly run boots those services and leaves every trigger on.
+# The nightly run boots those services and leaves those triggers on.
 on:
   pull_request:
     branches: [main]
@@ -174,6 +174,19 @@ jobs:
           echo "$migrations migrations applied; PostgREST answers on port $port"
           echo "SUPABASE_DB_URL=$db_url" >> "$GITHUB_ENV"
 
+      # Supabase's DDL watch has PostgREST reload its whole schema cache for each
+      # new table. A new company makes one, and the suite makes a thousand
+      # companies: its reads then fail while PostgREST reloads. Off in the
+      # nightly run too. The event triggers belong to supabase_admin.
+      - name: Stop PostgREST reloading for each new company
+        if: env.SELECTED != '0'
+        run: |
+          admin_url=$(echo "$SUPABASE_DB_URL" | sed 's#://postgres:#://supabase_admin:#')
+          echo "ADMIN_DB_URL=$admin_url" >> "$GITHUB_ENV"
+          psql "$admin_url" -v ON_ERROR_STOP=1 \
+            -c 'ALTER EVENT TRIGGER pgrst_ddl_watch DISABLE' \
+            -c 'ALTER EVENT TRIGGER pgrst_drop_watch DISABLE'
+
       # Turns off the work done for listeners this job does not run, about
       # half the tests' time, and keeps every business trigger. The nightly run
       # leaves it all on, so a trigger of these that breaks a write fails there.
@@ -182,17 +195,11 @@ jobs:
       #   subscriptions feed Inngest's search jobs. Each write then queues an
       #   event for them through pgmq and pg_net. No trigger writes to the
       #   search tables, and no test reads them.
-      # - Supabase's DDL watch has PostgREST reload its whole schema cache for
-      #   each new table.
-      # The database is thrown away with the job. The event triggers belong to
-      # supabase_admin.
+      # The database is thrown away with the job.
       - name: Turn off the side effects no database test reads
         if: env.SELECTED != '0' && github.event_name != 'schedule'
         run: |
-          admin_url=$(echo "$SUPABASE_DB_URL" | sed 's#://postgres:#://supabase_admin:#')
-          psql "$admin_url" -v ON_ERROR_STOP=1 <<'SQL'
-          ALTER EVENT TRIGGER pgrst_ddl_watch DISABLE;
-          ALTER EVENT TRIGGER pgrst_drop_watch DISABLE;
+          psql "$ADMIN_DB_URL" -v ON_ERROR_STOP=1 <<'SQL'
           ALTER TABLE public.company DISABLE TRIGGER company_search_index_trigger;
           DO $$
           DECLARE t record;
