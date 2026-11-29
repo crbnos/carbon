@@ -4,13 +4,14 @@ name: Database tests
 # database, so Checks' Test job, which has none, never runs them. This boots a
 # migrated database and PostgREST and runs them, and fails if they cannot run.
 #
-# On every pull request that can change what they test: the ERP, any package
-# it loads (the migrations among them) and the lockfile. A docs or MES-only
-# pull request does not wait for them. A pull request runs only the test files
-# its change can affect (`vitest --changed`): those that import a changed file,
-# or all of them when it changes a file every test depends on without importing
-# it (`forceRerunTriggers` in apps/erp/vitest.config.ts). A manual run and the
-# nightly run on main run the whole suite.
+# On every pull request that can change what they test: the ERP, the MES whose
+# server code they also test, any package these load (the migrations among them)
+# and the lockfile. A docs-only pull request does not wait for them. A pull
+# request runs only the test files its change can affect (`vitest --changed`):
+# those that import a changed file, or all of them when it changes a file every
+# test depends on without importing it (`forceRerunTriggers` in
+# apps/erp/vitest.config.ts). A manual run and the nightly run on main run the
+# whole suite.
 #
 # Only Postgres, PostgREST behind the gateway, and Redis run: the tests reach
 # nothing else. The schemas GoTrue, Storage and Realtime would build are loaded
@@ -21,6 +22,7 @@ on:
     branches: [main]
     paths:
       - "apps/erp/**"
+      - "apps/mes/**"
       - "packages/**"
       - "package.json"
       - "pnpm-lock.yaml"
