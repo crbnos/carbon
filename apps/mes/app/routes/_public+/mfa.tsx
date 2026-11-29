@@ -41,7 +41,7 @@ import type {
 import { data, Form, useFetcher, useSearchParams } from "react-router";
 import { z } from "zod";
 
-import { path } from "~/utils/path";
+import { path } from "#/utils/path";
 
 export const meta: MetaFunction = () => {
   return [{ title: "Carbon | Two-Factor Authentication" }];

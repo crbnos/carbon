@@ -62,7 +62,7 @@ import {
 } from "react-router";
 import { z } from "zod";
 
-import { path } from "~/utils/path";
+import { path } from "#/utils/path";
 
 export const meta: MetaFunction = () => {
   return [{ title: "Carbon | Session Locked" }];

@@ -7,7 +7,7 @@ import { formatDurationMilliseconds } from "@carbon/utils/duration";
 import { Trans } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { LuTimer } from "react-icons/lu";
-import { getPrivateUrl } from "~/utils/path";
+import { getPrivateUrl } from "#/utils/path";
 import EmployeeAvatar from "./EmployeeAvatar";
 
 /*

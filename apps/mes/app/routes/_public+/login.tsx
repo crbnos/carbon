@@ -80,7 +80,7 @@ import type {
 } from "react-router";
 import { data, useFetcher, useLoaderData, useSearchParams } from "react-router";
 
-import { path } from "~/utils/path";
+import { path } from "#/utils/path";
 
 const logger = getLogger("mes", "login");
 

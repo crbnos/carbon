@@ -5,7 +5,7 @@
 import { cn } from "@carbon/react";
 import { distinctItemText } from "@carbon/utils/items";
 import { Trans } from "@lingui/react/macro";
-import { formatRelativeDue } from "~/utils/display";
+import { formatRelativeDue } from "#/utils/display";
 
 /**
  * What is queued behind the running job. Deliberately short — a wall display

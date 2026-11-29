@@ -14,15 +14,15 @@ import {
 import { Trans } from "@lingui/react/macro";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Link, useLoaderData } from "react-router";
-import { DateTime } from "~/components";
-import { MesAppBar, MesQueueHeader } from "~/components/MesAppBar";
-import { MesEmptyState } from "~/components/MesEmptyState";
-import { PickingListStatus } from "~/components/PickingListStatus";
-import { userContext } from "~/context";
-import { getAssignedPickingLists } from "~/services/picking.service";
-import type { Handle } from "~/utils/handle";
-import { pageMeta } from "~/utils/meta";
-import { path } from "~/utils/path";
+import { DateTime } from "#/components";
+import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
+import { MesEmptyState } from "#/components/MesEmptyState";
+import { PickingListStatus } from "#/components/PickingListStatus";
+import { userContext } from "#/context";
+import { getAssignedPickingLists } from "#/services/picking.service";
+import type { Handle } from "#/utils/handle";
+import { pageMeta } from "#/utils/meta";
+import { path } from "#/utils/path";
 
 export const handle: Handle = {
   realtime: ["pickingList"]

@@ -17,8 +17,8 @@ import type { JSONContent } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData, useParams } from "react-router";
-import { InspectionView } from "~/components/Inspection/InspectionView";
-import { getDatabaseClient } from "~/services/database.server";
+import { InspectionView } from "#/components/Inspection/InspectionView";
+import { getDatabaseClient } from "#/services/database.server";
 import {
   floorRefusal,
   getAbilityShortfall,
@@ -29,7 +29,7 @@ import {
   getProductionQuantitiesForJobOperation,
   getReworkCorrectionName,
   getTrackedEntitiesForOperation
-} from "~/services/operations.service";
+} from "#/services/operations.service";
 import {
   getInspection,
   getInspectionDocumentWithBalloons,
@@ -37,14 +37,14 @@ import {
   getInspectionMeasurements,
   getInspectionSamplingPlans,
   getIssueTypesList
-} from "~/services/quality.service";
-import type { InspectionSample, OperationWithDetails } from "~/services/types";
-import { readUnitHolds } from "~/services/unit-hold.server";
-import { makeDurations } from "~/utils/durations";
-import type { Handle } from "~/utils/handle";
-import { recordMeta } from "~/utils/meta";
-import { resolveOperationView } from "~/utils/operationView";
-import { path } from "~/utils/path";
+} from "#/services/quality.service";
+import type { InspectionSample, OperationWithDetails } from "#/services/types";
+import { readUnitHolds } from "#/services/unit-hold.server";
+import { makeDurations } from "#/utils/durations";
+import type { Handle } from "#/utils/handle";
+import { recordMeta } from "#/utils/meta";
+import { resolveOperationView } from "#/utils/operationView";
+import { path } from "#/utils/path";
 
 export const handle: Handle = {
   realtime: [

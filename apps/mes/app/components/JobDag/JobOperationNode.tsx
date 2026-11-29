@@ -8,8 +8,8 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { Handle, type NodeProps, Position } from "@xyflow/react";
 import { memo } from "react";
 import { Link, useLocation } from "react-router";
-import { withOrigin } from "~/utils/origin";
-import { path } from "~/utils/path";
+import { withOrigin } from "#/utils/origin";
+import { path } from "#/utils/path";
 
 type JobOperationNodeData = {
   id: string;

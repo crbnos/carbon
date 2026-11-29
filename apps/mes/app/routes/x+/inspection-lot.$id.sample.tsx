@@ -11,9 +11,9 @@ import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { getDatabaseClient } from "~/services/database.server";
-import { inspectionSampleValidator } from "~/services/models";
-import { abilityBlockRefusal } from "~/services/operations.service";
+import { getDatabaseClient } from "#/services/database.server";
+import { inspectionSampleValidator } from "#/services/models";
+import { abilityBlockRefusal } from "#/services/operations.service";
 
 const logger = getLogger("mes", "inspection-lot-sample");
 

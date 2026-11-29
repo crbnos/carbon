@@ -241,7 +241,7 @@ IMPORTANT: Before any research or coding, match the task to this table. A single
 - **Packages**: 30 under `packages/` — account, auth, database, lib, react, query, form, documents, jobs, notifications, config, env, checks, harness, dev, stripe, ee, tiptap, locale, utils, files, kv, printing, onboarding, logger, serve, planning, api, viewer, workflows-core — plus `@carbon/content` at `docs/content` (docs MDX + glossary)
 - **Multi-tenancy**: every table has `companyId` + composite PK `("id", "companyId")`
 - **IDs**: `id('prefix')` default in SQL
-- **Imports**: `~/*` → app code; `@carbon/*` → workspace packages
+- **Imports**: `~/*` → app code (`#/*` in MES, whose code the ERP's database tests import); `@carbon/*` → workspace packages
 - **Utilities**: import from the module that defines it (`@carbon/utils/date`); `@carbon/utils` has no index. Precision, currency, posting and ledger helpers come from `@carbon/database/<module>` — `@carbon/utils` depends on `@carbon/database`, never the reverse
 - **Licensing**: open-core (root `LICENSE`). Everything under `packages/ee/` and every file whose name contains `.ee.` is under the Carbon Commercial License (`packages/ee/LICENSE`); all other first-party code is AGPL-3.0-only. Each source file states its license in a leading SPDX header (`LicenseRef-Carbon-Commercial` or `AGPL-3.0-only`), enforced by the `spdx-license-header` check (`@carbon/checks`); generated and third-party files carry none. See `.claude/rules/commercial-licensing.md`.
 

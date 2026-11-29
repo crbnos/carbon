@@ -10,17 +10,17 @@ import { dispositionInspection } from "@carbon/database/quality";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
-import { getDatabaseClient } from "~/services/database.server";
-import { erpPosting } from "~/services/erp";
+import { getDatabaseClient } from "#/services/database.server";
+import { erpPosting } from "#/services/erp";
 import {
   correctionIdOfTarget,
   inspectionDispositionValidator
-} from "~/services/models";
+} from "#/services/models";
 import {
   abilityBlockRefusal,
   finishJobOperation,
   insertScrapQuantity
-} from "~/services/operations.service";
+} from "#/services/operations.service";
 import {
   checkRequiredScans,
   checkStrictBackflush,
@@ -28,10 +28,10 @@ import {
   getInspectionOutcomeState,
   postBulkCompletion,
   postSerialCompletions
-} from "~/services/quality.server";
-import { getSerialCompletionCandidates } from "~/utils/inspectionOutcome";
-import { readOrigin, withOrigin } from "~/utils/origin";
-import { path } from "~/utils/path";
+} from "#/services/quality.server";
+import { getSerialCompletionCandidates } from "#/utils/inspectionOutcome";
+import { readOrigin, withOrigin } from "#/utils/origin";
+import { path } from "#/utils/path";
 
 // One decision surface: the quality verdict carries its physical outcome.
 // Accept completes the remaining lot; Reject/Partial split the failed set

@@ -63,18 +63,18 @@ import {
   LuTrash
 } from "react-icons/lu";
 import { useFetcher } from "react-router";
-import { DateTime } from "~/components";
-import { ProcedureStepTypeIcon } from "~/components/Icons";
-import ItemThumbnail from "~/components/ItemThumbnail";
-import { useUser } from "~/hooks";
+import { DateTime } from "#/components";
+import { ProcedureStepTypeIcon } from "#/components/Icons";
+import ItemThumbnail from "#/components/ItemThumbnail";
+import { useUser } from "#/hooks";
 import {
   measurementStepRecordValidator,
   stepRecordValidator
-} from "~/services/models";
-import type { CorrectionSuggestion } from "~/services/operations.service";
-import type { JobOperationStep } from "~/services/types";
-import { useItems, usePeople } from "~/stores";
-import { getPrivateUrl, path } from "~/utils/path";
+} from "#/services/models";
+import type { CorrectionSuggestion } from "#/services/operations.service";
+import type { JobOperationStep } from "#/services/types";
+import { useItems, usePeople } from "#/stores";
+import { getPrivateUrl, path } from "#/utils/path";
 import FileDropzone from "../../FileDropzone";
 import { CorrectionPrompt } from "./CorrectionPrompt";
 

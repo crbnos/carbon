@@ -126,5 +126,14 @@
   },
   "sideEffects": [
     "./app/zod.client.ts"
-  ]
+  ],
+  "imports": {
+    "#/*": [
+      "./app/*",
+      "./app/*.ts",
+      "./app/*.tsx",
+      "./app/*/index.ts",
+      "./app/*/index.tsx"
+    ]
+  }
 }

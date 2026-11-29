@@ -54,8 +54,8 @@ import {
   useLocation,
   useSearchParams
 } from "react-router";
-import { getDatabaseClient } from "~/services/database.server";
-import { path } from "~/utils/path";
+import { getDatabaseClient } from "#/services/database.server";
+import { path } from "#/utils/path";
 
 const logger = getLogger("mes", "callback");
 

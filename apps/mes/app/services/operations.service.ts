@@ -30,9 +30,9 @@ import type { TrackedActivityAttributes } from "@carbon/utils/types";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { nanoid } from "nanoid";
 import type { z } from "zod";
-import { erpPosting } from "~/services/erp";
-import { materialStockShortages } from "~/utils/materialStock";
-import { sanitize } from "~/utils/supabase";
+import { erpPosting } from "#/services/erp";
+import { materialStockShortages } from "#/utils/materialStock";
+import { sanitize } from "#/utils/supabase";
 import {
   batchRequiredScanMessage,
   firstOpenOperationIds,
@@ -40,8 +40,8 @@ import {
   netTrackedInputs,
   requiredScanMessage,
   requiredScanShortfall
-} from "~/utils/trackedMaterials";
-import { completedAtOperation } from "~/utils/workUnit";
+} from "#/utils/trackedMaterials";
+import { completedAtOperation } from "#/utils/workUnit";
 import { getPickedQuantitiesByJobMaterial } from "./inventory.service";
 import type {
   batchStepRecordsValidator,
@@ -2474,7 +2474,7 @@ export async function getScrapReasonsList(
 /**
  * The tracked entities of a make method in UNIT-AXIS order — position `i` here is
  * the `index` every `jobOperationStepRecord` (and inspection result) for unit `i`
- * is stored under (`deriveUnits` in `~/utils/units`). So this order is not
+ * is stored under (`deriveUnits` in `#/utils/units`). So this order is not
  * cosmetic: it is the join key between a recorded value and the serial it was
  * recorded for, and it must be the same on every read, forever.
  *

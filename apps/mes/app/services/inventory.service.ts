@@ -18,14 +18,14 @@ import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
-import { erpPosting } from "~/services/erp";
+import { erpPosting } from "#/services/erp";
 import {
   buildFlow,
   buildLaneBoard,
   buildLineFeedRows,
   buildStationBoard,
   summarizeLanes
-} from "~/services/line-feed";
+} from "#/services/line-feed";
 import type { SuggestedAllocationLot } from "./allocation";
 import { greedyFillAllocation, sortLotsByPickMethod } from "./allocation";
 

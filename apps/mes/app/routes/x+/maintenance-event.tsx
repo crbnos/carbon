@@ -17,9 +17,9 @@ import {
   postMaintenanceLabor,
   startMaintenanceEvent,
   updateMaintenanceDispatchStatus
-} from "~/services/maintenance.service";
-import { notifyScheduleInputsChanged } from "~/services/operations.service";
-import { path } from "~/utils/path";
+} from "#/services/maintenance.service";
+import { notifyScheduleInputsChanged } from "#/services/operations.service";
+import { path } from "#/utils/path";
 
 const logger = getLogger("mes", "maintenance-event");
 

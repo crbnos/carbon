@@ -8,14 +8,14 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
-import { userContext } from "~/context";
-import { getCompanySettings } from "~/services/inventory.service";
-import { isPickingListLocked, pickingListStatus } from "~/services/models";
+import { userContext } from "#/context";
+import { getCompanySettings } from "#/services/inventory.service";
+import { isPickingListLocked, pickingListStatus } from "#/services/models";
 import {
   getUnresolvedPickingListLines,
   updatePickingListStatus
-} from "~/services/picking.service";
-import { printTravelersOnStart } from "~/services/printing.server";
+} from "#/services/picking.service";
+import { printTravelersOnStart } from "#/services/printing.server";
 
 type PickingListStatus = (typeof pickingListStatus)[number];
 

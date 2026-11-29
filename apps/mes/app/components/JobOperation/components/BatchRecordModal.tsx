@@ -25,10 +25,10 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { nanoid } from "nanoid";
 import { useState } from "react";
 import { LuCircleCheck, LuFile } from "react-icons/lu";
-import { useUser } from "~/hooks";
-import type { BatchStep } from "~/services/operations.service";
-import { usePeople } from "~/stores";
-import { path } from "~/utils/path";
+import { useUser } from "#/hooks";
+import type { BatchStep } from "#/services/operations.service";
+import { usePeople } from "#/stores";
+import { path } from "#/utils/path";
 import FileDropzone from "../../FileDropzone";
 import { useMeasurementLimits } from "./Step";
 

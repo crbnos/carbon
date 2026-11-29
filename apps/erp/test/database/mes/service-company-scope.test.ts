@@ -213,7 +213,7 @@ test("My Time lists the session's company's hours, assignments and open jobs onl
     ...WEEK
   });
   expect({
-    rows: week.rows.map((row) => row.job.serviceJobId),
+    rows: week.rows,
     jobs: week.jobs.map((job) => job.serviceJobId),
     error: week.error
   }).toEqual({ rows: [], jobs: ["SJ-MINE"], error: null });

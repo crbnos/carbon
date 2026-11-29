@@ -17,8 +17,8 @@ import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
 import { redirect } from "@carbon/utils/redirect";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { erpPosting } from "~/services/erp";
-import { getWorkCenterWithBlockingStatus } from "~/services/maintenance.service";
+import type { erpPosting } from "#/services/erp";
+import { getWorkCenterWithBlockingStatus } from "#/services/maintenance.service";
 import {
   abilityBlockRefusal,
   finishJobOperation,
@@ -27,13 +27,13 @@ import {
   postEndedProductionEvents,
   startMachineProductionEvent,
   startProductionEvent
-} from "~/services/operations.service";
-import { autoPrintOperationLabel } from "~/services/printing.server";
-import { checkStrictBackflush } from "~/services/quality.server";
-import { assignSerialNumberOnFirstTouch } from "~/services/serial-number.server";
-import { resolveWorkUnit } from "~/services/work-unit.server";
-import { OUTSIDE_PROCESSING_REFUSAL } from "~/utils/operationView";
-import { path } from "~/utils/path";
+} from "#/services/operations.service";
+import { autoPrintOperationLabel } from "#/services/printing.server";
+import { checkStrictBackflush } from "#/services/quality.server";
+import { assignSerialNumberOnFirstTouch } from "#/services/serial-number.server";
+import { resolveWorkUnit } from "#/services/work-unit.server";
+import { OUTSIDE_PROCESSING_REFUSAL } from "#/utils/operationView";
+import { path } from "#/utils/path";
 
 const logger = getLogger("mes", "kanban-scan");
 

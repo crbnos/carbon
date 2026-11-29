@@ -7,7 +7,7 @@ import { EPSILON, round } from "@carbon/database/precision";
 import { evaluateLinesForSurface, isBlocked } from "@carbon/ee/rules.server";
 import { getLogger } from "@carbon/logger";
 import { data } from "react-router";
-import { itemScanTotals, planItemScanIssue } from "~/utils/itemScan";
+import { itemScanTotals, planItemScanIssue } from "#/utils/itemScan";
 import { erpPosting } from "./erp";
 import {
   getJobOperationIssueScope,

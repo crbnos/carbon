@@ -123,23 +123,23 @@ import {
   FilePreview,
   OperationStatusIcon,
   PrintButton
-} from "~/components";
-import { AbilityWarning } from "~/components/AbilityWarning";
-import { MethodItemTypeIcon } from "~/components/Icons";
-import { ReworkBadge } from "~/components/ReworkBadge";
-import { UnitHoldBanner } from "~/components/UnitHoldBanner";
-import { useDateFormatter, useUrlParams, useUser } from "~/hooks";
-import type { productionEventType } from "~/services/models";
+} from "#/components";
+import { AbilityWarning } from "#/components/AbilityWarning";
+import { MethodItemTypeIcon } from "#/components/Icons";
+import { ReworkBadge } from "#/components/ReworkBadge";
+import { UnitHoldBanner } from "#/components/UnitHoldBanner";
+import { useDateFormatter, useUrlParams, useUser } from "#/hooks";
+import type { productionEventType } from "#/services/models";
 import type {
   AbilityShortfall,
   BatchMaterialTotal,
   BatchWorkInstructions,
   JobOperationBatch
-} from "~/services/operations.service";
+} from "#/services/operations.service";
 import {
   getFileType,
   isSerialEntityIncompleteForOperation
-} from "~/services/operations.service";
+} from "#/services/operations.service";
 import type {
   Job,
   JobMakeMethod,
@@ -152,18 +152,18 @@ import type {
   StorageItem,
   TrackedEntity,
   TrackedInput
-} from "~/services/types";
-import { useItems } from "~/stores";
-import { makeDurations } from "~/utils/durations";
+} from "#/services/types";
+import { useItems } from "#/stores";
+import { makeDurations } from "#/utils/durations";
 import {
   isKanbanCompleteScan,
   kanbanCompleteTarget,
   soleUnitId
-} from "~/utils/kanban";
-import { useOrigin } from "~/utils/origin";
-import { path } from "~/utils/path";
-import { holdingIssues, isUnitOnHold, type UnitHolds } from "~/utils/unitHold";
-import { operationUnits, shownRecordIndex } from "~/utils/workUnit";
+} from "#/utils/kanban";
+import { useOrigin } from "#/utils/origin";
+import { path } from "#/utils/path";
+import { holdingIssues, isUnitOnHold, type UnitHolds } from "#/utils/unitHold";
+import { operationUnits, shownRecordIndex } from "#/utils/workUnit";
 import ItemThumbnail from "../ItemThumbnail";
 import { MesAppBar } from "../MesAppBar";
 import { BatchCompleteModal } from "./components/BatchCompleteModal";

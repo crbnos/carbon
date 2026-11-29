@@ -8,8 +8,8 @@ import { getCompanyPrivateBucket, TEMP_STAGING_BUCKET } from "@carbon/files";
 import { isModelRawDownloadable } from "@carbon/files/cad";
 import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
-import { getDatabaseClient } from "~/services/database.server";
-import { path } from "~/utils/path";
+import { getDatabaseClient } from "#/services/database.server";
+import { path } from "#/utils/path";
 
 // Resolves the DOWNLOADABLE bytes for a model — always the customer's original
 // upload, never a derived artifact. Compaction repoints `modelPath` at an OCCT

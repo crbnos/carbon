@@ -11,7 +11,7 @@ import {
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { data, useNavigate } from "react-router";
-import { path } from "~/utils/path";
+import { path } from "#/utils/path";
 
 export async function loader() {
   throw redirect(path.to.authenticatedRoot);

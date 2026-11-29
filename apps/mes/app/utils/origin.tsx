@@ -8,8 +8,8 @@ import {
   queueKeyForPath,
   queuePath,
   useQueueTitles
-} from "~/components/AppSidebar";
-import { path } from "~/utils/path";
+} from "#/components/AppSidebar";
+import { path } from "#/utils/path";
 
 /** The query parameter that carries the page an operation was opened from. */
 export const ORIGIN_PARAM = "from";

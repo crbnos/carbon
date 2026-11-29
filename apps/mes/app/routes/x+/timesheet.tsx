@@ -60,19 +60,19 @@ import { Link, useLoaderData } from "react-router";
 import {
   TimesheetReasonModal,
   type TimesheetReasons
-} from "~/components/Timesheet/TimesheetReasonModal";
-import { WeekCertificationModal } from "~/components/Timesheet/WeekCertificationModal";
-import { getDatabaseClient } from "~/services/database.server";
+} from "#/components/Timesheet/TimesheetReasonModal";
+import { WeekCertificationModal } from "#/components/Timesheet/WeekCertificationModal";
+import { getDatabaseClient } from "#/services/database.server";
 import {
   serviceDayHoursValidator,
   timesheetCellValidator
-} from "~/services/models";
-import { timesheetBudgetWarning } from "~/services/project-budget.server";
+} from "#/services/models";
+import { timesheetBudgetWarning } from "#/services/project-budget.server";
 import type {
   ChargeNumber,
   RdActivityRole,
   TimesheetRow
-} from "~/services/projects.service";
+} from "#/services/projects.service";
 import {
   getChargeNumbers,
   getLaborCategoriesList,
@@ -83,13 +83,13 @@ import {
   saveTimesheetEntry,
   submitTimesheetWeek,
   timesheetRowKey
-} from "~/services/projects.service";
+} from "#/services/projects.service";
 import {
   getServiceTimeWeek,
   postServiceJobTime,
   saveServiceDayHours
-} from "~/services/service.service";
-import { path } from "~/utils/path";
+} from "#/services/service.service";
+import { path } from "#/utils/path";
 
 const logger = getLogger("mes", "timesheet");
 

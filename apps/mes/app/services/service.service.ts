@@ -20,7 +20,7 @@ import {
 import { textToRichTextDoc } from "@carbon/utils/tiptap";
 import { parseAbsolute } from "@internationalized/date";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
-import { erpPosting } from "~/services/erp";
+import { erpPosting } from "#/services/erp";
 
 type Client = SupabaseClient<Database>;
 

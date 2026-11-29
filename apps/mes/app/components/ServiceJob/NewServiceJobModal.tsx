@@ -33,13 +33,13 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
 import { LuCheck, LuQrCode } from "react-icons/lu";
 import { useFetcher } from "react-router";
-import { useUser } from "~/hooks";
+import { useUser } from "#/hooks";
 import {
   serviceCoverages,
   serviceJobNewValidator,
   serviceWorkSites
-} from "~/services/models";
-import { path } from "~/utils/path";
+} from "#/services/models";
+import { path } from "#/utils/path";
 import {
   CoverageBadge,
   useCoverageLabels,

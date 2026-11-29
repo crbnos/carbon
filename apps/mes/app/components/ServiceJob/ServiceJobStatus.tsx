@@ -15,9 +15,9 @@ import {
 } from "@carbon/utils/status-colors";
 import { useLingui } from "@lingui/react/macro";
 import { BsExclamationSquareFill } from "react-icons/bs";
-import { HighPriorityIcon } from "~/assets/icons/HighPriorityIcon";
-import { LowPriorityIcon } from "~/assets/icons/LowPriorityIcon";
-import { MediumPriorityIcon } from "~/assets/icons/MediumPriorityIcon";
+import { HighPriorityIcon } from "#/assets/icons/HighPriorityIcon";
+import { LowPriorityIcon } from "#/assets/icons/LowPriorityIcon";
+import { MediumPriorityIcon } from "#/assets/icons/MediumPriorityIcon";
 
 type Enums = Database["public"]["Enums"];
 type ServiceJobStatusType = Enums["serviceJobStatus"];

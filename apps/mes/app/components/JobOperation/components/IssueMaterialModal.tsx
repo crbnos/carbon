@@ -63,16 +63,16 @@ import {
   LuX
 } from "react-icons/lu";
 import { useFetcher } from "react-router";
-import ItemThumbnail from "~/components/ItemThumbnail";
+import ItemThumbnail from "#/components/ItemThumbnail";
 import type {
   getIssueLotsForItem,
   SuggestedAllocationLot
-} from "~/services/inventory.service";
-import { issueValidator } from "~/services/models";
-import type { JobMaterial, TrackedInput } from "~/services/types";
-import { useItems } from "~/stores";
-import { path } from "~/utils/path";
-import { parseTravelerCode } from "~/utils/traveler";
+} from "#/services/inventory.service";
+import { issueValidator } from "#/services/models";
+import type { JobMaterial, TrackedInput } from "#/services/types";
+import { useItems } from "#/stores";
+import { path } from "#/utils/path";
+import { parseTravelerCode } from "#/utils/traveler";
 import { ShortStockBadge } from "./Materials";
 import { ScrapEntityModal } from "./ScrapEntityModal";
 import type { ScrappableEntity } from "./ScrapTab";

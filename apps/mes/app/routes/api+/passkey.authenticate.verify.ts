@@ -18,7 +18,7 @@ import { redirect } from "@carbon/utils/redirect";
 import type { WebAuthnCredential } from "@simplewebauthn/browser";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { path } from "~/utils/path";
+import { path } from "#/utils/path";
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);

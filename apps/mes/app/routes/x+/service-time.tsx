@@ -22,8 +22,8 @@ import {
   startServiceClock,
   stopServiceClock,
   updateServiceJobStatus
-} from "~/services/service.service";
-import { path } from "~/utils/path";
+} from "#/services/service.service";
+import { path } from "#/utils/path";
 
 const logger = getLogger("mes", "service-time");
 

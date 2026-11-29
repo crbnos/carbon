@@ -1,9 +1,4 @@
 {
   "extends": "@carbon/config/tsconfig/app.json",
-  "include": ["env.d.ts", "**/*.ts", "**/*.tsx"],
-  "compilerOptions": {
-    "paths": {
-      "~/*": ["./app/*"]
-    }
-  }
+  "include": ["env.d.ts", "**/*.ts", "**/*.tsx"]
 }

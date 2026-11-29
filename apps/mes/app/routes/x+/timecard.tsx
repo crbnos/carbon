@@ -63,17 +63,17 @@ import type {
   MetaFunction
 } from "react-router";
 import { Link, useLoaderData } from "react-router";
-import { DateTime } from "~/components";
-import { MesAppBar } from "~/components/MesAppBar";
-import { useMesBottomBar } from "~/components/MesBottomBar";
+import { DateTime } from "#/components";
+import { MesAppBar } from "#/components/MesAppBar";
+import { useMesBottomBar } from "#/components/MesBottomBar";
 import {
   clockIn,
   clockOut,
   getOpenClockEntry,
   updateTimeCardEntry
-} from "~/services/people.service";
-import { pageMeta } from "~/utils/meta";
-import { path } from "~/utils/path";
+} from "#/services/people.service";
+import { pageMeta } from "#/utils/meta";
+import { path } from "#/utils/path";
 
 function formatDuration(clockInStr: string, clockOutStr: string | null) {
   const end = clockOutStr ? new Date(clockOutStr).getTime() : Date.now();

@@ -65,8 +65,8 @@ import type {
   InspectionMeasurement,
   InspectionSample,
   InspectionSamplingPlan
-} from "~/services/types";
-import { path } from "~/utils/path";
+} from "#/services/types";
+import { path } from "#/utils/path";
 import InspectionGaugePicker from "./InspectionGaugePicker";
 
 const logger = getLogger("mes", "inspection");

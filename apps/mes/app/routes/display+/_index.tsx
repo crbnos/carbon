@@ -10,11 +10,11 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { LuMonitor, LuWrench } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Link, useLoaderData, useSearchParams } from "react-router";
-import { userContext } from "~/context";
-import { getWorkCentersForDisplayPicker } from "~/services/display.service";
-import { getLocationsByCompany } from "~/services/operations.service";
-import { pageMeta } from "~/utils/meta";
-import { path } from "~/utils/path";
+import { userContext } from "#/context";
+import { getWorkCentersForDisplayPicker } from "#/services/display.service";
+import { getLocationsByCompany } from "#/services/operations.service";
+import { pageMeta } from "#/utils/meta";
+import { path } from "#/utils/path";
 
 export const meta: MetaFunction = () => pageMeta("Work Center Displays");
 

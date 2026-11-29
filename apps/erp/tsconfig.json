@@ -1,7 +1,7 @@
 {
   "extends": "@carbon/config/tsconfig/app.json",
   "include": ["env.d.ts", "**/*.ts", "**/*.tsx"],
-  "exclude": ["node_modules", "test/database/mes"],
+  "exclude": ["node_modules"],
   "compilerOptions": {
     "incremental": true,
     "tsBuildInfoFile": ".cache/typecheck.tsbuildinfo",

@@ -19,16 +19,16 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { LuArrowLeft, LuList, LuWorkflow } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Link, useLoaderData } from "react-router";
-import { JobDag } from "~/components/JobDag";
-import { JobOperationsList } from "~/components/JobDag/JobOperationsList";
-import { MesAppBar } from "~/components/MesAppBar";
+import { JobDag } from "#/components/JobDag";
+import { JobOperationsList } from "#/components/JobDag/JobOperationsList";
+import { MesAppBar } from "#/components/MesAppBar";
 import {
   getJobOperationDependencies,
   getJobOperations
-} from "~/services/operations.service";
-import type { Handle } from "~/utils/handle";
-import { recordMeta } from "~/utils/meta";
-import { path } from "~/utils/path";
+} from "#/services/operations.service";
+import type { Handle } from "#/utils/handle";
+import { recordMeta } from "#/utils/meta";
+import { path } from "#/utils/path";
 
 export const handle: Handle = {
   realtime: [

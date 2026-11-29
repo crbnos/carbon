@@ -17,8 +17,8 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef } from "react";
 import { useFetcher } from "react-router";
-import { scrapTrackedEntityValidator } from "~/services/models";
-import { path } from "~/utils/path";
+import { scrapTrackedEntityValidator } from "#/services/models";
+import { path } from "#/utils/path";
 import ScrapReason from "./ScrapReason";
 
 // Scrap an already-made / issued BOM entity from the Materials section (both

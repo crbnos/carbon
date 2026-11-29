@@ -7,8 +7,8 @@ import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
-import { getJobOperationBatch } from "~/services/operations.service";
-import { path } from "~/utils/path";
+import { getJobOperationBatch } from "#/services/operations.service";
+import { path } from "#/utils/path";
 
 // The batch experience now lives inside the operation view: opening any member
 // operation runs the page in batch mode (shared timer + batch completion). This

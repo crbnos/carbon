@@ -6,7 +6,7 @@ import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { ActionFunctionArgs } from "react-router";
-import { completeAllSteps } from "~/services/step-record.server";
+import { completeAllSteps } from "#/services/step-record.server";
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);

@@ -9,7 +9,7 @@ import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { endProductionEvents } from "~/services/operations.service";
+import { endProductionEvents } from "#/services/operations.service";
 
 const log = getLogger("mes");
 

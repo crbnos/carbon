@@ -4,7 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import type { LoaderFunctionArgs } from "react-router";
-import { getPickedTrackedEntitiesForMaterial } from "~/services/inventory.service";
+import { getPickedTrackedEntitiesForMaterial } from "#/services/inventory.service";
 
 /**
  * The lots a picking list already picked for a job material — used to pre-select

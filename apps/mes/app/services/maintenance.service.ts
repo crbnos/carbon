@@ -5,7 +5,7 @@
 import type { Database } from "@carbon/database";
 import { requireAffected } from "@carbon/utils/require-affected";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { erpPosting } from "~/services/erp";
+import { erpPosting } from "#/services/erp";
 
 export async function getActiveMaintenanceDispatchesByLocation(
   client: SupabaseClient<Database>,

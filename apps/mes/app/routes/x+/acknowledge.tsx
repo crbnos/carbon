@@ -12,8 +12,8 @@ import {
   itarEntityCertificationValidator,
   itarUserCertificationValidator,
   recordItarCertification
-} from "~/services/itar.service";
-import { path } from "~/utils/path";
+} from "#/services/itar.service";
+import { path } from "#/utils/path";
 
 const logger = getLogger("mes", "acknowledge");
 

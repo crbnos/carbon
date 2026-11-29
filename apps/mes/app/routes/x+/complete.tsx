@@ -6,9 +6,9 @@ import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { ActionFunctionArgs } from "react-router";
-import { completeOperationQuantity } from "~/services/complete.server";
-import { getDatabaseClient } from "~/services/database.server";
-import { erpPosting } from "~/services/erp";
+import { completeOperationQuantity } from "#/services/complete.server";
+import { getDatabaseClient } from "#/services/database.server";
+import { erpPosting } from "#/services/erp";
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);

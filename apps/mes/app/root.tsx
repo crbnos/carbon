@@ -57,7 +57,8 @@ import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
   MetaFunction,
-  ShouldRevalidateFunction
+  ShouldRevalidateFunction,
+  LinksFunction
 } from "react-router";
 import {
   data,
@@ -70,19 +71,18 @@ import {
   useLoaderData
 } from "react-router";
 import SonnerStyle from "sonner/dist/styles.css?url";
-import { preloadCatalog, useCatalog } from "~/services/lingui";
+import { preloadCatalog, useCatalog } from "#/services/lingui";
 import {
   getMode,
   getUiScale,
   setMode,
   setUiScale
-} from "~/services/mode.server";
-import Background from "~/styles/background.css?url";
-import NProgress from "~/styles/nprogress.css?url";
-import Tailwind from "~/styles/tailwind.css?url";
+} from "#/services/mode.server";
+import Background from "#/styles/background.css?url";
+import NProgress from "#/styles/nprogress.css?url";
+import Tailwind from "#/styles/tailwind.css?url";
 import "@carbon/lib/shims";
-import { path } from "~/utils/path";
-import type { Route } from "./+types/root";
+import { path } from "#/utils/path";
 import { getTheme, setTheme } from "./services/theme.server";
 
 export const middleware = timedMiddleware({
@@ -104,7 +104,7 @@ export const clientMiddleware = [
   })
 ];
 
-export const links: Route.LinksFunction = () => [
+export const links: LinksFunction = () => [
   { rel: "stylesheet", href: Tailwind },
   { rel: "stylesheet", href: SonnerStyle },
   { rel: "stylesheet", href: Background },
@@ -437,7 +437,7 @@ export default function App() {
   );
 }
 
-export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+export function ErrorBoundary({ error }: { error: unknown }) {
   // The ErrorBoundary renders in place of <App />, so it needs its own
   // <Document> shell (html/head/scripts + theme vars). The VOID//SYS screen is
   // dark by design, so force dark mode regardless of the user's preference.

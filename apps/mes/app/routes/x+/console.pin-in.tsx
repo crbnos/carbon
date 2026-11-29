@@ -11,8 +11,8 @@ import { AccountLockout, Ratelimit, redis } from "@carbon/kv";
 import { getClientIp } from "@carbon/utils/headers";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { userContext } from "~/context";
-import { getDatabaseClient } from "~/services/database.server";
+import { userContext } from "#/context";
+import { getDatabaseClient } from "#/services/database.server";
 
 // A PIN is four digits — 10,000 values — so the verifier, not the PIN, is what
 // stops a guess-every-code attack. Two layers, both in Redis (fail-open, like

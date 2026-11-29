@@ -27,18 +27,18 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LuCheck, LuScan, LuX } from "react-icons/lu";
 import { useSearchParams } from "react-router";
-import { useQueueTitles } from "~/components/AppSidebar";
-import { MesAppBar } from "~/components/MesAppBar";
-import { useMesBottomBar } from "~/components/MesBottomBar";
+import { useQueueTitles } from "#/components/AppSidebar";
+import { MesAppBar } from "#/components/MesAppBar";
+import { useMesBottomBar } from "#/components/MesBottomBar";
 import type {
   InspectionGauge,
   InspectionMeasurement,
   InspectionSample,
   InspectionSamplingPlan,
   InspectionTrackedEntity
-} from "~/services/types";
-import { OriginInput, readOrigin, useOrigin } from "~/utils/origin";
-import { path } from "~/utils/path";
+} from "#/services/types";
+import { OriginInput, readOrigin, useOrigin } from "#/utils/origin";
+import { path } from "#/utils/path";
 import {
   InspectionLotBody,
   InspectionLotHeader,

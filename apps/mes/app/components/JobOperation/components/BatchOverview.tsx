@@ -44,23 +44,23 @@ import {
   LuMapPin
 } from "react-icons/lu";
 import { Await, Link } from "react-router";
-import { FileIcon, FilePreview } from "~/components";
-import { ProcedureStepTypeIcon, TrackingTypeIcon } from "~/components/Icons";
-import ItemThumbnail from "~/components/ItemThumbnail";
+import { FileIcon, FilePreview } from "#/components";
+import { ProcedureStepTypeIcon, TrackingTypeIcon } from "#/components/Icons";
+import ItemThumbnail from "#/components/ItemThumbnail";
 import type {
   BatchFile,
   BatchMaterialTotal,
   BatchStep,
   BatchWorkInstructions,
   JobOperationBatch
-} from "~/services/operations.service";
-import { getFileType } from "~/services/operations.service";
+} from "#/services/operations.service";
+import { getFileType } from "#/services/operations.service";
 import type {
   JobMaterial,
   JobOperationStep,
   StorageItem
-} from "~/services/types";
-import { path } from "~/utils/path";
+} from "#/services/types";
+import { path } from "#/utils/path";
 import { BatchRecordModal } from "./BatchRecordModal";
 import { hasStepDescription, StepMedia } from "./Step";
 import { TableSkeleton } from "./TableSkeleton";

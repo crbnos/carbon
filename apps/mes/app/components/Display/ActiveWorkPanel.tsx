@@ -5,8 +5,8 @@
 import { cn, useInterval } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
-import type { ActiveWork } from "~/services/display.service";
-import { formatElapsed, getProgress } from "~/utils/display";
+import type { ActiveWork } from "#/services/display.service";
+import { formatElapsed, getProgress } from "#/utils/display";
 
 /**
  * The hero band of the work display: what is running at this work center right

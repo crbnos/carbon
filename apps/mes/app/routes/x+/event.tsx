@@ -8,10 +8,10 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { holdsGate } from "@carbon/database/access";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
-import { getDatabaseClient } from "~/services/database.server";
-import { productionEventAction } from "~/services/production-event.server";
-import { assignSerialNumberOnFirstTouch } from "~/services/serial-number.server";
-import { path, requestReferrer } from "~/utils/path";
+import { getDatabaseClient } from "#/services/database.server";
+import { productionEventAction } from "#/services/production-event.server";
+import { assignSerialNumberOnFirstTouch } from "#/services/serial-number.server";
+import { path, requestReferrer } from "#/utils/path";
 
 export async function action(args: ActionFunctionArgs) {
   const result = await startOrEnd(args);

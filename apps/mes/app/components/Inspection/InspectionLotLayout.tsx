@@ -19,13 +19,13 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { LuChevronDown, LuChevronUp, LuEye, LuEyeOff } from "react-icons/lu";
-import { useUser } from "~/hooks";
+import { useUser } from "#/hooks";
 import type {
   InspectionGauge,
   InspectionMeasurement,
   InspectionSample,
   InspectionSamplingPlan
-} from "~/services/types";
+} from "#/services/types";
 import InspectionMeasurementMatrix from "./InspectionMeasurementMatrix";
 import type {
   InspectionLot,

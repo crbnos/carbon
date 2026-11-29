@@ -35,10 +35,10 @@ import type { ChangeEvent } from "react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { LuImage, LuMailbox } from "react-icons/lu";
 import { useFetcher, useLocation } from "react-router";
-import { useUser } from "~/hooks";
-import type { action } from "~/routes/x+/suggestion";
-import { suggestionValidator } from "~/services/models";
-import { path } from "~/utils/path";
+import { useUser } from "#/hooks";
+import type { action } from "#/routes/x+/suggestion";
+import { suggestionValidator } from "#/services/models";
+import { path } from "#/utils/path";
 import { MorePage, useMorePage } from "./MoreSheet";
 
 // Lazy, not a static import: @emoji-mart/react is CommonJS, so under SSR its

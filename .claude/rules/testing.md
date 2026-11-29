@@ -215,8 +215,9 @@ Interaction belongs in a browser playbook.
   (`@packages/jobs/src/…`) and the MES app is `@mes/…`: aliases of
   `apps/erp/tsconfig.json` for tests alone (`no-restricted-imports` refuses them
   in `app/`). Never a `../../../../` path.
-- A test of MES code that writes lives in `test/database/mes`. The MES app's own
-  `~/` is not the ERP's, so the ERP typecheck leaves that folder out.
+- A test of MES code that writes lives in `test/database/mes`. MES imports its
+  own modules as `#/…` (`imports` in its package.json), which resolves from the
+  file that says it, so the ERP typechecks the MES code a test reaches.
 - A test that creates or drops a trigger or policy runs alone (`ALONE` in
   `apps/erp/vitest.config.ts`): Supabase's hook on those locks
   `storage.buckets` and `realtime.messages` until the transaction ends.

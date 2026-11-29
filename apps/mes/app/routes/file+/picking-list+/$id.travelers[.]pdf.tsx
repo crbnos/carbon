@@ -14,12 +14,12 @@ import {
   getCompanySettings,
   getDocumentTemplateConfig,
   getLabelTrackingTypes
-} from "~/services/inventory.service";
+} from "#/services/inventory.service";
 import {
   getCompanyLogoForLabel,
   resolveLabelLogo
-} from "~/services/labelLogo.server";
-import { path } from "~/utils/path";
+} from "#/services/labelLogo.server";
+import { path } from "#/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId } = await authorize(request, {});

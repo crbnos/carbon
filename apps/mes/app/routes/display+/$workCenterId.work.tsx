@@ -14,17 +14,17 @@ import {
   DeviceStateBadge,
   DisplayFrame,
   QueueTable
-} from "~/components/Display";
-import { userContext } from "~/context";
+} from "#/components/Display";
+import { userContext } from "#/context";
 import {
   getDisplayDeviceState,
   getDisplayLoadedOperation,
   getDisplayWorkCenter,
   getWorkDisplayData
-} from "~/services/display.service";
-import type { WorkAlertReason } from "~/utils/display";
-import { getWorkDisplayState } from "~/utils/display";
-import { recordMeta } from "~/utils/meta";
+} from "#/services/display.service";
+import type { WorkAlertReason } from "#/utils/display";
+import { getWorkDisplayState } from "#/utils/display";
+import { recordMeta } from "#/utils/meta";
 
 export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.workCenter?.name, "Work Display");

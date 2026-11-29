@@ -10,8 +10,8 @@ import type {
   Inspection as InspectionRow,
   InspectionSample,
   InspectionSamplingPlan
-} from "~/services/types";
-import { isUnsampleableEntityStatus } from "~/utils/inspectionOutcome";
+} from "#/services/types";
+import { isUnsampleableEntityStatus } from "#/utils/inspectionOutcome";
 import type { MeasurementSaveResult } from "./InspectionMeasurementMatrix";
 
 /** A lot as both MES lot views receive it: the row and its item. */
