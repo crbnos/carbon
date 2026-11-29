@@ -21235,7 +21235,7 @@ export async function auditDocumentForceDelete(
       }
     ]);
   } catch (err) {
-    logger.warning("audit write skipped for a force delete", { error: err });
+    logger.error("audit write skipped for a force delete", { error: err });
   }
 }
 
