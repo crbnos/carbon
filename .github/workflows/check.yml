@@ -113,7 +113,8 @@ jobs:
       - *turbo
       - *install
       - run: pnpm run typegen
-      - run: pnpm run typecheck
+      # The docs site is the Docs workflow's (docs.yml).
+      - run: pnpm run typecheck --filter='!docs'
 
   test:
     name: Test
