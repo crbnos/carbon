@@ -23,6 +23,7 @@ import {
   TooltipTrigger,
   useDisclosure
 } from "@carbon/react";
+import { getRegistryId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
@@ -404,6 +405,7 @@ const PurchaseOrderHeader = () => {
                   path.to.purchaseOrderFinalize(orderId)
                 }
                 variant={isFinalizable ? "primary" : "secondary"}
+                data-testid={getRegistryId("purchaseOrder.finalize")}
                 onClick={finalizeDisclosure.onOpen}
                 isDisabled={
                   !isFinalizable ||
@@ -578,6 +580,7 @@ const PurchaseOrderHeader = () => {
                   >
                     <Button
                       leftIcon={<LuHandCoins />}
+                      data-testid={getRegistryId("purchaseOrder.receive")}
                       isLoading={isReceiving}
                       isDisabled={
                         relatedDocsError || !isReceiveStep || isReceiving

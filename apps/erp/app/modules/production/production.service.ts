@@ -8167,23 +8167,17 @@ export async function getWorkCenterDayEvents(
     dayEnd: string;
   }
 ) {
-  return (
-    client
-      .from("productionEvent")
-      // TS5114 — supabase select-string instantiation depth sits on
-      // TypeScript's limit; the cliff shifts as unrelated tables join the
-      // types. ts-ignore, not ts-expect-error, since the error comes and goes.
-      // @ts-ignore TS5114
-      .select(
-        "jobOperationId, startTime, endTime, jobOperation(id, description, status, job(id, jobId, status, item(readableIdWithRevision)))"
-      )
-      .eq("companyId", args.companyId)
-      .eq("workCenterId", args.workCenterId)
-      .lt("startTime", args.dayEnd)
-      .or(`endTime.is.null,endTime.gt."${args.dayStart}"`)
-      .order("startTime", { ascending: true })
-      .limit(1000)
-  );
+  return client
+    .from("productionEvent")
+    .select(
+      "jobOperationId, startTime, endTime, jobOperation!productionEvent_jobOperationId_fkey(id, description, status, job!jobOperation_jobId_fkey(id, jobId, status, item!job_itemId_fkey(readableIdWithRevision)))"
+    )
+    .eq("companyId", args.companyId)
+    .eq("workCenterId", args.workCenterId)
+    .lt("startTime", args.dayEnd)
+    .or(`endTime.is.null,endTime.gt."${args.dayStart}"`)
+    .order("startTime", { ascending: true })
+    .limit(1000);
 }
 
 // The operations a supervisor can search to assign machine time to: open

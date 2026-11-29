@@ -16,6 +16,10 @@ export {
 } from "./internal/state/fieldArray";
 export * from "./server";
 export * from "./state/formStateHooks";
+export {
+  type AutofillQueryOptions,
+  useAutofillQuery
+} from "./useAutofillQuery";
 export * from "./userFacingFormContext";
 export * from "./ValidatedForm";
 export * from "./validation/createValidator";

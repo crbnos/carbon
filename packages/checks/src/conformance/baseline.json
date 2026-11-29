@@ -457,7 +457,6 @@
   "no-discarded-query-error::apps/erp/app/modules/inventory/inventory.service.ts::const { data } = await client.from(\"pickMethod\")",
   "no-discarded-query-error::apps/erp/app/modules/inventory/inventory.service.ts::const { data } = await client.from(\"storageUnits_recursive\")",
   "no-discarded-query-error::apps/erp/app/modules/inventory/inventory.utils.ts::const pickMethod = await client.from(\"pickMethod\")",
-  "no-discarded-query-error::apps/erp/app/modules/inventory/ui/Kanbans/KanbanForm.tsx::const supplierPart = await carbon.from(\"supplierPart\")",
   "no-discarded-query-error::apps/erp/app/modules/inventory/ui/PickingLists/PickingListNotes.tsx::await carbon?.from(\"pickingList\").update(",
   "no-discarded-query-error::apps/erp/app/modules/inventory/ui/Shipments/ShipmentLines.tsx::const response = await carbon.from(\"itemLedger\")",
   "no-discarded-query-error::apps/erp/app/modules/inventory/ui/Shipments/ShipmentNotes.tsx::await carbon?.from(\"shipment\").update(",

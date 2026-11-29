@@ -207,7 +207,7 @@ const SalesOrderConfirmBody = ({
           </Button>
         </ModalFooter>
       </ValidatedForm>
-      <ruleViolations.ViolationModal />
+      {ruleViolations.violationModal}
     </>
   );
 };

@@ -2,7 +2,5 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-export const FORM_ID_FIELD = "__rvfInternalFormId" as const;
-export const FORM_DEFAULTS_FIELD = "__rvfInternalFormDefaults" as const;
-export const formDefaultValuesKey = (formId: string) =>
-  `${FORM_DEFAULTS_FIELD}_${formId}`;
+// The name RVF posts the form id under (`FORM_ID_FIELD_NAME` in @rvf/core).
+export const FORM_ID_FIELD = "rvfFormId" as const;

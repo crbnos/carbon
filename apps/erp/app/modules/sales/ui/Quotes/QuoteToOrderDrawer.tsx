@@ -419,7 +419,7 @@ const QuoteToOrderDrawer = ({
           </>
         )}
       </DrawerContent>
-      <ruleViolations.ViolationModal />
+      {ruleViolations.violationModal}
     </Drawer>
   );
 };

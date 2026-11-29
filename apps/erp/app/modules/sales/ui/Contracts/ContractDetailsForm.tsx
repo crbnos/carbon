@@ -4,12 +4,17 @@
 
 import { useCarbon } from "@carbon/auth";
 import { suggestContractType } from "@carbon/database/contract-schedule";
-import { InputControlled, SelectControlled, ValidatedForm } from "@carbon/form";
+import {
+  InputControlled,
+  SelectControlled,
+  useAutofillQuery,
+  ValidatedForm
+} from "@carbon/form";
 import { ChoiceCardGroup } from "@carbon/react";
 import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { LuCircleStop, LuRefreshCw } from "react-icons/lu";
 import type { z } from "zod";
 import {
@@ -88,7 +93,6 @@ const ContractDetailsForm = ({
   const baseCurrency = company?.baseCurrencyCode ?? "USD";
 
   const [customerId, setCustomerId] = useState(initialValues.customerId);
-  const latestCustomerId = useRef(initialValues.customerId);
   const [name, setName] = useState(initialValues.name);
   // A name the user typed is never replaced; an empty one follows the
   // customer and the start month.
@@ -116,31 +120,41 @@ const ContractDetailsForm = ({
     return month ? `${customerName} — ${month}` : customerName;
   };
 
-  const onCustomerChange = async (
-    option: { value: string | undefined } | null
-  ) => {
+  const onCustomerChange = (option: { value: string | undefined } | null) => {
     const next = option?.value ?? "";
     setCustomerId(next);
-    latestCustomerId.current = next;
     if (!isNameTyped) setName(suggestedName(next, startDate));
-    if (!next || !carbon) return;
-
-    // The customer's currency and its contract history (the type a new
-    // contract with it is suggested as).
-    const [customer, previous] = await Promise.all([
-      carbon.from("customer").select("currencyCode").eq("id", next).single(),
-      carbon.from("customerContract").select("status").eq("customerId", next)
-    ]);
-    // The customer was changed again while this read was in flight: its
-    // answer is for a customer no longer picked.
-    if (latestCustomerId.current !== next) return;
-    if (customer.data?.currencyCode) {
-      setCurrencyCode(customer.data.currencyCode);
-    }
-    if (previous.data) {
-      setContractType(suggestContractType(previous.data));
-    }
   };
+  // The customer's currency and its contract history (the type a new
+  // contract with it is suggested as).
+  const customerAutofill = useAutofillQuery({
+    key: ["contract-customer", customerId],
+    enabled: Boolean(customerId),
+    query: async () => {
+      const [customer, previous] = await Promise.all([
+        carbon
+          .from("customer")
+          .select("currencyCode")
+          .eq("id", customerId)
+          .single(),
+        carbon
+          .from("customerContract")
+          .select("status")
+          .eq("customerId", customerId)
+      ]);
+      if (customer.error) throw customer.error;
+      return { customer: customer.data, previous: previous.data };
+    },
+    values: { currencyCode, contractType },
+    fields: ({ customer, previous }) => ({
+      currencyCode: customer.currencyCode || undefined,
+      contractType: previous ? suggestContractType(previous) : undefined
+    }),
+    onFill: (patch) => {
+      if (patch.currencyCode) setCurrencyCode(patch.currencyCode);
+      if (patch.contractType) setContractType(patch.contractType);
+    }
+  });
 
   const onStartDateChange = (date: string | null) => {
     setStartDate(date ?? "");
@@ -198,6 +212,7 @@ const ContractDetailsForm = ({
               autoFocus={!isEditing}
               name="customerId"
               label={t`Customer`}
+              isLoading={customerAutofill.isFetching}
               onChange={onCustomerChange}
             />
             <SelectControlled

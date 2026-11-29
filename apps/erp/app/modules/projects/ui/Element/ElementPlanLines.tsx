@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
-import { ValidatedForm } from "@carbon/form";
+import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
   Alert,
@@ -829,24 +829,28 @@ function PlanLineBody({
   const [unitOfMeasureCode, setUnitOfMeasureCode] = useState(
     row.unitOfMeasureCode ?? ""
   );
-  const onItemChange = async (itemId: string | undefined) => {
-    if (!itemId) return;
-    setUnitOfMeasureCode(
-      items.find((item) => item.id === itemId)?.unitOfMeasureCode ?? ""
-    );
-    if (!carbon) return;
-    const cost = await carbon
-      .from("itemCost")
-      .select("unitCost")
-      .eq("itemId", itemId)
-      .eq("companyId", company.id)
-      .maybeSingle();
-    setUnitCost(
-      cost.error || cost.data?.unitCost == null
-        ? null
-        : Number(cost.data.unitCost)
-    );
-  };
+  const [itemId, setItemId] = useState<string>();
+  const costAutofill = useAutofillQuery({
+    key: ["project-element-material-cost", itemId],
+    enabled: !!itemId,
+    query: async () => {
+      const { data, error } = await carbon
+        .from("itemCost")
+        .select("unitCost")
+        .eq("itemId", itemId ?? "")
+        .eq("companyId", company.id)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+    values: { unitCost },
+    fields: (cost) => ({
+      unitCost: cost?.unitCost == null ? null : Number(cost.unitCost)
+    }),
+    onFill: (patch) => {
+      if (patch.unitCost !== undefined) setUnitCost(patch.unitCost);
+    }
+  });
 
   const isNew = row.id === null;
   const title =
@@ -887,7 +891,16 @@ function PlanLineBody({
                   label: item.readableIdWithRevision,
                   helper: item.name
                 }))}
-                onChange={(option) => onItemChange(option?.value)}
+                isLoading={costAutofill.isFetching}
+                onChange={(option) => {
+                  const pickedId = option?.value;
+                  if (!pickedId) return;
+                  setUnitOfMeasureCode(
+                    items.find((item) => item.id === pickedId)
+                      ?.unitOfMeasureCode ?? ""
+                  );
+                  setItemId(pickedId);
+                }}
               />
               <Select
                 name="methodType"

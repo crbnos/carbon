@@ -18,6 +18,7 @@ import {
   FormLabel,
   HStack
 } from "@carbon/react";
+import { getFieldProps } from "@carbon/testing";
 import {
   FIELD_REGISTRY,
   type FieldDef,
@@ -346,7 +347,7 @@ export default function MessageWithTokens({
   );
 
   return (
-    <FormControl isInvalid={!!error}>
+    <FormControl {...getFieldProps(name, "text")} isInvalid={!!error}>
       {label && <FormLabel htmlFor={name}>{label}</FormLabel>}
       <div className="relative w-full">
         <div

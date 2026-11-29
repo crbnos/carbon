@@ -101,6 +101,14 @@ fails on any violation the committed baseline does not list.
   passes. `src/provenance.test.ts` enforces this for every `Check` a
   `conformance/` file exports, and fails one that is not in `CHECKS`. Checks older than this rule are
   listed in `UNPROVEN_CHECKS` there; the list only shrinks.
+- **A check that protects a written rule before anyone broke it** has no past
+  fix to replay. It declares `provenance.guards` in place of `incidents`: the
+  file that states the rule (a spec, a `.claude/rules` file, an AGENTS.md) and
+  why breaking it costs. Its test file then needs a case that names the check's
+  id and expects a finding on code shaped as the app would write it. The rule
+  file must exist. A check declares `incidents` or `guards`, never both.
+  `noLiteralTestId` is one: the test id list is the contract between the app
+  and the end-to-end suite.
 - **Test a check by value.** A fixture string in, the literal violations out.
   Add the case that must not match as well, and make sure it could fail: break
   the guard it protects and watch the test go red.
@@ -159,7 +167,7 @@ The gate runs in four places with the same command
 | `src/sources/` | What checks share: the loaders in `inputs.ts`, `matches.ts` (banned patterns), `sql.ts` (parsed SQL), `syntax.ts` (parsed TypeScript), `oxlint.ts` (plugin findings), `row-writes.ts` (Kysely row writes), `comments.ts`, `text.ts`, … |
 | `oxlint-plugins/carbon.mjs` | The oxlint plugin rules |
 | `src/baseline.ts`, `src/conformance/baseline.json` | The grandfathered violations |
-| `src/provenance.ts` | The rule that a check replays its past fix |
+| `src/provenance.ts` | The rule that a check replays its past fix, or shows it flags the rule it guards |
 | `src/invariants/` | SQL invariants, run against a live database |
 | `src/clobber.ts`, `src/guarded-code.ts`, `src/license-headers.ts` | The other tools, below |
 

@@ -252,7 +252,7 @@ function StockTransferMoveBody({
           <Trans>Move</Trans>
         </Button>
       </ModalFooter>
-      <move.ViolationModal />
+      {move.violationModal}
     </>
   );
 }

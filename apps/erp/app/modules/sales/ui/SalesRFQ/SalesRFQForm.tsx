@@ -63,7 +63,9 @@ const SalesRFQForm = ({ initialValues }: SalesRFQFormProps) => {
     extractedLineItems,
     extractedStoragePath,
     handleExtractionComplete,
-    onCustomerChange
+    onCustomerChange,
+    setCustomer,
+    isCustomerLoading
   } = useSalesRfqAutoFill(initialValues);
 
   return (
@@ -124,6 +126,7 @@ const SalesRFQForm = ({ initialValues }: SalesRFQFormProps) => {
                 autoFocus={!isEditing}
                 name="customerId"
                 label={t`Customer`}
+                isLoading={isCustomerLoading}
                 onChange={onCustomerChange}
               />
               <Input
@@ -136,6 +139,9 @@ const SalesRFQForm = ({ initialValues }: SalesRFQFormProps) => {
                 label={t`Purchasing Contact`}
                 customer={customer.id}
                 value={customer.customerContactId}
+                onChange={(contact) =>
+                  setCustomer((c) => ({ ...c, customerContactId: contact?.id }))
+                }
               />
               <CustomerContact
                 name="customerEngineeringContactId"
@@ -148,6 +154,12 @@ const SalesRFQForm = ({ initialValues }: SalesRFQFormProps) => {
                 label={t`Customer Location`}
                 customer={customer.id}
                 value={customer.customerLocationId}
+                onChange={(location) =>
+                  setCustomer((c) => ({
+                    ...c,
+                    customerLocationId: location?.id
+                  }))
+                }
               />
               <DatePicker
                 name="rfqDate"

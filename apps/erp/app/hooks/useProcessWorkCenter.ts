@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { useControlField } from "@carbon/form";
-import { useCallback, useRef } from "react";
+import { useFieldOfForm } from "@carbon/form";
+import { useCallback } from "react";
 import { workCenterForProcess } from "~/modules/shared/shared.utils";
 
 type ProcessWorkCenter = { id: string; locationId: string | null };
@@ -16,25 +16,22 @@ type ProcessWorkCenter = { id: string; locationId: string | null };
  * process change started with.
  */
 export function useProcessWorkCenter(formId: string) {
-  const [workCenterId, setWorkCenterId] = useControlField<string | undefined>(
-    "workCenterId",
-    formId
+  const workCenterId = useFieldOfForm<string | undefined>(
+    formId,
+    "workCenterId"
   );
-  const current = useRef(workCenterId);
-  current.current = workCenterId;
 
   const keepForProcess = useCallback(
     (processWorkCenters: ProcessWorkCenter[], locationId?: string | null) => {
       const next = workCenterForProcess({
-        workCenterId: current.current,
+        workCenterId: workCenterId.get(),
         processWorkCenters,
         locationId
       });
-      current.current = next;
-      setWorkCenterId(next);
+      workCenterId.set(next);
       return next;
     },
-    [setWorkCenterId]
+    [workCenterId]
   );
 
   return keepForProcess;

@@ -273,8 +273,8 @@ const StockTransferHeader = () => {
         }
       />
 
-      <releaseRules.ViolationModal />
-      <completeRules.ViolationModal />
+      {releaseRules.violationModal}
+      {completeRules.violationModal}
       <ConfirmDelete
         action={path.to.deleteStockTransfer(id)}
         isOpen={deleteModal.isOpen}

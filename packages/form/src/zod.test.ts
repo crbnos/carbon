@@ -154,6 +154,16 @@ describe("validator with FormData (the route-action path)", () => {
     const result = await validator(schema).validate(fd);
     expect(result.error?.fieldErrors?.name).toBe("Name is required");
   });
+
+  it("reads bracket names as an array, as ArrayNumeric posts them", async () => {
+    const fd = new FormData();
+    fd.append("quantity[0]", "10");
+    fd.append("quantity[1]", "25");
+    const result = await validator(
+      z.object({ quantity: z.array(zfd.numeric(z.number())) })
+    ).validate(fd);
+    expect(result.data?.quantity).toEqual([10, 25]);
+  });
 });
 
 describe("validator(...).request", () => {

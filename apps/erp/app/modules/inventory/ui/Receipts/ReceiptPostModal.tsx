@@ -24,6 +24,7 @@ import {
   useMount,
   useRouteData
 } from "@carbon/react";
+import { getRegistryId } from "@carbon/testing";
 import { getItemReadableId } from "@carbon/utils/items";
 import type { TrackedEntityAttributes } from "@carbon/utils/types";
 import { parseDate } from "@internationalized/date";
@@ -52,7 +53,7 @@ const ReceiptPostModal = ({ open = true, onClose }: ReceiptPostModalProps) => {
       }}
     >
       <ModalOverlay />
-      <ModalContent>
+      <ModalContent data-testid={getRegistryId("receipt.postDialog")}>
         <ReceiptPostBody onClose={onClose} />
       </ModalContent>
     </Modal>
@@ -300,6 +301,7 @@ const ReceiptPostBody = ({ onClose }: Omit<ReceiptPostModalProps, "open">) => {
                 !validated ||
                 validationErrors.length > 0
               }
+              data-testid={getRegistryId("submit")}
               type="submit"
             >
               Post Receipt
@@ -307,7 +309,7 @@ const ReceiptPostBody = ({ onClose }: Omit<ReceiptPostModalProps, "open">) => {
           </form>
         </HStack>
       </ModalFooter>
-      <ruleViolations.ViolationModal />
+      {ruleViolations.violationModal}
     </>
   );
 };

@@ -909,6 +909,9 @@ msgstr "ラインフィードを読み込めませんでした"
 msgid "Could not look up this label. Try again."
 msgstr "このラベルを検索できませんでした。再試行してください。"
 
+msgid "Couldn't load the details"
+msgstr "詳細を読み込めませんでした"
+
 msgid "Count what is ruined. Replacements come from the shelf."
 msgstr "損傷した分の数を入力してください。代替品は棚から取り出します。"
 

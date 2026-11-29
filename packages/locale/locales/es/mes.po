@@ -909,6 +909,9 @@ msgstr "No se pudo cargar la alimentación de línea"
 msgid "Could not look up this label. Try again."
 msgstr "No se pudo buscar esta etiqueta. Inténtelo de nuevo."
 
+msgid "Couldn't load the details"
+msgstr "No se pudieron cargar los detalles"
+
 msgid "Count what is ruined. Replacements come from the shelf."
 msgstr "Cuente lo inutilizado. Las reposiciones salen del estante."
 

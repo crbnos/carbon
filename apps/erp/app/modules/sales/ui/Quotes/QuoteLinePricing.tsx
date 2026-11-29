@@ -1402,19 +1402,23 @@ const QuoteLinePricing = ({
                         />
                         <HStack spacing={1} className="items-center pr-1">
                           <Tooltip>
-                            <TooltipTrigger>
-                              <Switch
-                                variant="small"
-                                aria-label={t`Taxable for charge ${chargeNumber}`}
-                                checked={charge.taxable !== false}
-                                disabled={!isEditable}
-                                onCheckedChange={(checked) =>
-                                  onUpdateChargeTaxable(
-                                    chargeId,
-                                    checked === true
-                                  )
-                                }
-                              />
+                            {/* A span, not the switch: a disabled switch takes no hover, and a
+                                switch inside the trigger's own button would nest buttons. */}
+                            <TooltipTrigger asChild>
+                              <span className="inline-flex">
+                                <Switch
+                                  variant="small"
+                                  aria-label={t`Taxable for charge ${chargeNumber}`}
+                                  checked={charge.taxable !== false}
+                                  disabled={!isEditable}
+                                  onCheckedChange={(checked) =>
+                                    onUpdateChargeTaxable(
+                                      chargeId,
+                                      checked === true
+                                    )
+                                  }
+                                />
+                              </span>
                             </TooltipTrigger>
                             <TooltipContent>Taxable</TooltipContent>
                           </Tooltip>

@@ -98,6 +98,7 @@
     "@carbon/logger": "workspace:*",
     "@carbon/react": "workspace:*",
     "@carbon/stripe": "workspace:*",
+    "@carbon/testing": "workspace:*",
     "@carbon/utils": "workspace:*",
     "@carbon/workflows-core": "workspace:*",
     "@internationalized/date": "catalog:",
