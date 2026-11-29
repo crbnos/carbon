@@ -5,7 +5,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { parseSync } from "oxc-parser";
-import picomatch from "picomatch";
+import { globSync } from "tinyglobby";
 import { describe, expect, it } from "vitest";
 
 // The tool manifest is CACHED by turbo (`//#generate:mcp` in the root
@@ -26,8 +26,10 @@ const MODULES = join(APP, "modules");
 const inputs: string[] = JSON.parse(
   readFileSync(join(ROOT, "turbo.json"), "utf8")
 ).tasks["//#generate:mcp"].inputs;
-const isInput = picomatch(inputs);
-const covered = (file: string) => isInput(relative(ROOT, file));
+// Files, and folders ending in "/".
+const covered = new Set(
+  globSync(inputs, { cwd: ROOT, absolute: true, onlyFiles: false })
+);
 
 // @carbon/* → its directory, from the workspace's own package.json files.
 const packageDirs = new Map<string, string>();
@@ -53,8 +55,8 @@ function resolveImport(from: string, specifier: string): string | null {
   if (specifier.startsWith("~/")) return onDisk(join(APP, specifier.slice(2)));
   const scoped = /^(@carbon\/[^/]+)/.exec(specifier)?.[1];
   const dir = scoped ? packageDirs.get(scoped) : undefined;
-  // Any file under the package's source stands for the package.
-  return dir ? join(dir, "src/index.ts") : null;
+  // The package's source folder stands for the package.
+  return dir ? join(dir, "src/") : null;
 }
 
 /**
@@ -119,10 +121,10 @@ describe("the manifest cache inputs", () => {
   it("cover every file a models or server file imports", () => {
     const missing: string[] = [];
     for (const file of [...modelsFiles, ...serverFiles]) {
-      if (!covered(file)) missing.push(relative(ROOT, file));
+      if (!covered.has(file)) missing.push(relative(ROOT, file));
       for (const fileName of importedSpecifiers(file)) {
         const target = resolveImport(file, fileName);
-        if (target && !covered(target)) {
+        if (target && !covered.has(target)) {
           missing.push(
             `${relative(ROOT, target)}  (imported by ${relative(ROOT, file)})`
           );
