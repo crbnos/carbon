@@ -17,7 +17,7 @@ import {
   NumberInputGroup,
   NumberInputStepper
 } from "@carbon/react";
-import { SCALE_FORMAT } from "@carbon/utils";
+import { SCALE_FORMAT } from "@carbon/utils/format";
 
 import { forwardRef } from "react";
 import { LuChevronDown, LuChevronUp } from "react-icons/lu";

@@ -2,16 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
-
-vi.mock("@carbon/content/glossary", () => ({
-  terms: {},
-  getEntry: vi.fn(),
-  lookupEntry: vi.fn(),
-  hasEntry: vi.fn(),
-  termSlug: vi.fn(),
-  glossaryEntries: () => []
-}));
+import { describe, expect, it } from "vitest";
 
 import { parseDate } from "@internationalized/date";
 import {
@@ -21,7 +12,7 @@ import {
   planningPurchaseOrderWeek,
   purchaseOrderStatusType,
   taxPairForQuantity
-} from "../app/modules/purchasing/purchasing.models";
+} from "~/modules/purchasing/purchasing.models";
 
 // The planning gates used isPurchaseOrderLocked, a blocklist of sent
 // statuses, so a PO waiting for approval (Needs Approval, To Review,
@@ -83,9 +74,10 @@ describe("taxPairForQuantity", () => {
   });
 
   it("derives the rate once for a line that holds only an amount", () => {
-    expect(
-      taxPairForQuantity({ ...line, taxPercent: null }, 20, 2)
-    ).toEqual({ percent: 0.0625, amount: 12.5 });
+    expect(taxPairForQuantity({ ...line, taxPercent: null }, 20, 2)).toEqual({
+      percent: 0.0625,
+      amount: 12.5
+    });
   });
 
   it("keeps a tax-free line tax-free", () => {

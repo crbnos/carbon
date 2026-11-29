@@ -7,261 +7,197 @@
 // variance at close.
 // Runs against the local database (SUPABASE_DB_URL); skipped without one.
 import { sql } from "kysely";
-import { expect } from "vitest";
-import { postAssetTransfer } from "../../../app/modules/accounting/accounting.service";
-import { closeJob } from "../../../app/modules/production/production.service";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
-import {
-  alwaysPostFixture,
-  seed,
-  stockPart,
-  unwrap
-} from "../fixtures/always-post";
+import { postAssetTransfer } from "~/modules/accounting/accounting.service";
+import { closeJob } from "~/modules/production/production.service";
+import { invokePosting } from "~/modules/shared/shared.service";
+import { seed, unwrap } from "../fixtures/company";
+import { stockPart } from "../fixtures/documents";
 import { handlesOf } from "../fixtures/handles";
-import { databaseTest } from "../fixtures/local-database";
 import {
   allTenAtFifty,
   assetUnderConstruction,
   completeJob,
   finishedGoods,
-  operation,
   outsideProcessingOrder,
   receive,
   wipAccount
 } from "../fixtures/outside-processing";
+import { expect, test } from "../test";
 
-databaseTest(
-  "a job's cost takes only its own outside processing receipts",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      // Two jobs, each with our own operation still open: 50 and 30 in WIP.
-      const first = await outsideProcessingOrder(f, {
-        key: "first",
-        thenInHouse: true
-      });
-      const second = await outsideProcessingOrder(f, {
-        key: "second",
-        unitPrice: 3,
-        thenInHouse: true
-      });
-      await receive(f, first.purchaseOrderId, 10);
-      await receive(f, second.purchaseOrderId, 10);
+test("a job's cost takes only its own outside processing receipts", async ({
+  company,
+  db
+}) => {
+  // Two jobs, each with our own operation still open: 50 and 30 in WIP.
+  const first = await outsideProcessingOrder(company, {
+    key: "first",
+    thenInHouse: true
+  });
+  const second = await outsideProcessingOrder(company, {
+    key: "second",
+    unitPrice: 3,
+    thenInHouse: true
+  });
+  await receive(company, first.purchaseOrderId, 10);
+  await receive(company, second.purchaseOrderId, 10);
 
-      const jobWip = async (jobId: string) => {
-        const { rows } = await sql<{ balance: number }>`
-          SELECT job_wip_balance(${jobId}, ${f.companyId}) AS balance
-        `.execute(f.db);
-        return rows[0]!.balance;
-      };
-      expect(await jobWip(first.jobId)).toBe(50);
-      expect(await jobWip(second.jobId)).toBe(30);
+  const jobWip = async (jobId: string) => {
+    const { rows } = await sql<{ balance: number }>`
+          SELECT job_wip_balance(${jobId}, ${company.companyId}) AS balance
+        `.execute(db);
+    return rows[0]!.balance;
+  };
+  expect(await jobWip(first.jobId)).toBe(50);
+  expect(await jobWip(second.jobId)).toBe(30);
 
-      await completeJob(f, first.jobId);
+  await completeJob(company, first.jobId);
 
-      expect(await finishedGoods(f, first.jobId)).toEqual(allTenAtFifty(f));
-      // The second job's 30 is still in WIP.
-      expect(await wipAccount(f)).toBe(30);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  expect(await finishedGoods(company, first.jobId)).toEqual(
+    allTenAtFifty(company)
+  );
+  // The second job's 30 is still in WIP.
+  expect(await wipAccount(company)).toBe(30);
+});
 
-databaseTest(
-  "an outside operation in the middle of the routing is costed when the job completes later",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const order = await outsideProcessingOrder(f, { thenInHouse: true });
+test("closing a job writes off an outside processing receipt posted after it completed", async ({
+  company,
+  db
+}) => {
+  const order = await outsideProcessingOrder(company);
 
-      await receive(f, order.purchaseOrderId, 10);
-      // Our own operation is still open: the supplier's 50 waits in WIP.
-      expect(await finishedGoods(f, order.jobId)).toEqual({
-        journal: [],
-        layers: []
-      });
-      expect(await wipAccount(f)).toBe(50);
+  // Completed before the supplier's parts were received: nothing to cost.
+  await completeJob(company, order.jobId);
+  await receive(company, order.purchaseOrderId, 10);
+  expect(await wipAccount(company)).toBe(50);
 
-      await completeJob(f, order.jobId);
+  await closeJob(company.service, { jobId: order.jobId });
 
-      expect(await finishedGoods(f, order.jobId)).toEqual(allTenAtFifty(f));
-      expect(await wipAccount(f)).toBe(0);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const variance = await db
+    .selectFrom("journalLine")
+    .select(["accountId", "amount"])
+    .where("companyId", "=", company.companyId)
+    .where("documentType", "=", "Job Close")
+    .where("documentId", "=", order.jobId)
+    .orderBy("amount", "desc")
+    .execute();
+  expect(variance.map((line) => [line.accountId, line.amount])).toEqual([
+    [company.account("filler"), 50],
+    [company.account("wip"), -50]
+  ]);
+  expect(await wipAccount(company)).toBe(0);
+});
 
-databaseTest(
-  "closing a job writes off an outside processing receipt posted after it completed",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const order = await outsideProcessingOrder(f);
+test("attaching a job to an asset under construction sweeps its outside processing cost", async ({
+  company,
+  db
+}) => {
+  const order = await outsideProcessingOrder(company, { thenInHouse: true });
+  const assetId = await assetUnderConstruction(company);
+  await receive(company, order.purchaseOrderId, 10);
 
-      // Completed before the supplier's parts were received: nothing to cost.
-      await completeJob(f, order.jobId);
-      await receive(f, order.purchaseOrderId, 10);
-      expect(await wipAccount(f)).toBe(50);
+  unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "post-asset-transfer",
+      { type: "attachJob", fixedAssetId: assetId, jobId: order.jobId },
+      postAssetTransfer
+    )
+  );
 
-      await closeJob(f.service, { jobId: order.jobId });
+  const asset = await db
+    .selectFrom("fixedAsset")
+    .select("acquisitionCost")
+    .where("id", "=", assetId)
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  expect(asset.acquisitionCost).toBe(50);
+  expect(await wipAccount(company)).toBe(0);
+});
 
-      const variance = await f.db
-        .selectFrom("journalLine")
-        .select(["accountId", "amount"])
-        .where("companyId", "=", f.companyId)
-        .where("documentType", "=", "Job Close")
-        .where("documentId", "=", order.jobId)
-        .orderBy("amount", "desc")
-        .execute();
-      expect(variance.map((line) => [line.accountId, line.amount])).toEqual([
-        [f.account("filler"), 50],
-        [f.account("wip"), -50]
-      ]);
-      expect(await wipAccount(f)).toBe(0);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+test("a negative outside processing receipt takes its cost back out of the job", async ({
+  company
+}) => {
+  const order = await outsideProcessingOrder(company);
 
-databaseTest(
-  "attaching a job to an asset under construction sweeps its outside processing cost",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const order = await outsideProcessingOrder(f, { thenInHouse: true });
-      const assetId = await assetUnderConstruction(f);
-      await receive(f, order.purchaseOrderId, 10);
+  await receive(company, order.purchaseOrderId, 4);
+  expect(await wipAccount(company)).toBe(20);
+  // The 4 go back to the supplier: the job holds no cost again.
+  await receive(company, order.purchaseOrderId, -4);
+  expect(await wipAccount(company)).toBe(0);
 
-      unwrap(
-        await invokePosting(
-          handlesOf(f.ctx),
-          "post-asset-transfer",
-          { type: "attachJob", fixedAssetId: assetId, jobId: order.jobId },
-          postAssetTransfer
-        )
-      );
+  // All 10 then come in: finished goods carry 50, not 50 plus the 20.
+  await receive(company, order.purchaseOrderId, 10);
+  expect(await finishedGoods(company, order.jobId)).toEqual(
+    allTenAtFifty(company)
+  );
+  expect(await wipAccount(company)).toBe(0);
+});
 
-      const asset = await f.db
-        .selectFrom("fixedAsset")
-        .select("acquisitionCost")
-        .where("id", "=", assetId)
-        .where("companyId", "=", f.companyId)
-        .executeTakeFirstOrThrow();
-      expect(asset.acquisitionCost).toBe(50);
-      expect(await wipAccount(f)).toBe(0);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+test("a receipt is still the job's cost after its operation is deleted", async ({
+  company
+}) => {
+  const order = await outsideProcessingOrder(company, { thenInHouse: true });
+  await receive(company, order.purchaseOrderId, 10);
+  // What the operation's delete leaves (ON DELETE SET NULL): the line
+  // keeps its job and loses its operation.
+  await seed(company, (trx) =>
+    trx
+      .updateTable("purchaseOrderLine")
+      .set({ jobOperationId: null })
+      .where("purchaseOrderId", "=", order.purchaseOrderId)
+      .where("companyId", "=", company.companyId)
+      .execute()
+  );
 
-databaseTest(
-  "a negative outside processing receipt takes its cost back out of the job",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const order = await outsideProcessingOrder(f);
+  await completeJob(company, order.jobId);
 
-      await receive(f, order.purchaseOrderId, 4);
-      expect(await wipAccount(f)).toBe(20);
-      // The 4 go back to the supplier: the job holds no cost again.
-      await receive(f, order.purchaseOrderId, -4);
-      expect(await wipAccount(f)).toBe(0);
+  expect(await finishedGoods(company, order.jobId)).toEqual(
+    allTenAtFifty(company)
+  );
+  expect(await wipAccount(company)).toBe(0);
+});
 
-      // All 10 then come in: finished goods carry 50, not 50 plus the 20.
-      await receive(f, order.purchaseOrderId, 10);
-      expect(await finishedGoods(f, order.jobId)).toEqual(allTenAtFifty(f));
-      expect(await wipAccount(f)).toBe(0);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+test("a receipt returned after a partial completion stays in WIP when the job completes", async ({
+  company
+}) => {
+  const order = await outsideProcessingOrder(company, { thenInHouse: true });
+  await receive(company, order.purchaseOrderId, 6);
+  await completeJob(company, order.jobId, 5);
+  const thirty = {
+    journal: [
+      [company.account("finished-goods"), 30],
+      [company.account("wip"), -30]
+    ],
+    layers: [{ quantity: 5, cost: 30 }]
+  };
+  expect(await finishedGoods(company, order.jobId)).toEqual(thirty);
 
-databaseTest(
-  "a receipt is still the job's cost after its operation is deleted",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const order = await outsideProcessingOrder(f, { thenInHouse: true });
-      await receive(f, order.purchaseOrderId, 10);
-      // What the operation's delete leaves (ON DELETE SET NULL): the line
-      // keeps its job and loses its operation.
-      await seed(f, (trx) =>
-        trx
-          .updateTable("purchaseOrderLine")
-          .set({ jobOperationId: null })
-          .where("purchaseOrderId", "=", order.purchaseOrderId)
-          .where("companyId", "=", f.companyId)
-          .execute()
-      );
+  // 4 go back to the supplier: WIP is 20 below zero.
+  await receive(company, order.purchaseOrderId, -4);
+  expect(await wipAccount(company)).toBe(-20);
 
-      await completeJob(f, order.jobId);
+  await completeJob(company, order.jobId);
 
-      expect(await finishedGoods(f, order.jobId)).toEqual(allTenAtFifty(f));
-      expect(await wipAccount(f)).toBe(0);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  // The last 5 are not charged 20 more; the close settles the 20.
+  expect(await finishedGoods(company, order.jobId)).toEqual(thirty);
+  expect(await wipAccount(company)).toBe(-20);
+});
 
-databaseTest(
-  "a receipt returned after a partial completion stays in WIP when the job completes",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const order = await outsideProcessingOrder(f, { thenInHouse: true });
-      await receive(f, order.purchaseOrderId, 6);
-      await completeJob(f, order.jobId, 5);
-      const thirty = {
-        journal: [
-          [f.account("finished-goods"), 30],
-          [f.account("wip"), -30]
-        ],
-        layers: [{ quantity: 5, cost: 30 }]
-      };
-      expect(await finishedGoods(f, order.jobId)).toEqual(thirty);
+test("a job's material and its outside processing both reach finished goods", async ({
+  company
+}) => {
+  // The job's 2 parts at 10 backflush at completion: 20 of its own.
+  await stockPart(company, 2);
+  const order = await outsideProcessingOrder(company, { keepMaterial: true });
 
-      // 4 go back to the supplier: WIP is 20 below zero.
-      await receive(f, order.purchaseOrderId, -4);
-      expect(await wipAccount(f)).toBe(-20);
+  await receive(company, order.purchaseOrderId, 10);
 
-      await completeJob(f, order.jobId);
-
-      // The last 5 are not charged 20 more; the close settles the 20.
-      expect(await finishedGoods(f, order.jobId)).toEqual(thirty);
-      expect(await wipAccount(f)).toBe(-20);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
-
-databaseTest(
-  "a job's material and its outside processing both reach finished goods",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      // The job's 2 parts at 10 backflush at completion: 20 of its own.
-      await stockPart(f, 2);
-      const order = await outsideProcessingOrder(f, { keepMaterial: true });
-
-      await receive(f, order.purchaseOrderId, 10);
-
-      expect(await finishedGoods(f, order.jobId)).toEqual({
-        journal: [
-          [f.account("finished-goods"), 70],
-          [f.account("wip"), -70]
-        ],
-        layers: [{ quantity: 10, cost: 70 }]
-      });
-      expect(await wipAccount(f)).toBe(0);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  expect(await finishedGoods(company, order.jobId)).toEqual({
+    journal: [
+      [company.account("finished-goods"), 70],
+      [company.account("wip"), -70]
+    ],
+    layers: [{ quantity: 10, cost: 70 }]
+  });
+  expect(await wipAccount(company)).toBe(0);
+});

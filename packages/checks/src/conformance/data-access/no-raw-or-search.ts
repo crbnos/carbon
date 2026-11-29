@@ -15,7 +15,8 @@ export const noRawOrSearch = defineCheck({
     "Search text goes into an .or() filter through searchFilter, which quotes it",
   provenance: {
     deprecates: ".or(`name.ilike.%${search}%,…`)",
-    replacedBy: '.or(searchFilter(["name", …], search)) from "@carbon/utils"',
+    replacedBy:
+      '.or(searchFilter(["name", …], search)) from "@carbon/utils/supabase"',
     since: "2026-10-19"
   },
   within: "file",
@@ -24,7 +25,7 @@ export const noRawOrSearch = defineCheck({
     {
       pattern: /\.or\(\s*`[^`]*\.ilike\.%?\$\{/g,
       message:
-        'Use `.or(searchFilter([...columns], term))` from "@carbon/utils": interpolated text is parsed as filter syntax, so a comma breaks the request'
+        'Use `.or(searchFilter([...columns], term))` from "@carbon/utils/supabase": interpolated text is parsed as filter syntax, so a comma breaks the request'
     }
   ]
 });

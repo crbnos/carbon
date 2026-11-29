@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { ClientOnly, cn, toast } from "@carbon/react";
-import { withUnorderedLast } from "@carbon/utils";
+import { withUnorderedLast } from "@carbon/utils/arrays";
 import type {
   Announcements,
   DragEndEvent,

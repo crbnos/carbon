@@ -7,17 +7,11 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { sql } from "kysely";
-import { it } from "vitest";
-import {
-  connectLocalTestDatabase,
-  hasLocalDatabase,
-  removeTestRows
-} from "./local-database";
-import { localServiceRoleClient } from "./local-supabase";
+import { seed } from "./company";
+import { type Db, testId } from "./database";
+import { localServiceRoleClient } from "./supabase";
 
-export const client = hasLocalDatabase ? localServiceRoleClient() : null;
-export const test = (name: string, fn: () => Promise<void>) =>
-  it.skipIf(!client)(name, fn, 60_000);
+const client = localServiceRoleClient();
 
 export type Setup = {
   status?: "Draft" | "Needs Approval" | "To Receive" | "Completed";
@@ -30,9 +24,8 @@ export type Setup = {
 
 // Two companies. The first has a supplier, a part and one purchase order for
 // 5 × 8 = 40, optionally needing approval with a pending request by "system".
-export async function fixture(setup: Setup = {}) {
-  const db = await connectLocalTestDatabase();
-  const p = `pgtest-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+export async function createBuyer(db: Db, setup: Setup = {}) {
+  const p = testId();
   const companyId = `${p}-company`;
   const otherCompanyId = `${p}-other`;
   const groupId = `${p}-group`;
@@ -47,8 +40,7 @@ export async function fixture(setup: Setup = {}) {
     request: `${p}-request`
   };
 
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed({ db }, async (trx) => {
     await sql`
       INSERT INTO "companyGroup" (id, name, "createdBy") VALUES
         (${groupId}, ${p}, 'system'),
@@ -152,30 +144,8 @@ export async function fixture(setup: Setup = {}) {
         .select(["id", "status", "amount"])
         .where("documentId", "=", ids.order)
         .orderBy("requestedAt")
-        .execute(),
-    async cleanup() {
-      await removeTestRows(db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        await trx
-          .deleteFrom("company")
-          .where("id", "in", [companyId, otherCompanyId])
-          .execute();
-        await trx
-          .deleteFrom("companyGroup")
-          .where("id", "in", [groupId, otherGroupId])
-          .execute();
-        for (const id of [companyId, otherCompanyId]) {
-          await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${id}`)}`.execute(
-            trx
-          );
-          await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${id}`)}`.execute(
-            trx
-          );
-        }
-      });
-      await db.destroy();
-    }
+        .execute()
   };
 }
 
-export type PurchasingFixture = Awaited<ReturnType<typeof fixture>>;
+export type Buyer = Awaited<ReturnType<typeof createBuyer>>;

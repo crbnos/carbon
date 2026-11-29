@@ -15,7 +15,7 @@ import {
   toastError,
   VStack
 } from "@carbon/react";
-import { getItemReadableId } from "@carbon/utils";
+import { getItemReadableId } from "@carbon/utils/items";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { useFetcher, useLocation, useNavigate, useParams } from "react-router";

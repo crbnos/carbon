@@ -37,7 +37,7 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
-import { formatDate } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
 import {
   getLocalTimeZone,
   isSameDay,

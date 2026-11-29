@@ -33,7 +33,8 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { getErrorMessage, redirect } from "@carbon/utils";
+import { getErrorMessage } from "@carbon/utils/errors";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useRef, useState } from "react";

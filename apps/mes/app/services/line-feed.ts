@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
-import { round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
 
 type LineFeedShortage =
   Database["public"]["Functions"]["get_line_feed_shortages"]["Returns"][number];

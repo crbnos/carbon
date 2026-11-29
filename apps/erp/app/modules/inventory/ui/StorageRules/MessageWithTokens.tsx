@@ -19,13 +19,12 @@ import {
   HStack
 } from "@carbon/react";
 import {
-  type Condition,
   FIELD_REGISTRY,
   type FieldDef,
   getFieldDef,
-  getFieldsForTargetType,
-  type RuleSurface
-} from "@carbon/utils";
+  getFieldsForTargetType
+} from "@carbon/utils/field-registry";
+import type { Condition, RuleSurface } from "@carbon/utils/rules";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { MouseEvent, ReactNode, TextareaHTMLAttributes } from "react";
 import { useCallback, useMemo, useRef } from "react";

@@ -47,7 +47,8 @@ function resolveImport(from: string, specifier: string): string | null {
       (candidate) => existsSync(candidate) && !candidate.endsWith("/")
     ) ?? `${base}.ts`;
 
-  if (specifier.startsWith(".")) return onDisk(resolve(dirname(from), specifier));
+  if (specifier.startsWith("."))
+    return onDisk(resolve(dirname(from), specifier));
   if (specifier.startsWith("~/")) return onDisk(join(APP, specifier.slice(2)));
   const scoped = /^(@carbon\/[^/]+)/.exec(specifier)?.[1];
   const dir = scoped ? packageDirs.get(scoped) : undefined;

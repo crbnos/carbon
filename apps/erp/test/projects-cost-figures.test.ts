@@ -103,5 +103,4 @@ describe("buildProjectCostFigures", () => {
       estimateAtCompletion: 210
     });
   });
-
 });

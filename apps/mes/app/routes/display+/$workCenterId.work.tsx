@@ -5,7 +5,7 @@
 import { notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData } from "react-router";
@@ -14,17 +14,17 @@ import {
   DeviceStateBadge,
   DisplayFrame,
   QueueTable
-} from "~/components/Display";
-import { userContext } from "~/context";
+} from "#/components/Display";
+import { userContext } from "#/context";
 import {
   getDisplayDeviceState,
   getDisplayLoadedOperation,
   getDisplayWorkCenter,
   getWorkDisplayData
-} from "~/services/display.service";
-import type { WorkAlertReason } from "~/utils/display";
-import { getWorkDisplayState } from "~/utils/display";
-import { recordMeta } from "~/utils/meta";
+} from "#/services/display.service";
+import type { WorkAlertReason } from "#/utils/display";
+import { getWorkDisplayState } from "#/utils/display";
+import { recordMeta } from "#/utils/meta";
 
 export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.workCenter?.name, "Work Display");

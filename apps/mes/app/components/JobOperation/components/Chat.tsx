@@ -19,11 +19,11 @@ import { nanoid } from "nanoid";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { LuArrowUp } from "react-icons/lu";
-import { DateTime } from "~/components";
-import { useUser } from "~/hooks";
-import type { OperationWithDetails } from "~/services/types";
-import { usePeople } from "~/stores";
-import { path } from "~/utils/path";
+import { DateTime } from "#/components";
+import { useUser } from "#/hooks";
+import type { OperationWithDetails } from "#/services/types";
+import { usePeople } from "#/stores";
+import { path } from "#/utils/path";
 
 const log = getLogger("mes", "job-operation");
 

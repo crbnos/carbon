@@ -30,7 +30,8 @@ import {
   toast,
   useOperatingSystem
 } from "@carbon/react";
-import { datetime, formatRelativeTime } from "@carbon/utils";
+import { formatRelativeTime } from "@carbon/utils/date";
+import { datetime } from "@carbon/utils/datetime";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import * as cookie from "cookie";

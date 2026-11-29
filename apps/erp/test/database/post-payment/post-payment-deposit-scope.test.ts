@@ -7,13 +7,14 @@
 // the customer drew it in date order — RA000001's deposit paid RA000003's
 // invoice. Posting re-derives funding, so these run through the post itself: a
 // crafted Draft cannot get past it.
-import { expect } from "vitest";
-import { databaseTest } from "../fixtures/local-database";
-import { paymentFixture } from "../fixtures/payment";
-import { postPaymentTransaction } from "../../../app/modules/invoicing/invoicing.service";
+import { postPaymentTransaction } from "~/modules/invoicing/invoicing.service";
+import { locationOf } from "../fixtures/company";
+import { type Db } from "../fixtures/database";
+import { createInvoicedCompany } from "../fixtures/payment";
+import { expect, test } from "../test";
 
-async function depositFixture() {
-  const f = await paymentFixture();
+async function createDeposit(db: Db) {
+  const f = await createInvoicedCompany(db);
   const locationId = `${f.companyId}-location`;
   const agreement = (n: number) => `${f.companyId}-ra-${n}`;
   await f.db
@@ -23,16 +24,7 @@ async function depositFixture() {
     .execute();
   await f.db
     .insertInto("location")
-    .values({
-      id: locationId,
-      name: "Headquarters",
-      addressLine1: "1 Main St",
-      city: "Springfield",
-      postalCode: "00000",
-      timezone: "America/New_York",
-      companyId: f.companyId,
-      createdBy: "system"
-    })
+    .values(locationOf({ companyId: f.companyId }, locationId))
     .execute();
   await f.db
     .insertInto("rentalAgreement")
@@ -70,94 +62,90 @@ async function depositFixture() {
   return { ...f, agreement, bills, depositFor };
 }
 
-databaseTest(
-  "a posted deposit pays only invoices of its own rental agreement",
-  async () => {
-    const f = await depositFixture();
-    try {
-      // The fixture's invoice bills RA 3; a second invoice bills RA 1.
-      await f.bills(f.invoiceId, 3);
-      const ownInvoice = await f.invoice();
-      await f.bills(ownInvoice, 1);
+test("a posted deposit pays only invoices of its own rental agreement", async ({
+  db
+}) => {
+  const deposit = await createDeposit(db);
+  // The fixture's invoice bills RA 3; a second invoice bills RA 1.
+  await deposit.bills(deposit.invoiceId, 3);
+  const ownInvoice = await deposit.invoice();
+  await deposit.bills(ownInvoice, 1);
 
-      const depositId = await f.payment({ noApplication: true });
-      await f.depositFor(depositId, 1);
-      await postPaymentTransaction(f.db, { ...f.args, paymentId: depositId });
+  const depositId = await deposit.payment({ noApplication: true });
+  await deposit.depositFor(depositId, 1);
+  await postPaymentTransaction(deposit.db, {
+    ...deposit.args,
+    paymentId: depositId
+  });
 
-      // A zero-cash payment for RA 3's invoice has only RA 1's deposit to draw
-      // on, which it may not.
-      const other = await f.payment({ amount: 0, invoiceId: f.invoiceId });
-      await expect(
-        postPaymentTransaction(f.db, { ...f.args, paymentId: other })
-      ).rejects.toThrow(
-        `Insufficient payment funding for target: ${f.invoiceId}`
-      );
-      const unposted = await f.db
-        .selectFrom("payment")
-        .select(["status", "journalId"])
-        .where("id", "=", other)
-        .executeTakeFirstOrThrow();
-      expect(unposted).toEqual({ status: "Draft", journalId: null });
+  // A zero-cash payment for RA 3's invoice has only RA 1's deposit to draw
+  // on, which it may not.
+  const other = await deposit.payment({
+    amount: 0,
+    invoiceId: deposit.invoiceId
+  });
+  await expect(
+    postPaymentTransaction(deposit.db, { ...deposit.args, paymentId: other })
+  ).rejects.toThrow(
+    `Insufficient payment funding for target: ${deposit.invoiceId}`
+  );
+  const unposted = await deposit.db
+    .selectFrom("payment")
+    .select(["status", "journalId"])
+    .where("id", "=", other)
+    .executeTakeFirstOrThrow();
+  expect(unposted).toEqual({ status: "Draft", journalId: null });
 
-      // The same deposit pays RA 1's invoice, released off the prepayment
-      // account rather than receivables.
-      const own = await f.payment({ amount: 0, invoiceId: ownInvoice });
-      const posted = await postPaymentTransaction(f.db, {
-        ...f.args,
-        paymentId: own
-      });
-      const settlement = await f.db
-        .selectFrom("invoiceSettlement")
-        .selectAll()
-        .where("paymentId", "=", own)
-        .executeTakeFirstOrThrow();
-      expect(settlement).toMatchObject({
-        targetSalesInvoiceId: ownInvoice,
-        sourcePaymentId: depositId,
-        sourceAmount: 110,
-        appliedAmount: 100
-      });
-      const prepayment = await f.db
-        .selectFrom("journalLine")
-        .select("amount")
-        .where("journalId", "=", posted.journalId!)
-        .where("accountId", "=", f.account("employee-payable"))
-        .execute();
-      expect(prepayment.length).toBeGreaterThan(0);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  // The same deposit pays RA 1's invoice, released off the prepayment
+  // account rather than receivables.
+  const own = await deposit.payment({ amount: 0, invoiceId: ownInvoice });
+  const posted = await postPaymentTransaction(deposit.db, {
+    ...deposit.args,
+    paymentId: own
+  });
+  const settlement = await deposit.db
+    .selectFrom("invoiceSettlement")
+    .selectAll()
+    .where("paymentId", "=", own)
+    .executeTakeFirstOrThrow();
+  expect(settlement).toMatchObject({
+    targetSalesInvoiceId: ownInvoice,
+    sourcePaymentId: depositId,
+    sourceAmount: 110,
+    appliedAmount: 100
+  });
+  const prepayment = await deposit.db
+    .selectFrom("journalLine")
+    .select("amount")
+    .where("journalId", "=", posted.journalId!)
+    .where("accountId", "=", deposit.account("employee-payable"))
+    .execute();
+  expect(prepayment.length).toBeGreaterThan(0);
+});
 
-databaseTest(
-  "a deposit payment is refused on another rental agreement's invoice",
-  async () => {
-    const f = await depositFixture();
-    try {
-      await f.bills(f.invoiceId, 3);
-      const paymentId = await f.payment({ invoiceId: f.invoiceId });
-      await f.depositFor(paymentId, 1);
-      await expect(
-        postPaymentTransaction(f.db, { ...f.args, paymentId })
-      ).rejects.toThrow(
-        "A deposit for RA-DEP-1 can only be applied to that agreement's invoices"
-      );
-      // Applied to its own agreement's invoice, it posts.
-      await f.bills(f.invoiceId, 1);
-      await postPaymentTransaction(f.db, { ...f.args, paymentId });
-      const settlement = await f.db
-        .selectFrom("invoiceSettlement")
-        .selectAll()
-        .where("paymentId", "=", paymentId)
-        .executeTakeFirstOrThrow();
-      expect(settlement).toMatchObject({
-        sourcePaymentId: null,
-        sourceAmount: 110,
-        appliedAmount: 100
-      });
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+test("a deposit payment is refused on another rental agreement's invoice", async ({
+  db
+}) => {
+  const deposit = await createDeposit(db);
+  await deposit.bills(deposit.invoiceId, 3);
+  const paymentId = await deposit.payment({ invoiceId: deposit.invoiceId });
+  await deposit.depositFor(paymentId, 1);
+  await expect(
+    postPaymentTransaction(deposit.db, { ...deposit.args, paymentId })
+  ).rejects.toThrow(
+    "A deposit for RA-DEP-1 can only be applied to that agreement's invoices"
+  );
+  // Applied to its own agreement's invoice, it posts.
+  await deposit.bills(deposit.invoiceId, 1);
+  await postPaymentTransaction(deposit.db, { ...deposit.args, paymentId });
+  const settlement = await deposit.db
+    .selectFrom("invoiceSettlement")
+    .selectAll()
+    .where("paymentId", "=", paymentId)
+    .executeTakeFirstOrThrow();
+  expect(settlement).toMatchObject({
+    sourcePaymentId: null,
+    sourceAmount: 110,
+    appliedAmount: 100
+  });
+});

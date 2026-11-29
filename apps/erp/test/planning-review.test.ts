@@ -2,16 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
-
-vi.mock("@carbon/content/glossary", () => ({
-  terms: {},
-  getEntry: vi.fn(),
-  lookupEntry: vi.fn(),
-  hasEntry: vi.fn(),
-  termSlug: vi.fn(),
-  glossaryEntries: () => []
-}));
+import { describe, expect, it } from "vitest";
 
 import {
   isPlanningActionLate,
@@ -20,7 +11,7 @@ import {
   planningActionNeedsReview,
   purchaseOrderPlanningMenu,
   type ReviewableAction
-} from "../app/modules/production/ui/Planning/planning-review";
+} from "~/modules/production/ui/Planning/planning-review";
 
 const poAction = (overrides: Partial<ReviewableAction>): ReviewableAction => ({
   type: "Increase",
@@ -87,9 +78,9 @@ describe("planningActionNeedsReview", () => {
       purchaseOrderStatus: null,
       jobId: "job-1"
     });
-    expect(planningActionNeedsReview({ ...jobAction, jobStatus: "Ready" })).toBe(
-      true
-    );
+    expect(
+      planningActionNeedsReview({ ...jobAction, jobStatus: "Ready" })
+    ).toBe(true);
     expect(
       planningActionNeedsReview({ ...jobAction, jobStatus: "Planned" })
     ).toBe(false);
@@ -115,7 +106,11 @@ describe("purchaseOrderPlanningMenu", () => {
         status: "To Receive",
         orderDate: "2026-09-01"
       })
-    ).toEqual({ canReopen: true, canReopenAsRevision: true, canFinalize: false });
+    ).toEqual({
+      canReopen: true,
+      canReopenAsRevision: true,
+      canFinalize: false
+    });
   });
 
   it("offers no revision on a PO that never reached the supplier", () => {
@@ -295,7 +290,9 @@ describe("Release", () => {
   });
 
   it("keeps a Release whose order status was not read", () => {
-    expect(isStaleRelease({ ...target, purchaseOrderStatus: null })).toBe(false);
+    expect(isStaleRelease({ ...target, purchaseOrderStatus: null })).toBe(
+      false
+    );
   });
 
   it("is never stale for another action type", () => {

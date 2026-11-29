@@ -22,7 +22,7 @@ import {
   TooltipContent,
   TooltipTrigger
 } from "@carbon/react";
-import { formatDate } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
 import {
   type CalendarDate,
   getLocalTimeZone,

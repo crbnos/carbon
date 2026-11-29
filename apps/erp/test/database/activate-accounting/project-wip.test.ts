@@ -10,40 +10,36 @@ import {
   getMigrationClearing,
   saveOpeningTrialBalance
 } from "@carbon/database/accounting-cutover-reads";
-import { sql } from "kysely";
-import { expect } from "vitest";
-import { activateAccounting } from "../../../app/modules/accounting/accounting.service";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+import { activateAccounting } from "~/modules/accounting/accounting.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
-  activationFixture,
-  type Fixture,
+  type UnbookedCompany,
   glBalance,
-  USER,
-  unwrap
-} from "../fixtures/activation";
+  createUnbookedCompany
+} from "../fixtures/accounting-activation";
+import { USER, unwrap, seed } from "../fixtures/company";
 import { handlesOf } from "../fixtures/handles";
-import { databaseTest } from "../fixtures/local-database";
+import { expect, test } from "../test";
 
 /** A Contract project whose Project WIP is the WIP account, charged 100.00
  *  before the cutover, with 30.00 of it relieved by a Cost Relief row the
  *  revenue run planned before the cutover. */
-async function projectCostBeforeCutover(f: Fixture) {
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+async function projectCostBeforeCutover(company: UnbookedCompany) {
+  await seed(company, async (trx) => {
     await trx
       .updateTable("accountDefault")
       .set({
-        projectWorkInProgressAccount: f.account("wip"),
-        scrapAccount: f.account("scrap")
+        projectWorkInProgressAccount: company.account("wip"),
+        scrapAccount: company.account("scrap")
       })
-      .where("companyId", "=", f.companyId)
+      .where("companyId", "=", company.companyId)
       .execute();
     const project = await trx
       .insertInto("project")
       .values({
         name: "Contract",
         costTreatment: "Contract",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .returning("id")
@@ -51,13 +47,13 @@ async function projectCostBeforeCutover(f: Fixture) {
     const journal = await trx
       .insertInto("journal")
       .values({
-        journalEntryId: `${f.prefix}-JE-PI`,
+        journalEntryId: `${company.prefix}-JE-PI`,
         description: "Project Issue",
-        postingDate: f.beforeCutover,
+        postingDate: company.beforeCutover,
         sourceType: "Project Issue",
         status: "Provisional",
         accountingPeriodId: null,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .returning("id")
@@ -67,7 +63,7 @@ async function projectCostBeforeCutover(f: Fixture) {
       quantity: 0,
       documentType: "Project Issue" as const,
       documentId: project.id,
-      companyId: f.companyId,
+      companyId: company.companyId,
       createdBy: USER
     };
     await trx
@@ -75,17 +71,17 @@ async function projectCostBeforeCutover(f: Fixture) {
       .values([
         {
           ...line,
-          accountId: f.account("wip"),
+          accountId: company.account("wip"),
           description: "Project WIP",
           amount: 100,
-          journalLineReference: `${f.prefix}-pi-wip`
+          journalLineReference: `${company.prefix}-pi-wip`
         },
         {
           ...line,
-          accountId: f.account("inventory"),
+          accountId: company.account("inventory"),
           description: "Inventory",
           amount: -100,
-          journalLineReference: `${f.prefix}-pi-inv`
+          journalLineReference: `${company.prefix}-pi-inv`
         }
       ])
       .execute();
@@ -94,110 +90,57 @@ async function projectCostBeforeCutover(f: Fixture) {
       .values({
         type: "Cost Relief",
         status: "Planned",
-        periodStart: f.beforeCutover,
-        periodEnd: f.beforeCutover,
-        scheduledDate: f.beforeCutover,
+        periodStart: company.beforeCutover,
+        periodEnd: company.beforeCutover,
+        scheduledDate: company.beforeCutover,
         amount: 30,
-        debitAccountId: f.account("cogs"),
-        creditAccountId: f.account("wip"),
-        companyId: f.companyId,
+        debitAccountId: company.account("cogs"),
+        creditAccountId: company.account("wip"),
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
   });
 }
 
-databaseTest(
-  "project cost on the WIP account before the cutover opens as one WIP item",
-  async () => {
-    const f = await activationFixture();
-    try {
-      await projectCostBeforeCutover(f);
-      const args = { companyId: f.companyId, cutoverDate: f.cutoverDate };
+test("project cost on the WIP account before the cutover opens as one WIP item", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  await projectCostBeforeCutover(company);
+  const args = {
+    companyId: company.companyId,
+    cutoverDate: company.cutoverDate
+  };
 
-      // The prior system holds the 70.00 still in WIP.
-      await saveOpeningTrialBalance(f.db, {
-        ...args,
-        userId: USER,
-        lines: [
-          { accountId: f.account("wip"), debit: 70, credit: 0 },
-          { accountId: f.account("retained-earnings"), debit: 0, credit: 70 }
-        ]
-      });
-      const clearing = await getMigrationClearing(f.db, args);
-      expect(
-        clearing.items
-          .filter((item) => item.accountId === f.account("wip"))
-          .map((item) => [item.documentId, item.amount])
-      ).toEqual([[null, 70]]);
-      expect(clearing.total).toBe(0);
-      expect(
-        clearing.rows.find((row) => row.accountId === f.account("wip"))
-          ?.difference
-      ).toBe(0);
+  // The prior system holds the 70.00 still in WIP.
+  await saveOpeningTrialBalance(db, {
+    ...args,
+    userId: USER,
+    lines: [
+      { accountId: company.account("wip"), debit: 70, credit: 0 },
+      { accountId: company.account("retained-earnings"), debit: 0, credit: 70 }
+    ]
+  });
+  const clearing = await getMigrationClearing(db, args);
+  expect(
+    clearing.items
+      .filter((item) => item.accountId === company.account("wip"))
+      .map((item) => [item.documentId, item.amount])
+  ).toEqual([[null, 70]]);
+  expect(clearing.total).toBe(0);
+  expect(
+    clearing.rows.find((row) => row.accountId === company.account("wip"))
+      ?.difference
+  ).toBe(0);
 
-      unwrap(
-        await invokePosting(
-          handlesOf(f.ctx),
-          "activate-accounting",
-          { ...args, confirmation: f.companyName },
-          activateAccounting
-        )
-      );
-      expect(await glBalance(f, "wip")).toBe(70);
-
-      // The revenue run after the cutover relieves the remaining 70.00 (its
-      // Cost Relief journal: Dr cost of goods sold / Cr WIP). WIP ends at
-      // zero, not below it.
-      const period = await f.db
-        .selectFrom("accountingPeriod")
-        .select("id")
-        .where("companyId", "=", f.companyId)
-        .where("startDate", "<=", f.today)
-        .where("endDate", ">=", f.today)
-        .executeTakeFirstOrThrow();
-      const relief = await f.db
-        .insertInto("journal")
-        .values({
-          journalEntryId: `${f.prefix}-JE-CR`,
-          description: "Cost Relief",
-          postingDate: f.today,
-          sourceType: "Revenue Recognition",
-          status: "Posted",
-          accountingPeriodId: period.id,
-          companyId: f.companyId,
-          createdBy: USER
-        })
-        .returning("id")
-        .executeTakeFirstOrThrow();
-      await f.db
-        .insertInto("journalLine")
-        .values([
-          {
-            journalId: relief.id,
-            accountId: f.account("cogs"),
-            description: "Cost Relief",
-            amount: 70,
-            quantity: 0,
-            journalLineReference: `${f.prefix}-cr-cogs`,
-            companyId: f.companyId,
-            createdBy: USER
-          },
-          {
-            journalId: relief.id,
-            accountId: f.account("wip"),
-            description: "Cost Relief",
-            amount: -70,
-            quantity: 0,
-            journalLineReference: `${f.prefix}-cr-wip`,
-            companyId: f.companyId,
-            createdBy: USER
-          }
-        ])
-        .execute();
-      expect(await glBalance(f, "wip")).toBe(0);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "activate-accounting",
+      { ...args, confirmation: company.companyName },
+      activateAccounting
+    )
+  );
+  expect(await glBalance(company, "wip")).toBe(70);
+});

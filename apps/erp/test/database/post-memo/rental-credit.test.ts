@@ -2,9 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it } from "vitest";
-import type { RentalScheduleFact } from "../../../app/modules/invoicing/invoicing.service";
-import { planRentalCredit, type RentalCreditPeriod } from "../../../app/modules/invoicing/invoicing.service";
+import { describe, expect, test } from "vitest";
+import {
+  type RentalScheduleFact,
+  planRentalCredit,
+  type RentalCreditPeriod
+} from "~/modules/invoicing/invoicing.service";
 
 /** USD. */
 const DECIMALS = 2;
@@ -42,7 +45,7 @@ const plan = (
   });
 
 describe("planRentalCredit", () => {
-  it("takes an unrecognized credit off deferred revenue and shrinks the period's Planned rows", () => {
+  test("takes an unrecognized credit off deferred revenue and shrinks the period's Planned rows", () => {
     const result = plan([OCTOBER], [plannedOctober(1500)]);
     expect(result.legs).toEqual([
       {
@@ -63,7 +66,7 @@ describe("planRentalCredit", () => {
     ]);
   });
 
-  it("takes a credit off rental income once the period has been recognized", () => {
+  test("takes a credit off rental income once the period has been recognized", () => {
     // October's run posted before the credit: nothing Planned is left.
     const result = plan([OCTOBER], []);
     expect(result.legs).toEqual([
@@ -77,7 +80,7 @@ describe("planRentalCredit", () => {
     expect(result.scheduleRows).toEqual([]);
   });
 
-  it("splits a credit larger than what is still deferred", () => {
+  test("splits a credit larger than what is still deferred", () => {
     const result = plan([OCTOBER], [plannedOctober(1000)]);
     expect(result.legs.map((leg) => [leg.account, leg.credit])).toEqual([
       ["deferredRevenue", -1000],
@@ -90,20 +93,20 @@ describe("planRentalCredit", () => {
     );
   });
 
-  it("apportions the memo across periods cut before billing rounded to cents", () => {
+  test("apportions the memo across periods cut before billing rounded to cents", () => {
     const legacy = { ...OCTOBER, amount: -1258.06452 };
     const result = plan([legacy], [plannedOctober(1500)]);
     expect(result.scheduleRows.map((row) => row.amount)).toEqual([-1258.06]);
   });
 
-  it("refuses a memo whose amount no longer matches its periods", () => {
+  test("refuses a memo whose amount no longer matches its periods", () => {
     expect(() => plan([OCTOBER], [plannedOctober(1500)], 1000)).toThrow(
       "the early returns it credits come to 1258.06"
     );
     expect(() => plan([], [])).toThrow("bills no early-return periods");
   });
 
-  it("refuses a credit on a unit treated as a sale", () => {
+  test("refuses a credit on a unit treated as a sale", () => {
     expect(() =>
       plan([{ ...OCTOBER, classification: "Sale" }], [plannedOctober(1500)])
     ).toThrow(

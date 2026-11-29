@@ -13,33 +13,19 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { sql } from "kysely";
-import { expect, it } from "vitest";
 import {
   postReceipt,
   postShipment
-} from "../../app/modules/inventory/inventory.service";
-import { postPurchaseInvoice as postPurchaseInvoiceOperation } from "../../app/modules/invoicing/invoicing.server";
-import { postPurchaseInvoice } from "../../app/modules/invoicing/invoicing.service";
-import {
-  invokeCreate,
-  invokePosting
-} from "../../app/modules/shared/shared.service";
-import {
-  alwaysPostFixture,
-  draftReceiptFromPurchaseOrder,
-  type Fixture,
-  seed,
-  stockPart,
-  USER,
-  unwrap
-} from "./fixtures/always-post";
+} from "~/modules/inventory/inventory.service";
+import { postPurchaseInvoice as postPurchaseInvoiceOperation } from "~/modules/invoicing/invoicing.server";
+import { postPurchaseInvoice } from "~/modules/invoicing/invoicing.service";
+import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
+import { type Company, seed, USER, unwrap } from "./fixtures/company";
+import { type Connect, hasLocalDatabase } from "./fixtures/database";
+import { draftReceiptFromPurchaseOrder, stockPart } from "./fixtures/documents";
 import { handlesOf } from "./fixtures/handles";
-import {
-  connectLocalTestDatabase,
-  databaseTest,
-  hasLocalDatabase
-} from "./fixtures/local-database";
-import { localServiceRoleClient } from "./fixtures/local-supabase";
+import { localServiceRoleClient } from "./fixtures/supabase";
+import { expect, test } from "./test";
 
 const client = hasLocalDatabase ? localServiceRoleClient() : null;
 
@@ -49,7 +35,7 @@ const client = hasLocalDatabase ? localServiceRoleClient() : null;
  * settings read: the operation's first step after the post has committed,
  * which decides whether to update purchase prices.
  */
-function operationContext(f: Fixture, { failAfterPost = false } = {}) {
+function operationContext(company: Company, { failAfterPost = false } = {}) {
   const system = failAfterPost
     ? new Proxy(client!, {
         get(target, key, receiver) {
@@ -65,10 +51,10 @@ function operationContext(f: Fixture, { failAfterPost = false } = {}) {
     : client!;
   return createServiceContext({
     actor: { type: "system", onBehalfOf: USER },
-    company: { id: f.companyId, groupId: f.groupId },
+    company: { id: company.companyId, groupId: company.groupId },
     caller: client!,
     system: () => system,
-    pg: () => f.db,
+    pg: () => company.db,
     kv: () => {
       throw new Error("No post operation reads the cache");
     }
@@ -114,13 +100,14 @@ async function waitingBehind(db: Kysely<KyselyDatabase>, blockerPid: number) {
  * (or one has already returned), so both have read the document by then.
  */
 async function twoAtOnce(
-  f: Fixture,
+  connect: Connect,
+  company: Company,
   document: { table: Document; id: string },
   request: (handles: ReturnType<typeof handlesOf>) => Promise<Outcome>
 ): Promise<Outcome[]> {
-  const holder = await connectLocalTestDatabase();
-  const second = await connectLocalTestDatabase();
-  const monitor = await connectLocalTestDatabase();
+  const holder = await connect();
+  const second = await connect();
+  const monitor = await connect();
   const held = signal();
   const release = signal();
   let holding: Promise<void> | undefined;
@@ -138,8 +125,8 @@ async function twoAtOnce(
 
     let settled = 0;
     const requests = [
-      request(handlesOf(f.ctx)),
-      request(handlesOf({ ...f.ctx, db: second }))
+      request(handlesOf(company.ctx)),
+      request(handlesOf({ ...company.ctx, db: second }))
     ].map((running) =>
       running.then(
         (outcome) => {
@@ -172,9 +159,6 @@ async function twoAtOnce(
   } finally {
     release.resolve();
     await holding?.catch(() => {});
-    await holder.destroy();
-    await second.destroy();
-    await monitor.destroy();
   }
 }
 
@@ -189,21 +173,21 @@ const shipmentPosting =
     invokePosting(handles, "post-shipment", { type, shipmentId }, postShipment);
 
 /** As the postReceipt and postShipment operations leave it: both claims pass on Pending. */
-async function claim(f: Fixture, table: Document, id: string) {
-  await f.db
+async function claim(company: Company, table: Document, id: string) {
+  await company.db
     .updateTable(table)
     .set({ status: "Pending" })
     .where("id", "=", id)
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .execute();
 }
 
-async function statusOf(f: Fixture, table: Document, id: string) {
-  const row = await f.db
+async function statusOf(company: Company, table: Document, id: string) {
+  const row = await company.db
     .selectFrom(table)
     .select("status")
     .where("id", "=", id)
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
   return row.status;
 }
@@ -213,22 +197,22 @@ async function statusOf(f: Fixture, table: Document, id: string) {
  * fixture's location and its journal lines. A transfer writes both legs under
  * one document, so the location keeps the in-transit leg out of the sum.
  */
-async function effectOf(f: Fixture, table: Document, documentId: string) {
-  const ledger = await f.db
+async function effectOf(company: Company, table: Document, documentId: string) {
+  const ledger = await company.db
     .selectFrom("itemLedger")
     .select((eb) => eb.fn.sum<string>("quantity").as("quantity"))
     .where("documentId", "=", documentId)
-    .where("locationId", "=", f.locationId)
-    .where("companyId", "=", f.companyId)
+    .where("locationId", "=", company.locationId)
+    .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
-  const journal = await f.db
+  const journal = await company.db
     .selectFrom("journalLine")
     .select((eb) => eb.fn.countAll<string>().as("lines"))
     .where("documentId", "=", documentId)
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
   return {
-    status: await statusOf(f, table, documentId),
+    status: await statusOf(company, table, documentId),
     stock: Number(ledger.quantity ?? 0),
     journalLines: Number(journal.lines)
   };
@@ -238,18 +222,18 @@ const succeeded = (outcomes: Outcome[]) =>
   outcomes.filter((outcome) => !outcome.error).length;
 
 /** A Draft receipt of two parts, at the fixture's location, of a transfer whose line has shipped. */
-async function draftTransferReceipt(f: Fixture, key: string) {
-  const warehouseTransferId = `${f.prefix}-transfer-${key}`;
-  await seed(f, async (trx) => {
+async function draftTransferReceipt(company: Company, key: string) {
+  const warehouseTransferId = `${company.prefix}-transfer-${key}`;
+  await seed(company, async (trx) => {
     await trx
       .insertInto("warehouseTransfer")
       .values({
         id: warehouseTransferId,
         transferId: `WT-${key}`,
-        fromLocationId: f.otherLocationId,
-        toLocationId: f.locationId,
+        fromLocationId: company.otherLocationId,
+        toLocationId: company.locationId,
         status: "To Receive",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -257,18 +241,18 @@ async function draftTransferReceipt(f: Fixture, key: string) {
       .insertInto("warehouseTransferLine")
       .values({
         transferId: warehouseTransferId,
-        itemId: f.partId,
+        itemId: company.partId,
         quantity: 2,
         shippedQuantity: 2,
-        fromLocationId: f.otherLocationId,
-        toLocationId: f.locationId,
-        companyId: f.companyId,
+        fromLocationId: company.otherLocationId,
+        toLocationId: company.locationId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
   });
   const receipt = unwrap(
-    await invokeCreate(handlesOf(f.ctx), {
+    await invokeCreate(handlesOf(company.ctx), {
       type: "receiptFromInboundTransfer",
       warehouseTransferId
     })
@@ -277,59 +261,59 @@ async function draftTransferReceipt(f: Fixture, key: string) {
 }
 
 /** A Draft shipment of four parts on a new sales order. */
-async function draftSalesOrderShipment(f: Fixture, key: string) {
-  const salesOrderId = `${f.prefix}-so-${key}`;
-  await seed(f, async (trx) => {
+async function draftSalesOrderShipment(company: Company, key: string) {
+  const salesOrderId = `${company.prefix}-so-${key}`;
+  await seed(company, async (trx) => {
     await trx
       .insertInto("salesOrder")
       .values({
         id: salesOrderId,
         salesOrderId: `SO-${key}`,
-        customerId: f.customerId,
+        customerId: company.customerId,
         currencyCode: "USD",
         exchangeRate: 1,
-        locationId: f.locationId,
-        companyId: f.companyId,
+        locationId: company.locationId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
     await trx
       .insertInto("salesOrderShipment")
-      .values({ id: salesOrderId, companyId: f.companyId })
+      .values({ id: salesOrderId, companyId: company.companyId })
       .execute();
     await trx
       .insertInto("salesOrderLine")
       .values({
         salesOrderId,
         salesOrderLineType: "Part",
-        itemId: f.partId,
+        itemId: company.partId,
         saleQuantity: 4,
         unitPrice: 25,
         methodType: "Pull from Inventory",
         unitOfMeasureCode: "EA",
-        locationId: f.locationId,
-        companyId: f.companyId,
+        locationId: company.locationId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
   });
   const shipment = unwrap(
-    await invokeCreate(handlesOf(f.ctx), {
+    await invokeCreate(handlesOf(company.ctx), {
       type: "shipmentFromSalesOrder",
       salesOrderId,
-      locationId: f.locationId
+      locationId: company.locationId
     })
   );
   return shipment.id;
 }
 
 /** A Draft shipment of three parts back to the supplier on a new purchase order. */
-async function draftPurchaseOrderShipment(f: Fixture, key: string) {
-  const purchaseOrderId = `${f.prefix}-po-ship-${key}`;
-  await seed(f, async (trx) => {
+async function draftPurchaseOrderShipment(company: Company, key: string) {
+  const purchaseOrderId = `${company.prefix}-po-ship-${key}`;
+  await seed(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
-      .values({ supplierId: f.supplierId, companyId: f.companyId })
+      .values({ supplierId: company.supplierId, companyId: company.companyId })
       .returning("id")
       .executeTakeFirstOrThrow();
     await trx
@@ -337,12 +321,12 @@ async function draftPurchaseOrderShipment(f: Fixture, key: string) {
       .values({
         id: purchaseOrderId,
         purchaseOrderId: `PO-SHIP-${key}`,
-        supplierId: f.supplierId,
+        supplierId: company.supplierId,
         supplierInteractionId: interaction.id,
         currencyCode: "USD",
         exchangeRate: 1,
         status: "To Receive and Invoice",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -350,8 +334,8 @@ async function draftPurchaseOrderShipment(f: Fixture, key: string) {
       .insertInto("purchaseOrderDelivery")
       .values({
         id: purchaseOrderId,
-        locationId: f.locationId,
-        companyId: f.companyId
+        locationId: company.locationId,
+        companyId: company.companyId
       })
       .execute();
     await trx
@@ -359,41 +343,41 @@ async function draftPurchaseOrderShipment(f: Fixture, key: string) {
       .values({
         purchaseOrderId,
         purchaseOrderLineType: "Part",
-        itemId: f.partId,
+        itemId: company.partId,
         purchaseQuantity: 3,
         supplierUnitPrice: 10,
         exchangeRate: 1,
         conversionFactor: 1,
         inventoryUnitOfMeasureCode: "EA",
-        locationId: f.locationId,
-        companyId: f.companyId,
+        locationId: company.locationId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
   });
   const shipment = unwrap(
-    await invokeCreate(handlesOf(f.ctx), {
+    await invokeCreate(handlesOf(company.ctx), {
       type: "shipmentFromPurchaseOrder",
       purchaseOrderId,
-      locationId: f.locationId
+      locationId: company.locationId
     })
   );
   return shipment.id;
 }
 
 /** A Draft shipment of two parts from the fixture's location to the other one. */
-async function draftTransferShipment(f: Fixture, key: string) {
-  const warehouseTransferId = `${f.prefix}-transfer-out-${key}`;
-  await seed(f, async (trx) => {
+async function draftTransferShipment(company: Company, key: string) {
+  const warehouseTransferId = `${company.prefix}-transfer-out-${key}`;
+  await seed(company, async (trx) => {
     await trx
       .insertInto("warehouseTransfer")
       .values({
         id: warehouseTransferId,
         transferId: `WT-OUT-${key}`,
-        fromLocationId: f.locationId,
-        toLocationId: f.otherLocationId,
+        fromLocationId: company.locationId,
+        toLocationId: company.otherLocationId,
         status: "To Ship and Receive",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -401,17 +385,17 @@ async function draftTransferShipment(f: Fixture, key: string) {
       .insertInto("warehouseTransferLine")
       .values({
         transferId: warehouseTransferId,
-        itemId: f.partId,
+        itemId: company.partId,
         quantity: 2,
-        fromLocationId: f.locationId,
-        toLocationId: f.otherLocationId,
-        companyId: f.companyId,
+        fromLocationId: company.locationId,
+        toLocationId: company.otherLocationId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
   });
   const shipment = unwrap(
-    await invokeCreate(handlesOf(f.ctx), {
+    await invokeCreate(handlesOf(company.ctx), {
       type: "shipmentFromWarehouseTransfer",
       warehouseTransferId
     })
@@ -420,20 +404,20 @@ async function draftTransferShipment(f: Fixture, key: string) {
 }
 
 /** A Draft shipment of two parts back to the customer, on a return received and dispositioned Return to Customer. */
-async function draftSalesReturnShipment(f: Fixture, key: string) {
-  const salesReturnOrderId = `${f.prefix}-rma-${key}`;
-  await seed(f, async (trx) => {
+async function draftSalesReturnShipment(company: Company, key: string) {
+  const salesReturnOrderId = `${company.prefix}-rma-${key}`;
+  await seed(company, async (trx) => {
     await trx
       .insertInto("salesReturnOrder")
       .values({
         id: salesReturnOrderId,
         salesReturnOrderId: `RMA-${key}`,
-        customerId: f.customerId,
+        customerId: company.customerId,
         currencyCode: "USD",
-        orderDate: f.today,
-        locationId: f.locationId,
+        orderDate: company.today,
+        locationId: company.locationId,
         status: "To Receive",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -441,52 +425,52 @@ async function draftSalesReturnShipment(f: Fixture, key: string) {
       .insertInto("salesReturnOrderLine")
       .values({
         salesReturnOrderId,
-        itemId: f.partId,
+        itemId: company.partId,
         quantity: 2,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
   });
   const receipt = unwrap(
-    await invokeCreate(handlesOf(f.ctx), {
+    await invokeCreate(handlesOf(company.ctx), {
       type: "receiptFromSalesReturnOrder",
       salesReturnOrderId,
-      locationId: f.locationId
+      locationId: company.locationId
     })
   );
-  unwrap(await receiptPosting("post", receipt.id)(handlesOf(f.ctx)));
-  await f.db
+  unwrap(await receiptPosting("post", receipt.id)(handlesOf(company.ctx)));
+  await company.db
     .updateTable("salesReturnOrderLine")
     .set({ disposition: "Return to Customer" })
     .where("salesReturnOrderId", "=", salesReturnOrderId)
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .execute();
   const shipment = unwrap(
-    await invokeCreate(handlesOf(f.ctx), {
+    await invokeCreate(handlesOf(company.ctx), {
       type: "shipmentFromSalesReturnOrder",
       salesReturnOrderId,
-      locationId: f.locationId
+      locationId: company.locationId
     })
   );
   return shipment.id;
 }
 
 /** A Draft shipment of two parts back to the supplier on a purchase return order. */
-async function draftPurchaseReturnShipment(f: Fixture, key: string) {
-  const purchaseReturnOrderId = `${f.prefix}-pro-${key}`;
-  await seed(f, async (trx) => {
+async function draftPurchaseReturnShipment(company: Company, key: string) {
+  const purchaseReturnOrderId = `${company.prefix}-pro-${key}`;
+  await seed(company, async (trx) => {
     await trx
       .insertInto("purchaseReturnOrder")
       .values({
         id: purchaseReturnOrderId,
         purchaseReturnOrderId: `PRO-${key}`,
-        supplierId: f.supplierId,
+        supplierId: company.supplierId,
         currencyCode: "USD",
-        orderDate: f.today,
-        locationId: f.locationId,
+        orderDate: company.today,
+        locationId: company.locationId,
         status: "To Ship",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -494,30 +478,30 @@ async function draftPurchaseReturnShipment(f: Fixture, key: string) {
       .insertInto("purchaseReturnOrderLine")
       .values({
         purchaseReturnOrderId,
-        itemId: f.partId,
+        itemId: company.partId,
         quantity: 2,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
   });
   const shipment = unwrap(
-    await invokeCreate(handlesOf(f.ctx), {
+    await invokeCreate(handlesOf(company.ctx), {
       type: "shipmentFromPurchaseReturnOrder",
       purchaseReturnOrderId,
-      locationId: f.locationId
+      locationId: company.locationId
     })
   );
   return shipment.id;
 }
 
 /** A Draft purchase invoice with one G/L Account line of 60 on supplies. */
-async function draftPurchaseInvoice(f: Fixture, key: string) {
-  const invoiceId = `${f.prefix}-purchase-invoice-${key}`;
-  await seed(f, async (trx) => {
+async function draftPurchaseInvoice(company: Company, key: string) {
+  const invoiceId = `${company.prefix}-purchase-invoice-${key}`;
+  await seed(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
-      .values({ supplierId: f.supplierId, companyId: f.companyId })
+      .values({ supplierId: company.supplierId, companyId: company.companyId })
       .returning("id")
       .executeTakeFirstOrThrow();
     await trx
@@ -525,29 +509,29 @@ async function draftPurchaseInvoice(f: Fixture, key: string) {
       .values({
         id: invoiceId,
         invoiceId: `PI-${key}`,
-        supplierId: f.supplierId,
+        supplierId: company.supplierId,
         supplierInteractionId: interaction.id,
         currencyCode: "USD",
         exchangeRate: 1,
         status: "Draft",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
     await trx
       .insertInto("purchaseInvoiceDelivery")
-      .values({ id: invoiceId, companyId: f.companyId })
+      .values({ id: invoiceId, companyId: company.companyId })
       .execute();
     await trx
       .insertInto("purchaseInvoiceLine")
       .values({
         invoiceId,
         invoiceLineType: "G/L Account",
-        accountId: f.account("supplies"),
+        accountId: company.account("supplies"),
         quantity: 1,
         supplierUnitPrice: 60,
         exchangeRate: 1,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -563,33 +547,29 @@ const RECEIPTS = [
 ] as const;
 
 for (const [source, draft] of RECEIPTS) {
-  databaseTest(
-    `two posts of one ${source} receipt at once post it once`,
-    async () => {
-      const f = await alwaysPostFixture();
-      try {
-        await stockPart(f, 30, f.otherLocationId);
-        const solo = await draft(f, "solo");
-        await claim(f, "receipt", solo);
-        unwrap(await receiptPosting("post", solo)(handlesOf(f.ctx)));
-        const receiptId = await draft(f, "race");
-        await claim(f, "receipt", receiptId);
+  test(`two posts of one ${source} receipt at once post it once`, async ({
+    connect,
+    company
+  }) => {
+    await stockPart(company, 30, company.otherLocationId);
+    const solo = await draft(company, "solo");
+    await claim(company, "receipt", solo);
+    unwrap(await receiptPosting("post", solo)(handlesOf(company.ctx)));
+    const receiptId = await draft(company, "race");
+    await claim(company, "receipt", receiptId);
 
-        const outcomes = await twoAtOnce(
-          f,
-          { table: "receipt", id: receiptId },
-          receiptPosting("post", receiptId)
-        );
+    const outcomes = await twoAtOnce(
+      connect,
+      company,
+      { table: "receipt", id: receiptId },
+      receiptPosting("post", receiptId)
+    );
 
-        expect({
-          posted: succeeded(outcomes),
-          ...(await effectOf(f, "receipt", receiptId))
-        }).toEqual({ posted: 1, ...(await effectOf(f, "receipt", solo)) });
-      } finally {
-        await f.cleanup();
-      }
-    }
-  );
+    expect({
+      posted: succeeded(outcomes),
+      ...(await effectOf(company, "receipt", receiptId))
+    }).toEqual({ posted: 1, ...(await effectOf(company, "receipt", solo)) });
+  });
 }
 
 const SHIPMENTS = [
@@ -601,181 +581,152 @@ const SHIPMENTS = [
 ] as const;
 
 for (const [source, draft] of SHIPMENTS) {
-  databaseTest(
-    `two posts of one ${source} shipment at once post it once`,
-    async () => {
-      const f = await alwaysPostFixture();
-      try {
-        await stockPart(f, 30);
-        const solo = await draft(f, "solo");
-        await claim(f, "shipment", solo);
-        unwrap(await shipmentPosting("post", solo)(handlesOf(f.ctx)));
-        const shipmentId = await draft(f, "race");
-        await claim(f, "shipment", shipmentId);
+  test(`two posts of one ${source} shipment at once post it once`, async ({
+    connect,
+    company
+  }) => {
+    await stockPart(company, 30);
+    const solo = await draft(company, "solo");
+    await claim(company, "shipment", solo);
+    unwrap(await shipmentPosting("post", solo)(handlesOf(company.ctx)));
+    const shipmentId = await draft(company, "race");
+    await claim(company, "shipment", shipmentId);
 
-        const outcomes = await twoAtOnce(
-          f,
-          { table: "shipment", id: shipmentId },
-          shipmentPosting("post", shipmentId)
-        );
+    const outcomes = await twoAtOnce(
+      connect,
+      company,
+      { table: "shipment", id: shipmentId },
+      shipmentPosting("post", shipmentId)
+    );
 
-        expect({
-          posted: succeeded(outcomes),
-          ...(await effectOf(f, "shipment", shipmentId))
-        }).toEqual({ posted: 1, ...(await effectOf(f, "shipment", solo)) });
-      } finally {
-        await f.cleanup();
-      }
-    }
-  );
+    expect({
+      posted: succeeded(outcomes),
+      ...(await effectOf(company, "shipment", shipmentId))
+    }).toEqual({ posted: 1, ...(await effectOf(company, "shipment", solo)) });
+  });
 
-  databaseTest(
-    `two voids of one ${source} shipment at once reverse it once`,
-    async () => {
-      const f = await alwaysPostFixture();
-      try {
-        await stockPart(f, 30);
-        const solo = await draft(f, "solo");
-        unwrap(await shipmentPosting("post", solo)(handlesOf(f.ctx)));
-        unwrap(await shipmentPosting("void", solo)(handlesOf(f.ctx)));
-        const shipmentId = await draft(f, "race");
-        unwrap(await shipmentPosting("post", shipmentId)(handlesOf(f.ctx)));
+  test(`two voids of one ${source} shipment at once reverse it once`, async ({
+    connect,
+    company
+  }) => {
+    await stockPart(company, 30);
+    const solo = await draft(company, "solo");
+    unwrap(await shipmentPosting("post", solo)(handlesOf(company.ctx)));
+    unwrap(await shipmentPosting("void", solo)(handlesOf(company.ctx)));
+    const shipmentId = await draft(company, "race");
+    unwrap(await shipmentPosting("post", shipmentId)(handlesOf(company.ctx)));
 
-        const outcomes = await twoAtOnce(
-          f,
-          { table: "shipment", id: shipmentId },
-          shipmentPosting("void", shipmentId)
-        );
+    const outcomes = await twoAtOnce(
+      connect,
+      company,
+      { table: "shipment", id: shipmentId },
+      shipmentPosting("void", shipmentId)
+    );
 
-        expect({
-          voided: succeeded(outcomes),
-          ...(await effectOf(f, "shipment", shipmentId))
-        }).toEqual({ voided: 1, ...(await effectOf(f, "shipment", solo)) });
-      } finally {
-        await f.cleanup();
-      }
-    }
-  );
+    expect({
+      voided: succeeded(outcomes),
+      ...(await effectOf(company, "shipment", shipmentId))
+    }).toEqual({ voided: 1, ...(await effectOf(company, "shipment", solo)) });
+  });
 }
 
-databaseTest(
-  "two posts of one purchase invoice at once post it once",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const invoiceId = await draftPurchaseInvoice(f, "race");
-      await claim(f, "purchaseInvoice", invoiceId);
+test("two posts of one purchase invoice at once post it once", async ({
+  connect,
+  company
+}) => {
+  const invoiceId = await draftPurchaseInvoice(company, "race");
+  await claim(company, "purchaseInvoice", invoiceId);
 
-      const outcomes = await twoAtOnce(
-        f,
-        { table: "purchaseInvoice", id: invoiceId },
-        (handles) =>
-          invokePosting(
-            handles,
-            "post-purchase-invoice",
-            { type: "post", invoiceId },
-            postPurchaseInvoice
-          )
-      );
+  const outcomes = await twoAtOnce(
+    connect,
+    company,
+    { table: "purchaseInvoice", id: invoiceId },
+    (handles) =>
+      invokePosting(
+        handles,
+        "post-purchase-invoice",
+        { type: "post", invoiceId },
+        postPurchaseInvoice
+      )
+  );
 
-      expect({
-        posted: succeeded(outcomes),
-        ...(await effectOf(f, "purchaseInvoice", invoiceId))
-      }).toEqual({ posted: 1, status: "Open", stock: 0, journalLines: 2 });
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  expect({
+    posted: succeeded(outcomes),
+    ...(await effectOf(company, "purchaseInvoice", invoiceId))
+  }).toEqual({ posted: 1, status: "Open", stock: 0, journalLines: 2 });
+});
 
-it.skipIf(!client)(
-  "a post of a purchase invoice another post has claimed is refused and leaves it to that post",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const invoiceId = await draftPurchaseInvoice(f, "claimed");
-      await claim(f, "purchaseInvoice", invoiceId);
+test("a post of a purchase invoice another post has claimed is refused and leaves it to that post", async ({
+  client,
+  company
+}) => {
+  const invoiceId = await draftPurchaseInvoice(company, "claimed");
+  await claim(company, "purchaseInvoice", invoiceId);
 
-      const result = await postPurchaseInvoiceOperation(operationContext(f), {
-        invoiceId
-      });
+  const result = await postPurchaseInvoiceOperation(operationContext(company), {
+    invoiceId
+  });
 
-      expect({
-        refused: result.error?.category,
-        ...(await effectOf(f, "purchaseInvoice", invoiceId))
-      }).toEqual({
-        refused: "conflict",
-        status: "Pending",
-        stock: 0,
-        journalLines: 0
-      });
-    } finally {
-      await f.cleanup();
-    }
-  },
-  60_000
-);
+  expect({
+    refused: result.error?.category,
+    ...(await effectOf(company, "purchaseInvoice", invoiceId))
+  }).toEqual({
+    refused: "conflict",
+    status: "Pending",
+    stock: 0,
+    journalLines: 0
+  });
+});
 
-it.skipIf(!client)(
-  "a purchase invoice whose operation fails after the post has committed stays posted",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const invoiceId = await draftPurchaseInvoice(f, "late-failure");
+test("a purchase invoice whose operation fails after the post has committed stays posted", async ({
+  client,
+  company
+}) => {
+  const invoiceId = await draftPurchaseInvoice(company, "late-failure");
 
-      const result = await postPurchaseInvoiceOperation(
-        operationContext(f, { failAfterPost: true }),
-        { invoiceId }
-      );
+  const result = await postPurchaseInvoiceOperation(
+    operationContext(company, { failAfterPost: true }),
+    { invoiceId }
+  );
 
-      expect({
-        failed: Boolean(result.error),
-        ...(await effectOf(f, "purchaseInvoice", invoiceId))
-      }).toEqual({
-        failed: true,
-        status: "Open",
-        stock: 0,
-        journalLines: 2
-      });
-    } finally {
-      await f.cleanup();
-    }
-  },
-  60_000
-);
+  expect({
+    failed: Boolean(result.error),
+    ...(await effectOf(company, "purchaseInvoice", invoiceId))
+  }).toEqual({
+    failed: true,
+    status: "Open",
+    stock: 0,
+    journalLines: 2
+  });
+});
 
 // A purchase order shipment sends parts out for outside processing and books
 // no stock movement, so its void has none to reverse.
-databaseTest(
-  "voiding a purchase order shipment moves no stock, as its post moved none",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      await stockPart(f, 30);
-      const shipmentId = await draftPurchaseOrderShipment(f, "void-stock");
-      unwrap(await shipmentPosting("post", shipmentId)(handlesOf(f.ctx)));
-      const afterPost = await effectOf(f, "shipment", shipmentId);
+test("voiding a purchase order shipment moves no stock, as its post moved none", async ({
+  company,
+  db
+}) => {
+  await stockPart(company, 30);
+  const shipmentId = await draftPurchaseOrderShipment(company, "void-stock");
+  unwrap(await shipmentPosting("post", shipmentId)(handlesOf(company.ctx)));
+  const afterPost = await effectOf(company, "shipment", shipmentId);
 
-      unwrap(await shipmentPosting("void", shipmentId)(handlesOf(f.ctx)));
+  unwrap(await shipmentPosting("void", shipmentId)(handlesOf(company.ctx)));
 
-      const line = await f.db
-        .selectFrom("purchaseOrderLine")
-        .innerJoin("shipmentLine", "shipmentLine.lineId", "purchaseOrderLine.id")
-        .select("purchaseOrderLine.quantityShipped")
-        .where("shipmentLine.shipmentId", "=", shipmentId)
-        .where("purchaseOrderLine.companyId", "=", f.companyId)
-        .executeTakeFirstOrThrow();
-      expect({
-        afterPost,
-        afterVoid: await effectOf(f, "shipment", shipmentId),
-        quantityShipped: Number(line.quantityShipped)
-      }).toEqual({
-        afterPost: { status: "Posted", stock: 0, journalLines: 0 },
-        afterVoid: { status: "Voided", stock: 0, journalLines: 0 },
-        quantityShipped: 0
-      });
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const line = await db
+    .selectFrom("purchaseOrderLine")
+    .innerJoin("shipmentLine", "shipmentLine.lineId", "purchaseOrderLine.id")
+    .select("purchaseOrderLine.quantityShipped")
+    .where("shipmentLine.shipmentId", "=", shipmentId)
+    .where("purchaseOrderLine.companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  expect({
+    afterPost,
+    afterVoid: await effectOf(company, "shipment", shipmentId),
+    quantityShipped: Number(line.quantityShipped)
+  }).toEqual({
+    afterPost: { status: "Posted", stock: 0, journalLines: 0 },
+    afterVoid: { status: "Voided", stock: 0, journalLines: 0 },
+    quantityShipped: 0
+  });
+});

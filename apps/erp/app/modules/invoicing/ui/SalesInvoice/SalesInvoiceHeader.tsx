@@ -20,7 +20,8 @@ import {
   toast,
   useDisclosure
 } from "@carbon/react";
-import { formatDate, getItemReadableId } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
+import { getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";

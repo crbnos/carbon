@@ -9,41 +9,25 @@
 // not.
 
 import type { Database } from "@carbon/database";
-import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { parseDate } from "@internationalized/date";
-import { sql } from "kysely";
-import { connectLocalTestDatabase, removeTestRows } from "./local-database";
-import type { PostingHandles } from "@carbon/api/postings.server";
+import { insertCompany, locationOf, newCompany, USER, seed } from "./company";
+import type { Db } from "./database";
 
-const USER = "system";
-
-export async function rentalFixture(options?: {
-  units?: number; // default 1
-  billingTiming?: "Advance" | "Arrears"; // default "Advance"
-  billingCycle?: "Calendar Month" | "Monthly"; // default "Calendar Month"
-  /** The agreement's own invoicing mode; default null (the company's). */
-  invoiceAutomation?: Database["public"]["Enums"]["invoiceAutomation"] | null;
-  /** A fixed term ending on this date (Calendar Month): one Pending period
-   *  per month from November through it. Default null (open-ended). */
-  endDate?: string;
-  /** Unbilled charges on the first unit. Default none. */
-  charges?: { chargeDate: string; amount: number }[];
-}): Promise<{
-  db: Kysely<KyselyDatabase>;
-  ctx: PostingHandles;
-  companyId: string;
-  customerId: string;
-  agreementId: string;
-  agreementReadableId: string;
-  locationId: string;
-  otherLocationId: string;
-  lineIds: string[];
-  fixedAssetIds: string[];
-  fixedAssetReadableIds: string[];
-  trackedEntityIds: string[];
-  itemId: string;
-  cleanup(): Promise<void>;
-}> {
+export async function createRental(
+  db: Db,
+  options?: {
+    units?: number; // default 1
+    billingTiming?: "Advance" | "Arrears"; // default "Advance"
+    billingCycle?: "Calendar Month" | "Monthly"; // default "Calendar Month"
+    /** The agreement's own invoicing mode; default null (the company's). */
+    invoiceAutomation?: Database["public"]["Enums"]["invoiceAutomation"] | null;
+    /** A fixed term ending on this date (Calendar Month): one Pending period
+     *  per month from November through it. Default null (open-ended). */
+    endDate?: string;
+    /** Unbilled charges on the first unit. Default none. */
+    charges?: { chargeDate: string; amount: number }[];
+  }
+) {
   const units = options?.units ?? 1;
   const billingTiming = options?.billingTiming ?? "Advance";
   const billingCycle = options?.billingCycle ?? "Calendar Month";
@@ -76,14 +60,9 @@ export async function rentalFixture(options?: {
     }
   }
 
-  const db = await connectLocalTestDatabase();
-  const prefix = `rentfx-${crypto
-    .randomUUID()
-    .replaceAll("-", "")
-    .slice(0, 12)}`;
-  const companyId = `${prefix}-company`;
-  const groupId = `${prefix}-group`;
-  const accountId = `${prefix}-account`;
+  const company = newCompany();
+  const { prefix, companyId } = company;
+  const accountId = company.account("fleet");
   const customerId = `${prefix}-customer`;
   const itemId = `${prefix}-item`;
   const locationId = `${prefix}-location`;
@@ -106,77 +85,28 @@ export async function rentalFixture(options?: {
   const fixedAssetReadableIds = unitRows.map((u) => u.fixedAssetReadableId);
   const trackedEntityIds = unitRows.map((u) => u.trackedEntityId);
 
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-    await trx
-      .insertInto("companyGroup")
-      .values({ id: groupId, name: prefix, createdBy: USER })
-      .execute();
-    await trx
-      .insertInto("company")
-      .values({
-        id: companyId,
-        name: prefix,
-        companyGroupId: groupId,
-        baseCurrencyCode: "USD",
-        timezone: "America/New_York"
-      })
-      .execute();
-    await trx
-      .insertInto("currency")
-      .values({
-        code: "USD",
-        decimalPlaces: 2,
-        companyGroupId: groupId,
-        createdBy: USER
-      })
-      .execute();
-    await trx
-      .insertInto("companySettings")
-      .values({ id: companyId })
-      .onConflict((oc) => oc.column("id").doNothing())
-      .execute();
-    await trx
-      .insertInto("sequence")
-      .values([
-        {
-          table: "salesInvoice",
-          name: "Sales Invoice",
-          prefix: "INV-",
-          companyId
-        },
-        { table: "shipment", name: "Shipment", prefix: "SHP-", companyId },
-        { table: "receipt", name: "Receipt", prefix: "RCV-", companyId },
-        { table: "fixedAsset", name: "Fixed Asset", prefix: "FA", companyId },
-        { table: "creditMemo", name: "Credit Memo", prefix: "CM-", companyId },
-        {
-          table: "journalEntry",
-          name: "Journal Entry",
-          prefix: "JE-",
-          companyId
-        }
-      ])
-      .execute();
+  await seed({ db }, async (trx) => {
+    await insertCompany(trx, company, {
+      accounts: { fleet: "Asset" },
+      sequences: {
+        salesInvoice: "INV-",
+        shipment: "SHP-",
+        receipt: "RCV-",
+        fixedAsset: "FA",
+        creditMemo: "CM-",
+        journalEntry: "JE-"
+      }
+    });
     await trx
       .insertInto("customer")
       .values({ id: customerId, name: prefix, companyId })
       .execute();
     await trx
       .insertInto("location")
-      .values(
-        [
-          { id: locationId, name: "Headquarters" },
-          { id: otherLocationId, name: "Yard" }
-        ].map((location) => ({
-          ...location,
-          addressLine1: "1 Main St",
-          city: "Springfield",
-          postalCode: "00000",
-          timezone: "America/New_York",
-          companyId,
-          createdBy: USER
-        }))
-      )
+      .values([
+        locationOf(company, locationId),
+        locationOf(company, otherLocationId, "Yard")
+      ])
       .execute();
     await trx
       .insertInto("item")
@@ -187,16 +117,6 @@ export async function rentalFixture(options?: {
         type: "Part",
         itemTrackingType: "Serial",
         companyId,
-        createdBy: USER
-      })
-      .execute();
-    await trx
-      .insertInto("account")
-      .values({
-        id: accountId,
-        name: "Rental fleet",
-        incomeBalance: "Balance Sheet",
-        companyGroupId: groupId,
         createdBy: USER
       })
       .execute();
@@ -336,23 +256,8 @@ export async function rentalFixture(options?: {
     fixedAssetIds,
     fixedAssetReadableIds,
     trackedEntityIds,
-    itemId,
-    async cleanup() {
-      await removeTestRows(db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        await trx.deleteFrom("company").where("id", "=", companyId).execute();
-        await trx
-          .deleteFrom("companyGroup")
-          .where("id", "=", groupId)
-          .execute();
-        await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-          trx
-        );
-        await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${companyId}`)}`.execute(
-          trx
-        );
-      });
-      await db.destroy();
-    }
+    itemId
   };
 }
+
+export type Rental = Awaited<ReturnType<typeof createRental>>;

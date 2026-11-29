@@ -4,7 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { generateQRCodeSVG } from "@carbon/documents/qr";
-import { getRequestOrigin } from "@carbon/utils";
+import { getRequestOrigin } from "@carbon/utils/headers";
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { path } from "~/utils/path";

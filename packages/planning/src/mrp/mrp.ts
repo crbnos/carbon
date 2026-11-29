@@ -13,7 +13,7 @@ import { fetchAll } from "@carbon/database/fetch-all";
 import type { MethodType } from "@carbon/database/mrp-engine";
 import type { WriteGroupPegs } from "@carbon/ee/pegging";
 import { getLogger } from "@carbon/logger";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import {
   type CalendarDate,
   parseDate,

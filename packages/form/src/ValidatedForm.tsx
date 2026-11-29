@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useIsomorphicLayoutEffect } from "@carbon/react";
-import { readFormError } from "@carbon/utils";
+import { readFormError } from "@carbon/utils/form-error";
 import type React from "react";
 import type { ComponentProps, FormEvent, RefObject } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";

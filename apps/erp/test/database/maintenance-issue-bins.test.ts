@@ -11,28 +11,29 @@
 // them, never a quarantine unit. The un-issue puts each part back where it
 // was drawn.
 
-import { afterAll, beforeAll, describe, expect } from "vitest";
+import { describe } from "vitest";
+import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
-  alwaysPostFixture,
-  type Fixture,
+  createCompany,
+  type Company,
   seed,
   USER,
   unwrap
-} from "./fixtures/always-post";
+} from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
 import { handlesOf } from "./fixtures/handles";
-import { databaseTest, hasLocalDatabase } from "./fixtures/local-database";
-import { issueMaterial as issue } from "../../app/modules/inventory/inventory.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+import { expect, test } from "./test";
 
 describe.skipIf(!hasLocalDatabase)("maintenance spare-part issue bins", () => {
-  let f: Fixture;
+  let f: Company;
   let binA: string;
   let binB: string;
   let quarantine: string;
   let dispatchId: string;
 
-  beforeAll(async () => {
-    f = await alwaysPostFixture();
+  test.beforeAll(async ({ fileDb }) => {
+    f = await createCompany(fileDb);
     binA = `${f.prefix}-a`;
     binB = `${f.prefix}-b`;
     quarantine = `${f.prefix}-quarantine`;
@@ -79,10 +80,6 @@ describe.skipIf(!hasLocalDatabase)("maintenance spare-part issue bins", () => {
         })
         .execute();
     });
-  });
-
-  afterAll(async () => {
-    await f?.cleanup();
   });
 
   /** An untracked spare part with `stock` on hand per bin. */
@@ -170,35 +167,32 @@ describe.skipIf(!hasLocalDatabase)("maintenance spare-part issue bins", () => {
     );
   }
 
-  databaseTest(
-    "with no default, takes the fullest bin first and the rest from the next",
-    async () => {
-      const itemId = await partWith("no-default", [
-        [binA, 2],
-        [binB, 5]
-      ]);
+  test("with no default, takes the fullest bin first and the rest from the next", async () => {
+    const itemId = await partWith("no-default", [
+      [binA, 2],
+      [binB, 5]
+    ]);
 
-      await issueToDispatch(itemId, 6);
+    await issueToDispatch(itemId, 6);
 
-      const consumed = await f.db
-        .selectFrom("itemLedger")
-        .where("itemId", "=", itemId)
-        .where("documentType", "=", "Maintenance Consumption")
-        .where("companyId", "=", f.companyId)
-        .select(["storageUnitId", "quantity"])
-        .orderBy("quantity")
-        .execute();
-      expect(
-        consumed.map((row) => [row.storageUnitId, Number(row.quantity)])
-      ).toEqual([
-        [binB, -5],
-        [binA, -1]
-      ]);
-      expect(await onHand(itemId)).toEqual({ [binA]: 1, [binB]: 0 });
-    }
-  );
+    const consumed = await f.db
+      .selectFrom("itemLedger")
+      .where("itemId", "=", itemId)
+      .where("documentType", "=", "Maintenance Consumption")
+      .where("companyId", "=", f.companyId)
+      .select(["storageUnitId", "quantity"])
+      .orderBy("quantity")
+      .execute();
+    expect(
+      consumed.map((row) => [row.storageUnitId, Number(row.quantity)])
+    ).toEqual([
+      [binB, -5],
+      [binA, -1]
+    ]);
+    expect(await onHand(itemId)).toEqual({ [binA]: 1, [binB]: 0 });
+  });
 
-  databaseTest("prefers the item's nettable default bin", async () => {
+  test("prefers the item's nettable default bin", async () => {
     const itemId = await partWith(
       "default",
       [
@@ -213,7 +207,7 @@ describe.skipIf(!hasLocalDatabase)("maintenance spare-part issue bins", () => {
     expect(await onHand(itemId)).toEqual({ [binA]: 0, [binB]: 4 });
   });
 
-  databaseTest("never takes stock from a quarantine unit", async () => {
+  test("never takes stock from a quarantine unit", async () => {
     const itemId = await partWith("quarantine", [
       [quarantine, 10],
       [binA, 1]
@@ -225,33 +219,30 @@ describe.skipIf(!hasLocalDatabase)("maintenance spare-part issue bins", () => {
     expect(await onHand(itemId)).toEqual({ [quarantine]: 10, [binA]: -2 });
   });
 
-  databaseTest(
-    "an un-issue puts back each part in the bin it came from",
-    async () => {
-      const itemId = await partWith("unissue", [
-        [binA, 2],
-        [binB, 5]
-      ]);
-      await issueToDispatch(itemId, 6);
-      const dispatchItem = await f.db
-        .selectFrom("maintenanceDispatchItem")
-        .where("maintenanceDispatchId", "=", dispatchId)
-        .where("itemId", "=", itemId)
-        .where("companyId", "=", f.companyId)
-        .select("id")
-        .executeTakeFirstOrThrow();
+  test("an un-issue puts back each part in the bin it came from", async () => {
+    const itemId = await partWith("unissue", [
+      [binA, 2],
+      [binB, 5]
+    ]);
+    await issueToDispatch(itemId, 6);
+    const dispatchItem = await f.db
+      .selectFrom("maintenanceDispatchItem")
+      .where("maintenanceDispatchId", "=", dispatchId)
+      .where("itemId", "=", itemId)
+      .where("companyId", "=", f.companyId)
+      .select("id")
+      .executeTakeFirstOrThrow();
 
-      await invokePosting(
-        handlesOf(f.ctx),
-        "issue",
-        {
-          type: "maintenanceDispatchUnissue",
-          maintenanceDispatchItemId: dispatchItem.id
-        },
-        issue
-      ).then(unwrap);
+    await invokePosting(
+      handlesOf(f.ctx),
+      "issue",
+      {
+        type: "maintenanceDispatchUnissue",
+        maintenanceDispatchItemId: dispatchItem.id
+      },
+      issue
+    ).then(unwrap);
 
-      expect(await onHand(itemId)).toEqual({ [binA]: 2, [binB]: 5 });
-    }
-  );
+    expect(await onHand(itemId)).toEqual({ [binA]: 2, [binB]: 5 });
+  });
 });

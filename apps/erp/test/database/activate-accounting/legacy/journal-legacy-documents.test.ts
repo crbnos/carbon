@@ -11,16 +11,22 @@
 
 import type { Database } from "@carbon/database";
 import { LEGACY_DOCUMENT_FAMILIES } from "@carbon/database/legacy-documents";
-import { formatPeriodLabel } from "@carbon/utils";
+import { formatPeriodLabel } from "@carbon/utils/accounting";
 import { sql } from "kysely";
-import { expect, vi } from "vitest";
-import { repairLegacyJournals as journalLegacyDocuments, activateAccounting } from "../../../../app/modules/accounting/accounting.service";
-import { ACCOUNTING_NOT_STARTED } from "~/modules/shared/shared.service";
-import { databaseTest } from "../../fixtures/local-database";
-import { postPayment, postPurchaseInvoice } from "../../../../app/modules/invoicing/invoicing.service";
 import {
-  activationFixture,
-  type Fixture,
+  repairLegacyJournals as journalLegacyDocuments,
+  activateAccounting
+} from "~/modules/accounting/accounting.service";
+import {
+  postPayment,
+  postPurchaseInvoice
+} from "~/modules/invoicing/invoicing.service";
+import {
+  ACCOUNTING_NOT_STARTED,
+  invokePosting
+} from "~/modules/shared/shared.service";
+import {
+  type UnbookedCompany,
   glBalance,
   journaledFamilies,
   legacyDocumentCounts,
@@ -30,18 +36,11 @@ import {
   provisionalJournals,
   receiveFiveParts,
   shipFiveParts,
-  USER,
-  unwrap
-} from "../../fixtures/activation";
-import { invokePosting } from "../../../../app/modules/shared/shared.service";
+  createUnbookedCompany
+} from "../../fixtures/accounting-activation";
+import { USER, unwrap, seed } from "../../fixtures/company";
 import { handlesOf } from "../../fixtures/handles";
-
-// The posting's funds gate reads the purchase orders through the service-role
-// client, which a posting run from handles builds from `@carbon/env`.
-vi.mock("@carbon/env", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  ...(await import("../../fixtures/local-supabase")).localServiceRoleEnv()
-}));
+import { expect, test } from "../../test";
 
 type SourceType = Database["public"]["Enums"]["journalEntrySourceType"];
 
@@ -52,177 +51,210 @@ const LEGACY_SOURCES: SourceType[] = [
   "Sales Invoice"
 ];
 
-databaseTest(
-  "writing the missing journals after the enable journals legacy documents and relieves the FIFO layers",
-  async () => {
-    const f = await activationFixture();
-    try {
-      // Nothing to repair before accounting is set up.
-      const notSetUp = await invokePosting(handlesOf(f.ctx), "journal-legacy-documents", {}, journalLegacyDocuments);
-      expect(notSetUp.error?.message).toBe(ACCOUNTING_NOT_STARTED);
+test("writing the missing journals after the enable journals legacy documents and relieves the FIFO layers", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  // Nothing to repair before accounting is set up.
+  const notSetUp = await invokePosting(
+    handlesOf(company.ctx),
+    "journal-legacy-documents",
+    {},
+    journalLegacyDocuments
+  );
+  expect(notSetUp.error?.message).toBe(ACCOUNTING_NOT_STARTED);
 
-      // Enabled with no legacy documents.
-      await f.db
-        .updateTable("accountDefault")
-        .set({ scrapAccount: f.account("scrap") })
-        .where("companyId", "=", f.companyId)
-        .execute();
-      unwrap(
-        await invokePosting(handlesOf(f.ctx), "activate-accounting", {
-                    cutoverDate: f.cutoverDate,
-                    confirmation: f.companyName
-                  }, activateAccounting)
-      );
+  // Enabled with no legacy documents.
+  await db
+    .updateTable("accountDefault")
+    .set({ scrapAccount: company.account("scrap") })
+    .where("companyId", "=", company.companyId)
+    .execute();
+  unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "activate-accounting",
+      {
+        cutoverDate: company.cutoverDate,
+        confirmation: company.companyName
+      },
+      activateAccounting
+    )
+  );
 
-      // After the cutover: 5 parts received at 8 and invoiced at 9, 5 at 12
-      // received, 5 shipped (FIFO: the ones at 9), a sales invoice of 100.
-      const purchaseOrderLineId = await receiveFiveParts(f, {
-        id: "po-1",
-        unitPrice: 8
-      });
-      await receiveFiveParts(f, { id: "po-2", unitPrice: 12 });
-      await postPartsInvoice(f, purchaseOrderLineId);
-      await shipFiveParts(f);
-      const salesInvoiceId = await postServiceInvoice(f);
+  // After the cutover: 5 parts received at 8 and invoiced at 9, 5 at 12
+  // received, 5 shipped (FIFO: the ones at 9), a sales invoice of 100.
+  const purchaseOrderLineId = await receiveFiveParts(company, {
+    id: "po-1",
+    unitPrice: 8
+  });
+  await receiveFiveParts(company, { id: "po-2", unitPrice: 12 });
+  await postPartsInvoice(company, purchaseOrderLineId);
+  await shipFiveParts(company);
+  const salesInvoiceId = await postServiceInvoice(company);
 
-      // As an enable that predates step 1a left them.
-      await forgetJournalsAndSaleCost(f);
-      expect(await glBalance(f, "receivables")).toBeCloseTo(0, 6);
-      const counted = await legacyDocumentCounts(f);
-      expect(counted).toMatchObject({
-        salesInvoices: 1,
-        purchaseInvoices: 1,
-        purchaseReceipts: 2,
-        salesShipments: 1
-      });
+  // As an enable that predates step 1a left them.
+  await forgetJournalsAndSaleCost(company);
+  expect(await glBalance(company, "receivables")).toBeCloseTo(0, 6);
+  const counted = await legacyDocumentCounts(company);
+  expect(counted).toMatchObject({
+    salesInvoices: 1,
+    purchaseInvoices: 1,
+    purchaseReceipts: 2,
+    salesShipments: 1
+  });
 
-      // A closed period refuses the whole call, and writes nothing.
-      await setPeriodCloseStatus(f, "Closed");
-      const refused = await invokePosting(handlesOf(f.ctx), "journal-legacy-documents", {}, journalLegacyDocuments);
-      expect(refused.error?.message).toBe(
-        `The period ${formatPeriodLabel(f.cutoverDate)} is closed. Reopen it, then write the missing journals.`
-      );
-      expect(await legacyDocumentCounts(f)).toEqual(counted);
-      expect(await provisionalJournals(f)).toEqual([]);
+  // A closed period refuses the whole call, and writes nothing.
+  await setPeriodCloseStatus(company, "Closed");
+  const refused = await invokePosting(
+    handlesOf(company.ctx),
+    "journal-legacy-documents",
+    {},
+    journalLegacyDocuments
+  );
+  expect(refused.error?.message).toBe(
+    `The period ${formatPeriodLabel(company.cutoverDate)} is closed. Reopen it, then write the missing journals.`
+  );
+  expect(await legacyDocumentCounts(company)).toEqual(counted);
+  expect(await provisionalJournals(company)).toEqual([]);
 
-      // So does a Locked one.
-      await setPeriodCloseStatus(f, "Locked");
-      const locked = await invokePosting(handlesOf(f.ctx), "journal-legacy-documents", {}, journalLegacyDocuments);
-      expect(locked.error?.message).toBe(
-        `The period ${formatPeriodLabel(f.cutoverDate)} is locked. Unlock it, then write the missing journals.`
-      );
-      expect(locked.error?.status).toBe(400);
-      expect(await legacyDocumentCounts(f)).toEqual(counted);
-      expect(await provisionalJournals(f)).toEqual([]);
-      await setPeriodCloseStatus(f, "Open");
+  // So does a Locked one.
+  await setPeriodCloseStatus(company, "Locked");
+  const locked = await invokePosting(
+    handlesOf(company.ctx),
+    "journal-legacy-documents",
+    {},
+    journalLegacyDocuments
+  );
+  expect(locked.error?.message).toBe(
+    `The period ${formatPeriodLabel(company.cutoverDate)} is locked. Unlock it, then write the missing journals.`
+  );
+  expect(locked.error?.status).toBe(400);
+  expect(await legacyDocumentCounts(company)).toEqual(counted);
+  expect(await provisionalJournals(company)).toEqual([]);
+  await setPeriodCloseStatus(company, "Open");
 
-      const result = unwrap(await invokePosting(handlesOf(f.ctx), "journal-legacy-documents", {}, journalLegacyDocuments));
-      expect(journaledFamilies(result.legacyJournals)).toEqual(counted);
-      // The shipment's "Sale" row.
-      expect(result.legacyJournals.movementCostRows).toBe(1);
+  const result = unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "journal-legacy-documents",
+      {},
+      journalLegacyDocuments
+    )
+  );
+  expect(journaledFamilies(result.legacyJournals)).toEqual(counted);
+  // The shipment's "Sale" row.
+  expect(result.legacyJournals.movementCostRows).toBe(1);
 
-      // Posted, each in the period of its date.
-      const journals = await f.db
-        .selectFrom("journal")
-        .leftJoin("accountingPeriod as period", (join) =>
-          join
-            .onRef("period.id", "=", "journal.accountingPeriodId")
-            .onRef("period.companyId", "=", "journal.companyId")
-        )
-        .select([
-          "journal.sourceType",
-          "journal.status",
-          sql<string>`"journal"."postingDate"::text`.as("postingDate"),
-          sql<string | null>`"period"."startDate"::text`.as("periodStart"),
-          sql<string | null>`"period"."endDate"::text`.as("periodEnd")
-        ])
-        .where("journal.companyId", "=", f.companyId)
-        .where("journal.sourceType", "in", LEGACY_SOURCES)
-        .execute();
-      expect(journals.map((journal) => journal.sourceType).sort()).toEqual([
-        "Purchase Invoice",
-        "Purchase Receipt",
-        "Purchase Receipt",
-        "Sales Invoice",
-        "Sales Shipment"
-      ]);
-      for (const journal of journals) {
-        expect(journal.status).toBe("Posted");
-        expect(journal.periodStart).not.toBeNull();
-        expect(journal.periodStart! <= journal.postingDate).toBe(true);
-        expect(journal.periodEnd! >= journal.postingDate).toBe(true);
-      }
-      expect(await provisionalJournals(f)).toEqual([]);
-
-      expect(await glBalance(f, "receivables")).toBeCloseTo(100, 6);
-      expect(await glBalance(f, "sales")).toBeCloseTo(100, 6);
-      expect(await glBalance(f, "payables")).toBeCloseTo(45, 6);
-      // Received 100, of which the invoice cleared the 40 of po-1.
-      expect(await glBalance(f, "grni")).toBeCloseTo(60, 6);
-
-      // The shipment relieved the po-1 layer and its invoice write-up: 5 at 9.
-      const sale = await f.db
-        .selectFrom("costLedger")
-        .select(["quantity", "cost"])
-        .where("companyId", "=", f.companyId)
-        .where("itemLedgerType", "=", "Sale")
-        .executeTakeFirstOrThrow();
-      expect([Number(sale.quantity), Number(sale.cost)]).toEqual([-5, -45]);
-      expect(await glBalance(f, "cogs")).toBeCloseTo(45, 6);
-      const open = await f.db
-        .selectFrom("costLedger")
-        .select(["adjustment", "remainingQuantity", "cost", "quantity"])
-        .where("companyId", "=", f.companyId)
-        .where("remainingQuantity", ">", 0)
-        .execute();
-      expect(
-        open.map((row) => [row.adjustment, Number(row.remainingQuantity)])
-      ).toEqual([[false, 5]]);
-      expect(await openLayersValue(f)).toBeCloseTo(60, 4);
-      expect(await glBalance(f, "inventory")).toBeCloseTo(60, 6);
-
-      // A payment against the sales invoice finds its control line.
-      unwrap(
-        await invokePosting(handlesOf(f.ctx), "post-payment", {
-                    type: "post",
-                    paymentId: await pay(f, {
-                      id: "pay-1",
-                      invoiceId: salesInvoiceId,
-                      amount: 100
-                    })
-                  }, postPayment)
-      );
-      expect(await glBalance(f, "receivables")).toBeCloseTo(0, 6);
-
-      // Nothing is left to write.
-      expect(await legacyDocumentCounts(f)).toEqual(
-        Object.fromEntries(LEGACY_DOCUMENT_FAMILIES.map((family) => [family, 0]))
-      );
-      const again = unwrap(await invokePosting(handlesOf(f.ctx), "journal-legacy-documents", {}, journalLegacyDocuments));
-      expect(again.legacyJournals).toEqual({
-        ...Object.fromEntries(
-          LEGACY_DOCUMENT_FAMILIES.map((family) => [family, 0])
-        ),
-        movementCostRows: 0
-      });
-      expect(await glBalance(f, "inventory")).toBeCloseTo(60, 6);
-    } finally {
-      await f.cleanup();
-    }
+  // Posted, each in the period of its date.
+  const journals = await db
+    .selectFrom("journal")
+    .leftJoin("accountingPeriod as period", (join) =>
+      join
+        .onRef("period.id", "=", "journal.accountingPeriodId")
+        .onRef("period.companyId", "=", "journal.companyId")
+    )
+    .select([
+      "journal.sourceType",
+      "journal.status",
+      sql<string>`"journal"."postingDate"::text`.as("postingDate"),
+      sql<string | null>`"period"."startDate"::text`.as("periodStart"),
+      sql<string | null>`"period"."endDate"::text`.as("periodEnd")
+    ])
+    .where("journal.companyId", "=", company.companyId)
+    .where("journal.sourceType", "in", LEGACY_SOURCES)
+    .execute();
+  expect(journals.map((journal) => journal.sourceType).sort()).toEqual([
+    "Purchase Invoice",
+    "Purchase Receipt",
+    "Purchase Receipt",
+    "Sales Invoice",
+    "Sales Shipment"
+  ]);
+  for (const journal of journals) {
+    expect(journal.status).toBe("Posted");
+    expect(journal.periodStart).not.toBeNull();
+    expect(journal.periodStart! <= journal.postingDate).toBe(true);
+    expect(journal.periodEnd! >= journal.postingDate).toBe(true);
   }
-);
+  expect(await provisionalJournals(company)).toEqual([]);
+
+  expect(await glBalance(company, "receivables")).toBeCloseTo(100, 6);
+  expect(await glBalance(company, "sales")).toBeCloseTo(100, 6);
+  expect(await glBalance(company, "payables")).toBeCloseTo(45, 6);
+  // Received 100, of which the invoice cleared the 40 of po-1.
+  expect(await glBalance(company, "grni")).toBeCloseTo(60, 6);
+
+  // The shipment relieved the po-1 layer and its invoice write-up: 5 at 9.
+  const sale = await db
+    .selectFrom("costLedger")
+    .select(["quantity", "cost"])
+    .where("companyId", "=", company.companyId)
+    .where("itemLedgerType", "=", "Sale")
+    .executeTakeFirstOrThrow();
+  expect([Number(sale.quantity), Number(sale.cost)]).toEqual([-5, -45]);
+  expect(await glBalance(company, "cogs")).toBeCloseTo(45, 6);
+  const open = await db
+    .selectFrom("costLedger")
+    .select(["adjustment", "remainingQuantity", "cost", "quantity"])
+    .where("companyId", "=", company.companyId)
+    .where("remainingQuantity", ">", 0)
+    .execute();
+  expect(
+    open.map((row) => [row.adjustment, Number(row.remainingQuantity)])
+  ).toEqual([[false, 5]]);
+  expect(await openLayersValue(company)).toBeCloseTo(60, 4);
+  expect(await glBalance(company, "inventory")).toBeCloseTo(60, 6);
+
+  // A payment against the sales invoice finds its control line.
+  unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "post-payment",
+      {
+        type: "post",
+        paymentId: await pay(company, {
+          id: "pay-1",
+          invoiceId: salesInvoiceId,
+          amount: 100
+        })
+      },
+      postPayment
+    )
+  );
+  expect(await glBalance(company, "receivables")).toBeCloseTo(0, 6);
+
+  // Nothing is left to write.
+  expect(await legacyDocumentCounts(company)).toEqual(
+    Object.fromEntries(LEGACY_DOCUMENT_FAMILIES.map((family) => [family, 0]))
+  );
+  const again = unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "journal-legacy-documents",
+      {},
+      journalLegacyDocuments
+    )
+  );
+  expect(again.legacyJournals).toEqual({
+    ...Object.fromEntries(
+      LEGACY_DOCUMENT_FAMILIES.map((family) => [family, 0])
+    ),
+    movementCostRows: 0
+  });
+  expect(await glBalance(company, "inventory")).toBeCloseTo(60, 6);
+});
 
 /** Invoices the 5 parts of po-1 at 9. */
 async function postPartsInvoice(
-  f: Fixture,
+  company: UnbookedCompany,
   purchaseOrderLineId: string
 ): Promise<string> {
-  const invoiceId = `${f.prefix}-purchase-invoice`;
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  const invoiceId = `${company.prefix}-purchase-invoice`;
+  await seed(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
-      .values({ supplierId: f.supplierId, companyId: f.companyId })
+      .values({ supplierId: company.supplierId, companyId: company.companyId })
       .returning("id")
       .executeTakeFirstOrThrow();
     await trx
@@ -230,26 +262,26 @@ async function postPartsInvoice(
       .values({
         id: invoiceId,
         invoiceId: "PI-1",
-        supplierId: f.supplierId,
+        supplierId: company.supplierId,
         supplierInteractionId: interaction.id,
         currencyCode: "USD",
         exchangeRate: 1,
         status: "Draft",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
     await trx
       .insertInto("purchaseInvoiceDelivery")
-      .values({ id: invoiceId, companyId: f.companyId })
+      .values({ id: invoiceId, companyId: company.companyId })
       .execute();
     await trx
       .insertInto("purchaseInvoiceLine")
       .values({
         invoiceId,
         invoiceLineType: "Part",
-        itemId: f.partId,
-        purchaseOrderId: `${f.prefix}-po-1`,
+        itemId: company.partId,
+        purchaseOrderId: `${company.prefix}-po-1`,
         purchaseOrderLineId,
         quantity: 5,
         supplierUnitPrice: 9,
@@ -257,13 +289,20 @@ async function postPartsInvoice(
         conversionFactor: 1,
         inventoryUnitOfMeasureCode: "EA",
         purchaseUnitOfMeasureCode: "EA",
-        locationId: f.locationId,
-        companyId: f.companyId,
+        locationId: company.locationId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
   });
-  unwrap(await invokePosting(handlesOf(f.ctx), "post-purchase-invoice", { type: "post", invoiceId }, postPurchaseInvoice));
+  unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "post-purchase-invoice",
+      { type: "post", invoiceId },
+      postPurchaseInvoice
+    )
+  );
   return invoiceId;
 }
 
@@ -272,60 +311,60 @@ async function postPartsInvoice(
  * shipment's "Sale" cost row with its relief of the layers, past the posted
  * journal's immutability.
  */
-async function forgetJournalsAndSaleCost(f: Fixture) {
-  await f.db.transaction().execute(async (trx) => {
+async function forgetJournalsAndSaleCost(company: UnbookedCompany) {
+  await company.db.transaction().execute(async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     const journalIds = trx
       .selectFrom("journal")
       .select("id")
-      .where("companyId", "=", f.companyId)
+      .where("companyId", "=", company.companyId)
       .where("sourceType", "in", LEGACY_SOURCES);
     const lineIds = trx
       .selectFrom("journalLine")
       .select("id")
-      .where("companyId", "=", f.companyId)
+      .where("companyId", "=", company.companyId)
       .where("journalId", "in", journalIds);
     await trx
       .deleteFrom("journalLineDimension")
-      .where("companyId", "=", f.companyId)
+      .where("companyId", "=", company.companyId)
       .where("journalLineId", "in", lineIds)
       .execute();
     await trx
       .deleteFrom("journalLine")
-      .where("companyId", "=", f.companyId)
+      .where("companyId", "=", company.companyId)
       .where("journalId", "in", journalIds)
       .execute();
     await trx
       .deleteFrom("journal")
-      .where("companyId", "=", f.companyId)
+      .where("companyId", "=", company.companyId)
       .where("sourceType", "in", LEGACY_SOURCES)
       .execute();
     await trx
       .deleteFrom("costLedger")
-      .where("companyId", "=", f.companyId)
+      .where("companyId", "=", company.companyId)
       .where("itemLedgerType", "=", "Sale")
       .execute();
     // The layers and the invoice's write-up of po-1, as before the shipment.
     await trx
       .updateTable("costLedger")
       .set({ remainingQuantity: sql`"quantity"` })
-      .where("companyId", "=", f.companyId)
+      .where("companyId", "=", company.companyId)
       .where("quantity", ">", 0)
       .execute();
   });
 }
 
 async function setPeriodCloseStatus(
-  f: Fixture,
+  company: UnbookedCompany,
   status: "Open" | "Locked" | "Closed"
 ) {
-  await f.db
+  await company.db
     .updateTable("accountingPeriod")
     .set({
       closeStatus: status,
       closedAt: status === "Closed" ? sql`now()` : null
     })
-    .where("companyId", "=", f.companyId)
-    .where("startDate", "=", f.cutoverDate)
+    .where("companyId", "=", company.companyId)
+    .where("startDate", "=", company.cutoverDate)
     .execute();
 }

@@ -59,11 +59,9 @@ import {
   VStack
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
-import {
-  formatDate,
-  formatDurationMilliseconds,
-  INPUT_FORMAT
-} from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
+import { formatDurationMilliseconds } from "@carbon/utils/duration";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";

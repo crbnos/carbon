@@ -3,9 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { round } from "@carbon/database/precision";
 import { CSV_CONTENT_TYPE, encodeCsv } from "@carbon/files/csv";
 import { getLogger } from "@carbon/logger";
-import { round } from "@carbon/utils";
 import type { LoaderFunctionArgs } from "react-router";
 import {
   INVENTORY_COUNT_CSV_COLUMNS,

@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadServerFiles } from "./server-files";
+import { loadServerFiles, maskClientCode } from "./server-files";
 
 /** A temp checkout holding the given repo-relative files. */
 function checkout(files: Record<string, string>): string {
@@ -49,5 +49,157 @@ describe("loadServerFiles", () => {
       "apps/erp/app/modules/sales/sales.server.ts",
       "apps/erp/app/modules/sales/sales.service.ts"
     ]);
+  });
+});
+
+/**
+ * A route module is server AND client in one file. These cases pin the split:
+ * loader/action (and the module-level helpers they call) are scanned; the
+ * component, its hooks, and clientLoader/clientAction are not.
+ */
+describe("maskClientCode", () => {
+  /** The lines that read the timezone in what the mask leaves. */
+  const scanned = (src: string) =>
+    maskClientCode(src)
+      .split("\n")
+      .flatMap((line, index) =>
+        line.includes("getLocalTimeZone") ? [index + 1] : []
+      );
+
+  it("keeps loader bodies", () => {
+    const src = [
+      "export async function loader({ request }: LoaderFunctionArgs) {",
+      "  const d = today(getLocalTimeZone());",
+      "}"
+    ].join("\n");
+    expect(scanned(src)).toEqual([2]);
+  });
+
+  it("keeps action bodies, including the arrow-const form", () => {
+    const src = [
+      "export const action: ActionFunction = async ({ request }) => {",
+      "  const d = today(getLocalTimeZone());",
+      "};"
+    ].join("\n");
+    expect(scanned(src)).toEqual([2]);
+  });
+
+  it("keeps module-level server helpers a loader calls", () => {
+    const src = [
+      "export async function loader() {",
+      "  return getExpired(client);",
+      "}",
+      "",
+      "async function getExpired(client: Client) {",
+      "  return client.lt('expirationDate', today(getLocalTimeZone()));",
+      "}"
+    ].join("\n");
+    expect(scanned(src)).toEqual([6]);
+  });
+
+  it("skips the default-export component", () => {
+    const src = [
+      "export default function Route() {",
+      "  const initialValues = { orderDate: today(getLocalTimeZone()) };",
+      "  return null;",
+      "}"
+    ].join("\n");
+    expect(scanned(src)).toEqual([]);
+  });
+
+  it("masks a component whose destructured props span lines", () => {
+    // `}: {` and `}) {` close the signature, not the component.
+    const src = [
+      "function TaskRow({",
+      "  task",
+      "}: {",
+      "  task: Task;",
+      "}) {",
+      "  const d = today(getLocalTimeZone());",
+      "  return null;",
+      "}",
+      "",
+      "export async function loader() {",
+      "  const d = today(getLocalTimeZone());",
+      "}"
+    ].join("\n");
+    expect(scanned(src)).toEqual([11]);
+  });
+
+  it("skips clientLoader and clientAction, which run in the browser", () => {
+    const src = [
+      "export async function clientAction({ serverAction }) {",
+      "  const d = today(getLocalTimeZone());",
+      "  return serverAction();",
+      "}"
+    ].join("\n");
+    expect(scanned(src)).toEqual([]);
+  });
+
+  it("skips PascalCase components and use-prefixed hooks", () => {
+    const src = [
+      "function DatePickerCell() {",
+      "  return today(getLocalTimeZone());",
+      "}",
+      "",
+      "export function useToday() {",
+      "  return today(getLocalTimeZone());",
+      "}"
+    ].join("\n");
+    expect(scanned(src)).toEqual([]);
+  });
+
+  it("does not swallow server code after an expression-bodied component", () => {
+    const src = [
+      "const Toolbar = () => null;",
+      "",
+      "export async function loader() {",
+      "  const d = today(getLocalTimeZone());",
+      "}"
+    ].join("\n");
+    expect(scanned(src)).toEqual([4]);
+  });
+
+  it("closes a paren-wrapped expression-bodied component at its `)` closer", () => {
+    const src = [
+      "const Header = () => (",
+      "  <div>{today(getLocalTimeZone()).toString()}</div>",
+      ");",
+      "",
+      "export async function loader() {",
+      "  const d = today(getLocalTimeZone());",
+      "}"
+    ].join("\n");
+    expect(scanned(src)).toEqual([6]);
+  });
+
+  it("keeps masking a hook whose signature spans multiple lines", () => {
+    // The `) {` that closes a multi-line parameter list must NOT end the
+    // region — the body is still ahead.
+    const src = [
+      "function useProgressByOperation(",
+      "  items: Item[]",
+      ") {",
+      "  return now(getLocalTimeZone());",
+      "}",
+      "",
+      "export async function loader() {",
+      "  const d = today(getLocalTimeZone());",
+      "}"
+    ].join("\n");
+    expect(scanned(src)).toEqual([8]);
+  });
+
+  it("resumes scanning after a client region closes", () => {
+    const src = [
+      "export default function Route() {",
+      "  return today(getLocalTimeZone());",
+      "}",
+      "",
+      "export async function action() {",
+      "  const d = today(getLocalTimeZone());",
+      "}"
+    ].join("\n");
+    expect(scanned(src)).toEqual([6]);
   });
 });

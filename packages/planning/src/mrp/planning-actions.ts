@@ -36,6 +36,7 @@ import { getCompanyTimeZone } from "@carbon/database";
 import type { DB } from "@carbon/database/client";
 import { fetchAll } from "@carbon/database/fetch-all";
 import { COMMON_SEGMENT, KEY_SEP } from "@carbon/database/mrp-engine";
+import { round } from "@carbon/database/precision";
 import type {
   GroupPegInput,
   MemberMove,
@@ -43,7 +44,7 @@ import type {
   PegPriorityRule
 } from "@carbon/ee/pegging";
 import { getLogger } from "@carbon/logger";
-import { datetime, round } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { parseDate, startOfWeek } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Kysely } from "kysely";

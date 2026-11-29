@@ -6,7 +6,7 @@ import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { type ActionFunctionArgs, data } from "react-router";
 import { projectChangeRequestValidator } from "~/modules/projects/projects.models";
 import { path } from "~/utils/path";

@@ -6,28 +6,26 @@
 // (`calculateCOGS` relieves a stripe from its own layers only), and a
 // project stock transfer after the cutover moves its re-costed cost at cost.
 
-import { round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
 import { sql } from "kysely";
-import { expect } from "vitest";
-import { paybackRecostRefusal } from "../../../app/modules/accounting/accounting.service";
 import {
   buildCostLedgerRow,
   buildItemLedgerRow
-} from "../../../app/modules/shared/shared.service";
+} from "~/modules/shared/shared.service";
 import {
-  activationFixture,
   enableWithStockAtTen,
-  type Fixture,
+  type UnbookedCompany,
   moveBeforeCutover,
   receiveFiveParts,
-  USER
-} from "../fixtures/activation";
-import { databaseTest } from "../fixtures/local-database";
+  createUnbookedCompany
+} from "../fixtures/accounting-activation";
+import { USER, seed } from "../fixtures/company";
+import { expect, test } from "../test";
 
-async function addProject(f: Fixture) {
-  const project = await f.db
+async function addProject(company: UnbookedCompany) {
+  const project = await company.db
     .insertInto("project")
-    .values({ name: "Stripe", companyId: f.companyId, createdBy: USER })
+    .values({ name: "Stripe", companyId: company.companyId, createdBy: USER })
     .returning("id")
     .executeTakeFirstOrThrow();
   return project.id;
@@ -37,7 +35,7 @@ async function addProject(f: Fixture) {
  *  Payback names a borrow that is not there: only its type matters to the
  *  re-cost, so its foreign keys are not checked. */
 async function transferToProject(
-  f: Fixture,
+  company: UnbookedCompany,
   args: {
     projectId: string;
     quantity: number;
@@ -47,23 +45,22 @@ async function transferToProject(
   }
 ) {
   const type = args.type ?? "Transfer";
-  return f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  return seed(company, async (trx) => {
     if (type === "Payback") {
       await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     }
     const transfer = await trx
       .insertInto("projectStockTransfer")
       .values({
-        projectStockTransferId: `${f.prefix}-PST`,
+        projectStockTransferId: `${company.prefix}-PST`,
         type,
         status: "Posted",
         fromProjectId: null,
         toProjectId: args.projectId,
-        settlesBorrowId: type === "Payback" ? `${f.prefix}-borrow` : null,
-        locationId: f.locationId,
+        settlesBorrowId: type === "Payback" ? `${company.prefix}-borrow` : null,
+        locationId: company.locationId,
         reason: "Test",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .returning("id")
@@ -74,11 +71,11 @@ async function transferToProject(
       entryType: "Transfer" as const,
       documentType: "Project Transfer" as const,
       documentId: transfer.id,
-      itemId: f.partId,
-      locationId: f.locationId,
+      itemId: company.partId,
+      locationId: company.locationId,
       storageUnitId: null,
       trackedEntityId: null,
-      companyId: f.companyId,
+      companyId: company.companyId,
       createdBy: USER
     };
     await trx
@@ -96,10 +93,10 @@ async function transferToProject(
       entryType: "Transfer" as const,
       documentType: "Project Transfer" as const,
       documentId: transfer.id,
-      itemId: f.partId,
+      itemId: company.partId,
       postingDate: args.date,
       trackedEntityId: null,
-      companyId: f.companyId
+      companyId: company.companyId
     };
     await trx
       .insertInto("costLedger")
@@ -126,16 +123,16 @@ async function transferToProject(
   });
 }
 
-function openLayers(f: Fixture) {
+function openLayers(company: UnbookedCompany) {
   return (
-    f.db
+    company.db
       .selectFrom("costLedger")
       .select([
         "projectId",
         sql<number>`sum("remainingQuantity")`.as("remaining"),
         sql<number>`sum("cost" * "remainingQuantity" / "quantity")`.as("value")
       ])
-      .where("companyId", "=", f.companyId)
+      .where("companyId", "=", company.companyId)
       .where("remainingQuantity", ">", 0)
       .where("adjustment", "=", false)
       .groupBy("projectId")
@@ -152,121 +149,102 @@ function openLayers(f: Fixture) {
   );
 }
 
-databaseTest(
-  "the inventory reset opens project stock on its own stripe",
-  async () => {
-    const f = await activationFixture();
-    try {
-      await receiveFiveParts(f, { id: "po-1", unitPrice: 8 });
-      await receiveFiveParts(f, { id: "po-2", unitPrice: 12 });
-      const projectId = await addProject(f);
-      await transferToProject(f, {
-        projectId,
-        quantity: 3,
-        cost: 24,
-        date: f.today
-      });
-      await moveBeforeCutover(f);
+test("the inventory reset opens project stock on its own stripe", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  await receiveFiveParts(company, { id: "po-1", unitPrice: 8 });
+  await receiveFiveParts(company, { id: "po-2", unitPrice: 12 });
+  const projectId = await addProject(company);
+  await transferToProject(company, {
+    projectId,
+    quantity: 3,
+    cost: 24,
+    date: company.today
+  });
+  await moveBeforeCutover(company);
 
-      await enableWithStockAtTen(f);
+  await enableWithStockAtTen(company);
 
-      // 10 on hand at 10.00: 3 on the project's stripe, 7 in common stock.
-      expect(await openLayers(f)).toEqual([
-        { projectId, remaining: 3, value: 30 },
-        { projectId: null, remaining: 7, value: 70 }
-      ]);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  // 10 on hand at 10.00: 3 on the project's stripe, 7 in common stock.
+  expect(await openLayers(company)).toEqual([
+    { projectId, remaining: 3, value: 30 },
+    { projectId: null, remaining: 7, value: 70 }
+  ]);
+});
 
-databaseTest(
-  "a project stock transfer after the cutover is re-costed at cost, with no journal",
-  async () => {
-    const f = await activationFixture();
-    try {
-      await receiveFiveParts(f, { id: "po-1", unitPrice: 8 });
-      await receiveFiveParts(f, { id: "po-2", unitPrice: 12 });
-      await moveBeforeCutover(f);
-      const projectId = await addProject(f);
-      // Posted after the cutover from the first receipt's layer, at 8.00.
-      const transferId = await transferToProject(f, {
-        projectId,
-        quantity: 3,
-        cost: 24,
-        date: f.today
-      });
+test("a project stock transfer after the cutover is re-costed at cost, with no journal", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  await receiveFiveParts(company, { id: "po-1", unitPrice: 8 });
+  await receiveFiveParts(company, { id: "po-2", unitPrice: 12 });
+  await moveBeforeCutover(company);
+  const projectId = await addProject(company);
+  // Posted after the cutover from the first receipt's layer, at 8.00.
+  const transferId = await transferToProject(company, {
+    projectId,
+    quantity: 3,
+    cost: 24,
+    date: company.today
+  });
 
-      await enableWithStockAtTen(f);
+  await enableWithStockAtTen(company);
 
-      // The opening layer is 10 at 10.00, so the 3 drawn cost 30.00, and the
-      // layer they opened on the stripe holds 30.00.
-      const rows = await f.db
-        .selectFrom("costLedger")
-        .select(["projectId", "quantity", "cost"])
-        .where("companyId", "=", f.companyId)
-        .where("documentId", "=", transferId)
-        .orderBy("quantity")
-        .execute();
-      expect(
-        rows.map((row) => [
-          row.projectId,
-          Number(row.quantity),
-          Number(row.cost)
-        ])
-      ).toEqual([
-        [null, -3, -30],
-        [projectId, 3, 30]
-      ]);
-      expect(await openLayers(f)).toEqual([
-        { projectId, remaining: 3, value: 30 },
-        { projectId: null, remaining: 7, value: 70 }
-      ]);
-      const recost = await f.db
-        .selectFrom("journal")
-        .select("id")
-        .where("companyId", "=", f.companyId)
-        .where("description", "=", "Cutover recost")
-        .execute();
-      expect(recost).toEqual([]);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  // The opening layer is 10 at 10.00, so the 3 drawn cost 30.00, and the
+  // layer they opened on the stripe holds 30.00.
+  const rows = await db
+    .selectFrom("costLedger")
+    .select(["projectId", "quantity", "cost"])
+    .where("companyId", "=", company.companyId)
+    .where("documentId", "=", transferId)
+    .orderBy("quantity")
+    .execute();
+  expect(
+    rows.map((row) => [row.projectId, Number(row.quantity), Number(row.cost)])
+  ).toEqual([
+    [null, -3, -30],
+    [projectId, 3, 30]
+  ]);
+  expect(await openLayers(company)).toEqual([
+    { projectId, remaining: 3, value: 30 },
+    { projectId: null, remaining: 7, value: 70 }
+  ]);
+  const recost = await db
+    .selectFrom("journal")
+    .select("id")
+    .where("companyId", "=", company.companyId)
+    .where("description", "=", "Cutover recost")
+    .execute();
+  expect(recost).toEqual([]);
+});
 
-databaseTest(
-  "the enable refuses a payback after the cutover whose cost the re-cost changes, and names it",
-  async () => {
-    const f = await activationFixture();
-    try {
-      await receiveFiveParts(f, { id: "po-1", unitPrice: 8 });
-      await receiveFiveParts(f, { id: "po-2", unitPrice: 12 });
-      await moveBeforeCutover(f);
-      const projectId = await addProject(f);
-      // Posted after the cutover from the first receipt's layer, at 8.00;
-      // against the opening layer at 10.00 its cost changes.
-      await transferToProject(f, {
-        projectId,
-        quantity: 3,
-        cost: 24,
-        date: f.today,
-        type: "Payback"
-      });
+test("the enable refuses a payback after the cutover whose cost the re-cost changes, and names it", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  await receiveFiveParts(company, { id: "po-1", unitPrice: 8 });
+  await receiveFiveParts(company, { id: "po-2", unitPrice: 12 });
+  await moveBeforeCutover(company);
+  const projectId = await addProject(company);
+  // Posted after the cutover from the first receipt's layer, at 8.00;
+  // against the opening layer at 10.00 its cost changes.
+  await transferToProject(company, {
+    projectId,
+    quantity: 3,
+    cost: 24,
+    date: company.today,
+    type: "Payback"
+  });
 
-      await expect(enableWithStockAtTen(f)).rejects.toThrow(
-        paybackRecostRefusal(`${f.prefix}-PST`, f.today)
-      );
-      // Nothing was written: the company still has no cutover.
-      const settings = await f.db
-        .selectFrom("companySettings")
-        .select("accountingCutoverDate")
-        .where("id", "=", f.companyId)
-        .executeTakeFirstOrThrow();
-      expect(settings.accountingCutoverDate).toBeNull();
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  await expect(enableWithStockAtTen(company)).rejects.toThrow(
+    new RegExp(`${company.prefix}-PST.*${company.today}`)
+  );
+  // Nothing was written: the company still has no cutover.
+  const settings = await db
+    .selectFrom("companySettings")
+    .select("accountingCutoverDate")
+    .where("id", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  expect(settings.accountingCutoverDate).toBeNull();
+});

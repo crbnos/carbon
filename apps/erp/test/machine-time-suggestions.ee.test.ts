@@ -3,8 +3,8 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { describe, expect, it } from "vitest";
-import type { DayEvent } from "../app/modules/production/ui/MachineTime/machine-time-suggestions.ee";
-import { suggestMachineTimeOperations } from "../app/modules/production/ui/MachineTime/machine-time-suggestions.ee";
+import type { DayEvent } from "~/modules/production/ui/MachineTime/machine-time-suggestions.ee";
+import { suggestMachineTimeOperations } from "~/modules/production/ui/MachineTime/machine-time-suggestions.ee";
 
 // One day in America/Chicago (UTC−5 in October).
 const day = {

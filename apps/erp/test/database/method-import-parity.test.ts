@@ -11,33 +11,27 @@
 import type { KyselyDatabase } from "@carbon/database/client";
 import type { Kysely } from "kysely";
 import { nanoid } from "nanoid";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe } from "vitest";
 import {
   methodMaterialValidator,
   methodOperationValidator
-} from "../../app/modules/items/items.models";
+} from "~/modules/items/items.models";
 import {
   upsertMethodMaterial,
   upsertMethodOperation,
   upsertMethodOperationParameter,
   upsertMethodOperationStep,
   upsertMethodOperationTool
-} from "../../app/modules/items/items.service";
+} from "~/modules/items/items.service";
 import {
   operationParameterValidator,
   operationStepValidator,
   operationToolValidator
-} from "../../app/modules/shared/shared.models";
-import { hasLocalDatabase } from "./fixtures/local-database";
-import { localServiceRoleClient } from "./fixtures/local-supabase";
-import {
-  type MethodImportFixture,
-  methodImportFixture
-} from "./fixtures/method-import";
+} from "~/modules/shared/shared.models";
+import { createMethodImport } from "./fixtures/method-import";
+import { expect, test } from "./test";
 
 const USER = "system";
-const test = (name: string, fn: () => Promise<void>) =>
-  it.skipIf(!hasLocalDatabase || !localServiceRoleClient())(name, fn, 120_000);
 
 // The BOM lines and operations both paths build, as a person would enter them
 // in the editors: pick the item (or process) and type what differs.
@@ -108,15 +102,8 @@ async function snapshot(db: Kysely<KyselyDatabase>, makeMethodId: string) {
 }
 
 describe("method import parity with the editors", () => {
-  let f: MethodImportFixture | undefined;
-  afterEach(async () => {
-    await f?.cleanup();
-    f = undefined;
-    // Deleting the scratch company cascades through every company table.
-  }, 60_000);
-
-  test("an imported BOM and BOP match the editors' rows", async () => {
-    f = await methodImportFixture();
+  test("an imported BOM and BOP match the editors' rows", async ({ db }) => {
+    const f = await createMethodImport(db);
     const client = f.client!;
     const viaEditor = await f.methodOf("ASSY");
 
@@ -339,11 +326,8 @@ describe("method import parity with the editors", () => {
 
     const editor = await snapshot(f.db, viaEditor);
     const imported = await snapshot(f.db, await f.methodOf("TWIN"));
-    expect.soft(imported.materials).toEqual(editor.materials);
-    expect.soft(imported.operations).toEqual(editor.operations);
-    expect.soft(imported.steps).toEqual(editor.steps);
-    expect.soft(imported.tools).toEqual(editor.tools);
-    expect.soft(imported.parameters).toEqual(editor.parameters);
+    // One comparison shows every difference at once.
+    expect(imported).toEqual(editor);
     // The comparison covers real content, not two empty methods.
     expect(editor.materials).toHaveLength(LINES.length);
     expect(editor.operations).toHaveLength(2);

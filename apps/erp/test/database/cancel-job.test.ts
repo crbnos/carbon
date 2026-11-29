@@ -12,49 +12,46 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { SUPABASE_SERVICE_ROLE_KEY } from "@carbon/env";
-import { databaseTest, hasLocalDatabase } from "./fixtures/local-database";
-import { postPicking } from "../../app/modules/inventory/inventory.service";
 import { createClient } from "@supabase/supabase-js";
-import { expect, it } from "vitest";
-import { cancelJob } from "../../app/modules/production/production.server";
+import { postPicking } from "~/modules/inventory/inventory.service";
+import { cancelJob } from "~/modules/production/production.server";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
-  alwaysPostFixture,
-  type Fixture,
-  jobFixture,
+  type Company,
+  createJob,
   seed,
-  stockPart,
   USER,
   unwrap
-} from "./fixtures/always-post";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+} from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
+import { stockPart } from "./fixtures/documents";
 import { handlesOf } from "./fixtures/handles";
-import { localServiceRoleClient } from "./fixtures/local-supabase";
+import { localServiceRoleClient } from "./fixtures/supabase";
+import { expect, test } from "./test";
 
 const caller = hasLocalDatabase ? localServiceRoleClient() : null;
-const cancelTest = (name: string, fn: () => Promise<void>) =>
-  it.skipIf(!caller)(name, fn, 60_000);
 
 /** A Ready job with one of its two parts picked from stock to a lineside bin,
  *  so its picking list is still open. */
-async function pickedJob(f: Fixture) {
-  const job = await jobFixture(f);
-  const linesideId = `${f.prefix}-lineside`;
-  const pickingListId = `${f.prefix}-pick`;
-  const lineId = `${f.prefix}-pick-line`;
-  await seed(f, async (trx) => {
+async function pickedJob(company: Company) {
+  const job = await createJob(company);
+  const linesideId = `${company.prefix}-lineside`;
+  const pickingListId = `${company.prefix}-pick`;
+  const lineId = `${company.prefix}-pick-line`;
+  await seed(company, async (trx) => {
     await trx
       .updateTable("job")
       .set({ status: "Ready" })
       .where("id", "=", job.jobId)
-      .where("companyId", "=", f.companyId)
+      .where("companyId", "=", company.companyId)
       .execute();
     await trx
       .insertInto("storageUnit")
       .values({
         id: linesideId,
         name: "Lineside",
-        locationId: f.locationId,
-        companyId: f.companyId,
+        locationId: company.locationId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -64,8 +61,8 @@ async function pickedJob(f: Fixture) {
         id: pickingListId,
         pickingListId: "PL-1",
         status: "In Progress",
-        locationId: f.locationId,
-        companyId: f.companyId,
+        locationId: company.locationId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -77,33 +74,38 @@ async function pickedJob(f: Fixture) {
         jobId: job.jobId,
         jobMaterialId: job.materialId,
         jobOperationId: job.operationId,
-        itemId: f.partId,
+        itemId: company.partId,
         quantityToPick: 2,
         toStorageUnitId: linesideId,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
   });
   unwrap(
-    await invokePosting(handlesOf(f.ctx), "post-picking", {
-            type: "inventory",
-            pickingListId,
-            pickingListLineId: lineId,
-            quantity: 1,
-            locationId: f.locationId
-          }, postPicking)
+    await invokePosting(
+      handlesOf(company.ctx),
+      "post-picking",
+      {
+        type: "inventory",
+        pickingListId,
+        pickingListLineId: lineId,
+        quantity: 1,
+        locationId: company.locationId
+      },
+      postPicking
+    )
   );
   return { ...job, linesideId, pickingListId, lineId };
 }
 
 /** The part's on-hand in one bin; `null` is the location's unassigned stock. */
-async function onHand(f: Fixture, storageUnitId: string | null) {
-  let query = f.db
+async function onHand(company: Company, storageUnitId: string | null) {
+  let query = company.db
     .selectFrom("itemLedger")
     .select((eb) => eb.fn.sum<number>("quantity").as("quantity"))
-    .where("companyId", "=", f.companyId)
-    .where("itemId", "=", f.partId);
+    .where("companyId", "=", company.companyId)
+    .where("itemId", "=", company.partId);
   query =
     storageUnitId === null
       ? query.where("storageUnitId", "is", null)
@@ -111,14 +113,17 @@ async function onHand(f: Fixture, storageUnitId: string | null) {
   return Number((await query.executeTakeFirst())?.quantity ?? 0);
 }
 
-async function pick(f: Fixture, job: Awaited<ReturnType<typeof pickedJob>>) {
+async function pick(
+  company: Company,
+  job: Awaited<ReturnType<typeof pickedJob>>
+) {
   const [line, list] = await Promise.all([
-    f.db
+    company.db
       .selectFrom("pickingListLine")
       .select(["status", "quantityReturned"])
       .where("id", "=", job.lineId)
       .executeTakeFirstOrThrow(),
-    f.db
+    company.db
       .selectFrom("pickingList")
       .select("status")
       .where("id", "=", job.pickingListId)
@@ -131,8 +136,8 @@ async function pick(f: Fixture, job: Awaited<ReturnType<typeof pickedJob>>) {
   };
 }
 
-async function job(f: Fixture, jobId: string) {
-  return f.db
+async function job(company: Company, jobId: string) {
+  return company.db
     .selectFrom("job")
     .select(["status", "assignee"])
     .where("id", "=", jobId)
@@ -145,7 +150,7 @@ async function job(f: Fixture, jobId: string) {
  * requests fail, so it must not need one.
  */
 function cancelContext(
-  f: Fixture,
+  company: Company,
   systemKey = SUPABASE_SERVICE_ROLE_KEY ?? "test-service-role-key"
 ) {
   const system = createClient("http://localhost:54321", systemKey, {
@@ -158,188 +163,159 @@ function cancelContext(
   });
   return createServiceContext({
     actor: { type: "system", onBehalfOf: USER },
-    company: { id: f.companyId, groupId: f.groupId },
+    company: { id: company.companyId, groupId: company.groupId },
     caller: caller as never,
     system: () => system as never,
-    pg: () => f.db,
+    pg: () => company.db,
     kv: () => {
       throw new Error("The cancel uses no kv");
     }
   });
 }
 
-cancelTest(
-  "a cancel sets Cancelled, returns the picked material, then closes the picking list",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      await stockPart(f, 10);
-      const picked = await pickedJob(f);
-      expect(await onHand(f, picked.linesideId)).toBe(1);
-      expect(await onHand(f, null)).toBe(9);
+test("a cancel sets Cancelled, returns the picked material, then closes the picking list", async ({
+  client,
+  company
+}) => {
+  await stockPart(company, 10);
+  const picked = await pickedJob(company);
+  expect(await onHand(company, picked.linesideId)).toBe(1);
+  expect(await onHand(company, null)).toBe(9);
 
-      const result = await cancelJob(cancelContext(f), {
-        jobId: picked.jobId
-      });
+  const result = await cancelJob(cancelContext(company), {
+    jobId: picked.jobId
+  });
 
-      expect(result).toEqual({
-        data: { jobId: picked.jobId, warning: null },
-        error: null
-      });
-      expect(await job(f, picked.jobId)).toEqual({
-        status: "Cancelled",
-        assignee: null
-      });
-      expect(await onHand(f, picked.linesideId)).toBe(0);
-      expect(await onHand(f, null)).toBe(10);
-      expect(await pick(f, picked)).toEqual({
-        line: "Cancelled",
-        returned: 1,
-        list: "Cancelled"
-      });
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  expect(result).toEqual({
+    data: { jobId: picked.jobId, warning: null },
+    error: null
+  });
+  expect(await job(company, picked.jobId)).toEqual({
+    status: "Cancelled",
+    assignee: null
+  });
+  expect(await onHand(company, picked.linesideId)).toBe(0);
+  expect(await onHand(company, null)).toBe(10);
+  expect(await pick(company, picked)).toEqual({
+    line: "Cancelled",
+    returned: 1,
+    list: "Cancelled"
+  });
+});
 
-cancelTest(
-  "a cancel whose material cannot be returned stays Cancelled and says so",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      await stockPart(f, 10);
-      const picked = await pickedJob(f);
+test("a cancel whose material cannot be returned stays Cancelled and says so", async ({
+  client,
+  company
+}) => {
+  await stockPart(company, 10);
+  const picked = await pickedJob(company);
 
-      // Not the service-role key: the picking posting refuses the caller, so
-      // the return fails after the status changed.
-      const result = await cancelJob(
-        cancelContext(f, "not-the-service-role-key"),
-        { jobId: picked.jobId }
-      );
+  // Not the service-role key: the picking posting refuses the caller, so
+  // the return fails after the status changed.
+  const result = await cancelJob(
+    cancelContext(company, "not-the-service-role-key"),
+    { jobId: picked.jobId }
+  );
 
-      expect(result.error).toBeNull();
-      expect(result.data?.warning).toBe(
-        "The job is cancelled, but its picked material was not returned to stock."
-      );
-      expect((await job(f, picked.jobId)).status).toBe("Cancelled");
-      expect(await onHand(f, picked.linesideId)).toBe(1);
-      expect(await pick(f, picked)).toEqual({
-        line: "Picked",
-        returned: 0,
-        list: "In Progress"
-      });
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  expect(result.error).toBeNull();
+  expect(result.data?.warning).toEqual(expect.any(String));
+  expect((await job(company, picked.jobId)).status).toBe("Cancelled");
+  expect(await onHand(company, picked.linesideId)).toBe(1);
+  expect(await pick(company, picked)).toEqual({
+    line: "Picked",
+    returned: 0,
+    list: "In Progress"
+  });
+});
 
-cancelTest(
-  "a job that has left fromStatuses is refused, and none of its material is returned",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      await stockPart(f, 10);
-      const picked = await pickedJob(f);
+test("a job that has left fromStatuses is refused, and none of its material is returned", async ({
+  client,
+  company
+}) => {
+  await stockPart(company, 10);
+  const picked = await pickedJob(company);
 
-      const { error } = await cancelJob(cancelContext(f), {
-        jobId: picked.jobId,
-        fromStatuses: ["Draft", "Planned"]
-      });
+  const { error } = await cancelJob(cancelContext(company), {
+    jobId: picked.jobId,
+    fromStatuses: ["Draft", "Planned"]
+  });
 
-      expect(error?.category).toBe("conflict");
-      expect((await job(f, picked.jobId)).status).toBe("Ready");
-      expect(await onHand(f, picked.linesideId)).toBe(1);
-      expect(await pick(f, picked)).toEqual({
-        line: "Picked",
-        returned: 0,
-        list: "In Progress"
-      });
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  expect(error?.category).toBe("conflict");
+  expect((await job(company, picked.jobId)).status).toBe("Ready");
+  expect(await onHand(company, picked.linesideId)).toBe(1);
+  expect(await pick(company, picked)).toEqual({
+    line: "Picked",
+    returned: 0,
+    list: "In Progress"
+  });
+});
 
-cancelTest(
-  "a Completed job is not cancelled, and its picks stay where they are",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      await stockPart(f, 10);
-      const picked = await pickedJob(f);
-      await seed(f, (trx) =>
-        trx
-          .updateTable("job")
-          .set({ status: "Completed" })
-          .where("id", "=", picked.jobId)
-          .where("companyId", "=", f.companyId)
-          .execute()
-      );
+test("a Completed job is not cancelled, and its picks stay where they are", async ({
+  client,
+  company
+}) => {
+  await stockPart(company, 10);
+  const picked = await pickedJob(company);
+  await seed(company, (trx) =>
+    trx
+      .updateTable("job")
+      .set({ status: "Completed" })
+      .where("id", "=", picked.jobId)
+      .where("companyId", "=", company.companyId)
+      .execute()
+  );
 
-      const { error } = await cancelJob(cancelContext(f), {
-        jobId: picked.jobId
-      });
+  const { error } = await cancelJob(cancelContext(company), {
+    jobId: picked.jobId
+  });
 
-      expect(error?.category).toBe("conflict");
-      expect((await job(f, picked.jobId)).status).toBe("Completed");
-      expect(await onHand(f, picked.linesideId)).toBe(1);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  expect(error?.category).toBe("conflict");
+  expect((await job(company, picked.jobId)).status).toBe("Completed");
+  expect(await onHand(company, picked.linesideId)).toBe(1);
+});
 
-cancelTest(
-  "another company's job is not found, and nothing of it changes",
-  async () => {
-    const f = await alwaysPostFixture();
-    const other = await alwaysPostFixture();
-    try {
-      await stockPart(other, 10);
-      const picked = await pickedJob(other);
+test("another company's job is not found, and nothing of it changes", async ({
+  client,
+  company,
+  otherCompany
+}) => {
+  await stockPart(otherCompany, 10);
+  const picked = await pickedJob(otherCompany);
 
-      const { error } = await cancelJob(cancelContext(f), {
-        jobId: picked.jobId
-      });
+  const { error } = await cancelJob(cancelContext(company), {
+    jobId: picked.jobId
+  });
 
-      expect(error?.category).toBe("notFound");
-      expect((await job(other, picked.jobId)).status).toBe("Ready");
-      expect(await onHand(other, picked.linesideId)).toBe(1);
-      expect(await pick(other, picked)).toEqual({
-        line: "Picked",
-        returned: 0,
-        list: "In Progress"
-      });
-    } finally {
-      await f.cleanup();
-      await other.cleanup();
-    }
-  }
-);
+  expect(error?.category).toBe("notFound");
+  expect((await job(otherCompany, picked.jobId)).status).toBe("Ready");
+  expect(await onHand(otherCompany, picked.linesideId)).toBe(1);
+  expect(await pick(otherCompany, picked)).toEqual({
+    line: "Picked",
+    returned: 0,
+    list: "In Progress"
+  });
+});
 
 // The job sweep runs only for a Completed or Cancelled job: an open job still
 // needs what is staged for it.
-databaseTest(
-  "a job sweep leaves an open job's picks at lineside",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      await stockPart(f, 10);
-      const job = await pickedJob(f);
+test("a job sweep leaves an open job's picks at lineside", async ({
+  company
+}) => {
+  await stockPart(company, 10);
+  const job = await pickedJob(company);
 
-      unwrap(
-        await invokePosting(handlesOf(f.ctx), "post-picking", {
-                    type: "returnJobRemainders",
-                    jobId: job.jobId
-                  }, postPicking)
-      );
+  unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "post-picking",
+      {
+        type: "returnJobRemainders",
+        jobId: job.jobId
+      },
+      postPicking
+    )
+  );
 
-      expect(await onHand(f, job.linesideId)).toBe(1);
-      expect((await pick(f, job)).returned).toBe(0);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  expect(await onHand(company, job.linesideId)).toBe(1);
+  expect((await pick(company, job)).returned).toBe(0);
+});

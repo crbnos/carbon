@@ -2,12 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { defineCheck } from "./check";
 import { CHECKS } from "./checks";
 import { openRepo } from "./repo";
 import { findOnWorkers, newViolations, runChecks } from "./run";
-import { repoRoot } from "./sources/migrations";
 
 describe("runChecks", () => {
   const words = () => ["red", "red blue", "green"];
@@ -61,16 +64,36 @@ describe("findOnWorkers", () => {
       timeout: 60_000
     },
     async () => {
-      const cheap = [
-        "module-shape",
-        "form-field-budget",
-        "test-mocks-own-module"
-      ];
-      const checks = CHECKS.filter((check) => cheap.includes(check.id));
-      const ids = checks.map((check) => check.id);
-      const expected = runChecks(checks, openRepo(repoRoot()));
-      expect(expected.length).toBeGreaterThan(0);
-      expect(await findOnWorkers(ids, repoRoot(), 2)).toEqual(expected);
+      const root = mkdtempSync(join(tmpdir(), "checkout-"));
+      try {
+        const test = (name: string, contents: string) => {
+          mkdirSync(join(root, "packages/x/src"), { recursive: true });
+          writeFileSync(join(root, "packages/x/src", name), contents);
+        };
+        test("mocks.test.ts", 'vi.mock("./a");\nvi.mock("./b");\n');
+        test("reads.test.ts", 'readFileSync("./a.sql", "utf8");\n');
+        const git = (...args: string[]) =>
+          execFileSync("git", args, { cwd: root });
+        git("init", "--quiet");
+        git("add", ".");
+        const ids = [
+          "test-mocks-own-module",
+          "test-reads-source",
+          "database-tests-home"
+        ];
+        const found = await findOnWorkers(ids, root, 2);
+        expect(
+          found.map(({ checkId, violation }) => [checkId, violation.line])
+        ).toEqual([
+          ["test-mocks-own-module", 1],
+          ["test-mocks-own-module", 2],
+          ["test-reads-source", 1]
+        ]);
+        const checks = ids.map((id) => CHECKS.find((c) => c.id === id)!);
+        expect(found).toEqual(runChecks(checks, openRepo(root)));
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
     }
   );
 

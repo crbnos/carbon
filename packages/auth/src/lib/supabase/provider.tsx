@@ -8,7 +8,7 @@ import {
   setCarbonHmrStore,
   useInterval
 } from "@carbon/react";
-import { isBrowser } from "@carbon/utils";
+import { isBrowser } from "@carbon/utils/ssr";
 import type React from "react";
 import type { PropsWithChildren } from "react";
 import { useEffect, useRef } from "react";

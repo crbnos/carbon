@@ -3,9 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { suggestContractType } from "@carbon/database/contract-schedule";
 import { InputControlled, SelectControlled, ValidatedForm } from "@carbon/form";
 import { ChoiceCardGroup } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP, suggestContractType } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useRef, useState } from "react";

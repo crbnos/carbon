@@ -2,11 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, test } from "vitest";
 import {
   planReceiptVoidCostLedger,
   type ReceiptCostLedgerRow
-} from "../../../app/modules/inventory/inventory.service";
+} from "~/modules/inventory/inventory.service";
 
 function row(overrides: Partial<ReceiptCostLedgerRow>): ReceiptCostLedgerRow {
   return {
@@ -22,7 +22,7 @@ function row(overrides: Partial<ReceiptCostLedgerRow>): ReceiptCostLedgerRow {
 }
 
 describe("planReceiptVoidCostLedger", () => {
-  it("closes every layer the receipt created while none of it was used", () => {
+  test("closes every layer the receipt created while none of it was used", () => {
     const plan = planReceiptVoidCostLedger([
       row({ id: "a" }),
       row({ id: "b", itemId: "item2", quantity: 4, remainingQuantity: 4 })
@@ -33,7 +33,7 @@ describe("planReceiptVoidCostLedger", () => {
     expect(plan.restoringLayers).toEqual([]);
   });
 
-  it("refuses when a layer the receipt created was partly used", () => {
+  test("refuses when a layer the receipt created was partly used", () => {
     const plan = planReceiptVoidCostLedger([
       row({ id: "a" }),
       row({ id: "b", quantity: 4, remainingQuantity: 3 })
@@ -42,7 +42,7 @@ describe("planReceiptVoidCostLedger", () => {
     expect(plan.consumed).toBe(true);
   });
 
-  it("ignores float noise in the remaining quantity", () => {
+  test("ignores float noise in the remaining quantity", () => {
     const plan = planReceiptVoidCostLedger([
       row({ quantity: 0.3, remainingQuantity: 0.1 + 0.2 })
     ]);
@@ -50,7 +50,7 @@ describe("planReceiptVoidCostLedger", () => {
     expect(plan.consumed).toBe(false);
   });
 
-  it("restores the stock a negative receipt line relieved, at the relieved cost", () => {
+  test("restores the stock a negative receipt line relieved, at the relieved cost", () => {
     const plan = planReceiptVoidCostLedger([
       row({ id: "neg", quantity: -3, remainingQuantity: 0, cost: -27 })
     ]);

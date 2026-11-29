@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Select } from "@carbon/form";
-import { type Color, colorNames } from "@carbon/utils";
+import { type Color, colorNames } from "@carbon/utils/color";
 import { useLingui } from "@lingui/react/macro";
 import { Enumerable } from "~/components/Enumerable";
 

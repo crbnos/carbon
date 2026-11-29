@@ -163,8 +163,8 @@ describe("formatPreciseDuration", () => {
       "en-US",
       now
     );
-    expect(text.split(", ").length).toBeLessThanOrEqual(3);
-    expect(text).toContain("year");
+    // in 365-day years and 30-day months
+    expect(text).toBe("2 years, 2 months, 5 days");
   });
 
   it("reports future direction", () => {

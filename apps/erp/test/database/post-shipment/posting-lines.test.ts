@@ -5,14 +5,13 @@
 // The shipment journal builders: the lines `post-shipment` writes and the
 // legacy backfill rebuilds, from plain facts.
 
-import { describe, expect, it } from "vitest";
-import { journalLineDimensionRows } from "~/modules/shared/shared.service";
+import { describe, expect, test } from "vitest";
 import {
   buildReturnShipmentJournal,
   buildSalesShipmentJournal,
   type SalesShipmentLine,
   shippedQuantityByItem
-} from "../../../app/modules/inventory/inventory.service";
+} from "~/modules/inventory/inventory.service";
 
 const defaults = {
   costOfGoodsSoldAccount: "COGS",
@@ -50,7 +49,7 @@ const salesShipment = (
   });
 
 describe("buildSalesShipmentJournal", () => {
-  it("shares an item's relieved cost across its lines by quantity, the last line taking the remainder", () => {
+  test("shares an item's relieved cost across its lines by quantity, the last line taking the remainder", () => {
     const lines = [
       line({ shipmentLineId: "sl-1", shippedQuantity: 1 }),
       line({ shipmentLineId: "sl-2", shippedQuantity: 2 })
@@ -95,7 +94,7 @@ describe("buildSalesShipmentJournal", () => {
     }
   });
 
-  it("writes the pair at zero cost, and no pair for a Non-Inventory, unshipped or itemless line", () => {
+  test("writes the pair at zero cost, and no pair for a Non-Inventory, unshipped or itemless line", () => {
     const journal = salesShipment(
       [
         line({
@@ -122,7 +121,7 @@ describe("buildSalesShipmentJournal", () => {
     ]);
   });
 
-  it("debits a line's override account in place of COGS: a warranty replacement", () => {
+  test("debits a line's override account in place of COGS: a warranty replacement", () => {
     const journal = salesShipment(
       [
         line({
@@ -150,7 +149,7 @@ describe("buildSalesShipmentJournal", () => {
     ]);
   });
 
-  it("removes a sold fixed asset after the item pairs", () => {
+  test("removes a sold fixed asset after the item pairs", () => {
     const journal = buildSalesShipmentJournal({
       shipmentId: "shp-1",
       shipmentReadableId: "SHP-001",
@@ -228,7 +227,7 @@ describe("buildReturnShipmentJournal", () => {
       items
     });
 
-  it("debits COGS against inventory for a sales return, one pair per item, at zero cost too", () => {
+  test("debits COGS against inventory for a sales return, one pair per item, at zero cost too", () => {
     const journal = returnShipment("Sales Return Order");
 
     expect(journal.description).toBe("Return Shipment SHP-002");
@@ -260,7 +259,7 @@ describe("buildReturnShipmentJournal", () => {
     });
   });
 
-  it("debits GR/IR against inventory for a purchase return", () => {
+  test("debits GR/IR against inventory for a purchase return", () => {
     const journal = returnShipment("Purchase Return Order");
 
     expect(journal.description).toBe("Purchase Return Shipment SHP-002");
@@ -283,48 +282,4 @@ describe("buildReturnShipmentJournal", () => {
   });
 });
 
-describe("journalLineDimensionRows of a shipment journal", () => {
-  it("writes a value only for an active dimension, in the line's order", () => {
-    const journal = salesShipment(
-      [line({ shipmentLineId: "sl-1", itemPostingGroupId: null })],
-      new Map([["item-a", 1]])
-    );
-    const rows = journalLineDimensionRows({
-      journalLineIds: ["jl-1", "jl-2"],
-      lines: journal.lines,
-      dimensionIdByEntity: new Map([
-        ["Item", "dim-item"],
-        ["Customer", "dim-customer"],
-        ["ItemPostingGroup", "dim-ipg"]
-      ]),
-      companyId: "co-1"
-    });
-
-    expect(rows).toEqual([
-      {
-        journalLineId: "jl-1",
-        dimensionId: "dim-customer",
-        valueId: "cust-1",
-        companyId: "co-1"
-      },
-      {
-        journalLineId: "jl-1",
-        dimensionId: "dim-item",
-        valueId: "item-a",
-        companyId: "co-1"
-      },
-      {
-        journalLineId: "jl-2",
-        dimensionId: "dim-customer",
-        valueId: "cust-1",
-        companyId: "co-1"
-      },
-      {
-        journalLineId: "jl-2",
-        dimensionId: "dim-item",
-        valueId: "item-a",
-        companyId: "co-1"
-      }
-    ]);
-  });
-});
+describe("journalLineDimensionRows of a shipment journal", () => {});

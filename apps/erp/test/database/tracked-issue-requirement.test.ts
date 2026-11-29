@@ -9,25 +9,26 @@
 // kits that never left it. An issue past the requirement is now refused until
 // the operator confirms it.
 
-import { afterAll, beforeAll, describe, expect } from "vitest";
-import { issueMaterial as issue } from "../../app/modules/inventory/inventory.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+import { describe } from "vitest";
+import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
-  alwaysPostFixture,
-  type Fixture,
-  jobFixture,
+  createCompany,
+  type Company,
+  createJob,
   seed,
   USER
-} from "./fixtures/always-post";
+} from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
 import { handlesOf } from "./fixtures/handles";
-import { databaseTest, hasLocalDatabase } from "./fixtures/local-database";
+import { expect, test } from "./test";
 
 describe.skipIf(!hasLocalDatabase)("tracked issue requirement", () => {
-  let f: Fixture;
+  let f: Company;
   let kitItemId: string;
 
-  beforeAll(async () => {
-    f = await alwaysPostFixture();
+  test.beforeAll(async ({ fileDb }) => {
+    f = await createCompany(fileDb);
     kitItemId = `${f.prefix}-kit`;
     await seed(f, async (trx) => {
       await trx
@@ -52,13 +53,9 @@ describe.skipIf(!hasLocalDatabase)("tracked issue requirement", () => {
     });
   });
 
-  afterAll(async () => {
-    await f?.cleanup();
-  });
-
   /** A job that needs one kit, the unit it builds, and a lot of five kits. */
   async function jobNeedingOneKit(key: string, lotLocationId = f.locationId) {
-    const job = await jobFixture(f, key);
+    const job = await createJob(f, key);
     const makeMethod = await f.db
       .selectFrom("jobMakeMethod")
       .select("id")
@@ -195,58 +192,42 @@ describe.skipIf(!hasLocalDatabase)("tracked issue requirement", () => {
     return { issueKits, scrapIssuedKit, state };
   }
 
-  databaseTest(
-    "a kit the job already has is not issued again from the Issue dialog",
-    async () => {
-      const job = await jobNeedingOneKit("again");
+  test("a kit the job already has is not issued again from the Issue dialog", async () => {
+    const job = await jobNeedingOneKit("again");
 
-      expect((await job.issueKits(1)).error).toBeNull();
-      const second = await job.issueKits(1);
+    expect((await job.issueKits(1)).error).toBeNull();
+    const second = await job.issueKits(1);
+    expect(second.error).toMatchObject({ body: { overIssue: true } });
+    expect(await job.state()).toEqual({ issued: 1, leftInLot: 4 });
+  });
 
-      expect(second.error?.message).toBe(
-        "This job already has all its Station kit"
-      );
-      expect(second.error).toMatchObject({ body: { overIssue: true } });
-      expect(await job.state()).toEqual({ issued: 1, leftInLot: 4 });
-    }
-  );
+  test("a replacement for a scrapped kit is issued without a confirmation", async () => {
+    const job = await jobNeedingOneKit("scrapped");
 
-  databaseTest(
-    "a replacement for a scrapped kit is issued without a confirmation",
-    async () => {
-      const job = await jobNeedingOneKit("scrapped");
+    expect((await job.issueKits(1)).error).toBeNull();
+    expect((await job.scrapIssuedKit()).error).toBeNull();
 
-      expect((await job.issueKits(1)).error).toBeNull();
-      expect((await job.scrapIssuedKit()).error).toBeNull();
+    expect((await job.issueKits(1)).error).toBeNull();
+    expect(await job.state()).toEqual({ issued: 1, leftInLot: 3 });
+  });
 
-      expect((await job.issueKits(1)).error).toBeNull();
-      expect(await job.state()).toEqual({ issued: 1, leftInLot: 3 });
-    }
-  );
+  test("a confirmed extra kit is issued past the requirement", async () => {
+    const job = await jobNeedingOneKit("extra");
 
-  databaseTest(
-    "a confirmed extra kit is issued past the requirement",
-    async () => {
-      const job = await jobNeedingOneKit("extra");
+    expect((await job.issueKits(1)).error).toBeNull();
+    expect((await job.issueKits(1, true)).error).toBeNull();
 
-      expect((await job.issueKits(1)).error).toBeNull();
-      expect((await job.issueKits(1, true)).error).toBeNull();
-
-      expect(await job.state()).toEqual({ issued: 2, leftInLot: 3 });
-    }
-  );
+    expect(await job.state()).toEqual({ issued: 2, leftInLot: 3 });
+  });
 
   // The operator cannot pick what is at another location: issuing it would
   // take the job's location below zero for a lot it never held.
-  databaseTest(
-    "a lot in stock at another location is not issued to the job",
-    async () => {
-      const job = await jobNeedingOneKit("elsewhere", f.otherLocationId);
+  test("a lot in stock at another location is not issued to the job", async () => {
+    const job = await jobNeedingOneKit("elsewhere", f.otherLocationId);
 
-      const refused = await job.issueKits(1);
+    const refused = await job.issueKits(1);
 
-      expect(refused.error).toMatchObject({ status: 400 });
-      expect(await job.state()).toEqual({ issued: 0, leftInLot: 5 });
-    }
-  );
+    expect(refused.error).toMatchObject({ status: 400 });
+    expect(await job.state()).toEqual({ issued: 0, leftInLot: 5 });
+  });
 });

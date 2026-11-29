@@ -23,7 +23,7 @@ import type {
   CreateAuditLogEntry
 } from "@carbon/database/audit.types";
 import { getLogger } from "@carbon/logger";
-import { groupBy } from "@carbon/utils";
+import { groupBy } from "@carbon/utils/object";
 import { NonRetriableError } from "inngest";
 import { z } from "zod";
 import { inngest } from "../../client";

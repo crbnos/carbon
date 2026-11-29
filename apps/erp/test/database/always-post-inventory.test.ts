@@ -7,45 +7,40 @@
 // accounting period and no period is created; after it, the same posting is
 // Posted in the period of the posting date.
 
-import { expect } from "vitest";
-import {
-  alwaysPostFixture,
-  expectPostedJournals,
-  expectProvisionalJournals,
-  type Fixture,
-  newJournals,
-  seed,
-  stampCutover,
-  stockPart,
-  USER,
-  unwrap
-} from "./fixtures/always-post";
-import { databaseTest } from "./fixtures/local-database";
 import {
   postReceipt,
   postShipment
-} from "../../app/modules/inventory/inventory.service";
+} from "~/modules/inventory/inventory.service";
+import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
 import {
-  invokePosting,
-  invokeCreate
-} from "../../app/modules/shared/shared.service";
+  expectPostedJournals,
+  expectProvisionalJournals,
+  type Company,
+  newJournals,
+  seed,
+  stampCutover,
+  USER,
+  unwrap
+} from "./fixtures/company";
+import { stockPart } from "./fixtures/documents";
 import { handlesOf } from "./fixtures/handles";
+import { expect, test } from "./test";
 
 /** Ships two parts back to the supplier on a purchase return order. */
-async function shipPurchaseReturn(f: Fixture, key: string) {
-  const purchaseReturnOrderId = `${f.prefix}-pro-${key}`;
-  await seed(f, async (trx) => {
+async function shipPurchaseReturn(company: Company, key: string) {
+  const purchaseReturnOrderId = `${company.prefix}-pro-${key}`;
+  await seed(company, async (trx) => {
     await trx
       .insertInto("purchaseReturnOrder")
       .values({
         id: purchaseReturnOrderId,
         purchaseReturnOrderId: `PRO-${key}`,
-        supplierId: f.supplierId,
+        supplierId: company.supplierId,
         currencyCode: "USD",
-        orderDate: f.today,
-        locationId: f.locationId,
+        orderDate: company.today,
+        locationId: company.locationId,
         status: "To Ship",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -53,24 +48,24 @@ async function shipPurchaseReturn(f: Fixture, key: string) {
       .insertInto("purchaseReturnOrderLine")
       .values({
         purchaseReturnOrderId,
-        itemId: f.partId,
+        itemId: company.partId,
         quantity: 2,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
   });
   const shipment = unwrap(
-    await invokeCreate(handlesOf(f.ctx), {
+    await invokeCreate(handlesOf(company.ctx), {
       type: "shipmentFromPurchaseReturnOrder",
       purchaseReturnOrderId,
-      locationId: f.locationId
+      locationId: company.locationId
     })
   );
-  return newJournals(f, async () =>
+  return newJournals(company, async () =>
     unwrap(
       await invokePosting(
-        handlesOf(f.ctx),
+        handlesOf(company.ctx),
         "post-shipment",
         { type: "post", shipmentId: shipment.id },
         postShipment
@@ -82,23 +77,23 @@ async function shipPurchaseReturn(f: Fixture, key: string) {
 /** Receives two parts back from the customer on a sales return order with
  *  no linked shipment, so at the part's current cost. */
 async function receiveSalesReturn(
-  f: Fixture,
+  company: Company,
   key: string,
   beforePost?: () => Promise<void>
 ) {
-  const salesReturnOrderId = `${f.prefix}-rma-${key}`;
-  await seed(f, async (trx) => {
+  const salesReturnOrderId = `${company.prefix}-rma-${key}`;
+  await seed(company, async (trx) => {
     await trx
       .insertInto("salesReturnOrder")
       .values({
         id: salesReturnOrderId,
         salesReturnOrderId: `RMA-${key}`,
-        customerId: f.customerId,
+        customerId: company.customerId,
         currencyCode: "USD",
-        orderDate: f.today,
-        locationId: f.locationId,
+        orderDate: company.today,
+        locationId: company.locationId,
         status: "To Receive",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -106,25 +101,25 @@ async function receiveSalesReturn(
       .insertInto("salesReturnOrderLine")
       .values({
         salesReturnOrderId,
-        itemId: f.partId,
+        itemId: company.partId,
         quantity: 2,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
   });
   const receipt = unwrap(
-    await invokeCreate(handlesOf(f.ctx), {
+    await invokeCreate(handlesOf(company.ctx), {
       type: "receiptFromSalesReturnOrder",
       salesReturnOrderId,
-      locationId: f.locationId
+      locationId: company.locationId
     })
   );
   await beforePost?.();
-  return newJournals(f, async () =>
+  return newJournals(company, async () =>
     unwrap(
       await invokePosting(
-        handlesOf(f.ctx),
+        handlesOf(company.ctx),
         "post-receipt",
         { type: "post", receiptId: receipt.id },
         postReceipt
@@ -135,18 +130,18 @@ async function receiveSalesReturn(
 
 /** Receives two parts at the fixture's location on a warehouse transfer
  *  from the other location whose line has shipped. */
-async function receiveTransfer(f: Fixture, key: string) {
-  const warehouseTransferId = `${f.prefix}-transfer-${key}`;
-  await seed(f, async (trx) => {
+async function receiveTransfer(company: Company, key: string) {
+  const warehouseTransferId = `${company.prefix}-transfer-${key}`;
+  await seed(company, async (trx) => {
     await trx
       .insertInto("warehouseTransfer")
       .values({
         id: warehouseTransferId,
         transferId: `WT-${key}`,
-        fromLocationId: f.otherLocationId,
-        toLocationId: f.locationId,
+        fromLocationId: company.otherLocationId,
+        toLocationId: company.locationId,
         status: "To Receive",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -154,26 +149,26 @@ async function receiveTransfer(f: Fixture, key: string) {
       .insertInto("warehouseTransferLine")
       .values({
         transferId: warehouseTransferId,
-        itemId: f.partId,
+        itemId: company.partId,
         quantity: 2,
         shippedQuantity: 2,
-        fromLocationId: f.otherLocationId,
-        toLocationId: f.locationId,
-        companyId: f.companyId,
+        fromLocationId: company.otherLocationId,
+        toLocationId: company.locationId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
   });
   const receipt = unwrap(
-    await invokeCreate(handlesOf(f.ctx), {
+    await invokeCreate(handlesOf(company.ctx), {
       type: "receiptFromInboundTransfer",
       warehouseTransferId
     })
   );
-  return newJournals(f, async () =>
+  return newJournals(company, async () =>
     unwrap(
       await invokePosting(
-        handlesOf(f.ctx),
+        handlesOf(company.ctx),
         "post-receipt",
         { type: "post", receiptId: receipt.id },
         postReceipt
@@ -182,91 +177,68 @@ async function receiveTransfer(f: Fixture, key: string) {
   );
 }
 
-databaseTest(
-  "a purchase return shipment writes a Provisional journal before the cutover and a Posted one after it",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      await stockPart(f, 10);
+test("a purchase return shipment writes a Provisional journal before the cutover and a Posted one after it", async ({
+  company
+}) => {
+  await stockPart(company, 10);
 
-      const provisional = await shipPurchaseReturn(f, "1");
-      await expectProvisionalJournals(
-        f,
-        provisional,
-        "Purchase Return Shipment"
-      );
+  const provisional = await shipPurchaseReturn(company, "1");
+  await expectProvisionalJournals(
+    company,
+    provisional,
+    "Purchase Return Shipment"
+  );
 
-      const periodId = await stampCutover(f);
-      const posted = await shipPurchaseReturn(f, "2");
-      await expectPostedJournals(
-        f,
-        posted,
-        "Purchase Return Shipment",
-        periodId
-      );
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const periodId = await stampCutover(company);
+  const posted = await shipPurchaseReturn(company, "2");
+  await expectPostedJournals(
+    company,
+    posted,
+    "Purchase Return Shipment",
+    periodId
+  );
+});
 
-databaseTest(
-  "a sales return receipt writes a Provisional journal before the cutover and a Posted one after it",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const provisional = await receiveSalesReturn(f, "1");
-      await expectProvisionalJournals(f, provisional, "Sales Return Receipt");
+test("a sales return receipt writes a Provisional journal before the cutover and a Posted one after it", async ({
+  company
+}) => {
+  const provisional = await receiveSalesReturn(company, "1");
+  await expectProvisionalJournals(company, provisional, "Sales Return Receipt");
 
-      const periodId = await stampCutover(f);
-      const posted = await receiveSalesReturn(f, "2");
-      await expectPostedJournals(f, posted, "Sales Return Receipt", periodId);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const periodId = await stampCutover(company);
+  const posted = await receiveSalesReturn(company, "2");
+  await expectPostedJournals(company, posted, "Sales Return Receipt", periodId);
+});
 
-databaseTest(
-  "a sales return receipt refuses when it cannot read the account defaults, rather than post with no journal",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      await expect(
-        receiveSalesReturn(f, "1", async () => {
-          await f.db
-            .deleteFrom("accountDefault")
-            .where("companyId", "=", f.companyId)
-            .execute();
-        })
-      ).rejects.toThrow("Error getting account defaults");
-      const receipts = await f.db
-        .selectFrom("receipt")
-        .select("status")
-        .where("companyId", "=", f.companyId)
+test("a sales return receipt refuses when it cannot read the account defaults, rather than post with no journal", async ({
+  company,
+  db
+}) => {
+  await expect(
+    receiveSalesReturn(company, "1", async () => {
+      await db
+        .deleteFrom("accountDefault")
+        .where("companyId", "=", company.companyId)
         .execute();
-      expect(receipts.map((receipt) => receipt.status)).not.toContain("Posted");
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+    })
+  ).rejects.toThrow("Error getting account defaults");
+  const receipts = await db
+    .selectFrom("receipt")
+    .select("status")
+    .where("companyId", "=", company.companyId)
+    .execute();
+  expect(receipts.map((receipt) => receipt.status)).not.toContain("Posted");
+});
 
-databaseTest(
-  "a transfer receipt writes a Provisional journal before the cutover and a Posted one after it",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      await stockPart(f, 10, f.otherLocationId);
+test("a transfer receipt writes a Provisional journal before the cutover and a Posted one after it", async ({
+  company
+}) => {
+  await stockPart(company, 10, company.otherLocationId);
 
-      const provisional = await receiveTransfer(f, "1");
-      await expectProvisionalJournals(f, provisional, "Transfer Receipt");
+  const provisional = await receiveTransfer(company, "1");
+  await expectProvisionalJournals(company, provisional, "Transfer Receipt");
 
-      const periodId = await stampCutover(f);
-      const posted = await receiveTransfer(f, "2");
-      await expectPostedJournals(f, posted, "Transfer Receipt", periodId);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const periodId = await stampCutover(company);
+  const posted = await receiveTransfer(company, "2");
+  await expectPostedJournals(company, posted, "Transfer Receipt", periodId);
+});

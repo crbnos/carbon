@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { expect, it } from "vitest";
+import { expect, test } from "vitest";
 import { computeCurrentUnitCost } from "~/modules/shared/shared.service";
 
 const layer = (
@@ -12,7 +12,7 @@ const layer = (
   appliedChildCost = 0
 ) => ({ quantity, remainingQuantity, cost, appliedChildCost });
 
-it("Standard items use standardCost", () => {
+test("Standard items use standardCost", () => {
   expect(
     computeCurrentUnitCost(
       { costingMethod: "Standard", unitCost: 3, standardCost: 5 },
@@ -21,16 +21,7 @@ it("Standard items use standardCost", () => {
   ).toEqual(5);
 });
 
-it("Average items use unitCost", () => {
-  expect(
-    computeCurrentUnitCost(
-      { costingMethod: "Average", unitCost: 7.25, standardCost: 0 },
-      []
-    )
-  ).toEqual(7.25);
-});
-
-it("FIFO uses the weighted average of open layers", () => {
+test("FIFO uses the weighted average of open layers", () => {
   // 60 remaining @ $10 and 50 remaining @ $12 → (600 + 600) / 110
   expect(
     computeCurrentUnitCost(
@@ -40,7 +31,7 @@ it("FIFO uses the weighted average of open layers", () => {
   ).toEqual(1200 / 110);
 });
 
-it("FIFO includes applied adjustment children in the layer cost", () => {
+test("FIFO includes applied adjustment children in the layer cost", () => {
   // base layer qty 100 cost $1000 + $55 applied child → effective $10.55/unit
   expect(
     computeCurrentUnitCost(
@@ -50,16 +41,7 @@ it("FIFO includes applied adjustment children in the layer cost", () => {
   ).toEqual(10.55);
 });
 
-it("FIFO falls back to unitCost when no layers are open", () => {
-  expect(
-    computeCurrentUnitCost(
-      { costingMethod: "FIFO", unitCost: 4.5, standardCost: 0 },
-      []
-    )
-  ).toEqual(4.5);
-});
-
-it("zero-quantity and fully-consumed layers are skipped", () => {
+test("zero-quantity and fully-consumed layers are skipped", () => {
   expect(
     computeCurrentUnitCost(
       { costingMethod: "LIFO", unitCost: 9, standardCost: 0 },

@@ -2,13 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Mode, ModePreference } from "@carbon/utils";
 import {
   COLOR_SCHEME_HINT_COOKIE,
   COLOR_SCHEME_HINT_MAX_AGE,
-  modeValidator,
   PREFERS_DARK_QUERY
-} from "@carbon/utils";
+} from "@carbon/utils/mode";
+import type { Mode, ModePreference } from "@carbon/utils/types";
+import { modeValidator } from "@carbon/utils/types";
 import { useCallback, useSyncExternalStore } from "react";
 import { useFetchers } from "react-router";
 import { useRouteData } from "./useRouteData";

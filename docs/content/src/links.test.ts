@@ -90,8 +90,10 @@ describe("doc links resolve to a real page and heading", () => {
           path.join(REPO_ROOT, top, name, "src")
         ])
     );
-    const pattern =
-      /https:\/\/docs\.carbon\.ms(\/(?:docs|guides)[^\s"'`)\]]*)/g;
+    const pattern = new RegExp(
+      `${DOCS_URL.replaceAll(".", "\\.")}(/(?:docs|guides)[^\\s"'\`)\\]]*)`,
+      "g"
+    );
     const links = roots
       .flatMap((dir) => walkSource(dir))
       .flatMap((file) =>

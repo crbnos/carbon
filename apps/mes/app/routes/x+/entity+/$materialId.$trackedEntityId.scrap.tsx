@@ -7,13 +7,13 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { validationError, validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { erpPosting } from "~/services/erp";
-import { scrapTrackedEntityValidator } from "~/services/models";
+import { erpPosting } from "#/services/erp";
+import { scrapTrackedEntityValidator } from "#/services/models";
 import {
   abilityBlockRefusal,
   getTrackedEntity
-} from "~/services/operations.service";
-import { resolveWorkUnit } from "~/services/work-unit.server";
+} from "#/services/operations.service";
+import { resolveWorkUnit } from "#/services/work-unit.server";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   const { client, companyId, userId } = await authorize(request, {});

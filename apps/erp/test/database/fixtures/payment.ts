@@ -3,139 +3,53 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { sql } from "kysely";
-import { connectLocalTestDatabase, removeTestRows } from "./local-database";
+import { insertCompany, newCompany, seed } from "./company";
+import type { Db } from "./database";
 
-export async function paymentFixture() {
-  const db = await connectLocalTestDatabase();
-  const prefix = `accttest-${crypto
-    .randomUUID()
-    .replaceAll("-", "")
-    .slice(0, 12)}`;
-  const companyId = `${prefix}-company`;
-  const groupId = `${prefix}-group`;
+const ACCOUNTS = {
+  bank: "Asset",
+  control: "Asset",
+  sales: "Revenue",
+  gain: "Revenue",
+  loss: "Expense",
+  discount: "Expense",
+  writeoff: "Expense",
+  // The segregated employee-payable control, plus a coding account for a
+  // reimbursement's expense line.
+  "employee-payable": "Liability",
+  travel: "Expense"
+} as const;
+
+/** A company with one posted sales invoice for 100 EUR. It has a cutover and
+ *  no activation stamp, so a test can still move the cutover. */
+export async function createInvoicedCompany(db: Db) {
+  const company = newCompany();
+  const { prefix, companyId, groupId, account } = company;
   const customerId = `${prefix}-customer`;
   const invoiceId = `${prefix}-invoice`;
   const periodId = `${prefix}-period`;
   const employeeTypeId = `${prefix}-employee-type`;
   const employeeId = `${prefix}-employee`;
-  const account = (name: string) => `${prefix}-${name}`;
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-    await trx
-      .insertInto("companyGroup")
-      .values({
-        id: groupId,
-        name: prefix,
-        createdBy: "system"
-      })
-      .execute();
-    await trx
-      .insertInto("company")
-      .values({
-        id: companyId,
-        name: prefix,
-        companyGroupId: groupId,
-        baseCurrencyCode: "USD",
-        timezone: "America/New_York"
-      })
-      .execute();
-    await trx
-      .insertInto("currency")
-      .values(
-        ["USD", "EUR"].map((code) => ({
-          code,
-          decimalPlaces: 2,
-          companyGroupId: groupId,
-          createdBy: "system"
-        }))
-      )
-      .execute();
-    await trx
-      .insertInto("account")
-      .values(
-        [
-          { name: "bank", class: "Asset" as const },
-          { name: "control", class: "Asset" as const },
-          { name: "sales", class: "Revenue" as const },
-          { name: "gain", class: "Revenue" as const },
-          { name: "loss", class: "Expense" as const },
-          { name: "discount", class: "Expense" as const },
-          { name: "writeoff", class: "Expense" as const },
-          // The segregated employee-payable control, plus a coding account for a
-          // reimbursement's expense line.
-          { name: "employee-payable", class: "Liability" as const },
-          { name: "travel", class: "Expense" as const }
-        ].map((row) => ({
-          id: account(row.name),
-          name: row.name,
-          class: row.class,
-          incomeBalance:
-            row.class === "Asset" || row.class === "Liability"
-              ? ("Balance Sheet" as const)
-              : ("Income Statement" as const),
-          companyGroupId: groupId,
-          createdBy: "system"
-        }))
-      )
-      .execute();
-    await sql`INSERT INTO "accountDefault" SELECT (jsonb_populate_record(NULL::"accountDefault",
-      (SELECT jsonb_object_agg(attname, to_jsonb(${account(
-        "control"
-      )}::text)) FROM pg_attribute
-       WHERE attrelid='"accountDefault"'::regclass AND attnum>0 AND NOT attisdropped AND attnotnull AND attname<>'companyId')
-      || jsonb_build_object('companyId', ${companyId}::text, 'receivablesAccount', ${account(
-        "control"
-      )}::text,
-         'salesAccount', ${account("sales")}::text, 'bankCashAccount', ${account(
-           "bank"
-         )}::text,
-         'realizedExchangeGainAccount', ${account(
-           "gain"
-         )}::text, 'realizedExchangeLossAccount', ${account("loss")}::text,
-         'customerPaymentDiscountAccount', ${account(
-           "discount"
-         )}::text, 'customerWriteOffAccount', ${account("writeoff")}::text,
-         'payablesAccount', ${account(
-           "employee-payable"
-         )}::text, 'employeeReimbursementsPayableAccount', ${account(
-           "employee-payable"
-         )}::text))).*`.execute(trx);
-    await trx
-      .insertInto("companySettings")
-      // A company keeping its ledger in Carbon: it has an accounting cutover,
-      // so its journals post as Posted. No activation stamp, so the fixture
-      // can still change the cutover (the one-way lock keys on it).
-      .values({
-        id: companyId,
-        accountingCutoverDate: "2000-01-01"
-      })
-      .onConflict((oc) =>
-        oc.column("id").doUpdateSet({
-          accountingCutoverDate: "2000-01-01"
-        })
-      )
-      .execute();
-    await trx
-      .insertInto("accountingPeriod")
-      .values({
-        id: periodId,
-        startDate: "2026-09-01",
-        endDate: "2026-09-30",
-        status: "Active",
-        closeStatus: "Open",
-        companyId,
-        createdBy: "system"
-      })
-      .execute();
-    await trx
-      .insertInto("sequence")
-      .values({
-        table: "journalEntry",
-        name: "Test journals",
-        prefix: "TEST-",
-        companyId
-      })
-      .execute();
+  await seed({ db }, async (trx) => {
+    await insertCompany(trx, company, {
+      accounts: ACCOUNTS,
+      defaults: {
+        otherwise: "control",
+        receivablesAccount: "control",
+        salesAccount: "sales",
+        bankCashAccount: "bank",
+        realizedExchangeGainAccount: "gain",
+        realizedExchangeLossAccount: "loss",
+        customerPaymentDiscountAccount: "discount",
+        customerWriteOffAccount: "writeoff",
+        payablesAccount: "employee-payable",
+        employeeReimbursementsPayableAccount: "employee-payable"
+      },
+      cutover: "2000-01-01",
+      period: { startDate: "2026-09-01", endDate: "2026-09-30" },
+      sequences: { journalEntry: "TEST-" },
+      currencies: ["USD", "EUR"]
+    });
     await trx
       .insertInto("customer")
       .values({
@@ -148,8 +62,7 @@ export async function paymentFixture() {
     // (`sync_create_employee_type_group`) that inserts a `membership` row
     // pointing at a company-level `group` the real onboarding path creates and
     // this fixture does not. `app.sync_in_progress` does not suppress it, so
-    // the inserts run with triggers off — the same escape hatch `cleanup()`
-    // already uses, restored immediately.
+    // the inserts run with triggers off, for these two alone.
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
       .insertInto("employeeType")
@@ -240,7 +153,6 @@ export async function paymentFixture() {
     customerId,
     employeeId,
     account,
-    connect: connectLocalTestDatabase,
     async payment(
       input: {
         amount?: number;
@@ -257,8 +169,7 @@ export async function paymentFixture() {
       } = {}
     ) {
       const id = `${prefix}-payment-${crypto.randomUUID()}`;
-      await db.transaction().execute(async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+      await seed({ db }, async (trx) => {
         await trx
           .insertInto("payment")
           .values({
@@ -327,8 +238,7 @@ export async function paymentFixture() {
       const status = input.status ?? "Posted";
       const payableAccountId =
         input.payableAccountId ?? account("employee-payable");
-      await db.transaction().execute(async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+      await seed({ db }, async (trx) => {
         await trx
           .insertInto("reimbursement")
           .values({
@@ -437,8 +347,7 @@ export async function paymentFixture() {
       noApplication?: boolean;
     }) {
       const id = `${prefix}-payout-${crypto.randomUUID()}`;
-      await db.transaction().execute(async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+      await seed({ db }, async (trx) => {
         await trx
           .insertInto("payment")
           .values({
@@ -483,8 +392,7 @@ export async function paymentFixture() {
       } = {}
     ) {
       const id = `${prefix}-invoice-${crypto.randomUUID()}`;
-      await db.transaction().execute(async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+      await seed({ db }, async (trx) => {
         await trx
           .insertInto("salesInvoice")
           .values({
@@ -546,47 +454,8 @@ export async function paymentFixture() {
           .execute();
       });
       return id;
-    },
-    async cleanup() {
-      await removeTestRows(db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        // Test-owned committed journals are immutable. Temporarily bypass only
-        // for their cleanup status update; restore normal FK cascades immediately.
-        await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-        await trx
-          .updateTable("journal")
-          .set({ status: "Draft" })
-          .where("companyId", "=", companyId)
-          .execute();
-        // `reimbursement_draft_guard` refuses to DELETE a Posted row, and the
-        // company delete below cascades into it. Walk them back to Draft here,
-        // inside the same trigger-free window, so the cascade stays a normal
-        // FK cascade rather than needing triggers off for the whole teardown.
-        await trx
-          .updateTable("reimbursement")
-          .set({
-            status: "Draft",
-            journalId: null,
-            postingDate: null,
-            postedAt: null,
-            postedBy: null
-          })
-          .where("companyId", "=", companyId)
-          .execute();
-        await sql`SET LOCAL session_replication_role = origin`.execute(trx);
-        await trx.deleteFrom("company").where("id", "=", companyId).execute();
-        await trx
-          .deleteFrom("companyGroup")
-          .where("id", "=", groupId)
-          .execute();
-        await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-          trx
-        );
-        await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${companyId}`)}`.execute(
-          trx
-        );
-      });
-      await db.destroy();
     }
   };
 }
+
+export type InvoicedCompany = Awaited<ReturnType<typeof createInvoicedCompany>>;

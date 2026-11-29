@@ -73,8 +73,47 @@ import * as production from "./production";
 export const router = { production };
 `;
 
+/** The tools of one published function; a test names what differs. */
+const published = ({
+  summary = "Post a run.",
+  tag = "@mcp",
+  permission = `{ "production.jobs": "Edit" }`,
+  schema = "null",
+  input = "{ id: string }",
+  result = "null",
+  before = "",
+  files = {}
+}: Partial<
+  Record<
+    "summary" | "tag" | "permission" | "schema" | "input" | "result" | "before",
+    string
+  >
+> & { files?: Record<string, string> }) =>
+  toolsFor({
+    ...files,
+    "/m/production.ts": `
+import { defineServiceFn } from "./helper";
+${before}
+/**
+ * ${summary}
+ *
+ * ${tag}
+ */
+export const postRun = defineServiceFn({
+  input: ${schema},
+  permission: ${permission},
+  async run(_ctx, input: ${input}) {
+    return ${result};
+  }
+});`,
+    "/m/router.ts": ROUTER
+  });
+
 describe("buildServiceFnTools", () => {
-  const tools = toolsFor({ "/m/production.ts": PRODUCTION, "/m/router.ts": ROUTER });
+  const tools = toolsFor({
+    "/m/production.ts": PRODUCTION,
+    "/m/router.ts": ROUTER
+  });
   const cancel = tools.find((tool) => tool.name === "production_cancelJob");
 
   it("publishes only the leaves tagged @mcp, named module_function", () => {
@@ -113,22 +152,8 @@ describe("buildServiceFnTools", () => {
   });
 
   it("lists null among a nullable enum's values, so the input validator takes null", () => {
-    const [sampling] = toolsFor({
-      "/m/production.ts": `
-import { defineServiceFn } from "./helper";
-/**
- * Set a sampling level.
- *
- * @mcp
- */
-export const setSampling = defineServiceFn({
-  input: null,
-  permission: { "production.jobs": "Edit" },
-  async run(_ctx, input: { level: "II" | "I" | null; mode: "A" | "B" }) {
-    return null;
-  }
-});`,
-      "/m/router.ts": ROUTER
+    const [sampling] = published({
+      input: `{ level: "II" | "I" | null; mode: "A" | "B" }`
     });
     expect(sampling?.schema).toEqual({
       type: "object",
@@ -161,22 +186,9 @@ export const setSampling = defineServiceFn({
   });
 
   it("publishes a paged result as a list the function pages", () => {
-    const [jobs] = toolsFor({
-      "/m/production.ts": `
-import { defineServiceFn } from "./helper";
-/**
- * List jobs.
- *
- * @mcp
- */
-export const getJobs = defineServiceFn({
-  input: null,
-  permission: { "production.jobs": "View" },
-  async run(_ctx, input: { limit?: number }) {
-    return { rows: [{ id: "j1" }], count: 1 as number | null };
-  }
-});`,
-      "/m/router.ts": ROUTER
+    const [jobs] = published({
+      permission: `{ "production.jobs": "View" }`,
+      result: `{ rows: [{ id: "j1" }], count: 1 as number | null }`
     });
     expect(jobs?.paginates).toBe(true);
     expect(jobs?.responseSchema).toMatchObject({
@@ -187,45 +199,16 @@ export const getJobs = defineServiceFn({
 
   it("refuses a paged result whose rows are not a list", () => {
     expect(() =>
-      toolsFor({
-        "/m/production.ts": `
-import { defineServiceFn } from "./helper";
-/**
- * Count jobs.
- *
- * @mcp
- */
-export const countJobs = defineServiceFn({
-  input: null,
-  permission: { "production.jobs": "View" },
-  async run(_ctx, input: { limit?: number }) {
-    return { rows: { id: "j1" }, count: 1 as number | null };
-  }
-});`,
-        "/m/router.ts": ROUTER
+      published({
+        permission: `{ "production.jobs": "View" }`,
+        result: `{ rows: { id: "j1" }, count: 1 as number | null }`
       })
     ).toThrow("a paged result's rows must be a list");
   });
 
   it("refuses @mcp read on a function whose permission names a write", () => {
     const read = (permission: string) =>
-      toolsFor({
-        "/m/production.ts": `
-import { defineServiceFn } from "./helper";
-/**
- * Get API keys.
- *
- * @mcp read
- */
-export const getKeys = defineServiceFn({
-  input: null,
-  permission: ${permission},
-  async run(_ctx, input: { id: string }) {
-    return null;
-  }
-});`,
-        "/m/router.ts": ROUTER
-      });
+      published({ tag: "@mcp read", permission });
     expect(() => read(`{ "settings.apiKeys": "Edit" }`)).toThrow(
       "@mcp read on a function whose permission names create, update"
     );
@@ -236,22 +219,10 @@ export const getKeys = defineServiceFn({
 
   it("refuses a summary that was cut off", () => {
     const tool = (summary: string) =>
-      toolsFor({
-        "/m/production.ts": `
-import { defineServiceFn } from "./helper";
-/**
- * ${summary}
- *
- * @mcp read
- */
-export const getJob = defineServiceFn({
-  input: null,
-  permission: { "production.jobs": "View" },
-  async run(_ctx, input: { id: string }) {
-    return null;
-  }
-});`,
-        "/m/router.ts": ROUTER
+      published({
+        summary,
+        tag: "@mcp read",
+        permission: `{ "production.jobs": "View" }`
       });
     expect(() => tool("Get the job and the operations it…")).toThrow(
       "the summary is cut off"
@@ -265,23 +236,9 @@ export const getJob = defineServiceFn({
   });
 
   it("reads a permission named by a constant", () => {
-    const [recost] = toolsFor({
-      "/m/production.ts": `
-import { defineServiceFn } from "./helper";
-const recostPermission = { "accounting.reporting": "Edit" } as const;
-/**
- * Recost a unit.
- *
- * @mcp
- */
-export const recost = defineServiceFn({
-  input: null,
-  permission: recostPermission,
-  async run(_ctx, input: { id: string }) {
-    return null;
-  }
-});`,
-      "/m/router.ts": ROUTER
+    const [recost] = published({
+      before: `const recostPermission = { "accounting.reporting": "Edit" } as const;`,
+      permission: "recostPermission"
     });
     expect(recost?.permission).toEqual({
       module: "accounting",
@@ -290,55 +247,39 @@ export const recost = defineServiceFn({
     });
   });
 
-  const published = (permission: string) =>
-    toolsFor({
-      "/m/production.ts": `
-import { defineServiceFn } from "./helper";
-/**
- * Post a run.
- *
- * @mcp
- */
-export const postRun = defineServiceFn({
-  input: null,
-  permission: ${permission},
-  async run(_ctx, input: { type: string }) {
-    return null;
-  }
-});`,
-      "/m/router.ts": ROUTER
-    });
+  const gated = (permission: string) =>
+    published({ permission, input: "{ type: string }" });
 
   it("refuses a page the registry does not have, and a level that is not one", () => {
-    expect(() => published(`{ production: "Edit" }`)).toThrow(
+    expect(() => gated(`{ production: "Edit" }`)).toThrow(
       "permission names a page of the registry"
     );
-    expect(() => published(`{ update: "production" }`)).toThrow(
+    expect(() => gated(`{ update: "production" }`)).toThrow(
       "permission names a page of the registry"
     );
-    expect(() => published(`{ "production.jobs": "update" }`)).toThrow(
+    expect(() => gated(`{ "production.jobs": "update" }`)).toThrow(
       "permission.production.jobs must be one of View, Create, Edit, Full"
     );
-    expect(() => published(`{ "production.jobs": "None" }`)).toThrow(
+    expect(() => gated(`{ "production.jobs": "None" }`)).toThrow(
       "must be one of View, Create, Edit, Full"
     );
   });
 
   it("publishes a keyed rule as every page and action its rules name", () => {
-    const [run] = published(
+    const [run] = gated(
       `{ by: "type", rules: { revenue: { "accounting.revenueRecognition": "Create" }, lease: { "accounting.leases": "Edit" } } }`
     );
     expect(run?.permission).toEqual({
       module: "accounting",
       actions: ["view", "create", "update"]
     });
-    const [split] = published(
+    const [split] = gated(
       `{ by: "type", rules: { a: { "accounting.leases": "View" }, b: { "sales.quotes": "View" } } }`
     );
     expect(split?.permission).toEqual({ module: null, actions: [] });
-    expect(() =>
-      published(`{ by: "type", rules: { a: "system" } }`)
-    ).toThrow("a published keyed permission names a literal page gate");
+    expect(() => gated(`{ by: "type", rules: { a: "system" } }`)).toThrow(
+      "a published keyed permission names a literal page gate"
+    );
   });
 
   // A row rule comes from a helper call: the reader takes the pages from
@@ -353,23 +294,10 @@ declare function itemRule<const L extends string>(level: L): {
 };`;
 
   it("publishes a row rule as one of its pages, and what picks it", () => {
-    const [run] = toolsFor({
-      "/m/production.ts": `
-import { defineServiceFn } from "./helper";
-${ITEM_RULE}
-/**
- * Set a cost.
- *
- * @mcp
- */
-export const setCost = defineServiceFn({
-  input: null,
-  permission: itemRule("Edit"),
-  async run(_ctx, input: { itemId: string }) {
-    return null;
-  }
-});`,
-      "/m/router.ts": ROUTER
+    const [run] = published({
+      before: ITEM_RULE,
+      permission: `itemRule("Edit")`,
+      input: "{ itemId: string }"
     });
     expect(run?.permission).toEqual({
       module: "parts",
@@ -384,7 +312,7 @@ export const setCost = defineServiceFn({
   });
 
   it("publishes an anyOf read as the pages it widens to, picked by nothing", () => {
-    const [list] = published(
+    const [list] = gated(
       `{ anyOf: [{ "parts.tools": "View" }, { "parts.parts": "View" }] } as const`
     );
     // Item pages share one table, so a read on either is a read on Parts.
@@ -416,38 +344,27 @@ export const setCost = defineServiceFn({
 
   it("refuses an anyOf rule whose pages have different levels", () => {
     expect(() =>
-      published(
+      gated(
         `{ anyOf: [{ "parts.tools": "View" }, { "parts.parts": "Edit" }] } as const`
       )
     ).toThrow("a published anyOf rule names its pages at one level");
   });
 
   it("reads a field's .describe() from a literal or a const string, imported or not", () => {
-    const [rename] = toolsFor({
-      "/m/notes.ts": `export const nameNote = "Suppliers see it.";`,
-      "/m/production.ts": `
-import { defineServiceFn } from "./helper";
-import { nameNote } from "./notes";
+    const [rename] = published({
+      files: {
+        "/m/notes.ts": `export const nameNote = "Suppliers see it.";`
+      },
+      before: `import { nameNote } from "./notes";
 const codeNote = "Printed on labels.";
-let loose = "Not a const.";
-/**
- * Rename a job.
- *
- * @mcp
- */
-export const renameJob = defineServiceFn({
-  input: z.object({
+let loose = "Not a const.";`,
+      schema: `z.object({
     name: z.string().describe(nameNote),
     code: z.string().describe(codeNote),
     title: z.string().describe("Shown in lists."),
     other: z.string().describe(loose)
-  }),
-  permission: { "production.jobs": "Edit" },
-  async run(_ctx, input: { name: string; code: string; title: string; other: string }) {
-    return null;
-  }
-});`,
-      "/m/router.ts": ROUTER
+  })`,
+      input: "{ name: string; code: string; title: string; other: string }"
     });
     expect(rename?.schema).toMatchObject({
       properties: {
@@ -458,17 +375,18 @@ export const renameJob = defineServiceFn({
       }
     });
     expect(
-      (rename?.schema as { properties: Record<string, object> }).properties.other
+      (rename?.schema as { properties: Record<string, object> }).properties
+        .other
     ).not.toHaveProperty("description");
   });
 
   it("refuses to publish a system-only function", () => {
-    const published = PRODUCTION.replace(
+    const withSystem = PRODUCTION.replace(
       "/** Re-plan an item. Not published. */",
       "/**\n * Re-plan an item.\n *\n * @mcp\n */"
     );
     expect(() =>
-      toolsFor({ "/m/production.ts": published, "/m/router.ts": ROUTER })
+      toolsFor({ "/m/production.ts": withSystem, "/m/router.ts": ROUTER })
     ).toThrow("names its permission");
   });
 });

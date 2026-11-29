@@ -25,14 +25,13 @@ import {
   makeLocationItemKey,
   type PlannedSupplyResult
 } from "@carbon/database/mrp-engine";
+import { round, scrapAllowance } from "@carbon/database/precision";
 import {
   isPlannedOrderHeld,
   plannedOrderWeekIndex,
   planningTimeFenceDate,
-  resolvePlanningTimeFenceDays,
-  round,
-  scrapAllowance
-} from "@carbon/utils";
+  resolvePlanningTimeFenceDays
+} from "@carbon/utils/planning-time-fence";
 import { itemLocationSegmentKey } from "./open-supply-orders.ts";
 import type {
   ChangeCandidate,

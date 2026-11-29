@@ -13,7 +13,7 @@ import {
   SelectValue,
   VStack
 } from "@carbon/react";
-import { formatPeriodLabel } from "@carbon/utils";
+import { formatPeriodLabel } from "@carbon/utils/accounting";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";

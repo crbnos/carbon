@@ -26,13 +26,13 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuCheck, LuList, LuQrCode, LuX } from "react-icons/lu";
-import type { TrackedEntity } from "~/services/types";
-import { parseTravelerCode } from "~/utils/traveler";
+import type { TrackedEntity } from "#/services/types";
+import { parseTravelerCode } from "#/utils/traveler";
 import {
   holdingIssueLabel,
   holdingIssues,
   type UnitHolds
-} from "~/utils/unitHold";
+} from "#/utils/unitHold";
 
 /** The unit a typed or pasted value names: its id, its serial, or its label's traveler link. */
 function findEntity(entities: TrackedEntity[], value: string) {

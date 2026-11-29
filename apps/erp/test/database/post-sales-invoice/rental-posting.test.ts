@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { buildSalesPostingLines } from "@carbon/database/sales-posting-amounts";
-import { expect, it } from "vitest";
+import { expect, test } from "vitest";
 
 import {
   leaseSettlementJournalLines,
@@ -11,7 +11,7 @@ import {
   purchaseOptionSettlement,
   type RentalLinePlanInput,
   rentalScheduleRows
-} from "../../../app/modules/invoicing/invoicing.service";
+} from "~/modules/invoicing/invoicing.service";
 
 const account = (id: string, accountClass: string) => ({
   id,
@@ -73,7 +73,7 @@ const post = (plan: ReturnType<typeof planRentalLine>, unitPrice: number) => {
   };
 };
 
-it("advance rent with nothing accrued is deferred in full over its period", () => {
+test("advance rent with nothing accrued is deferred in full over its period", () => {
   const plan = planRentalLine(input());
   expect(plan.billedAccrualIds).toEqual([]);
   const posted = post(plan, 1500);
@@ -92,7 +92,7 @@ it("advance rent with nothing accrued is deferred in full over its period", () =
   ]);
 });
 
-it("accrued rent is billed off the contract asset; the rest defers over the uncovered days", () => {
+test("accrued rent is billed off the contract asset; the rest defers over the uncovered days", () => {
   // A 28-day period billed in arrears: October's 17 days were accrued.
   const period = { periodStart: "2026-10-15", periodEnd: "2026-11-11" };
   const plan = planRentalLine(
@@ -133,7 +133,7 @@ it("accrued rent is billed off the contract asset; the rest defers over the unco
   ]);
 });
 
-it("a fully accrued period bills entirely off the contract asset and defers nothing", () => {
+test("a fully accrued period bills entirely off the contract asset and defers nothing", () => {
   const plan = planRentalLine(
     input({
       unbilledAccruals: [
@@ -151,7 +151,7 @@ it("a fully accrued period bills entirely off the contract asset and defers noth
   expect(posted.rows).toEqual([]);
 });
 
-it("an early-return credit comes off deferred revenue and shrinks the period's Planned rows, latest first", () => {
+test("an early-return credit comes off deferred revenue and shrinks the period's Planned rows, latest first", () => {
   const period = { periodStart: "2026-10-15", periodEnd: "2026-11-11" };
   const plan = planRentalLine(
     input({
@@ -201,7 +201,7 @@ it("an early-return credit comes off deferred revenue and shrinks the period's P
   ]);
 });
 
-it("an early-return credit on rent already recognized comes off rental income", () => {
+test("an early-return credit on rent already recognized comes off rental income", () => {
   // October's row is Posted (not offered); only 300 is still Planned.
   const plan = planRentalLine(
     input({
@@ -241,7 +241,7 @@ it("an early-return credit on rent already recognized comes off rental income", 
   expect(nothingPlanned.rows).toEqual([]);
 });
 
-it("a charge is rental income when billed, with no schedule", () => {
+test("a charge is rental income when billed, with no schedule", () => {
   const plan = planRentalLine(
     input({ lineType: "Charge", period: null, revenueBase: 250 })
   );
@@ -260,7 +260,7 @@ const salesType = (overrides: Partial<RentalLinePlanInput> = {}) =>
     ...overrides
   });
 
-it("sales-type rent collects the net investment in full, with no schedule and no accrual", () => {
+test("sales-type rent collects the net investment in full, with no schedule and no accrual", () => {
   // Spec pin: the month-1 invoice posts Dr AR 1,000 / Cr 1160 1,000.
   const plan = planRentalLine(
     salesType({
@@ -286,7 +286,7 @@ it("sales-type rent collects the net investment in full, with no schedule and no
   expect(posted.rows).toEqual([]);
 });
 
-it("an exercised purchase option collects the net investment and needs no period", () => {
+test("an exercised purchase option collects the net investment and needs no period", () => {
   const plan = planRentalLine(
     salesType({
       lineType: "Purchase Option",
@@ -299,7 +299,7 @@ it("an exercised purchase option collects the net investment and needs no period
   expect(posted.rows).toEqual([]);
 });
 
-it("a charge on a sales-type lease is rental income when billed", () => {
+test("a charge on a sales-type lease is rental income when billed", () => {
   const plan = planRentalLine(
     salesType({ lineType: "Charge", period: null, revenueBase: 250 })
   );
@@ -308,7 +308,7 @@ it("a charge on a sales-type lease is rental income when billed", () => {
   expect(posted.rows).toEqual([]);
 });
 
-it("sales-type credits, an unmapped net investment account and direct financing are refused", () => {
+test("sales-type credits, an unmapped net investment account and direct financing are refused", () => {
   expect(() => planRentalLine(salesType({ revenueBase: -1000 }))).toThrow(
     "Early-return credits do not apply to a rental treated as a sale"
   );
@@ -320,7 +320,7 @@ it("sales-type credits, an unmapped net investment account and direct financing 
   );
 });
 
-it("purchase options on operating lines and rent without a period are refused", () => {
+test("purchase options on operating lines and rent without a period are refused", () => {
   expect(() => planRentalLine(input({ lineType: "Purchase Option" }))).toThrow(
     "Purchase option billing requires a line treated as a sale"
   );
@@ -394,14 +394,14 @@ const exercise = (closingTarget: number, optionAmount: number) => {
   return { settlement, byAccount };
 };
 
-it("an option equal to the schedule's closing balance clears the net investment with no extra legs", () => {
+test("an option equal to the schedule's closing balance clears the net investment with no extra legs", () => {
   // Option reasonably certain, no residual: the schedule closes on the option.
   const { settlement, byAccount } = exercise(5000, 5000);
   expect(settlement).toEqual([]);
   expect(byAccount).toEqual({ "net-investment": -5000, ar: 5000 });
 });
 
-it("an option below the closing balance expenses the unrecovered residual to COGS and clears the net investment", () => {
+test("an option below the closing balance expenses the unrecovered residual to COGS and clears the net investment", () => {
   // The option was not reasonably certain; the schedule closes on an 8,000
   // unguaranteed residual and the lessee buys the unit for 5,000.
   const { settlement, byAccount } = exercise(8000, 5000);
@@ -421,7 +421,7 @@ it("an option below the closing balance expenses the unrecovered residual to COG
   expect(byAccount).toEqual({ "net-investment": -8000, ar: 5000, cogs: 3000 });
 });
 
-it("an option above the closing balance is a lease revenue gain on the excess", () => {
+test("an option above the closing balance is a lease revenue gain on the excess", () => {
   const { settlement, byAccount } = exercise(5000, 6000);
   expect(
     settlement.map((line) => [line.accountId, line.amount, line.documentType])
@@ -437,7 +437,7 @@ it("an option above the closing balance is a lease revenue gain on the excess", 
   });
 });
 
-it("a settlement that needs an unmapped or invalid account is refused", () => {
+test("a settlement that needs an unmapped or invalid account is refused", () => {
   expect(() =>
     purchaseOptionSettlement({
       closingTarget: 8000,

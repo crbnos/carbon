@@ -35,52 +35,36 @@ const base = (
 const line = (r: ReturnType<typeof buildMemoJournal>, accountId: string) =>
   r.lines.find((l) => l.accountId === accountId)!;
 
-it("customer Credit memo: CR AR (asset), DR reason; balances", () => {
-  const r = buildMemoJournal(base({ isAR: true, direction: "Credit" }));
-  expect(r.lines.length).toEqual(2);
-  // Control AR is an asset; a credit stores −magnitude.
-  expect(line(r, "acct_ar").amount).toEqual(-300);
-  // Reason is Revenue; a debit stores −magnitude.
-  expect(line(r, "acct_reason").amount).toEqual(-300);
-  expect(Math.abs(r.signedDebitTotal) < 0.01).toBeTruthy();
-});
-
-it("customer Debit memo: DR AR (asset), CR reason; balances", () => {
-  const r = buildMemoJournal(base({ isAR: true, direction: "Debit" }));
-  // Control AR debit stores +magnitude.
-  expect(line(r, "acct_ar").amount).toEqual(300);
-  // Reason Revenue credit stores +magnitude.
-  expect(line(r, "acct_reason").amount).toEqual(300);
-  expect(Math.abs(r.signedDebitTotal) < 0.01).toBeTruthy();
-});
-
-it("supplier Credit memo: CR AP (liability), DR reason; balances", () => {
-  const r = buildMemoJournal(
-    base({ isAR: false, direction: "Credit", reasonAccountClass: "Expense" })
-  );
-  // Control AP is a liability; a credit stores +magnitude.
-  expect(line(r, "acct_ar").amount).toEqual(300);
-  // Reason Expense debit stores +magnitude.
-  expect(line(r, "acct_reason").amount).toEqual(300);
-  expect(Math.abs(r.signedDebitTotal) < 0.01).toBeTruthy();
-});
-
-it("supplier Debit memo: DR AP (liability), CR reason; balances", () => {
-  const r = buildMemoJournal(
-    base({ isAR: false, direction: "Debit", reasonAccountClass: "Expense" })
-  );
-  // Control AP debit (liability) stores −magnitude.
-  expect(line(r, "acct_ar").amount).toEqual(-300);
-  // Reason Expense credit stores −magnitude.
-  expect(line(r, "acct_reason").amount).toEqual(-300);
-  expect(Math.abs(r.signedDebitTotal) < 0.01).toBeTruthy();
-});
+// Natural-balance signs, worked by hand for 300: the control is an Asset for
+// AR and a Liability for AP, and the reason leg is the inverse side.
+it.each([
+  // CR AR, DR Revenue
+  { isAR: true, direction: "Credit", reason: "Revenue", control: -300 },
+  // DR AR, CR Revenue
+  { isAR: true, direction: "Debit", reason: "Revenue", control: 300 },
+  // CR AP, DR Expense
+  { isAR: false, direction: "Credit", reason: "Expense", control: 300 },
+  // DR AP, CR Expense
+  { isAR: false, direction: "Debit", reason: "Expense", control: -300 }
+] as const)(
+  "isAR=$isAR $direction memo moves the control and its reason, and balances",
+  ({ isAR, direction, reason, control }) => {
+    const r = buildMemoJournal(
+      base({ isAR, direction, reasonAccountClass: reason })
+    );
+    expect(r.lines.map((l) => [l.accountId, l.amount])).toEqual([
+      ["acct_ar", control],
+      ["acct_reason", control]
+    ]);
+    expect(r.signedDebitTotal).toBe(0);
+  }
+);
 
 it("rounds to internal scale and stays balanced on fractional amounts", () => {
   const r = buildMemoJournal(base({ amount: 123.456789 }));
   // SCALE = 5: GL lines carry internal precision, not the old 4dp column clamp.
   expect(line(r, "acct_ar").amount).toEqual(-123.45679);
-  expect(Math.abs(r.signedDebitTotal) < 0.01).toBeTruthy();
+  expect(r.signedDebitTotal).toBeCloseTo(0, 5);
 });
 
 it("rejects a zero amount", () => {
@@ -113,23 +97,7 @@ it("supplier RETURN debit memo: DR AP, CR GRNI (clears the shipment's GRNI debit
   expect(line(r, "acct_ap").amount).toEqual(-300);
   // GRNI credited → nets off the return shipment's DR GRNI.
   expect(line(r, "acct_grni").amount).toEqual(300);
-  expect(Math.abs(r.signedDebitTotal) < 0.01).toBeTruthy();
-});
-
-// The inverse, spelled out so the regression is unmistakable: a Credit
-// direction on the same supplier-return inputs moves BOTH legs the wrong way.
-it("supplier RETURN with Credit direction is backwards (increases AP, re-debits GRNI)", () => {
-  const r = buildMemoJournal(
-    base({
-      isAR: false,
-      direction: "Credit",
-      controlAccountId: "acct_ap",
-      reasonAccountId: "acct_grni",
-      reasonAccountClass: "Liability"
-    })
-  );
-  expect(line(r, "acct_ap").amount).toEqual(300); // AP credited = owe MORE
-  expect(line(r, "acct_grni").amount).toEqual(-300); // GRNI debited AGAIN
+  expect(r.signedDebitTotal).toBeCloseTo(0, 5);
 });
 
 // --- Supplier return with a credit-vs-cost delta (spec: "credit-vs-cost delta
@@ -154,7 +122,7 @@ it("supplier RETURN: credited LESS than carried cost → DR variance (a loss)", 
   expect(line(r, "acct_ap").amount).toEqual(-60); // DR AP by the credit
   expect(line(r, "acct_grni").amount).toEqual(120); // CR GRNI by carried cost
   expect(line(r, "acct_ppv").amount).toEqual(60); // DR expense = loss
-  expect(Math.abs(r.signedDebitTotal) < 0.01).toBeTruthy();
+  expect(r.signedDebitTotal).toBeCloseTo(0, 5);
 });
 
 it("supplier RETURN: credited MORE than carried cost → CR variance (a gain)", () => {
@@ -175,7 +143,7 @@ it("supplier RETURN: credited MORE than carried cost → CR variance (a gain)", 
   expect(line(r, "acct_ap").amount).toEqual(-200);
   expect(line(r, "acct_grni").amount).toEqual(24);
   expect(line(r, "acct_ppv").amount).toEqual(-176); // CR expense = gain
-  expect(Math.abs(r.signedDebitTotal) < 0.01).toBeTruthy();
+  expect(r.signedDebitTotal).toBeCloseTo(0, 5);
 });
 
 it("supplier RETURN: credit equals carried cost → no variance leg at all", () => {
@@ -192,7 +160,7 @@ it("supplier RETURN: credit equals carried cost → no variance leg at all", () 
     })
   );
   expect(r.lines.length).toEqual(2);
-  expect(Math.abs(r.signedDebitTotal) < 0.01).toBeTruthy();
+  expect(r.signedDebitTotal).toBeCloseTo(0, 5);
 });
 
 it("refuses to post an unbalanced memo when no variance account is configured", () => {

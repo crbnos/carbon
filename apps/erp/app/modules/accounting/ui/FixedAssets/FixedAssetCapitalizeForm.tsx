@@ -18,7 +18,7 @@ import {
   ModalDrawerTitle,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuInfo } from "react-icons/lu";
 import { useFetcher } from "react-router";

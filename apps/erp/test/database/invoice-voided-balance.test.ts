@@ -6,94 +6,79 @@
 // views read its balance as 0, so the list's Balance total and the exports
 // leave it out.
 
-import { expect } from "vitest";
 import {
   postPurchaseInvoice,
   postSalesInvoice
-} from "../../app/modules/invoicing/invoicing.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
-import {
-  alwaysPostFixture,
-  type Fixture,
-  postServiceInvoice,
-  postSuppliesInvoice
-} from "./fixtures/always-post";
+} from "~/modules/invoicing/invoicing.service";
+import { invokePosting } from "~/modules/shared/shared.service";
+import { type Company } from "./fixtures/company";
+import { postServiceInvoice, postSuppliesInvoice } from "./fixtures/documents";
 import { handlesOf } from "./fixtures/handles";
-import { databaseTest } from "./fixtures/local-database";
+import { expect, test } from "./test";
 
 /** NUMERIC reads as a string; a NULL balance stays null so it fails `0`. */
 function amount(value: unknown) {
   return value === null ? null : Number(value);
 }
 
-async function salesListRow(f: Fixture, invoiceId: string) {
-  const row = await f.db
+async function salesListRow(company: Company, invoiceId: string) {
+  const row = await company.db
     .selectFrom("salesInvoices")
     .select(["status", "balance"])
     .where("id", "=", invoiceId)
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
   return { status: row.status, balance: amount(row.balance) };
 }
 
-async function purchaseListRow(f: Fixture, invoiceId: string) {
-  const row = await f.db
+async function purchaseListRow(company: Company, invoiceId: string) {
+  const row = await company.db
     .selectFrom("purchaseInvoices")
     .select(["status", "balance"])
     .where("id", "=", invoiceId)
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
   return { status: row.status, balance: amount(row.balance) };
 }
 
-databaseTest("a voided sales invoice has no balance", async () => {
-  const f = await alwaysPostFixture();
-  try {
-    // The service invoice bills 100 with no tax.
-    const invoiceId = await postServiceInvoice(f);
-    expect(await salesListRow(f, invoiceId)).toEqual({
-      status: "Submitted",
-      balance: 100
-    });
+test("a voided sales invoice has no balance", async ({ company }) => {
+  // The service invoice bills 100 with no tax.
+  const invoiceId = await postServiceInvoice(company);
+  expect(await salesListRow(company, invoiceId)).toEqual({
+    status: "Submitted",
+    balance: 100
+  });
 
-    const voided = await invokePosting(
-      handlesOf(f.ctx),
-      "post-sales-invoice",
-      { type: "void", invoiceId },
-      postSalesInvoice
-    );
-    expect(voided.error).toBeNull();
-    expect(await salesListRow(f, invoiceId)).toEqual({
-      status: "Voided",
-      balance: 0
-    });
-  } finally {
-    await f.cleanup();
-  }
+  const voided = await invokePosting(
+    handlesOf(company.ctx),
+    "post-sales-invoice",
+    { type: "void", invoiceId },
+    postSalesInvoice
+  );
+  expect(voided.error).toBeNull();
+  expect(await salesListRow(company, invoiceId)).toEqual({
+    status: "Voided",
+    balance: 0
+  });
 });
 
-databaseTest("a voided purchase invoice has no balance", async () => {
-  const f = await alwaysPostFixture();
-  try {
-    // The supplies invoice bills 60 with no tax.
-    const invoiceId = await postSuppliesInvoice(f);
-    expect(await purchaseListRow(f, invoiceId)).toEqual({
-      status: "Open",
-      balance: 60
-    });
+test("a voided purchase invoice has no balance", async ({ company }) => {
+  // The supplies invoice bills 60 with no tax.
+  const invoiceId = await postSuppliesInvoice(company);
+  expect(await purchaseListRow(company, invoiceId)).toEqual({
+    status: "Open",
+    balance: 60
+  });
 
-    const voided = await invokePosting(
-      handlesOf(f.ctx),
-      "post-purchase-invoice",
-      { type: "void", invoiceId },
-      postPurchaseInvoice
-    );
-    expect(voided.error).toBeNull();
-    expect(await purchaseListRow(f, invoiceId)).toEqual({
-      status: "Voided",
-      balance: 0
-    });
-  } finally {
-    await f.cleanup();
-  }
+  const voided = await invokePosting(
+    handlesOf(company.ctx),
+    "post-purchase-invoice",
+    { type: "void", invoiceId },
+    postPurchaseInvoice
+  );
+  expect(voided.error).toBeNull();
+  expect(await purchaseListRow(company, invoiceId)).toEqual({
+    status: "Voided",
+    balance: 0
+  });
 });

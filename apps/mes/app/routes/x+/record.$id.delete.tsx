@@ -11,7 +11,7 @@ import { data } from "react-router";
 import {
   abilityBlockRefusal,
   deleteAttributeRecord
-} from "~/services/operations.service";
+} from "#/services/operations.service";
 
 export async function action({ params, request }: ActionFunctionArgs) {
   assertIsPost(request);

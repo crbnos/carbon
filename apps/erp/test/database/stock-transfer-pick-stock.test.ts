@@ -10,30 +10,31 @@
 // when the From bin holds less common stock than the picks of that item and
 // bin take together.
 
-import { afterAll, beforeAll, describe, expect } from "vitest";
-import {
-  alwaysPostFixture,
-  type Fixture,
-  seed,
-  USER,
-  unwrap
-} from "./fixtures/always-post";
-import { handlesOf } from "./fixtures/handles";
-import { databaseTest, hasLocalDatabase } from "./fixtures/local-database";
+import { describe } from "vitest";
 import {
   pickUntrackedStockTransferLines,
   postStockTransfer,
   StockTransferPickRefusal
-} from "../../app/modules/inventory/inventory.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+} from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER,
+  unwrap
+} from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
+import { handlesOf } from "./fixtures/handles";
+import { expect, test } from "./test";
 
 describe.skipIf(!hasLocalDatabase)("stock transfer pick stock check", () => {
-  let f: Fixture;
+  let f: Company;
   let binA: string;
   let binB: string;
 
-  beforeAll(async () => {
-    f = await alwaysPostFixture();
+  test.beforeAll(async ({ fileDb }) => {
+    f = await createCompany(fileDb);
     binA = `${f.prefix}-bin-a`;
     binB = `${f.prefix}-bin-b`;
     await seed(f, (trx) =>
@@ -57,10 +58,6 @@ describe.skipIf(!hasLocalDatabase)("stock transfer pick stock check", () => {
         ])
         .execute()
     );
-  });
-
-  afterAll(async () => {
-    await f?.cleanup();
   });
 
   /** An untracked item with `stock` on hand per bin (`null` = no storage unit). */
@@ -172,7 +169,7 @@ describe.skipIf(!hasLocalDatabase)("stock transfer pick stock check", () => {
     );
   }
 
-  databaseTest("refuses a pick from a bin that holds none", async () => {
+  test("refuses a pick from a bin that holds none", async () => {
     // The stock moved to no storage unit after the line was made.
     const itemId = await itemWith("empty-bin", [[null, 5]]);
     const transfer = await transferOf("empty-bin", itemId, [
@@ -181,28 +178,27 @@ describe.skipIf(!hasLocalDatabase)("stock transfer pick stock check", () => {
 
     const result = await pick(transfer, 2);
     expect(result.error?.status).toBe(400);
-    expect(result.error?.message).toMatch(/Only 0 of PART-empty-bin is in Bin A/);
+    expect(result.error?.message).toMatch(
+      /Only 0 of PART-empty-bin is in Bin A/
+    );
     expect(await onHand(itemId)).toEqual({ none: 5 });
   });
 
-  databaseTest(
-    "refuses a pick from no storage unit when no storage unit holds none",
-    async () => {
-      const itemId = await itemWith("no-bin", [[binA, 5]]);
-      const transfer = await transferOf("no-bin", itemId, [
-        { from: null, quantity: 3 }
-      ]);
+  test("refuses a pick from no storage unit when no storage unit holds none", async () => {
+    const itemId = await itemWith("no-bin", [[binA, 5]]);
+    const transfer = await transferOf("no-bin", itemId, [
+      { from: null, quantity: 3 }
+    ]);
 
-      const result = await pick(transfer, 3);
-      expect(result.error?.status).toBe(400);
-      expect(result.error?.message).toMatch(
-        /Only 0 of PART-no-bin is in no storage unit/
-      );
-      expect(await onHand(itemId)).toEqual({ [binA]: 5 });
-    }
-  );
+    const result = await pick(transfer, 3);
+    expect(result.error?.status).toBe(400);
+    expect(result.error?.message).toMatch(
+      /Only 0 of PART-no-bin is in no storage unit/
+    );
+    expect(await onHand(itemId)).toEqual({ [binA]: 5 });
+  });
 
-  databaseTest("refuses a pick larger than what the bin holds", async () => {
+  test("refuses a pick larger than what the bin holds", async () => {
     const itemId = await itemWith("short", [[binA, 2]]);
     const transfer = await transferOf("short", itemId, [
       { from: binA, quantity: 3 }
@@ -213,7 +209,7 @@ describe.skipIf(!hasLocalDatabase)("stock transfer pick stock check", () => {
     expect(await onHand(itemId)).toEqual({ [binA]: 2 });
   });
 
-  databaseTest("moves a pick the From bin covers", async () => {
+  test("moves a pick the From bin covers", async () => {
     const itemId = await itemWith("covered", [[binA, 5]]);
     const transfer = await transferOf("covered", itemId, [
       { from: binA, quantity: 3 }
@@ -223,30 +219,27 @@ describe.skipIf(!hasLocalDatabase)("stock transfer pick stock check", () => {
     expect(await onHand(itemId)).toEqual({ [binA]: 2, [binB]: 3 });
   });
 
-  databaseTest(
-    "Pick All refuses two lines of one item and bin that together exceed it",
-    async () => {
-      // Each line alone fits in the 5 the bin holds; together they take 6.
-      const itemId = await itemWith("pick-all", [[binA, 5]]);
-      const transfer = await transferOf("pick-all", itemId, [
-        { from: binA, quantity: 3 },
-        { from: binA, quantity: 3 }
-      ]);
+  test("Pick All refuses two lines of one item and bin that together exceed it", async () => {
+    // Each line alone fits in the 5 the bin holds; together they take 6.
+    const itemId = await itemWith("pick-all", [[binA, 5]]);
+    const transfer = await transferOf("pick-all", itemId, [
+      { from: binA, quantity: 3 },
+      { from: binA, quantity: 3 }
+    ]);
 
-      const pickAll = pickUntrackedStockTransferLines(f.db, {
-        stockTransferId: transfer.stockTransferId,
-        companyId: f.companyId,
-        userId: USER
-      });
-      await expect(pickAll).rejects.toBeInstanceOf(StockTransferPickRefusal);
-      await expect(pickAll).rejects.toThrow(
-        /Only 5 of PART-pick-all is in Bin A, and the pick needs 6/
-      );
-      expect(await onHand(itemId)).toEqual({ [binA]: 5 });
-    }
-  );
+    const pickAll = pickUntrackedStockTransferLines(f.db, {
+      stockTransferId: transfer.stockTransferId,
+      companyId: f.companyId,
+      userId: USER
+    });
+    await expect(pickAll).rejects.toBeInstanceOf(StockTransferPickRefusal);
+    await expect(pickAll).rejects.toThrow(
+      /Only 5 of PART-pick-all is in Bin A, and the pick needs 6/
+    );
+    expect(await onHand(itemId)).toEqual({ [binA]: 5 });
+  });
 
-  databaseTest("Pick All moves lines the bins cover", async () => {
+  test("Pick All moves lines the bins cover", async () => {
     const itemId = await itemWith("pick-all-ok", [
       [binA, 3],
       [null, 2]

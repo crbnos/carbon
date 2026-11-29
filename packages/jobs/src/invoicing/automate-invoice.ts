@@ -32,8 +32,9 @@ import {
   STRIPE_CONNECT_INTEGRATION,
   sendPostedSalesInvoiceViaStripe
 } from "@carbon/stripe/send-sales-invoice.server";
-import type { InvoiceAutomation } from "@carbon/utils";
-import { datetime, invoiceAutomationPosts } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import type { InvoiceAutomation } from "@carbon/utils/rental-invoice-plan";
+import { invoiceAutomationPosts } from "@carbon/utils/rental-invoice-plan";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { render } from "react-email";

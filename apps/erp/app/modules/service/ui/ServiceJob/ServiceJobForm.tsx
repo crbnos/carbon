@@ -15,7 +15,7 @@ import {
   VStack
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
-import { suggestCoverage } from "@carbon/utils";
+import { suggestCoverage } from "@carbon/utils/service-job";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import type { z } from "zod";

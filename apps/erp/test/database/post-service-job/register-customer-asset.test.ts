@@ -3,15 +3,15 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { expect } from "vitest";
-import { registerCustomerAsset } from "../../../app/modules/service/service.server";
-import { databaseTest } from "../fixtures/local-database";
-import { localServiceRoleClient } from "../fixtures/local-supabase";
-import { serviceJobFixture } from "../fixtures/service-job";
+import { registerCustomerAsset } from "~/modules/service/service.server";
+import {
+  type ServiceCompany,
+  createServiceCompany
+} from "../fixtures/service-job";
+import { localServiceRoleClient } from "../fixtures/supabase";
+import { expect, test } from "../test";
 
-type Fixture = Awaited<ReturnType<typeof serviceJobFixture>>;
-
-function callerService(f: Fixture) {
+function callerService(f: ServiceCompany) {
   const client = localServiceRoleClient();
   if (!client) throw new Error("This test needs the local stack");
   return createServiceContext({
@@ -26,38 +26,33 @@ function callerService(f: Fixture) {
   });
 }
 
-databaseTest(
-  "a customer of another company cannot own a registered asset",
-  async () => {
-    const f = await serviceJobFixture();
-    const other = await serviceJobFixture();
-    try {
-      const { itemId } = await f.addStockedItem("pump", {
-        quantity: 1,
-        unitCost: 70
-      });
-      await f.db
-        .updateTable("item")
-        .set({ itemTrackingType: "Serial" })
-        .where("id", "=", itemId)
-        .execute();
+test("a customer of another company cannot own a registered asset", async ({
+  db
+}) => {
+  const otherCompany = await createServiceCompany(db);
+  const company = await createServiceCompany(db);
+  // No stock: an item with unserialized stock cannot become Serial.
+  const { itemId } = await company.addStockedItem("pump", {
+    quantity: 0,
+    unitCost: 70
+  });
+  await db
+    .updateTable("item")
+    .set({ itemTrackingType: "Serial" })
+    .where("id", "=", itemId)
+    .execute();
 
-      const result = await registerCustomerAsset(callerService(f), {
-        itemId,
-        serialNumber: "SN-1",
-        customerId: other.customerId
-      });
+  const result = await registerCustomerAsset(callerService(company), {
+    itemId,
+    serialNumber: "SN-1",
+    customerId: otherCompany.customerId
+  });
 
-      expect(result.error?.category).toBe("notFound");
-      const rows = await f.db
-        .selectFrom("customerAsset")
-        .select("id")
-        .where("customerId", "=", other.customerId)
-        .execute();
-      expect(rows).toEqual([]);
-    } finally {
-      await f.cleanup();
-      await other.cleanup();
-    }
-  }
-);
+  expect(result.error?.category).toBe("notFound");
+  const rows = await db
+    .selectFrom("customerAsset")
+    .select("id")
+    .where("customerId", "=", otherCompany.customerId)
+    .execute();
+  expect(rows).toEqual([]);
+});

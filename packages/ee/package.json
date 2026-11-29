@@ -81,7 +81,6 @@
   "private": true,
   "scripts": {
     "clean": "rimraf .turbo node_modules dist",
-    "dev": "tsup src/index.ts --format esm,cjs --watch --dts --external react",
     "lint": "oxlint --fix",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
@@ -135,7 +134,6 @@
     "react-pdf": "catalog:",
     "sst": "catalog:",
     "supabase": "catalog:",
-    "tsup": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

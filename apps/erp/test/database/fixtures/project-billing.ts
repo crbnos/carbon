@@ -15,107 +15,62 @@
 // `revenueRunSynthesizers`.
 
 import type { Database } from "@carbon/database";
-import { sql } from "kysely";
 import {
   buildProjectLedgerRow,
   insertProjectLedgerRows
-} from "../../../app/modules/projects/project-posting";
+} from "~/modules/projects/project-posting";
+import {
+  insertAccountDefaults,
+  insertCompany,
+  locationOf,
+  newCompany,
+  USER,
+  seed
+} from "./company";
+import type { Db } from "./database";
 import { systemServiceOf } from "./handles";
-import { connectLocalTestDatabase, removeTestRows } from "./local-database";
-
-const USER = "system";
 
 type CostType = Database["public"]["Enums"]["projectCostType"];
 
-const ACCOUNTS = [
-  { name: "wip", class: "Asset" },
-  { name: "contract-asset", class: "Asset" },
-  { name: "cogs", class: "Expense" },
-  { name: "expense", class: "Expense" },
-  { name: "sales", class: "Revenue" },
-  { name: "deferred", class: "Liability" },
-  { name: "loss-provision", class: "Liability" }
-] as const;
+const ACCOUNTS = {
+  wip: "Asset",
+  "contract-asset": "Asset",
+  cogs: "Expense",
+  expense: "Expense",
+  sales: "Revenue",
+  deferred: "Liability",
+  "loss-provision": "Liability"
+} as const;
 
-type AccountName = (typeof ACCOUNTS)[number]["name"];
+type AccountName = keyof typeof ACCOUNTS;
 
-export async function projectBillingTestFixture() {
-  const db = await connectLocalTestDatabase();
-  const prefix = `pbtest-${crypto
-    .randomUUID()
-    .replaceAll("-", "")
-    .slice(0, 12)}`;
-  const companyId = `${prefix}-company`;
-  const groupId = `${prefix}-group`;
+export async function createBillingCompany(db: Db) {
+  const company = newCompany<AccountName>();
+  const { prefix, companyId, groupId, account } = company;
   const customerId = `${prefix}-customer`;
   const itemId = `${prefix}-item`;
   const locationId = `${prefix}-location`;
   const laborCategoryId = `${prefix}-engineer-ii`;
 
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-    await trx
-      .insertInto("companyGroup")
-      .values({ id: groupId, name: prefix, createdBy: USER })
-      .execute();
-    await trx
-      .insertInto("company")
-      .values({
-        id: companyId,
-        name: prefix,
-        companyGroupId: groupId,
-        baseCurrencyCode: "USD",
-        timezone: "America/New_York"
-      })
-      .execute();
-    await trx
-      .insertInto("currency")
-      .values({
-        code: "USD",
-        decimalPlaces: 2,
-        companyGroupId: groupId,
-        createdBy: USER
-      })
-      .execute();
-    await trx
-      .insertInto("companySettings")
+  await seed({ db }, async (trx) => {
+    await insertCompany(trx, company, {
+      accounts: ACCOUNTS,
       // Revenue recognition runs need an accounting cutover.
-      .values({ id: companyId, accountingCutoverDate: "2000-01-01" })
-      .onConflict((oc) =>
-        oc.column("id").doUpdateSet({ accountingCutoverDate: "2000-01-01" })
-      )
-      .execute();
-    await trx
-      .insertInto("sequence")
-      .values(
-        [
-          { table: "salesInvoice", name: "Sales Invoice", prefix: "INV-" },
-          { table: "creditMemo", name: "Credit Memo", prefix: "CM-" },
-          {
-            table: "revenueRecognitionRun",
-            name: "Revenue Recognition Run",
-            prefix: "RR-"
-          },
-          { table: "journalEntry", name: "Journal Entry", prefix: "JE-" }
-        ].map((row) => ({ ...row, companyId }))
-      )
-      .execute();
+      cutover: "2000-01-01",
+      sequences: {
+        salesInvoice: "INV-",
+        creditMemo: "CM-",
+        revenueRecognitionRun: "RR-",
+        journalEntry: "JE-"
+      }
+    });
     await trx
       .insertInto("customer")
       .values({ id: customerId, name: prefix, companyId })
       .execute();
     await trx
       .insertInto("location")
-      .values({
-        id: locationId,
-        name: "Headquarters",
-        addressLine1: "1 Main St",
-        city: "Springfield",
-        postalCode: "00000",
-        timezone: "America/New_York",
-        companyId,
-        createdBy: USER
-      })
+      .values(locationOf(company, locationId))
       .execute();
     await trx
       .insertInto("item")
@@ -156,45 +111,17 @@ export async function projectBillingTestFixture() {
   const ctx = { db, companyId, userId: USER };
   const service = systemServiceOf(ctx, groupId);
 
-  const account = (name: AccountName) => `${prefix}-acct-${name}`;
-
-  /** The accounts and account defaults the revenue recognition run needs:
-   *  Project WIP (Asset), cost of goods sold, Deferred Revenue, Contract
-   *  Assets, Sales and the Contract Loss Provision. */
-  const addAccounting = async () => {
-    await db.transaction().execute(async (trx) => {
-      await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-      await trx
-        .insertInto("account")
-        .values(
-          ACCOUNTS.map((row) => ({
-            id: account(row.name),
-            name: `${prefix} ${row.name}`,
-            class: row.class,
-            incomeBalance:
-              row.class === "Asset" || row.class === "Liability"
-                ? ("Balance Sheet" as const)
-                : ("Income Statement" as const),
-            companyGroupId: groupId,
-            createdBy: USER
-          }))
-        )
-        .execute();
-      // Every NOT NULL default on cost of goods sold, then the run's own.
-      await sql`INSERT INTO "accountDefault" SELECT (jsonb_populate_record(NULL::"accountDefault",
-        (SELECT jsonb_object_agg(attname, to_jsonb(${account("cogs")}::text)) FROM pg_attribute
-         WHERE attrelid='"accountDefault"'::regclass AND attnum>0 AND NOT attisdropped AND attnotnull AND attname<>'companyId')
-        || jsonb_build_object(
-          'companyId', ${companyId}::text,
-          'costOfGoodsSoldAccount', ${account("cogs")}::text,
-          'salesAccount', ${account("sales")}::text,
-          'deferredRevenueAccount', ${account("deferred")}::text,
-          'contractAssetAccount', ${account("contract-asset")}::text,
-          'contractLossProvisionAccount', ${account("loss-provision")}::text,
-          'projectWorkInProgressAccount', ${account("wip")}::text
-        ))).*`.execute(trx);
+  /** The account defaults the revenue recognition run needs: Project WIP
+   *  (Asset), cost of goods sold, Deferred Revenue, Contract Assets, Sales and
+   *  the Contract Loss Provision. */
+  const addAccounting = () =>
+    insertAccountDefaults(db, companyId, account("cogs"), {
+      salesAccount: account("sales"),
+      deferredRevenueAccount: account("deferred"),
+      contractAssetAccount: account("contract-asset"),
+      contractLossProvisionAccount: account("loss-provision"),
+      projectWorkInProgressAccount: account("wip")
     });
-  };
 
   let journalCount = 0;
   /** One Draft journal with these lines; returns the line ids in order. */
@@ -329,8 +256,7 @@ export async function projectBillingTestFixture() {
     const contractId = `${companyId}-${input.key}`;
     const lineId = `${contractId}-line`;
     const billingMethod = input.billingMethod ?? "Time & Materials";
-    await db.transaction().execute(async (trx) => {
-      await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+    await seed({ db }, async (trx) => {
       await trx
         .insertInto("customerContract")
         .values({
@@ -388,8 +314,7 @@ export async function projectBillingTestFixture() {
     { quantity, unitCost }: { quantity: number; unitCost: number }
   ) => {
     const stockedItemId = `${prefix}-item-${key}`;
-    await db.transaction().execute(async (trx) => {
-      await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+    await seed({ db }, async (trx) => {
       await trx
         .insertInto("item")
         .values({
@@ -517,31 +442,8 @@ export async function projectBillingTestFixture() {
     addContract,
     addStockedItem,
     post,
-    items,
-    async cleanup() {
-      await removeTestRows(db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        // A Posted journal (a real Project Issue) refuses a delete.
-        await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-        await trx
-          .updateTable("journal")
-          .set({ status: "Draft" })
-          .where("companyId", "=", companyId)
-          .execute();
-        await sql`SET LOCAL session_replication_role = origin`.execute(trx);
-        await trx.deleteFrom("company").where("id", "=", companyId).execute();
-        await trx
-          .deleteFrom("companyGroup")
-          .where("id", "=", groupId)
-          .execute();
-        await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-          trx
-        );
-        await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${companyId}`)}`.execute(
-          trx
-        );
-      });
-      await db.destroy();
-    }
+    items
   };
 }
+
+export type BillingCompany = Awaited<ReturnType<typeof createBillingCompany>>;

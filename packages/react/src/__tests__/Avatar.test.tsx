@@ -17,16 +17,14 @@ describe("Avatar", () => {
     expect(html).toContain(
       `src="/file/avatar/${encodeURIComponent(value)}?v=${GENERATED_AVATAR_RENDER_VERSION}"`
     );
-    expect(html).toContain("bg-white");
     expect(html).not.toContain("JD");
   });
 
-  it("renders a URL as it is, without the generated-avatar styling", () => {
+  it("renders a URL as it is", () => {
     const html = renderToStaticMarkup(
       <Avatar name="Jane Doe" src="https://example.com/avatars/jane.webp" />
     );
     expect(html).toContain('src="https://example.com/avatars/jane.webp"');
-    expect(html).not.toContain("bg-white");
   });
 
   it("falls back to initials with no source", () => {

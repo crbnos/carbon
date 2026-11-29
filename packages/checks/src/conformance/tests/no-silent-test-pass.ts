@@ -2,21 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { readdirSync } from "node:fs";
-import { join } from "node:path";
 import type {
   BlockStatement,
   CallExpression,
   IfStatement,
   Program
 } from "oxc-parser";
-import {
-  defineCheck,
-  eachFile,
-  type SourceFile,
-  type Violation
-} from "../../check";
-import { read } from "../../sources/read-source";
+import { defineCheck, type Violation } from "../../check";
 import {
   type Node,
   isNamedMember,
@@ -39,15 +31,12 @@ import { lineOf } from "../../sources/text";
  * literals neither hide a case nor fake one.
  *
  * The incident: `cancel-job.test.ts` wrapped its cases in `cancelTest`, which
- * ran `databaseTest(name, async () => { if (!caller) return; … })`. With no
- * local stack, all five cases passed without running.
+ * ran `it(name, async () => { if (!caller) return; … })`. With no local stack,
+ * all five cases passed without running.
  *
  * A test case is one of these:
  * - `it(` or `test(` with any modifier chain (`.only`, `.concurrent`,
  *   `.each(…)(`, `.skipIf(…)(`).
- * - A `(name, fn)` wrapper that `apps/erp/test/database/fixtures/` exports
- *   (`databaseTest`, `postgrestTest`), found the same way, so a new wrapper
- *   needs no list entry.
  * - A `(name, fn)` wrapper declared in the same file whose body declares a
  *   case. The search repeats until nothing new is found, so a wrapper of a
  *   wrapper counts.
@@ -55,16 +44,7 @@ import { lineOf } from "../../sources/text";
  * Hooks, `describe` and functions nested inside the callback are not read.
  */
 export const noSilentTestPass = defineCheck({
-  reads: {
-    files: loadTestFiles,
-    fixtures: (root): SourceFile[] => {
-      const dir = "apps/erp/test/database/fixtures";
-      return readdirSync(join(root, dir))
-        .filter((name) => /\.tsx?$/.test(name))
-        .sort()
-        .map((name) => read(root, `${dir}/${name}`));
-    }
-  },
+  files: loadTestFiles,
   id: "no-silent-test-pass",
   description:
     "A test case does not return early when what it needs is missing; it skips",
@@ -72,12 +52,12 @@ export const noSilentTestPass = defineCheck({
     deprecates:
       "`if (!client) return;` at the top of a test callback, which reports the case passed without running it",
     replacedBy:
-      "`it.skipIf(!client)(…)`, `databaseTest` or `postgrestTest` (.claude/rules/testing.md → Database tests)",
+      "`test.skipIf(!client)(…)`, or a fixture that skips (.claude/rules/testing.md → Database tests)",
     since: "2026-11-23"
   },
   rule() {
     const message =
-      "A test that returns early passes without running: use `it.skipIf(!x)(…)` / `databaseTest` so it reports skipped, or assert the value exists (.claude/rules/testing.md → Database tests)";
+      "A test that returns early passes without running: use `it.skipIf(!x)(…)`, or a fixture that skips, so it reports skipped, or assert the value exists (.claude/rules/testing.md → Database tests)";
 
     // Modifiers chained onto `it`/`test` that still declare a case. The ones in
     // argModifiers take their own arguments before the case's
@@ -131,17 +111,13 @@ export const noSilentTestPass = defineCheck({
       return out;
     };
 
-    type NamedFunction = { name: string; node: Node; exported: boolean };
+    type NamedFunction = { name: string; node: Node };
 
     const namedFunctions = (program: Program): NamedFunction[] => {
       const out: NamedFunction[] = [];
-      walk(program, (node, ancestors) => {
-        const parent = ancestors.at(-1);
-        const exported =
-          parent?.type === "ExportNamedDeclaration" ||
-          parent?.type === "ExportDefaultDeclaration";
+      walk(program, (node) => {
         if (node.type === "FunctionDeclaration" && node.id) {
-          out.push({ name: node.id.name, node, exported });
+          out.push({ name: node.id.name, node });
         }
         if (node.type !== "VariableDeclaration") return;
         for (const { id, init } of node.declarations) {
@@ -150,7 +126,7 @@ export const noSilentTestPass = defineCheck({
             (init?.type === "ArrowFunctionExpression" ||
               init?.type === "FunctionExpression")
           ) {
-            out.push({ name: id.name, node: init, exported });
+            out.push({ name: id.name, node: init });
           }
         }
       });
@@ -172,26 +148,6 @@ export const noSilentTestPass = defineCheck({
         }
       }
       return out;
-    };
-
-    const sharedTestWrappers = (fixtures: SourceFile[]): string[] => {
-      const files = fixtures.map(({ file, contents }) =>
-        namedFunctions(parseTypescript(file, contents).program)
-      );
-      const found = new Set<string>();
-      for (let grew = true; grew;) {
-        grew = false;
-        for (const functions of files) {
-          const wrappers = withWrappers(["it", "test", ...found], functions);
-          for (const { name, exported } of functions) {
-            if (exported && wrappers.has(name) && !found.has(name)) {
-              found.add(name);
-              grew = true;
-            }
-          }
-        }
-      }
-      return [...found];
     };
 
     const isNullish = (e: Node) =>
@@ -341,37 +297,31 @@ export const noSilentTestPass = defineCheck({
       return out;
     };
 
-    return ({ files, fixtures }) => {
-      const sharedWrappers = sharedTestWrappers(fixtures);
-      return eachFile(files, (file, contents) => {
-        // Without a `return` there is no guard to find, so the file is not parsed.
-        if (!contents.includes("return")) return [];
-        const { program } = parseTypescript(file, contents);
-        // The guards come first: the wrappers are worked out only for a file
-        // that has one.
-        const guards = silentGuards(program, contents);
-        if (guards.size === 0) return [];
-        const names = withWrappers(
-          ["it", "test", ...sharedWrappers],
-          namedFunctions(program)
-        );
-        const violations: Violation[] = [];
-        for (const call of caseCalls(program, names)) {
-          for (const callback of call.arguments) {
-            for (const guard of guards.get(callback) ?? []) {
-              violations.push({
-                file,
-                line: lineOf(contents, guard.start),
-                snippet: contents
-                  .slice(guard.start, guard.consequent.end)
-                  .replace(/\s+/g, " "),
-                message
-              });
-            }
+    return (file, contents) => {
+      // Without a `return` there is no guard to find, so the file is not parsed.
+      if (!contents.includes("return")) return [];
+      const { program } = parseTypescript(file, contents);
+      // The guards come first: the wrappers are worked out only for a file
+      // that has one.
+      const guards = silentGuards(program, contents);
+      if (guards.size === 0) return [];
+      const names = withWrappers(["it", "test"], namedFunctions(program));
+      const violations: Violation[] = [];
+      for (const call of caseCalls(program, names)) {
+        for (const callback of call.arguments) {
+          for (const guard of guards.get(callback) ?? []) {
+            violations.push({
+              file,
+              line: lineOf(contents, guard.start),
+              snippet: contents
+                .slice(guard.start, guard.consequent.end)
+                .replace(/\s+/g, " "),
+              message
+            });
           }
         }
-        return violations.sort((a, b) => a.line - b.line);
-      });
+      }
+      return violations.sort((a, b) => a.line - b.line);
     };
   }
 });

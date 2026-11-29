@@ -4,7 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { Button, RecordOutlet, useDisclosure } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuPlay } from "react-icons/lu";
 import type { LoaderFunctionArgs } from "react-router";

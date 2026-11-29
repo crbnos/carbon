@@ -62,19 +62,47 @@ describe("planCompany", () => {
   // needs 2, so 8 is true surplus. P-101 draws 8 and its remainder is 7.
   it("nets a project segment and draws the common true surplus", () => {
     const outputs = planCompany(loadFixture("plan-company.project.json"));
-    expect(outputs.commonSurplusDraws).toEqual([
-      {
-        itemId: "item_p",
-        locationId: "loc_plant",
-        periodId: "per_w2",
-        planningSegmentId: "prj_p101",
-        quantity: 8
-      }
-    ]);
+    const actual = {
+      companyId: "cmp_project",
+      createdBy: "system",
+      itemId: "item_p",
+      locationId: "loc_plant",
+      updatedBy: "system"
+    };
     expect({
       ...sorted(outputs),
       commonSurplusDraws: outputs.commonSurplusDraws
-    }).toMatchSnapshot();
+    }).toEqual({
+      commonSurplusDraws: [
+        {
+          itemId: "item_p",
+          locationId: "loc_plant",
+          periodId: "per_w2",
+          planningSegmentId: "prj_p101",
+          quantity: 8
+        }
+      ],
+      demandActualUpserts: [
+        {
+          ...actual,
+          periodId: "per_w2",
+          planningSegmentId: "prj_p101",
+          sourceType: "Project Material",
+          actualQuantity: 20
+        },
+        {
+          ...actual,
+          periodId: "per_w3",
+          sourceType: "Sales Order",
+          actualQuantity: 2
+        }
+      ],
+      demandForecastUpserts: [],
+      demandForecastSourceInserts: [],
+      supplyActualUpserts: [],
+      consumptionUpdates: [],
+      cycleItemIds: []
+    });
   });
 
   // Projects Phase 3: P-101 (stock 5, needs 20) and P-102 (needs 10) are

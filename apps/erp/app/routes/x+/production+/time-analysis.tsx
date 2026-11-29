@@ -36,10 +36,12 @@ import Empty from "~/components/Empty";
 import { useUrlParams } from "~/hooks";
 import {
   getOperationRuns,
-  getOperationTimeDistributions,
-  RUN_LIMIT,
-  timeTypes
+  getOperationTimeDistributions
 } from "~/modules/production/operation-time-analysis";
+import {
+  timeAnalysisRunLimit as RUN_LIMIT,
+  timeTypes
+} from "~/modules/production/production.models";
 import {
   BoxPlot,
   formatSeconds,

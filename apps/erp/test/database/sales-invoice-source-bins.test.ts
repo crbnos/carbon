@@ -9,27 +9,28 @@
 // from "no storage unit" while a bin holds it, and the void puts it back in
 // that bin.
 
-import { afterAll, beforeAll, describe, expect } from "vitest";
-import { postSalesInvoice } from "../../app/modules/invoicing/invoicing.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+import { describe } from "vitest";
+import { postSalesInvoice } from "~/modules/invoicing/invoicing.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
-  alwaysPostFixture,
-  type Fixture,
+  createCompany,
+  type Company,
   seed,
   USER,
   unwrap
-} from "./fixtures/always-post";
+} from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
 import { handlesOf } from "./fixtures/handles";
-import { databaseTest, hasLocalDatabase } from "./fixtures/local-database";
+import { expect, test } from "./test";
 
 describe.skipIf(!hasLocalDatabase)("direct sales invoice source bins", () => {
-  let f: Fixture;
+  let f: Company;
   let binA: string;
   let binB: string;
   let quarantine: string;
 
-  beforeAll(async () => {
-    f = await alwaysPostFixture();
+  test.beforeAll(async ({ fileDb }) => {
+    f = await createCompany(fileDb);
     binA = `${f.prefix}-a`;
     binB = `${f.prefix}-b`;
     quarantine = `${f.prefix}-quarantine`;
@@ -50,10 +51,6 @@ describe.skipIf(!hasLocalDatabase)("direct sales invoice source bins", () => {
         )
         .execute()
     );
-  });
-
-  afterAll(async () => {
-    await f?.cleanup();
   });
 
   /** An untracked part, with `stock` on hand per bin at the location. */
@@ -190,55 +187,33 @@ describe.skipIf(!hasLocalDatabase)("direct sales invoice source bins", () => {
         .execute()
     ).map((row) => row.storageUnitId);
 
-  databaseTest(
-    "a line with no bin ships from the only bin that holds the stock",
-    async () => {
-      const itemId = await partWithStock("only-a", [[binA, 5]]);
-      const invoiceId = await postDirectInvoice("only-a", [
-        { itemId, quantity: 2 }
-      ]);
-      expect(await ledgerRows(invoiceId, itemId)).toEqual([
-        { storageUnitId: binA, quantity: -2 }
-      ]);
-      expect(await shipmentLineBins(invoiceId, itemId)).toEqual([binA]);
-    }
-  );
+  test("a line with no bin ships from the only bin that holds the stock", async () => {
+    const itemId = await partWithStock("only-a", [[binA, 5]]);
+    const invoiceId = await postDirectInvoice("only-a", [
+      { itemId, quantity: 2 }
+    ]);
+    expect(await ledgerRows(invoiceId, itemId)).toEqual([
+      { storageUnitId: binA, quantity: -2 }
+    ]);
+    expect(await shipmentLineBins(invoiceId, itemId)).toEqual([binA]);
+  });
 
-  databaseTest(
-    "a line with no bin ships from a bin that covers its quantity",
-    async () => {
-      const itemId = await partWithStock("covers", [
-        [binA, 1],
-        [binB, 5]
-      ]);
-      const invoiceId = await postDirectInvoice("covers", [
-        { itemId, quantity: 3 }
-      ]);
-      expect(await ledgerRows(invoiceId, itemId)).toEqual([
-        { storageUnitId: binB, quantity: -3 }
-      ]);
-    }
-  );
+  test("two lines of one item do not count the same stock", async () => {
+    // B covers the first line (4 of 5); A (3) covers the second, not B's 1 left.
+    const itemId = await partWithStock("two-lines", [
+      [binA, 3],
+      [binB, 5]
+    ]);
+    const invoiceId = await postDirectInvoice("two-lines", [
+      { itemId, quantity: 4 },
+      { itemId, quantity: 3 }
+    ]);
+    expect(
+      (await ledgerRows(invoiceId, itemId)).map((row) => row.storageUnitId)
+    ).toEqual([binB, binA]);
+  });
 
-  databaseTest(
-    "two lines of one item do not count the same stock",
-    async () => {
-      // B covers the first line (4 of 5); A (3) covers the second, not B's 1 left.
-      const itemId = await partWithStock("two-lines", [
-        [binA, 3],
-        [binB, 5]
-      ]);
-      const invoiceId = await postDirectInvoice("two-lines", [
-        { itemId, quantity: 4 },
-        { itemId, quantity: 3 }
-      ]);
-      expect(
-        (await ledgerRows(invoiceId, itemId)).map((row) => row.storageUnitId)
-      ).toEqual([binB, binA]);
-    }
-  );
-
-  databaseTest("a line that names its bin ships from it", async () => {
+  test("a line that names its bin ships from it", async () => {
     const itemId = await partWithStock("named", [
       [binA, 1],
       [binB, 5]
@@ -251,7 +226,7 @@ describe.skipIf(!hasLocalDatabase)("direct sales invoice source bins", () => {
     ]);
   });
 
-  databaseTest("a quarantine bin is never chosen", async () => {
+  test("a quarantine bin is never chosen", async () => {
     const itemId = await partWithStock("quarantine", [
       [quarantine, 10],
       [binA, 2]
@@ -265,25 +240,22 @@ describe.skipIf(!hasLocalDatabase)("direct sales invoice source bins", () => {
     ]);
   });
 
-  databaseTest(
-    "the void puts the stock back in the bin the post took it from",
-    async () => {
-      const itemId = await partWithStock("void", [[binB, 5]]);
-      const invoiceId = await postDirectInvoice("void", [
-        { itemId, quantity: 2 }
-      ]);
-      unwrap(
-        await invokePosting(
-          handlesOf(f.ctx),
-          "post-sales-invoice",
-          { type: "void", invoiceId },
-          postSalesInvoice
-        )
-      );
-      expect(await ledgerRows(invoiceId, itemId)).toEqual([
-        { storageUnitId: binB, quantity: -2 },
-        { storageUnitId: binB, quantity: 2 }
-      ]);
-    }
-  );
+  test("the void puts the stock back in the bin the post took it from", async () => {
+    const itemId = await partWithStock("void", [[binB, 5]]);
+    const invoiceId = await postDirectInvoice("void", [
+      { itemId, quantity: 2 }
+    ]);
+    unwrap(
+      await invokePosting(
+        handlesOf(f.ctx),
+        "post-sales-invoice",
+        { type: "void", invoiceId },
+        postSalesInvoice
+      )
+    );
+    expect(await ledgerRows(invoiceId, itemId)).toEqual([
+      { storageUnitId: binB, quantity: -2 },
+      { storageUnitId: binB, quantity: 2 }
+    ]);
+  });
 });

@@ -2,15 +2,14 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { parseDate } from "@internationalized/date";
-import { sql } from "kysely";
-import { expect } from "vitest";
-import { postShipment as postShipmentBody } from "../../../app/modules/inventory/inventory.service";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+import { postShipment as postShipmentBody } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
+import { locationOf, seed } from "../fixtures/company";
 import { handlesOf } from "../fixtures/handles";
-import { databaseTest } from "../fixtures/local-database";
-import { projectPostingFixture } from "../fixtures/project-posting";
+import { type ProjectCompany, createProjectCompany } from "../fixtures/project";
+import { expect, test } from "../test";
 
 type Ctx = Parameters<typeof handlesOf>[0];
 
@@ -19,15 +18,13 @@ const postShipment = (
   input: Parameters<typeof postShipmentBody>[1]
 ) => invokePosting(handlesOf(ctx), "post-shipment", input, postShipmentBody);
 
-type Fixture = Awaited<ReturnType<typeof projectPostingFixture>>;
-
 /**
  * A Pending shipment of serial SN-0001 on a sales order of a new customer.
  * The item has 12 labor and 24 parts warranty months. The order's site is
  * `site-order`; with `dropShipment` the order's shipment names `site-drop`.
  */
 async function serialShipment(
-  f: Fixture,
+  f: ProjectCompany,
   { dropShipment = false }: { dropShipment?: boolean } = {}
 ) {
   const id = (name: string) => `${f.prefix}-${name}`;
@@ -43,8 +40,7 @@ async function serialShipment(
     shipmentId: id("shipment"),
     shipmentLineId: id("shl")
   };
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed(f, async (trx) => {
     await trx
       .updateTable("companySettings")
       .set({ accountingEnabled: false })
@@ -78,16 +74,7 @@ async function serialShipment(
     }
     await trx
       .insertInto("location")
-      .values({
-        id: ids.locationId,
-        name: "Plant",
-        addressLine1: "1 Main St",
-        city: "Springfield",
-        postalCode: "00000",
-        timezone: "America/New_York",
-        companyId: f.companyId,
-        createdBy: "system"
-      })
+      .values(locationOf({ companyId: f.companyId }, ids.locationId, "Plant"))
       .execute();
     await trx
       .insertInto("item")
@@ -232,7 +219,7 @@ async function serialShipment(
   };
 }
 
-async function assetOf(f: Fixture, serialId: string) {
+async function assetOf(f: ProjectCompany, serialId: string) {
   return f.db
     .selectFrom("customerAsset")
     .select([
@@ -251,119 +238,103 @@ async function assetOf(f: Fixture, serialId: string) {
     .execute();
 }
 
-databaseTest(
-  "shipping serial SN-0001 creates a customer asset with its warranty end dates, and a void returns it",
-  async () => {
-    const f = await projectPostingFixture();
-    try {
-      const s = await serialShipment(f);
-      const posted = await postShipment(f.ctx, {
-        type: "post",
-        shipmentId: s.shipmentId
-      });
-      expect(posted.error).toBeNull();
+test("shipping serial SN-0001 creates a customer asset with its warranty end dates, and a void returns it", async ({
+  db
+}) => {
+  const company = await createProjectCompany(db);
+  const s = await serialShipment(company);
+  const posted = await postShipment(company.ctx, {
+    type: "post",
+    shipmentId: s.shipmentId
+  });
+  expect(posted.error).toBeNull();
 
-      expect(await assetOf(f, s.serialId)).toEqual([
-        {
-          itemId: s.itemId,
-          customerId: s.customerId,
-          customerLocationId: s.siteOrder,
-          status: "In Service",
-          shippedDate: s.today,
-          laborWarrantyEndDate: s.laborEnd,
-          partsWarrantyEndDate: s.partsEnd,
-          shipmentId: s.shipmentId,
-          source: "Shipment"
-        }
-      ]);
-
-      const voided = await postShipment(f.ctx, {
-        type: "void",
-        shipmentId: s.shipmentId
-      });
-      expect(voided.error).toBeNull();
-      const [asset] = await assetOf(f, s.serialId);
-      expect(asset?.status).toEqual("Returned");
-    } finally {
-      await f.cleanup();
+  expect(await assetOf(company, s.serialId)).toEqual([
+    {
+      itemId: s.itemId,
+      customerId: s.customerId,
+      customerLocationId: s.siteOrder,
+      status: "In Service",
+      shippedDate: s.today,
+      laborWarrantyEndDate: s.laborEnd,
+      partsWarrantyEndDate: s.partsEnd,
+      shipmentId: s.shipmentId,
+      source: "Shipment"
     }
-  }
-);
+  ]);
 
-databaseTest(
-  "a drop shipment takes the asset's site from the order's shipment",
-  async () => {
-    const f = await projectPostingFixture();
-    try {
-      const s = await serialShipment(f, { dropShipment: true });
-      const posted = await postShipment(f.ctx, {
-        type: "post",
-        shipmentId: s.shipmentId
-      });
-      expect(posted.error).toBeNull();
-      const [asset] = await assetOf(f, s.serialId);
-      expect(asset?.customerLocationId).toEqual(s.siteDrop);
-    } finally {
-      await f.cleanup();
+  const voided = await postShipment(company.ctx, {
+    type: "void",
+    shipmentId: s.shipmentId
+  });
+  expect(voided.error).toBeNull();
+  const [asset] = await assetOf(company, s.serialId);
+  expect(asset?.status).toEqual("Returned");
+});
+
+test("a drop shipment takes the asset's site from the order's shipment", async ({
+  db
+}) => {
+  const company = await createProjectCompany(db);
+  const s = await serialShipment(company, { dropShipment: true });
+  const posted = await postShipment(company.ctx, {
+    type: "post",
+    shipmentId: s.shipmentId
+  });
+  expect(posted.error).toBeNull();
+  const [asset] = await assetOf(company, s.serialId);
+  expect(asset?.customerLocationId).toEqual(s.siteDrop);
+});
+
+test("shipping a serial that is already an asset moves it to the new sale and restarts its warranty", async ({
+  db
+}) => {
+  const company = await createProjectCompany(db);
+  const s = await serialShipment(company);
+  const previousCustomer = `${company.prefix}-previous-customer`;
+  await seed({ db }, async (trx) => {
+    await trx
+      .insertInto("customer")
+      .values({
+        id: previousCustomer,
+        readableId: "C-PREVIOUS",
+        name: "Previous owner",
+        companyId: company.companyId
+      })
+      .execute();
+    await trx
+      .insertInto("customerAsset")
+      .values({
+        trackedEntityId: s.serialId,
+        itemId: s.itemId,
+        customerId: previousCustomer,
+        status: "Returned",
+        shippedDate: "2020-01-01",
+        laborWarrantyEndDate: "2021-01-01",
+        partsWarrantyEndDate: "2022-01-01",
+        source: "Manual",
+        companyId: company.companyId,
+        createdBy: "system"
+      })
+      .execute();
+  });
+
+  const posted = await postShipment(company.ctx, {
+    type: "post",
+    shipmentId: s.shipmentId
+  });
+  expect(posted.error).toBeNull();
+  expect(await assetOf(company, s.serialId)).toEqual([
+    {
+      itemId: s.itemId,
+      customerId: s.customerId,
+      customerLocationId: s.siteOrder,
+      status: "In Service",
+      shippedDate: s.today,
+      laborWarrantyEndDate: s.laborEnd,
+      partsWarrantyEndDate: s.partsEnd,
+      shipmentId: s.shipmentId,
+      source: "Manual"
     }
-  }
-);
-
-databaseTest(
-  "shipping a serial that is already an asset moves it to the new sale and restarts its warranty",
-  async () => {
-    const f = await projectPostingFixture();
-    try {
-      const s = await serialShipment(f);
-      const previousCustomer = `${f.prefix}-previous-customer`;
-      await f.db.transaction().execute(async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        await trx
-          .insertInto("customer")
-          .values({
-            id: previousCustomer,
-            readableId: "C-PREVIOUS",
-            name: "Previous owner",
-            companyId: f.companyId
-          })
-          .execute();
-        await trx
-          .insertInto("customerAsset")
-          .values({
-            trackedEntityId: s.serialId,
-            itemId: s.itemId,
-            customerId: previousCustomer,
-            status: "Returned",
-            shippedDate: "2020-01-01",
-            laborWarrantyEndDate: "2021-01-01",
-            partsWarrantyEndDate: "2022-01-01",
-            source: "Manual",
-            companyId: f.companyId,
-            createdBy: "system"
-          })
-          .execute();
-      });
-
-      const posted = await postShipment(f.ctx, {
-        type: "post",
-        shipmentId: s.shipmentId
-      });
-      expect(posted.error).toBeNull();
-      expect(await assetOf(f, s.serialId)).toEqual([
-        {
-          itemId: s.itemId,
-          customerId: s.customerId,
-          customerLocationId: s.siteOrder,
-          status: "In Service",
-          shippedDate: s.today,
-          laborWarrantyEndDate: s.laborEnd,
-          partsWarrantyEndDate: s.partsEnd,
-          shipmentId: s.shipmentId,
-          source: "Manual"
-        }
-      ]);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  ]);
+});

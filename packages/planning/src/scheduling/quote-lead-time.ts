@@ -40,7 +40,8 @@ import type {
 import {
   type FiniteSchedulingContext,
   projectedFinishMs,
-  WorkCenterSelector
+  WorkCenterSelector,
+  workCenterPools
 } from "./work-center-selector.ts";
 
 const log = getLogger("planning", "quote-lead-time");
@@ -702,8 +703,12 @@ export async function runQuoteLeadTimeWhatIf(params: {
     });
   }
 
-  const selector = new WorkCenterSelector(provider, locationId);
-  await selector.initialize();
+  const selector = new WorkCenterSelector(
+    workCenterPools(
+      await provider.getProcessesWithWorkCenters(),
+      await provider.getActiveWorkCenters(locationId)
+    )
+  );
 
   // The op ids, process ids and dependency graph are identical for every
   // quantity — only operationQuantity scales. Build the first simulation to

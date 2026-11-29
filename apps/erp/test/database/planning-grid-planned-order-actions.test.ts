@@ -9,23 +9,19 @@
 // Make on the production grid, Buy on the purchasing grid.
 
 import { sql } from "kysely";
-import { afterEach, beforeEach, describe, expect } from "vitest";
-import {
-  alwaysPostFixture,
-  type Fixture,
-  seed
-} from "./fixtures/always-post";
-import { databaseTest, hasLocalDatabase } from "./fixtures/local-database";
+import { describe } from "vitest";
+import { createCompany, type Company, seed } from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
 import {
   type PlanningWeek,
   seedPlannedOrder,
   seedPlanningAction,
   seedPlanningWeeks
 } from "./fixtures/planning";
+import { expect, test } from "./test";
 
-let f: Fixture;
+let f: Company;
 let week: PlanningWeek;
-let removeWeeks: () => Promise<void>;
 
 /** A Planned order with an Open Expedite on it, the item's only action. */
 async function expediteOnPlannedOrder(
@@ -65,11 +61,10 @@ async function gridIds(grid: "production" | "purchasing") {
 describe.skipIf(!hasLocalDatabase)(
   "the planning grids' Actions filter over planned orders",
   () => {
-    beforeEach(async () => {
-      f = await alwaysPostFixture();
+    test.beforeEach(async ({ fileDb }) => {
+      f = await createCompany(fileDb);
       const seeded = await seedPlanningWeeks(f, 1, "2295-01-01");
-      [week] = seeded.weeks;
-      removeWeeks = seeded.cleanup;
+      [week] = seeded;
       // a reorder point gives each item a grid row with no demand
       await seed(f, (trx) =>
         trx
@@ -86,32 +81,21 @@ describe.skipIf(!hasLocalDatabase)(
       );
     });
 
-    afterEach(async () => {
-      await removeWeeks();
-      await f.cleanup();
+    test("keeps each row whose only action is on a planned order of the grid's type", async () => {
+      await expediteOnPlannedOrder(f.assemblyId, "Make");
+      await expediteOnPlannedOrder(f.partId, "Buy");
+
+      expect(await gridIds("production")).toEqual([f.assemblyId]);
+      expect(await gridIds("purchasing")).toEqual([f.partId]);
     });
-
-    databaseTest(
-      "keeps each row whose only action is on a planned order of the grid's type",
-      async () => {
-        await expediteOnPlannedOrder(f.assemblyId, "Make");
-        await expediteOnPlannedOrder(f.partId, "Buy");
-
-        expect(await gridIds("production")).toEqual([f.assemblyId]);
-        expect(await gridIds("purchasing")).toEqual([f.partId]);
-      }
-    );
 
     // A Make item can still hold a Buy planned order (its replenishment
     // changed after a Firm order); that order's action is the purchasing
     // page's, not this row's.
-    databaseTest(
-      "does not keep a production row for an action on a Buy planned order",
-      async () => {
-        await expediteOnPlannedOrder(f.assemblyId, "Buy");
+    test("does not keep a production row for an action on a Buy planned order", async () => {
+      await expediteOnPlannedOrder(f.assemblyId, "Buy");
 
-        expect(await gridIds("production")).toEqual([]);
-      }
-    );
+      expect(await gridIds("production")).toEqual([]);
+    });
   }
 );

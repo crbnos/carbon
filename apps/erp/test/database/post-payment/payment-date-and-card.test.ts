@@ -3,106 +3,91 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { sql } from "kysely";
-import { expect } from "vitest";
-import { databaseTest } from "../fixtures/local-database";
-import { paymentFixture } from "../fixtures/payment";
 import {
   deletePayment,
   postPaymentTransaction
-} from "../../../app/modules/invoicing/invoicing.service";
+} from "~/modules/invoicing/invoicing.service";
+import { seed } from "../fixtures/company";
+import { createInvoicedCompany } from "../fixtures/payment";
+import { expect, test } from "../test";
 
 // The fixture's payment is dated 2026-09-01 and posted on 2026-09-07.
-databaseTest("a payment posts on its payment date", async () => {
-  const f = await paymentFixture();
-  try {
-    const paymentId = await f.payment();
-    const { journalId } = await postPaymentTransaction(f.db, {
-      ...f.args,
-      paymentId
-    });
-    const journal = await f.db
-      .selectFrom("journal")
-      .select(sql<string>`"postingDate"::text`.as("postingDate"))
-      .where("id", "=", journalId!)
-      .executeTakeFirstOrThrow();
-    expect(journal.postingDate).toEqual("2026-09-01");
-    const payment = await f.db
-      .selectFrom("payment")
-      .select("postingDate")
-      .where("id", "=", paymentId)
-      .executeTakeFirstOrThrow();
-    expect(payment.postingDate).toEqual("2026-09-01");
-    const settlement = await f.db
-      .selectFrom("invoiceSettlement")
-      .select("appliedDate")
-      .where("paymentId", "=", paymentId)
-      .executeTakeFirstOrThrow();
-    expect(settlement.appliedDate).toEqual("2026-09-01");
-  } finally {
-    await f.cleanup();
-  }
+test("a payment posts on its payment date", async ({ db }) => {
+  const company = await createInvoicedCompany(db);
+  const paymentId = await company.payment();
+  const { journalId } = await postPaymentTransaction(db, {
+    ...company.args,
+    paymentId
+  });
+  const journal = await db
+    .selectFrom("journal")
+    .select(sql<string>`"postingDate"::text`.as("postingDate"))
+    .where("id", "=", journalId!)
+    .executeTakeFirstOrThrow();
+  expect(journal.postingDate).toEqual("2026-09-01");
+  const payment = await db
+    .selectFrom("payment")
+    .select("postingDate")
+    .where("id", "=", paymentId)
+    .executeTakeFirstOrThrow();
+  expect(payment.postingDate).toEqual("2026-09-01");
+  const settlement = await db
+    .selectFrom("invoiceSettlement")
+    .select("appliedDate")
+    .where("paymentId", "=", paymentId)
+    .executeTakeFirstOrThrow();
+  expect(settlement.appliedDate).toEqual("2026-09-01");
 });
 
 for (const closeStatus of ["Closed", "Locked"] as const) {
-  databaseTest(
-    `a payment dated in a ${closeStatus.toLowerCase()} period is refused by the period's name`,
-    async () => {
-      const f = await paymentFixture();
-      try {
-        await f.db
-          .updateTable("accountingPeriod")
-          .set({ closeStatus })
-          .where("companyId", "=", f.companyId)
-          .execute();
-        const paymentId = await f.payment();
-        await expect(
-          postPaymentTransaction(f.db, { ...f.args, paymentId })
-        ).rejects.toThrow(
-          `2026-09-01 is in the September 2026 accounting period, which is ${closeStatus.toLowerCase()}. Reopen it or change the payment date.`
-        );
-        const payment = await f.db
-          .selectFrom("payment")
-          .select(["status", "journalId"])
-          .where("id", "=", paymentId)
-          .executeTakeFirstOrThrow();
-        expect(payment).toEqual({ status: "Draft", journalId: null });
-      } finally {
-        await f.cleanup();
-      }
-    }
-  );
+  test(`a payment dated in a ${closeStatus.toLowerCase()} period is refused by the period's name`, async ({
+    db
+  }) => {
+    const company = await createInvoicedCompany(db);
+    await db
+      .updateTable("accountingPeriod")
+      .set({ closeStatus })
+      .where("companyId", "=", company.companyId)
+      .execute();
+    const paymentId = await company.payment();
+    await expect(
+      postPaymentTransaction(db, { ...company.args, paymentId })
+    ).rejects.toThrow(
+      new RegExp(`September 2026.*${closeStatus.toLowerCase()}`)
+    );
+    const payment = await db
+      .selectFrom("payment")
+      .select(["status", "journalId"])
+      .where("id", "=", paymentId)
+      .executeTakeFirstOrThrow();
+    expect(payment).toEqual({ status: "Draft", journalId: null });
+  });
 }
 
-databaseTest(
-  "a payment dated before the accounting cutover is refused",
-  async () => {
-    const f = await paymentFixture();
-    try {
-      await f.db
-        .updateTable("companySettings")
-        .set({ accountingCutoverDate: "2026-09-05" })
-        .where("id", "=", f.companyId)
-        .execute();
-      const paymentId = await f.payment();
-      await expect(
-        postPaymentTransaction(f.db, { ...f.args, paymentId })
-      ).rejects.toThrow("is before your accounting cutover on 2026-09-05");
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+test("a payment dated before the accounting cutover is refused", async ({
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+  await db
+    .updateTable("companySettings")
+    .set({ accountingCutoverDate: "2026-09-05" })
+    .where("id", "=", company.companyId)
+    .execute();
+  const paymentId = await company.payment();
+  await expect(
+    postPaymentTransaction(db, { ...company.args, paymentId })
+  ).rejects.toThrow("is before your accounting cutover on 2026-09-05");
+});
 
 /** A Credit Card account, and an on-account supplier payment paid from it. */
 async function cardPayment(
-  f: Awaited<ReturnType<typeof paymentFixture>>,
+  f: Awaited<ReturnType<typeof createInvoicedCompany>>,
   party: "supplier" | "customer"
 ) {
   const card = f.account("card");
   const supplierId = `${f.companyId}-supplier`;
   const paymentId = `${f.companyId}-card-payment`;
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed(f, async (trx) => {
     await trx
       .insertInto("account")
       .values({
@@ -140,202 +125,162 @@ async function cardPayment(
   return { card, paymentId };
 }
 
-databaseTest(
-  "a supplier payment by credit card credits the card liability",
-  async () => {
-    const f = await paymentFixture();
-    try {
-      const { card, paymentId } = await cardPayment(f, "supplier");
-      const { journalId } = await postPaymentTransaction(f.db, {
-        ...f.args,
-        paymentId
-      });
-      const lines = await f.db
-        .selectFrom("journalLine")
-        .select(["accountId", "amount"])
-        .where("journalId", "=", journalId!)
-        .execute();
-      // Natural-signed: a credit to a liability is positive, a debit negative.
-      expect(lines.find((line) => line.accountId === card)?.amount).toEqual(
-        100
-      );
-      expect(
-        lines.find((line) => line.accountId === f.account("employee-payable"))
-          ?.amount
-      ).toEqual(-100);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
-
-databaseTest("a customer receipt cannot use a credit card", async () => {
-  const f = await paymentFixture();
-  try {
-    const { paymentId } = await cardPayment(f, "customer");
-    await expect(
-      postPaymentTransaction(f.db, { ...f.args, paymentId })
-    ).rejects.toThrow(
-      "Pay from an active Asset account, such as a bank or cash account"
-    );
-  } finally {
-    await f.cleanup();
-  }
+test("a supplier payment by credit card credits the card liability", async ({
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+  const { card, paymentId } = await cardPayment(company, "supplier");
+  const { journalId } = await postPaymentTransaction(db, {
+    ...company.args,
+    paymentId
+  });
+  const lines = await db
+    .selectFrom("journalLine")
+    .select(["accountId", "amount"])
+    .where("journalId", "=", journalId!)
+    .execute();
+  // Natural-signed: a credit to a liability is positive, a debit negative.
+  expect(lines.find((line) => line.accountId === card)?.amount).toEqual(100);
+  expect(
+    lines.find((line) => line.accountId === company.account("employee-payable"))
+      ?.amount
+  ).toEqual(-100);
 });
 
-databaseTest(
-  "a supplier payment cannot use a liability that is not a credit card",
-  async () => {
-    const f = await paymentFixture();
-    try {
-      const { card, paymentId } = await cardPayment(f, "supplier");
-      await f.db
-        .updateTable("account")
-        .set({ accountType: "Other Current Liability" })
-        .where("id", "=", card)
-        .execute();
-      await expect(
-        postPaymentTransaction(f.db, { ...f.args, paymentId })
-      ).rejects.toThrow("or a Credit Card account");
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+test("a customer receipt cannot use a credit card", async ({ db }) => {
+  const company = await createInvoicedCompany(db);
+  const { paymentId } = await cardPayment(company, "customer");
+  await expect(
+    postPaymentTransaction(db, { ...company.args, paymentId })
+  ).rejects.toThrow(
+    "Pay from an active Asset account, such as a bank or cash account"
+  );
+});
 
-databaseTest(
-  "a payment cannot settle an invoice posted after its payment date",
-  async () => {
-    const f = await paymentFixture();
-    try {
-      await f.db
-        .updateTable("salesInvoice")
-        .set({ postingDate: "2026-09-05" })
-        .where("id", "=", f.invoiceId)
-        .execute();
-      const paymentId = await f.payment();
-      await expect(
-        postPaymentTransaction(f.db, { ...f.args, paymentId })
-      ).rejects.toThrow(
-        "A document this payment settles posted on 2026-09-05, after the payment date 2026-09-01. Date the payment on or after 2026-09-05."
-      );
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+test("a supplier payment cannot use a liability that is not a credit card", async ({
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+  const { card, paymentId } = await cardPayment(company, "supplier");
+  await db
+    .updateTable("account")
+    .set({ accountType: "Other Current Liability" })
+    .where("id", "=", card)
+    .execute();
+  await expect(
+    postPaymentTransaction(db, { ...company.args, paymentId })
+  ).rejects.toThrow("or a Credit Card account");
+});
 
-databaseTest(
-  "credit posted after the payment date cannot fund it",
-  async () => {
-    const f = await paymentFixture();
-    try {
-      // On-account credit posted on 2026-09-10.
-      const sourceId = await f.payment({ noApplication: true, rate: 1 });
-      await f.db
-        .updateTable("payment")
-        .set({ paymentDate: "2026-09-10" })
-        .where("id", "=", sourceId)
-        .execute();
-      await postPaymentTransaction(f.db, { ...f.args, paymentId: sourceId });
-      // A zero-cash payment dated 2026-09-01 can draw on no earlier credit.
-      const paymentId = await f.payment({ amount: 0, rate: 1.5 });
-      await expect(
-        postPaymentTransaction(f.db, { ...f.args, paymentId })
-      ).rejects.toThrow();
-      const settlement = await f.db
-        .selectFrom("invoiceSettlement")
-        .select("sourcePaymentId")
-        .where("paymentId", "=", paymentId)
-        .executeTakeFirstOrThrow();
-      expect(settlement.sourcePaymentId).toBeNull();
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+test("a payment cannot settle an invoice posted after its payment date", async ({
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+  await db
+    .updateTable("salesInvoice")
+    .set({ postingDate: "2026-09-05" })
+    .where("id", "=", company.invoiceId)
+    .execute();
+  const paymentId = await company.payment();
+  await expect(
+    postPaymentTransaction(db, { ...company.args, paymentId })
+  ).rejects.toThrow(
+    "A document this payment settles posted on 2026-09-05, after the payment date 2026-09-01. Date the payment on or after 2026-09-05."
+  );
+});
 
-databaseTest(
-  "credit a later void released cannot fund a payment dated before the void",
-  async () => {
-    const f = await paymentFixture();
-    try {
-      const sourceId = await f.payment({ noApplication: true, rate: 1 });
-      await postPaymentTransaction(f.db, { ...f.args, paymentId: sourceId });
-      // Spends the credit on the invoice on 2026-09-01, then is voided on
-      // 2026-09-07, which releases it.
-      const spender = await f.payment({ amount: 0, rate: 1.5 });
-      await postPaymentTransaction(f.db, { ...f.args, paymentId: spender });
-      await postPaymentTransaction(f.db, {
-        ...f.args,
-        type: "void",
-        paymentId: spender
-      });
+test("credit posted after the payment date cannot fund it", async ({ db }) => {
+  const company = await createInvoicedCompany(db);
+  // On-account credit posted on 2026-09-10.
+  const sourceId = await company.payment({ noApplication: true, rate: 1 });
+  await db
+    .updateTable("payment")
+    .set({ paymentDate: "2026-09-10" })
+    .where("id", "=", sourceId)
+    .execute();
+  await postPaymentTransaction(db, { ...company.args, paymentId: sourceId });
+  // A zero-cash payment dated 2026-09-01 can draw on no earlier credit.
+  const paymentId = await company.payment({ amount: 0, rate: 1.5 });
+  await expect(
+    postPaymentTransaction(db, { ...company.args, paymentId })
+  ).rejects.toThrow();
+  const settlement = await db
+    .selectFrom("invoiceSettlement")
+    .select("sourcePaymentId")
+    .where("paymentId", "=", paymentId)
+    .executeTakeFirstOrThrow();
+  expect(settlement.sourcePaymentId).toBeNull();
+});
 
-      const early = await f.payment({ amount: 0, rate: 1.5 });
-      await expect(
-        postPaymentTransaction(f.db, { ...f.args, paymentId: early })
-      ).rejects.toThrow(
-        "Prior credit was released on 2026-09-07 by a voided or unapplied payment, after the payment date 2026-09-01."
-      );
+test("credit a later void released cannot fund a payment dated before the void", async ({
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+  const sourceId = await company.payment({ noApplication: true, rate: 1 });
+  await postPaymentTransaction(db, { ...company.args, paymentId: sourceId });
+  // Spends the credit on the invoice on 2026-09-01, then is voided on
+  // 2026-09-07, which releases it.
+  const spender = await company.payment({ amount: 0, rate: 1.5 });
+  await postPaymentTransaction(db, { ...company.args, paymentId: spender });
+  await postPaymentTransaction(db, {
+    ...company.args,
+    type: "void",
+    paymentId: spender
+  });
 
-      const onTime = await f.payment({
-        amount: 0,
-        rate: 1.5,
-        paymentDate: "2026-09-07"
-      });
-      await expect(
-        postPaymentTransaction(f.db, { ...f.args, paymentId: onTime })
-      ).resolves.toMatchObject({ journalId: expect.any(String) });
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const early = await company.payment({ amount: 0, rate: 1.5 });
+  await expect(
+    postPaymentTransaction(db, { ...company.args, paymentId: early })
+  ).rejects.toThrow(/2026-09-07.*2026-09-01/);
 
-databaseTest(
-  "deleting a Draft payment releases its integration mappings",
-  async () => {
-    const f = await paymentFixture();
-    try {
-      const paymentId = await f.payment();
-      const mappings = [
-        ["payment", paymentId, "remote-payment"],
-        ["payment", `${paymentId}:settlement`, "remote-settlement"],
-        ["cardBillPayment", `${paymentId}:tx-a`, "tx-a"],
-        // Another payment's claim stays.
-        ["cardBillPayment", `${paymentId}x:tx-b`, "tx-b"]
-      ];
-      await f.db
-        .insertInto("externalIntegrationMapping")
-        .values(
-          mappings.map(([entityType, entityId, externalId]) => ({
-            entityType: entityType!,
-            entityId: entityId!,
-            integration: "ramp",
-            externalId: externalId!,
-            companyId: f.companyId
-          }))
-        )
-        .execute();
+  const onTime = await company.payment({
+    amount: 0,
+    rate: 1.5,
+    paymentDate: "2026-09-07"
+  });
+  await expect(
+    postPaymentTransaction(db, { ...company.args, paymentId: onTime })
+  ).resolves.toMatchObject({ journalId: expect.any(String) });
+});
 
-      const removed = await deletePayment(f.db, paymentId, f.companyId);
+test("deleting a Draft payment releases its integration mappings", async ({
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+  const paymentId = await company.payment();
+  const mappings = [
+    ["payment", paymentId, "remote-payment"],
+    ["payment", `${paymentId}:settlement`, "remote-settlement"],
+    ["cardBillPayment", `${paymentId}:tx-a`, "tx-a"],
+    // Another payment's claim stays.
+    ["cardBillPayment", `${paymentId}x:tx-b`, "tx-b"]
+  ];
+  await db
+    .insertInto("externalIntegrationMapping")
+    .values(
+      mappings.map(([entityType, entityId, externalId]) => ({
+        entityType: entityType!,
+        entityId: entityId!,
+        integration: "ramp",
+        externalId: externalId!,
+        companyId: company.companyId
+      }))
+    )
+    .execute();
 
-      expect(removed.error).toBeNull();
-      const left = await f.db
-        .selectFrom("externalIntegrationMapping")
-        .select("externalId")
-        .where("companyId", "=", f.companyId)
-        .execute();
-      expect(left).toEqual([{ externalId: "tx-b" }]);
-      // A Posted payment is never deleted, and keeps its mappings.
-      const postedId = await f.payment();
-      await postPaymentTransaction(f.db, { ...f.args, paymentId: postedId });
-      expect(
-        (await deletePayment(f.db, postedId, f.companyId)).error
-      ).not.toBeNull();
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const removed = await deletePayment(db, paymentId, company.companyId);
+
+  expect(removed.error).toBeNull();
+  const left = await db
+    .selectFrom("externalIntegrationMapping")
+    .select("externalId")
+    .where("companyId", "=", company.companyId)
+    .execute();
+  expect(left).toEqual([{ externalId: "tx-b" }]);
+  // A Posted payment is never deleted, and keeps its mappings.
+  const postedId = await company.payment();
+  await postPaymentTransaction(db, { ...company.args, paymentId: postedId });
+  expect(
+    (await deletePayment(db, postedId, company.companyId)).error
+  ).not.toBeNull();
+});

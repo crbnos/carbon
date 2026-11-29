@@ -145,6 +145,38 @@ export function cpuLimitOverrides(
   return limits;
 }
 
+/** The memory Docker can give a container, in bytes. Null when `docker info`
+ *  fails or does not say. */
+export async function dockerMemoryBytes(): Promise<number | null> {
+  const r = await execa("docker", ["info", "--format", "{{.MemTotal}}"], {
+    reject: false,
+    ...sharedExec()
+  });
+  const bytes = Number(r.stdout?.trim());
+  return r.exitCode === 0 && Number.isInteger(bytes) && bytes > 0
+    ? bytes
+    : null;
+}
+
+/**
+ * In CI the shared Postgres is the job's only database, and the database
+ * tests run many at once against it: it gets every CPU Docker has and half its
+ * memory. The other half is for the test workers and the other containers.
+ * One connection that deletes a company holds about 80 MB, so the fixed local
+ * limit runs out under the tests. A limit is a ceiling, not a reservation.
+ */
+export function ciPostgresLimits(
+  cpus: number | null,
+  memoryBytes: number | null
+): Record<string, string> {
+  const limits: Record<string, string> = {};
+  if (cpus !== null) limits.CPU_POSTGRES = String(cpus);
+  if (memoryBytes !== null) {
+    limits.MEM_POSTGRES = `${Math.floor(memoryBytes / 2 / 2 ** 20)}m`;
+  }
+  return limits;
+}
+
 /** The CPU limits a worktree's `.env.local` caps (`cpuLimitOverrides` over
  *  the compose files its mode runs), less the keys the user sets in `.env`:
  *  `.env.local` wins over `.env`, and their value sizes their stack. */
@@ -292,7 +324,7 @@ function profileArgs(opts?: StackSize): string[] {
 // Exported for tests: the `docker compose … up -d` argv.
 export function buildUpArgs(
   stack: StackRef,
-  opts?: StackSize & { services?: string[] }
+  opts?: StackSize & { services?: string[]; noDeps?: boolean }
 ): string[] {
   const args = devArgs(stack, "--env-file", ".env.local");
   // When specific services are requested, don't activate profiles — compose
@@ -301,6 +333,7 @@ export function buildUpArgs(
   // --remove-orphans: a worktree that switched to shared mode stops its old
   // private containers. Their volumes stay.
   args.push("up", "-d", "--remove-orphans");
+  if (opts?.noDeps) args.push("--no-deps");
   if (opts?.services) args.push(...opts.services);
   return args;
 }
@@ -316,7 +349,7 @@ export function buildDownArgs(stack: StackRef): string[] {
 
 export async function bootStack(
   stack: StackRef,
-  opts?: StackSize & { services?: string[] }
+  opts?: StackSize & { services?: string[]; noDeps?: boolean }
 ) {
   if (stack.mode === "isolated") {
     await assertPgMajor(
@@ -834,7 +867,7 @@ export function renderSharedEnv(
   jwt: JwtCreds,
   redisDatabases: number,
   dirs: Record<string, string>,
-  cpuLimits: Record<string, string>
+  limits: Record<string, string>
 ): string {
   return [
     `SUPABASE_JWT_SECRET=${jwt.secret}`,
@@ -842,7 +875,7 @@ export function renderSharedEnv(
     `SUPABASE_SERVICE_ROLE_KEY=${jwt.serviceKey}`,
     `REDIS_DATABASES=${redisDatabases}`,
     ...Object.entries(dirs).map(([env, dirName]) => `${env}=${dirName}`),
-    ...Object.entries(cpuLimits).map(([env, cpus]) => `${env}=${cpus}`),
+    ...Object.entries(limits).map(([env, value]) => `${env}=${value}`),
     ""
   ].join("\n");
 }
@@ -872,7 +905,8 @@ export function planSharedFiles(state: {
 // start. Compose recreates only the services whose definition changed. The
 // edge runtime's directories are always synced.
 async function prepareShared(
-  jwt: JwtCreds
+  jwt: JwtCreds,
+  ci = false
 ): Promise<{ warning: string | null; dirs: Record<string, string> }> {
   const dir = sharedDir();
   mkdirSync(dir, { recursive: true });
@@ -899,13 +933,14 @@ async function prepareShared(
   const databases = redisDatabasesNeeded(Object.values(listSlugs()));
   const dirs = syncSharedDirs();
   // From the file compose runs: the running one when it was kept.
-  const cpuLimits = cpuLimitOverrides(
-    [readFileSync(composeTarget, "utf8")],
-    await dockerCpuCount()
-  );
+  const cpus = await dockerCpuCount();
+  const limits = {
+    ...cpuLimitOverrides([readFileSync(composeTarget, "utf8")], cpus),
+    ...(ci ? ciPostgresLimits(cpus, await dockerMemoryBytes()) : {})
+  };
   writeFileSync(
     join(dir, ".env"),
-    renderSharedEnv(jwt, databases, dirs, cpuLimits),
+    renderSharedEnv(jwt, databases, dirs, limits),
     { mode: 0o600 }
   );
   await ensureSharedNetwork();
@@ -979,10 +1014,11 @@ export function buildSharedUpArgs(
  *  `services` (pulling only their images). */
 export async function bootSharedServices(
   jwt: JwtCreds,
-  services: string[] = []
+  services: string[] = [],
+  { ci = false }: { ci?: boolean } = {}
 ): Promise<string | null> {
   const dir = sharedDir();
-  const { warning, dirs } = await prepareShared(jwt);
+  const { warning, dirs } = await prepareShared(jwt, ci);
   await assertPgMajor(
     SHARED_POSTGRES_VOLUME,
     `Drop it, and with it every worktree database, with \`docker compose -p ${SHARED_PROJECT} down -v\`, then \`crbn up\` again.`

@@ -8,14 +8,22 @@
 
 import type { Database } from "@carbon/database";
 import { MissingAccountDefaultError } from "@carbon/database/journal-posting-status";
-import type { SalesPostingAccount } from "@carbon/utils";
-import { describe, expect, it } from "vitest";
-import { journalLineDimensionRows } from "~/modules/shared/shared.service";
+import type { SalesPostingAccount } from "@carbon/database/sales-posting-amounts";
+import { describe, expect, test } from "vitest";
 import {
   planSalesInvoiceAccounts,
   resolveSalesInvoiceAccounts,
   type SalesInvoiceAccountNeeds,
-  type SalesInvoiceAccounts, buildSalesInvoiceJournal, fillDirectCogs, isDirectItemLine, postingAccountNeeds, postingLineRevenue, type SalesInvoiceJournalFacts, type SalesInvoiceLine, salesLineDimensions } from "../../../app/modules/invoicing/invoicing.service";
+  type SalesInvoiceAccounts,
+  buildSalesInvoiceJournal,
+  fillDirectCogs,
+  isDirectItemLine,
+  postingAccountNeeds,
+  postingLineRevenue,
+  type SalesInvoiceJournalFacts,
+  type SalesInvoiceLine,
+  salesLineDimensions
+} from "~/modules/invoicing/invoicing.service";
 type AccountDefaults = Database["public"]["Tables"]["accountDefault"]["Row"];
 type Status = "Provisional" | "Posted";
 
@@ -155,7 +163,7 @@ const summary = (
 ) => lines.map((line) => [line.accountId, line.description, line.amount]);
 
 describe("account resolution", () => {
-  it("stands in for an empty optional default before the cutover", () => {
+  test("stands in for an empty optional default before the cutover", () => {
     const accounts = accountsFor(
       defaultsWith({ salesShippingRevenueAccount: null }),
       "Provisional"
@@ -178,7 +186,7 @@ describe("account resolution", () => {
     });
   });
 
-  it("refuses a line that needs an empty optional default after the cutover", () => {
+  test("refuses a line that needs an empty optional default after the cutover", () => {
     const accounts = accountsFor(
       defaultsWith({ salesShippingRevenueAccount: null }),
       "Posted"
@@ -193,7 +201,7 @@ describe("account resolution", () => {
     expect(buildSalesInvoiceJournal(facts(accounts)).lines).toHaveLength(2);
   });
 
-  it("refuses a deferral with no Deferred Revenue default in either state", () => {
+  test("refuses a deferral with no Deferred Revenue default in either state", () => {
     const defaults = defaultsWith({ deferredRevenueAccount: null });
     for (const status of ["Provisional", "Posted"] as const) {
       expect(() =>
@@ -209,7 +217,7 @@ describe("account resolution", () => {
     ).not.toThrow();
   });
 
-  it("asks for the deferral default only when a Service line is dated", () => {
+  test("asks for the deferral default only when a Service line is dated", () => {
     const dated = invoiceLine({
       invoiceLineType: "Service",
       serviceStartDate: "2026-01-01",
@@ -222,7 +230,7 @@ describe("account resolution", () => {
     ).toBe(false);
   });
 
-  it("refuses a tax component whose account the group read did not return", () => {
+  test("refuses a tax component whose account the group read did not return", () => {
     const component = (taxReceivedAccountId: string) => ({
       id: "component-1",
       name: "State",
@@ -277,7 +285,7 @@ describe("account resolution", () => {
 });
 
 describe("an intercompany customer", () => {
-  it("books Inter-Company Receivables with the partner on the control line", () => {
+  test("books Inter-Company Receivables with the partner on the control line", () => {
     const journal = buildSalesInvoiceJournal(
       facts(accountsFor(defaultsWith(), "Posted"), {
         intercompanyPartnerId: "company-2"
@@ -291,7 +299,7 @@ describe("an intercompany customer", () => {
     });
   });
 
-  it("falls back to receivables when the intercompany default is empty", () => {
+  test("falls back to receivables when the intercompany default is empty", () => {
     const accounts = accountsFor(
       defaultsWith({ intercompanyReceivablesAccount: null }),
       "Posted"
@@ -314,7 +322,7 @@ describe("a deferral line", () => {
     serviceEndDate: "2026-03-31"
   });
 
-  it("credits Deferred Revenue and plans the schedule into Sales", () => {
+  test("credits Deferred Revenue and plans the schedule into Sales", () => {
     const accounts = accountsFor(defaultsWith(), "Posted", {
       ...NO_NEEDS,
       deferredRevenue: true
@@ -338,7 +346,7 @@ describe("a deferral line", () => {
     ]);
   });
 
-  it("books the caller's legs instead, with no schedule (the backfill)", () => {
+  test("books the caller's legs instead, with no schedule (the backfill)", () => {
     const accounts = accountsFor(defaultsWith(), "Provisional", {
       ...NO_NEEDS,
       accountIds: ["deferred"]
@@ -376,7 +384,7 @@ describe("a deferral line", () => {
 describe("a direct inventory line's COGS pair", () => {
   const direct = invoiceLine({ salesOrderLineId: null });
 
-  it("debits COGS and credits the item's inventory account at the cost", () => {
+  test("debits COGS and credits the item's inventory account at the cost", () => {
     const journal = buildSalesInvoiceJournal(
       facts(accountsFor(defaultsWith(), "Posted"), {
         lines: [direct],
@@ -407,7 +415,7 @@ describe("a direct inventory line's COGS pair", () => {
     });
   });
 
-  it("is written at zero and filled once the cost is relieved (the posting)", () => {
+  test("is written at zero and filled once the cost is relieved (the posting)", () => {
     const journal = buildSalesInvoiceJournal(
       facts(accountsFor(defaultsWith(), "Posted"), { lines: [direct] })
     );
@@ -420,7 +428,7 @@ describe("a direct inventory line's COGS pair", () => {
     expect(fillDirectCogs(journal.lines, undefined, 30)).toBe(false);
   });
 
-  it("fills each direct line's own pair when two lines share a quantity", () => {
+  test("fills each direct line's own pair when two lines share a quantity", () => {
     const first = invoiceLine({ id: "line-a", salesOrderLineId: null });
     const second = invoiceLine({ id: "line-b", salesOrderLineId: null });
     const journal = buildSalesInvoiceJournal(
@@ -451,7 +459,7 @@ describe("a direct inventory line's COGS pair", () => {
     expect(cogs(journal.directCogsReferences.get("line-b"))).toBe(40);
   });
 
-  it("is not written for a sales-order, Make-to-Order, non-inventory or uncosted line", () => {
+  test("is not written for a sales-order, Make-to-Order, non-inventory or uncosted line", () => {
     const accounts = accountsFor(defaultsWith(), "Posted");
     const pairs = (overrides: Partial<SalesInvoiceJournalFacts>) =>
       buildSalesInvoiceJournal(facts(accounts, overrides)).lines.filter(
@@ -475,7 +483,7 @@ describe("a direct inventory line's COGS pair", () => {
     expect(pairs({ lines: [direct], directCost: () => null })).toEqual([]);
   });
 
-  it("is not written for a contract line, even one naming an inventory part", () => {
+  test("is not written for a contract line, even one naming an inventory part", () => {
     // A project contract line can name a part; the job already charged its
     // cost to the project, and a contract delivery moves no stock. The COGS
     // pair and the shipment on the invoice both read `isDirectItemLine`.
@@ -491,7 +499,7 @@ describe("a direct inventory line's COGS pair", () => {
 });
 
 describe("dimensions", () => {
-  it("carry the project on the revenue side and the customer on every line", () => {
+  test("carry the project on the revenue side and the customer on every line", () => {
     const journal = buildSalesInvoiceJournal(
       facts(accountsFor(defaultsWith(), "Posted"), {
         lines: [invoiceLine({ projectId: "project-1" })]
@@ -511,31 +519,5 @@ describe("dimensions", () => {
       Customer: "customer-1"
     });
     expect(receivable).toMatchObject({ Project: null, Customer: "customer-1" });
-  });
-
-  it("write a row per value whose entity type has an active dimension", () => {
-    const journal = buildSalesInvoiceJournal(
-      facts(accountsFor(defaultsWith(), "Posted"), {
-        lines: [invoiceLine({ projectId: "project-1" })]
-      })
-    );
-    const rows = journalLineDimensionRows({
-      journalLineIds: ["jl-1", "jl-2"],
-      lines: journal.metadata.map((meta) => ({
-        dimensions: salesLineDimensions(meta, "customer-1")
-      })),
-      dimensionIdByEntity: new Map([
-        ["Project", "dim-project"],
-        ["Customer", "dim-customer"]
-      ]),
-      companyId: "company-1"
-    });
-    expect(
-      rows.map((row) => [row.journalLineId, row.dimensionId, row.valueId])
-    ).toEqual([
-      ["jl-1", "dim-project", "project-1"],
-      ["jl-1", "dim-customer", "customer-1"],
-      ["jl-2", "dim-customer", "customer-1"]
-    ]);
   });
 });

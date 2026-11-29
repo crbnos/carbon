@@ -3,7 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { RefreshRate, useLoaderQuery } from "@carbon/query";
-import { cldrCurrencyDecimals, DEFAULT_CURRENCY_DECIMALS } from "@carbon/utils";
+import {
+  cldrCurrencyDecimals,
+  DEFAULT_CURRENCY_DECIMALS
+} from "@carbon/utils/format";
 import { createContext, useContext, useMemo } from "react";
 import type { getCurrenciesList } from "~/modules/accounting/accounting.service";
 import { path } from "~/utils/path";

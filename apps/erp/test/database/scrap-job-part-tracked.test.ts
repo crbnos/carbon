@@ -8,27 +8,28 @@
 // is the one scrapped, its cost leaves WIP, and the job needs a replacement
 // scanned in.
 
-import { afterAll, beforeAll, describe, expect } from "vitest";
-import { issueMaterial as issue } from "../../app/modules/inventory/inventory.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+import { describe } from "vitest";
+import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
-  alwaysPostFixture,
-  type Fixture,
-  jobFixture,
+  createCompany,
+  type Company,
+  createJob,
   seed,
   USER
-} from "./fixtures/always-post";
+} from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
 import { handlesOf } from "./fixtures/handles";
-import { databaseTest, hasLocalDatabase } from "./fixtures/local-database";
+import { expect, test } from "./test";
 
 describe.skipIf(!hasLocalDatabase)("scrap tracked job parts", () => {
-  let f: Fixture;
+  let f: Company;
   let serialItemId: string;
   let batchItemId: string;
   let reasonId: string;
 
-  beforeAll(async () => {
-    f = await alwaysPostFixture();
+  test.beforeAll(async ({ fileDb }) => {
+    f = await createCompany(fileDb);
     serialItemId = `${f.prefix}-tube`;
     batchItemId = `${f.prefix}-wire`;
     await seed(f, async (trx) => {
@@ -73,17 +74,13 @@ describe.skipIf(!hasLocalDatabase)("scrap tracked job parts", () => {
     ).id;
   });
 
-  afterAll(async () => {
-    await f?.cleanup();
-  });
-
   /** A job unit, a tracked material on it, and stock of that item. */
   async function jobWithTracked(
     key: string,
     itemId: string,
     stock: { id: string; quantity: number }[]
   ) {
-    const job = await jobFixture(f, key);
+    const job = await createJob(f, key);
     const makeMethod = await f.db
       .selectFrom("jobMakeMethod")
       .select("id")
@@ -215,66 +212,63 @@ describe.skipIf(!hasLocalDatabase)("scrap tracked job parts", () => {
         .execute()
     ).reduce((sum, l) => sum + Number(l.amount), 0);
 
-  databaseTest(
-    "scraps the ruined serials and reopens them for a scan",
-    async () => {
-      const serials = ["a", "b", "c"].map((s) => `${f.prefix}-tube-${s}`);
-      const job = await jobWithTracked(
-        "serial",
-        serialItemId,
-        serials.map((id) => ({ id, quantity: 1 }))
-      );
-      expect(
-        (
-          await consume(
-            job.trackedMaterialId,
-            job.unitId,
-            serials.map((id) => ({ trackedEntityId: id, quantity: 1 }))
-          )
-        ).error
-      ).toBeNull();
-      expect(await issued(job.trackedMaterialId)).toBe(3);
+  test("scraps the ruined serials and reopens them for a scan", async () => {
+    const serials = ["a", "b", "c"].map((s) => `${f.prefix}-tube-${s}`);
+    const job = await jobWithTracked(
+      "serial",
+      serialItemId,
+      serials.map((id) => ({ id, quantity: 1 }))
+    );
+    expect(
+      (
+        await consume(
+          job.trackedMaterialId,
+          job.unitId,
+          serials.map((id) => ({ trackedEntityId: id, quantity: 1 }))
+        )
+      ).error
+    ).toBeNull();
+    expect(await issued(job.trackedMaterialId)).toBe(3);
 
-      const lines = serials.slice(0, 2).map((id) => ({
-        materialId: job.trackedMaterialId,
-        trackedEntityId: id,
-        quantity: 1
-      }));
-      expect(
-        (await scrap(job.operationId, lines, `${f.prefix}-s`)).error
-      ).toBeNull();
-      expect(
-        (await scrap(job.operationId, lines, `${f.prefix}-s`)).error
-      ).toBeNull();
+    const lines = serials.slice(0, 2).map((id) => ({
+      materialId: job.trackedMaterialId,
+      trackedEntityId: id,
+      quantity: 1
+    }));
+    expect(
+      (await scrap(job.operationId, lines, `${f.prefix}-s`)).error
+    ).toBeNull();
+    expect(
+      (await scrap(job.operationId, lines, `${f.prefix}-s`)).error
+    ).toBeNull();
 
-      const statuses = await f.db
-        .selectFrom("trackedEntity")
-        .select(["id", "status"])
-        .where("id", "in", serials)
-        .orderBy("id")
-        .execute();
-      expect(statuses.map((s) => s.status)).toEqual([
-        "Scrapped",
-        "Scrapped",
-        "Consumed"
-      ]);
-      // The two replacements are needed again; the good one stays issued.
-      expect(await issued(job.trackedMaterialId)).toBe(1);
-      expect(await scrapToAccount(job.jobId)).toBe(20);
+    const statuses = await f.db
+      .selectFrom("trackedEntity")
+      .select(["id", "status"])
+      .where("id", "in", serials)
+      .orderBy("id")
+      .execute();
+    expect(statuses.map((s) => s.status)).toEqual([
+      "Scrapped",
+      "Scrapped",
+      "Consumed"
+    ]);
+    // The two replacements are needed again; the good one stays issued.
+    expect(await issued(job.trackedMaterialId)).toBe(1);
+    expect(await scrapToAccount(job.jobId)).toBe(20);
 
-      // Scrapped serials are no longer offered.
-      const again = await scrap(
-        job.operationId,
-        [lines[0]],
-        `${f.prefix}-s-again`
-      );
-      expect(again.error?.message).toBe(
-        "This serial or batch was not used at this operation"
-      );
-    }
-  );
+    // Scrapped serials are no longer offered.
+    const again = await scrap(
+      job.operationId,
+      [lines[0]],
+      `${f.prefix}-s-again`
+    );
+    expect(again.error?.message).toBe(
+      "This serial or batch was not used at this operation"
+    );
+  });
 
-  databaseTest("refuses a used part on a finished job", async () => {
+  test("refuses a used part on a finished job", async () => {
     const serial = `${f.prefix}-tube-done`;
     const job = await jobWithTracked("done", serialItemId, [
       { id: serial, quantity: 1 }
@@ -309,7 +303,7 @@ describe.skipIf(!hasLocalDatabase)("scrap tracked job parts", () => {
     expect(await scrapToAccount(job.jobId)).toBe(0);
   });
 
-  databaseTest("scraps part of a batch that was used", async () => {
+  test("scraps part of a batch that was used", async () => {
     const lot = `${f.prefix}-lot`;
     const job = await jobWithTracked("batch", batchItemId, [
       { id: lot, quantity: 5 }
@@ -359,155 +353,162 @@ describe.skipIf(!hasLocalDatabase)("scrap tracked job parts", () => {
     expect(await scrapToAccount(job.jobId)).toBe(20);
   });
 
-  databaseTest(
-    "scraps a serial inside a kit serial and asks for its replacement",
-    async () => {
-      const kitItemId = `${f.prefix}-kit`;
-      const rackId = `${f.prefix}-rack`;
-      const kitSerial = `${f.prefix}-kit-1`;
-      const tube = `${f.prefix}-kit-tube`;
-      const job = await jobWithTracked("kit", serialItemId, []);
-      const makeMethod = await f.db
-        .selectFrom("jobMakeMethod")
-        .select("id")
-        .where("jobId", "=", job.jobId)
-        .executeTakeFirstOrThrow();
-      await seed(f, async (trx) => {
-        await trx
-          .insertInto("item")
-          .values({
-            id: kitItemId,
-            readableId: `${f.prefix}-KIT`,
-            name: "Kit",
-            type: "Part",
-            itemTrackingType: "Serial",
-            replenishmentSystem: "Make",
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute();
-        await trx
-          .insertInto("storageUnit")
-          .values({
-            id: rackId,
-            name: "Kit rack",
-            kitRack: true,
-            locationId: f.locationId,
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute();
-        await trx
-          .insertInto("pickMethod")
-          .values({
-            itemId: kitItemId,
-            locationId: f.locationId,
-            defaultStorageUnitId: rackId,
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute();
-        await trx
-          .insertInto("trackedEntity")
-          .values(
-            [kitSerial, tube].map((id) => ({
-              id,
-              readableId: id,
-              quantity: 1,
-              status: "Consumed" as const,
-              sourceDocument: "Item",
-              sourceDocumentId: id === tube ? serialItemId : kitItemId,
-              itemId: id === tube ? serialItemId : kitItemId,
-              companyId: f.companyId,
-              createdBy: USER
-            }))
-          )
-          .execute();
-      });
-      const kitMaterial = await f.db
-        .insertInto("jobMaterial")
+  test("scraps a serial inside a kit serial and asks for its replacement", async () => {
+    const kitItemId = `${f.prefix}-kit`;
+    const rackId = `${f.prefix}-rack`;
+    const kitSerial = `${f.prefix}-kit-1`;
+    const tube = `${f.prefix}-kit-tube`;
+    const job = await jobWithTracked("kit", serialItemId, []);
+    const makeMethod = await f.db
+      .selectFrom("jobMakeMethod")
+      .select("id")
+      .where("jobId", "=", job.jobId)
+      .executeTakeFirstOrThrow();
+    await seed(f, async (trx) => {
+      await trx
+        .insertInto("item")
         .values({
-          jobId: job.jobId,
-          jobMakeMethodId: makeMethod.id,
-          jobOperationId: job.operationId,
-          itemId: kitItemId,
-          itemType: "Part",
-          methodType: "Pull from Inventory",
-          description: "Kit",
-          quantity: 1,
-          estimatedQuantity: 1,
-          quantityIssued: 1,
-          requiresSerialTracking: true,
-          unitOfMeasureCode: "EA",
+          id: kitItemId,
+          readableId: `${f.prefix}-KIT`,
+          name: "Kit",
+          type: "Part",
+          itemTrackingType: "Serial",
+          replenishmentSystem: "Make",
           companyId: f.companyId,
           createdBy: USER
         })
-        .returning("id")
-        .executeTakeFirstOrThrow();
-      // The tube went into the kit when it was built; the kit went into the
-      // unit on this job.
-      const genealogy = [
-        { id: `${f.prefix}-built`, source: "kit-job-material", input: tube, output: kitSerial },
-        { id: `${f.prefix}-used`, source: kitMaterial.id, input: kitSerial, output: job.unitId }
-      ];
-      for (const g of genealogy) {
-        await f.db
-          .insertInto("trackedActivity")
-          .values({
-            id: g.id,
-            type: "Consume",
-            sourceDocument: "Job Material",
-            sourceDocumentId: g.source,
-            attributes: {},
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute();
-        await f.db
-          .insertInto("trackedActivityInput")
-          .values({
-            trackedActivityId: g.id,
-            trackedEntityId: g.input,
-            quantity: 1,
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute();
-        await f.db
-          .insertInto("trackedActivityOutput")
-          .values({
-            trackedActivityId: g.id,
-            trackedEntityId: g.output,
-            quantity: 1,
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute();
-      }
-
-      const result = await scrap(
-        job.operationId,
-        [{ materialId: kitMaterial.id, trackedEntityId: tube, quantity: 1 }],
-        `${f.prefix}-k`
-      );
-      expect(result.error).toBeNull();
-
-      const scrapped = await f.db
-        .selectFrom("trackedEntity")
-        .select("status")
-        .where("id", "=", tube)
-        .executeTakeFirstOrThrow();
-      expect(scrapped.status).toBe("Scrapped");
-      // The kit serial stays used; the job needs a tube scanned in. The
-      // tube material on the job takes the extra requirement.
-      const tubes = await f.db
-        .selectFrom("jobMaterial")
-        .select(["id", "estimatedQuantity"])
-        .where("jobMakeMethodId", "=", makeMethod.id)
-        .where("itemId", "=", serialItemId)
         .execute();
-      expect(tubes.map((t) => Number(t.estimatedQuantity))).toEqual([6]);
-      expect(await scrapToAccount(job.jobId)).toBe(10);
+      await trx
+        .insertInto("storageUnit")
+        .values({
+          id: rackId,
+          name: "Kit rack",
+          kitRack: true,
+          locationId: f.locationId,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .insertInto("pickMethod")
+        .values({
+          itemId: kitItemId,
+          locationId: f.locationId,
+          defaultStorageUnitId: rackId,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .insertInto("trackedEntity")
+        .values(
+          [kitSerial, tube].map((id) => ({
+            id,
+            readableId: id,
+            quantity: 1,
+            status: "Consumed" as const,
+            sourceDocument: "Item",
+            sourceDocumentId: id === tube ? serialItemId : kitItemId,
+            itemId: id === tube ? serialItemId : kitItemId,
+            companyId: f.companyId,
+            createdBy: USER
+          }))
+        )
+        .execute();
+    });
+    const kitMaterial = await f.db
+      .insertInto("jobMaterial")
+      .values({
+        jobId: job.jobId,
+        jobMakeMethodId: makeMethod.id,
+        jobOperationId: job.operationId,
+        itemId: kitItemId,
+        itemType: "Part",
+        methodType: "Pull from Inventory",
+        description: "Kit",
+        quantity: 1,
+        estimatedQuantity: 1,
+        quantityIssued: 1,
+        requiresSerialTracking: true,
+        unitOfMeasureCode: "EA",
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    // The tube went into the kit when it was built; the kit went into the
+    // unit on this job.
+    const genealogy = [
+      {
+        id: `${f.prefix}-built`,
+        source: "kit-job-material",
+        input: tube,
+        output: kitSerial
+      },
+      {
+        id: `${f.prefix}-used`,
+        source: kitMaterial.id,
+        input: kitSerial,
+        output: job.unitId
+      }
+    ];
+    for (const g of genealogy) {
+      await f.db
+        .insertInto("trackedActivity")
+        .values({
+          id: g.id,
+          type: "Consume",
+          sourceDocument: "Job Material",
+          sourceDocumentId: g.source,
+          attributes: {},
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await f.db
+        .insertInto("trackedActivityInput")
+        .values({
+          trackedActivityId: g.id,
+          trackedEntityId: g.input,
+          quantity: 1,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await f.db
+        .insertInto("trackedActivityOutput")
+        .values({
+          trackedActivityId: g.id,
+          trackedEntityId: g.output,
+          quantity: 1,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
     }
-  );
+
+    const result = await scrap(
+      job.operationId,
+      [{ materialId: kitMaterial.id, trackedEntityId: tube, quantity: 1 }],
+      `${f.prefix}-k`
+    );
+    expect(result.error).toBeNull();
+
+    const scrapped = await f.db
+      .selectFrom("trackedEntity")
+      .select("status")
+      .where("id", "=", tube)
+      .executeTakeFirstOrThrow();
+    expect(scrapped.status).toBe("Scrapped");
+    // The kit serial stays used; the job needs a tube scanned in. The
+    // tube material on the job takes the extra requirement.
+    const tubes = await f.db
+      .selectFrom("jobMaterial")
+      .select(["id", "estimatedQuantity"])
+      .where("jobMakeMethodId", "=", makeMethod.id)
+      .where("itemId", "=", serialItemId)
+      .execute();
+    expect(tubes.map((t) => Number(t.estimatedQuantity))).toEqual([6]);
+    expect(await scrapToAccount(job.jobId)).toBe(10);
+  });
 });

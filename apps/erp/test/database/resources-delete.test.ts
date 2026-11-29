@@ -10,24 +10,21 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { sql } from "kysely";
 import { Client } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import * as resources from "../../app/modules/resources/resources.server";
-import {
-  connectLocalTestDatabase,
-  hasLocalDatabase,
-  removeTestRows
-} from "./fixtures/local-database";
-import { localServiceRoleClient } from "./fixtures/local-supabase";
+import { describe } from "vitest";
+import * as resources from "~/modules/resources/resources.server";
+import { insertCompany, seed } from "./fixtures/company";
+import { type Db, testId, hasLocalDatabase } from "./fixtures/database";
+import { localServiceRoleClient } from "./fixtures/supabase";
+import { expect, test } from "./test";
 
 const client = hasLocalDatabase ? localServiceRoleClient() : null;
 const describeLocal = describe.skipIf(!client);
 
-const prefix = `resdel-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+const prefix = testId();
 const companyId = `${prefix}-company`;
 const groupId = `${prefix}-group`;
 const createdBy = "system";
 
-type Db = Awaited<ReturnType<typeof connectLocalTestDatabase>>;
 let db: Db;
 
 const ctx = () =>
@@ -45,8 +42,7 @@ const ctx = () =>
 /** A process with an ability, as `requiresAbility` creates it. */
 async function processWithAbility(name: string) {
   const processId = `${prefix}-${name}`;
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed({ db }, async (trx) => {
     await trx
       .insertInto("process")
       .values({
@@ -66,52 +62,31 @@ async function processWithAbility(name: string) {
   return { processId, abilityId: `${processId}-ability` };
 }
 
-const exists = async (table: "process" | "workCenter" | "procedure", id: string) => {
+const exists = async (
+  table: "process" | "workCenter" | "procedure",
+  id: string
+) => {
   const row = await sql<{ n: number }>`
-    SELECT count(*)::int AS n FROM ${sql.id(table)} WHERE "id" = ${id}`.execute(db);
+    SELECT count(*)::int AS n FROM ${sql.id(table)} WHERE "id" = ${id}`.execute(
+    db
+  );
   return row.rows[0]?.n === 1;
 };
 
-beforeAll(async () => {
+test.beforeAll(async ({ fileDb }) => {
   if (!client) return;
-  db = await connectLocalTestDatabase();
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-    await trx
-      .insertInto("companyGroup")
-      .values({ id: groupId, name: prefix, createdBy })
-      .execute();
-    await trx
-      .insertInto("company")
-      .values({
-        id: companyId,
-        name: prefix,
-        companyGroupId: groupId,
-        baseCurrencyCode: "USD",
-        timezone: "America/New_York"
-      })
-      .execute();
+  db = fileDb;
+  await seed({ db }, async (trx) => {
+    await insertCompany(trx, {
+      prefix,
+      companyId,
+      groupId
+    });
   });
-}, 60_000);
-
-afterAll(async () => {
-  if (!client) return;
-  await removeTestRows(db, async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-    await trx.deleteFrom("company").where("id", "=", companyId).execute();
-    await trx.deleteFrom("companyGroup").where("id", "=", groupId).execute();
-    await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-      trx
-    );
-    await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${companyId}`)}`.execute(
-      trx
-    );
-  });
-  await db.destroy();
 });
 
 describeLocal("deleteProcess", () => {
-  it("refuses a process a procedure uses and keeps the procedure", async () => {
+  test("refuses a process a procedure uses and keeps the procedure", async () => {
     const { processId } = await processWithAbility("procedure");
     const procedureId = `${prefix}-procedure`;
     await db
@@ -132,7 +107,7 @@ describeLocal("deleteProcess", () => {
     expect(await exists("procedure", procedureId)).toBe(true);
   });
 
-  it("deletes a process nothing uses, with its work center links", async () => {
+  test("deletes a process nothing uses, with its work center links", async () => {
     const { processId } = await processWithAbility("unused");
     const workCenterId = `${prefix}-wc-linked`;
     await db
@@ -151,7 +126,7 @@ describeLocal("deleteProcess", () => {
     expect(await exists("workCenter", workCenterId)).toBe(true);
   });
 
-  it("refuses when a work center requiring its ability commits during the delete", async () => {
+  test("refuses when a work center requiring its ability commits during the delete", async () => {
     const { processId, abilityId } = await processWithAbility("race");
     const workCenterId = `${prefix}-wc-race`;
 

@@ -7,7 +7,7 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { BatchListMember } from "@carbon/documents/pdf";
 import { BatchListPDF } from "@carbon/documents/pdf";
 import { getLogger } from "@carbon/logger";
-import { getPreferenceHeaders } from "@carbon/utils";
+import { getPreferenceHeaders } from "@carbon/utils/headers";
 import { renderToStream } from "@react-pdf/renderer";
 import type { LoaderFunctionArgs } from "react-router";
 import { getCompany } from "~/modules/settings/settings.service";

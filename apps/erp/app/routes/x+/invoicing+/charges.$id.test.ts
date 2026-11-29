@@ -14,7 +14,6 @@ import {
 import { loader } from "./charges.$id";
 
 vi.mock("@carbon/auth/auth.server", () => ({ authorize: vi.fn() }));
-vi.mock("@carbon/auth/session.server", () => ({ flash: async () => ({}) }));
 
 registerTestCarbon({ invoicing });
 

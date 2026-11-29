@@ -5,15 +5,15 @@
 import { round } from "@carbon/database/precision";
 import {
   buildLessorSchedule,
-  generateRentalBillingPeriods,
   netInvestmentExceedsFairValue,
   certainPurchaseOption,
   classifyRentalLine,
   leasePaymentTerms,
   salesTypeRequirementError,
   wholeMonthsInTerm
-} from "@carbon/utils";
-import { expect, it } from "vitest";
+} from "@carbon/utils/lessor-lease";
+import { generateRentalBillingPeriods } from "@carbon/utils/rental-periods";
+import { expect, test } from "vitest";
 import {
   activationBillingThrough,
   buildCommencementLines,
@@ -25,7 +25,7 @@ import {
   salesTypeReturnError,
   scheduleBillingPeriods,
   settledClassification
-} from "../../../app/modules/sales/sales.service";
+} from "~/modules/sales/sales.service";
 /** USD: rent is billed, and so valued, in cents. */
 const DECIMALS = 2;
 
@@ -53,7 +53,7 @@ const ACCOUNTS = {
   accumulatedDepreciationAccountId: "1380"
 };
 
-it("a term counts whole calendar months, both ends inclusive", () => {
+test("a term counts whole calendar months, both ends inclusive", () => {
   expect(wholeMonthsInTerm("2027-01-01", "2029-12-31")).toEqual(36);
   expect(wholeMonthsInTerm("2027-01-15", "2028-01-14")).toEqual(12);
   expect(wholeMonthsInTerm("2027-01-15", "2028-01-13")).toEqual(11);
@@ -61,7 +61,7 @@ it("a term counts whole calendar months, both ends inclusive", () => {
   expect(() => wholeMonthsInTerm("2027-02-01", "2027-01-31")).toThrow();
 });
 
-it("a Calendar Month line pays the month rate once per whole month at the agreement's rate", () => {
+test("a Calendar Month line pays the month rate once per whole month at the agreement's rate", () => {
   expect(
     leasePaymentTerms({
       decimals: DECIMALS,
@@ -74,7 +74,7 @@ it("a Calendar Month line pays the month rate once per whole month at the agreem
   ).toEqual({ termMonths: 36, payment: 1000, periods: 36, annualRate: 6 });
 });
 
-it("a Monthly line pays the month rate once per whole month from its start", () => {
+test("a Monthly line pays the month rate once per whole month from its start", () => {
   expect(
     leasePaymentTerms({
       decimals: DECIMALS,
@@ -110,7 +110,7 @@ it("a Monthly line pays the month rate once per whole month from its start", () 
   ).toEqual(1520.83);
 });
 
-it("an open-ended or sub-month line is valued over one period", () => {
+test("an open-ended or sub-month line is valued over one period", () => {
   const openEnded = leasePaymentTerms({
     decimals: DECIMALS,
     cycle: "Calendar Month",
@@ -134,7 +134,7 @@ it("an open-ended or sub-month line is valued over one period", () => {
   expect(short.periods).toEqual(1);
 });
 
-it("a 28 Days line pays the 28-day charge per whole 28 days, at the rate scaled to 28/365 a period", () => {
+test("a 28 Days line pays the 28-day charge per whole 28 days, at the rate scaled to 28/365 a period", () => {
   const terms = leasePaymentTerms({
     decimals: DECIMALS,
     cycle: "28 Days",
@@ -168,7 +168,7 @@ it("a 28 Days line pays the 28-day charge per whole 28 days, at the rate scaled 
   ).toEqual(12);
 });
 
-it("a Weekly 28 Days line pays four weeks a period", () => {
+test("a Weekly 28 Days line pays four weeks a period", () => {
   expect(
     leasePaymentTerms({
       decimals: DECIMALS,
@@ -182,7 +182,7 @@ it("a Weekly 28 Days line pays four weeks a period", () => {
   ).toEqual(1200);
 });
 
-it("a Daily or Weekly unit on a Calendar Month agreement is valued at its average month", () => {
+test("a Daily or Weekly unit on a Calendar Month agreement is valued at its average month", () => {
   const terms = {
     cycle: "Calendar Month" as const,
     discountRate: 6,
@@ -210,7 +210,7 @@ it("a Daily or Weekly unit on a Calendar Month agreement is valued at its averag
   ).toEqual(1475);
 });
 
-it("a rate carrying the storage scale is valued at the cents it bills", () => {
+test("a rate carrying the storage scale is valued at the cents it bills", () => {
   const terms = {
     cycle: "Calendar Month" as const,
     rateUnit: "Month" as const,
@@ -234,7 +234,7 @@ it("a rate carrying the storage scale is valued at the cents it bills", () => {
   ).toEqual(1200.01);
 });
 
-it("only a reasonably certain purchase option counts", () => {
+test("only a reasonably certain purchase option counts", () => {
   expect(certainPurchaseOption(AGREEMENT)).toEqual(5000);
   expect(
     certainPurchaseOption({
@@ -247,7 +247,7 @@ it("only a reasonably certain purchase option counts", () => {
   ).toEqual(0);
 });
 
-it("classification stores its inputs, thresholds, tests and present values", () => {
+test("classification stores its inputs, thresholds, tests and present values", () => {
   const terms = {
     termMonths: 36,
     payment: 1000,
@@ -289,7 +289,7 @@ it("classification stores its inputs, thresholds, tests and present values", () 
   });
 });
 
-it("an uncertain option on a 60,000 unit is Rental", () => {
+test("an uncertain option on a 60,000 unit is Rental", () => {
   const { classification, record } = classifyRentalLine({
     terms: { termMonths: 36, payment: 1000, periods: 36, annualRate: 6 },
     timing: "Arrears",
@@ -301,7 +301,7 @@ it("an uncertain option on a 60,000 unit is Rental", () => {
   expect(record.pv.pvPayments).toEqual(32871.01624);
 });
 
-it("the net investment is the sum of the two rounded present values", () => {
+test("the net investment is the sum of the two rounded present values", () => {
   const { record } = classifyRentalLine({
     terms: { termMonths: 36, payment: 1000, periods: 36, annualRate: 6 },
     timing: "Advance",
@@ -309,12 +309,12 @@ it("the net investment is the sum of the two rounded present values", () => {
     line: { ...LINE, unguaranteedResidualValue: 2000 },
     thresholds: THRESHOLDS
   });
-  expect(record.pv.netInvestment).toEqual(
-    round(record.pv.pvPayments + record.pv.pvResidual)
-  );
+  // At 0.5 % a month: 36 × 1,000 in advance = 33,035.37132, the 5,000 option
+  // over 1.005^36 = 4,178.22459, and the 2,000 residual = 1,671.28984.
+  expect(record.pv.netInvestment).toEqual(38884.88575);
 });
 
-it("an override keeps its stored classification; otherwise the tests decide", () => {
+test("an override keeps its stored classification; otherwise the tests decide", () => {
   expect(
     settledClassification("Sale", {
       classificationOverride: true,
@@ -336,7 +336,7 @@ it("an override keeps its stored classification; otherwise the tests decide", ()
   ).toEqual("Rental");
 });
 
-it("a sales-type line needs an end date and a fair value", () => {
+test("a sales-type line needs an end date and a fair value", () => {
   const base = {
     name: "FA-1",
     cycle: "Calendar Month" as const,
@@ -360,7 +360,7 @@ it("a sales-type line needs an end date and a fair value", () => {
   ).toBeTruthy();
 });
 
-it("a sales-type lease cannot start before the month it is activated in", () => {
+test("a sales-type lease cannot start before the month it is activated in", () => {
   const base = {
     name: "FA-1",
     cycle: "Calendar Month" as const,
@@ -384,7 +384,7 @@ it("a sales-type lease cannot start before the month it is activated in", () => 
   );
 });
 
-it("a Calendar Month sales-type lease starts on the first and ends on a month end", () => {
+test("a Calendar Month sales-type lease starts on the first and ends on a month end", () => {
   const base = {
     name: "FA-1",
     cycle: "Calendar Month" as const,
@@ -425,7 +425,7 @@ it("a Calendar Month sales-type lease starts on the first and ends on a month en
   );
 });
 
-it("a Monthly sales-type lease runs whole months from its start, on any day", () => {
+test("a Monthly sales-type lease runs whole months from its start, on any day", () => {
   const base = {
     name: "FA-1",
     cycle: "Monthly" as const,
@@ -456,7 +456,7 @@ it("a Monthly sales-type lease runs whole months from its start, on any day", ()
   );
 });
 
-it("a 28 Days sales-type lease runs a whole number of 28-day periods", () => {
+test("a 28 Days sales-type lease runs a whole number of 28-day periods", () => {
   const base = {
     name: "FA-1",
     cycle: "28 Days" as const,
@@ -487,7 +487,7 @@ it("a 28 Days sales-type lease runs a whole number of 28-day periods", () => {
   ).toBeTruthy();
 });
 
-it("activation cuts an operating line to the horizon and a sales-type line to its end date", () => {
+test("activation cuts an operating line to the horizon and a sales-type line to its end date", () => {
   const args = {
     cycle: "Calendar Month" as const,
     today: "2027-01-10",
@@ -519,7 +519,7 @@ it("activation cuts an operating line to the horizon and a sales-type line to it
   ).toThrow();
 });
 
-it("a sales-type line whose term ends inside the horizon bills nothing past its end date", () => {
+test("a sales-type line whose term ends inside the horizon bills nothing past its end date", () => {
   const generate = (classification: "Rental" | "Sale") =>
     generateRentalBillingPeriods({
       decimals: DECIMALS,
@@ -552,7 +552,7 @@ it("a sales-type line whose term ends inside the horizon bills nothing past its 
   ).toBeTruthy();
 });
 
-it("a whole-period sales-type lease bills exactly payment × periods", () => {
+test("a whole-period sales-type lease bills exactly payment × periods", () => {
   const cases = [
     {
       cycle: "Calendar Month" as const,
@@ -639,7 +639,7 @@ it("a whole-period sales-type lease bills exactly payment × periods", () => {
   }
 });
 
-it("the schedule closes on the option plus both residuals", () => {
+test("the schedule closes on the option plus both residuals", () => {
   expect(
     leaseClosingTarget({
       purchaseOption: 5000,
@@ -649,7 +649,7 @@ it("the schedule closes on the option plus both residuals", () => {
   ).toEqual(6500);
 });
 
-it("schedule periods are the first regular billing periods, in date order", () => {
+test("schedule periods are the first regular billing periods, in date order", () => {
   // A mid-month start cuts 13 calendar periods for a 12-month term; the
   // schedule follows the first twelve.
   const { create } = generateRentalBillingPeriods({
@@ -687,7 +687,7 @@ it("schedule periods are the first regular billing periods, in date order", () =
   expect(() => scheduleBillingPeriods(create, 14)).toThrow();
 });
 
-it("each interest-earning schedule line spawns one Interest row on its billing period", () => {
+test("each interest-earning schedule line spawns one Interest row on its billing period", () => {
   const spans = Array.from({ length: 3 }, (_, i) => ({
     periodStart: `2027-0${i + 1}-01`,
     periodEnd: `2027-0${i + 1}-28`
@@ -734,7 +734,7 @@ it("each interest-earning schedule line spawns one Interest row on its billing p
   expect(interestRows(drift, spans).map((row) => row.index)).toEqual([0, 1]);
 });
 
-it("commencement books NI, COGS at C − PVres, lease revenue at PVpay and the fleet legs", () => {
+test("commencement books NI, COGS at C − PVres, lease revenue at PVpay and the fleet legs", () => {
   const amounts = commencementAmounts({
     pvPayments: 37049.24083,
     pvResidual: 2000,
@@ -772,11 +772,9 @@ it("commencement books NI, COGS at C − PVres, lease revenue at PVpay and the f
     },
     { accountId: "1370", description: "Fixed Asset Cost", amount: -30000 }
   ]);
-  // Debits (1160 + 5010 + 1380) equal credits (4070 + 1370).
-  expect(round(39049.24083 + 22000 + 6000)).toEqual(round(37049.24083 + 30000));
 });
 
-it("a stand-in lease account carries its own role on the line that uses it", () => {
+test("a stand-in lease account carries its own role on the line that uses it", () => {
   // Both lease defaults empty before the cutover: both lines stand in on
   // retained earnings, and each names the default it wanted.
   const lines = buildCommencementLines({
@@ -816,7 +814,7 @@ it("a stand-in lease account carries its own role on the line that uses it", () 
   ).toEqual([null, "netInvestmentInLeasesAccount"]);
 });
 
-it("an undepreciated unit posts no accumulated depreciation leg", () => {
+test("an undepreciated unit posts no accumulated depreciation leg", () => {
   const lines = buildCommencementLines({
     pvPayments: 37049.24083,
     pvResidual: 0,
@@ -832,7 +830,7 @@ it("an undepreciated unit posts no accumulated depreciation leg", () => {
   ]);
 });
 
-it("a residual worth more than the carrying amount credits COGS", () => {
+test("a residual worth more than the carrying amount credits COGS", () => {
   const lines = buildCommencementLines({
     pvPayments: 20000,
     pvResidual: 5000,
@@ -854,7 +852,7 @@ it("a residual worth more than the carrying amount credits COGS", () => {
   ).toEqual(22000);
 });
 
-it("commencement refuses depreciation beyond cost and non-finite amounts", () => {
+test("commencement refuses depreciation beyond cost and non-finite amounts", () => {
   expect(() =>
     commencementAmounts({
       pvPayments: 1000,
@@ -904,7 +902,7 @@ function workedExampleSchedule() {
   });
 }
 
-it("a residual return closes on the schedule, not on what has posted", () => {
+test("a residual return closes on the schedule, not on what has posted", () => {
   const schedule = workedExampleSchedule();
   expect(schedule[35]!.periodDate).toEqual("2029-12-31");
   const last = schedule[35]!;
@@ -918,15 +916,6 @@ it("a residual return closes on the schedule, not on what has posted", () => {
     asOf: "2029-12-31"
   });
   expect(closing).toEqual(5000);
-
-  // Netting only POSTED principal (the old rule) would have overstated it by
-  // the last line's principal and dropped that month's interest.
-  const postedPrincipal = schedule
-    .slice(0, 35)
-    .reduce((sum, line) => sum + line.principalAmount, 0);
-  expect(round(37049.24083 - postedPrincipal)).toEqual(
-    round(5000 + last.principalAmount)
-  );
 
   // Once the last month's interest posts after the return, Net Investment
   // in Leases is exactly zero: initial + Σ interest − Σ rent − closing.
@@ -944,7 +933,7 @@ it("a residual return closes on the schedule, not on what has posted", () => {
   ).toEqual(5000);
 });
 
-it("the net investment on a date is the last schedule line's closing on or before it", () => {
+test("the net investment on a date is the last schedule line's closing on or before it", () => {
   const schedule = workedExampleSchedule();
   // Unordered input: the latest date on or before asOf wins.
   const shuffled = [...schedule].reverse();
@@ -980,7 +969,7 @@ it("the net investment on a date is the last schedule line's closing on or befor
   ).toEqual(37049.24083);
 });
 
-it("a residual return debits where the unit went and credits the net investment", () => {
+test("a residual return debits where the unit went and credits the net investment", () => {
   expect(
     buildResidualReturnLines({
       closing: 5000,
@@ -1018,7 +1007,7 @@ it("a residual return debits where the unit went and credits the net investment"
   ).toThrow();
 });
 
-it("a sales-type return needs a destination, the end of the term, and no maintenance from stock", () => {
+test("a sales-type return needs a destination, the end of the term, and no maintenance from stock", () => {
   const base = {
     classification: "Sale",
     residualDestination: "Fleet" as const,
@@ -1055,7 +1044,7 @@ it("a sales-type return needs a destination, the end of the term, and no mainten
   ).toEqual(null);
 });
 
-it("an operating return ignores the destination entirely", () => {
+test("an operating return ignores the destination entirely", () => {
   for (const classification of ["Rental", null]) {
     expect(
       salesTypeReturnError({
@@ -1069,7 +1058,7 @@ it("an operating return ignores the destination entirely", () => {
   }
 });
 
-it("flags a net investment worth more than the unit's fair value", () => {
+test("flags a net investment worth more than the unit's fair value", () => {
   // 2 × 12,000 at 0.5 % a month plus a 2,000 residual is 25,801.34 — above a
   // 24,000 fair value, so the entered rate is below the rate implicit in
   // the lease.

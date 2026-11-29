@@ -4,7 +4,7 @@
 
 import { JIRA_CLIENT_ID } from "@carbon/auth";
 import { Copy, Input, InputGroup, InputRightElement } from "@carbon/react";
-import { isBrowser } from "@carbon/utils";
+import { isBrowser } from "@carbon/utils/ssr";
 import { z } from "zod";
 import { defineIntegration } from "../fns";
 import { pieceLogo } from "../integrations/piece-logo";

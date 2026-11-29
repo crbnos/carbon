@@ -21,7 +21,8 @@ import {
   HStack,
   PrefetchLink
 } from "@carbon/react";
-import { isInternalEmail, redirect } from "@carbon/utils";
+import { isInternalEmail } from "@carbon/utils/const";
+import { redirect } from "@carbon/utils/redirect";
 import { type ReactNode, useState } from "react";
 import {
   LuBot,

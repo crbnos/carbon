@@ -72,31 +72,22 @@ describe("destructive colour contrast", () => {
     ).toBeGreaterThanOrEqual(TEXT);
   });
 
-  it.each(everyTheme.map((theme) => theme.name))(
-    "%s light: destructive text on every surface",
-    (name) => {
-      const vars = everyTheme.find((t) => t.name === name)!.cssVars.light;
-      for (const surface of SURFACES) {
-        expect(
-          contrast(vars.destructive, vars[surface]),
-          surface
-        ).toBeGreaterThanOrEqual(TEXT);
-      }
+  it.each(
+    everyTheme.flatMap(({ name, cssVars }) =>
+      (["light", "dark"] as const).map((mode) => ({
+        name,
+        mode,
+        vars: cssVars[mode]
+      }))
+    )
+  )("$name $mode: destructive text on every surface", ({ vars }) => {
+    for (const surface of SURFACES) {
+      expect(
+        contrast(vars.destructive, vars[surface]),
+        surface
+      ).toBeGreaterThanOrEqual(TEXT);
     }
-  );
-
-  it.each(everyTheme.map((theme) => theme.name))(
-    "%s dark: destructive text on every surface",
-    (name) => {
-      const vars = everyTheme.find((t) => t.name === name)!.cssVars.dark;
-      for (const surface of SURFACES) {
-        expect(
-          contrast(vars.destructive, vars[surface]),
-          surface
-        ).toBeGreaterThanOrEqual(TEXT);
-      }
-    }
-  );
+  });
 });
 
 describe("isInSeason", () => {

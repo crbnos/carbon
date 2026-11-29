@@ -6,44 +6,39 @@
 // started); skipped without one. The customer portal is an open link, so what
 // its reads return is what anyone holding the link sees.
 
-import { afterAll, beforeAll, describe, expect, vi } from "vitest";
+import { describe } from "vitest";
 import {
-  alwaysPostFixture,
-  type Fixture,
-  jobFixture,
+  createCompany,
+  type Company,
+  createJob,
   seed,
   USER
-} from "./fixtures/always-post";
-import { hasLocalDatabase } from "./fixtures/local-database";
-import { postgrestTest } from "./fixtures/local-supabase";
+} from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
+import { expect, test } from "./test";
 
-// The portal is a commercial feature, off in the community edition that an
-// unset CARBON_EDITION reads as. Set before @carbon/env is imported.
-vi.hoisted(() => {
-  process.env.CARBON_EDITION = "enterprise";
-});
+// @edition enterprise: the portal is a commercial feature, off in the
+// community edition the other tests run (vitest.config.ts).
 
-const { getJobOperationFileRecord } = await import(
-  "../../app/modules/production/production.service"
-);
-const { getActiveCustomerPortal, getExternalSalesOrderLines } = await import(
-  "../../app/modules/sales/sales.service"
-);
+const { getJobOperationFileRecord } =
+  await import("~/modules/production/production.service");
+const { getActiveCustomerPortal, getExternalSalesOrderLines } =
+  await import("~/modules/sales/sales.service");
 
-let f: Fixture;
-let other: Fixture;
+let f: Company;
+let other: Company;
 let operationId: string;
 let otherOperationId: string;
 let filePath: string;
 let checkboxPath: string;
 let portalId: string;
 
-beforeAll(async () => {
+test.beforeAll(async ({ fileDb }) => {
   if (!hasLocalDatabase) return;
-  f = await alwaysPostFixture();
-  other = await alwaysPostFixture();
-  operationId = (await jobFixture(f, "1")).operationId;
-  otherOperationId = (await jobFixture(f, "2")).operationId;
+  f = await createCompany(fileDb);
+  other = await createCompany(fileDb);
+  operationId = (await createJob(f, "1")).operationId;
+  otherOperationId = (await createJob(f, "2")).operationId;
   filePath = `${f.companyId}/job/${operationId}/step/abc/photo.png`;
   checkboxPath = `${f.companyId}/job/${operationId}/step/def/scan.png`;
   portalId = crypto.randomUUID();
@@ -139,13 +134,7 @@ beforeAll(async () => {
       })
       .execute();
   });
-}, 120_000);
-
-afterAll(async () => {
-  if (!hasLocalDatabase) return;
-  await other.cleanup();
-  await f.cleanup();
-}, 120_000);
+});
 
 async function setPortal(values: { expiresAt: string | null }) {
   await f.db
@@ -157,52 +146,49 @@ async function setPortal(values: { expiresAt: string | null }) {
 }
 
 describe("getJobOperationFileRecord", () => {
-  postgrestTest(
-    "finds a file recorded on a File step of the operation",
-    async (client) => {
-      const result = await getJobOperationFileRecord(
-        client,
-        f.companyId,
-        operationId,
-        filePath
-      );
-      expect(result.error).toBeNull();
-      expect(result.data?.id).toEqual(expect.any(String));
-    }
-  );
+  test("finds a file recorded on a File step of the operation", async ({
+    client
+  }) => {
+    const result = await getJobOperationFileRecord(
+      client,
+      f.companyId,
+      operationId,
+      filePath
+    );
+    expect(result.error).toBeNull();
+    expect(result.data?.id).toEqual(expect.any(String));
+  });
 
-  postgrestTest(
-    "finds nothing for a value on a step that is not a File step",
-    async (client) => {
-      const result = await getJobOperationFileRecord(
-        client,
-        f.companyId,
-        operationId,
-        checkboxPath
-      );
-      expect(result).toMatchObject({ data: null, error: null });
-    }
-  );
+  test("finds nothing for a value on a step that is not a File step", async ({
+    client
+  }) => {
+    const result = await getJobOperationFileRecord(
+      client,
+      f.companyId,
+      operationId,
+      checkboxPath
+    );
+    expect(result).toMatchObject({ data: null, error: null });
+  });
 
-  postgrestTest(
-    "finds nothing for the file under another operation or another company",
-    async (client) => {
-      const wrongOperation = await getJobOperationFileRecord(
-        client,
-        f.companyId,
-        otherOperationId,
-        filePath
-      );
-      expect(wrongOperation).toMatchObject({ data: null, error: null });
-      const wrongCompany = await getJobOperationFileRecord(
-        client,
-        other.companyId,
-        operationId,
-        filePath
-      );
-      expect(wrongCompany).toMatchObject({ data: null, error: null });
-    }
-  );
+  test("finds nothing for the file under another operation or another company", async ({
+    client
+  }) => {
+    const wrongOperation = await getJobOperationFileRecord(
+      client,
+      f.companyId,
+      otherOperationId,
+      filePath
+    );
+    expect(wrongOperation).toMatchObject({ data: null, error: null });
+    const wrongCompany = await getJobOperationFileRecord(
+      client,
+      other.companyId,
+      operationId,
+      filePath
+    );
+    expect(wrongCompany).toMatchObject({ data: null, error: null });
+  });
 });
 
 describe("getExternalSalesOrderLines", () => {
@@ -222,34 +208,30 @@ describe("getExternalSalesOrderLines", () => {
     return (result.data ?? []).map((line) => line.salesOrderStatus).sort();
   };
 
-  postgrestTest(
-    "leaves out the statuses the portal hides, and only those",
-    async (client) => {
-      expect(await statuses(client)).toEqual([
-        "Cancelled",
-        "Draft",
-        "In Progress",
-        "Needs Approval"
-      ]);
-      expect(
-        await statuses(client, ["Draft", "Needs Approval", "Cancelled"])
-      ).toEqual(["In Progress"]);
-    }
-  );
+  test("leaves out the statuses the portal hides, and only those", async ({
+    client
+  }) => {
+    expect(await statuses(client)).toEqual([
+      "Cancelled",
+      "Draft",
+      "In Progress",
+      "Needs Approval"
+    ]);
+    expect(
+      await statuses(client, ["Draft", "Needs Approval", "Cancelled"])
+    ).toEqual(["In Progress"]);
+  });
 });
 
 describe("getActiveCustomerPortal", () => {
-  postgrestTest(
-    "serves an open portal",
-    async (client) => {
-      await setPortal({ expiresAt: null });
-      const result = await getActiveCustomerPortal(client, portalId);
-      expect(result.refusal).toBeUndefined();
-      expect(result.data?.customerId).toBe(f.customerId);
-    }
-  );
+  test("serves an open portal", async ({ client }) => {
+    await setPortal({ expiresAt: null });
+    const result = await getActiveCustomerPortal(client, portalId);
+    expect(result.refusal).toBeUndefined();
+    expect(result.data?.customerId).toBe(f.customerId);
+  });
 
-  postgrestTest("refuses a portal whose expiry has passed", async (client) => {
+  test("refuses a portal whose expiry has passed", async ({ client }) => {
     await setPortal({ expiresAt: "2020-01-01T00:00:00Z" });
     try {
       expect((await getActiveCustomerPortal(client, portalId)).refusal).toBe(
@@ -260,14 +242,10 @@ describe("getActiveCustomerPortal", () => {
     }
   });
 
-  postgrestTest(
-    "answers an unknown link as not found, not as a read failure",
-    async (client) => {
-      const result = await getActiveCustomerPortal(
-        client,
-        crypto.randomUUID()
-      );
-      expect(result.refusal).toBe("notFound");
-    }
-  );
+  test("answers an unknown link as not found, not as a read failure", async ({
+    client
+  }) => {
+    const result = await getActiveCustomerPortal(client, crypto.randomUUID());
+    expect(result.refusal).toBe("notFound");
+  });
 });

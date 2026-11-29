@@ -3,12 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import type { ContractPlannedInvoice } from "@carbon/database/contract-schedule";
 import type {
-  ContractPlannedInvoice,
   ContractPositionMonth,
   ContractRevenueRow,
   RevenueMonth
-} from "@carbon/utils";
+} from "@carbon/utils/contract-revenue";
 import type {
   getContractAmendments,
   getContractInvoiceSchedule,

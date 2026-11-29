@@ -16,7 +16,7 @@ import {
   PopoverTrigger,
   Status
 } from "@carbon/react";
-import { GAUGE_CALIBRATION_STATUS_COLOR_MAP } from "@carbon/utils";
+import { GAUGE_CALIBRATION_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 import { useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import { LuCheck, LuChevronDown, LuTriangleAlert, LuX } from "react-icons/lu";

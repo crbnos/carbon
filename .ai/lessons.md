@@ -2582,11 +2582,11 @@ touch — `post-charge` next to `post-reimbursement`. Identical failure counts i
 untouched code means the environment, not the diff.
 
 Vitest reads `SUPABASE_DB_URL` from the root `.env` too, so DB-backed vitest suites
-(`databaseTest` in `apps/erp/test/database/fixtures/local-database.ts`) connect to the stale port: they do not skip, because the host is still local. Export the
+(`apps/erp/test/database`) connect to the stale port: they do not skip, because the host is still local. Export the
 worktree's URL before you run them:
 `export SUPABASE_DB_URL="$(grep -h '^SUPABASE_DB_URL' .env.local | cut -d= -f2- | tr -d '"')"`.
 
-**Applies to:** DB-backed tests (`apps/erp/test/database/fixtures/`, vitest `databaseTest`); any `pnpm db:check:*` or psql work inside
+**Applies to:** DB-backed tests (`apps/erp/test/database`); any `pnpm db:check:*` or psql work inside
 a Conductor worktree.
 
 ## The `@carbon/ee` barrel boots the server env — four places that breaks

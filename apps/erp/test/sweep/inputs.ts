@@ -180,7 +180,14 @@ function planProperty(
     const first = alternatives.find((branch) => branch.type !== "null");
     if (!first) return NULL;
     const unanswered: string[] = [];
-    const planned = planProperty(path, first, own, knowledge, today, unanswered);
+    const planned = planProperty(
+      path,
+      first,
+      own,
+      knowledge,
+      today,
+      unanswered
+    );
     if (planned && unanswered.length === 0) return planned;
     if (nullable) return NULL;
     missing.push(...unanswered);
@@ -193,7 +200,8 @@ function planProperty(
   if (many && property.items?.enum && property.items.enum.length > 0) {
     return { kind: "value", value: [property.items.enum[0]], source: "type" };
   }
-  if (type === "boolean") return { kind: "value", value: false, source: "type" };
+  if (type === "boolean")
+    return { kind: "value", value: false, source: "type" };
   if (type === "number" || type === "integer") {
     // The first page: an offset past the end is PostgREST's 416, not a list.
     return { kind: "value", value: name === "offset" ? 0 : 1, source: "type" };
@@ -228,7 +236,8 @@ function planProperty(
   }
 
   if (many) return { kind: "value", value: [], source: "type" };
-  if (/date$/i.test(name)) return { kind: "value", value: today, source: "name" };
+  if (/date$/i.test(name))
+    return { kind: "value", value: today, source: "name" };
   // A search term that is required but empty means "do not search".
   if (name === "search" || name === "q") {
     return { kind: "value", value: "", source: "name" };

@@ -6,6 +6,7 @@ import type { Plugin, PluginOption } from "vite";
 
 export function applyDotenvToProcessEnv(mode: string, appDir: string): void;
 export function clientOnlyAlias(specifier: string, file: string): Plugin;
+export function serverOnly(packages: string[]): Plugin;
 export function dropStalledHmrClients(): Plugin;
 export function assetModuleUrl(code: string): string | null;
 export function listDatasetAssetFiles(

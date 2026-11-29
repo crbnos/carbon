@@ -6,23 +6,21 @@
 // date rule on finalize and approval, and the Shipping card's dates on a
 // released order.
 
-import { getPostgresClient, type KyselyDatabase } from "@carbon/database/client";
+import {
+  getPostgresClient,
+  type KyselyDatabase
+} from "@carbon/database/client";
 import { PostgresDriver, sql } from "kysely";
 import { Pool } from "pg";
-import { expect, vi } from "vitest";
-import { fixture, type PurchasingFixture, test } from "./fixtures/purchasing";
+import { createBuyer, type Buyer } from "./fixtures/purchasing";
+import { expect, test } from "./test";
 
-// Approval rules are a commercial feature, off in the community edition that
-// an unset CARBON_EDITION reads as. Set before @carbon/env is imported.
-vi.hoisted(() => {
-  process.env.CARBON_EDITION = "enterprise";
-});
+// @edition enterprise: approval rules are a commercial feature, off in the
+// community edition the other tests run (vitest.config.ts).
 
-const purchasing = await import(
-  "../../app/modules/purchasing/purchasing.server"
-);
+const purchasing = await import("~/modules/purchasing/purchasing.server");
 
-async function requirePromisedDate(f: PurchasingFixture) {
+async function requirePromisedDate(f: Buyer) {
   await sql`
     UPDATE "companySettings"
     SET "requirePromisedDateToFinalizePurchaseOrder" = true
@@ -30,72 +28,64 @@ async function requirePromisedDate(f: PurchasingFixture) {
   `.execute(f.db);
 }
 
-test("the promised date rule refuses an order with no date", async () => {
-  const f = await fixture({ approver: null });
-  try {
-    await requirePromisedDate(f);
+test("the promised date rule refuses an order with no date", async ({ db }) => {
+  const f = await createBuyer(db, { approver: null });
+  await requirePromisedDate(f);
 
-    const result = await purchasing.finalizePurchaseOrderAndNotify(
-      f.contextAs("system"),
-      { purchaseOrderId: f.ids.order }
-    );
+  const result = await purchasing.finalizePurchaseOrderAndNotify(
+    f.contextAs("system"),
+    { purchaseOrderId: f.ids.order }
+  );
 
-    expect(result.error?.message).toContain("promised date");
-    expect((await f.order())?.status).toBe("Draft");
-  } finally {
-    await f.cleanup();
-  }
+  expect(result.error?.message).toContain("promised date");
+  expect((await f.order())?.status).toBe("Draft");
 });
 
-test("one promised date on the order passes the rule", async () => {
-  const f = await fixture({ approver: null });
-  try {
-    await requirePromisedDate(f);
-    await sql`
+test("one promised date on the order passes the rule", async ({ db }) => {
+  const f = await createBuyer(db, { approver: null });
+  await requirePromisedDate(f);
+  await sql`
       UPDATE "purchaseOrderDelivery" SET "receiptPromisedDate" = '2026-12-01'
       WHERE id = ${f.ids.order}
     `.execute(f.db);
 
-    const result = await purchasing.finalizePurchaseOrderAndNotify(
-      f.contextAs("system"),
-      { purchaseOrderId: f.ids.order }
-    );
+  const result = await purchasing.finalizePurchaseOrderAndNotify(
+    f.contextAs("system"),
+    { purchaseOrderId: f.ids.order }
+  );
 
-    expect(result.error).toBeNull();
-    expect((await f.order())?.status).toBe("Needs Approval");
-  } finally {
-    await f.cleanup();
-  }
+  expect(result.error).toBeNull();
+  expect((await f.order())?.status).toBe("Needs Approval");
 });
 
-test("the rule refuses an approval when the date was cleared", async () => {
-  const f = await fixture({
+test("the rule refuses an approval when the date was cleared", async ({
+  db
+}) => {
+  const f = await createBuyer(db, {
     status: "Needs Approval",
     approver: "system",
     pendingRequest: true
   });
-  try {
-    await requirePromisedDate(f);
+  await requirePromisedDate(f);
 
-    const result = await purchasing.decidePurchaseOrderApproval(
-      f.contextAs("system"),
-      {
-        purchaseOrderId: f.ids.order,
-        approvalRequestId: f.ids.request,
-        decision: "Approved"
-      }
-    );
+  const result = await purchasing.decidePurchaseOrderApproval(
+    f.contextAs("system"),
+    {
+      purchaseOrderId: f.ids.order,
+      approvalRequestId: f.ids.request,
+      decision: "Approved"
+    }
+  );
 
-    expect(result.error?.message).toContain("promised date");
-    expect((await f.order())?.status).toBe("Needs Approval");
-    expect((await f.requests()).map((r) => r.status)).toEqual(["Pending"]);
-  } finally {
-    await f.cleanup();
-  }
+  expect(result.error?.message).toContain("promised date");
+  expect((await f.order())?.status).toBe("Needs Approval");
+  expect((await f.requests()).map((r) => r.status)).toEqual(["Pending"]);
 });
 
-test("a released order saves shipping details until it locks", async () => {
-  const f = await fixture({ status: "To Receive" });
+test("a released order saves shipping details until it locks", async ({
+  db
+}) => {
+  const f = await createBuyer(db, { status: "To Receive" });
   // The edit lock holds one connection while the edit runs on another.
   const pg = getPostgresClient<KyselyDatabase>(
     new Pool({ connectionString: process.env.SUPABASE_DB_URL, max: 3 }),
@@ -138,6 +128,5 @@ test("a released order saves shipping details until it locks", async () => {
     }
   } finally {
     await pg.destroy();
-    await f.cleanup();
   }
 });

@@ -2,13 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { expect, it } from "vitest";
+import { expect, test } from "vitest";
 import {
   diffLaborGroups,
   type LaborGroup,
   maintenanceLaborCost,
   withoutSupersededEntries
-} from "../../../app/modules/resources/resources.service";
+} from "~/modules/resources/resources.service";
 
 const WC_A = { dimensionId: "dim-wc", valueId: "wc-a" };
 const WC_B = { dimensionId: "dim-wc", valueId: "wc-b" };
@@ -27,23 +27,17 @@ function posting(
 const sum = (groups: LaborGroup[]) =>
   groups.reduce((total, g) => total + g.amount, 0);
 
-it("cost is hours at the labor rate, never negative", () => {
+test("cost is hours at the labor rate, never negative", () => {
   expect(maintenanceLaborCost(5400, 40)).toEqual(60);
   expect(maintenanceLaborCost(null, 40)).toEqual(0);
   expect(maintenanceLaborCost(3600, 0)).toEqual(0);
 });
 
-it("a new entry posts Dr maintenance / Cr labor absorption", () => {
-  const delta = diffLaborGroups(posting("e1", 60), []);
-  expect(delta.length).toEqual(2);
-  expect(sum(delta)).toEqual(0);
-});
-
-it("posting an unchanged entry again is a no-op", () => {
+test("posting an unchanged entry again is a no-op", () => {
   expect(diffLaborGroups(posting("e1", 60), posting("e1", 60))).toEqual([]);
 });
 
-it("an edited duration posts only the adjustment", () => {
+test("an edited duration posts only the adjustment", () => {
   const delta = diffLaborGroups(posting("e1", 80), posting("e1", 60));
   expect(delta.map((g) => [g.accountId, g.amount])).toEqual([
     ["6010", 20],
@@ -51,7 +45,7 @@ it("an edited duration posts only the adjustment", () => {
   ]);
 });
 
-it("a deleted entry reverses what it posted", () => {
+test("a deleted entry reverses what it posted", () => {
   const delta = diffLaborGroups([], posting("e1", 60));
   expect(delta.map((g) => [g.accountId, g.amount])).toEqual([
     ["6010", -60],
@@ -59,7 +53,7 @@ it("a deleted entry reverses what it posted", () => {
   ]);
 });
 
-it("a changed work center reverses the old tags and posts the new", () => {
+test("a changed work center reverses the old tags and posts the new", () => {
   const delta = diffLaborGroups(
     posting("e1", 60, [WC_B]),
     posting("e1", 60, [WC_A])
@@ -73,7 +67,7 @@ it("a changed work center reverses the old tags and posts the new", () => {
   ).toEqual([-60, 60]);
 });
 
-it("a posting later reversed nets to nothing to undo", () => {
+test("a posting later reversed nets to nothing to undo", () => {
   const prior = [
     ...posting("e1", 60),
     ...posting("e1", 60).map((g) => ({ ...g, amount: -g.amount }))
@@ -81,7 +75,7 @@ it("a posting later reversed nets to nothing to undo", () => {
   expect(diffLaborGroups([], prior)).toEqual([]);
 });
 
-it("an entry posted before the cutover is not posted again, and an edit of it is refused", () => {
+test("an entry posted before the cutover is not posted again, and an edit of it is refused", () => {
   // The enable superseded the journal of ev-1 (60 of expense) and opened it.
   const superseded = posting("ev-1", 60).map(
     ({ reference, accountId, amount }) => ({

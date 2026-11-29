@@ -21,7 +21,7 @@ import {
   SURFACES_BY_TARGET_TYPE,
   TRANSACTION_SURFACES,
   type TransactionSurface
-} from "@carbon/utils";
+} from "@carbon/utils/rules";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import type { z } from "zod";

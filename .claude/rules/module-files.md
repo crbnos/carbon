@@ -66,7 +66,9 @@ that defines it: `~/modules/sales/sales.models`, never `~/modules/sales`.
 Server-only. It may import `.server` packages (`@carbon/auth/client.server`,
 `@carbon/ee/*.server`) and other modules' service files. Nothing in the browser
 imports it (the `no-server-code-in-client` check), so it carries no bundle cost.
-A function a component calls lives in `<module>.utils.ts` instead.
+A function a component calls lives in `<module>.utils.ts` instead. A browser
+build that reaches `kysely` or `pg` fails and names the file that imports it
+(`serverOnly` in `packages/dev/vite.js`).
 
 ## A posting ported from the deleted `@carbon/server-functions`
 

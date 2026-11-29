@@ -4,20 +4,11 @@
 
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
 import { sql } from "kysely";
-import { expect } from "vitest";
-import { issueMaterial } from "../../app/modules/inventory/inventory.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
-import {
-  alwaysPostFixture,
-  type Fixture,
-  jobFixture,
-  seed,
-  USER
-} from "./fixtures/always-post";
-import {
-  connectLocalTestDatabase,
-  databaseTest
-} from "./fixtures/local-database";
+import { issueMaterial } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
+import { type Company, createJob, seed, USER } from "./fixtures/company";
+import { type Connect } from "./fixtures/database";
+import { expect, test } from "./test";
 
 function signal() {
   let resolve!: () => void;
@@ -58,22 +49,22 @@ async function waitForBlockedConnection(
  *  the issues consume into, and Available lots of the kit in no storage
  *  unit. */
 async function kitIssue(
-  f: Fixture,
+  company: Company,
   units: string[],
   lots: [id: string, quantity: number][]
 ) {
-  const kit = `${f.prefix}-kit`;
-  await seed(f, async (trx) => {
+  const kit = `${company.prefix}-kit`;
+  await seed(company, async (trx) => {
     await trx
       .insertInto("item")
       .values({
         id: kit,
-        readableId: `${f.prefix}-KIT`,
+        readableId: `${company.prefix}-KIT`,
         name: "kit",
         type: "Part",
         itemTrackingType: "Batch",
         replenishmentSystem: "Buy",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -81,17 +72,17 @@ async function kitIssue(
       .updateTable("itemCost")
       .set({ costingMethod: "Average", unitCost: 10 })
       .where("itemId", "=", kit)
-      .where("companyId", "=", f.companyId)
+      .where("companyId", "=", company.companyId)
       .execute();
   });
-  const job = await jobFixture(f, "tracked-race");
-  const makeMethod = await f.db
+  const job = await createJob(company, "tracked-race");
+  const makeMethod = await company.db
     .selectFrom("jobMakeMethod")
     .select("id")
     .where("jobId", "=", job.jobId)
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
-  const material = await f.db
+  const material = await company.db
     .insertInto("jobMaterial")
     .values({
       jobId: job.jobId,
@@ -105,13 +96,13 @@ async function kitIssue(
       estimatedQuantity: 10,
       requiresBatchTracking: true,
       unitOfMeasureCode: "EA",
-      companyId: f.companyId,
+      companyId: company.companyId,
       createdBy: USER
     })
     .returning("id")
     .executeTakeFirstOrThrow();
 
-  await seed(f, async (trx) => {
+  await seed(company, async (trx) => {
     await trx
       .insertInto("trackedEntity")
       .values([
@@ -120,9 +111,9 @@ async function kitIssue(
           quantity: 1,
           status: "Reserved" as const,
           sourceDocument: "Item",
-          sourceDocumentId: f.assemblyId,
-          itemId: f.assemblyId,
-          companyId: f.companyId,
+          sourceDocumentId: company.assemblyId,
+          itemId: company.assemblyId,
+          companyId: company.companyId,
           createdBy: USER
         })),
         ...lots.map(([id, quantity]) => ({
@@ -133,7 +124,7 @@ async function kitIssue(
           sourceDocument: "Item",
           sourceDocumentId: kit,
           itemId: kit,
-          companyId: f.companyId,
+          companyId: company.companyId,
           createdBy: USER
         }))
       ])
@@ -145,9 +136,9 @@ async function kitIssue(
           itemId: kit,
           trackedEntityId,
           quantity,
-          locationId: f.locationId,
+          locationId: company.locationId,
           entryType: "Positive Adjmt." as const,
-          companyId: f.companyId,
+          companyId: company.companyId,
           createdBy: USER
         }))
       )
@@ -163,7 +154,7 @@ async function kitIssue(
     quantity: number
   ) =>
     invokePosting(
-      { db, companyId: f.companyId, userId: USER },
+      { db, companyId: company.companyId, userId: USER },
       "issue",
       {
         type: "trackedEntitiesToOperation",
@@ -181,6 +172,7 @@ async function kitIssue(
  *  row lock on `row` and writes under it; commits that write once `later`
  *  waits, after `meanwhile` has run. */
 async function runBehindRowLock<T>(
+  connect: Connect,
   row: string,
   later: (db: Kysely<KyselyDatabase>) => Promise<T>,
   options: {
@@ -188,9 +180,9 @@ async function runBehindRowLock<T>(
     meanwhile?: () => Promise<void>;
   } = {}
 ) {
-  const second = await connectLocalTestDatabase();
-  const blocker = await connectLocalTestDatabase();
-  const monitor = await connectLocalTestDatabase();
+  const second = await connect();
+  const blocker = await connect();
+  const monitor = await connect();
   const held = signal();
   const release = signal();
   let blocking: Promise<void> | undefined;
@@ -220,124 +212,116 @@ async function runBehindRowLock<T>(
     release.resolve();
     await blocking?.catch(() => {});
     await running?.catch(() => {});
-    await second.destroy();
-    await blocker.destroy();
-    await monitor.destroy();
   }
 }
 
 // Two issues of a batch-tracked material, each from its own lot into its own
 // unit. The second reads quantityIssued, then waits on its unit; the first
 // commits. Both units left their lots, so quantityIssued counts both.
-databaseTest(
-  "two tracked issues into one job material at once both count in quantityIssued",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const [unitA, unitB] = [`${f.prefix}-unit-a`, `${f.prefix}-unit-b`];
-      const [lotA, lotB] = [`${f.prefix}-lot-a`, `${f.prefix}-lot-b`];
-      const { kit, materialId, issueFrom } = await kitIssue(
-        f,
-        [unitA, unitB],
-        [
-          [lotA, 5],
-          [lotB, 5]
-        ]
-      );
+test("two tracked issues into one job material at once both count in quantityIssued", async ({
+  connect,
+  company
+}) => {
+  const [unitA, unitB] = [
+    `${company.prefix}-unit-a`,
+    `${company.prefix}-unit-b`
+  ];
+  const [lotA, lotB] = [`${company.prefix}-lot-a`, `${company.prefix}-lot-b`];
+  const { kit, materialId, issueFrom } = await kitIssue(
+    company,
+    [unitA, unitB],
+    [
+      [lotA, 5],
+      [lotB, 5]
+    ]
+  );
 
-      const later = await runBehindRowLock(
-        unitB,
-        (db) => issueFrom(db, unitB, lotB, 1),
-        {
-          meanwhile: async () => {
-            expect((await issueFrom(f.db, unitA, lotA, 1)).error).toBeNull();
-          }
-        }
-      );
-      expect(later.error).toBeNull();
-
-      const consumed = await f.db
-        .selectFrom("itemLedger")
-        .select((eb) => eb.fn.sum<string>("quantity").as("quantity"))
-        .where("itemId", "=", kit)
-        .where("entryType", "=", "Consumption")
-        .where("companyId", "=", f.companyId)
-        .executeTakeFirstOrThrow();
-      const row = await f.db
-        .selectFrom("jobMaterial")
-        .select("quantityIssued")
-        .where("id", "=", materialId)
-        .where("companyId", "=", f.companyId)
-        .executeTakeFirstOrThrow();
-      expect({
-        consumed: Number(consumed.quantity),
-        quantityIssued: Number(row.quantityIssued)
-      }).toEqual({ consumed: -2, quantityIssued: 2 });
-    } finally {
-      await f.cleanup();
+  const later = await runBehindRowLock(
+    connect,
+    unitB,
+    (db) => issueFrom(db, unitB, lotB, 1),
+    {
+      meanwhile: async () => {
+        expect((await issueFrom(company.db, unitA, lotA, 1)).error).toBeNull();
+      }
     }
-  }
-);
+  );
+  expect(later.error).toBeNull();
+
+  const consumed = await company.db
+    .selectFrom("itemLedger")
+    .select((eb) => eb.fn.sum<string>("quantity").as("quantity"))
+    .where("itemId", "=", kit)
+    .where("entryType", "=", "Consumption")
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  const row = await company.db
+    .selectFrom("jobMaterial")
+    .select("quantityIssued")
+    .where("id", "=", materialId)
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  expect({
+    consumed: Number(consumed.quantity),
+    quantityIssued: Number(row.quantityIssued)
+  }).toEqual({ consumed: -2, quantityIssued: 2 });
+});
 
 // A partial issue writes the lot's quantity as a value. Read before an
 // adjustment of +1 committed, it wrote 10 - 6 = 4 over the 11, and the lot
 // held 4 against 5 on the ledger.
-databaseTest(
-  "a partial issue of a lot during an adjustment of it leaves the lot what the ledger holds",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const unit = `${f.prefix}-unit`;
-      const lot = `${f.prefix}-lot`;
-      const { kit, issueFrom } = await kitIssue(f, [unit], [[lot, 10]]);
+test("a partial issue of a lot during an adjustment of it leaves the lot what the ledger holds", async ({
+  connect,
+  company
+}) => {
+  const unit = `${company.prefix}-unit`;
+  const lot = `${company.prefix}-lot`;
+  const { kit, issueFrom } = await kitIssue(company, [unit], [[lot, 10]]);
 
-      const result = await runBehindRowLock(
-        lot,
-        (db) => issueFrom(db, unit, lot, 6),
-        {
-          write: async (trx) => {
-            await trx
-              .insertInto("itemLedger")
-              .values({
-                itemId: kit,
-                trackedEntityId: lot,
-                quantity: 1,
-                locationId: f.locationId,
-                entryType: "Positive Adjmt.",
-                companyId: f.companyId,
-                createdBy: USER
-              })
-              .execute();
-            await trx
-              .updateTable("trackedEntity")
-              .set({ quantity: 11 })
-              .where("id", "=", lot)
-              .where("companyId", "=", f.companyId)
-              .execute();
-          }
-        }
-      );
-      expect(result.error).toBeNull();
-
-      const entity = await f.db
-        .selectFrom("trackedEntity")
-        .select("quantity")
-        .where("id", "=", lot)
-        .where("companyId", "=", f.companyId)
-        .executeTakeFirstOrThrow();
-      const ledger = await f.db
-        .selectFrom("itemLedger")
-        .select((eb) => eb.fn.sum<string>("quantity").as("quantity"))
-        .where("trackedEntityId", "=", lot)
-        .where("companyId", "=", f.companyId)
-        .executeTakeFirstOrThrow();
-      // 10 + 1 adjusted - 6 issued.
-      expect({
-        entity: Number(entity.quantity),
-        ledger: Number(ledger.quantity)
-      }).toEqual({ entity: 5, ledger: 5 });
-    } finally {
-      await f.cleanup();
+  const result = await runBehindRowLock(
+    connect,
+    lot,
+    (db) => issueFrom(db, unit, lot, 6),
+    {
+      write: async (trx) => {
+        await trx
+          .insertInto("itemLedger")
+          .values({
+            itemId: kit,
+            trackedEntityId: lot,
+            quantity: 1,
+            locationId: company.locationId,
+            entryType: "Positive Adjmt.",
+            companyId: company.companyId,
+            createdBy: USER
+          })
+          .execute();
+        await trx
+          .updateTable("trackedEntity")
+          .set({ quantity: 11 })
+          .where("id", "=", lot)
+          .where("companyId", "=", company.companyId)
+          .execute();
+      }
     }
-  }
-);
+  );
+  expect(result.error).toBeNull();
+
+  const entity = await company.db
+    .selectFrom("trackedEntity")
+    .select("quantity")
+    .where("id", "=", lot)
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  const ledger = await company.db
+    .selectFrom("itemLedger")
+    .select((eb) => eb.fn.sum<string>("quantity").as("quantity"))
+    .where("trackedEntityId", "=", lot)
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  // 10 + 1 adjusted - 6 issued.
+  expect({
+    entity: Number(entity.quantity),
+    ledger: Number(ledger.quantity)
+  }).toEqual({ entity: 5, ledger: 5 });
+});

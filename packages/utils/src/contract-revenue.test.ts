@@ -72,7 +72,7 @@ describe("revenuePreview", () => {
   it("Daily weights each month by its days and totals exactly", () => {
     const rows = revenuePreview(line({ method: "Daily" }));
     expect(rows).toHaveLength(6);
-    expect(rows[0]!.amount).toEqual(round((60000 * 30) / 181));
+    expect(rows[0]!.amount).toEqual(9944.75138);
     expect(sum(rows)).toEqual(60000);
   });
 
@@ -84,15 +84,15 @@ describe("revenuePreview", () => {
         netAmount: 2000
       })
     );
-    const weight = 16 / 30 + 1 + 14 / 31;
+    // 16/30 + 1 + 14/31 of a month is 1846/930, so 496, 930 and 420 of 1846
     expect(rows.map((row) => row.periodStart)).toEqual([
       "2026-11-15",
       "2026-12-01",
       "2027-01-01"
     ]);
-    expect(rows[0]!.amount).toBeCloseTo((2000 * (16 / 30)) / weight, 4);
-    expect(rows[1]!.amount).toBeCloseTo(2000 / weight, 4);
-    expect(rows[2]!.amount).toBeCloseTo((2000 * (14 / 31)) / weight, 4);
+    expect(rows.map((row) => row.amount)).toEqual([
+      537.37811, 1007.58397, 455.03792
+    ]);
     expect(sum(rows)).toEqual(2000);
   });
 

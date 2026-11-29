@@ -2,12 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { createServiceContext } from "@carbon/api/service-fn.server";
 import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { issueMaterial } from "../app/modules/inventory/inventory.service";
-import { invokePosting } from "../app/modules/shared/shared.service";
+import { issueMaterial } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
+import { testContext } from "./test-context";
 
 // Handles that name their group, so the runner reads nothing: the bodies
 // below refuse before they touch the database.
@@ -33,15 +33,15 @@ describe("a posting's refusal", () => {
       noChildren,
       issueMaterial
     );
-    const ctx = createServiceContext({
-      actor: { type: "system", onBehalfOf: "user-1" },
-      company: { id: "company-1", groupId: "group-1" },
-      caller: {} as never,
-      system: () => ({}) as never,
-      pg: () => ({}) as never,
-      kv: () => ({}) as never
+    const ctx = testContext({
+      actor: { type: "system", onBehalfOf: "user-1" }
     });
-    const fromContext = await invokePosting(ctx, "issue", noChildren, issueMaterial);
+    const fromContext = await invokePosting(
+      ctx,
+      "issue",
+      noChildren,
+      issueMaterial
+    );
 
     for (const result of [fromHandles, fromContext]) {
       expect(result.error).toMatchObject({
@@ -52,9 +52,14 @@ describe("a posting's refusal", () => {
   });
 
   it("is a 500 from a posting that names no status of its own", async () => {
-    const result = await invokePosting(handles, "test-posting", {}, async () => {
-      throw new Error("Children are required");
-    });
+    const result = await invokePosting(
+      handles,
+      "test-posting",
+      {},
+      async () => {
+        throw new Error("Children are required");
+      }
+    );
 
     expect(result.error).toMatchObject({ status: 500 });
   });

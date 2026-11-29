@@ -6,28 +6,14 @@
 // cut from them, in one transaction.
 
 import { sql } from "kysely";
-import { expect } from "vitest";
 import {
   leaseOpeningAsOf,
   regenerateLeasePayments,
   saveDraftLeaseLine,
   updateDraftLease
-} from "../../../app/modules/purchasing/purchasing.service";
-import { leaseFixture } from "../fixtures/lease";
-import { databaseTest } from "../fixtures/local-database";
-
-type Fixture = Awaited<ReturnType<typeof leaseFixture>>;
-
-function leaseTest(name: string, fn: (f: Fixture) => Promise<void>) {
-  databaseTest(name, async () => {
-    const f = await leaseFixture();
-    try {
-      await fn(f);
-    } finally {
-      await f.cleanup();
-    }
-  });
-}
+} from "~/modules/purchasing/purchasing.service";
+import { type Lease, createLease } from "../fixtures/lease";
+import { expect, test } from "../test";
 
 /** The terms the fixture's lease was created with, as the validator gives
  *  them. */
@@ -43,7 +29,7 @@ const TERMS = {
   currencyCode: "USD"
 };
 
-async function rows(f: Fixture, leaseLineId?: string) {
+async function rows(f: Lease, leaseLineId?: string) {
   let query = f.db
     .selectFrom("leasePayment")
     .select([
@@ -58,239 +44,243 @@ async function rows(f: Fixture, leaseLineId?: string) {
   return query.orderBy("dueDate").execute();
 }
 
-leaseTest(
-  "moving the commencement saves it and cuts the rows again, invoicing with it",
-  async (f) => {
-    const { paymentsCut } = await updateDraftLease(f.db, {
-      leaseId: f.leaseId,
-      companyId: f.companyId,
+test("moving the commencement saves it and cuts the rows again, invoicing with it", async ({
+  db
+}) => {
+  const f = await createLease(db);
+  const { paymentsCut } = await updateDraftLease(f.db, {
+    leaseId: f.leaseId,
+    companyId: f.companyId,
+    userId: "system",
+    terms: {
+      ...TERMS,
+      supplierId: f.supplierId,
+      commencementDate: "2027-03-01",
+      endDate: "2030-02-28"
+    }
+  });
+  expect(paymentsCut).toBe(true);
+
+  const lease = await f.db
+    .selectFrom("lease")
+    .select([
+      sql<string>`"commencementDate"::text`.as("commencementDate"),
+      sql<string>`"invoiceFromDate"::text`.as("invoiceFromDate")
+    ])
+    .where("id", "=", f.leaseId)
+    .executeTakeFirstOrThrow();
+  expect(lease).toEqual({
+    commencementDate: "2027-03-01",
+    invoiceFromDate: "2027-03-01"
+  });
+  const cut = await rows(f);
+  expect(cut).toHaveLength(36);
+  expect(cut[0]!.dueDate).toBe("2027-03-31");
+  expect(cut.every((row) => row.status === "Pending")).toBe(true);
+});
+
+test("a change to a term the rows are not cut from keeps the edited rows", async ({
+  db
+}) => {
+  const lease = await createLease(db);
+  const [first] = await rows(lease);
+  await db
+    .updateTable("leasePayment")
+    .set({ amount: 0.01 })
+    .where("id", "=", first!.id)
+    .execute();
+
+  const { paymentsCut } = await updateDraftLease(db, {
+    leaseId: lease.leaseId,
+    companyId: lease.companyId,
+    userId: "system",
+    terms: { ...TERMS, supplierId: lease.supplierId, name: "Renamed" }
+  });
+  expect(paymentsCut).toBe(false);
+  expect((await rows(lease))[0]!.amount).toBe(0.01);
+});
+
+test("a lease that is no longer a Draft is refused, and nothing is written", async ({
+  db
+}) => {
+  const lease = await createLease(db);
+  await db
+    .updateTable("lease")
+    .set({ status: "Active" })
+    .where("id", "=", lease.leaseId)
+    .execute();
+  await expect(
+    updateDraftLease(db, {
+      leaseId: lease.leaseId,
+      companyId: lease.companyId,
       userId: "system",
       terms: {
         ...TERMS,
-        supplierId: f.supplierId,
-        commencementDate: "2027-03-01",
-        endDate: "2030-02-28"
+        supplierId: lease.supplierId,
+        commencementDate: "2027-03-01"
       }
-    });
-    expect(paymentsCut).toBe(true);
-
-    const lease = await f.db
-      .selectFrom("lease")
-      .select([
-        sql<string>`"commencementDate"::text`.as("commencementDate"),
-        sql<string>`"invoiceFromDate"::text`.as("invoiceFromDate")
-      ])
-      .where("id", "=", f.leaseId)
-      .executeTakeFirstOrThrow();
-    expect(lease).toEqual({
-      commencementDate: "2027-03-01",
-      invoiceFromDate: "2027-03-01"
-    });
-    const cut = await rows(f);
-    expect(cut).toHaveLength(36);
-    expect(cut[0]!.dueDate).toBe("2027-03-31");
-    expect(cut.every((row) => row.status === "Pending")).toBe(true);
-  }
-);
-
-leaseTest(
-  "a change to a term the rows are not cut from keeps the edited rows",
-  async (f) => {
-    const [first] = await rows(f);
-    await f.db
-      .updateTable("leasePayment")
-      .set({ amount: 0.01 })
-      .where("id", "=", first!.id)
-      .execute();
-
-    const { paymentsCut } = await updateDraftLease(f.db, {
-      leaseId: f.leaseId,
-      companyId: f.companyId,
-      userId: "system",
-      terms: { ...TERMS, supplierId: f.supplierId, name: "Renamed" }
-    });
-    expect(paymentsCut).toBe(false);
-    expect((await rows(f))[0]!.amount).toBe(0.01);
-  }
-);
-
-leaseTest(
-  "a lease that is no longer a Draft is refused, and nothing is written",
-  async (f) => {
-    await f.db
-      .updateTable("lease")
-      .set({ status: "Active" })
-      .where("id", "=", f.leaseId)
-      .execute();
-    await expect(
-      updateDraftLease(f.db, {
-        leaseId: f.leaseId,
-        companyId: f.companyId,
-        userId: "system",
-        terms: {
-          ...TERMS,
-          supplierId: f.supplierId,
-          commencementDate: "2027-03-01"
-        }
-      })
-    ).rejects.toThrow(/only while the lease is Draft/);
-    await expect(
-      saveDraftLeaseLine(f.db, {
-        leaseId: f.leaseId,
-        companyId: f.companyId,
-        userId: "system",
-        line: {
-          description: "Forklift FL-99",
-          paymentAmount: 500,
-          ownershipTransfers: false,
-          specializedAsset: false,
-          purchaseOptionReasonablyCertain: false
-        }
-      })
-    ).rejects.toThrow(/only while the lease is Draft/);
-    expect(
-      (
-        await f.db
-          .selectFrom("lease")
-          .select(sql<string>`"commencementDate"::text`.as("commencementDate"))
-          .where("id", "=", f.leaseId)
-          .executeTakeFirstOrThrow()
-      ).commencementDate
-    ).toBe("2027-01-01");
-  }
-);
-
-leaseTest(
-  "an asset is added with its rows; when they cannot be cut, the asset is not added",
-  async (f) => {
-    const added = await saveDraftLeaseLine(f.db, {
-      leaseId: f.leaseId,
-      companyId: f.companyId,
+    })
+  ).rejects.toThrow(/only while the lease is Draft/);
+  await expect(
+    saveDraftLeaseLine(db, {
+      leaseId: lease.leaseId,
+      companyId: lease.companyId,
       userId: "system",
       line: {
-        description: "Forklift FL-13",
+        description: "Forklift FL-99",
         paymentAmount: 500,
         ownershipTransfers: false,
         specializedAsset: false,
         purchaseOptionReasonablyCertain: false
       }
-    });
-    expect(added.paymentsCut).toBe(true);
-    const cut = await rows(f, added.id);
-    expect(cut).toHaveLength(36);
-    expect(cut.every((row) => row.amount === 500)).toBe(true);
+    })
+  ).rejects.toThrow(/only while the lease is Draft/);
+  expect(
+    (
+      await db
+        .selectFrom("lease")
+        .select(sql<string>`"commencementDate"::text`.as("commencementDate"))
+        .where("id", "=", lease.leaseId)
+        .executeTakeFirstOrThrow()
+    ).commencementDate
+  ).toBe("2027-01-01");
+});
 
-    // A currency the company has not set up: the rows cannot be cut.
-    await f.db
-      .updateTable("lease")
-      .set({ currencyCode: "XTS" })
-      .where("id", "=", f.leaseId)
-      .execute();
-    await expect(
-      saveDraftLeaseLine(f.db, {
-        leaseId: f.leaseId,
-        companyId: f.companyId,
-        userId: "system",
-        line: {
-          description: "Forklift FL-14",
-          paymentAmount: 500,
-          ownershipTransfers: false,
-          specializedAsset: false,
-          purchaseOptionReasonablyCertain: false
-        }
-      })
-    ).rejects.toThrow(/XTS/);
-    const descriptions = await f.db
-      .selectFrom("leaseLine")
-      .select("description")
-      .where("leaseId", "=", f.leaseId)
-      .execute();
-    expect(descriptions.map((line) => line.description)).not.toContain(
-      "Forklift FL-14"
-    );
-  }
-);
-
-leaseTest(
-  "an asset's payment cuts its rows again; its description does not",
-  async (f) => {
-    const leaseLineId = f.lineIds[0]!;
-    const asset = {
-      description: "Forklift FL-12",
-      paymentAmount: 10000,
+test("an asset is added with its rows; when they cannot be cut, the asset is not added", async ({
+  db
+}) => {
+  const lease = await createLease(db);
+  const added = await saveDraftLeaseLine(db, {
+    leaseId: lease.leaseId,
+    companyId: lease.companyId,
+    userId: "system",
+    line: {
+      description: "Forklift FL-13",
+      paymentAmount: 500,
       ownershipTransfers: false,
       specializedAsset: false,
       purchaseOptionReasonablyCertain: false
-    };
-    const renamed = await saveDraftLeaseLine(f.db, {
-      leaseId: f.leaseId,
-      leaseLineId,
-      companyId: f.companyId,
-      userId: "system",
-      line: { ...asset, description: "Forklift FL-12B" }
-    });
-    expect(renamed.paymentsCut).toBe(false);
+    }
+  });
+  expect(added.paymentsCut).toBe(true);
+  const cut = await rows(lease, added.id);
+  expect(cut).toHaveLength(36);
+  expect(cut.every((row) => row.amount === 500)).toBe(true);
 
-    const repriced = await saveDraftLeaseLine(f.db, {
-      leaseId: f.leaseId,
-      leaseLineId,
-      companyId: f.companyId,
+  // A currency the company has not set up: the rows cannot be cut.
+  await db
+    .updateTable("lease")
+    .set({ currencyCode: "XTS" })
+    .where("id", "=", lease.leaseId)
+    .execute();
+  await expect(
+    saveDraftLeaseLine(db, {
+      leaseId: lease.leaseId,
+      companyId: lease.companyId,
       userId: "system",
-      line: { ...asset, paymentAmount: 12000 }
-    });
-    expect(repriced.paymentsCut).toBe(true);
-    const cut = await rows(f, leaseLineId);
-    expect(cut).toHaveLength(36);
-    expect(cut.every((row) => row.amount === 12000)).toBe(true);
-  }
-);
+      line: {
+        description: "Forklift FL-14",
+        paymentAmount: 500,
+        ownershipTransfers: false,
+        specializedAsset: false,
+        purchaseOptionReasonablyCertain: false
+      }
+    })
+  ).rejects.toThrow(/XTS/);
+  const descriptions = await db
+    .selectFrom("leaseLine")
+    .select("description")
+    .where("leaseId", "=", lease.leaseId)
+    .execute();
+  expect(descriptions.map((line) => line.description)).not.toContain(
+    "Forklift FL-14"
+  );
+});
 
-leaseTest("a lease with no asset has no rows to cut", async (f) => {
-  await f.db.deleteFrom("leaseLine").where("leaseId", "=", f.leaseId).execute();
+test("an asset's payment cuts its rows again; its description does not", async ({
+  db
+}) => {
+  const lease = await createLease(db);
+  const leaseLineId = lease.lineIds[0]!;
+  const asset = {
+    description: "Forklift FL-12",
+    paymentAmount: 10000,
+    ownershipTransfers: false,
+    specializedAsset: false,
+    purchaseOptionReasonablyCertain: false
+  };
+  const renamed = await saveDraftLeaseLine(db, {
+    leaseId: lease.leaseId,
+    leaseLineId,
+    companyId: lease.companyId,
+    userId: "system",
+    line: { ...asset, description: "Forklift FL-12B" }
+  });
+  expect(renamed.paymentsCut).toBe(false);
+
+  const repriced = await saveDraftLeaseLine(db, {
+    leaseId: lease.leaseId,
+    leaseLineId,
+    companyId: lease.companyId,
+    userId: "system",
+    line: { ...asset, paymentAmount: 12000 }
+  });
+  expect(repriced.paymentsCut).toBe(true);
+  const cut = await rows(lease, leaseLineId);
+  expect(cut).toHaveLength(36);
+  expect(cut.every((row) => row.amount === 12000)).toBe(true);
+});
+
+test("a lease with no asset has no rows to cut", async ({ db }) => {
+  const lease = await createLease(db);
+  await db
+    .deleteFrom("leaseLine")
+    .where("leaseId", "=", lease.leaseId)
+    .execute();
   expect(
-    await regenerateLeasePayments(f.db, {
-      leaseId: f.leaseId,
-      companyId: f.companyId,
+    await regenerateLeasePayments(db, {
+      leaseId: lease.leaseId,
+      companyId: lease.companyId,
       userId: "system"
     })
   ).toEqual({ count: 0 });
 });
 
-leaseTest(
-  "an opening balance opens on the cutover, or the first open period after a locked one",
-  async (f) => {
-    const asOf = () =>
-      leaseOpeningAsOf(f.db, {
-        companyId: f.companyId,
-        cutoverDate: "2026-01-01"
-      });
-    expect(await asOf()).toBe("2026-01-01");
+test("an opening balance opens on the cutover, or the first open period after a locked one", async ({
+  db
+}) => {
+  const lease = await createLease(db);
+  const asOf = () =>
+    leaseOpeningAsOf(db, {
+      companyId: lease.companyId,
+      cutoverDate: "2026-01-01"
+    });
+  expect(await asOf()).toBe("2026-01-01");
 
-    await f.db
-      .insertInto("accountingPeriod")
-      .values([
-        {
-          startDate: "2026-01-01",
-          endDate: "2026-01-31",
-          fiscalYear: 2026,
-          periodNumber: 1,
-          status: "Inactive",
-          closeStatus: "Locked",
-          companyId: f.companyId,
-          createdBy: "system"
-        },
-        {
-          startDate: "2026-02-01",
-          endDate: "2026-02-28",
-          fiscalYear: 2026,
-          periodNumber: 2,
-          status: "Inactive",
-          closeStatus: "Open",
-          companyId: f.companyId,
-          createdBy: "system"
-        }
-      ])
-      .execute();
-    expect(await asOf()).toBe("2026-02-01");
-  }
-);
+  await db
+    .insertInto("accountingPeriod")
+    .values([
+      {
+        startDate: "2026-01-01",
+        endDate: "2026-01-31",
+        fiscalYear: 2026,
+        periodNumber: 1,
+        status: "Inactive",
+        closeStatus: "Locked",
+        companyId: lease.companyId,
+        createdBy: "system"
+      },
+      {
+        startDate: "2026-02-01",
+        endDate: "2026-02-28",
+        fiscalYear: 2026,
+        periodNumber: 2,
+        status: "Inactive",
+        closeStatus: "Open",
+        companyId: lease.companyId,
+        createdBy: "system"
+      }
+    ])
+    .execute();
+  expect(await asOf()).toBe("2026-02-01");
+});

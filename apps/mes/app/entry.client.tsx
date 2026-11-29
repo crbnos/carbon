@@ -12,7 +12,7 @@ import posthog from "posthog-js";
 import { startTransition } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { HydratedRouter } from "react-router/dom";
-import { preloadCatalog } from "~/services/lingui";
+import { preloadCatalog } from "#/services/lingui";
 
 const logger = getLogger("mes", "service-worker");
 

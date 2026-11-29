@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, test } from "vitest";
 import { cutLeasePaymentRows } from "~/modules/shared/shared.service";
 
 const lease = {
@@ -22,7 +22,7 @@ const asset = {
 };
 
 describe("cutLeasePaymentRows", () => {
-  it("cuts every period of the term for the asset, Pending", () => {
+  test("cuts every period of the term for the asset, Pending", () => {
     const { commencementPayment, rows } = cutLeasePaymentRows({
       lease,
       asset,
@@ -41,7 +41,7 @@ describe("cutLeasePaymentRows", () => {
     });
   });
 
-  it("skips a row due before the invoice-from date: it was paid outside Carbon", () => {
+  test("skips a row due before the invoice-from date: it was paid outside Carbon", () => {
     const { rows } = cutLeasePaymentRows({
       lease: { ...lease, invoiceFromDate: "2027-03-15" },
       asset,
@@ -54,7 +54,7 @@ describe("cutLeasePaymentRows", () => {
     ]);
   });
 
-  it("adds the purchase option only when it is reasonably certain", () => {
+  test("adds the purchase option only when it is reasonably certain", () => {
     const uncertain = cutLeasePaymentRows({
       lease,
       asset: { ...asset, purchaseOptionAmount: 5000 },
@@ -79,7 +79,7 @@ describe("cutLeasePaymentRows", () => {
     });
   });
 
-  it("cuts an open-ended lease through the horizon, after the rows it has", () => {
+  test("cuts an open-ended lease through the horizon, after the rows it has", () => {
     const { rows } = cutLeasePaymentRows({
       lease: { ...lease, endDate: null },
       asset: {
@@ -99,7 +99,7 @@ describe("cutLeasePaymentRows", () => {
   });
 
   describe("from a lease month (Modify)", () => {
-    it("escalates on the commencement's anniversaries, from the rate at the date", () => {
+    test("escalates on the commencement's anniversaries, from the rate at the date", () => {
       const { commencementPayment, rows } = cutLeasePaymentRows({
         lease: { ...lease, annualEscalationPercent: 3 },
         asset,
@@ -118,7 +118,7 @@ describe("cutLeasePaymentRows", () => {
       expect(rows).toHaveLength(18);
     });
 
-    it("cuts a period the new frequency started earlier down to its days", () => {
+    test("cuts a period the new frequency started earlier down to its days", () => {
       // Quarterly from the commencement: Jan–Mar, Apr–Jun … A change in
       // February leaves February and March of the first quarter.
       const { rows } = cutLeasePaymentRows({
@@ -139,7 +139,7 @@ describe("cutLeasePaymentRows", () => {
       expect(rows[1]?.periodStart).toBe("2027-04-01");
     });
 
-    it("keeps the months of a lease from the 31st", () => {
+    test("keeps the months of a lease from the 31st", () => {
       const { rows } = cutLeasePaymentRows({
         lease: {
           ...lease,
@@ -157,7 +157,7 @@ describe("cutLeasePaymentRows", () => {
       ]);
     });
 
-    it("keeps only the purchase option when the payment from the date is 0", () => {
+    test("keeps only the purchase option when the payment from the date is 0", () => {
       const { rows } = cutLeasePaymentRows({
         lease,
         asset: {

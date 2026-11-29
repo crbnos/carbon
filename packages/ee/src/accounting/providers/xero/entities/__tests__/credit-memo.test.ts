@@ -3,9 +3,9 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_SYNC_CONFIG } from "../../../../core/models";
 import { JournalEntrySyncError } from "../../../../core/posting";
-import { XeroProvider } from "../../provider";
+import { jsonResponse, xeroProvider } from "../../../provider-test-fixture";
+import type { Xero } from "../../models";
 import {
   buildXeroCreditNoteLineItems,
   CreditMemoSyncer,
@@ -14,6 +14,7 @@ import {
   type XeroMemoSource
 } from "../credit-memo";
 import { VendorCreditSyncer } from "../vendor-credit";
+import { taxMapping, xeroPush } from "./xero-push-test-fixture";
 
 /**
  * Xero represents a Carbon memo as a credit note: an AccountCode-coded single
@@ -47,125 +48,75 @@ const memo = (overrides: Partial<XeroMemoSource> = {}): XeroMemoSource => ({
 
 /** "UK Standard 20%", mapped both ways. */
 const TAX_MAPPINGS = [
+  taxMapping("tc_uk20:sales", "OUTPUT2", 0.2),
+  taxMapping("tc_uk20:purchase", "INPUT2", 0.2),
+  taxMapping("tc_uk0:purchase", "ZERORATEDINPUT", 0)
+];
+
+const XERO_TAX_RATES: Xero.TaxRate[] = [
   {
-    entityId: "tc_uk20:sales",
-    externalId: "OUTPUT2",
-    metadata: { externalName: "20% (VAT on Income)", externalRate: 0.2 }
+    TaxType: "OUTPUT2",
+    Name: "20% (VAT on Income)",
+    EffectiveRate: 20,
+    CanApplyToRevenue: true,
+    CanApplyToExpenses: false
   },
   {
-    entityId: "tc_uk20:purchase",
-    externalId: "INPUT2",
-    metadata: { externalName: "20% (VAT on Expenses)", externalRate: 0.2 }
+    TaxType: "INPUT2",
+    Name: "20% (VAT on Expenses)",
+    EffectiveRate: 20,
+    CanApplyToRevenue: false,
+    CanApplyToExpenses: true
   },
   {
-    entityId: "tc_uk0:purchase",
-    externalId: "ZERORATEDINPUT",
-    metadata: { externalName: "Zero Rated Expenses", externalRate: 0 }
+    TaxType: "ZERORATEDINPUT",
+    Name: "Zero Rated Expenses",
+    EffectiveRate: 0,
+    CanApplyToRevenue: false,
+    CanApplyToExpenses: true
   }
 ];
 
-// Table-dispatching Kysely fake for the mapToRemote drive (mirrors bill.test.ts).
-function makeCreditNoteDb(
-  accountMappings: Array<{
-    id: string;
-    accountId: string;
-    externalId: string | null;
-    metadata: unknown;
-    lastSyncedAt: string | null;
-    accountNumber: string | null;
-    accountName: string | null;
-  }> = [
-    {
-      id: "m-1",
-      accountId: "acct_reason",
-      externalId: "reason-remote",
-      metadata: { externalCode: "4400" },
-      lastSyncedAt: null,
-      accountNumber: "4400",
-      accountName: "Sales Discounts"
-    }
-  ],
-  taxLedger: Array<{ taxAmount: number; recoverableAmount: number }> = []
-) {
-  const makeBuilder = (table: string) => {
-    const builder: any = {
-      select: () => builder,
-      innerJoin: () => builder,
-      leftJoin: () => builder,
-      where: () => builder,
-      orderBy: () => builder,
-      async execute() {
-        if (table === "externalIntegrationMapping as m") return accountMappings;
-        if (table === "externalIntegrationMapping") return TAX_MAPPINGS;
-        if (table === "taxLedger") return taxLedger;
-        return [];
-      },
-      async executeTakeFirst() {
-        if (table === "company")
-          return { baseCurrencyCode: "USD", companyGroupId: "group-1" };
-        if (table === "currency") return { decimalPlaces: 2 };
-        return undefined;
-      }
-    };
-    return builder;
-  };
-  return { selectFrom: (t: string) => makeBuilder(t) } as never;
-}
+/** A memo's tax-ledger row: £200 of tax, `recoverableAmount` of it to Tax Paid. */
+const memoTaxRow = (recoverableAmount: number, row = {}) => ({
+  companyId: "company-1",
+  documentId: "memo_1",
+  documentType: "Memo",
+  source: "Purchase",
+  taxAmount: 200,
+  recoverableAmount,
+  ...row
+});
 
-type DrivenSyncer = {
-  mapToRemote(local: XeroMemoSource): Promise<XeroCreditNoteWrite>;
-  shouldSync(context: {
-    direction: "push" | "pull";
-    localEntity: XeroMemoSource;
-    isFirstSync: boolean;
-    entityId: string;
-  }): boolean | string;
-};
-
-function makeSyncer(
+function memoPush(
   Syncer: typeof CreditMemoSyncer | typeof VendorCreditSyncer,
-  entityType: "creditMemo" | "supplierCredit",
-  db: never = makeCreditNoteDb()
-): DrivenSyncer {
-  const syncer = new Syncer({
-    database: db,
-    companyId: "company-1",
-    provider: {
-      id: "xero",
-      settings: {},
-      listChartOfAccounts: async () => [],
-      listTaxRates: async () => [
-        {
-          TaxType: "OUTPUT2",
-          Name: "20% (VAT on Income)",
-          EffectiveRate: 20,
-          CanApplyToRevenue: true,
-          CanApplyToExpenses: false
-        },
-        {
-          TaxType: "INPUT2",
-          Name: "20% (VAT on Expenses)",
-          EffectiveRate: 20,
-          CanApplyToRevenue: false,
-          CanApplyToExpenses: true
-        },
-        {
-          TaxType: "ZERORATEDINPUT",
-          Name: "Zero Rated Expenses",
-          EffectiveRate: 0,
-          CanApplyToRevenue: false,
-          CanApplyToExpenses: true
-        }
-      ]
-    } as never,
-    config: { enabled: true, direction: "push-to-accounting", owner: "carbon" },
-    entityType
-  });
-  const patched = syncer as unknown as Record<string, unknown>;
-  patched.getRemoteId = async () => null;
-  patched.ensureDependencySynced = async (type: string, id: string) =>
-    type === "customer" || type === "vendor" ? "contact-1" : `xero-${id}`;
-  return syncer as unknown as DrivenSyncer;
+  taxLedger: ReturnType<typeof memoTaxRow>[] = [],
+  options: Parameters<typeof xeroPush>[2] = {}
+) {
+  return xeroPush<XeroMemoSource, XeroCreditNoteWrite>(
+    Syncer,
+    Syncer === CreditMemoSyncer ? "creditMemo" : "supplierCredit",
+    {
+      accounts: { acct_reason: "4400" },
+      taxMappings: TAX_MAPPINGS,
+      linked: { "customer:cus_1": "contact-1", "vendor:sup_1": "contact-1" },
+      taxRates: XERO_TAX_RATES,
+      ...options,
+      rows: {
+        currency: [
+          { code: "USD", companyGroupId: "group-2", decimalPlaces: null },
+          { code: "USD", companyGroupId: "group-1", decimalPlaces: 2 }
+        ],
+        taxLedger: [
+          ...taxLedger,
+          memoTaxRow(7, { companyId: "company-2" }),
+          memoTaxRow(7, { documentId: "memo_2" }),
+          memoTaxRow(7, { documentType: "Purchase Invoice" }),
+          memoTaxRow(7, { source: "Sales" })
+        ]
+      }
+    }
+  );
 }
 
 const drive = (context: {
@@ -186,14 +137,6 @@ describe("buildXeroCreditNoteLineItems (AccountCode-coded, no item)", () => {
         TaxType: "NONE"
       }
     ]);
-  });
-
-  it("never emits an ItemCode — Xero codes the line by account alone", () => {
-    const [line] = buildXeroCreditNoteLineItems({
-      memo: memo(),
-      accountCodesById: CODES
-    });
-    expect("ItemCode" in line!).toBe(false);
   });
 
   it("warns (UNMAPPED_ACCOUNTS) when the reason account has no Xero mapping", () => {
@@ -231,10 +174,7 @@ describe("buildXeroCreditNoteLineItems (AccountCode-coded, no item)", () => {
 
 describe("VendorCreditSyncer.mapToRemote (ACCPAYCREDIT)", () => {
   it("builds a supplier memo of 250 as an AUTHORISED ACCPAYCREDIT with one account-coded line", async () => {
-    const payload = await makeSyncer(
-      VendorCreditSyncer,
-      "supplierCredit"
-    ).mapToRemote(memo());
+    const payload = await memoPush(VendorCreditSyncer).map(memo());
 
     expect(payload.Type).toBe("ACCPAYCREDIT");
     // Must be born AUTHORISED — Xero will not allocate a DRAFT credit note.
@@ -257,22 +197,22 @@ describe("VendorCreditSyncer.mapToRemote (ACCPAYCREDIT)", () => {
     expect(payload.CreditNoteNumber).toBe("CM000001");
     expect(payload.Reference).toBeUndefined();
     expect(payload.Date).toBe("2026-09-21");
+    // Untaxed: tax-neutral, so no LineAmountTypes.
+    expect(payload.LineAmountTypes).toBeUndefined();
     // Base currency: no rate pinned.
     expect(payload.CurrencyRate).toBeUndefined();
   });
 
   it("pins CurrencyRate on a foreign memo, including a 1:1 snapshot", async () => {
-    const foreign = await makeSyncer(
-      VendorCreditSyncer,
-      "supplierCredit"
-    ).mapToRemote(memo({ currencyCode: "EUR", exchangeRate: 0.8 }));
+    const foreign = await memoPush(VendorCreditSyncer).map(
+      memo({ currencyCode: "EUR", exchangeRate: 0.8 })
+    );
     expect(foreign.CurrencyCode).toBe("EUR");
     expect(foreign.CurrencyRate).toBe(0.8);
 
-    const identity = await makeSyncer(
-      VendorCreditSyncer,
-      "supplierCredit"
-    ).mapToRemote(memo({ currencyCode: "EUR", exchangeRate: 1 }));
+    const identity = await memoPush(VendorCreditSyncer).map(
+      memo({ currencyCode: "EUR", exchangeRate: 1 })
+    );
     expect(identity.CurrencyRate).toBe(1);
   });
 });
@@ -287,10 +227,7 @@ describe("CreditMemoSyncer.mapToRemote (ACCRECCREDIT)", () => {
     });
 
   it("builds a customer memo as an AUTHORISED ACCRECCREDIT and keeps its Reference", async () => {
-    const payload = await makeSyncer(
-      CreditMemoSyncer,
-      "creditMemo"
-    ).mapToRemote(customerMemo());
+    const payload = await memoPush(CreditMemoSyncer).map(customerMemo());
 
     expect(payload.Type).toBe("ACCRECCREDIT");
     expect(payload.Status).toBe("AUTHORISED");
@@ -307,7 +244,7 @@ describe("shouldSync — the v1 increaser limitation", () => {
   // Task 7 step 7: the canonical rule all three providers share. Each closes
   // Skipped WITH a reason, never a silent drop and never a malformed push.
   it("skips a supplier + Credit memo (AP UP) naming the v1 limitation", () => {
-    const result = makeSyncer(VendorCreditSyncer, "supplierCredit").shouldSync(
+    const result = memoPush(VendorCreditSyncer).syncer.shouldSync(
       drive({
         direction: "push",
         localEntity: memo({ direction: "Credit" })
@@ -317,7 +254,7 @@ describe("shouldSync — the v1 increaser limitation", () => {
   });
 
   it("skips a customer + Debit memo (AR UP) naming the v1 limitation", () => {
-    const result = makeSyncer(CreditMemoSyncer, "creditMemo").shouldSync(
+    const result = memoPush(CreditMemoSyncer).syncer.shouldSync(
       drive({
         direction: "push",
         localEntity: memo({
@@ -332,12 +269,12 @@ describe("shouldSync — the v1 increaser limitation", () => {
 
   it("syncs the two decreasers", () => {
     expect(
-      makeSyncer(VendorCreditSyncer, "supplierCredit").shouldSync(
+      memoPush(VendorCreditSyncer).syncer.shouldSync(
         drive({ direction: "push", localEntity: memo() })
       )
     ).toBe(true);
     expect(
-      makeSyncer(CreditMemoSyncer, "creditMemo").shouldSync(
+      memoPush(CreditMemoSyncer).syncer.shouldSync(
         drive({
           direction: "push",
           localEntity: memo({
@@ -353,14 +290,14 @@ describe("shouldSync — the v1 increaser limitation", () => {
 
 describe("shouldSync — the remaining push gates", () => {
   it("asserts its own party rather than pushing the wrong credit-note Type", () => {
-    const result = makeSyncer(CreditMemoSyncer, "creditMemo").shouldSync(
+    const result = memoPush(CreditMemoSyncer).syncer.shouldSync(
       drive({ direction: "push", localEntity: memo() }) // supplier memo
     );
     expect(result).toContain("has no customer");
   });
 
   it("skips a Draft memo", () => {
-    const result = makeSyncer(VendorCreditSyncer, "supplierCredit").shouldSync(
+    const result = memoPush(VendorCreditSyncer).syncer.shouldSync(
       drive({
         direction: "push",
         localEntity: memo({ status: "Draft" })
@@ -370,7 +307,7 @@ describe("shouldSync — the remaining push gates", () => {
   });
 
   it("parks a cross-currency application rather than guessing the allocation", () => {
-    const result = makeSyncer(VendorCreditSyncer, "supplierCredit").shouldSync(
+    const result = memoPush(VendorCreditSyncer).syncer.shouldSync(
       drive({
         direction: "push",
         localEntity: memo({
@@ -396,7 +333,7 @@ describe("shouldSync — the remaining push gates", () => {
   });
 
   it("parks an application carrying a discount or write-off", () => {
-    const result = makeSyncer(VendorCreditSyncer, "supplierCredit").shouldSync(
+    const result = memoPush(VendorCreditSyncer).syncer.shouldSync(
       drive({
         direction: "push",
         localEntity: memo({
@@ -422,12 +359,6 @@ describe("shouldSync — the remaining push gates", () => {
   });
 });
 
-/**
- * The real external boundary here is the Xero HTTP API, so these drive a REAL
- * XeroProvider with `fetch` stubbed — no hand-rolled provider fake, no
- * assertions about which method was called on a puppet
- * (`.claude/rules/testing-no-mock-theater.md`).
- */
 const fetchMock = vi.fn<typeof fetch>();
 
 beforeEach(() => {
@@ -438,25 +369,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
   fetchMock.mockReset();
 });
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" }
-  });
-}
-
-function makeProvider() {
-  return new XeroProvider({
-    companyId: "company-1",
-    clientId: "client-id",
-    clientSecret: "client-secret",
-    accessToken: "token",
-    refreshToken: "refresh",
-    tenantId: "tenant-1",
-    syncConfig: DEFAULT_SYNC_CONFIG
-  });
-}
 
 const requestOf = (index: number) => ({
   url: String(fetchMock.mock.calls[index]?.[0]),
@@ -474,7 +386,7 @@ describe("XeroProvider credit notes", () => {
       jsonResponse({ CreditNotes: [{ CreditNoteID: "cn-1" }] })
     );
 
-    await makeProvider().createCreditNote(
+    await xeroProvider().createCreditNote(
       {
         Type: "ACCPAYCREDIT",
         CreditNoteNumber: "CM000001",
@@ -501,7 +413,7 @@ describe("XeroProvider credit notes", () => {
       jsonResponse({ Allocations: [{ AllocationID: "alloc-1", Amount: 100 }] })
     );
 
-    const allocation = await makeProvider().allocateCreditNote("cn-1", {
+    const allocation = await xeroProvider().allocateCreditNote("cn-1", {
       Invoice: { InvoiceID: "inv-1" },
       Amount: 100,
       Date: "2026-09-21"
@@ -530,7 +442,7 @@ describe("XeroProvider credit notes", () => {
     );
 
     await expect(
-      makeProvider().getCreditNoteByNumber("CM000001")
+      xeroProvider().getCreditNoteByNumber("CM000001")
     ).rejects.toThrow(/Multiple Xero credit notes/);
   });
 });
@@ -556,9 +468,9 @@ describe("VendorCreditSyncer.upsertRemote (create once, never duplicate)", () =>
     }) as XeroCreditNoteWrite;
 
   function makeUnmappedSyncer() {
-    const syncer = makeSyncer(VendorCreditSyncer, "supplierCredit");
+    const { syncer } = memoPush(VendorCreditSyncer);
+    vi.stubGlobal("fetch", fetchMock);
     const patched = syncer as unknown as Record<string, any>;
-    patched.provider = makeProvider();
     // No applications: this drives the create path only, so no allocation and
     // no mapping write is reached.
     patched.fetchLocal = async () => memo();
@@ -613,10 +525,7 @@ describe("Xero credit notes with tax", () => {
     memo({ amount: 1200, taxAmount: 200, taxCodeId: "tc_uk20", ...overrides });
 
   it("sends a taxed customer credit note's net, tax and mapped sales rate", async () => {
-    const payload = await makeSyncer(
-      CreditMemoSyncer,
-      "creditMemo"
-    ).mapToRemote(
+    const payload = await memoPush(CreditMemoSyncer).map(
       taxed({ direction: "Credit", customerId: "cus_1", supplierId: null })
     );
     expect(payload.LineAmountTypes).toBe("Exclusive");
@@ -632,11 +541,6 @@ describe("Xero credit notes with tax", () => {
     ]);
   });
 
-  /** A supplier memo's tax ledger: £200 of tax, `recoverable` of it to Tax Paid. */
-  const supplierDb = (recoverable: number) =>
-    makeCreditNoteDb(undefined, [
-      { taxAmount: 200, recoverableAmount: recoverable }
-    ]);
   const lines = (payload: XeroCreditNoteWrite) =>
     payload.LineItems.map((line) => [
       line.AccountCode,
@@ -646,11 +550,9 @@ describe("Xero credit notes with tax", () => {
     ]);
 
   it("sends a fully recoverable supplier credit as one line at the mapped purchase rate", async () => {
-    const payload = await makeSyncer(
-      VendorCreditSyncer,
-      "supplierCredit",
-      supplierDb(200)
-    ).mapToRemote(taxed());
+    const payload = await memoPush(VendorCreditSyncer, [memoTaxRow(200)]).map(
+      taxed()
+    );
     expect(payload.LineAmountTypes).toBe("Exclusive");
     expect(lines(payload)).toEqual([["4400", 1000, "INPUT2", 200]]);
   });
@@ -658,11 +560,9 @@ describe("Xero credit notes with tax", () => {
   it("splits a 50% recoverable supplier credit into the recoverable part and the rest at NONE", async () => {
     // £1,000 net + £200 tax, half of it through Tax Paid: £500 at INPUT2
     // with £100, then £500 net + the £100 kept in cost at NONE.
-    const payload = await makeSyncer(
-      VendorCreditSyncer,
-      "supplierCredit",
-      supplierDb(100)
-    ).mapToRemote(taxed());
+    const payload = await memoPush(VendorCreditSyncer, [memoTaxRow(100)]).map(
+      taxed()
+    );
     expect(lines(payload)).toEqual([
       ["4400", 500, "INPUT2", 100],
       ["4400", 600, "NONE", undefined]
@@ -670,28 +570,24 @@ describe("Xero credit notes with tax", () => {
   });
 
   it("sends a supplier credit with nothing recoverable as NONE for the gross", async () => {
-    const payload = await makeSyncer(
-      VendorCreditSyncer,
-      "supplierCredit",
-      supplierDb(0)
-    ).mapToRemote(taxed());
+    const payload = await memoPush(VendorCreditSyncer, [memoTaxRow(0)]).map(
+      taxed()
+    );
     expect(payload.LineAmountTypes).toBeUndefined();
     expect(lines(payload)).toEqual([["4400", 1200, "NONE", undefined]]);
   });
 
   it("sends a codeless taxed supplier credit as NONE for the gross, without percent-matching", async () => {
-    const payload = await makeSyncer(
-      VendorCreditSyncer,
-      "supplierCredit",
-      supplierDb(0)
-    ).mapToRemote(taxed({ taxCodeId: null }));
+    const payload = await memoPush(VendorCreditSyncer, [memoTaxRow(0)]).map(
+      taxed({ taxCodeId: null })
+    );
     expect(payload.LineAmountTypes).toBeUndefined();
     expect(lines(payload)).toEqual([["4400", 1200, "NONE", undefined]]);
   });
 
   it("asks for a repost when a coded taxed supplier credit has no tax ledger rows", async () => {
     await expect(
-      makeSyncer(VendorCreditSyncer, "supplierCredit").mapToRemote(taxed())
+      memoPush(VendorCreditSyncer).map(taxed())
     ).rejects.toMatchObject({
       failure: {
         errorCode: "UNMAPPED_TAX_CODES",
@@ -702,10 +598,9 @@ describe("Xero credit notes with tax", () => {
   });
 
   it("sends a zero-rated supplier credit at its mapped rate with TaxAmount 0", async () => {
-    const payload = await makeSyncer(
-      VendorCreditSyncer,
-      "supplierCredit"
-    ).mapToRemote(memo({ taxCodeId: "tc_uk0", taxAmount: 0 }));
+    const payload = await memoPush(VendorCreditSyncer).map(
+      memo({ taxCodeId: "tc_uk0", taxAmount: 0 })
+    );
     expect(payload.LineAmountTypes).toBe("Exclusive");
     expect(payload.LineItems[0]).toMatchObject({
       UnitAmount: 250,
@@ -716,23 +611,11 @@ describe("Xero credit notes with tax", () => {
 
   it("stops an unmapped code with the UNMAPPED_TAX_CODES Warning", async () => {
     await expect(
-      makeSyncer(
-        VendorCreditSyncer,
-        "supplierCredit",
-        supplierDb(200)
-      ).mapToRemote(taxed({ taxCodeId: "tc_unmapped" }))
+      memoPush(VendorCreditSyncer, [memoTaxRow(200)]).map(
+        taxed({ taxCodeId: "tc_unmapped" })
+      )
     ).rejects.toMatchObject({
       failure: { errorCode: "UNMAPPED_TAX_CODES", warning: true }
     });
-  });
-
-  it("keeps an untaxed memo tax-neutral, with no LineAmountTypes", async () => {
-    const payload = await makeSyncer(
-      VendorCreditSyncer,
-      "supplierCredit"
-    ).mapToRemote(memo());
-    expect(payload.LineAmountTypes).toBeUndefined();
-    expect(payload.LineItems[0]?.TaxType).toBe("NONE");
-    expect(payload.LineItems[0]).not.toHaveProperty("TaxAmount");
   });
 });

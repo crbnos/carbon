@@ -14,7 +14,7 @@ import {
   ModalTitle
 } from "@carbon/react";
 import { GeneratedAvatarPreview } from "@carbon/react/GeneratedAvatar";
-import type { GeneratedAvatarStyle } from "@carbon/utils";
+import type { GeneratedAvatarStyle } from "@carbon/utils/avatar";
 import {
   DEFAULT_GENERATED_AVATAR_STYLE,
   formatGeneratedAvatar,
@@ -22,7 +22,7 @@ import {
   newGeneratedAvatarSeed,
   normalizeAvatarBackground,
   parseGeneratedAvatar
-} from "@carbon/utils";
+} from "@carbon/utils/avatar";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuShuffle } from "react-icons/lu";

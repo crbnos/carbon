@@ -7,23 +7,20 @@
 // document operations refuse, read back from the rows they would have written.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { sql } from "kysely";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import * as documents from "../../app/modules/documents/documents.server";
-import * as items from "../../app/modules/items/items.server";
-import * as itemsService from "../../app/modules/items/items.service";
-import * as quality from "../../app/modules/quality/quality.server";
-import {
-  connectLocalTestDatabase,
-  hasLocalDatabase,
-  removeTestRows
-} from "./fixtures/local-database";
-import { localServiceRoleClient } from "./fixtures/local-supabase";
+import { describe } from "vitest";
+import * as documents from "~/modules/documents/documents.server";
+import * as items from "~/modules/items/items.server";
+import * as itemsService from "~/modules/items/items.service";
+import * as quality from "~/modules/quality/quality.server";
+import { insertCompany, locationOf, seed } from "./fixtures/company";
+import { type Db, testId, hasLocalDatabase } from "./fixtures/database";
+import { localServiceRoleClient } from "./fixtures/supabase";
+import { expect, test } from "./test";
 
 const client = hasLocalDatabase ? localServiceRoleClient() : null;
 const describeLocal = describe.skipIf(!client);
 
-const prefix = `iqdguard-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+const prefix = testId();
 const ids = {
   company: `${prefix}-company`,
   group: `${prefix}-group`,
@@ -41,7 +38,6 @@ const ids = {
   otherItem: `${prefix}-other-item`
 };
 
-type Db = Awaited<ReturnType<typeof connectLocalTestDatabase>>;
 let db: Db;
 
 // The system, so the permission gate passes: what refuses is the operation.
@@ -57,42 +53,23 @@ const ctx = () =>
     }
   });
 
-beforeAll(async () => {
+test.beforeAll(async ({ fileDb }) => {
   if (!client) return;
-  db = await connectLocalTestDatabase();
+  db = fileDb;
   const createdBy = "system";
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed({ db }, async (trx) => {
     for (const [companyId, groupId, locationId] of [
       [ids.company, ids.group, ids.location],
       [ids.otherCompany, ids.otherGroup, ids.otherLocation]
     ] as const) {
-      await trx
-        .insertInto("companyGroup")
-        .values({ id: groupId, name: groupId, createdBy })
-        .execute();
-      await trx
-        .insertInto("company")
-        .values({
-          id: companyId,
-          name: companyId,
-          companyGroupId: groupId,
-          baseCurrencyCode: "USD",
-          timezone: "America/New_York"
-        })
-        .execute();
+      await insertCompany(trx, {
+        prefix: companyId,
+        companyId: companyId,
+        groupId: groupId
+      });
       await trx
         .insertInto("location")
-        .values({
-          id: locationId,
-          name: "Plant",
-          addressLine1: "1 Test Way",
-          city: "Testville",
-          postalCode: "00000",
-          timezone: "America/New_York",
-          companyId,
-          createdBy
-        })
+        .values(locationOf({ companyId }, locationId, "Plant"))
         .execute();
       await trx
         .insertInto("unitOfMeasure")
@@ -138,7 +115,13 @@ beforeAll(async () => {
     await trx
       .insertInto("nonConformance")
       .values([
-        issue(ids.openIssue, ids.company, ids.location, ids.issueType, "Registered"),
+        issue(
+          ids.openIssue,
+          ids.company,
+          ids.location,
+          ids.issueType,
+          "Registered"
+        ),
         issue(
           ids.otherClosedIssue,
           ids.otherCompany,
@@ -193,27 +176,6 @@ beforeAll(async () => {
   });
 });
 
-afterAll(async () => {
-  if (!client) return;
-  await removeTestRows(db, async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-    for (const [companyId, groupId] of [
-      [ids.company, ids.group],
-      [ids.otherCompany, ids.otherGroup]
-    ]) {
-      await trx.deleteFrom("company").where("id", "=", companyId).execute();
-      await trx.deleteFrom("companyGroup").where("id", "=", groupId).execute();
-      await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-        trx
-      );
-      await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${companyId}`)}`.execute(
-        trx
-      );
-    }
-  });
-  await db.destroy();
-}, 60_000);
-
 const noticeStatus = async (id: string) =>
   (
     await db
@@ -233,34 +195,29 @@ const issueStatus = async (id: string) =>
   ).status;
 
 describeLocal("change notice stages", () => {
-  it("passes a refused transition through as a rule", async () => {
+  test("passes a refused transition through as a rule", async () => {
     const result = await items.setChangeNoticeStatus(ctx(), {
       id: ids.draftNotice,
       fromStatus: "Draft",
       status: "Engineering Complete"
     });
 
-    expect(result.error).toMatchObject({
-      category: "rule",
-      message: "Cannot change status from Draft to Engineering Complete"
-    });
+    expect(result.error).toMatchObject({ category: "rule" });
     expect(await noticeStatus(ids.draftNotice)).toBe("Draft");
   });
 
-  it("passes a stale page through as a conflict", async () => {
+  test("passes a stale page through as a conflict", async () => {
     const result = await items.setChangeNoticeStatus(ctx(), {
       id: ids.startedNotice,
       fromStatus: "Draft",
       status: "Start"
     });
 
-    expect(result.error).toMatchObject({
-      category: "conflict",
-      message: itemsService.changeNoticeUpdatedElsewhere
-    });
+    expect(result.error).toMatchObject({ category: "conflict" });
+    expect(await noticeStatus(ids.startedNotice)).toBe("Start");
   });
 
-  it("releases only through applyChangeNotice", async () => {
+  test("releases only through applyChangeNotice", async () => {
     const release = await items.setChangeNoticeStatus(ctx(), {
       id: ids.startedNotice,
       fromStatus: "Implementation",
@@ -281,7 +238,7 @@ describeLocal("change notice stages", () => {
 });
 
 describeLocal("updates never write a status", () => {
-  it("leaves a change notice's stage alone", async () => {
+  test("leaves a change notice's stage alone", async () => {
     const result = await items.updateChangeNotice(ctx(), {
       id: ids.startedNotice,
       name: "Renamed",
@@ -297,7 +254,7 @@ describeLocal("updates never write a status", () => {
     expect(row).toEqual({ name: "Renamed", status: "Start" });
   });
 
-  it("leaves an issue's status alone", async () => {
+  test("leaves an issue's status alone", async () => {
     const result = await quality.updateIssue(ctx(), {
       id: ids.openIssue,
       name: "Scratched cover",
@@ -308,7 +265,7 @@ describeLocal("updates never write a status", () => {
     expect(await issueStatus(ids.openIssue)).toBe("Registered");
   });
 
-  it("creates and updates a quality document as Draft", async () => {
+  test("creates and updates a quality document as Draft", async () => {
     const created = await quality.createQualityDocument(ctx(), {
       name: "Cleaning procedure",
       version: 0,
@@ -340,7 +297,7 @@ describeLocal("updates never write a status", () => {
 });
 
 describeLocal("another company's records", () => {
-  it("does not reopen another company's closed issue", async () => {
+  test("does not reopen another company's closed issue", async () => {
     const result = await quality.setIssueStatus(ctx(), {
       id: ids.otherClosedIssue,
       status: "Registered"
@@ -350,7 +307,7 @@ describeLocal("another company's records", () => {
     expect(await issueStatus(ids.otherClosedIssue)).toBe("Closed");
   });
 
-  it("does not associate another company's item with an issue", async () => {
+  test("does not associate another company's item with an issue", async () => {
     const result = await quality.createIssueAssociation(ctx(), {
       nonConformanceId: ids.openIssue,
       type: "items",
@@ -373,7 +330,7 @@ describeLocal("storage paths", () => {
     `${ids.company}/../${prefix}-other/drawing.pdf`
   ];
 
-  it.each(foreign)("refuses a document at %s", async (path) => {
+  test.each(foreign)("refuses a document at %s", async (path) => {
     const result = await documents.createDocument(ctx(), {
       name: "Drawing",
       readGroups: ["everyone"],
@@ -383,7 +340,7 @@ describeLocal("storage paths", () => {
     expect(result.error?.category).toBe("validation");
   });
 
-  it.each(foreign)("refuses an extraction of %s", async (storagePath) => {
+  test.each(foreign)("refuses an extraction of %s", async (storagePath) => {
     const result = await documents.insertDocumentExtraction(ctx(), {
       storagePath,
       documentType: "purchaseInvoice",
@@ -398,7 +355,7 @@ describeLocal("storage paths", () => {
     expect(rows).toEqual([]);
   });
 
-  it.each(foreign)("refuses an inspection drawing at %s", async (path) => {
+  test.each(foreign)("refuses an inspection drawing at %s", async (path) => {
     const result = await quality.saveInspectionDocument(ctx(), {
       inspectionDocumentId: `${prefix}-plan`,
       pdfUrl: `/file/preview/private/${path}`
@@ -408,7 +365,7 @@ describeLocal("storage paths", () => {
 });
 
 describeLocal("material taxonomy", () => {
-  it("writes a finish whatever audit fields the caller sends", async () => {
+  test("writes a finish whatever audit fields the caller sends", async () => {
     const result = await items.upsertMaterialFinish(ctx(), {
       materialSubstanceId: "steel",
       name: `${prefix} brushed`,

@@ -4,7 +4,8 @@
 
 import { serviceErrorMessage } from "@carbon/query";
 import { cn, Table, Tbody, Td, Th, Thead, Tr, toast } from "@carbon/react";
-import { formatDate, isServiceJobLocked } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
+import { isServiceJobLocked } from "@carbon/utils/service-job";
 import {
   today as calendarToday,
   getLocalTimeZone

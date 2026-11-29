@@ -6,19 +6,18 @@
 // started); skipped without one. The share link is the only credential, so
 // what getSharedQuote returns is what anyone holding the link gets.
 
-import { afterAll, beforeAll, expect } from "vitest";
-import { getSharedQuote } from "../../app/modules/sales/sales.service";
-import { alwaysPostFixture, type Fixture, seed, USER } from "./fixtures/always-post";
-import { hasLocalDatabase } from "./fixtures/local-database";
-import { postgrestTest } from "./fixtures/local-supabase";
+import { getSharedQuote } from "~/modules/sales/sales.service";
+import { createCompany, type Company, seed, USER } from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
+import { expect, test } from "./test";
 
-let f: Fixture;
+let f: Company;
 let quoteId: string;
 let linkId: string;
 
-beforeAll(async () => {
+test.beforeAll(async ({ fileDb }) => {
   if (!hasLocalDatabase) return;
-  f = await alwaysPostFixture();
+  f = await createCompany(fileDb);
   quoteId = crypto.randomUUID();
   linkId = crypto.randomUUID();
 
@@ -53,12 +52,7 @@ beforeAll(async () => {
       .where("companyId", "=", f.companyId)
       .execute();
   });
-}, 120_000);
-
-afterAll(async () => {
-  if (!hasLocalDatabase) return;
-  await f.cleanup();
-}, 120_000);
+});
 
 async function setDigitalQuotes(enabled: boolean) {
   await f.db
@@ -68,17 +62,17 @@ async function setDigitalQuotes(enabled: boolean) {
     .execute();
 }
 
-postgrestTest("opens the quote while Digital Quotes is on", async (client) => {
+test("opens the quote while Digital Quotes is on", async ({ client }) => {
   await setDigitalQuotes(true);
   expect((await getSharedQuote(client, linkId))?.id).toBe(quoteId);
 });
 
-postgrestTest("opens nothing while Digital Quotes is off", async (client) => {
+test("opens nothing while Digital Quotes is off", async ({ client }) => {
   await setDigitalQuotes(false);
   expect(await getSharedQuote(client, linkId)).toBeNull();
 });
 
-postgrestTest("opens nothing for a link that names no quote", async (client) => {
+test("opens nothing for a link that names no quote", async ({ client }) => {
   await setDigitalQuotes(true);
   expect(await getSharedQuote(client, crypto.randomUUID())).toBeNull();
 });

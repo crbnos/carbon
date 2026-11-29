@@ -2,12 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
-
-// The models import the glossary, whose `msg` macro only runs compiled.
-vi.mock("@lingui/core/macro", () => ({
-  msg: (strings: TemplateStringsArray) => ({ id: strings.join("") })
-}));
+import { describe, expect, it } from "vitest";
+import { makeToAssetReleaseError } from "~/modules/production/production.models";
 import {
   startingPurchaseOrders,
   jobReleaseProblems,
@@ -16,8 +12,7 @@ import {
   outsideOperationsNeedingPurchaseOrders,
   resolveOperationSupplier,
   type SupplierProcessRef
-} from "../app/modules/production/ui/Jobs/job-release-logic";
-import { makeToAssetReleaseError } from "../app/modules/production/production.models";
+} from "~/modules/production/ui/Jobs/job-release-logic";
 
 const op = (
   id: string,
@@ -29,9 +24,21 @@ const op = (
 describe("makeMethodsMissingOperations", () => {
   it("flags the root and make-to-order sub-assemblies without operations", () => {
     const materials = [
-      { jobMaterialMakeMethodId: "sub1", methodType: "Make to Order", kit: false },
-      { jobMaterialMakeMethodId: "sub2", methodType: "Make to Order", kit: false },
-      { jobMaterialMakeMethodId: null, methodType: "Pull from Inventory", kit: false }
+      {
+        jobMaterialMakeMethodId: "sub1",
+        methodType: "Make to Order",
+        kit: false
+      },
+      {
+        jobMaterialMakeMethodId: "sub2",
+        methodType: "Make to Order",
+        kit: false
+      },
+      {
+        jobMaterialMakeMethodId: null,
+        methodType: "Pull from Inventory",
+        kit: false
+      }
     ];
     expect(
       makeMethodsMissingOperations("root", materials, [op("o1", "sub1")]).sort()
@@ -40,7 +47,11 @@ describe("makeMethodsMissingOperations", () => {
 
   it("does not require operations on kitted sub-assemblies", () => {
     const materials = [
-      { jobMaterialMakeMethodId: "kit1", methodType: "Make to Order", kit: true }
+      {
+        jobMaterialMakeMethodId: "kit1",
+        methodType: "Make to Order",
+        kit: true
+      }
     ];
     expect(
       makeMethodsMissingOperations("root", materials, [op("o1", "root")])
@@ -57,7 +68,9 @@ describe("outsideOperationsNeedingPurchaseOrders", () => {
       op("d", "root", "Process", "sp3")
     ];
     expect(
-      outsideOperationsNeedingPurchaseOrders(ops, new Set(["b"])).map((o) => o.id)
+      outsideOperationsNeedingPurchaseOrders(ops, new Set(["b"])).map(
+        (o) => o.id
+      )
     ).toEqual(["a", "c"]);
   });
 });
@@ -223,7 +236,8 @@ describe("jobReleaseProblems: what the job page also refuses", () => {
       jobReleaseProblems({
         ...base,
         nothingToMake: true,
-        makeToAssetError: "Make to Asset needs a serialized item or a quantity of one"
+        makeToAssetError:
+          "Make to Asset needs a serialized item or a quantity of one"
       })
     ).toEqual([
       "nothing to make",
@@ -263,7 +277,10 @@ describe("materialsWithoutStorageUnit", () => {
           ...line,
           id: "jm-3",
           description: "Paint",
-          item: { itemTrackingType: "Non-Inventory", readableIdWithRevision: "PAINT" }
+          item: {
+            itemTrackingType: "Non-Inventory",
+            readableIdWithRevision: "PAINT"
+          }
         }
       ])
     ).toEqual([]);
@@ -285,7 +302,10 @@ describe("materialsWithoutStorageUnit", () => {
           description: "Nut",
           storageUnitId: "bin-1",
           storageUnit: { name: "A1", effectiveNettable: true },
-          item: { itemTrackingType: "Inventory", readableIdWithRevision: "NUT-10" }
+          item: {
+            itemTrackingType: "Inventory",
+            readableIdWithRevision: "NUT-10"
+          }
         }
       ])
     ).toEqual([
@@ -314,9 +334,16 @@ describe("makeToAssetReleaseError", () => {
         itemTrackingType: "Serial",
         salesOrderLineId: "sol-1"
       })
-    ).toBe("A job linked to a sales order line cannot complete to a fixed asset");
+    ).toBe(
+      "A job linked to a sales order line cannot complete to a fixed asset"
+    );
     expect(
-      makeToAssetReleaseError({ fixedAssetClassId: "fac-1", salesOrderLineId: "sol-1" })
-    ).toBe("A job that completes to a fixed asset class needs a serialized item");
+      makeToAssetReleaseError({
+        fixedAssetClassId: "fac-1",
+        salesOrderLineId: "sol-1"
+      })
+    ).toBe(
+      "A job that completes to a fixed asset class needs a serialized item"
+    );
   });
 });

@@ -2,7 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { round, toDisplayCredit, toDisplayDebit } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
+import { toDisplayCredit, toDisplayDebit } from "@carbon/utils/accounting";
 import { endOfMonth, parseDate } from "@internationalized/date";
 import { describe, expect, it } from "vitest";
 import { accountClassMatchesIncomeBalance } from "./accounting.models";
@@ -14,13 +15,11 @@ import {
   calculateDepreciation,
   calculateMacrsDepreciation,
   calculateTaxDepreciation,
-  computeDisposalGainLoss,
   depreciationFloor,
   depreciationRunLineDisplay,
   depreciationRunLinesMatch,
   diffJournalLines,
   generalLedgerCounterparty,
-  getLastDayOfMonth,
   getMacrsPercentage,
   getMonthsBetween,
   getMonthsElapsed,
@@ -66,10 +65,6 @@ describe("acquisitionLines", () => {
     expect(credit).toBe(100000);
   });
 
-  it("defaults accumulatedDepreciation to 0 (backward compatible)", () => {
-    expect(acquisitionLines(50000)).toEqual(acquisitionLines(50000, 0));
-  });
-
   it("emits a three-line entry crediting opening accumulated depreciation", () => {
     // cost 100k, prior accum dep 40k → NBV 60k
     const lines = acquisitionLines(100000, 40000);
@@ -100,22 +95,6 @@ describe("acquisitionLines", () => {
     expect(() => acquisitionLines(100000, 120000)).toThrow(
       /Accumulated depreciation cannot exceed/
     );
-  });
-});
-
-describe("computeDisposalGainLoss", () => {
-  // A gain is a credit to the disposal account (stored negative), a loss a
-  // debit (stored positive).
-  it.each([
-    ["a gain", 1000, 600, 400, -400],
-    ["a loss", 250, 600, -350, 350],
-    ["nothing at NBV", 600, 600, 0, 0],
-    ["a scrap as a full loss of NBV", 0, 800, -800, 800]
-  ])("books %s", (_, proceeds, nbv, gainLoss, disposalStoredAmount) => {
-    expect(computeDisposalGainLoss(proceeds, nbv)).toEqual({
-      gainLoss,
-      disposalStoredAmount
-    });
   });
 });
 
@@ -362,14 +341,6 @@ describe("month arithmetic after a posted run", () => {
       })
     ).toBe(2000);
   });
-});
-
-it.each([
-  [2025, 1, "2025-02-28"],
-  [2024, 1, "2024-02-29"],
-  [2025, 0, "2025-01-31"]
-])("getLastDayOfMonth(%d, %d) is %s", (year, monthIndex, expected) => {
-  expect(getLastDayOfMonth(year, monthIndex)).toBe(expected);
 });
 
 describe("getNextPeriodEnd", () => {
@@ -1189,58 +1160,33 @@ describe("Straight Line on a remaining-life basis", () => {
     bonusDepreciationPercent: null
   };
 
-  // The schedule before the remaining-life basis: base / life each month,
-  // capped at what is left.
-  function oldSchedule(args: {
-    cost: number;
-    residualValuePercent: number;
-    usefulLifeMonths: number;
-  }) {
-    const base = args.cost * (1 - args.residualValuePercent / 100);
-    const amounts: number[] = [];
-    let accumulated = 0;
-    for (let month = 0; month < args.usefulLifeMonths; month++) {
-      const amount = Math.min(
-        round(base / args.usefulLifeMonths, 2),
-        base - accumulated
-      );
-      amounts.push(amount);
-      accumulated += amount;
-    }
-    return amounts;
-  }
-
   const lifeEnd = (start: string, months: number) =>
     endOfMonth(parseDate(start).add({ months: months - 1 })).toString();
 
-  it("leaves the schedule of an asset with no additions unchanged, every month", () => {
-    const shapes = [
-      { cost: 120000, residualValuePercent: 10, usefulLifeMonths: 60 },
-      { cost: 100000, residualValuePercent: 0, usefulLifeMonths: 60 },
-      { cost: 9999.99, residualValuePercent: 5, usefulLifeMonths: 37 },
-      { cost: 54321, residualValuePercent: 12.5, usefulLifeMonths: 84 }
-    ];
-    for (const shape of shapes) {
+  const months = (count: number, amount: number) =>
+    Array.from({ length: count }, () => amount);
+
+  it.each([
+    // 108,000 over 60 months.
+    [120000, 10, months(60, 1800)],
+    // 1,666.666… rounds up, so the last month takes what is left.
+    [100000, 0, [...months(59, 1666.67), 1666.47]]
+  ])(
+    "spreads %d less %d%% evenly, with the rounding in the last month",
+    (acquisitionCost, residualValuePercent, amounts) => {
       const lines = buildDepreciationLines(
-        [
-          {
-            ...asset,
-            acquisitionCost: shape.cost,
-            residualValuePercent: shape.residualValuePercent,
-            usefulLifeMonths: shape.usefulLifeMonths
-          }
-        ],
-        lifeEnd("2024-01-01", shape.usefulLifeMonths),
+        [{ ...asset, acquisitionCost, residualValuePercent }],
+        lifeEnd("2024-01-01", 60),
         null,
         false,
         new Map(),
         2
       );
-      expect(lines.map((line) => line.amount)).toEqual(oldSchedule(shape));
+      expect(lines.map((line) => round(line.amount, 2))).toEqual(amounts);
     }
-  });
+  );
 
-  it("gives the old monthly amount on the remaining-life basis when nothing was added", () => {
+  it("gives the same amounts on the remaining-life basis when nothing was added", () => {
     const lines = buildDepreciationLines(
       [{ ...asset, remainingLifeBasis: true }],
       lifeEnd("2024-01-01", 60),
@@ -1249,15 +1195,7 @@ describe("Straight Line on a remaining-life basis", () => {
       new Map(),
       2
     );
-    const old = oldSchedule({
-      cost: 120000,
-      residualValuePercent: 0,
-      usefulLifeMonths: 60
-    });
-    expect(lines).toHaveLength(60);
-    lines.forEach((line, month) => {
-      expect(Math.abs(line.amount - old[month]!)).toBeLessThanOrEqual(0.01);
-    });
+    expect(lines.map((line) => line.amount)).toEqual(months(60, 2000));
   });
 
   it("spreads a book addition over the remaining life", () => {

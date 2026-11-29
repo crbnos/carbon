@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { shouldStartAssemblyPlan } from "../app/modules/production/production.models";
+import { shouldStartAssemblyPlan } from "~/modules/production/production.models";
 
 // Generating steps with no plan yet starts one, unless one is on its way.
 

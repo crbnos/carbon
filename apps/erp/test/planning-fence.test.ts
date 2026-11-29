@@ -8,7 +8,7 @@ import {
   effectiveFenceDate,
   isInsideFence,
   splitOrdersByFence
-} from "../app/modules/production/ui/Planning/planning-fence";
+} from "~/modules/production/ui/Planning/planning-fence";
 
 describe("isInsideFence", () => {
   it("has no fence when the fence date is null", () => {
@@ -55,9 +55,10 @@ describe("actionsInsideFence", () => {
   });
 
   it("keeps only the actions dated on or before the fence", () => {
-    expect(
-      actionsInsideFence(actions, "2026-10-31").map((a) => a.id)
-    ).toEqual(["defer", "order-near"]);
+    expect(actionsInsideFence(actions, "2026-10-31").map((a) => a.id)).toEqual([
+      "defer",
+      "order-near"
+    ]);
   });
 
   it("widening the fence brings the rest back", () => {

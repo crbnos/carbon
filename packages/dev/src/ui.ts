@@ -45,7 +45,10 @@ function calm<T>(make: () => T): T {
 // flicker. Hold writes that only move the cursor or erase, and send them with
 // the next write that has text, as one synchronized update (DEC mode 2026;
 // terminals without it ignore the markers).
-export function steady(stream: NodeJS.WriteStream): NodeJS.WriteStream {
+export function steady(
+  stream: NodeJS.WriteStream,
+  onExit: (flush: () => void) => void = (flush) => process.once("exit", flush)
+): NodeJS.WriteStream {
   let held = "";
   let callbacks: Array<(err?: Error | null) => void> = [];
   const flush = () => {
@@ -60,7 +63,7 @@ export function steady(stream: NodeJS.WriteStream): NodeJS.WriteStream {
   };
   // A write held when the process exits right after a spinner stops would be
   // lost, and with it the cursor-show: the terminal keeps a hidden cursor.
-  process.once("exit", flush);
+  onExit(flush);
   // The rest of the stream (columns, isTTY, events) stays the real one:
   // clack's block() gives it to readline.
   const out = Object.create(stream) as NodeJS.WriteStream;

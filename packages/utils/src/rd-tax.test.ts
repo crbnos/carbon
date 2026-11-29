@@ -4,7 +4,6 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  isFundedResearch,
   SECTION_G_AGGREGATE_NAME,
   type Section6765Input,
   section6765FilingRows,
@@ -56,23 +55,6 @@ describe("taxYearBounds", () => {
       from: "2026-07-01",
       to: "2027-06-30"
     });
-  });
-});
-
-describe("isFundedResearch", () => {
-  it("defaults from a Cost Plus line and keeps a stored false", () => {
-    expect(
-      isFundedResearch({
-        researchFunded: null,
-        hasCostPlusOrTimeAndMaterialsLine: true
-      })
-    ).toBe(true);
-    expect(
-      isFundedResearch({
-        researchFunded: false,
-        hasCostPlusOrTimeAndMaterialsLine: true
-      })
-    ).toBe(false);
   });
 });
 
@@ -144,22 +126,16 @@ describe("section6765Rows", () => {
     const rows = section6765Rows(components);
     const listed = rows.filter((r) => !r.isAggregate);
     const aggregate = rows.filter((r) => r.isAggregate);
-    const grandTotal = components.reduce((sum, c) => sum + c.research, 0);
-    const listedTotal = listed.reduce((sum, r) => sum + r.total, 0);
 
-    for (let i = 1; i < listed.length; i++) {
-      expect(listed[i - 1]!.total).toBeGreaterThanOrEqual(listed[i]!.total);
-    }
-    expect(listed.length <= 50).toBe(true);
-    expect(listedTotal >= grandTotal * 0.8 || listed.length === 50).toBe(true);
-    // Without its last row, the list would be short of 80 %.
-    expect(listedTotal - listed[listed.length - 1]!.total).toBeLessThan(
-      grandTotal * 0.8
+    // 80 % of 1,830,000 is 1,464,000: the top 33 reach 1,452,000, the 34th
+    // makes 1,479,000.
+    expect(listed.map((r) => r.total)).toEqual(
+      Array.from({ length: 34 }, (_, i) => (60 - i) * 1_000)
     );
     expect(aggregate).toHaveLength(1);
     expect(rows[rows.length - 1]).toBe(aggregate[0]);
     expect(aggregate[0]?.name).toBe("Aggregate Business Components");
-    expect(aggregate[0]?.aggregateCount).toBe(60 - listed.length);
+    expect(aggregate[0]?.aggregateCount).toBe(26);
   });
 
   it("keeps the grand total across the listed rows and the aggregate row", () => {

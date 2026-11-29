@@ -109,7 +109,7 @@ required without breaking existing installs. The route reads the secret with
 - No secret → accepted as before, with one `warning` per delivery that it is unsigned.
 - Shared HMAC compare: `verifyHmacSha256Signature`
   (`packages/ee/src/integrations/webhook-signature.ts`).
-- Tests: `webhook.jira.$companyId.test.ts`.
+- Tests: `apps/erp/test/database/webhooks.test.ts`.
 
 ## Inbound webhook job (Inngest, NOT Trigger.dev)
 

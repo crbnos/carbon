@@ -2,15 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it } from "vitest";
-import { journalLineDimensionRows } from "~/modules/shared/shared.service";
+import { describe, expect, test } from "vitest";
 import {
   buildPurchaseReceiptJournalLines,
   buildSalesReturnReceiptJournalLines,
   type PurchaseReceiptLine,
   purchaseReceiptLineCosts,
   type ReceiptJournalLine
-} from "../../../app/modules/inventory/inventory.service";
+} from "~/modules/inventory/inventory.service";
+import { journalLineDimensionRows } from "~/modules/shared/shared.service";
 
 const accounts = {
   goodsReceivedNotInvoicedAccount: "grni",
@@ -72,7 +72,7 @@ function purchaseReceipt(
 }
 
 describe("buildPurchaseReceiptJournalLines", () => {
-  it("debits inventory and credits GR/IR for a received part, on receipt:<poLineId>", () => {
+  test("debits inventory and credits GR/IR for a received part, on receipt:<poLineId>", () => {
     const lines = purchaseReceipt([line({})]);
 
     expect(summary(lines)).toEqual([
@@ -108,7 +108,7 @@ describe("buildPurchaseReceiptJournalLines", () => {
     expect(lines[0]!.journalLineReference).toBe(lines[1]!.journalLineReference);
   });
 
-  it("debits indirect cost for a Non-Inventory item, which creates no layer", () => {
+  test("debits indirect cost for a Non-Inventory item, which creates no layer", () => {
     const lines = [line({ itemTrackingType: "Non-Inventory", unitPrice: 3 })];
     expect(
       purchaseReceiptLineCosts(lines, {
@@ -133,7 +133,7 @@ describe("buildPurchaseReceiptJournalLines", () => {
     ]);
   });
 
-  it("debits WIP for outside processing, with each line's share of the shipping", () => {
+  test("debits WIP for outside processing, with each line's share of the shipping", () => {
     // Lines worth 30 and 10 share a shipping cost of 8 as 6 and 2.
     const lines = [
       line({ quantity: 3, unitPrice: 10, processId: "proc1" }),
@@ -177,7 +177,7 @@ describe("buildPurchaseReceiptJournalLines", () => {
     expect(journalLines[2]!.documentLineReference).toBe("receipt:pol2");
   });
 
-  it("reverses the pair for a negative line, at the cost its layers relieved", () => {
+  test("reverses the pair for a negative line, at the cost its layers relieved", () => {
     const lines = [line({ quantity: -2 })];
     const costs = purchaseReceiptLineCosts(lines, {
       shippingCost: 0,
@@ -214,7 +214,7 @@ describe("buildPurchaseReceiptJournalLines", () => {
     expect(journalLines[0]!.externalDocumentId).toBeUndefined();
   });
 
-  it("values the quantity invoiced before receipt at the accrual cost", () => {
+  test("values the quantity invoiced before receipt at the accrual cost", () => {
     // 3 of the 5 were invoiced first at 9; the other 2 stay at the PO's 8.
     // A second line of the same PO line finds nothing left to claim.
     const lines = [line({}), line({ quantity: 1 })];
@@ -236,7 +236,7 @@ describe("buildPurchaseReceiptJournalLines", () => {
     expect(costs[1]).toMatchObject({ invoiceFirstQuantity: 0, cost: 8 });
   });
 
-  it("books a fixed asset line on the asset class's account after the receipt lines", () => {
+  test("books a fixed asset line on the asset class's account after the receipt lines", () => {
     const journalLines = buildPurchaseReceiptJournalLines({
       documentId: "rcpt1",
       externalDocumentId: null,
@@ -283,7 +283,7 @@ describe("buildPurchaseReceiptJournalLines", () => {
 });
 
 describe("buildSalesReturnReceiptJournalLines", () => {
-  it("debits inventory and credits COGS at the re-entry value, and skips a zero-value line", () => {
+  test("debits inventory and credits COGS at the re-entry value, and skips a zero-value line", () => {
     const journalLines = buildSalesReturnReceiptJournalLines({
       documentId: "rcpt2",
       externalDocumentId: "RMA-7",
@@ -345,7 +345,7 @@ describe("buildSalesReturnReceiptJournalLines", () => {
 });
 
 describe("journalLineDimensionRows", () => {
-  it("writes the values whose entity type has an active dimension, line for line", () => {
+  test("writes the values whose entity type has an active dimension, line for line", () => {
     const rows = journalLineDimensionRows({
       journalLineIds: ["jl1", "jl2"],
       lines: [

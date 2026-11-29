@@ -45,7 +45,8 @@ export async function waitForPostgres(db: DbTarget, timeoutMs = 60_000) {
   throw new Error(`postgres did not accept queries within ${timeoutMs}ms`);
 }
 
-// Block until Kong answers for both PostgREST and GoTrue. After a hibernated
+// Block until Kong answers for both PostgREST and GoTrue (or PostgREST alone,
+// in a stack with no GoTrue). After a hibernated
 // stack is started again the ports open well before these two can serve, and
 // the request that woke the stack is waiting on exactly them.
 export async function waitForApi(
@@ -53,7 +54,10 @@ export async function waitForApi(
   // The service key: the gateway serves bare /rest/v1/ (the OpenAPI document)
   // to the service role only, as the hosted platform does.
   serviceKey: string,
-  timeoutMs = 60_000
+  {
+    timeoutMs = 60_000,
+    auth = true
+  }: { timeoutMs?: number; auth?: boolean } = {}
 ) {
   const up = async (path: string) => {
     try {
@@ -67,7 +71,7 @@ export async function waitForApi(
     }
   };
   const both = async () =>
-    (await up("/rest/v1/")) && (await up("/auth/v1/health"));
+    (await up("/rest/v1/")) && (!auth || (await up("/auth/v1/health")));
   if (await waitUntil(both, { timeoutMs, intervalMs: 500 })) return;
   throw new Error(`the API did not answer within ${timeoutMs}ms`);
 }

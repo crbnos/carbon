@@ -185,7 +185,6 @@ catalog:
   tailwind-scrollbar-hide: 4.0.0
   tailwindcss: 4.3.0
   tailwindcss-animate: 1.0.7
-  tsup: 8.5.1
   tsx: 4.21.0
   typescript: 7.1.0-beta
   vite: 8.3.3

@@ -2,19 +2,19 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { expect, it } from "vitest";
+import { expect, test } from "vitest";
 import {
   resolveMaintenanceReturnCost,
   returnableIssueRows
-} from "../../../app/modules/inventory/inventory.service";
+} from "~/modules/inventory/inventory.service";
 
-it("a full return reverses at the issued unit cost", () => {
+test("a full return reverses at the issued unit cost", () => {
   expect(
     resolveMaintenanceReturnCost([{ quantity: -4, cost: -30 }], 4)
   ).toEqual({ quantity: 4, unitCost: 7.5 });
 });
 
-it("two issues of the item blend into one unit cost", () => {
+test("two issues of the item blend into one unit cost", () => {
   expect(
     resolveMaintenanceReturnCost(
       [
@@ -26,7 +26,7 @@ it("two issues of the item blend into one unit cost", () => {
   ).toEqual({ quantity: 1, unitCost: 6 });
 });
 
-it("earlier returns reduce what is left to reverse", () => {
+test("earlier returns reduce what is left to reverse", () => {
   expect(
     resolveMaintenanceReturnCost(
       [
@@ -38,11 +38,11 @@ it("earlier returns reduce what is left to reverse", () => {
   ).toEqual({ quantity: 2, unitCost: 10 });
 });
 
-it("an issue with no cost row (posted before valuation) returns nothing", () => {
+test("an issue with no cost row (posted before valuation) returns nothing", () => {
   expect(resolveMaintenanceReturnCost([], 3)).toEqual(null);
 });
 
-it("a fully returned issue has nothing left to reverse", () => {
+test("a fully returned issue has nothing left to reverse", () => {
   expect(
     resolveMaintenanceReturnCost(
       [
@@ -54,7 +54,7 @@ it("a fully returned issue has nothing left to reverse", () => {
   ).toEqual(null);
 });
 
-it("a serial's return reads only that serial's rows", () => {
+test("a serial's return reads only that serial's rows", () => {
   const rows = [
     { quantity: -1, cost: -70, trackedEntityId: "a" },
     { quantity: -1, cost: -100, trackedEntityId: "b" }
@@ -64,7 +64,7 @@ it("a serial's return reads only that serial's rows", () => {
   ).toEqual({ quantity: 1, unitCost: 100 });
 });
 
-it("a lot whose cost rows name no entity reads every row of the item", () => {
+test("a lot whose cost rows name no entity reads every row of the item", () => {
   const rows = [
     { quantity: -2, cost: -20, trackedEntityId: null },
     { quantity: -2, cost: -40, trackedEntityId: null }

@@ -256,17 +256,16 @@ import { redis } from "@carbon/kv";
 import { loadTaxSummary } from "@carbon/lib/sales-invoice-document.server";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
+import { indexBy } from "@carbon/utils/arrays";
 import {
-  datetime,
-  indexBy,
   isInternalEmail,
-  labelSizes,
-  requireAffected,
-  requiresItarEntityCertification,
-  searchFilter,
-  toSafeHref,
-  withLabelDpi
-} from "@carbon/utils";
+  requiresItarEntityCertification
+} from "@carbon/utils/const";
+import { datetime } from "@carbon/utils/datetime";
+import { labelSizes, withLabelDpi } from "@carbon/utils/labels";
+import { requireAffected } from "@carbon/utils/require-affected";
+import { searchFilter } from "@carbon/utils/supabase";
+import { toSafeHref } from "@carbon/utils/url";
 import { parseAbsolute, parseDate } from "@internationalized/date";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { type Insertable, type Selectable, sql } from "kysely";

@@ -7,28 +7,22 @@
 // against the local database; skips without one.
 
 import { sql } from "kysely";
-import { afterEach, describe, expect } from "vitest";
+import { describe } from "vitest";
+import type { Db } from "./fixtures/database";
 import {
-  connectLocalTestDatabase,
-  databaseTest
-} from "./fixtures/local-database";
-import {
-  type MethodImportFixture,
-  methodImportFixture
+  type MethodImport,
+  createMethodImport
 } from "./fixtures/method-import";
+import { expect, test } from "./test";
 
 type Rows = Record<string, string>[];
 
-// Resolves once another session of this database waits on a row lock.
-async function waitForLockWait(
-  db: Awaited<ReturnType<typeof connectLocalTestDatabase>>
-) {
+// Resolves once another session waits on a row lock `blockerPid` holds.
+async function waitForLockWait(db: Db, blockerPid: number) {
   for (let attempt = 0; attempt < 200; attempt++) {
     const { rows } = await sql<{ waiting: number }>`
       SELECT count(*)::int AS waiting FROM pg_stat_activity
-      WHERE datname = current_database()
-        AND pid <> pg_backend_pid()
-        AND wait_event_type = 'Lock'
+      WHERE ${blockerPid}::int = ANY(pg_blocking_pids(pid))
         AND query ~* 'for (no key )?update'`.execute(db);
     if (rows[0]!.waiting > 0) return;
     await new Promise((resolve) => setTimeout(resolve, 25));
@@ -159,23 +153,16 @@ const REFUSALS: Array<[string, Rows, string[]]> = [
 ];
 
 describe("method import guards", () => {
-  let f: MethodImportFixture | undefined;
-  afterEach(async () => {
-    await f?.cleanup();
-    f = undefined;
-    // Deleting the scratch company cascades through every company table.
-  }, 60_000);
-
-  const rowCounts = async () => {
+  const rowCounts = async (f: MethodImport) => {
     const count = async (
       table: "methodMaterial" | "methodOperation" | "methodOperationStep"
     ) =>
       Number(
         (
-          await f!.db
+          await f.db
             .selectFrom(table)
             .select((eb) => eb.fn.countAll().as("count"))
-            .where("companyId", "=", f!.companyId)
+            .where("companyId", "=", f.companyId)
             .executeTakeFirstOrThrow()
         ).count
       );
@@ -186,235 +173,225 @@ describe("method import guards", () => {
     };
   };
 
-  databaseTest(
-    "refuses the rows the editors refuse and writes nothing",
-    async () => {
-      f = await methodImportFixture();
-      for (const [, rows, reasons] of REFUSALS) {
-        const table = rows.some((r) => r.rowType !== "BOM")
-          ? "operations"
-          : "bom";
-        const summary = await f.run(table, rows);
-        expect(summary.errors.map((e) => e.reason)).toEqual(reasons);
-        expect(summary.updated).toBe(0);
+  test("refuses the rows the editors refuse and writes nothing", async ({
+    db
+  }) => {
+    const f = await createMethodImport(db);
+    for (const [, rows, reasons] of REFUSALS) {
+      const table = rows.some((r) => r.rowType !== "BOM")
+        ? "operations"
+        : "bom";
+      const summary = await f.run(table, rows);
+      expect(summary.errors.map((e) => e.reason)).toEqual(reasons);
+      expect(summary.updated).toBe(0);
+    }
+    expect(await rowCounts(f)).toEqual({
+      materials: 0,
+      operations: 0,
+      steps: 0
+    });
+  });
+
+  test("a BOM line without a unit takes the material's own unit", async ({
+    db
+  }) => {
+    const f = await createMethodImport(db);
+    const summary = await f.run("bom", [bom("TWIN", "MAT-YD", "2")]);
+    expect(summary.errors).toEqual([]);
+    const line = await f.db
+      .selectFrom("methodMaterial")
+      .select("unitOfMeasureCode")
+      .where("makeMethodId", "=", await f.methodOf("TWIN"))
+      .executeTakeFirstOrThrow();
+    expect(line.unitOfMeasureCode).toBe("YD");
+  });
+
+  test("an Op No written another way names the same operation on a re-run", async ({
+    db
+  }) => {
+    const f = await createMethodImport(db);
+    const step = (opNo: string) => ({
+      rowType: "STEP",
+      parentId: "SUB",
+      opNo,
+      stepName: "Deburr"
+    });
+    const first = await f.run("operations", [bop("SUB", "10"), step("10")]);
+    expect(first.errors).toEqual([]);
+    const again = await f.run("operations", [bop("SUB", "010"), step("10.0")]);
+    expect(again.errors).toEqual([]);
+    expect(again.updated).toBe(0);
+    expect(again.skipped).toHaveLength(2);
+    expect(await rowCounts(f)).toEqual({
+      materials: 0,
+      operations: 1,
+      steps: 1
+    });
+  });
+
+  test("refuses a Draft held by a change notice in Implementation", async ({
+    db
+  }) => {
+    const f = await createMethodImport(db);
+    const changeOrderId = `${f.companyId}-notice`;
+    await f.db
+      .insertInto("changeOrder")
+      .values({
+        id: changeOrderId,
+        changeOrderId: "CN-TEST",
+        name: "Test notice",
+        openDate: "2026-10-21",
+        status: "Implementation",
+        companyId: f.companyId,
+        createdBy: "system"
+      })
+      .execute();
+    await f.db
+      .updateTable("makeMethod")
+      .set({ changeOrderId })
+      .where("id", "=", await f.methodOf("ASSY"))
+      .where("companyId", "=", f.companyId)
+      .execute();
+    const summary = await f.run("bom", [bom("ASSY", "COMP-1", "1")]);
+    expect(summary.errors).toEqual([
+      {
+        row: 0,
+        reason:
+          "Part ASSY rev 0: This change notice is being implemented, so its changes are locked. Reopen it to make changes."
       }
-      expect(await rowCounts()).toEqual({
-        materials: 0,
-        operations: 0,
-        steps: 0
-      });
-    }
-  );
+    ]);
+    expect((await rowCounts(f)).materials).toBe(0);
+  });
 
-  databaseTest(
-    "a BOM line without a unit takes the material's own unit",
-    async () => {
-      f = await methodImportFixture();
-      const summary = await f.run("bom", [bom("TWIN", "MAT-YD", "2")]);
-      expect(summary.errors).toEqual([]);
-      const line = await f.db
-        .selectFrom("methodMaterial")
-        .select("unitOfMeasureCode")
-        .where("makeMethodId", "=", await f.methodOf("TWIN"))
-        .executeTakeFirstOrThrow();
-      expect(line.unitOfMeasureCode).toBe("YD");
-    }
-  );
-
-  databaseTest(
-    "an Op No written another way names the same operation on a re-run",
-    async () => {
-      f = await methodImportFixture();
-      const step = (opNo: string) => ({
-        rowType: "STEP",
-        parentId: "SUB",
-        opNo,
-        stepName: "Deburr"
-      });
-      const first = await f.run("operations", [bop("SUB", "10"), step("10")]);
-      expect(first.errors).toEqual([]);
-      const again = await f.run("operations", [bop("SUB", "010"), step("10.0")]);
-      expect(again.errors).toEqual([]);
-      expect(again.updated).toBe(0);
-      expect(again.skipped).toHaveLength(2);
-      expect(await rowCounts()).toEqual({
-        materials: 0,
-        operations: 1,
-        steps: 1
-      });
-    }
-  );
-
-  databaseTest(
-    "refuses a Draft held by a change notice in Implementation",
-    async () => {
-      f = await methodImportFixture();
-      const changeOrderId = `${f.companyId}-notice`;
-      await f.db
-        .insertInto("changeOrder")
-        .values({
-          id: changeOrderId,
-          changeOrderId: "CN-TEST",
-          name: "Test notice",
-          openDate: "2026-10-21",
-          status: "Implementation",
-          companyId: f.companyId,
-          createdBy: "system"
-        })
-        .execute();
-      await f.db
+  test("refuses a Draft an editor activates while the import waits for it", async ({
+    connect,
+    db
+  }) => {
+    const f = await createMethodImport(db);
+    const companyId = f.companyId;
+    const makeMethodId = await f.methodOf("ASSY");
+    const editor = await connect();
+    const watcher = await connect();
+    let commit = () => {};
+    const committed = new Promise<void>((resolve) => {
+      commit = resolve;
+    });
+    let holding = () => {};
+    const held = new Promise<void>((resolve) => {
+      holding = resolve;
+    });
+    // The editor activates the Draft and keeps its row lock until commit.
+    let editorPid = 0;
+    const activate = editor.transaction().execute(async (trx) => {
+      await trx
         .updateTable("makeMethod")
-        .set({ changeOrderId })
-        .where("id", "=", await f.methodOf("ASSY"))
-        .where("companyId", "=", f.companyId)
+        .set({ status: "Active" })
+        .where("id", "=", makeMethodId)
+        .where("companyId", "=", companyId)
         .execute();
-      const summary = await f.run("bom", [bom("ASSY", "COMP-1", "1")]);
-      expect(summary.errors).toEqual([
-        {
-          row: 0,
-          reason:
-            "Part ASSY rev 0: This change notice is being implemented, so its changes are locked. Reopen it to make changes."
-        }
+      const { rows } = await sql<{
+        pid: number;
+      }>`SELECT pg_backend_pid() AS pid`.execute(trx);
+      editorPid = rows[0]!.pid;
+      holding();
+      await committed;
+    });
+    try {
+      await held;
+      // The import reads the version as a Draft, then waits for the lock.
+      const run = f.run("bom", [bom("ASSY", "COMP-1", "1")]);
+      await waitForLockWait(watcher, editorPid);
+      commit();
+      await activate;
+      const summary = await run;
+      expect(summary.errors.map((e) => e.reason)).toEqual([
+        "Part ASSY rev 0: make method version 1 is Active, and only a Draft version can change. Create a new version, then set Make Method Version to it"
       ]);
-      expect((await rowCounts()).materials).toBe(0);
+      expect((await rowCounts(f)).materials).toBe(0);
+    } finally {
+      commit();
+      await activate.catch(() => {});
     }
-  );
+  });
 
-  databaseTest(
-    "refuses a Draft an editor activates while the import waits for it",
-    async () => {
-      f = await methodImportFixture();
-      const companyId = f.companyId;
-      const makeMethodId = await f.methodOf("ASSY");
-      const editor = await connectLocalTestDatabase();
-      const watcher = await connectLocalTestDatabase();
-      let commit = () => {};
-      const committed = new Promise<void>((resolve) => {
-        commit = resolve;
-      });
-      let holding = () => {};
-      const held = new Promise<void>((resolve) => {
-        holding = resolve;
-      });
-      // The editor activates the Draft and keeps its row lock until commit.
-      const activate = editor.transaction().execute(async (trx) => {
-        await trx
-          .updateTable("makeMethod")
-          .set({ status: "Active" })
-          .where("id", "=", makeMethodId)
-          .where("companyId", "=", companyId)
-          .execute();
-        holding();
-        await committed;
-      });
-      try {
-        await held;
-        // The import reads the version as a Draft, then waits for the lock.
-        const run = f.run("bom", [bom("ASSY", "COMP-1", "1")]);
-        await waitForLockWait(watcher);
-        commit();
-        await activate;
-        const summary = await run;
-        expect(summary.errors.map((e) => e.reason)).toEqual([
-          "Part ASSY rev 0: make method version 1 is Active, and only a Draft version can change. Create a new version, then set Make Method Version to it"
-        ]);
-        expect((await rowCounts()).materials).toBe(0);
-      } finally {
-        commit();
-        await activate.catch(() => {});
-        await editor.destroy();
-        await watcher.destroy();
-      }
-    }
-  );
+  test("counts a part as created only when its PART row created it", async ({
+    db
+  }) => {
+    const f = await createMethodImport(db);
+    const part = {
+      rowType: "PART",
+      readableId: "NEW-1",
+      name: "New assembly"
+    };
+    const line = (componentId: string) => ({
+      rowType: "BOM",
+      parentId: "NEW-1",
+      componentId,
+      quantity: "2"
+    });
 
-  databaseTest(
-    "counts a part as created only when its PART row created it",
-    async () => {
-      f = await methodImportFixture();
-      const part = {
-        rowType: "PART",
-        readableId: "NEW-1",
-        name: "New assembly"
-      };
-      const line = (componentId: string) => ({
-        rowType: "BOM",
-        parentId: "NEW-1",
-        componentId,
-        quantity: "2"
-      });
+    const created = await f.run("partWithMethod", [part, line("COMP-1")]);
+    expect(created.errors).toEqual([]);
+    expect([created.inserted, created.updated]).toEqual([1, 0]);
+    expect(created.skipped).toEqual([]);
 
-      const created = await f.run("partWithMethod", [part, line("COMP-1")]);
-      expect(created.errors).toEqual([]);
-      expect([created.inserted, created.updated]).toEqual([1, 0]);
-      expect(created.skipped).toEqual([]);
+    const again = await f.run("partWithMethod", [part, line("COMP-1")]);
+    expect(again.errors).toEqual([]);
+    expect([again.inserted, again.updated]).toEqual([0, 0]);
+    expect(again.skipped.map((s) => s.reason)).toEqual([
+      "Part NEW-1 rev 0 already exists; its PART row changes nothing",
+      "Material COMP-1 rev 0 is already on the BOM of NEW-1 rev 0; skipped"
+    ]);
 
-      const again = await f.run("partWithMethod", [part, line("COMP-1")]);
-      expect(again.errors).toEqual([]);
-      expect([again.inserted, again.updated]).toEqual([0, 0]);
-      expect(again.skipped.map((s) => s.reason)).toEqual([
-        "Part NEW-1 rev 0 already exists; its PART row changes nothing",
-        "Material COMP-1 rev 0 is already on the BOM of NEW-1 rev 0; skipped"
-      ]);
+    const more = await f.run("partWithMethod", [part, line("COMP-2")]);
+    expect(more.errors).toEqual([]);
+    expect([more.inserted, more.updated]).toEqual([0, 1]);
+    expect(more.added?.materials).toBe(1);
+  });
 
-      const more = await f.run("partWithMethod", [part, line("COMP-2")]);
-      expect(more.errors).toEqual([]);
-      expect([more.inserted, more.updated]).toEqual([0, 1]);
-      expect(more.added?.materials).toBe(1);
-    }
-  );
+  test("two imports that create the same version at the same time create it once", async ({
+    connect,
+    db
+  }) => {
+    const f = await createMethodImport(db);
+    const second = await connect();
+    const rows = [
+      bom("ASSY", "COMP-1", "1", { makeMethodVersion: "2" }),
+      bom("ASSY", "COMP-2", "2", { makeMethodVersion: "2" })
+    ];
+    const [a, b] = await Promise.all([
+      f.run("bom", rows),
+      f.run("bom", rows, second)
+    ]);
+    expect([...a.errors, ...b.errors]).toEqual([]);
+    expect(a.updated + b.updated).toBe(1);
+    expect(a.skipped.length + b.skipped.length).toBe(2);
+    const versions = await f.db
+      .selectFrom("makeMethod")
+      .select("version")
+      .where("itemId", "=", f.itemId("ASSY"))
+      .where("companyId", "=", f.companyId)
+      .orderBy("version")
+      .execute();
+    expect(versions.map((v) => Number(v.version))).toEqual([1, 2]);
+    expect((await rowCounts(f)).materials).toBe(2);
+  });
 
-  databaseTest(
-    "two imports that create the same version at the same time create it once",
-    async () => {
-      f = await methodImportFixture();
-      const second = await connectLocalTestDatabase();
-      try {
-        const rows = [
-          bom("ASSY", "COMP-1", "1", { makeMethodVersion: "2" }),
-          bom("ASSY", "COMP-2", "2", { makeMethodVersion: "2" })
-        ];
-        const [a, b] = await Promise.all([
-          f.run("bom", rows),
-          f.run("bom", rows, second)
-        ]);
-        expect([...a.errors, ...b.errors]).toEqual([]);
-        expect(a.updated + b.updated).toBe(1);
-        expect(a.skipped.length + b.skipped.length).toBe(2);
-        const versions = await f.db
-          .selectFrom("makeMethod")
-          .select("version")
-          .where("itemId", "=", f.itemId("ASSY"))
-          .where("companyId", "=", f.companyId)
-          .orderBy("version")
-          .execute();
-        expect(versions.map((v) => Number(v.version))).toEqual([1, 2]);
-        expect((await rowCounts()).materials).toBe(2);
-      } finally {
-        await second.destroy();
-      }
-    }
-  );
-
-  databaseTest(
-    "two imports of one file at the same time write each line once",
-    async () => {
-      f = await methodImportFixture();
-      const second = await connectLocalTestDatabase();
-      try {
-        const rows = [bom("ASSY", "COMP-1", "1"), bom("ASSY", "COMP-2", "2")];
-        const [a, b] = await Promise.all([
-          f.run("bom", rows),
-          f.run("bom", rows, second)
-        ]);
-        expect(a.errors).toEqual([]);
-        expect(b.errors).toEqual([]);
-        expect(a.updated + b.updated).toBe(1);
-        expect(a.skipped.length + b.skipped.length).toBe(2);
-        expect((await rowCounts()).materials).toBe(2);
-      } finally {
-        await second.destroy();
-      }
-    }
-  );
+  test("two imports of one file at the same time write each line once", async ({
+    connect,
+    db
+  }) => {
+    const f = await createMethodImport(db);
+    const second = await connect();
+    const rows = [bom("ASSY", "COMP-1", "1"), bom("ASSY", "COMP-2", "2")];
+    const [a, b] = await Promise.all([
+      f.run("bom", rows),
+      f.run("bom", rows, second)
+    ]);
+    expect(a.errors).toEqual([]);
+    expect(b.errors).toEqual([]);
+    expect(a.updated + b.updated).toBe(1);
+    expect(a.skipped.length + b.skipped.length).toBe(2);
+    expect((await rowCounts(f)).materials).toBe(2);
+  });
 });

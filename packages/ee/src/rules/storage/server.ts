@@ -10,20 +10,21 @@
 
 import type { Database } from "@carbon/database";
 import {
+  getFieldDef,
+  type ValueOptionsLoader
+} from "@carbon/utils/field-registry";
+import { type ItemFilter, ruleAppliesToItem } from "@carbon/utils/rule-filters";
+import {
   type CompiledRule,
   type Condition,
   type ConditionAst,
   compileWithCache,
   evaluateRules,
-  getFieldDef,
-  type ItemFilter,
-  ruleAppliesToItem,
   type Severity,
   type TargetType,
   type TransactionSurface,
-  type ValueOptionsLoader,
   type Violation
-} from "@carbon/utils";
+} from "@carbon/utils/rules";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { companyHasFeature } from "../../plan.server";
 import { dedupeViolations, isBlocked } from "../violations";

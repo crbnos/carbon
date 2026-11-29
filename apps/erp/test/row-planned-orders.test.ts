@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 import {
   getDrawerPlannedOrders,
   getRowPlannedOrders
-} from "../app/modules/production/production.utils";
+} from "~/modules/production/production.utils";
 
 const MAX_ROWS = 1000;
 
@@ -68,10 +68,7 @@ function plannedOrderTable(rows: Row[]) {
   return { from } as unknown as SupabaseClient<Database>;
 }
 
-const plannedOrder = (
-  id: string,
-  overrides: Partial<Row> = {}
-): Row => ({
+const plannedOrder = (id: string, overrides: Partial<Row> = {}): Row => ({
   id,
   companyId: "c1",
   itemId: "item-a",

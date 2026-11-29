@@ -2,7 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
 
 // Xero's API rounds/validates decimal places per field class. These constants
 // are the boundary's external contract (not internal scale choices): monetary

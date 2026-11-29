@@ -14,15 +14,15 @@ paths:
 # Numeric Precision & Formatting
 
 The numeric standard for every price, rate, quantity, and amount in Carbon.
-Source of truth: `packages/database/src/precision.ts` (`@carbon/database/precision`),
-re-exported from the `@carbon/utils` index. It lives in `@carbon/database` because
+Source of truth: `packages/database/src/precision.ts` (`@carbon/database/precision`).
+It lives in `@carbon/database` because
 `@carbon/utils` depends on `@carbon/database`, never the reverse — the posting
 builders there need it too.
 
 ## Accounting currency boundaries
 
 Document `exchangeRate` is foreign units per company base unit. Use
-`@carbon/database/accounting-currency` (re-exported by `@carbon/utils`):
+`@carbon/database/accounting-currency`:
 `toBaseAmount(document, rate)` divides and rounds to internal precision;
 `toDocumentAmount(base, rate, currency.decimalPlaces)` multiplies and rounds to
 settlement precision. Identity currency still rounds at its configured decimals.

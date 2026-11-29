@@ -2,9 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { resolveBatchRules } from "@carbon/utils";
+import { resolveBatchRules } from "@carbon/utils/batch-compatibility";
 import { parseDate } from "@internationalized/date";
 import { describe, expect, it } from "vitest";
+import type { BatchCandidate, BatchMaterial } from "~/modules/production/types";
 import {
   batchPlanBreakdown,
   candidateValueSets,
@@ -18,11 +19,7 @@ import {
   materialSignature,
   rankSuggestions,
   splitByDueWindow
-} from "../app/modules/production/ui/Batches/batch-builder-logic";
-import type {
-  BatchCandidate,
-  BatchMaterial
-} from "../app/modules/production/types";
+} from "~/modules/production/ui/Batches/batch-builder-logic";
 
 const DEFAULT_RULES = resolveBatchRules(null);
 
@@ -82,13 +79,16 @@ function makeCandidate(
   };
 }
 
+/** An operation that consumes one material. */
+const madeOf = (id: string, material: Partial<BatchMaterial>) =>
+  makeCandidate(id, { materials: [makeMaterial(material)] });
+
 // Fixed "today": days until a due date, anchored so tests are deterministic.
 const ANCHOR = new Date("2026-09-01T00:00:00Z").getTime();
 const daysUntil = (due: string) =>
   Math.round((new Date(`${due}T00:00:00Z`).getTime() - ANCHOR) / 86_400_000);
 
-const groupsOf = (...groups: [string, BatchCandidate[]][]) =>
-  new Map(groups);
+const groupsOf = (...groups: [string, BatchCandidate[]][]) => new Map(groups);
 
 describe("materialSignature vs groupingKey", () => {
   it("materialSignature is EMPTY for an op with no BOM materials", () => {
@@ -163,12 +163,8 @@ describe("rankSuggestions", () => {
 
   it("never suggests a group that violates a must rule", () => {
     const rules = resolveBatchRules({ substance: "must" });
-    const steel = makeCandidate("a", {
-      materials: [makeMaterial({ substanceName: "Steel" })]
-    });
-    const alu = makeCandidate("b", {
-      materials: [makeMaterial({ substanceName: "Aluminum" })]
-    });
+    const steel = madeOf("a", { substanceName: "Steel" });
+    const alu = madeOf("b", { substanceName: "Aluminum" });
     const out = rankSuggestions(
       groupsOf(["mixed", [steel, alu]]),
       rules,
@@ -250,21 +246,13 @@ describe("rankSuggestions", () => {
     // One dimension matched — but the substance NAME contains " · ", which the
     // old string-split counted as three tokens.
     const trickyName = [
-      makeCandidate("t1", {
-        materials: [makeMaterial({ substanceName: "A · B · C" })]
-      }),
-      makeCandidate("t2", {
-        materials: [makeMaterial({ substanceName: "A · B · C" })]
-      })
+      madeOf("t1", { substanceName: "A · B · C" }),
+      madeOf("t2", { substanceName: "A · B · C" })
     ];
     // Two dimensions genuinely matched.
     const twoDims = [
-      makeCandidate("d1", {
-        materials: [makeMaterial({ substanceName: "Steel", gradeName: "304" })]
-      }),
-      makeCandidate("d2", {
-        materials: [makeMaterial({ substanceName: "Steel", gradeName: "304" })]
-      })
+      madeOf("d1", { substanceName: "Steel", gradeName: "304" }),
+      madeOf("d2", { substanceName: "Steel", gradeName: "304" })
     ];
     const out = rankSuggestions(
       groupsOf(["tricky", trickyName], ["twoDims", twoDims]),
@@ -278,10 +266,7 @@ describe("rankSuggestions", () => {
   it("caps the result at 6 groups", () => {
     const entries: [string, BatchCandidate[]][] = Array.from(
       { length: 9 },
-      (_, i) => [
-        `g${i}`,
-        [makeCandidate(`${i}a`), makeCandidate(`${i}b`)]
-      ]
+      (_, i) => [`g${i}`, [makeCandidate(`${i}a`), makeCandidate(`${i}b`)]]
     );
     const out = rankSuggestions(
       groupsOf(...entries),
@@ -300,12 +285,8 @@ describe("computeLockedById (must-violation gating)", () => {
   const rules = resolveBatchRules({ substance: "must" });
 
   it("locks a candidate whose must value can't join the selection", () => {
-    const steel = makeCandidate("a", {
-      materials: [makeMaterial({ substanceName: "Steel" })]
-    });
-    const alu = makeCandidate("b", {
-      materials: [makeMaterial({ substanceName: "Aluminum" })]
-    });
+    const steel = madeOf("a", { substanceName: "Steel" });
+    const alu = madeOf("b", { substanceName: "Aluminum" });
     const locked = computeLockedById(
       [steel, alu],
       new Set(["a"]),
@@ -317,12 +298,8 @@ describe("computeLockedById (must-violation gating)", () => {
   });
 
   it("does not lock a candidate that shares the must value", () => {
-    const s1 = makeCandidate("a", {
-      materials: [makeMaterial({ substanceName: "Steel" })]
-    });
-    const s2 = makeCandidate("b", {
-      materials: [makeMaterial({ substanceName: "Steel" })]
-    });
+    const s1 = madeOf("a", { substanceName: "Steel" });
+    const s2 = madeOf("b", { substanceName: "Steel" });
     const locked = computeLockedById(
       [s1, s2],
       new Set(["a"]),
@@ -333,23 +310,15 @@ describe("computeLockedById (must-violation gating)", () => {
   });
 
   it("locks nothing when the selection is empty", () => {
-    const steel = makeCandidate("a", {
-      materials: [makeMaterial({ substanceName: "Steel" })]
-    });
-    const alu = makeCandidate("b", {
-      materials: [makeMaterial({ substanceName: "Aluminum" })]
-    });
+    const steel = madeOf("a", { substanceName: "Steel" });
+    const alu = madeOf("b", { substanceName: "Aluminum" });
     const locked = computeLockedById([steel, alu], new Set(), [], rules);
     expect(locked.size).toBe(0);
   });
 
   it("never locks an already-selected candidate", () => {
-    const steel = makeCandidate("a", {
-      materials: [makeMaterial({ substanceName: "Steel" })]
-    });
-    const alu = makeCandidate("b", {
-      materials: [makeMaterial({ substanceName: "Aluminum" })]
-    });
+    const steel = madeOf("a", { substanceName: "Steel" });
+    const alu = madeOf("b", { substanceName: "Aluminum" });
     const locked = computeLockedById(
       [steel, alu],
       new Set(["a", "b"]),
@@ -362,12 +331,8 @@ describe("computeLockedById (must-violation gating)", () => {
   it("does not lock on a dimension that is only a guide", () => {
     // Default rules make substance a GUIDE, not a must — differing substances
     // are advisory, never locked.
-    const steel = makeCandidate("a", {
-      materials: [makeMaterial({ substanceName: "Steel" })]
-    });
-    const alu = makeCandidate("b", {
-      materials: [makeMaterial({ substanceName: "Aluminum" })]
-    });
+    const steel = madeOf("a", { substanceName: "Steel" });
+    const alu = madeOf("b", { substanceName: "Aluminum" });
     const locked = computeLockedById(
       [steel, alu],
       new Set(["a"]),
@@ -385,12 +350,8 @@ describe("computeGuideMismatches (advisory guide mismatch)", () => {
   const rules = DEFAULT_RULES;
 
   it("flags a candidate whose guide value differs from the selection", () => {
-    const steel = makeCandidate("a", {
-      materials: [makeMaterial({ substanceName: "Steel" })]
-    });
-    const alu = makeCandidate("b", {
-      materials: [makeMaterial({ substanceName: "Aluminum" })]
-    });
+    const steel = madeOf("a", { substanceName: "Steel" });
+    const alu = madeOf("b", { substanceName: "Aluminum" });
     const sets = [candidateValueSets(steel)];
     const dimSets = computeSelectionDimSets(sets);
     const mismatches = computeGuideMismatches(
@@ -404,12 +365,8 @@ describe("computeGuideMismatches (advisory guide mismatch)", () => {
   });
 
   it("does not flag a candidate matching the selection's guide value", () => {
-    const s1 = makeCandidate("a", {
-      materials: [makeMaterial({ substanceName: "Steel" })]
-    });
-    const s2 = makeCandidate("b", {
-      materials: [makeMaterial({ substanceName: "Steel" })]
-    });
+    const s1 = madeOf("a", { substanceName: "Steel" });
+    const s2 = madeOf("b", { substanceName: "Steel" });
     const sets = [candidateValueSets(s1)];
     const dimSets = computeSelectionDimSets(sets);
     const mismatches = computeGuideMismatches(
@@ -423,9 +380,7 @@ describe("computeGuideMismatches (advisory guide mismatch)", () => {
   });
 
   it("flags nothing when the selection is empty", () => {
-    const steel = makeCandidate("a", {
-      materials: [makeMaterial({ substanceName: "Steel" })]
-    });
+    const steel = madeOf("a", { substanceName: "Steel" });
     const mismatches = computeGuideMismatches(
       [steel],
       new Set(),
@@ -439,12 +394,8 @@ describe("computeGuideMismatches (advisory guide mismatch)", () => {
   it("does not flag a dimension the candidate carries no value for", () => {
     // The selection pins a substance, but the candidate has none — no basis to
     // warn, so it must not be flagged.
-    const steel = makeCandidate("a", {
-      materials: [makeMaterial({ substanceName: "Steel" })]
-    });
-    const bare = makeCandidate("b", {
-      materials: [makeMaterial({ gradeName: "304" })]
-    });
+    const steel = madeOf("a", { substanceName: "Steel" });
+    const bare = madeOf("b", { gradeName: "304" });
     const sets = [candidateValueSets(steel)];
     const dimSets = computeSelectionDimSets(sets);
     const mismatches = computeGuideMismatches(
@@ -685,7 +636,11 @@ describe("computeMemberMismatches", () => {
 
   it("flags the in-group op whose material shares nothing with the rest", () => {
     const out = computeMemberMismatches(
-      [entry("a36-1", "Steel"), entry("a36-2", "Steel"), entry("ss", "Stainless Steel")],
+      [
+        entry("a36-1", "Steel"),
+        entry("a36-2", "Steel"),
+        entry("ss", "Stainless Steel")
+      ],
       DEFAULT_RULES
     );
     // The stainless op mismatches the steel pair — and each steel op
@@ -722,7 +677,9 @@ describe("computeMemberMismatches", () => {
   });
 
   it("returns empty for fewer than two members", () => {
-    expect(computeMemberMismatches([entry("solo", "Steel")], DEFAULT_RULES).size).toBe(0);
+    expect(
+      computeMemberMismatches([entry("solo", "Steel")], DEFAULT_RULES).size
+    ).toBe(0);
   });
 });
 
@@ -778,9 +735,7 @@ describe("filterAndSortCandidates due filter", () => {
 
   it("a one-day range keeps only that day", () => {
     const day = parseDate("2026-10-06");
-    expect(run({ kind: "range", start: day, end: day })).toEqual([
-      "next-week"
-    ]);
+    expect(run({ kind: "range", start: day, end: day })).toEqual(["next-week"]);
   });
 
   it("a range with only a start keeps everything due on or after it", () => {

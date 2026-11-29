@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { chartedOrderQuantity } from "../app/modules/production/ui/Planning/planning-increase";
+import { chartedOrderQuantity } from "~/modules/production/ui/Planning/planning-increase";
 
 const increase = (
   periodId: string,
@@ -24,7 +24,11 @@ describe("chartedOrderQuantity", () => {
 
   it("charts the order as is with no Increase, or a dismissed one", () => {
     expect(
-      chartedOrderQuantity({ quantity: 250, loadedQuantity: 250, increase: null })
+      chartedOrderQuantity({
+        quantity: 250,
+        loadedQuantity: 250,
+        increase: null
+      })
     ).toBe(250);
     expect(
       chartedOrderQuantity({

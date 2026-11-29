@@ -27,7 +27,8 @@ import {
   toastError,
   useMount
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP, suggestCoverage } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
+import { suggestCoverage } from "@carbon/utils/service-job";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Fragment, useState } from "react";
 import { LuCircleStop, LuLoaderCircle } from "react-icons/lu";

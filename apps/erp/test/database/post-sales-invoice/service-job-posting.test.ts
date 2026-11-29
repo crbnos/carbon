@@ -3,14 +3,15 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { sql } from "kysely";
-import { expect } from "vitest";
-import { postSalesInvoice } from "../../../app/modules/invoicing/invoicing.service";
-import { createServiceInvoice } from "../../../app/modules/service/service.service";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
+import { postSalesInvoice } from "~/modules/invoicing/invoicing.service";
+import { createServiceInvoice } from "~/modules/service/service.service";
+import { invokePosting } from "~/modules/shared/shared.service";
+import { seed } from "../fixtures/company";
+import { type Db } from "../fixtures/database";
 import { handlesOf } from "../fixtures/handles";
-import { databaseTest, removeTestRows } from "../fixtures/local-database";
-import { PROJECT_TEST_USER } from "../fixtures/project-posting";
-import { serviceJobFixture } from "../fixtures/service-job";
+import { PROJECT_TEST_USER } from "../fixtures/project";
+import { createServiceCompany } from "../fixtures/service-job";
+import { expect, test } from "../test";
 
 /**
  * The service job fixture with AR, Sales, Service Revenue and Contract
@@ -18,13 +19,15 @@ import { serviceJobFixture } from "../fixtures/service-job";
  * Materials job: 3 hours at 95 (one labor line of 285: a Service line with
  * no item) and, when `charge` is set, a 95 charge line, for an invoice of 380.
  */
-async function servicePostingFixture(args: {
-  serviceRevenueAccount: boolean;
-  charge: boolean;
-}) {
-  const f = await serviceJobFixture();
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+async function createServicePosting(
+  db: Db,
+  args: {
+    serviceRevenueAccount: boolean;
+    charge: boolean;
+  }
+) {
+  const f = await createServiceCompany(db);
+  await seed(f, async (trx) => {
     await trx
       .insertInto("account")
       .values(
@@ -214,225 +217,178 @@ async function servicePostingFixture(args: {
       return Object.fromEntries(
         rows.map((row) => [row.id, row.billedBySalesInvoiceLineId])
       );
-    },
-    async cleanup() {
-      // A posted invoice refuses its delete.
-      await removeTestRows(f.db, async (trx) => {
-        await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-        await trx
-          .updateTable("salesInvoice")
-          .set({ status: "Draft" })
-          .where("companyId", "=", f.companyId)
-          .execute();
-      });
-      await f.cleanup();
     }
   };
 }
 
-databaseTest(
-  "a labor line (Service, no item) with nothing accrued credits Service Revenue and moves no stock",
-  async () => {
-    const f = await servicePostingFixture({
-      serviceRevenueAccount: true,
-      charge: false
-    });
-    try {
-      const { invoiceId, lines } = await f.invoiceAndPost();
-      expect(
-        lines.map((line) => [line.invoiceLineType, line.itemId])
-      ).toEqual([["Service", null]]);
-      expect(await f.postedByAccount()).toEqual({
-        [f.account("receivables")]: 285,
-        [f.account("service-revenue")]: 285
-      });
-      // No shipment, item ledger, cost relief or COGS for a line with no item.
-      expect(await f.stockMoved(invoiceId)).toEqual({
-        shipments: 0,
-        itemLedger: 0,
-        costLedger: 0
-      });
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+test("a labor line (Service, no item) with nothing accrued credits Service Revenue and moves no stock", async ({
+  db
+}) => {
+  const f = await createServicePosting(db, {
+    serviceRevenueAccount: true,
+    charge: false
+  });
+  const { invoiceId, lines } = await f.invoiceAndPost();
+  expect(lines.map((line) => [line.invoiceLineType, line.itemId])).toEqual([
+    ["Service", null]
+  ]);
+  expect(await f.postedByAccount()).toEqual({
+    [f.account("receivables")]: 285,
+    [f.account("service-revenue")]: 285
+  });
+  // No shipment, item ledger, cost relief or COGS for a line with no item.
+  expect(await f.stockMoved(invoiceId)).toEqual({
+    shipments: 0,
+    itemLedger: 0,
+    costLedger: 0
+  });
+});
 
-databaseTest(
-  "a line written as Labor before the change posts like a Service line with no item",
-  async () => {
-    const f = await servicePostingFixture({
-      serviceRevenueAccount: true,
-      charge: false
-    });
-    try {
-      const accrual = await f.accrue(100);
-      const created = await invokePosting(
-        handlesOf(f.ctx),
-        "create-service-invoice",
-        { serviceJobId: f.job.id },
-        createServiceInvoice
-      );
-      expect(created.error).toBeNull();
-      const invoiceId = created.data!.salesInvoiceId;
-      // An old Draft row: the type the labor line had before 2026-11-01.
-      const line = await f.db
-        .updateTable("salesInvoiceLine")
-        .set({ invoiceLineType: "Labor" })
-        .where("invoiceId", "=", invoiceId)
-        .where("companyId", "=", f.companyId)
-        .returning("id")
-        .executeTakeFirstOrThrow();
-      const posted = await invokePosting(
-        handlesOf(f.ctx),
-        "post-sales-invoice",
-        { type: "post", invoiceId },
-        postSalesInvoice
-      );
-      expect(posted.error).toBeNull();
-      expect(await f.postedByAccount()).toEqual({
-        [f.account("receivables")]: 285,
-        [f.account("contract-asset")]: -100,
-        [f.account("service-revenue")]: 185
-      });
-      expect(await f.stockMoved(invoiceId)).toEqual({
-        shipments: 0,
-        itemLedger: 0,
-        costLedger: 0
-      });
-      expect(await f.stamps([accrual])).toEqual({ [accrual]: line.id });
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+test("a line written as Labor before the change posts like a Service line with no item", async ({
+  db
+}) => {
+  const f = await createServicePosting(db, {
+    serviceRevenueAccount: true,
+    charge: false
+  });
+  const accrual = await f.accrue(100);
+  const created = await invokePosting(
+    handlesOf(f.ctx),
+    "create-service-invoice",
+    { serviceJobId: f.job.id },
+    createServiceInvoice
+  );
+  expect(created.error).toBeNull();
+  const invoiceId = created.data!.salesInvoiceId;
+  // An old Draft row: the type the labor line had before 2026-11-01.
+  const line = await f.db
+    .updateTable("salesInvoiceLine")
+    .set({ invoiceLineType: "Labor" })
+    .where("invoiceId", "=", invoiceId)
+    .where("companyId", "=", f.companyId)
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const posted = await invokePosting(
+    handlesOf(f.ctx),
+    "post-sales-invoice",
+    { type: "post", invoiceId },
+    postSalesInvoice
+  );
+  expect(posted.error).toBeNull();
+  expect(await f.postedByAccount()).toEqual({
+    [f.account("receivables")]: 285,
+    [f.account("contract-asset")]: -100,
+    [f.account("service-revenue")]: 185
+  });
+  expect(await f.stockMoved(invoiceId)).toEqual({
+    shipments: 0,
+    itemLedger: 0,
+    costLedger: 0
+  });
+  expect(await f.stamps([accrual])).toEqual({ [accrual]: line.id });
+});
 
-databaseTest(
-  "accrued revenue is billed off Contract Assets, the rest credits Service Revenue, and the accrual rows are stamped with the job's first line",
-  async () => {
-    const f = await servicePostingFixture({
-      serviceRevenueAccount: true,
-      charge: true
-    });
-    try {
-      const accruals = [await f.accrue(200), await f.accrue(85)];
-      const { lines } = await f.invoiceAndPost();
-      expect(
-        lines.map((line) => [line.invoiceLineType, line.itemId])
-      ).toEqual([
-        ["Service", null],
-        ["Service", f.serviceItemId]
-      ]);
-      // Credits are negative on an asset, positive on revenue.
-      expect(await f.postedByAccount()).toEqual({
-        [f.account("receivables")]: 380,
-        [f.account("contract-asset")]: -285,
-        [f.account("service-revenue")]: 95
-      });
-      expect(await f.stamps(accruals)).toEqual({
-        [accruals[0]!]: lines[0]!.id,
-        [accruals[1]!]: lines[0]!.id
-      });
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
-
-databaseTest(
-  "an accrual larger than the invoice clears Contract Assets in full and takes the difference back off Service Revenue",
-  async () => {
-    const f = await servicePostingFixture({
-      serviceRevenueAccount: true,
-      charge: true
-    });
-    try {
-      await f.accrue(400);
-      await f.invoiceAndPost();
-      // Cr Contract Assets 400, Dr Service Revenue 20.
-      expect(await f.postedByAccount()).toEqual({
-        [f.account("receivables")]: 380,
-        [f.account("contract-asset")]: -400,
-        [f.account("service-revenue")]: -20
-      });
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
-
-databaseTest("voiding the invoice copies each line's dimensions", async () => {
-  const f = await servicePostingFixture({
+test("accrued revenue is billed off Contract Assets, the rest credits Service Revenue, and the accrual rows are stamped with the job's first line", async ({
+  db
+}) => {
+  const f = await createServicePosting(db, {
     serviceRevenueAccount: true,
     charge: true
   });
-  try {
-    await f.db
-      .insertInto("dimension")
-      .values({
-        id: f.dimension("Customer"),
-        name: "Customer",
-        entityType: "Customer",
-        companyGroupId: f.groupId,
-        createdBy: PROJECT_TEST_USER
-      })
-      .execute();
-    const { invoiceId } = await f.invoiceAndPost();
-    const voided = await f.void(invoiceId);
-    expect(voided.error).toBeNull();
-
-    const rows = await f.db
-      .selectFrom("journalLine as line")
-      .leftJoin("journalLineDimension as tag", "tag.journalLineId", "line.id")
-      .select(["line.accountId", "line.amount", "tag.dimensionId", "tag.valueId"])
-      .where("line.companyId", "=", f.companyId)
-      .where("line.documentId", "=", invoiceId)
-      .execute();
-    const net = new Map<string, number>();
-    for (const row of rows) {
-      const key = `${row.accountId}|${row.dimensionId}|${row.valueId}`;
-      net.set(key, (net.get(key) ?? 0) + Number(row.amount));
-    }
-    // Every tagged balance nets to zero, so no report by dimension keeps it.
-    expect(rows.every((row) => row.dimensionId !== null)).toBe(true);
-    expect([...net.values()].every((value) => value === 0)).toBe(true);
-  } finally {
-    await f.cleanup();
-  }
+  const accruals = [await f.accrue(200), await f.accrue(85)];
+  const { lines } = await f.invoiceAndPost();
+  expect(lines.map((line) => [line.invoiceLineType, line.itemId])).toEqual([
+    ["Service", null],
+    ["Service", f.serviceItemId]
+  ]);
+  // Credits are negative on an asset, positive on revenue.
+  expect(await f.postedByAccount()).toEqual({
+    [f.account("receivables")]: 380,
+    [f.account("contract-asset")]: -285,
+    [f.account("service-revenue")]: 95
+  });
+  expect(await f.stamps(accruals)).toEqual({
+    [accruals[0]!]: lines[0]!.id,
+    [accruals[1]!]: lines[0]!.id
+  });
 });
 
-databaseTest("voiding the invoice clears the accrual stamps", async () => {
-  const f = await servicePostingFixture({
+test("an accrual larger than the invoice clears Contract Assets in full and takes the difference back off Service Revenue", async ({
+  db
+}) => {
+  const f = await createServicePosting(db, {
     serviceRevenueAccount: true,
     charge: true
   });
-  try {
-    const accrual = await f.accrue(285);
-    const { invoiceId, lines } = await f.invoiceAndPost();
-    expect(await f.stamps([accrual])).toEqual({ [accrual]: lines[0]!.id });
-    const voided = await f.void(invoiceId);
-    expect(voided.error).toBeNull();
-    expect(await f.stamps([accrual])).toEqual({ [accrual]: null });
-  } finally {
-    await f.cleanup();
-  }
+  await f.accrue(400);
+  await f.invoiceAndPost();
+  // Cr Contract Assets 400, Dr Service Revenue 20.
+  expect(await f.postedByAccount()).toEqual({
+    [f.account("receivables")]: 380,
+    [f.account("contract-asset")]: -400,
+    [f.account("service-revenue")]: -20
+  });
 });
 
-databaseTest(
-  "with no Service Revenue account, a service job line credits the sales account",
-  async () => {
-    const f = await servicePostingFixture({
-      serviceRevenueAccount: false,
-      charge: false
-    });
-    try {
-      await f.invoiceAndPost();
-      expect(await f.postedByAccount()).toEqual({
-        [f.account("receivables")]: 285,
-        [f.account("sales")]: 285
-      });
-    } finally {
-      await f.cleanup();
-    }
+test("voiding the invoice copies each line's dimensions", async ({ db }) => {
+  const f = await createServicePosting(db, {
+    serviceRevenueAccount: true,
+    charge: true
+  });
+  await f.db
+    .insertInto("dimension")
+    .values({
+      id: f.dimension("Customer"),
+      name: "Customer",
+      entityType: "Customer",
+      companyGroupId: f.groupId,
+      createdBy: PROJECT_TEST_USER
+    })
+    .execute();
+  const { invoiceId } = await f.invoiceAndPost();
+  const voided = await f.void(invoiceId);
+  expect(voided.error).toBeNull();
+
+  const rows = await f.db
+    .selectFrom("journalLine as line")
+    .leftJoin("journalLineDimension as tag", "tag.journalLineId", "line.id")
+    .select(["line.accountId", "line.amount", "tag.dimensionId", "tag.valueId"])
+    .where("line.companyId", "=", f.companyId)
+    .where("line.documentId", "=", invoiceId)
+    .execute();
+  const net = new Map<string, number>();
+  for (const row of rows) {
+    const key = `${row.accountId}|${row.dimensionId}|${row.valueId}`;
+    net.set(key, (net.get(key) ?? 0) + Number(row.amount));
   }
-);
+  // Every tagged balance nets to zero, so no report by dimension keeps it.
+  expect(rows.every((row) => row.dimensionId !== null)).toBe(true);
+  expect([...net.values()].every((value) => value === 0)).toBe(true);
+});
+
+test("voiding the invoice clears the accrual stamps", async ({ db }) => {
+  const f = await createServicePosting(db, {
+    serviceRevenueAccount: true,
+    charge: true
+  });
+  const accrual = await f.accrue(285);
+  const { invoiceId, lines } = await f.invoiceAndPost();
+  expect(await f.stamps([accrual])).toEqual({ [accrual]: lines[0]!.id });
+  const voided = await f.void(invoiceId);
+  expect(voided.error).toBeNull();
+  expect(await f.stamps([accrual])).toEqual({ [accrual]: null });
+});
+
+test("with no Service Revenue account, a service job line credits the sales account", async ({
+  db
+}) => {
+  const f = await createServicePosting(db, {
+    serviceRevenueAccount: false,
+    charge: false
+  });
+  await f.invoiceAndPost();
+  expect(await f.postedByAccount()).toEqual({
+    [f.account("receivables")]: 285,
+    [f.account("sales")]: 285
+  });
+});

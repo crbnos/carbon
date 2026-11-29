@@ -614,9 +614,6 @@ export const DEFAULT_TEMPLATES: Record<DocumentTemplateType, DocumentTemplate> =
     }
   };
 
-/** @deprecated prefer getDefaultTemplate("salesInvoice"). Kept for callers. */
-export const DEFAULT_SALES_INVOICE_TEMPLATE = DEFAULT_TEMPLATES.salesInvoice;
-
 export function getDefaultTemplate(
   documentType: DocumentTemplateType
 ): DocumentTemplate {

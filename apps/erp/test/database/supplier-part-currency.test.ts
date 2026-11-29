@@ -3,20 +3,16 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { sql } from "kysely";
-import { expect } from "vitest";
-import {
-  connectLocalTestDatabase,
-  databaseTest,
-  removeTestRows
-} from "./fixtures/local-database";
-import { updatePurchasedPrices } from "../../app/modules/purchasing/purchasing.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+import { updatePurchasedPrices } from "~/modules/purchasing/purchasing.service";
+import { invokePosting } from "~/modules/shared/shared.service";
+import { seed } from "./fixtures/company";
+import { type Db, testId } from "./fixtures/database";
+import { expect, test } from "./test";
 
 // A USD company buying one part from a supplier on a EUR purchase order at
 // 0.8 EUR per USD: 8 EUR a box of 2.
-async function fixture() {
-  const db = await connectLocalTestDatabase();
-  const p = `upptest-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+async function createSupplierPart(db: Db) {
+  const p = testId();
   const companyId = `${p}-company`;
   const ids = {
     item: `${p}-item`,
@@ -24,8 +20,7 @@ async function fixture() {
     order: `${p}-po`
   };
 
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed({ db }, async (trx) => {
     await sql`
       INSERT INTO "companyGroup" (id, name, "createdBy") VALUES (${`${p}-group`}, ${p}, 'system');
     `.execute(trx);
@@ -76,86 +71,62 @@ async function fixture() {
         .select(["currencyCode", "supplierUnitPrice", "conversionFactor"])
         .where("itemId", "=", ids.item)
         .where("supplierId", "=", ids.supplier)
-        .executeTakeFirst(),
-    async cleanup() {
-      await removeTestRows(db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        await trx.deleteFrom("company").where("id", "=", companyId).execute();
-        await trx
-          .deleteFrom("companyGroup")
-          .where("id", "=", `${p}-group`)
-          .execute();
-        await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-          trx
-        );
-      });
-      await db.destroy();
-    }
+        .executeTakeFirst()
   };
 }
 
-databaseTest(
-  "a new supplier part records the order's price as the supplier charged it",
-  async () => {
-    const f = await fixture();
-    try {
-      const result = await invokePosting(
-        f.ctx,
-        "update-purchased-prices",
-        {
-          source: "purchaseOrder",
-          purchaseOrderId: f.ids.order
-        },
-        updatePurchasedPrices
-      );
-      expect(result.error).toBeNull();
+test("a new supplier part records the order's price as the supplier charged it", async ({
+  db
+}) => {
+  const supplierPart = await createSupplierPart(db);
+  const result = await invokePosting(
+    supplierPart.ctx,
+    "update-purchased-prices",
+    {
+      source: "purchaseOrder",
+      purchaseOrderId: supplierPart.ids.order
+    },
+    updatePurchasedPrices
+  );
+  expect(result.error).toBeNull();
 
-      const part = await f.supplierPart();
-      // Per purchase unit (a box of 2), in EUR — not 10 USD, not 5 per each.
-      expect(part?.currencyCode).toBe("EUR");
-      expect(Number(part?.supplierUnitPrice)).toBe(8);
-      expect(Number(part?.conversionFactor)).toBe(2);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const part = await supplierPart.supplierPart();
+  // Per purchase unit (a box of 2), in EUR — not 10 USD, not 5 per each.
+  expect(part?.currencyCode).toBe("EUR");
+  expect(Number(part?.supplierUnitPrice)).toBe(8);
+  expect(Number(part?.conversionFactor)).toBe(2);
+});
 
-databaseTest(
-  "an existing supplier part keeps its currency and gets the price converted",
-  async () => {
-    const f = await fixture();
-    try {
-      await f.db
-        .insertInto("supplierPart")
-        .values({
-          itemId: f.ids.item,
-          supplierId: f.ids.supplier,
-          currencyCode: "USD",
-          supplierUnitPrice: 99,
-          conversionFactor: 2,
-          companyId: f.companyId,
-          createdBy: "system"
-        })
-        .execute();
+test("an existing supplier part keeps its currency and gets the price converted", async ({
+  db
+}) => {
+  const supplierPart = await createSupplierPart(db);
+  await supplierPart.db
+    .insertInto("supplierPart")
+    .values({
+      itemId: supplierPart.ids.item,
+      supplierId: supplierPart.ids.supplier,
+      currencyCode: "USD",
+      supplierUnitPrice: 99,
+      conversionFactor: 2,
+      companyId: supplierPart.companyId,
+      createdBy: "system"
+    })
+    .execute();
 
-      const result = await invokePosting(
-        f.ctx,
-        "update-purchased-prices",
-        {
-          source: "purchaseOrder",
-          purchaseOrderId: f.ids.order
-        },
-        updatePurchasedPrices
-      );
-      expect(result.error).toBeNull();
+  const result = await invokePosting(
+    supplierPart.ctx,
+    "update-purchased-prices",
+    {
+      source: "purchaseOrder",
+      purchaseOrderId: supplierPart.ids.order
+    },
+    updatePurchasedPrices
+  );
+  expect(result.error).toBeNull();
 
-      const part = await f.supplierPart();
-      // 8 EUR at the order's 0.8 EUR per USD.
-      expect(part?.currencyCode).toBe("USD");
-      expect(Number(part?.supplierUnitPrice)).toBe(10);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const part = await supplierPart.supplierPart();
+  // 8 EUR at the order's 0.8 EUR per USD.
+  expect(part?.currencyCode).toBe("USD");
+  expect(Number(part?.supplierUnitPrice)).toBe(10);
+});

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { bindServiceFns } from "@carbon/api/carbon.server";
-import { createServiceContext } from "@carbon/api/service-fn.server";
+import { testContext } from "./test-context";
 
 let router: object = {};
 
@@ -23,24 +23,22 @@ export function registerTestCarbon(modules: object) {
  * the route's own client as its caller client.
  */
 export function withTestApi<
-  A extends { client: unknown; companyId: string; companyGroupId?: string; userId?: string }
+  A extends {
+    client: unknown;
+    companyId: string;
+    companyGroupId?: string;
+    userId?: string;
+  }
 >(auth: A) {
-  const client = auth.client as never;
   return {
     ...auth,
     api: bindServiceFns(
       router,
-      createServiceContext({
+      testContext({
         actor: { type: "system", onBehalfOf: auth.userId ?? "user" },
         company: { id: auth.companyId, groupId: auth.companyGroupId ?? "" },
-        caller: client,
-        system: () => client,
-        pg: () => {
-          throw new Error("route tests have no database");
-        },
-        kv: () => {
-          throw new Error("route tests have no kv");
-        }
+        caller: auth.client,
+        system: auth.client
       })
     )
   };

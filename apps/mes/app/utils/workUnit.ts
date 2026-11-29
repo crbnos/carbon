@@ -17,6 +17,7 @@
 // names it, and it is never the next unit or the one left. A unit the
 // operator picked stays on screen when it goes on hold, so they see why.
 
+import type { Database } from "@carbon/database";
 import { isUnitOnHold, type UnitHolds } from "./unitHold";
 
 type UnitLike = {
@@ -229,4 +230,37 @@ export function serialUnitSelection<T extends UnitLike>({
       state.asked ||
       (canPick && state.closedOn !== (state.pick?.unitId ?? null))
   };
+}
+
+export type SerialEntityForSelection = Pick<
+  Database["public"]["Tables"]["trackedEntity"]["Row"],
+  "attributes" | "status"
+> & {
+  /**
+   * False when the operation applies to other units only (a rework copy
+   * scoped to the units sent into it). Set by `getTrackedEntitiesForOperation`;
+   * absent means the operation applies to every unit.
+   */
+  inOperationScope?: boolean;
+  completedOperationId?: string;
+};
+
+/**
+ * A serial tracked entity is still "incomplete" for a job operation when its
+ * attributes and production genealogy carry no completion here and it has
+ * not been consumed. Shared by the serial auto-selection (routes) and the manual
+ * serial picker (`useOperation`) so both agree on "done for this operation".
+ */
+export function isSerialEntityIncompleteForOperation(
+  entity: SerialEntityForSelection,
+  jobOperationId: string
+): boolean {
+  // Scrapped is terminal like Consumed — a scrapped unit is never a work
+  // candidate; its replacement is the spawned Reserved entity.
+  return (
+    entity.inOperationScope !== false &&
+    !completedAtOperation(entity, jobOperationId) &&
+    entity.status !== "Consumed" &&
+    entity.status !== "Scrapped"
+  );
 }

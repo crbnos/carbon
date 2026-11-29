@@ -50,16 +50,13 @@ import { getLogger } from "@carbon/logger";
 import { oncePerRead } from "@carbon/logger/context.server";
 import { NotificationEvent } from "@carbon/notifications";
 import type { JSONContent } from "@carbon/react";
-import {
-  datetime,
-  getReadableIdWithRevision,
-  isUniqueViolation,
-  pick,
-  pluckUnique,
-  requireAffected,
-  searchFilter,
-  withPathIds
-} from "@carbon/utils";
+import { pluckUnique, withPathIds } from "@carbon/utils/arrays";
+import { datetime } from "@carbon/utils/datetime";
+import { isUniqueViolation } from "@carbon/utils/errors";
+import { getReadableIdWithRevision } from "@carbon/utils/items";
+import { pick } from "@carbon/utils/object";
+import { requireAffected } from "@carbon/utils/require-affected";
+import { searchFilter } from "@carbon/utils/supabase";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { sql, type Transaction } from "kysely";
 import { nanoid } from "nanoid";

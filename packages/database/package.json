@@ -13,7 +13,6 @@
     "rimraf": "catalog:",
     "sst": "catalog:",
     "supabase": "catalog:",
-    "tsup": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
@@ -72,7 +71,10 @@
     "./seed-workflows": "./src/datasets/tiers/workflow-definitions.ts",
     "./audit.config": "./src/audit.config.ts",
     "./audit.types": "./src/audit.types.ts",
-    "./swagger-docs-schema": "./src/swagger-docs-schema.ts",
+    "./swagger-docs-schema": {
+      "types": "./src/swagger-docs-schema.types.d.ts",
+      "default": "./src/swagger-docs-schema.ts"
+    },
     "./dataset-assets": "./src/datasets/assets.ts",
     "./dataset-rule-fields": "./src/datasets/rule-fields.ts",
     "./planning-lock": "./src/planning-lock.ts",

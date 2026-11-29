@@ -4,6 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { anyOf, holdsGate, pagesOf } from "@carbon/database/access";
+import { round } from "@carbon/database/precision";
 import { useLoaderQuery } from "@carbon/query";
 import {
   Badge,
@@ -41,7 +42,7 @@ import {
   ChartTooltip,
   ChartTooltipContent
 } from "@carbon/react/Chart";
-import { formatDurationMilliseconds, round } from "@carbon/utils";
+import { formatDurationMilliseconds } from "@carbon/utils/duration";
 import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useDateFormatter, useNumberFormatter } from "@react-aria/i18n";

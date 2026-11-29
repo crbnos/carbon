@@ -24,7 +24,7 @@ import {
   VStack
 } from "@carbon/react";
 
-import { distinctItemText, getItemReadableId } from "@carbon/utils";
+import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import { Trans } from "@lingui/react/macro";
 import { useMemo } from "react";
 import { LuTriangleAlert } from "react-icons/lu";

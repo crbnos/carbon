@@ -9,7 +9,7 @@ import {
   PopoverContent,
   PopoverTrigger
 } from "@carbon/react";
-import { defaultReportRange } from "@carbon/utils";
+import { defaultReportRange } from "@carbon/utils/accounting";
 import type { CalendarDate } from "@internationalized/date";
 import {
   endOfMonth,

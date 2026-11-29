@@ -5,15 +5,9 @@
 // An outside processing order for a job, its receipts, and what they leave
 // in the ledger. Shared by the post-receipt/outside-processing-*.test.ts files.
 import { sql } from "kysely";
-import { postReceipt } from "../../../app/modules/inventory/inventory.service";
-import { invokeCreate, invokePosting } from "../../../app/modules/shared/shared.service";
-import {
-  type Fixture,
-  jobFixture,
-  seed,
-  USER,
-  unwrap
-} from "./always-post";
+import { postReceipt } from "~/modules/inventory/inventory.service";
+import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
+import { type Company, createJob, seed, USER, unwrap } from "./company";
 import { handlesOf } from "./handles";
 
 /** A job for 10 whose first operation is sent out on a purchase order for 10
@@ -23,7 +17,7 @@ import { handlesOf } from "./handles";
  *  `lines` splits the 10 over purchase order lines for the one operation.
  *  `key` keeps two orders of one fixture apart. */
 export async function outsideProcessingOrder(
-  f: Fixture,
+  f: Company,
   {
     key = "outside",
     unitPrice = 5,
@@ -38,7 +32,7 @@ export async function outsideProcessingOrder(
     lines?: number[];
   } = {}
 ) {
-  const job = await jobFixture(f, key);
+  const job = await createJob(f, key);
   const purchaseOrderId = `${f.prefix}-po-${key}`;
   const lineIds = lines.map((_, index) => `${f.prefix}-pol-${key}-${index}`);
   await seed(f, async (trx) => {
@@ -141,7 +135,7 @@ export async function outsideProcessingOrder(
 /** Posts a receipt of the order: `quantity` on every line, or one quantity
  *  per purchase order line id. Returns the receipt's id. */
 export async function receive(
-  f: Fixture,
+  f: Company,
   purchaseOrderId: string,
   quantity: number | Record<string, number>
 ) {
@@ -151,7 +145,7 @@ export async function receive(
 }
 
 export async function draftReceipt(
-  f: Fixture,
+  f: Company,
   purchaseOrderId: string,
   quantity: number | Record<string, number>
 ) {
@@ -179,7 +173,7 @@ export async function draftReceipt(
 }
 
 export function postReceiptOf(
-  f: Fixture,
+  f: Company,
   receiptId: string,
   type: "post" | "void" = "post"
 ) {
@@ -191,7 +185,7 @@ export function postReceiptOf(
   ).then(unwrap);
 }
 
-export function operation(f: Fixture, operationId: string) {
+export function operation(f: Company, operationId: string) {
   return f.db
     .selectFrom("jobOperation")
     .select(["status", "quantityComplete"])
@@ -201,7 +195,7 @@ export function operation(f: Fixture, operationId: string) {
 }
 
 /** The job's status and the units its completion received to stock. */
-export async function jobReceived(f: Fixture, jobId: string) {
+export async function jobReceived(f: Company, jobId: string) {
   const job = await f.db
     .selectFrom("job")
     .select("status")
@@ -224,7 +218,7 @@ export async function jobReceived(f: Fixture, jobId: string) {
 /** The WIP account's balance in the fixture's company: with one job, that
  *  job's cost still in WIP, read from the ledger and not from the function
  *  the completion and the close use. */
-export async function wipAccount(f: Fixture) {
+export async function wipAccount(f: Company) {
   const row = await f.db
     .selectFrom("journalLine")
     .select((eb) => eb.fn.sum<number>("amount").as("balance"))
@@ -236,7 +230,7 @@ export async function wipAccount(f: Fixture) {
 
 /** What the job's completion moved to finished goods: its Job Receipt
  *  journal lines, debit first, and its output cost layers. */
-export async function finishedGoods(f: Fixture, jobId: string) {
+export async function finishedGoods(f: Company, jobId: string) {
   const lines = await f.db
     .selectFrom("journalLine")
     .select(["accountId", "amount"])
@@ -260,7 +254,7 @@ export async function finishedGoods(f: Fixture, jobId: string) {
 }
 
 /** 10 finished units carrying the supplier's 50 (10 at 5). */
-export const allTenAtFifty = (f: Fixture) => ({
+export const allTenAtFifty = (f: Company) => ({
   journal: [
     [f.account("finished-goods"), 50],
     [f.account("wip"), -50]
@@ -269,7 +263,7 @@ export const allTenAtFifty = (f: Fixture) => ({
 });
 
 /** Completes the job by hand (10 by default), as the Complete dialog does. */
-export async function completeJob(f: Fixture, jobId: string, quantity = 10) {
+export async function completeJob(f: Company, jobId: string, quantity = 10) {
   await sql`
     SELECT complete_job_to_inventory(
       ${jobId}, ${quantity}, NULL, ${f.locationId}, ${f.companyId}, ${USER}
@@ -277,7 +271,7 @@ export async function completeJob(f: Fixture, jobId: string, quantity = 10) {
   `.execute(f.db);
 }
 
-export async function assetUnderConstruction(f: Fixture) {
+export async function assetUnderConstruction(f: Company) {
   const classId = `${f.prefix}-cip-class`;
   const assetId = `${f.prefix}-cip-asset`;
   await seed(f, async (trx) => {

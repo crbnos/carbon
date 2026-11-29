@@ -71,18 +71,7 @@ describe("REQUIRED_SYNC_SUBSCRIPTIONS ↔ TABLE_TO_ENTITY_MAP ↔ syncer registr
           // A table may route to several entity types (memo → creditMemo +
           // supplierCredit, resolved per row by party). EVERY one must be
           // registered, or that side is a dead letter.
-          const entityTypes = getEntityTypesForTable(subscription.table);
-          expect(
-            entityTypes.length,
-            `table '${subscription.table}' routes to no entity type`
-          ).toBeGreaterThan(0);
-
-          for (const entityType of entityTypes) {
-            expect(
-              registry[entityType],
-              `${providerId} registers no syncer for '${entityType}'`
-            ).toBeDefined();
-          }
+          expect(findDeadLetters(registry, [subscription])).toEqual([]);
         });
       }
     });

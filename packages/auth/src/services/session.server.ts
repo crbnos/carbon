@@ -3,7 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getLogger } from "@carbon/logger";
-import { Edition, type FailureReason, redirect } from "@carbon/utils";
+import type { FailureReason } from "@carbon/utils/error-reason";
+import { redirect } from "@carbon/utils/redirect";
+import { Edition } from "@carbon/utils/types";
 import type { AuthSession as SupabaseAuthSession } from "@supabase/supabase-js";
 import {
   type CookieOptions,

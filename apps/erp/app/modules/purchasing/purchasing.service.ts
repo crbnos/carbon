@@ -36,7 +36,14 @@ import {
 import { toJson } from "@carbon/database/json";
 import type { AccountClass } from "@carbon/database/ledger";
 import { debit, toStoredAmount } from "@carbon/database/ledger";
-import { assertBalanced, equals } from "@carbon/database/precision";
+import {
+  assertBalanced,
+  equals,
+  applyRate,
+  deriveRate,
+  EPSILON,
+  round
+} from "@carbon/database/precision";
 import { withInspectionRelease } from "@carbon/database/quality";
 import {
   gte,
@@ -55,6 +62,11 @@ import {
   convertUnitPrice,
   supplierPartCurrency
 } from "@carbon/database/supplier-part-price";
+import {
+  groupByTaxRate,
+  memoAmounts,
+  type TaxCodeInput
+} from "@carbon/database/tax-components";
 import { PurchaseOrderEmail } from "@carbon/documents/email";
 import {
   getPurchaseOrderDisplayId,
@@ -81,25 +93,18 @@ import { isModelRawDownloadable } from "@carbon/files/cad";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
+import { async } from "@carbon/utils/async";
 import {
-  addDays,
-  addMonths,
-  applyRate,
-  async,
-  BILLABLE_LEASE_STATUSES,
-  buildJournalLineDimensionInserts,
-  buildLesseeSchedule,
-  datetime,
-  deriveRate,
   EMAIL_ATTACHMENT_URL_SECONDS,
-  EPSILON,
+  PO_EMAIL_ATTACHMENT_LIMIT_MB
+} from "@carbon/utils/const";
+import { datetime } from "@carbon/utils/datetime";
+import { buildJournalLineDimensionInserts } from "@carbon/utils/journal-dimensions";
+import {
+  addMonths,
+  BILLABLE_LEASE_STATUSES,
+  buildLesseeSchedule,
   escalatedLeasePayment,
-  escapeHTMLChars,
-  getCompletionAfterQuantityChange,
-  getPurchaseOrderStatus,
-  getPurchaseReturnOrderStatus,
-  groupBy,
-  groupByTaxRate,
   isBillableLeaseStatus,
   isPaidBeforeOpening,
   isTermWithinTwelveMonths,
@@ -117,19 +122,23 @@ import {
   lesseeScheduleSpan,
   lesseeTerminationLegs,
   measureLesseeAsset,
-  memoAmounts,
   normalizeLesseeLegs,
   openEndedLeaseHorizon,
-  PO_EMAIL_ATTACHMENT_LIMIT_MB,
   paymentMonthIndex,
-  remeasureLease,
-  requireAffected,
-  round,
-  SIGNATURES_BUCKET,
-  searchFilter,
-  type TaxCodeInput,
-  taxableBase
-} from "@carbon/utils";
+  remeasureLease
+} from "@carbon/utils/lease-math";
+import { groupBy } from "@carbon/utils/object";
+import { requireAffected } from "@carbon/utils/require-affected";
+import { addDays } from "@carbon/utils/revenue-schedule";
+import { getCompletionAfterQuantityChange } from "@carbon/utils/short-close";
+import { SIGNATURES_BUCKET } from "@carbon/utils/signature";
+import {
+  getPurchaseOrderStatus,
+  getPurchaseReturnOrderStatus
+} from "@carbon/utils/status";
+import { searchFilter } from "@carbon/utils/supabase";
+import { taxableBase } from "@carbon/utils/tax";
+import { escapeHTMLChars } from "@carbon/utils/tiptap";
 import { parseDate } from "@internationalized/date";
 import {
   PostgrestError,

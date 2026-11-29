@@ -82,24 +82,17 @@ describe("formatQuantity", () => {
 });
 
 describe("INPUT_STEP", () => {
-  it("is never coarser than the scale the field holds", () => {
-    // A step coarser than the stored scale SNAPS on commit: step 0.0001 turned
-    // a typed 6.255% into 6.25%, silently, before anything could format it.
-    expect(INPUT_STEP.percent).toBe(1e-5);
-    expect(INPUT_STEP.quantity).toBe(1e-5);
-    expect(INPUT_STEP.exchangeRate).toBe(1e-5);
-  });
-
-  it("lets every value the rate kind can DISPLAY also be committed", () => {
-    // 3 percent-digits == 5 fraction decimals; each must be a whole multiple
-    // of the step, or react-aria snaps it away.
-    for (const percent of [0.0625, 0.06255, 0.12345, 0.05, 0.001]) {
-      expect(Math.round(percent / INPUT_STEP.percent)).toBeCloseTo(
-        percent / INPUT_STEP.percent,
-        9
-      );
+  // react-aria commits a whole multiple of the step: step 0.0001 turned a
+  // typed 6.255% into 6.25%, silently, before anything could format it.
+  it.each(["percent", "quantity", "exchangeRate", "rate"] as const)(
+    "%s commits every value its five decimals can hold",
+    (field) => {
+      for (const value of [0.0625, 0.06255, 0.12345, 0.05, 0.001, 0.00001]) {
+        const steps = value / INPUT_STEP[field];
+        expect(steps).toBeCloseTo(Math.round(steps), 9);
+      }
     }
-  });
+  );
 
   it("steps settlement money in its own smallest unit", () => {
     expect(INPUT_STEP.money(2)).toBe(0.01);
@@ -152,17 +145,5 @@ describe("rateFormatOptions — the price kind (issue #1203)", () => {
     // and only diverges past it
     expect(money.format(0.164)).toBe("$0.16");
     expect(price.format(0.164)).toBe("$0.164");
-  });
-
-  it("INPUT_FORMAT.rate is that kind, so a typed price commits at its width", () => {
-    // react-aria commits parse(format(x)); this is what #1203 was about.
-    const opts = INPUT_FORMAT.rate("USD", 2);
-    expect(opts.maximumFractionDigits).toBe(5);
-    expect(opts.minimumFractionDigits).toBe(2);
-  });
-
-  it("INPUT_STEP.rate cannot snap away the digits the format keeps", () => {
-    expect(INPUT_STEP.rate).toBe(1e-5);
-    expect(INPUT_STEP.money(2)).toBe(0.01);
   });
 });

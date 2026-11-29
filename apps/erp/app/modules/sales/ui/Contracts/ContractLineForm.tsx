@@ -3,6 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import type { ContractBillingBasis } from "@carbon/database/contract-schedule";
+import { round } from "@carbon/database/precision";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -17,8 +19,7 @@ import {
   ModalCardProvider,
   ModalCardTitle
 } from "@carbon/react";
-import type { ContractBillingBasis } from "@carbon/utils";
-import { INPUT_FORMAT, INPUT_STEP, round } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";

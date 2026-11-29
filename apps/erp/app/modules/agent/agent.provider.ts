@@ -4,7 +4,7 @@
 
 import { anthropic } from "@ai-sdk/anthropic";
 import { openai } from "@ai-sdk/openai";
-import { type AgentProvider, agentProvider } from "@carbon/utils";
+import { type AgentProvider, agentProvider } from "@carbon/utils/llm";
 import type { LanguageModel } from "ai";
 
 /**

@@ -5,6 +5,7 @@
 import type { Result } from "@carbon/auth";
 import { useCarbon } from "@carbon/auth";
 import type { Database } from "@carbon/database";
+import { round } from "@carbon/database/precision";
 import { convertKbToString } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
@@ -67,13 +68,9 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
-import {
-  batchPlanBreakdown,
-  convertDateStringToIsoString,
-  formatDate,
-  formatDurationMilliseconds,
-  round
-} from "@carbon/utils";
+import { batchPlanBreakdown } from "@carbon/utils/batch-duration";
+import { convertDateStringToIsoString, formatDate } from "@carbon/utils/date";
+import { formatDurationMilliseconds } from "@carbon/utils/duration";
 import { ModelPreview } from "@carbon/viewer/model-preview";
 import { modelPreviewUrls } from "@carbon/viewer/model-upload-preview";
 import { OptimizeProgress } from "@carbon/viewer/optimize-progress";
@@ -126,23 +123,19 @@ import {
   FilePreview,
   OperationStatusIcon,
   PrintButton
-} from "~/components";
-import { AbilityWarning } from "~/components/AbilityWarning";
-import { MethodItemTypeIcon } from "~/components/Icons";
-import { ReworkBadge } from "~/components/ReworkBadge";
-import { UnitHoldBanner } from "~/components/UnitHoldBanner";
-import { useDateFormatter, useUrlParams, useUser } from "~/hooks";
-import type { productionEventType } from "~/services/models";
+} from "#/components";
+import { AbilityWarning } from "#/components/AbilityWarning";
+import { MethodItemTypeIcon } from "#/components/Icons";
+import { ReworkBadge } from "#/components/ReworkBadge";
+import { UnitHoldBanner } from "#/components/UnitHoldBanner";
+import { useDateFormatter, useUrlParams, useUser } from "#/hooks";
+import type { productionEventType } from "#/services/models";
 import type {
   AbilityShortfall,
   BatchMaterialTotal,
   BatchWorkInstructions,
   JobOperationBatch
-} from "~/services/operations.service";
-import {
-  getFileType,
-  isSerialEntityIncompleteForOperation
-} from "~/services/operations.service";
+} from "#/services/operations.service";
 import type {
   Job,
   JobMakeMethod,
@@ -155,18 +148,23 @@ import type {
   StorageItem,
   TrackedEntity,
   TrackedInput
-} from "~/services/types";
-import { useItems } from "~/stores";
-import { makeDurations } from "~/utils/durations";
+} from "#/services/types";
+import { useItems } from "#/stores";
+import { makeDurations } from "#/utils/durations";
+import { getFileType } from "#/utils/fileType";
 import {
   isKanbanCompleteScan,
   kanbanCompleteTarget,
   soleUnitId
-} from "~/utils/kanban";
-import { useOrigin } from "~/utils/origin";
-import { path } from "~/utils/path";
-import { holdingIssues, isUnitOnHold, type UnitHolds } from "~/utils/unitHold";
-import { operationUnits, shownRecordIndex } from "~/utils/workUnit";
+} from "#/utils/kanban";
+import { useOrigin } from "#/utils/origin";
+import { path } from "#/utils/path";
+import { holdingIssues, isUnitOnHold, type UnitHolds } from "#/utils/unitHold";
+import {
+  operationUnits,
+  shownRecordIndex,
+  isSerialEntityIncompleteForOperation
+} from "#/utils/workUnit";
 import ItemThumbnail from "../ItemThumbnail";
 import { MesAppBar } from "../MesAppBar";
 import { BatchCompleteModal } from "./components/BatchCompleteModal";

@@ -10,7 +10,8 @@ import {
 } from "@carbon/documents/pdf";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
-import { formatQuantity, getPreferenceHeaders } from "@carbon/utils";
+import { formatQuantity } from "@carbon/utils/format";
+import { getPreferenceHeaders } from "@carbon/utils/headers";
 import { renderToStream } from "@react-pdf/renderer";
 import type { LoaderFunctionArgs } from "react-router";
 import {

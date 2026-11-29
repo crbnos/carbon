@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { planningWeekGeometry } from "../app/modules/production/ui/Planning/planning-week-geometry";
+import { planningWeekGeometry } from "~/modules/production/ui/Planning/planning-week-geometry";
 
 describe("planningWeekGeometry", () => {
   it("puts the zero line at the bottom when nothing is short", () => {

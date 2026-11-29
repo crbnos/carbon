@@ -6,17 +6,12 @@
 // location, from a storage unit there that holds the draw. Runs against the
 // local database; skipped without one.
 
-import { afterAll, beforeAll, describe, expect } from "vitest";
-import { issueMaterial } from "../../../app/modules/inventory/inventory.service";
-import { invokePosting } from "../../../app/modules/shared/shared.service";
-import {
-  alwaysPostFixture,
-  type Fixture,
-  seed,
-  USER
-} from "../fixtures/always-post";
+import { describe } from "vitest";
+import { issueMaterial } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
+import { createCompany, type Company, seed, USER } from "../fixtures/company";
+import { hasLocalDatabase } from "../fixtures/database";
 import { handlesOf } from "../fixtures/handles";
-import { databaseTest, hasLocalDatabase } from "../fixtures/local-database";
 import {
   type LotStockRow,
   lotStock,
@@ -24,9 +19,10 @@ import {
   seedLot
 } from "../fixtures/lot-stock";
 import { raceBehindRowLock } from "../fixtures/row-lock-race";
+import { expect, test } from "../test";
 
 describe.skipIf(!hasLocalDatabase)("a maintenance dispatch's lot draw", () => {
-  let f: Fixture;
+  let f: Company;
   let itemId: string;
   let dispatchId: string;
   let binA: string;
@@ -34,8 +30,8 @@ describe.skipIf(!hasLocalDatabase)("a maintenance dispatch's lot draw", () => {
   let otherBin: string;
   let projectId: string;
 
-  beforeAll(async () => {
-    f = await alwaysPostFixture();
+  test.beforeAll(async ({ fileDb }) => {
+    f = await createCompany(fileDb);
     itemId = `${f.prefix}-spare`;
     binA = `${f.prefix}-bin-a`;
     binB = `${f.prefix}-bin-b`;
@@ -57,16 +53,18 @@ describe.skipIf(!hasLocalDatabase)("a maintenance dispatch's lot draw", () => {
         .execute();
       await trx
         .insertInto("storageUnit")
-        .values([
-          { id: binA, locationId: f.locationId },
-          { id: binB, locationId: f.locationId },
-          { id: otherBin, locationId: f.otherLocationId }
-        ].map((unit) => ({
-          ...unit,
-          name: unit.id,
-          companyId: f.companyId,
-          createdBy: USER
-        })))
+        .values(
+          [
+            { id: binA, locationId: f.locationId },
+            { id: binB, locationId: f.locationId },
+            { id: otherBin, locationId: f.otherLocationId }
+          ].map((unit) => ({
+            ...unit,
+            name: unit.id,
+            companyId: f.companyId,
+            createdBy: USER
+          }))
+        )
         .execute();
       await trx
         .insertInto("item")
@@ -102,10 +100,6 @@ describe.skipIf(!hasLocalDatabase)("a maintenance dispatch's lot draw", () => {
     });
   });
 
-  afterAll(async () => {
-    await f?.cleanup();
-  });
-
   let lots = 0;
   /** A lot of the spare, its quantity the sum of its stock rows. */
   async function lot(stock: LotStockRow[]) {
@@ -124,7 +118,7 @@ describe.skipIf(!hasLocalDatabase)("a maintenance dispatch's lot draw", () => {
 
   const draw = (
     children: { trackedEntityId: string; quantity: number }[],
-    db: Fixture["db"] = f.db
+    db: Company["db"] = f.db
   ) =>
     invokePosting(
       handlesOf({ db, companyId: f.companyId, userId: USER }),
@@ -143,25 +137,22 @@ describe.skipIf(!hasLocalDatabase)("a maintenance dispatch's lot draw", () => {
 
   // The posting booked the draw at the dispatch's location against the bin
   // at the other location, which held most of the lot.
-  databaseTest(
-    "draws from the dispatch's location when the lot has more elsewhere",
-    async () => {
-      const { id: lotId } = await lot([
-        { locationId: f.locationId, storageUnitId: binA, quantity: 5 },
-        { locationId: f.otherLocationId, storageUnitId: otherBin, quantity: 7 }
-      ]);
+  test("draws from the dispatch's location when the lot has more elsewhere", async () => {
+    const { id: lotId } = await lot([
+      { locationId: f.locationId, storageUnitId: binA, quantity: 5 },
+      { locationId: f.otherLocationId, storageUnitId: otherBin, quantity: 7 }
+    ]);
 
-      const result = await draw([{ trackedEntityId: lotId, quantity: 4 }]);
+    const result = await draw([{ trackedEntityId: lotId, quantity: 4 }]);
 
-      expect(result.error).toBeNull();
-      expect(await stockOf(lotId)).toEqual([
-        { locationId: f.locationId, storageUnitId: binA, quantity: 1 },
-        { locationId: f.otherLocationId, storageUnitId: otherBin, quantity: 7 }
-      ]);
-    }
-  );
+    expect(result.error).toBeNull();
+    expect(await stockOf(lotId)).toEqual([
+      { locationId: f.locationId, storageUnitId: binA, quantity: 1 },
+      { locationId: f.otherLocationId, storageUnitId: otherBin, quantity: 7 }
+    ]);
+  });
 
-  databaseTest("refuses a lot that is in stock at another location", async () => {
+  test("refuses a lot that is in stock at another location", async () => {
     const { id: lotId, readableId } = await lot([
       { locationId: f.otherLocationId, storageUnitId: otherBin, quantity: 5 }
     ]);
@@ -177,89 +168,80 @@ describe.skipIf(!hasLocalDatabase)("a maintenance dispatch's lot draw", () => {
   });
 
   // The lot's total covers the draw; the bin that holds most of it does not.
-  databaseTest(
-    "refuses a draw larger than the storage unit that holds most of the lot",
-    async () => {
-      const { id: lotId, readableId } = await lot([
-        { locationId: f.locationId, storageUnitId: binA, quantity: 6 },
-        { locationId: f.locationId, storageUnitId: binB, quantity: 4 }
-      ]);
+  test("refuses a draw larger than the storage unit that holds most of the lot", async () => {
+    const { id: lotId, readableId } = await lot([
+      { locationId: f.locationId, storageUnitId: binA, quantity: 6 },
+      { locationId: f.locationId, storageUnitId: binB, quantity: 4 }
+    ]);
 
-      const result = await draw([{ trackedEntityId: lotId, quantity: 8 }]);
+    const result = await draw([{ trackedEntityId: lotId, quantity: 8 }]);
 
-      expect(result.error?.message).toBe(
-        `${readableId} has 6 in one storage unit at this location. Draw no more than that, or move the rest into that storage unit first.`
-      );
-      expect(await stockOf(lotId)).toEqual([
-        { locationId: f.locationId, storageUnitId: binA, quantity: 6 },
-        { locationId: f.locationId, storageUnitId: binB, quantity: 4 }
-      ]);
-    }
-  );
+    expect(result.error?.message).toBe(
+      `${readableId} has 6 in one storage unit at this location. Draw no more than that, or move the rest into that storage unit first.`
+    );
+    expect(await stockOf(lotId)).toEqual([
+      { locationId: f.locationId, storageUnitId: binA, quantity: 6 },
+      { locationId: f.locationId, storageUnitId: binB, quantity: 4 }
+    ]);
+  });
 
   // The draw books unassigned stock. Against the unit's 10 over both stripes,
   // a draw of 8 left the unassigned stock at -2.
-  databaseTest(
-    "draws no more than the lot's unassigned stock in the storage unit",
-    async () => {
-      const { id: lotId, readableId } = await lot([
-        { locationId: f.locationId, storageUnitId: binA, quantity: 6 },
-        {
-          locationId: f.locationId,
-          storageUnitId: binA,
-          quantity: 4,
-          projectId
-        }
-      ]);
+  test("draws no more than the lot's unassigned stock in the storage unit", async () => {
+    const { id: lotId, readableId } = await lot([
+      { locationId: f.locationId, storageUnitId: binA, quantity: 6 },
+      {
+        locationId: f.locationId,
+        storageUnitId: binA,
+        quantity: 4,
+        projectId
+      }
+    ]);
 
-      const refused = await draw([{ trackedEntityId: lotId, quantity: 8 }]);
-      expect(refused.error?.message).toBe(
-        `${readableId} has 6 in one storage unit at this location. Draw no more than that, or move the rest into that storage unit first.`
-      );
+    const refused = await draw([{ trackedEntityId: lotId, quantity: 8 }]);
+    expect(refused.error?.message).toBe(
+      `${readableId} has 6 in one storage unit at this location. Draw no more than that, or move the rest into that storage unit first.`
+    );
 
-      const drawn = await draw([{ trackedEntityId: lotId, quantity: 6 }]);
-      expect(drawn.error).toBeNull();
-      expect(await lotStripesIn(f.db, f.companyId, lotId, binA)).toEqual({
-        common: 0,
-        [projectId]: 4
-      });
-    }
-  );
+    const drawn = await draw([{ trackedEntityId: lotId, quantity: 6 }]);
+    expect(drawn.error).toBeNull();
+    expect(await lotStripesIn(f.db, f.companyId, lotId, binA)).toEqual({
+      common: 0,
+      [projectId]: 4
+    });
+  });
 
   // Read before the other wrote, both split the same 10 and the lot booked
   // -12.
-  databaseTest(
-    "lets one of two concurrent draws of a lot take its quantity",
-    async () => {
-      const { id: lotId, readableId } = await lot([
-        { locationId: f.locationId, storageUnitId: binA, quantity: 10 }
-      ]);
+  test("lets one of two concurrent draws of a lot take its quantity", async () => {
+    const { id: lotId, readableId } = await lot([
+      { locationId: f.locationId, storageUnitId: binA, quantity: 10 }
+    ]);
 
-      const take = (db: Fixture["db"]) =>
-        draw([{ trackedEntityId: lotId, quantity: 6 }], db);
-      const results = await raceBehindRowLock(
-        { table: "trackedEntity", id: lotId },
-        [take, take]
-      );
+    const take = (db: Company["db"]) =>
+      draw([{ trackedEntityId: lotId, quantity: 6 }], db);
+    const results = await raceBehindRowLock(
+      { table: "trackedEntity", id: lotId },
+      [take, take]
+    );
 
-      expect(
-        results.map((result) => result.error?.message ?? null).sort()
-      ).toEqual(
-        [
-          null,
-          `${readableId} has 4 in one storage unit at this location. Draw no more than that, or move the rest into that storage unit first.`
-        ].sort()
-      );
-      expect(await stockOf(lotId)).toEqual([
-        { locationId: f.locationId, storageUnitId: binA, quantity: 4 }
-      ]);
-      const parent = await f.db
-        .selectFrom("trackedEntity")
-        .select("quantity")
-        .where("id", "=", lotId)
-        .where("companyId", "=", f.companyId)
-        .executeTakeFirstOrThrow();
-      expect(Number(parent.quantity)).toBe(4);
-    }
-  );
+    expect(
+      results.map((result) => result.error?.message ?? null).sort()
+    ).toEqual(
+      [
+        null,
+        `${readableId} has 4 in one storage unit at this location. Draw no more than that, or move the rest into that storage unit first.`
+      ].sort()
+    );
+    expect(await stockOf(lotId)).toEqual([
+      { locationId: f.locationId, storageUnitId: binA, quantity: 4 }
+    ]);
+    const parent = await f.db
+      .selectFrom("trackedEntity")
+      .select("quantity")
+      .where("id", "=", lotId)
+      .where("companyId", "=", f.companyId)
+      .executeTakeFirstOrThrow();
+    expect(Number(parent.quantity)).toBe(4);
+  });
 });

@@ -3,7 +3,8 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { Database } from "@carbon/database";
-import { isUniqueViolation, quoteFilterValue } from "@carbon/utils";
+import { isUniqueViolation } from "@carbon/utils/errors";
+import { quoteFilterValue } from "@carbon/utils/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { SYNC_OPERATION_ALLOWED_TRANSITIONS } from "./models";
 import type {
@@ -33,17 +34,6 @@ export const SYNC_OPERATION_STALE_IN_FLIGHT_MS = 10 * 60_000;
 
 const DEFAULT_CLAIM_LIMIT = 20;
 const DEFAULT_PAGE_SIZE = 25;
-
-/**
- * Live operations hold the partial unique index on
- * (companyId, integration, entityType, entityId, direction): a new enqueue
- * for the same tuple is absorbed instead of creating a duplicate row.
- */
-export function isLiveSyncOperationStatus(
-  status: SyncOperationStatus
-): boolean {
-  return status === "Pending" || status === "In Flight";
-}
 
 /**
  * Only machine re-triggers (event/webhook) respect the completed-row
@@ -523,55 +513,6 @@ export async function claimPendingOperations(
   }
 
   return { data: claimed, error: null };
-}
-
-/**
- * Fetch operations by id, companyId-scoped. Claim state lives in the
- * ledger, not in caller memory, so stateless callers can re-load the
- * operations they hold by id.
- */
-export async function getSyncOperationsByIds(
-  client: SupabaseClient<Database>,
-  args: { companyId: string; ids: string[] }
-): Promise<{ data: SyncOperation[]; error: string | null }> {
-  if (args.ids.length === 0) return { data: [], error: null };
-
-  const result = await syncOperationTable(client)
-    .select("*")
-    .eq("companyId", args.companyId)
-    .in("id", args.ids);
-
-  if (result.error) return { data: [], error: result.error.message };
-  return { data: (result.data ?? []) as SyncOperation[], error: null };
-}
-
-/**
- * Replace an operation's metadata without touching its status — for
- * callers that need to persist progression on an "In Flight" operation
- * where completeOperation/failOperation don't apply (they always
- * transition the status). Same replace-not-merge metadata contract as
- * those two.
- */
-export async function updateOperationMetadata(
-  client: SupabaseClient<Database>,
-  args: {
-    id: string;
-    companyId: string;
-    metadata: Record<string, unknown>;
-  }
-): Promise<{ data: SyncOperation | null; error: string | null }> {
-  const updated = await syncOperationTable(client)
-    .update({
-      metadata: args.metadata,
-      updatedAt: new Date().toISOString()
-    })
-    .eq("id", args.id)
-    .eq("companyId", args.companyId)
-    .select("*")
-    .single();
-
-  if (updated.error) return { data: null, error: updated.error.message };
-  return { data: updated.data as SyncOperation, error: null };
 }
 
 /**

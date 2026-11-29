@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { deriveRate } from "@carbon/database/precision";
 import {
   Button,
   Drawer,
@@ -29,13 +30,10 @@ import {
   TruncatedTooltipText,
   VStack
 } from "@carbon/react";
-import {
-  deriveRate,
-  distinctItemText,
-  INPUT_FORMAT,
-  pluralize,
-  taxableBase
-} from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
+import { distinctItemText } from "@carbon/utils/items";
+import { pluralize } from "@carbon/utils/string";
+import { taxableBase } from "@carbon/utils/tax";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Dispatch, SetStateAction } from "react";
 import { useEffect, useMemo, useState } from "react";

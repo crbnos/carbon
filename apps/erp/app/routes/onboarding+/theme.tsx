@@ -20,8 +20,9 @@ import {
   useThemePreview,
   VStack
 } from "@carbon/react";
-import type { Theme } from "@carbon/utils";
-import { redirect, themes } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
+import type { Theme } from "@carbon/utils/themes";
+import { themes } from "@carbon/utils/themes";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";

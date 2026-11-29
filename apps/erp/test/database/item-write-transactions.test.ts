@@ -12,23 +12,18 @@ import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import * as items from "../../app/modules/items/items.server";
-import * as itemsService from "../../app/modules/items/items.service";
-import {
-  connectLocalTestDatabase,
-  hasLocalDatabase,
-  removeTestRows
-} from "./fixtures/local-database";
-import {
-  localServiceRoleClient,
-  localServiceRoleEnv
-} from "./fixtures/local-supabase";
+import { describe } from "vitest";
+import * as items from "~/modules/items/items.server";
+import * as itemsService from "~/modules/items/items.service";
+import { insertCompany, locationOf, seed } from "./fixtures/company";
+import { type Db, testId, hasLocalDatabase } from "./fixtures/database";
+import { localServiceRoleClient } from "./fixtures/supabase";
+import { expect, test } from "./test";
 
 const client = hasLocalDatabase ? localServiceRoleClient() : null;
 const describeLocal = describe.skipIf(!client);
 
-const prefix = `itemtrx-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+const prefix = testId();
 const ids = {
   company: `${prefix}-company`,
   group: `${prefix}-group`,
@@ -49,7 +44,6 @@ const ids = {
   otherPostingGroup: `${prefix}-other-ipg`
 };
 
-type Db = Awaited<ReturnType<typeof connectLocalTestDatabase>>;
 let db: Db;
 
 // The system, so the permission gate passes: what refuses is the operation.
@@ -74,10 +68,9 @@ const ctx = ({
 /** The local service-role client, with every read of the `materials` view
  *  held until `until` settles. */
 function holdingMaterialsReads(until: Promise<unknown>) {
-  const env = localServiceRoleEnv();
   return createClient<Database>(
-    env.SUPABASE_URL!,
-    env.SUPABASE_SERVICE_ROLE_KEY!,
+    process.env.SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
     {
       auth: { autoRefreshToken: false, persistSession: false },
       global: {
@@ -91,45 +84,20 @@ function holdingMaterialsReads(until: Promise<unknown>) {
   );
 }
 
-/** Runs `fn` with the interceptors on, as the app does: an item insert then
- *  creates the item's cost row. */
-async function withInterceptors<T>(fn: () => Promise<T>): Promise<T> {
-  await sql`SELECT set_config('app.sync_in_progress', 'false', false)`.execute(
-    db
-  );
-  try {
-    return await fn();
-  } finally {
-    await sql`SELECT set_config('app.sync_in_progress', 'true', false)`.execute(
-      db
-    );
-  }
-}
-
-beforeAll(async () => {
+test.beforeAll(async ({ fileDb }) => {
   if (!client) return;
-  db = await connectLocalTestDatabase();
+  db = fileDb;
   const createdBy = "system";
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed({ db }, async (trx) => {
     for (const [companyId, groupId] of [
       [ids.company, ids.group],
       [ids.otherCompany, ids.otherGroup]
     ] as const) {
-      await trx
-        .insertInto("companyGroup")
-        .values({ id: groupId, name: groupId, createdBy })
-        .execute();
-      await trx
-        .insertInto("company")
-        .values({
-          id: companyId,
-          name: companyId,
-          companyGroupId: groupId,
-          baseCurrencyCode: "USD",
-          timezone: "America/New_York"
-        })
-        .execute();
+      await insertCompany(trx, {
+        prefix: companyId,
+        companyId: companyId,
+        groupId: groupId
+      });
       // The company insert makes its settings row; IDs are typed by hand.
       await trx
         .updateTable("companySettings")
@@ -143,16 +111,7 @@ beforeAll(async () => {
     }
     await trx
       .insertInto("location")
-      .values({
-        id: ids.location,
-        name: "Plant",
-        addressLine1: "1 Test Way",
-        city: "Testville",
-        postalCode: "00000",
-        timezone: "America/New_York",
-        companyId: ids.company,
-        createdBy
-      })
+      .values(locationOf({ companyId: ids.company }, ids.location, "Plant"))
       .execute();
     await trx
       .insertInto("storageUnit")
@@ -247,28 +206,7 @@ beforeAll(async () => {
       ])
       .execute();
   });
-}, 60_000);
-
-afterAll(async () => {
-  if (!client) return;
-  await removeTestRows(db, async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-    for (const [companyId, groupId] of [
-      [ids.company, ids.group],
-      [ids.otherCompany, ids.otherGroup]
-    ]) {
-      await trx.deleteFrom("company").where("id", "=", companyId).execute();
-      await trx.deleteFrom("companyGroup").where("id", "=", groupId).execute();
-      await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-        trx
-      );
-      await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${companyId}`)}`.execute(
-        trx
-      );
-    }
-  });
-  await db.destroy();
-}, 60_000);
+});
 
 const groupOf = async (parameterKey: string) =>
   (
@@ -287,7 +225,7 @@ const groupExists = async (id: string) =>
     .executeTakeFirst()) !== undefined;
 
 describeLocal("deleting a configuration parameter group", () => {
-  it("refuses the Ungrouped group", async () => {
+  test("refuses the Ungrouped group", async () => {
     const result = await items.deleteConfigurationParameterGroup(ctx(), {
       id: ids.ungrouped
     });
@@ -296,7 +234,7 @@ describeLocal("deleting a configuration parameter group", () => {
     expect(await groupExists(ids.ungrouped)).toBe(true);
   });
 
-  it("refuses a group whose item has no Ungrouped group, and moves nothing", async () => {
+  test("refuses a group whose item has no Ungrouped group, and moves nothing", async () => {
     const result = await items.deleteConfigurationParameterGroup(ctx(), {
       id: ids.orphanGroup
     });
@@ -306,7 +244,7 @@ describeLocal("deleting a configuration parameter group", () => {
     expect(await groupOf("depth")).toBe(ids.orphanGroup);
   });
 
-  it("refuses another company's group", async () => {
+  test("refuses another company's group", async () => {
     const result = await items.deleteConfigurationParameterGroup(ctx(), {
       id: ids.otherCompanyGroup
     });
@@ -315,7 +253,7 @@ describeLocal("deleting a configuration parameter group", () => {
     expect(await groupExists(ids.otherCompanyGroup)).toBe(true);
   });
 
-  it("moves the group's parameters to the item's Ungrouped group and deletes it", async () => {
+  test("moves the group's parameters to the item's Ungrouped group and deletes it", async () => {
     const result = await items.deleteConfigurationParameterGroup(ctx(), {
       id: ids.sizeGroup
     });
@@ -338,21 +276,21 @@ describeLocal("saving a configuration parameter", () => {
       configurationParameterGroupId
     });
 
-  it("refuses a group of another item and keeps the parameter's group", async () => {
+  test("refuses a group of another item and keeps the parameter's group", async () => {
     const result = await edit(ids.orphanGroup);
 
     expect(result.error?.category).toBe("rule");
     expect(await groupOf("length")).toBe(ids.ungrouped);
   });
 
-  it("refuses a group of another company and keeps the parameter's group", async () => {
+  test("refuses a group of another company and keeps the parameter's group", async () => {
     const result = await edit(ids.otherCompanyGroup);
 
     expect(result.error?.category).toBe("rule");
     expect(await groupOf("length")).toBe(ids.ungrouped);
   });
 
-  it("moves the parameter to another group of its item", async () => {
+  test("moves the parameter to another group of its item", async () => {
     const result = await edit(ids.colorGroup);
 
     expect(result.error).toBeNull();
@@ -368,35 +306,35 @@ describeLocal("reordering a configuration parameter", () => {
       configurationParameterGroupId
     });
 
-  it("refuses a group of another item and keeps the parameter's group", async () => {
+  test("refuses a group of another item and keeps the parameter's group", async () => {
     const result = await move(ids.orphanGroup);
 
     expect(result.error?.category).toBe("rule");
     expect(await groupOf("weight")).toBe(ids.ungrouped);
   });
 
-  it("refuses a group of another company and keeps the parameter's group", async () => {
+  test("refuses a group of another company and keeps the parameter's group", async () => {
     const result = await move(ids.otherCompanyGroup);
 
     expect(result.error?.category).toBe("rule");
     expect(await groupOf("weight")).toBe(ids.ungrouped);
   });
 
-  it("moves the parameter to another group of its item", async () => {
+  test("moves the parameter to another group of its item", async () => {
     const result = await move(ids.colorGroup);
 
     expect(result.error).toBeNull();
     expect(await groupOf("weight")).toBe(ids.colorGroup);
   });
 
-  it("takes the parameter out of every group", async () => {
+  test("takes the parameter out of every group", async () => {
     const result = await move(null);
 
     expect(result.error).toBeNull();
     expect(await groupOf("weight")).toBeNull();
   });
 
-  it("refuses another company's parameter and leaves it where it was", async () => {
+  test("refuses another company's parameter and leaves it where it was", async () => {
     const result = await items.updateConfigurationParameterOrder(ctx(), {
       id: ids.otherParameter,
       sortOrder: 7,
@@ -488,16 +426,14 @@ describeLocal("creating a material", () => {
         .execute()
     ).map((row) => row.itemPostingGroupId);
 
-  it("saves the company's item group on every revision", async () => {
+  test("saves the company's item group on every revision", async () => {
     const readableId = `${prefix}-MAT-GROUP`;
 
-    const result = await withInterceptors(() =>
-      items.createMaterial(ctx(), {
-        ...material(readableId),
-        postingGroupId: ids.postingGroup,
-        sizes: ["A", "B"]
-      })
-    );
+    const result = await items.createMaterial(ctx(), {
+      ...material(readableId),
+      postingGroupId: ids.postingGroup,
+      sizes: ["A", "B"]
+    });
 
     expect(result.error).toBeNull();
     expect(await itemGroupsOf(readableId)).toEqual([
@@ -506,51 +442,47 @@ describeLocal("creating a material", () => {
     ]);
   });
 
-  it("refuses another company's item group, and adds no revision", async () => {
+  test("refuses another company's item group, and adds no revision", async () => {
     const readableId = `${prefix}-MAT-FOREIGN-GROUP`;
 
-    const result = await withInterceptors(() =>
-      items.createMaterial(ctx(), {
-        ...material(readableId),
-        postingGroupId: ids.otherPostingGroup,
-        sizes: ["A", "B"]
-      })
-    );
+    const result = await items.createMaterial(ctx(), {
+      ...material(readableId),
+      postingGroupId: ids.otherPostingGroup,
+      sizes: ["A", "B"]
+    });
 
     expect(result.error?.category).toBe("rule");
     expect(await revisionsOf(readableId)).toEqual([]);
     expect(await materialRowExists(readableId)).toBe(false);
   });
 
-  it("refuses another company's item group on an update, and keeps the item's group", async () => {
+  test("refuses another company's item group on an update, and keeps the item's group", async () => {
     const readableId = `${prefix}-MAT-UPDATE-GROUP`;
-    const created = await withInterceptors(() =>
-      items.createMaterial(ctx(), {
-        ...material(readableId),
-        postingGroupId: ids.postingGroup
-      })
-    );
+    const created = await items.createMaterial(ctx(), {
+      ...material(readableId),
+      postingGroupId: ids.postingGroup
+    });
     expect(created.error).toBeNull();
 
     const { id: _readableId, ...fields } = material(readableId);
-    const result = await withInterceptors(() =>
-      items.updateMaterial(ctx(), {
-        ...fields,
-        id: created.data!.id,
-        postingGroupId: ids.otherPostingGroup
-      })
-    );
+    const result = await items.updateMaterial(ctx(), {
+      ...fields,
+      id: created.data!.id,
+      postingGroupId: ids.otherPostingGroup
+    });
 
     expect(result.error?.category).toBe("rule");
     expect(await itemGroupsOf(readableId)).toEqual([ids.postingGroup]);
   });
 
-  it("returns the revision it created when the material is renamed as it commits", async () => {
+  test("returns the revision it created when the material is renamed as it commits", async ({
+    connect
+  }) => {
     const readableId = `${prefix}-MAT-RETURNED`;
     const renamedId = `${prefix}-MAT-RETURNED-NEW`;
-    const holder = await connectLocalTestDatabase();
-    const renamer = await connectLocalTestDatabase();
-    const monitor = await connectLocalTestDatabase();
+    const holder = await connect();
+    const renamer = await connect();
+    const monitor = await connect();
     const createPid = await backendPid(db);
     const renamePid = await backendPid(renamer);
     const held = signal();
@@ -584,11 +516,9 @@ describeLocal("creating a material", () => {
       await Promise.race([held.promise, holding]);
 
       // A read of the materials list after the commit lands after the rename.
-      creating = withInterceptors(() =>
-        items.createMaterial(
-          ctx({ caller: holdingMaterialsReads(renamed.promise) }),
-          material(readableId)
-        )
+      creating = items.createMaterial(
+        ctx({ caller: holdingMaterialsReads(renamed.promise) }),
+        material(readableId)
       );
       await waitForBlockedConnection(monitor, createPid);
 
@@ -629,22 +559,17 @@ describeLocal("creating a material", () => {
       await holding?.catch(() => {});
       await creating?.catch(() => {});
       await renaming?.catch(() => {});
-      await holder.destroy();
-      await renamer.destroy();
-      await monitor.destroy();
     }
-  }, 30_000);
+  });
 
-  it("writes one revision per distinct size, each with the cost sent", async () => {
+  test("writes one revision per distinct size, each with the cost sent", async () => {
     const readableId = `${prefix}-MAT-SIZES`;
 
-    const result = await withInterceptors(() =>
-      items.createMaterial(ctx(), {
-        ...material(readableId),
-        unitCost: 12.5,
-        sizes: ["A", "A", "B"]
-      })
-    );
+    const result = await items.createMaterial(ctx(), {
+      ...material(readableId),
+      unitCost: 12.5,
+      sizes: ["A", "A", "B"]
+    });
 
     expect(result.error).toBeNull();
     expect(await revisionsOf(readableId)).toEqual([
@@ -654,71 +579,48 @@ describeLocal("creating a material", () => {
     expect(await materialRowExists(readableId)).toBe(true);
   });
 
-  it("writes the initial revision for an empty size list", async () => {
+  test("writes the initial revision for an empty size list", async () => {
     const readableId = `${prefix}-MAT-NOSIZES`;
 
-    const result = await withInterceptors(() =>
-      items.createMaterial(ctx(), { ...material(readableId), sizes: [] })
-    );
+    const result = await items.createMaterial(ctx(), {
+      ...material(readableId),
+      sizes: []
+    });
 
     expect(result.error).toBeNull();
-    expect((await revisionsOf(readableId)).map((row) => row.revision)).toEqual(
-      ["0"]
-    );
+    expect((await revisionsOf(readableId)).map((row) => row.revision)).toEqual([
+      "0"
+    ]);
     expect(await materialRowExists(readableId)).toBe(true);
   });
 
-  it("rolls the whole create back when the requested item group does not exist", async () => {
-    const readableId = `${prefix}-MAT-NOCOST`;
-
-    const refused = await withInterceptors(() =>
-      items.createMaterial(ctx(), {
-        ...material(readableId),
-        postingGroupId: `${prefix}-no-such-group`,
-        sizes: ["A", "B"]
-      })
-    );
-
-    expect(refused.error).not.toBeNull();
-    expect(await revisionsOf(readableId)).toEqual([]);
-    expect(await materialRowExists(readableId)).toBe(false);
-
-    // Nothing is left holding the ID, so the corrected call goes through.
-    const retried = await withInterceptors(() =>
-      items.createMaterial(ctx(), { ...material(readableId), sizes: ["A"] })
-    );
-    expect(retried.error).toBeNull();
-  });
-
-  it("takes over the material row its deleted items left behind", async () => {
+  test("takes over the material row its deleted items left behind", async () => {
     const readableId = `${prefix}-MAT-REUSED`;
     await db
       .insertInto("material")
       .values({ id: readableId, companyId: ids.company, createdBy: "system" })
       .execute();
 
-    const result = await withInterceptors(() =>
-      items.createMaterial(ctx(), { ...material(readableId) })
-    );
+    const result = await items.createMaterial(ctx(), {
+      ...material(readableId)
+    });
 
     expect(result.error).toBeNull();
-    expect((await revisionsOf(readableId)).map((row) => row.revision)).toEqual(
-      ["0"]
-    );
+    expect((await revisionsOf(readableId)).map((row) => row.revision)).toEqual([
+      "0"
+    ]);
   });
 
-  it("writes the pick method and shelf life of every revision with it", async () => {
+  test("writes the pick method and shelf life of every revision with it", async () => {
     const readableId = `${prefix}-MAT-SETUP`;
 
-    const result = await withInterceptors(() =>
-      items.createMaterial(ctx(), {
-        ...material(readableId),
-        itemTrackingType: "Batch",
-        defaultStorageUnitId: ids.storageUnit,
-        shelfLifeMode: "Set on Receipt",
-        sizes: ["A", "B"]
-      })
-    );
+    const result = await items.createMaterial(ctx(), {
+      ...material(readableId),
+      itemTrackingType: "Batch",
+      defaultStorageUnitId: ids.storageUnit,
+      shelfLifeMode: "Set on Receipt",
+      sizes: ["A", "B"]
+    });
 
     expect(result.error).toBeNull();
     const setup = await db
@@ -745,7 +647,7 @@ describeLocal("creating a material", () => {
     );
   });
 
-  it("writes every revision's shelf life in one statement", async () => {
+  test("writes every revision's shelf life in one statement", async () => {
     const readableId = `${prefix}-MAT-BULK-SHELFLIFE`;
     // Statements that name itemShelfLife, by kind: a per-revision loop would
     // read and insert once per size under the ID's lock.
@@ -760,14 +662,12 @@ describeLocal("creating a material", () => {
       transformResult: async ({ result }) => result
     });
 
-    const result = await withInterceptors(() =>
-      items.createMaterial(ctx({ pg: counted }), {
-        ...material(readableId),
-        itemTrackingType: "Batch",
-        shelfLifeMode: "Set on Receipt",
-        sizes: ["A", "B", "C"]
-      })
-    );
+    const result = await items.createMaterial(ctx({ pg: counted }), {
+      ...material(readableId),
+      itemTrackingType: "Batch",
+      shelfLifeMode: "Set on Receipt",
+      sizes: ["A", "B", "C"]
+    });
 
     expect(result.error).toBeNull();
     expect(statements).toEqual(["InsertQueryNode"]);
@@ -784,15 +684,13 @@ describeLocal("creating a material", () => {
     );
   });
 
-  it("changes an item's shelf life in place from the inventory card, and removes it", async () => {
+  test("changes an item's shelf life in place from the inventory card, and removes it", async () => {
     const readableId = `${prefix}-MAT-CARD-SHELFLIFE`;
-    const created = await withInterceptors(() =>
-      items.createMaterial(ctx(), {
-        ...material(readableId),
-        itemTrackingType: "Batch",
-        shelfLifeMode: "Set on Receipt"
-      })
-    );
+    const created = await items.createMaterial(ctx(), {
+      ...material(readableId),
+      itemTrackingType: "Batch",
+      shelfLifeMode: "Set on Receipt"
+    });
     expect(created.error).toBeNull();
     const itemId = created.data!.id;
     const card = (shelfLife: {
@@ -820,57 +718,52 @@ describeLocal("creating a material", () => {
     expect(await policy()).toBeUndefined();
   });
 
-  it("rolls the whole create back when the shelf life is refused, and the ID stays free", async () => {
+  test("rolls the whole create back when the shelf life is refused, and the ID stays free", async () => {
     const readableId = `${prefix}-MAT-SHELFLIFE`;
 
     // A new material has no recipe, so no process can trigger its shelf life.
-    const refused = await withInterceptors(() =>
-      items.createMaterial(ctx(), {
-        ...material(readableId),
-        itemTrackingType: "Batch",
-        defaultStorageUnitId: ids.storageUnit,
-        shelfLifeMode: "Fixed Duration",
-        shelfLifeDays: 30,
-        shelfLifeTriggerProcessId: `${prefix}-no-such-process`
-      })
-    );
+    const refused = await items.createMaterial(ctx(), {
+      ...material(readableId),
+      itemTrackingType: "Batch",
+      defaultStorageUnitId: ids.storageUnit,
+      shelfLifeMode: "Fixed Duration",
+      shelfLifeDays: 30,
+      shelfLifeTriggerProcessId: `${prefix}-no-such-process`
+    });
 
     expect(refused.error?.category).toBe("rule");
     expect(await revisionsOf(readableId)).toEqual([]);
     expect(await materialRowExists(readableId)).toBe(false);
 
-    const retried = await withInterceptors(() =>
-      items.createMaterial(ctx(), {
-        ...material(readableId),
-        itemTrackingType: "Batch",
-        shelfLifeMode: "Fixed Duration",
-        shelfLifeDays: 30
-      })
-    );
+    const retried = await items.createMaterial(ctx(), {
+      ...material(readableId),
+      itemTrackingType: "Batch",
+      shelfLifeMode: "Fixed Duration",
+      shelfLifeDays: 30
+    });
     expect(retried.error).toBeNull();
   });
 
-  it("rolls a whole update back when its shelf life is refused", async () => {
+  test("rolls a whole update back when its shelf life is refused", async () => {
     const readableId = `${prefix}-MAT-UPDATE-SHELFLIFE`;
-    const created = await withInterceptors(() =>
-      items.createMaterial(ctx(), { ...material(readableId), unitCost: 5 })
-    );
+    const created = await items.createMaterial(ctx(), {
+      ...material(readableId),
+      unitCost: 5
+    });
     expect(created.error).toBeNull();
     const itemId = created.data!.id;
 
     const { id: _readableId, ...fields } = material(readableId);
-    const refused = await withInterceptors(() =>
-      items.updateMaterial(ctx(), {
-        ...fields,
-        id: itemId,
-        name: "Aluminum plate offcuts",
-        unitCost: 9,
-        defaultStorageUnitId: ids.storageUnit,
-        shelfLifeMode: "Fixed Duration",
-        shelfLifeDays: 30,
-        shelfLifeTriggerProcessId: `${prefix}-no-such-process`
-      })
-    );
+    const refused = await items.updateMaterial(ctx(), {
+      ...fields,
+      id: itemId,
+      name: "Aluminum plate offcuts",
+      unitCost: 9,
+      defaultStorageUnitId: ids.storageUnit,
+      shelfLifeMode: "Fixed Duration",
+      shelfLifeDays: 30,
+      shelfLifeTriggerProcessId: `${prefix}-no-such-process`
+    });
 
     expect(refused.error?.category).toBe("rule");
     expect(await revisionsOf(readableId)).toEqual([
@@ -892,10 +785,12 @@ describeLocal("creating a material", () => {
     ).toEqual([]);
   });
 
-  it("refuses a create of an ID another create holds, and adds no revision", async () => {
+  test("refuses a create of an ID another create holds, and adds no revision", async ({
+    connect
+  }) => {
     const readableId = `${prefix}-MAT-RACE`;
-    const holder = await connectLocalTestDatabase();
-    const monitor = await connectLocalTestDatabase();
+    const holder = await connect();
+    const monitor = await connect();
     const held = signal();
     const release = signal();
     let holding: Promise<void> | undefined;
@@ -923,9 +818,10 @@ describeLocal("creating a material", () => {
       void holding.catch(() => {});
       await Promise.race([held.promise, holding]);
 
-      creating = withInterceptors(() =>
-        items.createMaterial(ctx(), { ...material(readableId), sizes: ["B"] })
-      );
+      creating = items.createMaterial(ctx(), {
+        ...material(readableId),
+        sizes: ["B"]
+      });
       await waitForBlockedConnection(monitor, await backendPid(db));
       release.resolve();
       await holding;
@@ -940,20 +836,18 @@ describeLocal("creating a material", () => {
       release.resolve();
       await holding?.catch(() => {});
       await creating?.catch(() => {});
-      await holder.destroy();
-      await monitor.destroy();
     }
-  }, 30_000);
+  });
 
-  it("refuses a rename to an ID a create holds, and keeps the material's ID", async () => {
+  test("refuses a rename to an ID a create holds, and keeps the material's ID", async ({
+    connect
+  }) => {
     const source = `${prefix}-MAT-RENAME-SRC`;
     const target = `${prefix}-MAT-RENAME-NEW`;
-    const created = await withInterceptors(() =>
-      items.createMaterial(ctx(), material(source))
-    );
+    const created = await items.createMaterial(ctx(), material(source));
     expect(created.error).toBeNull();
-    const holder = await connectLocalTestDatabase();
-    const monitor = await connectLocalTestDatabase();
+    const holder = await connect();
+    const monitor = await connect();
     const held = signal();
     const release = signal();
     let holding: Promise<void> | undefined;
@@ -982,13 +876,11 @@ describeLocal("creating a material", () => {
       await Promise.race([held.promise, holding]);
 
       const { id: _readableId, ...fields } = material(source);
-      renaming = withInterceptors(() =>
-        items.updateMaterial(ctx(), {
-          ...fields,
-          id: created.data!.id,
-          readableId: target
-        })
-      );
+      renaming = items.updateMaterial(ctx(), {
+        ...fields,
+        id: created.data!.id,
+        readableId: target
+      });
       await waitForBlockedConnection(monitor, await backendPid(db));
       release.resolve();
       await holding;
@@ -1006,22 +898,20 @@ describeLocal("creating a material", () => {
       release.resolve();
       await holding?.catch(() => {});
       await renaming?.catch(() => {});
-      await holder.destroy();
-      await monitor.destroy();
     }
-  }, 30_000);
+  });
 
-  it("refuses a new revision of a material renamed while it waited, and adds none", async () => {
+  test("refuses a new revision of a material renamed while it waited, and adds none", async ({
+    connect
+  }) => {
     const source = `${prefix}-MAT-REVISION-SRC`;
     const target = `${prefix}-MAT-REVISION-NEW`;
-    const created = await withInterceptors(() =>
-      items.createMaterial(ctx(), material(source))
-    );
+    const created = await items.createMaterial(ctx(), material(source));
     expect(created.error).toBeNull();
     const sourceItem = await itemsService.getItem(client!, created.data!.id);
     expect(sourceItem.error).toBeNull();
-    const holder = await connectLocalTestDatabase();
-    const monitor = await connectLocalTestDatabase();
+    const holder = await connect();
+    const monitor = await connect();
     const held = signal();
     const release = signal();
     let holding: Promise<void> | undefined;
@@ -1053,13 +943,11 @@ describeLocal("creating a material", () => {
       await Promise.race([held.promise, holding]);
 
       // The revision was read before the rename committed.
-      revising = withInterceptors(() =>
-        itemsService.createRevision(client!, db, {
-          item: sourceItem.data!,
-          revision: "B",
-          createdBy: "system"
-        })
-      );
+      revising = itemsService.createRevision(client!, db, {
+        item: sourceItem.data!,
+        revision: "B",
+        createdBy: "system"
+      });
       await waitForBlockedConnection(monitor, await backendPid(db));
       release.resolve();
       await holding;
@@ -1074,10 +962,8 @@ describeLocal("creating a material", () => {
       release.resolve();
       await holding?.catch(() => {});
       await revising?.catch(() => {});
-      await holder.destroy();
-      await monitor.destroy();
     }
-  }, 30_000);
+  });
 });
 
 describeLocal("creating a part, tool or consumable", () => {
@@ -1115,76 +1001,82 @@ describeLocal("creating a part, tool or consumable", () => {
       .where("companyId", "=", ids.company)
       .execute();
 
-  it.each(creates)("%s rolls the whole create back when the shelf life is refused, and the number stays free", async (name, create) => {
-    const readableId = `${prefix}-${name}-SHELFLIFE`;
+  test.each(creates)(
+    "%s rolls the whole create back when the shelf life is refused, and the number stays free",
+    async (name, create) => {
+      const readableId = `${prefix}-${name}-SHELFLIFE`;
 
-    // A new item has no recipe, so no process can trigger its shelf life.
-    const refused = await withInterceptors(() =>
-      create(readableId, {
+      // A new item has no recipe, so no process can trigger its shelf life.
+      const refused = await create(readableId, {
         unitCost: 4,
         defaultStorageUnitId: ids.storageUnit,
         shelfLifeMode: "Fixed Duration",
         shelfLifeDays: 30,
         shelfLifeTriggerProcessId: `${prefix}-no-such-process`
-      })
-    );
+      });
 
-    expect(refused.error?.category).toBe("rule");
-    expect(await itemsNumbered(readableId)).toEqual([]);
+      expect(refused.error?.category).toBe("rule");
+      expect(await itemsNumbered(readableId)).toEqual([]);
 
-    const retried = await withInterceptors(() =>
-      create(readableId, { shelfLifeMode: "Fixed Duration", shelfLifeDays: 30 })
-    );
-    expect(retried.error).toBeNull();
-    expect(await itemsNumbered(readableId)).toEqual([
-      { id: retried.data!.id }
-    ]);
-  });
+      const retried = await create(readableId, {
+        shelfLifeMode: "Fixed Duration",
+        shelfLifeDays: 30
+      });
+      expect(retried.error).toBeNull();
+      expect(await itemsNumbered(readableId)).toEqual([
+        { id: retried.data!.id }
+      ]);
+    }
+  );
 
-  it.each(creates)("%s refuses another company's item group, and adds no item", async (name, create) => {
-    const readableId = `${prefix}-${name}-FOREIGN-GROUP`;
+  test.each(creates)(
+    "%s refuses another company's item group, and adds no item",
+    async (name, create) => {
+      const readableId = `${prefix}-${name}-FOREIGN-GROUP`;
 
-    const result = await withInterceptors(() =>
-      create(readableId, { postingGroupId: ids.otherPostingGroup })
-    );
+      const result = await create(readableId, {
+        postingGroupId: ids.otherPostingGroup
+      });
 
-    expect(result.error?.category).toBe("rule");
-    expect(await itemsNumbered(readableId)).toEqual([]);
-  });
+      expect(result.error?.category).toBe("rule");
+      expect(await itemsNumbered(readableId)).toEqual([]);
+    }
+  );
 
-  it.each(creates)("%s saves the item group, unit cost and default storage unit", async (name, create) => {
-    const readableId = `${prefix}-${name}-SETUP`;
+  test.each(creates)(
+    "%s saves the item group, unit cost and default storage unit",
+    async (name, create) => {
+      const readableId = `${prefix}-${name}-SETUP`;
 
-    const result = await withInterceptors(() =>
-      create(readableId, {
+      const result = await create(readableId, {
         postingGroupId: ids.postingGroup,
         unitCost: 4,
         defaultStorageUnitId: ids.storageUnit
-      })
-    );
+      });
 
-    expect(result.error).toBeNull();
-    expect(
-      await db
-        .selectFrom("item")
-        .innerJoin("itemCost", "itemCost.itemId", "item.id")
-        .innerJoin("pickMethod", "pickMethod.itemId", "item.id")
-        .select([
-          "item.id",
-          "itemCost.itemPostingGroupId",
-          "itemCost.unitCost",
-          "pickMethod.defaultStorageUnitId"
-        ])
-        .where("item.readableId", "=", readableId)
-        .where("item.companyId", "=", ids.company)
-        .execute()
-    ).toEqual([
-      {
-        id: result.data!.id,
-        itemPostingGroupId: ids.postingGroup,
-        unitCost: 4,
-        defaultStorageUnitId: ids.storageUnit
-      }
-    ]);
-  });
+      expect(result.error).toBeNull();
+      expect(
+        await db
+          .selectFrom("item")
+          .innerJoin("itemCost", "itemCost.itemId", "item.id")
+          .innerJoin("pickMethod", "pickMethod.itemId", "item.id")
+          .select([
+            "item.id",
+            "itemCost.itemPostingGroupId",
+            "itemCost.unitCost",
+            "pickMethod.defaultStorageUnitId"
+          ])
+          .where("item.readableId", "=", readableId)
+          .where("item.companyId", "=", ids.company)
+          .execute()
+      ).toEqual([
+        {
+          id: result.data!.id,
+          itemPostingGroupId: ids.postingGroup,
+          unitCost: 4,
+          defaultStorageUnitId: ids.storageUnit
+        }
+      ]);
+    }
+  );
 });

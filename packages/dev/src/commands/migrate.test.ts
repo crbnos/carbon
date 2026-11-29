@@ -3,7 +3,18 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { standaloneServices } from "./migrate.js";
+import { migrate, standaloneServices } from "./migrate.js";
+
+describe("migrate", () => {
+  it.each([
+    [{ forTests: true }, /only with CI set/],
+    [{ dumpSchemas: true }, /only with CI set/],
+    [{ ci: true, allTriggers: true }, /goes with --for-tests/],
+    [{ ci: true, forTests: true, dumpSchemas: true }, /without --for-tests/]
+  ])("refuses %j", async (opts, message) => {
+    await expect(migrate(opts)).rejects.toThrow(message);
+  });
+});
 
 describe("standaloneServices", () => {
   it("boots every crbn-shared service outside CI, as before", () => {
@@ -25,6 +36,14 @@ describe("standaloneServices", () => {
     });
     expect(standaloneServices("isolated", true)).toMatchObject({
       migration: ["postgres", "gotrue", "storage", "realtime"],
+      api: ["postgrest", "api-gw"]
+    });
+  });
+
+  it("boots only Postgres, Redis and the API with no services", () => {
+    expect(standaloneServices("shared", true, true)).toEqual({
+      shared: ["postgres", "redis"],
+      migration: [],
       api: ["postgrest", "api-gw"]
     });
   });

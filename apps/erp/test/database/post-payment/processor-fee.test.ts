@@ -9,12 +9,13 @@
 
 import { MISSING_PROCESSOR_FEE_ACCOUNT_ERROR } from "@carbon/database/payment-processor-fee";
 import { sql } from "kysely";
-import { expect } from "vitest";
-import { databaseTest } from "../fixtures/local-database";
-import { paymentFixture } from "../fixtures/payment";
-import { postPaymentTransaction } from "../../../app/modules/invoicing/invoicing.service";
-
-type Fixture = Awaited<ReturnType<typeof paymentFixture>>;
+import { postPaymentTransaction } from "~/modules/invoicing/invoicing.service";
+import { seed } from "../fixtures/company";
+import {
+  type InvoicedCompany,
+  createInvoicedCompany
+} from "../fixtures/payment";
+import { expect, test } from "../test";
 
 const FEE_DESCRIPTION = "Stripe processing fee — in_test";
 
@@ -24,12 +25,11 @@ const FEE_DESCRIPTION = "Stripe processing fee — in_test";
  * With `mapping`, the payment's Stripe Connect mapping records the fee.
  */
 async function postWithFee(
-  f: Fixture,
+  f: InvoicedCompany,
   { mapping }: { mapping: boolean }
 ): Promise<{ paymentId: string; feeAccount: string }> {
   const feeAccount = f.account("fee");
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed(f, async (trx) => {
     await trx
       .insertInto("account")
       .values({
@@ -66,7 +66,7 @@ async function postWithFee(
 
 /** Moves the cutover past the payment's posting date, so its void builds the
  *  journal again. */
-async function cutOverAfterPosting(f: Fixture) {
+async function cutOverAfterPosting(f: InvoicedCompany) {
   await f.db
     .updateTable("companySettings")
     .set({ accountingCutoverDate: "2026-09-10" })
@@ -74,7 +74,7 @@ async function cutOverAfterPosting(f: Fixture) {
     .execute();
 }
 
-async function voidLines(f: Fixture, paymentId: string) {
+async function voidLines(f: InvoicedCompany, paymentId: string) {
   const { journalId } = await postPaymentTransaction(f.db, {
     ...f.args,
     today: "2026-09-12",
@@ -92,108 +92,95 @@ async function voidLines(f: Fixture, paymentId: string) {
     .sort((a, b) => (a.description ?? "").localeCompare(b.description ?? ""));
 }
 
-databaseTest(
-  "the void of a payment before the cutover books the processor fee its mapping records",
-  async () => {
-    const f = await paymentFixture();
-    try {
-      const { paymentId, feeAccount } = await postWithFee(f, { mapping: true });
-      // The integration names its own fee account.
-      await f.db.transaction().execute(async (trx) => {
-        await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-        await trx
-          .insertInto("companyIntegration")
-          .values({
-            id: "stripe-connect",
-            companyId: f.companyId,
-            metadata: { paymentFeeAccount: feeAccount }
-          })
-          .execute();
-        // The reset nulled the journal of a payment dated before the cutover,
-        // so nothing can be read off it.
-        await trx
-          .updateTable("payment")
-          .set({ journalId: null })
-          .where("id", "=", paymentId)
-          .where("companyId", "=", f.companyId)
-          .execute();
-      });
-      await cutOverAfterPosting(f);
+test("the void of a payment before the cutover books the processor fee its mapping records", async ({
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+  const { paymentId, feeAccount } = await postWithFee(company, {
+    mapping: true
+  });
+  // The integration names its own fee account.
+  await db.transaction().execute(async (trx) => {
+    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+    await trx
+      .insertInto("companyIntegration")
+      .values({
+        id: "stripe-connect",
+        companyId: company.companyId,
+        metadata: { paymentFeeAccount: feeAccount }
+      })
+      .execute();
+    // The reset nulled the journal of a payment dated before the cutover,
+    // so nothing can be read off it.
+    await trx
+      .updateTable("payment")
+      .set({ journalId: null })
+      .where("id", "=", paymentId)
+      .where("companyId", "=", company.companyId)
+      .execute();
+  });
+  await cutOverAfterPosting(company);
 
-      expect(await voidLines(f, paymentId)).toEqual([
-        {
-          accountId: f.account("control"),
-          amount: 100,
-          description: "VOID: Accounts Receivable"
-        },
-        {
-          accountId: f.account("control"),
-          amount: 50,
-          description: "VOID: Accounts Receivable (on-account credit)"
-        },
-        {
-          accountId: f.account("bank"),
-          amount: -148,
-          description: "VOID: Bank / Cash"
-        },
-        {
-          accountId: feeAccount,
-          amount: -2,
-          description: `VOID: ${FEE_DESCRIPTION}`
-        }
-      ]);
-    } finally {
-      await f.cleanup();
+  expect(await voidLines(company, paymentId)).toEqual([
+    {
+      accountId: company.account("control"),
+      amount: 100,
+      description: "VOID: Accounts Receivable"
+    },
+    {
+      accountId: company.account("control"),
+      amount: 50,
+      description: "VOID: Accounts Receivable (on-account credit)"
+    },
+    {
+      accountId: company.account("bank"),
+      amount: -148,
+      description: "VOID: Bank / Cash"
+    },
+    {
+      accountId: feeAccount,
+      amount: -2,
+      description: `VOID: ${FEE_DESCRIPTION}`
     }
-  }
-);
+  ]);
+});
 
-databaseTest(
-  "the void of a payment before the cutover refuses a mapped fee with no account to take it",
-  async () => {
-    const f = await paymentFixture();
-    try {
-      const { paymentId } = await postWithFee(f, { mapping: true });
-      await cutOverAfterPosting(f);
-      // No integration fee account, and no service charge default.
-      await f.db
-        .deleteFrom("accountDefault")
-        .where("companyId", "=", f.companyId)
-        .execute();
-      await expect(
-        postPaymentTransaction(f.db, {
-          ...f.args,
-          today: "2026-09-12",
-          type: "void",
-          paymentId
-        })
-      ).rejects.toThrow(MISSING_PROCESSOR_FEE_ACCOUNT_ERROR);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+test("the void of a payment before the cutover refuses a mapped fee with no account to take it", async ({
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+  const { paymentId } = await postWithFee(company, { mapping: true });
+  await cutOverAfterPosting(company);
+  // No integration fee account, and no service charge default.
+  await db
+    .deleteFrom("accountDefault")
+    .where("companyId", "=", company.companyId)
+    .execute();
+  await expect(
+    postPaymentTransaction(db, {
+      ...company.args,
+      today: "2026-09-12",
+      type: "void",
+      paymentId
+    })
+  ).rejects.toThrow(MISSING_PROCESSOR_FEE_ACCOUNT_ERROR);
+});
 
-databaseTest(
-  "the void of a payment before the cutover with no mapping reads the fee off its journal",
-  async () => {
-    const f = await paymentFixture();
-    try {
-      const { paymentId, feeAccount } = await postWithFee(f, {
-        mapping: false
-      });
-      await cutOverAfterPosting(f);
-      const lines = await voidLines(f, paymentId);
-      expect(lines.find((line) => line.accountId === feeAccount)).toEqual({
-        accountId: feeAccount,
-        amount: -2,
-        description: `VOID: ${FEE_DESCRIPTION}`
-      });
-      expect(
-        lines.find((line) => line.accountId === f.account("bank"))?.amount
-      ).toEqual(-148);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+test("the void of a payment before the cutover with no mapping reads the fee off its journal", async ({
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+  const { paymentId, feeAccount } = await postWithFee(company, {
+    mapping: false
+  });
+  await cutOverAfterPosting(company);
+  const lines = await voidLines(company, paymentId);
+  expect(lines.find((line) => line.accountId === feeAccount)).toEqual({
+    accountId: feeAccount,
+    amount: -2,
+    description: `VOID: ${FEE_DESCRIPTION}`
+  });
+  expect(
+    lines.find((line) => line.accountId === company.account("bank"))?.amount
+  ).toEqual(-148);
+});

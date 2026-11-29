@@ -6,7 +6,7 @@ import {
   createServiceContext,
   type ServiceContext
 } from "@carbon/api/service-fn.server";
-import type { PostingHandles } from "../../../app/modules/shared/shared.service";
+import type { PostingHandles } from "~/modules/shared/shared.service";
 
 /** The handles a fixture's context holds, for a ported posting run as the system. */
 export function handlesOf(ctx: {
@@ -20,7 +20,7 @@ export function handlesOf(ctx: {
 /** The same caller as a `ServiceContext`: the system actor on behalf of
  *  `ctx.userId`, over `ctx.db`. For a building block or an operation called
  *  directly. It has no Supabase client and no kv: a body that reaches for
- *  one fails the test, as `alwaysPostFixture`'s `service` does. */
+ *  one fails the test, as `createCompany`'s `service` does. */
 export function systemServiceOf(
   ctx: { db: PostingHandles["db"]; companyId: string; userId: string },
   groupId: string

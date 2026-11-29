@@ -16,13 +16,14 @@
 import type { DB } from "@carbon/database/client";
 import { COMMON_SEGMENT, KEY_SEP } from "@carbon/database/mrp-engine";
 import { lockCompanyPlanning } from "@carbon/database/planning-lock";
+import { equals } from "@carbon/database/precision";
 import type {
   GroupPegInput,
   PegPriorityRule,
   WriteGroupPegs
 } from "@carbon/ee/pegging";
 import { getLogger } from "@carbon/logger";
-import { datetime, equals } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { type Kysely, sql } from "kysely";
 import { lastSavedMrpRunStartedAt, newestRunSaves } from "../run-order.ts";
 import { toIsoDate } from "../scheduling/date-utils.ts";

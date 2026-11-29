@@ -7,7 +7,6 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { toast } from "../Toast";
 import useLocalStorage from "./useLocalStorage";
 
 it("keeps both display changes made before React renders again", () => {
@@ -17,9 +16,6 @@ it("keeps both display changes made before React renders again", () => {
     setItem: (key: string, value: string) => values.set(key, value),
     removeItem: (key: string) => values.delete(key)
   });
-  (
-    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-  ).IS_REACT_ACT_ENVIRONMENT = true;
   const element = document.createElement("div");
   const root = createRoot(element);
   let setDisplay: ReturnType<
@@ -60,10 +56,6 @@ it("uses defaults for invalid storage and keeps a stable setter when writes fail
       throw new Error("Storage is full");
     }
   });
-  const errorToast = vi.spyOn(toast, "error").mockReturnValue("storage-error");
-  (
-    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-  ).IS_REACT_ACT_ENVIRONMENT = true;
   const element = document.createElement("div");
   const root = createRoot(element);
   const setters: Array<(value: boolean) => void> = [];
@@ -84,13 +76,8 @@ it("uses defaults for invalid storage and keeps a stable setter when writes fail
   act(() => setDisplay(false));
   expect(element.textContent).toBe("false");
   expect(setters.at(-1)).toBe(setDisplay);
-  expect(errorToast).toHaveBeenCalledWith(
-    "Could not save this preference in your browser.",
-    { id: "local-storage-preference-error" }
-  );
 
   act(() => root.unmount());
-  errorToast.mockRestore();
   vi.unstubAllGlobals();
 });
 
@@ -100,9 +87,6 @@ it("migrates a legacy preference only when the scoped key is empty", () => {
     getItem: (key: string) => values.get(key) ?? null,
     setItem: (key: string, value: string) => values.set(key, value)
   });
-  (
-    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-  ).IS_REACT_ACT_ENVIRONMENT = true;
   const element = document.createElement("div");
   const root = createRoot(element);
   const defaults = { empty: true, thumbnail: true };

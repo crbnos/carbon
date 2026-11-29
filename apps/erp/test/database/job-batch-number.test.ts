@@ -8,17 +8,18 @@
 // PostgREST); skipped without one.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { updateJobBatchNumber } from "../../app/modules/production/production.server";
+import { describe } from "vitest";
+import { updateJobBatchNumber } from "~/modules/production/production.server";
 import {
-  alwaysPostFixture,
-  type Fixture,
-  jobFixture,
+  createCompany,
+  type Company,
+  createJob,
   seed,
   USER
-} from "./fixtures/always-post";
-import { hasLocalDatabase } from "./fixtures/local-database";
-import { localServiceRoleClient } from "./fixtures/local-supabase";
+} from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
+import { localServiceRoleClient } from "./fixtures/supabase";
+import { expect, test } from "./test";
 
 const serviceRole = hasLocalDatabase ? localServiceRoleClient() : null;
 
@@ -35,19 +36,15 @@ const untouched = new Proxy(
 );
 
 describe.skipIf(!serviceRole)("updateJobBatchNumber", () => {
-  let f: Fixture;
+  let f: Company;
   let jobId: string;
   let otherJobId: string;
 
-  beforeAll(async () => {
-    f = await alwaysPostFixture();
-    jobId = (await jobFixture(f, "1")).jobId;
-    otherJobId = (await jobFixture(f, "2")).jobId;
-  }, 60_000);
-
-  afterAll(async () => {
-    await f?.cleanup();
-  }, 60_000);
+  test.beforeAll(async ({ fileDb }) => {
+    f = await createCompany(fileDb);
+    jobId = (await createJob(f, "1")).jobId;
+    otherJobId = (await createJob(f, "2")).jobId;
+  });
 
   function contextFor() {
     return createServiceContext({
@@ -111,7 +108,7 @@ describe.skipIf(!serviceRole)("updateJobBatchNumber", () => {
         .executeTakeFirstOrThrow()
     ).readableId;
 
-  it("renames a unit of the job as the system, trimmed", async () => {
+  test("renames a unit of the job as the system, trimmed", async () => {
     const unit = await unitOf(jobId, "own", "SN-1");
 
     const result = await updateJobBatchNumber(contextFor(), {
@@ -127,7 +124,7 @@ describe.skipIf(!serviceRole)("updateJobBatchNumber", () => {
     expect(await numberOf(unit)).toBe("SN-7");
   });
 
-  it("clears the number for a blank value", async () => {
+  test("clears the number for a blank value", async () => {
     const unit = await unitOf(jobId, "blank", "SN-2");
 
     await updateJobBatchNumber(contextFor(), {
@@ -139,7 +136,7 @@ describe.skipIf(!serviceRole)("updateJobBatchNumber", () => {
     expect(await numberOf(unit)).toBeNull();
   });
 
-  it("refuses a unit of another job", async () => {
+  test("refuses a unit of another job", async () => {
     const unit = await unitOf(otherJobId, "other", "SN-3");
 
     const result = await updateJobBatchNumber(contextFor(), {
@@ -152,7 +149,7 @@ describe.skipIf(!serviceRole)("updateJobBatchNumber", () => {
     expect(await numberOf(unit)).toBe("SN-3");
   });
 
-  it("refuses a unit of a completed job", async () => {
+  test("refuses a unit of a completed job", async () => {
     const unit = await unitOf(otherJobId, "locked", "SN-4");
     await seed(f, (trx) =>
       trx

@@ -7,7 +7,7 @@ import type { LoaderFunctionArgs } from "react-router";
 import {
   getJobOperationIssueScope,
   getSuggestedAllocationForMaterial
-} from "~/services/inventory.service";
+} from "#/services/inventory.service";
 
 /**
  * On-the-fly batch/lot suggestion for issuing a tracked material with no picking

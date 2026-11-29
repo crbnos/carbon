@@ -3,17 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { NonRetriableError } from "inngest";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-// Both connect at import time (Supabase, Redis); neither is called here.
-vi.mock("@carbon/auth/client.server", () => ({
-  getCarbonServiceRole: vi.fn()
-}));
-vi.mock("@carbon/ee/onshape", () => ({ getOnshapeClient: vi.fn() }));
-
-const { AssemblerJobError } = await import("../tasks/assembler-client");
-const { isExportTooLarge, stagedModelFromFetch } =
-  await import("./onshape-fetch");
+import { AssemblerJobError } from "../tasks/assembler-client";
+import { isExportTooLarge, stagedModelFromFetch } from "./onshape-fetch";
 
 const STAGED = "company/models/onshape-fetch-model-t.step";
 

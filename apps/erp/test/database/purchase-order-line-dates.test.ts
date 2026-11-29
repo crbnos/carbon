@@ -2,15 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { expect } from "vitest";
-import { cascadePurchaseOrderDateToLines } from "../../app/modules/purchasing/purchasing.service";
-import {
-  alwaysPostFixture,
-  type Fixture,
-  seed,
-  USER
-} from "./fixtures/always-post";
-import { databaseTest } from "./fixtures/local-database";
+import { cascadePurchaseOrderDateToLines } from "~/modules/purchasing/purchasing.service";
+import { type Company, seed, USER } from "./fixtures/company";
+import { expect, test } from "./test";
 
 type LineSeed = {
   key: string;
@@ -21,15 +15,15 @@ type LineSeed = {
 };
 
 async function purchaseOrder(
-  f: Fixture,
+  company: Company,
   delivery: { receiptRequestedDate?: string; deliveryDate?: string },
   lines: LineSeed[]
 ): Promise<string> {
-  const purchaseOrderId = `${f.prefix}-po-dates`;
-  await seed(f, async (trx) => {
+  const purchaseOrderId = `${company.prefix}-po-dates`;
+  await seed(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
-      .values({ supplierId: f.supplierId, companyId: f.companyId })
+      .values({ supplierId: company.supplierId, companyId: company.companyId })
       .returning("id")
       .executeTakeFirstOrThrow();
     await trx
@@ -37,11 +31,11 @@ async function purchaseOrder(
       .values({
         id: purchaseOrderId,
         purchaseOrderId: "PO-DATES",
-        supplierId: f.supplierId,
+        supplierId: company.supplierId,
         supplierInteractionId: interaction.id,
         currencyCode: "USD",
         exchangeRate: 1,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -49,8 +43,8 @@ async function purchaseOrder(
       .insertInto("purchaseOrderDelivery")
       .values({
         id: purchaseOrderId,
-        locationId: f.locationId,
-        companyId: f.companyId,
+        locationId: company.locationId,
+        companyId: company.companyId,
         ...delivery
       })
       .execute();
@@ -58,10 +52,10 @@ async function purchaseOrder(
       .insertInto("purchaseOrderLine")
       .values(
         lines.map((line) => ({
-          id: `${f.prefix}-pol-${line.key}`,
+          id: `${company.prefix}-pol-${line.key}`,
           purchaseOrderId,
           purchaseOrderLineType: "Part" as const,
-          itemId: f.partId,
+          itemId: company.partId,
           purchaseQuantity: 10,
           quantityReceived: line.quantityReceived ?? 0,
           receivedComplete: line.receivedComplete ?? false,
@@ -71,8 +65,8 @@ async function purchaseOrder(
           exchangeRate: 1,
           conversionFactor: 1,
           inventoryUnitOfMeasureCode: "EA",
-          locationId: f.locationId,
-          companyId: f.companyId,
+          locationId: company.locationId,
+          companyId: company.companyId,
           createdBy: USER
         }))
       )
@@ -81,108 +75,93 @@ async function purchaseOrder(
   return purchaseOrderId;
 }
 
-async function lineDates(f: Fixture, purchaseOrderId: string) {
-  const rows = await f.db
+async function lineDates(company: Company, purchaseOrderId: string) {
+  const rows = await company.db
     .selectFrom("purchaseOrderLine")
     .select(["id", "requiredDate", "receivedDate"])
     .where("purchaseOrderId", "=", purchaseOrderId)
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .execute();
   return Object.fromEntries(
-    rows.map((row) => [row.id.slice(`${f.prefix}-pol-`.length), row])
+    rows.map((row) => [row.id.slice(`${company.prefix}-pol-`.length), row])
   );
 }
 
-databaseTest(
-  "a new requested date moves the lines on the old date or none, and leaves the rest",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const purchaseOrderId = await purchaseOrder(
-        f,
-        { receiptRequestedDate: "2026-11-01" },
-        [
-          { key: "empty" },
-          { key: "following", requiredDate: "2026-11-01" },
-          { key: "own", requiredDate: "2026-11-15" },
-          {
-            key: "received",
-            requiredDate: "2026-11-01",
-            quantityReceived: 10,
-            receivedComplete: true
-          }
-        ]
-      );
+test("a new requested date moves the lines on the old date or none, and leaves the rest", async ({
+  company,
+  db
+}) => {
+  const purchaseOrderId = await purchaseOrder(
+    company,
+    { receiptRequestedDate: "2026-11-01" },
+    [
+      { key: "empty" },
+      { key: "following", requiredDate: "2026-11-01" },
+      { key: "own", requiredDate: "2026-11-15" },
+      {
+        key: "received",
+        requiredDate: "2026-11-01",
+        quantityReceived: 10,
+        receivedComplete: true
+      }
+    ]
+  );
 
-      await cascadePurchaseOrderDateToLines(f.db, {
-        companyId: f.companyId,
-        userId: USER,
-        purchaseOrderIds: [purchaseOrderId],
-        field: "receiptRequestedDate",
-        value: "2026-11-20"
-      });
+  await cascadePurchaseOrderDateToLines(db, {
+    companyId: company.companyId,
+    userId: USER,
+    purchaseOrderIds: [purchaseOrderId],
+    field: "receiptRequestedDate",
+    value: "2026-11-20"
+  });
 
-      const lines = await lineDates(f, purchaseOrderId);
-      expect(lines.empty?.requiredDate).toBe("2026-11-20");
-      expect(lines.following?.requiredDate).toBe("2026-11-20");
-      expect(lines.own?.requiredDate).toBe("2026-11-15");
-      expect(lines.received?.requiredDate).toBe("2026-11-01");
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const lines = await lineDates(company, purchaseOrderId);
+  expect(lines.empty?.requiredDate).toBe("2026-11-20");
+  expect(lines.following?.requiredDate).toBe("2026-11-20");
+  expect(lines.own?.requiredDate).toBe("2026-11-15");
+  expect(lines.received?.requiredDate).toBe("2026-11-01");
+});
 
-databaseTest(
-  "an order date that does not change leaves a line with no date empty",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const purchaseOrderId = await purchaseOrder(
-        f,
-        { receiptRequestedDate: "2026-11-01" },
-        [{ key: "empty" }]
-      );
+test("an order date that does not change leaves a line with no date empty", async ({
+  company,
+  db
+}) => {
+  const purchaseOrderId = await purchaseOrder(
+    company,
+    { receiptRequestedDate: "2026-11-01" },
+    [{ key: "empty" }]
+  );
 
-      await cascadePurchaseOrderDateToLines(f.db, {
-        companyId: f.companyId,
-        userId: USER,
-        purchaseOrderIds: [purchaseOrderId],
-        field: "receiptRequestedDate",
-        value: "2026-11-01"
-      });
+  await cascadePurchaseOrderDateToLines(db, {
+    companyId: company.companyId,
+    userId: USER,
+    purchaseOrderIds: [purchaseOrderId],
+    field: "receiptRequestedDate",
+    value: "2026-11-01"
+  });
 
-      const lines = await lineDates(f, purchaseOrderId);
-      expect(lines.empty?.requiredDate).toBeNull();
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const lines = await lineDates(company, purchaseOrderId);
+  expect(lines.empty?.requiredDate).toBeNull();
+});
 
-databaseTest(
-  "the delivery date goes only to lines that have received something",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const purchaseOrderId = await purchaseOrder(f, {}, [
-        { key: "partly", quantityReceived: 4 },
-        { key: "nothing" }
-      ]);
+test("the delivery date goes only to lines that have received something", async ({
+  company,
+  db
+}) => {
+  const purchaseOrderId = await purchaseOrder(company, {}, [
+    { key: "partly", quantityReceived: 4 },
+    { key: "nothing" }
+  ]);
 
-      await cascadePurchaseOrderDateToLines(f.db, {
-        companyId: f.companyId,
-        userId: USER,
-        purchaseOrderIds: [purchaseOrderId],
-        field: "deliveryDate",
-        value: "2026-11-05"
-      });
+  await cascadePurchaseOrderDateToLines(db, {
+    companyId: company.companyId,
+    userId: USER,
+    purchaseOrderIds: [purchaseOrderId],
+    field: "deliveryDate",
+    value: "2026-11-05"
+  });
 
-      const lines = await lineDates(f, purchaseOrderId);
-      expect(lines.partly?.receivedDate).toBe("2026-11-05");
-      expect(lines.nothing?.receivedDate).toBeNull();
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const lines = await lineDates(company, purchaseOrderId);
+  expect(lines.partly?.receivedDate).toBe("2026-11-05");
+  expect(lines.nothing?.receivedDate).toBeNull();
+});

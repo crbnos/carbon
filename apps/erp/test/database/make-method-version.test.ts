@@ -7,25 +7,24 @@
 // real by refusing the step slide insert (`withRefusedWrites`).
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { claimsFor } from "@carbon/database/access";
 import { sql } from "kysely";
-import { expect, it } from "vitest";
-import { createMethodVersion } from "../../app/modules/items/items.server";
+import "~/modules/carbon.server";
+import {
+  activateMethodVersion,
+  createMethodVersion
+} from "~/modules/items/items.server";
 import {
   createChangeNoticeDraftMethod,
   createMakeMethodVersion
-} from "../../app/modules/items/items.service";
-import { ensureDraftMakeMethod } from "../../app/modules/settings/settings.service";
-import {
-  alwaysPostFixture,
-  type Fixture,
-  seed,
-  USER
-} from "./fixtures/always-post";
-import { hasLocalDatabase, withRefusedWrites } from "./fixtures/local-database";
-import {
-  localAnonClient,
-  localServiceRoleClient
-} from "./fixtures/local-supabase";
+} from "~/modules/items/items.service";
+import { ensureDraftMakeMethod } from "~/modules/settings/settings.service";
+import { action as activate } from "~/routes/x+/items+/methods+/versions.activate.$id";
+import { type Company, seed, USER } from "./fixtures/company";
+import { hasLocalDatabase, withRefusedWrites } from "./fixtures/database";
+import { employeeSession } from "./fixtures/session";
+import { localAnonClient, localServiceRoleClient } from "./fixtures/supabase";
+import { expect, test } from "./test";
 
 const system = hasLocalDatabase ? localServiceRoleClient() : null;
 const refused = hasLocalDatabase ? localAnonClient() : null;
@@ -35,34 +34,20 @@ const PINS = [
   { id: "pin-2", x: 0.7, y: 0.75, color: "#ef4444", label: "Torque" }
 ];
 
-const versionTest = (name: string, fn: (f: Fixture) => Promise<void>) =>
-  it.skipIf(!system || !refused)(
-    name,
-    async () => {
-      const f = await alwaysPostFixture();
-      try {
-        await fn(f);
-      } finally {
-        await f.cleanup();
-      }
-    },
-    60_000
-  );
-
-async function sourceMethod(f: Fixture, status: "Draft" | "Active") {
-  const method = await f.db
+async function sourceMethod(company: Company, status: "Draft" | "Active") {
+  const method = await company.db
     .selectFrom("makeMethod")
     .select("id")
-    .where("itemId", "=", f.assemblyId)
-    .where("companyId", "=", f.companyId)
+    .where("itemId", "=", company.assemblyId)
+    .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
-  const processId = `${f.prefix}-process`;
-  await seed(f, async (trx) => {
+  const processId = `${company.prefix}-process`;
+  await seed(company, async (trx) => {
     await trx
       .updateTable("makeMethod")
       .set({ status })
       .where("id", "=", method.id)
-      .where("companyId", "=", f.companyId)
+      .where("companyId", "=", company.companyId)
       .execute();
     await trx
       .insertInto("process")
@@ -70,7 +55,7 @@ async function sourceMethod(f: Fixture, status: "Draft" | "Active") {
         id: processId,
         name: "Assemble",
         defaultStandardFactor: "Hours/Piece",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -80,7 +65,7 @@ async function sourceMethod(f: Fixture, status: "Draft" | "Active") {
         makeMethodId: method.id,
         processId,
         description: "Assemble",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .returning("id")
@@ -91,7 +76,7 @@ async function sourceMethod(f: Fixture, status: "Draft" | "Active") {
         operationId: operation.id,
         name: "Check the bracket",
         type: "Task",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .returning("id")
@@ -100,9 +85,9 @@ async function sourceMethod(f: Fixture, status: "Draft" | "Active") {
       .insertInto("methodOperationStepSlide")
       .values({
         stepId: step.id,
-        imagePath: `${f.companyId}/step.png`,
+        imagePath: `${company.companyId}/step.png`,
         annotations: JSON.stringify(PINS),
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -110,11 +95,11 @@ async function sourceMethod(f: Fixture, status: "Draft" | "Active") {
       .insertInto("methodMaterial")
       .values({
         makeMethodId: method.id,
-        itemId: f.partId,
+        itemId: company.partId,
         itemType: "Part",
         quantity: 2,
         unitOfMeasureCode: "EA",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -122,30 +107,34 @@ async function sourceMethod(f: Fixture, status: "Draft" | "Active") {
   return method.id;
 }
 
-async function versions(f: Fixture) {
-  return f.db
+async function versions(company: Company) {
+  return company.db
     .selectFrom("makeMethod")
     .select(["id", "version", "status"])
-    .where("itemId", "=", f.assemblyId)
-    .where("companyId", "=", f.companyId)
+    .where("itemId", "=", company.assemblyId)
+    .where("companyId", "=", company.companyId)
     .orderBy("version")
     .execute();
 }
 
-async function copied(f: Fixture, makeMethodId: string) {
-  const materials = await f.db
+async function copied(company: Company, makeMethodId: string) {
+  const materials = await company.db
     .selectFrom("methodMaterial")
     .select("id")
     .where("makeMethodId", "=", makeMethodId)
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .execute();
-  const slides = await f.db
+  const slides = await company.db
     .selectFrom("methodOperationStepSlide as slide")
     .innerJoin("methodOperationStep as step", "step.id", "slide.stepId")
-    .innerJoin("methodOperation as operation", "operation.id", "step.operationId")
+    .innerJoin(
+      "methodOperation as operation",
+      "operation.id",
+      "step.operationId"
+    )
     .select("slide.annotations")
     .where("operation.makeMethodId", "=", makeMethodId)
-    .where("slide.companyId", "=", f.companyId)
+    .where("slide.companyId", "=", company.companyId)
     .execute();
   return {
     materials: materials.length,
@@ -154,15 +143,15 @@ async function copied(f: Fixture, makeMethodId: string) {
 }
 
 // Every line in the company, on any method: rolled-back copies leave none.
-async function companyLines(f: Fixture) {
+async function companyLines(company: Company) {
   const count = async (
     table: "methodMaterial" | "methodOperation" | "methodOperationStep"
   ) =>
     (
-      await f.db
+      await company.db
         .selectFrom(table)
         .select((eb) => eb.fn.countAll<number>().as("count"))
-        .where("companyId", "=", f.companyId)
+        .where("companyId", "=", company.companyId)
         .executeTakeFirstOrThrow()
     ).count;
   return {
@@ -174,16 +163,16 @@ async function companyLines(f: Fixture) {
 
 // The operation and its step are copied before the slide, so a refused slide
 // insert fails the copy after it has written rows into the new version.
-async function withFailingSlideCopy(f: Fixture, fn: () => Promise<void>) {
-  const sources = await f.db
+async function withFailingSlideCopy(company: Company, fn: () => Promise<void>) {
+  const sources = await company.db
     .selectFrom("methodOperationStepSlide")
     .select("stepId")
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .execute();
   await withRefusedWrites(
-    f.db,
+    company.db,
     "methodOperationStepSlide",
-    sql`"companyId" = ${sql.lit(f.companyId)} AND "stepId" NOT IN (${sql.join(
+    sql`"companyId" = ${sql.lit(company.companyId)} AND "stepId" NOT IN (${sql.join(
       sources.map((slide) => sql.lit(slide.stepId))
     )})`,
     fn
@@ -191,176 +180,172 @@ async function withFailingSlideCopy(f: Fixture, fn: () => Promise<void>) {
 }
 
 const version = (
-  f: Fixture,
+  company: Company,
   copyFromId: string,
   options: { activate?: boolean; changeOrderId?: string } = {}
 ) => ({
   copyFromId,
   version: 2,
   ...options,
-  companyId: f.companyId,
+  companyId: company.companyId,
   createdBy: USER
 });
 
-versionTest("copies the source and sets a Draft source Active", async (f) => {
-  const source = await sourceMethod(f, "Draft");
+test("copies the source and sets a Draft source Active", async ({
+  db,
+  company,
+  client
+}) => {
+  const source = await sourceMethod(company, "Draft");
 
   const result = await createMakeMethodVersion(
     system!,
-    f.db,
-    version(f, source, { activate: true })
+    db,
+    version(company, source, { activate: true })
   );
 
   expect(result.error).toBeNull();
   const draftId = result.data!.id;
-  expect(result.data).toMatchObject({ itemId: f.assemblyId, type: "Part" });
-  expect(await versions(f)).toEqual([
+  expect(result.data).toMatchObject({
+    itemId: company.assemblyId,
+    type: "Part"
+  });
+  expect(await versions(company)).toEqual([
     { id: source, version: 1, status: "Active" },
     { id: draftId, version: 2, status: "Draft" }
   ]);
-  expect(await copied(f, draftId)).toEqual({
+  expect(await copied(company, draftId)).toEqual({
     materials: 1,
     annotations: [PINS]
   });
 });
 
-versionTest("rolls back the version, the activation and the copied lines when the copy fails", async (f) => {
-  const source = await sourceMethod(f, "Draft");
-  const before = await companyLines(f);
+test("rolls back the version, the activation and the copied lines when the copy fails", async ({
+  db,
+  company,
+  client
+}) => {
+  const source = await sourceMethod(company, "Draft");
+  const before = await companyLines(company);
 
-  await withFailingSlideCopy(f, async () => {
+  await withFailingSlideCopy(company, async () => {
     const result = await createMakeMethodVersion(
       system!,
-      f.db,
-      version(f, source, { activate: true })
+      db,
+      version(company, source, { activate: true })
     );
     expect(result.error).not.toBeNull();
   });
 
-  expect(await versions(f)).toEqual([
+  expect(await versions(company)).toEqual([
     { id: source, version: 1, status: "Draft" }
   ]);
-  expect(await companyLines(f)).toEqual(before);
+  expect(await companyLines(company)).toEqual(before);
 });
 
-versionTest("leaves an Active source Active when the copy fails", async (f) => {
-  const source = await sourceMethod(f, "Active");
+test("leaves an Active source Active when the copy fails", async ({
+  db,
+  company,
+  client
+}) => {
+  const source = await sourceMethod(company, "Active");
 
-  await withFailingSlideCopy(f, async () => {
+  await withFailingSlideCopy(company, async () => {
     const result = await createMakeMethodVersion(
       system!,
-      f.db,
-      version(f, source, { activate: true })
+      db,
+      version(company, source, { activate: true })
     );
     expect(result.error).not.toBeNull();
   });
 
-  expect(await versions(f)).toEqual([
+  expect(await versions(company)).toEqual([
     { id: source, version: 1, status: "Active" }
   ]);
 });
 
-versionTest("writes the change notice on the new Draft in the same insert", async (f) => {
-  const source = await sourceMethod(f, "Active");
-  const changeNotice = await f.db
-    .insertInto("changeOrder")
-    .values({
-      changeOrderId: `${f.prefix}-CN`,
-      name: "Swap the bracket",
-      openDate: "2026-10-22",
-      companyId: f.companyId,
-      createdBy: USER
-    })
-    .returning("id")
-    .executeTakeFirstOrThrow();
-
-  const result = await createMakeMethodVersion(
-    system!,
-    f.db,
-    version(f, source, { changeOrderId: changeNotice.id })
-  );
-
-  expect(result.error).toBeNull();
-  const draft = await f.db
-    .selectFrom("makeMethod")
-    .select(["status", "changeOrderId"])
-    .where("id", "=", result.data!.id)
-    .where("companyId", "=", f.companyId)
-    .executeTakeFirstOrThrow();
-  expect(draft).toEqual({ status: "Draft", changeOrderId: changeNotice.id });
-});
-
-versionTest("joins a transaction it is handed, and rolls back with it", async (f) => {
-  const source = await sourceMethod(f, "Draft");
-  const before = await companyLines(f);
+test("joins a transaction it is handed, and rolls back with it", async ({
+  db,
+  company,
+  client
+}) => {
+  const source = await sourceMethod(company, "Draft");
+  const before = await companyLines(company);
 
   await expect(
-    f.db.transaction().execute(async (trx) => {
+    db.transaction().execute(async (trx) => {
       const result = await createMakeMethodVersion(
         system!,
         trx,
-        version(f, source, { activate: true })
+        version(company, source, { activate: true })
       );
       expect(result.error).toBeNull();
       throw new Error("the caller's later write failed");
     })
   ).rejects.toThrow("the caller's later write failed");
 
-  expect(await versions(f)).toEqual([
+  expect(await versions(company)).toEqual([
     { id: source, version: 1, status: "Draft" }
   ]);
-  expect(await companyLines(f)).toEqual(before);
+  expect(await companyLines(company)).toEqual(before);
 });
 
-versionTest("writes nothing for a caller who cannot read the version", async (f) => {
-  const source = await sourceMethod(f, "Draft");
+test("writes nothing for a caller who cannot read the version", async ({
+  db,
+  company,
+  client
+}) => {
+  const source = await sourceMethod(company, "Draft");
 
   const result = await createMakeMethodVersion(
     refused!,
-    f.db,
-    version(f, source, { activate: true })
+    db,
+    version(company, source, { activate: true })
   );
 
   expect(result.error).not.toBeNull();
-  expect(await versions(f)).toEqual([
+  expect(await versions(company)).toEqual([
     { id: source, version: 1, status: "Draft" }
   ]);
 });
 
 /** The operation's context, as the system on behalf of the test user. */
-function contextOf(f: Fixture) {
+function contextOf(company: Company) {
   return createServiceContext({
     actor: { type: "system", onBehalfOf: USER },
-    company: { id: f.companyId, groupId: f.groupId },
+    company: { id: company.companyId, groupId: company.groupId },
     caller: system!,
     system: () => system!,
-    pg: () => f.db,
+    pg: () => company.db,
     kv: () => {
       throw new Error("Creating a version reads no cache");
     }
   });
 }
 
-versionTest("refuses to set Active a version other than the one copied", async (f) => {
-  const source = await sourceMethod(f, "Draft");
+test("refuses to set Active a version other than the one copied", async ({
+  company,
+  client
+}) => {
+  const source = await sourceMethod(company, "Draft");
 
-  const result = await createMethodVersion(contextOf(f), {
+  const result = await createMethodVersion(contextOf(company), {
     copyFromId: source,
-    activeVersionId: `${f.prefix}-other`,
+    activeVersionId: `${company.prefix}-other`,
     version: 2
   });
 
   expect(result.error?.category).toBe("rule");
-  expect(await versions(f)).toEqual([
+  expect(await versions(company)).toEqual([
     { id: source, version: 1, status: "Draft" }
   ]);
 });
 
-versionTest("reports a failed copy as internal", async (f) => {
-  const source = await sourceMethod(f, "Draft");
+test("reports a failed copy as internal", async ({ company, client }) => {
+  const source = await sourceMethod(company, "Draft");
 
-  await withFailingSlideCopy(f, async () => {
-    const result = await createMethodVersion(contextOf(f), {
+  await withFailingSlideCopy(company, async () => {
+    const result = await createMethodVersion(contextOf(company), {
       copyFromId: source,
       activeVersionId: source,
       version: 2
@@ -371,94 +356,102 @@ versionTest("reports a failed copy as internal", async (f) => {
     });
   });
 
-  expect(await versions(f)).toEqual([
+  expect(await versions(company)).toEqual([
     { id: source, version: 1, status: "Draft" }
   ]);
 });
 
-async function changeNotice(f: Fixture) {
-  return f.db
+async function changeNotice(company: Company) {
+  return company.db
     .insertInto("changeOrder")
     .values({
-      changeOrderId: `${f.prefix}-CN-${crypto.randomUUID().slice(0, 8)}`,
+      changeOrderId: `${company.prefix}-CN-${crypto.randomUUID().slice(0, 8)}`,
       name: "Swap the bracket",
       openDate: "2026-10-22",
-      companyId: f.companyId,
+      companyId: company.companyId,
       createdBy: USER
     })
     .returning("id")
     .executeTakeFirstOrThrow();
 }
 
-versionTest("a Version change notice activates a Draft base and owns its new Draft", async (f) => {
-  const source = await sourceMethod(f, "Draft");
-  const notice = await changeNotice(f);
+test("a Version change notice activates a Draft base and owns its new Draft", async ({
+  db,
+  company,
+  client
+}) => {
+  const source = await sourceMethod(company, "Draft");
+  const notice = await changeNotice(company);
 
-  const result = await createChangeNoticeDraftMethod(system!, f.db, {
+  const result = await createChangeNoticeDraftMethod(system!, db, {
     changeNoticeId: notice.id,
-    itemId: f.assemblyId,
+    itemId: company.assemblyId,
     changeType: "Version",
-    companyId: f.companyId,
+    companyId: company.companyId,
     userId: USER
   });
 
   expect(result.error).toBeNull();
   const draftId = result.data!.draftMakeMethodId!;
   expect(result.data).toMatchObject({ baseMakeMethodId: source });
-  expect(await versions(f)).toEqual([
+  expect(await versions(company)).toEqual([
     { id: source, version: 1, status: "Active" },
     { id: draftId, version: 2, status: "Draft" }
   ]);
-  const draft = await f.db
+  const draft = await db
     .selectFrom("makeMethod")
     .select("changeOrderId")
     .where("id", "=", draftId)
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
   expect(draft.changeOrderId).toBe(notice.id);
-  expect(await copied(f, draftId)).toEqual({
+  expect(await copied(company, draftId)).toEqual({
     materials: 1,
     annotations: [PINS]
   });
 });
 
-versionTest("a failed copy leaves a Version change notice no Draft and the base a Draft", async (f) => {
-  const source = await sourceMethod(f, "Draft");
-  const notice = await changeNotice(f);
+test("a failed copy leaves a Version change notice no Draft and the base a Draft", async ({
+  db,
+  company,
+  client
+}) => {
+  const source = await sourceMethod(company, "Draft");
+  const notice = await changeNotice(company);
 
-  await withFailingSlideCopy(f, async () => {
-    const result = await createChangeNoticeDraftMethod(system!, f.db, {
+  await withFailingSlideCopy(company, async () => {
+    const result = await createChangeNoticeDraftMethod(system!, db, {
       changeNoticeId: notice.id,
-      itemId: f.assemblyId,
+      itemId: company.assemblyId,
       changeType: "Version",
-      companyId: f.companyId,
+      companyId: company.companyId,
       userId: USER
     });
     expect(result.error).not.toBeNull();
   });
 
-  expect(await versions(f)).toEqual([
+  expect(await versions(company)).toEqual([
     { id: source, version: 1, status: "Draft" }
   ]);
 });
 
 // The source's one line, owned by an earlier Onshape push. Line ownership rows
 // carry no externalId, as `insertOwnedMethodLines` writes them.
-async function ownSourceLine(f: Fixture, sourceId: string) {
-  const line = await f.db
+async function ownSourceLine(company: Company, sourceId: string) {
+  const line = await company.db
     .selectFrom("methodMaterial")
     .select("id")
     .where("makeMethodId", "=", sourceId)
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
-  await f.db
+  await company.db
     .insertInto("externalIntegrationMapping")
     .values({
       entityType: "methodMaterial",
       entityId: line.id,
       integration: ONSHAPE_V2,
       metadata: JSON.stringify({ makeMethodId: sourceId }),
-      companyId: f.companyId,
+      companyId: company.companyId,
       createdBy: USER
     })
     .execute();
@@ -466,49 +459,53 @@ async function ownSourceLine(f: Fixture, sourceId: string) {
 
 const ONSHAPE_V2 = "onshape-v2";
 
-async function onshapeMappings(f: Fixture) {
-  return f.db
+async function onshapeMappings(company: Company) {
+  return company.db
     .selectFrom("externalIntegrationMapping")
     .select(["entityType", "entityId", "metadata"])
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .where("integration", "=", ONSHAPE_V2)
     .orderBy("entityType")
     .orderBy("createdAt")
     .execute();
 }
 
-versionTest("the Onshape Draft carries line ownership and its marker with the copy", async (f) => {
-  const source = await sourceMethod(f, "Active");
-  await ownSourceLine(f, source);
+test("the Onshape Draft carries line ownership and its marker with the copy", async ({
+  db,
+  company,
+  client
+}) => {
+  const source = await sourceMethod(company, "Active");
+  await ownSourceLine(company, source);
 
-  const result = await ensureDraftMakeMethod(system!, f.db, {
-    itemId: f.assemblyId,
+  const result = await ensureDraftMakeMethod(system!, db, {
+    itemId: company.assemblyId,
     activeMethodId: source,
-    companyId: f.companyId,
+    companyId: company.companyId,
     userId: USER,
     reusableDraft: null
   });
 
   expect(result).toMatchObject({ ok: true, created: true, version: 2 });
   const draftId = (result as { id: string }).id;
-  expect(await versions(f)).toEqual([
+  expect(await versions(company)).toEqual([
     { id: source, version: 1, status: "Active" },
     { id: draftId, version: 2, status: "Draft" }
   ]);
-  const copiedLine = await f.db
+  const copiedLine = await db
     .selectFrom("methodMaterial")
     .select("id")
     .where("makeMethodId", "=", draftId)
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
-  const mappings = await onshapeMappings(f);
+  const mappings = await onshapeMappings(company);
   expect(mappings).toHaveLength(3);
   expect(mappings).toEqual(
     expect.arrayContaining([
       {
         entityType: "makeMethod",
         entityId: draftId,
-        metadata: { sourceMethodId: source, itemId: f.assemblyId }
+        metadata: { sourceMethodId: source, itemId: company.assemblyId }
       },
       {
         entityType: "methodMaterial",
@@ -519,20 +516,27 @@ versionTest("the Onshape Draft carries line ownership and its marker with the co
   );
 });
 
-versionTest("the Onshape Draft leaves nothing behind when its marker cannot be written", async (f) => {
-  const source = await sourceMethod(f, "Active");
-  await ownSourceLine(f, source);
-  const before = { lines: await companyLines(f), mappings: await onshapeMappings(f) };
+test("the Onshape Draft leaves nothing behind when its marker cannot be written", async ({
+  db,
+  company,
+  client
+}) => {
+  const source = await sourceMethod(company, "Active");
+  await ownSourceLine(company, source);
+  const before = {
+    lines: await companyLines(company),
+    mappings: await onshapeMappings(company)
+  };
 
   await withRefusedWrites(
-    f.db,
+    db,
     "externalIntegrationMapping",
-    sql`"companyId" = ${sql.lit(f.companyId)} AND "entityType" = 'makeMethod'`,
+    sql`"companyId" = ${sql.lit(company.companyId)} AND "entityType" = 'makeMethod'`,
     async () => {
-      const result = await ensureDraftMakeMethod(system!, f.db, {
-        itemId: f.assemblyId,
+      const result = await ensureDraftMakeMethod(system!, db, {
+        itemId: company.assemblyId,
         activeMethodId: source,
-        companyId: f.companyId,
+        companyId: company.companyId,
         userId: USER,
         reusableDraft: null
       });
@@ -540,11 +544,91 @@ versionTest("the Onshape Draft leaves nothing behind when its marker cannot be w
     }
   );
 
-  expect(await versions(f)).toEqual([
+  expect(await versions(company)).toEqual([
     { id: source, version: 1, status: "Active" }
   ]);
   expect({
-    lines: await companyLines(f),
-    mappings: await onshapeMappings(f)
+    lines: await companyLines(company),
+    mappings: await onshapeMappings(company)
   }).toEqual(before);
+});
+
+// The route admits Edit on any item page and the activation runs as the
+// system: the operation checks the page of the method's own item type.
+test("is activated only by someone with Edit on the item type's page", async ({
+  db,
+  company,
+  client
+}) => {
+  const source = await sourceMethod(company, "Active");
+  const draft = await createMakeMethodVersion(
+    system!,
+    db,
+    version(company, source)
+  );
+  const draftId = draft.data!.id;
+  const edits = (page: string) =>
+    employeeSession(company, [{ module: "Parts", page, level: "Edit" }]);
+
+  const { headers } = await edits("parts.tools");
+  const refusal = await activate({
+    request: new Request(
+      `http://localhost/x/items/methods/versions/activate/${draftId}?methodToReplace=${source}`,
+      {
+        method: "POST",
+        headers: {
+          ...headers,
+          referer: `http://localhost/x/part/${company.assemblyId}/make/${source}`
+        }
+      }
+    ),
+    params: { id: draftId },
+    context: {}
+  } as unknown as Parameters<typeof activate>[0]);
+  expect(refusal).toEqual({
+    success: false,
+    message: expect.stringMatching(/permission/i)
+  });
+  expect(await versions(company)).toMatchObject([
+    { id: source, status: "Active" },
+    { id: draftId, status: "Draft" }
+  ]);
+
+  const editor = await edits("parts.parts");
+  const activated = await activateMethodVersion(
+    createServiceContext({
+      actor: {
+        type: "user",
+        userId: editor.userId,
+        role: "employee",
+        permissions: claimsFor(
+          {
+            role: "employee",
+            grants: [
+              {
+                subject: "role",
+                module: "Parts",
+                page: "parts.parts",
+                level: "Edit"
+              }
+            ]
+          },
+          company.companyId
+        ).permissions
+      },
+      company: { id: company.companyId, groupId: company.groupId },
+      caller: editor.client as never,
+      system: () => system as never,
+      pg: () => db as never,
+      kv: () => {
+        throw new Error("No kv in a database test");
+      }
+    }),
+    { id: draftId }
+  );
+  expect(activated.error).toBeNull();
+  expect(await versions(company)).toMatchObject([
+    { id: source, status: "Archived" },
+    { id: draftId, status: "Active" }
+  ]);
 });

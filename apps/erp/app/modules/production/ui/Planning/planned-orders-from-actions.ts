@@ -15,15 +15,13 @@
 // second time.
 
 import type { Database, Json } from "@carbon/database";
+import { equals, RoundingMode, round } from "@carbon/database/precision";
 import {
-  equals,
   type OrderSizingParams,
   orderSizingRules,
-  plannedOrderWeekIndex,
-  RoundingMode,
-  round,
   splitIntoOrders
-} from "@carbon/utils";
+} from "@carbon/utils/planning-sizing";
+import { plannedOrderWeekIndex } from "@carbon/utils/planning-time-fence";
 import { parseDate } from "@internationalized/date";
 import { z } from "zod";
 import type {

@@ -3,22 +3,21 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { sql } from "kysely";
-import { expect } from "vitest";
 import {
   postChargeTransaction,
   postReimbursementTransaction
-} from "../../app/modules/accounting/accounting.service";
-import { postPurchaseInvoice } from "../../app/modules/invoicing/invoicing.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+} from "~/modules/accounting/accounting.service";
+import { postPurchaseInvoice } from "~/modules/invoicing/invoicing.service";
+import { invokePosting } from "~/modules/shared/shared.service";
+import { seed } from "./fixtures/company";
+import { type Db } from "./fixtures/database";
 import { handlesOf } from "./fixtures/handles";
-import { databaseTest } from "./fixtures/local-database";
-import { projectPostingFixture } from "./fixtures/project-posting";
-
-type Fixture = Awaited<ReturnType<typeof projectPostingFixture>>;
+import { type ProjectCompany, createProjectCompany } from "./fixtures/project";
+import { expect, test } from "./test";
 
 /** A travel account and an Expressly Unallowable entertainment account. */
-async function allowabilityFixture() {
-  const f = await projectPostingFixture({ costTreatment: "Contract" });
+async function createAllowability(db: Db) {
+  const f = await createProjectCompany(db, { costTreatment: "Contract" });
   await f.db
     .insertInto("account")
     .values(
@@ -47,7 +46,7 @@ async function allowabilityFixture() {
 }
 
 /** The project's ledger rows, as [amount, unallowable], largest first. */
-async function ledgerFlags(f: Fixture) {
+async function ledgerFlags(f: ProjectCompany) {
   const rows = await f.db
     .selectFrom("projectLedger")
     .select(["amount", "unallowable"])
@@ -58,210 +57,197 @@ async function ledgerFlags(f: Fixture) {
   return rows.map((row) => [Number(row.amount), row.unallowable]);
 }
 
-databaseTest(
-  "a card charge line on an Expressly Unallowable account makes its ledger row unallowable",
-  async () => {
-    const f = await allowabilityFixture();
-    try {
-      const chargeId = `${f.prefix}-charge`;
-      await f.db.transaction().execute(async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        await trx
-          .insertInto("charge")
-          .values({
-            id: chargeId,
-            chargeId: `${f.prefix}-CH`,
-            type: "Charge",
-            status: "Draft",
-            cardAccountId: f.account("card"),
-            transactionDate: "2026-09-11",
-            currencyCode: "USD",
-            exchangeRate: 1,
-            amount: 80,
-            companyId: f.companyId,
-            createdBy: "system"
-          })
-          .execute();
-        await trx
-          .insertInto("chargeLine")
-          .values(
-            (
-              [
-                ["entertainment", 50],
-                ["travel", 30]
-              ] as const
-            ).map(([key, amount], sequence) => ({
-              id: `${chargeId}-${sequence}`,
-              chargeId,
-              accountId: f.account(key),
-              projectId: f.projectId,
-              projectElementId: f.elementId,
-              description: key,
-              amount,
-              sequence,
-              companyId: f.companyId,
-              createdBy: "system"
-            }))
-          )
-          .execute();
-      });
+test("a card charge line on an Expressly Unallowable account makes its ledger row unallowable", async ({
+  db
+}) => {
+  const allowability = await createAllowability(db);
+  const chargeId = `${allowability.prefix}-charge`;
+  await seed(allowability, async (trx) => {
+    await trx
+      .insertInto("charge")
+      .values({
+        id: chargeId,
+        chargeId: `${allowability.prefix}-CH`,
+        type: "Charge",
+        status: "Draft",
+        cardAccountId: allowability.account("card"),
+        transactionDate: "2026-09-11",
+        currencyCode: "USD",
+        exchangeRate: 1,
+        amount: 80,
+        companyId: allowability.companyId,
+        createdBy: "system"
+      })
+      .execute();
+    await trx
+      .insertInto("chargeLine")
+      .values(
+        (
+          [
+            ["entertainment", 50],
+            ["travel", 30]
+          ] as const
+        ).map(([key, amount], sequence) => ({
+          id: `${chargeId}-${sequence}`,
+          chargeId,
+          accountId: allowability.account(key),
+          projectId: allowability.projectId,
+          projectElementId: allowability.elementId,
+          description: key,
+          amount,
+          sequence,
+          companyId: allowability.companyId,
+          createdBy: "system"
+        }))
+      )
+      .execute();
+  });
 
-      await postChargeTransaction(f.db, {
-        type: "post",
-        chargeId,
-        companyId: f.companyId,
-        userId: "system"
-      });
+  await postChargeTransaction(allowability.db, {
+    type: "post",
+    chargeId,
+    companyId: allowability.companyId,
+    userId: "system"
+  });
 
-      expect(await ledgerFlags(f)).toEqual([
-        [50, true],
-        [30, false]
-      ]);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  expect(await ledgerFlags(allowability)).toEqual([
+    [50, true],
+    [30, false]
+  ]);
+});
 
-databaseTest(
-  "a reimbursement line on an Expressly Unallowable account makes its ledger row unallowable",
-  async () => {
-    const f = await allowabilityFixture();
-    try {
-      const reimbursementId = `${f.prefix}-reimbursement`;
-      const employeeTypeId = `${f.prefix}-employee-type`;
-      await f.db.transaction().execute(async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-        await trx
-          .insertInto("employeeType")
-          .values({
-            id: employeeTypeId,
-            name: "Employee",
-            companyId: f.companyId
-          })
-          .onConflict((oc) => oc.doNothing())
-          .execute();
-        await trx
-          .insertInto("employee")
-          .values({
-            id: "system",
-            companyId: f.companyId,
-            employeeTypeId,
-            active: true
-          })
-          .onConflict((oc) => oc.doNothing())
-          .execute();
-        await sql`SET LOCAL session_replication_role = origin`.execute(trx);
-        await trx
-          .updateTable("accountDefault")
-          .set({
-            employeeReimbursementsPayableAccount: f.account("reimb-payable")
-          })
-          .where("companyId", "=", f.companyId)
-          .execute();
-        await trx
-          .insertInto("reimbursement")
-          .values({
-            id: reimbursementId,
-            reimbursementId: `${f.prefix}-RB`,
-            employeeId: "system",
-            status: "Draft",
-            reimbursementDate: "2026-09-11",
-            currencyCode: "USD",
-            exchangeRate: 1,
-            amount: 100,
-            companyId: f.companyId,
-            createdBy: "system"
-          })
-          .execute();
-        await trx
-          .insertInto("reimbursementLine")
-          .values(
-            (
-              [
-                ["entertainment", 25],
-                ["travel", 75]
-              ] as const
-            ).map(([key, amount], sequence) => ({
-              id: `${reimbursementId}-${sequence}`,
-              reimbursementId,
-              accountId: f.account(key),
-              projectId: f.projectId,
-              projectElementId: f.elementId,
-              description: key,
-              amount,
-              sequence,
-              companyId: f.companyId,
-              createdBy: "system"
-            }))
-          )
-          .execute();
-      });
+test("a reimbursement line on an Expressly Unallowable account makes its ledger row unallowable", async ({
+  db
+}) => {
+  const allowability = await createAllowability(db);
+  const reimbursementId = `${allowability.prefix}-reimbursement`;
+  const employeeTypeId = `${allowability.prefix}-employee-type`;
+  await seed(allowability, async (trx) => {
+    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+    await trx
+      .insertInto("employeeType")
+      .values({
+        id: employeeTypeId,
+        name: "Employee",
+        companyId: allowability.companyId
+      })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+    await trx
+      .insertInto("employee")
+      .values({
+        id: "system",
+        companyId: allowability.companyId,
+        employeeTypeId,
+        active: true
+      })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+    await sql`SET LOCAL session_replication_role = origin`.execute(trx);
+    await trx
+      .updateTable("accountDefault")
+      .set({
+        employeeReimbursementsPayableAccount:
+          allowability.account("reimb-payable")
+      })
+      .where("companyId", "=", allowability.companyId)
+      .execute();
+    await trx
+      .insertInto("reimbursement")
+      .values({
+        id: reimbursementId,
+        reimbursementId: `${allowability.prefix}-RB`,
+        employeeId: "system",
+        status: "Draft",
+        reimbursementDate: "2026-09-11",
+        currencyCode: "USD",
+        exchangeRate: 1,
+        amount: 100,
+        companyId: allowability.companyId,
+        createdBy: "system"
+      })
+      .execute();
+    await trx
+      .insertInto("reimbursementLine")
+      .values(
+        (
+          [
+            ["entertainment", 25],
+            ["travel", 75]
+          ] as const
+        ).map(([key, amount], sequence) => ({
+          id: `${reimbursementId}-${sequence}`,
+          reimbursementId,
+          accountId: allowability.account(key),
+          projectId: allowability.projectId,
+          projectElementId: allowability.elementId,
+          description: key,
+          amount,
+          sequence,
+          companyId: allowability.companyId,
+          createdBy: "system"
+        }))
+      )
+      .execute();
+  });
 
-      await postReimbursementTransaction(f.db, {
-        type: "post",
-        reimbursementId,
-        companyId: f.companyId,
-        userId: "system"
-      });
+  await postReimbursementTransaction(allowability.db, {
+    type: "post",
+    reimbursementId,
+    companyId: allowability.companyId,
+    userId: "system"
+  });
 
-      expect(await ledgerFlags(f)).toEqual([
-        [75, false],
-        [25, true]
-      ]);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  expect(await ledgerFlags(allowability)).toEqual([
+    [75, false],
+    [25, true]
+  ]);
+});
 
-databaseTest(
-  "a G/L Account invoice line on an Expressly Unallowable account makes its ledger row unallowable",
-  async () => {
-    const f = await allowabilityFixture();
-    try {
-      const { locationId } = await f.addStockedItem("filler", {
+test("a G/L Account invoice line on an Expressly Unallowable account makes its ledger row unallowable", async ({
+  db
+}) => {
+  const allowability = await createAllowability(db);
+  const { locationId } = await allowability.addStockedItem("filler", {
+    quantity: 1,
+    unitCost: 1
+  });
+  const po = await allowability.addPurchaseOrder("a", {
+    locationId,
+    lines: []
+  });
+  const invoice = await allowability.addPurchaseInvoice("a", {
+    supplierId: po.supplierId,
+    lines: [
+      {
+        invoiceLineType: "G/L Account",
+        accountId: allowability.account("entertainment"),
         quantity: 1,
-        unitCost: 1
-      });
-      const po = await f.addPurchaseOrder("a", { locationId, lines: [] });
-      const invoice = await f.addPurchaseInvoice("a", {
-        supplierId: po.supplierId,
-        lines: [
-          {
-            invoiceLineType: "G/L Account",
-            accountId: f.account("entertainment"),
-            quantity: 1,
-            unitPrice: 60,
-            locationId,
-            charged: true
-          },
-          {
-            invoiceLineType: "G/L Account",
-            accountId: f.account("travel"),
-            quantity: 1,
-            unitPrice: 40,
-            locationId,
-            charged: true
-          }
-        ]
-      });
+        unitPrice: 60,
+        locationId,
+        charged: true
+      },
+      {
+        invoiceLineType: "G/L Account",
+        accountId: allowability.account("travel"),
+        quantity: 1,
+        unitPrice: 40,
+        locationId,
+        charged: true
+      }
+    ]
+  });
 
-      const posted = await invokePosting(
-        handlesOf(f.ctx),
-        "post-purchase-invoice",
-        { invoiceId: invoice.invoiceId },
-        postPurchaseInvoice
-      );
-      expect(posted.error).toBeNull();
+  const posted = await invokePosting(
+    handlesOf(allowability.ctx),
+    "post-purchase-invoice",
+    { invoiceId: invoice.invoiceId },
+    postPurchaseInvoice
+  );
+  expect(posted.error).toBeNull();
 
-      expect(await ledgerFlags(f)).toEqual([
-        [60, true],
-        [40, false]
-      ]);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  expect(await ledgerFlags(allowability)).toEqual([
+    [60, true],
+    [40, false]
+  ]);
+});

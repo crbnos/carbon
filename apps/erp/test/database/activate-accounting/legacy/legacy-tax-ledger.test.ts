@@ -6,26 +6,23 @@
 // as the posting writes it (.ai/specs/2026-10-16-multi-jurisdiction-tax.md,
 // "The tax subledger"): the same rows, now on the rebuilt journal.
 
-import { sql } from "kysely";
-import { expect } from "vitest";
-import { activateAccounting } from "../../../../app/modules/accounting/accounting.service";
+import { activateAccounting } from "~/modules/accounting/accounting.service";
 import {
   postPurchaseInvoice,
   postSalesInvoice
-} from "../../../../app/modules/invoicing/invoicing.service";
-import { invokePosting } from "../../../../app/modules/shared/shared.service";
+} from "~/modules/invoicing/invoicing.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
-  activationFixture,
   deleteJournals,
-  type Fixture,
-  USER,
-  unwrap
-} from "../../fixtures/activation";
+  type UnbookedCompany,
+  createUnbookedCompany
+} from "../../fixtures/accounting-activation";
+import { USER, unwrap, seed } from "../../fixtures/company";
 import { handlesOf } from "../../fixtures/handles";
-import { databaseTest } from "../../fixtures/local-database";
+import { expect, test } from "../../test";
 
 async function taxCode(
-  f: Fixture,
+  company: UnbookedCompany,
   key: string,
   components: Array<{
     name: string;
@@ -34,12 +31,12 @@ async function taxCode(
     taxReceivedAccountId?: string;
   }>
 ): Promise<string> {
-  const id = `${f.prefix}-tax-${key}`;
-  await f.db
+  const id = `${company.prefix}-tax-${key}`;
+  await company.db
     .insertInto("taxCode")
-    .values({ id, name: id, companyId: f.companyId, createdBy: USER })
+    .values({ id, name: id, companyId: company.companyId, createdBy: USER })
     .execute();
-  await f.db
+  await company.db
     .insertInto("taxCodeComponent")
     .values(
       components.map((c, index) => ({
@@ -50,7 +47,7 @@ async function taxCode(
         recoverablePercent: c.recoverablePercent ?? 0,
         taxReceivedAccountId: c.taxReceivedAccountId ?? null,
         sequence: index + 1,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       }))
     )
@@ -58,8 +55,8 @@ async function taxCode(
   return id;
 }
 
-async function ledgerOf(f: Fixture) {
-  return f.db
+async function ledgerOf(company: UnbookedCompany) {
+  return company.db
     .selectFrom("taxLedger")
     .innerJoin("journal", (join) =>
       join
@@ -75,182 +72,176 @@ async function ledgerOf(f: Fixture) {
       "taxLedger.documentTaxAmount",
       "journal.sourceType"
     ])
-    .where("taxLedger.companyId", "=", f.companyId)
+    .where("taxLedger.companyId", "=", company.companyId)
     .orderBy("taxLedger.documentId")
     .orderBy("taxLedger.componentName")
     .execute();
 }
 
-async function taxLines(f: Fixture) {
-  return f.db
+async function taxLines(company: UnbookedCompany) {
+  return company.db
     .selectFrom("journalLine")
     .select(["accountId", "amount", "description"])
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .where("description", "in", ["Tax Received", "Tax Paid"])
     .orderBy("description")
     .orderBy("amount")
     .execute();
 }
 
-databaseTest(
-  "enabling accounting writes the tax ledger of legacy invoices beside their rebuilt journals",
-  async () => {
-    const f = await activationFixture();
-    try {
-      await f.db
-        .updateTable("accountDefault")
-        .set({
-          taxReceivedAccount: f.account("grni"),
-          taxPaidAccount: f.account("filler")
-        })
-        .where("companyId", "=", f.companyId)
-        .execute();
-      const salesCode = await taxCode(f, "austin", [
-        { name: "TX State", taxPercent: 0.0625 },
-        {
-          name: "City of Austin",
-          taxPercent: 0.02,
-          taxReceivedAccountId: f.account("deferred-revenue")
-        }
-      ]);
-      const purchaseCode = await taxCode(f, "uk20", [
-        { name: "VAT", taxPercent: 0.2, recoverablePercent: 1 }
-      ]);
-
-      const salesInvoiceId = `${f.prefix}-taxed-sale`;
-      const purchaseInvoiceId = `${f.prefix}-taxed-bill`;
-      await f.db.transaction().execute(async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        await trx
-          .insertInto("salesInvoice")
-          .values({
-            id: salesInvoiceId,
-            invoiceId: "INV-TAX",
-            customerId: f.customerId,
-            currencyCode: "USD",
-            exchangeRate: 1,
-            status: "Draft",
-            postingDate: f.today,
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute();
-        await trx
-          .insertInto("salesInvoiceShipment")
-          .values({
-            id: salesInvoiceId,
-            shippingCost: 0,
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute();
-        await trx
-          .insertInto("salesInvoiceLine")
-          .values({
-            invoiceId: salesInvoiceId,
-            invoiceLineType: "Service",
-            itemId: f.serviceId,
-            quantity: 1,
-            unitPrice: 1000,
-            taxPercent: 0.0825,
-            taxCodeId: salesCode,
-            exchangeRate: 1,
-            unitOfMeasureCode: "EA",
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute();
-
-        const interaction = await trx
-          .insertInto("supplierInteraction")
-          .values({ supplierId: f.supplierId, companyId: f.companyId })
-          .returning("id")
-          .executeTakeFirstOrThrow();
-        await trx
-          .insertInto("purchaseInvoice")
-          .values({
-            id: purchaseInvoiceId,
-            invoiceId: "PI-VAT",
-            supplierId: f.supplierId,
-            supplierInteractionId: interaction.id,
-            currencyCode: "USD",
-            exchangeRate: 1,
-            status: "Draft",
-            postingDate: f.today,
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute();
-        await trx
-          .insertInto("purchaseInvoiceDelivery")
-          .values({ id: purchaseInvoiceId, companyId: f.companyId })
-          .execute();
-        await trx
-          .insertInto("purchaseInvoiceLine")
-          .values({
-            invoiceId: purchaseInvoiceId,
-            invoiceLineType: "G/L Account",
-            accountId: f.account("travel"),
-            quantity: 1,
-            supplierUnitPrice: 500,
-            supplierTaxAmount: 100,
-            taxPercent: 0.2,
-            taxCodeId: purchaseCode,
-            exchangeRate: 1,
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute();
-      });
-      unwrap(
-        await invokePosting(
-          handlesOf(f.ctx),
-          "post-sales-invoice",
-          { type: "post", invoiceId: salesInvoiceId },
-          postSalesInvoice
-        )
-      );
-      unwrap(
-        await invokePosting(
-          handlesOf(f.ctx),
-          "post-purchase-invoice",
-          { type: "post", invoiceId: purchaseInvoiceId },
-          postPurchaseInvoice
-        )
-      );
-
-      const posted = await ledgerOf(f);
-      const postedTaxLines = await taxLines(f);
-      expect(
-        posted.map((row) => [row.componentName, Number(row.taxAmount)])
-      ).toEqual([
-        ["VAT", 100],
-        ["City of Austin", 20],
-        ["TX State", 62.5]
-      ]);
-
-      // Gone, as the reset left them.
-      await deleteJournals(f, ["Sales Invoice", "Purchase Invoice"]);
-      expect(await ledgerOf(f)).toEqual([]);
-
-      await f.db
-        .updateTable("accountDefault")
-        .set({ scrapAccount: f.account("scrap") })
-        .where("companyId", "=", f.companyId)
-        .execute();
-      unwrap(
-        await invokePosting(
-          handlesOf(f.ctx),
-          "activate-accounting",
-          { cutoverDate: f.cutoverDate, confirmation: f.companyName },
-          activateAccounting
-        )
-      );
-
-      expect(await ledgerOf(f)).toEqual(posted);
-      expect(await taxLines(f)).toEqual(postedTaxLines);
-    } finally {
-      await f.cleanup();
+test("enabling accounting writes the tax ledger of legacy invoices beside their rebuilt journals", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  await db
+    .updateTable("accountDefault")
+    .set({
+      taxReceivedAccount: company.account("grni"),
+      taxPaidAccount: company.account("filler")
+    })
+    .where("companyId", "=", company.companyId)
+    .execute();
+  const salesCode = await taxCode(company, "austin", [
+    { name: "TX State", taxPercent: 0.0625 },
+    {
+      name: "City of Austin",
+      taxPercent: 0.02,
+      taxReceivedAccountId: company.account("deferred-revenue")
     }
-  }
-);
+  ]);
+  const purchaseCode = await taxCode(company, "uk20", [
+    { name: "VAT", taxPercent: 0.2, recoverablePercent: 1 }
+  ]);
+
+  const salesInvoiceId = `${company.prefix}-taxed-sale`;
+  const purchaseInvoiceId = `${company.prefix}-taxed-bill`;
+  await seed({ db }, async (trx) => {
+    await trx
+      .insertInto("salesInvoice")
+      .values({
+        id: salesInvoiceId,
+        invoiceId: "INV-TAX",
+        customerId: company.customerId,
+        currencyCode: "USD",
+        exchangeRate: 1,
+        status: "Draft",
+        postingDate: company.today,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .insertInto("salesInvoiceShipment")
+      .values({
+        id: salesInvoiceId,
+        shippingCost: 0,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .insertInto("salesInvoiceLine")
+      .values({
+        invoiceId: salesInvoiceId,
+        invoiceLineType: "Service",
+        itemId: company.serviceId,
+        quantity: 1,
+        unitPrice: 1000,
+        taxPercent: 0.0825,
+        taxCodeId: salesCode,
+        exchangeRate: 1,
+        unitOfMeasureCode: "EA",
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+
+    const interaction = await trx
+      .insertInto("supplierInteraction")
+      .values({ supplierId: company.supplierId, companyId: company.companyId })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto("purchaseInvoice")
+      .values({
+        id: purchaseInvoiceId,
+        invoiceId: "PI-VAT",
+        supplierId: company.supplierId,
+        supplierInteractionId: interaction.id,
+        currencyCode: "USD",
+        exchangeRate: 1,
+        status: "Draft",
+        postingDate: company.today,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .insertInto("purchaseInvoiceDelivery")
+      .values({ id: purchaseInvoiceId, companyId: company.companyId })
+      .execute();
+    await trx
+      .insertInto("purchaseInvoiceLine")
+      .values({
+        invoiceId: purchaseInvoiceId,
+        invoiceLineType: "G/L Account",
+        accountId: company.account("travel"),
+        quantity: 1,
+        supplierUnitPrice: 500,
+        supplierTaxAmount: 100,
+        taxPercent: 0.2,
+        taxCodeId: purchaseCode,
+        exchangeRate: 1,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+  });
+  unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "post-sales-invoice",
+      { type: "post", invoiceId: salesInvoiceId },
+      postSalesInvoice
+    )
+  );
+  unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "post-purchase-invoice",
+      { type: "post", invoiceId: purchaseInvoiceId },
+      postPurchaseInvoice
+    )
+  );
+
+  const posted = await ledgerOf(company);
+  const postedTaxLines = await taxLines(company);
+  expect(
+    posted.map((row) => [row.componentName, Number(row.taxAmount)])
+  ).toEqual([
+    ["VAT", 100],
+    ["City of Austin", 20],
+    ["TX State", 62.5]
+  ]);
+
+  // Gone, as the reset left them.
+  await deleteJournals(company, ["Sales Invoice", "Purchase Invoice"]);
+  expect(await ledgerOf(company)).toEqual([]);
+
+  await db
+    .updateTable("accountDefault")
+    .set({ scrapAccount: company.account("scrap") })
+    .where("companyId", "=", company.companyId)
+    .execute();
+  unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "activate-accounting",
+      { cutoverDate: company.cutoverDate, confirmation: company.companyName },
+      activateAccounting
+    )
+  );
+
+  expect(await ledgerOf(company)).toEqual(posted);
+  expect(await taxLines(company)).toEqual(postedTaxLines);
+});

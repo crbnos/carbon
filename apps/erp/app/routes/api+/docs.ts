@@ -4,7 +4,7 @@
 
 import { Ratelimit, redis } from "@carbon/kv";
 import { cachedClientLoader, RefreshRate } from "@carbon/query/cache";
-import { getClientIp } from "@carbon/utils";
+import { getClientIp } from "@carbon/utils/headers";
 import { data, type LoaderFunctionArgs } from "react-router";
 
 import { DAY_CACHE_HEADERS } from "~/modules/shared/shared.service";

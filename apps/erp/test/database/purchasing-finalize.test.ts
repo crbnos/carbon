@@ -3,23 +3,19 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { sql } from "kysely";
-import { expect } from "vitest";
-import {
-  connectLocalTestDatabase,
-  databaseTest,
-  removeTestRows
-} from "./fixtures/local-database";
 import {
   finalizePurchasingRfq,
   finalizeSupplierQuote
-} from "../../app/modules/purchasing/purchasing.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+} from "~/modules/purchasing/purchasing.service";
+import { invokePosting } from "~/modules/shared/shared.service";
+import { seed } from "./fixtures/company";
+import { type Db, testId } from "./fixtures/database";
+import { expect, test } from "./test";
 
 // One company with two suppliers, one bought part, a Draft RFQ for it and a
 // supplier quote with two price breaks (purchase unit = 2 inventory units).
-async function fixture() {
-  const db = await connectLocalTestDatabase();
-  const p = `pftest-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+async function createOrder(db: Db) {
+  const p = testId();
   const companyId = `${p}-company`;
   const ids = {
     rfq: `${p}-rfq`,
@@ -29,8 +25,7 @@ async function fixture() {
     supplier: `${p}-s1`
   };
 
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed({ db }, async (trx) => {
     await sql`
       INSERT INTO "companyGroup" (id, name, "createdBy") VALUES (${`${p}-group`}, ${p}, 'system');
     `.execute(trx);
@@ -96,26 +91,12 @@ async function fixture() {
     db,
     companyId,
     ids,
-    ctx: { db, companyId, userId: "system" },
-    async cleanup() {
-      await removeTestRows(db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        await trx.deleteFrom("company").where("id", "=", companyId).execute();
-        await trx
-          .deleteFrom("companyGroup")
-          .where("id", "=", `${p}-group`)
-          .execute();
-        await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-          trx
-        );
-      });
-      await db.destroy();
-    }
+    ctx: { db, companyId, userId: "system" }
   };
 }
 
 const count = async (
-  f: Awaited<ReturnType<typeof fixture>>,
+  f: Awaited<ReturnType<typeof createOrder>>,
   table: "supplierQuote" | "supplierQuoteLine" | "supplierPartPrice"
 ) =>
   Number(
@@ -128,251 +109,218 @@ const count = async (
     ).n
   );
 
-databaseTest("an RFQ is finalized once", async () => {
-  const f = await fixture();
-  try {
-    const quotesBefore = await count(f, "supplierQuote");
-    const first = await invokePosting(
-      f.ctx,
-      "finalize-purchasing-rfq",
-      { rfqId: f.ids.rfq },
-      finalizePurchasingRfq
-    );
-    expect(first.error).toBeNull();
-    expect(first.data?.quotes).toHaveLength(2);
-    expect(await count(f, "supplierQuote")).toBe(quotesBefore + 2);
-    // One line per quote for the RFQ's one line, plus the fixture quote's own.
-    expect(await count(f, "supplierQuoteLine")).toBe(3);
+test("an RFQ is finalized once", async ({ db }) => {
+  const order = await createOrder(db);
+  const quotesBefore = await count(order, "supplierQuote");
+  const first = await invokePosting(
+    order.ctx,
+    "finalize-purchasing-rfq",
+    { rfqId: order.ids.rfq },
+    finalizePurchasingRfq
+  );
+  expect(first.error).toBeNull();
+  expect(first.data?.quotes).toHaveLength(2);
+  expect(await count(order, "supplierQuote")).toBe(quotesBefore + 2);
+  // One line per quote for the RFQ's one line, plus the fixture quote's own.
+  expect(await count(order, "supplierQuoteLine")).toBe(3);
 
-    const rfq = await f.db
-      .selectFrom("purchasingRfq")
-      .select("status")
-      .where("id", "=", f.ids.rfq)
-      .executeTakeFirstOrThrow();
-    expect(rfq.status).toBe("Requested");
+  const rfq = await order.db
+    .selectFrom("purchasingRfq")
+    .select("status")
+    .where("id", "=", order.ids.rfq)
+    .executeTakeFirstOrThrow();
+  expect(rfq.status).toBe("Requested");
 
-    // A repeated request finds it Requested and creates nothing.
-    const second = await invokePosting(
-      f.ctx,
-      "finalize-purchasing-rfq",
-      { rfqId: f.ids.rfq },
-      finalizePurchasingRfq
-    );
-    expect(second.error?.status).toBe(400);
-    expect(await count(f, "supplierQuote")).toBe(quotesBefore + 2);
-  } finally {
-    await f.cleanup();
-  }
+  // A repeated request finds it Requested and creates nothing.
+  const second = await invokePosting(
+    order.ctx,
+    "finalize-purchasing-rfq",
+    { rfqId: order.ids.rfq },
+    finalizePurchasingRfq
+  );
+  expect(second.error?.status).toBe(400);
+  expect(await count(order, "supplierQuote")).toBe(quotesBefore + 2);
 });
 
-databaseTest("another company's RFQ is not found", async () => {
-  const f = await fixture();
-  try {
-    const other = {
-      db: f.db,
-      companyId: "another-company",
-      userId: "system"
-    };
-    const result = await invokePosting(
-      other,
-      "finalize-purchasing-rfq",
-      { rfqId: f.ids.rfq },
-      finalizePurchasingRfq
-    );
-    expect(result.error?.status).toBe(404);
-    expect(await count(f, "supplierQuote")).toBe(1);
-  } finally {
-    await f.cleanup();
-  }
+test("another company's RFQ is not found", async ({ db }) => {
+  const order = await createOrder(db);
+  const other = {
+    db: order.db,
+    companyId: "another-company",
+    userId: "system"
+  };
+  const result = await invokePosting(
+    other,
+    "finalize-purchasing-rfq",
+    { rfqId: order.ids.rfq },
+    finalizePurchasingRfq
+  );
+  expect(result.error?.status).toBe(404);
+  expect(await count(order, "supplierQuote")).toBe(1);
 });
 
-databaseTest(
-  "a supplier quote's prices become the supplier's price list",
-  async () => {
-    const f = await fixture();
-    try {
-      const result = await invokePosting(
-        f.ctx,
-        "finalize-supplier-quote",
-        {
-          supplierQuoteId: f.ids.quote
-        },
-        finalizeSupplierQuote
-      );
-      expect(result.error).toBeNull();
+test("a supplier quote's prices become the supplier's price list", async ({
+  db
+}) => {
+  const order = await createOrder(db);
+  const result = await invokePosting(
+    order.ctx,
+    "finalize-supplier-quote",
+    {
+      supplierQuoteId: order.ids.quote
+    },
+    finalizeSupplierQuote
+  );
+  expect(result.error).toBeNull();
 
-      const part = await f.db
-        .selectFrom("supplierPart")
-        .select(["id", "supplierUnitPrice", "minimumOrderQuantity"])
-        .where("itemId", "=", f.ids.item)
-        .where("supplierId", "=", f.ids.supplier)
-        .executeTakeFirstOrThrow();
-      // The lowest quoted price, as quoted: per purchase unit (2 inventory
-      // units to one), not divided down to an inventory unit.
-      expect(Number(part.supplierUnitPrice)).toBe(8);
-      expect(Number(part.minimumOrderQuantity)).toBe(10);
+  const part = await order.db
+    .selectFrom("supplierPart")
+    .select(["id", "supplierUnitPrice", "minimumOrderQuantity"])
+    .where("itemId", "=", order.ids.item)
+    .where("supplierId", "=", order.ids.supplier)
+    .executeTakeFirstOrThrow();
+  // The lowest quoted price, as quoted: per purchase unit (2 inventory
+  // units to one), not divided down to an inventory unit.
+  expect(Number(part.supplierUnitPrice)).toBe(8);
+  expect(Number(part.minimumOrderQuantity)).toBe(10);
 
-      const breaks = await f.db
-        .selectFrom("supplierPartPrice")
-        .select([
-          "quantity",
-          "supplierUnitPrice",
-          "leadTime",
-          "sourceDocumentId"
-        ])
-        .where("supplierPartId", "=", part.id)
-        .orderBy("quantity")
-        .execute();
-      expect(
-        breaks.map((b) => [Number(b.quantity), Number(b.supplierUnitPrice)])
-      ).toEqual([
-        [1, 10],
-        [10, 8]
-      ]);
-      expect(breaks.every((b) => b.sourceDocumentId === f.ids.quote)).toBe(
-        true
-      );
+  const breaks = await order.db
+    .selectFrom("supplierPartPrice")
+    .select(["quantity", "supplierUnitPrice", "leadTime", "sourceDocumentId"])
+    .where("supplierPartId", "=", part.id)
+    .orderBy("quantity")
+    .execute();
+  expect(
+    breaks.map((b) => [Number(b.quantity), Number(b.supplierUnitPrice)])
+  ).toEqual([
+    [1, 10],
+    [10, 8]
+  ]);
+  expect(breaks.every((b) => b.sourceDocumentId === order.ids.quote)).toBe(
+    true
+  );
 
-      // Finalizing again rewrites the same breaks rather than adding more.
-      await invokePosting(
-        f.ctx,
-        "finalize-supplier-quote",
-        { supplierQuoteId: f.ids.quote },
-        finalizeSupplierQuote
-      );
-      expect(await count(f, "supplierPartPrice")).toBe(2);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  // Finalizing again rewrites the same breaks rather than adding more.
+  await invokePosting(
+    order.ctx,
+    "finalize-supplier-quote",
+    { supplierQuoteId: order.ids.quote },
+    finalizeSupplierQuote
+  );
+  expect(await count(order, "supplierPartPrice")).toBe(2);
+});
 
-databaseTest(
-  "a quote in the supplier's currency is recorded in that currency",
-  async () => {
-    const f = await fixture();
-    try {
-      await f.db
-        .updateTable("supplierQuote")
-        .set({ currencyCode: "EUR", exchangeRate: 0.8 })
-        .where("id", "=", f.ids.quote)
-        .execute();
+test("a quote in the supplier's currency is recorded in that currency", async ({
+  db
+}) => {
+  const order = await createOrder(db);
+  await order.db
+    .updateTable("supplierQuote")
+    .set({ currencyCode: "EUR", exchangeRate: 0.8 })
+    .where("id", "=", order.ids.quote)
+    .execute();
 
-      const result = await invokePosting(
-        f.ctx,
-        "finalize-supplier-quote",
-        {
-          supplierQuoteId: f.ids.quote
-        },
-        finalizeSupplierQuote
-      );
-      expect(result.error).toBeNull();
+  const result = await invokePosting(
+    order.ctx,
+    "finalize-supplier-quote",
+    {
+      supplierQuoteId: order.ids.quote
+    },
+    finalizeSupplierQuote
+  );
+  expect(result.error).toBeNull();
 
-      const part = await f.db
-        .selectFrom("supplierPart")
-        .select(["currencyCode", "supplierUnitPrice"])
-        .where("itemId", "=", f.ids.item)
-        .where("supplierId", "=", f.ids.supplier)
-        .executeTakeFirstOrThrow();
-      expect(part.currencyCode).toBe("EUR");
-      expect(Number(part.supplierUnitPrice)).toBe(8);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const part = await order.db
+    .selectFrom("supplierPart")
+    .select(["currencyCode", "supplierUnitPrice"])
+    .where("itemId", "=", order.ids.item)
+    .where("supplierId", "=", order.ids.supplier)
+    .executeTakeFirstOrThrow();
+  expect(part.currencyCode).toBe("EUR");
+  expect(Number(part.supplierUnitPrice)).toBe(8);
+});
 
-databaseTest(
-  "an existing part keeps its currency and gets the quote converted into it",
-  async () => {
-    const f = await fixture();
-    try {
-      await f.db
-        .updateTable("supplierQuote")
-        .set({ currencyCode: "EUR", exchangeRate: 0.8 })
-        .where("id", "=", f.ids.quote)
-        .execute();
-      await f.db
-        .insertInto("supplierPart")
-        .values({
-          itemId: f.ids.item,
-          supplierId: f.ids.supplier,
-          currencyCode: "USD",
-          supplierUnitPrice: 99,
-          companyId: f.companyId,
-          createdBy: "system"
-        })
-        .execute();
+test("an existing part keeps its currency and gets the quote converted into it", async ({
+  db
+}) => {
+  const order = await createOrder(db);
+  await order.db
+    .updateTable("supplierQuote")
+    .set({ currencyCode: "EUR", exchangeRate: 0.8 })
+    .where("id", "=", order.ids.quote)
+    .execute();
+  await order.db
+    .insertInto("supplierPart")
+    .values({
+      itemId: order.ids.item,
+      supplierId: order.ids.supplier,
+      currencyCode: "USD",
+      supplierUnitPrice: 99,
+      companyId: order.companyId,
+      createdBy: "system"
+    })
+    .execute();
 
-      const result = await invokePosting(
-        f.ctx,
-        "finalize-supplier-quote",
-        {
-          supplierQuoteId: f.ids.quote
-        },
-        finalizeSupplierQuote
-      );
-      expect(result.error).toBeNull();
+  const result = await invokePosting(
+    order.ctx,
+    "finalize-supplier-quote",
+    {
+      supplierQuoteId: order.ids.quote
+    },
+    finalizeSupplierQuote
+  );
+  expect(result.error).toBeNull();
 
-      const part = await f.db
-        .selectFrom("supplierPart")
-        .select(["id", "currencyCode", "supplierUnitPrice"])
-        .where("itemId", "=", f.ids.item)
-        .where("supplierId", "=", f.ids.supplier)
-        .executeTakeFirstOrThrow();
-      // 8 EUR at 0.8 EUR per USD.
-      expect(part.currencyCode).toBe("USD");
-      expect(Number(part.supplierUnitPrice)).toBe(10);
+  const part = await order.db
+    .selectFrom("supplierPart")
+    .select(["id", "currencyCode", "supplierUnitPrice"])
+    .where("itemId", "=", order.ids.item)
+    .where("supplierId", "=", order.ids.supplier)
+    .executeTakeFirstOrThrow();
+  // 8 EUR at 0.8 EUR per USD.
+  expect(part.currencyCode).toBe("USD");
+  expect(Number(part.supplierUnitPrice)).toBe(10);
 
-      const breaks = await f.db
-        .selectFrom("supplierPartPrice")
-        .select(["quantity", "supplierUnitPrice"])
-        .where("supplierPartId", "=", part.id)
-        .orderBy("quantity")
-        .execute();
-      expect(
-        breaks.map((b) => [Number(b.quantity), Number(b.supplierUnitPrice)])
-      ).toEqual([
-        [1, 12.5],
-        [10, 10]
-      ]);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const breaks = await order.db
+    .selectFrom("supplierPartPrice")
+    .select(["quantity", "supplierUnitPrice"])
+    .where("supplierPartId", "=", part.id)
+    .orderBy("quantity")
+    .execute();
+  expect(
+    breaks.map((b) => [Number(b.quantity), Number(b.supplierUnitPrice)])
+  ).toEqual([
+    [1, 12.5],
+    [10, 10]
+  ]);
+});
 
-databaseTest(
-  "a line without a price and lead time finalizes nothing",
-  async () => {
-    const f = await fixture();
-    try {
-      await f.db
-        .updateTable("supplierQuoteLinePrice")
-        .set({ leadTime: 0 })
-        .where("supplierQuoteId", "=", f.ids.quote)
-        .execute();
+test("a line without a price and lead time finalizes nothing", async ({
+  db
+}) => {
+  const order = await createOrder(db);
+  await order.db
+    .updateTable("supplierQuoteLinePrice")
+    .set({ leadTime: 0 })
+    .where("supplierQuoteId", "=", order.ids.quote)
+    .execute();
 
-      const result = await invokePosting(
-        f.ctx,
-        "finalize-supplier-quote",
-        {
-          supplierQuoteId: f.ids.quote
-        },
-        finalizeSupplierQuote
-      );
-      expect(result.error?.status).toBe(400);
-      expect(result.error?.message).toContain("P-1");
+  const result = await invokePosting(
+    order.ctx,
+    "finalize-supplier-quote",
+    {
+      supplierQuoteId: order.ids.quote
+    },
+    finalizeSupplierQuote
+  );
+  expect(result.error?.status).toBe(400);
+  expect(result.error?.message).toContain("P-1");
 
-      const quote = await f.db
-        .selectFrom("supplierQuote")
-        .select("status")
-        .where("id", "=", f.ids.quote)
-        .executeTakeFirstOrThrow();
-      expect(quote.status).toBe("Draft");
-      expect(await count(f, "supplierPartPrice")).toBe(0);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const quote = await order.db
+    .selectFrom("supplierQuote")
+    .select("status")
+    .where("id", "=", order.ids.quote)
+    .executeTakeFirstOrThrow();
+  expect(quote.status).toBe("Draft");
+  expect(await count(order, "supplierPartPrice")).toBe(0);
+});

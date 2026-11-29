@@ -8,7 +8,7 @@ import { InviteEmail } from "@carbon/documents/email";
 import { getSsoAwareInviteLink } from "@carbon/ee/sso.server";
 import { CarbonEdition, CONTROLLED_ENVIRONMENT } from "@carbon/env";
 import { updateSubscriptionQuantityForCompany } from "@carbon/stripe/stripe.server";
-import { Edition } from "@carbon/utils";
+import { Edition } from "@carbon/utils/types";
 import { nanoid } from "nanoid";
 import { render } from "react-email";
 import { sendCompanyEmail } from "../../../email/company-email";

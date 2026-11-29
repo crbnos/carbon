@@ -18,7 +18,8 @@ import {
   ModalHeader,
   ModalTitle
 } from "@carbon/react";
-import { formatPeriodLabel, redirect } from "@carbon/utils";
+import { formatPeriodLabel } from "@carbon/utils/accounting";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { LuTrash, LuTriangleAlert } from "react-icons/lu";

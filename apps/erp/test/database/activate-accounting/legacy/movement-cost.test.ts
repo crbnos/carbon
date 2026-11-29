@@ -2,13 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, test } from "vitest";
 import {
   coverJobMovements,
   type JobMovement,
   planLegacyJobCosts,
   type StoredJobCost
-} from "../../../../app/modules/accounting/accounting.service";
+} from "~/modules/accounting/accounting.service";
 
 const DAY = "2026-10-02";
 
@@ -60,7 +60,7 @@ function plan({
 }
 
 describe("coverJobMovements", () => {
-  it("orders by time, issues before the completion of the same instant", () => {
+  test("orders by time, issues before the completion of the same instant", () => {
     const covered = coverJobMovements({
       movements: [
         movement("Output", "assy", 1, "2026-10-02T10:00:00.000000Z"),
@@ -93,7 +93,7 @@ describe("coverJobMovements", () => {
 });
 
 describe("planLegacyJobCosts", () => {
-  it("costs an issue at its missing cost and gives the completion the job's material cost", () => {
+  test("costs an issue at its missing cost and gives the completion the job's material cost", () => {
     const planned = plan({
       movements: [
         movement("Output", "assy", 1, "2026-10-02T10:00:00.000000Z"),
@@ -120,7 +120,7 @@ describe("planLegacyJobCosts", () => {
     ]);
   });
 
-  it("journals a stored row whose day lost its journal, and leaves a journaled day alone", () => {
+  test("journals a stored row whose day lost its journal, and leaves a journaled day alone", () => {
     const planned = plan({
       movements: [
         movement("Consumption", "part", -2, "2026-10-02T09:00:00.000000Z"),
@@ -154,7 +154,7 @@ describe("planLegacyJobCosts", () => {
     ]);
   });
 
-  it("writes the pair of an issue and a return at zero, so each gets its journal", () => {
+  test("writes the pair of an issue and a return at zero, so each gets its journal", () => {
     const planned = plan({
       movements: [
         movement("Consumption", "free", -1, "2026-10-02T09:00:00.000000Z"),
@@ -167,7 +167,7 @@ describe("planLegacyJobCosts", () => {
     ]);
   });
 
-  it("receives a completion with no material cost at zero, with a pair at zero", () => {
+  test("receives a completion with no material cost at zero, with a pair at zero", () => {
     const planned = plan({
       movements: [
         movement("Output", "assy", 1, "2026-10-02T10:00:00.000000Z"),
@@ -200,7 +200,7 @@ describe("planLegacyJobCosts", () => {
     ]);
   });
 
-  it("refuses a missing quantity it was given no cost for", () => {
+  test("refuses a missing quantity it was given no cost for", () => {
     const covered = coverJobMovements({
       movements: [
         movement("Consumption", "part", -1, "2026-10-02T09:00:00.000000Z")

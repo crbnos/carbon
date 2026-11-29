@@ -32,9 +32,13 @@ async function permissionExports() {
   );
   const out: [string, unknown][] = [];
   for (const [path, load] of Object.entries(modules)) {
-    const file = path.split("/").pop()?.replace(/\.service\.ts$/, "");
+    const file = path
+      .split("/")
+      .pop()
+      ?.replace(/\.service\.ts$/, "");
     for (const [name, rule] of Object.entries(await load())) {
-      if (name.endsWith("Permission")) out.push(...leaves(`${file}.${name}`, rule));
+      if (name.endsWith("Permission"))
+        out.push(...leaves(`${file}.${name}`, rule));
     }
   }
   return out;
@@ -46,8 +50,7 @@ describe("posting permissions", () => {
     const open = all
       .filter(
         ([, rule]) =>
-          rule !== "system" &&
-          Object.keys((rule ?? {}) as object).length === 0
+          rule !== "system" && Object.keys((rule ?? {}) as object).length === 0
       )
       .map(([name]) => name)
       .sort();
@@ -71,9 +74,8 @@ describe("posting permissions", () => {
   // The rule's type needs a row for every conversion, including those that run as
   // the system (quote → order, RFQ → quote, warehouse transfers).
   it("a conversion needs Create on the page of the document it makes", async () => {
-    const { convertDocumentPermission } = await import(
-      "../app/modules/shared/shared.service"
-    );
+    const { convertDocumentPermission } =
+      await import("~/modules/shared/shared.service");
     const made: Record<string, string> = {
       purchaseOrderToPurchaseInvoice: "invoicing.purchaseInvoices",
       quoteToSalesOrder: "sales.salesOrders",

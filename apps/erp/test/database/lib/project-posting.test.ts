@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it } from "vitest";
+import { describe } from "vitest";
 import {
   assertChargeable,
   buildContractBillableItem,
@@ -17,9 +17,9 @@ import {
   type ProjectPostingProject,
   resolveProjectPostingAccount,
   reverseBillableItem
-} from "../../../app/modules/projects/project-posting";
-import { databaseTest } from "../fixtures/local-database";
-import { projectBillingTestFixture } from "../fixtures/project-billing";
+} from "~/modules/projects/project-posting";
+import { createBillingCompany } from "../fixtures/project-billing";
+import { expect, test } from "../test";
 
 const defaults = {
   projectExpenseAccount: "acct-expense",
@@ -76,7 +76,7 @@ function context(
 }
 
 describe("resolveProjectPostingAccount", () => {
-  it("posts an Expense project with no element to Project Expense", () => {
+  test("posts an Expense project with no element to Project Expense", () => {
     expect(resolveProjectPostingAccount(context(), "2026-03-01")).toEqual({
       treatment: "Expense",
       accountId: "acct-expense",
@@ -85,7 +85,7 @@ describe("resolveProjectPostingAccount", () => {
     });
   });
 
-  it("posts a Contract project to Project Work in Progress", () => {
+  test("posts a Contract project to Project Work in Progress", () => {
     const ctx = context({ project: project({ costTreatment: "Contract" }) });
     expect(resolveProjectPostingAccount(ctx, "2026-03-01")).toEqual({
       treatment: "Contract",
@@ -95,7 +95,7 @@ describe("resolveProjectPostingAccount", () => {
     });
   });
 
-  it("posts a Statistical project to no project account", () => {
+  test("posts a Statistical project to no project account", () => {
     const ctx = context({ project: project({ costTreatment: "Statistical" }) });
     expect(resolveProjectPostingAccount(ctx, "2026-03-01")).toEqual({
       treatment: "Statistical",
@@ -105,7 +105,7 @@ describe("resolveProjectPostingAccount", () => {
     });
   });
 
-  it("applies an ancestor override only from its effective date", () => {
+  test("applies an ancestor override only from its effective date", () => {
     const parent = element({
       id: "el-parent",
       costTreatment: "Contract",
@@ -126,7 +126,7 @@ describe("resolveProjectPostingAccount", () => {
     });
   });
 
-  it("uses an explicit account on the element over the defaults", () => {
+  test("uses an explicit account on the element over the defaults", () => {
     const ctx = context({
       element: element({
         costTreatment: "Expense",
@@ -138,7 +138,7 @@ describe("resolveProjectPostingAccount", () => {
     );
   });
 
-  it("refuses when the default account is not set", () => {
+  test("refuses when the default account is not set", () => {
     const ctx = context({
       defaults: { ...defaults, projectExpenseAccount: null }
     });
@@ -161,7 +161,7 @@ describe("resolveProjectPostingAccount: Capitalize", () => {
     classAssetAccountId: "acct-cip"
   };
 
-  it("posts a project with no final-asset elements to the project asset's CIP account", () => {
+  test("posts a project with no final-asset elements to the project asset's CIP account", () => {
     const ctx = context({
       project: project({
         costTreatment: "Capitalize",
@@ -178,7 +178,7 @@ describe("resolveProjectPostingAccount: Capitalize", () => {
     });
   });
 
-  it("posts an element under a final-asset branch to that branch's asset", () => {
+  test("posts an element under a final-asset branch to that branch's asset", () => {
     const branch = element({
       id: "el-branch",
       isFinalAsset: true,
@@ -205,7 +205,7 @@ describe("resolveProjectPostingAccount: Capitalize", () => {
     });
   });
 
-  it("posts a late cost on an Active branch asset to its class asset account", () => {
+  test("posts a late cost on an Active branch asset to its class asset account", () => {
     const ctx = context({
       project: project({ costTreatment: "Capitalize" }),
       element: element({ isFinalAsset: true, fixedAssetId: "fa-branch" }),
@@ -223,7 +223,7 @@ describe("resolveProjectPostingAccount: Capitalize", () => {
     });
   });
 
-  it("refuses a Capitalize project with no asset", () => {
+  test("refuses a Capitalize project with no asset", () => {
     const ctx = context({ project: project({ costTreatment: "Capitalize" }) });
     expect(() => resolveProjectPostingAccount(ctx, "2026-03-01")).toThrow(
       "This capital project has no asset under construction. Release the project first."
@@ -232,7 +232,7 @@ describe("resolveProjectPostingAccount: Capitalize", () => {
 });
 
 describe("projectExpenseRefusal", () => {
-  it.each(["Statistical", "Expense", "Contract"] as const)(
+  test.each(["Statistical", "Expense", "Contract"] as const)(
     "lets an expense entry charge a %s project",
     (costTreatment) => {
       const ctx = context({ project: project({ costTreatment }) });
@@ -240,7 +240,7 @@ describe("projectExpenseRefusal", () => {
     }
   );
 
-  it("refuses an expense entry on a Capitalize project", () => {
+  test("refuses an expense entry on a Capitalize project", () => {
     const ctx = context({
       project: project({ costTreatment: "Capitalize" }),
       element: element()
@@ -248,7 +248,7 @@ describe("projectExpenseRefusal", () => {
     expect(projectExpenseRefusal(ctx, "2026-03-01")).not.toBeNull();
   });
 
-  it("refuses only on and after the date an ancestor's Capitalize takes effect", () => {
+  test("refuses only on and after the date an ancestor's Capitalize takes effect", () => {
     const parent = element({
       id: "el-parent",
       costTreatment: "Capitalize",
@@ -262,7 +262,7 @@ describe("projectExpenseRefusal", () => {
     expect(projectExpenseRefusal(ctx, "2026-03-01")).not.toBeNull();
   });
 
-  it("lets an element that expenses its own cost charge a Capitalize project", () => {
+  test("lets an element that expenses its own cost charge a Capitalize project", () => {
     const ctx = context({
       project: project({ costTreatment: "Capitalize" }),
       element: element({ costTreatment: "Expense" })
@@ -272,7 +272,7 @@ describe("projectExpenseRefusal", () => {
 });
 
 describe("projectExpenseRefusalOnEveryDate", () => {
-  it("refuses a Capitalize project, and an undated Capitalize override under an Expense project", () => {
+  test("refuses a Capitalize project, and an undated Capitalize override under an Expense project", () => {
     expect(
       projectExpenseRefusalOnEveryDate(
         context({
@@ -288,7 +288,7 @@ describe("projectExpenseRefusalOnEveryDate", () => {
     ).not.toBeNull();
   });
 
-  it("refuses a dated Capitalize override over a Capitalize project", () => {
+  test("refuses a dated Capitalize override over a Capitalize project", () => {
     const ctx = context({
       project: project({ costTreatment: "Capitalize" }),
       element: element({
@@ -299,7 +299,7 @@ describe("projectExpenseRefusalOnEveryDate", () => {
     expect(projectExpenseRefusalOnEveryDate(ctx)).not.toBeNull();
   });
 
-  it("lets a dated Capitalize override through: the dates before it post", () => {
+  test("lets a dated Capitalize override through: the dates before it post", () => {
     const ctx = context({
       element: element({
         costTreatment: "Capitalize",
@@ -309,7 +309,7 @@ describe("projectExpenseRefusalOnEveryDate", () => {
     expect(projectExpenseRefusalOnEveryDate(ctx)).toBeNull();
   });
 
-  it("lets a window an ancestor's dated Expense opens under a Capitalize project through", () => {
+  test("lets a window an ancestor's dated Expense opens under a Capitalize project through", () => {
     const parent = element({
       id: "el-parent",
       costTreatment: "Expense",
@@ -331,7 +331,7 @@ describe("projectExpenseRefusalOnEveryDate", () => {
 });
 
 describe("assertChargeable", () => {
-  it("refuses a new charge on a Draft project, a Backlog element and a non-chargeable element", () => {
+  test("refuses a new charge on a Draft project, a Backlog element and a non-chargeable element", () => {
     expect(() =>
       assertChargeable(
         context({ project: project({ status: "Draft" }) }),
@@ -355,7 +355,7 @@ describe("assertChargeable", () => {
     ).not.toThrow();
   });
 
-  it("accepts a commitment on a Completed element of an On Hold project, and refuses a Cancelled element", () => {
+  test("accepts a commitment on a Completed element of an On Hold project, and refuses a Cancelled element", () => {
     expect(() =>
       assertChargeable(
         context({
@@ -376,7 +376,7 @@ describe("assertChargeable", () => {
     ).toThrow(ProjectChargeError);
   });
 
-  it("names the project in the refusal", () => {
+  test("names the project in the refusal", () => {
     expect(() =>
       assertChargeable(
         context({ project: project({ status: "Closed" }) }),
@@ -385,7 +385,7 @@ describe("assertChargeable", () => {
     ).toThrow(/Project ST is Closed/);
   });
 
-  it("refuses a non-member's time on a project that restricts charging", () => {
+  test("refuses a non-member's time on a project that restricts charging", () => {
     const ctx = context({
       project: project({ restrictCharging: true, memberIds: ["user-a"] })
     });
@@ -394,7 +394,7 @@ describe("assertChargeable", () => {
     );
   });
 
-  it("accepts a member's time, and any charge with no employee", () => {
+  test("accepts a member's time, and any charge with no employee", () => {
     const ctx = context({
       project: project({ restrictCharging: true, memberIds: ["user-a"] })
     });
@@ -405,7 +405,7 @@ describe("assertChargeable", () => {
 });
 
 describe("isUnallowableCharge", () => {
-  it("flags an element under an unallowable parent", () => {
+  test("flags an element under an unallowable parent", () => {
     const parent = element({ id: "el-parent", isUnallowable: true });
     const ctx = context({
       element: element({ parentId: "el-parent" }),
@@ -415,7 +415,7 @@ describe("isUnallowableCharge", () => {
     expect(isUnallowableCharge(ctx, "acct-expense")).toBe(true);
   });
 
-  it("flags an Expressly Unallowable account", () => {
+  test("flags an Expressly Unallowable account", () => {
     const ctx = context({
       element: element(),
       accountAllowability: { "acct-expense": "Expressly Unallowable" }
@@ -423,7 +423,7 @@ describe("isUnallowableCharge", () => {
     expect(isUnallowableCharge(ctx, "acct-expense")).toBe(true);
   });
 
-  it("allows an Allowable account with no flagged element", () => {
+  test("allows an Allowable account with no flagged element", () => {
     const ctx = context({
       element: element(),
       ancestors: [element({ id: "el-parent" })],
@@ -435,7 +435,7 @@ describe("isUnallowableCharge", () => {
 });
 
 describe("buildProjectLedgerRow", () => {
-  it("rounds the amount and fills the optional columns with null", () => {
+  test("rounds the amount and fills the optional columns with null", () => {
     const row = buildProjectLedgerRow({
       companyId: "co-1",
       projectId: "prj-1",
@@ -472,13 +472,13 @@ describe("billable items", () => {
     createdBy: "user-1"
   };
 
-  it("writes off an Unbilled item when its charge is reversed", () => {
+  test("writes off an Unbilled item when its charge is reversed", () => {
     expect(reverseBillableItem(billed)).toEqual({
       update: { status: "Written Off", statusReason: "Reversed" }
     });
   });
 
-  it("credits a Billed item with a negative Unbilled copy", () => {
+  test("credits a Billed item with a negative Unbilled copy", () => {
     const { insert, update } = reverseBillableItem(
       { ...billed, status: "Billed" },
       { projectLedgerId: "pjl-2", createdBy: "user-2" }
@@ -515,7 +515,7 @@ describe("contract billable items", () => {
     { laborCategoryId: "lc-eng-2", billRate: 150, effectiveFrom: "2026-01-01" }
   ];
 
-  it("returns null for a Cost Plus line: the commercial generator prices it", () => {
+  test("returns null for a Cost Plus line: the commercial generator prices it", () => {
     expect(
       buildContractBillableItem({
         ledgerRow,
@@ -532,7 +532,7 @@ describe("contract billable items", () => {
     ).toBeNull();
   });
 
-  it("prices 6 h of Engineer II at 150.00 on a Time & Materials line", () => {
+  test("prices 6 h of Engineer II at 150.00 on a Time & Materials line", () => {
     expect(
       buildContractBillableItem({
         ledgerRow,
@@ -559,98 +559,88 @@ describe("contract billable items", () => {
   });
 });
 
-databaseTest(
-  "posting under a live Time & Materials line writes its billable items",
-  async () => {
-    const f = await projectBillingTestFixture();
-    try {
-      const project = await f.addProject("p101", "P101");
-      await f.addContract({
-        key: "tm",
-        projectId: project.projectId,
-        projectElementId: project.rootId,
-        materialHandlingPercent: 0.1
-      });
+test("posting under a live Time & Materials line writes its billable items", async ({
+  db
+}) => {
+  const company = await createBillingCompany(db);
+  const project = await company.addProject("p101", "P101");
+  await company.addContract({
+    key: "tm",
+    projectId: project.projectId,
+    projectElementId: project.rootId,
+    materialHandlingPercent: 0.1
+  });
 
-      await f.post([
-        {
-          projectId: project.projectId,
-          projectElementId: project.childId,
-          costType: "Labor",
-          quantity: 6,
-          amount: 600,
-          laborCategoryId: f.laborCategoryId
-        },
-        {
-          projectId: project.projectId,
-          projectElementId: project.childId,
-          costType: "Material",
-          quantity: 4,
-          amount: 200
-        },
-        {
-          projectId: project.projectId,
-          projectElementId: project.childId,
-          costType: "Overhead",
-          amount: 75
-        }
-      ]);
-
-      const items = await f.items(project.projectId);
-      expect(items.map((item) => [Number(item.amount), item.status])).toEqual([
-        [900, "Unbilled"],
-        [220, "Unbilled"]
-      ]);
-      expect(Number(items[0]!.quantity)).toBe(6);
-      expect(Number(items[0]!.unitPrice)).toBe(150);
-    } finally {
-      await f.cleanup();
+  await company.post([
+    {
+      projectId: project.projectId,
+      projectElementId: project.childId,
+      costType: "Labor",
+      quantity: 6,
+      amount: 600,
+      laborCategoryId: company.laborCategoryId
+    },
+    {
+      projectId: project.projectId,
+      projectElementId: project.childId,
+      costType: "Material",
+      quantity: 4,
+      amount: 200
+    },
+    {
+      projectId: project.projectId,
+      projectElementId: project.childId,
+      costType: "Overhead",
+      amount: 75
     }
-  }
-);
+  ]);
 
-databaseTest(
-  "a timesheet correction writes off its Unbilled contract item",
-  async () => {
-    const f = await projectBillingTestFixture();
-    try {
-      const project = await f.addProject("p102", "P102");
-      await f.addContract({
-        key: "tm",
-        projectId: project.projectId,
-        projectElementId: project.rootId
-      });
+  const items = await company.items(project.projectId);
+  expect(items.map((item) => [Number(item.amount), item.status])).toEqual([
+    [900, "Unbilled"],
+    [220, "Unbilled"]
+  ]);
+  expect(Number(items[0]!.quantity)).toBe(6);
+  expect(Number(items[0]!.unitPrice)).toBe(150);
+});
 
-      const [labor] = await f.post([
-        {
-          projectId: project.projectId,
-          projectElementId: project.childId,
-          costType: "Labor",
-          quantity: 6,
-          amount: 600,
-          laborCategoryId: f.laborCategoryId,
-          documentType: "Timesheet"
-        }
-      ]);
-      await f.post([
-        {
-          projectId: project.projectId,
-          projectElementId: project.childId,
-          costType: "Labor",
-          quantity: -6,
-          amount: -600,
-          laborCategoryId: f.laborCategoryId,
-          reversalOfId: labor!.id,
-          documentType: "Timesheet"
-        }
-      ]);
+test("a timesheet correction writes off its Unbilled contract item", async ({
+  db
+}) => {
+  const company = await createBillingCompany(db);
+  const project = await company.addProject("p102", "P102");
+  await company.addContract({
+    key: "tm",
+    projectId: project.projectId,
+    projectElementId: project.rootId
+  });
 
-      const items = await f.items(project.projectId);
-      expect(items).toHaveLength(1);
-      expect(items[0]!.status).toBe("Written Off");
-      expect(items[0]!.statusReason).toBe("Reversed");
-    } finally {
-      await f.cleanup();
+  const [labor] = await company.post([
+    {
+      projectId: project.projectId,
+      projectElementId: project.childId,
+      costType: "Labor",
+      quantity: 6,
+      amount: 600,
+      laborCategoryId: company.laborCategoryId,
+      documentType: "Timesheet"
     }
-  }
-);
+  ]);
+  await company.post([
+    {
+      projectId: project.projectId,
+      projectElementId: project.childId,
+      costType: "Labor",
+      quantity: -6,
+      amount: -600,
+      laborCategoryId: company.laborCategoryId,
+      reversalOfId: labor!.id,
+      documentType: "Timesheet"
+    }
+  ]);
+
+  const items = await company.items(project.projectId);
+  expect(items).toHaveLength(1);
+  expect(items[0]!.status).toBe("Written Off");
+  expect(items[0]!.statusReason).toBe("Reversed");
+});

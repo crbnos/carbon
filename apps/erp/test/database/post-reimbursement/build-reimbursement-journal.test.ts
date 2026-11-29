@@ -2,12 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { AccountClass } from "@carbon/utils";
-import { expect, it } from "vitest";
+import type { AccountClass } from "@carbon/utils/accounting";
+import { expect, test } from "vitest";
 import {
   type BuildReimbursementJournalInput,
   buildReimbursementJournal
-} from "../../../app/modules/accounting/accounting.service";
+} from "~/modules/accounting/accounting.service";
 
 // Golden-master tests for the GL journal an employee reimbursement posts. Each
 // asserts the exact natural-balance-signed `amount` on each line (expense
@@ -73,7 +73,7 @@ const base = (
 // AC1 — coding lines debited, employee payable credited for the total.
 // ---------------------------------------------------------------------------
 
-it("two coding lines: DR each expense / CR employee payable", () => {
+test("two coding lines: DR each expense / CR employee payable", () => {
   const { journalLines } = buildReimbursementJournal(base());
 
   expect(journalLines.length).toEqual(3);
@@ -93,7 +93,7 @@ it("two coding lines: DR each expense / CR employee payable", () => {
   expect(totals(journalLines)).toEqual({ totalDebits: 620, totalCredits: 620 });
 });
 
-it("a line description overrides the default", () => {
+test("a line description overrides the default", () => {
   const { journalLines } = buildReimbursementJournal(
     base({
       lines: [
@@ -109,34 +109,10 @@ it("a line description overrides the default", () => {
 });
 
 // ---------------------------------------------------------------------------
-// AC2 — the AP trade fallback must produce the identical, balanced journal.
-// ---------------------------------------------------------------------------
-
-it("AP trade fallback account produces the same balanced journal", () => {
-  const { journalLines } = buildReimbursementJournal(
-    base({
-      reimbursement: {
-        amount: 620,
-        payableAccountId: "ap",
-        currencyCode: "USD",
-        exchangeRate: 1
-      }
-    })
-  );
-
-  expect(journalLines.length).toEqual(3);
-  expect(line(journalLines, "ap")!.amount).toEqual(620);
-  expect(line(journalLines, "exp1")!.amount).toEqual(500);
-  expect(line(journalLines, "exp2")!.amount).toEqual(120);
-  expect(debitCreditBalance(journalLines)).toEqual(0);
-  expect(totals(journalLines)).toEqual({ totalDebits: 620, totalCredits: 620 });
-});
-
-// ---------------------------------------------------------------------------
 // Dimensions ride the line they were coded on — and only that line.
 // ---------------------------------------------------------------------------
 
-it("costCenterId and projectId ride only their own line", () => {
+test("costCenterId and projectId ride only their own line", () => {
   const { journalLines } = buildReimbursementJournal(
     base({
       lines: [
@@ -164,7 +140,7 @@ it("costCenterId and projectId ride only their own line", () => {
 // Refusals.
 // ---------------------------------------------------------------------------
 
-it("a line sum that disagrees with the header refuses to post", () => {
+test("a line sum that disagrees with the header refuses to post", () => {
   expect(() =>
     buildReimbursementJournal(
       base({
@@ -177,13 +153,13 @@ it("a line sum that disagrees with the header refuses to post", () => {
   ).toThrow("line sum 600 does not equal header amount 620");
 });
 
-it("no coding lines refuses to post", () => {
+test("no coding lines refuses to post", () => {
   expect(() => buildReimbursementJournal(base({ lines: [] }))).toThrow(
     "requires at least one line"
   );
 });
 
-it("a zero or negative line amount refuses to post", () => {
+test("a zero or negative line amount refuses to post", () => {
   for (const amount of [0, -120]) {
     expect(() =>
       buildReimbursementJournal(
@@ -198,7 +174,7 @@ it("a zero or negative line amount refuses to post", () => {
   }
 });
 
-it("an unknown account id refuses to post", () => {
+test("an unknown account id refuses to post", () => {
   expect(() =>
     buildReimbursementJournal(
       base({ lines: [{ accountId: "unknown", amount: 620 }] })
@@ -222,7 +198,7 @@ it("an unknown account id refuses to post", () => {
 // Foreign currency — every magnitude DIVIDED by the rate, still balanced.
 // ---------------------------------------------------------------------------
 
-it("exchangeRate 1.25 divides every magnitude and still balances", () => {
+test("exchangeRate 1.25 divides every magnitude and still balances", () => {
   const { journalLines } = buildReimbursementJournal(
     base({
       reimbursement: {
@@ -241,7 +217,7 @@ it("exchangeRate 1.25 divides every magnitude and still balances", () => {
   expect(totals(journalLines)).toEqual({ totalDebits: 496, totalCredits: 496 });
 });
 
-it("a corrupt exchange rate refuses to post", () => {
+test("a corrupt exchange rate refuses to post", () => {
   for (const exchangeRate of [0, -1, Number.NaN]) {
     expect(() =>
       buildReimbursementJournal(

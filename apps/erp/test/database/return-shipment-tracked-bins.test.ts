@@ -11,38 +11,32 @@
 // partial batch splits there, and the void puts it back there.
 
 import { sql } from "kysely";
-import { afterAll, beforeAll, describe, expect } from "vitest";
-import {
-  alwaysPostFixture,
-  type Fixture,
-  seed,
-  USER,
-  unwrap
-} from "./fixtures/always-post";
-import { handlesOf } from "./fixtures/handles";
-import {
-  connectLocalTestDatabase,
-  databaseTest,
-  hasLocalDatabase
-} from "./fixtures/local-database";
+import { describe } from "vitest";
 import {
   postShipment,
   trackedShipmentSourceBins
-} from "../../app/modules/inventory/inventory.service";
+} from "~/modules/inventory/inventory.service";
+import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 import {
-  invokeCreate,
-  invokePosting
-} from "../../app/modules/shared/shared.service";
+  createCompany,
+  type Company,
+  seed,
+  USER,
+  unwrap
+} from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
+import { handlesOf } from "./fixtures/handles";
+import { expect, test } from "./test";
 
 describe.skipIf(!hasLocalDatabase)("return shipment tracked bins", () => {
-  let f: Fixture;
+  let f: Company;
   let serialItemId: string;
   let batchItemId: string;
   let received: string;
   let moved: string;
 
-  beforeAll(async () => {
-    f = await alwaysPostFixture();
+  test.beforeAll(async ({ fileDb }) => {
+    f = await createCompany(fileDb);
     serialItemId = `${f.prefix}-serial`;
     batchItemId = `${f.prefix}-batch`;
     received = `${f.prefix}-received`;
@@ -101,10 +95,6 @@ describe.skipIf(!hasLocalDatabase)("return shipment tracked bins", () => {
         ])
         .execute();
     });
-  });
-
-  afterAll(async () => {
-    await f?.cleanup();
   });
 
   /**
@@ -299,153 +289,126 @@ describe.skipIf(!hasLocalDatabase)("return shipment tracked bins", () => {
       postShipment
     );
 
-  databaseTest(
-    "a purchase return ships a serial from the bin it was moved to, and the void puts it back there",
-    async () => {
-      const serial = await unitIn("pro-serial", {
-        itemId: serialItemId,
-        quantity: 1,
-        status: "Available"
-      });
-      const shipmentId = await purchaseReturn(
-        "serial",
-        serialItemId,
-        1,
-        serial
-      );
+  test("a purchase return ships a serial from the bin it was moved to, and the void puts it back there", async () => {
+    const serial = await unitIn("pro-serial", {
+      itemId: serialItemId,
+      quantity: 1,
+      status: "Available"
+    });
+    const shipmentId = await purchaseReturn("serial", serialItemId, 1, serial);
 
-      unwrap(await post(shipmentId));
-      expect(await onHand([serial])).toEqual({ [received]: 0, [moved]: 0 });
+    unwrap(await post(shipmentId));
+    expect(await onHand([serial])).toEqual({ [received]: 0, [moved]: 0 });
 
-      unwrap(await post(shipmentId, "void"));
-      expect(await onHand([serial])).toEqual({ [received]: 0, [moved]: 1 });
-    }
-  );
+    unwrap(await post(shipmentId, "void"));
+    expect(await onHand([serial])).toEqual({ [received]: 0, [moved]: 1 });
+  });
 
-  databaseTest(
-    "a purchase return of part of a batch splits it in the bin it was moved to",
-    async () => {
-      const batch = await unitIn("pro-batch", {
-        itemId: batchItemId,
-        quantity: 10,
-        status: "Available"
-      });
-      const shipmentId = await purchaseReturn("batch", batchItemId, 4, batch);
+  test("a purchase return of part of a batch splits it in the bin it was moved to", async () => {
+    const batch = await unitIn("pro-batch", {
+      itemId: batchItemId,
+      quantity: 10,
+      status: "Available"
+    });
+    const shipmentId = await purchaseReturn("batch", batchItemId, 4, batch);
 
-      unwrap(await post(shipmentId));
+    unwrap(await post(shipmentId));
 
-      const children = await f.db
-        .selectFrom("trackedEntity")
-        .where("companyId", "=", f.companyId)
-        .where(sql<string>`attributes->>'Split From Entity ID'`, "=", batch)
-        .select("id")
-        .execute();
-      expect(children).toHaveLength(1);
-      // The shelf lot keeps 6 in Shelf X; the departing child nets to 0 there.
-      expect(await onHand([batch])).toEqual({ [received]: 0, [moved]: 6 });
-      expect(await onHand([children[0]!.id])).toEqual({ [moved]: 0 });
-    }
-  );
+    const children = await f.db
+      .selectFrom("trackedEntity")
+      .where("companyId", "=", f.companyId)
+      .where(sql<string>`attributes->>'Split From Entity ID'`, "=", batch)
+      .select("id")
+      .execute();
+    expect(children).toHaveLength(1);
+    // The shelf lot keeps 6 in Shelf X; the departing child nets to 0 there.
+    expect(await onHand([batch])).toEqual({ [received]: 0, [moved]: 6 });
+    expect(await onHand([children[0]!.id])).toEqual({ [moved]: 0 });
+  });
 
-  databaseTest(
-    "a purchase return refuses a serial with no stock at the location",
-    async () => {
-      const serial = await unitIn(
-        "pro-empty",
-        { itemId: serialItemId, quantity: 1, status: "Available" },
-        "none"
-      );
-      const shipmentId = await purchaseReturn(
-        "empty",
-        serialItemId,
-        1,
-        serial
-      );
+  test("a purchase return refuses a serial with no stock at the location", async () => {
+    const serial = await unitIn(
+      "pro-empty",
+      { itemId: serialItemId, quantity: 1, status: "Available" },
+      "none"
+    );
+    const shipmentId = await purchaseReturn("empty", serialItemId, 1, serial);
 
-      const result = await post(shipmentId);
-      expect(result.error?.status).toBe(400);
-      expect(result.error?.message).toMatch(/SN-pro-empty has no stock/);
-      expect(await onHand([serial])).toEqual({});
-    }
-  );
+    const result = await post(shipmentId);
+    expect(result.error?.status).toBe(400);
+    expect(result.error?.message).toMatch(/SN-pro-empty has no stock/);
+    expect(await onHand([serial])).toEqual({});
+  });
 
   // The bins are read before the posting transaction: a stock transfer that
   // moves the unit in between must not leave the shipment booking the old bin.
-  databaseTest(
-    "a shipment refuses a serial that moved after its bin was read, and holds the unit while it posts",
-    async () => {
-      const serial = await unitIn("race", {
-        itemId: serialItemId,
-        quantity: 1,
-        status: "Available"
+  test("a shipment refuses a serial that moved after its bin was read, and holds the unit while it posts", async ({
+    connect
+  }) => {
+    const serial = await unitIn("race", {
+      itemId: serialItemId,
+      quantity: 1,
+      status: "Available"
+    });
+    const read = () =>
+      trackedShipmentSourceBins(f.db, {
+        units: [{ id: serial, readableId: "SN-race" }],
+        locationIds: [f.locationId],
+        companyId: f.companyId
       });
-      const read = () =>
-        trackedShipmentSourceBins(f.db, {
-          units: [{ id: serial, readableId: "SN-race" }],
-          locationIds: [f.locationId],
-          companyId: f.companyId
-        });
 
-      const unmoved = await read();
-      expect(unmoved(serial, f.locationId, 1)).toBe(moved);
-      const other = await connectLocalTestDatabase();
-      try {
-        await f.db.transaction().execute(async (trx) => {
-          await unmoved.confirm(trx);
-          // A stock transfer pick takes the same row lock before it moves it.
-          await expect(
-            sql`SELECT id FROM "trackedEntity" WHERE id = ${serial} FOR UPDATE NOWAIT`.execute(
-              other
-            )
-          ).rejects.toMatchObject({ code: "55P03" });
-        });
-      } finally {
-        await other.destroy();
-      }
-
-      const stale = await read();
-      expect(stale(serial, f.locationId, 1)).toBe(moved);
-      await seed(f, (trx) =>
-        trx
-          .insertInto("itemLedger")
-          .values(
-            [
-              [moved, -1],
-              [received, 1]
-            ].map(([storageUnitId, quantity]) => ({
-              itemId: serialItemId,
-              trackedEntityId: serial,
-              quantity: quantity as number,
-              locationId: f.locationId,
-              storageUnitId: storageUnitId as string,
-              entryType: "Transfer" as const,
-              companyId: f.companyId,
-              createdBy: USER
-            }))
-          )
-          .execute()
-      );
+    const unmoved = await read();
+    expect(unmoved(serial, f.locationId, 1)).toBe(moved);
+    const other = await connect();
+    await f.db.transaction().execute(async (trx) => {
+      await unmoved.confirm(trx);
+      // A stock transfer pick takes the same row lock before it moves it.
       await expect(
-        f.db.transaction().execute((trx) => stale.confirm(trx))
-      ).rejects.toMatchObject({ status: 400 });
-    }
-  );
+        sql`SELECT id FROM "trackedEntity" WHERE id = ${serial} FOR UPDATE NOWAIT`.execute(
+          other
+        )
+      ).rejects.toMatchObject({ code: "55P03" });
+    });
 
-  databaseTest(
-    "a return to the customer ships a serial from the bin it was moved to",
-    async () => {
-      const serial = await unitIn("rma-serial", {
-        itemId: serialItemId,
-        quantity: 1,
-        status: "On Hold"
-      });
-      const shipmentId = await salesReturn("serial", serialItemId, serial);
+    const stale = await read();
+    expect(stale(serial, f.locationId, 1)).toBe(moved);
+    await seed(f, (trx) =>
+      trx
+        .insertInto("itemLedger")
+        .values(
+          [
+            [moved, -1],
+            [received, 1]
+          ].map(([storageUnitId, quantity]) => ({
+            itemId: serialItemId,
+            trackedEntityId: serial,
+            quantity: quantity as number,
+            locationId: f.locationId,
+            storageUnitId: storageUnitId as string,
+            entryType: "Transfer" as const,
+            companyId: f.companyId,
+            createdBy: USER
+          }))
+        )
+        .execute()
+    );
+    await expect(
+      f.db.transaction().execute((trx) => stale.confirm(trx))
+    ).rejects.toMatchObject({ status: 400 });
+  });
 
-      unwrap(await post(shipmentId));
-      expect(await onHand([serial])).toEqual({ [received]: 0, [moved]: 0 });
+  test("a return to the customer ships a serial from the bin it was moved to", async () => {
+    const serial = await unitIn("rma-serial", {
+      itemId: serialItemId,
+      quantity: 1,
+      status: "On Hold"
+    });
+    const shipmentId = await salesReturn("serial", serialItemId, serial);
 
-      unwrap(await post(shipmentId, "void"));
-      expect(await onHand([serial])).toEqual({ [received]: 0, [moved]: 1 });
-    }
-  );
+    unwrap(await post(shipmentId));
+    expect(await onHand([serial])).toEqual({ [received]: 0, [moved]: 0 });
+
+    unwrap(await post(shipmentId, "void"));
+    expect(await onHand([serial])).toEqual({ [received]: 0, [moved]: 1 });
+  });
 });

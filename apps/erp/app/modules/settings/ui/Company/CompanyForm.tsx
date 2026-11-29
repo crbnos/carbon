@@ -4,7 +4,10 @@
 
 import { useControlField, ValidatedForm } from "@carbon/form";
 import { VStack } from "@carbon/react";
-import { isEoriCountry, isRegistrationNumberCountry } from "@carbon/utils";
+import {
+  isEoriCountry,
+  isRegistrationNumberCountry
+} from "@carbon/utils/country";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { z } from "zod";
 import { Hidden, Input, PhoneInput, Submit, Timezone } from "~/components/Form";

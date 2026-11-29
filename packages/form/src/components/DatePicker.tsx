@@ -13,7 +13,7 @@ import {
   FormLabel,
   LabelWithHelp
 } from "@carbon/react";
-import { formatDate } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
 import type { CalendarDate } from "@internationalized/date";
 import { parseDate } from "@internationalized/date";
 import { useLocale } from "@react-aria/i18n";

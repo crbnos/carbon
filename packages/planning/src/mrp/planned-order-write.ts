@@ -9,7 +9,7 @@
 
 import type { DB } from "@carbon/database/client";
 import { lockCompanyPlanning } from "@carbon/database/planning-lock";
-import { equals } from "@carbon/utils";
+import { equals } from "@carbon/database/precision";
 import { type Kysely, sql } from "kysely";
 import { toIsoDate } from "../scheduling/date-utils.ts";
 import { jsonEquals } from "./json-equals.ts";

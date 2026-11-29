@@ -6,21 +6,14 @@
 // back on the return date at the receipt's location, a Pending unit can come
 // back too, and a posted rental receipt is never voided.
 
-import type { KyselyDatabase } from "@carbon/database/client";
-import { type Insertable, sql } from "kysely";
-import { expect } from "vitest";
-import { databaseTest } from "../fixtures/local-database";
-import { FILLER_ACCOUNT_DEFAULTS } from "../fixtures/post-reimbursement";
-import { rentalFixture } from "../fixtures/rental";
-import { postReceipt } from "../../../app/modules/inventory/inventory.service";
-import {
-  invokePosting,
-  invokeCreate
-} from "../../../app/modules/shared/shared.service";
+import { sql } from "kysely";
+import { postReceipt } from "~/modules/inventory/inventory.service";
+import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
+import { insertAccountDefaults } from "../fixtures/company";
 import { handlesOf } from "../fixtures/handles";
-type Fixture = Awaited<ReturnType<typeof rentalFixture>>;
-
-async function putOnRent(f: Fixture, lineIds: string[]) {
+import { createRental, type Rental } from "../fixtures/rental";
+import { expect, test } from "../test";
+async function putOnRent(f: Rental, lineIds: string[]) {
   await f.db
     .updateTable("rentalAgreementLine")
     .set({ status: "On Rent", deliveredAt: "2026-09-01" })
@@ -29,7 +22,7 @@ async function putOnRent(f: Fixture, lineIds: string[]) {
     .execute();
 }
 
-async function draftReceipt(f: Fixture): Promise<string> {
+async function draftReceipt(f: Rental): Promise<string> {
   const result = await invokeCreate(handlesOf(f.ctx), {
     type: "receiptFromRentalAgreement",
     rentalAgreementId: f.agreementId
@@ -38,7 +31,7 @@ async function draftReceipt(f: Fixture): Promise<string> {
   return result.data.id;
 }
 
-function post(f: Fixture, receiptId: string, postingDate?: string) {
+function post(f: Rental, receiptId: string, postingDate?: string) {
   return invokePosting(
     handlesOf(f.ctx),
     "post-receipt",
@@ -48,7 +41,7 @@ function post(f: Fixture, receiptId: string, postingDate?: string) {
 }
 
 async function setReceived(
-  f: Fixture,
+  f: Rental,
   receiptId: string,
   lineIds: string[],
   received: boolean
@@ -63,7 +56,7 @@ async function setReceived(
 }
 
 async function setAssetLine(
-  f: Fixture,
+  f: Rental,
   receiptId: string,
   lineId: string,
   values: {
@@ -83,7 +76,7 @@ async function setAssetLine(
 }
 
 async function setReceiptLocation(
-  f: Fixture,
+  f: Rental,
   receiptId: string,
   locationId: string
 ) {
@@ -95,7 +88,7 @@ async function setReceiptLocation(
     .execute();
 }
 
-function receiptStatus(f: Fixture, receiptId: string) {
+function receiptStatus(f: Rental, receiptId: string) {
   return f.db
     .selectFrom("receipt")
     .select([
@@ -107,7 +100,7 @@ function receiptStatus(f: Fixture, receiptId: string) {
     .executeTakeFirstOrThrow();
 }
 
-function readLine(f: Fixture, lineId: string) {
+function readLine(f: Rental, lineId: string) {
   return f.db
     .selectFrom("rentalAgreementLine")
     .select([
@@ -120,7 +113,7 @@ function readLine(f: Fixture, lineId: string) {
     .executeTakeFirstOrThrow();
 }
 
-async function makeSaleLine(f: Fixture, lineId: string) {
+async function makeSaleLine(f: Rental, lineId: string) {
   await f.db
     .updateTable("rentalAgreementLine")
     .set({ lessorClassification: "Sale", initialNetInvestment: 1000 })
@@ -129,278 +122,234 @@ async function makeSaleLine(f: Fixture, lineId: string) {
     .execute();
 }
 
-databaseTest(
-  "a rental receipt returns the ticked unit at the receipt's location, out of service",
-  async () => {
-    const f = await rentalFixture({ units: 3 });
-    try {
-      await putOnRent(f, f.lineIds);
-      const [returned, kept1, kept2] = f.lineIds as [string, string, string];
-      const receiptId = await draftReceipt(f);
-      await setReceived(f, receiptId, [kept1, kept2], false);
-      await setAssetLine(f, receiptId, returned, {
-        meter: 130,
-        takeOutOfService: true,
-        outOfServiceReason: "Hydraulic leak"
-      });
-      await setReceiptLocation(f, receiptId, f.otherLocationId);
+test("a rental receipt returns the ticked unit at the receipt's location, out of service", async ({
+  db
+}) => {
+  const f = await createRental(db, { units: 3 });
+  await putOnRent(f, f.lineIds);
+  const [returned, kept1, kept2] = f.lineIds as [string, string, string];
+  const receiptId = await draftReceipt(f);
+  await setReceived(f, receiptId, [kept1, kept2], false);
+  await setAssetLine(f, receiptId, returned, {
+    meter: 130,
+    takeOutOfService: true,
+    outOfServiceReason: "Hydraulic leak"
+  });
+  await setReceiptLocation(f, receiptId, f.otherLocationId);
 
-      const result = await post(f, receiptId, "2026-09-20");
-      expect(result.error).toBeNull();
+  const result = await post(f, receiptId, "2026-09-20");
+  expect(result.error).toBeNull();
 
-      const line = await readLine(f, returned);
-      expect(line.status).toEqual("Returned");
-      expect(line.returnedAt).toEqual("2026-09-20");
-      expect(Number(line.meterIn)).toEqual(130);
+  const line = await readLine(f, returned);
+  expect(line.status).toEqual("Returned");
+  expect(line.returnedAt).toEqual("2026-09-20");
+  expect(Number(line.meterIn)).toEqual(130);
 
-      const asset = await f.db
-        .selectFrom("fixedAsset")
-        .select("locationId")
-        .where("id", "=", f.fixedAssetIds[0]!)
-        .where("companyId", "=", f.companyId)
-        .executeTakeFirstOrThrow();
-      expect(asset.locationId).toEqual(f.otherLocationId);
+  const asset = await f.db
+    .selectFrom("fixedAsset")
+    .select("locationId")
+    .where("id", "=", f.fixedAssetIds[0]!)
+    .where("companyId", "=", f.companyId)
+    .executeTakeFirstOrThrow();
+  expect(asset.locationId).toEqual(f.otherLocationId);
 
-      const fleet = await f.db
-        .selectFrom("fleetAssets")
-        .select("fleetStatus")
-        .where("id", "=", f.fixedAssetIds[0]!)
-        .where("companyId", "=", f.companyId)
-        .executeTakeFirstOrThrow();
-      expect(fleet.fleetStatus).toEqual("In Maintenance");
+  const fleet = await f.db
+    .selectFrom("fleetAssets")
+    .select("fleetStatus")
+    .where("id", "=", f.fixedAssetIds[0]!)
+    .where("companyId", "=", f.companyId)
+    .executeTakeFirstOrThrow();
+  expect(fleet.fleetStatus).toEqual("In Maintenance");
 
-      const activities = await f.db
-        .selectFrom("trackedActivity")
-        .select(sql<number>`count(*)::int`.as("count"))
-        .where("companyId", "=", f.companyId)
-        .where("type", "=", "Rental Return")
-        .executeTakeFirstOrThrow();
-      expect(Number(activities.count)).toBe(1);
+  const activities = await f.db
+    .selectFrom("trackedActivity")
+    .select(sql<number>`count(*)::int`.as("count"))
+    .where("companyId", "=", f.companyId)
+    .where("type", "=", "Rental Return")
+    .executeTakeFirstOrThrow();
+  expect(Number(activities.count)).toBe(1);
 
-      expect(await receiptStatus(f, receiptId)).toEqual({
-        status: "Posted",
-        postingDate: "2026-09-20"
-      });
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
-
-databaseTest("a rental receipt with no ticked unit is refused", async () => {
-  const f = await rentalFixture({ units: 3 });
-  try {
-    await putOnRent(f, f.lineIds);
-    const receiptId = await draftReceipt(f);
-    await setReceived(f, receiptId, f.lineIds, false);
-    const result = await post(f, receiptId, "2026-09-20");
-    expect(result.error?.message).toContain(
-      "Select at least one unit to return"
-    );
-    expect((await receiptStatus(f, receiptId)).status).toEqual("Draft");
-  } finally {
-    await f.cleanup();
-  }
+  expect(await receiptStatus(f, receiptId)).toEqual({
+    status: "Posted",
+    postingDate: "2026-09-20"
+  });
 });
 
-databaseTest("a posted rental receipt is never voided", async () => {
-  const f = await rentalFixture({ units: 3 });
-  try {
-    await putOnRent(f, f.lineIds);
-    const receiptId = await draftReceipt(f);
-    expect((await post(f, receiptId, "2026-09-20")).error).toBeNull();
-
-    const result = await invokePosting(
-      handlesOf(f.ctx),
-      "post-receipt",
-      { type: "void", receiptId },
-      postReceipt
-    );
-    expect(result.error?.message).toContain(
-      "A rental return cannot be voided. Correct the unit by hand."
-    );
-    expect((await receiptStatus(f, receiptId)).status).toEqual("Posted");
-  } finally {
-    await f.cleanup();
-  }
+test("a rental receipt with no ticked unit is refused", async ({ db }) => {
+  const f = await createRental(db, { units: 3 });
+  await putOnRent(f, f.lineIds);
+  const receiptId = await draftReceipt(f);
+  await setReceived(f, receiptId, f.lineIds, false);
+  const result = await post(f, receiptId, "2026-09-20");
+  expect(result.error?.message).toContain("Select at least one unit to return");
+  expect((await receiptStatus(f, receiptId)).status).toEqual("Draft");
 });
 
-databaseTest(
-  "a unit treated as a sale needs a residual destination",
-  async () => {
-    const f = await rentalFixture({ units: 3 });
-    try {
-      await putOnRent(f, f.lineIds);
-      const saleLine = f.lineIds[0]!;
-      await makeSaleLine(f, saleLine);
-      const receiptId = await draftReceipt(f);
-      await setReceived(f, receiptId, f.lineIds.slice(1), false);
+test("a posted rental receipt is never voided", async ({ db }) => {
+  const f = await createRental(db, { units: 3 });
+  await putOnRent(f, f.lineIds);
+  const receiptId = await draftReceipt(f);
+  expect((await post(f, receiptId, "2026-09-20")).error).toBeNull();
 
-      const result = await post(f, receiptId, "2026-09-20");
-      expect(result.error?.message).toContain(
-        "Choose where the returned unit goes: back to the fleet or into inventory"
-      );
-    } finally {
-      await f.cleanup();
+  const result = await invokePosting(
+    handlesOf(f.ctx),
+    "post-receipt",
+    { type: "void", receiptId },
+    postReceipt
+  );
+  expect(result.error?.message).toContain(
+    "A rental return cannot be voided. Correct the unit by hand."
+  );
+  expect((await receiptStatus(f, receiptId)).status).toEqual("Posted");
+});
+
+test("a unit treated as a sale needs a residual destination", async ({
+  db
+}) => {
+  const f = await createRental(db, { units: 3 });
+  await putOnRent(f, f.lineIds);
+  const saleLine = f.lineIds[0]!;
+  await makeSaleLine(f, saleLine);
+  const receiptId = await draftReceipt(f);
+  await setReceived(f, receiptId, f.lineIds.slice(1), false);
+
+  const result = await post(f, receiptId, "2026-09-20");
+  expect(result.error?.message).toContain(
+    "Choose where the returned unit goes: back to the fleet or into inventory"
+  );
+});
+
+test("a unit treated as a sale returns into stock at the receipt's location", async ({
+  db
+}) => {
+  const f = await createRental(db, { units: 3 });
+  await putOnRent(f, f.lineIds);
+  const saleLine = f.lineIds[0]!;
+  await makeSaleLine(f, saleLine);
+  await f.db
+    .updateTable("rentalAgreement")
+    .set({ endDate: "2026-09-20" })
+    .where("id", "=", f.agreementId)
+    .where("companyId", "=", f.companyId)
+    .execute();
+  await f.db
+    .insertInto("itemCost")
+    .values({
+      itemId: f.itemId,
+      costingMethod: "FIFO",
+      unitCost: 0,
+      companyId: f.companyId,
+      createdBy: "system"
+    })
+    .execute();
+  // Every account default points at the fixture's one account, except
+  // the empty lease defaults.
+  const assetClass = await f.db
+    .selectFrom("fixedAssetClass")
+    .select("assetAccountId")
+    .where("companyId", "=", f.companyId)
+    .executeTakeFirstOrThrow();
+  await insertAccountDefaults(f.db, f.companyId, assetClass.assetAccountId);
+  const receiptId = await draftReceipt(f);
+  await setReceived(f, receiptId, f.lineIds.slice(1), false);
+  await setAssetLine(f, receiptId, saleLine, {
+    residualDestination: "Inventory"
+  });
+  await setReceiptLocation(f, receiptId, f.otherLocationId);
+
+  const result = await post(f, receiptId, "2026-09-20");
+  expect(result.error).toBeNull();
+
+  const ledger = await f.db
+    .selectFrom("itemLedger")
+    .select(["entryType", "documentType", "quantity", "locationId"])
+    .where("companyId", "=", f.companyId)
+    .execute();
+  expect(
+    ledger.map((row) => ({ ...row, quantity: Number(row.quantity) }))
+  ).toEqual([
+    {
+      entryType: "Positive Adjmt.",
+      documentType: "Rental Agreement",
+      quantity: 1,
+      locationId: f.otherLocationId
     }
-  }
-);
+  ]);
 
-databaseTest(
-  "a unit treated as a sale returns into stock at the receipt's location",
-  async () => {
-    const f = await rentalFixture({ units: 3 });
-    try {
-      await putOnRent(f, f.lineIds);
-      const saleLine = f.lineIds[0]!;
-      await makeSaleLine(f, saleLine);
-      await f.db
-        .updateTable("rentalAgreement")
-        .set({ endDate: "2026-09-20" })
-        .where("id", "=", f.agreementId)
-        .where("companyId", "=", f.companyId)
-        .execute();
-      await f.db
-        .insertInto("itemCost")
-        .values({
-          itemId: f.itemId,
-          costingMethod: "FIFO",
-          unitCost: 0,
-          companyId: f.companyId,
-          createdBy: "system"
-        })
-        .execute();
-      // Every account default points at the fixture's one account, except
-      // the empty lease defaults.
-      const assetClass = await f.db
-        .selectFrom("fixedAssetClass")
-        .select("assetAccountId")
-        .where("companyId", "=", f.companyId)
-        .executeTakeFirstOrThrow();
-      await f.db
-        .insertInto("accountDefault")
-        .values({
-          companyId: f.companyId,
-          ...Object.fromEntries(
-            FILLER_ACCOUNT_DEFAULTS.map((column) => [
-              column,
-              assetClass.assetAccountId
-            ])
-          ),
-          payablesAccount: assetClass.assetAccountId
-        } as unknown as Insertable<KyselyDatabase["accountDefault"]>)
-        .execute();
-      const receiptId = await draftReceipt(f);
-      await setReceived(f, receiptId, f.lineIds.slice(1), false);
-      await setAssetLine(f, receiptId, saleLine, {
-        residualDestination: "Inventory"
-      });
-      await setReceiptLocation(f, receiptId, f.otherLocationId);
-
-      const result = await post(f, receiptId, "2026-09-20");
-      expect(result.error).toBeNull();
-
-      const ledger = await f.db
-        .selectFrom("itemLedger")
-        .select(["entryType", "documentType", "quantity", "locationId"])
-        .where("companyId", "=", f.companyId)
-        .execute();
-      expect(
-        ledger.map((row) => ({ ...row, quantity: Number(row.quantity) }))
-      ).toEqual([
-        {
-          entryType: "Positive Adjmt.",
-          documentType: "Rental Agreement",
-          quantity: 1,
-          locationId: f.otherLocationId
-        }
-      ]);
-
-      // No cutover: the residual return journal is Provisional, has no
-      // period, and its empty Net Investment in Leases default is a stand-in
-      // line that names the default it wanted.
-      const lease = await f.db
-        .selectFrom("journal")
-        .innerJoin("journalLine", (join) =>
-          join
-            .onRef("journalLine.journalId", "=", "journal.id")
-            .onRef("journalLine.companyId", "=", "journal.companyId")
-        )
-        .select([
-          "journal.status",
-          "journal.accountingPeriodId",
-          "journalLine.description",
-          "journalLine.amount",
-          "journalLine.accountDefaultRole"
-        ])
-        .where("journal.companyId", "=", f.companyId)
-        .where("journal.sourceType", "=", "Lease")
-        .orderBy("journalLine.description")
-        .execute();
-      expect(
-        lease.map((row) => ({ ...row, amount: Number(row.amount) }))
-      ).toEqual([
-        {
-          status: "Provisional",
-          accountingPeriodId: null,
-          description: "Net Investment in Leases",
-          amount: -1000,
-          accountDefaultRole: "netInvestmentInLeasesAccount"
-        },
-        {
-          status: "Provisional",
-          accountingPeriodId: null,
-          description: "Raw Materials Account",
-          amount: 1000,
-          accountDefaultRole: null
-        }
-      ]);
-    } finally {
-      await f.cleanup();
+  // No cutover: the residual return journal is Provisional, has no
+  // period, and its empty Net Investment in Leases default is a stand-in
+  // line that names the default it wanted.
+  const lease = await f.db
+    .selectFrom("journal")
+    .innerJoin("journalLine", (join) =>
+      join
+        .onRef("journalLine.journalId", "=", "journal.id")
+        .onRef("journalLine.companyId", "=", "journal.companyId")
+    )
+    .select([
+      "journal.status",
+      "journal.accountingPeriodId",
+      "journalLine.description",
+      "journalLine.amount",
+      "journalLine.accountDefaultRole"
+    ])
+    .where("journal.companyId", "=", f.companyId)
+    .where("journal.sourceType", "=", "Lease")
+    .orderBy("journalLine.description")
+    .execute();
+  expect(lease.map((row) => ({ ...row, amount: Number(row.amount) }))).toEqual([
+    {
+      status: "Provisional",
+      accountingPeriodId: null,
+      description: "Net Investment in Leases",
+      amount: -1000,
+      accountDefaultRole: "netInvestmentInLeasesAccount"
+    },
+    {
+      status: "Provisional",
+      accountingPeriodId: null,
+      description: "Raw Materials Account",
+      amount: 1000,
+      accountDefaultRole: null
     }
-  }
-);
+  ]);
+});
 
-databaseTest(
-  "a Pending unit comes back on its own receipt and stops billing",
-  async () => {
-    const f = await rentalFixture({ units: 2 });
-    try {
-      const [onRentLine, pendingLine] = f.lineIds as [string, string];
-      await putOnRent(f, [onRentLine]);
+test("a Pending unit comes back on its own receipt and stops billing", async ({
+  db
+}) => {
+  const f = await createRental(db, { units: 2 });
+  const [onRentLine, pendingLine] = f.lineIds as [string, string];
+  await putOnRent(f, [onRentLine]);
 
-      const first = await draftReceipt(f);
-      const pendingAssetLine = await f.db
-        .selectFrom("receiptFixedAssetLine")
-        .select("received")
-        .where("receiptId", "=", first)
-        .where("rentalAgreementLineId", "=", pendingLine)
-        .where("companyId", "=", f.companyId)
-        .executeTakeFirstOrThrow();
-      expect(pendingAssetLine.received).toBe(false);
+  const first = await draftReceipt(f);
+  const pendingAssetLine = await f.db
+    .selectFrom("receiptFixedAssetLine")
+    .select("received")
+    .where("receiptId", "=", first)
+    .where("rentalAgreementLineId", "=", pendingLine)
+    .where("companyId", "=", f.companyId)
+    .executeTakeFirstOrThrow();
+  expect(pendingAssetLine.received).toBe(false);
 
-      expect((await post(f, first, "2026-09-20")).error).toBeNull();
-      expect((await readLine(f, onRentLine)).status).toEqual("Returned");
-      expect((await readLine(f, pendingLine)).status).toEqual("Pending");
+  expect((await post(f, first, "2026-09-20")).error).toBeNull();
+  expect((await readLine(f, onRentLine)).status).toEqual("Returned");
+  expect((await readLine(f, pendingLine)).status).toEqual("Pending");
 
-      const second = await draftReceipt(f);
-      await setReceived(f, second, [pendingLine], true);
-      expect((await post(f, second, "2026-09-25")).error).toBeNull();
+  const second = await draftReceipt(f);
+  await setReceived(f, second, [pendingLine], true);
+  expect((await post(f, second, "2026-09-25")).error).toBeNull();
 
-      const line = await readLine(f, pendingLine);
-      expect(line.status).toEqual("Returned");
-      expect(line.returnedAt).toEqual("2026-09-25");
-      const laterPending = await f.db
-        .selectFrom("rentalBillingPeriod")
-        .select("id")
-        .where("rentalAgreementLineId", "=", pendingLine)
-        .where("companyId", "=", f.companyId)
-        .where("status", "=", "Pending")
-        .where("periodStart", ">", "2026-09-25")
-        .execute();
-      expect(laterPending).toEqual([]);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const line = await readLine(f, pendingLine);
+  expect(line.status).toEqual("Returned");
+  expect(line.returnedAt).toEqual("2026-09-25");
+  const laterPending = await f.db
+    .selectFrom("rentalBillingPeriod")
+    .select("id")
+    .where("rentalAgreementLineId", "=", pendingLine)
+    .where("companyId", "=", f.companyId)
+    .where("status", "=", "Pending")
+    .where("periodStart", ">", "2026-09-25")
+    .execute();
+  expect(laterPending).toEqual([]);
+});

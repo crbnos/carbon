@@ -3,17 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { sql } from "kysely";
-import { importMethods } from "../../../app/modules/shared/shared.service";
-import type { MethodRowsAdded } from "../../../app/modules/shared/types";
-import { connectLocalTestDatabase, removeTestRows } from "./local-database";
-import { localServiceRoleClient } from "./local-supabase";
-
-const USER = "system";
-
-export type MethodImportFixture = Awaited<
-  ReturnType<typeof methodImportFixture>
->;
+import { importMethods } from "~/modules/shared/shared.service";
+import type { MethodRowsAdded } from "~/modules/shared/types";
+import { insertCompany, locationOf, newCompany, USER, seed } from "./company";
+import type { Db } from "./database";
+import { localServiceRoleClient } from "./supabase";
 
 /**
  * A scratch company for the method import. Items, all revision 0:
@@ -27,12 +21,10 @@ export type MethodImportFixture = Awaited<
  * Processes `Machining` (Process), `Bench Assembly` (Assembly) and `Final Check`
  * (Inspection), work center `Mill`.
  */
-export async function methodImportFixture() {
-  const db = await connectLocalTestDatabase();
+export async function createMethodImport(db: Db) {
   const client = localServiceRoleClient();
-  const prefix = `mimp-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
-  const companyId = `${prefix}-company`;
-  const groupId = `${prefix}-group`;
+  const company = newCompany();
+  const { prefix, companyId, groupId } = company;
   const locationId = `${prefix}-plant`;
   const storageUnitId = `${prefix}-bin`;
   const itemId = (readableId: string) => `${prefix}-${readableId}`;
@@ -49,27 +41,8 @@ export async function methodImportFixture() {
     ["SVC", "Service", "Buy", "Purchase to Order", "EA"]
   ] as const;
 
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-    await trx
-      .insertInto("companyGroup")
-      .values({ id: groupId, name: prefix, createdBy: USER })
-      .execute();
-    await trx
-      .insertInto("company")
-      .values({
-        id: companyId,
-        name: prefix,
-        companyGroupId: groupId,
-        baseCurrencyCode: "USD",
-        timezone: "America/New_York"
-      })
-      .execute();
-    await trx
-      .insertInto("companySettings")
-      .values({ id: companyId })
-      .onConflict((oc) => oc.column("id").doNothing())
-      .execute();
+  await seed({ db }, async (trx) => {
+    await insertCompany(trx, company);
     await trx
       .insertInto("unitOfMeasure")
       .values([
@@ -79,16 +52,7 @@ export async function methodImportFixture() {
       .execute();
     await trx
       .insertInto("location")
-      .values({
-        id: locationId,
-        name: "Plant",
-        addressLine1: "1 Test Way",
-        city: "Testville",
-        postalCode: "00000",
-        timezone: "America/New_York",
-        companyId,
-        createdBy: USER
-      })
+      .values(locationOf(company, locationId, "Plant"))
       .execute();
     await trx
       .insertInto("storageUnit")
@@ -142,21 +106,19 @@ export async function methodImportFixture() {
     await trx
       .insertInto("item")
       .values(
-        items.map(
-          ([readableId, type, replenishmentSystem, method, unit]) => ({
-            id: itemId(readableId),
-            readableId,
-            name: readableId,
-            type,
-            replenishmentSystem,
-            defaultMethodType: method,
-            itemTrackingType:
-              type === "Service" ? ("Non-Inventory" as const) : "Inventory",
-            unitOfMeasureCode: unit,
-            companyId,
-            createdBy: USER
-          })
-        )
+        items.map(([readableId, type, replenishmentSystem, method, unit]) => ({
+          id: itemId(readableId),
+          readableId,
+          name: readableId,
+          type,
+          replenishmentSystem,
+          defaultMethodType: method,
+          itemTrackingType:
+            type === "Service" ? ("Non-Inventory" as const) : "Inventory",
+          unitOfMeasureCode: unit,
+          companyId,
+          createdBy: USER
+        }))
       )
       .execute();
     await trx
@@ -194,7 +156,8 @@ export async function methodImportFixture() {
     locationId,
     storageUnitId,
     itemId,
-    processId: (name: "machining" | "bench-assembly" | "final-check") => `${prefix}-${name}`,
+    processId: (name: "machining" | "bench-assembly" | "final-check") =>
+      `${prefix}-${name}`,
     workCenterId: `${prefix}-mill`,
     methodOf,
     /** The system actor, as the service functions the editors and MCP call see it. */
@@ -231,23 +194,8 @@ export async function methodImportFixture() {
         can: () => true
       });
       return summary;
-    },
-    async cleanup() {
-      await removeTestRows(db, async (trx) => {
-        await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-        await trx.deleteFrom("company").where("id", "=", companyId).execute();
-        await trx
-          .deleteFrom("companyGroup")
-          .where("id", "=", groupId)
-          .execute();
-        await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-          trx
-        );
-        await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${companyId}`)}`.execute(
-          trx
-        );
-      });
-      await db.destroy();
     }
   };
 }
+
+export type MethodImport = Awaited<ReturnType<typeof createMethodImport>>;

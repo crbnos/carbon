@@ -7,13 +7,13 @@
 // A location's planning time fence is NOT NULL. An update that does not send
 // it (the API, MCP) keeps the stored fence; one that sends it writes it.
 
-import { afterEach, beforeEach, describe, expect } from "vitest";
-import { upsertLocation } from "../../app/modules/resources/resources.service";
-import { alwaysPostFixture, type Fixture, USER } from "./fixtures/always-post";
-import { hasLocalDatabase } from "./fixtures/local-database";
-import { postgrestTest } from "./fixtures/local-supabase";
+import { describe } from "vitest";
+import { upsertLocation } from "~/modules/resources/resources.service";
+import { createCompany, type Company, USER } from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
+import { expect, test } from "./test";
 
-let f: Fixture;
+let f: Company;
 
 const location = () => ({
   id: f.locationId,
@@ -37,38 +37,37 @@ async function fenceDays() {
   return row.planningTimeFenceDays;
 }
 
-describe.skipIf(!hasLocalDatabase)("upsertLocation and the planning time fence", () => {
-  beforeEach(async () => {
-    f = await alwaysPostFixture();
-    await f.db
-      .updateTable("location")
-      .set({ planningTimeFenceDays: 7 })
-      .where("id", "=", f.locationId)
-      .where("companyId", "=", f.companyId)
-      .execute();
-  });
-
-  afterEach(async () => {
-    await f?.cleanup();
-  });
-
-  // A form field left empty parses to an undefined key, which `sanitize`
-  // would write as null into the NOT NULL column.
-  postgrestTest("an update without the fence keeps 7", async (client) => {
-    const result = await upsertLocation(client, {
-      ...location(),
-      planningTimeFenceDays: undefined
+describe.skipIf(!hasLocalDatabase)(
+  "upsertLocation and the planning time fence",
+  () => {
+    test.beforeEach(async ({ fileDb }) => {
+      f = await createCompany(fileDb);
+      await f.db
+        .updateTable("location")
+        .set({ planningTimeFenceDays: 7 })
+        .where("id", "=", f.locationId)
+        .where("companyId", "=", f.companyId)
+        .execute();
     });
-    expect(result.error).toBeNull();
-    expect(await fenceDays()).toBe(7);
-  });
 
-  postgrestTest("an update with a fence of 0 clears it", async (client) => {
-    const result = await upsertLocation(client, {
-      ...location(),
-      planningTimeFenceDays: 0
+    // A form field left empty parses to an undefined key, which `sanitize`
+    // would write as null into the NOT NULL column.
+    test("an update without the fence keeps 7", async ({ client }) => {
+      const result = await upsertLocation(client, {
+        ...location(),
+        planningTimeFenceDays: undefined
+      });
+      expect(result.error).toBeNull();
+      expect(await fenceDays()).toBe(7);
     });
-    expect(result.error).toBeNull();
-    expect(await fenceDays()).toBe(0);
-  });
-});
+
+    test("an update with a fence of 0 clears it", async ({ client }) => {
+      const result = await upsertLocation(client, {
+        ...location(),
+        planningTimeFenceDays: 0
+      });
+      expect(result.error).toBeNull();
+      expect(await fenceDays()).toBe(0);
+    });
+  }
+);

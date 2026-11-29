@@ -2,27 +2,14 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
-
-// Only so the server modules load in a test process.
-vi.mock("@lingui/core/macro", () => ({
-  msg: (strings: TemplateStringsArray) => ({ id: strings.join("") })
-}));
-vi.mock("@carbon/env", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@carbon/env")>()),
-  ASSEMBLER_SERVICE_URL: ""
-}));
-vi.mock("@carbon/jobs", () => ({ trigger: vi.fn(), batchTrigger: vi.fn() }));
-vi.mock("@carbon/planning", () => ({ runLocationSchedule: vi.fn() }));
+import { describe, expect, it } from "vitest";
 
 const { createJobOperation, getJobOrderStatusMap, updateJobOperation } =
-  await import("../app/modules/production/production.server");
-const { createQuoteOperation, updateQuoteOperation } = await import(
-  "../app/modules/sales/sales.server"
-);
-const { fillOperationStandards } = await import(
-  "../app/modules/shared/shared.service"
-);
+  await import("~/modules/production/production.server");
+const { createQuoteOperation, updateQuoteOperation } =
+  await import("~/modules/sales/sales.server");
+const { fillOperationStandards } =
+  await import("~/modules/shared/shared.service");
 
 // Only the fields the published schema marks required. The API refused this
 // with "Setup unit is required" and eight more, for fields it lists as
@@ -57,7 +44,10 @@ describe("operation API input", () => {
     ["createJobOperation", createJobOperation, jobOperation],
     ["createQuoteOperation", createQuoteOperation, quoteOperation]
   ])("%s still needs an inspection plan", (_, fn, input) => {
-    const parsed = fn.input.safeParse({ ...input, operationType: "Inspection" });
+    const parsed = fn.input.safeParse({
+      ...input,
+      operationType: "Inspection"
+    });
     expect(parsed.success).toBe(false);
     expect(parsed.error?.issues[0]?.path).toEqual(["inspectionDocumentId"]);
   });

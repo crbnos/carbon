@@ -5,28 +5,25 @@
 // A scratch company for the RMA service-return regressions: the service job
 // fixture's company plus the receipt, shipment and service job sequences, a
 // FIFO stock part (10 on hand at 25.00), a serialized unit and a plain unit,
-// and helpers to raise an RMA, receive it, and ship it back. Deleted by
-// `cleanup()`.
+// and helpers to raise an RMA, receive it, and ship it back.
 
 import type { Database } from "@carbon/database";
-import { sql } from "kysely";
 import {
   postReceipt,
   postShipment
-} from "../../../app/modules/inventory/inventory.service";
-import {
-  invokeCreate,
-  invokePosting
-} from "../../../app/modules/shared/shared.service";
+} from "~/modules/inventory/inventory.service";
+import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
+import { seed } from "./company";
+import { type Db } from "./database";
 import { handlesOf } from "./handles";
-import { PROJECT_TEST_USER } from "./project-posting";
-import { serviceJobFixture } from "./service-job";
+import { PROJECT_TEST_USER } from "./project";
+import { createServiceCompany } from "./service-job";
 
 type Enums = Database["public"]["Enums"];
 
-export async function serviceReturnFixture() {
-  const f = await serviceJobFixture();
-  const { db, companyId, prefix } = f;
+export async function createReturnsCompany(db: Db) {
+  const f = await createServiceCompany(db);
+  const { companyId, prefix } = f;
   const USER = PROJECT_TEST_USER;
   const stock = await f.addStockedItem("stock", { quantity: 10, unitCost: 25 });
   const locationId = stock.locationId;
@@ -35,8 +32,7 @@ export async function serviceReturnFixture() {
   let rmaCount = 0;
   let serialCount = 0;
 
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed({ db }, async (trx) => {
     await trx
       .insertInto("sequence")
       .values(
@@ -268,3 +264,5 @@ export async function serviceReturnFixture() {
     }
   };
 }
+
+export type ReturnsCompany = Awaited<ReturnType<typeof createReturnsCompany>>;

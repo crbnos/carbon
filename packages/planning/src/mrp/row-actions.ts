@@ -14,7 +14,7 @@
 
 import type { Database } from "@carbon/database";
 import { COMMON_SEGMENT, KEY_SEP } from "@carbon/database/mrp-engine";
-import { round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
 import type {
   PlannedOrderChangeAction,
   PlannedOrderSignal

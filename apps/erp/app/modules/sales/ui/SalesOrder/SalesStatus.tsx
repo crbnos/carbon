@@ -4,9 +4,10 @@
 
 import type { Database } from "@carbon/database";
 import { Status } from "@carbon/react";
-import { hasIncompleteJobs, SALES_STATUS_COLOR_MAP } from "@carbon/utils";
+import { hasIncompleteJobs } from "@carbon/utils/status";
+import { SALES_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 
-export { SALES_STATUS_COLOR_MAP } from "@carbon/utils";
+export { SALES_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 
 type SalesOrderStatusProps = {
   status?: Database["public"]["Enums"]["salesOrderStatus"] | null;

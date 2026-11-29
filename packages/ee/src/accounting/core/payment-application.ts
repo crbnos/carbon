@@ -2,14 +2,14 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import type { KyselyTx } from "@carbon/database/client";
 import {
   assertExchangeRate,
   calculateSettlementFx,
-  round,
   toBaseAmount,
   toDocumentAmount
-} from "@carbon/utils";
+} from "@carbon/database/accounting-currency";
+import type { KyselyTx } from "@carbon/database/client";
+import { round } from "@carbon/database/precision";
 import { now as currentTime } from "@internationalized/date";
 import { createMappingService } from "./external-mapping";
 
@@ -94,104 +94,100 @@ export interface UpsertPaymentDraftResult {
   postAction: PaymentPostAction;
 }
 
+/** A provider document's mapping row for the payment's company and provider. */
+type PaymentDocumentMapping = {
+  entityId: string | null;
+  externalId: string | null;
+};
+
+/** The mapped invoice/bill, read for the payment's company. */
+type PaymentDocument = {
+  id: string | null;
+  partyId: string | null;
+  currencyCode: string | null;
+  exchangeRate: number | string | null;
+  totalAmount: number | string | null;
+  balance: number | string | null;
+};
+
+/** Everything the draft decision reads, scoped to the payment's company. */
+export type PaymentDraftFacts = {
+  providerId: string;
+  /** The composite sync entity id, named in the refusal. */
+  paymentMappingId: string;
+  mappings: PaymentDocumentMapping[];
+  documents: PaymentDocument[];
+  company:
+    | { baseCurrencyCode: string | null; companyGroupId: string | null }
+    | undefined;
+  /** The company group's precision of the payment and document currencies. */
+  currencies: { code: string; decimalPlaces: number | null }[];
+  /** The payment this provider payment is already recorded as. */
+  existingPayment: { id: string; status: string } | null | undefined;
+};
+
+/** What to write for one pulled provider payment; a refusal throws. */
+export type PaymentDraftPlan =
+  | { postAction: "void" | "none"; paymentRowId: string }
+  | {
+      postAction: "post";
+      payment: {
+        paymentType: "Receipt" | "Disbursement";
+        customerId: string | null;
+        supplierId: string | null;
+        paymentDate: string;
+        postingDate: string;
+        currencyCode: string;
+        exchangeRate: number;
+        totalAmount: number;
+        reference: string;
+      };
+      settlements: {
+        targetSalesInvoiceId?: string;
+        targetPurchaseInvoiceId?: string;
+        appliedAmount: number;
+        sourceAmount: number;
+        sourcePaymentId: null;
+        fxGainLossAmount: number;
+        discountAmount: number;
+        writeOffAmount: number;
+        sourceExchangeRate: number;
+        targetExchangeRate: number;
+        appliedDate: string;
+      }[];
+    };
+
+/** The provider documents a payment settles (default: the single one). */
+function linkedDocumentsOf(normalized: NormalizedPayment) {
+  return normalized.linkedDocuments && normalized.linkedDocuments.length > 0
+    ? normalized.linkedDocuments
+    : [{ remoteId: normalized.documentRemoteId, amount: normalized.amount }];
+}
+
 /**
- * Write (or reconcile) the Carbon Draft payment + settlements for one pulled
- * provider payment, inside the caller's Kysely transaction. Returns the payment
- * row id and the `post-payment` action the caller should invoke:
- *
- * - settled, no existing / non-Posted payment → write a Draft `payment` +
- *   one `invoiceSettlement` per mapped document → `postAction: "post"`.
- * - settled, existing payment already Posted → idempotent no-op → `"none"`
- *   (avoids re-drafting + double-posting a settled payment).
- * - failed/void, existing Posted payment → leave it Posted → `"void"`
- *   (post-payment's void requires status Posted).
- * - failed/void, existing non-Posted (or already Voided) → `"none"`.
- *
- * Unmapped linked documents are silently dropped (ownership skip); if NONE map,
- * throws — shouldSync should have skipped the change before reaching here.
+ * Decide the Draft payment + settlements for one pulled provider payment.
+ * Unmapped linked documents are dropped (ownership skip); if none map, or a
+ * fact the books depend on is missing or contradicts the provider, it throws.
  */
-export async function upsertLocalPaymentDraft(
-  tx: KyselyTx,
-  args: UpsertPaymentDraftArgs
-): Promise<UpsertPaymentDraftResult> {
-  const {
-    providerId,
-    companyId,
-    actorId,
-    bankAccount,
-    paymentMappingId,
-    getNextReadableId,
-    normalized
-  } = args;
+export function planPaymentDraft(
+  facts: PaymentDraftFacts,
+  normalized: NormalizedPayment
+): PaymentDraftPlan {
+  const { providerId, paymentMappingId, company, existingPayment } = facts;
   const { family, status } = normalized;
-  const mapping = createMappingService(tx, companyId);
   const docEntityType = family === "ar" ? "invoice" : "bill";
-  const now = currentTime("UTC").toAbsoluteString();
-
-  // Resolve linked documents (default: the single documentRemoteId).
-  const linked =
-    normalized.linkedDocuments && normalized.linkedDocuments.length > 0
-      ? normalized.linkedDocuments
-      : [{ remoteId: normalized.documentRemoteId, amount: normalized.amount }];
-
-  const mappings = await tx
-    .selectFrom("externalIntegrationMapping")
-    .select(["entityId", "externalId"])
-    .where("integration", "=", providerId)
-    .where("entityType", "=", docEntityType)
-    .where(
-      "externalId",
-      "in",
-      linked.map((doc) => doc.remoteId)
-    )
-    .where("companyId", "=", companyId)
-    .execute();
+  const linked = linkedDocumentsOf(normalized);
   const idByRemote = new Map<string, string>();
-  for (const row of mappings) {
+  for (const row of facts.mappings) {
     if (!row.externalId || !row.entityId)
       throw new Error("Invalid provider document mapping");
     if (idByRemote.has(row.externalId))
       throw new Error("Ambiguous provider document mapping");
     idByRemote.set(row.externalId, row.entityId);
   }
-  const ids = [...new Set(mappings.map((row) => row.entityId))];
-  const [company, invoices] = await Promise.all([
-    tx
-      .selectFrom("company")
-      .select(["baseCurrencyCode", "companyGroupId"])
-      .where("id", "=", companyId)
-      .executeTakeFirst(),
-    ids.length === 0
-      ? Promise.resolve([])
-      : family === "ar"
-        ? tx
-            .selectFrom("salesInvoices")
-            .select([
-              "id",
-              "customerId as partyId",
-              "currencyCode",
-              "exchangeRate",
-              "totalAmount",
-              "balance"
-            ])
-            .where("id", "in", ids)
-            .where("companyId", "=", companyId)
-            .execute()
-        : tx
-            .selectFrom("purchaseInvoices")
-            .select([
-              "id",
-              "supplierId as partyId",
-              "currencyCode",
-              "exchangeRate",
-              "totalAmount",
-              "balance"
-            ])
-            .where("id", "in", ids)
-            .where("companyId", "=", companyId)
-            .execute()
-  ]);
-  const invoiceById = new Map(invoices.map((invoice) => [invoice.id, invoice]));
+  const invoiceById = new Map(
+    facts.documents.map((invoice) => [invoice.id, invoice])
+  );
   const resolved: {
     invoiceId: string;
     amount: number;
@@ -245,29 +241,6 @@ export async function upsertLocalPaymentDraft(
     );
   }
 
-  // Idempotency anchor: the payment mapping under the composite id.
-  const existingMapping = await mapping.getByExternalId(
-    providerId,
-    paymentMappingId,
-    "payment"
-  );
-  // The mapping's entityId is either a bare payment row id (pull-created, or a
-  // single-settlement push) or the multi-settlement push fan-out's
-  // `<paymentId>:<targetDocumentId>` key — payment ids never contain ":", so
-  // the prefix is always the row id. Without this, pulling back a payment
-  // Carbon pushed with several settlements missed the row, re-inserted it, and
-  // died on the mapping's unique-externalId constraint.
-  const existingPaymentId =
-    existingMapping?.entityId?.split(SETTLEMENT_KEY_SEPARATOR)[0] ?? null;
-  const existingPayment = existingPaymentId
-    ? await tx
-        .selectFrom("payment")
-        .select(["id", "status"])
-        .where("id", "=", existingPaymentId)
-        .where("companyId", "=", companyId)
-        .executeTakeFirst()
-    : null;
-
   // ---- failed / void ------------------------------------------------------
   if (status !== "settled") {
     if (!existingPayment) {
@@ -276,10 +249,10 @@ export async function upsertLocalPaymentDraft(
       );
     }
     if (existingPayment.status === "Posted") {
-      return { paymentRowId: existingPayment.id, family, postAction: "void" };
+      return { paymentRowId: existingPayment.id, postAction: "void" };
     }
     // Draft (never posted) or already Voided → nothing to reverse.
-    return { paymentRowId: existingPayment.id, family, postAction: "none" };
+    return { paymentRowId: existingPayment.id, postAction: "none" };
   }
 
   // ---- settled ------------------------------------------------------------
@@ -287,7 +260,7 @@ export async function upsertLocalPaymentDraft(
   // orphan its journal and double-book Carbon's GL. The fast-bailout in the base
   // pull flow means we only get here when the remote genuinely changed.
   if (existingPayment && existingPayment.status === "Posted") {
-    return { paymentRowId: existingPayment.id, family, postAction: "none" };
+    return { paymentRowId: existingPayment.id, postAction: "none" };
   }
 
   const paymentType = family === "ar" ? "Receipt" : "Disbursement";
@@ -307,12 +280,7 @@ export async function upsertLocalPaymentDraft(
   assertExchangeRate(exchangeRate);
   if (currencyCode === company.baseCurrencyCode && exchangeRate !== 1)
     throw new Error("Base-currency payment requires identity exchange rate");
-  const currency = await tx
-    .selectFrom("currency")
-    .select("decimalPlaces")
-    .where("code", "=", currencyCode)
-    .where("companyGroupId", "=", company.companyGroupId)
-    .executeTakeFirst();
+  const currency = facts.currencies.find((row) => row.code === currencyCode);
   if (!currency || currency.decimalPlaces == null)
     throw new Error("Payment currency precision is required");
   const decimalPlaces = currency.decimalPlaces;
@@ -347,6 +315,185 @@ export async function upsertLocalPaymentDraft(
   if (round(resolvedTotal, decimalPlaces) > normalized.amount)
     throw new Error("Linked principal exceeds payment total");
 
+  return {
+    postAction: "post",
+    payment: {
+      paymentType,
+      customerId: family === "ar" ? partyId : null,
+      supplierId: family === "ap" ? partyId : null,
+      paymentDate: normalized.paidDate,
+      postingDate: normalized.paidDate,
+      currencyCode,
+      exchangeRate,
+      totalAmount: normalized.amount,
+      reference: normalized.reference
+    },
+    settlements: resolved
+      .filter((r) => r.amount > 0)
+      .map((r) => ({
+        ...(family === "ar"
+          ? { targetSalesInvoiceId: r.invoiceId }
+          : { targetPurchaseInvoiceId: r.invoiceId }),
+        appliedAmount: toBaseAmount(r.amount, r.exchangeRate),
+        sourceAmount: r.amount,
+        sourcePaymentId: null,
+        fxGainLossAmount: calculateSettlementFx({
+          appliedAmount: toBaseAmount(r.amount, r.exchangeRate),
+          sourceAmount: r.amount,
+          sourceExchangeRate: exchangeRate,
+          isAR: family === "ar"
+        }),
+        discountAmount: 0,
+        writeOffAmount: 0,
+        sourceExchangeRate: exchangeRate,
+        targetExchangeRate: r.exchangeRate,
+        appliedDate: normalized.paidDate
+      }))
+  };
+}
+
+/**
+ * Write (or reconcile) the Carbon Draft payment + settlements for one pulled
+ * provider payment, inside the caller's Kysely transaction. Returns the payment
+ * row id and the `post-payment` action the caller should invoke:
+ *
+ * - settled, no existing / non-Posted payment → write a Draft `payment` +
+ *   one `invoiceSettlement` per mapped document → `postAction: "post"`.
+ * - settled, existing payment already Posted → idempotent no-op → `"none"`
+ *   (avoids re-drafting + double-posting a settled payment).
+ * - failed/void, existing Posted payment → leave it Posted → `"void"`
+ *   (post-payment's void requires status Posted).
+ * - failed/void, existing non-Posted (or already Voided) → `"none"`.
+ *
+ * Unmapped linked documents are silently dropped (ownership skip); if NONE map,
+ * throws — shouldSync should have skipped the change before reaching here.
+ */
+export async function upsertLocalPaymentDraft(
+  tx: KyselyTx,
+  args: UpsertPaymentDraftArgs
+): Promise<UpsertPaymentDraftResult> {
+  const {
+    providerId,
+    companyId,
+    actorId,
+    bankAccount,
+    paymentMappingId,
+    getNextReadableId,
+    normalized
+  } = args;
+  const { family } = normalized;
+  const mapping = createMappingService(tx, companyId);
+  const docEntityType = family === "ar" ? "invoice" : "bill";
+  const now = currentTime("UTC").toAbsoluteString();
+
+  const linked = linkedDocumentsOf(normalized);
+
+  const mappings = await tx
+    .selectFrom("externalIntegrationMapping")
+    .select(["entityId", "externalId"])
+    .where("integration", "=", providerId)
+    .where("entityType", "=", docEntityType)
+    .where(
+      "externalId",
+      "in",
+      linked.map((doc) => doc.remoteId)
+    )
+    .where("companyId", "=", companyId)
+    .execute();
+  const ids = [...new Set(mappings.map((row) => row.entityId))];
+  const [company, documents] = await Promise.all([
+    tx
+      .selectFrom("company")
+      .select(["baseCurrencyCode", "companyGroupId"])
+      .where("id", "=", companyId)
+      .executeTakeFirst(),
+    ids.length === 0
+      ? Promise.resolve([])
+      : family === "ar"
+        ? tx
+            .selectFrom("salesInvoices")
+            .select([
+              "id",
+              "customerId as partyId",
+              "currencyCode",
+              "exchangeRate",
+              "totalAmount",
+              "balance"
+            ])
+            .where("id", "in", ids)
+            .where("companyId", "=", companyId)
+            .execute()
+        : tx
+            .selectFrom("purchaseInvoices")
+            .select([
+              "id",
+              "supplierId as partyId",
+              "currencyCode",
+              "exchangeRate",
+              "totalAmount",
+              "balance"
+            ])
+            .where("id", "in", ids)
+            .where("companyId", "=", companyId)
+            .execute()
+  ]);
+  // Idempotency anchor: the payment mapping under the composite id.
+  const existingMapping = await mapping.getByExternalId(
+    providerId,
+    paymentMappingId,
+    "payment"
+  );
+  // The mapping's entityId is either a bare payment row id (pull-created, or a
+  // single-settlement push) or the multi-settlement push fan-out's
+  // `<paymentId>:<targetDocumentId>` key — payment ids never contain ":", so
+  // the prefix is always the row id. Without this, pulling back a payment
+  // Carbon pushed with several settlements missed the row, re-inserted it, and
+  // died on the mapping's unique-externalId constraint.
+  const existingPaymentId =
+    existingMapping?.entityId?.split(SETTLEMENT_KEY_SEPARATOR)[0] ?? null;
+  const existingPayment = existingPaymentId
+    ? await tx
+        .selectFrom("payment")
+        .select(["id", "status"])
+        .where("id", "=", existingPaymentId)
+        .where("companyId", "=", companyId)
+        .executeTakeFirst()
+    : null;
+
+  const currencyCodes = [
+    normalized.currencyCode,
+    ...documents.map((document) => document.currencyCode)
+  ].filter((code) => code !== null);
+  const currencies =
+    company?.companyGroupId && currencyCodes.length > 0
+      ? await tx
+          .selectFrom("currency")
+          .select(["code", "decimalPlaces"])
+          .where("code", "in", currencyCodes)
+          .where("companyGroupId", "=", company.companyGroupId)
+          .execute()
+      : [];
+
+  const plan = planPaymentDraft(
+    {
+      providerId,
+      paymentMappingId,
+      mappings,
+      documents,
+      company,
+      currencies,
+      existingPayment
+    },
+    normalized
+  );
+  if (plan.postAction !== "post") {
+    return {
+      paymentRowId: plan.paymentRowId,
+      family,
+      postAction: plan.postAction
+    };
+  }
+
   let paymentRowId: string;
   if (existingPayment) {
     paymentRowId = existingPayment.id;
@@ -354,16 +501,8 @@ export async function upsertLocalPaymentDraft(
       .updateTable("payment")
       .set({
         status: "Draft",
-        paymentType,
-        customerId: family === "ar" ? partyId : null,
-        supplierId: family === "ap" ? partyId : null,
-        paymentDate: normalized.paidDate,
-        postingDate: normalized.paidDate,
-        currencyCode,
-        exchangeRate,
-        totalAmount: normalized.amount,
+        ...plan.payment,
         bankAccount,
-        reference: normalized.reference,
         journalId: null,
         postedAt: null,
         postedBy: null,
@@ -381,17 +520,9 @@ export async function upsertLocalPaymentDraft(
       .insertInto("payment")
       .values({
         paymentId: readableId,
-        paymentType,
         status: "Draft",
-        customerId: family === "ar" ? partyId : null,
-        supplierId: family === "ap" ? partyId : null,
-        paymentDate: normalized.paidDate,
-        postingDate: normalized.paidDate,
-        currencyCode,
-        exchangeRate,
-        totalAmount: normalized.amount,
+        ...plan.payment,
         bankAccount,
-        reference: normalized.reference,
         companyId,
         createdBy: actorId,
         createdAt: now
@@ -416,30 +547,12 @@ export async function upsertLocalPaymentDraft(
     .where("companyId", "=", companyId)
     .execute();
 
-  const settlementRows = resolved
-    .filter((r) => r.amount > 0)
-    .map((r) => ({
-      paymentId: paymentRowId,
-      ...(family === "ar"
-        ? { targetSalesInvoiceId: r.invoiceId }
-        : { targetPurchaseInvoiceId: r.invoiceId }),
-      appliedAmount: toBaseAmount(r.amount, r.exchangeRate),
-      sourceAmount: r.amount,
-      sourcePaymentId: null,
-      fxGainLossAmount: calculateSettlementFx({
-        appliedAmount: toBaseAmount(r.amount, r.exchangeRate),
-        sourceAmount: r.amount,
-        sourceExchangeRate: exchangeRate,
-        isAR: family === "ar"
-      }),
-      discountAmount: 0,
-      writeOffAmount: 0,
-      sourceExchangeRate: exchangeRate,
-      targetExchangeRate: r.exchangeRate,
-      appliedDate: normalized.paidDate,
-      companyId,
-      createdBy: actorId
-    }));
+  const settlementRows = plan.settlements.map((settlement) => ({
+    ...settlement,
+    paymentId: paymentRowId,
+    companyId,
+    createdBy: actorId
+  }));
 
   if (settlementRows.length > 0) {
     await tx.insertInto("invoiceSettlement").values(settlementRows).execute();

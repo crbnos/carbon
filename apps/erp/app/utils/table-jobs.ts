@@ -10,9 +10,8 @@ import {
   pageById,
   userActor
 } from "@carbon/database/access";
+import { RoundingMode, round } from "@carbon/database/precision";
 import type { Feature } from "@carbon/ee/plan";
-import { RoundingMode, round } from "@carbon/utils";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { nanoid } from "nanoid";
 
 /**
@@ -80,22 +79,6 @@ export function parseTableExportId(
   return { listKey };
 }
 
-/**
- * The client a bulk action writes with: the request's client on the action
- * route, or a factory in the background job, which signs a new user token
- * when the last is about to expire (they live five minutes). A long action
- * asks for the client again before each row it acts on.
- */
-export type UserClientSource =
-  | SupabaseClient<Database>
-  | (() => Promise<SupabaseClient<Database>>);
-
-export function resolveUserClient(
-  source: UserClientSource
-): Promise<SupabaseClient<Database>> {
-  return typeof source === "function" ? source() : Promise.resolve(source);
-}
-
 /** A user token lives five minutes; sign a new one after four, so a call made
  *  just before the switch still has a minute to run. */
 export const USER_CLIENT_MAX_AGE_MS = 4 * 60 * 1000;
@@ -118,24 +101,6 @@ export function refreshingClientFactory<T>(
     }
     return current.client;
   };
-}
-
-/**
- * Splits the requested ids into the ones the action may act on and the rest.
- * `rows` is what the database returned for the ids (scoped to the company);
- * an id with no row (another company's, or deleted) counts as skipped, like
- * a row whose status the action does not accept.
- */
-export function splitIdsByStatus<TStatus>(
-  ids: string[],
-  rows: { id: string; status: TStatus }[],
-  isAllowed: (status: TStatus) => boolean
-): { allowed: string[]; skipped: number } {
-  const statusById = new Map(rows.map((row) => [row.id, row.status] as const));
-  const allowed = ids.filter(
-    (id) => statusById.has(id) && isAllowed(statusById.get(id) as TStatus)
-  );
-  return { allowed, skipped: ids.length - allowed.length };
 }
 
 /** A bulk action route's "every matching row" request: the list and its URL

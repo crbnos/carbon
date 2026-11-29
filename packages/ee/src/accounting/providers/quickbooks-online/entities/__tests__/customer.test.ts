@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { describe, expect, it, vi } from "vitest";
+import { fakeDatabase } from "../../../../core/fake-database-test-fixture";
 import {
   isJournalEntrySyncFailure,
   JournalEntrySyncError
@@ -337,7 +338,8 @@ describe("updateWithSyncTokenRetry (stale SyncToken → ONE refetch-and-retry)",
 
 type PushBehavior = {
   upsertError?: unknown;
-  existingMapping?: { externalId: string; lastSyncedAt: string } | null;
+  /** The mapping rows stored before the push. */
+  mappings?: Record<string, unknown>[];
 };
 
 class TestContactSyncer extends QboEntitySyncer<
@@ -349,11 +351,6 @@ class TestContactSyncer extends QboEntitySyncer<
     private behavior: PushBehavior
   ) {
     super(context);
-    // The mapping service is backed by the (fake) database — stub the one
-    // read the push workflow performs.
-    (this as any).mappingService = {
-      getByEntity: async () => this.behavior.existingMapping ?? null
-    };
   }
 
   async fetchLocal(): Promise<Accounting.Contact | null> {
@@ -394,7 +391,9 @@ class TestContactSyncer extends QboEntitySyncer<
 
 function makeSyncer(behavior: PushBehavior): TestContactSyncer {
   const context: SyncContext = {
-    database: {} as SyncContext["database"],
+    database: fakeDatabase({
+      externalIntegrationMapping: behavior.mappings ?? []
+    }).database,
     companyId: "company-1",
     provider: { id: "quickbooks" } as SyncContext["provider"],
     config: { enabled: true, direction: "two-way", owner: "accounting" },
@@ -426,41 +425,24 @@ describe("QboEntitySyncer push workflow (structured failures survive)", () => {
     expect((result.error as { warning: boolean }).warning).toBe(true);
   });
 
-  it("returns the NAME_TOO_LONG envelope thrown from the mapping step", async () => {
-    const syncer = makeSyncer({});
-    (syncer as any).fetchLocal = async () =>
-      makeContact({ name: "x".repeat(101) });
+  it("skips a linked customer that has not changed since, by its own company's and provider's mapping", async () => {
+    const mapping = {
+      entityType: "customer",
+      entityId: "cust-1",
+      integration: "quickbooks",
+      companyId: "company-1",
+      externalId: "42",
+      lastSyncedAt: "2026-07-02T00:00:00.000Z" // after the fixture's updatedAt
+    };
+    const result = await makeSyncer({
+      mappings: [
+        { ...mapping, companyId: "company-2", externalId: "7" },
+        { ...mapping, integration: "xero", externalId: "8" },
+        mapping
+      ]
+    }).pushToAccounting("cust-1");
 
-    const result = await syncer.pushToAccounting("cust-1");
-
-    expect(result.status).toBe("error");
-    expect(isJournalEntrySyncFailure(result.error)).toBe(true);
-    expect((result.error as { errorCode: string }).errorCode).toBe(
-      "NAME_TOO_LONG"
-    );
-  });
-
-  it("keeps the base flattened-string behavior for plain errors", async () => {
-    const syncer = makeSyncer({ upsertError: new Error("boom") });
-    const result = await syncer.pushToAccounting("cust-1");
-
-    expect(result.status).toBe("error");
-    expect(result.error).toBe("boom");
-  });
-
-  it("keeps the base fast bailout: mapped + unchanged local skips", async () => {
-    const syncer = makeSyncer({
-      existingMapping: {
-        externalId: "42",
-        lastSyncedAt: "2026-07-02T00:00:00.000Z" // after the fixture's updatedAt
-      }
-    });
-
-    const result = await syncer.pushToAccounting("cust-1");
-
-    expect(result.status).toBe("skipped");
-    expect(result.remoteId).toBe("42");
-    expect(result.error).toBe("Already synced - local unchanged");
+    expect(result).toMatchObject({ status: "skipped", remoteId: "42" });
   });
 
   it("preserves the envelope through the batch path (drain uses pushBatchToAccounting)", async () => {

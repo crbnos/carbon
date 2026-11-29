@@ -9,28 +9,22 @@
 // then the other bins, fullest first. Before, it always booked "no storage
 // unit", which went negative while the real bin kept its stock.
 
-import { sql } from "kysely";
-import { afterAll, beforeAll, describe, expect } from "vitest";
-import { closeIssue } from "../../app/modules/quality/quality.service";
-import {
-  alwaysPostFixture,
-  type Fixture,
-  seed,
-  USER
-} from "./fixtures/always-post";
-import { hasLocalDatabase } from "./fixtures/local-database";
-import { postgrestTest } from "./fixtures/local-supabase";
+import { describe } from "vitest";
+import { closeIssue } from "~/modules/quality/quality.service";
+import { createCompany, type Company, seed, USER } from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
+import { expect, test } from "./test";
 
 type Disposition = "Scrap" | "Return to Supplier";
 
 describe.skipIf(!hasLocalDatabase)("NCR scrap source bins", () => {
-  let f: Fixture;
+  let f: Company;
   let binA: string;
   let binB: string;
   let quarantine: string;
 
-  beforeAll(async () => {
-    f = await alwaysPostFixture();
+  test.beforeAll(async ({ fileDb }) => {
+    f = await createCompany(fileDb);
     binA = `${f.prefix}-a`;
     binB = `${f.prefix}-b`;
     quarantine = `${f.prefix}-q`;
@@ -66,24 +60,6 @@ describe.skipIf(!hasLocalDatabase)("NCR scrap source bins", () => {
         .execute();
     });
   });
-
-  afterAll(async () => {
-    await f?.cleanup();
-  });
-
-  // The hold guard and the ledger handlers run, as in the app.
-  const withGuard = async <T>(run: () => Promise<T>): Promise<T> => {
-    await sql`SELECT set_config('app.sync_in_progress', 'false', false)`.execute(
-      f.db
-    );
-    try {
-      return await run();
-    } finally {
-      await sql`SELECT set_config('app.sync_in_progress', 'true', false)`.execute(
-        f.db
-      );
-    }
-  };
 
   /** An untracked part with the given on-hand per bin (null: no bin). */
   async function itemWithStock(
@@ -174,13 +150,11 @@ describe.skipIf(!hasLocalDatabase)("NCR scrap source bins", () => {
   }
 
   const close = (client: Parameters<typeof closeIssue>[0], issueId: string) =>
-    withGuard(() =>
-      closeIssue(client, f.db, {
-        nonConformanceId: issueId,
-        companyId: f.companyId,
-        userId: USER
-      })
-    );
+    closeIssue(client, f.db, {
+      nonConformanceId: issueId,
+      companyId: f.companyId,
+      userId: USER
+    });
 
   async function writeOffs(issueId: string) {
     const rows = await f.db
@@ -197,166 +171,157 @@ describe.skipIf(!hasLocalDatabase)("NCR scrap source bins", () => {
       );
   }
 
-  postgrestTest(
-    "writes the scrap off from the only bin that holds the item",
-    async (client) => {
-      const itemId = await itemWithStock("only-a", [
-        { storageUnitId: binA, quantity: 10 }
-      ]);
-      const issueId = await issueWith("only-a", [
-        { itemId, disposition: "Scrap", quantity: 3 }
-      ]);
-      expect((await close(client, issueId)).error).toBeNull();
-      expect(await writeOffs(issueId)).toEqual([
-        { storageUnitId: binA, projectId: null, quantity: -3 }
-      ]);
-    }
-  );
+  test("writes the scrap off from the only bin that holds the item", async ({
+    client
+  }) => {
+    const itemId = await itemWithStock("only-a", [
+      { storageUnitId: binA, quantity: 10 }
+    ]);
+    const issueId = await issueWith("only-a", [
+      { itemId, disposition: "Scrap", quantity: 3 }
+    ]);
+    expect((await close(client, issueId)).error).toBeNull();
+    expect(await writeOffs(issueId)).toEqual([
+      { storageUnitId: binA, projectId: null, quantity: -3 }
+    ]);
+  });
 
-  postgrestTest(
-    "takes the quarantine stock first, then the fullest other bin",
-    async (client) => {
-      const itemId = await itemWithStock("held-first", [
-        { storageUnitId: quarantine, quantity: 2 },
-        { storageUnitId: binA, quantity: 10 },
-        { storageUnitId: binB, quantity: 4 }
-      ]);
-      const issueId = await issueWith("held-first", [
-        { itemId, disposition: "Scrap", quantity: 3 }
-      ]);
-      expect((await close(client, issueId)).error).toBeNull();
-      expect(await writeOffs(issueId)).toEqual([
-        { storageUnitId: binA, projectId: null, quantity: -1 },
-        { storageUnitId: quarantine, projectId: null, quantity: -2 }
-      ]);
-    }
-  );
+  test("takes the quarantine stock first, then the fullest other bin", async ({
+    client
+  }) => {
+    const itemId = await itemWithStock("held-first", [
+      { storageUnitId: quarantine, quantity: 2 },
+      { storageUnitId: binA, quantity: 10 },
+      { storageUnitId: binB, quantity: 4 }
+    ]);
+    const issueId = await issueWith("held-first", [
+      { itemId, disposition: "Scrap", quantity: 3 }
+    ]);
+    expect((await close(client, issueId)).error).toBeNull();
+    expect(await writeOffs(issueId)).toEqual([
+      { storageUnitId: binA, projectId: null, quantity: -1 },
+      { storageUnitId: quarantine, projectId: null, quantity: -2 }
+    ]);
+  });
 
-  postgrestTest(
-    "books the write-off at no storage unit when no bin holds the item",
-    async (client) => {
-      const itemId = await itemWithStock("none", []);
-      const issueId = await issueWith("none", [
-        { itemId, disposition: "Return to Supplier", quantity: 3 }
-      ]);
-      expect((await close(client, issueId)).error).toBeNull();
-      expect(await writeOffs(issueId)).toEqual([
-        { storageUnitId: null, projectId: null, quantity: -3 }
-      ]);
-    }
-  );
+  test("books the write-off at no storage unit when no bin holds the item", async ({
+    client
+  }) => {
+    const itemId = await itemWithStock("none", []);
+    const issueId = await issueWith("none", [
+      { itemId, disposition: "Return to Supplier", quantity: 3 }
+    ]);
+    expect((await close(client, issueId)).error).toBeNull();
+    expect(await writeOffs(issueId)).toEqual([
+      { storageUnitId: null, projectId: null, quantity: -3 }
+    ]);
+  });
 
-  postgrestTest(
-    "books a shortfall at the first bin drawn",
-    async (client) => {
-      const itemId = await itemWithStock("short", [
-        { storageUnitId: quarantine, quantity: 2 }
-      ]);
-      const issueId = await issueWith("short", [
-        { itemId, disposition: "Scrap", quantity: 5 }
-      ]);
-      expect((await close(client, issueId)).error).toBeNull();
-      expect(await writeOffs(issueId)).toEqual([
-        { storageUnitId: quarantine, projectId: null, quantity: -5 }
-      ]);
-    }
-  );
+  test("books a shortfall at the first bin drawn", async ({ client }) => {
+    const itemId = await itemWithStock("short", [
+      { storageUnitId: quarantine, quantity: 2 }
+    ]);
+    const issueId = await issueWith("short", [
+      { itemId, disposition: "Scrap", quantity: 5 }
+    ]);
+    expect((await close(client, issueId)).error).toBeNull();
+    expect(await writeOffs(issueId)).toEqual([
+      { storageUnitId: quarantine, projectId: null, quantity: -5 }
+    ]);
+  });
 
-  postgrestTest(
-    "two rows of one item do not take the same stock twice",
-    async (client) => {
-      const itemId = await itemWithStock("two-rows", [
-        { storageUnitId: quarantine, quantity: 2 },
-        { storageUnitId: binA, quantity: 10 }
-      ]);
-      const issueId = await issueWith("two-rows", [
-        { itemId, disposition: "Scrap", quantity: 2 },
-        { itemId, disposition: "Return to Supplier", quantity: 2 }
-      ]);
-      expect((await close(client, issueId)).error).toBeNull();
-      expect(await writeOffs(issueId)).toEqual([
-        { storageUnitId: binA, projectId: null, quantity: -2 },
-        { storageUnitId: quarantine, projectId: null, quantity: -2 }
-      ]);
-    }
-  );
+  test("two rows of one item do not take the same stock twice", async ({
+    client
+  }) => {
+    const itemId = await itemWithStock("two-rows", [
+      { storageUnitId: quarantine, quantity: 2 },
+      { storageUnitId: binA, quantity: 10 }
+    ]);
+    const issueId = await issueWith("two-rows", [
+      { itemId, disposition: "Scrap", quantity: 2 },
+      { itemId, disposition: "Return to Supplier", quantity: 2 }
+    ]);
+    expect((await close(client, issueId)).error).toBeNull();
+    expect(await writeOffs(issueId)).toEqual([
+      { storageUnitId: binA, projectId: null, quantity: -2 },
+      { storageUnitId: quarantine, projectId: null, quantity: -2 }
+    ]);
+  });
 
-  postgrestTest(
-    "leaves the stock an open inspection lot holds in its unit",
-    async (client) => {
-      const itemId = await itemWithStock("lot-held", [
-        { storageUnitId: quarantine, quantity: 2 },
-        { storageUnitId: binA, quantity: 10 }
-      ]);
-      await seed(f, (trx) =>
-        trx
-          .insertInto("inspection")
-          .values({
-            inspectionId: `${f.prefix}-INS-LOT-HELD`,
-            itemId,
-            lotSize: 2,
-            samplingStandard: "ANSI_Z1_4",
-            samplingPlanType: "All",
-            sampleSize: 2,
-            acceptanceNumber: 0,
-            rejectionNumber: 1,
-            sourceDocument: "Receipt",
-            sourceDocumentId: `${f.prefix}-receipt-lot-held`,
-            sourceDocumentLineId: `${f.prefix}-line-lot-held`,
-            storageUnitId: quarantine,
-            status: "Pending",
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute()
-      );
-      const issueId = await issueWith("lot-held", [
-        { itemId, disposition: "Scrap", quantity: 3 }
-      ]);
-      expect((await close(client, issueId)).error).toBeNull();
-      expect(await writeOffs(issueId)).toEqual([
-        { storageUnitId: binA, projectId: null, quantity: -3 }
-      ]);
-    }
-  );
+  test("leaves the stock an open inspection lot holds in its unit", async ({
+    client
+  }) => {
+    const itemId = await itemWithStock("lot-held", [
+      { storageUnitId: quarantine, quantity: 2 },
+      { storageUnitId: binA, quantity: 10 }
+    ]);
+    await seed(f, (trx) =>
+      trx
+        .insertInto("inspection")
+        .values({
+          inspectionId: `${f.prefix}-INS-LOT-HELD`,
+          itemId,
+          lotSize: 2,
+          samplingStandard: "ANSI_Z1_4",
+          samplingPlanType: "All",
+          sampleSize: 2,
+          acceptanceNumber: 0,
+          rejectionNumber: 1,
+          sourceDocument: "Receipt",
+          sourceDocumentId: `${f.prefix}-receipt-lot-held`,
+          sourceDocumentLineId: `${f.prefix}-line-lot-held`,
+          storageUnitId: quarantine,
+          status: "Pending",
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute()
+    );
+    const issueId = await issueWith("lot-held", [
+      { itemId, disposition: "Scrap", quantity: 3 }
+    ]);
+    expect((await close(client, issueId)).error).toBeNull();
+    expect(await writeOffs(issueId)).toEqual([
+      { storageUnitId: binA, projectId: null, quantity: -3 }
+    ]);
+  });
 
-  postgrestTest(
-    "books a shortfall at no storage unit, not on stock an open lot holds",
-    async (client) => {
-      // Quarantine holds 4, an open lot holds 2 of them: 2 are free.
-      const itemId = await itemWithStock("lot-short", [
-        { storageUnitId: quarantine, quantity: 4 }
-      ]);
-      await seed(f, (trx) =>
-        trx
-          .insertInto("inspection")
-          .values({
-            inspectionId: `${f.prefix}-INS-LOT-SHORT`,
-            itemId,
-            lotSize: 2,
-            samplingStandard: "ANSI_Z1_4",
-            samplingPlanType: "All",
-            sampleSize: 2,
-            acceptanceNumber: 0,
-            rejectionNumber: 1,
-            sourceDocument: "Receipt",
-            sourceDocumentId: `${f.prefix}-receipt-lot-short`,
-            sourceDocumentLineId: `${f.prefix}-line-lot-short`,
-            storageUnitId: quarantine,
-            status: "Pending",
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute()
-      );
-      const issueId = await issueWith("lot-short", [
-        { itemId, disposition: "Scrap", quantity: 5 }
-      ]);
-      expect((await close(client, issueId)).error).toBeNull();
-      expect(await writeOffs(issueId)).toEqual([
-        { storageUnitId: null, projectId: null, quantity: -3 },
-        { storageUnitId: quarantine, projectId: null, quantity: -2 }
-      ]);
-    }
-  );
+  test("books a shortfall at no storage unit, not on stock an open lot holds", async ({
+    client
+  }) => {
+    // Quarantine holds 4, an open lot holds 2 of them: 2 are free.
+    const itemId = await itemWithStock("lot-short", [
+      { storageUnitId: quarantine, quantity: 4 }
+    ]);
+    await seed(f, (trx) =>
+      trx
+        .insertInto("inspection")
+        .values({
+          inspectionId: `${f.prefix}-INS-LOT-SHORT`,
+          itemId,
+          lotSize: 2,
+          samplingStandard: "ANSI_Z1_4",
+          samplingPlanType: "All",
+          sampleSize: 2,
+          acceptanceNumber: 0,
+          rejectionNumber: 1,
+          sourceDocument: "Receipt",
+          sourceDocumentId: `${f.prefix}-receipt-lot-short`,
+          sourceDocumentLineId: `${f.prefix}-line-lot-short`,
+          storageUnitId: quarantine,
+          status: "Pending",
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute()
+    );
+    const issueId = await issueWith("lot-short", [
+      { itemId, disposition: "Scrap", quantity: 5 }
+    ]);
+    expect((await close(client, issueId)).error).toBeNull();
+    expect(await writeOffs(issueId)).toEqual([
+      { storageUnitId: null, projectId: null, quantity: -3 },
+      { storageUnitId: quarantine, projectId: null, quantity: -2 }
+    ]);
+  });
 });

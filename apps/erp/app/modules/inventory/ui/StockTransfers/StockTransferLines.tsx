@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { round } from "@carbon/database/precision";
 import { useAction } from "@carbon/query";
 import {
   Badge,
@@ -28,7 +29,6 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { round } from "@carbon/utils";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import {

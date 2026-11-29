@@ -10,13 +10,13 @@ import { LuSearch } from "react-icons/lu";
 import type { ImperativePanelHandle } from "react-resizable-panels";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData, useParams } from "react-router";
-import { OperationsList } from "~/components";
-import { MesAppBar, MesQueueHeader } from "~/components/MesAppBar";
-import { MesEmptyState } from "~/components/MesEmptyState";
-import { getActiveJobOperationsByEmployee } from "~/services/operations.service";
-import { makeDurations } from "~/utils/durations";
-import type { Handle } from "~/utils/handle";
-import { pageMeta } from "~/utils/meta";
+import { OperationsList } from "#/components";
+import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
+import { MesEmptyState } from "#/components/MesEmptyState";
+import { getActiveJobOperationsByEmployee } from "#/services/operations.service";
+import { makeDurations } from "#/utils/durations";
+import type { Handle } from "#/utils/handle";
+import { pageMeta } from "#/utils/meta";
 
 export const handle: Handle = {
   realtime: ["jobOperation", "productionEvent"]

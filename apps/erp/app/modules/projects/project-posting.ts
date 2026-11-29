@@ -11,15 +11,14 @@
 
 import { type Database, getCompanyTimeZone } from "@carbon/database";
 import type { KyselyDatabase as DB } from "@carbon/database/client";
+import { EPSILON, round } from "@carbon/database/precision";
 import { inOrder } from "@carbon/database/rows";
+import { datetime } from "@carbon/utils/datetime";
 import {
-  datetime,
-  EPSILON,
   priceTimeAndMaterialsItem,
   resolveBillRate,
-  round,
   selectRowsToBill
-} from "@carbon/utils";
+} from "@carbon/utils/project-billing";
 import { type Kysely, type Selectable, sql, type Transaction } from "kysely";
 
 export type ProjectCostTreatment =

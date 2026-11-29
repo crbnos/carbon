@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { stripSpecialCharacters } from "@carbon/utils";
+import { stripSpecialCharacters } from "@carbon/utils/string";
 
 /**
  * Build the canonical storage path for an uploaded document:

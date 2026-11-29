@@ -7,19 +7,14 @@
 // sample, so nothing is scanned; a lot that samples some of its units does not.
 
 import { prefillInspectionSamples } from "@carbon/database/quality";
-import { expect } from "vitest";
-import {
-  alwaysPostFixture,
-  type Fixture,
-  seed,
-  USER
-} from "./fixtures/always-post";
+import { createCompany, type Company, seed, USER } from "./fixtures/company";
 import { countUnits } from "./fixtures/count-units";
-import { databaseTest } from "./fixtures/local-database";
+import { type Db } from "./fixtures/database";
+import { expect, test } from "./test";
 
 /** A receipt lot over three serials, sampling `sampleSize` of them. */
-async function receiptLot(sampleSize: number) {
-  const f = await alwaysPostFixture();
+async function receiptLot(db: Db, sampleSize: number) {
+  const f = await createCompany(db);
   const units = await countUnits(f);
   const receiptLineId = `${f.prefix}-rl`;
   const lotId = `${f.prefix}-lot`;
@@ -58,8 +53,8 @@ async function receiptLot(sampleSize: number) {
   return { f, units, lotId };
 }
 
-async function samples(f: Fixture, inspectionId: string) {
-  return f.db
+async function samples(company: Company, inspectionId: string) {
+  return company.db
     .selectFrom("inspectionSample")
     .select(["trackedEntityId", "status"])
     .where("inspectionId", "=", inspectionId)
@@ -68,32 +63,33 @@ async function samples(f: Fixture, inspectionId: string) {
     .execute();
 }
 
-databaseTest(
-  "an inspect-all serial lot starts with every unit as a sample, in serial order",
-  async () => {
-    const { f, units, lotId } = await receiptLot(3);
-    const args = { inspectionId: lotId, companyId: f.companyId, userId: USER };
+test("an inspect-all serial lot starts with every unit as a sample, in serial order", async ({
+  db
+}) => {
+  const { f, units, lotId } = await receiptLot(db, 3);
+  const args = { inspectionId: lotId, companyId: f.companyId, userId: USER };
 
-    expect(await prefillInspectionSamples(f.db, args)).toEqual({
-      data: { added: 3 },
-      error: null
-    });
-    expect(await samples(f, lotId)).toEqual(
-      ["SN-1", "SN-2", "SN-3"].map((key) => ({
-        trackedEntityId: units.entity(key),
-        status: "Pending"
-      }))
-    );
+  expect(await prefillInspectionSamples(f.db, args)).toEqual({
+    data: { added: 3 },
+    error: null
+  });
+  expect(await samples(f, lotId)).toEqual(
+    ["SN-1", "SN-2", "SN-3"].map((key) => ({
+      trackedEntityId: units.entity(key),
+      status: "Pending"
+    }))
+  );
 
-    // Loading the lot again adds nothing.
-    expect((await prefillInspectionSamples(f.db, args)).data).toEqual({
-      added: 0
-    });
-  }
-);
+  // Loading the lot again adds nothing.
+  expect((await prefillInspectionSamples(f.db, args)).data).toEqual({
+    added: 0
+  });
+});
 
-databaseTest("a lot that samples some of its units is left to the scanner", async () => {
-  const { f, lotId } = await receiptLot(2);
+test("a lot that samples some of its units is left to the scanner", async ({
+  db
+}) => {
+  const { f, lotId } = await receiptLot(db, 2);
   expect(
     (
       await prefillInspectionSamples(f.db, {

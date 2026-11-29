@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import {
   withEdits,
   withOrphanActionRows
-} from "../app/modules/production/ui/Planning/useDrawerOrders";
+} from "~/modules/production/ui/Planning/useDrawerOrders";
 
 type Row = { id: string; quantity: number; dueDate: string | null };
 

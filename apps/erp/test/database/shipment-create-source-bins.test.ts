@@ -10,24 +10,22 @@
 // negative while the real bin kept its stock. A return draws held units
 // (quarantine, rejected) first: returned and rejected stock is set aside there.
 
-import { afterAll, beforeAll, describe, expect } from "vitest";
-import { postShipment } from "../../app/modules/inventory/inventory.service";
+import { describe } from "vitest";
+import { postShipment } from "~/modules/inventory/inventory.service";
+import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 import {
-  invokeCreate,
-  invokePosting
-} from "../../app/modules/shared/shared.service";
-import {
-  alwaysPostFixture,
-  type Fixture,
+  createCompany,
+  type Company,
   seed,
   USER,
   unwrap
-} from "./fixtures/always-post";
+} from "./fixtures/company";
+import { hasLocalDatabase } from "./fixtures/database";
 import { handlesOf } from "./fixtures/handles";
-import { databaseTest, hasLocalDatabase } from "./fixtures/local-database";
+import { expect, test } from "./test";
 
 describe.skipIf(!hasLocalDatabase)("shipment create source bins", () => {
-  let f: Fixture;
+  let f: Company;
   let binA: string;
   let binB: string;
   let quarantine: string;
@@ -35,8 +33,8 @@ describe.skipIf(!hasLocalDatabase)("shipment create source bins", () => {
   // An empty bin at the From location, for a line that names its bin.
   let otherEmptyBin: string;
 
-  beforeAll(async () => {
-    f = await alwaysPostFixture();
+  test.beforeAll(async ({ fileDb }) => {
+    f = await createCompany(fileDb);
     binA = `${f.prefix}-a`;
     binB = `${f.prefix}-b`;
     quarantine = `${f.prefix}-q`;
@@ -72,10 +70,6 @@ describe.skipIf(!hasLocalDatabase)("shipment create source bins", () => {
         ])
         .execute()
     );
-  });
-
-  afterAll(async () => {
-    await f?.cleanup();
   });
 
   const newItem = async (key: string) => {
@@ -245,92 +239,92 @@ describe.skipIf(!hasLocalDatabase)("shipment create source bins", () => {
     const inspectionId = `${f.prefix}-lot-${key}`;
     const ncrId = `${f.prefix}-ncr-${key}`;
     return seed(f, async (trx) => {
-            const type = await trx
-              .insertInto("nonConformanceType")
-              .values({
-                name: `${f.prefix} ${key}`,
-                companyId: f.companyId,
-                createdBy: USER
-              })
-              .returning("id")
-              .executeTakeFirstOrThrow();
-            await trx
-              .insertInto("nonConformance")
-              .values({
-                id: ncrId,
-                nonConformanceId: `NCR-${f.prefix}-${key}`,
-                name: "Rejected at receipt",
-                source: "Internal",
-                locationId: f.locationId,
-                nonConformanceTypeId: type.id,
-                openDate: f.today,
-                companyId: f.companyId,
-                createdBy: USER
-              })
-              .execute();
-            await trx
-              .insertInto("inspection")
-              .values({
-                id: inspectionId,
-                inspectionId: `${f.prefix}-INS-${key}`,
-                itemId: item,
-                lotSize: quantity,
-                samplingStandard: "ANSI_Z1_4",
-                samplingPlanType: "All",
-                sampleSize: quantity,
-                acceptanceNumber: 0,
-                rejectionNumber: 1,
-                sourceDocument: "Receipt",
-                sourceDocumentId: `${f.prefix}-receipt-${key}`,
-                sourceDocumentLineId: `${f.prefix}-receipt-line-${key}`,
-                storageUnitId: quarantine,
-                status: "Failed",
-                companyId: f.companyId,
-                createdBy: USER
-              })
-              .execute();
-            await trx
-              .insertInto("nonConformanceInspection")
-              .values({
-                nonConformanceId: ncrId,
-                inspectionId,
-                companyId: f.companyId,
-                createdBy: USER
-              })
-              .execute();
-            await trx
-              .insertInto("nonConformancePurchaseReturnOrderLine")
-              .values({
-                nonConformanceId: ncrId,
-                purchaseReturnOrderId: `${f.prefix}-pro-${key}`,
-                purchaseReturnOrderLineId: returnLineId,
-                purchaseReturnOrderReadableId: `PRO-${key}`,
-                quantity,
-                companyId: f.companyId,
-                createdBy: USER
-              })
-              .execute();
-            // The reject received the lot into quarantine and wrote it off there.
-            await trx
-              .insertInto("itemLedger")
-              .values(
-                [quantity, -quantity].map((rowQuantity) => ({
-                  entryType:
-                    rowQuantity > 0
-                      ? ("Positive Adjmt." as const)
-                      : ("Negative Adjmt." as const),
-                  documentType: "Inbound Inspection" as const,
-                  documentId: inspectionId,
-                  itemId: item,
-                  locationId: f.locationId,
-                  storageUnitId: quarantine,
-                  quantity: rowQuantity,
-                  companyId: f.companyId,
-                  createdBy: USER
-                }))
-              )
-              .execute();
-          });
+      const type = await trx
+        .insertInto("nonConformanceType")
+        .values({
+          name: `${f.prefix} ${key}`,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto("nonConformance")
+        .values({
+          id: ncrId,
+          nonConformanceId: `NCR-${f.prefix}-${key}`,
+          name: "Rejected at receipt",
+          source: "Internal",
+          locationId: f.locationId,
+          nonConformanceTypeId: type.id,
+          openDate: f.today,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .insertInto("inspection")
+        .values({
+          id: inspectionId,
+          inspectionId: `${f.prefix}-INS-${key}`,
+          itemId: item,
+          lotSize: quantity,
+          samplingStandard: "ANSI_Z1_4",
+          samplingPlanType: "All",
+          sampleSize: quantity,
+          acceptanceNumber: 0,
+          rejectionNumber: 1,
+          sourceDocument: "Receipt",
+          sourceDocumentId: `${f.prefix}-receipt-${key}`,
+          sourceDocumentLineId: `${f.prefix}-receipt-line-${key}`,
+          storageUnitId: quarantine,
+          status: "Failed",
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .insertInto("nonConformanceInspection")
+        .values({
+          nonConformanceId: ncrId,
+          inspectionId,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .insertInto("nonConformancePurchaseReturnOrderLine")
+        .values({
+          nonConformanceId: ncrId,
+          purchaseReturnOrderId: `${f.prefix}-pro-${key}`,
+          purchaseReturnOrderLineId: returnLineId,
+          purchaseReturnOrderReadableId: `PRO-${key}`,
+          quantity,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+      // The reject received the lot into quarantine and wrote it off there.
+      await trx
+        .insertInto("itemLedger")
+        .values(
+          [quantity, -quantity].map((rowQuantity) => ({
+            entryType:
+              rowQuantity > 0
+                ? ("Positive Adjmt." as const)
+                : ("Negative Adjmt." as const),
+            documentType: "Inbound Inspection" as const,
+            documentId: inspectionId,
+            itemId: item,
+            locationId: f.locationId,
+            storageUnitId: quarantine,
+            quantity: rowQuantity,
+            companyId: f.companyId,
+            createdBy: USER
+          }))
+        )
+        .execute();
+    });
   };
 
   const shipSalesReturn = async (
@@ -379,22 +373,19 @@ describe.skipIf(!hasLocalDatabase)("shipment create source bins", () => {
     return shipmentLineBins(shipment.id);
   };
 
-  databaseTest(
-    "a warehouse transfer line with no From bin ships from the bin that holds the stock",
-    async () => {
-      const item = await newItem("wt-no-bin");
-      await stock(item, [
-        { storageUnitId: otherBin, quantity: 5, locationId: f.otherLocationId },
-        // Stock at the To location is not the From location's.
-        { storageUnitId: binA, quantity: 50 }
-      ]);
-      expect(
-        await shipWarehouseTransfer("no-bin", [{ itemId: item, quantity: 3 }])
-      ).toEqual([otherBin]);
-    }
-  );
+  test("a warehouse transfer line with no From bin ships from the bin that holds the stock", async () => {
+    const item = await newItem("wt-no-bin");
+    await stock(item, [
+      { storageUnitId: otherBin, quantity: 5, locationId: f.otherLocationId },
+      // Stock at the To location is not the From location's.
+      { storageUnitId: binA, quantity: 50 }
+    ]);
+    expect(
+      await shipWarehouseTransfer("no-bin", [{ itemId: item, quantity: 3 }])
+    ).toEqual([otherBin]);
+  });
 
-  databaseTest("a warehouse transfer line keeps the From bin it names", async () => {
+  test("a warehouse transfer line keeps the From bin it names", async () => {
     const item = await newItem("wt-named");
     await stock(item, [
       { storageUnitId: otherBin, quantity: 5, locationId: f.otherLocationId }
@@ -406,247 +397,215 @@ describe.skipIf(!hasLocalDatabase)("shipment create source bins", () => {
     ).toEqual([otherEmptyBin]);
   });
 
-  databaseTest(
-    "two warehouse transfer lines of one item do not count the same stock",
-    async () => {
-      const item = await newItem("wt-two");
-      await stock(item, [
-        { storageUnitId: otherBin, quantity: 3, locationId: f.otherLocationId },
-        { storageUnitId: null, quantity: 2, locationId: f.otherLocationId }
-      ]);
-      expect(
-        await shipWarehouseTransfer("two", [
-          { itemId: item, quantity: 3 },
-          { itemId: item, quantity: 2 }
-        ])
-      ).toEqual([otherBin, null]);
-    }
-  );
+  test("two warehouse transfer lines of one item do not count the same stock", async () => {
+    const item = await newItem("wt-two");
+    await stock(item, [
+      { storageUnitId: otherBin, quantity: 3, locationId: f.otherLocationId },
+      { storageUnitId: null, quantity: 2, locationId: f.otherLocationId }
+    ]);
+    expect(
+      await shipWarehouseTransfer("two", [
+        { itemId: item, quantity: 3 },
+        { itemId: item, quantity: 2 }
+      ])
+    ).toEqual([otherBin, null]);
+  });
 
-  databaseTest(
-    "a purchase return line ships from the quarantine unit before a fuller nettable bin",
-    async () => {
-      const item = await newItem("pro-held");
-      await stock(item, [
-        { storageUnitId: quarantine, quantity: 2 },
-        { storageUnitId: binA, quantity: 20 }
-      ]);
-      expect(
-        await shipPurchaseReturn("held", [{ itemId: item, quantity: 2 }])
-      ).toEqual([quarantine]);
-    }
-  );
+  test("a purchase return line ships from the quarantine unit before a fuller nettable bin", async () => {
+    const item = await newItem("pro-held");
+    await stock(item, [
+      { storageUnitId: quarantine, quantity: 2 },
+      { storageUnitId: binA, quantity: 20 }
+    ]);
+    expect(
+      await shipPurchaseReturn("held", [{ itemId: item, quantity: 2 }])
+    ).toEqual([quarantine]);
+  });
 
-  databaseTest(
-    "a purchase return line skips held stock another receipt's open lot holds",
-    async () => {
-      const item = await newItem("pro-lot-held");
-      await stock(item, [
-        { storageUnitId: quarantine, quantity: 10 },
-        { storageUnitId: binA, quantity: 3 }
-      ]);
-      // An open lot of another receipt holds all 10 in quarantine.
-      await seed(f, (trx) =>
-        trx
-          .insertInto("inspection")
-          .values({
-            inspectionId: `${f.prefix}-INS-PRO-HELD`,
-            itemId: item,
-            lotSize: 10,
-            samplingStandard: "ANSI_Z1_4",
-            samplingPlanType: "All",
-            sampleSize: 10,
-            acceptanceNumber: 0,
-            rejectionNumber: 1,
-            sourceDocument: "Receipt",
-            sourceDocumentId: `${f.prefix}-receipt-pro-held`,
-            sourceDocumentLineId: `${f.prefix}-line-pro-held`,
-            storageUnitId: quarantine,
-            status: "Pending",
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute()
-      );
-      expect(
-        await shipPurchaseReturn("lot-held", [{ itemId: item, quantity: 3 }])
-      ).toEqual([binA]);
-    }
-  );
+  test("a purchase return line skips held stock another receipt's open lot holds", async () => {
+    const item = await newItem("pro-lot-held");
+    await stock(item, [
+      { storageUnitId: quarantine, quantity: 10 },
+      { storageUnitId: binA, quantity: 3 }
+    ]);
+    // An open lot of another receipt holds all 10 in quarantine.
+    await seed(f, (trx) =>
+      trx
+        .insertInto("inspection")
+        .values({
+          inspectionId: `${f.prefix}-INS-PRO-HELD`,
+          itemId: item,
+          lotSize: 10,
+          samplingStandard: "ANSI_Z1_4",
+          samplingPlanType: "All",
+          sampleSize: 10,
+          acceptanceNumber: 0,
+          rejectionNumber: 1,
+          sourceDocument: "Receipt",
+          sourceDocumentId: `${f.prefix}-receipt-pro-held`,
+          sourceDocumentLineId: `${f.prefix}-line-pro-held`,
+          storageUnitId: quarantine,
+          status: "Pending",
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute()
+    );
+    expect(
+      await shipPurchaseReturn("lot-held", [{ itemId: item, quantity: 3 }])
+    ).toEqual([binA]);
+  });
 
-  databaseTest(
-    "a purchase return line short in every held unit takes a bin that covers it",
-    async () => {
-      const item = await newItem("pro-short");
-      await stock(item, [
-        { storageUnitId: quarantine, quantity: 1 },
-        { storageUnitId: binA, quantity: 2 },
-        { storageUnitId: binB, quantity: 6 }
-      ]);
-      expect(
-        await shipPurchaseReturn("short", [{ itemId: item, quantity: 4 }])
-      ).toEqual([binB]);
-    }
-  );
+  test("a purchase return line short in every held unit takes a bin that covers it", async () => {
+    const item = await newItem("pro-short");
+    await stock(item, [
+      { storageUnitId: quarantine, quantity: 1 },
+      { storageUnitId: binA, quantity: 2 },
+      { storageUnitId: binB, quantity: 6 }
+    ]);
+    expect(
+      await shipPurchaseReturn("short", [{ itemId: item, quantity: 4 }])
+    ).toEqual([binB]);
+  });
 
-  databaseTest(
-    "a purchase return line with nothing in stock names no bin",
-    async () => {
-      const item = await newItem("pro-empty");
-      expect(
-        await shipPurchaseReturn("empty", [{ itemId: item, quantity: 2 }])
-      ).toEqual([null]);
-    }
-  );
+  test("a purchase return line with nothing in stock names no bin", async () => {
+    const item = await newItem("pro-empty");
+    expect(
+      await shipPurchaseReturn("empty", [{ itemId: item, quantity: 2 }])
+    ).toEqual([null]);
+  });
 
-  databaseTest(
-    "a purchase return line takes the stock of the project its purchase order line received into",
-    async () => {
-      const item = await newItem("pro-project");
-      const projectId = `${f.prefix}-project`;
-      const purchaseOrderId = `${f.prefix}-po-project`;
-      const purchaseOrderLineId = `${f.prefix}-pol-project`;
-      await seed(f, async (trx) => {
-        await trx
-          .insertInto("project")
-          .values({
-            id: projectId,
-            name: "Stocked project",
-            identifier: "SP",
-            status: "Released",
-            costTreatment: "Expense",
-            projectStock: true,
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute();
-        const interaction = await trx
-          .insertInto("supplierInteraction")
-          .values({ supplierId: f.supplierId, companyId: f.companyId })
-          .returning("id")
-          .executeTakeFirstOrThrow();
-        await trx
-          .insertInto("purchaseOrder")
-          .values({
-            id: purchaseOrderId,
-            purchaseOrderId: "PO-project",
-            supplierId: f.supplierId,
-            supplierInteractionId: interaction.id,
-            currencyCode: "USD",
-            exchangeRate: 1,
-            status: "To Receive and Invoice",
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute();
-        await trx
-          .insertInto("purchaseOrderLine")
-          .values({
-            id: purchaseOrderLineId,
-            purchaseOrderId,
-            purchaseOrderLineType: "Part",
-            itemId: item,
-            purchaseQuantity: 10,
-            supplierUnitPrice: 10,
-            exchangeRate: 1,
-            conversionFactor: 1,
-            inventoryUnitOfMeasureCode: "EA",
-            locationId: f.locationId,
-            projectId,
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute();
-      });
-      // Common stock in quarantine; the project's own stock in bin B.
-      await stock(item, [
-        { storageUnitId: quarantine, quantity: 10 },
-        { storageUnitId: binB, quantity: 3, projectId }
-      ]);
-      expect(
-        await shipPurchaseReturn("project", [
-          { itemId: item, quantity: 2, purchaseOrderLineId }
-        ])
-      ).toEqual([binB]);
-    }
-  );
-
-  databaseTest(
-    "a purchase return line whose stock an inspection reject wrote off takes a bin like any other line",
-    async () => {
-      const item = await newItem("pro-write-off");
-      await stock(item, [{ storageUnitId: binA, quantity: 20 }]);
-      const bins = await shipPurchaseReturn(
-        "write-off",
-        [{ itemId: item, quantity: 2 }],
-        (returnLineIds) =>
-          writeOffLot("write-off", item, returnLineIds[0]!, 2)
-      );
-      // The post puts the write-off back in the line's bin and ships from
-      // it, so the two net in that bin.
-      expect(bins).toEqual([binA]);
-    }
-  );
-
-  databaseTest(
-    "a partly written-off purchase return line posts the write-off back in its bin and ships from it",
-    async () => {
-      const item = await newItem("pro-partial-wo");
-      await stock(item, [{ storageUnitId: binA, quantity: 6 }]);
-      const bins = await shipPurchaseReturn(
-        "partial-wo",
-        [{ itemId: item, quantity: 10 }],
-        (returnLineIds) =>
-          writeOffLot("partial-wo", item, returnLineIds[0]!, 4)
-      );
-      expect(bins).toEqual([binA]);
-
-      unwrap(
-        await invokePosting(
-          handlesOf(f.ctx),
-          "post-shipment",
-          { type: "post", shipmentId: lastShipmentId },
-          postShipment
-        )
-      );
-      // 4 put back and 10 shipped in A: A, quarantine and no bin all end at 0.
-      const rows = await f.db
-        .selectFrom("itemLedger")
-        .select([
-          "storageUnitId",
-          (eb) => eb.fn.sum<number>("quantity").as("quantity")
-        ])
-        .where("itemId", "=", item)
-        .where("companyId", "=", f.companyId)
-        .groupBy("storageUnitId")
+  test("a purchase return line takes the stock of the project its purchase order line received into", async () => {
+    const item = await newItem("pro-project");
+    const projectId = `${f.prefix}-project`;
+    const purchaseOrderId = `${f.prefix}-po-project`;
+    const purchaseOrderLineId = `${f.prefix}-pol-project`;
+    await seed(f, async (trx) => {
+      await trx
+        .insertInto("project")
+        .values({
+          id: projectId,
+          name: "Stocked project",
+          identifier: "SP",
+          status: "Released",
+          costTreatment: "Expense",
+          projectStock: true,
+          companyId: f.companyId,
+          createdBy: USER
+        })
         .execute();
-      expect(
-        rows.filter((row) => Math.abs(Number(row.quantity)) > 1e-9)
-      ).toEqual([]);
-    }
-  );
+      const interaction = await trx
+        .insertInto("supplierInteraction")
+        .values({ supplierId: f.supplierId, companyId: f.companyId })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto("purchaseOrder")
+        .values({
+          id: purchaseOrderId,
+          purchaseOrderId: "PO-project",
+          supplierId: f.supplierId,
+          supplierInteractionId: interaction.id,
+          currencyCode: "USD",
+          exchangeRate: 1,
+          status: "To Receive and Invoice",
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .insertInto("purchaseOrderLine")
+        .values({
+          id: purchaseOrderLineId,
+          purchaseOrderId,
+          purchaseOrderLineType: "Part",
+          itemId: item,
+          purchaseQuantity: 10,
+          supplierUnitPrice: 10,
+          exchangeRate: 1,
+          conversionFactor: 1,
+          inventoryUnitOfMeasureCode: "EA",
+          locationId: f.locationId,
+          projectId,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+    });
+    // Common stock in quarantine; the project's own stock in bin B.
+    await stock(item, [
+      { storageUnitId: quarantine, quantity: 10 },
+      { storageUnitId: binB, quantity: 3, projectId }
+    ]);
+    expect(
+      await shipPurchaseReturn("project", [
+        { itemId: item, quantity: 2, purchaseOrderLineId }
+      ])
+    ).toEqual([binB]);
+  });
 
-  databaseTest(
-    "a sales return line ships from the unit the returned stock is held in",
-    async () => {
-      const item = await newItem("rma-held");
-      await stock(item, [
-        { storageUnitId: quarantine, quantity: 2 },
-        { storageUnitId: binA, quantity: 20 }
-      ]);
-      expect(
-        await shipSalesReturn("held", [{ itemId: item, quantityReceived: 2 }])
-      ).toEqual([quarantine]);
-    }
-  );
+  test("a purchase return line whose stock an inspection reject wrote off takes a bin like any other line", async () => {
+    const item = await newItem("pro-write-off");
+    await stock(item, [{ storageUnitId: binA, quantity: 20 }]);
+    const bins = await shipPurchaseReturn(
+      "write-off",
+      [{ itemId: item, quantity: 2 }],
+      (returnLineIds) => writeOffLot("write-off", item, returnLineIds[0]!, 2)
+    );
+    // The post puts the write-off back in the line's bin and ships from
+    // it, so the two net in that bin.
+    expect(bins).toEqual([binA]);
+  });
 
-  databaseTest(
-    "a sales return line with nothing in stock names no bin",
-    async () => {
-      const item = await newItem("rma-empty");
-      expect(
-        await shipSalesReturn("empty", [{ itemId: item, quantityReceived: 2 }])
-      ).toEqual([null]);
-    }
-  );
+  test("a partly written-off purchase return line posts the write-off back in its bin and ships from it", async () => {
+    const item = await newItem("pro-partial-wo");
+    await stock(item, [{ storageUnitId: binA, quantity: 6 }]);
+    const bins = await shipPurchaseReturn(
+      "partial-wo",
+      [{ itemId: item, quantity: 10 }],
+      (returnLineIds) => writeOffLot("partial-wo", item, returnLineIds[0]!, 4)
+    );
+    expect(bins).toEqual([binA]);
+
+    unwrap(
+      await invokePosting(
+        handlesOf(f.ctx),
+        "post-shipment",
+        { type: "post", shipmentId: lastShipmentId },
+        postShipment
+      )
+    );
+    // 4 put back and 10 shipped in A: A, quarantine and no bin all end at 0.
+    const rows = await f.db
+      .selectFrom("itemLedger")
+      .select([
+        "storageUnitId",
+        (eb) => eb.fn.sum<number>("quantity").as("quantity")
+      ])
+      .where("itemId", "=", item)
+      .where("companyId", "=", f.companyId)
+      .groupBy("storageUnitId")
+      .execute();
+    expect(rows.filter((row) => Math.abs(Number(row.quantity)) > 1e-9)).toEqual(
+      []
+    );
+  });
+
+  test("a sales return line ships from the unit the returned stock is held in", async () => {
+    const item = await newItem("rma-held");
+    await stock(item, [
+      { storageUnitId: quarantine, quantity: 2 },
+      { storageUnitId: binA, quantity: 20 }
+    ]);
+    expect(
+      await shipSalesReturn("held", [{ itemId: item, quantityReceived: 2 }])
+    ).toEqual([quarantine]);
+  });
+
+  test("a sales return line with nothing in stock names no bin", async () => {
+    const item = await newItem("rma-empty");
+    expect(
+      await shipSalesReturn("empty", [{ itemId: item, quantityReceived: 2 }])
+    ).toEqual([null]);
+  });
 });

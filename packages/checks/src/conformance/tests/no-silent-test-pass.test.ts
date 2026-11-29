@@ -5,22 +5,8 @@
 import { describe, expect, it } from "vitest";
 import { noSilentTestPass } from "./no-silent-test-pass";
 
-// Stands in for apps/erp/test/database/fixtures: it exports the two shared
-// wrappers, as the real fixtures do.
-const FIXTURES = [
-  {
-    file: "apps/erp/test/database/fixtures/index.ts",
-    contents: `export const databaseTest = (name: string, fn: () => Promise<void>) =>
-  it(name, fn);
-export const postgrestTest = (name: string, fn: () => Promise<void>) =>
-  it(name, fn);`
-  }
-];
 const scanSilentPass = (contents: string) =>
-  noSilentTestPass.find({
-    files: [{ file: "apps/erp/test/database/x.test.ts", contents }],
-    fixtures: FIXTURES
-  });
+  noSilentTestPass.scan("apps/erp/test/database/x.test.ts", contents);
 const snippets = (contents: string) =>
   scanSilentPass(contents).map((v) => v.snippet);
 
@@ -28,7 +14,7 @@ describe("noSilentTestPass", () => {
   it("flags the cancel-job wrapper as it was on main", () => {
     const source = `const caller = hasLocalDatabase ? localServiceRoleClient() : null;
 const cancelTest = (name: string, fn: () => Promise<void>) =>
-  databaseTest(name, async () => {
+  it(name, async () => {
     if (!caller) return;
     await fn();
   });
@@ -68,8 +54,10 @@ cancelTest("a Ready job is cancelled", async () => {
     [
       'it("a", { timeout: 9 }, async function () {\n  if (!client) return;\n});'
     ],
-    ['databaseTest("a", async () => {\n  if (!client) return;\n});'],
-    ['postgrestTest("a", async (client) => {\n  if (!client) return;\n});']
+    ['test("a", async ({ client }) => {\n  if (!client) return;\n});'],
+    [
+      'test.for([1])("a %i", async (n, { client }) => {\n  if (!client) return;\n});'
+    ]
   ])("flags an early return in %s", (source) => {
     expect(snippets(source)).toEqual(["if (!client) return;"]);
   });
@@ -89,7 +77,7 @@ cancelTest("a Ready job is cancelled", async () => {
 
   it("flags a guard in the try block that releases the connection", () => {
     expect(
-      scanSilentPass(`databaseTest("a", async () => {
+      scanSilentPass(`it("a", async () => {
   const db = await connect();
   try {
     const owner = await db.selectFrom("user").executeTakeFirst();
@@ -105,7 +93,7 @@ cancelTest("a Ready job is cancelled", async () => {
   it("flags the callback handed to a wrapper declared in the file", () => {
     expect(
       snippets(`function leaseTest(name: string, fn: (f: Fixture) => Promise<void>) {
-  databaseTest(name, async () => {
+  it(name, async () => {
     const f = await leaseFixture();
     await fn(f);
   });
@@ -227,38 +215,5 @@ test("b", async () => {
       [4, "if (!b) return;"],
       [8, "if (!c) return;"]
     ]);
-  });
-
-  it("finds the wrappers the fixtures export, a wrapper of another file's wrapper among them", () => {
-    const fixtures = [
-      {
-        file: "apps/erp/test/database/fixtures/b.ts",
-        contents: `export const fooTest = (name: string, fn: () => Promise<void>) =>
-  barTest(name, fn);`
-      },
-      {
-        file: "apps/erp/test/database/fixtures/a.ts",
-        contents: `export function barTest(name: string, fn: () => void) {
-  it.skipIf(!db)(name, fn, 60_000);
-}
-function localTest(name: string, fn: () => void) {
-  it(name, fn);
-}
-export function helper(f: Fixture) {
-  return f.db;
-}`
-      }
-    ];
-    const contents = ["fooTest", "barTest", "localTest", "helper"]
-      .map((name) => `${name}("x", async () => {\n  if (!${name}) return;\n});`)
-      .join("\n");
-    expect(
-      noSilentTestPass
-        .find({
-          files: [{ file: "apps/erp/test/database/x.test.ts", contents }],
-          fixtures
-        })
-        .map((v) => v.snippet)
-    ).toEqual(["if (!fooTest) return;", "if (!barTest) return;"]);
   });
 });

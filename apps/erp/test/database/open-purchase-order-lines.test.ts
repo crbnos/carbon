@@ -6,25 +6,19 @@
 // outside-processing line stocks nothing (the job it serves is the supply),
 // so counting it too made planning see a job's quantity twice.
 
-import { expect } from "vitest";
-import {
-  alwaysPostFixture,
-  type Fixture,
-  seed,
-  USER
-} from "./fixtures/always-post";
-import { databaseTest } from "./fixtures/local-database";
+import { type Company, seed, USER } from "./fixtures/company";
+import { expect, test } from "./test";
 
 async function openPurchaseOrder(
-  f: Fixture,
+  company: Company,
   key: string,
   purchaseOrderType: "Purchase" | "Outside Processing"
 ) {
-  const purchaseOrderId = `${f.prefix}-po-${key}`;
-  await seed(f, async (trx) => {
+  const purchaseOrderId = `${company.prefix}-po-${key}`;
+  await seed(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
-      .values({ supplierId: f.supplierId, companyId: f.companyId })
+      .values({ supplierId: company.supplierId, companyId: company.companyId })
       .returning("id")
       .executeTakeFirstOrThrow();
     await trx
@@ -34,11 +28,11 @@ async function openPurchaseOrder(
         purchaseOrderId: `PO-${key}`,
         purchaseOrderType,
         status: "To Receive",
-        supplierId: f.supplierId,
+        supplierId: company.supplierId,
         supplierInteractionId: interaction.id,
         currencyCode: "USD",
         exchangeRate: 1,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -46,52 +40,47 @@ async function openPurchaseOrder(
       .insertInto("purchaseOrderDelivery")
       .values({
         id: purchaseOrderId,
-        locationId: f.locationId,
-        companyId: f.companyId
+        locationId: company.locationId,
+        companyId: company.companyId
       })
       .execute();
     await trx
       .insertInto("purchaseOrderLine")
       .values({
-        id: `${f.prefix}-pol-${key}`,
+        id: `${company.prefix}-pol-${key}`,
         purchaseOrderId,
         purchaseOrderLineType: "Part",
-        itemId: f.partId,
+        itemId: company.partId,
         purchaseQuantity: 10,
         supplierUnitPrice: 5,
         exchangeRate: 1,
         conversionFactor: 1,
         inventoryUnitOfMeasureCode: "EA",
-        locationId: f.locationId,
-        companyId: f.companyId,
+        locationId: company.locationId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
   });
-  return `${f.prefix}-pol-${key}`;
+  return `${company.prefix}-pol-${key}`;
 }
 
-databaseTest(
-  "planning supply leaves out outside-processing purchase order lines",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const bought = await openPurchaseOrder(f, "bought", "Purchase");
-      const outside = await openPurchaseOrder(
-        f,
-        "outside",
-        "Outside Processing"
-      );
+test("planning supply leaves out outside-processing purchase order lines", async ({
+  company,
+  db
+}) => {
+  const bought = await openPurchaseOrder(company, "bought", "Purchase");
+  const outside = await openPurchaseOrder(
+    company,
+    "outside",
+    "Outside Processing"
+  );
 
-      const supply = await f.db
-        .selectFrom("openPurchaseOrderLines")
-        .select("id")
-        .where("companyId", "=", f.companyId)
-        .where("id", "in", [bought, outside])
-        .execute();
-      expect(supply.map((line) => line.id)).toEqual([bought]);
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  const supply = await db
+    .selectFrom("openPurchaseOrderLines")
+    .select("id")
+    .where("companyId", "=", company.companyId)
+    .where("id", "in", [bought, outside])
+    .execute();
+  expect(supply.map((line) => line.id)).toEqual([bought]);
+});

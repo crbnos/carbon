@@ -10,10 +10,8 @@ import {
   TooltipContent,
   TooltipTrigger
 } from "@carbon/react";
-import {
-  convertDateStringToIsoString,
-  formatDurationMilliseconds
-} from "@carbon/utils";
+import { convertDateStringToIsoString } from "@carbon/utils/date";
+import { formatDurationMilliseconds } from "@carbon/utils/duration";
 import { LuCalendarDays, LuTimer } from "react-icons/lu";
 import { DateTime } from "~/components";
 import { getDeadlineIcon } from "~/modules/production/ui/Jobs/Deadline";

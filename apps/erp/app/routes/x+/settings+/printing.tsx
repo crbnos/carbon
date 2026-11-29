@@ -15,7 +15,7 @@ import {
   updateAssignmentValidator
 } from "@carbon/printing";
 import { Button, RecordOutlet, ScrollArea } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { LuPrinter } from "react-icons/lu";

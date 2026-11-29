@@ -4,7 +4,7 @@
 
 import { holdsGate } from "@carbon/database/access";
 import { describe, expect, it } from "vitest";
-import { projectReportPermissions } from "../app/modules/projects/projects.models";
+import { projectReportPermissions } from "~/modules/projects/projects.models";
 
 const view = (...pages: string[]) =>
   Object.fromEntries(

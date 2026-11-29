@@ -11,7 +11,7 @@ import {
   FormLabel,
   LabelWithHelp
 } from "@carbon/react";
-import { formatDateTime } from "@carbon/utils";
+import { formatDateTime } from "@carbon/utils/date";
 import type { CalendarDateTime } from "@internationalized/date";
 import {
   getLocalTimeZone,

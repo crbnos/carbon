@@ -14,11 +14,11 @@ import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { erpPosting } from "~/services/erp";
+import { erpPosting } from "#/services/erp";
 import {
   correctionIdOfTarget,
   triggerReworkValidator
-} from "~/services/models";
+} from "#/services/models";
 
 const log = getLogger("mes");
 

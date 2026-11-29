@@ -7,7 +7,7 @@ import {
   rescheduledFromToday,
   withDatesInStep,
   withStartDate
-} from "../app/modules/production/ui/Planning/suggested-order-dates";
+} from "~/modules/production/ui/Planning/suggested-order-dates";
 
 const TODAY = "2026-11-05";
 const LEAD = 7;
@@ -96,8 +96,8 @@ describe("withDatesInStep", () => {
   it("leaves rows whose dates did not change, and rows that are new", () => {
     const unchanged = order({ quantity: 9 });
     const added = order({ startDate: "2026-12-01", dueDate: "2026-12-01" });
-    expect(
-      withDatesInStep([unchanged, added], [order()], LEAD, TODAY)
-    ).toEqual([unchanged, added]);
+    expect(withDatesInStep([unchanged, added], [order()], LEAD, TODAY)).toEqual(
+      [unchanged, added]
+    );
   });
 });

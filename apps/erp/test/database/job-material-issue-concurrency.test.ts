@@ -4,22 +4,19 @@
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { sql } from "kysely";
-import { expect } from "vitest";
-import { issueMaterial } from "../../app/modules/inventory/inventory.service";
-import { invokePosting } from "../../app/modules/shared/shared.service";
+import { issueMaterial } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
-  alwaysPostFixture,
-  type Fixture,
-  jobFixture,
+  createCompany,
+  type Company,
+  createJob,
   seed,
   USER,
-  workCenterFixture
-} from "./fixtures/always-post";
+  createWorkCenter
+} from "./fixtures/company";
+import { type Db, type Connect } from "./fixtures/database";
 import { handlesOf } from "./fixtures/handles";
-import {
-  connectLocalTestDatabase,
-  databaseTest
-} from "./fixtures/local-database";
+import { expect, test } from "./test";
 
 function signal() {
   let resolve!: () => void;
@@ -60,34 +57,34 @@ type Settings = { strict: boolean; preventNegative: boolean };
 
 // Strict backflush applies only at a location with an active work center and
 // an active storage unit; the race below makes the storage unit.
-async function setBackflushSettings(f: Fixture, settings: Settings) {
-  await f.db
+async function setBackflushSettings(company: Company, settings: Settings) {
+  await company.db
     .updateTable("companySettings")
     .set({
       requireBackflushStorageUnit: settings.strict,
       preventNegativeBackflush: settings.preventNegative
     })
-    .where("id", "=", f.companyId)
+    .where("id", "=", company.companyId)
     .execute();
-  if (settings.strict) await workCenterFixture(f);
+  if (settings.strict) await createWorkCenter(company);
 }
 
 // One unit of a job whose material takes 2 per unit (2 estimated) from a bin
 // holding 10.
-async function materialJob(f: Fixture) {
-  const item = `${f.prefix}-material`;
-  const bin = `${f.prefix}-bin`;
-  await seed(f, async (trx) => {
+async function materialJob(company: Company) {
+  const item = `${company.prefix}-material`;
+  const bin = `${company.prefix}-bin`;
+  await seed(company, async (trx) => {
     await trx
       .insertInto("item")
       .values({
         id: item,
-        readableId: `${f.prefix}-MATERIAL`,
+        readableId: `${company.prefix}-MATERIAL`,
         name: "material",
         type: "Part",
         itemTrackingType: "Inventory",
         replenishmentSystem: "Buy",
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -96,8 +93,8 @@ async function materialJob(f: Fixture) {
       .values({
         id: bin,
         name: "Bin",
-        locationId: f.locationId,
-        companyId: f.companyId,
+        locationId: company.locationId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
@@ -107,37 +104,41 @@ async function materialJob(f: Fixture) {
         entryType: "Positive Adjmt.",
         documentType: "Inventory Receipt",
         itemId: item,
-        locationId: f.locationId,
+        locationId: company.locationId,
         storageUnitId: bin,
         quantity: 10,
-        companyId: f.companyId,
+        companyId: company.companyId,
         createdBy: USER
       })
       .execute();
   });
-  const job = await jobFixture(f, "issue-race");
-  await f.db
+  const job = await createJob(company, "issue-race");
+  await company.db
     .updateTable("jobMaterial")
     .set({ itemId: item, storageUnitId: bin })
     .where("id", "=", job.materialId)
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .execute();
   return { item, job };
 }
 
-async function consumedAndIssued(f: Fixture, item: string, materialId: string) {
-  const consumed = await f.db
+async function consumedAndIssued(
+  company: Company,
+  item: string,
+  materialId: string
+) {
+  const consumed = await company.db
     .selectFrom("itemLedger")
     .select((eb) => eb.fn.sum<string>("quantity").as("quantity"))
     .where("itemId", "=", item)
     .where("documentType", "=", "Job Consumption")
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
-  const material = await f.db
+  const material = await company.db
     .selectFrom("jobMaterial")
     .select("quantityIssued")
     .where("id", "=", materialId)
-    .where("companyId", "=", f.companyId)
+    .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
   return {
     consumed: Number(consumed.quantity),
@@ -147,10 +148,14 @@ async function consumedAndIssued(f: Fixture, item: string, materialId: string) {
 
 // The job fixture makes one unit, its material 2 per unit and 2 estimated:
 // however the backflush and the completion interleave, 2 leave the bin.
-async function completionBehindBackflush(settings: Settings) {
-  const f = await alwaysPostFixture();
-  const backflusher = await connectLocalTestDatabase();
-  const monitor = await connectLocalTestDatabase();
+async function completionBehindBackflush(
+  connect: Connect,
+  db: Db,
+  settings: Settings
+) {
+  const f = await createCompany(db);
+  const backflusher = await connect();
+  const monitor = await connect();
   const held = signal();
   const release = signal();
   let backflushing: Promise<void> | undefined;
@@ -194,76 +199,80 @@ async function completionBehindBackflush(settings: Settings) {
     release.resolve();
     await backflushing?.catch(() => {});
     await completing?.catch(() => {});
-    await backflusher.destroy();
-    await monitor.destroy();
-    await f.cleanup();
   }
 }
 
-databaseTest(
-  "an operation completion that waited on the job's backflush issues nothing the backflush issued",
-  () => completionBehindBackflush({ strict: false, preventNegative: true })
-);
+test("an operation completion that waited on the job's backflush issues nothing the backflush issued", ({
+  connect,
+  db
+}) =>
+  completionBehindBackflush(connect, db, {
+    strict: false,
+    preventNegative: true
+  }));
 
-databaseTest(
-  "under strict backflush, an operation completion that waited on the job's backflush issues nothing the backflush issued",
-  () => completionBehindBackflush({ strict: true, preventNegative: true })
-);
+test("under strict backflush, an operation completion that waited on the job's backflush issues nothing the backflush issued", ({
+  connect,
+  db
+}) =>
+  completionBehindBackflush(connect, db, {
+    strict: true,
+    preventNegative: true
+  }));
 
-databaseTest(
-  "under strict backflush that may draw a bin negative, an operation completion that waited on the job's backflush issues nothing the backflush issued",
-  () => completionBehindBackflush({ strict: true, preventNegative: false })
-);
+test("under strict backflush that may draw a bin negative, an operation completion that waited on the job's backflush issues nothing the backflush issued", ({
+  connect,
+  db
+}) =>
+  completionBehindBackflush(connect, db, {
+    strict: true,
+    preventNegative: false
+  }));
 
 // The MES step backflush (backflushUntrackedMaterialsOnStepRecord) reads
 // quantityIssued with no lock, plans the unit's shortfall from it
 // (planStepBackflush) and posts it as a step issue. A completion that
 // committed in between has already issued the unit's material.
-databaseTest(
-  "a step issue planned before an operation completion committed issues nothing the completion issued",
-  async () => {
-    const f = await alwaysPostFixture();
-    try {
-      const { item, job } = await materialJob(f);
-      const read = await f.db
-        .selectFrom("jobMaterial")
-        .select("quantityIssued")
-        .where("id", "=", job.materialId)
-        .where("companyId", "=", f.companyId)
-        .executeTakeFirstOrThrow();
-      const target = 2;
-      const shortfall = target - Number(read.quantityIssued ?? 0);
+test("a step issue planned before an operation completion committed issues nothing the completion issued", async ({
+  company,
+  db
+}) => {
+  const { item, job } = await materialJob(company);
+  const read = await db
+    .selectFrom("jobMaterial")
+    .select("quantityIssued")
+    .where("id", "=", job.materialId)
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  const target = 2;
+  const shortfall = target - Number(read.quantityIssued ?? 0);
 
-      const completion = await invokePosting(
-        handlesOf(f.ctx),
-        "issue",
-        { type: "jobOperation", id: job.operationId, quantity: 1 },
-        issueMaterial
-      );
-      expect(completion.error).toBeNull();
+  const completion = await invokePosting(
+    handlesOf(company.ctx),
+    "issue",
+    { type: "jobOperation", id: job.operationId, quantity: 1 },
+    issueMaterial
+  );
+  expect(completion.error).toBeNull();
 
-      const step = await invokePosting(
-        handlesOf(f.ctx),
-        "issue",
-        {
-          type: "partToOperation",
-          id: job.operationId,
-          itemId: item,
-          materialId: job.materialId,
-          quantity: shortfall,
-          adjustmentType: "Negative Adjmt.",
-          maxQuantityIssued: target
-        },
-        issueMaterial
-      );
-      expect(step.error).toBeNull();
+  const step = await invokePosting(
+    handlesOf(company.ctx),
+    "issue",
+    {
+      type: "partToOperation",
+      id: job.operationId,
+      itemId: item,
+      materialId: job.materialId,
+      quantity: shortfall,
+      adjustmentType: "Negative Adjmt.",
+      maxQuantityIssued: target
+    },
+    issueMaterial
+  );
+  expect(step.error).toBeNull();
 
-      expect(await consumedAndIssued(f, item, job.materialId)).toEqual({
-        consumed: -2,
-        quantityIssued: 2
-      });
-    } finally {
-      await f.cleanup();
-    }
-  }
-);
+  expect(await consumedAndIssued(company, item, job.materialId)).toEqual({
+    consumed: -2,
+    quantityIssued: 2
+  });
+});

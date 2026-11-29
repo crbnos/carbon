@@ -26,7 +26,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { getReadableIdWithRevision } from "@carbon/utils";
+import { getReadableIdWithRevision } from "@carbon/utils/items";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";

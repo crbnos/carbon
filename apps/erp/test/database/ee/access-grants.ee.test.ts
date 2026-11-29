@@ -2,52 +2,29 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+// @edition enterprise
 // Runs against the local stack (SUPABASE_DB_URL, and Redis for the cache
 // case); skipped without one. The one grant write (`writeAccessGrants`) and
 // the API key operations that reach it: what it refuses, and what a save
-// clears. The plan check is the one stubbed boundary.
+// clears.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { getPermissionCacheKey } from "@carbon/auth/users.server";
 import { pagesOf } from "@carbon/database/access";
 import type { KyselyTx } from "@carbon/database/client";
-import { sql } from "kysely";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
-  connectLocalTestDatabase,
-  databaseTest,
-  hasLocalDatabase,
-  removeTestRows
-} from "../fixtures/local-database";
+  adminRemovalRefusal,
+  writeAccessGrants
+} from "@carbon/ee/permissions.server";
+import { redis } from "@carbon/kv";
+import { sql } from "kysely";
+import { describe } from "vitest";
+import { createApiKey } from "~/modules/settings/settings.server";
+import { insertCompany } from "../fixtures/company";
+import { type Db, testId, hasLocalDatabase } from "../fixtures/database";
+import { expect, test } from "../test";
 
-vi.mock("@carbon/ee/plan.server", () => ({
-  companyHasFeature: vi.fn(async () => true)
-}));
-// The unit-test config stubs Redis; the cache case needs the local one.
-const redisUrl = await vi.hoisted(async () => {
-  const { existsSync, readFileSync } = await import("node:fs");
-  for (const file of [".env.local", "../../.env.local"]) {
-    if (!existsSync(file)) continue;
-    const match = readFileSync(file, "utf8").match(/^REDIS_URL=(.+)$/m);
-    if (match?.[1]) return match[1].trim();
-  }
-  return null;
-});
-vi.mock("@carbon/env", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  ...(redisUrl ? { REDIS_URL: redisUrl } : {})
-}));
-
-const { adminRemovalRefusal, writeAccessGrants } = await import(
-  "@carbon/ee/permissions.server"
-);
-const { companyHasFeature } = await import("@carbon/ee/plan.server");
-const { createApiKey } = await import(
-  "../../../app/modules/settings/settings.server"
-);
-const { getPermissionCacheKey } = await import("@carbon/auth/users.server");
-const { redis } = await import("@carbon/kv");
-
-const prefix = `grants-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+const prefix = testId();
 const ids = {
   user: `${prefix}-user`,
   mover: `${prefix}-mover`,
@@ -63,7 +40,6 @@ const ids = {
   theirKey: `${prefix}-their-key`
 };
 
-type Db = Awaited<ReturnType<typeof connectLocalTestDatabase>>;
 let db: Db;
 
 const all = (companyId: string) => ({
@@ -85,7 +61,7 @@ const settingsEditor = () =>
       )
     },
     company: { id: ids.ours, groupId: ids.ourGroup },
-    // The plan check is stubbed; nothing else reads these.
+    // An enterprise company skips the plan check; nothing else reads these.
     caller: {} as never,
     system: () => ({}) as never,
     pg: () => db,
@@ -110,9 +86,9 @@ const keysNamed = (name: string) =>
     .where("name", "=", name)
     .execute();
 
-beforeAll(async () => {
+test.beforeAll(async ({ fileDb }) => {
   if (!hasLocalDatabase) return;
-  db = await connectLocalTestDatabase();
+  db = fileDb;
   await db.transaction().execute(async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
@@ -126,28 +102,12 @@ beforeAll(async () => {
         }))
       )
       .execute();
-    await trx
-      .insertInto("companyGroup")
-      .values([
-        { id: ids.ourGroup, name: prefix, createdBy: ids.user },
-        { id: ids.theirGroup, name: prefix, createdBy: ids.user }
-      ])
-      .execute();
-    await trx
-      .insertInto("company")
-      .values(
-        [
-          [ids.ours, ids.ourGroup],
-          [ids.theirs, ids.theirGroup]
-        ].map(([id, companyGroupId]) => ({
-          id: id!,
-          name: id!,
-          companyGroupId,
-          baseCurrencyCode: "USD",
-          timezone: "America/New_York"
-        }))
-      )
-      .execute();
+    for (const [companyId, groupId] of [
+      [ids.ours, ids.ourGroup],
+      [ids.theirs, ids.theirGroup]
+    ] as const) {
+      await insertCompany(trx, { prefix: companyId, companyId, groupId });
+    }
     await trx
       .insertInto("employeeType")
       .values([
@@ -191,31 +151,6 @@ beforeAll(async () => {
   });
 });
 
-afterAll(async () => {
-  if (!hasLocalDatabase) return;
-  await removeTestRows(db, async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
-    for (const companyId of [ids.ours, ids.theirs]) {
-      await trx.deleteFrom("company").where("id", "=", companyId).execute();
-      await sql`DROP TABLE IF EXISTS ${sql.id(`searchIndex_${companyId}`)}`.execute(
-        trx
-      );
-      await sql`DROP TABLE IF EXISTS ${sql.id(`auditLog_${companyId}`)}`.execute(
-        trx
-      );
-    }
-    await trx
-      .deleteFrom("companyGroup")
-      .where("id", "in", [ids.ourGroup, ids.theirGroup])
-      .execute();
-    await trx
-      .deleteFrom("user")
-      .where("id", "in", [ids.user, ids.mover])
-      .execute();
-  });
-  await db.destroy();
-});
-
 describe("writeAccessGrants", () => {
   const write = (args: Partial<Parameters<typeof writeAccessGrants>[2]>) =>
     writeAccessGrants({} as never, db, {
@@ -227,7 +162,7 @@ describe("writeAccessGrants", () => {
       ...args
     });
 
-  databaseTest("refuses another company's key, role or person", async () => {
+  test("refuses another company's key, role or person", async () => {
     for (const subject of [
       { apiKeyId: ids.theirKey },
       { employeeTypeId: ids.theirType },
@@ -253,7 +188,7 @@ describe("writeAccessGrants", () => {
     expect(theirs).toEqual([]);
   });
 
-  databaseTest("refuses Workflows on a key", async () => {
+  test("refuses Workflows on a key", async () => {
     const { error } = await write({
       change: { set: [{ module: "Workflows", page: null, level: "View" }] }
     });
@@ -261,7 +196,7 @@ describe("writeAccessGrants", () => {
     expect(await keyGrants(ids.ourKey)).toEqual([]);
   });
 
-  databaseTest("refuses a key above its writer and keeps what it had", async () => {
+  test("refuses a key above its writer and keeps what it had", async () => {
     expect(
       (
         await write({
@@ -284,7 +219,7 @@ describe("writeAccessGrants", () => {
 });
 
 describe("createApiKey", () => {
-  databaseTest("refuses a key with more access than its creator, and creates none", async () => {
+  test("refuses a key with more access than its creator, and creates none", async () => {
     const name = `${prefix}-users-full`;
     const result = await createApiKey(settingsEditor(), {
       name,
@@ -294,7 +229,7 @@ describe("createApiKey", () => {
     expect(await keysNamed(name)).toEqual([]);
   });
 
-  databaseTest("creates a key within its creator's access", async () => {
+  test("creates a key within its creator's access", async () => {
     const name = `${prefix}-settings-full`;
     const result = await createApiKey(settingsEditor(), {
       name,
@@ -306,28 +241,24 @@ describe("createApiKey", () => {
 });
 
 describe("a role save", () => {
-  it.skipIf(!hasLocalDatabase || !redisUrl)(
-    "clears the claims of every member of the role",
-    async () => {
-      const cached = getPermissionCacheKey(ids.user);
-      await redis.set(cached, "{}");
-      expect(await redis.get(cached)).toBe("{}");
+  test("clears the claims of every member of the role", async () => {
+    const cached = getPermissionCacheKey(ids.user);
+    await redis.set(cached, "{}");
+    expect(await redis.get(cached)).toBe("{}");
 
-      const { error } = await writeAccessGrants({} as never, db, {
-        companyId: ids.ours,
-        subject: { employeeTypeId: ids.ourType },
-        change: { set: [{ module: "Sales", page: null, level: "View" }] },
-        actorId: ids.user
-      });
-      expect(error).toBeNull();
-      expect(await redis.get(cached)).toBeNull();
-    },
-    60_000
-  );
+    const { error } = await writeAccessGrants({} as never, db, {
+      companyId: ids.ours,
+      subject: { employeeTypeId: ids.ourType },
+      change: { set: [{ module: "Sales", page: null, level: "View" }] },
+      actorId: ids.user
+    });
+    expect(error).toBeNull();
+    expect(await redis.get(cached)).toBeNull();
+  });
 });
 
 // Converting a console operator: the user row and the type move commit or
-// roll back together, and choosing a type needs no Permissions plan.
+// roll back together.
 describe("a type move that keeps the grants", () => {
   const renameMover = (lastName: string) => (tx: KyselyTx) =>
     tx
@@ -360,7 +291,7 @@ describe("a type move that keeps the grants", () => {
       .where("companyId", "=", ids.ours)
       .execute();
 
-  databaseTest("moves the person and writes their row, keeping their own grants, without the Permissions plan", async () => {
+  test("moves the person and writes their row, keeping their own grants", async () => {
     const own = await writeAccessGrants({} as never, db, {
       companyId: ids.ours,
       subject: { userId: ids.mover },
@@ -369,12 +300,7 @@ describe("a type move that keeps the grants", () => {
     });
     expect(own.error).toBeNull();
 
-    vi.mocked(companyHasFeature).mockResolvedValue(false);
-    try {
-      expect((await move(ids.otherType)).error).toBeNull();
-    } finally {
-      vi.mocked(companyHasFeature).mockResolvedValue(true);
-    }
+    expect((await move(ids.otherType)).error).toBeNull();
     expect(await mover()).toEqual({
       employeeTypeId: ids.otherType,
       lastName: "Moved"
@@ -384,14 +310,14 @@ describe("a type move that keeps the grants", () => {
     ]);
   });
 
-  databaseTest("refuses a move to another company's type and rolls the person's row back", async () => {
+  test("refuses a move to another company's type and rolls the person's row back", async () => {
     const before = await mover();
     const { error } = await move(ids.theirType, "Never");
     expect(error?.code).toBe("notFound");
     expect(await mover()).toEqual(before);
   });
 
-  databaseTest("refuses keeping the grants with no type to move to", async () => {
+  test("refuses keeping the grants with no type to move to", async () => {
     for (const args of [
       { subject: { userId: ids.mover } },
       { subject: { employeeTypeId: ids.ourType }, employeeType: ids.otherType }
@@ -406,19 +332,15 @@ describe("a type move that keeps the grants", () => {
     }
   });
 
-  it.skipIf(!hasLocalDatabase || !redisUrl)(
-    "clears the person's claims after a move, and leaves them after a refused one",
-    async () => {
-      const cached = getPermissionCacheKey(ids.mover);
-      await redis.set(cached, "{}");
-      expect((await move(ids.theirType)).error?.code).toBe("notFound");
-      expect(await redis.get(cached)).toBe("{}");
+  test("clears the person's claims after a move, and leaves them after a refused one", async () => {
+    const cached = getPermissionCacheKey(ids.mover);
+    await redis.set(cached, "{}");
+    expect((await move(ids.theirType)).error?.code).toBe("notFound");
+    expect(await redis.get(cached)).toBe("{}");
 
-      expect((await move(ids.ourType)).error).toBeNull();
-      expect(await redis.get(cached)).toBeNull();
-    },
-    60_000
-  );
+    expect((await move(ids.ourType)).error).toBeNull();
+    expect(await redis.get(cached)).toBeNull();
+  });
 });
 
 // Accounts Edit alone must not make or unmake an Admin.
@@ -458,7 +380,7 @@ describe("a move onto or off the Admin type", () => {
       .where("companyId", "=", ids.ours)
       .execute();
 
-  databaseTest("lets only an Admin or the system move a person onto or off it", async () => {
+  test("lets only an Admin or the system move a person onto or off it", async () => {
     const before = await typeOf(ids.mover);
     for (const actor of [
       writer,
@@ -482,14 +404,13 @@ describe("a move onto or off the Admin type", () => {
     expect((await moveAs(writer, ids.ourType)).error?.code).toBe("forbidden");
     expect(await typeOf(ids.mover)).toBe(ids.adminType);
     expect(
-      (
-        await moveAs({ type: "system", onBehalfOf: ids.user }, ids.ourType)
-      ).error
+      (await moveAs({ type: "system", onBehalfOf: ids.user }, ids.ourType))
+        .error
     ).toBeNull();
     expect(await typeOf(ids.mover)).toBe(ids.ourType);
   });
 
-  databaseTest("lets only an Admin or the system remove an Admin", async () => {
+  test("lets only an Admin or the system remove an Admin", async () => {
     const setMoverType = (employeeTypeId: string) =>
       db
         .updateTable("employee")
@@ -497,7 +418,9 @@ describe("a move onto or off the Admin type", () => {
         .where("id", "=", ids.mover)
         .where("companyId", "=", ids.ours)
         .execute();
-    const remove = (actor: Parameters<typeof adminRemovalRefusal>[1]["actor"]) =>
+    const remove = (
+      actor: Parameters<typeof adminRemovalRefusal>[1]["actor"]
+    ) =>
       adminRemovalRefusal(db, {
         companyId: ids.ours,
         actor,

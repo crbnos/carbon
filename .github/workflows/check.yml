@@ -69,9 +69,7 @@ jobs:
       - run: pnpm exec oxlint
       - run: pnpm exec oxfmt --check
       - name: Conformance checks
-        run: |
-          pnpm --filter @carbon/config build
-          pnpm --filter @carbon/checks exec vitest run src/run.test.ts
+        run: pnpm --filter @carbon/checks exec vitest run src/run.test.ts
       # A warning, never a failure: when the pull request changes a
       # race-protected function (packages/checks/guarded-code.json), it names
       # the database tests that prove its fix. The checkout is one commit

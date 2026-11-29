@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
 import type { ItemLedger } from "../../types";
 
 export type RunningBalance = {
