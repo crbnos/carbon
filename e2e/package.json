@@ -1,0 +1,36 @@
+{
+  "name": "@carbon/e2e",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "clean": "rimraf .turbo node_modules",
+    "database": "vitest run",
+    "lint": "oxlint --fix"
+  },
+  "devDependencies": {
+    "@carbon/api": "workspace:*",
+    "@carbon/auth": "workspace:*",
+    "@carbon/config": "workspace:*",
+    "@carbon/database": "workspace:*",
+    "@carbon/dev": "workspace:*",
+    "@carbon/ee": "workspace:*",
+    "@carbon/env": "workspace:*",
+    "@carbon/files": "workspace:*",
+    "@carbon/jobs": "workspace:*",
+    "@carbon/kv": "workspace:*",
+    "@carbon/utils": "workspace:*",
+    "@internationalized/date": "catalog:",
+    "@lingui/vite-plugin": "catalog:",
+    "@supabase/supabase-js": "catalog:",
+    "@types/pg": "8.15.6",
+    "kysely": "catalog:",
+    "nanoid": "catalog:",
+    "pg": "8.20.0",
+    "tinyglobby": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:",
+    "zod": "catalog:"
+  }
+}

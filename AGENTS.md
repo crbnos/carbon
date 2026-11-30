@@ -105,7 +105,7 @@ IMPORTANT: Before any research or coding, match the task to this table. A single
 | **UI & Forms** | |
 | Building forms (ValidatedForm + zod) | `.claude/rules/conventions-forms.md` + `packages/form/AGENTS.md` |
 | UI components and conventions | `.claude/rules/conventions-ui.md` + `packages/react/AGENTS.md` |
-| End-to-end tests: test ids, `@carbon/testing`, `e2e/` (this checkout's tests, the official suite's clone) | `.claude/rules/conventions-ui.md` (Test ids) + `packages/testing/AGENTS.md` + `e2e/README.md` |
+| End-to-end tests: test ids, `@carbon/testing`, `e2e/` (this checkout's tests, the official suite's clone) | `.claude/rules/conventions-ui.md` (Test ids) + `packages/testing/AGENTS.md` + `e2e/ui/README.md` |
 | List tables: cursor paging, infinite scroll, list registry | `.claude/rules/table-infinite-scroll.md` + `.claude/rules/table-csv-export.md` |
 | i18n / translations (Lingui) | `.claude/rules/i18n-lingui-system.md` + `packages/locale/AGENTS.md` |
 | Flash messages and toasts | `.claude/rules/flash-system.md` |

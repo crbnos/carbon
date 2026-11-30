@@ -38,7 +38,7 @@ const ENTRY: GuardedEntry = {
   file: "apps/erp/app/modules/accounting/accounting.service.ts",
   functions: ["lockAccountingPeriod", "missingOnThisBranch"],
   markers: ["// guarded: the void branch"],
-  tests: ["apps/erp/test/database/period-close-concurrency.test.ts"]
+  tests: ["e2e/database/accounting/period-close-concurrency.test.ts"]
 };
 
 const hunk = (

@@ -395,7 +395,7 @@ job goes `Ready`.
   active. Every company writes the asset cost; before the accounting cutover the
   journal is Provisional. Partial completions create
   assets for the units received so far. Covered by
-  `packages/database/supabase/tests/job-completion-to-asset.test.sql`.
+  `e2e/database/sql/job-completion-to-asset.test.sql`.
 
 **Construction in progress is hidden.** `CONSTRUCTION_IN_PROGRESS_ENABLED =
 false` (`accounting.models.ts`) keeps it out of the fixed asset screens. Capital

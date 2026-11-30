@@ -71,7 +71,7 @@ describe("partyContactSettingsToEnable", () => {
   });
 });
 
-// What it writes: apps/erp/test/database/ee/ramp-connection.ee.test.ts.
+// What it writes: e2e/database/integrations/ramp-connection.ee.test.ts.
 it("applyPartyContactRequirements reads and writes nothing for a provider that declares no requirement", async () => {
   expect(
     await applyPartyContactRequirements({} as never, "comp_1", {

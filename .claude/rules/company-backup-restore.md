@@ -206,7 +206,7 @@ both use it; `company-backup.ts` re-exports it), exported to app code as
   memberships, and, on a restore, removes memberships still pointing at a group the
   wipe removed (`membership` survives an own restore). Its SQL restates the
   `sync_create_*_group` / `sync_add_*_to_group` interceptors; a change to those must
-  change it too. Tested in `apps/erp/test/database/rebuild-derived-groups.test.ts`.
+  change it too. Tested in `e2e/database/platform/rebuild-derived-groups.test.ts`.
 - Storage path rewriting: `rewriteStoragePath` (swap `{sourceCompanyId}/` →
   `{targetCompanyId}/` + remapped id segments), `rewriteToTemplateAssetPath`
   (`{co}/…` → `_templates/{industryId}/…`). `STORAGE_PATH_COLUMNS` =

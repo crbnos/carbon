@@ -4,7 +4,7 @@
 
 // Pure helpers that turn the persisted MRP worklist into the order drawer's
 // suggested orders. No JSX, no lingui — unit-tested by
-// apps/erp/test/planned-orders-from-actions.test.ts.
+// apps/erp/app/modules/production/ui/Planning/planned-orders-from-actions.test.ts.
 //
 // The planning action is the source of truth for a suggestion (spec §P1.8).
 // The drawer and the grid's Order / Make button used to size orders again in

@@ -5,7 +5,7 @@
 import { expect, it } from "vitest";
 import { action } from "./webhook.xero";
 
-// The tests set no XERO_WEBHOOK_SECRET. Signed deliveries: `test/database/webhooks.test.ts`.
+// The tests set no XERO_WEBHOOK_SECRET. Signed deliveries: `e2e/database/integrations/webhooks.test.ts`.
 it("refuses every delivery while no webhook secret is configured", async () => {
   for (const body of ["", "{}", '{"events":[]}']) {
     const result = await action({

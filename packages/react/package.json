@@ -110,10 +110,14 @@
   },
   "exports": {
     ".": "./src/index.tsx",
+    "./Badge": "./src/Badge.tsx",
+    "./Button": "./src/Button.tsx",
     "./Chart": "./src/Chart.tsx",
     "./Carousel": "./src/Carousel.tsx",
     "./Editor": "./src/Editor/index.ts",
     "./AppState": "./src/AppState.tsx",
+    "./CarbonContext": "./src/CarbonContext.tsx",
+    "./cn": "./src/utils/cn.ts",
     "./DocumentHidden": "./src/DocumentHidden.tsx",
     "./ErrorBoundary": "./src/ErrorBoundary/index.ts",
     "./FunnelChart": "./src/FunnelChart.tsx",
@@ -121,6 +125,8 @@
     "./HTML": "./src/HTML.tsx",
     "./RichText": "./src/RichText/index.ts",
     "./RouteAnnouncer": "./src/RouteAnnouncer.tsx",
+    "./Toast": "./src/Toast.tsx",
+    "./useInterval": "./src/hooks/useInterval.ts",
     "./VariableText": "./src/VariableText/index.ts",
     "./WeekHours": "./src/WeekHours/index.ts"
   },

@@ -75,7 +75,7 @@ The **Executive P&L** (`executive-pnl.tsx`) shares the income statement's loader
   journals are still Provisional — deletes the removed accounts and their
   `externalIntegrationMapping` rows, deletes empty groups, and checks a postcondition (every
   chart row written with its class, type and group; every required default and class
-  account set). A failed postcondition is a 500: the plan and the apply disagree. Live test: `apps/erp/test/database/apply-account-import.test.ts`.
+  account set). A failed postcondition is a 500: the plan and the apply disagree. Live test: `e2e/database/accounting/apply-account-import.test.ts`.
 - **Net Income** — computed equity line on the balance sheet, never a posted account. Uses synthetic `NET_INCOME_ACCOUNT_ID` constant.
 
 ## Journals and the accounting cutover
@@ -259,7 +259,7 @@ Provisional journal.
   (`invoicing.service.ts`). The pre-cutover voids use the same code for one document
   (`rebuildMemoJournal`, `rebuildPaymentJournal`). The payment posting and its rebuild
   assemble the `buildPaymentJournal` input in one place (`assemblePaymentJournal`,
-  `invoicing.service.ts`), and `apps/erp/test/database/post-payment/rebuild-journal.test.ts`
+  `invoicing.service.ts`), and `e2e/database/invoicing/post-payment/rebuild-journal.test.ts`
   pins a rebuilt journal to the posted one.
 - **Every rebuilt journal stays out of provider sync.** The provider may already hold
   the original. So `insertProvisionalJournals` (`accounting.service.ts`) calls
@@ -328,7 +328,7 @@ pnpm exec turbo run typecheck --filter=erp
 pnpm --dir apps/erp exec vitest run app/modules/accounting
 ```
 
-`apps/erp/test/database/post-lease/lease-run.test.ts` (a lease run stamps `leaseScheduleLine.journalId` / `postedAt`, Reverse Run clears them) runs `postRevenueRecognitionRun` / `reverseRevenueRecognitionRun` against the local database through `databaseTest`, which skips unless `SUPABASE_DB_URL` points at a local host. It builds on `leaseFixture` and `holdInDraftRun` (`apps/erp/test/database/fixtures/lease.ts`, `run.ts`).
+`e2e/database/accounting/post-lease/lease-run.test.ts` (a lease run stamps `leaseScheduleLine.journalId` / `postedAt`, Reverse Run clears them) runs `postRevenueRecognitionRun` / `reverseRevenueRecognitionRun` against the local database through `databaseTest`, which skips unless `SUPABASE_DB_URL` points at a local host. It builds on `leaseFixture` and `holdInDraftRun` (`e2e/helpers/lease.ts`, `run.ts`).
 
 ## Key Data Model
 

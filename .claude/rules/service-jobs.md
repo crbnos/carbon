@@ -554,7 +554,7 @@ Service → Schedule: `x+/service-jobs+/schedule.tsx` (loader),
 `apps/erp/app/components/ScheduleMatrix/` (`@dnd-kit/core`) is the drag and
 drop for any people × days matrix: `ScheduleMatrixDnd`, `MatrixCell`,
 `MatrixChip`, `MatrixOutsideZone` and the pure `resolveMatrixDrop` (no move on
-a disabled cell or the same place; `apps/erp/test/schedule-matrix.test.ts`).
+a disabled cell or the same place; `apps/erp/app/components/ScheduleMatrix/schedule-matrix.test.ts`).
 Two users: the dispatch grid, and the production People matrix
 (`PeopleMatrix.tsx`, intent `move-cell` → `movePersonCell` →
 `movePeopleAssignmentCell`; see `apps/erp/app/modules/production/AGENTS.md`).

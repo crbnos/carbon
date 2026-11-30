@@ -35,7 +35,7 @@ regression guard.
 | What you are protecting | Home | Runs |
 |---|---|---|
 | A decision, calculation, parser, plan | **Pure core** test next to the code (`foo.ts` → `foo.test.ts`) | every `pnpm test` |
-| Anything whose truth is in Postgres: posting, RLS, triggers, RPC results, ordering | **Database test**: `apps/erp/test/database/**` (vitest) or `packages/database/supabase/tests/*.test.sql` | the vitest ones: CI's Database tests job (`database-tests.yml`) and the local database. The `.test.sql` ones: the local database only |
+| Anything whose truth is in Postgres: posting, RLS, triggers, RPC results, ordering | **Database test**: `e2e/database/**` (vitest) or `e2e/database/sql/*.test.sql` | CI's Database tests job (`database-tests.yml`) and a local database |
 | A structural rule across many files ("every migration…", "no file imports…") | **Conformance check** in `packages/checks` | `pnpm test` (`@carbon/checks`) |
 | A user flow across pages | **Browser playbook** via `/test`, cached in `.ai/playbooks/` | by hand / agents |
 | "My change works" | **Scratch** | never committed |
@@ -153,7 +153,7 @@ Interaction belongs in a browser playbook.
 
 ## Database tests
 
-- Import `test` and `expect` from `apps/erp/test/database/test.ts`. It is
+- Import `test` and `expect` from `e2e/helpers/test.ts`. It is
   Vitest's `test` with fixtures for what a test holds, made only for a test that
   names them and released when it ends:
 
@@ -168,16 +168,16 @@ Interaction belongs in a browser playbook.
   | `companies` | both companies, `client` and `as`, for a helper that takes them all |
   | `fileDb` | the file's connection, for `test.beforeAll` |
 
-  A test skips itself where there is no database, or no PostgREST when it names
-  `client`; never `if (!client) return;`, which turns green without running.
-- Everything else a test needs it makes by calling a builder of `fixtures/`
+  A test never skips itself for want of a database: the run refuses to start
+  without one (`e2e/helpers/setup.ts`).
+- Everything else a test needs it makes by calling a builder of `e2e/helpers`
   (`createProjectCompany(db)`, `createLease(db, {…})`): a plain function that
   takes the connection and returns what it made. Do not export another `test`
   from a fixture file, and do not `test.extend` for what a call can do. A
-  company of your own starts from `insertCompany` (`fixtures/company.ts`), never
+  company of your own starts from `insertCompany` (`e2e/helpers/company.ts`), never
   a hand-written insert of `company`.
 - Nothing cleans up after itself. `testId()` makes every id from the run's name,
-  and the run's teardown (`test/database/setup.ts`) removes all of the run's
+  and the run's teardown (`e2e/helpers/setup.ts`) removes all of the run's
   rows at once; on CI the database is thrown away. So name a row with `testId()`
   or a company's `prefix`, give a person an email made from it, and write no
   `afterAll` that deletes. What a later test in the file needs put back (a
@@ -195,7 +195,7 @@ Interaction belongs in a browser playbook.
   on a freshly migrated database that holds no seed data.
 - The test role (`postgres`) does not own the tables: it can create a
   trigger on one but never drop or disable it. To fail a write part-way
-  through an operation, use `withRefusedWrites` (`fixtures/database.ts`).
+  through an operation, use `withRefusedWrites` (`e2e/helpers/database.ts`).
   DDL on a shared table also blocks every test running at the same time, and
   PostgREST's schema reload behind it stalls their PostgREST calls.
 - Test files run in parallel against one database. Assert on your own
@@ -208,20 +208,21 @@ Interaction belongs in a browser playbook.
   files run with `CARBON_EDITION` set. Never write `process.env` in a test file.
 - To wait on the database use `vi.waitUntil`, not `expect.poll`: it fails at
   random while a file's tests run together.
-- Inngest events go to a local receiver (`apps/erp/test/inngest-receiver.ts`),
+- Inngest events go to a local receiver (`e2e/helpers/inngest-receiver.ts`),
   never to Inngest's cloud. Assert what was sent with `receivedEvents({ companyId })`,
   and a failing send with `refusingEvents`. Never mock `trigger` or the client.
 - Import the app as `~/…`. A package file it does not export is `@packages/…`
   (`@packages/jobs/src/…`) and the MES app is `@mes/…`: aliases of
-  `apps/erp/tsconfig.json` for tests alone (`no-restricted-imports` refuses them
+  `e2e/tsconfig.json` and `apps/erp/tsconfig.json` (which typechecks these files)
+  for tests alone (`no-restricted-imports` refuses them
   in `app/`). Never a `../../../../` path.
-- A test of MES code that writes lives in `test/database/mes`. MES imports its
+- A test of MES code that writes lives in `e2e/database/mes`. MES imports its
   own modules as `#/…` (`imports` in its package.json), which resolves from the
   file that says it, so the ERP typechecks the MES code a test reaches.
 - A test that creates or drops a trigger or policy runs alone (`ALONE` in
-  `apps/erp/vitest.config.ts`): Supabase's hook on those locks
+  `e2e/vitest.config.ts`): Supabase's hook on those locks
   `storage.buckets` and `realtime.messages` until the transaction ends.
-- Run: `SUPABASE_DB_URL=… pnpm --filter erp exec vitest run test/database/<file>`.
+- Run: `SUPABASE_DB_URL=… pnpm --filter @carbon/e2e exec vitest run <file>`.
 - CI: the Database tests workflow (`.github/workflows/database-tests.yml`)
   runs on every pull request that changes `apps/erp` or a package, on one
   runner. A pull request runs only
@@ -231,7 +232,7 @@ Interaction belongs in a browser playbook.
   `packages/database`, `packages/dev` or `packages/config`, any `package.json`
   or `tsconfig*.json`, the lockfile, `pnpm-workspace.yaml`, `.npmrc`,
   `patches/`, `.nvmrc`, `lingui.config.js`, the vitest config or the workflow
-  (`forceRerunTriggers` in `apps/erp/vitest.config.ts`). A manual run and the
+  (`forceRerunTriggers` in `e2e/vitest.config.ts`). A manual run and the
   nightly run on main run the whole suite. The log says which, and why. With
   none affected, the job passes and says so without building a database.
   Otherwise `crbn migrate --for-tests` builds an empty database: Postgres, Redis,
@@ -239,14 +240,27 @@ Interaction belongs in a browser playbook.
   from a file and the broadcast and search-index triggers off
   (`packages/dev/src/services/test-database.ts`). The nightly run adds
   `--all-triggers`: GoTrue, Storage and Realtime too, with their triggers on.
-  `apps/erp/test/database/ci.ts` chooses the files and runs them, and fails a run
-  whose tests skipped, so the suite cannot skip unseen. The database tests get
-  the stack's real Redis, so CI boots it.
+  The database tests get the stack's real Redis, so CI boots it.
+- A file lives in the folder of the ERP module it tests (`e2e/database/inventory`),
+  or in `mes`, `planning` (MRP), `integrations` or `platform` (auth, service
+  functions, backups, events). One that touches no database is a unit test and
+  goes beside its code.
+- `e2e/database/sql/*.test.sql`: what Postgres alone decides, row-level security
+  above all. Each runs in a transaction it rolls back. CI runs them all after the
+  vitest ones, as the migrations' owner, on `sql/setup.sql`'s rows; a row a test
+  looks up belongs there or in the test.
 - So a database test reaches the code it tests through imports: never read a
   source file, and never import by a computed path (``import(`./${name}`)``);
   `--changed` follows neither, and the test would not run when that code
   changes. A file a test depends on without importing it (SQL, a config the
   stack reads) belongs in `forceRerunTriggers`.
+
+## Running tests while you work
+
+`pnpm exec vitest run --sinceLastRun` in the package runs the tests whose loaded
+files changed since they last ran, and those that failed then, whatever you
+committed in between. The first run in a checkout runs everything. Run the
+suite without it before you finish: it cannot see a file no test loaded.
 
 ## Bug fixes
 
@@ -268,7 +282,7 @@ Delete it or move it to the seam. Don't edit it until it passes again.
 - `test-reads-source`: a test reading `.sql`, `.ts` or `.tsx` files as text
 - `test-mocks-own-module`: `vi.mock` / `vi.doMock` of a relative or `~/` path, of
   a `@carbon/*` package, or of a package that does not resolve
-- `database-tests-home`: a test outside `apps/erp/test/database` that skips
+- `database-tests-home`: a test outside `e2e/database` that skips
   itself without a database, so no CI job runs it
 - `no-silent-test-pass`: a bare `return` guarded by a missing-value test
   (`if (!client) return;`, `== null`, `.length === 0`) at the top of a test

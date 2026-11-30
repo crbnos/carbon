@@ -5,6 +5,7 @@ packages:
   - docs/content
   - contrib/building/examples/*
   - packages/*
+  - e2e
 
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:

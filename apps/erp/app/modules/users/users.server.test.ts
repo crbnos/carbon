@@ -12,8 +12,8 @@ import {
   MODULES,
   PAGES
 } from "@carbon/database/access";
+import { pageClaims } from "@e2e/helpers/page-claims";
 import { describe, expect, it } from "vitest";
-import { pageClaims } from "../../../test/page-claims";
 
 import { nonOperatorPinResetPermission } from "./users.models";
 import {

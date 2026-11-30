@@ -169,7 +169,7 @@ import {
   groupComponentNodeIds,
   indexAssemblyGraph,
   validateSubAssemblies
-} from "@carbon/viewer";
+} from "@carbon/viewer/assembly";
 import {
   parseDate,
   parseDateTime,

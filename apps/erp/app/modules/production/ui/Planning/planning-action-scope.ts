@@ -4,7 +4,7 @@
 
 import type { Database } from "@carbon/database";
 // Pure helpers for the planning grid's Actions and Assignee filters.
-// No JSX, no lingui — unit-tested by apps/erp/test/planning-action-scope.test.ts.
+// No JSX, no lingui — unit-tested by apps/erp/app/modules/production/ui/Planning/planning-action-scope.test.ts.
 
 /** Column id of the planning grid's Actions column — also the `filter=` key
  *  its static type filter writes (`planningActions:eq:Expedite`, or `:in:` for

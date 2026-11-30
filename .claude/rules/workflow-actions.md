@@ -227,7 +227,7 @@ and every read of a record by the run's company goes through it:
 
 The company filter is the only thing that keeps out a user of another company
 the owner also belongs to: `user` RLS shows every user who shares any company
-with the reader. Pinned by `apps/erp/test/database/workflows/entity-loader.test.ts`
+with the reader. Pinned by `e2e/database/workflows/entity-loader.test.ts`
 and `search.test.ts`.
 
 ## `notify`

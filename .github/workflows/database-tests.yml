@@ -1,7 +1,7 @@
 name: Database tests
 
-# The ERP's database tests (apps/erp/test/database) skip without a local
-# database, so Checks' Test job, which has none, never runs them. This boots a
+# The database tests (e2e/database) need a local database, so Checks' Test
+# job, which has none, never runs them. This boots a
 # migrated database and PostgREST and runs them, and fails if they cannot run.
 #
 # On every pull request that can change what they test: the ERP, the MES whose
@@ -10,7 +10,7 @@ name: Database tests
 # request runs only the test files its change can affect (`vitest --changed`):
 # those that import a changed file, or all of them when it changes a file every
 # test depends on without importing it (`forceRerunTriggers` in
-# apps/erp/vitest.config.ts). A manual run and the nightly run on main run the
+# e2e/vitest.config.ts). A manual run and the nightly run on main run the
 # whole suite.
 #
 # Only Postgres, PostgREST behind the gateway, and Redis run: the tests reach
@@ -23,6 +23,7 @@ on:
     paths:
       - "apps/erp/**"
       - "apps/mes/**"
+      - "e2e/**"
       - "packages/**"
       - "package.json"
       - "pnpm-lock.yaml"
@@ -103,9 +104,9 @@ jobs:
       # A change that affects no test file does not build the database. The list
       # goes to a file, not a pipe, so a vitest that fails fails the step.
       - name: Choose the test files
-        working-directory: apps/erp
+        working-directory: e2e
         run: |
-          pnpm exec vitest list test/database --filesOnly $CHANGED > "$RUNNER_TEMP/test-files"
+          pnpm exec vitest list --filesOnly $CHANGED > "$RUNNER_TEMP/test-files"
           cat "$RUNNER_TEMP/test-files"
           echo "TEST_FILES=$(wc -l < "$RUNNER_TEMP/test-files")" >> "$GITHUB_ENV"
 
@@ -116,10 +117,19 @@ jobs:
         if: env.TEST_FILES != '0'
         run: packages/dev/bin/crbn migrate --for-tests ${{ github.event_name == 'schedule' && '--all-triggers' || '' }}
 
-      # Without SUPABASE_DB_URL every test would skip, and the run would pass.
       - name: Database tests
         if: env.TEST_FILES != '0'
-        working-directory: apps/erp
+        working-directory: e2e
+        run: pnpm exec vitest run $CHANGED
+
+      # What Postgres decides alone: row-level security, triggers, functions. Each
+      # rolls its own transaction back, and all of them take seconds. They alter
+      # what the migrations made, so they run as its owner.
+      - name: SQL tests
+        if: env.TEST_FILES != '0'
         run: |
-          : "${SUPABASE_DB_URL:?crbn migrate --for-tests did not set it}"
-          pnpm exec vitest run test/database $CHANGED
+          owner="${SUPABASE_DB_URL/postgres:/supabase_admin:}"
+          for file in e2e/database/sql/setup.sql e2e/database/sql/*.test.sql; do
+            echo "$file"
+            psql "$owner" -X -q -v ON_ERROR_STOP=1 -f "$file" > /dev/null
+          done

@@ -30,7 +30,7 @@ export default defineConfig({
     "!*/",
     "!apps/**/app/**/*.ts",
     "!apps/**/app/**/*.tsx",
-    "!apps/**/test/**/*.ts",
+    "!e2e/**/*.ts",
     "!packages/**/src/**/*.ts",
     "!packages/**/src/**/*.tsx",
     "!packages/database/supabase/functions/**/*.ts",
@@ -185,7 +185,7 @@ export default defineConfig({
       rules: { "no-console": "off" }
     },
     {
-      files: ["apps/erp/test/**"],
+      files: ["e2e/**"],
       rules: { "no-console": "off", "no-restricted-imports": "off" }
     },
     {
