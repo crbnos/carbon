@@ -87,6 +87,22 @@ describe("errors from an action that names no form", () => {
   });
 });
 
+describe("a save made before the page is interactive", () => {
+  it.each([
+    ["/parts/new", "/parts/new"],
+    [undefined, "/"]
+  ])("goes where the form's own post goes: action %s", (action, posted) => {
+    renderForm(
+      <ValidatedForm validator={anything} method="post" action={action}>
+        <Submit>Save</Submit>
+      </ValidatedForm>
+    );
+    expect(
+      screen.getByRole("button").closest("form")?.getAttribute("action")
+    ).toBe(posted);
+  });
+});
+
 describe("a submit", () => {
   it("ends when the action answers at once", async () => {
     renderForm(

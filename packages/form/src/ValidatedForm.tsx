@@ -12,6 +12,7 @@ import type { FetcherWithComponents } from "react-router";
 import {
   type Form as ReactRouterForm,
   useActionData,
+  useFormAction,
   useNavigation,
   useSubmit
 } from "react-router";
@@ -514,6 +515,8 @@ export function ValidatedForm<
     []
   );
 
+  // Where the browser itself posts a save made before the page is interactive.
+  const formAction = useFormAction(action, { relative });
   const formProps = form.getFormProps({
     ref: mergeRefs([formRef, formRefProp]),
     onSubmit: (event) => {
@@ -538,6 +541,7 @@ export function ValidatedForm<
     <FormProvider scope={form.scope()}>
       <form
         {...formProps}
+        action={formAction}
         onSubmit={(event) => {
           // React bubbles the submit of a form in a portal inside this one.
           if (event.target === event.currentTarget) formProps.onSubmit(event);
