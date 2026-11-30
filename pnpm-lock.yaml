@@ -1207,6 +1207,9 @@ importers:
       '@carbon/serve':
         specifier: workspace:*
         version: link:../../packages/serve
+      '@carbon/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
     devDependencies:
       '@carbon/account':
         specifier: workspace:*
@@ -4041,6 +4044,9 @@ importers:
       '@e2e-dev/web':
         specifier: 0.16.1
         version: 0.16.1(@e2e-dev/core@0.24.0(ai@7.0.116(zod@4.6.6)))(e2e@0.24.0(@ai-sdk/anthropic@4.0.65(zod@4.6.6))(@ai-sdk/openai@4.0.78(zod@4.6.6))(ai@7.0.116(zod@4.6.6)))
+      '@faker-js/faker':
+        specifier: 10.6.0
+        version: 10.6.0
       '@supabase/supabase-js':
         specifier: 'catalog:'
         version: 2.117.2(@opentelemetry/api@1.9.0)
@@ -5405,6 +5411,10 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@faker-js/faker@10.6.0':
+    resolution: {integrity: sha512-3RQHgEtvL1Frl/d1cSreo7qhJ3Gk1OdNUai/CtZ8G+wYeRQnJih3s9xJ9/kgYekPQRdwgh0HXRPqMlzWGwivIQ==}
+    engines: {node: ^20.19.0 || ^22.13.0 || ^23.5.0 || >=24.0.0, npm: '>=10'}
 
   '@fast-csv/format@4.3.5':
     resolution: {integrity: sha512-8iRn6QF3I8Ak78lNAa+Gdl5MJJBM5vRHivFtMRUWINdevNo00K7OXxS2PshawLKTejVwieIlPmK5YlLu6w4u8A==}
@@ -19183,6 +19193,8 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@faker-js/faker@10.6.0': {}
 
   '@fast-csv/format@4.3.5':
     dependencies:

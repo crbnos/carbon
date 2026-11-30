@@ -2,17 +2,20 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { randomInt } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { resolve } from "node:path";
 import { parseEnv } from "node:util";
 import { web } from "@e2e-dev/web";
 import type { E2EConfig } from "e2e";
 
-// The suite tests the built app, in production mode, as it is deployed: the
-// run starts `apps/erp/build` on a free port, against this checkout's stack
-// (`crbn up`, as its .env.local describes it). The dev server is never tested.
+// The suite tests the built ERP and the built MES together, in production
+// mode, as they are deployed: the run starts both (`serve.ts`) on free ports,
+// against this checkout's stack (`crbn up`, as its .env.local describes it).
+// A test uses either app, or both. The dev servers are never tested.
 //
-// To test another instance, set CARBON_TEST_ERP_URL and the three below:
+// To test another instance, set CARBON_TEST_ERP_URL and the variables below:
 // nothing is started, and tests reach its data through the API only, as a
 // hosted instance allows.
 const envFile = resolve(import.meta.dirname, "../../.env.local");
@@ -34,31 +37,41 @@ if (!elsewhere && !localApi) {
     "CARBON_TEST_ERP_URL is not set and the checkout has no .env.local: is the stack up?"
   );
 }
+// The run picks the ERP's port; this is the MES's. Workers load this file too
+// and keep the one the run set.
+if (!elsewhere) {
+  process.env.CARBON_TEST_MES_URL ??= `http://127.0.0.1:${await freePort()}`;
+}
 
-// The built app, where the run puts it. `{port}` is the free port the run
-// picks for `http://127.0.0.1:0`.
-const SERVED_AT = "http://127.0.0.1:{port}";
-const builtApp = {
+// What the tests make up (faker) comes from one seed. Workers load this file
+// too and keep the one the run picked.
+if (!process.env.CARBON_TEST_SEED) {
+  process.env.CARBON_TEST_SEED = String(randomInt(2 ** 31));
+  console.log(`CARBON_TEST_SEED=${process.env.CARBON_TEST_SEED}`);
+}
+
+// The built ERP, where the run puts it. `{port}` is the free port the run
+// picks for `http://127.0.0.1:0`. The MES is on the same host, and a cookie
+// belongs to a host whatever its port, so one sign-in is both apps', as it is
+// under a deployment's domain.
+const ERP_URL = "http://127.0.0.1:{port}";
+const builtApps = {
   url: "http://127.0.0.1:0",
-  // The port changes each run; the saved session belongs to the app.
-  identity: "carbon-erp",
+  // The ports change each run; the saved session belongs to the apps.
+  identity: "carbon",
   command: {
     executable: "node",
-    args: [
-      // The app's own env files, as its dev server reads them.
-      "--env-file-if-exists=.env",
-      "--env-file-if-exists=.env.local",
-      "./server/node.ts"
-    ],
-    cwd: "../../apps/erp",
-    // These win over the files: the stack's settings, at this address.
+    args: ["serve.ts"],
     env: {
       NODE_ENV: "production",
-      PORT: "{port}",
-      ERP_URL: SERVED_AT,
-      VERCEL_URL: SERVED_AT,
+      ERP_URL,
+      MES_URL: process.env.CARBON_TEST_MES_URL,
       // No cookie domain: the session cookie is this host's alone.
       DOMAIN: "",
+      // The sign-in shortcut, as on a dev server. Only a server whose
+      // addresses are all this machine's takes it (`allowsBypassSignIn`).
+      CARBON_TEST_SIGN_IN: "1",
+      BOT_PROTECTION: "none",
       ...(localApi ? { SUPABASE_URL: localApi } : {})
     },
     inheritEnv: ["PATH", "HOME"],
@@ -68,6 +81,21 @@ const builtApp = {
 
 export default {
   tests: ["**/*.e2e.ts"],
-  targets: [{ engine: web(), app: elsewhere ? { url: elsewhere } : builtApp }],
+  targets: [{ engine: web(), app: elsewhere ? { url: elsewhere } : builtApps }],
   timeout: 120_000
 } satisfies E2EConfig;
+
+function freePort(): Promise<number> {
+  return new Promise((found, failed) => {
+    const server = createServer();
+    server.once("error", failed);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      server.close(() =>
+        address && typeof address === "object"
+          ? found(address.port)
+          : failed(new Error("no free port"))
+      );
+    });
+  });
+}
