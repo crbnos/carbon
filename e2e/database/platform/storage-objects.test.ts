@@ -7,9 +7,9 @@ import {
   findStorageObjectBuckets,
   listStorageObjects
 } from "@carbon/database/storage-objects";
+import { expect, test } from "@e2e/helpers/test";
 import type { Client } from "pg";
 import { describe } from "vitest";
-import { expect, test } from "../../helpers/test";
 
 /** Two empty buckets, `a` and `b`, and a writer of objects into them. */
 async function bucketsIn(client: Client) {

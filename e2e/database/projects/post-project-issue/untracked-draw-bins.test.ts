@@ -9,19 +9,16 @@
 // back to the bins the issues drew from.
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { seed } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { createProjectCompany, PROJECT_TEST_USER } from "@e2e/helpers/project";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { postProjectIssue } from "~/modules/projects/projects.service";
 import {
   invokePosting,
   lockUntrackedDraws
 } from "~/modules/shared/shared.service";
-import { seed } from "../../../helpers/company";
-import { handlesOf } from "../../../helpers/handles";
-import {
-  createProjectCompany,
-  PROJECT_TEST_USER
-} from "../../../helpers/project";
-import { expect, test } from "../../../helpers/test";
 
 type F = Awaited<ReturnType<typeof createProjectCompany>>;
 

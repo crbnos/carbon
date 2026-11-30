@@ -7,9 +7,9 @@
 // be one UPDATE per operation, so a reorder that failed halfway left the job
 // with half of its new order.
 
+import { type Company, createJob, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { updateJobOperationOrder } from "~/modules/production/production.service";
-import { type Company, createJob, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 async function orders(company: Company, jobId: string) {
   const rows = await company.db

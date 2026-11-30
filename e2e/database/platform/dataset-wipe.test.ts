@@ -12,10 +12,10 @@ import {
   DATASETS,
   resolveCompanyTimeZone
 } from "@carbon/database/datasets";
+import { expect, test as base } from "@e2e/helpers/test";
 import { seedCompanyReferenceData } from "@packages/database/src/datasets/bootstrap";
 import { type Kysely, sql } from "kysely";
 import type { PoolClient } from "pg";
-import { expect, test as base } from "../../helpers/test";
 
 const USER = "system";
 const DATE = "2026-09-11";

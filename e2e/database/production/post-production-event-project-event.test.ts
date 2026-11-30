@@ -2,15 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { postProductionEvent as postProductionEventBody } from "~/modules/production/production.service";
-import { invokePosting } from "~/modules/shared/shared.service";
-import { handlesOf } from "../../helpers/handles";
+import { handlesOf } from "@e2e/helpers/handles";
 import {
   createProjectCompany,
   type ProjectCompany,
   PROJECT_TEST_USER
-} from "../../helpers/project";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/project";
+import { expect, test } from "@e2e/helpers/test";
+import { postProductionEvent as postProductionEventBody } from "~/modules/production/production.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 type Ctx = Parameters<typeof handlesOf>[0];
 

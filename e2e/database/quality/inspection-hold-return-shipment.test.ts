@@ -2,12 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { seed, USER, unwrap } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { postShipment } from "~/modules/inventory/inventory.service";
 import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
-import { seed, USER, unwrap } from "../../helpers/company";
-import { handlesOf } from "../../helpers/handles";
-import { expect, test } from "../../helpers/test";
 
 test("a purchase return of 2 from a bin holding 1, with no inspection lot, posts", async ({
   company,

@@ -4,15 +4,15 @@
 
 //
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { scanKanban } from "~/modules/inventory/inventory.server";
 import {
   type Company,
   seed,
   USER,
   createWorkCenter
-} from "../../helpers/company";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
+import { scanKanban } from "~/modules/inventory/inventory.server";
 
 const client = localServiceRoleClient();
 

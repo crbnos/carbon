@@ -4,10 +4,10 @@
 
 import type { KyselyDatabase } from "@carbon/database/client";
 import { getNextSequence, getNextSequences } from "@carbon/database/sequence";
+import { testId } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import { type Kysely, sql } from "kysely";
 import { describe } from "vitest";
-import { testId } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 const table = "sequenceTest";
 

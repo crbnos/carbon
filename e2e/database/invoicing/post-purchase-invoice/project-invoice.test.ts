@@ -2,13 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { handlesOf } from "@e2e/helpers/handles";
+import { createProjectCompany } from "@e2e/helpers/project";
+import { expect, test } from "@e2e/helpers/test";
 import { postReceipt as postReceiptBody } from "~/modules/inventory/inventory.service";
 import { postPurchaseInvoice as postPurchaseInvoiceBody } from "~/modules/invoicing/invoicing.service";
 import { postProjectIssue } from "~/modules/projects/projects.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { handlesOf } from "../../../helpers/handles";
-import { createProjectCompany } from "../../../helpers/project";
-import { expect, test } from "../../../helpers/test";
 
 type Ctx = Parameters<typeof handlesOf>[0];
 

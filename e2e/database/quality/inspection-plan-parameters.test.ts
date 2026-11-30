@@ -6,9 +6,9 @@
 // minted: the save makes the rows exactly that list and never touches
 // another plan's row.
 
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { replaceInspectionDocumentParameters } from "~/modules/quality/quality.service";
-import { type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 async function plan(company: Company, id: string) {
   await seed(company, (trx) =>

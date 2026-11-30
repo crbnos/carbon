@@ -9,6 +9,13 @@
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { round } from "@carbon/database/precision";
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import {
+  postServiceInvoice,
+  postSuppliesInvoice
+} from "@e2e/helpers/documents";
+import { handlesOf, systemServiceOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import {
   changeInvoiceLineAccount,
@@ -16,13 +23,6 @@ import {
   postSalesInvoice
 } from "~/modules/invoicing/invoicing.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { type Company, seed, USER } from "../../helpers/company";
-import {
-  postServiceInvoice,
-  postSuppliesInvoice
-} from "../../helpers/documents";
-import { handlesOf, systemServiceOf } from "../../helpers/handles";
-import { expect, test } from "../../helpers/test";
 
 // The service invoice posts 100 to Sales, the supplies invoice 60 to Supplies.
 const SIDES = [

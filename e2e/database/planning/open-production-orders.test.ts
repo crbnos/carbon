@@ -6,8 +6,8 @@
 // expected to be lost, so only its good units count: MRP, available-to-promise,
 // the buildable check and the item planning chart all read this one column.
 
-import { type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 
 async function openJob(
   company: Company,

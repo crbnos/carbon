@@ -12,16 +12,16 @@ import {
   getMigrationClearing,
   saveOpeningTrialBalance
 } from "@carbon/database/accounting-cutover-reads";
-import { sql } from "kysely";
-import { activateAccounting } from "~/modules/accounting/accounting.service";
-import { invokePosting } from "~/modules/shared/shared.service";
 import {
   type UnbookedCompany,
   createUnbookedCompany
-} from "../../../helpers/accounting-activation";
-import { USER, unwrap, seed } from "../../../helpers/company";
-import { handlesOf } from "../../../helpers/handles";
-import { expect, test } from "../../../helpers/test";
+} from "@e2e/helpers/accounting-activation";
+import { USER, unwrap, seed } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import { activateAccounting } from "~/modules/accounting/accounting.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 /** A completed job whose supplier's 50.00 was received before the cutover:
  *  a Provisional receipt journal, Dr WIP 50 under the receipt with the

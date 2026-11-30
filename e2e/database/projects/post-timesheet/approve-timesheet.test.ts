@@ -3,13 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { approveTimesheetEntries } from "~/modules/projects/projects.server";
 import {
   createProjectCompany,
   PROJECT_TEST_USER as USER
-} from "../../../helpers/project";
-import { localServiceRoleClient } from "../../../helpers/supabase";
-import { expect, test } from "../../../helpers/test";
+} from "@e2e/helpers/project";
+import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
+import { approveTimesheetEntries } from "~/modules/projects/projects.server";
 
 test("time whose post fails goes back to wait for approval", async ({ db }) => {
   const f = await createProjectCompany(db, { costTreatment: "Contract" });

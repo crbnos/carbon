@@ -9,6 +9,15 @@
 // now leaves the bin it holds stock in, as a sales order shipment does; a
 // partial batch splits there, and the void puts it back there.
 
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER,
+  unwrap
+} from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
 import {
@@ -16,15 +25,6 @@ import {
   trackedShipmentSourceBins
 } from "~/modules/inventory/inventory.service";
 import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
-import {
-  createCompany,
-  type Company,
-  seed,
-  USER,
-  unwrap
-} from "../../helpers/company";
-import { handlesOf } from "../../helpers/handles";
-import { expect, test } from "../../helpers/test";
 
 describe("return shipment tracked bins", () => {
   let f: Company;

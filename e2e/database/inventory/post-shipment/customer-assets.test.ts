@@ -3,16 +3,16 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { datetime } from "@carbon/utils/datetime";
-import { parseDate } from "@internationalized/date";
-import { postShipment as postShipmentBody } from "~/modules/inventory/inventory.service";
-import { invokePosting } from "~/modules/shared/shared.service";
-import { locationOf, seed } from "../../../helpers/company";
-import { handlesOf } from "../../../helpers/handles";
+import { locationOf, seed } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
 import {
   type ProjectCompany,
   createProjectCompany
-} from "../../../helpers/project";
-import { expect, test } from "../../../helpers/test";
+} from "@e2e/helpers/project";
+import { expect, test } from "@e2e/helpers/test";
+import { parseDate } from "@internationalized/date";
+import { postShipment as postShipmentBody } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 type Ctx = Parameters<typeof handlesOf>[0];
 

@@ -6,6 +6,8 @@
 // update of a method's row cannot move it to another parent, nor reach another
 // company's row.
 
+import { type Company, createJob, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import {
   upsertJobMaterial,
@@ -15,8 +17,6 @@ import {
   upsertQuoteMaterial,
   upsertQuoteOperation
 } from "~/modules/sales/sales.service";
-import { type Company, createJob, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 const makeMethodOf = async (company: Company, jobId: string) =>
   (

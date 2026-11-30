@@ -5,6 +5,9 @@
 // A company's statements in another currency: each period at its own rates.
 // The translation arithmetic is in `accounting.translation.test.ts`.
 import { computeReportPeriodBuckets } from "@carbon/utils/accounting";
+import { type Db } from "@e2e/helpers/database";
+import { createInvoicedCompany } from "@e2e/helpers/payment";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import {
   applyCtaToReportPeriodSeries,
@@ -12,9 +15,6 @@ import {
   getFinancialStatementPeriodSeries
 } from "~/modules/accounting/accounting.service";
 import { NET_INCOME_ACCOUNT_ID } from "~/modules/accounting/types";
-import { type Db } from "../../helpers/database";
-import { createInvoicedCompany } from "../../helpers/payment";
-import { expect, test } from "../../helpers/test";
 
 // Rates are every test's: a currency pair and dates no other test reads.
 const SOURCE = "KMF";

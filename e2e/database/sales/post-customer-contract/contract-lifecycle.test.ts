@@ -15,6 +15,11 @@ import {
 } from "@carbon/database/contract-schedule";
 import { round } from "@carbon/database/precision";
 import { CONTRACT_HOLD_ADJUSTMENT } from "@carbon/utils/contract-invoice-plan";
+import { insertCompany, locationOf, seed } from "@e2e/helpers/company";
+import { type Db, testId } from "@e2e/helpers/database";
+import { handlesOf } from "@e2e/helpers/handles";
+import { operationContext } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { type Kysely, sql } from "kysely";
 import {
   buildProjectLedgerRow,
@@ -38,11 +43,6 @@ import {
   updateContractLine
 } from "~/modules/sales/sales.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { insertCompany, locationOf, seed } from "../../../helpers/company";
-import { type Db, testId } from "../../../helpers/database";
-import { handlesOf } from "../../../helpers/handles";
-import { operationContext } from "../../../helpers/supabase";
-import { expect, test } from "../../../helpers/test";
 
 const USER = "system";
 

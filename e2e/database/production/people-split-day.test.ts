@@ -6,6 +6,9 @@
 // The People board splits one person's shift across stations, so the board
 // keeps one row per person, day, shift and station.
 
+import { createCompany, type Company, USER, seed } from "@e2e/helpers/company";
+import { type Db } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import {
   movePeopleAssignmentCell,
@@ -13,9 +16,6 @@ import {
   setPeopleDay,
   upsertPeopleAssignment
 } from "~/modules/production/production.service";
-import { createCompany, type Company, USER, seed } from "../../helpers/company";
-import { type Db } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 const DAY = "2026-03-02";
 const NEXT_DAY = "2026-03-03";

@@ -9,15 +9,15 @@
 // is invoiced separately, which drafts it on its own held invoice.
 
 import { RENTAL_HOLD_CHARGES } from "@carbon/utils/rental-invoice-plan";
+import { insertCompany, locationOf, seed } from "@e2e/helpers/company";
+import { type Db, testId } from "@e2e/helpers/database";
+import { createRental } from "@e2e/helpers/rental";
+import { expect, test } from "@e2e/helpers/test";
 import {
   createRentalInvoices,
   getRentalNextInvoice
 } from "~/modules/sales/sales.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { insertCompany, locationOf, seed } from "../../helpers/company";
-import { type Db, testId } from "../../helpers/database";
-import { createRental } from "../../helpers/rental";
-import { expect, test } from "../../helpers/test";
 
 const USER = "system";
 

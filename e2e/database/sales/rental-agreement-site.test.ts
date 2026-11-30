@@ -8,6 +8,10 @@
 // refused on insert, on a Draft and on an Active agreement alike.
 //
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { seed } from "@e2e/helpers/company";
+import { createRental } from "@e2e/helpers/rental";
+import { operationContext } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import * as sales from "~/modules/sales/sales.server";
 import {
   draftEarlyRentalInvoice,
@@ -15,10 +19,6 @@ import {
   insertRentalAgreement,
   updateRentalAgreement
 } from "~/modules/sales/sales.service";
-import { seed } from "../../helpers/company";
-import { createRental } from "../../helpers/rental";
-import { operationContext } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
 type RentalFixture = Awaited<ReturnType<typeof createRental>>;
 

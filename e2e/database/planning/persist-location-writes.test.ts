@@ -7,10 +7,6 @@
 // another company keeps, and when an older run saves nothing.
 
 import type { KyselyDatabase } from "@carbon/database/client";
-import { persistLocationWrites } from "@packages/planning/src/scheduling/persist-location";
-import type { JobWrites } from "@packages/planning/src/scheduling/run-overlay";
-import type { Insertable } from "kysely";
-import { describe } from "vitest";
 import {
   createCompany,
   type Company,
@@ -18,8 +14,12 @@ import {
   seed,
   USER,
   createWorkCenter
-} from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
+import { persistLocationWrites } from "@packages/planning/src/scheduling/persist-location";
+import type { JobWrites } from "@packages/planning/src/scheduling/run-overlay";
+import type { Insertable } from "kysely";
+import { describe } from "vitest";
 
 const RUN = "2289-01-05T10:00:00.000000Z";
 const HOUR = 3_600_000;

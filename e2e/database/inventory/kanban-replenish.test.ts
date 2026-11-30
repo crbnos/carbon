@@ -4,10 +4,10 @@
 
 //
 import { KANBAN_REPLENISHMENT_NOTE_PREFIX } from "@carbon/database/stock-transfer";
+import { type Kanban, createKanban } from "@e2e/helpers/kanban";
+import { expect, test } from "@e2e/helpers/test";
 import { replenishKanban } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { type Kanban, createKanban } from "../../helpers/kanban";
-import { expect, test } from "../../helpers/test";
 
 async function replenish(
   f: Kanban,

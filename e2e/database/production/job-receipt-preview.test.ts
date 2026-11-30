@@ -2,6 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { stockPart } from "@e2e/helpers/documents";
+import { handlesOf } from "@e2e/helpers/handles";
+import { holdUnits, raiseIssue, serialJob } from "@e2e/helpers/job-unit-hold";
+import {
+  localServiceRoleClient,
+  operationContext
+} from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { vi } from "vitest";
 import { issueMaterial } from "~/modules/inventory/inventory.service";
@@ -13,15 +22,6 @@ import {
   getTrackedReceiptQuantity
 } from "~/modules/production/ui/Jobs/job-complete-logic";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { type Company, seed, USER } from "../../helpers/company";
-import { stockPart } from "../../helpers/documents";
-import { handlesOf } from "../../helpers/handles";
-import { holdUnits, raiseIssue, serialJob } from "../../helpers/job-unit-hold";
-import {
-  localServiceRoleClient,
-  operationContext
-} from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
 async function dialogConfirmation(
   company: Company,

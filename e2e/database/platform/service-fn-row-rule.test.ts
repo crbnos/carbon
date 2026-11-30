@@ -7,11 +7,11 @@
 import { rowRule } from "@carbon/api/permissions";
 import { defineServiceFn, refusalOf } from "@carbon/api/service-fn.server";
 import type { KyselyDatabase } from "@carbon/database/client";
+import { type TwoCompanies } from "@e2e/helpers/callers";
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import type { Insertable } from "kysely";
 import { z } from "zod";
-import { type TwoCompanies } from "../../helpers/callers";
-import { type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 type ItemType = NonNullable<Insertable<KyselyDatabase["item"]>["type"]>;
 

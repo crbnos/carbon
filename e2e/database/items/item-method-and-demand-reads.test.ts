@@ -4,6 +4,9 @@
 
 import type { Database } from "@carbon/database";
 import type { KyselyDatabase } from "@carbon/database/client";
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { seedPlanningWeeks } from "@e2e/helpers/planning";
+import { expect, test } from "@e2e/helpers/test";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql, type Transaction } from "kysely";
 import {
@@ -13,9 +16,6 @@ import {
   getUnreleasedChangeOrderItems,
   upsertMethodMaterial
 } from "~/modules/items/items.service";
-import { type Company, seed, USER } from "../../helpers/company";
-import { seedPlanningWeeks } from "../../helpers/planning";
-import { expect, test } from "../../helpers/test";
 
 type Client = SupabaseClient<Database>;
 

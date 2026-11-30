@@ -3,8 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 //
+import { expect, test } from "@e2e/helpers/test";
 import { getItemDocumentDownloadUrl } from "~/modules/items/items.server";
-import { expect, test } from "../../helpers/test";
 
 test("an item's file link needs View on the item's page, and an item of the company", async ({
   as,

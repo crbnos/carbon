@@ -5,18 +5,18 @@
 // // A stock correction refuses a movement dated before the cutover: its value
 // sits in the opening balance.
 
+import {
+  moveBeforeCutover,
+  receiveFiveParts,
+  createUnbookedCompany
+} from "@e2e/helpers/accounting-activation";
+import { USER, seed } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { postStockMovementCorrection } from "~/modules/inventory/inventory.service";
 import {
   STOCK_CORRECTION_BEFORE_CUTOVER_ERROR,
   invokePosting
 } from "~/modules/shared/shared.service";
-import {
-  moveBeforeCutover,
-  receiveFiveParts,
-  createUnbookedCompany
-} from "../../helpers/accounting-activation";
-import { USER, seed } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 test("a stock correction of a movement dated before the cutover is refused", async ({
   db

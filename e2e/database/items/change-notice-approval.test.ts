@@ -4,10 +4,10 @@
 
 // @edition enterprise
 //
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import * as items from "~/modules/items/items.server";
-import { type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 /** A change notice in a company whose rule gates its implementation. */
 async function gatedNotice(

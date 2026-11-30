@@ -7,21 +7,21 @@
 // for an order a person deleted after the run read it.
 
 import type { KyselyDatabase } from "@carbon/database/client";
-import type { PlanningActionCandidate } from "@packages/planning/src/mrp/planning-action-types";
-import { writePlanningActions } from "@packages/planning/src/mrp/planning-action-write";
-import type { Transaction } from "kysely";
-import { describe } from "vitest";
-import { createCompany, type Company, seed, USER } from "../../helpers/company";
-import { type Connect } from "../../helpers/database";
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
+import { type Connect } from "@e2e/helpers/database";
 import {
   type PlanningWeek,
   seedJob,
   seedPlannedOrder,
   seedPlanningAction,
   seedPlanningWeeks
-} from "../../helpers/planning";
-import { backendPid, waitUntilBlocked } from "../../helpers/row-lock-race";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/planning";
+import { backendPid, waitUntilBlocked } from "@e2e/helpers/row-lock-race";
+import { expect, test } from "@e2e/helpers/test";
+import type { PlanningActionCandidate } from "@packages/planning/src/mrp/planning-action-types";
+import { writePlanningActions } from "@packages/planning/src/mrp/planning-action-write";
+import type { Transaction } from "kysely";
+import { describe } from "vitest";
 
 let f: Company;
 let other: Company;

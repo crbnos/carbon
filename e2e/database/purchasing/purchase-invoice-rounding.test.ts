@@ -8,6 +8,15 @@
 // is also posted, so payables and the invoice balance follow it.
 
 import { round } from "@carbon/database/precision";
+import {
+  type Company,
+  seed,
+  stampCutover,
+  USER,
+  unwrap
+} from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import {
   adjustPurchaseInvoiceRounding,
@@ -15,15 +24,6 @@ import {
   ROUNDING_LINE_DESCRIPTION
 } from "~/modules/invoicing/invoicing.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import {
-  type Company,
-  seed,
-  stampCutover,
-  USER,
-  unwrap
-} from "../../helpers/company";
-import { handlesOf } from "../../helpers/handles";
-import { expect, test } from "../../helpers/test";
 
 /** A Draft invoice like APV-000180: 13 x 5.81 + 5.29 tax + 12.64 shipping. */
 async function draftInvoice(company: Company) {

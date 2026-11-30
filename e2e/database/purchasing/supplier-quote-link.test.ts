@@ -6,13 +6,13 @@
 // supplier answers a quote through its share link: the ids come from the
 // link's visitor, and every write runs as the system.
 
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import {
   reopenPurchaseOrder,
   submitDigitalSupplierQuote
 } from "~/modules/purchasing/purchasing.server";
-import { type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 const interaction = async (company: Company) =>
   company.db

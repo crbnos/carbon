@@ -6,24 +6,16 @@
 // MCP caller reaches the operation, not the page. Runs against the local stack
 // (SUPABASE_DB_URL and its PostgREST); skipped without one.
 
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { createProjectCompany, PROJECT_TEST_USER } from "@e2e/helpers/project";
+import { raceBehindRowLock } from "@e2e/helpers/row-lock-race";
+import { operationContext } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import { adjustInventory } from "~/modules/inventory/inventory.server";
 import { postInventoryAdjustment } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import {
-  createCompany,
-  type Company,
-  seed,
-  USER
-} from "../../../helpers/company";
-import { handlesOf } from "../../../helpers/handles";
-import {
-  createProjectCompany,
-  PROJECT_TEST_USER
-} from "../../../helpers/project";
-import { raceBehindRowLock } from "../../../helpers/row-lock-race";
-import { operationContext } from "../../../helpers/supabase";
-import { expect, test } from "../../../helpers/test";
 
 // The page always names a serial or lot for a Serial or Batch item, a new id
 // for new stock; a caller that sends only the number must not book stock with

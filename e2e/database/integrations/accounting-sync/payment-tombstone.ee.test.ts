@@ -9,8 +9,8 @@ import { findPaymentCompositesByRemoteId } from "@carbon/ee/accounting";
 import {
   type InvoicedCompany,
   createInvoicedCompany
-} from "../../../helpers/payment";
-import { expect, test } from "../../../helpers/test";
+} from "@e2e/helpers/payment";
+import { expect, test } from "@e2e/helpers/test";
 
 async function map(
   f: InvoicedCompany,

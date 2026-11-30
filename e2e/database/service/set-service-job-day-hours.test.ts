@@ -2,13 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { PROJECT_TEST_USER } from "@e2e/helpers/project";
+import { createServiceCompany } from "@e2e/helpers/service-job";
+import { expect, test } from "@e2e/helpers/test";
 import {
   SERVICE_DAY_HAS_CLOCK_TIME,
   setServiceJobDayHours
 } from "~/modules/service/service.service";
-import { PROJECT_TEST_USER } from "../../helpers/project";
-import { createServiceCompany } from "../../helpers/service-job";
-import { expect, test } from "../../helpers/test";
 
 test("My Time sets a day's total on a job through its one manual entry", async ({
   db

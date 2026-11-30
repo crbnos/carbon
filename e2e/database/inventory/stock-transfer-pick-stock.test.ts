@@ -9,6 +9,15 @@
 // when the From bin holds less common stock than the picks of that item and
 // bin take together.
 
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER,
+  unwrap
+} from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import {
   pickUntrackedStockTransferLines,
@@ -16,15 +25,6 @@ import {
   StockTransferPickRefusal
 } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import {
-  createCompany,
-  type Company,
-  seed,
-  USER,
-  unwrap
-} from "../../helpers/company";
-import { handlesOf } from "../../helpers/handles";
-import { expect, test } from "../../helpers/test";
 
 describe("stock transfer pick stock check", () => {
   let f: Company;

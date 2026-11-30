@@ -8,6 +8,12 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
 import type { ExpandedClaims } from "@carbon/database/access";
+import { insertCompany } from "@e2e/helpers/company";
+import { testId, type Db } from "@e2e/helpers/database";
+import { receivedEvents, refusingEvents } from "@e2e/helpers/inngest-receiver";
+import { pageClaims } from "@e2e/helpers/page-claims";
+import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { createClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import {
@@ -24,12 +30,6 @@ import {
   readInviteRevocations,
   refuseUninvitableContact
 } from "~/modules/users/users.service";
-import { insertCompany } from "../../helpers/company";
-import { testId, type Db } from "../../helpers/database";
-import { receivedEvents, refusingEvents } from "../../helpers/inngest-receiver";
-import { pageClaims } from "../../helpers/page-claims";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
 type Role = "employee" | "customer" | "supplier";
 type Grants = Record<

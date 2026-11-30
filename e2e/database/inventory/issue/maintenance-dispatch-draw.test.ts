@@ -6,24 +6,19 @@
 // location, from a storage unit there that holds the draw. Runs against the
 // local database; skipped without one.
 
-import { describe } from "vitest";
-import { issueMaterial } from "~/modules/inventory/inventory.service";
-import { invokePosting } from "~/modules/shared/shared.service";
-import {
-  createCompany,
-  type Company,
-  seed,
-  USER
-} from "../../../helpers/company";
-import { handlesOf } from "../../../helpers/handles";
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
 import {
   type LotStockRow,
   lotStock,
   lotStripesIn,
   seedLot
-} from "../../../helpers/lot-stock";
-import { raceBehindRowLock } from "../../../helpers/row-lock-race";
-import { expect, test } from "../../../helpers/test";
+} from "@e2e/helpers/lot-stock";
+import { raceBehindRowLock } from "@e2e/helpers/row-lock-race";
+import { expect, test } from "@e2e/helpers/test";
+import { describe } from "vitest";
+import { issueMaterial } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 describe("a maintenance dispatch's lot draw", () => {
   let f: Company;

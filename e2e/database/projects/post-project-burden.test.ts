@@ -2,15 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { type Db } from "@e2e/helpers/database";
+import { handlesOf } from "@e2e/helpers/handles";
+import { createProjectCompany } from "@e2e/helpers/project";
+import { expect, test } from "@e2e/helpers/test";
 import {
   ACCOUNTING_PERIOD_CLOSED,
   postProjectBurden
 } from "~/modules/projects/projects.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { type Db } from "../../helpers/database";
-import { handlesOf } from "../../helpers/handles";
-import { createProjectCompany } from "../../helpers/project";
-import { expect, test } from "../../helpers/test";
 
 async function burdenFixture(db: Db) {
   const f = await createProjectCompany(db, { costTreatment: "Contract" });

@@ -10,12 +10,7 @@
 // Which planned order a document takes is `matchPlannedOrdersToDocuments`,
 // tested in production.service.test.ts; these cases pin the reads and writes.
 
-import { describe } from "vitest";
-import {
-  convertPlannedOrdersForActions,
-  settleNewSupplyPlanningActions
-} from "~/modules/production/production.service";
-import { createCompany, type Company, seed, USER } from "../../helpers/company";
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
 import {
   type PlanningWeek,
   seedJob,
@@ -23,8 +18,13 @@ import {
   seedPlanningAction,
   seedPlanningWeeks,
   seedScrapRate
-} from "../../helpers/planning";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/planning";
+import { expect, test } from "@e2e/helpers/test";
+import { describe } from "vitest";
+import {
+  convertPlannedOrdersForActions,
+  settleNewSupplyPlanningActions
+} from "~/modules/production/production.service";
 
 let f: Company;
 let week1: PlanningWeek;

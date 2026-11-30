@@ -9,19 +9,14 @@
 // its check, the entity's quantity and the ledger agree.
 
 import type { KyselyTx } from "@carbon/database/client";
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
+import { type Connect } from "@e2e/helpers/database";
+import { backendPid, waitUntilBlocked } from "@e2e/helpers/row-lock-race";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
 import { postInventoryAdjustment as postInventoryAdjustmentBody } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import {
-  createCompany,
-  type Company,
-  seed,
-  USER
-} from "../../../helpers/company";
-import { type Connect } from "../../../helpers/database";
-import { backendPid, waitUntilBlocked } from "../../../helpers/row-lock-race";
-import { expect, test } from "../../../helpers/test";
 
 type Input = Parameters<typeof postInventoryAdjustmentBody>[1];
 

@@ -10,6 +10,11 @@ import {
   upsertInspectionSample
 } from "@carbon/database/quality";
 import { idsWithLiveStockHistory } from "@carbon/database/receipt-serials";
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
+import { draftReceiptFromPurchaseOrder } from "@e2e/helpers/documents";
+import { handlesOf } from "@e2e/helpers/handles";
+import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
 import {
@@ -20,11 +25,6 @@ import {
 } from "~/modules/inventory/inventory.service";
 import * as quality from "~/modules/quality/quality.server";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { createCompany, type Company, seed, USER } from "../../helpers/company";
-import { draftReceiptFromPurchaseOrder } from "../../helpers/documents";
-import { handlesOf } from "../../helpers/handles";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
 describe("goods-in inspection hold worst cases", () => {
   let f: Company;

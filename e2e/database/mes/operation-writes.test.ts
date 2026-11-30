@@ -9,6 +9,12 @@
 // posted.
 
 import { getSessionFlash } from "@carbon/auth/session.server";
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { interceptErpPostings } from "@e2e/helpers/erp-postings";
+import { receivedEvents } from "@e2e/helpers/inngest-receiver";
+import { holdUnits, raiseIssue } from "@e2e/helpers/job-unit-hold";
+import { addActivity, mesFloor } from "@e2e/helpers/mes-floor";
+import { expect, test } from "@e2e/helpers/test";
 import {
   completeOperationQuantity,
   scrapOperationQuantity
@@ -27,12 +33,6 @@ import { completeAllSteps, recordStep } from "@mes/services/step-record.server";
 import { issueTravelerUnit } from "@mes/services/traveler.server";
 import { SELECT_UNIT_FIRST } from "@mes/services/work-unit.server";
 import { afterAll, beforeAll, vi } from "vitest";
-import { type Company, seed, USER } from "../../helpers/company";
-import { interceptErpPostings } from "../../helpers/erp-postings";
-import { receivedEvents } from "../../helpers/inngest-receiver";
-import { holdUnits, raiseIssue } from "../../helpers/job-unit-hold";
-import { addActivity, mesFloor } from "../../helpers/mes-floor";
-import { expect, test } from "../../helpers/test";
 
 type Client = Parameters<typeof issueTravelerUnit>[0];
 type Floor = Awaited<ReturnType<typeof mesFloor>>;

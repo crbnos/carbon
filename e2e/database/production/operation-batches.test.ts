@@ -11,13 +11,13 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { SUPABASE_SERVICE_ROLE_KEY } from "@carbon/env";
+import { type Company, createJob, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { createClient } from "@supabase/supabase-js";
 import {
   createBatch,
   updateBatch
 } from "~/modules/production/production.server";
-import { type Company, createJob, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 function batchContext(company: Company) {
   const client = createClient(

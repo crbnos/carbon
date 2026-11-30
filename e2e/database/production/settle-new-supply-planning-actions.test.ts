@@ -11,11 +11,11 @@
 // when what was ordered covers it; otherwise it keeps its status and drops to
 // the remainder.
 
+import { createCompany, type Company, USER } from "@e2e/helpers/company";
+import { seedPlanningAction, seedPlanningWeeks } from "@e2e/helpers/planning";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import { settleNewSupplyPlanningActions } from "~/modules/production/production.service";
-import { createCompany, type Company, USER } from "../../helpers/company";
-import { seedPlanningAction, seedPlanningWeeks } from "../../helpers/planning";
-import { expect, test } from "../../helpers/test";
 
 type ActionType = "Order" | "Make";
 type Status = "Open" | "Dismissed" | "Actioned";

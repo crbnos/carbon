@@ -5,19 +5,19 @@
 // What
 // the published quality operations write, and refuse, read back from the rows.
 
-import { sql } from "kysely";
-import { describe } from "vitest";
-import * as quality from "~/modules/quality/quality.server";
-import { clientRefusing } from "../../helpers/callers";
+import { clientRefusing } from "@e2e/helpers/callers";
 import {
   type Company,
   createJob,
   seed,
   USER,
   createWorkCenter
-} from "../../helpers/company";
-import { receivedEvents } from "../../helpers/inngest-receiver";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import { receivedEvents } from "@e2e/helpers/inngest-receiver";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import { describe } from "vitest";
+import * as quality from "~/modules/quality/quality.server";
 
 const ISSUES = { "quality.issues": "all" } as const;
 

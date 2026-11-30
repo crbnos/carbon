@@ -5,6 +5,10 @@
 // There
 // is no file storage here: each delete sent to it is recorded.
 
+import { clientRefusing } from "@e2e/helpers/callers";
+import { type Company, seed } from "@e2e/helpers/company";
+import { testId } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import { DataType } from "~/modules/shared/types";
 import {
@@ -12,10 +16,6 @@ import {
   updateOwnAvatar,
   upsertAttributeValue
 } from "~/modules/users/users.server";
-import { clientRefusing } from "../../helpers/callers";
-import { type Company, seed } from "../../helpers/company";
-import { testId } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 const GENERATED = "dicebear:voxel-art:3f2b8c4e-6a1d-4f7e-9b2c:1e3a8a";
 // Anyone holding a grant in the company is a member of it.

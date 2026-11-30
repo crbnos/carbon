@@ -7,16 +7,16 @@
 // targets a planned order, when the planned order is of the grid's own type:
 // Make on the production grid, Buy on the purchasing grid.
 
-import { sql } from "kysely";
-import { describe } from "vitest";
-import { createCompany, type Company, seed } from "../../helpers/company";
+import { createCompany, type Company, seed } from "@e2e/helpers/company";
 import {
   type PlanningWeek,
   seedPlannedOrder,
   seedPlanningAction,
   seedPlanningWeeks
-} from "../../helpers/planning";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/planning";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import { describe } from "vitest";
 
 let f: Company;
 let week: PlanningWeek;

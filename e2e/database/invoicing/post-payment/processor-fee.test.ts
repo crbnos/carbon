@@ -8,14 +8,14 @@
 // posting received it, else off the payment's own journal.
 
 import { MISSING_PROCESSOR_FEE_ACCOUNT_ERROR } from "@carbon/database/payment-processor-fee";
-import { sql } from "kysely";
-import { postPaymentTransaction } from "~/modules/invoicing/invoicing.service";
-import { seed } from "../../../helpers/company";
+import { seed } from "@e2e/helpers/company";
 import {
   type InvoicedCompany,
   createInvoicedCompany
-} from "../../../helpers/payment";
-import { expect, test } from "../../../helpers/test";
+} from "@e2e/helpers/payment";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import { postPaymentTransaction } from "~/modules/invoicing/invoicing.service";
 
 const FEE_DESCRIPTION = "Stripe processing fee — in_test";
 

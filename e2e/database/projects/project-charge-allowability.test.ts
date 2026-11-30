@@ -2,6 +2,14 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { seed } from "@e2e/helpers/company";
+import { type Db } from "@e2e/helpers/database";
+import { handlesOf } from "@e2e/helpers/handles";
+import {
+  type ProjectCompany,
+  createProjectCompany
+} from "@e2e/helpers/project";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import {
   postChargeTransaction,
@@ -9,14 +17,6 @@ import {
 } from "~/modules/accounting/accounting.service";
 import { postPurchaseInvoice } from "~/modules/invoicing/invoicing.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { seed } from "../../helpers/company";
-import { type Db } from "../../helpers/database";
-import { handlesOf } from "../../helpers/handles";
-import {
-  type ProjectCompany,
-  createProjectCompany
-} from "../../helpers/project";
-import { expect, test } from "../../helpers/test";
 
 /** A travel account and an Expressly Unallowable entertainment account. */
 async function createAllowability(db: Db) {

@@ -6,13 +6,13 @@
 // The R&D tax report's ledger rows: funded research gives no credit, so each
 // row says whether its project's contract pays for it.
 
-import { describe } from "vitest";
-import { getRdLedgerRows } from "~/modules/projects/projects.service";
 import {
   createBillingCompany,
   type BillingCompany
-} from "../../helpers/project-billing";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/project-billing";
+import { expect, test } from "@e2e/helpers/test";
+import { describe } from "vitest";
+import { getRdLedgerRows } from "~/modules/projects/projects.service";
 
 let f: BillingCompany;
 

@@ -3,13 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { type Company, seed, USER, unwrap } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { updateReceiptLines } from "~/modules/inventory/inventory.server";
 import { invokeCreate } from "~/modules/shared/shared.service";
-import { type Company, seed, USER, unwrap } from "../../helpers/company";
-import { handlesOf } from "../../helpers/handles";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
 /** A purchase order with one batch line and one serial line. */
 async function purchaseOrder(company: Company) {

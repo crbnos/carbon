@@ -8,16 +8,16 @@
 
 import { untrackedDrawLockKey } from "@carbon/database/picked-consumption";
 import { strictBackflushLockKey } from "@carbon/database/strict-backflush";
-import { sql } from "kysely";
 import {
   type Company,
   createJob,
   seed,
   USER,
   createWorkCenter
-} from "../../helpers/company";
-import { backendPid, waitUntilBlocked } from "../../helpers/row-lock-race";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import { backendPid, waitUntilBlocked } from "@e2e/helpers/row-lock-race";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
 
 /** A job drawing 2 of the part from `shelf`, which holds 10, in a company on
  *  strict backflush. */

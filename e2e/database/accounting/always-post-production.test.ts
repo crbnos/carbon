@@ -9,14 +9,6 @@
 // becomes a stand-in line on retained earnings before the cutover and refuses
 // the posting after it.
 
-import { sql } from "kysely";
-import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
-import { postProductionEvent } from "~/modules/production/production.service";
-import { postMaintenanceEvent } from "~/modules/resources/resources.service";
-import {
-  TIME_ENTRY_BEFORE_CUTOVER_ERROR,
-  invokePosting
-} from "~/modules/shared/shared.service";
 import {
   expectPostedJournals,
   expectProvisionalJournals,
@@ -29,10 +21,18 @@ import {
   USER,
   unwrap,
   createWorkCenter
-} from "../../helpers/company";
-import { stockPart } from "../../helpers/documents";
-import { handlesOf } from "../../helpers/handles";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import { stockPart } from "@e2e/helpers/documents";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
+import { postProductionEvent } from "~/modules/production/production.service";
+import { postMaintenanceEvent } from "~/modules/resources/resources.service";
+import {
+  TIME_ENTRY_BEFORE_CUTOVER_ERROR,
+  invokePosting
+} from "~/modules/shared/shared.service";
 
 /** A completed one-hour labor event on the job's operation. */
 async function laborEvent(

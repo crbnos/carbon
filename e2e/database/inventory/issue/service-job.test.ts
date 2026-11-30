@@ -2,15 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { issueMaterial } from "~/modules/inventory/inventory.service";
-import { invokePosting } from "~/modules/shared/shared.service";
-import {} from "../../../helpers/database";
-import { handlesOf } from "../../../helpers/handles";
+import {} from "@e2e/helpers/database";
+import { handlesOf } from "@e2e/helpers/handles";
 import {
   type ServiceCompany,
   createServiceCompany
-} from "../../../helpers/service-job";
-import { expect, test } from "../../../helpers/test";
+} from "@e2e/helpers/service-job";
+import { expect, test } from "@e2e/helpers/test";
+import { issueMaterial } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 /** The journal lines of the job's parts, as [account, amount], newest last. */
 async function partLines(f: ServiceCompany, serviceJobId: string) {

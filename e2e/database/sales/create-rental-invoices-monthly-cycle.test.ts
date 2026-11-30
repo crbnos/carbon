@@ -7,13 +7,13 @@
 // pass rolls them forward and when a return re-cuts them, and every whole
 // period bills the month rate.
 
+import { handlesOf } from "@e2e/helpers/handles";
+import { createRental, type Rental } from "@e2e/helpers/rental";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { postReceipt } from "~/modules/inventory/inventory.service";
 import { createRentalInvoices } from "~/modules/sales/sales.service";
 import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
-import { handlesOf } from "../../helpers/handles";
-import { createRental, type Rental } from "../../helpers/rental";
-import { expect, test } from "../../helpers/test";
 async function putOnRent(f: Rental) {
   await f.db
     .updateTable("rentalAgreementLine")

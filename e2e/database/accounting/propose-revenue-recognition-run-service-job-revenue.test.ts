@@ -6,16 +6,16 @@
 // database: a Billable job's earned-to-date minus what is already accrued
 // becomes one Accrual row (Dr Contract Assets / Cr Service Revenue) per run.
 
+import { type Db } from "@e2e/helpers/database";
+import {
+  type ServiceCompany,
+  createServiceCompany
+} from "@e2e/helpers/service-job";
+import { expect, test } from "@e2e/helpers/test";
 import {
   SERVICE_REVENUE_CONTRACT_ASSETS_MISSING,
   synthesizeServiceJobRevenue
 } from "~/modules/accounting/accounting.service";
-import { type Db } from "../../helpers/database";
-import {
-  type ServiceCompany,
-  createServiceCompany
-} from "../../helpers/service-job";
-import { expect, test } from "../../helpers/test";
 
 const PERIOD_END = "2026-10-31";
 const CREATED_AT = "2026-10-01T12:00:00Z";

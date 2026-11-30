@@ -10,12 +10,12 @@ import {
   claimTravelerPrint,
   releaseTravelerPrintClaim
 } from "@carbon/database/travelers";
+import { createCompany, type Company, USER } from "@e2e/helpers/company";
+import { type Db } from "@e2e/helpers/database";
+import { backendPid } from "@e2e/helpers/row-lock-race";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { vi } from "vitest";
-import { createCompany, type Company, USER } from "../../helpers/company";
-import { type Db } from "../../helpers/database";
-import { backendPid } from "../../helpers/row-lock-race";
-import { expect, test } from "../../helpers/test";
 
 const AT = "2026-11-12T10:00:00+00:00";
 

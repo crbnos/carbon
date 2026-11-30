@@ -10,11 +10,11 @@ import {
   type OperationDeclarationLike,
   WORKFLOW_OPERATIONS
 } from "@carbon/ee/workflows";
+import { type TwoCompanies } from "@e2e/helpers/callers";
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { runOperation } from "@packages/jobs/src/workflows/actions/operations";
 import { type Insertable, sql } from "kysely";
-import { type TwoCompanies } from "../../helpers/callers";
-import { type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 type Rows<T extends keyof KyselyDatabase> = Insertable<KyselyDatabase[T]>[];
 

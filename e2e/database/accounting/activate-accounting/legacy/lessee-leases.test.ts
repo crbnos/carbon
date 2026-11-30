@@ -8,13 +8,13 @@
 // lease commenced before the reset opens with what its schedule says.
 
 import { getCutoverOpenItems } from "@carbon/database/accounting-cutover-reads";
-import { parseDate } from "@internationalized/date";
 import {
   type UnbookedCompany,
   createUnbookedCompany
-} from "../../../../helpers/accounting-activation";
-import { USER, seed } from "../../../../helpers/company";
-import { expect, test } from "../../../../helpers/test";
+} from "@e2e/helpers/accounting-activation";
+import { USER, seed } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
+import { parseDate } from "@internationalized/date";
 
 async function insertLease(
   company: UnbookedCompany,

@@ -8,6 +8,14 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { dispositionInspection } from "@carbon/database/quality";
 import { describeCause, reasonText } from "@carbon/utils/error-reason";
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
+import {
+  draftReceiptFromPurchaseOrder,
+  receiveFromPurchaseOrder
+} from "@e2e/helpers/documents";
+import { handlesOf } from "@e2e/helpers/handles";
+import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
 import * as inventory from "~/modules/inventory/inventory.server";
@@ -21,14 +29,6 @@ import {
   unheldInspectedLineRefusal
 } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { createCompany, type Company, seed, USER } from "../../helpers/company";
-import {
-  draftReceiptFromPurchaseOrder,
-  receiveFromPurchaseOrder
-} from "../../helpers/documents";
-import { handlesOf } from "../../helpers/handles";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
 describe("goods-in inspection hold", () => {
   let f: Company;

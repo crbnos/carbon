@@ -7,12 +7,12 @@
 // keep one family, and one company, out of the other's.
 
 import type { Database } from "@carbon/database";
+import { createCompany, type Company, USER } from "@e2e/helpers/company";
+import { type Db } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import { getActiveSalesRulesForItems } from "@packages/ee/src/rules/sales/service";
 import { getActiveRulesForTargets } from "@packages/ee/src/rules/storage/service";
 import { sql } from "kysely";
-import { createCompany, type Company, USER } from "../../helpers/company";
-import { type Db } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 type Family = Database["public"]["Enums"]["enforcementRuleFamily"];
 

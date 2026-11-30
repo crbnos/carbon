@@ -8,6 +8,11 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { dispositionInspection } from "@carbon/database/quality";
 import { refreshReceiptInspectionStatuses } from "@carbon/jobs/backups";
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
+import { draftReceiptFromPurchaseOrder } from "@e2e/helpers/documents";
+import { handlesOf } from "@e2e/helpers/handles";
+import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
 import {
@@ -24,11 +29,6 @@ import {
   splitIssueItem
 } from "~/modules/quality/quality.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { createCompany, type Company, seed, USER } from "../../helpers/company";
-import { draftReceiptFromPurchaseOrder } from "../../helpers/documents";
-import { handlesOf } from "../../helpers/handles";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
 describe("Use As Is goes to Put Away", () => {
   let f: Company;

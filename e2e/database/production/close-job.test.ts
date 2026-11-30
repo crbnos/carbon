@@ -3,13 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 //
-import { sql } from "kysely";
-import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
-import {
-  closeJob,
-  postProductionEvent
-} from "~/modules/production/production.service";
-import { invokePosting } from "~/modules/shared/shared.service";
 import {
   expectPostedJournals,
   expectProvisionalJournals,
@@ -19,11 +12,18 @@ import {
   newJournals,
   stampCutover,
   unwrap
-} from "../../helpers/company";
-import { stockPart } from "../../helpers/documents";
-import { handlesOf } from "../../helpers/handles";
-import { createProjectCompany } from "../../helpers/project";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import { stockPart } from "@e2e/helpers/documents";
+import { handlesOf } from "@e2e/helpers/handles";
+import { createProjectCompany } from "@e2e/helpers/project";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
+import {
+  closeJob,
+  postProductionEvent
+} from "~/modules/production/production.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 /** Issues the job's two parts to its operation by hand. */
 async function issueTwoParts(

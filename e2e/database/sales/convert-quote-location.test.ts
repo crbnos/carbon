@@ -6,13 +6,13 @@
 // converts to a sales order with a location on the order, its lines and its
 // shipment: the company's first location.
 //
+import { type Company, seed, USER, unwrap } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { parseDate } from "@internationalized/date";
 import {
   convertDocument,
   invokePosting
 } from "~/modules/shared/shared.service";
-import { type Company, seed, USER, unwrap } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 // A Sent quote of one Pull from Inventory line for 4 of the fixture's part,
 // converted to a sales order. Returns the order id.

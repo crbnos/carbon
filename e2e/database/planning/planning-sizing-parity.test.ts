@@ -10,9 +10,9 @@ import {
   computePlanningOrders,
   type PlanningSizingParams
 } from "@carbon/utils/planning-sizing";
+import { type Db } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
-import { type Db } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 type Case = {
   policy: string;

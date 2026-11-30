@@ -2,10 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import * as purchasing from "~/modules/purchasing/purchasing.server";
 import { shortClosePurchaseOrderLine } from "~/modules/purchasing/purchasing.service";
-import { type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 type Status = "Draft" | "Needs Approval" | "To Receive";
 

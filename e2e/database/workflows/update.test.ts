@@ -13,14 +13,14 @@ import {
   primitiveValue,
   type RuntimeValue
 } from "@carbon/ee/workflows";
-import { runUpdateAction } from "@packages/jobs/src/workflows/actions/update";
-import { sql } from "kysely";
 import {
   clientRefusingWritesTo,
   type TwoCompanies
-} from "../../helpers/callers";
-import { type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/callers";
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
+import { runUpdateAction } from "@packages/jobs/src/workflows/actions/update";
+import { sql } from "kysely";
 
 const action = (id: string) =>
   createWorkflowCatalog().getAction(id) as CatalogAction;

@@ -6,10 +6,10 @@
 // A location's planning time fence is NOT NULL. An update that does not send
 // it (the API, MCP) keeps the stored fence; one that sends it writes it.
 
+import { createCompany, type Company, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import { upsertLocation } from "~/modules/resources/resources.service";
-import { createCompany, type Company, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 let f: Company;
 

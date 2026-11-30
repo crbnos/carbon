@@ -4,12 +4,12 @@
 
 // @edition enterprise
 //
+import { clientRefusing } from "@e2e/helpers/callers";
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { seedPlanningWeeks } from "@e2e/helpers/planning";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import { clearDemandProjections } from "~/modules/production/production.service";
-import { clientRefusing } from "../../helpers/callers";
-import { type Company, seed, USER } from "../../helpers/company";
-import { seedPlanningWeeks } from "../../helpers/planning";
-import { expect, test } from "../../helpers/test";
 
 /** A forecast of 10 a week for the fixture's part. */
 const forecast = (company: Company, locationId: string, periodIds: string[]) =>
