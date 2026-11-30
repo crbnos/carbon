@@ -4,6 +4,7 @@
 
 import type { ActivepiecesPiece } from "@carbon/ee/integrations/pieces";
 import type { getEnv } from "@carbon/env";
+import type { PieceOutputField, PieceOutputSchema } from "./types";
 
 /** A variable `@carbon/env` declares — `getEnv` refuses any other name. */
 type EnvName = Parameters<typeof getEnv>[0];
@@ -20,12 +21,12 @@ type EnvName = Parameters<typeof getEnv>[0];
  * and its three env vars registered in `@carbon/env` — see the checklist in
  * `.claude/rules/workflow-integrations.md`.
  *
- * **Only OAuth2 pieces are supported.** A piece whose auth is `SECRET_TEXT`,
- * `BASIC_AUTH` or `CUSTOM_AUTH` is refused by `getPieceOAuth2Auth` with an
- * `UnsupportedPieceAuthError` — that is deliberate, not an oversight. Those pieces
- * need a different design end to end (a credential form instead of a consent
- * screen, no callback route, no refresh cycle), so they get their own work rather
- * than a special case bolted onto this path.
+ * **A row names how the piece signs in, in exactly one of two fields.** `oauth`
+ * is an OAuth2 consent with Carbon's own app. `credential` is anything else: a
+ * credential the company pastes into a form (`SECRET_TEXT`, `BASIC_AUTH`,
+ * `CUSTOM_AUTH`), or one secret that a native integration card already stores
+ * (Shippo's API key). Spec:
+ * `.ai/specs/2026-11-22-workflow-integration-api-key-auth.md`.
  */
 /** A reviewed decision about one prop of one action. Written when a piece is
  * allowlisted — which is already a deliberate, human-gated step. */
@@ -53,7 +54,47 @@ export interface AllowlistPropOverride {
   };
 }
 
-export interface AllowlistEntry {
+/** The piece auth kinds a company fills in itself, as opposed to an OAuth consent. */
+export type PastedAuthType = "SECRET_TEXT" | "BASIC_AUTH" | "CUSTOM_AUTH";
+
+/**
+ * How a non-OAuth piece gets its credential.
+ *
+ * - Pasted: a form built from the piece's own auth declaration, one
+ *   `integrationConnection` row per account, the value in the Vault.
+ * - Native: one secret of a native integration card (`companyIntegration` +
+ *   its Vault bag), read through `resolveIntegrationSecrets`. The company enters
+ *   it once, on that card. No connection row exists; the step's connection input
+ *   holds `nativeConnectionId(integration)`.
+ */
+export type AllowlistCredential =
+  | { type: PastedAuthType; integration?: undefined }
+  | {
+      type: "SECRET_TEXT";
+      /** The native card's id (`companyIntegration.id`). */
+      integration: string;
+      /** The key in that card's resolved secrets. */
+      secret: string;
+    };
+
+/**
+ * The NAMES of the env vars holding Carbon's OAuth app for a vendor — never the
+ * values. The allowlist is imported by build-time catalog scripts, which must never
+ * carry a secret, and by the browser-safe settings config indirectly.
+ */
+export interface AllowlistOAuth {
+  clientIdEnv: EnvName;
+  clientSecretEnv: EnvName;
+  redirectUrlEnv: EnvName;
+  /** Consent endpoint to use instead of the piece's `authUrl` — for a piece that bakes
+   * extra requests (Slack's `user_scope=`) into its URL. */
+  authUrl?: string;
+  /** Scopes to request instead of the piece's full list. Must cover every allowlisted
+   * action and the `options()` its dropdowns call. */
+  scope?: readonly string[];
+}
+
+interface AllowlistEntryBase {
   package: string;
   /** The EXACT version, no range prefix — `assertPinnedVersions` holds this and
    * package.json together, so an upstream release can never silently change code we
@@ -66,22 +107,13 @@ export interface AllowlistEntry {
    * The `props` block below only OVERRIDES what the piece declares. */
   actions: readonly string[];
   /**
-   * The NAMES of the env vars holding Carbon's OAuth app for this vendor — never
-   * the values. This module is
-   * imported by build-time catalog scripts, which must
-   * never carry a secret, and by the browser-safe settings config indirectly.
+   * The output of each action whose piece declares no `outputSchema` (about 8% of
+   * pieces declare one). The same shape a piece declares, so `getPieceActions`
+   * hands it on as if the piece had. A row and a piece that BOTH describe one
+   * action fail the catalog: a stale copy here must not hide the vendor's own.
    */
-  oauth: {
-    clientIdEnv: EnvName;
-    clientSecretEnv: EnvName;
-    redirectUrlEnv: EnvName;
-    /** Consent endpoint to use instead of the piece's `authUrl` — for a piece that bakes
-     * extra requests (Slack's `user_scope=`) into its URL. */
-    authUrl?: string;
-    /** Scopes to request instead of the piece's full list. Must cover every allowlisted
-     * action and the `options()` its dropdowns call. */
-    scope?: readonly string[];
-  };
+  outputs?: Record<string, PieceOutputSchema>;
+
   /**
    * How to read back which account authorized, so a company with two connections
    * can tell them apart. Either a field of a GET on the vendor's identity endpoint,
@@ -108,6 +140,31 @@ export interface AllowlistEntry {
    * groups a recurring series' instances together), the cap would otherwise
    * cut whole event types instead of the far future. */
   sortItemsBy?: Record<string, readonly string[]>;
+}
+
+/** A row signs in through exactly one of `oauth` and `credential` — a type error
+ * otherwise, so no code path has to decide which one wins. */
+export type AllowlistEntry = AllowlistEntryBase &
+  (
+    | { oauth: AllowlistOAuth; credential?: undefined }
+    | { oauth?: undefined; credential: AllowlistCredential }
+  );
+
+/** The connection-input value of a step whose piece reads a native card's secret.
+ * There is no connection row, so this is the one id the step can hold. */
+export function nativeConnectionId(integration: string): string {
+  return `integration:${integration}`;
+}
+
+/**
+ * Whether the piece keeps its own accounts in `integrationConnection` — an OAuth or
+ * a pasted credential. A native-credential piece does not: its card is the native
+ * integration's, with that card's own settings, health and uninstall. Every
+ * piece-card behaviour (the Accounts tab, piece health, the connect routes, the
+ * uninstall revoke) asks this first.
+ */
+export function usesConnections(entry: AllowlistEntry): boolean {
+  return entry.credential?.integration === undefined;
 }
 
 /**
@@ -168,6 +225,87 @@ export interface AllowlistEntry {
  *     on video is refused. Pick the narrowest scope that covers each endpoint, and
  *     name the endpoint next to it — Calendar's row below does. Sept 2026.
  */
+/** Shippo's Address object (`to_address`, `from_address` of an Order). */
+const SHIPPO_ADDRESS: readonly PieceOutputField[] = [
+  { key: "name", label: "Name" },
+  { key: "company", label: "Company" },
+  { key: "street1", label: "Street" },
+  { key: "street2", label: "Street 2" },
+  { key: "city", label: "City" },
+  { key: "state", label: "State" },
+  { key: "zip", label: "ZIP code" },
+  { key: "country", label: "Country" },
+  { key: "phone", label: "Phone" },
+  { key: "email", label: "Email" }
+];
+
+/**
+ * Shippo's Order object, as `POST /orders` and `GET /orders/{id}` return it
+ * (docs.goshippo.com, API version 2018-02-08). Money and weight are TEXT in
+ * Shippo's own schema, so they stay text here. `transactions` is left out: its
+ * items carry "a limited number of fields" Shippo does not list, and `result`
+ * still holds them.
+ */
+const SHIPPO_ORDER: PieceOutputSchema = {
+  fields: [
+    { key: "object_id", label: "Order ID" },
+    { key: "order_number", label: "Order number" },
+    { key: "order_status", label: "Order status" },
+    { key: "placed_at", label: "Placed at" },
+    { key: "notes", label: "Notes" },
+    { key: "shipping_method", label: "Shipping method" },
+    { key: "shipping_cost", label: "Shipping cost" },
+    { key: "shipping_cost_currency", label: "Shipping cost currency" },
+    { key: "subtotal_price", label: "Subtotal price" },
+    { key: "total_tax", label: "Total tax" },
+    { key: "total_price", label: "Total price" },
+    { key: "currency", label: "Currency" },
+    { key: "weight", label: "Total weight" },
+    { key: "weight_unit", label: "Weight unit" },
+    { key: "to_address", label: "Recipient", children: SHIPPO_ADDRESS },
+    { key: "from_address", label: "Sender", children: SHIPPO_ADDRESS },
+    {
+      key: "line_items",
+      label: "Line items",
+      listItems: [
+        { key: "title", label: "Title" },
+        { key: "sku", label: "SKU" },
+        { key: "quantity", label: "Quantity", format: "number" },
+        { key: "total_price", label: "Total price" },
+        { key: "currency", label: "Currency" },
+        { key: "weight", label: "Weight" },
+        { key: "weight_unit", label: "Weight unit" }
+      ]
+    }
+  ],
+  itemLabel: "Order"
+};
+
+/**
+ * Shippo's Transaction object — a bought label — as `GET /transactions/{id}`
+ * returns it. `rate` is left out: Shippo's schema says it is either a rate id or
+ * a rate object, and does not say which a GET returns.
+ */
+const SHIPPO_LABEL: PieceOutputSchema = {
+  fields: [
+    { key: "object_id", label: "Label ID" },
+    { key: "status", label: "Status" },
+    { key: "tracking_number", label: "Tracking number" },
+    { key: "tracking_status", label: "Tracking status" },
+    { key: "tracking_url_provider", label: "Tracking URL", format: "url" },
+    { key: "eta", label: "Estimated arrival" },
+    { key: "label_url", label: "Label URL", format: "url" },
+    { key: "label_file_type", label: "Label file type" },
+    {
+      key: "commercial_invoice_url",
+      label: "Commercial invoice URL",
+      format: "url"
+    },
+    { key: "object_created", label: "Created at", format: "datetime" }
+  ],
+  itemLabel: "Shipping label"
+};
+
 // Keyed by the shared piece-name union rather than string, and NOT Partial:
 // a name added to `ActivepiecesPiece` without an entry here refuses to compile,
 // as does an entry whose key the union does not know. Runtime piece names come
@@ -342,6 +480,34 @@ export const PIECE_ALLOWLIST: Record<ActivepiecesPiece, AllowlistEntry> = {
         // Required-with-default would land it under Advanced, where switching it
         // on calls drafts.create → gmail.compose → 403. Pinned off and out.
         draft: { omit: true, value: false }
+      }
+    }
+  },
+  // Signs in with the API key the native Shippo card already stores
+  // (`companyIntegration` "shippo", secret `apiKey`) — the company enters it once,
+  // and the card's own check (no live key outside production) covers these steps.
+  // None of the three actions declares an outputSchema; Shippo's own object
+  // schemas stand in (`outputs`).
+  shippo: {
+    package: "@activepieces/piece-shippo",
+    version: "0.1.8",
+    label: "Shippo",
+    actions: ["create_order", "find_order", "find_shipping_label"],
+    credential: {
+      type: "SECRET_TEXT",
+      integration: "shippo",
+      secret: "apiKey"
+    },
+    outputs: {
+      create_order: SHIPPO_ORDER,
+      find_order: SHIPPO_ORDER,
+      find_shipping_label: SHIPPO_LABEL
+    },
+    props: {
+      create_order: {
+        // A JSON array of extra line items: Carbon has no JSON input. An order
+        // takes the one line item the form describes.
+        additional_line_items: { omit: true }
       }
     }
   }

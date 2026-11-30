@@ -6,6 +6,9 @@ paths:
   - "packages/ee/src/integrations/connect.ts"
   - "packages/ee/src/integrations/piece-integration.ts"
   - "packages/ee/src/integrations/pieces.ts"
+  - "packages/ee/src/integrations/native-credential.ts"
+  - "packages/ee/src/integrations/credential-fields.ts"
+  - "apps/erp/app/modules/settings/ui/Integrations/CredentialModal.tsx"
   - "packages/ee/src/google-calendar/**"
   - "apps/erp/app/routes/api+/integrations.connections*"
   - "apps/erp/app/routes/api+/workflows.options.ts"
@@ -29,7 +32,9 @@ Plan: `.ai/plans/2026-08-27-workflow-integrations.md`. Research:
 Specs of the later rounds: `.ai/specs/implemented/2026-08-31-workflow-integration-outputs.md`,
 `2026-09-01-slack-workflow-piece.md`, `2026-09-01-gmail-workflow-piece.md`,
 `2026-09-01-slack-single-source-of-truth.md`, `2026-09-01-connection-reconnect-prompts.md` and
-`2026-09-04-integration-datetime-inputs.md` (same folder). Catalog: `workflow-event-catalog.md`.
+`2026-09-04-integration-datetime-inputs.md` (same folder), and
+`.ai/specs/2026-11-22-workflow-integration-api-key-auth.md` (non-OAuth sign-in, Shippo).
+Catalog: `workflow-event-catalog.md`.
 Actions: `workflow-actions.md`.
 
 ## The split — the piece is a recipe, Carbon is the kitchen
@@ -50,8 +55,9 @@ names. Not the piece: `getPieceAction` refuses an action the piece has but the a
 does not (`custom_api_call` is real and deliberately unreachable).
 
 The ceiling is not engineering time. Every usable OAuth integration needs an app *we*
-register and get verified with that vendor, so breadth is bounded by that. ~400 pieces
-exist; the allowlist has three (Google Calendar, Slack, Gmail).
+register and get verified with that vendor, so breadth is bounded by that. A piece that
+signs in with an API key needs no app at all. ~400 pieces exist; the allowlist has four
+(Google Calendar, Slack, Gmail over OAuth; Shippo over the native card's API key).
 
 Versions are pinned exactly (`"0.10.3"`, no `^`) — an upstream release must never silently
 change code we execute against a customer's account.
@@ -255,12 +261,34 @@ revoked.
 
 The vault RPCs are `service_role` only, so a user client cannot decrypt a token at all.
 `resolvePieceAuth(serviceRole, companyId, pieceName, connectionId)` (`integrations/piece-auth.ts`)
-is the ONE copy of "read the row, check it is this piece's, check its scopes, refresh it",
-shared by `runIntegrationAction` and the builder's property options (`workflows.service.ts`).
-It returns `{ ok: true, accessToken }` or a `reason` each caller words: `no-connection` (another
-company's or another piece's row), `missing-scopes`, `refreshing`, `reconnect`,
-`misconfigured` (the OAuth app, not the account) or `failed`. Both callers pass
-`getCarbonServiceRole()` and a `companyId` from the run or the request.
+is the ONE copy of "read the credential, check it is this piece's, refresh it if it is OAuth",
+shared by `runIntegrationAction`, the builder's property options (`workflows.service.ts`) and
+Gmail's send (`email/gmail.ts`). It returns `{ ok: true, auth }`, where `auth` is the piece's
+`context.auth` ALREADY in its shape, or a `reason` each caller words: `no-connection` (another
+company's or another piece's row), `missing-scopes`, `refreshing`, `reconnect`, `not-set-up`
+(a native card holds no such secret), `refused` (the native card's own check refused it, with
+its `message`), `misconfigured` (the OAuth app, not the account) or `failed`. Every caller
+passes `getCarbonServiceRole()` and a `companyId` from the run or the request.
+
+The allowlist row decides which of three sources it reads:
+
+| Row | Source | Reader |
+|---|---|---|
+| `oauth` | the connection row, its scopes, the refresh | `resolveConnectionAuth` |
+| `credential: { type }` (pasted) | the connection row and its Vault bag `{ credential }` | `readConnectionCredential` |
+| `credential: { type, integration, secret }` (native) | one secret of a native card; `connectionId` must be `nativeConnectionId(integration)` (`integration:<id>`) | `readNativeCredential` (`@carbon/ee/integrations/native-credential`) |
+
+`pieceAuthValue(type, stored)` is the ONE place that knows `context.auth` per type: OAuth
+`{ access_token }` (exactly as the OAuth pieces read it), `SECRET_TEXT`
+`{ type, secret_text }`, `BASIC_AUTH` `{ type, username, password }`, `CUSTOM_AUTH`
+`{ type, props }` (the framework's connection values). It throws on a stored value of the
+wrong shape rather than hand a piece `undefined`. `readTokens` (OAuth) and
+`readConnectionCredential` (pasted) each refuse the other's bag.
+
+A native credential is read through the card's own reader (`resolveIntegrationSecrets`),
+and the card's own check runs too (`NATIVE_CREDENTIAL_CHECKS`: Shippo's is
+`checkSecrets` → `shippoKeyRefusal`, no live key outside production). So a workflow step
+refuses exactly what the native integration refuses.
 
 Do not move the row read to the owner's client. The row's RLS asks for `settings_view`,
 but the builder lists connections with the service role to anyone who can edit workflows
@@ -402,8 +430,9 @@ category, `active`, and the two descriptions.
 - Uninstall goes through the standard deactivate route, whose `onUninstall` hook calls the
   generic `revokeConnectionsForPiece` — otherwise the uninstall would leave live tokens the
   customer can no longer see. `hooks.server.ts` builds that hook for every entry of
-  `ACTIVEPIECES_PIECES` (`pieceHooks`), so a new piece needs no hooks entry and no hooks
-  FILE: the behaviour is identical for every piece.
+  `CONNECTION_PIECES` (`pieceHooks`), so a new piece needs no hooks entry and no hooks
+  FILE: the behaviour is identical for every piece. A native-credential piece is left out:
+  its card is the native integration's.
 - The card and the Details drawer read the same install checks (`useInstallGate`): a
   withheld (coming soon) install, a provider role another integration holds, and a mode to
   choose. The drawer offers Install only when none applies; opened by URL it used to
@@ -449,11 +478,57 @@ action names, a row declares:
   `incoming_webhook` channel the person picked; `connectionMetadataFrom` copies exactly the
   listed paths and nothing else, so a token can never land there.
 
-**Only OAuth2 pieces are supported.** `getPieceOAuth2Auth` refuses `SECRET_TEXT`,
-`BASIC_AUTH` and `CUSTOM_AUTH` with `UnsupportedPieceAuthError`. That is deliberate and
-commented in both files: an API-key piece needs a credential form instead of a consent
-screen, no callback route and no refresh cycle, which is its own work rather than a branch
-in this path.
+**A row names how the piece signs in, in exactly one of `oauth` and `credential`** (a type
+union; `AllowlistEntry`). `getPieceAuthDeclaration(name, type)` returns the piece's
+declaration of that type or throws `UnsupportedPieceAuthError`; `getPieceOAuth2Auth` is it
+with `"OAUTH2"`, and the catalog generator calls it for every row, so a row naming a type the
+piece does not offer fails the generator. `requiredScopesFor` returns `[]` for a row without
+`oauth`. `usesConnections(entry)` is false for a native-credential row; every piece-card
+behaviour asks it first (the Accounts tab, piece health in `getIntegrationHealth`, the OAuth
+connect route and callback, which also refuse a row without `oauth`).
+
+## Pasted credentials (API key, username and password, custom form)
+
+A piece whose row has `credential: { type: "SECRET_TEXT" | "BASIC_AUTH" | "CUSTOM_AUTH" }`
+has no consent screen. Its card is still `definePieceIntegration(piece, { signIn:
+"credential", … })`: Install navigates to the drawer's Accounts tab with `connect=1`, which
+opens the credential form. Add account and Reconnect open the same form
+(`CredentialModal.tsx`) instead of the popup.
+
+- **The form is data.** `credentialForm(piece)` (`integrations/credential.ts`) builds a
+  `CredentialForm` from the piece's own auth declaration: one secret for `SECRET_TEXT`, text +
+  secret for `BASIC_AUTH`, one field per `CUSTOM_AUTH` prop (`SHORT_TEXT`, `LONG_TEXT`,
+  `SECRET_TEXT`, `NUMBER`, `CHECKBOX`, the static dropdowns, `MARKDOWN` as help text; anything
+  else throws `UnmappableCredentialFieldError`, which fails the generator). The drawer loader
+  returns it; piece code never reaches the browser. `credentialSchema` /
+  `credentialValue` (`@carbon/ee/integrations/credential-fields`, zod only) validate it on both
+  sides and build the raw value; field names carry the `credential_` prefix.
+- **The save** is `saveIntegrationCredential` (`settings.server.ts`, `update: settings`, not
+  published), behind `api+/integrations.connections.$piece.credential.ts` (which also runs
+  `pieceConnectRefusal`). It parses the values, runs the piece's own `validate` through
+  `checkCredential` (10 s limit; a `false`, a throw or a timeout refuses with
+  `invalid-credential`; the piece's words go to the log only — `validate` gets the RAW value,
+  `server` is a stub whose getters throw), then `createConnection` with `authType` = the type,
+  `credential: raw` (Vault bag `{ credential }`), no `expiresAt`, then
+  `markIntegrationInstalled` and the health-cache drop. Refusals come back as data
+  (`{ saved: false, code }`) and the tab words them through `integration-errors.ts`.
+- **Reconnect replaces the credential on the same row**, with no identity check: an API key
+  names no account. Every field is asked for again; nothing stored is sent back.
+- No piece uses this path yet. It is covered by unit tests (`credential.test.ts`,
+  `credential-fields.test.ts`, `piece-auth.test.ts`); the first pasted piece adds a browser
+  playbook.
+
+## Native credentials (Shippo)
+
+A row with `credential: { type, integration, secret }` reads one secret a native card already
+stores. Shippo: `{ type: "SECRET_TEXT", integration: "shippo", secret: "apiKey" }` — the
+key entered once on the native Shippo card. Such a piece is in `NATIVE_CREDENTIAL_PIECES`
+(ee `pieces.ts`), not `CONNECTION_PIECES`: it has no card of its own (the native card keeps
+its settings form, health and uninstall), no Accounts tab, no connection rows and no uninstall
+revoke (`pieceHooks` covers connection pieces only). The connection provider offers ONE
+option, `integration:shippo` labelled with the app, while the card is active and holds the
+secret (a refused key is still offered; the run says why), and otherwise no options with
+`emptyHref` on the card, so the builder's "Connect …" gate works unchanged.
 
 ## Adding a piece
 
@@ -472,7 +547,9 @@ in this path.
    name, and the settings card reads it client-side to decide "Coming soon" — this is the one
    step the allowlist row cannot carry for you. (Skip when the card already exists and is
    already gated, as Slack's is.)
-5. Add the piece name to `ACTIVEPIECES_PIECES` (`packages/ee/src/integrations/pieces.ts`) —
+5. Add the piece name to `CONNECTION_PIECES` (`packages/ee/src/integrations/pieces.ts`;
+   `NATIVE_CREDENTIAL_PIECES` for a piece reading a native card's secret, which then needs no
+   card, no migration and steps 3–4 do not apply) —
    the allowlist's `Record` then refuses to compile until both agree, and `hooks.server.ts`
    gives the piece its uninstall hook from that list. Add a config that calls
    `definePieceIntegration("<piece>", { name, category, active, shortDescription, description })`
@@ -482,8 +559,9 @@ in this path.
    `markIntegrationInstalled` fails the callback with a bare PostgREST error after the token
    is already in the vault. The `INSERT INTO "integration"` at the end of
    `20261026151302_workflow-integration-connections.sql` is the shape (one row per piece).
-6. Check every action you expose ships an `outputSchema` — the generator refuses one
-   that does not, and coverage is all-or-nothing per piece. Then run the generator and read
+6. Check every action you expose ships an `outputSchema`, or describe it in the row's
+   `outputs` from the vendor's own API reference — the generator refuses an action with
+   neither. Then run the generator and read
    its refusals: each unmappable prop is a decision — `omit` it (optional, or required with
    a `value`) or drop the action.
 7. `pnpm run generate:workflow-catalog && pnpm run check:workflow-catalog`.
@@ -511,7 +589,14 @@ so branching on "did anything come back?" needs it) and `result`, the raw JSON, 
 so already-saved workflows keep working and so a field the schema missed stays
 reachable.
 
-**An action with no `outputSchema` fails the generator** (`UnmappableOutputError`),
+**An allowlist row may describe an action's output itself** (`outputs`, the same
+`PieceOutputSchema` a piece declares), for a piece that does not — Shippo's three actions
+use Shippo's own Order and Transaction schemas. `getPieceActions` hands the row's copy on as
+the action's `outputSchema`, so the generator and the run read it the same way, and throws
+`DuplicateOutputSchemaError` when the piece declares one too: a version bump that adds an
+upstream schema forces the row's copy out.
+
+**An action with neither fails the generator** (`UnmappableOutputError`),
 exactly as `UnmappablePropertyError` refuses an unmappable input. Coverage is
 all-or-nothing per piece — ~100% on Google Calendar, Sheets, Airtable, Notion, GitHub
 and Slack; **0%** on HubSpot, Salesforce, Jira, Shopify, Excel 365 and Xero — so this
@@ -574,5 +659,4 @@ existing workflow.
 
 ## Non-goals (v1)
 
-Triggers (a piece's `triggers` need a webhook enable/disable lifecycle) and non-OAuth2
-auth (`SECRET_TEXT`, `BASIC_AUTH`, `CUSTOM_AUTH`).
+Triggers (a piece's `triggers` need a webhook enable/disable lifecycle) and `OIDC` auth.

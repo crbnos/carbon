@@ -122,8 +122,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const pieceName = state.integrationId;
   const name = state.name;
 
+  // Only an OAuth piece's connect route issues this state.
   const entry = allowlistEntry(pieceName);
-  if (entry === undefined) {
+  if (entry?.oauth === undefined) {
     return connectionFailed("invalid-state");
   }
 

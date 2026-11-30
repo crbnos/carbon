@@ -74,18 +74,64 @@ export interface PieceAction {
   props: Record<string, PieceProperty>;
   run: (context: unknown) => Promise<unknown>;
   /** Optional upstream: ~8% of pieces declare it, and coverage is all-or-nothing
-   * per piece. `buildPieceActionDeclarations` refuses an action without one. */
+   * per piece. An allowlist row's `outputs` fills it in (`getPieceActions`);
+   * `buildPieceActionDeclarations` refuses an action with neither. */
   outputSchema?: PieceOutputSchema;
 }
 
 export interface OAuth2AuthDeclaration {
   type: "OAUTH2";
+  displayName?: string;
   authUrl: string;
   tokenUrl: string;
   scope: readonly string[];
   pkce?: boolean;
   required?: boolean;
 }
+
+/** What a piece's `validate` answers. `validate` receives the RAW value — a string
+ * for `SECRET_TEXT`, `{ username, password }` for `BASIC_AUTH`, the props object for
+ * `CUSTOM_AUTH` — while `run()` receives the typed connection value
+ * (`pieceAuthValue`). */
+export type PieceAuthValidation =
+  | { valid: true }
+  | { valid: false; error: string };
+
+type PieceAuthValidate = (params: {
+  auth: unknown;
+  server: unknown;
+}) => Promise<PieceAuthValidation>;
+
+interface PieceAuthBase {
+  displayName?: string;
+  description?: string;
+  required?: boolean;
+  validate?: PieceAuthValidate;
+}
+
+export interface SecretTextAuthDeclaration extends PieceAuthBase {
+  type: "SECRET_TEXT";
+}
+
+export interface BasicAuthDeclaration extends PieceAuthBase {
+  type: "BASIC_AUTH";
+  username: { displayName: string; description?: string };
+  password: { displayName: string; description?: string };
+}
+
+export interface CustomAuthDeclaration extends PieceAuthBase {
+  type: "CUSTOM_AUTH";
+  props: Record<string, PieceProperty>;
+}
+
+export type PastedAuthDeclaration =
+  | SecretTextAuthDeclaration
+  | BasicAuthDeclaration
+  | CustomAuthDeclaration;
+
+export type PieceAuthDeclaration =
+  | OAuth2AuthDeclaration
+  | PastedAuthDeclaration;
 
 export interface Piece {
   displayName?: string;

@@ -190,6 +190,8 @@ export const path = {
       integrationConnect: (piece: string) =>
         generatePath(`${api}/integrations/connections/${piece}/connect`),
       integrationConnectionCallback: `${api}/integrations/connections/callback`,
+      integrationCredential: (piece: string) =>
+        generatePath(`${api}/integrations/connections/${piece}/credential`),
       // The Sync Activity pages after the first; the tab adds `after`.
       integrationSyncActivity: (id: string, status?: string | null) =>
         `${generatePath(`${api}/integrations/${id}/sync-activity`)}${

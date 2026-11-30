@@ -5,7 +5,11 @@
 import type { OAuth2RefreshConfig } from "@carbon/ee/integrations/connections";
 import { getPath } from "@carbon/ee/integrations/secrets";
 import { getEnv } from "@carbon/env";
-import { type AllowlistEntry, allowlistEntry } from "./allowlist";
+import {
+  type AllowlistEntry,
+  type AllowlistOAuth,
+  allowlistEntry
+} from "./allowlist";
 import { getPieceOAuth2Auth } from "./registry";
 import type { OAuth2AuthDeclaration } from "./types";
 
@@ -31,13 +35,14 @@ export interface PieceOAuthApp {
  */
 export function resolveOAuthApp(pieceName: string): PieceOAuthApp {
   const entry = allowlistEntry(pieceName);
-  if (entry === undefined) {
+  if (entry?.oauth === undefined) {
     throw new Error(`No OAuth app is configured for ${pieceName}.`);
   }
 
-  const clientId = getEnv(entry.oauth.clientIdEnv);
-  const clientSecret = getEnv(entry.oauth.clientSecretEnv);
-  const redirectUrl = getEnv(entry.oauth.redirectUrlEnv);
+  const { oauth } = entry;
+  const clientId = getEnv(oauth.clientIdEnv);
+  const clientSecret = getEnv(oauth.clientSecretEnv);
+  const redirectUrl = getEnv(oauth.redirectUrlEnv);
 
   if (!clientId || !clientSecret || !redirectUrl) {
     throw new Error(`No OAuth app is configured for ${pieceName}.`);
@@ -60,7 +65,7 @@ export async function buildRefreshConfig(
  * 30 bot scopes; the row lists exactly the scopes Carbon uses.
  */
 export function buildConsentUrl(args: {
-  entry: Pick<AllowlistEntry, "oauth">;
+  entry: { oauth: AllowlistOAuth };
   auth: Pick<OAuth2AuthDeclaration, "authUrl" | "scope">;
   app: Pick<PieceOAuthApp, "clientId" | "redirectUrl">;
   state: string;
@@ -82,12 +87,13 @@ export function buildConsentUrl(args: {
 }
 
 /** The scopes a connection for this piece must hold — exactly what `buildConsentUrl`
- * requests, so "reconnect" always grants what the check demands. */
+ * requests, so "reconnect" always grants what the check demands. A piece that signs
+ * in without OAuth has no scopes: `[]`, so nothing reads as "Reconnect needed". */
 export async function requiredScopesFor(
   pieceName: string
 ): Promise<readonly string[]> {
   const entry = allowlistEntry(pieceName);
-  if (entry === undefined) return [];
+  if (entry?.oauth === undefined) return [];
   return entry.oauth.scope ?? (await getPieceOAuth2Auth(pieceName)).scope;
 }
 

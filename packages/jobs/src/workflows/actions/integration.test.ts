@@ -54,6 +54,13 @@ vi.mock("@carbon/ee/integrations/connections", async (importOriginal) => ({
   resolveConnectionAuth: (...args: unknown[]) => resolveConnectionAuth(...args)
 }));
 
+// The native card's secret read: Vault and `companyIntegration`, stubbed at the
+// package boundary like the connection reads above.
+const readNativeCredential = vi.fn();
+vi.mock("@carbon/ee/integrations/native-credential", () => ({
+  readNativeCredential: (...args: unknown[]) => readNativeCredential(...args)
+}));
+
 const { runIntegrationAction } = await import("./integration");
 
 const inputs = (extra: Record<string, RuntimeValue> = {}) => ({
@@ -406,6 +413,94 @@ describe("runIntegrationAction", () => {
       error: "Google Calendar rejected this: Invalid attendee email"
     });
   });
+});
+
+describe("runIntegrationAction with a native card's secret (Shippo)", () => {
+  const NATIVE = "integration:shippo";
+  const shippo = (connectionId: string = NATIVE) =>
+    runIntegrationAction(
+      {
+        companyId: COMPANY,
+        pieceName: "shippo",
+        actionName: "find_order",
+        inputs: {
+          connectionId: {
+            kind: "primitive",
+            of: "string",
+            value: connectionId
+          },
+          order_id: { kind: "primitive", of: "string", value: "ord_1" }
+        }
+      },
+      getPieceAction
+    );
+
+  let received: unknown;
+  beforeEach(() => {
+    received = undefined;
+    getPieceAction.mockResolvedValue({
+      name: "find_order",
+      displayName: "Find Order",
+      props: { order_id: { type: "SHORT_TEXT", required: true } },
+      run: async (context: { auth: unknown }) => {
+        received = context.auth;
+        return { object_id: "ord_1" };
+      }
+    });
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("runs the piece with the card's API key as secret_text, reading no connection row", async () => {
+    readNativeCredential.mockResolvedValue({
+      ok: true,
+      value: "shippo_test_1"
+    });
+    const outcome = await shippo();
+    expect(outcome.ok).toBe(true);
+    expect(received).toEqual({
+      type: "SECRET_TEXT",
+      secret_text: "shippo_test_1"
+    });
+    expect(readNativeCredential).toHaveBeenCalledWith(SERVICE_ROLE, {
+      companyId: COMPANY,
+      integration: "shippo",
+      secret: "apiKey"
+    });
+    expect(readConnection).not.toHaveBeenCalled();
+  });
+
+  it("refuses any other connection id without reading the card's secret", async () => {
+    const outcome = await shippo(CONNECTION);
+    expect(outcome.ok).toBe(false);
+    expect(readNativeCredential).not.toHaveBeenCalled();
+    expect(received).toBeUndefined();
+  });
+
+  it("fails before calling Shippo when the card's own check refuses the key", async () => {
+    readNativeCredential.mockResolvedValue({
+      ok: false,
+      reason: "refused",
+      message: "A live Shippo API key works only in production."
+    });
+    expect(await shippo()).toEqual({
+      ok: false,
+      error: "A live Shippo API key works only in production."
+    });
+    expect(received).toBeUndefined();
+  });
+
+  it.each(["not-installed", "missing"] as const)(
+    "fails before calling Shippo when the card is %s",
+    async (reason) => {
+      readNativeCredential.mockResolvedValue({ ok: false, reason });
+      const outcome = await shippo();
+      expect(outcome.ok).toBe(false);
+      expect(received).toBeUndefined();
+    }
+  );
 });
 
 describe("run-history redaction", () => {

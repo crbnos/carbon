@@ -5,10 +5,7 @@
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { emailHealthcheck } from "./email/hooks.server";
 import { revokeConnectionsForPiece } from "./integrations/connections";
-import {
-  ACTIVEPIECES_PIECES,
-  type ActivepiecesPiece
-} from "./integrations/pieces";
+import { CONNECTION_PIECES, type ConnectionPiece } from "./integrations/pieces";
 import {
   jiraHealthcheck,
   jiraOnInstall,
@@ -80,13 +77,15 @@ import {
  * so uninstalling it revokes every connected workspace.
  */
 const pieceConnectHooks: Partial<
-  Record<ActivepiecesPiece, IntegrationServerHooks["onConnect"]>
+  Record<ConnectionPiece, IntegrationServerHooks["onConnect"]>
 > = {
   slack: slackOnConnect
 };
 
 const pieceHooks: Record<string, IntegrationServerHooks> = Object.fromEntries(
-  ACTIVEPIECES_PIECES.map((piece) => [
+  // Connection pieces only: a native-credential piece (Shippo) has no connection
+  // rows, and its card's own hooks — not a revoke — are its uninstall.
+  CONNECTION_PIECES.map((piece) => [
     piece,
     {
       onUninstall: (companyId: string) =>

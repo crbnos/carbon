@@ -78,7 +78,12 @@ import { LEDGER_FAMILY_KEYS, type LedgerFamilyKey } from "@carbon/ee/sync";
 import { getTrackingProvider } from "@carbon/ee/tracking.server";
 import { STRIPE_SECRET_KEY } from "@carbon/env";
 import { validationError, validator } from "@carbon/form";
-import { allowlistEntry, requiredScopesFor } from "@carbon/jobs/integrations";
+import {
+  allowlistEntry,
+  credentialForm,
+  requiredScopesFor,
+  usesConnections
+} from "@carbon/jobs/integrations";
 import { SERVER_MAIL_CONFIGURED } from "@carbon/lib/email.server";
 import { getLogger } from "@carbon/logger";
 import { Badge, useRouteDialog } from "@carbon/react";
@@ -1038,13 +1043,20 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   // An allowlisted workflow piece has no settings — what it has is the accounts a
   // workflow step can act as, so its card gets that list as a tab.
-  const piece = allowlistEntry(integrationId);
-  const [connectionRows, requiredScopes] = piece
+  // A native-credential piece (Shippo) has no accounts of its own: its card is
+  // the native integration's, with that card's settings form.
+  const allowlisted = allowlistEntry(integrationId);
+  const piece =
+    allowlisted !== undefined && usesConnections(allowlisted)
+      ? allowlisted
+      : undefined;
+  const [connectionRows, requiredScopes, pasted] = piece
     ? await Promise.all([
         readConnections(client, companyId, integrationId),
-        requiredScopesFor(integrationId)
+        requiredScopesFor(integrationId),
+        credentialForm(integrationId)
       ])
-    : [[], []];
+    : [[], [], null];
   const connections = piece
     ? {
         pieceName: integrationId,
@@ -1072,7 +1084,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         ),
         // What a connection must hold for this piece's steps; an account that
         // predates a scope shows "Reconnect needed".
-        requiredScopes: [...requiredScopes]
+        requiredScopes: [...requiredScopes],
+        // A piece that signs in with a pasted credential: the form Add account
+        // and Reconnect open, in place of the consent popup. Labels and kinds
+        // only — never a stored value.
+        credentialForm: pasted?.form ?? null
       }
     : null;
 
@@ -1691,6 +1707,8 @@ export default function IntegrationRoute() {
           defaultName={connections.defaultName}
           connections={connections.rows}
           requiredScopes={connections.requiredScopes}
+          credentialForm={connections.credentialForm}
+          openCredentialForm={searchParams.get("connect") === "1"}
         />
       )
     });

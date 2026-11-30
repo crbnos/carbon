@@ -13,6 +13,7 @@ import {
   readConnections,
   usableConnections
 } from "@carbon/ee/integrations/connections";
+import { readNativeCredential } from "@carbon/ee/integrations/native-credential";
 import { defaultUpgradeMessage, resolveRequirement } from "@carbon/ee/plan";
 import { companyHasFeature } from "@carbon/ee/plan.server";
 import type { CompanyLock, WorkflowIssue } from "@carbon/ee/workflows";
@@ -26,8 +27,10 @@ import {
 import { requireWorkflowsEntitlement } from "@carbon/ee/workflows.server";
 import { trigger } from "@carbon/jobs";
 import {
+  allowlistEntry,
   CONNECTION_PROVIDER,
   getPieceAction,
+  nativeConnectionId,
   PROPERTY_PROVIDER,
   requiredScopesFor,
   resolvePieceAuth
@@ -823,6 +826,33 @@ const connectionProvider: OptionsProvider = {
     const piece = params.piece;
     if (!piece) return { options: [] };
 
+    // A piece that signs in with a native card's secret (Shippo's API key) has no
+    // connection rows: it offers that card as its one connection while the card
+    // holds the secret, and otherwise points at the card. A key the card's own
+    // check refuses is still offered — the run says why it cannot be used, which
+    // an empty list here could not.
+    const native = allowlistEntry(piece)?.credential;
+    if (native?.integration !== undefined) {
+      const read = await readNativeCredential(getCarbonServiceRole(), {
+        companyId,
+        integration: native.integration,
+        secret: native.secret
+      });
+      const cardHref = path.to.integration(native.integration);
+      if (!read.ok && read.reason !== "refused") {
+        return { options: [], emptyHref: cardHref };
+      }
+      return {
+        options: [
+          {
+            value: nativeConnectionId(native.integration),
+            label: allowlistEntry(piece)?.label ?? piece
+          }
+        ],
+        emptyHref: cardHref
+      };
+    }
+
     const usable = usableConnections(
       await readConnections(getCarbonServiceRole(), companyId, piece)
     );
@@ -889,6 +919,15 @@ const propertyProvider: OptionsProvider = {
             errorCode: "reconnect",
             errorHref: path.to.integrationAccounts(piece)
           };
+        // A native card's secret is missing or refused: the fix is on that card.
+        case "not-set-up":
+          return {
+            options: [],
+            errorCode: "reconnect",
+            errorHref: path.to.integration(auth.integration)
+          };
+        case "refused":
+          return { options: [], errorCode: "failed" };
         case "refreshing":
           return { options: [], errorCode: "refreshing" };
         // Loading the piece to read its token URL failed for a reason that has
@@ -926,10 +965,7 @@ const propertyProvider: OptionsProvider = {
 
     const resolved = await (
       property.options as (context: unknown) => Promise<unknown>
-    )({
-      auth: { access_token: auth.accessToken },
-      propsValue
-    });
+    )({ auth: auth.auth, propsValue });
 
     return { options: optionRows(resolved) };
   }

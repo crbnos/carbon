@@ -235,7 +235,11 @@ import {
   selectExportableTables
 } from "@carbon/jobs/backups";
 import { packBySize } from "@carbon/jobs/events";
-import { allowlistEntry, requiredScopesFor } from "@carbon/jobs/integrations";
+import {
+  allowlistEntry,
+  requiredScopesFor,
+  usesConnections
+} from "@carbon/jobs/integrations";
 import { redis } from "@carbon/kv";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
@@ -2952,7 +2956,10 @@ async function getConnectionHealth(
   // `missing_scope`). One read serves both questions. Decided here rather than in
   // an ee hook because only this side can see the allowlist's required list, and
   // an ee hook would read the same rows a second time.
-  if (allowlistEntry(integration.id!) !== undefined) {
+  // A native-credential piece (Shippo) rides a native card: that card's own
+  // health check applies, not this one.
+  const pieceEntry = allowlistEntry(integration.id!);
+  if (pieceEntry !== undefined && usesConnections(pieceEntry)) {
     const cached = await redis.get(key);
     if (cached === "1")
       return { ...integration, health: "healthy", healthReason: null };

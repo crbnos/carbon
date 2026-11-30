@@ -835,6 +835,9 @@ msgstr "{0}의 {amount}이 {element}에 전기되었습니다."
 msgid "{apOverduePct}% of payables"
 msgstr "매입채무의 {apOverduePct}%"
 
+msgid "{appLabel} checks these details before Carbon saves them. Carbon keeps them encrypted and never shows them again."
+msgstr "{appLabel}은(는) Carbon이 저장하기 전에 이 정보를 확인합니다. Carbon은 이 정보를 암호화하여 보관하며 다시 표시하지 않습니다."
+
 msgid "{appName} is connected, but needs to be reconnected before workflow steps can use it."
 msgstr "{appName}은(는) 연결되어 있지만 워크플로 단계에서 사용하기 전에 다시 연결해야 합니다."
 
@@ -2624,6 +2627,9 @@ msgstr "계정 및 세부정보"
 
 msgid "Account balances with debits and credits"
 msgstr "차변과 대변이 포함된 계정 잔액"
+
+msgid "Account connected"
+msgstr "계정이 연결됨"
 
 msgid "Account for advance payments made before goods or services are received"
 msgstr "재화 또는 서비스가 수령되기 전에 지불된 선급금을 계정화함"
@@ -6696,8 +6702,14 @@ msgstr "운송업체"
 msgid "Carrier Account"
 msgstr "운송업체 계정"
 
+msgid "Carrier eta"
+msgstr "운송업체 도착 예정일"
+
 msgid "Carrier ETA"
 msgstr "운송업체 도착 예정"
+
+msgid "Carrier original eta"
+msgstr "운송업체 최초 도착 예정일"
 
 msgid "Carrier Service"
 msgstr "운송업체 서비스"
@@ -7587,6 +7599,12 @@ msgstr "회사 정보, 문서, 시스템 기본값."
 msgid "Company Name"
 msgstr "회사명"
 
+msgid "Company name of the recipient"
+msgstr "수령인 회사명"
+
+msgid "Company name of the sender"
+msgstr "발송인 회사명"
+
 msgid "Company Phone"
 msgstr "회사 전화번호"
 
@@ -7952,6 +7970,9 @@ msgstr "충돌 이유"
 
 msgid "Connect"
 msgstr "연결"
+
+msgid "Connect {appLabel}"
+msgstr "{appLabel} 연결"
 
 msgid "Connect {appName}"
 msgstr "{appName} 연결"
@@ -8828,6 +8849,9 @@ msgstr "작업 일정을 변경할 수 없습니다. 다시 시도하세요."
 msgid "Couldn't save the connection"
 msgstr "연결을 저장할 수 없습니다"
 
+msgid "Couldn't save the connection."
+msgstr "연결을 저장하지 못했습니다."
+
 msgid "Couldn't save the Onshape connection"
 msgstr "Onshape 연결을 저장할 수 없습니다"
 
@@ -9364,8 +9388,14 @@ msgstr "통화"
 msgid "Currency code"
 msgstr "통화 코드"
 
+msgid "Currency code (e.g., USD, EUR)"
+msgstr "통화 코드(예: USD, EUR)"
+
 msgid "Currency display updated"
 msgstr "통화 표시 업데이트"
+
+msgid "Currency for shipping cost"
+msgstr "운송비 통화"
 
 msgid "Currency Translation"
 msgstr "통화 환산"
@@ -9393,6 +9423,9 @@ msgstr "현재 예측"
 
 msgid "Current quantity"
 msgstr "현재 수량"
+
+msgid "Current status of the order"
+msgstr "주문의 현재 상태"
 
 msgid "Custom"
 msgstr "사용자 정의"
@@ -9447,6 +9480,9 @@ msgstr "사용자 지정 가격"
 
 msgid "Custom quantity"
 msgstr "사용자 지정 수량"
+
+msgid "Custom reference number for the order"
+msgstr "주문의 사용자 지정 참조 번호"
 
 msgid "Custom shipping cost"
 msgstr "사용자 지정 운송비"
@@ -10656,11 +10692,17 @@ msgstr "배송됨"
 msgid "Delivered <0/>"
 msgstr "배송 완료 <0/>"
 
+msgid "Delivered date"
+msgstr "배송 완료일"
+
 msgid "Delivered on"
 msgstr "배송일"
 
 msgid "Delivered On"
 msgstr "배송 완료일"
+
+msgid "Delivered source"
+msgstr "배송 완료 출처"
 
 msgid "Deliveries"
 msgstr "배송"
@@ -12717,6 +12759,9 @@ msgstr "예상 배송일"
 
 msgid "Estimated Delivery"
 msgstr "예상 배송일"
+
+msgid "Estimated delivery date"
+msgstr "예상 납기일"
 
 msgid "Estimated Duration"
 msgstr "예상 소요시간"
@@ -16445,11 +16490,23 @@ msgstr "품목명"
 msgid "Item pages"
 msgstr "품목 페이지"
 
+msgid "Item Quantity"
+msgstr "품목 수량"
+
 msgid "Item Scope"
 msgstr "품목 범위"
 
 msgid "item shelf life rules"
 msgstr "품목 보존 기간 규칙"
+
+msgid "Item SKU"
+msgstr "품목 SKU"
+
+msgid "Item Title"
+msgstr "품목 제목"
+
+msgid "Item Total Price"
+msgstr "품목 총 가격"
 
 msgid "Item Type"
 msgstr "품목 유형"
@@ -16459,6 +16516,12 @@ msgstr "품목 유형(선택 사항)"
 
 msgid "Item types"
 msgstr "품목 유형"
+
+msgid "Item Weight"
+msgstr "품목 무게"
+
+msgid "Item Weight Unit"
+msgstr "품목 무게 단위"
 
 msgid "items"
 msgstr "품목"
@@ -16745,6 +16808,9 @@ msgstr "레이블 {0}"
 msgid "Label created"
 msgstr "라벨 생성됨"
 
+msgid "Label ID"
+msgstr "라벨 ID"
+
 msgid "Label size"
 msgstr "라벨 사이즈"
 
@@ -16883,7 +16949,7 @@ msgid "Last 6 Months"
 msgstr "지난 6개월"
 
 msgid "Last 90 days: {count} shipments, average {average} business days. {byEstimate} by the estimate, {byPromise} by the promised date."
-msgstr ""
+msgstr "최근 90일: 출하 {count}건, 평균 영업일 {average}일. 예상일 기준 {byEstimate}, 약속일 기준 {byPromise}."
 
 msgid "Last Activity"
 msgstr "최근 활동"
@@ -18924,8 +18990,17 @@ msgstr "이름 {0}"
 msgid "Name an internal project owner with decision authority"
 msgstr "결정 권한이 있는 내부 프로젝트 책임자를 지정하십시오."
 
+msgid "Name of the recipient"
+msgstr "수령인 이름"
+
+msgid "Name of the sender"
+msgstr "발송인 이름"
+
 msgid "Name the new element, then press Enter"
 msgstr "새 요소의 이름을 입력한 후 Enter를 누르세요"
+
+msgid "Name/description of the item (optional)"
+msgstr "품목 이름/설명(선택 사항)"
 
 msgid "Names fill in wherever those roles are referenced across the hub."
 msgstr "허브 전체에서 해당 역할이 참조되는 곳마다 이름이 자동으로 채워집니다."
@@ -21887,6 +21962,9 @@ msgstr "주문 날짜"
 msgid "Order Date"
 msgstr "주문일"
 
+msgid "Order ID"
+msgstr "주문 ID"
+
 msgid "Order Items"
 msgstr "품목 발주"
 
@@ -21907,6 +21985,9 @@ msgstr "주문 수량은 이 숫자의 정수배여야 합니다(12의 배수 �
 
 msgid "Order rules are evaluated in — for discounts only the highest-priority match applies (no stacking); markups all apply and compound in priority order."
 msgstr "주문 규칙은 순서대로 평가됩니다 — 할인은 우선순위가 가장 높은 항목만 적용되며(중복 적용 없음), 마크업은 모두 적용되어 우선순위 순서대로 누적됩니다."
+
+msgid "Order Status"
+msgstr "주문 상태"
 
 msgid "Order Total"
 msgstr "주문 합계"
@@ -22168,6 +22249,9 @@ msgstr "임기 종료까지 귀사에 소유권 이전"
 #. placeholder {0}: i18n._(member.owns)
 msgid "Owns: {0}"
 msgstr "소유: {0}"
+
+msgid "Package Weight Unit"
+msgstr "포장 무게 단위"
 
 msgid "Packing Slip"
 msgstr "포장명세서"
@@ -23334,6 +23418,9 @@ msgstr "이전 주"
 
 msgid "Price"
 msgstr "가격"
+
+msgid "Price before shipping and tax (optional)"
+msgstr "운송비 및 세금 제외 가격(선택 사항)"
 
 msgid "Price break actions"
 msgstr "가격 구간 작업"
@@ -24799,6 +24886,33 @@ msgstr "최근 사용"
 msgid "Recertify Every (Days)"
 msgstr "매 (Days)마다 재인증"
 
+msgid "Recipient City"
+msgstr "수령인 도시"
+
+msgid "Recipient Company"
+msgstr "수령인 회사"
+
+msgid "Recipient Country"
+msgstr "수령인 국가"
+
+msgid "Recipient Email"
+msgstr "수령인 이메일"
+
+msgid "Recipient Name"
+msgstr "수령인 이름"
+
+msgid "Recipient Phone"
+msgstr "수령인 전화번호"
+
+msgid "Recipient State"
+msgstr "수령인 주/도"
+
+msgid "Recipient Street Address"
+msgstr "수령인 도로명 주소"
+
+msgid "Recipient ZIP Code"
+msgstr "수령인 우편번호"
+
 msgid "Recognition"
 msgstr "인식"
 
@@ -24835,6 +24949,10 @@ msgstr "재설정"
 msgid "Reconnect"
 msgstr "다시 연결"
 
+#. placeholder {0}: target.name
+msgid "Reconnect {0}"
+msgstr "{0} 다시 연결"
+
 msgid "Reconnect {appName}"
 msgstr "{appName} 다시 연결"
 
@@ -24846,6 +24964,9 @@ msgstr "재연결 필요"
 
 msgid "Reconnect with the account this connection already uses, or use Add account to connect the other one."
 msgstr "이 연결이 이미 사용하는 계정으로 다시 연결하거나, 계정 추가로 다른 계정을 연결하세요."
+
+msgid "Reconnected"
+msgstr "다시 연결됨"
 
 msgid "Record"
 msgstr "기록"
@@ -25080,6 +25201,9 @@ msgstr "거부 시간"
 
 msgid "Rejected"
 msgstr "반려됨"
+
+msgid "Rejected at inspection"
+msgstr "검사에서 거부됨"
 
 msgid "Rejected at Inspection"
 msgstr "검사에서 불합격"
@@ -27721,11 +27845,32 @@ msgstr "Carbon에 보내기"
 msgid "Send Via"
 msgstr "전송 방법"
 
+msgid "Sender City"
+msgstr "발송자 도시"
+
+msgid "Sender Company"
+msgstr "발송자 회사"
+
+msgid "Sender Country"
+msgstr "발송자 국가"
+
 msgid "Sender Email"
 msgstr "보낸이 이메일"
 
 msgid "Sender Name"
 msgstr "보낸이 이름"
+
+msgid "Sender Phone"
+msgstr "발송자 전화번호"
+
+msgid "Sender State"
+msgstr "발송자 주/도"
+
+msgid "Sender Street Address"
+msgstr "발송자 도로 주소"
+
+msgid "Sender ZIP Code"
+msgstr "발송자 우편번호"
 
 msgid "Sending an RFQ or a supplier quote lists each line item's model and the files on its Files tab, such as drawings. Only the files ticked there are attached to the email and shown on the supplier's quote page."
 msgstr "견적 요청이나 공급업체 견적을 보내면 각 라인 품목의 모델과 파일 탭에 있는 파일(예: 도면)이 목록으로 표시됩니다. 여기에서 체크된 파일만 이메일에 첨부되고 공급업체의 견적 페이지에 표시됩니다."
@@ -28208,6 +28353,9 @@ msgstr "반품"
 msgid "Ship By (job)"
 msgstr "출하 기준일 (작업 지시)"
 
+msgid "Ship by date"
+msgstr "발송 기한일"
+
 msgid "Ship Date"
 msgstr "배송 일자"
 
@@ -28349,6 +28497,12 @@ msgstr "배송 담당자 전화번호"
 msgid "Shipping Cost"
 msgstr "운송비"
 
+msgid "Shipping cost amount (e.g., \"5.99\")"
+msgstr "운송비 금액(예: “5.99”)"
+
+msgid "Shipping Cost Currency"
+msgstr "운송비 통화"
+
 msgid "Shipping cost for {lineLabel}, quantity {qty}"
 msgstr "{lineLabel} 운송비, 수량 {qty}"
 
@@ -28369,6 +28523,9 @@ msgstr "배송 방법"
 
 msgid "Shipping Method"
 msgstr "배송 방법"
+
+msgid "Shipping method name (e.g., \"USPS First Class Package\") - optional"
+msgstr "배송 방법 이름(예: “USPS First Class Package”) - 선택 사항"
 
 msgid "shipping methods"
 msgstr "배송 방법"
@@ -28393,6 +28550,18 @@ msgstr "배송 조건"
 
 msgid "Shipping:"
 msgstr "배송:"
+
+msgid "Shippo"
+msgstr "Shippo"
+
+msgid "Shippo: Create Order"
+msgstr "Shippo: 주문 생성"
+
+msgid "Shippo: Find Order"
+msgstr "Shippo: 주문 찾기"
+
+msgid "Shippo: Find Shipping Label"
+msgstr "Shippo: 배송 라벨 찾기"
 
 msgid "Shop Floor"
 msgstr "현장"
@@ -29103,6 +29272,9 @@ msgstr "주/도"
 msgid "State province"
 msgstr "주/도"
 
+msgid "State/Province"
+msgstr "주/도"
+
 msgid "Statement"
 msgstr "명세서"
 
@@ -29230,6 +29402,9 @@ msgstr "재고 가용성"
 
 msgid "Stock in this storage unit is not supply. MRP and the planning screens do not count it, and picking does not take from it. A unit is also non-nettable when its parent unit or one of its storage types is. Use it for quarantine and hold areas. A stock transfer moves the stock out again."
 msgstr "이 보관 단위의 재고는 공급이 아닙니다. MRP와 계획 화면은 이를 집계하지 않으며, 피킹도 여기서 가져가지 않습니다. 상위 단위나 저장 유형 중 하나가 MRP 제외이면 해당 단위도 MRP 제외입니다. 격리 및 보류 구역에 사용하세요. 재고 이송으로 재고를 다시 옮길 수 있습니다."
+
+msgid "Stock keeping unit"
+msgstr "재고 관리 단위"
 
 msgid "Stock movement corrected"
 msgstr "재고 이동 수정됨"
@@ -29379,6 +29554,9 @@ msgstr "금융 리스 사용권 자산의 정액법 상각"
 
 msgid "Straight-line lease cost of operating leases, and the payments of short-term leases"
 msgstr "운영 리스의 정액법 리스 원가 및 단기 리스의 지불"
+
+msgid "Street address line 1"
+msgstr "도로 주소 1행"
 
 msgid "Strict backflush"
 msgstr "엄격한 백플러시"
@@ -29557,6 +29735,9 @@ msgstr "다음에서 대체됨"
 
 msgid "Subtotal"
 msgstr "소계"
+
+msgid "Subtotal Price"
+msgstr "소계 가격"
 
 msgid "Subtotal:"
 msgstr "소계:"
@@ -31019,6 +31200,12 @@ msgstr "채번 규칙에서 발행되고 레코드에 저장된 사람이 읽을
 msgid "The icon emoji of the bot"
 msgstr "봇의 아이콘 이모지"
 
+msgid "The ID of the order to find"
+msgstr "찾을 주문의 ID"
+
+msgid "The ID of the shipping label to find"
+msgstr "찾을 배송 라벨의 ID"
+
 msgid "The identifier the customer uses for this part on their POs; Carbon resolves it to our internal Part ID on order import."
 msgstr "고객이 발주서에서 이 부품에 사용하는 식별자이며, Carbon은 주문 가져오기 시 이를 내부 부품 ID로 확인합니다."
 
@@ -31051,6 +31238,9 @@ msgstr "검사는 판정 없이 현장을 떠납니다. 기록된 내용은 유�
 
 msgid "The integration authorized the connection but saving it failed. Try connecting again."
 msgstr "통합이 연결을 승인했지만 저장하지 못했습니다. 다시 연결해 보세요."
+
+msgid "The integration did not accept these details. Check them and try again."
+msgstr "연동에서 이 정보를 수락하지 않았습니다. 정보를 확인한 후 다시 시도하세요."
 
 msgid "The integration didn't say which account signed in, so this connection was left unchanged. Try again."
 msgstr "연동이 로그인한 계정을 말하지 않아서 이 연동이 변경되지 않았습니다. 다시 시도하세요."
@@ -32553,6 +32743,9 @@ msgstr "이것은 생산 방법의 현재 버전을 활성으로 설정하여 �
 msgid "This will write off the remaining book value of the asset."
 msgstr "자산의 남은 장부가액이 상각 처리됩니다."
 
+msgid "Those details were not accepted"
+msgstr "해당 정보는 수락되지 않았습니다"
+
 msgid "Three-way match"
 msgstr "3자 대사"
 
@@ -32943,11 +33136,20 @@ msgstr "총 분"
 msgid "Total Outside Cost"
 msgstr "총 외주 원가"
 
+msgid "Total Package Weight"
+msgstr "총 포장 무게"
+
 msgid "Total Payments"
 msgstr "총 지불액"
 
 msgid "Total Price"
 msgstr "총 가격"
+
+msgid "Total price for this line item (quantity × unit price)"
+msgstr "이 라인 항목의 총 가격(수량 × 단가)"
+
+msgid "Total price including shipping and tax"
+msgstr "운송비와 세금을 포함한 총 가격"
 
 msgid "Total Profit"
 msgstr "총 이익"
@@ -32976,6 +33178,12 @@ msgstr "스크랩 총 수량"
 msgid "Total tax"
 msgstr "총 세금"
 
+msgid "Total Tax"
+msgstr "총 세금"
+
+msgid "Total tax amount"
+msgstr "총 세금 금액"
+
 msgid "Total undiscounted payments"
 msgstr "총 할인되지 않은 지불액"
 
@@ -32984,6 +33192,9 @@ msgstr "총 가치"
 
 msgid "Total Variance"
 msgstr "총 차이"
+
+msgid "Total weight of the package for shipping (e.g., \"2.5\")"
+msgstr "배송용 포장의 총 무게(예: “2.5”)"
 
 msgid "Total:"
 msgstr "합계:"
@@ -33312,6 +33523,9 @@ msgstr "2단계 인증은 선택 사항입니다"
 msgid "Two-factor authentication is required"
 msgstr "2단계 인증은 필수입니다"
 
+msgid "Two-letter country code (e.g., US)"
+msgstr "2자리 국가 코드(예: US)"
+
 msgid "Type"
 msgstr "유형"
 
@@ -33506,6 +33720,9 @@ msgstr "{0}의 단위원가"
 
 msgid "Unit cost over the last year"
 msgstr "최근 1년간 단위 원가"
+
+msgid "Unit for total package weight"
+msgstr "총 포장 무게 단위"
 
 msgid "Unit Inputs"
 msgstr "단위 입력"
@@ -34778,6 +34995,9 @@ msgstr "주 번호가 현재 주부터 매겨집니다"
 msgid "Weeks Open"
 msgstr "미결 주수"
 
+msgid "Weight of a single item (e.g., \"0.5\")"
+msgstr "품목 1개의 무게(예: “0.5”)"
+
 msgid "Weighted Average"
 msgstr "가중평균"
 
@@ -35059,6 +35279,9 @@ msgstr "리스가 시작되는 시기 및 실행 기간(합리적으로 확실�
 
 msgid "When the line starts and ends."
 msgstr "라인의 시작 및 종료 시간"
+
+msgid "When the order was placed by the buyer (mandatory) - Format: 2025-10-31T11:56:29.244Z"
+msgstr "구매자가 주문한 시각(필수) - 형식: 2025-10-31T11:56:29.244Z"
 
 msgid "When the projected quantity in the To storage unit drops below this level, a Released stock transfer for Quantity is created. Leave blank for scan-only."
 msgstr "도착 보관 단위의 예상 수량이 이 레벨 아래로 내려가면 수량만큼의 릴리스됨 재고 이송이 생성됩니다. 스캔 전용인 경우 비워두세요."
@@ -35819,6 +36042,9 @@ msgstr "재고 가치 0"
 
 msgid "Zero Inventory Value"
 msgstr "재고 가치 0"
+
+msgid "ZIP/Postal code"
+msgstr "우편번호"
 
 msgid "Zoom"
 msgstr "확대/축소"

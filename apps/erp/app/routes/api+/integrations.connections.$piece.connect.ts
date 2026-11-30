@@ -45,9 +45,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const pieceName = params.piece;
   const entry = pieceName ? allowlistEntry(pieceName) : undefined;
-  if (!pieceName || entry === undefined) {
+  // Consent is for OAuth pieces only. A pasted credential is saved through the
+  // credential route; a native-credential piece is set up on its native card.
+  if (!pieceName || entry?.oauth === undefined) {
     return connectError("unavailable");
   }
+  const oauthEntry = { oauth: entry.oauth };
 
   const refusal = await pieceConnectRefusal(client, {
     companyId,
@@ -89,7 +92,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   );
 
   return data(
-    { url: buildConsentUrl({ entry, auth, app, state }) },
+    { url: buildConsentUrl({ entry: oauthEntry, auth, app, state }) },
     { headers: { "Set-Cookie": cookie } }
   );
 }

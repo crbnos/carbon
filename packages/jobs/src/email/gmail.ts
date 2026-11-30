@@ -128,10 +128,7 @@ export async function sendViaGmail(
 
   try {
     const result = (await action.run(
-      buildPieceContext({
-        auth: { access_token: auth.accessToken },
-        propsValue
-      })
+      buildPieceContext({ auth: auth.auth, propsValue })
     )) as { data?: { id?: string | null } } | undefined;
     return { data: { id: result?.data?.id ?? "gmail" }, error: null };
   } catch (error) {

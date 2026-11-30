@@ -835,6 +835,9 @@ msgstr "已将 {amount} 的 {0} 过账到 {element}"
 msgid "{apOverduePct}% of payables"
 msgstr "应付款项的{apOverduePct}%"
 
+msgid "{appLabel} checks these details before Carbon saves them. Carbon keeps them encrypted and never shows them again."
+msgstr "{appLabel} 会在 Carbon 保存这些信息之前进行校验。Carbon 会加密保存这些信息，且不会再次显示。"
+
 msgid "{appName} is connected, but needs to be reconnected before workflow steps can use it."
 msgstr "{appName}已连接，但在工作流步骤使用之前需要重新连接。"
 
@@ -2624,6 +2627,9 @@ msgstr "账户和详细信息"
 
 msgid "Account balances with debits and credits"
 msgstr "账户余额包含借方和贷方"
+
+msgid "Account connected"
+msgstr "账户已连接"
 
 msgid "Account for advance payments made before goods or services are received"
 msgstr "收到商品或服务前支付的预付款的计账。"
@@ -6696,8 +6702,14 @@ msgstr "承运商"
 msgid "Carrier Account"
 msgstr "承运商账户"
 
+msgid "Carrier eta"
+msgstr "承运商预计到达时间"
+
 msgid "Carrier ETA"
 msgstr "承运商预计送达"
+
+msgid "Carrier original eta"
+msgstr "承运商原始预计到达时间"
 
 msgid "Carrier Service"
 msgstr "承运商服务"
@@ -7587,6 +7599,12 @@ msgstr "公司标识、文档和系统默认设置。"
 msgid "Company Name"
 msgstr "公司名称"
 
+msgid "Company name of the recipient"
+msgstr "收件人公司名称"
+
+msgid "Company name of the sender"
+msgstr "发件人公司名称"
+
 msgid "Company Phone"
 msgstr "公司电话"
 
@@ -7952,6 +7970,9 @@ msgstr "冲突原因"
 
 msgid "Connect"
 msgstr "连接"
+
+msgid "Connect {appLabel}"
+msgstr "连接 {appLabel}"
 
 msgid "Connect {appName}"
 msgstr "连接 {appName}"
@@ -8828,6 +8849,9 @@ msgstr "无法重新安排作业。请重试。"
 msgid "Couldn't save the connection"
 msgstr "无法保存连接"
 
+msgid "Couldn't save the connection."
+msgstr "无法保存连接。"
+
 msgid "Couldn't save the Onshape connection"
 msgstr "无法保存 Onshape 连接"
 
@@ -9364,8 +9388,14 @@ msgstr "货币"
 msgid "Currency code"
 msgstr "货币代码"
 
+msgid "Currency code (e.g., USD, EUR)"
+msgstr "货币代码（例如 USD、EUR）"
+
 msgid "Currency display updated"
 msgstr "货币显示已更新"
+
+msgid "Currency for shipping cost"
+msgstr "运费的货币"
 
 msgid "Currency Translation"
 msgstr "货币折算"
@@ -9393,6 +9423,9 @@ msgstr "当前预测"
 
 msgid "Current quantity"
 msgstr "当前数量"
+
+msgid "Current status of the order"
+msgstr "订单的当前状态"
 
 msgid "Custom"
 msgstr "自定义"
@@ -9447,6 +9480,9 @@ msgstr "自定义定价"
 
 msgid "Custom quantity"
 msgstr "自定义数量"
+
+msgid "Custom reference number for the order"
+msgstr "订单的自定义参考编号"
 
 msgid "Custom shipping cost"
 msgstr "自定义运费"
@@ -10656,11 +10692,17 @@ msgstr "已交付"
 msgid "Delivered <0/>"
 msgstr "已送达 <0/>"
 
+msgid "Delivered date"
+msgstr "送达日期"
+
 msgid "Delivered on"
 msgstr "交付于"
 
 msgid "Delivered On"
 msgstr "送达日期"
+
+msgid "Delivered source"
+msgstr "送达来源"
 
 msgid "Deliveries"
 msgstr "交付"
@@ -12717,6 +12759,9 @@ msgstr "预计交货"
 
 msgid "Estimated Delivery"
 msgstr "预计交货"
+
+msgid "Estimated delivery date"
+msgstr "预计交货日期"
 
 msgid "Estimated Duration"
 msgstr "预计时长"
@@ -16445,11 +16490,23 @@ msgstr "物料名称"
 msgid "Item pages"
 msgstr "物料页面"
 
+msgid "Item Quantity"
+msgstr "物料数量"
+
 msgid "Item Scope"
 msgstr "物品范围"
 
 msgid "item shelf life rules"
 msgstr "物料保质期规则"
+
+msgid "Item SKU"
+msgstr "物料 SKU"
+
+msgid "Item Title"
+msgstr "物料名称"
+
+msgid "Item Total Price"
+msgstr "物料总价"
 
 msgid "Item Type"
 msgstr "物料类型"
@@ -16459,6 +16516,12 @@ msgstr "物料类型（可选）"
 
 msgid "Item types"
 msgstr "物料类型"
+
+msgid "Item Weight"
+msgstr "物料重量"
+
+msgid "Item Weight Unit"
+msgstr "物料重量单位"
 
 msgid "items"
 msgstr "物料"
@@ -16745,6 +16808,9 @@ msgstr "标签 {0}"
 msgid "Label created"
 msgstr "已创建运单"
 
+msgid "Label ID"
+msgstr "标签 ID"
+
 msgid "Label size"
 msgstr "标签大小"
 
@@ -16883,7 +16949,7 @@ msgid "Last 6 Months"
 msgstr "最近6个月"
 
 msgid "Last 90 days: {count} shipments, average {average} business days. {byEstimate} by the estimate, {byPromise} by the promised date."
-msgstr ""
+msgstr "过去 90 天：共 {count} 批发货，平均 {average} 个工作日。{byEstimate}按预计时间计算，{byPromise}按承诺日期计算。"
 
 msgid "Last Activity"
 msgstr "最近活动"
@@ -18924,8 +18990,17 @@ msgstr "名称 {0}"
 msgid "Name an internal project owner with decision authority"
 msgstr "指定具有决策权的内部项目负责人"
 
+msgid "Name of the recipient"
+msgstr "收件人姓名"
+
+msgid "Name of the sender"
+msgstr "发件人姓名"
+
 msgid "Name the new element, then press Enter"
 msgstr "命名新元素，然后按Enter键"
+
+msgid "Name/description of the item (optional)"
+msgstr "物料名称/描述（可选）"
 
 msgid "Names fill in wherever those roles are referenced across the hub."
 msgstr "名称会在整个中心内引用这些角色的任何地方填入。"
@@ -21887,6 +21962,9 @@ msgstr "订单日期"
 msgid "Order Date"
 msgstr "订单日期"
 
+msgid "Order ID"
+msgstr "订单 ID"
+
 msgid "Order Items"
 msgstr "订购物料"
 
@@ -21907,6 +21985,9 @@ msgstr "订单数量必须是此数字的整数倍（12的倍数→12、24、36�
 
 msgid "Order rules are evaluated in — for discounts only the highest-priority match applies (no stacking); markups all apply and compound in priority order."
 msgstr "订单规则按顺序评估 — 对于折扣，只应用最高优先级的匹配（不叠加）；加价全部应用并按优先级顺序复合。"
+
+msgid "Order Status"
+msgstr "订单状态"
 
 msgid "Order Total"
 msgstr "订单总计"
@@ -22168,6 +22249,9 @@ msgstr "所有权在租赁期末转移给您"
 #. placeholder {0}: i18n._(member.owns)
 msgid "Owns: {0}"
 msgstr "拥有：{0}"
+
+msgid "Package Weight Unit"
+msgstr "包裹重量单位"
 
 msgid "Packing Slip"
 msgstr "装箱单"
@@ -23334,6 +23418,9 @@ msgstr "前一周"
 
 msgid "Price"
 msgstr "价格"
+
+msgid "Price before shipping and tax (optional)"
+msgstr "未含运费和税的价格（可选）"
 
 msgid "Price break actions"
 msgstr "价格阶梯操作"
@@ -24799,6 +24886,33 @@ msgstr "最近使用"
 msgid "Recertify Every (Days)"
 msgstr "每(天)重新认证"
 
+msgid "Recipient City"
+msgstr "收件人城市"
+
+msgid "Recipient Company"
+msgstr "收件人公司"
+
+msgid "Recipient Country"
+msgstr "收件人国家/地区"
+
+msgid "Recipient Email"
+msgstr "收件人电子邮箱"
+
+msgid "Recipient Name"
+msgstr "收件人姓名"
+
+msgid "Recipient Phone"
+msgstr "收件人电话"
+
+msgid "Recipient State"
+msgstr "收件人州/省"
+
+msgid "Recipient Street Address"
+msgstr "收件人街道地址"
+
+msgid "Recipient ZIP Code"
+msgstr "收件人邮政编码"
+
 msgid "Recognition"
 msgstr "确认"
 
@@ -24835,6 +24949,10 @@ msgstr "重新配置"
 msgid "Reconnect"
 msgstr "重新连接"
 
+#. placeholder {0}: target.name
+msgid "Reconnect {0}"
+msgstr "重新连接 {0}"
+
 msgid "Reconnect {appName}"
 msgstr "重新连接{appName}"
 
@@ -24846,6 +24964,9 @@ msgstr "需要重新连接"
 
 msgid "Reconnect with the account this connection already uses, or use Add account to connect the other one."
 msgstr "请使用此连接已在使用的账户重新连接，或使用“添加账户”连接另一个账户。"
+
+msgid "Reconnected"
+msgstr "已重新连接"
 
 msgid "Record"
 msgstr "录音"
@@ -25080,6 +25201,9 @@ msgstr "拒绝时间"
 
 msgid "Rejected"
 msgstr "已拒绝"
+
+msgid "Rejected at inspection"
+msgstr "检验时已拒绝"
 
 msgid "Rejected at Inspection"
 msgstr "检验时拒收"
@@ -27721,11 +27845,32 @@ msgstr "发送至 Carbon"
 msgid "Send Via"
 msgstr "通过以下方式发送"
 
+msgid "Sender City"
+msgstr "发件人城市"
+
+msgid "Sender Company"
+msgstr "发件人公司"
+
+msgid "Sender Country"
+msgstr "发件人国家/地区"
+
 msgid "Sender Email"
 msgstr "发件人电子邮件"
 
 msgid "Sender Name"
 msgstr "发件人名称"
+
+msgid "Sender Phone"
+msgstr "发件人电话"
+
+msgid "Sender State"
+msgstr "发件人省/州"
+
+msgid "Sender Street Address"
+msgstr "发件人街道地址"
+
+msgid "Sender ZIP Code"
+msgstr "发件人邮政编码"
 
 msgid "Sending an RFQ or a supplier quote lists each line item's model and the files on its Files tab, such as drawings. Only the files ticked there are attached to the email and shown on the supplier's quote page."
 msgstr "发送询价单或供应商报价时，会列出每个行项目的型号以及其“文件”选项卡中的文件（如图纸）。只有在该选项卡中勾选的文件才会附加到邮件中，并显示在供应商报价页面上。"
@@ -28208,6 +28353,9 @@ msgstr "退回"
 msgid "Ship By (job)"
 msgstr "发货截止日期（工单）"
 
+msgid "Ship by date"
+msgstr "最晚发货日期"
+
 msgid "Ship Date"
 msgstr "发货日期"
 
@@ -28349,6 +28497,12 @@ msgstr "收货联系人电话"
 msgid "Shipping Cost"
 msgstr "运费"
 
+msgid "Shipping cost amount (e.g., \"5.99\")"
+msgstr "运费金额（例如“5.99”）"
+
+msgid "Shipping Cost Currency"
+msgstr "运费货币"
+
 msgid "Shipping cost for {lineLabel}, quantity {qty}"
 msgstr "{lineLabel} 的运费，数量 {qty}"
 
@@ -28369,6 +28523,9 @@ msgstr "发货方式"
 
 msgid "Shipping Method"
 msgstr "发货方式"
+
+msgid "Shipping method name (e.g., \"USPS First Class Package\") - optional"
+msgstr "发货方式名称（例如“USPS First Class Package”）- 可选"
 
 msgid "shipping methods"
 msgstr "发货方式"
@@ -28393,6 +28550,18 @@ msgstr "发货条款"
 
 msgid "Shipping:"
 msgstr "运费："
+
+msgid "Shippo"
+msgstr "Shippo"
+
+msgid "Shippo: Create Order"
+msgstr "Shippo：创建订单"
+
+msgid "Shippo: Find Order"
+msgstr "Shippo：查找订单"
+
+msgid "Shippo: Find Shipping Label"
+msgstr "Shippo：查找运单标签"
 
 msgid "Shop Floor"
 msgstr "车间"
@@ -29103,6 +29272,9 @@ msgstr "州/省"
 msgid "State province"
 msgstr "州/省"
 
+msgid "State/Province"
+msgstr "省/州"
+
 msgid "Statement"
 msgstr "声明"
 
@@ -29230,6 +29402,9 @@ msgstr "库存可用性"
 
 msgid "Stock in this storage unit is not supply. MRP and the planning screens do not count it, and picking does not take from it. A unit is also non-nettable when its parent unit or one of its storage types is. Use it for quarantine and hold areas. A stock transfer moves the stock out again."
 msgstr "此存储单元中的库存不属于供应。MRP 和计划页面不计算它，拣货也不从中取货。当上级单元或其任一存储类型不计入MRP时，该单元同样不计入MRP。用于隔离区和冻结区。库存调拨可将库存再移出。"
+
+msgid "Stock keeping unit"
+msgstr "库存量单位"
 
 msgid "Stock movement corrected"
 msgstr "库存移动已修正"
@@ -29379,6 +29554,9 @@ msgstr "融资租赁使用权资产的直线摊销"
 
 msgid "Straight-line lease cost of operating leases, and the payments of short-term leases"
 msgstr "经营租赁直线租赁成本和短期租赁付款"
+
+msgid "Street address line 1"
+msgstr "街道地址第 1 行"
 
 msgid "Strict backflush"
 msgstr "严格倒冲"
@@ -29557,6 +29735,9 @@ msgstr "替代自"
 
 msgid "Subtotal"
 msgstr "小计"
+
+msgid "Subtotal Price"
+msgstr "小计价格"
 
 msgid "Subtotal:"
 msgstr "小计："
@@ -31019,6 +31200,12 @@ msgstr "从编号规则生成并存储在记录上的可读文件编号（如 J0
 msgid "The icon emoji of the bot"
 msgstr "机器人的图标表情符号"
 
+msgid "The ID of the order to find"
+msgstr "要查找的订单 ID"
+
+msgid "The ID of the shipping label to find"
+msgstr "要查找的运单标签 ID"
+
 msgid "The identifier the customer uses for this part on their POs; Carbon resolves it to our internal Part ID on order import."
 msgstr "客户在其采购单上用于此零件的标识符；Carbon在订单导入时将其解析为我们的内部零件ID。"
 
@@ -31051,6 +31238,9 @@ msgstr "检验在未形成结论的情况下离开车间。已记录的内容予
 
 msgid "The integration authorized the connection but saving it failed. Try connecting again."
 msgstr "集成已授权连接，但保存失败。请尝试重新连接。"
+
+msgid "The integration did not accept these details. Check them and try again."
+msgstr "集成方未接受这些详细信息。请检查后重试。"
 
 msgid "The integration didn't say which account signed in, so this connection was left unchanged. Try again."
 msgstr "集成未指定哪个账户登录，因此此连接保持不变。请重试。"
@@ -32553,6 +32743,9 @@ msgstr "这会将制造方法的当前版本设置为启用，使其成为只读
 msgid "This will write off the remaining book value of the asset."
 msgstr "这将注销资产的剩余净账面价值。"
 
+msgid "Those details were not accepted"
+msgstr "这些详细信息未被接受"
+
 msgid "Three-way match"
 msgstr "三单匹配"
 
@@ -32943,11 +33136,20 @@ msgstr "总计分钟"
 msgid "Total Outside Cost"
 msgstr "总外协成本"
 
+msgid "Total Package Weight"
+msgstr "包裹总重量"
+
 msgid "Total Payments"
 msgstr "总付款"
 
 msgid "Total Price"
 msgstr "总价格"
+
+msgid "Total price for this line item (quantity × unit price)"
+msgstr "此行的总价（数量 × 单价）"
+
+msgid "Total price including shipping and tax"
+msgstr "包含运费和税的总计"
 
 msgid "Total Profit"
 msgstr "总利润"
@@ -32976,6 +33178,12 @@ msgstr "总报废数量"
 msgid "Total tax"
 msgstr "总税额"
 
+msgid "Total Tax"
+msgstr "税额总计"
+
+msgid "Total tax amount"
+msgstr "税额总计"
+
 msgid "Total undiscounted payments"
 msgstr "总未折现支付"
 
@@ -32984,6 +33192,9 @@ msgstr "总价值"
 
 msgid "Total Variance"
 msgstr "总差异"
+
+msgid "Total weight of the package for shipping (e.g., \"2.5\")"
+msgstr "用于发货的包裹总重量（例如“2.5”）"
 
 msgid "Total:"
 msgstr "总计："
@@ -33312,6 +33523,9 @@ msgstr "双因素认证是可选的"
 msgid "Two-factor authentication is required"
 msgstr "双因素认证是必需的"
 
+msgid "Two-letter country code (e.g., US)"
+msgstr "两位国家/地区代码（例如 US）"
+
 msgid "Type"
 msgstr "类型"
 
@@ -33506,6 +33720,9 @@ msgstr "{0} 的单位成本"
 
 msgid "Unit cost over the last year"
 msgstr "近一年单位成本"
+
+msgid "Unit for total package weight"
+msgstr "包裹总重量的单位"
 
 msgid "Unit Inputs"
 msgstr "单位信息"
@@ -34778,6 +34995,9 @@ msgstr "周从本周开始编号"
 msgid "Weeks Open"
 msgstr "未结周数"
 
+msgid "Weight of a single item (e.g., \"0.5\")"
+msgstr "单件重量（例如“0.5”）"
+
 msgid "Weighted Average"
 msgstr "加权平均"
 
@@ -35059,6 +35279,9 @@ msgstr "租赁何时开始及其持续多久，包括有合理确定性的续约
 
 msgid "When the line starts and ends."
 msgstr "该行的开始和结束时间。"
+
+msgid "When the order was placed by the buyer (mandatory) - Format: 2025-10-31T11:56:29.244Z"
+msgstr "买家下单时间（必填）- 格式：2025-10-31T11:56:29.244Z"
 
 msgid "When the projected quantity in the To storage unit drops below this level, a Released stock transfer for Quantity is created. Leave blank for scan-only."
 msgstr "当目标存储单元中的预计数量降至此水位以下时，会创建一个已下达的库存调拨，调拨数量等于看板数量。留空表示仅扫描模式。"
@@ -35822,6 +36045,9 @@ msgstr "库存价值为零"
 
 msgid "Zero Inventory Value"
 msgstr "库存价值为零"
+
+msgid "ZIP/Postal code"
+msgstr "邮政编码"
 
 msgid "Zoom"
 msgstr "缩放"

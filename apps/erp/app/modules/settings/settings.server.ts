@@ -44,10 +44,16 @@ import { updateConsoleSetting } from "@carbon/ee/console.server";
 import { EntitlementError } from "@carbon/ee/entitlements.server";
 import { getIntegrationServerHooks } from "@carbon/ee/hooks.server";
 import {
+  ConnectionNameTakenError,
+  createConnection,
   disconnectConnection,
   readConnection,
   renameConnection
 } from "@carbon/ee/integrations/connections";
+import {
+  credentialSchema,
+  credentialValue
+} from "@carbon/ee/integrations/credential-fields";
 import type { OeeDevice } from "@carbon/ee/oee";
 import {
   deleteWorkCenterDevice,
@@ -58,6 +64,12 @@ import { isIntegrationWhitelisted } from "@carbon/ee/plan";
 import { companyHasFeature } from "@carbon/ee/plan.server";
 import { updateRequireMfaSetting } from "@carbon/ee/two-factor.server";
 import { trigger } from "@carbon/jobs";
+import {
+  allowlistEntry,
+  checkCredential,
+  credentialForm,
+  getPiecePastedAuth
+} from "@carbon/jobs/integrations";
 import {
   getCompanyTemplate,
   getDocumentEdit
@@ -2342,6 +2354,116 @@ export const renameIntegrationConnection = defineServiceFn({
       return ctx.error("internal", "Failed to rename connection", update.error);
     }
     return { id };
+  }
+});
+
+/** Why a credential was not saved: a `connection` code of
+ * `integration-errors.ts`, which the Accounts tab words. */
+type CredentialRefusal =
+  | "unavailable"
+  | "account-missing"
+  | "duplicate-name"
+  | "invalid-credential";
+
+/**
+ * Save a credential pasted into a workflow integration's Accounts tab — an API
+ * key, a username and password, or a custom form (Add account, Reconnect, and the
+ * card's Install).
+ *
+ * @remarks
+ * Builds the form from the piece's own auth declaration, parses `values` with it,
+ * runs the piece's own `validate` on the result, then stores it in the Vault
+ * through `createConnection`. A refused credential stores nothing, and the piece's
+ * reason goes to the log only. Reconnect (`connectionId`) replaces the credential
+ * on the same account: an API key names no account, so there is no identity to
+ * compare. Marks the card installed, as the OAuth callback does.
+ */
+export const saveIntegrationCredential = defineServiceFn({
+  input: z.object({
+    piece: z.string().min(1),
+    /** Absent for Reconnect, which keeps the account's name. */
+    name: z.string().trim().min(1).optional(),
+    connectionId: z.string().min(1).optional(),
+    /** The form's own field names (`credentialFieldName`) and values. */
+    values: z.record(z.string(), z.union([z.string(), z.array(z.string())]))
+  }),
+  permission: { update: "settings" },
+  async run(ctx, { piece, name, connectionId, values }) {
+    const refuse = (code: CredentialRefusal) =>
+      ({ saved: false, code }) as const;
+
+    const entry = allowlistEntry(piece);
+    const auth = entry === undefined ? null : await getPiecePastedAuth(piece);
+    const pasted = auth === null ? null : await credentialForm(piece);
+    if (entry === undefined || auth === null || pasted === null) {
+      return refuse("unavailable");
+    }
+
+    let accountName = name ?? entry.label;
+    if (connectionId !== undefined) {
+      const existing = await readConnection(
+        ctx.asSystem.supabase,
+        ctx.company.id,
+        connectionId
+      );
+      if (existing === null || existing.pieceName !== piece) {
+        return refuse("account-missing");
+      }
+      accountName = existing.name;
+    }
+
+    const parsed = credentialSchema(pasted.form).safeParse(values);
+    if (!parsed.success) {
+      return ctx.error("validation", z.prettifyError(parsed.error));
+    }
+    const raw = credentialValue(pasted.form, parsed.data, pasted.optionValues);
+
+    const check = await checkCredential(auth, raw);
+    if (!check.ok) {
+      // The piece's words may quote the vendor's response: logged, never shown.
+      logger.warning("Integration credential refused: {detail}", {
+        piece,
+        detail: check.detail
+      });
+      return refuse("invalid-credential");
+    }
+
+    let saved: { id: string };
+    try {
+      saved = await createConnection(ctx.asSystem.supabase, {
+        companyId: ctx.company.id,
+        pieceName: piece,
+        name: accountName,
+        connectionId,
+        // Card Install names the account after the card; a Revoked row from an
+        // earlier install may still hold that name. (The OAuth callback's rule.)
+        renameIfTaken:
+          connectionId === undefined && accountName === entry.label,
+        authType: auth.type,
+        credential: raw,
+        createdBy: ctx.auditUserId
+      });
+    } catch (err) {
+      if (err instanceof ConnectionNameTakenError) {
+        return refuse("duplicate-name");
+      }
+      return ctx.error("internal", "Failed to save the connection", err);
+    }
+
+    // A connected account is what "installed" means for a piece card.
+    const installed = await service.markIntegrationInstalled(
+      ctx.asSystem.supabase,
+      { id: piece, companyId: ctx.company.id, updatedBy: ctx.auditUserId }
+    );
+    if (installed.error) {
+      return ctx.error(
+        "internal",
+        "Failed to mark the integration installed",
+        installed.error
+      );
+    }
+    await service.invalidateIntegrationHealthCache(piece, ctx.company.id);
+    return { saved: true, id: saved.id } as const;
   }
 });
 

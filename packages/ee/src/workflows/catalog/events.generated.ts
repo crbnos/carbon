@@ -1005,7 +1005,8 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     consumeToProject: { kind: "primitive", of: "boolean" },
     receiveToProjectStock: { kind: "primitive", of: "boolean" },
     planningGroupId: { kind: "primitive", of: "string" },
-    customerContractLineId: { kind: "primitive", of: "string" }
+    customerContractLineId: { kind: "primitive", of: "string" },
+    shipByDate: { kind: "primitive", of: "date" }
   },
   jobOperation: {
     id: { kind: "primitive", of: "string" },
@@ -1216,7 +1217,8 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     internalNotes: { kind: "primitive", of: "string" },
     supplierInteractionId: { kind: "primitive", of: "string" },
     postedBy: { kind: "entity", of: "user" },
-    inspectionStatus: { kind: "primitive", of: "string" }
+    inspectionStatus: { kind: "primitive", of: "string" },
+    rejectedAtInspection: { kind: "primitive", of: "boolean" }
   },
   salesInvoice: {
     id: { kind: "primitive", of: "string" },
@@ -1304,7 +1306,12 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     tags: { kind: "list", of: { kind: "primitive", of: "string" } },
     supplierId: { kind: "primitive", of: "string" },
     supplierInteractionId: { kind: "primitive", of: "string" },
-    externalDocumentId: { kind: "primitive", of: "string" }
+    externalDocumentId: { kind: "primitive", of: "string" },
+    estimatedDeliveryDate: { kind: "primitive", of: "date" },
+    deliveredDate: { kind: "primitive", of: "date" },
+    deliveredSource: { kind: "primitive", of: "string" },
+    carrierEta: { kind: "primitive", of: "date" },
+    carrierOriginalEta: { kind: "primitive", of: "date" }
   },
   supplier: {
     id: { kind: "primitive", of: "string" },
@@ -1541,7 +1548,8 @@ export const WORKFLOW_ENTITY_ENUMS: Record<
       "Rental Agreement",
       "Customer Contract"
     ],
-    status: ["Draft", "Pending", "Posted", "Voided"]
+    status: ["Draft", "Pending", "Posted", "Voided"],
+    deliveredSource: ["Manual", "Carrier"]
   },
   supplier: { supplierStatus: ["Active", "Inactive", "Pending", "Rejected"] }
 };

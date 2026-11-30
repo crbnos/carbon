@@ -48,7 +48,7 @@ export const Shippo = defineIntegration({
       name: "apiKey",
       label: "API Key",
       description:
-        "Optional. When set, Carbon asks Shippo to track the tracking number of each posted sales shipment. Without it, Shippo sends updates only for labels bought in Shippo.",
+        "Optional. When set, Carbon asks Shippo to track the tracking number of each posted sales shipment, and Workflows can use the Shippo steps. Without it, Shippo sends updates only for labels bought in Shippo.",
       type: "secret",
       required: false,
       value: ""
