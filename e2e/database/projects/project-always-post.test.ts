@@ -7,15 +7,15 @@
 // company before its accounting cutover writes the journal as Provisional,
 // with no accounting period, and the projectLedger row as usual.
 
+import { handlesOf } from "@e2e/helpers/handles";
+import { createProjectCompany } from "@e2e/helpers/project";
+import { expect, test } from "@e2e/helpers/test";
 import {
   postProjectExpense,
   postProjectIssue,
   postTimesheet
 } from "~/modules/projects/projects.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { handlesOf } from "../../helpers/handles";
-import { createProjectCompany } from "../../helpers/project";
-import { expect, test } from "../../helpers/test";
 
 async function beforeCutover(
   f: Awaited<ReturnType<typeof createProjectCompany>>

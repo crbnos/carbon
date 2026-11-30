@@ -5,16 +5,16 @@
 // Project stock (Projects Phase 2a): returns, counts and customer shipments
 // keep to the stripe of the stock they move.
 
+import { seed } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { createProjectCompany } from "@e2e/helpers/project";
+import { expect, test } from "@e2e/helpers/test";
 import {
   postInventoryCount as postInventoryCountBody,
   postReceipt as postReceiptBody,
   postShipment as postShipmentBody
 } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { seed } from "../../../helpers/company";
-import { handlesOf } from "../../../helpers/handles";
-import { createProjectCompany } from "../../../helpers/project";
-import { expect, test } from "../../../helpers/test";
 
 type Ctx = Parameters<typeof handlesOf>[0];
 

@@ -5,16 +5,16 @@
 // A payment's journal built again from its stored rows is the journal its
 // posting wrote: the same lines, stand-in roles and dimensions.
 
+import {
+  type InvoicedCompany,
+  createInvoicedCompany
+} from "@e2e/helpers/payment";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import {
   postPaymentTransaction,
   rebuildPaymentJournals
 } from "~/modules/invoicing/invoicing.service";
-import {
-  type InvoicedCompany,
-  createInvoicedCompany
-} from "../../../helpers/payment";
-import { expect, test } from "../../../helpers/test";
 /** The journal's lines, in a fixed order, with what the parity compares. */
 async function postedLines(f: InvoicedCompany, journalId: string) {
   const lines = await f.db

@@ -3,6 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { createInvoicedCompany } from "@e2e/helpers/payment";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import {
   closeAccountingPeriod,
@@ -10,8 +12,6 @@ import {
   reopenAccountingPeriod,
   unlockAccountingPeriod
 } from "~/modules/accounting/accounting.service";
-import { createInvoicedCompany } from "../../helpers/payment";
-import { expect, test } from "../../helpers/test";
 
 function signal() {
   let resolve!: () => void;

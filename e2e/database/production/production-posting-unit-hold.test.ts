@@ -2,6 +2,16 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { stockPart } from "@e2e/helpers/documents";
+import { handlesOf, systemServiceOf } from "@e2e/helpers/handles";
+import {
+  holdUnits,
+  raiseIssue,
+  raiseIssueOnUnit,
+  serialJob
+} from "@e2e/helpers/job-unit-hold";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { vi } from "vitest";
 import {
@@ -15,16 +25,6 @@ import {
   triggerRework
 } from "~/modules/production/production.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { type Company, seed, USER } from "../../helpers/company";
-import { stockPart } from "../../helpers/documents";
-import { handlesOf, systemServiceOf } from "../../helpers/handles";
-import {
-  holdUnits,
-  raiseIssue,
-  raiseIssueOnUnit,
-  serialJob
-} from "../../helpers/job-unit-hold";
-import { expect, test } from "../../helpers/test";
 
 async function attachBatch(
   company: Company,

@@ -5,12 +5,12 @@
 // An Average item's unit cost against the live database: a purchase receipt
 // averages its cost into the stock on hand, and voiding it takes it out again.
 
+import { type Company, seed, unwrap } from "@e2e/helpers/company";
+import { receiveFromPurchaseOrder, stockPart } from "@e2e/helpers/documents";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
 import { postReceipt } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { type Company, seed, unwrap } from "../../helpers/company";
-import { receiveFromPurchaseOrder, stockPart } from "../../helpers/documents";
-import { handlesOf } from "../../helpers/handles";
-import { expect, test } from "../../helpers/test";
 
 async function useAverageCost(company: Company, unitCost: number) {
   await seed(company, (trx) =>

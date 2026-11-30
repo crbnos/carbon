@@ -8,10 +8,10 @@ import {
   resolveCompanyTimeZone
 } from "@carbon/database/datasets";
 import { unitOfMeasureCatalog } from "@carbon/database/units-of-measure";
+import { expect, test } from "@e2e/helpers/test";
 import { seedCompanyReferenceData } from "@packages/database/src/datasets/bootstrap";
 import { sql } from "kysely";
 import type { PoolClient } from "pg";
-import { expect, test } from "../../helpers/test";
 
 const USER = "system";
 

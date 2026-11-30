@@ -2,6 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { handlesOf } from "@e2e/helpers/handles";
+import {
+  type InvoicedCompany,
+  createInvoicedCompany
+} from "@e2e/helpers/payment";
+import { holdInDraftRun } from "@e2e/helpers/run";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import {
   proposeRevenueRecognitionRunInput,
@@ -9,13 +16,6 @@ import {
   recalculateRevenueRecognitionRun
 } from "~/modules/accounting/accounting.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { handlesOf } from "../../helpers/handles";
-import {
-  type InvoicedCompany,
-  createInvoicedCompany
-} from "../../helpers/payment";
-import { holdInDraftRun } from "../../helpers/run";
-import { expect, test } from "../../helpers/test";
 
 /** Planned deferral rows on the fixture's invoice line, keyed by suffix. */
 async function deferrals<K extends string>(

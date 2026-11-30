@@ -12,20 +12,20 @@ import {
   saveOpeningTrialBalance
 } from "@carbon/database/accounting-cutover-reads";
 import { GL_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
+import {
+  type UnbookedCompany,
+  glBalance,
+  createUnbookedCompany
+} from "@e2e/helpers/accounting-activation";
+import { USER, unwrap, seed } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import {
   activateAccounting,
   postAssetTransfer
 } from "~/modules/accounting/accounting.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import {
-  type UnbookedCompany,
-  glBalance,
-  createUnbookedCompany
-} from "../../../helpers/accounting-activation";
-import { USER, unwrap, seed } from "../../../helpers/company";
-import { handlesOf } from "../../../helpers/handles";
-import { expect, test } from "../../../helpers/test";
 
 /** A construction-in-progress class on its own account, an in-service class,
  *  and one asset under construction since before the cutover. */

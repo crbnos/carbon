@@ -5,6 +5,8 @@
 // A Draft lease's terms and assets are saved together with the payment rows
 // cut from them, in one transaction.
 
+import { type Lease, createLease } from "@e2e/helpers/lease";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import {
   leaseOpeningAsOf,
@@ -12,8 +14,6 @@ import {
   saveDraftLeaseLine,
   updateDraftLease
 } from "~/modules/purchasing/purchasing.service";
-import { type Lease, createLease } from "../../../helpers/lease";
-import { expect, test } from "../../../helpers/test";
 
 /** The terms the fixture's lease was created with, as the validator gives
  *  them. */

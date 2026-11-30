@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // An MRP run reads the planned orders first and writes its plan later. A
 // person who firms or converts a planned order in between must win: the
 // run's write sees the change under the planning lock and plans again, and
@@ -10,6 +10,11 @@
 // The run and the person are on two connections, as they are in production.
 
 import { lockCompanyPlanning } from "@carbon/database/planning-lock";
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
+import { systemServiceOf } from "@e2e/helpers/handles";
+import { seedPlanningWeeks } from "@e2e/helpers/planning";
+import { backendPid, waitUntilBlocked } from "@e2e/helpers/row-lock-race";
+import { expect, test as base } from "@e2e/helpers/test";
 import {
   PlannedOrdersChangedError,
   type PlannedOrderSnapshot,
@@ -25,11 +30,6 @@ import { writePlanningActions } from "@packages/planning/src/mrp/planning-action
 import { describe } from "vitest";
 import { firmPlannedOrder } from "~/modules/production/production.server";
 import { convertPlannedOrdersForActions } from "~/modules/production/production.service";
-import { createCompany, type Company, seed, USER } from "../../helpers/company";
-import { systemServiceOf } from "../../helpers/handles";
-import { seedPlanningWeeks } from "../../helpers/planning";
-import { backendPid, waitUntilBlocked } from "../../helpers/row-lock-race";
-import { expect, test as base } from "../../helpers/test";
 
 /** A company and a week, with the run on `db` and the person on a connection of
  *  their own: their firm or convert commits on it. */

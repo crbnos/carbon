@@ -7,12 +7,12 @@
 
 import { createHash } from "node:crypto";
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { insertCompany, seed } from "@e2e/helpers/company";
+import { type Db, testId } from "@e2e/helpers/database";
+import { localApiKeyClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { createFiscalYearPeriods } from "~/modules/accounting/accounting.server";
-import { insertCompany, seed } from "../../helpers/company";
-import { type Db, testId } from "../../helpers/database";
-import { localApiKeyClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
 const USER = "system";
 

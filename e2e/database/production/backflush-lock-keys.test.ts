@@ -2,22 +2,22 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // The job completion's SQL backflush and the app's material draws take the
 // same advisory locks, so two draws of one bin never plan from the same stock.
 
 import { untrackedDrawLockKey } from "@carbon/database/picked-consumption";
 import { strictBackflushLockKey } from "@carbon/database/strict-backflush";
-import { sql } from "kysely";
 import {
   type Company,
   createJob,
   seed,
   USER,
   createWorkCenter
-} from "../../helpers/company";
-import { backendPid, waitUntilBlocked } from "../../helpers/row-lock-race";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import { backendPid, waitUntilBlocked } from "@e2e/helpers/row-lock-race";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
 
 /** A job drawing 2 of the part from `shelf`, which holds 10, in a company on
  *  strict backflush. */

@@ -31,7 +31,7 @@
       "unknown"
     ]
   },
-  // Formats JSON, the apps' app/ and test/ and the packages' src/ TypeScript, and the
+  // Formats JSON, the apps' app/, e2e/ and the packages' src/ TypeScript, and the
   // contrib examples. Everything else is ignored, even when named on the
   // command line.
   "ignorePatterns": [
@@ -40,7 +40,7 @@
     "!**/*.json",
     "!apps/**/app/**/*.ts",
     "!apps/**/app/**/*.tsx",
-    "!apps/**/test/**/*.ts",
+    "!e2e/**/*.ts",
     "!packages/**/src/**/*.ts",
     "!packages/**/src/**/*.tsx",
     "!contrib/building/examples/**/*.js",

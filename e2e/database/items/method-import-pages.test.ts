@@ -6,10 +6,10 @@
 // writes a parent's method only with Edit on the page of the parent's type.
 
 import type { PageGate } from "@carbon/database/access";
+import { createMethodImport } from "@e2e/helpers/method-import";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import { importMethods } from "~/modules/shared/shared.service";
-import { createMethodImport } from "../../helpers/method-import";
-import { expect, test } from "../../helpers/test";
 
 describe("importing a method", () => {
   for (const [parentId, page, refused] of [

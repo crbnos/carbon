@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { createBillingCompany } from "@e2e/helpers/project-billing";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import {
   assertChargeable,
@@ -18,8 +20,6 @@ import {
   resolveProjectPostingAccount,
   reverseBillableItem
 } from "~/modules/projects/project-posting";
-import { createBillingCompany } from "../../helpers/project-billing";
-import { expect, test } from "../../helpers/test";
 
 const defaults = {
   projectExpenseAccount: "acct-expense",

@@ -5,12 +5,12 @@
 // A base currency change relabels: every amount keeps its number, and the rows
 // written in the old base follow it to the new one in the same transaction.
 
+import { testId, type Db } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import {
   getBaseCurrencyChangePreview,
   updateCompanyWithBaseCurrencyChange
 } from "~/modules/settings/settings.service";
-import { testId, type Db } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 const USER = "system";
 

@@ -16,12 +16,12 @@ import {
   writeAccessGrants
 } from "@carbon/ee/permissions.server";
 import { redis } from "@carbon/kv";
+import { insertCompany } from "@e2e/helpers/company";
+import { type Db, testId } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
 import { createApiKey } from "~/modules/settings/settings.server";
-import { insertCompany } from "../../helpers/company";
-import { type Db, testId } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 const prefix = testId();
 const ids = {

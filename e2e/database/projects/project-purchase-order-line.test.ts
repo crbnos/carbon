@@ -3,6 +3,14 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { handlesOf } from "@e2e/helpers/handles";
+import {
+  createProjectCompany,
+  type ProjectCompany,
+  PROJECT_TEST_USER as USER
+} from "@e2e/helpers/project";
+import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { postReceipt as postReceiptBody } from "~/modules/inventory/inventory.service";
 import { NEW_PURCHASE_ORDER } from "~/modules/projects/projects.models";
 import {
@@ -10,14 +18,6 @@ import {
   createPurchaseOrderLineFromMaterial
 } from "~/modules/projects/projects.server";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { handlesOf } from "../../helpers/handles";
-import {
-  createProjectCompany,
-  type ProjectCompany,
-  PROJECT_TEST_USER as USER
-} from "../../helpers/project";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
 /** The operations read with the caller's client: the local PostgREST. */
 function callerService(f: ProjectCompany) {

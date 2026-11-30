@@ -3,6 +3,14 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { round } from "@carbon/database/precision";
+import { seed } from "@e2e/helpers/company";
+import { type Db } from "@e2e/helpers/database";
+import { handlesOf } from "@e2e/helpers/handles";
+import {
+  type ProjectCompany,
+  createProjectCompany
+} from "@e2e/helpers/project";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { postProjectStockTransfer } from "~/modules/projects/projects.service";
 import {
@@ -11,11 +19,6 @@ import {
   invokePosting,
   resolveAccountingPeriod
 } from "~/modules/shared/shared.service";
-import { seed } from "../../helpers/company";
-import { type Db } from "../../helpers/database";
-import { handlesOf } from "../../helpers/handles";
-import { type ProjectCompany, createProjectCompany } from "../../helpers/project";
-import { expect, test } from "../../helpers/test";
 
 /** An Approved transfer with one line, for the fixture's company. */
 async function addTransfer(

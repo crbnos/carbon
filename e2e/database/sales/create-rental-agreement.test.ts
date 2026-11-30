@@ -5,11 +5,11 @@
 // The rental shipment and receipt `create` cases against the live database:
 // one Draft per agreement, the units each one holds, and the refusals.
 
+import { handlesOf } from "@e2e/helpers/handles";
+import { createRental, type Rental } from "@e2e/helpers/rental";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { invokeCreate } from "~/modules/shared/shared.service";
-import { handlesOf } from "../../helpers/handles";
-import { createRental, type Rental } from "../../helpers/rental";
-import { expect, test } from "../../helpers/test";
 
 function deliver(f: Rental, rentalAgreementLineId?: string) {
   return invokeCreate(handlesOf(f.ctx), {

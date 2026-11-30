@@ -5,9 +5,9 @@
 // The share link is the only credential, so
 // what getSharedQuote returns is what anyone holding the link gets.
 
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { getSharedQuote } from "~/modules/sales/sales.service";
-import { createCompany, type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 let f: Company;
 let quoteId: string;

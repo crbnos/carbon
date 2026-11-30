@@ -6,11 +6,11 @@
 // The rate run against the local database: it reads the YTD GL and project
 // ledger cost, and writes the Actual rates, the statement and the period run.
 
-import { testId } from "../../../helpers/database";
+import { testId } from "@e2e/helpers/database";
 
 import { computeIndirectRates } from "@carbon/ee/indirect-rates.server";
-import { insertCompany, seed } from "../../../helpers/company";
-import { expect, test } from "../../../helpers/test";
+import { insertCompany, seed } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 
 const USER = "system";
 

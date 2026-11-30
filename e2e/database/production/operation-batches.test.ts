@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // Creating a batch and changing its members, through the service functions the
 // batch builder and drawer call. The `batch-operations` server function does
 // the work over Kysely; it is handed the caller's client and tells the system
@@ -11,13 +11,13 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { SUPABASE_SERVICE_ROLE_KEY } from "@carbon/env";
+import { type Company, createJob, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { createClient } from "@supabase/supabase-js";
 import {
   createBatch,
   updateBatch
 } from "~/modules/production/production.server";
-import { type Company, createJob, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 function batchContext(company: Company) {
   const client = createClient(

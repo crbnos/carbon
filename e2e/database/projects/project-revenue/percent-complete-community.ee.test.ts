@@ -5,9 +5,9 @@
 // The revenue run without PROJECT_REVENUE, which the community edition never
 // has: it runs, and writes nothing for a Percent Complete line.
 
+import { createBillingCompany } from "@e2e/helpers/project-billing";
+import { expect, test } from "@e2e/helpers/test";
 import { proposeRevenueRecognitionRun } from "~/modules/accounting/accounting.service";
-import { createBillingCompany } from "../../../helpers/project-billing";
-import { expect, test } from "../../../helpers/test";
 
 test("without PROJECT_REVENUE the run writes no Percent Complete month", async ({
   db

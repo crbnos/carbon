@@ -4,6 +4,8 @@
 
 // Which rows a backup leaves out, and which a purge deletes for good. The SQL
 // runs on tables of the test's own, on its own connection.
+import { type Db } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import type { TableInfo } from "@packages/jobs/src/backups/schema";
 import {
   computeScopeExclusions,
@@ -12,8 +14,6 @@ import {
   purgeScopeViolations
 } from "@packages/jobs/src/backups/scope";
 import { sql } from "kysely";
-import { type Db } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 type Rows = Record<string, Record<string, string | null>[]>;
 

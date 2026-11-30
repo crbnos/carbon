@@ -12,6 +12,15 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { type Company, seed, USER, unwrap } from "@e2e/helpers/company";
+import { type Connect } from "@e2e/helpers/database";
+import {
+  draftReceiptFromPurchaseOrder,
+  stockPart
+} from "@e2e/helpers/documents";
+import { handlesOf } from "@e2e/helpers/handles";
+import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import {
   postReceipt,
@@ -20,12 +29,6 @@ import {
 import { postPurchaseInvoice as postPurchaseInvoiceOperation } from "~/modules/invoicing/invoicing.server";
 import { postPurchaseInvoice } from "~/modules/invoicing/invoicing.service";
 import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
-import { type Company, seed, USER, unwrap } from "../../helpers/company";
-import { type Connect } from "../../helpers/database";
-import { draftReceiptFromPurchaseOrder, stockPart } from "../../helpers/documents";
-import { handlesOf } from "../../helpers/handles";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
 const client = localServiceRoleClient();
 

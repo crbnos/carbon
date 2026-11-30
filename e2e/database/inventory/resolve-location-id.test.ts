@@ -8,10 +8,10 @@
 // `get_unscheduled_jobs`, `get_active_job_operations_by_location`, the
 // `workCenters` reads): it must belong to the caller's company.
 
+import { seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { resolveLocationId } from "~/modules/shared/shared.service";
-import { seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 test("a ?location= is taken only from the caller's company; any other falls back", async ({
   client,

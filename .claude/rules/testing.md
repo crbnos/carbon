@@ -212,7 +212,7 @@ Interaction belongs in a browser playbook.
   never to Inngest's cloud. Assert what was sent with `receivedEvents({ companyId })`,
   and a failing send with `refusingEvents`. Never mock `trigger` or the client.
 - Import the app as `~/…`. A package file it does not export is `@packages/…`
-  (`@packages/jobs/src/…`) and the MES app is `@mes/…`: aliases of
+  (`@packages/jobs/src/…`), the MES app is `@mes/…` and a shared helper is `@e2e/helpers/…`: aliases of
   `e2e/tsconfig.json` and `apps/erp/tsconfig.json` (which typechecks these files)
   for tests alone (`no-restricted-imports` refuses them
   in `app/`). Never a `../../../../` path.

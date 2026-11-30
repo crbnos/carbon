@@ -4,16 +4,16 @@
 
 // The Right to Invoice synthesizer through the real proposal: the spec's
 // Phase 4b case, a rebuilt month, and a write-off catch-up.
+import { handlesOf } from "@e2e/helpers/handles";
+import {
+  type BillingCompany,
+  createBillingCompany
+} from "@e2e/helpers/project-billing";
+import { expect, test } from "@e2e/helpers/test";
 import { proposeRevenueRecognitionRun } from "~/modules/accounting/accounting.service";
 import { reverseProjectLedgerRows } from "~/modules/projects/project-posting";
 import { createProjectBillingInvoices } from "~/modules/sales/sales.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { handlesOf } from "../../helpers/handles";
-import {
-  type BillingCompany,
-  createBillingCompany
-} from "../../helpers/project-billing";
-import { expect, test } from "../../helpers/test";
 
 async function propose(f: BillingCompany, periodEnd: string) {
   const result = await invokePosting(

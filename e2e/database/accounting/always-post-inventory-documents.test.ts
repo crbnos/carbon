@@ -8,16 +8,6 @@
 // in the period of the posting date after it.
 
 import type { Database } from "@carbon/database";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import {
-  postInventoryCount,
-  postStockMovementCorrection
-} from "~/modules/inventory/inventory.service";
-import { postNonconformance } from "~/modules/quality/quality.service";
-import {
-  importStockQuantities,
-  invokePosting
-} from "~/modules/shared/shared.service";
 import {
   expectPostedJournals,
   expectProvisionalJournals,
@@ -28,9 +18,19 @@ import {
   stampCutover,
   USER,
   unwrap
-} from "../../helpers/company";
-import { stockPart } from "../../helpers/documents";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import { stockPart } from "@e2e/helpers/documents";
+import { expect, test } from "@e2e/helpers/test";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  postInventoryCount,
+  postStockMovementCorrection
+} from "~/modules/inventory/inventory.service";
+import { postNonconformance } from "~/modules/quality/quality.service";
+import {
+  importStockQuantities,
+  invokePosting
+} from "~/modules/shared/shared.service";
 
 /** A nonconformance at the fixture's location. */
 async function nonConformance(company: Company, key: string): Promise<string> {

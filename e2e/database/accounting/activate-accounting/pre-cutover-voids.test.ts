@@ -12,6 +12,19 @@ import {
   saveOpeningTrialBalance
 } from "@carbon/database/accounting-cutover-reads";
 import { GL_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
+import {
+  type AccountName,
+  type UnbookedCompany,
+  glBalance,
+  moveBeforeCutover,
+  pay,
+  postServiceInvoice,
+  receiveFiveParts,
+  createUnbookedCompany
+} from "@e2e/helpers/accounting-activation";
+import { USER, unwrap, seed } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import {
   postCharge,
@@ -24,19 +37,6 @@ import {
   postSalesInvoice
 } from "~/modules/invoicing/invoicing.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import {
-  type AccountName,
-  type UnbookedCompany,
-  glBalance,
-  moveBeforeCutover,
-  pay,
-  postServiceInvoice,
-  receiveFiveParts,
-  createUnbookedCompany
-} from "../../../helpers/accounting-activation";
-import { USER, unwrap, seed } from "../../../helpers/company";
-import { handlesOf } from "../../../helpers/handles";
-import { expect, test } from "../../../helpers/test";
 
 /** Sets the scrap default the fixture leaves empty, saves a trial balance
  *  that ties to Carbon's open items, and enables. */

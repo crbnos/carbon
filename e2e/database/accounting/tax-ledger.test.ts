@@ -6,6 +6,17 @@
 // (.ai/specs/2026-10-16-multi-jurisdiction-tax.md, "The tax subledger"), and a
 // void negates those rows.
 
+import {
+  type Company,
+  journalLinesOf,
+  newJournals,
+  seed,
+  stampCutover,
+  USER,
+  unwrap
+} from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
 import { parseDate } from "@internationalized/date";
 import {
   getTaxLiability,
@@ -17,17 +28,6 @@ import {
   postSalesInvoice
 } from "~/modules/invoicing/invoicing.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import {
-  type Company,
-  journalLinesOf,
-  newJournals,
-  seed,
-  stampCutover,
-  USER,
-  unwrap
-} from "../../helpers/company";
-import { handlesOf } from "../../helpers/handles";
-import { expect, test } from "../../helpers/test";
 
 /** A tax code with its components; the tax accounts point at real leaves. */
 async function taxCode(

@@ -4,14 +4,14 @@
 
 // The document preview reads tax codes and registrations as the service role:
 // whoever edits settings sees their own company's, and no one else's.
-import { sql } from "kysely";
-import { buildPreviewProps } from "~/modules/settings/settings.service";
-import { seed } from "../../helpers/company";
+import { seed } from "@e2e/helpers/company";
 import {
   type InvoicedCompany,
   createInvoicedCompany
-} from "../../helpers/payment";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/payment";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import { buildPreviewProps } from "~/modules/settings/settings.service";
 
 /** The company's own code (4% + 2%) and tax registration. */
 async function taxSetup(f: InvoicedCompany, clause: string) {

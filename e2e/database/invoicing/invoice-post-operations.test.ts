@@ -4,9 +4,13 @@
 
 // The post operations around the posting bodies: the claim a post takes on
 // the invoice, what a failed post gives back, and a failure after the post.
-// 
+//
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { MissingAccountDefaultError } from "@carbon/database/journal-posting-status";
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { createReimbursement } from "@e2e/helpers/reimbursement";
+import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { postReimbursementTransaction } from "~/modules/accounting/accounting.service";
 import {
   payReimbursement,
@@ -14,10 +18,6 @@ import {
   postSalesInvoice
 } from "~/modules/invoicing/invoicing.server";
 import { sendPostedSalesInvoice } from "~/modules/invoicing/invoicing.service";
-import { type Company, seed, USER } from "../../helpers/company";
-import { createReimbursement } from "../../helpers/reimbursement";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
 const client = localServiceRoleClient();
 

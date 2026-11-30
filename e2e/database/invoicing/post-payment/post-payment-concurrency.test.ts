@@ -2,10 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { createInvoicedCompany } from "@e2e/helpers/payment";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { postPaymentTransaction } from "~/modules/invoicing/invoicing.service";
-import { createInvoicedCompany } from "../../../helpers/payment";
-import { expect, test } from "../../../helpers/test";
 
 test("independent concurrent invoice consumers cannot overspend one posted credit source", async ({
   connect,

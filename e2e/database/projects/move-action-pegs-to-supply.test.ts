@@ -2,17 +2,17 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // A grouped Order / Make moves its planning action's pegs onto the PO lines or
 // jobs that answered it, split by quantity. What a partial order does not
 // cover stays on the action, which projectPeg_planned_check allows only as a
 // Soft peg. Every moved peg is superseded, never updated in place.
 
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
 import { moveActionPegsToSupply } from "~/modules/projects/projects.service";
-import { createCompany, type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 let f: Company;
 let groupId: string;

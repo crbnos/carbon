@@ -6,8 +6,6 @@
 // a projectLedger adjustment row on the re-cost journal's project line, and
 // for a Capitalize project a CIP row on the asset the issue builds.
 
-import { postProjectIssue } from "~/modules/projects/projects.service";
-import { invokePosting } from "~/modules/shared/shared.service";
 import {
   addReleasedProject,
   enableWithStockAtTen,
@@ -15,10 +13,12 @@ import {
   moveBeforeCutover,
   receiveFiveParts,
   createUnbookedCompany
-} from "../../../helpers/accounting-activation";
-import { USER, unwrap, seed } from "../../../helpers/company";
-import { handlesOf } from "../../../helpers/handles";
-import { expect, test } from "../../../helpers/test";
+} from "@e2e/helpers/accounting-activation";
+import { USER, unwrap, seed } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
+import { postProjectIssue } from "~/modules/projects/projects.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 /** An asset under construction in a construction-in-progress class on the
  *  WIP account. */

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // Demo data applied over a company wipes its business data first. A row a
 // trigger keeps from being deleted must stop it before it writes anything.
 
@@ -12,10 +12,10 @@ import {
   DATASETS,
   resolveCompanyTimeZone
 } from "@carbon/database/datasets";
+import { expect, test as base } from "@e2e/helpers/test";
 import { seedCompanyReferenceData } from "@packages/database/src/datasets/bootstrap";
 import { type Kysely, sql } from "kysely";
 import type { PoolClient } from "pg";
-import { expect, test as base } from "../../helpers/test";
 
 const USER = "system";
 const DATE = "2026-09-11";

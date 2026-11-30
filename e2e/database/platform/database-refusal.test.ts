@@ -5,14 +5,14 @@
 // Postgres leaves the key out of a refusal's detail under row-level security.
 // The columns then come from the constraint it named, in the real catalog.
 import { refusalDetail, defineServiceFn } from "@carbon/api/service-fn.server";
+import { keyCaller } from "@e2e/helpers/callers";
+import { USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import {
   databaseRefusal,
   withConstraintColumns
 } from "@packages/api/src/database-refusal";
 import { z } from "zod";
-import { keyCaller } from "../../helpers/callers";
-import { USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 test("a write refused under row-level security names the field, the record and the value sent", async ({
   as,

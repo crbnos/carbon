@@ -7,6 +7,10 @@
 
 import type { Database } from "@carbon/database";
 import type { RampBill } from "@carbon/ee/ramp.server";
+import { seed, USER } from "@e2e/helpers/company";
+import { type Db, withRefusedWrites } from "@e2e/helpers/database";
+import { loseNextOutcome, rampApi, createRamp } from "@e2e/helpers/ramp";
+import { expect, test } from "@e2e/helpers/test";
 import { syncRampBills } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-bill";
 import {
   type RampBillDraft,
@@ -15,10 +19,6 @@ import {
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { afterEach, beforeEach, describe, vi } from "vitest";
-import { seed, USER } from "../../helpers/company";
-import { type Db, withRefusedWrites } from "../../helpers/database";
-import { loseNextOutcome, rampApi, createRamp } from "../../helpers/ramp";
-import { expect, test } from "../../helpers/test";
 
 let api: ReturnType<typeof rampApi>;
 beforeEach(() => {

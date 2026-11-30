@@ -13,6 +13,9 @@ import { rampHealthcheck, rampOnUninstall } from "@carbon/ee/ramp/hooks.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, vi } from "vitest";
 // Not in the package's exports.
+import { createCompany, type Company } from "@e2e/helpers/company";
+import { type Db } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import {
   clearRampConnectionState,
   patchRampConnection,
@@ -23,9 +26,6 @@ import {
   patchRampWebhook
 } from "@packages/ee/src/ramp/lib/state";
 import { applyPartyContactRequirements } from "@packages/ee/src/sync/party-contact";
-import { createCompany, type Company } from "../../helpers/company";
-import { type Db } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 type Connection = { id: string; status: string; remote_provider_name: string };
 /** A Ramp business, one per access token. */

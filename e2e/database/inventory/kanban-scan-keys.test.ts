@@ -6,14 +6,14 @@
 // scans a kanban card with the pages of what the card makes: a Make card
 // creates its job as the system, and a Buy card writes a purchase order.
 
+import { type TwoCompanies } from "@e2e/helpers/callers";
+import { type Company, createJob, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import {
   postInventoryCount,
   scanKanban
 } from "~/modules/inventory/inventory.server";
-import { type TwoCompanies } from "../../helpers/callers";
-import { type Company, createJob, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 type Held = Parameters<TwoCompanies["as"]["apiKey"]>[0];
 

@@ -4,19 +4,19 @@
 
 // The job page's Serial / Batch Number field writes as the system, as the
 // route always did, so it may only reach a unit of the job it names, and only
-// while the job is open. 
+// while the job is open.
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { describe } from "vitest";
-import { updateJobBatchNumber } from "~/modules/production/production.server";
 import {
   createCompany,
   type Company,
   createJob,
   seed,
   USER
-} from "../../helpers/company";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
+import { describe } from "vitest";
+import { updateJobBatchNumber } from "~/modules/production/production.server";
 
 const serviceRole = localServiceRoleClient();
 

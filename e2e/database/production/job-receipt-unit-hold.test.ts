@@ -8,6 +8,11 @@
 // units are, and it follows once its issue is closed. A completion names no
 // unit (a finish by hand, the ERP's Complete), so the receipt itself decides.
 
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
+import { stockPart } from "@e2e/helpers/documents";
+import { handlesOf, systemServiceOf } from "@e2e/helpers/handles";
+import { holdUnits, raiseIssue, serialJob } from "@e2e/helpers/job-unit-hold";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe, vi } from "vitest";
 import { issueMaterial } from "~/modules/inventory/inventory.service";
@@ -17,11 +22,6 @@ import {
 } from "~/modules/production/production.service";
 import { closeIssue as dispositionIssue } from "~/modules/quality/quality.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { createCompany, type Company, seed, USER } from "../../helpers/company";
-import { stockPart } from "../../helpers/documents";
-import { handlesOf, systemServiceOf } from "../../helpers/handles";
-import { holdUnits, raiseIssue, serialJob } from "../../helpers/job-unit-hold";
-import { expect, test } from "../../helpers/test";
 
 async function completeToInventory(
   company: Company,

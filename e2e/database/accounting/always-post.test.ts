@@ -7,12 +7,6 @@
 // accounting period, no accounting period is ever created, and the general
 // ledger balances stay at zero because a Provisional journal counts nowhere.
 
-import { sql } from "kysely";
-import {
-  issueMaterial as issue,
-  postInventoryAdjustment
-} from "~/modules/inventory/inventory.service";
-import { invokePosting } from "~/modules/shared/shared.service";
 import {
   ACCOUNTS,
   countAccountingPeriods,
@@ -20,7 +14,7 @@ import {
   createJob,
   USER,
   unwrap
-} from "../../helpers/company";
+} from "@e2e/helpers/company";
 import {
   payInvoice,
   postCreditMemo,
@@ -28,9 +22,15 @@ import {
   postSuppliesInvoice,
   receiveFromPurchaseOrder,
   shipSalesOrder
-} from "../../helpers/documents";
-import { handlesOf } from "../../helpers/handles";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/documents";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import {
+  issueMaterial as issue,
+  postInventoryAdjustment
+} from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 /** Every journal the filter selects is Provisional, has no accounting period
  *  and has lines; there is at least one; the company has no period. */
