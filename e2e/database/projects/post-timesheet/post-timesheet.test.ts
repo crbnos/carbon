@@ -9,7 +9,10 @@ import {
 import { invokePosting } from "~/modules/shared/shared.service";
 import { locationOf, seed } from "../../../helpers/company";
 import { handlesOf } from "../../../helpers/handles";
-import { createProjectCompany, PROJECT_TEST_USER } from "../../../helpers/project";
+import {
+  createProjectCompany,
+  PROJECT_TEST_USER
+} from "../../../helpers/project";
 import { expect, test } from "../../../helpers/test";
 
 test("a submitted entry on an Expense project posts a journal, a ledger row and the Posted stamp", async ({

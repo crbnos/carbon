@@ -4,7 +4,7 @@
 
 // The sales order PDF prints its Ship To from the `salesOrderLocations` view:
 // the drop-ship location when the order drop-ships, and nothing otherwise.
-// 
+//
 import { type Company, seed, USER } from "../../helpers/company";
 import { expect, test } from "../../helpers/test";
 

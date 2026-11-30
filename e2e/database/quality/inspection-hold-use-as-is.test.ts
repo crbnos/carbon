@@ -242,181 +242,172 @@ describe("Use As Is goes to Put Away", () => {
         .executeTakeFirstOrThrow()
     ).rejectedAtInspection;
 
-  test(
-    "Use As Is on a rejected lot puts it away, and the receipt waits for it",
-    async () => {
-      const { receiptId, lotId } = await receiveInto("keep");
-      const rejected = await quality.rejectInspection(stackContext(), {
-        id: lotId,
-        createNcr: true,
-        reason: "Transit damage"
-      });
-      expect(rejected.error).toBeNull();
-      const issueId = rejected.data!.issueId!;
-      expect(await putAwayLines(receiptId)).toEqual([]);
-      expect(await receiptStatus(receiptId)).toBe("Inspection Failed");
+  test("Use As Is on a rejected lot puts it away, and the receipt waits for it", async () => {
+    const { receiptId, lotId } = await receiveInto("keep");
+    const rejected = await quality.rejectInspection(stackContext(), {
+      id: lotId,
+      createNcr: true,
+      reason: "Transit damage"
+    });
+    expect(rejected.error).toBeNull();
+    const issueId = rejected.data!.issueId!;
+    expect(await putAwayLines(receiptId)).toEqual([]);
+    expect(await receiptStatus(receiptId)).toBe("Inspection Failed");
 
-      await dispose(issueId, "Use As Is");
-      await close(issueId);
-      // The reject wrote the lot off from its unit; Use As Is put it back there.
-      expect(await putAwayLines(receiptId)).toEqual([
-        { from: unitOf("keep"), to: shelf, quantity: 10 }
-      ]);
-      expect(await receiptStatus(receiptId)).toBe("Inspection Failed");
+    await dispose(issueId, "Use As Is");
+    await close(issueId);
+    // The reject wrote the lot off from its unit; Use As Is put it back there.
+    expect(await putAwayLines(receiptId)).toEqual([
+      { from: unitOf("keep"), to: shelf, quantity: 10 }
+    ]);
+    expect(await receiptStatus(receiptId)).toBe("Inspection Failed");
 
-      const created = await insertReceiptPutAway(f.db, {
-        companyId: f.companyId,
-        userId: USER,
-        receiptId
-      });
-      if (!("created" in created)) throw new Error(created.refusal);
-      const line = await f.db
-        .selectFrom("stockTransferLine")
-        .select(["id", "quantity"])
-        .where("stockTransferId", "=", created.created.id)
+    const created = await insertReceiptPutAway(f.db, {
+      companyId: f.companyId,
+      userId: USER,
+      receiptId
+    });
+    if (!("created" in created)) throw new Error(created.refusal);
+    const line = await f.db
+      .selectFrom("stockTransferLine")
+      .select(["id", "quantity"])
+      .where("stockTransferId", "=", created.created.id)
+      .where("companyId", "=", f.companyId)
+      .executeTakeFirstOrThrow();
+    expect(Number(line.quantity)).toBe(10);
+    // The open transfer speaks for the whole lot.
+    expect(await putAwayLines(receiptId)).toEqual([]);
+
+    const pick = await invokePosting(
+      handlesOf(f.ctx),
+      "post-stock-transfer",
+      {
+        type: "inventory",
+        stockTransferId: created.created.id,
+        stockTransferLineId: line.id,
+        quantity: 10,
+        locationId: f.locationId
+      },
+      postStockTransfer
+    );
+    expect(pick.error).toBeNull();
+    const transfer = await f.db
+      .selectFrom("stockTransfer")
+      .select("status")
+      .where("id", "=", created.created.id)
+      .executeTakeFirstOrThrow();
+    if (transfer.status !== "Completed") {
+      expect(
+        await completeStockTransfer(f.db, {
+          id: created.created.id,
+          companyId: f.companyId,
+          userId: USER
+        })
+      ).toBeNull();
+    }
+    expect(await putAwayLines(receiptId)).toEqual([]);
+    expect(await receiptStatus(receiptId)).toBe("Put Away");
+    // Its lot stays Failed, so the receipt stays rejected at inspection.
+    expect(await rejectedAtInspection(receiptId)).toBe(true);
+  });
+
+  test("Use As Is on a Partial lot's remainder puts it away from the rejected unit", async () => {
+    const { receiptId, lotId } = await receiveInto("part");
+    const partial = await quality.partialInspection(stackContext(), {
+      id: lotId,
+      acceptedQuantity: 6,
+      createNcr: true
+    });
+    expect(partial.error).toBeNull();
+    const issueId = partial.data!.issueId!;
+    expect(await putAwayLines(receiptId)).toEqual([
+      { from: unitOf("part"), to: shelf, quantity: 6 }
+    ]);
+
+    await dispose(issueId, "Use As Is");
+    await close(issueId);
+    expect(await putAwayLines(receiptId)).toEqual([
+      { from: unitOf("part"), to: shelf, quantity: 6 },
+      { from: rejectedUnit, to: shelf, quantity: 4 }
+    ]);
+    expect(await receiptStatus(receiptId)).toBe("Partially Passed");
+  });
+
+  test("two rejected lots on one NCR: only the lot Use As Is restored into goes to Put Away", async () => {
+    const [first, second] = [
+      await receiveInto("ma"),
+      await receiveInto("mb")
+    ].sort((a, b) => a.lotId.localeCompare(b.lotId));
+    // The lot with the lower id is short in its unit, so its reject writes
+    // off 4 and the other's 10. Closing restores the larger write-off first.
+    await seed(f, (trx) =>
+      trx
+        .insertInto("itemLedger")
+        .values({
+          postingDate: "2026-11-16",
+          entryType: "Negative Adjmt.",
+          itemId: f.partId,
+          locationId: f.locationId,
+          storageUnitId: unitOf(unitKeyOf(first!)),
+          trackedEntityId: null,
+          quantity: -6,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute()
+    );
+    const rejected = await quality.rejectInspection(stackContext(), {
+      id: first!.lotId,
+      createNcr: true,
+      reason: "Transit damage"
+    });
+    expect(rejected.error).toBeNull();
+    const issueId = rejected.data!.issueId!;
+    const other = await quality.rejectInspection(stackContext(), {
+      id: second!.lotId,
+      createNcr: false,
+      reason: "Transit damage"
+    });
+    expect(other.error).toBeNull();
+    await seed(f, async (trx) => {
+      await trx
+        .insertInto("nonConformanceInspection")
+        .values({
+          nonConformanceId: issueId,
+          inspectionId: second!.lotId,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .updateTable("nonConformanceItem")
+        .set({ disposition: "Use As Is", quantity: 10 })
+        .where("nonConformanceId", "=", issueId)
         .where("companyId", "=", f.companyId)
-        .executeTakeFirstOrThrow();
-      expect(Number(line.quantity)).toBe(10);
-      // The open transfer speaks for the whole lot.
-      expect(await putAwayLines(receiptId)).toEqual([]);
+        .execute();
+      await trx
+        .insertInto("nonConformanceItem")
+        .values({
+          nonConformanceId: issueId,
+          itemId: f.partId,
+          disposition: "Rework",
+          quantity: 4,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+    });
+    await close(issueId);
 
-      const pick = await invokePosting(
-        handlesOf(f.ctx),
-        "post-stock-transfer",
-        {
-          type: "inventory",
-          stockTransferId: created.created.id,
-          stockTransferLineId: line.id,
-          quantity: 10,
-          locationId: f.locationId
-        },
-        postStockTransfer
-      );
-      expect(pick.error).toBeNull();
-      const transfer = await f.db
-        .selectFrom("stockTransfer")
-        .select("status")
-        .where("id", "=", created.created.id)
-        .executeTakeFirstOrThrow();
-      if (transfer.status !== "Completed") {
-        expect(
-          await completeStockTransfer(f.db, {
-            id: created.created.id,
-            companyId: f.companyId,
-            userId: USER
-          })
-        ).toBeNull();
-      }
-      expect(await putAwayLines(receiptId)).toEqual([]);
-      expect(await receiptStatus(receiptId)).toBe("Put Away");
-      // Its lot stays Failed, so the receipt stays rejected at inspection.
-      expect(await rejectedAtInspection(receiptId)).toBe(true);
-    }
-  );
-
-  test(
-    "Use As Is on a Partial lot's remainder puts it away from the rejected unit",
-    async () => {
-      const { receiptId, lotId } = await receiveInto("part");
-      const partial = await quality.partialInspection(stackContext(), {
-        id: lotId,
-        acceptedQuantity: 6,
-        createNcr: true
-      });
-      expect(partial.error).toBeNull();
-      const issueId = partial.data!.issueId!;
-      expect(await putAwayLines(receiptId)).toEqual([
-        { from: unitOf("part"), to: shelf, quantity: 6 }
-      ]);
-
-      await dispose(issueId, "Use As Is");
-      await close(issueId);
-      expect(await putAwayLines(receiptId)).toEqual([
-        { from: unitOf("part"), to: shelf, quantity: 6 },
-        { from: rejectedUnit, to: shelf, quantity: 4 }
-      ]);
-      expect(await receiptStatus(receiptId)).toBe("Partially Passed");
-    }
-  );
-
-  test(
-    "two rejected lots on one NCR: only the lot Use As Is restored into goes to Put Away",
-    async () => {
-      const [first, second] = [
-        await receiveInto("ma"),
-        await receiveInto("mb")
-      ].sort((a, b) => a.lotId.localeCompare(b.lotId));
-      // The lot with the lower id is short in its unit, so its reject writes
-      // off 4 and the other's 10. Closing restores the larger write-off first.
-      await seed(f, (trx) =>
-        trx
-          .insertInto("itemLedger")
-          .values({
-            postingDate: "2026-11-16",
-            entryType: "Negative Adjmt.",
-            itemId: f.partId,
-            locationId: f.locationId,
-            storageUnitId: unitOf(unitKeyOf(first!)),
-            trackedEntityId: null,
-            quantity: -6,
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute()
-      );
-      const rejected = await quality.rejectInspection(stackContext(), {
-        id: first!.lotId,
-        createNcr: true,
-        reason: "Transit damage"
-      });
-      expect(rejected.error).toBeNull();
-      const issueId = rejected.data!.issueId!;
-      const other = await quality.rejectInspection(stackContext(), {
-        id: second!.lotId,
-        createNcr: false,
-        reason: "Transit damage"
-      });
-      expect(other.error).toBeNull();
-      await seed(f, async (trx) => {
-        await trx
-          .insertInto("nonConformanceInspection")
-          .values({
-            nonConformanceId: issueId,
-            inspectionId: second!.lotId,
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute();
-        await trx
-          .updateTable("nonConformanceItem")
-          .set({ disposition: "Use As Is", quantity: 10 })
-          .where("nonConformanceId", "=", issueId)
-          .where("companyId", "=", f.companyId)
-          .execute();
-        await trx
-          .insertInto("nonConformanceItem")
-          .values({
-            nonConformanceId: issueId,
-            itemId: f.partId,
-            disposition: "Rework",
-            quantity: 4,
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .execute();
-      });
-      await close(issueId);
-
-      // The Use As Is 10 came back into the second lot's unit, the Rework 4
-      // into the first's: only the second receipt has stock to put away.
-      expect(await putAwayLines(second!.receiptId)).toEqual([
-        { from: unitOf(unitKeyOf(second!)), to: shelf, quantity: 10 }
-      ]);
-      expect(await putAwayLines(first!.receiptId)).toEqual([]);
-      expect(await receiptStatus(second!.receiptId)).toBe("Inspection Failed");
-      expect(await receiptStatus(first!.receiptId)).toBe("Inspection Failed");
-    }
-  );
+    // The Use As Is 10 came back into the second lot's unit, the Rework 4
+    // into the first's: only the second receipt has stock to put away.
+    expect(await putAwayLines(second!.receiptId)).toEqual([
+      { from: unitOf(unitKeyOf(second!)), to: shelf, quantity: 10 }
+    ]);
+    expect(await putAwayLines(first!.receiptId)).toEqual([]);
+    expect(await receiptStatus(second!.receiptId)).toBe("Inspection Failed");
+    expect(await receiptStatus(first!.receiptId)).toBe("Inspection Failed");
+  });
 
   // A serial line on the receipt of `key`, its units On Hold in the line's
   // unit with a receipt row each, and an open lot over them. The receipt's
@@ -554,279 +545,270 @@ describe("Use As Is goes to Put Away", () => {
         .execute()
     );
 
-  test(
-    "a unit an Accept rejected goes to Put Away once its NCR keeps it",
-    async () => {
-      const [passed, failed] = ["a1", "a2"].map((k) => `${f.prefix}-sn-${k}`);
-      const { receiptId, lot, line, item } = await serialLot("acc", [
-        passed!,
-        failed!
-      ]);
-      await sample(lot, { [passed!]: "Passed", [failed!]: "Failed" });
-      const accepted = await dispositionInspection(f.db, {
-        id: lot,
-        decision: "Accept",
-        companyId: f.companyId,
-        dispositionedBy: USER,
-        requireSource: "Receipt"
-      });
-      expect(accepted.error).toBeNull();
-      expect(await putAwayLines(receiptId)).toEqual([
-        { from: unitOf("acc"), to: shelf, quantity: 1 }
-      ]);
-      // The lot is Passed, but the Accept set its failed unit Rejected.
-      expect(await receiptStatus(receiptId)).toBe("Inspection Passed");
-      expect(await rejectedAtInspection(receiptId)).toBe(true);
+  test("a unit an Accept rejected goes to Put Away once its NCR keeps it", async () => {
+    const [passed, failed] = ["a1", "a2"].map((k) => `${f.prefix}-sn-${k}`);
+    const { receiptId, lot, line, item } = await serialLot("acc", [
+      passed!,
+      failed!
+    ]);
+    await sample(lot, { [passed!]: "Passed", [failed!]: "Failed" });
+    const accepted = await dispositionInspection(f.db, {
+      id: lot,
+      decision: "Accept",
+      companyId: f.companyId,
+      dispositionedBy: USER,
+      requireSource: "Receipt"
+    });
+    expect(accepted.error).toBeNull();
+    expect(await putAwayLines(receiptId)).toEqual([
+      { from: unitOf("acc"), to: shelf, quantity: 1 }
+    ]);
+    // The lot is Passed, but the Accept set its failed unit Rejected.
+    expect(await receiptStatus(receiptId)).toBe("Inspection Passed");
+    expect(await rejectedAtInspection(receiptId)).toBe(true);
 
-      // The passed unit goes to the shelf: the receipt is put away.
-      await seed(f, async (trx) => {
-        await trx
-          .insertInto("itemLedger")
-          .values(
-            [
-              { storageUnitId: unitOf("acc"), quantity: -1 },
-              { storageUnitId: shelf, quantity: 1 }
-            ].map((row) => ({
-              ...row,
-              postingDate: "2026-11-16",
-              entryType: "Transfer" as const,
-              documentType: "Direct Transfer" as const,
-              itemId: item,
-              locationId: f.locationId,
-              trackedEntityId: passed,
-              companyId: f.companyId,
-              createdBy: USER
-            }))
-          )
-          .execute();
-        const transfer = await trx
-          .insertInto("stockTransfer")
-          .values({
-            stockTransferId: `${f.prefix}-ST-acc`,
-            locationId: f.locationId,
-            receiptId,
-            status: "Completed",
-            companyId: f.companyId,
-            createdBy: USER
-          })
-          .returning("id")
-          .executeTakeFirstOrThrow();
-        await trx
-          .insertInto("stockTransferLine")
-          .values({
-            stockTransferId: transfer.id,
-            receiptLineId: line,
+    // The passed unit goes to the shelf: the receipt is put away.
+    await seed(f, async (trx) => {
+      await trx
+        .insertInto("itemLedger")
+        .values(
+          [
+            { storageUnitId: unitOf("acc"), quantity: -1 },
+            { storageUnitId: shelf, quantity: 1 }
+          ].map((row) => ({
+            ...row,
+            postingDate: "2026-11-16",
+            entryType: "Transfer" as const,
+            documentType: "Direct Transfer" as const,
             itemId: item,
-            fromStorageUnitId: unitOf("acc"),
-            toStorageUnitId: shelf,
-            quantity: 1,
-            pickedQuantity: 1,
+            locationId: f.locationId,
+            trackedEntityId: passed,
             companyId: f.companyId,
             createdBy: USER
-          })
-          .execute();
-      });
-      await sql`SELECT public.refresh_receipt_inspection_status(${receiptId})`.execute(
-        f.db
-      );
-      expect(await receiptStatus(receiptId)).toBe("Put Away");
-      expect(await rejectedAtInspection(receiptId)).toBe(true);
-      expect(await putAwayLines(receiptId)).toEqual([]);
-
-      // A backup taken before the flag existed loads it false; the load's
-      // refresh sets it again from the lots.
-      await seed(f, (trx) =>
-        trx
-          .updateTable("receipt")
-          .set({ rejectedAtInspection: false })
-          .where("id", "=", receiptId)
-          .where("companyId", "=", f.companyId)
-          .execute()
-      );
-      await refreshReceiptInspectionStatuses(f.db, f.companyId);
-      expect(await rejectedAtInspection(receiptId)).toBe(true);
-      expect(await receiptStatus(receiptId)).toBe("Put Away");
-
-      const opened = await openInspectionNcr(stackContext(), {
-        id: lot,
-        title: "Failed units",
-        outcome: "Lot accepted",
-        quantity: 1,
-        trackedEntityIds: [failed!]
-      });
-      if (!("issueId" in opened)) throw opened;
-      await dispose(opened.issueId, "Use As Is");
-      await close(opened.issueId);
-
-      // The receipt waits for the kept unit, still in its received unit.
-      expect(await receiptStatus(receiptId)).toBe("Inspection Passed");
-      expect(await putAwayLines(receiptId)).toEqual([
-        { from: unitOf("acc"), to: shelf, quantity: 1 }
-      ]);
-    }
-  );
-
-  test(
-    "of a serial Partial's rejected units, only the one kept goes to Put Away",
-    async () => {
-      const [passed, kept, scrapped] = ["s1", "s2", "s3"].map(
-        (k) => `${f.prefix}-sn-${k}`
-      );
-      const { receiptId, lot } = await serialLot("spl", [
-        passed!,
-        kept!,
-        scrapped!
-      ]);
-      await sample(lot, {
-        [passed!]: "Passed",
-        [kept!]: "Failed",
-        [scrapped!]: "Failed"
-      });
-      const partial = await quality.partialInspection(stackContext(), {
-        id: lot,
-        createNcr: true
-      });
-      expect(partial.error).toBeNull();
-      const issueId = partial.data!.issueId!;
-      expect(await putAwayLines(receiptId)).toEqual([
-        { from: unitOf("spl"), to: shelf, quantity: 1 }
-      ]);
-
-      const row = await f.db
-        .selectFrom("nonConformanceItem")
-        .select("id")
-        .where("nonConformanceId", "=", issueId)
-        .executeTakeFirstOrThrow();
-      const split = await splitIssueItem(f.db, {
-        id: row.id,
-        companyId: f.companyId,
-        userId: USER,
-        entityAssignments: [{ trackedEntityId: scrapped!, quantity: 1 }]
-      });
-      expect(split.error).toBeNull();
-      await dispose(issueId, "Use As Is", row.id);
-      await dispose(issueId, "Scrap", split.data!.id);
-      await close(issueId);
-
-      // The kept unit is where the Partial moved it: the rejected unit.
-      expect(await putAwayLines(receiptId)).toEqual([
-        { from: unitOf("spl"), to: shelf, quantity: 1 },
-        { from: rejectedUnit, to: shelf, quantity: 1 }
-      ]);
-      expect(await receiptStatus(receiptId)).toBe("Partially Passed");
-      const statuses = await f.db
-        .selectFrom("trackedEntity")
-        .select(["id", "status"])
-        .where("id", "in", [passed!, kept!, scrapped!])
-        .orderBy("id")
+          }))
+        )
         .execute();
-      expect(statuses).toEqual([
-        { id: passed, status: "Available" },
-        { id: kept, status: "Available" },
-        { id: scrapped, status: "Rejected" }
-      ]);
-    }
-  );
-
-  test(
-    "a Put Away line takes only the units it offers, not a Rework unit beside them",
-    async () => {
-      const [passed, kept, reworked] = ["p1", "p2", "p3"].map(
-        (k) => `${f.prefix}-sn-${k}`
-      );
-      const { receiptId, lot } = await serialLot("pick", [
-        passed!,
-        kept!,
-        reworked!
-      ]);
-      await sample(lot, {
-        [passed!]: "Passed",
-        [kept!]: "Failed",
-        [reworked!]: "Failed"
-      });
-      const partial = await quality.partialInspection(stackContext(), {
-        id: lot,
-        createNcr: true
-      });
-      expect(partial.error).toBeNull();
-      const issueId = partial.data!.issueId!;
-      const row = await f.db
-        .selectFrom("nonConformanceItem")
-        .select("id")
-        .where("nonConformanceId", "=", issueId)
+      const transfer = await trx
+        .insertInto("stockTransfer")
+        .values({
+          stockTransferId: `${f.prefix}-ST-acc`,
+          locationId: f.locationId,
+          receiptId,
+          status: "Completed",
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .returning("id")
         .executeTakeFirstOrThrow();
-      const split = await splitIssueItem(f.db, {
-        id: row.id,
-        companyId: f.companyId,
-        userId: USER,
-        entityAssignments: [{ trackedEntityId: reworked!, quantity: 1 }]
-      });
-      expect(split.error).toBeNull();
-      await dispose(issueId, "Use As Is", row.id);
-      await dispose(issueId, "Rework", split.data!.id);
-      await close(issueId);
+      await trx
+        .insertInto("stockTransferLine")
+        .values({
+          stockTransferId: transfer.id,
+          receiptLineId: line,
+          itemId: item,
+          fromStorageUnitId: unitOf("acc"),
+          toStorageUnitId: shelf,
+          quantity: 1,
+          pickedQuantity: 1,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+    });
+    await sql`SELECT public.refresh_receipt_inspection_status(${receiptId})`.execute(
+      f.db
+    );
+    expect(await receiptStatus(receiptId)).toBe("Put Away");
+    expect(await rejectedAtInspection(receiptId)).toBe(true);
+    expect(await putAwayLines(receiptId)).toEqual([]);
 
-      const created = await insertReceiptPutAway(f.db, {
-        companyId: f.companyId,
-        userId: USER,
-        receiptId
-      });
-      if (!("created" in created)) throw new Error(created.refusal);
-      const lines = await f.db
-        .selectFrom("stockTransferLine")
-        .select(["id", "fromStorageUnitId"])
-        .where("stockTransferId", "=", created.created.id)
+    // A backup taken before the flag existed loads it false; the load's
+    // refresh sets it again from the lots.
+    await seed(f, (trx) =>
+      trx
+        .updateTable("receipt")
+        .set({ rejectedAtInspection: false })
+        .where("id", "=", receiptId)
         .where("companyId", "=", f.companyId)
-        .execute();
-      const fromRejected = lines.find(
-        (line) => line.fromStorageUnitId === rejectedUnit
-      )!;
-      const fromReceived = lines.find(
-        (line) => line.fromStorageUnitId === unitOf("pick")
-      )!;
-      const pick = (lineId: string, trackedEntityId: string) =>
-        invokePosting(
-          handlesOf(f.ctx),
-          "post-stock-transfer",
-          {
-            type: "serial",
-            stockTransferId: created.created.id,
-            stockTransferLineId: lineId,
-            trackedEntityId,
-            locationId: f.locationId
-          },
-          postStockTransfer
-        );
+        .execute()
+    );
+    await refreshReceiptInspectionStatuses(f.db, f.companyId);
+    expect(await rejectedAtInspection(receiptId)).toBe(true);
+    expect(await receiptStatus(receiptId)).toBe("Put Away");
 
-      // The Rework unit sits in the rejected unit beside the kept one.
-      expect((await pick(fromRejected.id, reworked!)).error?.message).toMatch(
-        /not part of this Put Away/
+    const opened = await openInspectionNcr(stackContext(), {
+      id: lot,
+      title: "Failed units",
+      outcome: "Lot accepted",
+      quantity: 1,
+      trackedEntityIds: [failed!]
+    });
+    if (!("issueId" in opened)) throw opened;
+    await dispose(opened.issueId, "Use As Is");
+    await close(opened.issueId);
+
+    // The receipt waits for the kept unit, still in its received unit.
+    expect(await receiptStatus(receiptId)).toBe("Inspection Passed");
+    expect(await putAwayLines(receiptId)).toEqual([
+      { from: unitOf("acc"), to: shelf, quantity: 1 }
+    ]);
+  });
+
+  test("of a serial Partial's rejected units, only the one kept goes to Put Away", async () => {
+    const [passed, kept, scrapped] = ["s1", "s2", "s3"].map(
+      (k) => `${f.prefix}-sn-${k}`
+    );
+    const { receiptId, lot } = await serialLot("spl", [
+      passed!,
+      kept!,
+      scrapped!
+    ]);
+    await sample(lot, {
+      [passed!]: "Passed",
+      [kept!]: "Failed",
+      [scrapped!]: "Failed"
+    });
+    const partial = await quality.partialInspection(stackContext(), {
+      id: lot,
+      createNcr: true
+    });
+    expect(partial.error).toBeNull();
+    const issueId = partial.data!.issueId!;
+    expect(await putAwayLines(receiptId)).toEqual([
+      { from: unitOf("spl"), to: shelf, quantity: 1 }
+    ]);
+
+    const row = await f.db
+      .selectFrom("nonConformanceItem")
+      .select("id")
+      .where("nonConformanceId", "=", issueId)
+      .executeTakeFirstOrThrow();
+    const split = await splitIssueItem(f.db, {
+      id: row.id,
+      companyId: f.companyId,
+      userId: USER,
+      entityAssignments: [{ trackedEntityId: scrapped!, quantity: 1 }]
+    });
+    expect(split.error).toBeNull();
+    await dispose(issueId, "Use As Is", row.id);
+    await dispose(issueId, "Scrap", split.data!.id);
+    await close(issueId);
+
+    // The kept unit is where the Partial moved it: the rejected unit.
+    expect(await putAwayLines(receiptId)).toEqual([
+      { from: unitOf("spl"), to: shelf, quantity: 1 },
+      { from: rejectedUnit, to: shelf, quantity: 1 }
+    ]);
+    expect(await receiptStatus(receiptId)).toBe("Partially Passed");
+    const statuses = await f.db
+      .selectFrom("trackedEntity")
+      .select(["id", "status"])
+      .where("id", "in", [passed!, kept!, scrapped!])
+      .orderBy("id")
+      .execute();
+    expect(statuses).toEqual([
+      { id: passed, status: "Available" },
+      { id: kept, status: "Available" },
+      { id: scrapped, status: "Rejected" }
+    ]);
+  });
+
+  test("a Put Away line takes only the units it offers, not a Rework unit beside them", async () => {
+    const [passed, kept, reworked] = ["p1", "p2", "p3"].map(
+      (k) => `${f.prefix}-sn-${k}`
+    );
+    const { receiptId, lot } = await serialLot("pick", [
+      passed!,
+      kept!,
+      reworked!
+    ]);
+    await sample(lot, {
+      [passed!]: "Passed",
+      [kept!]: "Failed",
+      [reworked!]: "Failed"
+    });
+    const partial = await quality.partialInspection(stackContext(), {
+      id: lot,
+      createNcr: true
+    });
+    expect(partial.error).toBeNull();
+    const issueId = partial.data!.issueId!;
+    const row = await f.db
+      .selectFrom("nonConformanceItem")
+      .select("id")
+      .where("nonConformanceId", "=", issueId)
+      .executeTakeFirstOrThrow();
+    const split = await splitIssueItem(f.db, {
+      id: row.id,
+      companyId: f.companyId,
+      userId: USER,
+      entityAssignments: [{ trackedEntityId: reworked!, quantity: 1 }]
+    });
+    expect(split.error).toBeNull();
+    await dispose(issueId, "Use As Is", row.id);
+    await dispose(issueId, "Rework", split.data!.id);
+    await close(issueId);
+
+    const created = await insertReceiptPutAway(f.db, {
+      companyId: f.companyId,
+      userId: USER,
+      receiptId
+    });
+    if (!("created" in created)) throw new Error(created.refusal);
+    const lines = await f.db
+      .selectFrom("stockTransferLine")
+      .select(["id", "fromStorageUnitId"])
+      .where("stockTransferId", "=", created.created.id)
+      .where("companyId", "=", f.companyId)
+      .execute();
+    const fromRejected = lines.find(
+      (line) => line.fromStorageUnitId === rejectedUnit
+    )!;
+    const fromReceived = lines.find(
+      (line) => line.fromStorageUnitId === unitOf("pick")
+    )!;
+    const pick = (lineId: string, trackedEntityId: string) =>
+      invokePosting(
+        handlesOf(f.ctx),
+        "post-stock-transfer",
+        {
+          type: "serial",
+          stockTransferId: created.created.id,
+          stockTransferLineId: lineId,
+          trackedEntityId,
+          locationId: f.locationId
+        },
+        postStockTransfer
       );
-      // A unit the lot passed is not taken from the rejected unit's line.
-      expect((await pick(fromRejected.id, passed!)).error).not.toBeNull();
-      expect((await pick(fromRejected.id, kept!)).error).toBeNull();
-      expect((await pick(fromReceived.id, passed!)).error).toBeNull();
 
-      const at = async (trackedEntityId: string) =>
-        (
-          await f.db
-            .selectFrom("itemLedger")
-            .select([
-              "storageUnitId",
-              sql<number>`SUM("quantity")`.as("quantity")
-            ])
-            .where("trackedEntityId", "=", trackedEntityId)
-            .where("companyId", "=", f.companyId)
-            .groupBy("storageUnitId")
-            .having(sql`SUM("quantity")`, ">", 0)
-            .execute()
-        ).map((row) => row.storageUnitId);
-      expect(await at(kept!)).toEqual([shelf]);
-      expect(await at(passed!)).toEqual([shelf]);
-      expect(await at(reworked!)).toEqual([rejectedUnit]);
-      expect(await receiptStatus(receiptId)).toBe("Put Away");
-    }
-  );
+    // The Rework unit sits in the rejected unit beside the kept one.
+    expect((await pick(fromRejected.id, reworked!)).error?.message).toMatch(
+      /not part of this Put Away/
+    );
+    // A unit the lot passed is not taken from the rejected unit's line.
+    expect((await pick(fromRejected.id, passed!)).error).not.toBeNull();
+    expect((await pick(fromRejected.id, kept!)).error).toBeNull();
+    expect((await pick(fromReceived.id, passed!)).error).toBeNull();
+
+    const at = async (trackedEntityId: string) =>
+      (
+        await f.db
+          .selectFrom("itemLedger")
+          .select([
+            "storageUnitId",
+            sql<number>`SUM("quantity")`.as("quantity")
+          ])
+          .where("trackedEntityId", "=", trackedEntityId)
+          .where("companyId", "=", f.companyId)
+          .groupBy("storageUnitId")
+          .having(sql`SUM("quantity")`, ">", 0)
+          .execute()
+      ).map((row) => row.storageUnitId);
+    expect(await at(kept!)).toEqual([shelf]);
+    expect(await at(passed!)).toEqual([shelf]);
+    expect(await at(reworked!)).toEqual([rejectedUnit]);
+    expect(await receiptStatus(receiptId)).toBe("Put Away");
+  });
 
   // A receipt already put away (its serial lot accepted and moved to the
   // shelf) beside an untracked lot rejected onto an NCR.
@@ -924,39 +906,33 @@ describe("Use As Is goes to Put Away", () => {
     };
   };
 
-  test(
-    "Use As Is on a rejected lot reopens a receipt already put away",
-    async () => {
-      const { receiptId, issueId } = await putAwayBesideRejected("again");
-      await dispose(issueId, "Use As Is");
-      await close(issueId);
-      // The close refreshes the receipt after its restore is written.
-      expect(await receiptStatus(receiptId)).toBe("Partially Passed");
-      expect(await putAwayLines(receiptId)).toEqual([
-        { from: unitOf("again"), to: shelf, quantity: 10 }
-      ]);
-    }
-  );
+  test("Use As Is on a rejected lot reopens a receipt already put away", async () => {
+    const { receiptId, issueId } = await putAwayBesideRejected("again");
+    await dispose(issueId, "Use As Is");
+    await close(issueId);
+    // The close refreshes the receipt after its restore is written.
+    expect(await receiptStatus(receiptId)).toBe("Partially Passed");
+    expect(await putAwayLines(receiptId)).toEqual([
+      { from: unitOf("again"), to: shelf, quantity: 10 }
+    ]);
+  });
 
-  test(
-    "a lot from before the hold keeps its Use As Is part out of the receipt's status",
-    async () => {
-      const { receiptId, issueId, untrackedLotId } =
-        await putAwayBesideRejected("leg");
-      // The rejected lot as a lot from before the hold: no unit of its own.
-      await seed(f, (trx) =>
-        trx
-          .updateTable("inspection")
-          .set({ storageUnitId: null })
-          .where("id", "=", untrackedLotId)
-          .where("companyId", "=", f.companyId)
-          .execute()
-      );
-      await dispose(issueId, "Use As Is");
-      await close(issueId);
-      // Put Away never offers such a lot, so the receipt does not wait for it.
-      expect(await putAwayLines(receiptId)).toEqual([]);
-      expect(await receiptStatus(receiptId)).toBe("Put Away");
-    }
-  );
+  test("a lot from before the hold keeps its Use As Is part out of the receipt's status", async () => {
+    const { receiptId, issueId, untrackedLotId } =
+      await putAwayBesideRejected("leg");
+    // The rejected lot as a lot from before the hold: no unit of its own.
+    await seed(f, (trx) =>
+      trx
+        .updateTable("inspection")
+        .set({ storageUnitId: null })
+        .where("id", "=", untrackedLotId)
+        .where("companyId", "=", f.companyId)
+        .execute()
+    );
+    await dispose(issueId, "Use As Is");
+    await close(issueId);
+    // Put Away never offers such a lot, so the receipt does not wait for it.
+    expect(await putAwayLines(receiptId)).toEqual([]);
+    expect(await receiptStatus(receiptId)).toBe("Put Away");
+  });
 });

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // A person firms, unfirms and edits a planned order; Apply on a change action
 // that targets a planned order edits (and firms) or deletes it. A Converted
 // planned order is the history of its job or PO line and never changes.
@@ -28,9 +28,9 @@ import {
   applyPlanningActions as applyPurchasingPlanningActions,
   dismissPurchasingPlanningActions
 } from "~/modules/purchasing/purchasing.server";
-import { pageClaims } from "../../helpers/page-claims";
 import { createCompany, type Company, seed, USER } from "../../helpers/company";
 import { systemServiceOf } from "../../helpers/handles";
+import { pageClaims } from "../../helpers/page-claims";
 import {
   type PlanningWeek,
   seedJob,

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // A service job draws a serial or lot from stock at the job's location, from
-// a storage unit there that holds the draw. 
+// a storage unit there that holds the draw.
 import { describe } from "vitest";
 import { issueMaterial } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";

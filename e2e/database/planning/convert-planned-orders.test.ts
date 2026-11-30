@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // Planning's Make / Order settles the Make / Order actions it answers, and in
 // the same transaction converts the planned orders the jobs or PO lines stand
 // for: the one an order names (`plannedOrderId`), else one of the settled

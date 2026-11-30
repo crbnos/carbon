@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // @edition enterprise
-// 
+//
 import { describe } from "vitest";
 import * as items from "~/modules/items/items.server";
 import { type Company, seed, USER } from "../../helpers/company";

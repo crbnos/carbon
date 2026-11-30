@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // Unconsuming a serial or batch from a job puts it back in the bin its job
 // consumption took it from, not in a bin it left earlier (its receipt bin).
 

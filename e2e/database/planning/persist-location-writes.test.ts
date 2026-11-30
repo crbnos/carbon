@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // The save of a location's schedule run: what it replaces, what a person or
 // another company keeps, and when an older run saves nothing.
 

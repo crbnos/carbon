@@ -17,7 +17,10 @@ import { type Company, seed, USER } from "../../helpers/company";
 import { stockPart } from "../../helpers/documents";
 import { handlesOf } from "../../helpers/handles";
 import { holdUnits, raiseIssue, serialJob } from "../../helpers/job-unit-hold";
-import { localServiceRoleClient, operationContext } from "../../helpers/supabase";
+import {
+  localServiceRoleClient,
+  operationContext
+} from "../../helpers/supabase";
 import { expect, test } from "../../helpers/test";
 
 async function dialogConfirmation(

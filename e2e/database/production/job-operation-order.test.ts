@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // Reordering a job's operations is one statement scoped to the job. It used to
 // be one UPDATE per operation, so a reorder that failed halfway left the job
 // with half of its new order.

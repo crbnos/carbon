@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // Cancelling a job sets it Cancelled, then returns the material picked to its
 // lineside bin and closes its picking list. The status goes first, guarded on
 // the statuses a job can be cancelled from, so a refused cancel returns

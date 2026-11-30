@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // A return shipment (to the supplier or back to the customer) booked each
 // serial or batch row at the shipment line's bin, often no storage unit, so
 // that bin went negative while the bin the unit was moved to kept it. A unit

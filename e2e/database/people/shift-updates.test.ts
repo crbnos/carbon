@@ -2,11 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 import { describe } from "vitest";
 import { updateShift } from "~/modules/people/people.server";
-import { receivedEvents } from "../../helpers/inngest-receiver";
 import { type Company, seed, USER } from "../../helpers/company";
+import { receivedEvents } from "../../helpers/inngest-receiver";
 import { expect, test } from "../../helpers/test";
 
 async function shift(company: Company) {

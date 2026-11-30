@@ -14,7 +14,10 @@ import {
 import { seed } from "../../helpers/company";
 import { type Db } from "../../helpers/database";
 import { handlesOf } from "../../helpers/handles";
-import { type ProjectCompany, createProjectCompany } from "../../helpers/project";
+import {
+  type ProjectCompany,
+  createProjectCompany
+} from "../../helpers/project";
 import { expect, test } from "../../helpers/test";
 
 /** An Approved transfer with one line, for the fixture's company. */

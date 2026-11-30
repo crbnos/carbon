@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // An MRP run reads the planned orders first and writes its plan later. A
 // person who firms or converts a planned order in between must win: the
 // run's write sees the change under the planning lock and plans again, and

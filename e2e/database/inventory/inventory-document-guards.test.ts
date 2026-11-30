@@ -18,7 +18,10 @@ import {
   USER,
   locationOf
 } from "../../helpers/company";
-import { receiveFromPurchaseOrder, shipSalesOrder } from "../../helpers/documents";
+import {
+  receiveFromPurchaseOrder,
+  shipSalesOrder
+} from "../../helpers/documents";
 import { localServiceRoleClient } from "../../helpers/supabase";
 import { expect, test } from "../../helpers/test";
 

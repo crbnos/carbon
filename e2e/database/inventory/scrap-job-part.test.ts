@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // An operator scraps two tubes out of a kit and replaces them from the shelf.
 // The kit stays whole, so the stock movement is a scrap of two tubes from the
 // tube's shelf bin, posted to the scrap account, booked once however often

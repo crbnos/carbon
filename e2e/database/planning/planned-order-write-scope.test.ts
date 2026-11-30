@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // Which rows an MRP run's planned-order write may touch: its own company's
 // Planned rows at the locations it planned, and no row a person firmed while
 // the write was running.

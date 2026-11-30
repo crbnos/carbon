@@ -4,7 +4,7 @@
 
 // The post operations around the posting bodies: the claim a post takes on
 // the invoice, what a failed post gives back, and a failure after the post.
-// 
+//
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { MissingAccountDefaultError } from "@carbon/database/journal-posting-status";
 import { postReimbursementTransaction } from "~/modules/accounting/accounting.service";

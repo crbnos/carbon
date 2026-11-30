@@ -34,7 +34,6 @@ import {
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, vi } from "vitest";
 import { postings } from "~/modules/postings.server";
-import { receivedEvents } from "../../helpers/inngest-receiver";
 import { type TwoCompanies } from "../../helpers/callers";
 import {
   createCompany,
@@ -44,6 +43,7 @@ import {
   USER
 } from "../../helpers/company";
 import { withRefusedWrites } from "../../helpers/database";
+import { receivedEvents } from "../../helpers/inngest-receiver";
 import { expect, test } from "../../helpers/test";
 
 // Read once, at import.

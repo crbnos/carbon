@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // The R&D tax report's ledger rows: funded research gives no credit, so each
 // row says whether its project's contract pays for it.
 

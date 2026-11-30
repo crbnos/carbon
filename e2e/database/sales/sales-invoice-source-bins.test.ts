@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // A direct sales invoice line (no sales order) ships its stock on the
 // invoice. A line with no bin takes it from a bin that holds the stock, never
 // from "no storage unit" while a bin holds it, and the void puts it back in

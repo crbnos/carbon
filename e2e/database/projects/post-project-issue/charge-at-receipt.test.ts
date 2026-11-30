@@ -22,7 +22,10 @@ import { postProjectIssue } from "~/modules/projects/projects.service";
 import { invokePosting } from "~/modules/shared/shared.service";
 import { seed } from "../../../helpers/company";
 import { handlesOf } from "../../../helpers/handles";
-import { createProjectCompany, type ProjectCompany } from "../../../helpers/project";
+import {
+  createProjectCompany,
+  type ProjectCompany
+} from "../../../helpers/project";
 import { expect, test } from "../../../helpers/test";
 
 type Ctx = Parameters<typeof handlesOf>[0];

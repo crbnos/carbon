@@ -8,9 +8,9 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { describe } from "vitest";
 import { regenerateModelThumbnail } from "~/modules/documents/documents.server";
-import { receivedEvents } from "../../helpers/inngest-receiver";
 import { createCompany, type Company, seed, USER } from "../../helpers/company";
 import { type Db } from "../../helpers/database";
+import { receivedEvents } from "../../helpers/inngest-receiver";
 import { expect, test as base } from "../../helpers/test";
 
 const ownThumbnail = (company: Company) =>

@@ -6,7 +6,7 @@
 // `setRentalAgreementTerm` (its other terms stay locked), the new site is the
 // bill-to and ship-to of every invoice drafted after, and a site of another customer is
 // refused on insert, on a Draft and on an Active agreement alike.
-// 
+//
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import * as sales from "~/modules/sales/sales.server";
 import {

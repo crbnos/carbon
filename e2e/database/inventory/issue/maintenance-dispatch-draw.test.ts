@@ -9,7 +9,12 @@
 import { describe } from "vitest";
 import { issueMaterial } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { createCompany, type Company, seed, USER } from "../../../helpers/company";
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER
+} from "../../../helpers/company";
 import { handlesOf } from "../../../helpers/handles";
 import {
   type LotStockRow,

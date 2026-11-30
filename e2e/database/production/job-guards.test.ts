@@ -16,7 +16,6 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { describe } from "vitest";
 import { JOB_LOCKED_MESSAGE } from "~/modules/production/production.models";
 import * as production from "~/modules/production/production.server";
-import { pageClaims } from "../../helpers/page-claims";
 import {
   createCompany,
   type Company,
@@ -24,6 +23,7 @@ import {
   seed,
   USER
 } from "../../helpers/company";
+import { pageClaims } from "../../helpers/page-claims";
 import { localServiceRoleClient } from "../../helpers/supabase";
 import { expect, test } from "../../helpers/test";
 

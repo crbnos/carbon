@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // Closing an NCR writes off an untracked Scrap or Return to Supplier row (not
 // from an inspection) from the bins that hold the stock: held units first,
 // then the other bins, fullest first. Before, it always booked "no storage

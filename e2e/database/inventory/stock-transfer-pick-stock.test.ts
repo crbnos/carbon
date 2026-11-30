@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // A stock transfer pick takes untracked stock out of its From bin. It wrote
 // the negative row with no on-hand check, so a pick after the stock had moved
 // took "no storage unit" (or an empty bin) below zero. The pick is refused

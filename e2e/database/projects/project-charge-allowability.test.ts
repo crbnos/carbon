@@ -12,7 +12,10 @@ import { invokePosting } from "~/modules/shared/shared.service";
 import { seed } from "../../helpers/company";
 import { type Db } from "../../helpers/database";
 import { handlesOf } from "../../helpers/handles";
-import { type ProjectCompany, createProjectCompany } from "../../helpers/project";
+import {
+  type ProjectCompany,
+  createProjectCompany
+} from "../../helpers/project";
 import { expect, test } from "../../helpers/test";
 
 /** A travel account and an Expressly Unallowable entertainment account. */

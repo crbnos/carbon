@@ -22,7 +22,10 @@ import { postPurchaseInvoice } from "~/modules/invoicing/invoicing.service";
 import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 import { type Company, seed, USER, unwrap } from "../../helpers/company";
 import { type Connect } from "../../helpers/database";
-import { draftReceiptFromPurchaseOrder, stockPart } from "../../helpers/documents";
+import {
+  draftReceiptFromPurchaseOrder,
+  stockPart
+} from "../../helpers/documents";
 import { handlesOf } from "../../helpers/handles";
 import { localServiceRoleClient } from "../../helpers/supabase";
 import { expect, test } from "../../helpers/test";

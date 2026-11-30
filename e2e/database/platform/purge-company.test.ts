@@ -15,7 +15,11 @@ import {
 } from "@packages/jobs/src/inngest/functions/tasks/company-backup";
 import { type Kysely, sql } from "kysely";
 import { describe } from "vitest";
-import { createCompany, type Company, stampCutover } from "../../helpers/company";
+import {
+  createCompany,
+  type Company,
+  stampCutover
+} from "../../helpers/company";
 import { type Db } from "../../helpers/database";
 import { receiveFromPurchaseOrder } from "../../helpers/documents";
 import { expect, test } from "../../helpers/test";

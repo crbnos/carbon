@@ -19,10 +19,13 @@ import {
   updatePurchasingSettings,
   updateResourcesSettings
 } from "~/modules/settings/settings.server";
-import { pageClaims } from "../../helpers/page-claims";
 import { insertCompany } from "../../helpers/company";
 import { type Db, testId } from "../../helpers/database";
-import { localAnonClient, localServiceRoleClient } from "../../helpers/supabase";
+import { pageClaims } from "../../helpers/page-claims";
+import {
+  localAnonClient,
+  localServiceRoleClient
+} from "../../helpers/supabase";
 import { expect, test } from "../../helpers/test";
 
 const client = localServiceRoleClient();

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // @edition enterprise
-// 
+//
 import { describe } from "vitest";
 import { clearDemandProjections } from "~/modules/production/production.service";
 import { clientRefusing } from "../../helpers/callers";

@@ -12,13 +12,13 @@ import {
   recordLogs
 } from "@packages/logger/src/log-test-fixture";
 import { afterEach, describe, vi } from "vitest";
-import { receivedEvents, refusingEvents } from "../../helpers/inngest-receiver";
 import {
   createCompany,
   type Company,
   createWorkCenter
 } from "../../helpers/company";
 import type { Db } from "../../helpers/database";
+import { receivedEvents, refusingEvents } from "../../helpers/inngest-receiver";
 import { localServiceRoleClient } from "../../helpers/supabase";
 import { expect, test } from "../../helpers/test";
 

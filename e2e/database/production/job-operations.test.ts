@@ -8,8 +8,6 @@
 
 import { describe } from "vitest";
 import * as production from "~/modules/production/production.server";
-import { receivedEvents, refusingEvents } from "../../helpers/inngest-receiver";
-import { unreachable } from "../../helpers/test-context";
 import { clientRefusing, keyCaller } from "../../helpers/callers";
 import {
   type Company,
@@ -18,7 +16,9 @@ import {
   USER,
   createWorkCenter
 } from "../../helpers/company";
+import { receivedEvents, refusingEvents } from "../../helpers/inngest-receiver";
 import { expect, test } from "../../helpers/test";
+import { unreachable } from "../../helpers/test-context";
 
 const JOBS = { "production.jobs": "all" } as const;
 const PRIORITIES = { "production.priorities": ["view", "update"] } as const;

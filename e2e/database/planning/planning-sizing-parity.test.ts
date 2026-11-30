@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // The planning lists sort by the SQL calculate_quantity_to_order; MRP sizes
 // its orders with computePlanningOrders. Both must order the same quantity.
 

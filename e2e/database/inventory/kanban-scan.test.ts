@@ -2,10 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { scanKanban } from "~/modules/inventory/inventory.server";
-import { type Company, seed, USER, createWorkCenter } from "../../helpers/company";
+import {
+  type Company,
+  seed,
+  USER,
+  createWorkCenter
+} from "../../helpers/company";
 import { localServiceRoleClient } from "../../helpers/supabase";
 import { expect, test } from "../../helpers/test";
 

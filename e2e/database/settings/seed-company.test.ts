@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 import { unitOfMeasureCatalog } from "@carbon/database/units-of-measure";
 import { seedCompany } from "~/modules/settings/settings.service";
 import { invokePosting } from "~/modules/shared/shared.service";

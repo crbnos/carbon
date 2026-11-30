@@ -23,7 +23,10 @@ import { action as activate } from "~/routes/x+/items+/methods+/versions.activat
 import { type Company, seed, USER } from "../../helpers/company";
 import { withRefusedWrites } from "../../helpers/database";
 import { employeeSession } from "../../helpers/session";
-import { localAnonClient, localServiceRoleClient } from "../../helpers/supabase";
+import {
+  localAnonClient,
+  localServiceRoleClient
+} from "../../helpers/supabase";
 import { expect, test } from "../../helpers/test";
 
 const system = localServiceRoleClient();

@@ -8,11 +8,16 @@
 import { sql } from "kysely";
 import { describe } from "vitest";
 import * as resources from "~/modules/resources/resources.server";
-import { receivedEvents } from "../../helpers/inngest-receiver";
 import { clientRefusingWritesTo, keyCaller } from "../../helpers/callers";
-import { type Company, seed, USER, createWorkCenter } from "../../helpers/company";
+import {
+  type Company,
+  seed,
+  USER,
+  createWorkCenter
+} from "../../helpers/company";
 import { withRefusedWrites } from "../../helpers/database";
 import { stockPart } from "../../helpers/documents";
+import { receivedEvents } from "../../helpers/inngest-receiver";
 import { expect, test } from "../../helpers/test";
 
 type DispatchStatus = "Open" | "In Progress" | "Completed" | "Cancelled";

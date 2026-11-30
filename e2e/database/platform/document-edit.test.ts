@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // Saving a document's edits, and carrying them to a quote revision.
-// 
+//
 import {
   type GetMethodResult,
   getMethod

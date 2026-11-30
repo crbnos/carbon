@@ -459,53 +459,50 @@ describe("goods-in inspection hold", () => {
   });
 
   const client = localServiceRoleClient();
-  test(
-    "refuses a receipt line storage unit of another location or company",
-    async () => {
-      const draftId = await draftReceiptFromPurchaseOrder(f, "line-unit");
-      const line = await f.db
-        .selectFrom("receiptLine")
-        .select("id")
-        .where("receiptId", "=", draftId)
-        .where("companyId", "=", f.companyId)
-        .executeTakeFirstOrThrow();
-      const ctx = createServiceContext({
-        actor: { type: "system", onBehalfOf: USER },
-        company: { id: f.companyId, groupId: f.groupId },
-        caller: client,
-        system: () => client,
-        pg: () => f.db,
-        kv: () => {
-          throw new Error("No operation here reads the cache");
-        }
+  test("refuses a receipt line storage unit of another location or company", async () => {
+    const draftId = await draftReceiptFromPurchaseOrder(f, "line-unit");
+    const line = await f.db
+      .selectFrom("receiptLine")
+      .select("id")
+      .where("receiptId", "=", draftId)
+      .where("companyId", "=", f.companyId)
+      .executeTakeFirstOrThrow();
+    const ctx = createServiceContext({
+      actor: { type: "system", onBehalfOf: USER },
+      company: { id: f.companyId, groupId: f.groupId },
+      caller: client,
+      system: () => client,
+      pg: () => f.db,
+      kv: () => {
+        throw new Error("No operation here reads the cache");
+      }
+    });
+    const setUnit = (value: string) =>
+      inventory.updateReceiptLines(ctx, {
+        ids: [line.id],
+        field: "storageUnitId",
+        value
       });
-      const setUnit = (value: string) =>
-        inventory.updateReceiptLines(ctx, {
-          ids: [line.id],
-          field: "storageUnitId",
-          value
-        });
-      const unitOfLine = async () =>
-        (
-          await f.db
-            .selectFrom("receiptLine")
-            .select("storageUnitId")
-            .where("id", "=", line.id)
-            .executeTakeFirstOrThrow()
-        ).storageUnitId;
-      const before = await unitOfLine();
+    const unitOfLine = async () =>
+      (
+        await f.db
+          .selectFrom("receiptLine")
+          .select("storageUnitId")
+          .where("id", "=", line.id)
+          .executeTakeFirstOrThrow()
+      ).storageUnitId;
+    const before = await unitOfLine();
 
-      expect((await setUnit(otherSiteUnit)).error?.message).toMatch(
-        /receipt's location/
-      );
-      expect((await setUnit("no-such-unit")).error?.message).toMatch(
-        /could not be found/
-      );
-      expect(await unitOfLine()).toBe(before);
-      expect((await setUnit(inspectionUnit)).error).toBeNull();
-      expect(await unitOfLine()).toBe(inspectionUnit);
-    }
-  );
+    expect((await setUnit(otherSiteUnit)).error?.message).toMatch(
+      /receipt's location/
+    );
+    expect((await setUnit("no-such-unit")).error?.message).toMatch(
+      /could not be found/
+    );
+    expect(await unitOfLine()).toBe(before);
+    expect((await setUnit(inspectionUnit)).error).toBeNull();
+    expect(await unitOfLine()).toBe(inspectionUnit);
+  });
 
   test("refuses to post an inspected line at a location with no inspection storage unit", async () => {
     const draftId = await draftReceiptFromPurchaseOrder(f, "no-unit");

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // A new shipment line for an untracked item names a bin that holds the stock,
 // so the post takes it from there. Before, a warehouse transfer line with no
 // From bin and every return order line posted at "no storage unit", which went

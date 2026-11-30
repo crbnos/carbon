@@ -38,7 +38,10 @@ import {
 import { stockPart } from "../../helpers/documents";
 import { handlesOf } from "../../helpers/handles";
 import { holdUnits, raiseIssueOnUnit } from "../../helpers/job-unit-hold";
-import { localApiKeyClient, localServiceRoleClient } from "../../helpers/supabase";
+import {
+  localApiKeyClient,
+  localServiceRoleClient
+} from "../../helpers/supabase";
 import { expect, test } from "../../helpers/test";
 
 const client = localServiceRoleClient();

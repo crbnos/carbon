@@ -5,7 +5,7 @@
 // A quote with no location (Paperless Parts imports never set one) still
 // converts to a sales order with a location on the order, its lines and its
 // shipment: the company's first location.
-// 
+//
 import { parseDate } from "@internationalized/date";
 import {
   convertDocument,

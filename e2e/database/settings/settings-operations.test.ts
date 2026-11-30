@@ -11,13 +11,13 @@ import { sql } from "kysely";
 import { describe } from "vitest";
 import * as settings from "~/modules/settings/settings.server";
 import { DataType } from "~/modules/shared/types";
-import { receivedEvents } from "../../helpers/inngest-receiver";
 import {
   clientRefusingWritesTo,
   keyCaller,
   type TwoCompanies
 } from "../../helpers/callers";
 import { type Company, seed, USER } from "../../helpers/company";
+import { receivedEvents } from "../../helpers/inngest-receiver";
 import { expect, test } from "../../helpers/test";
 
 type Client = TwoCompanies["client"];

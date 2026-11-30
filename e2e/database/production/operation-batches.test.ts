@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // Creating a batch and changing its members, through the service functions the
 // batch builder and drawer call. The `batch-operations` server function does
 // the work over Kysely; it is handed the caller's client and tells the system

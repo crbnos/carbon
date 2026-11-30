@@ -18,7 +18,11 @@ import {
   updateSalesInvoiceField
 } from "~/modules/invoicing/invoicing.server";
 import { createCompany, seed, USER } from "../../helpers/company";
-import { type Db, type Connect, withRefusedWrites } from "../../helpers/database";
+import {
+  type Db,
+  type Connect,
+  withRefusedWrites
+} from "../../helpers/database";
 import { localApiKeyClient } from "../../helpers/supabase";
 import { expect, test } from "../../helpers/test";
 

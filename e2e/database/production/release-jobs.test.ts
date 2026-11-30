@@ -8,7 +8,6 @@
 import { sql } from "kysely";
 import { describe } from "vitest";
 import * as production from "~/modules/production/production.server";
-import { receivedEvents } from "../../helpers/inngest-receiver";
 import { clientRefusing } from "../../helpers/callers";
 import {
   type Company,
@@ -18,6 +17,7 @@ import {
   createWorkCenter
 } from "../../helpers/company";
 import { withRefusedWrites } from "../../helpers/database";
+import { receivedEvents } from "../../helpers/inngest-receiver";
 import { expect, test } from "../../helpers/test";
 
 const JOBS = { "production.jobs": "all" } as const;

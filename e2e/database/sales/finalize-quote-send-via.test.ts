@@ -4,7 +4,7 @@
 
 // Finalizing a quote keeps the Send Via picked (`quote.sendViaEmail`), which
 // the Won drawer starts the order's Send Via from.
-// 
+//
 import { finalizeQuote } from "~/modules/sales/sales.service";
 import { createCompany, type Company, seed, USER } from "../../helpers/company";
 import { expect, test } from "../../helpers/test";

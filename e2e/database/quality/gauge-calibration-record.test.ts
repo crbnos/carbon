@@ -19,7 +19,6 @@ import { insertCompany } from "../../helpers/company";
 import { testId } from "../../helpers/database";
 import { expect, test } from "../../helpers/test";
 
-
 const prefix = testId();
 const ids = {
   user: `${prefix}-user`,

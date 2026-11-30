@@ -10,7 +10,10 @@ import {
 import { invokePosting } from "~/modules/shared/shared.service";
 import { seed } from "../../helpers/company";
 import { handlesOf } from "../../helpers/handles";
-import { createProjectCompany, type ProjectCompany } from "../../helpers/project";
+import {
+  createProjectCompany,
+  type ProjectCompany
+} from "../../helpers/project";
 import { expect, test } from "../../helpers/test";
 
 /** Two bins at a location and a Draft count of it, taken after `stock` runs. */

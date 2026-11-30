@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // A serial leaves the bin it is actually in. A sales shipment booked it against
 // the line's bin, and a stock transfer pick took it from wherever it sat, so a
 // bin it was never in went negative while the real bin kept a unit that had

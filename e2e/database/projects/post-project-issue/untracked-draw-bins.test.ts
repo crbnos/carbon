@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // A Project Issue with no storage unit chosen takes stock from the bins that
 // hold it, never "no storage unit" by default, and never a quarantine bin. A
 // serial or batch is taken from the bin it is in. A Return with no bin goes
@@ -17,7 +17,10 @@ import {
 } from "~/modules/shared/shared.service";
 import { seed } from "../../../helpers/company";
 import { handlesOf } from "../../../helpers/handles";
-import { createProjectCompany, PROJECT_TEST_USER } from "../../../helpers/project";
+import {
+  createProjectCompany,
+  PROJECT_TEST_USER
+} from "../../../helpers/project";
 import { expect, test } from "../../../helpers/test";
 
 type F = Awaited<ReturnType<typeof createProjectCompany>>;

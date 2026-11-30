@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // Planning's Make / Order settles the Make / Order actions it answers by the
 // QUANTITY ordered against them. MRP sums a week's orders into one action, so
 // ordering part of a week (a row removed or lowered in the drawer, or one

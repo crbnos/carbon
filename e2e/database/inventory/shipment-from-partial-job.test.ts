@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // A shipment for a serial line filled from a partly built job tagged every
 // serial of the job, the unbuilt ones too, so posting it refused with
 // "<serial> has no stock to ship at this location". A line takes only the

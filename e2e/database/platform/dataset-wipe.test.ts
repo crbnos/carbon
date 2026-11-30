@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // Demo data applied over a company wipes its business data first. A row a
 // trigger keeps from being deleted must stop it before it writes anything.
 

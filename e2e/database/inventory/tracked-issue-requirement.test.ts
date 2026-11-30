@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // The Issue dialog consumed a batch kit into a job again each time it was
 // submitted: a job that needed one kit took three, and the kit rack lost two
 // kits that never left it. An issue past the requirement is now refused until

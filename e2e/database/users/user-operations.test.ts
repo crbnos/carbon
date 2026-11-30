@@ -24,10 +24,10 @@ import {
   readInviteRevocations,
   refuseUninvitableContact
 } from "~/modules/users/users.service";
-import { receivedEvents, refusingEvents } from "../../helpers/inngest-receiver";
-import { pageClaims } from "../../helpers/page-claims";
 import { insertCompany } from "../../helpers/company";
 import { testId, type Db } from "../../helpers/database";
+import { receivedEvents, refusingEvents } from "../../helpers/inngest-receiver";
+import { pageClaims } from "../../helpers/page-claims";
 import { localServiceRoleClient } from "../../helpers/supabase";
 import { expect, test } from "../../helpers/test";
 

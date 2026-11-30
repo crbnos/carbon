@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 import { describe } from "vitest";
 import { getJobReleaseReadiness } from "~/modules/production/production.service";
 import {

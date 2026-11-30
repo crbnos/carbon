@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // The job completion's SQL backflush and the app's material draws take the
 // same advisory locks, so two draws of one bin never plan from the same stock.
 

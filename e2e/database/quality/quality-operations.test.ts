@@ -8,7 +8,6 @@
 import { sql } from "kysely";
 import { describe } from "vitest";
 import * as quality from "~/modules/quality/quality.server";
-import { receivedEvents } from "../../helpers/inngest-receiver";
 import { clientRefusing } from "../../helpers/callers";
 import {
   type Company,
@@ -17,6 +16,7 @@ import {
   USER,
   createWorkCenter
 } from "../../helpers/company";
+import { receivedEvents } from "../../helpers/inngest-receiver";
 import { expect, test } from "../../helpers/test";
 
 const ISSUES = { "quality.issues": "all" } as const;

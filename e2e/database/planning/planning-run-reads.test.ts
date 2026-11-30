@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // What an MRP run reads for its planning actions: the nettable stock of each
 // netting segment, and who owns an action.
 

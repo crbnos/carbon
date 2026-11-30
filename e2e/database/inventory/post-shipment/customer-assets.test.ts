@@ -8,7 +8,10 @@ import { postShipment as postShipmentBody } from "~/modules/inventory/inventory.
 import { invokePosting } from "~/modules/shared/shared.service";
 import { locationOf, seed } from "../../../helpers/company";
 import { handlesOf } from "../../../helpers/handles";
-import { type ProjectCompany, createProjectCompany } from "../../../helpers/project";
+import {
+  type ProjectCompany,
+  createProjectCompany
+} from "../../../helpers/project";
 import { expect, test } from "../../../helpers/test";
 
 type Ctx = Parameters<typeof handlesOf>[0];

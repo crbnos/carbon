@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // A maintenance spare-part issue took its whole quantity from the single
 // fullest bin, ignoring the item's default and never splitting, so that bin
 // went negative while another bin kept stock. It now draws like any untracked

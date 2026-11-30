@@ -17,7 +17,10 @@ import {
 } from "~/modules/invoicing/invoicing.service";
 import { invokePosting } from "~/modules/shared/shared.service";
 import { type Company, seed, USER } from "../../helpers/company";
-import { postServiceInvoice, postSuppliesInvoice } from "../../helpers/documents";
+import {
+  postServiceInvoice,
+  postSuppliesInvoice
+} from "../../helpers/documents";
 import { handlesOf, systemServiceOf } from "../../helpers/handles";
 import { expect, test } from "../../helpers/test";
 

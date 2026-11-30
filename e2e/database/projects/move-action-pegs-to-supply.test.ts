@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // A grouped Order / Make moves its planning action's pegs onto the PO lines or
 // jobs that answered it, split by quantity. What a partial order does not
 // cover stays on the action, which projectPeg_planned_check allows only as a

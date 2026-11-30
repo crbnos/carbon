@@ -15,7 +15,10 @@ import {
 } from "@carbon/ee/workflows";
 import { runUpdateAction } from "@packages/jobs/src/workflows/actions/update";
 import { sql } from "kysely";
-import { clientRefusingWritesTo, type TwoCompanies } from "../../helpers/callers";
+import {
+  clientRefusingWritesTo,
+  type TwoCompanies
+} from "../../helpers/callers";
 import { type Company, seed, USER } from "../../helpers/company";
 import { expect, test } from "../../helpers/test";
 

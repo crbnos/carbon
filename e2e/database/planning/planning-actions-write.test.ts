@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // The worklist an MRP run writes: only its own company's actions, and none
 // for an order a person deleted after the run read it.
 

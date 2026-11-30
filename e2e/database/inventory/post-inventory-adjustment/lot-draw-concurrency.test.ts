@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // An adjustment reads the lot's stock before its transaction, then locks the
 // lot. A draw that commits in between (a maintenance or service issue, a
 // pick) must count: the adjustment reads the lot again under the lock, so
@@ -13,7 +13,12 @@ import { sql } from "kysely";
 import { describe } from "vitest";
 import { postInventoryAdjustment as postInventoryAdjustmentBody } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { createCompany, type Company, seed, USER } from "../../../helpers/company";
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER
+} from "../../../helpers/company";
 import { type Connect } from "../../../helpers/database";
 import { backendPid, waitUntilBlocked } from "../../../helpers/row-lock-race";
 import { expect, test } from "../../../helpers/test";

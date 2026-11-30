@@ -31,10 +31,7 @@ import { afterAll, beforeAll, describe, vi } from "vitest";
 // Not in the package's exports: only its own flows may delete a provider.
 import { findOrphanedSsoProviders } from "@packages/ee/src/sso/provisioning.server";
 import { insertCompany, seed } from "../../helpers/company";
-import {
-  testId,
-  connectLocalTestDatabase
-} from "../../helpers/database";
+import { testId, connectLocalTestDatabase } from "../../helpers/database";
 import { expect, test } from "../../helpers/test";
 
 // `@carbon/env` reads these as it loads, so they are set before any import.
