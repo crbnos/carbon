@@ -22,7 +22,8 @@ type MoneyProps = Omit<CurrencyFormatterOptions, "currency"> & {
  *  where JSX cannot go: aria-labels, toasts, sentences, chart axes, exports. */
 const Money = ({ value, className, ...options }: MoneyProps) => {
   const formatter = useCurrencyFormatter(options);
-  if (value === null || value === undefined) return <span>—</span>;
+  if (value === null || value === undefined)
+    return <span className={className}>—</span>;
   return (
     <MoneyText
       value={value}

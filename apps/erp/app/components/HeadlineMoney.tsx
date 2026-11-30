@@ -4,7 +4,7 @@
 
 import { Copy, Popover, PopoverContent, PopoverTrigger } from "@carbon/react";
 import { plainAmount } from "@carbon/utils/format";
-import { useLingui } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useCurrencyDecimals } from "~/hooks/useCurrencies";
 import { useInLinkTile } from "./MetricCard";
 import Money from "./Money";
@@ -42,6 +42,10 @@ const HeadlineMoney = ({ value, currency }: HeadlineMoneyProps) => {
           className="cursor-pointer rounded-sm text-left decoration-muted-foreground decoration-dotted underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
         >
           {figure}
+          {/* The figure is rounded; say so, and what the button does. */}
+          <span className="sr-only">
+            <Trans>, rounded. Show the exact amount</Trans>
+          </span>
         </button>
       </PopoverTrigger>
       <PopoverContent

@@ -83,8 +83,9 @@ const MetricCard = ({
         )}
       </CardHeader>
       <CardContent>
-        {/* Not truncated: a cut-off figure reads as a different number. */}
-        <h3 className="text-4xl font-medium tracking-tighter tabular-nums whitespace-nowrap max-md:text-[1.625rem] max-md:font-semibold max-md:tracking-tight">
+        {/* Never cut off, as a truncated figure reads as a different number:
+            one too wide for its tile scrolls instead. */}
+        <h3 className="min-w-0 overflow-x-auto text-4xl font-medium tracking-tighter tabular-nums whitespace-nowrap max-md:text-[1.625rem] max-md:font-semibold max-md:tracking-tight">
           <LinkTileContext.Provider value={isLinkTile}>
             {value}
           </LinkTileContext.Provider>

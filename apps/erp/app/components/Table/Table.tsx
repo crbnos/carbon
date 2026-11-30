@@ -64,7 +64,7 @@ import type {
   Position
 } from "~/components/Editable";
 import Money from "~/components/Money";
-import { useUrlParams } from "~/hooks";
+import { useCurrencyFormatter, useUrlParams } from "~/hooks";
 import { useSavedViews } from "~/hooks/useSavedViews";
 import type { fieldMappings } from "~/modules/shared/imports.models";
 import { path } from "~/utils/path";
@@ -348,14 +348,19 @@ const AggregateSelector = ({
 }: AggregateSelectorProps) => {
   const { t } = useLingui();
   const numberFormatter = useNumberFormatter();
+  const currencyFormatter = useCurrencyFormatter({ currency });
   const currentFunction = aggregateFunctions.find(
     (fn) => fn.value === aggregateFunction
   );
 
-  const formattedValue =
-    aggregateFunction === "count" || !formatter
-      ? numberFormatter.format(value)
-      : formatter(value);
+  const isAmount = aggregateFunction !== "count";
+  const formattedValue = !isAmount
+    ? numberFormatter.format(value)
+    : currency
+      ? currencyFormatter.format(value)
+      : formatter
+        ? formatter(value)
+        : numberFormatter.format(value);
 
   const functionLabel = currentFunction?.label ?? "";
   // The trigger shows only an icon and a number: name the total by its
@@ -376,7 +381,7 @@ const AggregateSelector = ({
             {currentFunction?.icon}
           </span>
           <span className="font-medium">
-            {currency && aggregateFunction !== "count" ? (
+            {currency && isAmount ? (
               <Money value={value} currency={currency} />
             ) : (
               formattedValue

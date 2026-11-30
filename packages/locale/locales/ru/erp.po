@@ -31,6 +31,9 @@ msgstr ", {residual}% остаточная"
 msgid ", {years}yr"
 msgstr ", {years}год"
 
+msgid ", rounded. Show the exact amount"
+msgstr ", округлено. Показать точную сумму"
+
 #. placeholder {0}: fieldDef?.label ?? condition.field
 msgid "\"{0}\" isn't available on the selected surface(s). Pick another field."
 msgstr "\"{0}\" недоступно на выбранной поверхности (поверхностях). Выберите другое поле."
