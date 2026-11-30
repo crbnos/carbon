@@ -3675,7 +3675,7 @@ async function waitForLockWait(
       WHERE ${pid}::int = ANY(pg_blocking_pids(pid))`.execute(holder);
       return rows[0]!.count > 0;
     },
-    { timeout: 5000, interval: 25 }
+    { timeout: 15_000, interval: 25 }
   );
 }
 

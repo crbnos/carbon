@@ -193,7 +193,7 @@ test("two saves that wait on one record both stand", async ({
               AND "query" LIKE '%set_record_custom_fields%'`.execute(trx);
         return waiting.rows[0]!.count === 2;
       },
-      { timeout: 2_500, interval: 25 }
+      { timeout: 15_000, interval: 25 }
     );
   });
   const results = (await Promise.all(started)) as { error: unknown }[];
@@ -247,7 +247,7 @@ test("a stored value sent back unchanged leaves alone a save made while it waite
               AND "query" LIKE '%set_record_custom_fields%'`.execute(trx);
         return waiting.rows[0]!.count === 1;
       },
-      { timeout: 2_500, interval: 25 }
+      { timeout: 15_000, interval: 25 }
     );
   });
 

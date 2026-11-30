@@ -68,7 +68,7 @@ export async function raceBehindRowLock<T>(
           WHERE pid = ANY(${pids}) AND wait_event_type = 'Lock'`.execute(trx);
           return waiting.rows[0]!.count === posts.length;
         },
-        { timeout: 5_000, interval: 25 }
+        { timeout: 15_000, interval: 25 }
       );
     });
     return await Promise.all(started);

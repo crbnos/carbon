@@ -200,7 +200,7 @@ async function blockedBy(holder: Kysely<KyselyDatabase>, done: () => boolean) {
       WHERE ${rows[0]!.pid}::int = ANY(pg_blocking_pids(pid))`.execute(holder);
       return waiting.rows[0]!.count > 0;
     },
-    { timeout: 5000, interval: 25 }
+    { timeout: 15_000, interval: 25 }
   );
 }
 

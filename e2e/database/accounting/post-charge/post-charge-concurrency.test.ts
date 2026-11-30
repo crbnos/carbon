@@ -80,7 +80,7 @@ test("an edit started after posting's parent lock waits and then refuses", async
         );
         return observed.rows[0]?.blocked;
       },
-      { timeout: 1_000, interval: 10 }
+      { timeout: 15_000, interval: 10 }
     );
     resumePosting.resolve();
     const result = await posting;

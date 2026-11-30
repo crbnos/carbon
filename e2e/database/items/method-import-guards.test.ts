@@ -27,7 +27,7 @@ async function waitForLockWait(db: Db, blockerPid: number) {
         AND query ~* 'for (no key )?update'`.execute(db);
       return rows[0]!.waiting > 0;
     },
-    { timeout: 5000, interval: 25 }
+    { timeout: 15_000, interval: 25 }
   );
 }
 

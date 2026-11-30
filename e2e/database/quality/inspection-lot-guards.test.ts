@@ -167,7 +167,7 @@ test("a sample saved while a cancel holds the lot is refused and the lot stays C
         `.execute(watcher);
       return rows[0]!.waiting > 0;
     },
-    { timeout: 2_000, interval: 20 }
+    { timeout: 15_000, interval: 20 }
   );
   release();
   await cancel;

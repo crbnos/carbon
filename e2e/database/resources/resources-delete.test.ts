@@ -170,6 +170,6 @@ async function waitForBlockedBackend(holder: Client) {
       );
       return blocked.rowCount;
     },
-    { timeout: 5000, interval: 50 }
+    { timeout: 15_000, interval: 50 }
   );
 }

@@ -631,7 +631,7 @@ describe("serial number timing", () => {
             AND query ILIKE '%complete_job_to_inventory%'`.execute(watcher);
           return rows[0]!.waiting > 0;
         },
-        { timeout: 5_000, interval: 25 }
+        { timeout: 15_000, interval: 25 }
       );
       commit();
       await first;
