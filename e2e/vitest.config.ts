@@ -37,8 +37,13 @@ const DATABASE_GROUP = { groupOrder: 1 };
 // realtime.messages to the end of the transaction, so a test that does
 // deadlocks with every other test's company and broadcast. They run after the
 // rest, one at a time.
+//
+// So does the comparison of every table through PostgREST and through a
+// caller's own connection: a row another test writes between its two reads is
+// a difference.
 const ALONE = [
   "database/platform/authz-sync.test.ts",
+  "database/platform/caller-database.test.ts",
   "database/platform/event-attachments.test.ts"
 ];
 // The auth package's clients and the posting gate read the API's URL and key

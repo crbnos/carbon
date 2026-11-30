@@ -125,10 +125,14 @@ async function callersOf(f: Awaited<ReturnType<typeof createCompany>>) {
   return callers;
 }
 
+// A company's own audit log table is made when the company first writes one.
+// PostgREST learns of a new table only when it reloads its schema, and nothing
+// reads those tables through it, so they are left out.
 async function relations(db: Db) {
   const { rows } = await sql<{ name: Relation }>`
     SELECT c.relname AS name FROM pg_class c
     WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'v', 'p')
+      AND NOT starts_with(c.relname, 'auditLog_')
     ORDER BY c.relname
   `.execute(db);
   return rows.map(({ name }) => name);
@@ -159,7 +163,6 @@ async function compare(
   const as = getCallerDatabase(pool, identity);
   const queue = [...names];
   const differences: object[] = [];
-  const retries = new Map<Relation, number>();
   let rows = 0;
   const work = async () => {
     for (let name = queue.pop(); name; name = queue.pop()) {
@@ -177,12 +180,10 @@ async function compare(
       ]);
       const [theirs, ours] = [seen(rest as never), seen(direct)];
       rows += ours.rows?.length ?? 0;
-      if (JSON.stringify(theirs) === JSON.stringify(ours)) retries.delete(name);
-      else if ((retries.get(name) ?? 0) < 3) {
-        // Another test may have written between the two reads.
-        retries.set(name, (retries.get(name) ?? 0) + 1);
-        queue.unshift(name);
-      } else differences.push({ name, theirs, ours });
+      // Nothing else writes meanwhile: the file runs alone (`ALONE`).
+      if (JSON.stringify(theirs) !== JSON.stringify(ours)) {
+        differences.push({ name, theirs, ours });
+      }
     }
   };
   await Promise.all([work(), work(), work(), work()]);
@@ -200,9 +201,11 @@ test("a caller sees the rows PostgREST shows them, in every table and view", asy
     ...(await callersOf(company)),
     (await callersOf(otherCompany))[0]!
   ];
-  for (const caller of callers) {
-    const { differences } = await compare(names, caller);
-    expect(differences, caller.name).toEqual([]);
+  const compared = await Promise.all(
+    callers.map((caller) => compare(names, caller))
+  );
+  for (const [index, caller] of callers.entries()) {
+    expect(compared[index]!.differences, caller.name).toEqual([]);
   }
   // It can fail: one caller's rows are not another's.
   const [admin, seller] = callers;
