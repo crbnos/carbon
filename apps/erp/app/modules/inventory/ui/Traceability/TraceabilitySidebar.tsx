@@ -12,7 +12,7 @@ import {
   TooltipContent,
   TooltipTrigger
 } from "@carbon/react";
-import { indexBy, pluckUnique } from "@carbon/utils";
+import { indexBy, pluckUnique } from "@carbon/utils/arrays";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useRef } from "react";
 import {

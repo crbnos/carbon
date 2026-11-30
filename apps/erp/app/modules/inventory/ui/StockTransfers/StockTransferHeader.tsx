@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { round } from "@carbon/database/precision";
 import { useRuleViolations } from "@carbon/ee/rules";
 import { useAction } from "@carbon/query";
 import {
@@ -14,7 +15,6 @@ import {
   toast,
   useDisclosure
 } from "@carbon/react";
-import { round } from "@carbon/utils";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import {
   LuCircleCheck,
@@ -273,8 +273,8 @@ const StockTransferHeader = () => {
         }
       />
 
-      <releaseRules.ViolationModal />
-      <completeRules.ViolationModal />
+      {releaseRules.violationModal}
+      {completeRules.violationModal}
       <ConfirmDelete
         action={path.to.deleteStockTransfer(id)}
         isOpen={deleteModal.isOpen}

@@ -1042,6 +1042,9 @@ msgstr "{created} erstellt, {updated} aktualisiert."
 msgid "{created} created."
 msgstr "{created} erstellt."
 
+msgid "{customerName} contacts"
+msgstr "Kontakte von {customerName}"
+
 msgid "{customersWithoutTaxCode, plural, one {# customer has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# customers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{customersWithoutTaxCode, plural, one {# Kunde hat einen Steuersatz und keinen Steuerkode. Wählen Sie ihn aus und wählen Sie \"Steuerkode zuweisen\".} other {# Kunden haben einen Steuersatz und keinen Steuerkode. Wählen Sie sie aus und wählen Sie \"Steuerkode zuweisen\".}}"
 
@@ -9061,6 +9064,9 @@ msgstr "Konnte zugehörige Dokumente nicht laden. Aktualisieren Sie den Bereich,
 msgid "Couldn't load the choices for this field."
 msgstr "Die Auswahlmöglichkeiten für dieses Feld konnten nicht geladen werden."
 
+msgid "Couldn't load the details"
+msgstr "Die Details konnten nicht geladen werden"
+
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "Die Teildateien konnten nicht geladen werden, daher wird keine davon gesendet."
 
@@ -12941,12 +12947,6 @@ msgstr "Fehler beim Löschen der Datei"
 msgid "Error downloading file"
 msgstr "Fehler beim Herunterladen der Datei"
 
-msgid "Error fetching customer data"
-msgstr "Fehler beim Abrufen von Kundendaten"
-
-msgid "Error fetching supplier data"
-msgstr "Fehler beim Abrufen von Lieferantendaten"
-
 msgid "Error loading assigned dispatches"
 msgstr "Fehler beim Laden zugewiesener Instandhaltungsaufträge"
 
@@ -13770,9 +13770,6 @@ msgstr "Fehler beim Laden der Konfigurationsparameter"
 msgid "Failed to load customer assets"
 msgstr "Fehler beim Laden der Kundenvermögenswerte"
 
-msgid "Failed to load customer part details"
-msgstr "Fehler beim Laden der Kundenteiledetails"
-
 msgid "Failed to load data"
 msgstr "Fehler beim Laden von Daten"
 
@@ -13781,9 +13778,6 @@ msgstr "Wareneingangsprüfungen konnten nicht geladen werden"
 
 msgid "Failed to load item data"
 msgstr "Fehler beim Laden der Elementdaten"
-
-msgid "Failed to load item details"
-msgstr "Fehler beim Laden der Artikeldetails"
 
 msgid "Failed to load job operations"
 msgstr "Auftragsvorgänge konnten nicht geladen werden"
@@ -13824,17 +13818,14 @@ msgstr "Lieferpositionen konnten nicht geladen werden"
 msgid "Failed to load shipments"
 msgstr "Fehler beim Laden von Lieferungen"
 
-msgid "Failed to load supplier part details"
-msgstr "Fehler beim Laden der Lieferantenteildetails"
-
 msgid "Failed to load supplier return lines"
 msgstr "Fehler beim Laden von Lieferantenrückgabezeilen"
 
 msgid "Failed to load supplier returns"
 msgstr "Fehler beim Laden von Lieferantenrückgaben"
 
-msgid "Failed to load the rental rates"
-msgstr "Fehler beim Laden der Miettarife"
+msgid "Failed to load the supplier part"
+msgstr "Fehler beim Laden des Lieferantenteils"
 
 msgid "Failed to load the suppliers"
 msgstr "Fehler beim Laden der Lieferanten"
@@ -23326,6 +23317,9 @@ msgstr "Wählen Sie eine Carbon-Dimension und das Provider-Ziel aus, an das sie 
 
 msgid "Pick a column to sort by"
 msgstr "Wählen Sie eine Spalte zum Sortieren"
+
+msgid "Pick a customer contact or teammate, or type an email and press Enter"
+msgstr "Wählen Sie einen Kundenkontakt oder Kollegen aus oder geben Sie eine E-Mail ein und drücken Sie die Eingabetaste"
 
 msgid "Pick a customer, a customer type, or All Customers to view their pricing."
 msgstr "Wählen Sie einen Kunden, einen Kundentyp oder Alle Kunden aus, um deren Preise anzuzeigen."
@@ -36813,6 +36807,9 @@ msgstr "Ihre Signatur"
 
 msgid "Your source data is accessible and reasonably clean"
 msgstr "Ihre Quelldaten sind zugänglich und angemessen bereinigt"
+
+msgid "Your team"
+msgstr "Ihr Team"
 
 msgid "Your team can free up time to learn Carbon and load your data"
 msgstr "Ihr Team kann sich Zeit freiräumen, um Carbon zu erlernen und Ihre Daten zu laden"

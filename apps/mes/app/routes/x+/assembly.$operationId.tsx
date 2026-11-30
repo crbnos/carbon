@@ -8,12 +8,12 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { holdsGate } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ComponentProps } from "react";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData, useParams } from "react-router";
-import { AssemblyView } from "~/components/AssemblyView";
-import { getCompanySettings } from "~/services/inventory.service";
+import { AssemblyView } from "#/components/AssemblyView";
+import { getCompanySettings } from "#/services/inventory.service";
 import {
   floorRefusal,
   getAbilityShortfall,
@@ -36,16 +36,16 @@ import {
   getTrackedEntitiesForOperation,
   getWorkCenter,
   isFirstOpenOperationOfMakeMethod
-} from "~/services/operations.service";
-import type { OperationWithDetails } from "~/services/types";
-import { readScreenUnitHolds } from "~/services/unit-hold.server";
-import { isFirstOperationOfMakeMethod } from "~/services/work-unit.server";
-import { makeDurations } from "~/utils/durations";
-import type { Handle } from "~/utils/handle";
-import { recordMeta } from "~/utils/meta";
-import { resolveOperationView } from "~/utils/operationView";
-import { path } from "~/utils/path";
-import { operationUnits } from "~/utils/workUnit";
+} from "#/services/operations.service";
+import type { OperationWithDetails } from "#/services/types";
+import { readScreenUnitHolds } from "#/services/unit-hold.server";
+import { isFirstOperationOfMakeMethod } from "#/services/work-unit.server";
+import { makeDurations } from "#/utils/durations";
+import type { Handle } from "#/utils/handle";
+import { recordMeta } from "#/utils/meta";
+import { resolveOperationView } from "#/utils/operationView";
+import { path } from "#/utils/path";
+import { operationUnits } from "#/utils/workUnit";
 
 type ExpiredEntityPolicy = "Warn" | "Block" | "BlockWithOverride";
 

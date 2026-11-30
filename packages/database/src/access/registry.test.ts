@@ -71,6 +71,17 @@ const NAMED_TABLES = Object.keys(manifest).filter((table) =>
   policiesOf(table).some(namesPermission)
 );
 
+/** A caller who holds View on these pages in company c1, and nothing else. */
+const viewOf = (...pages: string[]) =>
+  Object.fromEntries(
+    pages.map((page) => [
+      page,
+      { view: ["c1"], create: [], update: [], delete: [] }
+    ])
+  );
+const reads = (table: string, ...pages: string[]) =>
+  holdsGate(viewOf(...pages), tableReadGate(table), "c1");
+
 describe("PAGES", () => {
   it("gives every page a unique id", () => {
     const ids = PAGES.map((page) => page.id);
@@ -176,6 +187,28 @@ describe("PAGES", () => {
         : [`${page.id}: ${page.where.value} is no value of the enum`];
     });
     expect(problems).toEqual([]);
+  });
+
+  // The checks below read the rendered SQL by these names: a renamed helper, or
+  // a call in a new form, would leave them nothing to check.
+  it("reads the keys of every permission helper a policy calls", () => {
+    const calls = Object.keys(manifest).flatMap((table) => [
+      ...policiesOf(table)
+        .join("\n")
+        .matchAll(/\b(get_compan\w+_(?:permission|module_view))\([^()]*/g)
+    ]);
+    expect(new Set(calls.map((call) => call[1]))).toEqual(
+      new Set([
+        "get_companies_with_any_employee_permission",
+        "get_companies_with_employee_permission",
+        "get_companies_with_module_view",
+        "get_company_groups_for_root_permission"
+      ])
+    );
+    expect(
+      calls.map((call) => call[0]).filter((call) => !namesPermission(call))
+    ).toEqual([]);
+    expect(NAMED_TABLES.length).toBeGreaterThan(400);
   });
 
   it("names modules that have pages in every module read", () => {
@@ -382,16 +415,6 @@ describe("writersOf", () => {
 });
 
 describe("tableReadGate", () => {
-  const viewOf = (...pages: string[]) =>
-    Object.fromEntries(
-      pages.map((page) => [
-        page,
-        { view: ["c1"], create: [], update: [], delete: [] }
-      ])
-    );
-  const reads = (table: string, ...pages: string[]) =>
-    holdsGate(viewOf(...pages), tableReadGate(table), "c1");
-
   it("refuses a table of another module to a page that reads only one of its siblings", () => {
     // Suppliers lists `address` in readers, which Customers also owns.
     expect(ownersOf("address")).toEqual(["sales.customers"]);
@@ -444,16 +467,6 @@ describe("tableReadGate", () => {
 // A grant on a page of the new module would read every table of that module,
 // so a moved table keeps a page of its old module instead.
 describe("tables that moved module", () => {
-  const viewOf = (...pages: string[]) =>
-    Object.fromEntries(
-      pages.map((page) => [
-        page,
-        { view: ["c1"], create: [], update: [], delete: [] }
-      ])
-    );
-  const reads = (table: string, page: string) =>
-    holdsGate(viewOf(page), tableReadGate(table), "c1");
-
   it.each([
     ["itemPostingGroup", "accounting.defaultAccounts"],
     ["accountingCutoverIgnoredInvoice", "accounting.reporting"],
@@ -503,16 +516,6 @@ describe("tables that moved module", () => {
 });
 
 describe("privateReads", () => {
-  const viewOf = (...pages: string[]) =>
-    Object.fromEntries(
-      pages.map((page) => [
-        page,
-        { view: ["c1"], create: [], update: [], delete: [] }
-      ])
-    );
-  const reads = (table: string, page: string) =>
-    holdsGate(viewOf(page), tableReadGate(table), "c1");
-
   it.each([
     ["apiKey", "settings.apiKeys"],
     ["apiKeyRateLimit", "settings.apiKeys"],

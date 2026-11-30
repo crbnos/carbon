@@ -13,12 +13,12 @@ import {
 } from "@carbon/database/quality";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData } from "react-router";
-import { ManualInspectionView } from "~/components/Inspection/ManualInspectionView";
-import type { InspectionLot } from "~/components/Inspection/useInspectionLotState";
-import { getDatabaseClient } from "~/services/database.server";
+import { ManualInspectionView } from "#/components/Inspection/ManualInspectionView";
+import type { InspectionLot } from "#/components/Inspection/useInspectionLotState";
+import { getDatabaseClient } from "#/services/database.server";
 import {
   getInspection,
   getInspectionDocumentWithBalloons,
@@ -27,14 +27,14 @@ import {
   getInspectionSamplingPlans,
   getManualInspectionTrackedEntities,
   getReceiptInspectionTrackedEntities
-} from "~/services/quality.service";
+} from "#/services/quality.service";
 import type {
   InspectionSample,
   InspectionTrackedEntity
-} from "~/services/types";
-import type { Handle } from "~/utils/handle";
-import { recordMeta } from "~/utils/meta";
-import { path } from "~/utils/path";
+} from "#/services/types";
+import type { Handle } from "#/utils/handle";
+import { recordMeta } from "#/utils/meta";
+import { path } from "#/utils/path";
 
 export const handle: Handle = {
   realtime: [

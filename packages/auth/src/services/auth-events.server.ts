@@ -78,7 +78,7 @@ export function logAuthEvent(
  * person's `<page>_<action>` keys (`claimKeys`) or a portal account's
  * `userPermission` keys. Sorted, so a before/after diff is stable.
  */
-export function grantedPermissionKeys(
+function grantedPermissionKeys(
   permissions: Record<string, string[]> | null | undefined,
   companyId: string
 ): string[] {

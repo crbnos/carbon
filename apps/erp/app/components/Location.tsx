@@ -8,7 +8,10 @@ import {
   DropdownMenuItem,
   VStack
 } from "@carbon/react";
-import { formatAddressLines, formatCityStatePostalCode } from "@carbon/utils";
+import {
+  formatAddressLines,
+  formatCityStatePostalCode
+} from "@carbon/utils/address";
 import { useLingui } from "@lingui/react/macro";
 import { LuMapPin } from "react-icons/lu";
 import type { Action } from "~/types";

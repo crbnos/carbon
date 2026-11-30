@@ -37,16 +37,16 @@ import {
   LuX
 } from "react-icons/lu";
 import { useFetcher } from "react-router";
-import { useMesBottomBar } from "~/components/MesBottomBar";
-import type { productionEventType } from "~/services/models";
-import { productionEventValidator } from "~/services/models";
+import { useMesBottomBar } from "#/components/MesBottomBar";
+import type { productionEventType } from "#/services/models";
+import { productionEventValidator } from "#/services/models";
 import type {
   Job,
   OperationWithDetails,
   ProductionEvent
-} from "~/services/types";
-import { START_STOP_SHORTCUT } from "~/shortcuts";
-import { path } from "~/utils/path";
+} from "#/services/types";
+import { START_STOP_SHORTCUT } from "#/shortcuts";
+import { path } from "#/utils/path";
 
 // The operation's action panel. One mounted instance, laid out by CSS: a
 // full-height dock column from lg (collapsible to an icon rail), a pinned

@@ -15,7 +15,8 @@ import {
 import { redis } from "@carbon/kv";
 import { trigger } from "@carbon/lib/trigger";
 import { getLogger } from "@carbon/logger";
-import { async, companyPlanCacheKey, Edition, Plan } from "@carbon/utils";
+import { async } from "@carbon/utils/async";
+import { companyPlanCacheKey, Edition, Plan } from "@carbon/utils/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Stripe } from "stripe";
 import { z } from "zod";

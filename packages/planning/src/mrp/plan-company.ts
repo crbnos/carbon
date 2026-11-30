@@ -24,6 +24,7 @@ import {
   splitActualKey,
   splitKey
 } from "@carbon/database/mrp-engine";
+import { round } from "@carbon/database/precision";
 import {
   buildConsumeFirstHops,
   buildSupersessionRedirectMap,
@@ -35,7 +36,6 @@ import type {
   PegDemandSourceType,
   PegSupply
 } from "@carbon/ee/pegging";
-import { round } from "@carbon/utils";
 import { type CalendarDate, parseDate } from "@internationalized/date";
 import { bomChildren } from "./bom-children.ts";
 import {

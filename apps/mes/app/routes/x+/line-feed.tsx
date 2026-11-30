@@ -17,7 +17,7 @@ import {
   DrawerTitle,
   Input
 } from "@carbon/react";
-import { formatQuantity } from "@carbon/utils";
+import { formatQuantity } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ReactNode } from "react";
@@ -30,15 +30,15 @@ import {
 } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Link, useLoaderData, useSearchParams } from "react-router";
-import { DateTime } from "~/components";
-import ItemThumbnail from "~/components/ItemThumbnail";
-import { MesAppBar, MesQueueHeader } from "~/components/MesAppBar";
-import { MesEmptyState } from "~/components/MesEmptyState";
-import { ResolveMaterialRequestButton } from "~/components/ResolveMaterialRequestButton";
-import SearchFilter from "~/components/SearchFilter";
-import { userContext } from "~/context";
-import { useRealtimeRevalidator, useUser } from "~/hooks";
-import { getLineFeed } from "~/services/inventory.service";
+import { DateTime } from "#/components";
+import ItemThumbnail from "#/components/ItemThumbnail";
+import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
+import { MesEmptyState } from "#/components/MesEmptyState";
+import { ResolveMaterialRequestButton } from "#/components/ResolveMaterialRequestButton";
+import SearchFilter from "#/components/SearchFilter";
+import { userContext } from "#/context";
+import { useRealtimeRevalidator, useUser } from "#/hooks";
+import { getLineFeed } from "#/services/inventory.service";
 import type {
   FlowRow,
   Lane,
@@ -49,10 +49,10 @@ import type {
   LineFeedRow,
   RawBin,
   StockSource
-} from "~/services/line-feed";
-import type { Handle } from "~/utils/handle";
-import { pageMeta } from "~/utils/meta";
-import { path } from "~/utils/path";
+} from "#/services/line-feed";
+import type { Handle } from "#/utils/handle";
+import { pageMeta } from "#/utils/meta";
+import { path } from "#/utils/path";
 
 const logger = getLogger("mes", "line-feed");
 

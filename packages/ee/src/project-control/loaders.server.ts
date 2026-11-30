@@ -9,7 +9,7 @@
 // Plan: .ai/plans/2026-10-09-government-contracting-phase-5c.md (Task 12, C11, C12)
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
 import { parseDate } from "@internationalized/date";
 import { sql } from "kysely";
 import type { IndirectPoolType } from "../indirect-rates/models";

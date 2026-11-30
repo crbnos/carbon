@@ -14,11 +14,11 @@ import {
 } from "@carbon/auth/session.server";
 import { isSsoRequiredForEmail } from "@carbon/ee/sso.server";
 import { AccountLockout, redis } from "@carbon/kv";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { WebAuthnCredential } from "@simplewebauthn/browser";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { path } from "~/utils/path";
+import { path } from "#/utils/path";
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);

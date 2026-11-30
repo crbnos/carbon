@@ -4,8 +4,9 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { holdsGate } from "@carbon/database/access";
+import { EPSILON } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
-import { datetime, EPSILON } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData, useParams } from "react-router";
 import { usePermissions, useRouteData } from "~/hooks";

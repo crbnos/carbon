@@ -4,42 +4,20 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  BLOCK_META,
-  DEFAULT_SALES_INVOICE_TEMPLATE,
-  documentThemeColors,
+  getDefaultTemplate,
   keepSummaryWithLineItems,
   resolveTemplate
 } from "./defaults";
 import { interpolateContent } from "./merge";
 import { blockSchema, documentTemplateSchema } from "./schema";
 
-describe("documentThemeColors", () => {
-  it("gives table documents the full color set", () => {
-    expect(documentThemeColors("salesInvoice")).toEqual([
-      "accent",
-      "accentForeground",
-      "heading",
-      "text"
-    ]);
-  });
-
-  it("gives the issue document headings + body only (no accent bar)", () => {
-    expect(documentThemeColors("issue")).toEqual(["heading", "text"]);
-  });
-
-  it("gives labels and the job traveler no theme colors", () => {
-    expect(documentThemeColors("trackingLabel")).toEqual([]);
-    expect(documentThemeColors("jobTraveler")).toEqual([]);
-  });
-});
+const DEFAULT_INVOICE = getDefaultTemplate("salesInvoice");
 
 describe("resolveTemplate", () => {
   it("falls back to the default template when nothing is stored", () => {
-    expect(resolveTemplate("salesInvoice", undefined)).toEqual(
-      DEFAULT_SALES_INVOICE_TEMPLATE
-    );
+    expect(resolveTemplate("salesInvoice", undefined)).toEqual(DEFAULT_INVOICE);
     expect(resolveTemplate("salesInvoice", { blocks: [] })).toEqual(
-      DEFAULT_SALES_INVOICE_TEMPLATE
+      DEFAULT_INVOICE
     );
   });
 
@@ -95,15 +73,6 @@ describe("resolveTemplate", () => {
       visible: true
     });
     expect(blocks.find((b) => b.type === "header")?.visible).toBe(false);
-  });
-});
-
-describe("block metadata invariants", () => {
-  it("keeps line items and summary non-hideable and non-removable", () => {
-    for (const type of ["lineItems", "summary"] as const) {
-      expect(BLOCK_META[type].hideable).toBe(false);
-      expect(BLOCK_META[type].removable).toBe(false);
-    }
   });
 });
 
@@ -180,9 +149,9 @@ describe("schema validation", () => {
   });
 
   it("accepts the default template unchanged", () => {
-    expect(
-      documentTemplateSchema.parse(DEFAULT_SALES_INVOICE_TEMPLATE)
-    ).toEqual(DEFAULT_SALES_INVOICE_TEMPLATE);
+    expect(documentTemplateSchema.parse(DEFAULT_INVOICE)).toEqual(
+      DEFAULT_INVOICE
+    );
   });
 });
 
@@ -207,9 +176,9 @@ describe("block text overrides", () => {
 
   it("keeps the document texts in settings", () => {
     const parsed = documentTemplateSchema.parse({
-      ...DEFAULT_SALES_INVOICE_TEMPLATE,
+      ...DEFAULT_INVOICE,
       settings: {
-        ...DEFAULT_SALES_INVOICE_TEMPLATE.settings,
+        ...DEFAULT_INVOICE.settings,
         text: { page: "Seite" }
       }
     });

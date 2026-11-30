@@ -11,10 +11,10 @@ import type { Database } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { validationError, validator } from "@carbon/form";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { data } from "react-router";
-import { productionEventValidator } from "~/services/models";
+import { productionEventValidator } from "#/services/models";
 import {
   abilityBlockRefusal,
   endMachineProductionEvent,
@@ -22,10 +22,10 @@ import {
   postEndedProductionEvents,
   startMachineProductionEvent,
   startProductionEvent
-} from "~/services/operations.service";
-import type { assignSerialNumberOnFirstTouch } from "~/services/serial-number.server";
-import { resolveWorkUnit } from "~/services/work-unit.server";
-import { OUTSIDE_PROCESSING_REFUSAL } from "~/utils/operationView";
+} from "#/services/operations.service";
+import type { assignSerialNumberOnFirstTouch } from "#/services/serial-number.server";
+import { resolveWorkUnit } from "#/services/work-unit.server";
+import { OUTSIDE_PROCESSING_REFUSAL } from "#/utils/operationView";
 
 export type ProductionEventDeps = {
   /** The operator's client. */

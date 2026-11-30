@@ -80,7 +80,6 @@ pnpm exec oxlint --fix --no-error-on-unmatched-pattern <changed paths>
 pnpm exec oxfmt --no-error-on-unmatched-pattern <changed paths>
 
 # Gate 2b — conformance checks (only if CONFORMANCE_RELEVANT; ~5 s)
-[ -f packages/config/dist/vitest.mjs ] || pnpm --filter @carbon/config build
 pnpm --filter @carbon/checks exec vitest run src/run.test.ts
 # Must exit 0. A violation prints as `<check-id>  <file>:<line>  <snippet>`; fix the code.
 # The pre-commit hook runs this same command.

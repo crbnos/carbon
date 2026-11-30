@@ -36,7 +36,6 @@
     "postcss": "8.5.29",
     "react-icons": "catalog:",
     "sst": "catalog:",
-    "tsup": "catalog:",
     "typescript": "catalog:",
     "unpdf": "1.8.1",
     "vitest": "catalog:"

@@ -4,8 +4,9 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { generateProductLabelZPL } from "@carbon/documents/zpl";
-import type { TrackedEntityAttributes } from "@carbon/utils";
-import { labelSizes, redirect } from "@carbon/utils";
+import { labelSizes } from "@carbon/utils/labels";
+import { redirect } from "@carbon/utils/redirect";
+import type { TrackedEntityAttributes } from "@carbon/utils/types";
 import type { LoaderFunctionArgs } from "react-router";
 import { getReceiptTracking } from "~/modules/inventory/inventory.utils";
 import {

@@ -4,7 +4,11 @@
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
-import { getOnshapeClient, getOnshapeIntegration } from "@carbon/ee/onshape";
+import {
+  getOnshapeClient,
+  getOnshapeIntegration,
+  type OnshapeRevision
+} from "@carbon/ee/onshape";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -204,7 +208,16 @@ export async function matchOnshapeBackfillPage(
   if (revisions.length === 0) {
     return result;
   }
+  return matchBackfillRevisions(carbon, input, revisions, result);
+}
 
+/** A page's released revisions, each counted into `result` or added to its work. */
+export async function matchBackfillRevisions(
+  carbon: CarbonClient,
+  input: Pick<OnshapeBackfillInput, "companyId">,
+  revisions: OnshapeRevision[],
+  result: OnshapeBackfillPageResult
+): Promise<OnshapeBackfillPageResult> {
   // Match this page's MODEL revisions (part studios/assemblies) to Carbon items
   // in one query (local join). modelUploadId lets us skip already-synced models
   // without an Onshape call. Drawings are matched separately by shared number.

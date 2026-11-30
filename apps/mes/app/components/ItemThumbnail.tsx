@@ -7,7 +7,7 @@ import { useLingui } from "@lingui/react/macro";
 import { cva } from "class-variance-authority";
 import { useState } from "react";
 import { LuBlocks } from "react-icons/lu";
-import { getPrivateUrl } from "~/utils/path";
+import { getPrivateUrl } from "#/utils/path";
 import { MethodItemTypeIcon } from "./Icons";
 
 interface ItemThumbnailProps {

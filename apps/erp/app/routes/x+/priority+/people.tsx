@@ -6,7 +6,8 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { useDisclosure } from "@carbon/react";
-import { formatDate, redirect } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
+import { redirect } from "@carbon/utils/redirect";
 import {
   fromAbsolute,
   getLocalTimeZone,

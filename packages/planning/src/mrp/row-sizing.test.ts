@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { computePlanningOrders } from "@carbon/utils";
+import { computePlanningOrders } from "@carbon/utils/planning-sizing";
 import { describe, expect, it } from "vitest";
 import {
   convertOrdersToIncreases,
@@ -64,6 +64,36 @@ function base(
     }
   };
 }
+
+const poLine = (
+  purchaseOrderLineId: string,
+  quantity: number,
+  dueDate: string
+) => ({ purchaseOrderLineId, quantity, dueDate, requiresManualAction: false });
+
+const openJob = (jobId: string, quantity: number, dueDate: string) => ({
+  jobId,
+  quantity,
+  dueDate,
+  requiresManualAction: false
+});
+
+const NO_TARGET = {
+  latestOrderDate: null,
+  isASAP: false,
+  purchaseOrderLineId: null,
+  jobId: null,
+  plannedOrderId: null,
+  requiresManualAction: false,
+  supplierId: null,
+  policyName: null,
+  reason: null,
+  triggerValues: null
+};
+
+/** An action with no target, date to order by or reason. */
+const change = <const T extends object>(overrides: T) =>
+  ({ ...NO_TARGET, ...overrides }) as Omit<typeof NO_TARGET, keyof T> & T;
 
 const newOrder = {
   type: "Order",
@@ -180,14 +210,7 @@ describe("sizeRowSupply", () => {
       base({
         demandByPeriod: new Map([["p2", 15]]),
         projections: [0, -5, -5, -5, -5],
-        openOrders: [
-          {
-            purchaseOrderLineId: "pol-1",
-            quantity: 10,
-            dueDate: "2026-10-12",
-            requiresManualAction: false
-          }
-        ]
+        openOrders: [poLine("pol-1", 10, "2026-10-12")]
       })
     );
     expect(result).toEqual({
@@ -253,12 +276,8 @@ describe("deriveChangeActions", () => {
         { periodId: "p1", startDate: "2026-10-05", quantity: 10 }
       ],
       openOrders: [
-        {
-          purchaseOrderLineId: "pol-1",
-          quantity: 10,
-          dueDate: "2026-10-26", // 21 days after the need
-          requiresManualAction: false
-        }
+        // 21 days after the need
+        poLine("pol-1", 10, "2026-10-26")
       ]
     });
     expect(actions).toHaveLength(1);
@@ -304,12 +323,8 @@ describe("deriveChangeActions", () => {
       onHand: 0,
       demandPeriods: [{ periodId: "p4", startDate: "2026-10-26", quantity: 5 }],
       openOrders: [
-        {
-          jobId: "job-1",
-          quantity: 5,
-          dueDate: "2026-10-05", // 21 days early
-          requiresManualAction: false
-        }
+        // 21 days early
+        openJob("job-1", 5, "2026-10-05")
       ]
     });
     expect(actions).toHaveLength(1);
@@ -333,12 +348,8 @@ describe("deriveChangeActions", () => {
       onHand: 0,
       demandPeriods: [],
       openOrders: [
-        {
-          purchaseOrderLineId: "pol-far",
-          quantity: 25,
-          dueDate: "2026-11-09", // first day past the horizon
-          requiresManualAction: false
-        }
+        // first day past the horizon
+        poLine("pol-far", 25, "2026-11-09")
       ]
     });
     expect(actions).toEqual([]);
@@ -349,14 +360,7 @@ describe("deriveChangeActions", () => {
       ...coverage,
       onHand: 0,
       demandPeriods: [],
-      openOrders: [
-        {
-          purchaseOrderLineId: "pol-edge",
-          quantity: 25,
-          dueDate: "2026-11-08",
-          requiresManualAction: false
-        }
-      ]
+      openOrders: [poLine("pol-edge", 25, "2026-11-08")]
     });
     expect(actions).toMatchObject([
       { type: "Cancel", purchaseOrderLineId: "pol-edge" }
@@ -370,14 +374,7 @@ describe("deriveChangeActions", () => {
       demandPeriods: [
         { periodId: "p1", startDate: "2026-10-05", quantity: 10 }
       ],
-      openOrders: [
-        {
-          purchaseOrderLineId: "pol-far",
-          quantity: 10,
-          dueDate: "2026-12-14",
-          requiresManualAction: false
-        }
-      ]
+      openOrders: [poLine("pol-far", 10, "2026-12-14")]
     });
     expect(actions).toEqual([]);
   });
@@ -389,14 +386,7 @@ describe("deriveChangeActions", () => {
       demandPeriods: [
         { periodId: "p1", startDate: "2026-10-05", quantity: 10 }
       ],
-      openOrders: [
-        {
-          purchaseOrderLineId: "pol-1",
-          quantity: 25,
-          dueDate: "2026-10-12",
-          requiresManualAction: false
-        }
-      ]
+      openOrders: [poLine("pol-1", 25, "2026-10-12")]
     });
     expect(actions).toHaveLength(1);
     expect(actions[0]).toMatchObject({
@@ -412,12 +402,8 @@ describe("deriveChangeActions", () => {
       onHand: 0,
       demandPeriods: [{ periodId: "p2", startDate: "2026-10-12", quantity: 6 }],
       openOrders: [
-        {
-          purchaseOrderLineId: "pol-1",
-          quantity: 10,
-          dueDate: "2026-10-12", // on time → no date action
-          requiresManualAction: false
-        }
+        // on time → no date action
+        poLine("pol-1", 10, "2026-10-12")
       ]
     });
     expect(actions).toHaveLength(1);
@@ -438,12 +424,8 @@ describe("deriveChangeActions", () => {
         { periodId: "p2", startDate: "2026-10-12", quantity: 0.1 }
       ],
       openOrders: [
-        {
-          purchaseOrderLineId: "pol-1",
-          quantity: 0.8,
-          dueDate: "2026-10-05", // on time → no date action
-          requiresManualAction: false
-        }
+        // on time → no date action
+        poLine("pol-1", 0.8, "2026-10-05")
       ]
     });
     expect(actions).toEqual([]);
@@ -455,12 +437,8 @@ describe("deriveChangeActions", () => {
       onHand: 0,
       demandPeriods: [{ periodId: "p1", startDate: "2026-10-05", quantity: 6 }],
       openOrders: [
-        {
-          purchaseOrderLineId: "pol-1",
-          quantity: 10, // wrong qty AND
-          dueDate: "2026-10-26", // wrong date (21 days late)
-          requiresManualAction: false
-        }
+        // wrong qty AND
+        poLine("pol-1", 10, "2026-10-26")
       ]
     });
     expect(actions).toHaveLength(1);
@@ -473,14 +451,7 @@ describe("deriveChangeActions", () => {
       policyFloor: 25, // safety stock justifies the order
       onHand: 0,
       demandPeriods: [],
-      openOrders: [
-        {
-          purchaseOrderLineId: "pol-1",
-          quantity: 25,
-          dueDate: "2026-10-12",
-          requiresManualAction: false
-        }
-      ]
+      openOrders: [poLine("pol-1", 25, "2026-10-12")]
     });
     expect(actions).toEqual([]);
   });
@@ -496,14 +467,7 @@ describe("deriveChangeActions", () => {
       demandPeriods: [
         { periodId: "p5", startDate: "2026-11-02", quantity: 10 }
       ],
-      openOrders: [
-        {
-          purchaseOrderLineId: "pol-1",
-          quantity: 20,
-          dueDate: "2026-10-05",
-          requiresManualAction: false
-        }
-      ]
+      openOrders: [poLine("pol-1", 20, "2026-10-05")]
     });
     expect(actions).toEqual([]);
   });
@@ -517,18 +481,8 @@ describe("deriveChangeActions", () => {
         { periodId: "p5", startDate: "2026-11-02", quantity: 10 }
       ],
       openOrders: [
-        {
-          purchaseOrderLineId: "pol-b",
-          quantity: 10,
-          dueDate: "2026-10-12",
-          requiresManualAction: false
-        },
-        {
-          purchaseOrderLineId: "pol-a",
-          quantity: 10,
-          dueDate: "2026-10-05",
-          requiresManualAction: false
-        }
+        poLine("pol-b", 10, "2026-10-12"),
+        poLine("pol-a", 10, "2026-10-05")
       ]
     });
     expect(actions).toHaveLength(1);
@@ -570,12 +524,8 @@ describe("deriveChangeActions", () => {
         { periodId: "p1", startDate: "2026-10-05", quantity: 10 }
       ],
       openOrders: [
-        {
-          purchaseOrderLineId: "pol-1",
-          quantity: 10,
-          dueDate: "2026-09-23", // two weeks late
-          requiresManualAction: false
-        }
+        // two weeks late
+        poLine("pol-1", 10, "2026-09-23")
       ]
     });
     expect(actions).toEqual([]);
@@ -589,14 +539,7 @@ describe("deriveChangeActions", () => {
       demandPeriods: [
         { periodId: "p4", startDate: "2026-10-26", quantity: 10 }
       ],
-      openOrders: [
-        {
-          purchaseOrderLineId: "pol-1",
-          quantity: 10,
-          dueDate: "2026-09-23",
-          requiresManualAction: false
-        }
-      ]
+      openOrders: [poLine("pol-1", 10, "2026-09-23")]
     });
     expect(actions).toHaveLength(1);
     expect(actions[0]).toMatchObject({
@@ -719,14 +662,7 @@ describe("deriveChangeActions", () => {
         demandPeriods: [
           { periodId: "p2", startDate: "2026-10-12", quantity: 12.5 }
         ],
-        openOrders: [
-          {
-            jobId: "job-1",
-            quantity: 13,
-            dueDate: "2026-10-12",
-            requiresManualAction: false
-          }
-        ]
+        openOrders: [openJob("job-1", 13, "2026-10-12")]
       });
       expect(actions[0]).toMatchObject({
         type: "Decrease",
@@ -866,7 +802,7 @@ describe("frozen orders (due date less lead time before today)", () => {
   };
 
   it("never increases an overdue order — the shortfall stays a new order", () => {
-    const make = {
+    const make = change({
       type: "Make" as const,
       periodId: "p1",
       suggestedQuantity: 20,
@@ -874,15 +810,8 @@ describe("frozen orders (due date less lead time before today)", () => {
       horizonDate: "2026-09-11",
       latestOrderDate: "2026-09-04",
       isASAP: true,
-      purchaseOrderLineId: null,
-      jobId: null,
-      plannedOrderId: null,
-      requiresManualAction: false,
-      supplierId: null,
-      policyName: "Demand-Based Reorder",
-      reason: null,
-      triggerValues: null
-    };
+      policyName: "Demand-Based Reorder"
+    });
     const [action] = convertOrdersToIncreases({
       sizingCandidates: [make],
       openOrders: [overdueJob],
@@ -911,12 +840,7 @@ describe("frozen orders (due date less lead time before today)", () => {
   it("never expedites a frozen order, and the projection leaves it where it lands", () => {
     // needed in p1 (Oct 5), lands in p3 (Oct 19); a 60-day lead time means
     // it is already in flight
-    const late = {
-      purchaseOrderLineId: "pol-1",
-      quantity: 10,
-      dueDate: "2026-10-19",
-      requiresManualAction: false
-    };
+    const late = poLine("pol-1", 10, "2026-10-19");
     const coverage = {
       onHand: 0,
       demandPeriods: [
@@ -954,35 +878,21 @@ describe("frozen orders (due date less lead time before today)", () => {
 });
 
 describe("convertOrdersToIncreases", () => {
-  const orderCandidate = {
+  const orderCandidate = change({
     type: "Order" as const,
     periodId: "p2",
     suggestedQuantity: 5,
     suggestedDate: "2026-10-12",
     horizonDate: "2026-10-12",
     latestOrderDate: "2026-10-07",
-    isASAP: false,
-    purchaseOrderLineId: null,
-    jobId: null,
-    plannedOrderId: null,
-    requiresManualAction: false,
     supplierId: "sup-1",
-    policyName: "Demand-Based Reorder",
-    reason: null,
-    triggerValues: null
-  };
+    policyName: "Demand-Based Reorder"
+  });
 
   it("folds a new-order suggestion into a same-window open PO as one Increase", () => {
     const [action] = convertOrdersToIncreases({
       sizingCandidates: [orderCandidate],
-      openOrders: [
-        {
-          purchaseOrderLineId: "pol-1",
-          quantity: 10,
-          dueDate: "2026-10-12",
-          requiresManualAction: false
-        }
-      ],
+      openOrders: [poLine("pol-1", 10, "2026-10-12")],
       changeActions: [],
       toleranceDays: TOLERANCE,
       todayDate: TODAY
@@ -998,12 +908,8 @@ describe("convertOrdersToIncreases", () => {
     const [action] = convertOrdersToIncreases({
       sizingCandidates: [orderCandidate],
       openOrders: [
-        {
-          purchaseOrderLineId: "pol-1",
-          quantity: 10,
-          dueDate: "2026-10-09", // 3 days before the suggestion, inside tolerance
-          requiresManualAction: false
-        }
+        // 3 days before the suggestion, inside tolerance
+        poLine("pol-1", 10, "2026-10-09")
       ],
       changeActions: [],
       toleranceDays: TOLERANCE,
@@ -1019,32 +925,16 @@ describe("convertOrdersToIncreases", () => {
   it("keeps the Order when the open PO already carries a date action (one action per target)", () => {
     const [action] = convertOrdersToIncreases({
       sizingCandidates: [orderCandidate],
-      openOrders: [
-        {
-          purchaseOrderLineId: "pol-1",
-          quantity: 10,
-          dueDate: "2026-10-12",
-          requiresManualAction: false
-        }
-      ],
+      openOrders: [poLine("pol-1", 10, "2026-10-12")],
       changeActions: [
-        {
+        change({
           type: "Expedite",
           periodId: "p1",
           suggestedQuantity: 10,
           suggestedDate: "2026-10-05",
           horizonDate: "2026-10-05",
-          latestOrderDate: null,
-          isASAP: false,
-          purchaseOrderLineId: "pol-1",
-          jobId: null,
-          plannedOrderId: null,
-          requiresManualAction: false,
-          supplierId: null,
-          policyName: null,
-          reason: null,
-          triggerValues: null
-        }
+          purchaseOrderLineId: "pol-1"
+        })
       ],
       toleranceDays: TOLERANCE,
       todayDate: TODAY
@@ -1061,14 +951,7 @@ describe("convertOrdersToIncreases", () => {
     };
     const [action] = convertOrdersToIncreases({
       sizingCandidates: [make],
-      openOrders: [
-        {
-          jobId: "job-1",
-          quantity: 50,
-          dueDate: "2026-10-12",
-          requiresManualAction: false
-        }
-      ],
+      openOrders: [openJob("job-1", 50, "2026-10-12")],
       changeActions: [],
       toleranceDays: TOLERANCE,
       todayDate: TODAY,
@@ -1086,14 +969,7 @@ describe("convertOrdersToIncreases", () => {
     };
     const [action] = convertOrdersToIncreases({
       sizingCandidates: [make],
-      openOrders: [
-        {
-          jobId: "job-1",
-          quantity: 30,
-          dueDate: "2026-10-12",
-          requiresManualAction: false
-        }
-      ],
+      openOrders: [openJob("job-1", 30, "2026-10-12")],
       changeActions: [],
       toleranceDays: TOLERANCE,
       todayDate: TODAY,
@@ -1109,14 +985,7 @@ describe("convertOrdersToIncreases", () => {
   it("never grows a PO line past the maximum order quantity", () => {
     const [action] = convertOrdersToIncreases({
       sizingCandidates: [orderCandidate],
-      openOrders: [
-        {
-          purchaseOrderLineId: "pol-1",
-          quantity: 10,
-          dueDate: "2026-10-12",
-          requiresManualAction: false
-        }
-      ],
+      openOrders: [poLine("pol-1", 10, "2026-10-12")],
       changeActions: [],
       toleranceDays: TOLERANCE,
       todayDate: TODAY,
@@ -1128,14 +997,7 @@ describe("convertOrdersToIncreases", () => {
   it("never folds a Make suggestion into a purchase order", () => {
     const [action] = convertOrdersToIncreases({
       sizingCandidates: [{ ...orderCandidate, type: "Make" as const }],
-      openOrders: [
-        {
-          purchaseOrderLineId: "pol-1",
-          quantity: 10,
-          dueDate: "2026-10-12",
-          requiresManualAction: false
-        }
-      ],
+      openOrders: [poLine("pol-1", 10, "2026-10-12")],
       changeActions: [],
       toleranceDays: TOLERANCE,
       todayDate: TODAY
@@ -1199,12 +1061,8 @@ describe("convertOrdersToIncreases", () => {
         }
       ],
       openOrders: [
-        {
-          purchaseOrderLineId: "pol-1",
-          quantity: 10,
-          dueDate: "2026-10-08", // today, a Thursday
-          requiresManualAction: false
-        }
+        // today, a Thursday
+        poLine("pol-1", 10, "2026-10-08")
       ],
       changeActions: [],
       toleranceDays: 2,
@@ -1229,12 +1087,8 @@ describe("projectionsWithExpedites", () => {
   });
   // p1..p5, stock below zero in p2 and p3 until the PO lands in p4
   const projections = [5, -5, -5, 5, 5];
-  const lateOrder = {
-    purchaseOrderLineId: "pol-1",
-    quantity: 10,
-    dueDate: "2026-10-28", // lands in p4
-    requiresManualAction: false
-  };
+  const lateOrder = // lands in p4
+    poLine("pol-1", 10, "2026-10-28");
 
   it("counts an expedited order from its need week instead of its landing week", () => {
     expect(
@@ -1355,12 +1209,9 @@ describe("Demand-Based Reorder batches raised as suggested", () => {
         .filter((d) => d.quantity > 0),
       // the Order button writes each suggestion's due date as the line's
       // required date, which is its arrival date until a supplier promises one
-      openOrders: suggestions.map((s, i) => ({
-        purchaseOrderLineId: `line-${i + 1}`,
-        quantity: s.quantity,
-        dueDate: s.dueDate,
-        requiresManualAction: false
-      })),
+      openOrders: suggestions.map((s, i) =>
+        poLine(`line-${i + 1}`, s.quantity, s.dueDate)
+      ),
       periods,
       policyFloor: 0,
       toleranceDays: TOLERANCE,
@@ -1395,14 +1246,7 @@ describe("new supply beside an order late within the tolerance", () => {
       periods,
       projections: raw,
       demandByPeriod: new Map([[demandPeriodId, 100]]),
-      openOrders: [
-        {
-          purchaseOrderLineId: "X",
-          quantity: 100,
-          dueDate: poDue,
-          requiresManualAction: false
-        }
-      ],
+      openOrders: [poLine("X", 100, poDue)],
       policy: {
         reorderingPolicy: "Demand-Based Reorder",
         reorderPoint: 0,

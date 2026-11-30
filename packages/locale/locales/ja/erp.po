@@ -1042,6 +1042,9 @@ msgstr "{created} 件作成、{updated} 件更新されました。"
 msgid "{created} created."
 msgstr "{created} 件作成しました。"
 
+msgid "{customerName} contacts"
+msgstr "{customerName} の連絡先"
+
 msgid "{customersWithoutTaxCode, plural, one {# customer has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# customers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{customersWithoutTaxCode, plural, one {# 得意先は税率を持っていますが、税コードがありません。それを選択してから「税コードを割り当て」を選択してください。} other {# 得意先は税率を持っていますが、税コードがありません。それらを選択してから「税コードを割り当て」を選択してください。}}"
 
@@ -9061,6 +9064,9 @@ msgstr "関連ドキュメントを読み込めませんでした。新しいも
 msgid "Couldn't load the choices for this field."
 msgstr "このフィールドの選択肢を読み込めませんでした。"
 
+msgid "Couldn't load the details"
+msgstr "詳細を読み込めませんでした"
+
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "部品ファイルを読み込めなかったため、送信されるファイルはありません。"
 
@@ -12941,12 +12947,6 @@ msgstr "ファイルの削除エラー"
 msgid "Error downloading file"
 msgstr "ファイルのダウンロードエラー"
 
-msgid "Error fetching customer data"
-msgstr "得意先データの取得エラー"
-
-msgid "Error fetching supplier data"
-msgstr "仕入先データの取得エラー"
-
 msgid "Error loading assigned dispatches"
 msgstr "割り当てられた保全指示の読み込みエラー"
 
@@ -13770,9 +13770,6 @@ msgstr "設定パラメータの読み込みに失敗しました"
 msgid "Failed to load customer assets"
 msgstr "得意先資産の読み込みに失敗しました"
 
-msgid "Failed to load customer part details"
-msgstr "得意先の部品詳細を読み込めませんでした"
-
 msgid "Failed to load data"
 msgstr "データの読み込みに失敗しました"
 
@@ -13781,9 +13778,6 @@ msgstr "受入検査を読み込めませんでした"
 
 msgid "Failed to load item data"
 msgstr "アイテムデータの読み込みに失敗しました"
-
-msgid "Failed to load item details"
-msgstr "アイテムの詳細の読み込みに失敗しました"
 
 msgid "Failed to load job operations"
 msgstr "指図工程を読み込めませんでした"
@@ -13824,17 +13818,14 @@ msgstr "出荷明細を読み込めませんでした"
 msgid "Failed to load shipments"
 msgstr "出荷の読み込みに失敗しました"
 
-msgid "Failed to load supplier part details"
-msgstr "仕入先の部品詳細を読み込めませんでした"
-
 msgid "Failed to load supplier return lines"
 msgstr "仕入先返品行の読み込みに失敗しました"
 
 msgid "Failed to load supplier returns"
 msgstr "仕入先返品の読み込みに失敗しました"
 
-msgid "Failed to load the rental rates"
-msgstr "レンタル料金の読み込みに失敗しました"
+msgid "Failed to load the supplier part"
+msgstr "仕入先品の読み込みに失敗しました"
 
 msgid "Failed to load the suppliers"
 msgstr "仕入先を読み込めませんでした"
@@ -23326,6 +23317,9 @@ msgstr "Carbonディメンションと、それを投稿するプロバイダー
 
 msgid "Pick a column to sort by"
 msgstr "ソート対象の列を選択"
+
+msgid "Pick a customer contact or teammate, or type an email and press Enter"
+msgstr "顧客の連絡先またはチームメンバーを選択するか、メールアドレスを入力して Enter キーを押してください"
 
 msgid "Pick a customer, a customer type, or All Customers to view their pricing."
 msgstr "得意先、得意先タイプ、または「すべての得意先」を選択して、その価格を表示します。"
@@ -36813,6 +36807,9 @@ msgstr "署名"
 
 msgid "Your source data is accessible and reasonably clean"
 msgstr "あなたのソースデータはアクセス可能で、適切にクリーンです"
+
+msgid "Your team"
+msgstr "あなたのチーム"
 
 msgid "Your team can free up time to learn Carbon and load your data"
 msgstr "あなたのチームはCarbonを学び、データをロードするための時間を確保できます"

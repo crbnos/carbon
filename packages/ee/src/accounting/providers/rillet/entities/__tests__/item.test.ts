@@ -8,7 +8,6 @@ import {
   fakeDatabase
 } from "../../../../core/fake-database-test-fixture";
 import type { Rillet, RilletProductWrite } from "../../models";
-import { buildRilletIdempotencyKey } from "../../provider";
 import { RilletItemSyncer } from "../item";
 import { toRilletMoney } from "../shared";
 
@@ -128,11 +127,8 @@ describe("Rillet shipping product helper", () => {
       price: { type: "ONE_TIME", amount: { amount: "0.00", currency: "USD" } }
     });
     expect(test.createProduct.mock.calls[0]?.[1]).toBe(
-      buildRilletIdempotencyKey({
-        companyId: "company-1",
-        operation: "product",
-        localId: "acct-shipping:USD"
-      })
+      // sha256("company-1:product:acct-shipping:USD")
+      "2b5b76c9ecc7344f5795e5aa79397905faefb8a052d4d32a2dce47b8db583888"
     );
     expect(test.helperLinks()).toMatchObject([
       {

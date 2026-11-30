@@ -12,9 +12,6 @@ import { generateHTML, isRichTextEmpty, RichTextView } from "./HTML";
 
 describe("RichTextView", () => {
   it("fills in the text when it hydrates the server's empty markup", () => {
-    (
-      globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-    ).IS_REACT_ACT_ENVIRONMENT = true;
     const doc = {
       type: "doc",
       content: [

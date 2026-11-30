@@ -1042,6 +1042,9 @@ msgstr "{created} बनाया गया, {updated} अपडेट किय
 msgid "{created} created."
 msgstr "{created} बनाए गए।"
 
+msgid "{customerName} contacts"
+msgstr "{customerName} के संपर्क"
+
 msgid "{customersWithoutTaxCode, plural, one {# customer has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# customers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{customersWithoutTaxCode, plural, one {# ग्राहक के पास कर प्रतिशत है और कोई कर कोड नहीं है। इसे चुनें और कर कोड असाइन करें चुनें।} other {# ग्राहकों के पास कर प्रतिशत है और कोई कर कोड नहीं है। उन्हें चुनें और कर कोड असाइन करें चुनें।}}"
 
@@ -9061,6 +9064,9 @@ msgstr "संबंधित दस्तावेज़ लोड नहीं
 msgid "Couldn't load the choices for this field."
 msgstr "इस फ़ील्ड के लिए विकल्प लोड नहीं किए जा सके।"
 
+msgid "Couldn't load the details"
+msgstr "विवरण लोड नहीं हो सका"
+
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "पार्ट फ़ाइलें लोड नहीं हो सकीं, इसलिए कोई भी नहीं भेजी जाएगी।"
 
@@ -12941,12 +12947,6 @@ msgstr "फ़ाइल हटाने में त्रुटि"
 msgid "Error downloading file"
 msgstr "फ़ाइल डाउनलोड करने में त्रुटि"
 
-msgid "Error fetching customer data"
-msgstr "ग्राहक डेटा प्राप्त करने में त्रुटि"
-
-msgid "Error fetching supplier data"
-msgstr "आपूर्तिकर्ता डेटा प्राप्त करने में त्रुटि"
-
 msgid "Error loading assigned dispatches"
 msgstr "असाइन किए गए रखरखाव कार्य लोड करने में त्रुटि"
 
@@ -13770,9 +13770,6 @@ msgstr "कॉन्फ़िगरेशन पैरामीटर लोड 
 msgid "Failed to load customer assets"
 msgstr "ग्राहक संपत्ति लोड करने में विफल"
 
-msgid "Failed to load customer part details"
-msgstr "ग्राहक भाग विवरण लोड करने में विफल"
-
 msgid "Failed to load data"
 msgstr "डेटा लोड करने में विफल"
 
@@ -13781,9 +13778,6 @@ msgstr "इनबाउंड निरीक्षण लोड करने �
 
 msgid "Failed to load item data"
 msgstr "आइटम डेटा लोड करने में विफल"
-
-msgid "Failed to load item details"
-msgstr "आइटम विवरण लोड करने में विफल"
 
 msgid "Failed to load job operations"
 msgstr "जॉब ऑपरेशन लोड करने में विफल"
@@ -13824,17 +13818,14 @@ msgstr "शिपमेंट पंक्ति लोड करने मे�
 msgid "Failed to load shipments"
 msgstr "शिपमेंट लोड करने में विफल"
 
-msgid "Failed to load supplier part details"
-msgstr "आपूर्तिकर्ता भाग विवरण लोड करने में विफल"
-
 msgid "Failed to load supplier return lines"
 msgstr "आपूर्तिकर्ता रिटर्न लाइनें लोड करने में विफल"
 
 msgid "Failed to load supplier returns"
 msgstr "आपूर्तिकर्ता रिटर्न लोड करने में विफल"
 
-msgid "Failed to load the rental rates"
-msgstr "किराया दरें लोड करने में विफल"
+msgid "Failed to load the supplier part"
+msgstr "आपूर्तिकर्ता भाग लोड करने में विफल"
 
 msgid "Failed to load the suppliers"
 msgstr "आपूर्तिकर्ताओं को लोड करने में विफल"
@@ -23326,6 +23317,9 @@ msgstr "एक Carbon आयाम चुनें और वह प्रदा
 
 msgid "Pick a column to sort by"
 msgstr "सॉर्ट करने के लिए एक कॉलम चुनें"
+
+msgid "Pick a customer contact or teammate, or type an email and press Enter"
+msgstr "ग्राहक संपर्क या टीम सदस्य चुनें, या ईमेल टाइप करके Enter दबाएँ"
 
 msgid "Pick a customer, a customer type, or All Customers to view their pricing."
 msgstr "कोई ग्राहक, ग्राहक प्रकार, या सभी ग्राहक चुनें, उनके मूल्य देखने के लिए।"
@@ -36813,6 +36807,9 @@ msgstr "आपका हस्ताक्षर"
 
 msgid "Your source data is accessible and reasonably clean"
 msgstr "आपका स्रोत डेटा सुलभ है और उचित रूप से स्वच्छ है"
+
+msgid "Your team"
+msgstr "आपकी टीम"
 
 msgid "Your team can free up time to learn Carbon and load your data"
 msgstr "आपकी टीम Carbon सीखने और अपना डेटा लोड करने के लिए समय निकाल सकती है"

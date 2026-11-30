@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { round } from "@carbon/database/precision";
 import { useLoaderQuery } from "@carbon/query";
 import {
   Button,
@@ -32,7 +33,6 @@ import {
   Tr,
   VStack
 } from "@carbon/react";
-import { round } from "@carbon/utils";
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useVirtualizer } from "@tanstack/react-virtual";

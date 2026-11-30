@@ -684,6 +684,7 @@ it("billingHorizon: one cycle ahead of today", () => {
   expect(billingHorizon("Monthly", "2026-10-16")).toEqual("2026-11-16");
   expect(billingHorizon("Monthly", "2027-01-31")).toEqual("2027-02-28");
   expect(billingHorizon("Calendar Month", "2026-10-16")).toEqual("2026-11-30");
+  expect(billingHorizon("Calendar Month", "2027-01-31")).toEqual("2027-02-28");
   expect(billingHorizon("28 Days", "2026-10-16")).toEqual("2026-11-13");
 });
 

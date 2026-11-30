@@ -4,7 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import type { FileObject } from "@supabase/storage-js";
-import type { StockShortage } from "~/utils/materialStock";
+import type { StockShortage } from "#/utils/materialStock";
 import type {
   getJob,
   getJobMakeMethod,

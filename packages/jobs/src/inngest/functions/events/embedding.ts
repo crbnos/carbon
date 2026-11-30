@@ -3,7 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
-import { getErrorMessage, groupBy, indexByMapped } from "@carbon/utils";
+import { indexByMapped } from "@carbon/utils/arrays";
+import { getErrorMessage } from "@carbon/utils/errors";
+import { groupBy } from "@carbon/utils/object";
 import { sql } from "kysely";
 import { z } from "zod";
 import { getJobDatabaseClient, type JobDatabase } from "../../../db";

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Status } from "@carbon/react";
-import { PROJECT_STOCK_TRANSFER_STATUS_COLOR_MAP } from "@carbon/utils";
+import { PROJECT_STOCK_TRANSFER_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 import { useLingui } from "@lingui/react/macro";
 import type { ProjectStockTransferStatus as Status_ } from "../../projects.models";
 

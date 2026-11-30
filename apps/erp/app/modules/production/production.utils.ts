@@ -5,7 +5,7 @@
 import type { Database } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
 import { fetchAll } from "@carbon/database/fetch-all";
-import { resolvePlanningTimeFenceDays } from "@carbon/utils";
+import { resolvePlanningTimeFenceDays } from "@carbon/utils/planning-time-fence";
 import type { AssemblyStep } from "@carbon/viewer";
 import { isPlanFlagged } from "@carbon/viewer/steps";
 import type { SupabaseClient } from "@supabase/supabase-js";

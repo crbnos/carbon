@@ -1042,6 +1042,9 @@ msgstr "{created} создано, {updated} обновлено."
 msgid "{created} created."
 msgstr "Создано: {created}."
 
+msgid "{customerName} contacts"
+msgstr "Контакты {customerName}"
+
 msgid "{customersWithoutTaxCode, plural, one {# customer has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# customers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{customersWithoutTaxCode, plural, one {# покупатель имеет налоговый процент без кода налога. Выберите его и нажмите Назначить код налога.} other {# покупателей имеют налоговые проценты без кодов налога. Выберите их и нажмите Назначить код налога.}}"
 
@@ -9061,6 +9064,9 @@ msgstr "Не удалось загрузить связанные докумен
 msgid "Couldn't load the choices for this field."
 msgstr "Не удалось загрузить варианты для этого поля."
 
+msgid "Couldn't load the details"
+msgstr "Не удалось загрузить сведения"
+
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "Не удалось загрузить файлы деталей, поэтому ни один из них не будет отправлен."
 
@@ -12941,12 +12947,6 @@ msgstr "Ошибка при удалении файла"
 msgid "Error downloading file"
 msgstr "Ошибка при загрузке файла"
 
-msgid "Error fetching customer data"
-msgstr "Ошибка получения данных покупателя"
-
-msgid "Error fetching supplier data"
-msgstr "Ошибка при получении данных поставщика"
-
 msgid "Error loading assigned dispatches"
 msgstr "Ошибка загрузки назначенных заявок на техобслуживание"
 
@@ -13770,9 +13770,6 @@ msgstr "Не удалось загрузить параметры конфигу
 msgid "Failed to load customer assets"
 msgstr "Не удалось загрузить активы покупателя"
 
-msgid "Failed to load customer part details"
-msgstr "Ошибка при загрузке сведений о номенклатуре покупателя"
-
 msgid "Failed to load data"
 msgstr "Не удалось загрузить данные"
 
@@ -13781,9 +13778,6 @@ msgstr "Ошибка при загрузке входных контролей"
 
 msgid "Failed to load item data"
 msgstr "Не удалось загрузить данные элемента"
-
-msgid "Failed to load item details"
-msgstr "Не удалось загрузить детали товара"
 
 msgid "Failed to load job operations"
 msgstr "Ошибка при загрузке операций заказа"
@@ -13824,17 +13818,14 @@ msgstr "Не удалось загрузить строки отгрузок"
 msgid "Failed to load shipments"
 msgstr "Не удалось загрузить отгрузки"
 
-msgid "Failed to load supplier part details"
-msgstr "Не удалось загрузить детали поставщика"
-
 msgid "Failed to load supplier return lines"
 msgstr "Не удалось загрузить строки возврата поставщика"
 
 msgid "Failed to load supplier returns"
 msgstr "Не удалось загрузить возвраты поставщика"
 
-msgid "Failed to load the rental rates"
-msgstr "Не удалось загрузить ставки аренды"
+msgid "Failed to load the supplier part"
+msgstr "Не удалось загрузить деталь поставщика"
 
 msgid "Failed to load the suppliers"
 msgstr "Не удалось загрузить поставщиков"
@@ -23326,6 +23317,9 @@ msgstr "Выберите измерение Carbon и целевого пров�
 
 msgid "Pick a column to sort by"
 msgstr "Выберите столбец для сортировки"
+
+msgid "Pick a customer contact or teammate, or type an email and press Enter"
+msgstr "Выберите контакт клиента или коллегу либо введите адрес электронной почты и нажмите Enter"
 
 msgid "Pick a customer, a customer type, or All Customers to view their pricing."
 msgstr "Выберите покупателя, тип покупателя или «Все покупатели», чтобы просмотреть их цены."
@@ -36813,6 +36807,9 @@ msgstr "Ваша подпись"
 
 msgid "Your source data is accessible and reasonably clean"
 msgstr "Ваши исходные данные доступны и находятся в приемлемом состоянии"
+
+msgid "Your team"
+msgstr "Ваша команда"
 
 msgid "Your team can free up time to learn Carbon and load your data"
 msgstr "Ваша команда может выделить время для изучения Carbon и загрузки ваших данных"

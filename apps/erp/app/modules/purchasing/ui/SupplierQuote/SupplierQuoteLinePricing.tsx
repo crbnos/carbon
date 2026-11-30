@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { round } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
 import {
   Card,
@@ -20,14 +21,13 @@ import {
   toastError,
   VStack
 } from "@carbon/react";
-import type { TaxPair } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
+import type { TaxPair } from "@carbon/utils/tax";
 import {
-  INPUT_FORMAT,
-  round,
   taxableBase,
   taxPairFromAmount,
   taxPairFromPercent
-} from "@carbon/utils";
+} from "@carbon/utils/tax";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router";

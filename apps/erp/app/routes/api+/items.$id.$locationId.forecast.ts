@@ -12,7 +12,7 @@ import {
   jobCompletionDate,
   purchaseOrderLineArrivalDate
 } from "@carbon/planning";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { mergeDemandProjections } from "~/modules/items/demand-projection";

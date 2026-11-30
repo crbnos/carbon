@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getLogger } from "@carbon/logger";
-import { safePath } from "@carbon/utils";
+import { safePath } from "@carbon/utils/redirect";
 import { path } from "./path";
 
 const log = getLogger("auth");

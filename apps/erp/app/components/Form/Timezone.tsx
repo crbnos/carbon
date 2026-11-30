@@ -4,7 +4,7 @@
 
 import { Timezone as TimezoneBase } from "@carbon/form";
 import { useLoaderQuery } from "@carbon/query";
-import type { TimezoneGroup } from "@carbon/utils";
+import type { TimezoneGroup } from "@carbon/utils/geo";
 import type { ComponentProps } from "react";
 import { useMemo } from "react";
 import type { getTimezoneNames } from "~/modules/shared/shared.service";

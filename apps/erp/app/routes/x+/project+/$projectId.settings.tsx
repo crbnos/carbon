@@ -9,7 +9,7 @@ import { requireFeature } from "@carbon/ee/plan.server";
 import { projectControlSettingsValidator } from "@carbon/ee/project-control";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
-import { redirect, redirectBeforeLoaders } from "@carbon/utils";
+import { redirect, redirectBeforeLoaders } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { projectMemberValidator } from "~/modules/projects/projects.models";

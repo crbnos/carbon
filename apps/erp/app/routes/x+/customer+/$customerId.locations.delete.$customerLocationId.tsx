@@ -5,7 +5,8 @@
 import { error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { getDatabaseErrorMessage, redirect } from "@carbon/utils";
+import { getDatabaseErrorMessage } from "@carbon/utils/errors";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { deleteCustomerLocation } from "~/modules/sales/sales.service";
 import { path } from "~/utils/path";

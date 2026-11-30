@@ -1042,6 +1042,9 @@ msgstr "已创建 {created} 条，已更新 {updated} 条。"
 msgid "{created} created."
 msgstr "已创建 {created} 个。"
 
+msgid "{customerName} contacts"
+msgstr "{customerName} 的联系人"
+
 msgid "{customersWithoutTaxCode, plural, one {# customer has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# customers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{customersWithoutTaxCode, plural, one {# 个客户有税率但没有税码。选择它并选择「分配税码」。} other {# 个客户有税率但没有税码。选择它们并选择「分配税码」。}}"
 
@@ -9061,6 +9064,9 @@ msgstr "无法加载相关文档。创建新文档前请刷新以避免重复。
 msgid "Couldn't load the choices for this field."
 msgstr "无法加载此字段的选项。"
 
+msgid "Couldn't load the details"
+msgstr "无法加载详细信息"
+
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "无法加载零件文件，因此不会发送任何文件。"
 
@@ -12941,12 +12947,6 @@ msgstr "删除文件出错"
 msgid "Error downloading file"
 msgstr "下载文件出错"
 
-msgid "Error fetching customer data"
-msgstr "获取客户数据出错"
-
-msgid "Error fetching supplier data"
-msgstr "获取供应商数据出错"
-
 msgid "Error loading assigned dispatches"
 msgstr "加载已分配的维护工单出错"
 
@@ -13770,9 +13770,6 @@ msgstr "加载配置参数失败"
 msgid "Failed to load customer assets"
 msgstr "加载客户资产失败"
 
-msgid "Failed to load customer part details"
-msgstr "无法加载客户零件详情"
-
 msgid "Failed to load data"
 msgstr "加载数据失败"
 
@@ -13781,9 +13778,6 @@ msgstr "加载来料检验失败"
 
 msgid "Failed to load item data"
 msgstr "加载项目数据失败"
-
-msgid "Failed to load item details"
-msgstr "加载项目详情失败"
 
 msgid "Failed to load job operations"
 msgstr "加载工单工序失败"
@@ -13824,17 +13818,14 @@ msgstr "加载发货行失败"
 msgid "Failed to load shipments"
 msgstr "加载发货失败"
 
-msgid "Failed to load supplier part details"
-msgstr "未能加载供应商零件详情"
-
 msgid "Failed to load supplier return lines"
 msgstr "加载供应商退货行失败"
 
 msgid "Failed to load supplier returns"
 msgstr "加载供应商退货失败"
 
-msgid "Failed to load the rental rates"
-msgstr "加载租赁费率失败"
+msgid "Failed to load the supplier part"
+msgstr "加载供应商零件失败"
 
 msgid "Failed to load the suppliers"
 msgstr "无法加载供应商"
@@ -23326,6 +23317,9 @@ msgstr "选择一个 Carbon 维度和它过账到的提供商目标。自动创�
 
 msgid "Pick a column to sort by"
 msgstr "选择要排序的列"
+
+msgid "Pick a customer contact or teammate, or type an email and press Enter"
+msgstr "选择客户联系人或同事，或输入电子邮件后按 Enter"
 
 msgid "Pick a customer, a customer type, or All Customers to view their pricing."
 msgstr "选择一个客户、一种客户类型或“所有客户”以查看其价格。"
@@ -36814,6 +36808,9 @@ msgstr "您的签名"
 
 msgid "Your source data is accessible and reasonably clean"
 msgstr "您的源数据可访问且相对干净"
+
+msgid "Your team"
+msgstr "你的团队"
 
 msgid "Your team can free up time to learn Carbon and load your data"
 msgstr "您的班组可以腾出时间来学习 Carbon 并加载您的数据"

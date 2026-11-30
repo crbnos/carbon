@@ -3,8 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { equals } from "@carbon/database/precision";
 import { Button, RecordOutlet, useDisclosure } from "@carbon/react";
-import { equals, redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { Trans } from "@lingui/react/macro";
 import { LuCircleCheck } from "react-icons/lu";
 import type { LoaderFunctionArgs } from "react-router";

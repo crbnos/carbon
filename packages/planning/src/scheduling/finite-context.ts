@@ -41,7 +41,10 @@ export type AvailabilityWindows = {
  * reading the provider twice.
  */
 export async function loadAvailabilityWindows(args: {
-  provider: MasterDataProvider;
+  provider: Pick<
+    MasterDataProvider,
+    "getWorkCenterAvailability" | "getLocationCalendarWindows"
+  >;
   workCenterSelector: WorkCenterSelector | null;
   operations: ScheduledOperation[];
   locationId: string | null;

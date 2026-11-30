@@ -26,11 +26,9 @@ import {
   toast,
   VStack
 } from "@carbon/react";
-import {
-  DEFAULT_PAYMENT_TERM,
-  distinctItemText,
-  formatExchangeRate
-} from "@carbon/utils";
+import { DEFAULT_PAYMENT_TERM } from "@carbon/utils/calculate-due-date";
+import { formatExchangeRate } from "@carbon/utils/format";
+import { distinctItemText } from "@carbon/utils/items";
 import { parseDate } from "@internationalized/date";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
@@ -720,7 +718,12 @@ const SalesInvoicePostBody = ({
             />
           )}
           {notificationType === "Email" && (
-            <EmailRecipients name="cc" label={t`CC`} type="employee" />
+            <EmailRecipients
+              name="cc"
+              label={t`CC`}
+              type="employee"
+              customerId={customerId ?? undefined}
+            />
           )}
         </VStack>
       </ModalBody>

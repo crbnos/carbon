@@ -20,6 +20,10 @@ import { mainCheckoutRoot } from "./git.js";
 import { APPS_IDLE_MINUTES, IDLE_MINUTES } from "./services/hibernate.js";
 import { worktreePath } from "./worktree.js";
 
+// Read once, before any command runs: ui.ts sets CI=true for an instant to
+// calm clack's spinner, which a later read would take for a CI runner.
+const runsInCi = Boolean(process.env.CI);
+
 const main = defineCommand({
   meta: {
     name: "crbn",
@@ -182,6 +186,24 @@ const main = defineCommand({
           description:
             "Regenerate db types + swagger after migrations (use --no-regen to skip)"
         },
+        "for-tests": {
+          type: "boolean",
+          default: false,
+          description:
+            "CI: build the database the ERP's database tests run on. Boots only Postgres, Redis, PostgREST and the gateway, and turns off the triggers no test reads"
+        },
+        "all-triggers": {
+          type: "boolean",
+          default: false,
+          description:
+            "With --for-tests: boot GoTrue, Storage and Realtime too, and leave their triggers on"
+        },
+        "dump-service-schemas": {
+          type: "boolean",
+          default: false,
+          description:
+            "CI: write packages/dev/docker/service-schemas.sql from the booted services"
+        },
         force: {
           type: "boolean",
           default: false,
@@ -190,7 +212,15 @@ const main = defineCommand({
         }
       },
       run: ({ args }) =>
-        args.force ? reset() : migrate({ regen: args.regen !== false })
+        args.force
+          ? reset()
+          : migrate({
+              regen: args.regen !== false,
+              ci: runsInCi,
+              forTests: args["for-tests"] === true,
+              allTriggers: args["all-triggers"] === true,
+              dumpSchemas: args["dump-service-schemas"] === true
+            })
     }),
     restore: defineCommand({
       meta: {

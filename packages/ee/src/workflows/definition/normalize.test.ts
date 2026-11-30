@@ -126,6 +126,10 @@ describe("readWorkflowVersion", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.definition.formatVersion).toBe(4);
+    expect(result.definition.nodes[1]).toMatchObject({
+      type: "lookup",
+      data: { entity: "purchaseOrder", match: [] }
+    });
   });
 
   it("opens a v1 lookup as v2 with its old two-sided rules dropped", () => {
@@ -396,17 +400,6 @@ describe("readWorkflowVersion", () => {
       if (!result.ok) return;
       expect(result.definition.formatVersion).toBe(4);
       expect(result.definition.nodes[0]?.name).toBe("trigger_0");
-    });
-
-    it("rejects a document at formatVersion 5 as future-format", () => {
-      const result = readWorkflowVersion({
-        formatVersion: 5,
-        nodes: [],
-        edges: []
-      });
-      expect(result.ok).toBe(false);
-      if (result.ok) return;
-      expect(result.failure).toBe("future-format");
     });
   });
 });

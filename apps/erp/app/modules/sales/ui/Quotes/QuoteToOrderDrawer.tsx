@@ -37,12 +37,10 @@ import {
   toastError,
   VStack
 } from "@carbon/react";
-import {
-  distinctItemText,
-  INPUT_FORMAT,
-  pluralize,
-  requireAffected
-} from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
+import { distinctItemText } from "@carbon/utils/items";
+import { requireAffected } from "@carbon/utils/require-affected";
+import { pluralize } from "@carbon/utils/string";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Dispatch, SetStateAction } from "react";
 import { useEffect, useMemo, useState } from "react";
@@ -421,7 +419,7 @@ const QuoteToOrderDrawer = ({
           </>
         )}
       </DrawerContent>
-      <ruleViolations.ViolationModal />
+      {ruleViolations.violationModal}
     </Drawer>
   );
 };
@@ -1157,7 +1155,12 @@ function NotificationOptionsForm({
                 t`This will email the sales order to ${name}.`
               }
             />
-            <EmailRecipients name="cc" label={t`CC`} type="employee" />
+            <EmailRecipients
+              name="cc"
+              label={t`CC`}
+              type="employee"
+              customerId={quote.customerId ?? undefined}
+            />
           </>
         )}
       </VStack>

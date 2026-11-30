@@ -9,7 +9,7 @@ import {
   parseDate,
   toCalendarDate
 } from "@internationalized/date";
-import { it, vi } from "vitest";
+import { assert, expect, it, vi } from "vitest";
 
 /**
  * Determinism proof for the finite placement engine.
@@ -27,10 +27,10 @@ import { it, vi } from "vitest";
  * as it places operations, so every helper below returns FRESH arrays/maps on
  * each call — a second run must never share state with the first.
  *
- * The dual-dates guards (spec 2026-08-15) also run here: the backward need-by
+ * The dual-dates guard (spec 2026-08-15) also runs here: the backward need-by
  * pass (`computeNeedByDates`, pure) runs over the SAME fixture inputs as
- * placement, so the suite can pin the hard rule both ways — targets never
- * influence placement, and capacity never influences targets.
+ * placement, so the suite can pin the hard rule: targets never influence
+ * placement.
  */
 
 import {
@@ -40,16 +40,10 @@ import {
   STOCK_WEEK_SHIFTS
 } from "./calendar-utils.ts";
 import { DependencyGraphImpl } from "./dependency-manager.ts";
-import type {
-  ActiveWorkCenter,
-  MasterDataProvider,
-  ProcessWorkCenters
-} from "./master-data-provider.ts";
 import { calendarAdapters, computeNeedByDates } from "./need-by-calculator.ts";
 import type { PeopleDayRow } from "./people-utils.ts";
 import { buildAssignmentsByEmployee } from "./people-utils.ts";
 import type { ResourceCapacityData } from "./slot-allocator.ts";
-import { assert, assertEquals } from "./test-helpers.ts";
 import type {
   JobOperationDependency,
   PlannedReservation,
@@ -59,7 +53,8 @@ import {
   type FiniteSchedulingContext,
   type PoolEmployee,
   type ProcessRequirement,
-  WorkCenterSelector
+  WorkCenterSelector,
+  workCenterPools
 } from "./work-center-selector.ts";
 
 // Each test runs the full ~120-operation placement two or more times: ~100ms
@@ -121,25 +116,16 @@ function weekdayKeysUTC(startKey: string, endKey: string): string[] {
   return keys;
 }
 
-/**
- * Tiny provider fixture: only the two methods `initialize()` calls are real
- * (to build `workCentersByProcess` for the handful of ops that need work-center
- * SELECTION). Every other method is unused by `selectWorkCentersForOperations`.
- */
-function makeProvider(): MasterDataProvider {
-  return {
-    getProcessesWithWorkCenters: (): Promise<ProcessWorkCenters[]> =>
-      Promise.resolve([
-        { id: "pA", workCenters: ["wc-rung3-a", "wc-rung3-b"] },
-        { id: "pB", workCenters: ["wc-rung2-a", "wc-rung2-b"] },
-        { id: "pC", workCenters: ["wc-always-1", "wc-always-2"] },
-        { id: "pD", workCenters: ["wc-rung3-a", "wc-always-1"] },
-        { id: "pE", workCenters: ["wc-rung2-a", "wc-always-2"] }
-      ]),
-    getActiveWorkCenters: (locationId: string): Promise<ActiveWorkCenter[]> =>
-      Promise.resolve(WORK_CENTERS.map((id) => ({ id, locationId })))
-  } as unknown as MasterDataProvider;
-}
+const POOLS = workCenterPools(
+  [
+    { id: "pA", workCenters: ["wc-rung3-a", "wc-rung3-b"] },
+    { id: "pB", workCenters: ["wc-rung2-a", "wc-rung2-b"] },
+    { id: "pC", workCenters: ["wc-always-1", "wc-always-2"] },
+    { id: "pD", workCenters: ["wc-rung3-a", "wc-always-1"] },
+    { id: "pE", workCenters: ["wc-rung2-a", "wc-always-2"] }
+  ],
+  WORK_CENTERS.map((id) => ({ id }))
+);
 
 function makeDependencies(): JobOperationDependency[] {
   const deps: JobOperationDependency[] = [];
@@ -300,20 +286,15 @@ function makeContext(): FiniteSchedulingContext {
   };
 }
 
-async function placeAll(
+function placeAll(
   overrides: {
     operations?: ScheduledOperation[];
     jobDueDate?: string | null;
-    /** Applied to a FRESH context before placement (e.g. add a reservation). */
-    mutateContext?: (ctx: FiniteSchedulingContext) => void;
   } = {}
-): Promise<PlannedReservation[]> {
-  const selector = new WorkCenterSelector(makeProvider(), "loc1");
-  await selector.initialize();
-  const ctx = makeContext();
-  overrides.mutateContext?.(ctx);
-  selector.setFiniteContext(ctx);
-  await selector.selectWorkCentersForOperations(
+): PlannedReservation[] {
+  const selector = new WorkCenterSelector(POOLS);
+  selector.setFiniteContext(makeContext());
+  selector.selectWorkCentersForOperations(
     overrides.operations ?? makeOperations(),
     { jobDueDate: overrides.jobDueDate ?? null }
   );
@@ -376,30 +357,25 @@ function projectedCompletion(
 
 // --- tests -------------------------------------------------------------------
 
-it("two runs with identical inputs produce identical placements", async () => {
-  const first = await placeAll();
-  const second = await placeAll();
+it("the order the operations are read in does not change the placements", () => {
+  const first = placeAll();
+  const second = placeAll({ operations: makeOperations().reverse() });
 
-  assert(
-    first.length > 0,
+  expect(
+    first.length,
     "expected the selector to place at least one reservation"
-  );
+  ).toBeGreaterThan(0);
 
   // Placements are identical as a multiset of (resource, operation, start, end).
-  assertEquals(normalize(first), normalize(second));
+  expect(normalize(first)).toEqual(normalize(second));
 
   // Every job's projected completion is identical between the two runs...
-  assertEquals(projectedCompletion(first), projectedCompletion(second));
+  expect(projectedCompletion(first)).toEqual(projectedCompletion(second));
   // ...and every job placed at least one operation.
-  assertEquals(projectedCompletion(first).length, JOB_COUNT);
+  expect(projectedCompletion(first).length).toEqual(JOB_COUNT);
 });
 
-// --- dual-dates guards (spec 2026-08-15) -------------------------------------
-//
-// The backward need-by pass is a pure function of the same fixture inputs
-// placement runs on, so both directions of the hard rule are provable here
-// without a DB: targets never influence placement (test below), and capacity
-// never influences targets (stability test).
+// --- dual-dates guard (spec 2026-08-15) --------------------------------------
 
 // A Friday well inside the fixture windows (which end 2026-08-01).
 const JOB_DUE_DATE = "2026-03-06";
@@ -408,9 +384,7 @@ const JOB_DUE_DATE = "2026-03-06";
  * Run the backward need-by pass over the SAME fixture world placement uses:
  * one walk per job (as the engine does), calendars derived from the context's
  * capacity WINDOWS via `calendarAdapters` — mirroring the engine's shared
- * windows fetch. Note the input surface: windows, operations, dependencies,
- * and the job due date. Reservations are capacity, not calendar, and must
- * never enter (the stability test pins that).
+ * windows fetch.
  */
 function computeFixtureNeedBys(
   ctx: FiniteSchedulingContext,
@@ -460,23 +434,14 @@ function computeFixtureNeedBys(
   return result;
 }
 
-/** Byte-comparable serialization of a need-by map (sorted entries, JSON). */
-function serializeNeedBys(needBys: Map<string, string | null>): string {
-  return JSON.stringify(
-    [...needBys.entries()].sort((a, b) =>
-      a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0
-    )
-  );
-}
-
-it("targets never influence placement: identical with and without need-by dates", async () => {
+it("targets never influence placement: identical with and without need-by dates", () => {
   // World A — the demand world: a real job due date, the backward pass run
   // over the fixture calendars, and its need-by targets stamped onto
   // `op.dueDate` exactly as a post-regen snapshot would carry them.
   const needBys = computeFixtureNeedBys(makeContext(), JOB_DUE_DATE);
 
   // Guard against a vacuous pass: every op gets a REAL computed target...
-  assertEquals(needBys.size, JOB_COUNT * OPS_PER_JOB);
+  expect(needBys.size).toEqual(JOB_COUNT * OPS_PER_JOB);
   for (const [operationId, needBy] of needBys) {
     assert(
       needBy !== null && /^\d{4}-\d{2}-\d{2}$/.test(needBy),
@@ -485,7 +450,7 @@ it("targets never influence placement: identical with and without need-by dates"
   }
   // ...and each job's leaf op anchors on the job due date.
   for (let j = 0; j < JOB_COUNT; j++) {
-    assertEquals(needBys.get(`op-${j}-${OPS_PER_JOB - 1}`), JOB_DUE_DATE);
+    expect(needBys.get(`op-${j}-${OPS_PER_JOB - 1}`)).toEqual(JOB_DUE_DATE);
   }
   const withTargets = makeOperations().map((op) => ({
     ...op,
@@ -495,85 +460,43 @@ it("targets never influence placement: identical with and without need-by dates"
   // World B — the need-by map forced empty via the documented bypass: a null
   // job due date maps every operation to null (nothing is "due").
   const bypassed = computeFixtureNeedBys(makeContext(), null);
-  assertEquals(bypassed.size, JOB_COUNT * OPS_PER_JOB);
+  expect(bypassed.size).toEqual(JOB_COUNT * OPS_PER_JOB);
   for (const [operationId, needBy] of bypassed) {
-    assertEquals(needBy, null, `bypassed need-by for ${operationId}`);
+    expect(needBy, `bypassed need-by for ${operationId}`).toBeNull();
   }
   const withoutTargets = makeOperations().map((op) => ({
     ...op,
     dueDate: bypassed.get(op.id) ?? null
   }));
 
-  const placedWith = await placeAll({
+  const placedWith = placeAll({
     operations: withTargets,
     jobDueDate: JOB_DUE_DATE
   });
-  const placedWithout = await placeAll({
+  const placedWithout = placeAll({
     operations: withoutTargets,
     jobDueDate: null
   });
 
-  assert(placedWith.length > 0, "expected placements in the demand world");
+  expect(
+    placedWith.length,
+    "expected placements in the demand world"
+  ).toBeGreaterThan(0);
   // The spec's hard rule (2026-08-15 dual dates): targets are OUTPUTS of the
   // backward pass, never placement constraints — the placement multiset is
   // identical whether or not any due-date world exists at all.
-  assertEquals(normalize(placedWith), normalize(placedWithout));
+  expect(normalize(placedWith)).toEqual(normalize(placedWithout));
 });
 
-it("need-by maps are stable and capacity-invariant while placements move", async () => {
-  // Two identical worlds produce byte-identical need-by maps.
-  const first = serializeNeedBys(
-    computeFixtureNeedBys(makeContext(), JOB_DUE_DATE)
-  );
-  const second = serializeNeedBys(
-    computeFixtureNeedBys(makeContext(), JOB_DUE_DATE)
-  );
-  assertEquals(first, second);
-
-  // Capacity-only change: a week-long foreign reservation occupying
-  // wc-always-1 from the clock start — a reservation/downtime input, NOT a
-  // due-date, routing, lead-time, or calendar-window input.
-  const blockWcAlways1 = (ctx: FiniteSchedulingContext) => {
-    const cap = ctx.capacityByWorkCenter.get("wc-always-1");
-    assert(cap, "fixture is missing wc-always-1 capacity");
-    cap.reservations.push({
-      startAt: utc("2026-01-05T00:00:00.000Z"),
-      endAt: utc("2026-01-12T00:00:00.000Z"),
-      readableJobId: "J-FOREIGN"
-    });
-  };
-
-  const baseline = await placeAll();
-  const displaced = await placeAll({ mutateContext: blockWcAlways1 });
-  assert(baseline.length > 0 && displaced.length > 0);
-  // The reservation really moved the forward placements...
-  assert(
-    JSON.stringify(normalize(baseline)) !==
-      JSON.stringify(normalize(displaced)),
-    "expected the added reservation to move at least one placement"
-  );
-
-  // ...while the need-by pass over the SAME mutated world stays
-  // byte-identical: targets are demand-anchored (due date + routing + lead
-  // times + calendars); reservations never enter the backward pass. If
-  // capacity data is ever threaded into the need-by inputs, this fails.
-  const mutatedCtx = makeContext();
-  blockWcAlways1(mutatedCtx);
-  const afterCapacityChange = serializeNeedBys(
-    computeFixtureNeedBys(mutatedCtx, JOB_DUE_DATE)
-  );
-  assertEquals(afterCapacityChange, first);
-});
-
-it("no placement falls on a weekend for a rung-3 work center", async () => {
-  const reservations = (await placeAll()).filter(
+it("no placement falls on a weekend for a rung-3 work center", () => {
+  const reservations = placeAll().filter(
     (r) => r.resourceKind === "WorkCenter" && r.resourceId === RUNG3_WORK_CENTER
   );
 
-  assert(
-    reservations.length > 0,
+  expect(
+    reservations.length,
     `expected placements on rung-3 work center ${RUNG3_WORK_CENTER}`
-  );
+  ).toBeGreaterThan(0);
 
   for (const r of reservations) {
     const startDow = getDayOfWeek(

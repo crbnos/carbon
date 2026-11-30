@@ -3,8 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Table, Tbody, Td, Tfoot, Th, Thead, Tr } from "@carbon/react";
-import type { RentalInvoiceLineValues } from "@carbon/utils";
-import { formatPercent } from "@carbon/utils";
+import { formatPercent } from "@carbon/utils/format";
+import type { RentalInvoiceLineValues } from "@carbon/utils/rental-invoice-plan";
 import { Trans } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import RentalMoney from "./RentalMoney";

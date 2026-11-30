@@ -8,6 +8,10 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import type { Database } from "@carbon/database";
 import {
+  chargedTaxPercent,
+  effectiveComponents
+} from "@carbon/database/tax-components";
+import {
   integrations as availableIntegrations,
   Email,
   emailSettingsForm,
@@ -92,13 +96,8 @@ import {
   getConnectAccountStatus,
   isConnectAccountStillLinked
 } from "@carbon/stripe/connect.server";
-import {
-  chargedTaxPercent,
-  datetime,
-  effectiveComponents,
-  redirect,
-  redirectExternal
-} from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { redirect, redirectExternal } from "@carbon/utils/redirect";
 import { Trans } from "@lingui/react/macro";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";

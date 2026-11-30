@@ -10,9 +10,6 @@ import { loader as balanceSheetLedger } from "./balance-sheet.$accountId";
 import { loader as incomeStatementLedger } from "./income-statement.$accountId";
 
 vi.mock("@carbon/auth/auth.server", () => ({ authorize: vi.fn() }));
-vi.mock("@carbon/kv", () => ({
-  redis: { get: async () => null, set: async () => "OK" }
-}));
 
 // 02:30 UTC on 24 November is still 23 November in the company's timezone,
 // so a window ending on the UTC day would read a day the report does not.

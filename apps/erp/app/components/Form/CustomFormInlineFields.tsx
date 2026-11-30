@@ -11,7 +11,7 @@ import {
   Select,
   ValidatedForm
 } from "@carbon/form";
-import { toSafeHref } from "@carbon/utils";
+import { toSafeHref } from "@carbon/utils/url";
 import { useLingui } from "@lingui/react/macro";
 import { z } from "zod";
 import { zfd } from "zod-form-data";

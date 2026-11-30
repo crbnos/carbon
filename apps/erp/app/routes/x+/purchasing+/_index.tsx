@@ -8,6 +8,7 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
 import { anyOf, holdsGate, pagesOf } from "@carbon/database/access";
+import { round } from "@carbon/database/precision";
 import type { ApprovalRequest } from "@carbon/ee/approvals";
 import { getPendingApprovalsForApprover } from "@carbon/ee/approvals.server";
 import { getLogger } from "@carbon/logger";
@@ -46,7 +47,6 @@ import {
   ChartTooltip,
   ChartTooltipContent
 } from "@carbon/react/Chart";
-import { round } from "@carbon/utils";
 import {
   getLocalTimeZone,
   now,

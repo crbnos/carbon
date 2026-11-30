@@ -2,7 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
+import { createClient } from "@supabase/supabase-js";
+import { describe, expect, it } from "vitest";
 import { encodeCursor } from "./cursor";
 import {
   formatRangeFilter,
@@ -43,45 +44,39 @@ describe("getSearchTokens", () => {
   });
 });
 
-describe("setSearchFilter", () => {
-  const columns = ["name", "readableIdWithRevision"];
+type ListQuery = Parameters<typeof setGenericQueryFilters>[0];
 
-  it("emits one ANDed .or() clause per token, in token order", () => {
-    const query = createQueryStub();
-
-    setSearchFilter(query, "M8 Washer", columns);
-
-    expect(query.or).toHaveBeenNthCalledWith(
-      1,
-      'name.ilike."%M8%",readableIdWithRevision.ilike."%M8%"'
-    );
-    expect(query.or).toHaveBeenNthCalledWith(
-      2,
-      'name.ilike."%Washer%",readableIdWithRevision.ilike."%Washer%"'
-    );
-    expect(query.or).toHaveBeenCalledTimes(2);
-  });
-
-  it("matches today's single-word behavior exactly", () => {
-    const query = createQueryStub();
-
-    setSearchFilter(query, "M8", columns);
-
-    expect(query.or).toHaveBeenCalledTimes(1);
-    expect(query.or).toHaveBeenCalledWith(
-      'name.ilike."%M8%",readableIdWithRevision.ilike."%M8%"'
-    );
-  });
-
-  it("does not filter on null, empty, or whitespace-only search", () => {
-    for (const search of [null, "", "   "]) {
-      const query = createQueryStub();
-
-      const result = setSearchFilter(query, search, columns);
-
-      expect(query.or).not.toHaveBeenCalled();
-      expect(result).toBe(query);
+/** What PostgREST is sent for a list query `apply` was applied to. */
+async function sent(apply: (query: ListQuery) => ListQuery) {
+  let url: URL | undefined;
+  const client = createClient("http://list.test", "key", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async (input) => {
+        url = new URL(String(input));
+        return Response.json([]);
+      }
     }
+  });
+  await apply(client.from("list").select("*") as ListQuery);
+  return [...url!.searchParams].filter(([key]) => key !== "select");
+}
+
+describe("setSearchFilter", () => {
+  const search = (value: string | null) =>
+    sent((query) =>
+      setSearchFilter(query, value, ["name", "readableIdWithRevision"])
+    );
+
+  it("asks for a column match of every word, in their order", async () => {
+    expect(await search("M8 Washer")).toEqual([
+      ["or", '(name.ilike."%M8%",readableIdWithRevision.ilike."%M8%")'],
+      ["or", '(name.ilike."%Washer%",readableIdWithRevision.ilike."%Washer%")']
+    ]);
+  });
+
+  it.each([null, "", "   "])("does not filter on %j", async (value) => {
+    expect(await search(value)).toEqual([]);
   });
 });
 
@@ -114,21 +109,41 @@ describe("between filter", () => {
     ]);
   });
 
-  it("applies an inclusive bound for each side that is set", () => {
-    const both = createQueryStub();
-    getGenericFilter(both, "dueDate", "between", "2026-10-01,2026-10-31");
-    expect(both.gte).toHaveBeenCalledWith("dueDate", "2026-10-01");
-    expect(both.lte).toHaveBeenCalledWith("dueDate", "2026-10-31");
+  it.each([
+    [
+      "2026-10-01,2026-10-31",
+      [
+        ["dueDate", "gte.2026-10-01"],
+        ["dueDate", "lte.2026-10-31"]
+      ]
+    ],
+    ["2026-10-01,", [["dueDate", "gte.2026-10-01"]]],
+    [",2026-10-31", [["dueDate", "lte.2026-10-31"]]]
+  ])(
+    "applies an inclusive bound for each side of %s",
+    async (value, bounds) => {
+      expect(
+        await sent((query) =>
+          getGenericFilter(query, "dueDate", "between", value)
+        )
+      ).toEqual(bounds);
+    }
+  );
 
-    const fromOnly = createQueryStub();
-    getGenericFilter(fromOnly, "dueDate", "between", "2026-10-01,");
-    expect(fromOnly.gte).toHaveBeenCalledWith("dueDate", "2026-10-01");
-    expect(fromOnly.lte).not.toHaveBeenCalled();
-
-    const toOnly = createQueryStub();
-    getGenericFilter(toOnly, "dueDate", "between", ",2026-10-31");
-    expect(toOnly.gte).not.toHaveBeenCalled();
-    expect(toOnly.lte).toHaveBeenCalledWith("dueDate", "2026-10-31");
+  it.each([
+    ["eq", "eq.a"],
+    ["neq", "neq.a"],
+    ["gt", "gt.a"],
+    ["gte", "gte.a"],
+    ["lt", "lt.a"],
+    ["lte", "lte.a"],
+    ["contains", "ov.{a}"],
+    ["startsWith", "ilike.a%"],
+    ["in", "in.(a)"]
+  ])("sends the operator %s as %s", async (operator, filter) => {
+    expect(
+      await sent((query) => getGenericFilter(query, "name", operator, "a"))
+    ).toEqual([["name", filter]]);
   });
 });
 
@@ -219,138 +234,109 @@ describe("getEffectiveSorts", () => {
   });
 });
 
-describe("setGenericQueryFilters paging", () => {
+describe("setGenericQueryFilters", () => {
   const sorts = [{ column: "createdAt", ascending: false }];
+  const page = (
+    args: Parameters<typeof setGenericQueryFilters>[1],
+    paging?: Parameters<typeof setGenericQueryFilters>[2]
+  ) => sent((query) => setGenericQueryFilters(query, args, paging));
+  const byDate = [["order", "createdAt.desc,id.asc"]];
 
-  it("asks for one extra row in cursor mode (list loaders)", () => {
-    const query = createQueryStub();
-    setGenericQueryFilters(query as never, { limit: 100, cursor: null }, sorts);
-    expect(query.limit).toHaveBeenCalledWith(101);
-    expect(query.range).not.toHaveBeenCalled();
-  });
-
-  it("asks for one row for the count request", () => {
-    const query = createQueryStub();
-    setGenericQueryFilters(
-      query as never,
-      { limit: 100, cursor: null, exactCount: true },
-      sorts
-    );
-    expect(query.limit).toHaveBeenCalledWith(1);
-  });
-
-  it("keeps exact offset paging when no cursor is given (MCP, v1 API)", () => {
-    const query = createQueryStub();
-    setGenericQueryFilters(query as never, { limit: 50, offset: 100 }, sorts);
-    expect(query.range).toHaveBeenCalledWith(100, 149);
-    expect(query.limit).not.toHaveBeenCalled();
-  });
-
-  it("pages by offset when the cursor key is present but undefined", () => {
-    const query = createQueryStub();
-    setGenericQueryFilters(
-      query as never,
-      { limit: 50, offset: 100, cursor: undefined },
-      sorts
-    );
-    expect(query.range).toHaveBeenCalledWith(100, 149);
-    expect(query.limit).not.toHaveBeenCalled();
-  });
-
-  it("filters after a cursor cut for the same order", () => {
-    const query = createQueryStub();
-    setGenericQueryFilters(
-      query as never,
-      {
-        limit: 100,
-        cursor: { values: ["2026-10-13"], id: "so_1", keys: ["createdAt:desc"] }
-      },
-      { defaultSorts: sorts }
-    );
-    expect(query.or).toHaveBeenCalledWith(
-      'createdAt.lt."2026-10-13",and(createdAt.eq."2026-10-13",id.gt."so_1")'
-    );
-  });
-
-  it("returns no rows for a cursor cut for another order", () => {
-    const query = createQueryStub();
-    setGenericQueryFilters(
-      query as never,
-      {
-        limit: 100,
-        cursor: { values: ["Bolt"], id: "it_1", keys: ["name:asc"] }
-      },
-      { defaultSorts: sorts, idColumn: "itemId" }
-    );
-    expect(query.or).toHaveBeenCalledWith(
-      "and(itemId.is.null,itemId.not.is.null)"
-    );
-    expect(query.limit).toHaveBeenCalledWith(101);
-  });
-
-  it("breaks ties by the id after the list's order", () => {
-    const query = createQueryStub();
-    setGenericQueryFilters(query as never, { limit: 100, cursor: null }, sorts);
-    expect(query.order.mock.calls).toEqual([
-      ["createdAt", { ascending: false, foreignTable: undefined }],
-      ["id", { ascending: true }]
+  it("asks for one extra row in cursor mode (list loaders)", async () => {
+    expect(await page({ limit: 100, cursor: null }, sorts)).toEqual([
+      ...byDate,
+      ["limit", "101"]
     ]);
   });
 
-  it("breaks ties by the list's own id column", () => {
-    const query = createQueryStub();
-    setGenericQueryFilters(
-      query as never,
-      { sorts: [{ sortBy: "name", sortAsc: true }], limit: 50, offset: 0 },
-      { defaultSorts: sorts, idColumn: "itemId" }
+  it("asks for one row for the count request", async () => {
+    expect(
+      await page({ limit: 100, cursor: null, exactCount: true }, sorts)
+    ).toEqual([...byDate, ["limit", "1"]]);
+  });
+
+  // MCP and the v1 API.
+  it.each([
+    ["no cursor key", {}],
+    ["an undefined cursor", { cursor: undefined }]
+  ])("pages by exact offset with %s", async (_, cursor) => {
+    expect(await page({ limit: 50, offset: 100, ...cursor }, sorts)).toEqual([
+      ...byDate,
+      ["offset", "100"],
+      ["limit", "50"]
+    ]);
+  });
+
+  it("filters after a cursor cut for the same order", async () => {
+    const cursor = {
+      values: ["2026-10-13"],
+      id: "so_1",
+      keys: ["createdAt:desc"]
+    };
+    expect(await page({ limit: 100, cursor }, { defaultSorts: sorts })).toEqual(
+      [
+        [
+          "or",
+          '(createdAt.lt."2026-10-13",and(createdAt.eq."2026-10-13",id.gt."so_1"))'
+        ],
+        ...byDate,
+        ["limit", "101"]
+      ]
     );
-    expect(query.order.mock.calls).toEqual([
-      ["name", { ascending: true, foreignTable: undefined }],
-      ["itemId", { ascending: true }]
+  });
+
+  it("returns no rows for a cursor cut for another order", async () => {
+    const cursor = { values: ["Bolt"], id: "it_1", keys: ["name:asc"] };
+    expect(
+      await page(
+        { limit: 100, cursor },
+        { defaultSorts: sorts, idColumn: "itemId" }
+      )
+    ).toEqual([
+      ["or", "(and(itemId.is.null,itemId.not.is.null))"],
+      ["order", "createdAt.desc,itemId.asc"],
+      ["limit", "101"]
     ]);
   });
 
-  it("adds no second id order when the order already ends with the id", () => {
-    const query = createQueryStub();
-    setGenericQueryFilters(query as never, { limit: 100, cursor: null }, [
-      { column: "id", ascending: false }
+  it("breaks ties by the list's own id column", async () => {
+    expect(
+      await page(
+        { sorts: [{ sortBy: "name", sortAsc: true }] },
+        { defaultSorts: sorts, idColumn: "itemId" }
+      )
+    ).toEqual([["order", "name.asc,itemId.asc"]]);
+  });
+
+  it("adds no second id order when the order already ends with the id", async () => {
+    expect(
+      await page({ cursor: null }, [{ column: "id", ascending: false }])
+    ).toEqual([["order", "id.desc"]]);
+  });
+
+  it("orders by the id alone when a cursor list has no sorts", async () => {
+    expect(await page({ cursor: null })).toEqual([["order", "id.asc"]]);
+  });
+
+  it("leaves a query nothing orders in its own order (an RPC's ORDER BY)", async () => {
+    expect(await page({ limit: 1000, offset: 0 })).toEqual([
+      ["offset", "0"],
+      ["limit", "1000"]
     ]);
-    expect(query.order.mock.calls).toEqual([
-      ["id", { ascending: false, foreignTable: undefined }]
-    ]);
   });
 
-  it("orders by the id alone when a cursor list has no sorts", () => {
-    const query = createQueryStub();
-    setGenericQueryFilters(query as never, { limit: 100, cursor: null });
-    expect(query.order.mock.calls).toEqual([["id", { ascending: true }]]);
+  it("does not page at all without a limit", async () => {
+    expect(await page({}, sorts)).toEqual(byDate);
   });
 
-  it("leaves a query nothing orders in its own order (an RPC's ORDER BY)", () => {
-    const query = createQueryStub();
-    setGenericQueryFilters(query as never, { limit: 1000, offset: 0 });
-    expect(query.order).not.toHaveBeenCalled();
-    expect(query.range).toHaveBeenCalledWith(0, 999);
-  });
-
-  it("does not page at all without a limit", () => {
-    const query = createQueryStub();
-    setGenericQueryFilters(query as never, {}, sorts);
-    expect(query.range).not.toHaveBeenCalled();
-    expect(query.limit).not.toHaveBeenCalled();
+  it("applies each filter that has a value", async () => {
+    expect(
+      await page({
+        filters: [
+          { column: "status", operator: "in", value: "Draft,Open" },
+          { column: "name", operator: "eq", value: "" }
+        ]
+      })
+    ).toEqual([["status", "in.(Draft,Open)"]]);
   });
 });
-
-function createQueryStub() {
-  const self = function (this: unknown) {
-    return this;
-  };
-  return {
-    or: vi.fn(self),
-    gte: vi.fn(self),
-    lte: vi.fn(self),
-    order: vi.fn(self),
-    limit: vi.fn(self),
-    range: vi.fn(self)
-  };
-}

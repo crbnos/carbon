@@ -4,7 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import type { JSONContent } from "@carbon/react";
-import { DEFAULT_CURRENCY_DECIMALS } from "@carbon/utils";
+import { DEFAULT_CURRENCY_DECIMALS } from "@carbon/utils/format";
 import type { DocumentTemplate, ResolvedSection } from "../template";
 import {
   documentValues,

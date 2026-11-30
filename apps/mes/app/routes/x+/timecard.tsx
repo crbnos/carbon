@@ -37,13 +37,13 @@ import {
   useViewport
 } from "@carbon/react";
 import {
-  datetime,
   formatDate,
   formatDateTime,
   fromLocalDateTime,
-  requireAffected,
   toLocalDateTime
-} from "@carbon/utils";
+} from "@carbon/utils/date";
+import { datetime } from "@carbon/utils/datetime";
+import { requireAffected } from "@carbon/utils/require-affected";
 import type { CalendarDateTime } from "@internationalized/date";
 import { toCalendarDateTime } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -63,17 +63,17 @@ import type {
   MetaFunction
 } from "react-router";
 import { Link, useLoaderData } from "react-router";
-import { DateTime } from "~/components";
-import { MesAppBar } from "~/components/MesAppBar";
-import { useMesBottomBar } from "~/components/MesBottomBar";
+import { DateTime } from "#/components";
+import { MesAppBar } from "#/components/MesAppBar";
+import { useMesBottomBar } from "#/components/MesBottomBar";
 import {
   clockIn,
   clockOut,
   getOpenClockEntry,
   updateTimeCardEntry
-} from "~/services/people.service";
-import { pageMeta } from "~/utils/meta";
-import { path } from "~/utils/path";
+} from "#/services/people.service";
+import { pageMeta } from "#/utils/meta";
+import { path } from "#/utils/path";
 
 function formatDuration(clockInStr: string, clockOutStr: string | null) {
   const end = clockOutStr ? new Date(clockOutStr).getTime() : Date.now();

@@ -85,17 +85,15 @@ type EnumData =
     };
 
 export function FieldMapping({
-  formId,
   table,
   onReset
 }: {
-  formId: string;
   table: keyof typeof importSchemas;
   onReset: () => void;
 }) {
   const { t } = useLingui();
   const initialized = useRef(false);
-  const { validate } = useFormContext(formId);
+  const { validate } = useFormContext();
   const { fileColumns, filePath, firstRows } = useCsvContext();
   const fetcher = useAction<typeof action>({
     onSettled: (data) => {

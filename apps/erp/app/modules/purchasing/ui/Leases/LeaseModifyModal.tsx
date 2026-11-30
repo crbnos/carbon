@@ -15,11 +15,8 @@ import {
   ModalTitle,
   VStack
 } from "@carbon/react";
-import {
-  INPUT_FORMAT,
-  INPUT_STEP,
-  lesseeRemeasurementLegs
-} from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
+import { lesseeRemeasurementLegs } from "@carbon/utils/lease-math";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { useFetcher } from "react-router";

@@ -8,7 +8,7 @@ import { rejectCrossSiteNavigation } from "@carbon/auth/middleware/security.serv
 import { flash } from "@carbon/auth/session.server";
 import { getLogger } from "@carbon/logger";
 import { createExpressDashboardLoginLink } from "@carbon/stripe/connect.server";
-import { redirect, redirectExternal } from "@carbon/utils";
+import { redirect, redirectExternal } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { path } from "~/utils/path";
 

@@ -15,7 +15,7 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import { clamp } from "@carbon/utils";
+import { clamp } from "@carbon/utils/math";
 import { Trans } from "@lingui/react/macro";
 import type { ColumnDef, ColumnOrderState } from "@tanstack/react-table";
 import {

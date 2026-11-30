@@ -9,11 +9,13 @@ import {
   afterAll,
   afterEach,
   beforeAll,
+  beforeEach,
   describe,
   expect,
   it,
   vi
 } from "vitest";
+import { recordedLogs, recordLogs } from "../../logger/src/log-test-fixture";
 import {
   CarbonFlagsProvider,
   evaluateBrowserFlags,
@@ -23,10 +25,8 @@ import {
   type StoredFlags
 } from "./flags.server";
 
-const { loggerWarning } = vi.hoisted(() => ({ loggerWarning: vi.fn() }));
-vi.mock("@carbon/logger", () => ({
-  getLogger: () => ({ warning: loggerWarning })
-}));
+const warnings = () =>
+  recordedLogs().filter((record) => record.level === "warning");
 
 type Rule = Record<string, unknown>;
 
@@ -91,9 +91,11 @@ afterEach(async () => {
   etag = '"v1"';
   mode = "ok";
   requests = [];
-  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   await OpenFeature.clearProviders();
 });
+
+beforeEach(recordLogs);
 
 /** A shared store in memory, with the same lease semantics as Redis. */
 function memoryStore(): FlagsStore & { data: Map<string, StoredFlags> } {
@@ -143,7 +145,6 @@ async function start(provider: CarbonFlagsProvider) {
 
 describe("parseHeaders", () => {
   it("keeps '+', decodes '%2C' and '=', and skips a malformed pair", () => {
-    const warn = loggerWarning.mockClear();
     expect(
       parseHeaders(
         "Authorization=Bearer%20ab+c%2Cd=,X-Bad=%zz, X-Carbon-Instance = inst_1,no-equals"
@@ -152,7 +153,7 @@ describe("parseHeaders", () => {
       authorization: "Bearer ab+c,d=",
       "x-carbon-instance": "inst_1"
     });
-    expect(warn).toHaveBeenCalledOnce();
+    expect(warnings()).toHaveLength(1);
   });
 });
 
@@ -176,7 +177,6 @@ describe("CarbonFlagsProvider", () => {
   });
 
   it("treats header names case-insensitively, and a configured commit wins", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => undefined);
     expect(parseHeaders("Authorization=a,authorization=b")).toEqual({
       authorization: "b"
     });
@@ -268,7 +268,6 @@ describe("CarbonFlagsProvider", () => {
   });
 
   it("refuses a body over 1 MB and keeps the loaded flags", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const provider = new CarbonFlagsProvider({ endpoint: url });
     const read = await start(provider);
     mode = "big";
@@ -278,7 +277,6 @@ describe("CarbonFlagsProvider", () => {
   });
 
   it("refuses an invalid document and keeps the loaded flags", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const provider = new CarbonFlagsProvider({ endpoint: url });
     const read = await start(provider);
     doc = '{"flags":{"x":{"state":"MAYBE"}}}';
@@ -302,9 +300,13 @@ describe("CarbonFlagsProvider", () => {
     const store = memoryStore();
     await start(new CarbonFlagsProvider({ endpoint: url, store }));
     mode = "hang";
+    for (const value of store.data.values()) value.fetchedAt = 0;
     const started = Date.now();
     const read = await start(new CarbonFlagsProvider({ endpoint: url, store }));
-    expect(Date.now() - started).toBeLessThan(200);
+    // Waiting for the hung source would take the whole 2 s.
+    expect(Date.now() - started).toBeLessThan(1_500);
+    // The refresh runs behind the answer.
+    await vi.waitFor(() => expect(requests).toHaveLength(2));
     expect(await read("cmp_123")).toBe(true);
   });
 
@@ -341,7 +343,6 @@ describe("CarbonFlagsProvider", () => {
   });
 
   it("keeps the lease after a failed fetch, so the fleet retries once per lease", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const store = memoryStore();
     const a = new CarbonFlagsProvider({ endpoint: url, store });
     const b = new CarbonFlagsProvider({ endpoint: url, store });
@@ -358,7 +359,6 @@ describe("CarbonFlagsProvider", () => {
   });
 
   it("fetches the source when the store holds a copy it cannot load", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const store = memoryStore();
     await start(new CarbonFlagsProvider({ endpoint: url, store }));
     for (const value of store.data.values()) {
@@ -375,10 +375,11 @@ describe("CarbonFlagsProvider", () => {
   it("warns with structured properties when a sync fails", async () => {
     const provider = new CarbonFlagsProvider({ endpoint: url });
     await start(provider);
-    const warn = loggerWarning.mockClear();
     mode = "down";
     await provider.refresh();
-    expect(warn.mock.calls).toEqual([
+    expect(
+      warnings().map((record) => [record.rawMessage, record.properties])
+    ).toEqual([
       [
         "Feature flags kept after a failed sync",
         expect.objectContaining({
@@ -407,37 +408,38 @@ describe("CarbonFlagsProvider", () => {
     expect(requests).toHaveLength(0);
   });
 
-  it("refuses http: off localhost, so the token never goes out unencrypted", async () => {
-    const warn = loggerWarning.mockClear();
-    const read = await start(
-      new CarbonFlagsProvider({
-        endpoint: "http://flags.example.com/api/flags",
+  // http: off localhost would send the token unencrypted.
+  it.each([
+    "http://flags.example.com/api/flags",
+    "http://localhost.example.com/api/flags",
+    "file:///etc/carbon/flags.json"
+  ])(
+    "refuses %s: warns, answers the defaults and never asks it",
+    async (endpoint) => {
+      const asked: string[] = [];
+      vi.stubGlobal("fetch", async (input: string) => {
+        asked.push(input);
+        return new Response(doc);
+      });
+      const provider = new CarbonFlagsProvider({
+        endpoint,
         headers: "Authorization=Bearer%20secret"
-      })
-    );
-    expect(await read("cmp_123")).toBe(false);
-    expect(warn).toHaveBeenCalledOnce();
-  });
-
-  it("refuses a file: endpoint with a warning and answers the defaults", async () => {
-    const warn = loggerWarning.mockClear();
-    const provider = new CarbonFlagsProvider({
-      endpoint: "file:///etc/carbon/flags.json"
-    });
-    const read = await start(provider);
-    expect(await read("cmp_123")).toBe(false);
-    expect(warn).toHaveBeenCalledOnce();
-  });
+      });
+      const read = await start(provider);
+      expect(await read("cmp_123")).toBe(false);
+      expect(warnings()).toHaveLength(1);
+      expect(asked).toEqual([]);
+    }
+  );
 
   it("warns once per archived flag that the code reads", async () => {
-    const warn = loggerWarning.mockClear();
     doc = flagDoc(companyRule(["cmp_123"]), { archived: true });
     const read = await start(new CarbonFlagsProvider({ endpoint: url }));
     await read("cmp_123");
     await read("cmp_999");
     expect(
-      warn.mock.calls.filter(([message]) =>
-        String(message).includes("archived")
+      warnings().filter((record) =>
+        String(record.rawMessage).includes("archived")
       )
     ).toHaveLength(1);
   });

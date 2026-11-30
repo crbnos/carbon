@@ -1,6 +1,7 @@
 {
   "name": "@carbon/viewer",
   "dependencies": {
+    "@carbon/database": "workspace:*",
     "@carbon/files": "workspace:*",
     "@carbon/react": "workspace:*",
     "@carbon/utils": "workspace:*",
@@ -26,6 +27,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./assembly": "./src/assembly.ts",
     "./steps": "./src/steps.ts",
     "./canvas": "./src/ModelCanvas.tsx",
     "./model-preview": "./src/ModelPreview.tsx",

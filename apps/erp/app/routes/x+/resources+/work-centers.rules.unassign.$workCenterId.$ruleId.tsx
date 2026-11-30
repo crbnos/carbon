@@ -8,7 +8,7 @@ import { flash } from "@carbon/auth/session.server";
 import { anyOf } from "@carbon/database/access";
 import { requireFeature } from "@carbon/ee/plan.server";
 import { unassignStorageRule } from "@carbon/ee/rules.server";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { path, requestReferrer } from "~/utils/path";
 

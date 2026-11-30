@@ -9,8 +9,8 @@ import { flash } from "@carbon/auth/session.server";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { erpPosting } from "~/services/erp";
-import { addMaintenanceDispatchItem } from "~/services/maintenance.service";
+import { erpPosting } from "#/services/erp";
+import { addMaintenanceDispatchItem } from "#/services/maintenance.service";
 
 const logger = getLogger("mes", "dispatch-item");
 

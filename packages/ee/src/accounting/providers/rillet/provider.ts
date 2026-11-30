@@ -384,9 +384,9 @@ function unwrapRilletEntity<T>(data: unknown, envelopeKey: string): T | null {
 }
 
 export class RilletProvider extends BaseProvider {
-  static id = ProviderID.RILLET;
+  static override id = ProviderID.RILLET;
 
-  readonly capabilities: ProviderCapabilities = {
+  override readonly capabilities: ProviderCapabilities = {
     role: "accounting",
     transport: "rest",
     supportsWebhooks: true,
@@ -686,7 +686,7 @@ export class RilletProvider extends BaseProvider {
    * structural cap). Returns [] on failure, mirroring the forgiving
    * settings-surface contract of listChartOfAccounts.
    */
-  async journalDimensionTargets(): Promise<DimensionTarget[]> {
+  override async journalDimensionTargets(): Promise<DimensionTarget[]> {
     try {
       const fields = await this.listFields();
       return fields.map((field) => ({
@@ -829,7 +829,7 @@ export class RilletProvider extends BaseProvider {
    * `carbonReference` is read company-qualified: a Rillet record carrying
    * ANOTHER Carbon instance's id must not look like ours.
    */
-  async findRemoteCandidates(
+  override async findRemoteCandidates(
     kind: ExternalIdentityKind,
     _keys: CounterpartSearchKeys
   ): Promise<RemoteCandidate[]> {
@@ -873,7 +873,9 @@ export class RilletProvider extends BaseProvider {
    * SAME memoized lists the counterpart ladder drains, so an import that then
    * pushes costs one pass per entity type rather than two.
    */
-  async listRemoteEntityIds(kind: ExternalIdentityKind): Promise<string[]> {
+  override async listRemoteEntityIds(
+    kind: ExternalIdentityKind
+  ): Promise<string[]> {
     if (kind === "customer") {
       return (await this.listCustomers()).map((customer) => customer.id);
     }

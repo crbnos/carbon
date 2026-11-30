@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { downloadCsv } from "@carbon/files/csv";
-import type { ReportPeriodBucket } from "@carbon/utils";
+import type { ReportPeriodBucket } from "@carbon/utils/accounting";
 import {
   getTrialBalanceRows,
   getTrialBalanceTotals,

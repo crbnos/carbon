@@ -12,7 +12,7 @@ import {
   useEdition,
   VStack
 } from "@carbon/react";
-import { Edition } from "@carbon/utils";
+import { Edition } from "@carbon/utils/types";
 import { Trans } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { LuLock } from "react-icons/lu";

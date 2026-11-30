@@ -6,7 +6,7 @@ import type { Database } from "@carbon/database";
 import type { RealtimeTable } from "@carbon/database/realtime-tables";
 import { getLogger } from "@carbon/logger";
 import { useCarbon } from "@carbon/react";
-import { chunkArray } from "@carbon/utils";
+import { chunkArray } from "@carbon/utils/arrays";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef } from "react";

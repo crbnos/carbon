@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useRouteData } from "@carbon/react";
-import { moneyFormatOptions, rateFormatOptions } from "@carbon/utils";
+import { moneyFormatOptions, rateFormatOptions } from "@carbon/utils/format";
 import { useLocale } from "@react-aria/i18n";
 import { useMemo } from "react";
 import { path } from "~/utils/path";

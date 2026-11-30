@@ -9,13 +9,12 @@
 // `sizeRowSupply` with a planning RPC row; the MRP engine can call it with
 // inputs it builds itself, and gets the same sizing.
 
+import { RoundingMode, round } from "@carbon/database/precision";
 import {
   computePlanningOrders,
   orderSizingRules,
-  RoundingMode,
-  reducedOrderQuantity,
-  round
-} from "@carbon/utils";
+  reducedOrderQuantity
+} from "@carbon/utils/planning-sizing";
 import { parseDate } from "@internationalized/date";
 import type {
   ChangeCandidate,

@@ -2,7 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { moneyFormatOptions, SCALE } from "@carbon/utils";
+import { SCALE } from "@carbon/database/precision";
+import { moneyFormatOptions } from "@carbon/utils/format";
 import { useLocale } from "@react-aria/i18n";
 import MotionNumber from "motion-number";
 import { useMemo, useSyncExternalStore } from "react";

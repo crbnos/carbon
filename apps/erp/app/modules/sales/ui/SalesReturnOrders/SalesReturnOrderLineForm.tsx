@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
-import { Combobox, ValidatedForm } from "@carbon/form";
+import { Combobox, useAutofillQuery, ValidatedForm } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { useAction } from "@carbon/query";
 import {
@@ -27,7 +27,8 @@ import {
   toastError,
   useMount
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP, suggestCoverage } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
+import { suggestCoverage } from "@carbon/utils/service-job";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Fragment, useState } from "react";
 import { LuCircleStop, LuLoaderCircle } from "react-icons/lu";
@@ -241,7 +242,9 @@ const SalesReturnOrderLineForm = ({
     setCustomerAssetId(assetId);
     const asset = assets.find((candidate) => candidate.id === assetId);
     if (!asset) return;
-    if (asset.itemId !== itemData.itemId) onItemChange(asset.itemId);
+    if (asset.itemId !== itemData.itemId) {
+      setItemData((d) => ({ ...d, itemId: asset.itemId }));
+    }
     if (!isReturnTypeLocked && suggestCoverage(asset, today) === "Warranty") {
       onReturnTypeChange("Return for Warranty");
     }
@@ -264,76 +267,75 @@ const SalesReturnOrderLineForm = ({
       });
   });
 
-  const onItemChange = async (itemId: string) => {
-    if (!itemId) return;
-    if (!carbon || !company.id) return;
-
-    const customerId = routeData?.salesReturnOrder?.customerId;
-
-    // Manually added (blind) lines resolve their credit-basis price through
-    // the pricing engine — customer overrides, quantity breaks, and price
-    // rules included — matching the sales-order line form. Linked lines keep
-    // the source document's price and never pass through here.
-    const resolvedPrice = customerId
-      ? await (async () => {
-          try {
-            const response = await fetch(path.to.api.salesResolvePrice, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
+  // Picking an item fills its unit, tracking type and credit-basis price.
+  const itemAutofill = useAutofillQuery({
+    key: ["sales-return-order-line", itemData.itemId],
+    enabled: Boolean(itemData.itemId),
+    query: async () => {
+      const itemId = itemData.itemId;
+      // Manually added (blind) lines resolve their credit-basis price through
+      // the pricing engine — customer overrides, quantity breaks, and price
+      // rules included — matching the sales-order line form. Linked lines keep
+      // the source document's price and never pass through here.
+      const resolvedPrice = customerId
+        ? await (async () => {
+            try {
+              const response = await fetch(path.to.api.salesResolvePrice, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  customerId,
+                  itemId,
+                  quantity: globalThis.Number(initialValues.quantity) || 1
+                })
+              });
+              if (response.ok) {
+                const result = await response.json();
+                // the Number FORM COMPONENT import shadows the global here
+                return globalThis.Number(result.finalPrice);
+              }
+            } catch (error) {
+              // fall through to the base price below
+              logger.warning("Failed to resolve the return line price", {
                 customerId,
                 itemId,
-                quantity: globalThis.Number(initialValues.quantity) || 1
-              })
-            });
-            if (response.ok) {
-              const result = await response.json();
-              // the Number FORM COMPONENT import shadows the global here
-              return globalThis.Number(result.finalPrice);
+                error
+              });
             }
-          } catch (error) {
-            // fall through to the base price below
-            logger.warning("Failed to resolve the return line price", {
-              customerId,
-              itemId,
-              error
-            });
-          }
-          return null;
-        })()
-      : null;
+            return null;
+          })()
+        : null;
 
-    const [item, price] = await Promise.all([
-      carbon
-        .from("item")
-        .select(
-          "name, readableIdWithRevision, unitOfMeasureCode, itemTrackingType"
-        )
-        .eq("id", itemId)
-        .eq("companyId", company.id)
-        .single(),
-      resolvedPrice === null
-        ? carbon
-            .from("itemUnitSalePrice")
-            .select("unitSalePrice")
-            .eq("itemId", itemId)
-            .eq("companyId", company.id)
-            .maybeSingle()
-        : Promise.resolve({ data: null, error: null })
-    ]);
+      const [item, price] = await Promise.all([
+        carbon
+          .from("item")
+          .select(
+            "name, readableIdWithRevision, unitOfMeasureCode, itemTrackingType"
+          )
+          .eq("id", itemId)
+          .eq("companyId", company.id)
+          .single(),
+        resolvedPrice === null
+          ? carbon
+              .from("itemUnitSalePrice")
+              .select("unitSalePrice")
+              .eq("itemId", itemId)
+              .eq("companyId", company.id)
+              .maybeSingle()
+          : Promise.resolve({ data: null, error: null })
+      ]);
+      if (item.error) throw item.error;
 
-    if (item.error) {
-      toastError(t`Failed to load item data`, item.error);
-      return;
-    }
-
-    setItemData({
-      itemId,
-      uom: item.data?.unitOfMeasureCode ?? "EA",
-      trackingType: item.data?.itemTrackingType ?? "Inventory",
-      unitPrice: resolvedPrice ?? price.data?.unitSalePrice ?? 0
-    });
-  };
+      return {
+        uom: item.data?.unitOfMeasureCode ?? "EA",
+        trackingType: item.data?.itemTrackingType ?? "Inventory",
+        unitPrice: resolvedPrice ?? price.data?.unitSalePrice ?? 0
+      };
+    },
+    values: itemData,
+    fields: (answer) => answer,
+    onFill: (patch) => setItemData((d) => ({ ...d, ...patch }))
+  });
 
   // Disposition submits through its own fetcher, not the line form. Scrap and
   // Rework escalate to an Issue instead of writing the disposition directly.
@@ -494,8 +496,11 @@ const SalesReturnOrderLineForm = ({
                   type="Item"
                   value={itemData.itemId}
                   isReadOnly={areLineFieldsLocked}
+                  isLoading={itemAutofill.isFetching}
                   onChange={(value) => {
-                    onItemChange(value?.value as string);
+                    const itemId = value?.value as string;
+                    if (!itemId) return;
+                    setItemData((d) => ({ ...d, itemId }));
                   }}
                 />
                 <NumberControlled

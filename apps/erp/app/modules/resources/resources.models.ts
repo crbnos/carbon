@@ -6,9 +6,9 @@ import { Constants } from "@carbon/database";
 import { isUnsafeStoragePath } from "@carbon/files";
 import {
   type BatchRules,
-  isValidTimeZone,
   resolveBatchRules
-} from "@carbon/utils";
+} from "@carbon/utils/batch-compatibility";
+import { isValidTimeZone } from "@carbon/utils/geo";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { operationTypes, standardFactorType } from "../shared/shared.models";

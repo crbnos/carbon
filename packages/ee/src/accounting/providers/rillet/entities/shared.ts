@@ -2,12 +2,12 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
 import {
   assertExchangeRate,
-  moneyFormatOptions,
   toDocumentAmount
-} from "@carbon/utils";
+} from "@carbon/database/accounting-currency";
+import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
+import { moneyFormatOptions } from "@carbon/utils/format";
 import { parseDate } from "@internationalized/date";
 import { getAccountMappings } from "../../../core/account-mapping";
 import {
@@ -660,7 +660,7 @@ export abstract class RilletEntitySyncer<
    * JournalEntrySyncError returns its structured failure on
    * `SyncResult.error` instead of a flattened string.
    */
-  async pushToAccounting(entityId: string): Promise<SyncResult> {
+  override async pushToAccounting(entityId: string): Promise<SyncResult> {
     if (!this.config.enabled) {
       return {
         status: "skipped",
@@ -766,7 +766,9 @@ export abstract class RilletEntitySyncer<
    * so a sequential loop costs nothing — and Rillet has no bulk endpoint
    * to lose.
    */
-  async pushBatchToAccounting(entityIds: string[]): Promise<BatchSyncResult> {
+  override async pushBatchToAccounting(
+    entityIds: string[]
+  ): Promise<BatchSyncResult> {
     const results: SyncResult[] = [];
 
     for (const entityId of entityIds) {
@@ -817,7 +819,7 @@ export abstract class RilletPushOnlyEntitySyncer<
     );
   }
 
-  async pullFromAccounting(remoteId: string): Promise<SyncResult> {
+  override async pullFromAccounting(remoteId: string): Promise<SyncResult> {
     return {
       status: "error",
       action: "none",
@@ -826,7 +828,9 @@ export abstract class RilletPushOnlyEntitySyncer<
     };
   }
 
-  async pullBatchFromAccounting(remoteIds: string[]): Promise<BatchSyncResult> {
+  override async pullBatchFromAccounting(
+    remoteIds: string[]
+  ): Promise<BatchSyncResult> {
     const results: SyncResult[] = remoteIds.map((remoteId) => ({
       status: "error",
       action: "none",
@@ -1086,7 +1090,7 @@ export abstract class RilletTransactionSyncer<
     return { fieldIdByDimensionId, fieldValueIdsByValue };
   }
 
-  async pushToAccounting(entityId: string): Promise<SyncResult> {
+  override async pushToAccounting(entityId: string): Promise<SyncResult> {
     if (!this.config.enabled) {
       return {
         status: "skipped",

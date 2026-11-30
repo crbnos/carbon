@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Status } from "@carbon/react";
-import { SERVICE_JOB_STATUS_COLOR_MAP } from "@carbon/utils";
+import { SERVICE_JOB_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 import { useLingui } from "@lingui/react/macro";
 import type { ServiceJobStatus as ServiceJobStatusType } from "../../service.models";
 

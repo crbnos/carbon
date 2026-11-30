@@ -14,10 +14,11 @@ import type { TextItem } from "pdfjs-dist/types/src/display/api";
 import { createElement, type ReactElement } from "react";
 import { describe, expect, it } from "vitest";
 import { groupLines, resolveClick } from "./previewClick";
-import { fillPrintedTexts, printedTexts } from "./previewText";
+import { fillPrintedTexts, normalize, printedTexts } from "./previewText";
 
-/** Every run of a real PDF, read by pdf.js as the preview reads it, and where a click on it lands. */
-async function clicksOn(
+/** Every run of a real PDF, read by pdf.js as the preview reads it, and where
+ *  a click on it lands, with the texts the template prints. */
+async function readPdf(
   documentType: DocumentTemplateType,
   sampleProps: Record<string, unknown> = {}
 ) {
@@ -84,16 +85,48 @@ async function clicksOn(
       });
     });
   }
-  return clicks;
+  return { clicks, texts };
 }
 
+const clicksOn = async (...args: Parameters<typeof readPdf>) =>
+  (await readPdf(...args)).clicks;
+
 describe("clicking a real PDF", () => {
-  // Every run of every document, read by real pdf.js. A change here means a click
-  // now lands elsewhere: update it only for a click that should.
   it.each(Object.keys(DOCUMENT_PDFS) as DocumentTemplateType[])(
-    "opens the right text on the %s sample",
+    "opens a text of its own wherever the %s sample prints one",
     async (documentType) => {
-      expect(await clicksOn(documentType)).toMatchSnapshot();
+      const { clicks, texts } = await readPdf(documentType);
+      const same = (a: string, b: string) =>
+        normalize(a).toLowerCase() === normalize(b).toLowerCase();
+      const runs = clicks.flatMap(Object.entries);
+      const wrong: object[] = [];
+      let own = 0;
+      for (const text of texts) {
+        const prints = (other: typeof text, run: string) =>
+          (other.printed ?? [other.text]).some((p) => same(p, run));
+        // The runs only this text prints, whatever the record.
+        const targets = runs
+          .filter(
+            ([run]) =>
+              prints(text, run) &&
+              !texts.some((other) => other !== text && prints(other, run))
+          )
+          .map(([, target]) => target);
+        if (targets.length === 0) continue;
+        own++;
+        const opensOwn = (target: string) =>
+          target === `${text.scope}:${text.key}`;
+        // A record's value also prints where no text holds it (the letterhead).
+        const opens =
+          text.kind === "value" || text.onlyValue
+            ? targets.some(opensOwn)
+            : targets.every(opensOwn);
+        if (!opens) wrong.push({ text, targets });
+      }
+      expect(wrong).toEqual([]);
+      expect(own).toBeGreaterThan(3);
+      // Every click opens something.
+      expect(clicks.flatMap(Object.values)).not.toContain("none");
     },
     30000
   );

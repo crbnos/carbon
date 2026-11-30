@@ -9,7 +9,7 @@ import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import type { To } from "react-router";
 import { createMemoryRouter, RouterProvider, useBlocker } from "react-router";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { useRouteDialog } from "../hooks/useRouteDialog";
 import { Modal, ModalContent, ModalTitle } from "../Modal";
 import { RecordOutlet } from "../RecordOutlet";
@@ -122,20 +122,6 @@ async function clickCancel(settleMs = 0, label = "Cancel") {
     await new Promise((resolve) => setTimeout(resolve, settleMs));
   });
 }
-
-beforeAll(() => {
-  (
-    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-  ).IS_REACT_ACT_ENVIRONMENT = true;
-  // jsdom has no matchMedia; the dialogs read the viewport through it.
-  window.matchMedia = (query: string) =>
-    ({
-      matches: false,
-      media: query,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined
-    }) as unknown as MediaQueryList;
-});
 
 afterEach(() => {
   act(() => root?.unmount());

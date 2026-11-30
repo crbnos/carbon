@@ -6,8 +6,8 @@ import { cn } from "@carbon/react";
 import type {
   ReportColumnGranularity,
   ReportPeriodBucket
-} from "@carbon/utils";
-import { formatDate } from "@carbon/utils";
+} from "@carbon/utils/accounting";
+import { formatDate } from "@carbon/utils/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { memo, useEffect, useMemo, useRef } from "react";

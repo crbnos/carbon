@@ -8,7 +8,7 @@ import type {
   DocumentTemplateType
 } from "@carbon/documents/template";
 import type { PartNumberParty } from "@carbon/documents/utils";
-import { isJobLocked } from "@carbon/utils";
+import { isJobLocked } from "@carbon/utils/job-status";
 import { isStockTransferLocked } from "~/modules/inventory/inventory.models";
 import { isSalesInvoiceLocked } from "~/modules/invoicing/invoicing.models";
 import {

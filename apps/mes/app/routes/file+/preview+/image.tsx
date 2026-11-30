@@ -4,7 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import type { LoaderFunctionArgs } from "react-router";
-import { path } from "~/utils/path";
+import { path } from "#/utils/path";
 
 // this route exists so we can apply some styles to the preview iframe
 const escapeAttribute = (value: string) =>

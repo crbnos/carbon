@@ -27,26 +27,26 @@ import {
   useUiScale,
   ViewportProvider
 } from "@carbon/react";
+import { AppState } from "@carbon/react/AppState";
 import { DocumentHiddenMotion } from "@carbon/react/DocumentHidden";
 import { RootErrorBoundary } from "@carbon/react/ErrorBoundary";
 import { RouteAnnouncer } from "@carbon/react/RouteAnnouncer";
-import type { UiScale } from "@carbon/utils";
+import { faviconLinks } from "@carbon/utils/favicon";
+import { getPreferenceHeaders } from "@carbon/utils/headers";
+import { colorSchemeHintScript } from "@carbon/utils/mode";
+import { prefetchCacheMiddleware } from "@carbon/utils/prefetch";
+import { rootShouldRevalidate } from "@carbon/utils/revalidate";
+import { themeByName } from "@carbon/utils/themes";
+import { modeValidator, themeColorValidator } from "@carbon/utils/types";
+import type { UiScale } from "@carbon/utils/ui-scale";
 import {
-  colorSchemeHintScript,
   DENSITY_COOKIE,
   densityValidator,
-  getPreferenceHeaders,
-  getViewportHint,
-  modeValidator,
-  prefetchCacheMiddleware,
-  rootShouldRevalidate,
   TEXT_SIZE_COOKIE,
   textSizeValidator,
-  themeByName,
-  themeColorValidator,
   uiScaleStyle
-} from "@carbon/utils";
-import { faviconLinks } from "@carbon/utils/favicon";
+} from "@carbon/utils/ui-scale";
+import { getViewportHint } from "@carbon/utils/viewport";
 import { I18nProvider } from "@react-aria/i18n";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
@@ -454,6 +454,8 @@ export default function App() {
                     env={env}
                   >
                     <Outlet />
+                    {/* Tells end-to-end tests when the page is hydrated. */}
+                    <AppState />
                     {/* Says which page opened and moves focus to it on navigation. */}
                     <RouteAnnouncer />
                     {/* Closed menus and dialogs unmount at once in a hidden tab. */}

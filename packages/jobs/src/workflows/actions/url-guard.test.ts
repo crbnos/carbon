@@ -3,8 +3,18 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import dns from "node:dns";
+import http from "node:http";
+import https from "node:https";
+import { fetch } from "undici";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkOutboundUrl, checkWebhookUrl, guardedLookup } from "./url-guard";
+import {
+  checkOutboundUrl,
+  checkWebhookUrl,
+  guardedLookup,
+  outboundDispatcher,
+  outboundHttpAgent,
+  outboundHttpsAgent
+} from "./url-guard";
 
 /** Stubbed so no test performs real DNS. */
 function resolvesTo(...addresses: { address: string; family: number }[]) {
@@ -15,131 +25,65 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const PRIVATE = "That address is inside a private network.";
+const v4 = (address: string) => ({ address, family: 4 });
+const v6 = (address: string) => ({ address, family: 6 });
+
 describe("checkOutboundUrl", () => {
-  it("accepts an https address that resolves publicly", async () => {
-    resolvesTo({ address: "93.184.216.34", family: 4 });
-    const verdict = await checkOutboundUrl("https://example.com/hook");
-    expect(verdict).toEqual({
+  it.each([
+    ["a public address", v4("93.184.216.34")],
+    ["the address below carrier-grade NAT", v4("100.63.255.255")],
+    ["the address above carrier-grade NAT", v4("100.128.0.1")],
+    ["the address below the benchmarking range", v4("198.17.0.1")],
+    ["the address above the benchmarking range", v4("198.20.0.1")],
+    ["the address below the 172 private range", v4("172.15.0.1")],
+    ["the address above the 172 private range", v4("172.32.0.1")],
+    ["a public IPv6 address", v6("2606:2800:220:1::1")]
+  ])("accepts a name that resolves to %s", async (_, address) => {
+    resolvesTo(address);
+    expect(await checkOutboundUrl("https://example.com/hook")).toEqual({
       ok: true,
       url: new URL("https://example.com/hook")
     });
   });
 
-  it("refuses a malformed address", async () => {
-    expect(await checkOutboundUrl("not a url")).toEqual({
+  it.each([
+    ["this host", [v4("0.0.0.0")]],
+    ["loopback", [v4("127.0.0.1")]],
+    ["the 10 private range", [v4("10.0.0.5")]],
+    ["the 172 private range", [v4("172.16.0.1")]],
+    ["the 192.168 private range", [v4("192.168.1.9")]],
+    ["the cloud metadata address", [v4("169.254.169.254")]],
+    ["carrier-grade NAT (100.64.0.0/10)", [v4("100.100.0.1")]],
+    ["the benchmarking range (198.18.0.0/15)", [v4("198.19.100.1")]],
+    ["multicast", [v4("224.0.0.1")]],
+    ["IPv6 loopback", [v6("::1")]],
+    ["IPv6 unique-local", [v6("fd00::1")]],
+    ["IPv6 link-local", [v6("fe80::1")]],
+    ["a private address mapped into IPv6", [v6("::ffff:127.0.0.1")]],
+    ["a public and a private one", [v4("93.184.216.34"), v4("192.168.1.9")]]
+  ])("refuses a name that resolves to %s", async (_, addresses) => {
+    resolvesTo(...addresses);
+    expect(await checkOutboundUrl("https://example.com/hook")).toEqual({
       ok: false,
-      reason: "That is not a valid web address."
+      reason: PRIVATE
     });
   });
 
-  it("refuses http", async () => {
-    expect(await checkOutboundUrl("http://example.com")).toEqual({
-      ok: false,
-      reason: "Only https addresses are allowed."
-    });
-  });
-
-  it("refuses loopback", async () => {
-    resolvesTo({ address: "127.0.0.1", family: 4 });
-    expect(await checkOutboundUrl("https://127.0.0.1")).toEqual({
-      ok: false,
-      reason: "That address is inside a private network."
-    });
-  });
-
-  it("refuses the cloud metadata address", async () => {
-    resolvesTo({ address: "169.254.169.254", family: 4 });
-    expect(await checkOutboundUrl("https://169.254.169.254/latest")).toEqual({
-      ok: false,
-      reason: "That address is inside a private network."
-    });
-  });
-
-  it("refuses carrier-grade NAT (100.64.0.0/10)", async () => {
-    resolvesTo({ address: "100.100.0.1", family: 4 });
-    expect(await checkOutboundUrl("https://cgnat.example.com")).toEqual({
-      ok: false,
-      reason: "That address is inside a private network."
-    });
-  });
-
-  it("accepts the public addresses either side of the CGNAT range", async () => {
-    resolvesTo({ address: "100.63.255.255", family: 4 });
-    expect((await checkOutboundUrl("https://a.example.com")).ok).toBe(true);
-    resolvesTo({ address: "100.128.0.1", family: 4 });
-    expect((await checkOutboundUrl("https://b.example.com")).ok).toBe(true);
-  });
-
-  it("refuses the benchmarking range (198.18.0.0/15)", async () => {
-    resolvesTo({ address: "198.19.100.1", family: 4 });
-    expect(await checkOutboundUrl("https://bench.example.com")).toEqual({
-      ok: false,
-      reason: "That address is inside a private network."
-    });
-  });
-
-  it("accepts 198.17 and 198.20, which are ordinary public space", async () => {
-    resolvesTo({ address: "198.17.0.1", family: 4 });
-    expect((await checkOutboundUrl("https://c.example.com")).ok).toBe(true);
-    resolvesTo({ address: "198.20.0.1", family: 4 });
-    expect((await checkOutboundUrl("https://d.example.com")).ok).toBe(true);
-  });
-
-  it("refuses an address carrying embedded credentials", async () => {
-    resolvesTo({ address: "93.184.216.34", family: 4 });
-    expect(
-      await checkOutboundUrl("https://user:pass@example.com/hook")
-    ).toEqual({
-      ok: false,
-      reason:
-        "Remove the username and password from the address; use a header instead."
-    });
-  });
-
-  it("refuses a username with no password too", async () => {
-    resolvesTo({ address: "93.184.216.34", family: 4 });
-    expect((await checkOutboundUrl("https://user@example.com")).ok).toBe(false);
-  });
-
-  it("refuses a private range behind a public-looking name", async () => {
-    resolvesTo({ address: "10.0.0.5", family: 4 });
-    expect(await checkOutboundUrl("https://inside.example.com")).toEqual({
-      ok: false,
-      reason: "That address is inside a private network."
-    });
-  });
-
-  it("refuses when any one of several addresses is private", async () => {
-    resolvesTo(
-      { address: "93.184.216.34", family: 4 },
-      { address: "192.168.1.9", family: 4 }
-    );
-    expect(await checkOutboundUrl("https://both.example.com")).toEqual({
-      ok: false,
-      reason: "That address is inside a private network."
-    });
-  });
-
-  it("refuses IPv6 loopback and unique-local", async () => {
-    resolvesTo({ address: "::1", family: 6 });
-    expect(await checkOutboundUrl("https://v6.example.com")).toEqual({
-      ok: false,
-      reason: "That address is inside a private network."
-    });
-
-    resolvesTo({ address: "fd00::1", family: 6 });
-    expect(await checkOutboundUrl("https://v6.example.com")).toEqual({
-      ok: false,
-      reason: "That address is inside a private network."
-    });
-  });
-
-  it("refuses an IPv4-mapped IPv6 address that wraps a private one", async () => {
-    resolvesTo({ address: "::ffff:127.0.0.1", family: 6 });
-    expect(await checkOutboundUrl("https://mapped.example.com")).toEqual({
-      ok: false,
-      reason: "That address is inside a private network."
-    });
+  it.each([
+    ["not a url", "That is not a valid web address."],
+    ["http://example.com", "Only https addresses are allowed."],
+    [
+      "https://user:pass@example.com/hook",
+      "Remove the username and password from the address; use a header instead."
+    ],
+    [
+      "https://user@example.com",
+      "Remove the username and password from the address; use a header instead."
+    ]
+  ])("refuses %s", async (url, reason) => {
+    resolvesTo(v4("93.184.216.34"));
+    expect(await checkOutboundUrl(url)).toEqual({ ok: false, reason });
   });
 
   it("refuses a name that does not resolve", async () => {
@@ -198,20 +142,15 @@ describe("checkWebhookUrl", () => {
 
   it.each([
     ["http://127.0.0.1:8080/admin", "127.0.0.1"],
-    ["http://10.0.0.5/internal", "10.0.0.5"],
-    ["http://169.254.169.254/latest/meta-data/", "169.254.169.254"]
-  ])("refuses %s", async (url, address) => {
-    resolvesTo({ address, family: 4 });
+    ["http://169.254.169.254/latest/meta-data/", "169.254.169.254"],
+    ["https://hooks.example.com", "192.168.1.10"]
+  ])("refuses %s when it resolves to %s", async (url, address) => {
+    resolvesTo(v4(address));
     expect(await checkWebhookUrl(url)).toEqual({
       ok: false,
-      reason: "That address is inside a private network.",
+      reason: PRIVATE,
       retryable: false
     });
-  });
-
-  it("refuses a public-looking name that resolves inward", async () => {
-    resolvesTo({ address: "192.168.1.10", family: 4 });
-    expect((await checkWebhookUrl("https://hooks.example.com")).ok).toBe(false);
   });
 
   it("marks a failed lookup retryable, since DNS can recover", async () => {
@@ -247,19 +186,13 @@ describe("guardedLookup", () => {
     ]);
   });
 
-  it("refuses a private address at connection time", async () => {
-    lookupResolvesTo({ address: "169.254.169.254", family: 4 });
-    const { err } = await lookup();
-    expect(err?.message).toBe("That address is inside a private network.");
-  });
-
-  it("refuses when only the second address is private", async () => {
-    lookupResolvesTo(
-      { address: "93.184.216.34", family: 4 },
-      { address: "10.0.0.5", family: 4 }
-    );
+  it.each([
+    ["the only address", [v4("169.254.169.254")]],
+    ["the second address", [v4("93.184.216.34"), v4("10.0.0.5")]]
+  ])("refuses when %s is private", async (_, addresses) => {
+    lookupResolvesTo(...addresses);
     const { err } = await lookup({ all: true });
-    expect(err?.message).toBe("That address is inside a private network.");
+    expect(err?.message).toBe(PRIVATE);
   });
 
   it("refuses an empty answer", async () => {
@@ -279,4 +212,32 @@ describe("guardedLookup", () => {
     const { err } = await lookup();
     expect(err?.message).toBe("ENOTFOUND");
   });
+});
+
+// A name that answered a public address to the check, and a private one to the
+// socket.
+describe("the guarded agents", () => {
+  it("open no connection to a private address through fetch", async () => {
+    lookupResolvesTo(v4("127.0.0.1"));
+    const error = await fetch("http://rebind.example.com", {
+      dispatcher: outboundDispatcher
+    }).catch((caught: Error) => caught);
+    expect((error as Error).cause).toMatchObject({ message: PRIVATE });
+  });
+
+  it.each([
+    ["http", http, outboundHttpAgent],
+    ["https", https, outboundHttpsAgent]
+  ] as const)(
+    "open none through node's %s client",
+    async (scheme, client, agent) => {
+      lookupResolvesTo(v4("127.0.0.1"));
+      const error = await new Promise<Error>((resolve) => {
+        client
+          .get(`${scheme}://rebind.example.com`, { agent })
+          .on("error", resolve);
+      });
+      expect(error.message).toBe(PRIVATE);
+    }
+  );
 });

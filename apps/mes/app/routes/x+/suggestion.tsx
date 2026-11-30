@@ -11,7 +11,7 @@ import { postSuggestionToCarbonSlack } from "@carbon/lib/slack.server";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
 import type { ActionFunctionArgs } from "react-router";
-import { suggestionValidator } from "~/services/models";
+import { suggestionValidator } from "#/services/models";
 
 const log = getLogger("mes");
 

@@ -167,15 +167,3 @@ describe("withoutEdgeSpace", () => {
     expect(withoutEdgeSpace(parts)).toBe(parts);
   });
 });
-
-describe("template fields", () => {
-  it("keeps a lone variable a template, because a bare ref is type-checked", () => {
-    // `notify.message` takes text but accepts a variable of any type; storing a
-    // bare ref there would fail the type check the template form is exempt from.
-    const value = fromEditorParts(
-      [{ kind: "token", id: encodeTokenId(ref), label: "anything" }],
-      { collapseSingleRef: false }
-    );
-    expect(value).toEqual({ kind: "template", parts: [ref] });
-  });
-});

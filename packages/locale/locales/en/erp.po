@@ -1042,6 +1042,9 @@ msgstr "{created} created, {updated} updated."
 msgid "{created} created."
 msgstr "{created} created."
 
+msgid "{customerName} contacts"
+msgstr "{customerName} contacts"
+
 msgid "{customersWithoutTaxCode, plural, one {# customer has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# customers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{customersWithoutTaxCode, plural, one {# customer has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# customers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 
@@ -9061,6 +9064,9 @@ msgstr "Couldn't load related documents. Refresh before creating a new one to av
 msgid "Couldn't load the choices for this field."
 msgstr "Couldn't load the choices for this field."
 
+msgid "Couldn't load the details"
+msgstr "Couldn't load the details"
+
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "Couldn't load the part files, so none will be sent."
 
@@ -12941,12 +12947,6 @@ msgstr "Error deleting file"
 msgid "Error downloading file"
 msgstr "Error downloading file"
 
-msgid "Error fetching customer data"
-msgstr "Error fetching customer data"
-
-msgid "Error fetching supplier data"
-msgstr "Error fetching supplier data"
-
 msgid "Error loading assigned dispatches"
 msgstr "Error loading assigned dispatches"
 
@@ -13770,9 +13770,6 @@ msgstr "Failed to load configuration parameters"
 msgid "Failed to load customer assets"
 msgstr "Failed to load customer assets"
 
-msgid "Failed to load customer part details"
-msgstr "Failed to load customer part details"
-
 msgid "Failed to load data"
 msgstr "Failed to load data"
 
@@ -13781,9 +13778,6 @@ msgstr "Failed to load inbound inspections"
 
 msgid "Failed to load item data"
 msgstr "Failed to load item data"
-
-msgid "Failed to load item details"
-msgstr "Failed to load item details"
 
 msgid "Failed to load job operations"
 msgstr "Failed to load job operations"
@@ -13824,17 +13818,14 @@ msgstr "Failed to load shipment lines"
 msgid "Failed to load shipments"
 msgstr "Failed to load shipments"
 
-msgid "Failed to load supplier part details"
-msgstr "Failed to load supplier part details"
-
 msgid "Failed to load supplier return lines"
 msgstr "Failed to load supplier return lines"
 
 msgid "Failed to load supplier returns"
 msgstr "Failed to load supplier returns"
 
-msgid "Failed to load the rental rates"
-msgstr "Failed to load the rental rates"
+msgid "Failed to load the supplier part"
+msgstr "Failed to load the supplier part"
 
 msgid "Failed to load the suppliers"
 msgstr "Failed to load the suppliers"
@@ -23326,6 +23317,9 @@ msgstr "Pick a Carbon dimension and the provider target it posts to. Auto-create
 
 msgid "Pick a column to sort by"
 msgstr "Pick a column to sort by"
+
+msgid "Pick a customer contact or teammate, or type an email and press Enter"
+msgstr "Pick a customer contact or teammate, or type an email and press Enter"
 
 msgid "Pick a customer, a customer type, or All Customers to view their pricing."
 msgstr "Pick a customer, a customer type, or All Customers to view their pricing."
@@ -36816,6 +36810,9 @@ msgstr "Your signature"
 
 msgid "Your source data is accessible and reasonably clean"
 msgstr "Your source data is accessible and reasonably clean"
+
+msgid "Your team"
+msgstr "Your team"
 
 msgid "Your team can free up time to learn Carbon and load your data"
 msgstr "Your team can free up time to learn Carbon and load your data"
