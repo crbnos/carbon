@@ -9,6 +9,7 @@ import {
   ServerFnError
 } from "@carbon/api/errors";
 import { type PermissionRule, rowRule } from "@carbon/api/permissions";
+import { backdatedPostingDateInput } from "@carbon/api/postings";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import { withStripe } from "@carbon/api/stock-stripes";
 import type { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -72,7 +73,6 @@ import {
   journalPostingStatus,
   MissingAccountDefaultError,
   type OptionalDefaultRole,
-  POSTING_STATUS_CHANGED_ERROR,
   postingStatusFor,
   readAccountingCutoverDate,
   resolveDefaultAccount
@@ -322,6 +322,7 @@ import {
   signedCreditAmount,
   syncDraftRecognitionRuns,
   taxCodesInForceOn,
+  voidPostingDate,
   withPurchaseTax
 } from "~/modules/shared/shared.service";
 import { getUser } from "~/modules/users/users.service";
@@ -10006,18 +10007,23 @@ const postSalesInvoiceLogger = getLogger(
 export const postSalesInvoiceInput = z.object({
   type: z.enum(["post", "void"]).default("post"),
   invoiceId: z.string(),
-  // A past date, before the accounting cutover only; a void ignores it.
-  postingDate: z.iso.date().optional()
+  postingDate: backdatedPostingDateInput
 });
 
-/** What a backdated invoice may not do: stock, orders and assets hold their own dates. */
+/** What a backdated invoice may not do: what it bills, moves or changes holds its own date. */
 function refuseBackdatedInvoice(invoice: {
   billsOrderLine: boolean;
+  billsRentalServiceOrProject: boolean;
   movesStock: boolean;
   changesAsset: boolean;
 }): void {
   if (invoice.billsOrderLine) {
     throw new InvalidInputError("A backdated post cannot bill an order line.");
+  }
+  if (invoice.billsRentalServiceOrProject) {
+    throw new InvalidInputError(
+      "A backdated post cannot bill a rental, a service job or a project."
+    );
   }
   if (invoice.movesStock) {
     throw new InvalidInputError(
@@ -10029,6 +10035,20 @@ function refuseBackdatedInvoice(invoice: {
       "A backdated post cannot acquire or dispose of a fixed asset."
     );
   }
+}
+
+/**
+ * The issue date of a backdated invoice: the stored one, unless it is after the
+ * date the invoice posts on (creating an invoice defaults it to today).
+ */
+function backdatedIssueDate(
+  dateIssued: string | null,
+  postingDate: string
+): string {
+  return dateIssued &&
+    parseDate(dateIssued).compare(parseDate(postingDate)) <= 0
+    ? dateIssued
+    : postingDate;
 }
 
 const RECOGNIZED_REVENUE_VOID_ERROR =
@@ -10136,6 +10156,9 @@ export async function postSalesInvoice(
           postingStatus
         });
         const postingDate = backdatedTo ?? today;
+        const dateIssued = backdatedTo
+          ? backdatedIssueDate(invoiceHeader.dateIssued, backdatedTo)
+          : today;
         const headerShippingAllocations = allocateSalesHeaderShipping(
           salesInvoiceLines.data,
           shippingCost
@@ -10428,7 +10451,9 @@ export async function postSalesInvoice(
         // The lines' tax codes on the invoice's tax point (the date issued,
         // when its rates were taken), and their own Tax Received accounts,
         // which load with the defaults.
-        const taxPointDate = invoiceHeader.dateIssued ?? postingDate;
+        const taxPointDate = backdatedTo
+          ? dateIssued
+          : (invoiceHeader.dateIssued ?? today);
         const taxCodes = await loadTaxCodesInForce(db, {
           companyId,
           taxCodeIds: salesInvoiceLines.data.map(
@@ -10894,6 +10919,8 @@ export async function postSalesInvoice(
         if (backdatedTo) {
           refuseBackdatedInvoice({
             billsOrderLine: salesOrderLineIds.length > 0,
+            billsRentalServiceOrProject:
+              rentalInvoiceLines.length > 0 || billedServiceLineIds.size > 0,
             movesStock:
               shipmentLineInserts.length > 0 ||
               itemLedgerInserts.length > 0 ||
@@ -11591,9 +11618,9 @@ export async function postSalesInvoice(
               .execute();
           }
 
-          // Posting stamps dateIssued with the posting date, so recompute
-          // dateDue from the payment term to keep it consistent with the new
-          // issue date. A backdated invoice keeps the due date it was given.
+          // Posting stamps dateIssued with today, so recompute dateDue from
+          // the payment term to keep it consistent with the new issue date. A
+          // backdated invoice keeps the dates it was given.
           // With no payment term the invoice still gets one, via Net 30.
           const paymentTerm = invoiceHeader.paymentTermId
             ? await trx
@@ -11605,12 +11632,12 @@ export async function postSalesInvoice(
             : undefined;
           const dateDue =
             (backdatedTo && invoiceHeader.dateDue) ||
-            calculateDueDate(postingDate, paymentTerm);
+            calculateDueDate(dateIssued, paymentTerm);
 
           await trx
             .updateTable("salesInvoice")
             .set({
-              dateIssued: postingDate,
+              dateIssued,
               ...(dateDue ? { dateDue } : {}),
               postingDate,
               status: "Submitted"
@@ -11631,6 +11658,11 @@ export async function postSalesInvoice(
           invoiceHeader.postingDate,
           SALES_INVOICE_VOID_BEFORE_CUTOVER_ERROR
         );
+        const voidDate = voidPostingDate({
+          documentPostingDate: invoiceHeader.postingDate,
+          today,
+          postingStatus
+        });
         const rentalLineIds = salesInvoiceLines.data
           .filter((line) => line.invoiceLineType === "Rental")
           .map((line) => line.id);
@@ -11727,7 +11759,7 @@ export async function postSalesInvoice(
         if (originalItemLedgerEntries) {
           originalItemLedgerEntries.forEach((entry) => {
             reversingItemLedgerEntries.push({
-              postingDate: today,
+              postingDate: voidDate,
               itemId: entry.itemId,
               quantity: -entry.quantity,
               locationId: entry.locationId,
@@ -11750,7 +11782,7 @@ export async function postSalesInvoice(
         // A Provisional journal has no accounting period.
         const accountingPeriodId =
           postingStatus === "Posted"
-            ? await getCurrentAccountingPeriod(companyId, db, today)
+            ? await getCurrentAccountingPeriod(companyId, db, voidDate)
             : null;
 
         await db.transaction().execute(async (trx) => {
@@ -12166,7 +12198,7 @@ export async function postSalesInvoice(
                   customerContractId: entry.customerContractId,
                   customerContractLineId: entry.customerContractLineId,
                   entryType: "Void",
-                  postingDate: today,
+                  postingDate: voidDate,
                   salesInvoiceLineId: entry.salesInvoiceLineId,
                   ...movement,
                   companyId,
@@ -12235,7 +12267,7 @@ export async function postSalesInvoice(
                 journalEntryId: voidJournalEntryId,
                 accountingPeriodId,
                 description: `VOID Sales Invoice ${invoiceHeader.invoiceId}`,
-                postingDate: today,
+                postingDate: voidDate,
                 companyId,
                 sourceType: "Sales Invoice",
                 status: postingStatus,
@@ -12276,7 +12308,7 @@ export async function postSalesInvoice(
               documentType: "Sales Invoice",
               documentId: invoiceId,
               journalId: voidJournalResult.id,
-              postingDate: today,
+              postingDate: voidDate,
               createdBy: userId
             });
 
@@ -12713,8 +12745,8 @@ export type PostMemoArgs = {
   companyId: string;
   userId: string;
   today: string;
-  /** The past date a post takes (`backdatedPostingDate`), else today's. */
-  backdatedTo?: string | null;
+  /** The date the caller asked a post to take (`backdatedPostingDate`). */
+  requestedPostingDate?: { ctx: ServiceContext; date: string };
 };
 
 /** The endpoint's commit boundary. Headers, defaults and account classes come from this transaction. */
@@ -12723,9 +12755,7 @@ export function postMemoTransaction(
   args: PostMemoArgs
 ): Promise<{ journalId: string | null }> {
   const { type, memoId, companyId, userId, today } = args;
-  // A void reverses the memo on the day it is voided.
-  const backdatedTo = type === "post" ? args.backdatedTo : null;
-  const postingDate = backdatedTo ?? today;
+  const requested = type === "post" ? args.requestedPostingDate : undefined;
   return db.transaction().execute(async (trx) => {
     const memo = await trx
       .selectFrom("memo")
@@ -12736,6 +12766,12 @@ export function postMemoTransaction(
       .executeTakeFirst();
     if (!memo) throw new NotFoundError("Memo not found");
     if (type === "post" && memo.status === "Posted") {
+      if (requested && requested.date !== memo.postingDate) {
+        throw new ServerFnError(
+          `This memo is already posted on ${memo.postingDate}. Void it to post it on another date.`,
+          409
+        );
+      }
       return { journalId: memo.journalId };
     }
     if (type === "void" && memo.status === "Voided") {
@@ -12749,17 +12785,29 @@ export function postMemoTransaction(
     // Provisional journal has no accounting period.
     const cutoverDate = await readAccountingCutoverDate(trx, companyId);
     const postingStatus = postingStatusFor(cutoverDate);
-    if (backdatedTo) {
-      // The date was accepted on a company with no cutover.
-      if (postingStatus !== "Provisional") {
-        throw new Error(POSTING_STATUS_CHANGED_ERROR);
-      }
-      if (memo.salesReturnOrderId || memo.purchaseReturnOrderId) {
-        throw new InvalidInputError(
-          "A backdated post cannot credit a return order."
-        );
-      }
+    const backdatedTo = requested
+      ? backdatedPostingDate(requested.ctx, {
+          requested: requested.date,
+          today,
+          postingStatus
+        })
+      : null;
+    if (
+      backdatedTo &&
+      (memo.salesReturnOrderId || memo.purchaseReturnOrderId)
+    ) {
+      throw new InvalidInputError(
+        "A backdated post cannot credit a return order."
+      );
     }
+    const postingDate =
+      type === "post"
+        ? (backdatedTo ?? today)
+        : voidPostingDate({
+            documentPostingDate: memo.postingDate,
+            today,
+            postingStatus
+          });
     const timestamp = datetime.timestamp();
     let accountingPeriodId: string | null = null;
     if (postingStatus === "Posted") {
@@ -14062,8 +14110,7 @@ export function planRentalCredit(args: {
 export const postMemoInput = z.object({
   type: z.enum(["post", "void"]).default("post"),
   memoId: z.string(),
-  // A past date, before the accounting cutover only; a void ignores it.
-  postingDate: z.iso.date().optional()
+  postingDate: backdatedPostingDateInput
 });
 
 export const postMemoPermission = rowRule("memo", "Edit", {
@@ -14133,14 +14180,9 @@ export async function postMemo(
     userId,
     companyId,
     today,
-    backdatedTo:
-      type === "post"
-        ? backdatedPostingDate(ctx, {
-            requested: requestedPostingDate,
-            today,
-            postingStatus: await journalPostingStatus(db, companyId)
-          })
-        : null
+    requestedPostingDate: requestedPostingDate
+      ? { ctx, date: requestedPostingDate }
+      : undefined
   });
   return { success: true, ...result };
 }
@@ -15002,8 +15044,15 @@ export function postPaymentTransaction(
     }
 
     // A payment posts on its payment date; a void reverses it on the day it
-    // is voided.
-    const postingDate = type === "post" ? payment.paymentDate : today;
+    // is voided, or before the cutover on the payment's own date.
+    const postingDate =
+      type === "post"
+        ? payment.paymentDate
+        : voidPostingDate({
+            documentPostingDate: payment.postingDate,
+            today,
+            postingStatus
+          });
     if (type === "post" && isBeforeCutover(postingDate, cutoverDate)) {
       throw new InvalidInputError(
         `The payment date ${postingDate} is before your accounting cutover on ${cutoverDate}. Change the payment date to ${cutoverDate} or later.`
@@ -18116,8 +18165,7 @@ export const postPurchaseInvoiceInput = z.object({
   type: z.enum(["post", "void"]).default("post"),
   invoiceId: z.string(),
   skipReceiptPost: z.boolean().optional(),
-  // A past date, before the accounting cutover only; a void ignores it.
-  postingDate: z.iso.date().optional()
+  postingDate: backdatedPostingDateInput
 });
 
 export const postPurchaseInvoicePermission = {
@@ -18186,6 +18234,11 @@ export async function postPurchaseInvoice(
         invoice.data.postingDate,
         PURCHASE_INVOICE_VOID_BEFORE_CUTOVER_ERROR
       );
+      const voidDate = voidPostingDate({
+        documentPostingDate: invoice.data.postingDate,
+        today,
+        postingStatus
+      });
 
       if (
         invoice.data.status === "Paid" ||
@@ -18451,7 +18504,7 @@ export async function postPurchaseInvoice(
 
       const reversingItemLedger: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
         originalItemLedger.data.map((entry) => ({
-          postingDate: today,
+          postingDate: voidDate,
           itemId: entry.itemId,
           quantity: -entry.quantity,
           locationId: entry.locationId,
@@ -18555,7 +18608,7 @@ export async function postPurchaseInvoice(
           supplierId: entry.supplierId,
           projectId: entry.projectId,
           companyId,
-          postingDate: today
+          postingDate: voidDate
         }));
 
       // A Provisional journal has no accounting period. Whether the void
@@ -18563,7 +18616,7 @@ export async function postPurchaseInvoice(
       // only to a posting that has some.
       const accountingPeriodIdVoid =
         postingStatus === "Posted" && postedJournalLines.length > 0
-          ? await getCurrentAccountingPeriod(companyId, db, today)
+          ? await getCurrentAccountingPeriod(companyId, db, voidDate)
           : null;
 
       await db.transaction().execute(async (trx) => {
@@ -18693,7 +18746,7 @@ export async function postPurchaseInvoice(
               journalEntryId: voidJournalEntryId,
               accountingPeriodId: accountingPeriodIdVoid,
               description: `VOID Purchase Invoice ${invoice.data!.invoiceId}`,
-              postingDate: today,
+              postingDate: voidDate,
               companyId,
               sourceType: "Purchase Invoice",
               status: postingStatus,
@@ -18741,7 +18794,7 @@ export async function postPurchaseInvoice(
             documentType: "Purchase Invoice",
             documentId: invoiceId,
             journalId,
-            postingDate: today,
+            postingDate: voidDate,
             createdBy: userId
           });
         }
@@ -18764,7 +18817,7 @@ export async function postPurchaseInvoice(
           companyId,
           documentType: "Purchase Invoice",
           documentId: invoiceId,
-          postingDate: today,
+          postingDate: voidDate,
           userId,
           reversalLineIds: reversalByOriginal
         });
@@ -18814,7 +18867,7 @@ export async function postPurchaseInvoice(
                 supplierId: child.supplierId,
                 projectId: child.projectId,
                 companyId,
-                postingDate: today
+                postingDate: voidDate
               })
               .execute();
           }
@@ -18849,7 +18902,7 @@ export async function postPurchaseInvoice(
                 supplierId: layer.supplierId,
                 projectId: layer.projectId,
                 companyId,
-                postingDate: today
+                postingDate: voidDate
               })
               .execute();
             await trx
@@ -18956,6 +19009,9 @@ export async function postPurchaseInvoice(
       throw new Error("Failed to fetch purchaseInvoice");
     if (!purchaseInvoice.data)
       throw new NotFoundError("Purchase invoice not found");
+    const dateIssued = backdatedTo
+      ? backdatedIssueDate(purchaseInvoice.data.dateIssued, backdatedTo)
+      : purchaseInvoice.data.dateIssued;
     if (purchaseInvoiceLines.error)
       throw new Error("Failed to fetch receipt lines");
 
@@ -18998,7 +19054,7 @@ export async function postPurchaseInvoice(
     const taxCodes = await loadTaxCodesInForce(db, {
       companyId,
       taxCodeIds: purchaseInvoiceLines.data.map((line) => line.taxCodeId),
-      taxPointDate: purchaseInvoice.data.dateIssued ?? postingDate,
+      taxPointDate: dateIssued ?? today,
       document: "purchase invoice"
     });
     const linesWithTax = withPurchaseTax(purchaseInvoiceLines.data, taxCodes);
@@ -19898,6 +19954,7 @@ export async function postPurchaseInvoice(
         billsOrderLine: purchaseInvoiceLines.data.some(
           (line) => !!line.purchaseOrderLineId
         ),
+        billsRentalServiceOrProject: false,
         movesStock:
           receiptLineInserts.length > 0 ||
           itemLedgerInserts.length > 0 ||
@@ -20479,15 +20536,13 @@ export async function postPurchaseInvoice(
           : undefined;
       const dateDue = purchaseInvoice.data?.dateDue
         ? null
-        : calculateDueDate(
-            purchaseInvoice.data?.dateIssued ?? postingDate,
-            paymentTerm
-          );
+        : calculateDueDate(dateIssued ?? today, paymentTerm);
 
       await trx
         .updateTable("purchaseInvoice")
         .set({
           ...(dateDue ? { dateDue } : {}),
+          ...(backdatedTo ? { dateIssued } : {}),
           postingDate,
           status: "Open"
         })

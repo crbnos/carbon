@@ -355,8 +355,10 @@ How they behave:
 
 - `postSalesInvoice`, `postPurchaseInvoice` and `postMemo` take an optional `postingDate`: a past
   date, before the accounting cutover only (accounting AGENTS → Journals and the accounting
-  cutover). A backdated sales invoice takes it as `dateIssued` too and keeps its stored `dateDue`;
-  a purchase invoice keeps both dates and a memo its `memoDate`.
+  cutover). A backdated invoice keeps its stored `dateIssued` (the posting date when it is null or
+  later, `backdatedIssueDate`), which is its tax point, and its `dateDue`; a memo keeps its
+  `memoDate`. A memo already posted on another date is refused (409). Before the cutover a void
+  posts on the document's own posting date (`voidPostingDate`).
 - `postSalesInvoice` runs, in order: the party-contact gate, the sales-rule gate (blocked
   returns `{ violations, ruleNames }` as data, which the route returns to
   `useRuleViolations`), the Stripe customer preflight, the Draft→Pending claim, then

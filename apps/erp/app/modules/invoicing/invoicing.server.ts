@@ -4,6 +4,7 @@
 
 import { InvalidInputError, raisedMessage } from "@carbon/api/errors";
 import { anyOfRule, rowRule } from "@carbon/api/permissions";
+import { backdatedPostingDateInput } from "@carbon/api/postings";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
@@ -625,7 +626,7 @@ export const sendSalesInvoice = defineServiceFn({
  * invoice posted, stamps the send error on it and returns `warning`.
  * `locale` formats the PDF.
  *
- * @param postingDate - A past date to post on (YYYY-MM-DD), to load an open invoice before the accounting cutover. Left out, today. Refused after today, and for a past date once accounting is enabled. A past date needs Edit on Journal Entries, and the invoice may not move stock, bill an order line or dispose of a fixed asset. It is also the date issued, and the invoice keeps its due date.
+ * @param postingDate - A past date to post on (YYYY-MM-DD), to load an open invoice before the accounting cutover. Left out, today. Refused after today, and for a past date once accounting is enabled. A past date needs Edit on Journal Entries, and the invoice may not move stock, dispose of a fixed asset, or bill an order line, a rental, a service job or a project. The invoice keeps its date issued (this date when it has none, or a later one) and due date.
  *
  * @mcp
  */
@@ -634,7 +635,7 @@ export const postSalesInvoice = defineServiceFn({
     invoiceId: z.string(),
     acknowledged: z.boolean().default(false),
     locale: z.string().default("en-US"),
-    postingDate: z.iso.date().optional()
+    postingDate: backdatedPostingDateInput
   }),
   permission: { "invoicing.salesInvoices": "Edit" },
 
@@ -1042,7 +1043,7 @@ export const updatePurchaseInvoiceField = defineServiceFn({
  * are updated next. A failed post returns the invoice to Draft; a failed
  * price update is logged and leaves the posted invoice Open.
  *
- * @param postingDate - A past date to post on (YYYY-MM-DD), to load an open invoice before the accounting cutover. Left out, today. Refused after today, and for a past date once accounting is enabled. A past date needs Edit on Journal Entries, and the invoice may not move stock, bill an order line or change a fixed asset. The invoice keeps its date issued and due date.
+ * @param postingDate - A past date to post on (YYYY-MM-DD), to load an open invoice before the accounting cutover. Left out, today. Refused after today, and for a past date once accounting is enabled. A past date needs Edit on Journal Entries, and the invoice may not move stock, bill an order line or change a fixed asset. The invoice keeps its date issued (this date when it has none, or a later one) and due date.
  *
  * @mcp
  */
@@ -1050,7 +1051,7 @@ export const postPurchaseInvoice = defineServiceFn({
   input: z.object({
     invoiceId: z.string(),
     skipReceiptPost: z.boolean().default(false),
-    postingDate: z.iso.date().optional()
+    postingDate: backdatedPostingDateInput
   }),
   permission: { "invoicing.purchaseInvoices": "Edit" },
 
@@ -1722,7 +1723,8 @@ export const voidPayment = defineServiceFn({
  *
  * @remarks
  * The `post-memo` server function books its journal; its refusal is
- * returned as it is.
+ * returned as it is. A memo already posted on another date than `postingDate`
+ * is refused.
  *
  * @param postingDate - A past date to post on (YYYY-MM-DD), to load an open memo before the accounting cutover. Left out, today. Refused after today, and for a past date once accounting is enabled. A past date needs Edit on Journal Entries, and the memo may not credit a return order. The memo keeps its memo date.
  *
@@ -1731,7 +1733,7 @@ export const voidPayment = defineServiceFn({
 export const postMemo = defineServiceFn({
   input: z.object({
     memoId: z.string(),
-    postingDate: z.iso.date().optional()
+    postingDate: backdatedPostingDateInput
   }),
   permission: rowRule("memo", "Edit", { id: "memoId" }),
 

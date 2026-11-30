@@ -161,7 +161,10 @@ exists, but no code reads it.
     deleted), and drops an unchanged one (`withoutSupersededEntries`,
     `resources.service.ts`). Both throw `TIME_ENTRY_BEFORE_CUTOVER_ERROR` ("…
     Record a journal entry to correct it instead.").
-  - A company with no cutover has nothing before it, so every void works as before.
+  - A company with no cutover has nothing before it, so every void works. An invoice,
+    memo or payment void then posts on the document's own posting date (`voidPostingDate`,
+    `shared.service.ts`): on a later date, the enable would supersede the posting and
+    keep its reversal.
 - **Zero-cost outbound movements keep their pair.** The adjustment core
   (`valueMovement`, `shared.service.ts`) skips the journal of an inbound
   movement at no value, but always writes the pair of an outbound one, at zero too.
@@ -173,9 +176,10 @@ exists, but no code reads it.
   optional `postingDate` (API and MCP only), so a company can load its open items and
   opening stock today and choose an earlier cutover date. Refused after today, for a past
   date once the company has a cutover, and without Edit on `accounting.journalEntries`.
-  A void ignores it. A backdated invoice moves no stock, bills no order line and changes
-  no fixed asset; a backdated memo credits no return order; only a `Positive Adjmt.`
-  takes a past date. Proof: `e2e/database/accounting/backdated-posting-date.test.ts`.
+  A backdated invoice moves no stock, changes no fixed asset, and bills no order line,
+  rental, service job or project; a backdated memo credits no return order; only a
+  `Positive Adjmt.` takes a past date. It keeps its stored `dateIssued` (the posting date
+  when that is later) and `dateDue`. Proof: `e2e/database/accounting/backdated-posting-date.test.ts`.
 - **Manual accounting work is refused before the cutover.**
   `assertAccountingCutover` (`shared.service.ts`) throws
   `ACCOUNTING_NOT_STARTED` ("Set up accounting before you post journals, runs or period

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { NotFoundError, raisedMessage } from "@carbon/api/errors";
+import { backdatedPostingDateInput } from "@carbon/api/postings";
 import {
   CarbonError,
   createServiceContext,
@@ -3836,7 +3837,7 @@ export const adjustInventory = defineServiceFn({
       unscrapOfItemLedgerId: z.string().optional(),
       // The stock owner the quantities page sends for a row in project stock.
       projectId: z.string().optional(),
-      postingDate: z.iso.date().optional(),
+      postingDate: backdatedPostingDateInput,
       acknowledged: z.boolean().default(false)
     })
     .refine((d) => d.adjustmentType !== "Scrap" || !!d.scrapReasonId, {

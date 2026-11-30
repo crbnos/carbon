@@ -17189,6 +17189,20 @@ export function backdatedPostingDate(
   return requested;
 }
 
+/**
+ * The date a void's rows take. Before the cutover it is the document's own
+ * date: the enable drops what is dated before the cutover and keeps the rest,
+ * so a void on a later date would be kept without the posting it reverses.
+ */
+export function voidPostingDate(args: {
+  documentPostingDate: string | null;
+  today: string;
+  postingStatus: AutomaticJournalStatus;
+}): string {
+  const { documentPostingDate, today, postingStatus } = args;
+  return (postingStatus === "Provisional" && documentPostingDate) || today;
+}
+
 /** Pass the same business day used by the caller's journal and ledger rows. */
 export async function getCurrentAccountingPeriod(
   companyId: string,

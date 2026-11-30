@@ -134,8 +134,9 @@ Setting up accounting opens your books in Carbon at a **cutover date**.
 **Loading open items from another system.** An invoice, a memo or a stock adjustment normally posts on today's date. Before you set up accounting, the API and MCP post calls of sales invoices, purchase invoices and memos, and the inventory adjustment, also take a `postingDate` in the past. Date what you load before the cutover date you plan to choose, so the setup counts it as open. A payment posts on its own payment date.
 
 - The caller needs Edit on **Journal Entries**. After you set up accounting, a past `postingDate` is refused.
-- A backdated sales invoice takes the date as its **Date Issued** and keeps the **Due Date** you gave it. A purchase invoice keeps both its dates, and a memo its memo date.
-- A backdated invoice cannot move stock, bill an order line, or acquire or dispose of a fixed asset. Use lines with no stock effect, such as a G/L account or a service. A backdated memo cannot credit a return order.
+- A backdated invoice keeps the **Date Issued** and **Due Date** you gave it, and a memo its memo date. A Date Issued that is missing or after `postingDate` becomes `postingDate`.
+- A backdated invoice cannot move stock, acquire or dispose of a fixed asset, or bill an order line, a rental, a service job or a project. Use a Service line on a sales invoice, and a G/L Account or Service line on a purchase invoice. A backdated memo cannot credit a return order.
+- To correct an invoice, a memo or a payment before you set up accounting, void it and load it again. The void posts on the document's own posting date, so neither counts in the opening balances.
 - Load opening stock with positive inventory adjustments. No other adjustment takes a past date.
 
 Carbon takes the open items it already knows (for example invoices, unapplied payments, goods received but not invoiced, open jobs, stock and fixed assets) and your prior system's trial balance, and posts one opening journal from them. Open it from **Settings → Accounting** with **Set up accounting**.
@@ -278,6 +279,21 @@ The setup wizard is `x+/accounting+/activation.tsx` with one route per step (`ac
 
 ### "Set up accounting before you post journals, runs or period closes."
 The company has no cutover date. Manual journals, reversals, depreciation runs and disposals, revenue recognition and lease runs, intercompany matching and eliminations, and period lock and close all wait for the setup.
+
+### "The posting date cannot be after today." / "Accounting is enabled. A document posts on today's date."
+A post was sent a `postingDate`. It can be a past date only before the company sets up accounting. Leave it out to post today.
+
+### "Posting on a past date needs Edit on Journal Entries."
+The user or API key that sent a past `postingDate` needs Edit on Journal Entries, besides the permission to post the document.
+
+### "A backdated post cannot bill an order line." / "… bill a rental, a service job or a project." / "… move stock …" / "… acquire or dispose of a fixed asset." / "… credit a return order."
+A document posted on a past date holds only its own balance. Use a Service line on a sales invoice, or a G/L Account or Service line on a purchase invoice, or post it today.
+
+### "Only a positive adjustment can take a posting date."
+Load opening stock on a past date with a positive adjustment. Other adjustments, and moves between storage units, post today.
+
+### "This memo is already posted on … Void it to post it on another date."
+A posted memo was posted again with a different `postingDate`.
 
 ### "Accounting was just set up. Post the document again."
 Accounting was set up while this document was posting, so its journal status changed under it. Post it again; it now posts as Posted.

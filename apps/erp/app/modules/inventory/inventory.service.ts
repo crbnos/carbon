@@ -25462,7 +25462,7 @@ async function planInventoryAdjustment(
       shelfLife.data?.mode === "Fixed Duration" &&
       shelfLife.data.days
     ) {
-      return parseDate(today)
+      return parseDate(backdatedTo ?? today)
         .add({ days: Number(shelfLife.data.days) })
         .toString();
     }
