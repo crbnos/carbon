@@ -23,13 +23,15 @@ import {
 } from "react-icons/lu";
 import { Link, useParams } from "react-router";
 import { DateTime, EmployeeAvatar } from "~/components";
+import Money from "~/components/Money";
 import {
   useCurrencyFormatter,
   useDateFormatter,
   usePercentFormatter,
   usePermissions,
   useRouteData,
-  useUser
+  useUser,
+  useBaseCurrency
 } from "~/hooks";
 import { FundingBar } from "~/modules/sales/ui/Contracts";
 import { useItems, usePeople } from "~/stores";
@@ -542,8 +544,7 @@ function ContractCard({
 }) {
   const { t } = useLingui();
   const { company } = useUser();
-  const money = useCurrencyFormatter();
-
+  const baseCurrency = useBaseCurrency();
   return (
     <OverviewCard
       title={t`Contract`}
@@ -573,19 +574,19 @@ function ContractCard({
         />
         <div className="grid grid-cols-2 gap-x-6 gap-y-3 @sm:grid-cols-3 @xl:grid-cols-5">
           <ContractFigure label={t`Funded`}>
-            {money.format(contract.funded)}
+            <Money value={contract.funded} currency={baseCurrency} />
           </ContractFigure>
           <ContractFigure label={t`Cost`}>
-            {money.format(contract.incurred)}
+            <Money value={contract.incurred} currency={baseCurrency} />
           </ContractFigure>
           <ContractFigure label={t`Billed`} swatch="bg-emerald-500">
-            {money.format(contract.billed)}
+            <Money value={contract.billed} currency={baseCurrency} />
           </ContractFigure>
           <ContractFigure label={t`Unbilled`} swatch="bg-blue-500">
-            {money.format(contract.unbilled)}
+            <Money value={contract.unbilled} currency={baseCurrency} />
           </ContractFigure>
           <ContractFigure label={t`Revenue`}>
-            {money.format(contract.revenue)}
+            <Money value={contract.revenue} currency={baseCurrency} />
           </ContractFigure>
         </div>
       </div>

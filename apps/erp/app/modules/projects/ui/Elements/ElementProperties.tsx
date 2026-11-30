@@ -47,14 +47,15 @@ import {
   LuUser
 } from "react-icons/lu";
 import { EmployeeAvatar } from "~/components";
+import Money from "~/components/Money";
 import {
   useCompanyToday,
   useCurrencyDecimals,
-  useCurrencyFormatter,
   useDateFormatter,
   usePermissions,
   useQuantityFormatter,
-  useUser
+  useUser,
+  useBaseCurrency
 } from "~/hooks";
 import { getPriorityIcon } from "~/modules/quality/ui/Issue/IssueIcons";
 import { usePeople } from "~/stores";
@@ -934,7 +935,7 @@ export function NumberControl({
   const { company } = useUser();
   const currency = company.baseCurrencyCode;
   const decimals = useCurrencyDecimals(currency);
-  const formatMoney = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
   const formatQuantity = useQuantityFormatter();
 
   const isHours = field === "estimatedHours";
@@ -948,9 +949,11 @@ export function NumberControl({
           <Icon className="size-3 shrink-0" />
           {value !== null ? (
             <span className="whitespace-nowrap tabular-nums">
-              {isHours
-                ? t`${formatQuantity(value)} h`
-                : formatMoney.format(value)}
+              {isHours ? (
+                t`${formatQuantity(value)} h`
+              ) : (
+                <Money value={value} currency={baseCurrency} />
+              )}
             </span>
           ) : (
             isLabelled(variant) && <Placeholder>{label}</Placeholder>
