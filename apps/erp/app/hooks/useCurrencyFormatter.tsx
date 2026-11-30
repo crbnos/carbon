@@ -37,14 +37,18 @@ export type CurrencyFormatterOptions = {
   signed?: boolean;
 };
 
-/** The company's base currency, or undefined where no company is in scope (the
- *  public share pages). NOT useUser(): that THROWS when the authenticated route
- *  isn't mounted, and this is read on the public quote share page. */
-export function useBaseCurrency(): string | undefined {
+// NOT useUser(): that THROWS when the authenticated route isn't mounted, and
+// these are read on the public share pages, where no company is in scope.
+function useCompanyBaseCurrency(): string | undefined {
   const authenticatedData = useRouteData<{
     company?: { baseCurrencyCode?: string | null };
   }>(path.to.authenticatedRoot);
   return authenticatedData?.company?.baseCurrencyCode ?? undefined;
+}
+
+/** The currency a base amount is shown in: <Money currency={baseCurrency}>. */
+export function useBaseCurrency(): string {
+  return useCompanyBaseCurrency() ?? "USD";
 }
 
 // A table renders one <Money> per cell, and each would otherwise build its own
@@ -74,7 +78,7 @@ const formatters = new Map<string, Intl.NumberFormat>();
  * where JSX cannot go.
  */
 export function useCurrencyFormatter(options?: CurrencyFormatterOptions) {
-  const baseCurrency = useBaseCurrency();
+  const baseCurrency = useCompanyBaseCurrency();
   const { locale } = useLocale();
   // Only a fallback: an unauthenticated caller always passes `currency`.
   const currency = options?.currency ?? baseCurrency ?? "USD";
