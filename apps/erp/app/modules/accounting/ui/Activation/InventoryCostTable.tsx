@@ -26,12 +26,13 @@ import {
 import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Link } from "react-router";
+import Money from "~/components/Money";
 import {
   useCurrencyDecimals,
-  useCurrencyFormatter,
   usePermissions,
   useQuantityFormatter,
-  useUser
+  useUser,
+  useBaseCurrency
 } from "~/hooks";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
 import { itemType } from "~/modules/shared/shared.models";
@@ -55,7 +56,7 @@ export default function InventoryCostTable({
   accounts: CutoverInventoryAccountValue[];
   total: number;
 }) {
-  const formatter = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
   const accountsById = useAccountsById();
 
   return (
@@ -111,7 +112,7 @@ export default function InventoryCostTable({
             <Tr key={account.accountId}>
               <Td>{accountLabel(accountsById, account.accountId)}</Td>
               <Td className="text-right tabular-nums">
-                {formatter.format(account.value)}
+                <Money value={account.value} currency={baseCurrency} />
               </Td>
             </Tr>
           ))}
@@ -122,7 +123,7 @@ export default function InventoryCostTable({
               <Trans>Total</Trans>
             </Th>
             <Th className="text-right tabular-nums">
-              {formatter.format(total)}
+              <Money value={total} currency={baseCurrency} />
             </Th>
           </Tr>
         </Tfoot>
@@ -138,8 +139,7 @@ function isLinkableItemType(type: string): type is (typeof itemType)[number] {
 
 function InventoryCostRow({ item }: { item: CutoverInventoryValuedItem }) {
   const { t } = useLingui();
-  const formatter = useCurrencyFormatter();
-  const rateFormatter = useCurrencyFormatter({ rate: true });
+  const baseCurrency = useBaseCurrency();
   const formatQuantity = useQuantityFormatter();
   const { company } = useUser();
   const currencyDecimals = useCurrencyDecimals(company.baseCurrencyCode);
@@ -210,7 +210,7 @@ function InventoryCostRow({ item }: { item: CutoverInventoryValuedItem }) {
           <Tooltip>
             <TooltipTrigger asChild>
               <span className="tabular-nums">
-                {rateFormatter.format(item.unitCost)}
+                <Money value={item.unitCost} currency={baseCurrency} rate />
               </span>
             </TooltipTrigger>
             <TooltipContent>
@@ -231,7 +231,7 @@ function InventoryCostRow({ item }: { item: CutoverInventoryValuedItem }) {
         )}
       </Td>
       <Td className="text-right tabular-nums">
-        {formatter.format(item.value)}
+        <Money value={item.value} currency={baseCurrency} />
       </Td>
     </Tr>
   );
