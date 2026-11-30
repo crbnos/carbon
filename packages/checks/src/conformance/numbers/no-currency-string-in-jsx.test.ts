@@ -63,6 +63,7 @@ describe("no-currency-string-in-jsx", () => {
       "const c = <option>{f.format(total)}</option>;",
       "const d = <text>{f.format(total)}</text>;",
       `toast.success(t\`Paid ${placeholder("f.format(total)")}\`);`,
+      `const h = <p>{t\`Paid ${placeholder("f.format(total)")}\`}</p>;`,
       "const g = <p>{f.format(total) && 'due'}</p>;",
       "const tick = (v) => f.format(v);"
     ].join("\n");

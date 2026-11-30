@@ -21660,7 +21660,7 @@ msgstr "{budgetText} içinde"
 msgid "Of the funded cost, from 75% to 85%"
 msgstr "Finanse edilen maliyetin %75'inden %85'ine kadarı"
 
-#. placeholder {0}: amount(burden)
+#. placeholder {0}: money(burden)
 msgid "of which burden: {0}"
 msgstr "Bunun yükü: {0}"
 

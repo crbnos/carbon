@@ -172,6 +172,7 @@ export const noCurrencyStringInJsx = defineCheck({
             report(node);
             return false;
           }
+          if (node.type === "TaggedTemplateExpression") return false;
           if (node.type === "BinaryExpression" && node.operator !== "+")
             return false;
           if (node !== rendered && !passthrough.has(node.type)) return false;

@@ -21660,7 +21660,7 @@ msgstr "{budgetText} का"
 msgid "Of the funded cost, from 75% to 85%"
 msgstr "फंडेड लागत का, 75% से 85% तक"
 
-#. placeholder {0}: amount(burden)
+#. placeholder {0}: money(burden)
 msgid "of which burden: {0}"
 msgstr "जिसमें से बोझ: {0}"
 
