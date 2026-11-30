@@ -6,6 +6,7 @@
 // case asks about the test's own.
 import type { KyselyDatabase } from "@carbon/database/client";
 import { type Company, stampCutover, USER } from "@e2e/helpers/company";
+import { fixtureDatabase } from "@e2e/helpers/database";
 import { expect, test } from "@e2e/helpers/test";
 import { companiesWithPlanningWork } from "@packages/jobs/src/inngest/functions/scheduled/mrp-companies";
 import { companiesToPropose } from "@packages/jobs/src/inngest/functions/scheduled/revenue-recognition-proposal";
@@ -19,7 +20,7 @@ type Row = { [T in Table]: [T, Partial<Insertable<KyselyDatabase[T]>>] }[Table];
 async function isPlanned(company: Company, rows: Row[]): Promise<boolean> {
   const rollback = new Error("rolled back");
   let planned = false;
-  await company.db
+  await fixtureDatabase(company.db)
     .transaction()
     .execute(async (trx: Transaction<KyselyDatabase>) => {
       await sql`SET LOCAL session_replication_role = replica`.execute(trx);

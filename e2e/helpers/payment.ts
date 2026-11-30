@@ -4,7 +4,7 @@
 
 import { sql } from "kysely";
 import { insertCompany, newCompany, seed } from "./company";
-import type { Db } from "./database";
+import { type Db, fixtureDatabase } from "./database";
 
 const ACCOUNTS = {
   bank: "Asset",
@@ -30,7 +30,7 @@ export async function createInvoicedCompany(db: Db) {
   const periodId = `${prefix}-period`;
   const employeeTypeId = `${prefix}-employee-type`;
   const employeeId = `${prefix}-employee`;
-  await seed({ db }, async (trx) => {
+  await seed({ db: fixtureDatabase(db) }, async (trx) => {
     await insertCompany(trx, company, {
       accounts: ACCOUNTS,
       defaults: {

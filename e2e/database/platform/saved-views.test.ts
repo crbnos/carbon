@@ -5,7 +5,7 @@
 //
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { insertCompany } from "@e2e/helpers/company";
-import { type Db, testId } from "@e2e/helpers/database";
+import { type Db, testId, fixtureDatabase } from "@e2e/helpers/database";
 import { localServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
@@ -59,43 +59,45 @@ const views = () =>
 test.beforeAll(async ({ fileDb }) => {
   if (!client) return;
   db = fileDb;
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-    await trx
-      .insertInto("user")
-      .values(
-        [ids.owner, ids.other].map((id) => ({
-          id,
-          email: `${id}@example.com`,
-          firstName: "View",
-          lastName: "Test"
-        }))
-      )
-      .execute();
-    await insertCompany(trx, {
-      prefix: prefix,
-      companyId: ids.company,
-      groupId: ids.group
+  await fixtureDatabase(db)
+    .transaction()
+    .execute(async (trx) => {
+      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+      await trx
+        .insertInto("user")
+        .values(
+          [ids.owner, ids.other].map((id) => ({
+            id,
+            email: `${id}@example.com`,
+            firstName: "View",
+            lastName: "Test"
+          }))
+        )
+        .execute();
+      await insertCompany(trx, {
+        prefix: prefix,
+        companyId: ids.company,
+        groupId: ids.group
+      });
+      await trx
+        .insertInto("tableView")
+        .values(
+          [
+            [ids.first, ids.owner, 1],
+            [ids.second, ids.owner, 2],
+            [ids.othersView, ids.other, 3]
+          ].map(([id, createdBy, sortOrder]) => ({
+            id: id as string,
+            name: id as string,
+            table: "part",
+            type: "Private" as const,
+            companyId: ids.company,
+            createdBy: createdBy as string,
+            sortOrder: sortOrder as number
+          }))
+        )
+        .execute();
     });
-    await trx
-      .insertInto("tableView")
-      .values(
-        [
-          [ids.first, ids.owner, 1],
-          [ids.second, ids.owner, 2],
-          [ids.othersView, ids.other, 3]
-        ].map(([id, createdBy, sortOrder]) => ({
-          id: id as string,
-          name: id as string,
-          table: "part",
-          type: "Private" as const,
-          companyId: ids.company,
-          createdBy: createdBy as string,
-          sortOrder: sortOrder as number
-        }))
-      )
-      .execute();
-  });
 });
 
 describe("a saved view", () => {

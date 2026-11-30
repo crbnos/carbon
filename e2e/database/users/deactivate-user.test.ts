@@ -12,6 +12,7 @@ import {
 } from "@carbon/auth/users.server";
 import { type TwoCompanies } from "@e2e/helpers/callers";
 import { type Company, seed as write, USER } from "@e2e/helpers/company";
+import { fixtureDatabase } from "@e2e/helpers/database";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 
@@ -19,7 +20,7 @@ type Role = "employee" | "customer" | "supplier";
 
 /** Rows as they are, without the groups the triggers would add for them. */
 const seed: typeof write = (f, fn) =>
-  write(f, async (trx) => {
+  write({ db: fixtureDatabase(f.db) }, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     return fn(trx);
   });

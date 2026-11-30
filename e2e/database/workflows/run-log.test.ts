@@ -8,6 +8,7 @@ import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { datetime } from "@carbon/utils/datetime";
 import { type TwoCompanies } from "@e2e/helpers/callers";
 import { type Company, seed, USER } from "@e2e/helpers/company";
+import { fixtureDatabase } from "@e2e/helpers/database";
 import { expect, test } from "@e2e/helpers/test";
 import {
   claimStep,
@@ -33,7 +34,7 @@ async function runs(t: TwoCompanies, row: RunRow = {}) {
   const workflowId = `${t.company.prefix}-wf`;
   for (const f of [t.company, t.otherCompany]) {
     const { companyId } = f;
-    await seed(f, async (trx) => {
+    await seed({ db: fixtureDatabase(f.db) }, async (trx) => {
       await sql`SET LOCAL session_replication_role = replica`.execute(trx);
       await trx
         .insertInto("workflow")

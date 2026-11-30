@@ -15,7 +15,7 @@ import {
   XeroProvider
 } from "@carbon/ee/accounting";
 import { seed } from "@e2e/helpers/company";
-import { type Db } from "@e2e/helpers/database";
+import { type Db, fixtureDatabase } from "@e2e/helpers/database";
 import {
   createInvoicedCompany,
   type InvoicedCompany
@@ -309,7 +309,7 @@ test("a bill whose journal was superseded waits for its repost", async ({
   db
 }) => {
   const bill = await createBill(db);
-  await seed(bill, async (trx) => {
+  await seed({ db: fixtureDatabase(bill.db) }, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
       .updateTable("journal")

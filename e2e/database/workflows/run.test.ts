@@ -7,6 +7,7 @@
 // crashes there, and one that does not was stopped first.
 import { type TwoCompanies } from "@e2e/helpers/callers";
 import { type Company, seed, USER } from "@e2e/helpers/company";
+import { fixtureDatabase } from "@e2e/helpers/database";
 import { expect, test } from "@e2e/helpers/test";
 import {
   executeWorkflowRun,
@@ -54,7 +55,7 @@ async function queued(
     sourceEventId: "pgmq:1",
     trigger
   };
-  await seed(company, async (trx) => {
+  await seed({ db: fixtureDatabase(company.db) }, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
       .insertInto("workflow")

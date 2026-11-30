@@ -6,6 +6,7 @@
 // to Sales before the cutover, and the void of a customer credit memo dated
 // before the cutover that credits a contract or a rental agreement refuses.
 
+import { fixtureDatabase } from "@e2e/helpers/database";
 import {
   type InvoicedCompany,
   createInvoicedCompany
@@ -16,37 +17,40 @@ import {
   postMemoTransaction,
   MEMO_CREDIT_VOID_BEFORE_CUTOVER_ERROR
 } from "~/modules/invoicing/invoicing.service";
+
 /** A Draft customer credit memo of 55 EUR at 1.1 (50 base). */
 async function creditMemo(
   f: InvoicedCompany,
   { id, salesReturnOrderId }: { id: string; salesReturnOrderId?: string }
 ): Promise<string> {
   const memoId = `${f.companyId}-${id}`;
-  await f.db.transaction().execute(async (trx) => {
-    await trx
-      .updateTable("accountDefault")
-      .set({ salesDiscountAccount: f.account("discount") })
-      .where("companyId", "=", f.companyId)
-      .execute();
-    // The memo names a return order this fixture has no reason to build.
-    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-    await trx
-      .insertInto("memo")
-      .values({
-        id: memoId,
-        memoId: id.toUpperCase(),
-        companyId: f.companyId,
-        customerId: f.customerId,
-        salesReturnOrderId,
-        direction: "Credit",
-        memoDate: "2026-09-07",
-        currencyCode: "EUR",
-        exchangeRate: 1.1,
-        amount: 55,
-        createdBy: "system"
-      })
-      .execute();
-  });
+  await fixtureDatabase(f.db)
+    .transaction()
+    .execute(async (trx) => {
+      await trx
+        .updateTable("accountDefault")
+        .set({ salesDiscountAccount: f.account("discount") })
+        .where("companyId", "=", f.companyId)
+        .execute();
+      // The memo names a return order this fixture has no reason to build.
+      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+      await trx
+        .insertInto("memo")
+        .values({
+          id: memoId,
+          memoId: id.toUpperCase(),
+          companyId: f.companyId,
+          customerId: f.customerId,
+          salesReturnOrderId,
+          direction: "Credit",
+          memoDate: "2026-09-07",
+          currencyCode: "EUR",
+          exchangeRate: 1.1,
+          amount: 55,
+          createdBy: "system"
+        })
+        .execute();
+    });
   return memoId;
 }
 
@@ -118,14 +122,16 @@ test("the void of a credit memo dated before the cutover that credits a contract
   // The memos credit a contract and a rental agreement this fixture has
   // no reason to build. A posted memo refuses the change, so the trigger
   // is off for it.
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-    await sql`UPDATE "memo" SET
+  await fixtureDatabase(db)
+    .transaction()
+    .execute(async (trx) => {
+      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+      await sql`UPDATE "memo" SET
             "customerContractId" = CASE WHEN "id" = ${contractMemo} THEN ${`${company.companyId}-contract`} END,
             "rentalAgreementId" = CASE WHEN "id" = ${rentalMemo} THEN ${`${company.companyId}-rental`} END
           WHERE "companyId" = ${company.companyId}
             AND "id" IN (${contractMemo}, ${rentalMemo})`.execute(trx);
-  });
+    });
   // The cutover now falls after the memos' posting date.
   await db
     .updateTable("companySettings")

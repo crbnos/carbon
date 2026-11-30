@@ -5,6 +5,7 @@
 import type { Database } from "@carbon/database";
 import type { KyselyDatabase } from "@carbon/database/client";
 import { type Company, seed, USER } from "@e2e/helpers/company";
+import { fixtureDatabase } from "@e2e/helpers/database";
 import { seedPlanningWeeks } from "@e2e/helpers/planning";
 import { expect, test } from "@e2e/helpers/test";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -66,7 +67,7 @@ const ownItem = (
   itemId: string,
   changeOrderId: string | null
 ) =>
-  seed(company, async (trx) => {
+  seed({ db: fixtureDatabase(company.db) }, async (trx) => {
     // The order may be another company's, which no write would save.
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
@@ -132,7 +133,7 @@ twoCompanies(
   async (client, f) => {
     const open = await changeOrder(f, "Draft");
     const ids = Array.from({ length: 1200 }, (_, n) => `${f.prefix}-many-${n}`);
-    await seed(f, async (trx) => {
+    await seed({ db: fixtureDatabase(f.db) }, async (trx) => {
       await sql`SET LOCAL session_replication_role = replica`.execute(trx);
       await sql`INSERT INTO "item" ("id", "readableId", "name", "type", "itemTrackingType", "replenishmentSystem", "companyId", "createdBy")
         SELECT id, id, id, 'Part', 'Inventory', 'Buy', ${f.companyId}, ${USER} FROM unnest(${ids}::text[]) AS id`.execute(
@@ -167,7 +168,7 @@ twoCompanies(
       { ...at, itemId: f.assemblyId },
       { ...at, companyId: other.companyId }
     ];
-    await seed(f, async (trx) => {
+    await seed({ db: fixtureDatabase(f.db) }, async (trx) => {
       await sql`SET LOCAL session_replication_role = replica`.execute(trx);
       const by = { createdBy: USER, updatedBy: USER };
       for (const [index, place] of places.entries()) {

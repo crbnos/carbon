@@ -5,7 +5,7 @@
 // A company's statements in another currency: each period at its own rates.
 // The translation arithmetic is in `accounting.translation.test.ts`.
 import { computeReportPeriodBuckets } from "@carbon/utils/accounting";
-import { type Db } from "@e2e/helpers/database";
+import { type Db, fixtureDatabase } from "@e2e/helpers/database";
 import { createInvoicedCompany } from "@e2e/helpers/payment";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
@@ -38,133 +38,135 @@ const buckets = computeReportPeriodBuckets(
 async function createStatement(db: Db) {
   const f = await createInvoicedCompany(db);
   const id = (name: string) => `${f.companyId}-${name}`;
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-    for (const [effectiveDate, rate] of RATES)
+  await fixtureDatabase(f.db)
+    .transaction()
+    .execute(async (trx) => {
+      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+      for (const [effectiveDate, rate] of RATES)
+        await trx
+          .insertInto("exchangeRate")
+          .values([
+            { currencyCode: SOURCE, effectiveDate, rate: 1 },
+            { currencyCode: TARGET, effectiveDate, rate }
+          ])
+          .onConflict((oc) =>
+            oc
+              .columns(["currencyCode", "effectiveDate"])
+              .doUpdateSet((eb) => ({ rate: eb.ref("excluded.rate") }))
+          )
+          .execute();
       await trx
-        .insertInto("exchangeRate")
-        .values([
-          { currencyCode: SOURCE, effectiveDate, rate: 1 },
-          { currencyCode: TARGET, effectiveDate, rate }
-        ])
-        .onConflict((oc) =>
-          oc
-            .columns(["currencyCode", "effectiveDate"])
-            .doUpdateSet((eb) => ({ rate: eb.ref("excluded.rate") }))
+        .updateTable("company")
+        .set({ baseCurrencyCode: SOURCE })
+        .where("id", "=", f.companyId)
+        .execute();
+      await trx
+        .deleteFrom("journalLine")
+        .where("companyId", "=", f.companyId)
+        .execute();
+      await trx
+        .deleteFrom("account")
+        .where("companyGroupId", "=", f.groupId)
+        .execute();
+      const account = {
+        companyGroupId: f.groupId,
+        createdBy: "system",
+        incomeBalance: "Balance Sheet" as const
+      };
+      const income = { incomeBalance: "Income Statement" as const };
+      const group = { isGroup: true };
+      await trx
+        .insertInto("account")
+        .values(
+          [
+            { id: id("bs"), class: "Asset", ...group, isSystem: true },
+            { id: id("assets"), class: "Asset", ...group, parentId: id("bs") },
+            { id: id("cash"), class: "Asset", parentId: id("assets") },
+            { id: id("equity"), class: "Equity", ...group, parentId: id("bs") },
+            { id: id("cta"), class: "Equity", parentId: id("equity") },
+            {
+              id: id("is"),
+              class: "Revenue",
+              ...group,
+              isSystem: true,
+              ...income
+            },
+            {
+              id: id("sales"),
+              class: "Revenue",
+              parentId: id("is"),
+              consolidatedRate: "Average",
+              ...income
+            },
+            {
+              id: id("expense-group"),
+              class: "Expense",
+              ...group,
+              parentId: id("is"),
+              active: false,
+              ...income
+            },
+            {
+              id: id("expenses"),
+              class: "Expense",
+              parentId: id("expense-group"),
+              consolidatedRate: "Average",
+              active: false,
+              ...income
+            }
+          ].map((row, index) => ({
+            ...account,
+            number: `9${index}`,
+            name: row.id,
+            ...row
+          })) as never
         )
         .execute();
-    await trx
-      .updateTable("company")
-      .set({ baseCurrencyCode: SOURCE })
-      .where("id", "=", f.companyId)
-      .execute();
-    await trx
-      .deleteFrom("journalLine")
-      .where("companyId", "=", f.companyId)
-      .execute();
-    await trx
-      .deleteFrom("account")
-      .where("companyGroupId", "=", f.groupId)
-      .execute();
-    const account = {
-      companyGroupId: f.groupId,
-      createdBy: "system",
-      incomeBalance: "Balance Sheet" as const
-    };
-    const income = { incomeBalance: "Income Statement" as const };
-    const group = { isGroup: true };
-    await trx
-      .insertInto("account")
-      .values(
-        [
-          { id: id("bs"), class: "Asset", ...group, isSystem: true },
-          { id: id("assets"), class: "Asset", ...group, parentId: id("bs") },
-          { id: id("cash"), class: "Asset", parentId: id("assets") },
-          { id: id("equity"), class: "Equity", ...group, parentId: id("bs") },
-          { id: id("cta"), class: "Equity", parentId: id("equity") },
-          {
-            id: id("is"),
-            class: "Revenue",
-            ...group,
-            isSystem: true,
-            ...income
-          },
-          {
-            id: id("sales"),
-            class: "Revenue",
-            parentId: id("is"),
-            consolidatedRate: "Average",
-            ...income
-          },
-          {
-            id: id("expense-group"),
-            class: "Expense",
-            ...group,
-            parentId: id("is"),
-            active: false,
-            ...income
-          },
-          {
-            id: id("expenses"),
-            class: "Expense",
-            parentId: id("expense-group"),
-            consolidatedRate: "Average",
-            active: false,
-            ...income
-          }
-        ].map((row, index) => ({
-          ...account,
-          number: `9${index}`,
-          name: row.id,
-          ...row
-        })) as never
-      )
-      .execute();
-    await sql`INSERT INTO "account" ("id", "number", "name", "class", "incomeBalance", "parentId", "active", "companyGroupId", "createdBy")
+      await sql`INSERT INTO "account" ("id", "number", "name", "class", "incomeBalance", "parentId", "active", "companyGroupId", "createdBy")
       SELECT ${f.companyId} || '-old-' || n, '1' || lpad(n::text, 4, '0'), 'old ' || n, 'Asset', 'Balance Sheet', ${id("assets")}, false, ${f.groupId}, 'system'
       FROM generate_series(1, 1001) AS n`.execute(trx);
-    const period = await trx
-      .selectFrom("accountingPeriod")
-      .select("id")
-      .where("companyId", "=", f.companyId)
-      .executeTakeFirstOrThrow();
-    const journal = await trx
-      .insertInto("journal")
-      .values({
-        journalEntryId: id("entry"),
-        accountingPeriodId: period.id,
-        companyId: f.companyId,
-        sourceType: "Manual",
-        status: "Posted",
-        postingDate: "2091-07-10",
-        createdBy: "system"
-      })
-      .returning("id")
-      .executeTakeFirstOrThrow();
-    await trx
-      .insertInto("journalLine")
-      .values(
-        [
-          [id("cash"), 80],
-          [id("sales"), 100],
-          [id("expenses"), 20]
-        ].map(([accountId, amount]) => ({
-          accountId: accountId as string,
-          amount: amount as number,
-          description: "Entry",
-          quantity: 1,
-          journalId: journal.id,
-          journalLineReference: id("entry"),
-          companyId: f.companyId
-        }))
-      )
-      .execute();
-    await trx
-      .updateTable("accountDefault")
-      .set({ currencyTranslationAccount: id("cta") })
-      .where("companyId", "=", f.companyId)
-      .execute();
-  });
+      const period = await trx
+        .selectFrom("accountingPeriod")
+        .select("id")
+        .where("companyId", "=", f.companyId)
+        .executeTakeFirstOrThrow();
+      const journal = await trx
+        .insertInto("journal")
+        .values({
+          journalEntryId: id("entry"),
+          accountingPeriodId: period.id,
+          companyId: f.companyId,
+          sourceType: "Manual",
+          status: "Posted",
+          postingDate: "2091-07-10",
+          createdBy: "system"
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto("journalLine")
+        .values(
+          [
+            [id("cash"), 80],
+            [id("sales"), 100],
+            [id("expenses"), 20]
+          ].map(([accountId, amount]) => ({
+            accountId: accountId as string,
+            amount: amount as number,
+            description: "Entry",
+            quantity: 1,
+            journalId: journal.id,
+            journalLineReference: id("entry"),
+            companyId: f.companyId
+          }))
+        )
+        .execute();
+      await trx
+        .updateTable("accountDefault")
+        .set({ currencyTranslationAccount: id("cta") })
+        .where("companyId", "=", f.companyId)
+        .execute();
+    });
   return { ...f, id };
 }
 

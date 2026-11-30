@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { fixtureDatabase } from "@e2e/helpers/database";
 import { handlesOf } from "@e2e/helpers/handles";
 import {
   type InvoicedCompany,
@@ -273,61 +274,63 @@ test("recalculating a Draft that held only a replaced contract month keeps the r
   const contractId = `${company.companyId}-contract`;
   const contractLineId = `${company.companyId}-contract-line`;
   const orphanId = `${company.companyId}-orphan`;
-  await db.transaction().execute(async (trx) => {
-    // The contract line names an item this fixture has no reason to build;
-    // only the held schedule row matters here.
-    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-    await trx
-      .insertInto("customerContract")
-      .values({
-        id: contractId,
-        customerContractId: "CON-TEST",
-        name: "Test contract",
-        status: "Active",
-        customerId: company.customerId,
-        closeDate: "2026-07-01",
-        startDate: "2026-07-01",
-        currencyCode: "USD",
-        companyId: company.companyId,
-        createdBy: "system"
-      })
-      .execute();
-    await trx
-      .insertInto("customerContractLine")
-      .values({
-        id: contractLineId,
-        customerContractId: contractId,
-        revenueType: "Recurring",
-        rateUnit: "Month",
-        itemId: `${company.companyId}-item`,
-        rate: 420,
-        startDate: "2026-07-01",
-        companyId: company.companyId,
-        createdBy: "system"
-      })
-      .execute();
-    await sql`SET LOCAL session_replication_role = origin`.execute(trx);
-    // A contract row whose plan month an amendment replaced: its
-    // `customerContractRevenueId` is null, so the contract synthesizer
-    // drops it.
-    await trx
-      .insertInto("revenueRecognitionSchedule")
-      .values({
-        id: orphanId,
-        type: "Deferral",
-        status: "Planned",
-        customerContractLineId: contractLineId,
-        periodStart: "2026-09-01",
-        periodEnd: "2026-09-30",
-        scheduledDate: "2026-09-30",
-        amount: 420,
-        debitAccountId: company.account("control"),
-        creditAccountId: company.account("sales"),
-        companyId: company.companyId,
-        createdBy: "system"
-      })
-      .execute();
-  });
+  await fixtureDatabase(db)
+    .transaction()
+    .execute(async (trx) => {
+      // The contract line names an item this fixture has no reason to build;
+      // only the held schedule row matters here.
+      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+      await trx
+        .insertInto("customerContract")
+        .values({
+          id: contractId,
+          customerContractId: "CON-TEST",
+          name: "Test contract",
+          status: "Active",
+          customerId: company.customerId,
+          closeDate: "2026-07-01",
+          startDate: "2026-07-01",
+          currencyCode: "USD",
+          companyId: company.companyId,
+          createdBy: "system"
+        })
+        .execute();
+      await trx
+        .insertInto("customerContractLine")
+        .values({
+          id: contractLineId,
+          customerContractId: contractId,
+          revenueType: "Recurring",
+          rateUnit: "Month",
+          itemId: `${company.companyId}-item`,
+          rate: 420,
+          startDate: "2026-07-01",
+          companyId: company.companyId,
+          createdBy: "system"
+        })
+        .execute();
+      await sql`SET LOCAL session_replication_role = origin`.execute(trx);
+      // A contract row whose plan month an amendment replaced: its
+      // `customerContractRevenueId` is null, so the contract synthesizer
+      // drops it.
+      await trx
+        .insertInto("revenueRecognitionSchedule")
+        .values({
+          id: orphanId,
+          type: "Deferral",
+          status: "Planned",
+          customerContractLineId: contractLineId,
+          periodStart: "2026-09-01",
+          periodEnd: "2026-09-30",
+          scheduledDate: "2026-09-30",
+          amount: 420,
+          debitAccountId: company.account("control"),
+          creditAccountId: company.account("sales"),
+          companyId: company.companyId,
+          createdBy: "system"
+        })
+        .execute();
+    });
   const runId = await holdInDraftRun(db, company.companyId, [orphanId]);
   const later = await deferrals(company, [
     { key: "sep-30", scheduledDate: "2026-09-30", amount: 50 }

@@ -30,7 +30,11 @@ import { sql } from "kysely";
 import { afterAll, beforeAll, describe, vi } from "vitest";
 // Not in the package's exports: only its own flows may delete a provider.
 import { insertCompany, seed } from "@e2e/helpers/company";
-import { testId, connectLocalTestDatabase } from "@e2e/helpers/database";
+import {
+  testId,
+  connectLocalTestDatabase,
+  fixtureDatabase
+} from "@e2e/helpers/database";
 import { expect, test } from "@e2e/helpers/test";
 import { findOrphanedSsoProviders } from "@packages/ee/src/sso/provisioning.server";
 
@@ -1056,24 +1060,26 @@ describe("migrateUserToSso", () => {
     f: { companyId: string; newUserId: string },
     active = false
   ) =>
-    db.transaction().execute(async (trx) => {
-      // The employee's own triggers want a seeded company.
-      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-      const type = await trx
-        .insertInto("employeeType")
-        .values({ name: "Employee", companyId: f.companyId })
-        .returning("id")
-        .executeTakeFirstOrThrow();
-      await trx
-        .insertInto("employee")
-        .values({
-          id: f.newUserId,
-          companyId: f.companyId,
-          employeeTypeId: type.id,
-          active
-        })
-        .execute();
-    });
+    fixtureDatabase(db)
+      .transaction()
+      .execute(async (trx) => {
+        // The employee's own triggers want a seeded company.
+        await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+        const type = await trx
+          .insertInto("employeeType")
+          .values({ name: "Employee", companyId: f.companyId })
+          .returning("id")
+          .executeTakeFirstOrThrow();
+        await trx
+          .insertInto("employee")
+          .values({
+            id: f.newUserId,
+            companyId: f.companyId,
+            employeeTypeId: type.id,
+            active
+          })
+          .execute();
+      });
 
   const accept = (
     client: SupabaseClient<Database>,

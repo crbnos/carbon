@@ -14,7 +14,7 @@ import { sql } from "kysely";
 import { describe, vi } from "vitest";
 // Not in the package's exports.
 import { createCompany, type Company, USER, seed } from "@e2e/helpers/company";
-import { type Db } from "@e2e/helpers/database";
+import { type Db, fixtureDatabase } from "@e2e/helpers/database";
 import { expect, test } from "@e2e/helpers/test";
 import { RampClient } from "@packages/ee/src/ramp/lib/client";
 import { RampIntegrationMetadataSchema } from "@packages/ee/src/ramp/lib/models";
@@ -378,7 +378,7 @@ describe("pushing a bill to Ramp", () => {
   ) => {
     const id = `${f.prefix}-invoice`;
     const supplierInteractionId = await interaction(f);
-    await seed(f, async (trx) => {
+    await seed({ db: fixtureDatabase(f.db) }, async (trx) => {
       if (employee) {
         // Its insert trigger wants the permission group `seed-company` makes.
         await sql`SET LOCAL session_replication_role = replica`.execute(trx);

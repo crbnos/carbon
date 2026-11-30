@@ -25,10 +25,16 @@ export const testId = () =>
  *  it, and a company delete takes five times as long on one as on a
  *  connection that has deleted a company before. Fixtures lease these. */
 let workerConnections: Pool | undefined;
+/** The worker's connections for fixtures that turn triggers off
+ *  (`fixtureDatabase`), kept apart: one of these has no plans worth keeping. */
+let fixtureConnections: Pool | undefined;
 
-function warmConnections(databaseUrl: string): Pool {
-  workerConnections ??= new Pool({
-    connectionString: databaseUrl,
+const warmConnections = () => (workerConnections ??= workerPool());
+const coldConnections = () => (fixtureConnections ??= workerPool());
+
+function workerPool(): Pool {
+  return new Pool({
+    connectionString: localDatabaseUrl(),
     // No cap of its own: a test holding a lock on one connection while it
     // waits for a second would deadlock with tests waiting on that lock.
     // max_connections is the limit.
@@ -39,7 +45,6 @@ function warmConnections(databaseUrl: string): Pool {
     idleTimeoutMillis: 1_000,
     allowExitOnIdle: true
   });
-  return workerConnections;
 }
 
 /** The running test file, from the database tests' folder. */
@@ -60,7 +65,7 @@ async function resetConnection(client: PoolClient): Promise<void> {
 /** `size` of the worker's connections, as a pool of that size: each is taken
  *  by the first query that needs it, and a query waits while all are busy. `end` resets them and gives them back;
  *  one that fails its reset is closed. */
-function lease(size: number) {
+function lease(size: number, connections: () => Pool = warmConnections) {
   // Each leased connection's own release, which gives it back to the worker.
   const leased = new Map<PoolClient, PoolClient["release"]>();
   const free: PoolClient[] = [];
@@ -78,11 +83,12 @@ function lease(size: number) {
       if (leased.size + opening >= size) {
         return new Promise((resolve) => waiting.push(resolve));
       }
-      const connections = warmConnections(localDatabaseUrl());
       opening += 1;
-      const client = await connections.connect().finally(() => {
-        opening -= 1;
-      });
+      const client = await connections()
+        .connect()
+        .finally(() => {
+          opening -= 1;
+        });
       leased.set(client, client.release);
       client.release = () => giveBack(client);
       // pg_stat_activity then names the test file holding each connection.
@@ -124,11 +130,48 @@ function localDatabaseUrl(): string {
 export async function connectLocalTestDatabase({
   maxConnections = 1
 }: { maxConnections?: number } = {}) {
-  return new Kysely<KyselyDatabase>({
+  const own = lease(maxConnections);
+  let apart: ReturnType<typeof lease> | undefined;
+  let fixtures: Db | undefined;
+  const db = new Kysely<KyselyDatabase>({
     dialect: new PostgresDialect({
-      pool: lease(maxConnections)
+      pool: {
+        connect: own.connect,
+        end: async () => {
+          await Promise.all([own.end(), apart?.end()]);
+        }
+      }
     })
   });
+  // One connection, as `db` has: transactions started together still run one
+  // after the other, in the order they were started.
+  fixtureDatabases.set(db, () => {
+    apart ??= lease(1, coldConnections);
+    fixtures ??= new Kysely<KyselyDatabase>({
+      dialect: new PostgresDialect({ pool: apart })
+    });
+    return fixtures;
+  });
+  return db;
+}
+
+/** Each test connection's `fixtureDatabase`. The `transaction` fixture's
+ *  database has none: it is one open transaction. */
+const fixtureDatabases = new WeakMap<Db, () => Db>();
+
+/**
+ * Where a fixture's transaction runs when it turns triggers off
+ * (`SET LOCAL session_replication_role`): on a connection of its own beside
+ * `db`, which it returns to the worker with it. Postgres drops every query
+ * plan a connection has cached each time that setting changes, so on the
+ * test's own connection the test that follows plans each trigger's and
+ * foreign key's query again.
+ *
+ * `db` itself when it is one open transaction (the `transaction` fixture): no
+ * other connection sees its rows.
+ */
+export function fixtureDatabase(db: Db): Db {
+  return fixtureDatabases.get(db)?.() ?? db;
 }
 
 /** Opens a connection that closes itself: the test's `connect` fixture. */

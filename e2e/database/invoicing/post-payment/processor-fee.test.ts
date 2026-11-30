@@ -9,6 +9,7 @@
 
 import { MISSING_PROCESSOR_FEE_ACCOUNT_ERROR } from "@carbon/database/payment-processor-fee";
 import { seed } from "@e2e/helpers/company";
+import { fixtureDatabase } from "@e2e/helpers/database";
 import {
   type InvoicedCompany,
   createInvoicedCompany
@@ -100,25 +101,27 @@ test("the void of a payment before the cutover books the processor fee its mappi
     mapping: true
   });
   // The integration names its own fee account.
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-    await trx
-      .insertInto("companyIntegration")
-      .values({
-        id: "stripe-connect",
-        companyId: company.companyId,
-        metadata: { paymentFeeAccount: feeAccount }
-      })
-      .execute();
-    // The reset nulled the journal of a payment dated before the cutover,
-    // so nothing can be read off it.
-    await trx
-      .updateTable("payment")
-      .set({ journalId: null })
-      .where("id", "=", paymentId)
-      .where("companyId", "=", company.companyId)
-      .execute();
-  });
+  await fixtureDatabase(db)
+    .transaction()
+    .execute(async (trx) => {
+      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+      await trx
+        .insertInto("companyIntegration")
+        .values({
+          id: "stripe-connect",
+          companyId: company.companyId,
+          metadata: { paymentFeeAccount: feeAccount }
+        })
+        .execute();
+      // The reset nulled the journal of a payment dated before the cutover,
+      // so nothing can be read off it.
+      await trx
+        .updateTable("payment")
+        .set({ journalId: null })
+        .where("id", "=", paymentId)
+        .where("companyId", "=", company.companyId)
+        .execute();
+    });
   await cutOverAfterPosting(company);
 
   expect(await voidLines(company, paymentId)).toEqual([

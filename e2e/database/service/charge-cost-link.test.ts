@@ -8,6 +8,7 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { seed } from "@e2e/helpers/company";
+import { fixtureDatabase } from "@e2e/helpers/database";
 import { PROJECT_TEST_USER } from "@e2e/helpers/project";
 import {
   type ServiceCompany,
@@ -44,7 +45,7 @@ async function addPostedReimbursement(f: ServiceCompany, accountId: string) {
   const employeeTypeId = `${f.prefix}-employee-type`;
   const reimbursementId = `${f.prefix}-reimbursement`;
   const lineId = `${f.prefix}-reimbursement-line`;
-  await seed(f, async (trx) => {
+  await seed({ db: fixtureDatabase(f.db) }, async (trx) => {
     // The employee is only an FK target; its sync interceptors need a
     // provisioned company, so it goes in with triggers off.
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);

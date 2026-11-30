@@ -4,7 +4,7 @@
 
 import { datetime } from "@carbon/utils/datetime";
 import { TIMESHEET_REFUSAL_NOT_DRAFT } from "@carbon/utils/timekeeping";
-import { type Db } from "@e2e/helpers/database";
+import { type Db, fixtureDatabase } from "@e2e/helpers/database";
 import { handlesOf } from "@e2e/helpers/handles";
 import { PROJECT_TEST_USER, createProjectCompany } from "@e2e/helpers/project";
 import { expect, test } from "@e2e/helpers/test";
@@ -27,13 +27,15 @@ const day = (offset: number) => today.add({ days: offset }).toString();
 async function createTimesheet(db: Db, mode: "Standard" | "DCAA") {
   const f = await createProjectCompany(db, { costTreatment: "Expense" });
   const managerId = `${f.prefix}-manager`;
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-    await trx
-      .insertInto("user")
-      .values({ id: managerId, email: `${managerId}@example.com` })
-      .execute();
-  });
+  await fixtureDatabase(f.db)
+    .transaction()
+    .execute(async (trx) => {
+      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+      await trx
+        .insertInto("user")
+        .values({ id: managerId, email: `${managerId}@example.com` })
+        .execute();
+    });
   await f.db
     .updateTable("companySettings")
     .set({ timekeepingControls: mode, timesheetEntryWindowDays: 1 })

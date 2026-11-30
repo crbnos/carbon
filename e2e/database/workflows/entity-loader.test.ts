@@ -12,6 +12,7 @@ import {
 } from "@carbon/ee/workflows";
 import { type TwoCompanies } from "@e2e/helpers/callers";
 import { type Company, seed } from "@e2e/helpers/company";
+import { fixtureDatabase } from "@e2e/helpers/database";
 import { expect, test } from "@e2e/helpers/test";
 import { createEntityLoader } from "@packages/jobs/src/workflows/engine/loader";
 import { sql } from "kysely";
@@ -27,7 +28,7 @@ const loader = (t: TwoCompanies) =>
 async function person(name: string, members: [Company, ...Company[]]) {
   const [f] = members;
   const id = `${f.prefix}-${name}`;
-  await seed(f, async (trx) => {
+  await seed({ db: fixtureDatabase(f.db) }, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
       .insertInto("user")

@@ -6,7 +6,7 @@ import { createHmac } from "node:crypto";
 import { setAuthSession } from "@carbon/auth/session.server";
 import type { KyselyDatabase } from "@carbon/database/client";
 import { type Insertable, type Kysely, sql } from "kysely";
-import { testId } from "./database";
+import { testId, fixtureDatabase } from "./database";
 import { localEnv, localUserClient } from "./supabase";
 
 /** An access token of the user, as GoTrue signs it for the local stack. */
@@ -44,35 +44,37 @@ export async function employeeSession(
   const userId = crypto.randomUUID();
   const email = `${testId()}@example.com`;
   const { companyId } = f;
-  await f.db.transaction().execute(async (trx) => {
-    // Without the interceptors that keep the groups of a company made by
-    // onboarding, which a test's is not.
-    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-    await trx.insertInto("user").values({ id: userId, email }).execute();
-    await trx
-      .insertInto("employeeType")
-      .values({ id: userId, name: userId, companyId })
-      .execute();
-    await trx
-      .insertInto("employee")
-      .values({ id: userId, employeeTypeId: userId, companyId, active: true })
-      .execute();
-    await trx
-      .insertInto("userToCompany")
-      .values({ userId, companyId, role: "employee" })
-      .execute();
-    await trx
-      .insertInto("permission")
-      .values(
-        grants.map((grant) => ({
-          ...grant,
-          companyId,
-          employeeTypeId: userId,
-          createdBy: "system"
-        }))
-      )
-      .execute();
-  });
+  await fixtureDatabase(f.db)
+    .transaction()
+    .execute(async (trx) => {
+      // Without the interceptors that keep the groups of a company made by
+      // onboarding, which a test's is not.
+      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+      await trx.insertInto("user").values({ id: userId, email }).execute();
+      await trx
+        .insertInto("employeeType")
+        .values({ id: userId, name: userId, companyId })
+        .execute();
+      await trx
+        .insertInto("employee")
+        .values({ id: userId, employeeTypeId: userId, companyId, active: true })
+        .execute();
+      await trx
+        .insertInto("userToCompany")
+        .values({ userId, companyId, role: "employee" })
+        .execute();
+      await trx
+        .insertInto("permission")
+        .values(
+          grants.map((grant) => ({
+            ...grant,
+            companyId,
+            employeeTypeId: userId,
+            createdBy: "system"
+          }))
+        )
+        .execute();
+    });
   const token = accessToken(userId);
   const cookie = await setAuthSession(new Request("http://localhost"), {
     authSession: {

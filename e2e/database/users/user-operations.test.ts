@@ -9,7 +9,7 @@ import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
 import type { ExpandedClaims } from "@carbon/database/access";
 import { insertCompany } from "@e2e/helpers/company";
-import { testId, type Db } from "@e2e/helpers/database";
+import { testId, type Db, fixtureDatabase } from "@e2e/helpers/database";
 import { receivedEvents, refusingEvents } from "@e2e/helpers/inngest-receiver";
 import { pageClaims } from "@e2e/helpers/page-claims";
 import { localServiceRoleClient } from "@e2e/helpers/supabase";
@@ -51,10 +51,12 @@ async function createPeople(db: Db) {
   const admin = `${prefix}-admin`;
   /** Writes rows in any state, without the interceptors' side effects. */
   const seed = async (write: (trx: Db) => Promise<unknown>) => {
-    await db.transaction().execute(async (trx) => {
-      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-      await write(trx);
-    });
+    await fixtureDatabase(db)
+      .transaction()
+      .execute(async (trx) => {
+        await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+        await write(trx);
+      });
   };
   await seed(async (trx) => {
     for (const id of [ours, theirs]) {

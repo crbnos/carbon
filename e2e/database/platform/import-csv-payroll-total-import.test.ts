@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { insertCompany, seed } from "@e2e/helpers/company";
-import { testId } from "@e2e/helpers/database";
+import { testId, fixtureDatabase } from "@e2e/helpers/database";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { importPayrollTotals } from "~/modules/shared/payroll-total-import";
@@ -33,7 +33,7 @@ test("a re-import of the same period updates the row and does not add a second",
   const prefix = testId();
   const companyId = `${prefix}-company`;
   const groupId = `${prefix}-group`;
-  await seed({ db }, async (trx) => {
+  await seed({ db: fixtureDatabase(db) }, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await insertCompany(trx, {
       prefix,

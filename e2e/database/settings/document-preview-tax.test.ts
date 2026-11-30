@@ -5,6 +5,7 @@
 // The document preview reads tax codes and registrations as the service role:
 // whoever edits settings sees their own company's, and no one else's.
 import { seed } from "@e2e/helpers/company";
+import { fixtureDatabase } from "@e2e/helpers/database";
 import {
   type InvoicedCompany,
   createInvoicedCompany
@@ -74,91 +75,93 @@ test("a previewed document shows its own company's tax, clauses and seller tax I
   const salesOrderId = crypto.randomUUID();
   const quoteId = crypto.randomUUID();
   const itemId = `${company.companyId}-part`;
-  await db.transaction().execute(async (trx) => {
-    // Lines that name another company's code, which no write would save.
-    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-    await trx
-      .updateTable("salesInvoice")
-      .set({ status: "Draft", dateIssued: "2026-06-01" })
-      .where("id", "=", company.invoiceId)
-      .execute();
-    await trx
-      .updateTable("salesInvoiceLine")
-      .set({ taxCodeId: own, taxPercent: 0.06 })
-      .where("invoiceId", "=", company.invoiceId)
-      .execute();
-    await trx
-      .insertInto("salesInvoiceLine")
-      .values({
-        invoiceId: company.invoiceId,
-        invoiceLineType: "Comment",
-        unitOfMeasureCode: "EA",
-        taxCodeId: foreign,
-        companyId: company.companyId,
-        createdBy: "system"
-      })
-      .execute();
-    await trx
-      .insertInto("item")
-      .values({
-        id: itemId,
-        readableId: itemId,
-        name: "Part",
-        type: "Part",
-        itemTrackingType: "Inventory",
-        replenishmentSystem: "Buy",
-        companyId: company.companyId,
-        createdBy: "system"
-      })
-      .execute();
-    const document = {
-      customerId: company.customerId,
-      currencyCode: "EUR",
-      companyId: company.companyId,
-      createdBy: "system"
-    };
-    await trx
-      .insertInto("salesOrder")
-      .values({
-        ...document,
-        id: salesOrderId,
-        salesOrderId,
-        orderDate: "2026-06-01"
-      })
-      .execute();
-    await trx
-      .insertInto("salesOrderLine")
-      .values(
-        [own, foreign].map((taxCodeId) => ({
-          salesOrderId,
-          salesOrderLineType: "Part" as const,
-          itemId,
+  await fixtureDatabase(db)
+    .transaction()
+    .execute(async (trx) => {
+      // Lines that name another company's code, which no write would save.
+      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+      await trx
+        .updateTable("salesInvoice")
+        .set({ status: "Draft", dateIssued: "2026-06-01" })
+        .where("id", "=", company.invoiceId)
+        .execute();
+      await trx
+        .updateTable("salesInvoiceLine")
+        .set({ taxCodeId: own, taxPercent: 0.06 })
+        .where("invoiceId", "=", company.invoiceId)
+        .execute();
+      await trx
+        .insertInto("salesInvoiceLine")
+        .values({
+          invoiceId: company.invoiceId,
+          invoiceLineType: "Comment",
           unitOfMeasureCode: "EA",
-          taxCodeId,
+          taxCodeId: foreign,
           companyId: company.companyId,
           createdBy: "system"
-        }))
-      )
-      .execute();
-    await trx
-      .insertInto("quote")
-      .values({ ...document, id: quoteId, quoteId })
-      .execute();
-    await trx
-      .insertInto("quoteLine")
-      .values(
-        [own, foreign].map((taxCodeId) => ({
-          quoteId,
-          taxCodeId,
-          description: "Line",
-          itemId,
-          methodType: "Pull from Inventory" as const,
+        })
+        .execute();
+      await trx
+        .insertInto("item")
+        .values({
+          id: itemId,
+          readableId: itemId,
+          name: "Part",
+          type: "Part",
+          itemTrackingType: "Inventory",
+          replenishmentSystem: "Buy",
           companyId: company.companyId,
           createdBy: "system"
-        }))
-      )
-      .execute();
-  });
+        })
+        .execute();
+      const document = {
+        customerId: company.customerId,
+        currencyCode: "EUR",
+        companyId: company.companyId,
+        createdBy: "system"
+      };
+      await trx
+        .insertInto("salesOrder")
+        .values({
+          ...document,
+          id: salesOrderId,
+          salesOrderId,
+          orderDate: "2026-06-01"
+        })
+        .execute();
+      await trx
+        .insertInto("salesOrderLine")
+        .values(
+          [own, foreign].map((taxCodeId) => ({
+            salesOrderId,
+            salesOrderLineType: "Part" as const,
+            itemId,
+            unitOfMeasureCode: "EA",
+            taxCodeId,
+            companyId: company.companyId,
+            createdBy: "system"
+          }))
+        )
+        .execute();
+      await trx
+        .insertInto("quote")
+        .values({ ...document, id: quoteId, quoteId })
+        .execute();
+      await trx
+        .insertInto("quoteLine")
+        .values(
+          [own, foreign].map((taxCodeId) => ({
+            quoteId,
+            taxCodeId,
+            description: "Line",
+            itemId,
+            methodType: "Pull from Inventory" as const,
+            companyId: company.companyId,
+            createdBy: "system"
+          }))
+        )
+        .execute();
+    });
   const preview = (type: string, id: string) =>
     buildPreviewProps(client, company.companyId, type, id, "en-US");
 
