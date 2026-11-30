@@ -1,10 +1,10 @@
 ---
 paths:
   - "apps/erp/app/modules/projects/**"
-  - "apps/erp/test/database/post-timesheet/**"
-  - "apps/erp/test/database/post-project-issue/**"
-  - "apps/erp/test/database/post-project-expense/**"
-  - "apps/erp/test/database/post-project-stock-transfer/**"
+  - "tests/database/projects/post-timesheet/**"
+  - "tests/database/projects/post-project-issue/**"
+  - "tests/database/projects/post-project-expense*"
+  - "tests/database/projects/post-project-stock-transfer*"
   - "packages/api/src/stock-stripes.ts"
   - "apps/erp/app/modules/inventory/grouped-receipt.ts"
   - "packages/ee/src/pegging/**"
@@ -407,7 +407,7 @@ that nets to 0 writes nothing. The close takes the run's lock (`lockProjectReven
 Closed is final in the UI (`projectStatusTransitions`). Nothing reverses the close
 journal; the close relieves only unrelieved rows, so a cost that reaches the project after a
 close (only through a direct status change today) is relieved at the next close or by the
-run. Pinned by `apps/erp/test/database/lib/project-close.test.ts`.
+run. Pinned by `tests/database/projects/project-close.test.ts`.
 
 ## Burden (Government Contracting Phase 5b)
 

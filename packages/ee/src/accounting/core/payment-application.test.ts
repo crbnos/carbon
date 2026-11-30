@@ -11,7 +11,7 @@ import {
 
 // The reads and writes around the plan (tenant and provider scope, the
 // existing payment, the rows written) are covered against Postgres by
-// apps/erp/test/database/ee/accounting-sync/payment-pull.ee.test.ts.
+// tests/database/**/accounting-sync/payment-pull.ee.test.ts.
 
 /** A EUR 110 payment at 1.1 on a EUR invoice carried at 1.25, USD company. */
 function plan(

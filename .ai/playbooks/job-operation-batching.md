@@ -205,5 +205,5 @@ Fast DB-seed proof (no builder needed — create the batch directly):
   (75 min = 45 + max(30,10)). The pre-fix bug read **1h 53m** (113 min).
 - Verified 2026-09-10: ERP drawer "Planned time" = 1h 15m; MES info-bar = "1 hour,
   15 minutes"; MES Times = 0ms/45m, 0ms/20m, 0ms/30m. The builder estimate uses the
-  same adapter and is covered by `apps/erp/test/batch-suggestions.test.ts` +
+  same adapter and is covered by `apps/erp/app/modules/production/production.batch-suggestions.test.ts` +
   `packages/utils/src/batch-duration.test.ts` (incl. `total === batchDuration`).

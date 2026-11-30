@@ -137,7 +137,7 @@ export const updatePlannedOrderValidator = z.object({
 
 // Pure (no lingui / JSX) so the ERP vitest suite can import it directly — the
 // models barrel drags the glossary's lingui macros, which vitest does not
-// transform (see apps/erp/test/job-complete-logic.test.ts).
+// transform (see apps/erp/app/modules/production/ui/Jobs/job-complete-logic.test.ts).
 export {
   actionsOfTypes,
   COMMON_SEGMENT_OPTION,

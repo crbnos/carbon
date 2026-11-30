@@ -38,14 +38,14 @@ Files (`.claude/rules/module-files.md`): `service.server.ts` holds the `defineSe
 ## Validation Commands
 ```bash
 pnpm exec turbo run typecheck --filter=erp
-cd apps/erp && pnpm exec vitest run app/modules/service test/schedule-matrix.test.ts
+cd apps/erp && pnpm exec vitest run app/modules/service apps/erp/app/components/ScheduleMatrix/schedule-matrix.test.ts
 pnpm --filter @carbon/utils exec vitest run src/service-job.test.ts
 # live database (load the worktree SUPABASE_* env first):
-cd apps/erp && pnpm exec vitest run test/database/post-service-job test/database/create-service-invoice \
-  test/database/issue/service-job.test.ts test/database/post-receipt/service-return.test.ts \
-  test/database/post-shipment/service-return.test.ts \
-  test/database/post-sales-invoice/service-job-posting.test.ts \
-  test/database/propose-revenue-recognition-run/service-job-revenue.test.ts
+cd tests && pnpm exec vitest run database/post-service-job database/create-service-invoice \
+  tests/database/inventory/issue/service-job.test.ts tests/database/inventory/post-receipt/service-return.test.ts \
+  tests/database/inventory/post-shipment/service-return.test.ts \
+  tests/database/invoicing/post-sales-invoice/service-job-posting.test.ts \
+  tests/database/accounting/propose-revenue-recognition-run-service-job-revenue.test.ts
 ```
 
 ## Key Data Model

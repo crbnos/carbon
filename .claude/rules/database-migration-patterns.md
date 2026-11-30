@@ -162,7 +162,7 @@ Migration `20260924192316_api-function-guards-not-revokes.sql` converted the six
 REVOKE; `20260925121735_rpc-function-guards.sql` closed the other 98. Test a new guard in a
 throwaway container (`docker run --rm supabase/postgres:<tag>`), never a shared database — and call
 the function as `anon`, don't just check `has_function_privilege`: the segfault only shows on the
-call. `packages/database/supabase/tests/rpc-privileges.test.sql` is the tenant-isolation test.
+call. `tests/database/sql/rpc-privileges.test.sql` is the tenant-isolation test.
 
 ## Enums
 

@@ -5,6 +5,7 @@ packages:
   - docs/content
   - contrib/building/examples/*
   - packages/*
+  - tests
 
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:

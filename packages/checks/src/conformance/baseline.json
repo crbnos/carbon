@@ -1703,9 +1703,9 @@
   "test-mocks-own-module::packages/auth/src/lib/supabase/client.test.ts::vi.mock(\"@carbon/logger/span\")",
   "test-mocks-own-module::packages/ee/src/ramp/config.test.ts::vi.mock(\"@carbon/auth\")",
   "test-mocks-own-module::packages/ee/src/ramp/config.test.ts::vi.mock(\"@carbon/react\")",
-  "test-reads-source::apps/erp/test/mcp-manifest-cache-inputs.test.ts::importedSpecifiers(file)",
-  "test-reads-source::apps/erp/test/mcp-manifest-cache-inputs.test.ts::readFileSync(file, \"utf8\")",
-  "test-reads-source::apps/erp/test/mcp-manifest-cache-inputs.test.ts::resolveImport(file, fileName)",
+  "test-reads-source::packages/checks/src/manifest-cache-inputs.test.ts::importedSpecifiers(file)",
+  "test-reads-source::packages/checks/src/manifest-cache-inputs.test.ts::readFileSync(file, \"utf8\")",
+  "test-reads-source::packages/checks/src/manifest-cache-inputs.test.ts::resolveImport(file, fileName)",
   "test-reads-source::docs/content/src/links.test.ts::readFileSync(file, \"utf8\")",
   "test-reads-source::packages/database/src/authz/migration.test.ts::readFileSync( path.join(MIGRATIONS_DIR, securityFixes), \"utf8\" )",
   "test-reads-source::packages/database/src/realtime-tables.test.ts::readFileSync( new URL( \"./event-system/functions/broadcast_table_changes.sql\", import.meta.url ), \"utf8\" )"

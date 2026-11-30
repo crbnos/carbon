@@ -38,7 +38,7 @@ module sources, the app's `types`, `utils` and `services`, the generated DB
 types, the migrations (the id lookups read view SQL), `scripts/lib` and the
 package sources the modules' types reach (`@carbon/ee` included: published
 inputs use its validators).
-`apps/erp/test/mcp-manifest-cache-inputs.test.ts` fails when a models file or a
+`packages/checks/src/manifest-cache-inputs.test.ts` fails when a models file or a
 module's `<module>.server.ts` imports something those inputs do not cover.
 
 The committed record is `tool-manifest.digest.json`: one line per operation
@@ -154,9 +154,9 @@ any other value export in a server file fails generation.
   is published as its rows with `paginates: true`; rows that are not a list
   fail generation.
 
-Pinned by `apps/erp/test/mcp-service-fn-metadata.test.ts`. Permissions and
+Pinned by `apps/erp/app/routes/api+/mcp+/lib/service-fn-metadata.test.ts`. Permissions and
 classifications across the whole manifest are pinned by
-`apps/erp/test/mcp-tool-permissions.test.ts`. The workflow catalog names tools
+`apps/erp/app/routes/api+/mcp+/lib/tool-permissions.test.ts`. The workflow catalog names tools
 by these names; `scripts/check-workflow-catalog.ts` fails on a name that no
 longer exists.
 
@@ -453,7 +453,7 @@ of the model and the dispatch, as on upload.
   role, because an API key is not a storage user (see uploads). The app's own
   file route (`file+/preview+/$bucket.$.tsx`) streams to a session and has no
   link to expire; the hour copies the supplier quote share page (`signItemFile`).
-- Pinned by `apps/erp/test/document-download-links.test.ts` and
+- Pinned by `apps/erp/app/modules/documents/documents.download-links.test.ts` and
   `packages/auth/src/lib/download-token.server.test.ts`.
 
 ## Rich text is Markdown
@@ -503,6 +503,6 @@ Markdown markers.
   `baseQuoteOperationValidator`, a create filled by `withOperationStandards`
   (`shared.service.ts`, as the bill of process form fills it), an update
   leaving out what it was not sent; only the inspection plan stays required
-  (`inspectionPlanRequired`). Pinned by `apps/erp/test/operation-api-input.test.ts`.
+  (`inspectionPlanRequired`). Pinned by `apps/erp/app/modules/production/production.operation-api-input.test.ts`.
 - "Shelf" was renamed to **storage unit** (`inventory_*StorageUnit*`). "Shelf
   life" (`*ShelfLife*`) is a different, current concept.

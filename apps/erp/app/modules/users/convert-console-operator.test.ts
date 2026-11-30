@@ -4,7 +4,7 @@
 
 // The write itself (user row and type move in one transaction, refused as a
 // whole) is `writeAccessGrants`' `{ keep: true }`, covered by
-// test/database/ee/access-grants.ee.test.ts.
+// tests/database/users/access-grants.ee.test.ts.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { ExpandedClaims } from "@carbon/database/access";

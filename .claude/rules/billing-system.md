@@ -108,7 +108,7 @@ Billing at Edit is needed as well, never instead.
   one), so it writes as the system through `setCompanyGroupOwner` (`settings.service.ts`), for
   the company's own group and only while the caller still owns it, then emits
   `ownership_transferred` (`logOwnershipTransfer`, `@carbon/auth/auth-events.server`). DB test:
-  `apps/erp/test/database/transfer-company-ownership.test.ts`.
+  `tests/database/settings/transfer-company-ownership.test.ts`.
 - Stripe's webhooks (`webhook.stripe.ts`) are not user calls and have no owner check; nor does
   the seat sync (`updateSubscriptionQuantityForCompany`), a side effect of user changes.
 

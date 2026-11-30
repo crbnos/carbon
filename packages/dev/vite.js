@@ -877,3 +877,30 @@ async function ariaLocales() {
   ]);
   return optimizeLocales.vite({ locales: getConfig().locales });
 }
+
+/**
+ * Lingui's macros in `.ts` modules only: a component test mocks them itself.
+ * @param {import("vite").Plugin[]} plugins
+ * @returns {import("vite").Plugin[]}
+ */
+export function moduleMacrosOnly(plugins) {
+  return plugins.map((plugin) => {
+    const { transform } = plugin;
+    if (!transform) return plugin;
+    const handler =
+      typeof transform === "function" ? transform : transform.handler;
+    const skippingComponents = function (code, id, options) {
+      if (/\.tsx(\?|$)/.test(id)) return null;
+      return handler.call(this, code, id, options);
+    };
+    // Keep the plugin's own hook filter: without it the transform runs on
+    // every file, JSON and compiled classes included.
+    return {
+      ...plugin,
+      transform:
+        typeof transform === "function"
+          ? skippingComponents
+          : { ...transform, handler: skippingComponents }
+    };
+  });
+}

@@ -17,7 +17,7 @@ import {
 
 // This file runs in the Community edition, where no company has the feature.
 // Neither handle can answer, so a read fails the test. With the feature:
-// apps/erp/test/database/ee/project-control/budget.ee.test.ts.
+// tests/database/projects/project-control-budget.ee.test.ts.
 describe("without Government Contracting", () => {
   const unused = {} as never;
 

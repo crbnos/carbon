@@ -521,7 +521,7 @@ writer is the 30s TTL. Then:
   on one key do not lock out the others. No separate table — so deleting a key drops its
   share, and a key on an hourly/daily window is not counted (none exist). A company
   refusal returns the company's limit as `limit`. Pinned by
-  `supabase/tests/api-key-rate-limit.test.sql`.
+  `tests/database/sql/api-key-rate-limit.test.sql`.
 - **Raising a limit is a support operation, not a setting.** One key: `apiKey.rateLimit`
   (set through `saveApiKey`; the Data API cannot write `apiKey`, and the company total
   is the real ceiling). A company: `companyPlan.apiRateLimit`, which only the

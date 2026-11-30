@@ -262,7 +262,7 @@ per-row decision is `classifyStockRow` (tested by `shared.classify-stock-row.tes
   layers and returns, per row, `{ carriesValue, cost, postsJournal }` — the
   per-item grouping, the cost replay, the scatter back onto source rows and the
   journal filter. The transaction body only inserts what it returns.
-  `apps/erp/test/database/lib/plan-adjustment.test.ts` covers mixed items, repeated rows for one item,
+  `apps/erp/app/modules/shared/shared.plan-adjustment.test.ts` covers mixed items, repeated rows for one item,
   valuing against open layers, a zero-cost item (a layer, no journal) and a
   Non-Inventory / zero-quantity row. A row's journal depends only on its cost,
   never on the cutover: `postsJournal = cost !== 0`.
@@ -275,7 +275,7 @@ per-row decision is `classifyStockRow` (tested by `shared.classify-stock-row.tes
   by the rounding and the drift is scaled by the next row's quantity (a 1-unit row at
   ⅓ stores 0.33333, and a following 1000-unit row books 333.33, not 333.33333).
   Hoisting one unit cost per item would therefore change what is written. Pinned by
-  `apps/erp/test/database/lib/plan-adjustment.test.ts`, which asserts the plan equals booking the rows
+  `apps/erp/app/modules/shared/shared.plan-adjustment.test.ts`, which asserts the plan equals booking the rows
   one at a time for all four costing methods.
 - No Unique ID column and no `externalIntegrationMapping` writes. Business rules
   (`evaluateLinesForSurface`) that the single-record adjustment route runs are NOT
@@ -381,7 +381,7 @@ is refused with an error on its first row.
   would replace these fallbacks. Step descriptions go through `toTiptapDoc`, as the step form's
   validator does. `customFields` is `{}` on lines and operations, as the
   routes' `setCustomFields` writes it.
-  `apps/erp/test/database/method-import-parity.test.ts` builds one method
+  `tests/database/items/method-import-parity.test.ts` builds one method
   through the editors' validators and building blocks and one through the
   import, and compares every column but ids and timestamps.
 - **Refusals match the editors' validators** (`methodMaterialValidator`,

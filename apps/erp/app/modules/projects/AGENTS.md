@@ -142,12 +142,12 @@ gates, ledger rows and contract billable items every module's posting uses),
 ## Validation Commands
 ```bash
 pnpm exec turbo run typecheck --filter=erp
-pnpm --filter erp test   # apps/erp/test/projects-*.test.ts and the module's pure tests
+pnpm --filter erp test   # the module's pure tests, projects.*.test.ts
 # live-database posting tests (need the local stack):
-cd apps/erp && npx vitest run test/database/post-timesheet test/database/save-timesheet-entry \
-  test/database/submit-timesheet-week test/database/post-project-issue test/database/post-project-expense \
-  test/database/post-project-stock-transfer \
-  test/database/post-project-burden test/database/lib/project-posting.test.ts
+cd tests && pnpm exec vitest run database/post-timesheet database/save-timesheet-entry \
+  tests/database/submit-timesheet-week tests/database/post-project-issue tests/database/post-project-expense \
+  tests/database/post-project-stock-transfer \
+  tests/database/post-project-burden tests/database/projects/project-posting.test.ts
 ```
 
 ## Key Data Model

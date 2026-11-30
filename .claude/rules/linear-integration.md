@@ -73,7 +73,7 @@ One row per linked record, with the issue as `metadata` plus the sync snapshot. 
   - There is no "clear" for the secret (an empty secret field keeps the vaulted value).
   - The HMAC compare is shared: `verifyHmacSha256Signature`
     (`packages/ee/src/integrations/webhook-signature.ts`), also used by Jira and Ramp.
-  - Tests: `apps/erp/test/database/webhooks.test.ts`.
+  - Tests: `tests/database/integrations/webhooks.test.ts`.
   - The settings action's "a credential is required" install check ignores
     `WEBHOOK_SIGNING_SECRET_KEY`, so a signing secret alone never satisfies it.
 - Webhook body schema is **minimal**: `event.data = { id, assigneeId? }` only (type

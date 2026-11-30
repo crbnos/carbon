@@ -140,7 +140,7 @@ BEFORE the read (`.select("status")…forUpdate()`, then re-check), a relative
 write (`` sql`"quantityIssued" + ${delta}` ``), or an idempotency key on a
 retried external create (`.claude/rules/concurrency.md`). Add a database test
 with TWO connections that holds the lock on one and runs the second writer
-(`apps/erp/test/database/period-close-concurrency.test.ts`: `f.connect()`
+(`tests/database/accounting/period-close-concurrency.test.ts`: `f.connect()`
 twice). One connection serializes the two writers and passes on the bug. Then
 register the fixed function in `packages/checks/guarded-code.json` with that
 test, so a later change to it warns in CI.

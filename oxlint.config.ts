@@ -185,7 +185,7 @@ export default defineConfig({
       rules: { "no-console": "off" }
     },
     {
-      files: ["apps/erp/test/**"],
+      files: ["tests/**"],
       rules: { "no-console": "off", "no-restricted-imports": "off" }
     },
     {

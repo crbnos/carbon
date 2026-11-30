@@ -28,6 +28,8 @@ export function extractIcons(
 ): string;
 
 export function linguiWithoutIdQuery<T>(plugins: T[]): T[];
+/** Lingui's macros in `.ts` modules only: a component test mocks them itself. */
+export function moduleMacrosOnly(plugins: Plugin[]): Plugin[];
 
 export type CarbonOptions = {
   /** What Vite hands the config function; needed for `precompress`. */

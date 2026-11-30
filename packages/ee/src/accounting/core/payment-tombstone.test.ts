@@ -8,7 +8,7 @@ import { expect, it } from "vitest";
 import { findPaymentCompositesByRemoteId } from "./payment-tombstone";
 
 // Which rows match is covered against Postgres by
-// apps/erp/test/database/ee/accounting-sync/payment-tombstone.ee.test.ts.
+// tests/database/integrations/accounting-sync/payment-tombstone.ee.test.ts.
 it("resolves nothing when the lookup fails, rather than fabricating a void", async () => {
   const client = createClient<Database>("http://localhost", "key", {
     global: {

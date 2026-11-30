@@ -2252,6 +2252,9 @@ importers:
       rimraf:
         specifier: 'catalog:'
         version: 5.0.10
+      tinyglobby:
+        specifier: 'catalog:'
+        version: 0.2.17
       tsx:
         specifier: 'catalog:'
         version: 4.21.0
@@ -4261,6 +4264,78 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.1.1(@opentelemetry/api@1.9.0)(@types/node@24.12.2)(jsdom@26.1.0)(vite@8.3.3)
+
+  tests:
+    devDependencies:
+      '@carbon/api':
+        specifier: workspace:*
+        version: link:../packages/api
+      '@carbon/auth':
+        specifier: workspace:*
+        version: link:../packages/auth
+      '@carbon/config':
+        specifier: workspace:*
+        version: link:../packages/config
+      '@carbon/database':
+        specifier: workspace:*
+        version: link:../packages/database
+      '@carbon/dev':
+        specifier: workspace:*
+        version: link:../packages/dev
+      '@carbon/ee':
+        specifier: workspace:*
+        version: link:../packages/ee
+      '@carbon/env':
+        specifier: workspace:*
+        version: link:../packages/env
+      '@carbon/files':
+        specifier: workspace:*
+        version: link:../packages/files
+      '@carbon/jobs':
+        specifier: workspace:*
+        version: link:../packages/jobs
+      '@carbon/kv':
+        specifier: workspace:*
+        version: link:../packages/kv
+      '@carbon/utils':
+        specifier: workspace:*
+        version: link:../packages/utils
+      '@internationalized/date':
+        specifier: 'catalog:'
+        version: 3.12.0
+      '@lingui/vite-plugin':
+        specifier: 'catalog:'
+        version: 6.9.0(@babel/core@7.29.6)(@lingui/babel-plugin-lingui-macro@6.9.0(@babel/core@7.29.6))(babel-plugin-macros@3.1.0)(esbuild@0.28.2)(rolldown@1.2.12)(vite@8.3.3)
+      '@supabase/supabase-js':
+        specifier: 'catalog:'
+        version: 2.117.2(@opentelemetry/api@1.9.0)
+      '@types/pg':
+        specifier: 8.15.6
+        version: 8.15.6
+      kysely:
+        specifier: 'catalog:'
+        version: 0.28.17
+      nanoid:
+        specifier: 'catalog:'
+        version: 5.1.16
+      pg:
+        specifier: 8.20.0
+        version: 8.20.0
+      tinyglobby:
+        specifier: 'catalog:'
+        version: 0.2.17
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.0-beta
+      vite:
+        specifier: 'catalog:'
+        version: 8.3.3(patch_hash=bfbc624a57532fd1559f5580f0327f34a4ae87ee51b66aea3af0cbf740ad3064)(@types/node@24.12.2)(@vitejs/devtools@0.7.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.48.0)(tsx@4.21.0)(yaml@2.9.1)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.1(@opentelemetry/api@1.9.0)(@types/node@24.12.2)(jsdom@26.1.0)(vite@8.3.3)
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.6
 
 packages:
 

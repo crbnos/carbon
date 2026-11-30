@@ -5,12 +5,12 @@
 import { authorize } from "@carbon/auth/auth.server";
 import type { Database } from "@carbon/database";
 import { createClient } from "@supabase/supabase-js";
-import { expect, it, vi } from "vitest";
-import * as invoicing from "~/modules/invoicing/invoicing.server";
 import {
   registerTestCarbon,
   withTestApi
-} from "../../../../test/register-carbon";
+} from "@tests/support/register-carbon";
+import { expect, it, vi } from "vitest";
+import * as invoicing from "~/modules/invoicing/invoicing.server";
 import { loader } from "./charges.$id";
 
 vi.mock("@carbon/auth/auth.server", () => ({ authorize: vi.fn() }));

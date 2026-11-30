@@ -104,5 +104,5 @@ llm/
 apps/erp/app/routes/api+/mcp+/lib/tool-metadata.json
 .vitest/
 
-# The official end-to-end suite, cloned in by people with access to it (e2e/README.md)
-e2e/.harness/
+# The official end-to-end suite, cloned in by people with access to it (tests/e2e/README.md)
+tests/e2e/.harness/
