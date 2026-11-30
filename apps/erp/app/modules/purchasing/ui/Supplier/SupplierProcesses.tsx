@@ -28,12 +28,8 @@ import { useNavigate, useParams } from "react-router";
 import { New } from "~/components";
 import { EditableNumber } from "~/components/Editable";
 import Grid from "~/components/Grid";
-import {
-  useCurrencyDecimals,
-  useCurrencyFormatter,
-  usePermissions,
-  useUser
-} from "~/hooks";
+import Money from "~/components/Money";
+import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
 import type { SupplierProcess } from "~/modules/purchasing/types";
 import { path } from "~/utils/path";
@@ -77,8 +73,6 @@ const SupplierProccesses = ({ processes }: SupplierProccessesProps) => {
   const customColumns = useCustomColumns<SupplierProcess>("supplierProcess");
 
   // minimumCost is a RATE — its own edit form (SupplierProcessForm) already uses INPUT_FORMAT.rate
-  const formatter = useCurrencyFormatter({ rate: true });
-
   const columns = useMemo<ColumnDef<SupplierProcess>[]>(() => {
     const defaultColumns: ColumnDef<SupplierProcess>[] = [
       {
@@ -138,7 +132,13 @@ const SupplierProccesses = ({ processes }: SupplierProccessesProps) => {
       {
         accessorKey: "minimumCost",
         header: t`Minimum Cost`,
-        cell: ({ row }) => formatter.format(row.original.minimumCost ?? 0)
+        cell: ({ row }) => (
+          <Money
+            value={row.original.minimumCost ?? 0}
+            currency={baseCurrency}
+            rate
+          />
+        )
       },
       {
         accessorKey: "leadTime",
@@ -147,7 +147,15 @@ const SupplierProccesses = ({ processes }: SupplierProccessesProps) => {
       }
     ];
     return [...defaultColumns, ...customColumns];
-  }, [customColumns, canEdit, canDelete, navigate, supplierId, formatter, t]);
+  }, [
+    customColumns,
+    canEdit,
+    canDelete,
+    navigate,
+    supplierId,
+    t,
+    baseCurrency
+  ]);
 
   const editableComponents = useMemo(
     () => ({
