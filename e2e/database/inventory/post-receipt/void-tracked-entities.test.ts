@@ -36,8 +36,8 @@ describe("voiding a receipt", () => {
   let inspectedItemId: string;
   let otherBin: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     batchItemId = `${f.prefix}-batch`;
     serialItemId = `${f.prefix}-serial`;
     inspectedItemId = `${f.prefix}-tank`;

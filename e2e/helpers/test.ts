@@ -9,53 +9,33 @@
 // test files that import what a change touches, and the run's teardown
 // (`setup.ts`) removes every row at once.
 
-import type { Pool } from "pg";
 import { test as base } from "vitest";
 import { callersOf, type TwoCompanies } from "./callers";
 import { createCompany } from "./company";
 import {
-  connectFrom,
   connectLocalTestDatabase,
   type Db,
-  openTransaction
+  openTransaction,
+  workerDatabase
 } from "./database";
 import { localServiceRoleClient } from "./supabase";
 
 export { expect } from "vitest";
 
 export const test = base
-  /** The worker's warm connections that no test holds now, each a pool of one. */
-  .extend("idle", { scope: "worker" }, async ({}, { onCleanup }) => {
-    const idle: Pool[] = [];
-    onCleanup(async () => {
-      await Promise.all(idle.map((pool) => pool.end()));
-    });
-    return idle;
-  })
-  /** The test's connection: one, so requests in the real seam share it as they
-   *  share one transaction's connection in production. */
-  .extend("db", async ({ idle }, { onCleanup }) => {
-    const db = await connectFrom(idle);
-    onCleanup(() => db.destroy());
-    return db;
-  })
-  /** The file's connection, for what its tests share (`test.beforeAll`). */
-  .extend("fileDb", { scope: "file" }, async ({ idle }, { onCleanup }) => {
-    const db = await connectFrom(idle);
-    onCleanup(() => db.destroy());
-    return db;
-  })
+  /** The worker's connection, which its tests use one after the other: one, so
+   *  requests in the real seam share it as they share one transaction's
+   *  connection in production. The environment opens and closes it. */
+  .extend("db", { scope: "worker" }, () => workerDatabase())
   /** Opens one more connection, for a test that holds a lock on one while it
    *  waits on another. */
-  .extend("connect", ({ idle }, { onCleanup }) => {
+  .extend("connect", ({}, { onCleanup }) => {
     const opened: Db[] = [];
     onCleanup(async () => {
       await Promise.all(opened.map((db) => db.destroy()));
     });
     return async (options?: { maxConnections?: number }) => {
-      const db = options
-        ? await connectLocalTestDatabase(options)
-        : await connectFrom(idle);
+      const db = await connectLocalTestDatabase(options);
       opened.push(db);
       return db;
     };

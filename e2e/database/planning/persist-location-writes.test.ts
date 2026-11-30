@@ -146,9 +146,9 @@ const markStale = (of: Job, at: string | null) =>
     .execute();
 
 describe("persistLocationWrites", () => {
-  test.beforeEach(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
-    other = await createCompany(fileDb);
+  test.beforeEach(async ({ db }) => {
+    f = await createCompany(db);
+    other = await createCompany(db);
     job = await createJob(f);
     theirs = await createJob(other);
     workCenterId = await createWorkCenter(f);

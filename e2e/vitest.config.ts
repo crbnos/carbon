@@ -12,6 +12,7 @@ import {
 } from "@carbon/dev/vite";
 import { lingui } from "@lingui/vite-plugin";
 import { configDefaults, defineConfig } from "vitest/config";
+import { BaseSequencer, type TestSpecification } from "vitest/node";
 
 // A database test does real work against Postgres and PostgREST, and on a CI
 // runner a test that takes 2 seconds alone has taken more than 5. Vitest's
@@ -101,6 +102,22 @@ const filesEveryTestDependsOn = [
   ".github/workflows/database-tests.yml"
 ];
 
+/**
+ * Vitest's own order, with the files of one environment next to each other. A
+ * worker whose next file wants another environment ends, and the one that
+ * replaces it loads the app again: 53 workers in a run instead of 17.
+ */
+class ByEnvironment extends BaseSequencer {
+  override async sort(files: TestSpecification[]) {
+    const environment = ({ moduleId }: TestSpecification) =>
+      /@vitest-environment-options (.*)/.exec(
+        readFileSync(moduleId, "utf8")
+      )?.[1] ?? "";
+    const sorted = await super.sort(files);
+    return [...Map.groupBy(sorted, environment).values()].flat();
+  }
+}
+
 // How the app under test is compiled.
 const app = {
   // Compile Lingui macros in .ts modules as the app does, so a service that
@@ -118,6 +135,7 @@ const app = {
 
 export default defineConfig({
   test: {
+    sequence: { sequencer: ByEnvironment },
     projects: [
       {
         ...app,

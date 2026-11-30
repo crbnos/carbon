@@ -32,9 +32,9 @@ const SYSTEM: Actor = { type: "system", onBehalfOf: USER };
 let f: Company;
 let job: Awaited<ReturnType<typeof createJob>>;
 
-test.beforeAll(async ({ fileDb }) => {
+test.beforeAll(async ({ db }) => {
   if (!client) return;
-  f = await createCompany(fileDb);
+  f = await createCompany(db);
   job = await createJob(f);
   await seed(f, async (trx) => {
     await trx

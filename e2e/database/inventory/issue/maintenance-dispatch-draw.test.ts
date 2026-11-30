@@ -29,8 +29,8 @@ describe("a maintenance dispatch's lot draw", () => {
   let otherBin: string;
   let projectId: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     itemId = `${f.prefix}-spare`;
     binA = `${f.prefix}-bin-a`;
     binB = `${f.prefix}-bin-b`;

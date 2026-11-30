@@ -136,8 +136,8 @@ describe("an adjustment read against its item", () => {
   let binB: string;
   let scrapReasonId: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     binA = `${f.prefix}-bin-a`;
     binB = `${f.prefix}-bin-b`;
     scrapReasonId = `${f.prefix}-damaged`;

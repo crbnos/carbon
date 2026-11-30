@@ -11,6 +11,7 @@ import type { KyselyDatabase } from "@carbon/database/client";
 import { Kysely, PostgresDialect, type RawBuilder, sql } from "kysely";
 import { type Client, Pool } from "pg";
 import { expect, inject } from "vitest";
+import { localDatabaseUrl } from "./database-url";
 
 export type Db = Kysely<KyselyDatabase>;
 
@@ -24,14 +25,6 @@ export const testId = () =>
 function testFile(): string {
   const path = expect.getState().testPath ?? "";
   return path.slice(path.indexOf("e2e/database/") + "e2e/database/".length);
-}
-
-function localDatabaseUrl(): string {
-  const databaseUrl = process.env.SUPABASE_DB_URL;
-  if (!databaseUrl) {
-    throw new Error("These regressions require a local SUPABASE_DB_URL");
-  }
-  return databaseUrl;
 }
 
 /** Every trigger runs on a fixture's connection, as it does in production.
@@ -48,48 +41,18 @@ export async function connectLocalTestDatabase({
   });
 }
 
+/** The worker's connection, as the environment opened it. */
+export const workerDatabase = (): Db =>
+  new Kysely<KyselyDatabase>({
+    dialect: new PostgresDialect({ pool: globalThis.databaseConnection })
+  });
+
 const openPool = (max: number) =>
   new Pool({
     connectionString: localDatabaseUrl(),
     max,
-    application_name: testFile(),
-    // The next test takes the connection within milliseconds. Idle ones close
-    // soon: every worker holding its peak would use up max_connections and
-    // shut PostgREST out.
-    idleTimeoutMillis: 1_000,
-    allowExitOnIdle: true
+    application_name: testFile()
   });
-
-/**
- * The same, on a pool of one from `idle`, which it goes back to when the test
- * ends. A new connection starts cold: Postgres compiles every trigger,
- * foreign key and posting function again for it, and one for each test costs
- * the suite 60% more of Postgres' time.
- */
-export async function connectFrom(idle: Pool[]): Promise<Db> {
-  const pool = idle.pop() ?? openPool(1);
-  // pg_stat_activity then names the test file holding each connection.
-  await pool.query("SELECT set_config('application_name', $1, false)", [
-    testFile()
-  ]);
-  const end = async () => {
-    try {
-      // What a test may have left: temp tables and views, settings and
-      // session advisory locks.
-      await pool.query(
-        "ROLLBACK; DISCARD TEMP; RESET ALL; SELECT pg_advisory_unlock_all()"
-      );
-      idle.push(pool);
-    } catch {
-      await pool.end();
-    }
-  };
-  return new Kysely<KyselyDatabase>({
-    dialect: new PostgresDialect({
-      pool: { connect: () => pool.connect(), end }
-    })
-  });
-}
 
 /** Opens a connection that closes itself: the test's `connect` fixture. */
 export type Connect = typeof connectLocalTestDatabase;

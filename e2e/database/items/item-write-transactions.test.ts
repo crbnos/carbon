@@ -82,9 +82,9 @@ function holdingMaterialsReads(until: Promise<unknown>) {
   );
 }
 
-test.beforeAll(async ({ fileDb }) => {
+test.beforeAll(async ({ db: connection }) => {
   if (!client) return;
-  db = fileDb;
+  db = connection;
   const createdBy = "system";
   await seed({ db }, async (trx) => {
     for (const [companyId, groupId] of [

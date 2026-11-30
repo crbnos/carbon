@@ -32,9 +32,9 @@ let filePath: string;
 let checkboxPath: string;
 let portalId: string;
 
-test.beforeAll(async ({ fileDb }) => {
-  f = await createCompany(fileDb);
-  other = await createCompany(fileDb);
+test.beforeAll(async ({ db }) => {
+  f = await createCompany(db);
+  other = await createCompany(db);
   operationId = (await createJob(f, "1")).operationId;
   otherOperationId = (await createJob(f, "2")).operationId;
   filePath = `${f.companyId}/job/${operationId}/step/abc/photo.png`;

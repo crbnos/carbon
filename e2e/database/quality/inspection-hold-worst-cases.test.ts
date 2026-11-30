@@ -52,8 +52,8 @@ describe("goods-in inspection hold worst cases", () => {
     "k2"
   ];
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     rejectedUnit = `${f.prefix}-mrb`;
     projectId = `${f.prefix}-project`;
     await seed(f, async (trx) => {

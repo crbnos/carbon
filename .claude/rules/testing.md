@@ -159,14 +159,13 @@ Interaction belongs in a browser playbook.
 
   | Fixture | What it is |
   |---|---|
-  | `db` | a connection: ONE, which every trigger and posting of the test shares |
+  | `db` | the worker's connection: ONE, which every trigger and posting of the test shares, and which the next test uses too. For `test.beforeAll` as well |
   | `connect` | opens one more, for a race: two `Promise.all` posts over `db` run one after the other |
   | `transaction` | a transaction rolled back at the end (`{ db, client }`), for DDL or rows no other test may see |
   | `client` | the local PostgREST as the service role |
   | `company`, `otherCompany` | a company each, with accounts, items and partners |
   | `as` | callers of `company`: `as.system()`, `as.employee({…})`, `as.apiKey({…})` |
   | `companies` | both companies, `client` and `as`, for a helper that takes them all |
-  | `fileDb` | the file's connection, for `test.beforeAll` |
 
   A test never skips itself for want of a database: the run refuses to start
   without one (`e2e/helpers/setup.ts`).
@@ -209,6 +208,9 @@ Interaction belongs in a browser playbook.
   are set before any module loads (`e2e/helpers/environment.ts`), and Vitest
   runs such files in workers of their own. Never write `process.env` in a test
   file, and never `vi.stubEnv` what `@carbon/env` reads as it loads.
+- Nothing is put back on `db` between tests. A test that changes its session
+  (a temp table, a `SET`, a session advisory lock) opens a connection of its own
+  with `connect`, or undoes it.
 - The tests of one file run in order, and files share loaded modules: put back
   what a file stubs (`vi.unstubAllGlobals` in `afterAll`).
 - To wait on the database use `vi.waitUntil`, never a loop with a sleep. To wait

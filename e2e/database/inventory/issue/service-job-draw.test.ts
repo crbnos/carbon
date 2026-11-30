@@ -31,8 +31,8 @@ describe("a service job's lot draw", () => {
   let binB: string;
   let otherBin: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createServiceCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createServiceCompany(db);
     ({ itemId, locationId } = await f.addStockedItem("spare", {
       quantity: 0,
       unitCost: 10

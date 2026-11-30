@@ -57,8 +57,8 @@ async function gridIds(grid: "production" | "purchasing") {
 }
 
 describe("the planning grids' Actions filter over planned orders", () => {
-  test.beforeEach(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeEach(async ({ db }) => {
+    f = await createCompany(db);
     const seeded = await seedPlanningWeeks(f, 1, "2295-01-01");
     [week] = seeded;
     // a reorder point gives each item a grid row with no demand

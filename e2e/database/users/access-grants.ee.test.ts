@@ -86,8 +86,8 @@ const keysNamed = (name: string) =>
     .where("name", "=", name)
     .execute();
 
-test.beforeAll(async ({ fileDb }) => {
-  db = fileDb;
+test.beforeAll(async ({ db: connection }) => {
+  db = connection;
   await db.transaction().execute(async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx

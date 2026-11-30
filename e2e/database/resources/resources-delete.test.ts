@@ -72,9 +72,9 @@ const exists = async (
   return row.rows[0]?.n === 1;
 };
 
-test.beforeAll(async ({ fileDb }) => {
+test.beforeAll(async ({ db: connection }) => {
   if (!client) return;
-  db = fileDb;
+  db = connection;
   await seed({ db }, async (trx) => {
     await insertCompany(trx, {
       prefix,

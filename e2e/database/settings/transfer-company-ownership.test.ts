@@ -66,9 +66,9 @@ const ownerOfOurGroup = async () =>
       .executeTakeFirstOrThrow()
   ).ownerId;
 
-test.beforeAll(async ({ fileDb }) => {
+test.beforeAll(async ({ db: connection }) => {
   if (!client) return;
-  db = fileDb;
+  db = connection;
   await db.transaction().execute(async (trx) => {
     // No triggers: the employee type would want the groups a seed makes.
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);

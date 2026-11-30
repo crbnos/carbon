@@ -134,8 +134,8 @@ async function waitUntilBlockedBy(monitor: Db, blockerPid: number) {
   );
 }
 
-test.beforeAll(async ({ fileDb }) => {
-  db = fileDb;
+test.beforeAll(async ({ db: connection }) => {
+  db = connection;
   await db.transaction().execute(async (trx) => {
     // No triggers: a company here needs none of what a seed makes.
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
