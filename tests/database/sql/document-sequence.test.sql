@@ -33,7 +33,10 @@ SELECT pg_temp.expect('too long for bigint', NULL::bigint, util.document_sequenc
 
 -- Saving a sales order moves its company's counter.
 CREATE TEMP TABLE picked AS
-SELECT "id", "companyId" FROM "salesOrder" ORDER BY "createdAt" LIMIT 1;
+SELECT o."id", o."companyId" FROM "salesOrder" o
+JOIN "sequence" s ON s."companyId" = o."companyId" AND s."table" = 'salesOrder'
+JOIN "sequence" d ON d."companyId" = o."companyId" AND d."table" = 'debitMemo'
+ORDER BY o."createdAt" LIMIT 1;
 
 UPDATE "sequence" SET "prefix" = 'SO', "suffix" = NULL, "size" = 6, "next" = 10
 WHERE "table" = 'salesOrder' AND "companyId" = (SELECT "companyId" FROM picked);
