@@ -118,22 +118,27 @@ describe("the manifest cache inputs", () => {
     expect(serverFiles.length).toBeGreaterThan(10);
   });
 
-  it("cover every file a models or server file imports", () => {
-    const missing: string[] = [];
-    for (const file of [...modelsFiles, ...serverFiles]) {
-      if (!covered.has(file)) missing.push(relative(ROOT, file));
-      for (const fileName of importedSpecifiers(file)) {
-        const target = resolveImport(file, fileName);
-        if (target && !covered.has(target)) {
-          missing.push(
-            `${relative(ROOT, target)}  (imported by ${relative(ROOT, file)})`
-          );
+  // Parses every module file while run.test.ts holds the other cores.
+  it(
+    "cover every file a models or server file imports",
+    { timeout: 60_000 },
+    () => {
+      const missing: string[] = [];
+      for (const file of [...modelsFiles, ...serverFiles]) {
+        if (!covered.has(file)) missing.push(relative(ROOT, file));
+        for (const fileName of importedSpecifiers(file)) {
+          const target = resolveImport(file, fileName);
+          if (target && !covered.has(target)) {
+            missing.push(
+              `${relative(ROOT, target)}  (imported by ${relative(ROOT, file)})`
+            );
+          }
         }
       }
+      expect(
+        missing,
+        "add these to the //#generate:mcp inputs in turbo.json (and to the manifest trigger in scripts/git-hooks/pre-commit)"
+      ).toEqual([]);
     }
-    expect(
-      missing,
-      "add these to the //#generate:mcp inputs in turbo.json (and to the manifest trigger in scripts/git-hooks/pre-commit)"
-    ).toEqual([]);
-  });
+  );
 });
