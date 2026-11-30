@@ -474,7 +474,9 @@ async function pushToXero(
         syncConfig: DEFAULT_SYNC_CONFIG
       }),
       config: { enabled: true, direction: "two-way", owner: "accounting" },
-      entityType: "bill"
+      entityType: "bill",
+      // A first attempt, as the drain sends it: no earlier attempt to look up.
+      attempted: { entityType: "bill", ids: new Map() }
     }).pushToAccounting(f.billId)
   ).resolves.toMatchObject({ status: "success", remoteId: "xero-bill" });
   return sent.filter(({ tenant }) => tenant === f.companyId);

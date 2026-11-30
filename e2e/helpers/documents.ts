@@ -5,6 +5,7 @@
 // Documents a company receives, ships, invoices and pays, posted through the
 // app's own postings.
 
+import { sql } from "kysely";
 import {
   postInventoryAdjustment,
   postReceipt,
@@ -17,7 +18,6 @@ import {
   postSalesInvoice
 } from "~/modules/invoicing/invoicing.service";
 import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
-import { sql } from "kysely";
 import { type Company, seed, USER, unwrap } from "./company";
 import { handlesOf } from "./handles";
 
