@@ -13,7 +13,7 @@ import {
   type JobMethod,
   type JobMethodTreeItem
 } from "@carbon/database/methods";
-import { groupBy } from "@carbon/utils";
+import { groupBy } from "@carbon/utils/object";
 import { parseDate } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type Kysely, type Selectable, sql } from "kysely";

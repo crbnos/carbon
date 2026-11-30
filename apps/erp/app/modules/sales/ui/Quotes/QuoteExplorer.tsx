@@ -24,7 +24,7 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import { distinctItemText } from "@carbon/utils";
+import { distinctItemText } from "@carbon/utils/items";
 import { useDroppable } from "@dnd-kit/core";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";

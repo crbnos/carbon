@@ -6,10 +6,10 @@ import { Badge, BarProgress } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo } from "react";
 import { Link, useLocation } from "react-router";
-import { OperationStatusIcon } from "~/components/Icons";
-import type { Operation as QueueOperation } from "~/services/types";
-import { withOrigin } from "~/utils/origin";
-import { path } from "~/utils/path";
+import { OperationStatusIcon } from "#/components/Icons";
+import type { Operation as QueueOperation } from "#/services/types";
+import { withOrigin } from "#/utils/origin";
+import { path } from "#/utils/path";
 import { sequenceOperations } from "./layout";
 
 type Operation = {

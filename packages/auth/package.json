@@ -8,7 +8,6 @@
     "dompurify": "catalog:",
     "nanoid": "catalog:",
     "sst": "catalog:",
-    "tsup": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:",
     "zustand": "catalog:"

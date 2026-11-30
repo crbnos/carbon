@@ -11,11 +11,9 @@ import {
 } from "@carbon/database/client";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { getLogger } from "@carbon/logger";
-import {
-  getPurchaseOrderStatus,
-  isOwnSignaturePath,
-  sanitize
-} from "@carbon/utils";
+import { isOwnSignaturePath } from "@carbon/utils/signature";
+import { getPurchaseOrderStatus } from "@carbon/utils/status";
+import { sanitize } from "@carbon/utils/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireEntitlement } from "../entitlements.server";
 import { companyHasFeature } from "../plan.server";

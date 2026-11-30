@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { cn, useMode, useThemeValue } from "@carbon/react";
-import { themeByName } from "@carbon/utils";
+import { themeByName } from "@carbon/utils/themes";
 import { MeshGradient } from "@paper-design/shaders-react";
 import { useEffect, useState } from "react";
 

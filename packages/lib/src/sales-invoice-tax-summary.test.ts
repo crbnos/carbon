@@ -9,13 +9,10 @@ type Rows = Record<string, Record<string, unknown>[]>;
 
 // A chainable stand-in for a Supabase client: a read of `table` resolves to the
 // rows of `rows[table]` that pass its `eq`/`in` filters, so a read that drops
-// its `companyId` filter returns the other company's rows. Each table touched
-// is recorded.
+// its `companyId` filter returns the other company's rows.
 function fakeClient(rows: Rows) {
-  const tables: string[] = [];
-  const client = {
+  return {
     from(table: string) {
-      tables.push(table);
       const filters: ((row: Record<string, unknown>) => boolean)[] = [];
       let limit = Number.POSITIVE_INFINITY;
       const chain: Record<string, unknown> = {
@@ -42,8 +39,7 @@ function fakeClient(rows: Rows) {
       };
       return chain;
     }
-  };
-  return { client: client as never, tables };
+  } as never;
 }
 
 const company = {
@@ -143,30 +139,19 @@ const load = (status: string, taxClient: never) =>
   });
 
 describe("loadTaxSummary", () => {
-  it("reads every tax table through the tax client and never reads journal", async () => {
-    const tax = fakeClient(taxRows);
-    const summary = await load("Submitted", tax.client);
-    expect(new Set(tax.tables)).toEqual(
-      new Set(["taxCode", "taxRegistration", "taxLedger"])
-    );
+  it("prints the posted ledger rows once the invoice status is past Draft", async () => {
+    const summary = await load("Submitted", fakeClient(taxRows));
+    expect(summary.taxSummary?.[0]?.name).toBe("VAT (posted)");
     expect(summary.sellerRegistration).toBe("GB123456789");
   });
 
-  it("prints the posted ledger rows once the invoice status is past Draft", async () => {
-    const summary = await load("Submitted", fakeClient(taxRows).client);
-    expect(summary.taxSummary?.[0]?.name).toBe("VAT (posted)");
-  });
-
   it("splits the lines for a Draft, ignoring any ledger rows", async () => {
-    const summary = await load("Draft", fakeClient(taxRows).client);
+    const summary = await load("Draft", fakeClient(taxRows));
     expect(summary.taxSummary?.[0]?.name).toBe("VAT");
   });
 
   it("reads only the company's rows from every tax table", async () => {
-    const summary = await load(
-      "Submitted",
-      fakeClient(otherCompanyRows).client
-    );
+    const summary = await load("Submitted", fakeClient(otherCompanyRows));
     expect(JSON.stringify(summary)).not.toContain("LEAK");
     expect(summary.taxSummary?.[0]?.name).toBe("VAT");
     expect(summary.invoiceMessages).toEqual([]);

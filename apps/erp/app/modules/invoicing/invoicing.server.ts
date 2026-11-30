@@ -6,7 +6,9 @@ import { InvalidInputError, raisedMessage } from "@carbon/api/errors";
 import { anyOfRule, rowRule } from "@carbon/api/permissions";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
+import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { assertPostingStatusUnchanged } from "@carbon/database/journal-posting-status";
+import { deriveRate } from "@carbon/database/precision";
 import { isCompanyAdmin } from "@carbon/ee/approvals.server";
 import {
   linkFinancingPayment,
@@ -25,15 +27,10 @@ import { checkPartyContactRequirement } from "@carbon/lib/party-contact.server";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
-import {
-  datetime,
-  deriveRate,
-  indexByMapped,
-  isUniqueViolation,
-  pluckUnique,
-  taxableBase,
-  toBaseAmount
-} from "@carbon/utils";
+import { indexByMapped, pluckUnique } from "@carbon/utils/arrays";
+import { datetime } from "@carbon/utils/datetime";
+import { isUniqueViolation } from "@carbon/utils/errors";
+import { taxableBase } from "@carbon/utils/tax";
 import { sql } from "kysely";
 import { z } from "zod";
 import {

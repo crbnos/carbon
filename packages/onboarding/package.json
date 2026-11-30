@@ -27,13 +27,11 @@
     "@supabase/supabase-js": "catalog:",
     "@types/react": "catalog:",
     "rimraf": "catalog:",
-    "tsup": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
   "scripts": {
     "clean": "rimraf .turbo node_modules dist",
-    "dev": "tsup --watch",
     "lint": "oxlint --fix",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

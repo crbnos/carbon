@@ -63,11 +63,14 @@ export type ProvenanceInput = {
   siblingIncidents?: string[];
   /** On the list of checks written before provenance was required. */
   unproven: boolean;
+  /** Whether the file `provenance.guards.rule` names is in the repository. */
+  guardsRuleExists?: boolean;
 };
 
 /** What is missing for the check to prove itself; empty when it does. */
 export function provenanceProblems(input: ProvenanceInput): string[] {
   const { id, provenance, testSource, unproven } = input;
+  const guards = provenance?.guards;
   const testFile = input.testFile ?? `${id}.test.ts`;
   const siblings = input.siblingIncidents ?? [];
   const incidents = provenance?.incidents ?? [];
@@ -76,6 +79,11 @@ export function provenanceProblems(input: ProvenanceInput): string[] {
   );
 
   if (unproven) {
+    if (guards) {
+      return [
+        `${id} is on UNPROVEN_CHECKS but its provenance names a guarded rule (${guards.rule}): remove ${id} from the list`
+      ];
+    }
     if (incidents.length > 0 || cited.length > 0) {
       return [
         `${id} is on UNPROVEN_CHECKS but its provenance or test names a fix (${[...new Set([...incidents, ...cited])].join(", ")}): declare it in provenance.incidents and remove ${id} from the list`
@@ -84,9 +92,24 @@ export function provenanceProblems(input: ProvenanceInput): string[] {
     return [];
   }
 
+  if (guards) {
+    if (incidents.length > 0) {
+      return [
+        `${id} declares both provenance.incidents and provenance.guards: a check encodes a past fix or guards a written rule, not both`
+      ];
+    }
+    return guardsProblems(
+      id,
+      guards.rule,
+      input.guardsRuleExists === true,
+      testSource,
+      testFile
+    );
+  }
+
   if (incidents.length === 0) {
     return [
-      `${id} declares no provenance.incidents: name the commit of the past fix it encodes, and replay its parent revision in ${testFile} (a new check cannot join UNPROVEN_CHECKS)`
+      `${id} declares no provenance.incidents: name the commit of the past fix it encodes, and replay its parent revision in ${testFile}. A check that protects a written rule before anyone broke it declares provenance.guards instead (a new check cannot join UNPROVEN_CHECKS)`
     ];
   }
   if (testSource === null) {
@@ -125,4 +148,42 @@ export function provenanceProblems(input: ProvenanceInput): string[] {
     }
   }
   return problems;
+}
+
+/**
+ * A check that guards a written rule has no past fix to replay, so it proves
+ * itself on the shape the rule forbids: a case that names the check's id, so a
+ * shared test file's other checks do not count, and expects a finding.
+ */
+function guardsProblems(
+  id: string,
+  rule: string,
+  ruleExists: boolean,
+  testSource: string | null,
+  testFile: string
+): string[] {
+  const problems: string[] = [];
+  if (!ruleExists) {
+    problems.push(
+      `${id}: provenance.guards.rule names ${rule}, which is not a file in the repository`
+    );
+  }
+  if (testSource === null) {
+    problems.push(
+      `${id} has no ${testFile} to show that it flags what ${rule} forbids`
+    );
+  } else if (
+    !testCases(testSource).some((c) => namesCheck(c, id) && expectsFinding(c))
+  ) {
+    problems.push(
+      `${id}: no case in ${testFile} names ${id} and expects a finding — show that it flags code shaped as the app would write what ${rule} forbids`
+    );
+  }
+  return problems;
+}
+
+/** Whether a test case names the check's id as a whole token, not inside a word. */
+function namesCheck(testCase: string, id: string): boolean {
+  const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?<![\\w-])${escaped}(?![\\w-])`).test(testCase);
 }

@@ -18,12 +18,10 @@ import {
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { RecordOutlet, VStack } from "@carbon/react";
-import {
-  datetime,
-  getPreferenceHeaders,
-  isOwnSignaturePath,
-  redirect
-} from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { getPreferenceHeaders } from "@carbon/utils/headers";
+import { redirect } from "@carbon/utils/redirect";
+import { isOwnSignaturePath } from "@carbon/utils/signature";
 import { msg } from "@lingui/core/macro";
 import type { FileObject } from "@supabase/storage-js";
 import type {

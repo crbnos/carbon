@@ -7,6 +7,7 @@ import { rejectInspectionInput } from "@carbon/api/postings";
 import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { getCompanyTimeZone } from "@carbon/database";
+import { EPSILON, round } from "@carbon/database/precision";
 import * as engine from "@carbon/database/quality";
 import { approvalDecisionValidator } from "@carbon/ee/approvals";
 import {
@@ -22,18 +23,12 @@ import { isUnsafeStoragePath, storage } from "@carbon/files";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
-import {
-  async,
-  datetime,
-  EPSILON,
-  filterEmpty,
-  NOT_APPLIED_CODE,
-  pick,
-  pluckUnique,
-  requireAffected,
-  round,
-  unchecked
-} from "@carbon/utils";
+import { filterEmpty, pluckUnique } from "@carbon/utils/arrays";
+import { async } from "@carbon/utils/async";
+import { datetime } from "@carbon/utils/datetime";
+import { NOT_APPLIED_CODE } from "@carbon/utils/error-reason";
+import { pick, unchecked } from "@carbon/utils/object";
+import { requireAffected } from "@carbon/utils/require-affected";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import {
@@ -2397,7 +2392,8 @@ export const seedQualityDocuments = defineServiceFn({
 
     // Loaded here, not at import: the templates are a large literal that
     // only this operation reads.
-    const { documents } = await import("./quality-document-templates");
+    const { default: documents } =
+      await import("./quality-document-templates.json");
     const inserted = await client.from("qualityDocument").insert(
       documents.map((document) => ({
         ...document,

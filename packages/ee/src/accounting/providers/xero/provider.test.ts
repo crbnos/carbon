@@ -6,32 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { remoteCreateKey } from "../../core/create-key";
 import { DEFAULT_SYNC_CONFIG } from "../../core/models";
 import { AccountingApiError, RatelimitError } from "../../core/utils";
-import {
-  buildXeroSyncConfig,
-  toXeroTaxRateOptions,
-  XeroProvider
-} from "./provider";
+import { jsonResponse, xeroProvider } from "../provider-test-fixture";
+import { buildXeroSyncConfig, toXeroTaxRateOptions } from "./provider";
 
 const TENANT_ID = "tenant-1";
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" }
-  });
-}
-
-function makeProvider() {
-  return new XeroProvider({
-    companyId: "company-1",
-    clientId: "client-id",
-    clientSecret: "client-secret",
-    accessToken: "token",
-    refreshToken: "refresh",
-    tenantId: TENANT_ID,
-    syncConfig: DEFAULT_SYNC_CONFIG
-  });
-}
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -70,7 +48,7 @@ describe("XeroProvider tracking categories (dimensions)", () => {
       jsonResponse({ TrackingCategories: [REGION_CATEGORY, ARCHIVED_CATEGORY] })
     );
 
-    const categories = await makeProvider().listTrackingCategories();
+    const categories = await xeroProvider().listTrackingCategories();
 
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe(
       "https://api.xero.com/api.xro/2.0/TrackingCategories"
@@ -85,7 +63,7 @@ describe("XeroProvider tracking categories (dimensions)", () => {
 
   it("returns [] on failure (forgiving settings-surface contract)", async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ Message: "boom" }, 500));
-    await expect(makeProvider().listTrackingCategories()).resolves.toEqual([]);
+    await expect(xeroProvider().listTrackingCategories()).resolves.toEqual([]);
   });
 
   it("creates a tracking option by NAME under a category (autoCreate)", async () => {
@@ -101,7 +79,7 @@ describe("XeroProvider tracking categories (dimensions)", () => {
       })
     );
 
-    const created = await makeProvider().createTrackingOption(
+    const created = await xeroProvider().createTrackingOption(
       REGION_CATEGORY.TrackingCategoryID,
       "Boston"
     );
@@ -124,7 +102,7 @@ describe("XeroProvider tracking categories (dimensions)", () => {
     );
 
     await expect(
-      makeProvider().createTrackingOption(
+      xeroProvider().createTrackingOption(
         REGION_CATEGORY.TrackingCategoryID,
         "Boston"
       )
@@ -136,7 +114,7 @@ describe("XeroProvider tracking categories (dimensions)", () => {
       jsonResponse({ TrackingCategories: [REGION_CATEGORY, ARCHIVED_CATEGORY] })
     );
 
-    const targets = await makeProvider().journalDimensionTargets();
+    const targets = await xeroProvider().journalDimensionTargets();
     expect(targets).toEqual([
       {
         id: `tracking:${REGION_CATEGORY.TrackingCategoryID}`,
@@ -174,7 +152,7 @@ describe("XeroProvider.listChanges (SupportsIncrementalPull — payments)", () =
       })
     );
 
-    const { changes } = await makeProvider().listChanges({ since: SINCE });
+    const { changes } = await xeroProvider().listChanges({ since: SINCE });
 
     // Single page (fewer than 100) → one request.
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -223,7 +201,7 @@ describe("XeroProvider.listChanges (SupportsIncrementalPull — payments)", () =
       })
     );
 
-    const { changes } = await makeProvider().listChanges({ since: SINCE });
+    const { changes } = await xeroProvider().listChanges({ since: SINCE });
     expect(changes).toEqual([]);
   });
 
@@ -251,7 +229,7 @@ describe("XeroProvider.listChanges (SupportsIncrementalPull — payments)", () =
       })
     );
 
-    const { changes } = await makeProvider().listChanges({ since: SINCE });
+    const { changes } = await xeroProvider().listChanges({ since: SINCE });
 
     // Both statuses become payment changes; the DELETED one still carries its
     // invoice dependency so the sweep can resolve the local document mapping.
@@ -294,7 +272,7 @@ describe("buildXeroSyncConfig — payment force-enable (two-way)", () => {
   });
 
   it("exposes the forced payment config through a constructed provider's getSyncConfig", () => {
-    expect(makeProvider().getSyncConfig("payment")).toEqual({
+    expect(xeroProvider().getSyncConfig("payment")).toEqual({
       enabled: true,
       direction: "two-way",
       owner: "accounting"
@@ -361,7 +339,7 @@ describe("XeroProvider counterpart candidates", () => {
       })
     );
 
-    const candidates = await makeProvider().findRemoteCandidates("vendor", {
+    const candidates = await xeroProvider().findRemoteCandidates("vendor", {
       name: "Acme Tooling"
     });
 
@@ -376,7 +354,7 @@ describe("XeroProvider counterpart candidates", () => {
   it("escapes double quotes in the where filter", async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ Contacts: [] }));
 
-    await makeProvider().findRemoteCandidates("customer", {
+    await xeroProvider().findRemoteCandidates("customer", {
       name: 'The "Big" Co'
     });
 
@@ -389,7 +367,7 @@ describe("XeroProvider counterpart candidates", () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ Contacts: [] }));
 
     // Every one of these is ordinary in a counterparty name.
-    await makeProvider().findRemoteCandidates("vendor", {
+    await xeroProvider().findRemoteCandidates("vendor", {
       name: "Smith & Sons + Co #2"
     });
 
@@ -409,12 +387,12 @@ describe("XeroProvider counterpart candidates", () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ Message: "boom" }, 500));
 
     await expect(
-      makeProvider().findRemoteCandidates("vendor", { name: "Acme" })
+      xeroProvider().findRemoteCandidates("vendor", { name: "Acme" })
     ).rejects.toThrow();
   });
 
   it("does not call Xero without a name, or for an unsupported kind", async () => {
-    const provider = makeProvider();
+    const provider = xeroProvider();
 
     expect(
       await provider.findRemoteCandidates("vendor", { name: "  " })
@@ -437,7 +415,7 @@ describe("XeroProvider master-data enumeration", () => {
       })
     );
 
-    const ids = await makeProvider().listRemoteEntityIds("customer");
+    const ids = await xeroProvider().listRemoteEntityIds("customer");
 
     const url = decodeURIComponent(String(fetchMock.mock.calls[0]?.[0]));
     expect(url).toContain("where=IsCustomer==true");
@@ -449,7 +427,7 @@ describe("XeroProvider master-data enumeration", () => {
   it("uses the supplier filter for vendors", async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ Contacts: [] }));
 
-    await makeProvider().listRemoteEntityIds("vendor");
+    await xeroProvider().listRemoteEntityIds("vendor");
 
     const url = decodeURIComponent(String(fetchMock.mock.calls[0]?.[0]));
     expect(url).toContain("where=IsSupplier==true");
@@ -466,7 +444,7 @@ describe("XeroProvider master-data enumeration", () => {
       jsonResponse({ Contacts: [{ ContactID: "c-100", Name: "Last" }] })
     );
 
-    const ids = await makeProvider().listRemoteEntityIds("customer");
+    const ids = await xeroProvider().listRemoteEntityIds("customer");
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(decodeURIComponent(String(fetchMock.mock.calls[1]?.[0]))).toContain(
@@ -480,7 +458,7 @@ describe("XeroProvider master-data enumeration", () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ Message: "boom" }, 500));
 
     await expect(
-      makeProvider().listRemoteEntityIds("customer")
+      xeroProvider().listRemoteEntityIds("customer")
     ).rejects.toThrow();
   });
 
@@ -498,7 +476,7 @@ describe("XeroProvider master-data enumeration", () => {
     );
 
     await expect(
-      makeProvider().listRemoteEntityIds("customer")
+      xeroProvider().listRemoteEntityIds("customer")
     ).rejects.toThrow(/refusing to import a partial list/);
     expect(fetchMock).toHaveBeenCalledTimes(100);
   });
@@ -529,7 +507,7 @@ describe("XeroProvider tax rates", () => {
     fetchMock.mockResolvedValueOnce(
       jsonResponse({ TaxRates: [OUTPUT2, INPUT2, DELETED] })
     );
-    const rates = await makeProvider().listTaxRates();
+    const rates = await xeroProvider().listTaxRates();
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe(
       "https://api.xero.com/api.xro/2.0/TaxRates"
     );
@@ -538,7 +516,7 @@ describe("XeroProvider tax rates", () => {
 
   it("returns [] on failure (forgiving settings-surface contract)", async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ Message: "boom" }, 500));
-    await expect(makeProvider().listTaxRates()).resolves.toEqual([]);
+    await expect(xeroProvider().listTaxRates()).resolves.toEqual([]);
   });
 
   it("offers a revenue rate for sales and an expense rate for purchases", () => {
@@ -633,7 +611,7 @@ describe("XeroProvider invoice and bill writes", () => {
         jsonResponse({ Invoices: [{ InvoiceID: "bill-remote" }] })
       );
 
-    const id = await makeProvider().upsertInvoiceDocument({
+    const id = await xeroProvider().upsertInvoiceDocument({
       type: "ACCPAY",
       data: bill(),
       existingRemoteId: null,
@@ -679,7 +657,7 @@ describe("XeroProvider invoice and bill writes", () => {
         })
       );
 
-      const id = await makeProvider().upsertInvoiceDocument({
+      const id = await xeroProvider().upsertInvoiceDocument({
         type: "ACCREC",
         data: invoice,
         existingRemoteId: null,
@@ -698,7 +676,7 @@ describe("XeroProvider invoice and bill writes", () => {
       jsonResponse({ Invoices: [{ InvoiceID: "invoice-remote" }] })
     );
 
-    const id = await makeProvider().upsertInvoiceDocument({
+    const id = await xeroProvider().upsertInvoiceDocument({
       type: "ACCREC",
       data: invoice,
       existingRemoteId: null,
@@ -726,7 +704,7 @@ describe("XeroProvider invoice and bill writes", () => {
       jsonResponse({ Invoices: [{ InvoiceID: "bill-a" }] })
     );
     const write = (description: string) =>
-      makeProvider().upsertInvoiceDocuments({
+      xeroProvider().upsertInvoiceDocuments({
         type: "ACCPAY",
         documents: [
           {
@@ -767,7 +745,7 @@ describe("XeroProvider invoice and bill writes", () => {
       )
     );
 
-    const outcomes = await makeProvider().upsertInvoiceDocuments({
+    const outcomes = await xeroProvider().upsertInvoiceDocuments({
       type: "ACCPAY",
       documents: [
         {
@@ -801,7 +779,7 @@ describe("XeroProvider invoice and bill writes", () => {
       })
     );
 
-    const outcomes = await makeProvider().upsertInvoiceDocuments({
+    const outcomes = await xeroProvider().upsertInvoiceDocuments({
       type: "ACCPAY",
       documents: ["a", "b", "c"].map((localId) => ({
         localId,
@@ -838,7 +816,7 @@ describe("XeroProvider invoice and bill writes", () => {
         jsonResponse({ Invoices: [{ InvoiceID: "bill-b" }] })
       );
 
-    const outcomes = await makeProvider().upsertInvoiceDocuments({
+    const outcomes = await xeroProvider().upsertInvoiceDocuments({
       type: "ACCPAY",
       documents: [
         {
@@ -880,7 +858,7 @@ describe("XeroProvider invoice and bill writes", () => {
       new Response("{}", { status: 429, headers: { "Retry-After": "30" } })
     );
 
-    const outcomes = await makeProvider().upsertInvoiceDocuments({
+    const outcomes = await xeroProvider().upsertInvoiceDocuments({
       type: "ACCPAY",
       documents: [
         {

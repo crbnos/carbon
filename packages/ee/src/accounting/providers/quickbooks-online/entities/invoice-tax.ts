@@ -2,7 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { EPSILON, round, SCALE } from "@carbon/utils";
+import { EPSILON, round, SCALE } from "@carbon/database/precision";
 import type { BillTaxLine } from "../../../core/bill-tax-plan";
 import { JournalEntrySyncError } from "../../../core/posting";
 import { resolveProviderTaxRate } from "../../../core/provider-tax";

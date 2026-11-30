@@ -9,6 +9,7 @@ import {
 import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { Constants, getCompanyTimeZone } from "@carbon/database";
+import { applyRate } from "@carbon/database/precision";
 import {
   approveRequest,
   canApproveRequest,
@@ -57,15 +58,14 @@ import {
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
+import { formatDate } from "@carbon/utils/date";
+import { datetime } from "@carbon/utils/datetime";
+import { getErrorMessage } from "@carbon/utils/errors";
 import {
-  applyRate,
-  datetime,
-  formatDate,
-  getErrorMessage,
   section6765FilingRows,
-  section6765OfficerWages,
-  taxableBase
-} from "@carbon/utils";
+  section6765OfficerWages
+} from "@carbon/utils/rd-tax";
+import { taxableBase } from "@carbon/utils/tax";
 import { parseDate, toZoned } from "@internationalized/date";
 import { z } from "zod";
 import {

@@ -13,14 +13,12 @@ import { getLogger } from "@carbon/logger";
 import { addLogContext, oncePerRequest } from "@carbon/logger/context.server";
 import { annotateRequestSpan } from "@carbon/logger/span";
 import {
-  Edition,
   getClientIp,
   originOf,
-  Plan,
-  type RequestOrigin,
-  redirect,
-  safePath
-} from "@carbon/utils";
+  type RequestOrigin
+} from "@carbon/utils/headers";
+import { redirect, safePath } from "@carbon/utils/redirect";
+import { Edition, Plan } from "@carbon/utils/types";
 import {
   isAuthRetryableFetchError,
   type AuthSession as SupabaseAuthSession,

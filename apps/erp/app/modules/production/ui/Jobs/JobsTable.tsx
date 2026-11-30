@@ -19,7 +19,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { distinctItemText } from "@carbon/utils";
+import { distinctItemText } from "@carbon/utils/items";
 import {
   getLocalTimeZone,
   isSameDay,

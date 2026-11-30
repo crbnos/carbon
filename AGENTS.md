@@ -105,6 +105,7 @@ IMPORTANT: Before any research or coding, match the task to this table. A single
 | **UI & Forms** | |
 | Building forms (ValidatedForm + zod) | `.claude/rules/conventions-forms.md` + `packages/form/AGENTS.md` |
 | UI components and conventions | `.claude/rules/conventions-ui.md` + `packages/react/AGENTS.md` |
+| End-to-end tests: test ids, `@carbon/testing`, `e2e/` (this checkout's tests, the official suite's clone) | `.claude/rules/conventions-ui.md` (Test ids) + `packages/testing/AGENTS.md` + `e2e/ui/README.md` |
 | List tables: cursor paging, infinite scroll, list registry | `.claude/rules/table-infinite-scroll.md` + `.claude/rules/table-csv-export.md` |
 | i18n / translations (Lingui) | `.claude/rules/i18n-lingui-system.md` + `packages/locale/AGENTS.md` |
 | Flash messages and toasts | `.claude/rules/flash-system.md` |
@@ -238,11 +239,11 @@ IMPORTANT: Before any research or coding, match the task to this table. A single
 - **Database**: Supabase (Postgres) with RLS, typed via `@carbon/database` + Kysely
 - **Background jobs**: Inngest (NOT Trigger.dev), via `@carbon/jobs`
 - **Apps**: `erp` (main), `mes` (shop floor), `academy` (training), `starter` (example)
-- **Packages**: 30 under `packages/` — account, auth, database, lib, react, query, form, documents, jobs, notifications, config, env, checks, harness, dev, stripe, ee, tiptap, locale, utils, files, kv, printing, onboarding, logger, serve, planning, api, viewer, workflows-core — plus `@carbon/content` at `docs/content` (docs MDX + glossary)
+- **Packages**: 31 under `packages/` — account, auth, database, lib, react, query, form, documents, jobs, notifications, config, env, checks, harness, dev, stripe, ee, tiptap, locale, utils, files, kv, printing, onboarding, logger, serve, planning, api, viewer, workflows-core, testing — plus `@carbon/content` at `docs/content` (docs MDX + glossary)
 - **Multi-tenancy**: every table has `companyId` + composite PK `("id", "companyId")`
 - **IDs**: `id('prefix')` default in SQL
-- **Imports**: `~/*` → app code; `@carbon/*` → workspace packages
-- **Precision**: `@carbon/utils` re-exports `@carbon/database/precision` (and the accounting-currency, posting and ledger helpers) by design — `@carbon/utils` depends on `@carbon/database`, never the reverse
+- **Imports**: `~/*` → app code (`#/*` in MES, whose code the ERP's database tests import); `@carbon/*` → workspace packages
+- **Utilities**: import from the module that defines it (`@carbon/utils/date`); `@carbon/utils` has no index. Precision, currency, posting and ledger helpers come from `@carbon/database/<module>` — `@carbon/utils` depends on `@carbon/database`, never the reverse
 - **Licensing**: open-core (root `LICENSE`). Everything under `packages/ee/` and every file whose name contains `.ee.` is under the Carbon Commercial License (`packages/ee/LICENSE`); all other first-party code is AGPL-3.0-only. Each source file states its license in a leading SPDX header (`LicenseRef-Carbon-Commercial` or `AGPL-3.0-only`), enforced by the `spdx-license-header` check (`@carbon/checks`); generated and third-party files carry none. See `.claude/rules/commercial-licensing.md`.
 
 ## ERP Module Layout

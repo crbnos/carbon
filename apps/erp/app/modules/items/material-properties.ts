@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { getMaterialDescription, getMaterialId } from "@carbon/utils";
+import { getMaterialDescription, getMaterialId } from "@carbon/utils/items";
 
 // The material properties panel's rules as pure decisions, shared by the
 // panel's route, updateMaterial and updateMaterialProperties (MCP). The

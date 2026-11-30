@@ -17,6 +17,7 @@ import {
 } from "@carbon/database";
 import { anyOf, ITEM_PAGES } from "@carbon/database/access";
 import { assertPostingStatusUnchanged } from "@carbon/database/journal-posting-status";
+import { applyRate, round, SCALE } from "@carbon/database/precision";
 import {
   convertUnitPrice,
   supplierPartCurrency
@@ -44,21 +45,15 @@ import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
 import type { JSONContent } from "@carbon/react";
-import {
-  applyRate,
-  colorNames,
-  datetime,
-  groupBy,
-  isUniqueViolation,
-  PO_EMAIL_ATTACHMENT_LIMIT_MB,
-  requireAffected,
-  round,
-  SCALE,
-  sanitize,
-  taxableBase,
-  tiptapToHTML,
-  unchecked
-} from "@carbon/utils";
+import { colorNames } from "@carbon/utils/color";
+import { PO_EMAIL_ATTACHMENT_LIMIT_MB } from "@carbon/utils/const";
+import { datetime } from "@carbon/utils/datetime";
+import { isUniqueViolation } from "@carbon/utils/errors";
+import { groupBy, unchecked } from "@carbon/utils/object";
+import { requireAffected } from "@carbon/utils/require-affected";
+import { sanitize } from "@carbon/utils/supabase";
+import { taxableBase } from "@carbon/utils/tax";
+import { tiptapToHTML } from "@carbon/utils/tiptap";
 import { type CalendarDate, parseDate } from "@internationalized/date";
 import { z } from "zod";
 import {

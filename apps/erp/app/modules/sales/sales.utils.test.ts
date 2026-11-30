@@ -2,7 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { TaxCodeInput, TaxComponentInput } from "@carbon/utils";
+import type {
+  TaxCodeInput,
+  TaxComponentInput
+} from "@carbon/database/tax-components";
 import { describe, expect, it } from "vitest";
 import {
   applyPriceRules,

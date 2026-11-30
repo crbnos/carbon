@@ -29,7 +29,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import type { TargetType, TransactionSurface } from "@carbon/utils";
+import type { TargetType, TransactionSurface } from "@carbon/utils/rules";
 import { useLingui } from "@lingui/react/macro";
 import { memo, useCallback, useMemo } from "react";
 import {

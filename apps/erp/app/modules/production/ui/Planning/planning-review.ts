@@ -4,7 +4,7 @@
 
 // Pure helpers: whether a planning action can be applied from the page or must
 // be reviewed on its order, and what the order's own menu offers. No JSX, no
-// lingui — unit-tested by apps/erp/test/planning-review.test.ts.
+// lingui — unit-tested by apps/erp/app/modules/production/ui/Planning/planning-review.test.ts.
 //
 // MRP stamps `requiresManualAction` as of its run. Read on its own, a PO
 // reopened since stayed on "Review" until the next run, though Apply (which

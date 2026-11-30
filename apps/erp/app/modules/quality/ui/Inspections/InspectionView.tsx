@@ -40,9 +40,9 @@ import {
 } from "@carbon/react";
 import {
   formatSpecLabel,
-  getReadableIdWithRevision,
   INSPECTION_DRAWING_HIDDEN_STORAGE_KEY
-} from "@carbon/utils";
+} from "@carbon/utils/inspection-entry";
+import { getReadableIdWithRevision } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   lazy,

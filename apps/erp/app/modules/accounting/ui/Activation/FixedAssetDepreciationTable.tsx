@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { CutoverFixedAsset } from "@carbon/database/accounting-cutover-reads";
+import { round } from "@carbon/database/precision";
 import { useAction } from "@carbon/query";
 import {
   NumberField,
@@ -15,7 +16,7 @@ import {
   Thead,
   Tr
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP, round } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ComponentProps } from "react";
 import { Link } from "react-router";

@@ -194,7 +194,7 @@ export class QboReimbursementSyncer extends ChargeSyncerBase<
     { syncToken?: string; lastUpdatedTime?: string }
   >();
 
-  protected get documentLabel(): string {
+  protected override get documentLabel(): string {
     return "Reimbursement";
   }
 
@@ -314,7 +314,7 @@ export class QboReimbursementSyncer extends ChargeSyncerBase<
   // 1. ID MAPPING (entityType "reimbursement") + SyncToken recording
   // =================================================================
 
-  protected async linkEntities(
+  protected override async linkEntities(
     tx: KyselyTx,
     localId: string,
     remoteId: string,
@@ -396,7 +396,7 @@ export class QboReimbursementSyncer extends ChargeSyncerBase<
   // 4. SHOULD SYNC — mirrors POSTING_POLICY.Reimbursement
   // =================================================================
 
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<QboReimbursement, Qbo.Bill>
   ): boolean | string {
     if (context.direction === "pull") {

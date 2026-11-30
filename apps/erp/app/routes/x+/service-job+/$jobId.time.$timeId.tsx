@@ -5,7 +5,7 @@
 import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
-import { isServiceJobLocked } from "@carbon/utils";
+import { isServiceJobLocked } from "@carbon/utils/service-job";
 import type { ActionFunctionArgs } from "react-router";
 import { Navigate, useParams } from "react-router";
 import { useRouteData } from "~/hooks";

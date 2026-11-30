@@ -3,7 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 /// <reference types="node" />
-import { Edition, isBrowser, parseBoolean } from "@carbon/utils";
+import { isBrowser } from "@carbon/utils/ssr";
+import { parseBoolean } from "@carbon/utils/string";
+import { Edition } from "@carbon/utils/types";
 import { type BrowserEnvName, type EnvName, resolve, schema } from "./schema";
 import { formatReport, validateEnv } from "./validate";
 

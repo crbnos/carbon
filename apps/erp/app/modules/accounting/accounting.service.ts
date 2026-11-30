@@ -42,6 +42,10 @@ import {
 } from "@carbon/database/account-import";
 import { loadAccountImportContext } from "@carbon/database/account-import-reads";
 import {
+  assertExchangeRate,
+  toBaseAmount
+} from "@carbon/database/accounting-currency";
+import {
   ACTIVATION_CUTOVER_PARAM,
   buildOpeningJournalLines,
   isMigrationClearingZero,
@@ -60,7 +64,11 @@ import {
   getCutoverInventory,
   getMigrationClearing
 } from "@carbon/database/accounting-cutover-reads";
-import { OPEN_ITEM_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
+import {
+  OPEN_ITEM_JOURNAL_STATUSES,
+  GL_JOURNAL_STATUSES,
+  REIMBURSEMENT_PAYABLE_POSTING_DESCRIPTION
+} from "@carbon/database/accounting-posting";
 import type {
   KyselyDatabase as DB,
   Kysely,
@@ -118,6 +126,13 @@ import {
   shipmentCostRows
 } from "@carbon/database/legacy-documents";
 import { readPaymentProcessorFees } from "@carbon/database/payment-processor-fee";
+import {
+  assertBalanced,
+  EPSILON,
+  equals,
+  isBalanced,
+  round
+} from "@carbon/database/precision";
 import { inOrder, rpcValue, updateRowsById } from "@carbon/database/rows";
 import {
   buildDeferredTaxJournals,
@@ -141,9 +156,15 @@ import {
   runTypeOfScheduleRow
 } from "@carbon/database/run-type";
 import {
+  allocateSalesHeaderShipping,
+  type SalesPostingAccount
+} from "@carbon/database/sales-posting-amounts";
+import {
   getNextSequence as getNextSequenceInTransaction,
   getNextSequences
 } from "@carbon/database/sequence";
+import type { TaxCodeInput } from "@carbon/database/tax-components";
+import { lockedComponentEdits } from "@carbon/database/tax-components";
 import {
   buildTaxLedgerRows,
   type TaxLedgerDocument
@@ -155,48 +176,35 @@ import { getLogger } from "@carbon/logger";
 import type {
   AccountType as LedgerAccountType,
   PeriodPostingSource,
-  ReportPeriodBucket,
-  TaxCodeInput
-} from "@carbon/utils";
+  ReportPeriodBucket
+} from "@carbon/utils/accounting";
 import {
   accountTypeFromClass,
-  addDays,
-  allocateSalesHeaderShipping,
-  assertBalanced,
-  assertExchangeRate,
-  chunkArray,
   credit,
-  datetime,
-  daysBetweenInclusive,
   debit,
-  EPSILON,
-  earnsInterest,
-  equals,
   fiscalYearAndPeriodFor,
   fiscalYearStartFor,
-  formatDate,
-  formatIsoDate,
   formatPeriodLabel,
-  GL_JOURNAL_STATUSES,
-  getDateNYearsAgo,
   isAccountClass,
-  isBalanced,
-  isUniqueViolation,
-  lockedComponentEdits,
   MONTH_NUMBER,
-  parseIsoDate,
-  quoteFilterValue,
-  REIMBURSEMENT_PAYABLE_POSTING_DESCRIPTION,
-  requireAffected,
-  round,
-  type SalesPostingAccount,
-  searchFilter,
-  toBaseAmount,
   toDisplayCredit,
   toDisplayDebit,
-  toStoredAmount,
-  unchecked
-} from "@carbon/utils";
+  toStoredAmount
+} from "@carbon/utils/accounting";
+import { chunkArray } from "@carbon/utils/arrays";
+import { formatDate, getDateNYearsAgo } from "@carbon/utils/date";
+import { datetime } from "@carbon/utils/datetime";
+import { isUniqueViolation } from "@carbon/utils/errors";
+import { earnsInterest } from "@carbon/utils/lessor-lease";
+import { unchecked } from "@carbon/utils/object";
+import { requireAffected } from "@carbon/utils/require-affected";
+import {
+  addDays,
+  daysBetweenInclusive,
+  formatIsoDate,
+  parseIsoDate
+} from "@carbon/utils/revenue-schedule";
+import { quoteFilterValue, searchFilter } from "@carbon/utils/supabase";
 import { endOfMonth, parseDate, startOfMonth } from "@internationalized/date";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import type { Transaction as KyselyTransaction, Selectable } from "kysely";
@@ -6686,6 +6694,17 @@ export async function translateCompanyBalances(
     return { data: null, cta: 0, error: ratesError.message };
   }
 
+  return translateBalances(ratesData, companyId, targetCurrency, balances);
+}
+
+/** Each leaf's translated balance and the CTA that closes them, at the rates
+ *  `getConsolidationRates` answered. */
+export function translateBalances(
+  ratesData: unknown,
+  companyId: string,
+  targetCurrency: string,
+  balances: Parameters<typeof translateCompanyBalances>[6]
+): Awaited<ReturnType<typeof translateCompanyBalances>> {
   const rates = (Array.isArray(ratesData) ? ratesData[0] : ratesData) as
     | {
         sourceCurrency: string | null;
@@ -21877,10 +21896,7 @@ type ProjectLedgerRow = Database["public"]["Tables"]["projectLedger"]["Row"];
  * books the difference as Payback Variance, and the re-cost cannot move that
  * variance with it.
  */
-export function paybackRecostRefusal(
-  transferId: string,
-  postingDate: string
-): string {
+function paybackRecostRefusal(transferId: string, postingDate: string): string {
   return `The cutover changes the cost of project stock payback ${transferId}, posted ${postingDate}. Carbon cannot re-cost a payback. Pick a cutover date after ${postingDate}.`;
 }
 
@@ -23929,20 +23945,17 @@ export async function synthesizeContractRevenue(
 
 /** The synthesizers a run of `type` runs before it selects its rows. A lease
  *  run synthesizes rental accruals; a revenue recognition run synthesizes
- *  project, contract and service job revenue. Neither ever runs the other's. `extra` is
+ *  project, contract and service job revenue. Neither ever runs the other's. First is
  *  the commercial project revenue synthesizer (`@carbon/ee`, decision R1),
- *  which degrades to nothing without PROJECT_REVENUE; a test passes its own.
+ *  which degrades to nothing without PROJECT_REVENUE.
  *  It runs, in a revenue recognition run, before the Right to Invoice and
  *  contract synthesizers: the contract synthesizer moves the month rows both
  *  project synthesizers write through the contract position. */
-export function runRowSynthesizers(
-  type: RunType,
-  extra: RunRowSynthesizer[] = projectRevenueSynthesizers(projectRevenueWriters)
-): RunRowSynthesizer[] {
+export function runRowSynthesizers(type: RunType): RunRowSynthesizer[] {
   return type === "Lease"
     ? [synthesizeRentalAccruals]
     : [
-        ...extra,
+        ...projectRevenueSynthesizers(projectRevenueWriters),
         synthesizeProjectRevenue,
         synthesizeContractRevenue,
         synthesizeServiceJobRevenue

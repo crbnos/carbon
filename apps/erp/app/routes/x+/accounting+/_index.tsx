@@ -4,7 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { anyOf, landingOf, pagesOf } from "@carbon/database/access";
-import { redirect, redirectBeforeLoaders } from "@carbon/utils";
+import { redirect, redirectBeforeLoaders } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import { hasAccountingCutover } from "~/modules/accounting/accounting.utils";
 import { path } from "~/utils/path";

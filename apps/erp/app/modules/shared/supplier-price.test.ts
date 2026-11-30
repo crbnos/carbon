@@ -2,18 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
-
-// shared.service's graph loads @carbon/content/glossary, whose module-load
-// Lingui `msg` macro is not transformed under plain vitest. The pure function
-// under test needs none of it.
-vi.mock("@carbon/content/glossary", () => ({
-  terms: {},
-  getEntry: vi.fn(),
-  lookupEntry: vi.fn(),
-  hasEntry: vi.fn(),
-  termSlug: vi.fn()
-}));
+import { describe, expect, it } from "vitest";
 
 const { resolveSupplierPrice } = await import("./shared.utils");
 

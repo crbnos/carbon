@@ -3,10 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Alert, AlertDescription, AlertTitle } from "@carbon/react";
-import { formatDate } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
 import { Trans } from "@lingui/react/macro";
 import { LuTriangleAlert } from "react-icons/lu";
-import type { AbilityShortfall } from "~/services/operations.service";
+import type { AbilityShortfall } from "#/services/operations.service";
 
 // Shown on an operation whose process requires an ability the operator does
 // not hold. With policy 'Block' its production work is also refused server-side.

@@ -9,12 +9,12 @@ import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { nonScrapQuantityValidator } from "~/services/models";
+import { nonScrapQuantityValidator } from "#/services/models";
 import {
   abilityBlockRefusal,
   insertReworkQuantity
-} from "~/services/operations.service";
-import { resolveWorkUnit } from "~/services/work-unit.server";
+} from "#/services/operations.service";
+import { resolveWorkUnit } from "#/services/work-unit.server";
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);

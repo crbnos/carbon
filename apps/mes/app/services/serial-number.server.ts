@@ -4,7 +4,7 @@
 
 import { assignSerialNumberIfMissing } from "@carbon/database/sequence";
 import { getLogger } from "@carbon/logger";
-import { getDatabaseClient } from "~/services/database.server";
+import { getDatabaseClient } from "#/services/database.server";
 
 const log = getLogger("mes", "serial-number");
 

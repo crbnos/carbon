@@ -23,7 +23,7 @@ import {
 } from "./picked-consumption.ts";
 
 // A draw of common stock only: every bin's stock counts, whatever its stripe.
-const planUntrackedDraw = (args: {
+const drawCommonStock = (args: {
   bins: readonly BinStock[];
   preferredStorageUnitId: string | null;
   quantity: number;
@@ -311,9 +311,9 @@ const bin = (
   nettable = true
 ) => ({ storageUnitId, quantity, nettable });
 
-it("planUntrackedDraw takes from the preferred bin when it has enough", () => {
+it("planStripedUntrackedDraw of common stock takes from the preferred bin when it has enough", () => {
   expect(
-    planUntrackedDraw({
+    drawCommonStock({
       bins: [bin("A", 10), bin("B", 50)],
       preferredStorageUnitId: "A",
       quantity: 4
@@ -321,9 +321,9 @@ it("planUntrackedDraw takes from the preferred bin when it has enough", () => {
   ).toEqual([{ storageUnitId: "A", quantity: 4 }]);
 });
 
-it("planUntrackedDraw takes from no storage unit when the named bin is empty", () => {
+it("planStripedUntrackedDraw of common stock takes from no storage unit when the named bin is empty", () => {
   expect(
-    planUntrackedDraw({
+    drawCommonStock({
       bins: [bin("A", 0), bin(null, 61)],
       preferredStorageUnitId: "A",
       quantity: 1
@@ -331,9 +331,9 @@ it("planUntrackedDraw takes from no storage unit when the named bin is empty", (
   ).toEqual([{ storageUnitId: null, quantity: 1 }]);
 });
 
-it("planUntrackedDraw takes from a bin before no storage unit when no bin is named", () => {
+it("planStripedUntrackedDraw of common stock takes from a bin before no storage unit when no bin is named", () => {
   expect(
-    planUntrackedDraw({
+    drawCommonStock({
       bins: [bin(null, 0), bin("B", 49)],
       preferredStorageUnitId: null,
       quantity: 1
@@ -341,9 +341,9 @@ it("planUntrackedDraw takes from a bin before no storage unit when no bin is nam
   ).toEqual([{ storageUnitId: "B", quantity: 1 }]);
 });
 
-it("planUntrackedDraw splits a short bin across the fullest others", () => {
+it("planStripedUntrackedDraw of common stock splits a short bin across the fullest others", () => {
   expect(
-    planUntrackedDraw({
+    drawCommonStock({
       bins: [bin("A", 3), bin("B", 2), bin("C", 10)],
       preferredStorageUnitId: "A",
       quantity: 8
@@ -354,9 +354,9 @@ it("planUntrackedDraw splits a short bin across the fullest others", () => {
   ]);
 });
 
-it("planUntrackedDraw never guesses a non-nettable bin", () => {
+it("planStripedUntrackedDraw of common stock never guesses a non-nettable bin", () => {
   expect(
-    planUntrackedDraw({
+    drawCommonStock({
       bins: [bin("QUARANTINE", 49, false), bin("B", 1)],
       preferredStorageUnitId: null,
       quantity: 2
@@ -364,9 +364,9 @@ it("planUntrackedDraw never guesses a non-nettable bin", () => {
   ).toEqual([{ storageUnitId: "B", quantity: 2 }]);
 });
 
-it("planUntrackedDraw uses a non-nettable bin when it is the one named", () => {
+it("planStripedUntrackedDraw of common stock uses a non-nettable bin when it is the one named", () => {
   expect(
-    planUntrackedDraw({
+    drawCommonStock({
       bins: [bin("QUARANTINE", 49, false)],
       preferredStorageUnitId: "QUARANTINE",
       quantity: 2
@@ -374,9 +374,9 @@ it("planUntrackedDraw uses a non-nettable bin when it is the one named", () => {
   ).toEqual([{ storageUnitId: "QUARANTINE", quantity: 2 }]);
 });
 
-it("planUntrackedDraw leaves a real shortfall on the named bin", () => {
+it("planStripedUntrackedDraw of common stock leaves a real shortfall on the named bin", () => {
   expect(
-    planUntrackedDraw({
+    drawCommonStock({
       bins: [bin("A", 2), bin("B", 3)],
       preferredStorageUnitId: "A",
       quantity: 10
@@ -387,9 +387,9 @@ it("planUntrackedDraw leaves a real shortfall on the named bin", () => {
   ]);
 });
 
-it("planUntrackedDraw leaves a shortfall on no storage unit when nothing holds stock", () => {
+it("planStripedUntrackedDraw of common stock leaves a shortfall on no storage unit when nothing holds stock", () => {
   expect(
-    planUntrackedDraw({
+    drawCommonStock({
       bins: [bin("A", -2)],
       preferredStorageUnitId: null,
       quantity: 16
@@ -397,9 +397,9 @@ it("planUntrackedDraw leaves a shortfall on no storage unit when nothing holds s
   ).toEqual([{ storageUnitId: null, quantity: 16 }]);
 });
 
-it("planUntrackedDraw sums rows of one bin", () => {
+it("planStripedUntrackedDraw of common stock sums rows of one bin", () => {
   expect(
-    planUntrackedDraw({
+    drawCommonStock({
       bins: [bin("A", 1), bin("A", 2), bin("B", 2.5)],
       preferredStorageUnitId: null,
       quantity: 3
@@ -467,9 +467,9 @@ it("chooseSourceBin keeps the preferred bin when nothing holds stock", () => {
   ).toBe("A");
 });
 
-it("planUntrackedDraw takes from no storage unit too when no bin is named", () => {
+it("planStripedUntrackedDraw of common stock takes from no storage unit too when no bin is named", () => {
   expect(
-    planUntrackedDraw({
+    drawCommonStock({
       bins: [bin("B", 8), bin(null, 3), bin("QUARANTINE", 20, false)],
       preferredStorageUnitId: null,
       quantity: 20
@@ -528,20 +528,6 @@ it("planStripedUntrackedDraw leaves a shortfall on the common stripe of the name
     { storageUnitId: "B", projectId: "P1", quantity: 2 },
     { storageUnitId: "A", projectId: null, quantity: 3 }
   ]);
-});
-
-it("planStripedUntrackedDraw with common stock only plans as planUntrackedDraw does", () => {
-  const bins = [bin("A", 1), bin("B", 4), bin(null, 2), bin("Q", 9, false)];
-  expect(
-    planStripedUntrackedDraw({
-      bins,
-      stripes: [null],
-      preferredStorageUnitId: "A",
-      quantity: 9
-    }).map(({ storageUnitId, quantity }) => ({ storageUnitId, quantity }))
-  ).toEqual(
-    planUntrackedDraw({ bins, preferredStorageUnitId: "A", quantity: 9 })
-  );
 });
 
 it("chooseSourceBin picks no storage unit over a short preferred bin", () => {

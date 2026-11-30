@@ -4,7 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import type { KyselyTx } from "@carbon/database/client";
-import { deriveRate, round } from "@carbon/utils";
+import { deriveRate, round } from "@carbon/database/precision";
 import { loadAccountCodesById } from "../../../core/account-mapping";
 import {
   loadMemoRecoverableShare,
@@ -530,7 +530,7 @@ export abstract class XeroCreditNoteSyncerBase extends BaseEntitySyncer<
   // 4. SHOULD SYNC — party, v1 increaser limit, posted gate
   // =================================================================
 
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<XeroMemoSource, Xero.CreditNote>
   ): boolean | string {
     if (context.direction !== "push" || !context.localEntity) return true;

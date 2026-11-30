@@ -15,7 +15,7 @@ import {
   type SalesInvoicePDFProps
 } from "@carbon/lib/sales-invoice-document.server";
 import { getLogger } from "@carbon/logger";
-import type { ProductLabelItem } from "@carbon/utils";
+import type { ProductLabelItem } from "@carbon/utils/labels";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const log = getLogger("jobs", "print-job");

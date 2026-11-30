@@ -52,15 +52,14 @@ import {
   VStack
 } from "@carbon/react";
 import { getStripeCustomerByCompanyId } from "@carbon/stripe/stripe.server";
+import { requiresItarEntityCertification } from "@carbon/utils/const";
+import { formatDate } from "@carbon/utils/date";
+import { redirect, redirectExternal } from "@carbon/utils/redirect";
 import {
   deferRootActionPost,
-  Edition,
-  formatDate,
-  redirect,
-  redirectExternal,
-  requiresItarEntityCertification,
   SHELL_MAX_AGE_MS
-} from "@carbon/utils";
+} from "@carbon/utils/revalidate";
+import { Edition } from "@carbon/utils/types";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import posthog from "posthog-js";
@@ -81,38 +80,38 @@ import {
   useLocation,
   useNavigate
 } from "react-router";
-import { AppSidebar } from "~/components";
-import { ConsolePill } from "~/components/ConsolePill";
-import { isTabBarPath, MesTabBar } from "~/components/MesTabBar";
-import { PinInOverlay } from "~/components/PinInOverlay";
-import RealtimeDataProvider from "~/components/RealtimeDataProvider";
-import { ScanPendingOverlay } from "~/components/ScanPendingOverlay";
-import SessionLockOverlay from "~/components/SessionLockOverlay";
-import ShortcutHelp from "~/components/ShortcutHelp";
-import { TimeCardWarning } from "~/components/TimeCardWarning";
-import { userContext } from "~/context";
-import { useIdle } from "~/hooks";
-import { userMiddleware } from "~/middleware/user";
-import type { loader as systemStatusLoader } from "~/routes/api+/system-status";
-import { getItarCertificationStatus } from "~/services/itar.service";
-import { getActiveMaintenanceEventsCount } from "~/services/maintenance.service";
-import { getOpenMaterialRequestCount } from "~/services/material-request.service";
+import { AppSidebar } from "#/components";
+import { ConsolePill } from "#/components/ConsolePill";
+import { isTabBarPath, MesTabBar } from "#/components/MesTabBar";
+import { PinInOverlay } from "#/components/PinInOverlay";
+import RealtimeDataProvider from "#/components/RealtimeDataProvider";
+import { ScanPendingOverlay } from "#/components/ScanPendingOverlay";
+import SessionLockOverlay from "#/components/SessionLockOverlay";
+import ShortcutHelp from "#/components/ShortcutHelp";
+import { TimeCardWarning } from "#/components/TimeCardWarning";
+import { userContext } from "#/context";
+import { useIdle } from "#/hooks";
+import { userMiddleware } from "#/middleware/user";
+import type { loader as systemStatusLoader } from "#/routes/api+/system-status";
+import { getItarCertificationStatus } from "#/services/itar.service";
+import { getActiveMaintenanceEventsCount } from "#/services/maintenance.service";
+import { getOpenMaterialRequestCount } from "#/services/material-request.service";
 import {
   getActiveJobCount,
   getLocationsByCompany
-} from "~/services/operations.service";
-import { getOpenClockEntry } from "~/services/people.service";
-import { getOpenServiceJobsCount } from "~/services/service.service";
+} from "#/services/operations.service";
+import { getOpenClockEntry } from "#/services/people.service";
+import { getOpenServiceJobsCount } from "#/services/service.service";
 import {
   CONSOLE_PIN_CHANNEL,
   CONSOLE_PIN_PAUSE_EVENTS,
   CONSOLE_PIN_SOURCE_ID
-} from "~/utils/console-pin-activity";
-import { parseItemCode } from "~/utils/itemScan";
-import { kanbanScanPath } from "~/utils/kanban";
-import { ERP_URL, MES_URL, path } from "~/utils/path";
-import { parseTravelerCode } from "~/utils/traveler";
-import { postTravelerScan } from "~/utils/travelerScan";
+} from "#/utils/console-pin-activity";
+import { parseItemCode } from "#/utils/itemScan";
+import { kanbanScanPath } from "#/utils/kanban";
+import { ERP_URL, MES_URL, path } from "#/utils/path";
+import { parseTravelerCode } from "#/utils/traveler";
+import { postTravelerScan } from "#/utils/travelerScan";
 
 const log = getLogger("mes", "auth");
 const CONSOLE_PIN_PEER_TIMEOUT_MS = 30_000;

@@ -2,18 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { buildExchangeRateRows } from "./update-exchange-rates";
-
-// buildExchangeRateRows is pure, but its module's neighbors are not:
-// @carbon/env validates required vars at module scope and
-// @carbon/auth/client.server pulls it in too. vi.mock hoists above the
-// imports, so the module under test never needs a configured environment.
-vi.mock("@carbon/env", () => ({ EXCHANGE_RATES_API_KEY: undefined }));
-vi.mock("@carbon/auth/client.server", () => ({
-  getCarbonServiceRole: vi.fn()
-}));
-
 const EFFECTIVE_DATE = "2026-09-02";
 const UPDATED_AT = "2026-09-02T00:00:00.000Z";
 

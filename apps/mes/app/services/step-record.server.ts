@@ -13,15 +13,15 @@ import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { data } from "react-router";
-import { stepRecordValidator } from "~/services/models";
+import { stepRecordValidator } from "#/services/models";
 import {
   abilityBlockRefusal,
   backflushUntrackedMaterialsOnStepRecord,
   completeAllStepsForUnit,
   getCorrectionSuggestion,
   insertAttributeRecord
-} from "~/services/operations.service";
-import { resolveWorkUnit } from "~/services/work-unit.server";
+} from "#/services/operations.service";
+import { resolveWorkUnit } from "#/services/work-unit.server";
 
 const log = getLogger("mes");
 

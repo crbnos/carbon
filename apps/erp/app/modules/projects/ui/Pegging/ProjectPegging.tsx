@@ -21,7 +21,7 @@ import {
   Thead,
   Tr
 } from "@carbon/react";
-import { PROJECT_PEG_STATE_COLOR_MAP } from "@carbon/utils";
+import { PROJECT_PEG_STATE_COLOR_MAP } from "@carbon/utils/status-colors";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Fragment } from "react";

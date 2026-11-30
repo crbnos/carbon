@@ -909,6 +909,9 @@ msgstr "Die Linienversorgung konnte nicht geladen werden"
 msgid "Could not look up this label. Try again."
 msgstr "Dieses Etikett konnte nicht abgerufen werden. Bitte versuchen Sie es erneut."
 
+msgid "Couldn't load the details"
+msgstr "Die Details konnten nicht geladen werden"
+
 msgid "Count what is ruined. Replacements come from the shelf."
 msgstr "Zählen Sie, was unbrauchbar ist. Ersatz kommt aus dem Regal."
 

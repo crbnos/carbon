@@ -30,7 +30,7 @@ pnpm --filter @carbon/ee test
 pnpm --filter @carbon/ee typecheck
 # the live-database tests of indirect-rates and project-revenue call ERP bodies, so they
 # live in the ERP as *.ee.test.ts (commercial header kept); they need the local stack:
-cd apps/erp && npx vitest run test/database/ee
+cd e2e && pnpm exec vitest run database/ee
 ```
 
 ## Key Exports

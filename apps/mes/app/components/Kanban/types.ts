@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { z } from "zod";
-import { deadlineTypes, jobOperationStatus } from "~/services/models";
+import { deadlineTypes, jobOperationStatus } from "#/services/models";
 
 export const columnValidator = z.object({
   id: z.string(),

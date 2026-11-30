@@ -204,7 +204,7 @@ const WarehouseTransferHeader = () => {
         }
       />
 
-      <statusRules.ViolationModal />
+      {statusRules.violationModal}
       <ConfirmDelete
         action={path.to.deleteWarehouseTransfer(transferId)}
         isOpen={deleteDisclosure.isOpen}

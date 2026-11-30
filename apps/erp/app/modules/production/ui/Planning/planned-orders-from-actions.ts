@@ -4,7 +4,7 @@
 
 // Pure helpers that turn the persisted MRP worklist into the order drawer's
 // suggested orders. No JSX, no lingui — unit-tested by
-// apps/erp/test/planned-orders-from-actions.test.ts.
+// apps/erp/app/modules/production/ui/Planning/planned-orders-from-actions.test.ts.
 //
 // The planning action is the source of truth for a suggestion (spec §P1.8).
 // The drawer and the grid's Order / Make button used to size orders again in
@@ -15,15 +15,13 @@
 // second time.
 
 import type { Database, Json } from "@carbon/database";
+import { equals, RoundingMode, round } from "@carbon/database/precision";
 import {
-  equals,
   type OrderSizingParams,
   orderSizingRules,
-  plannedOrderWeekIndex,
-  RoundingMode,
-  round,
   splitIntoOrders
-} from "@carbon/utils";
+} from "@carbon/utils/planning-sizing";
+import { plannedOrderWeekIndex } from "@carbon/utils/planning-time-fence";
 import { parseDate } from "@internationalized/date";
 import { z } from "zod";
 import type {

@@ -7,7 +7,8 @@
 // `getLeaseLiabilities` (accounting.service.ts) reads the rows and calls these.
 
 import type { Database } from "@carbon/database";
-import { fiscalYearAndPeriodFor, round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
+import { fiscalYearAndPeriodFor } from "@carbon/utils/accounting";
 import { parseDate } from "@internationalized/date";
 
 type LesseeClassification = Database["public"]["Enums"]["lesseeClassification"];

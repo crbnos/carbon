@@ -6,6 +6,7 @@ import { useCarbon } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { activeJobStatuses } from "@carbon/database";
 import { anyOf, holdsGate, pagesOf } from "@carbon/database/access";
+import { round } from "@carbon/database/precision";
 import { useChangedRows, useLoaderQuery } from "@carbon/query";
 import {
   Badge,
@@ -43,13 +44,12 @@ import {
   ChartTooltip,
   ChartTooltipContent
 } from "@carbon/react/Chart";
+import { pluckUnique } from "@carbon/utils/arrays";
 import {
   convertDateStringToIsoString,
-  formatDurationMilliseconds,
-  formatRelativeTime,
-  pluckUnique,
-  round
-} from "@carbon/utils";
+  formatRelativeTime
+} from "@carbon/utils/date";
+import { formatDurationMilliseconds } from "@carbon/utils/duration";
 import { now, toCalendarDateTime } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { DateRange } from "@react-types/datepicker";

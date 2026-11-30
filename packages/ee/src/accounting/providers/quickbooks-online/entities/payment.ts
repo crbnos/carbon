@@ -140,13 +140,56 @@ export function buildQboPaymentSyncChange(
   };
 }
 
+/** QBO payment + composite entity id → the family-agnostic payment. */
+export function normalizeQboPayment(
+  remote: QboPayment,
+  entityId: string
+): NormalizedPayment {
+  const { family, documentRemoteId, paymentRemoteId } =
+    parseQboPaymentSyncEntityId(entityId);
+
+  const totalAmt = remote.TotalAmt ?? 0;
+  const linked = getQboPaymentLinkedDocuments(
+    remote,
+    family === "ap" ? "Bill" : "Invoice"
+  );
+
+  // TotalAmt fallback for a single linked document whose line amount is
+  // absent (QBO usually populates line Amount, but be defensive).
+  if (linked.length === 1 && linked[0] && linked[0].amount === 0) {
+    linked[0].amount = totalAmt;
+  }
+
+  // Settlement fan-out only over positive applications; a void (TotalAmt 0,
+  // zeroed lines) drops to the documentRemoteId fallback in the core, which
+  // resolves the existing payment mapping to reverse it.
+  const linkedDocuments = linked.filter((doc) => doc.amount > 0);
+
+  const paidDate = (remote.TxnDate ?? new Date().toISOString()).slice(0, 10);
+
+  return {
+    family,
+    documentRemoteId,
+    paymentRemoteId,
+    amount: totalAmt,
+    currencyCode: remote.CurrencyRef?.value ?? null,
+    exchangeRate: remote.ExchangeRate == null ? null : 1 / remote.ExchangeRate,
+    paidDate,
+    // The QBO (bill) payment Id is the human/provider reference.
+    reference: paymentRemoteId,
+    // No status enum on QBO payments; a void zeroes TotalAmt.
+    status: totalAmt === 0 ? "void" : "settled",
+    ...(linkedDocuments.length > 0 ? { linkedDocuments } : {})
+  };
+}
+
 export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
   private get qboProvider(): QboProvider {
     return this.provider as QboProvider;
   }
 
   /** QBO accepts Carbon-born payments back out (Phase G). */
-  protected supportsPaymentPush = true;
+  protected override supportsPaymentPush = true;
 
   /** Carbon account.id → QBO AccountRef, read once per syncer instance. */
   private accountRefsByIdPromise?: Promise<Map<string, Qbo.Ref>>;
@@ -206,7 +249,7 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
     return parseQboDate(remote.MetaData?.LastUpdatedTime);
   }
 
-  protected async shouldSync(
+  protected override async shouldSync(
     context: ShouldSyncContext<QboPayment, QboPayment>
   ): Promise<boolean | string> {
     // Push is gated entirely in PaymentSyncerBase.pushToAccounting (origin,
@@ -254,43 +297,7 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
     remote: QboPayment,
     entityId: string
   ): NormalizedPayment {
-    const { family, documentRemoteId, paymentRemoteId } =
-      parseQboPaymentSyncEntityId(entityId);
-
-    const totalAmt = remote.TotalAmt ?? 0;
-    const linked = getQboPaymentLinkedDocuments(
-      remote,
-      family === "ap" ? "Bill" : "Invoice"
-    );
-
-    // TotalAmt fallback for a single linked document whose line amount is
-    // absent (QBO usually populates line Amount, but be defensive).
-    if (linked.length === 1 && linked[0] && linked[0].amount === 0) {
-      linked[0].amount = totalAmt;
-    }
-
-    // Settlement fan-out only over positive applications; a void (TotalAmt 0,
-    // zeroed lines) drops to the documentRemoteId fallback in the core, which
-    // resolves the existing payment mapping to reverse it.
-    const linkedDocuments = linked.filter((doc) => doc.amount > 0);
-
-    const paidDate = (remote.TxnDate ?? new Date().toISOString()).slice(0, 10);
-
-    return {
-      family,
-      documentRemoteId,
-      paymentRemoteId,
-      amount: totalAmt,
-      currencyCode: remote.CurrencyRef?.value ?? null,
-      exchangeRate:
-        remote.ExchangeRate == null ? null : 1 / remote.ExchangeRate,
-      paidDate,
-      // The QBO (bill) payment Id is the human/provider reference.
-      reference: paymentRemoteId,
-      // No status enum on QBO payments; a void zeroes TotalAmt.
-      status: totalAmt === 0 ? "void" : "settled",
-      ...(linkedDocuments.length > 0 ? { linkedDocuments } : {})
-    };
+    return normalizeQboPayment(remote, entityId);
   }
 
   // =================================================================
@@ -307,7 +314,7 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
    * AR → POST /payment; each links its `Amount` to the Bill/Invoice via
    * LinkedTxn. Returns the created id + the composite mapping id.
    */
-  protected async pushRemotePayment(
+  protected override async pushRemotePayment(
     context: PaymentPushContext
   ): Promise<{ remoteId: string; compositeEntityId: string }> {
     // An employee reimbursement IS a QBO Bill (see entities/reimbursement.ts),

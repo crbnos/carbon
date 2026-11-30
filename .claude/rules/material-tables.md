@@ -98,7 +98,7 @@ item per `(readableId, companyId)` and aggregates the revisions.
 `updateMaterialProperties(client, db, material)` is the one path for substance, form, type,
 finish, grade and dimension changes: the properties panel (`x+/items+/update.tsx`, through `setMaterialProperties`),
 `updateMaterial` and MCP all go through it. The rules are pure functions in
-`apps/erp/app/modules/items/material-properties.ts` (pinned by `apps/erp/test/material-properties.test.ts`);
+`apps/erp/app/modules/items/material-properties.ts` (pinned by `apps/erp/app/modules/items/material-properties.test.ts`);
 the service loads the rows they read and writes what they decide.
 
 - A new substance clears finish, grade and type; a new form clears dimension and type; unless the

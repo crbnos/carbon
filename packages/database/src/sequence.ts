@@ -183,9 +183,8 @@ export {
 export async function getSerialNumberTiming(
   db: Transaction<KyselyDatabase> | Kysely<KyselyDatabase>,
   companyId: string,
-  itemId?: string | null
+  itemId: string
 ): Promise<SerialNumberTiming> {
-  if (!itemId) return resolveSerialNumberTiming(db, companyId, null);
   const sequence = await db
     .selectFrom("itemSerialSequence")
     .select(["serialNumberTiming"])

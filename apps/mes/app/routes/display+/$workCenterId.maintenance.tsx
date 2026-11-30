@@ -14,18 +14,18 @@ import {
   DisplayFrame,
   Scoreboard,
   ScoreboardRow
-} from "~/components/Display";
+} from "#/components/Display";
 import {
   getDisplayWorkCenter,
   getMaintenanceDisplayData
-} from "~/services/display.service";
-import type { MaintenanceAlertReason } from "~/utils/display";
+} from "#/services/display.service";
+import type { MaintenanceAlertReason } from "#/utils/display";
 import {
   getInitials,
   getMaintenanceDisplayState,
   getMaintenanceScoreboard
-} from "~/utils/display";
-import { recordMeta } from "~/utils/meta";
+} from "#/utils/display";
+import { recordMeta } from "#/utils/meta";
 
 export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.workCenter?.name, "Maintenance Display");

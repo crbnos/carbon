@@ -5,22 +5,19 @@
 import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { fetchAllByIds, type Json } from "@carbon/database";
+import { scrapAllowance } from "@carbon/database/precision";
 import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
 import { batchTrigger, trigger } from "@carbon/jobs";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { runLocationSchedule } from "@carbon/planning";
-import {
-  async,
-  chunkArray,
-  datetime,
-  getErrorMessage,
-  groupBy,
-  requireAffected,
-  scrapAllowance,
-  unchecked
-} from "@carbon/utils";
+import { chunkArray } from "@carbon/utils/arrays";
+import { async } from "@carbon/utils/async";
+import { datetime } from "@carbon/utils/datetime";
+import { getErrorMessage } from "@carbon/utils/errors";
+import { groupBy, unchecked } from "@carbon/utils/object";
+import { requireAffected } from "@carbon/utils/require-affected";
 import { sql } from "kysely";
 import { z } from "zod";
 import { zfd } from "zod-form-data";

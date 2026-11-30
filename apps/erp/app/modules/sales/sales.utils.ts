@@ -4,26 +4,24 @@
 
 import type { Database, Json } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
+import { invoiceLinePricing } from "@carbon/database/contract-schedule";
+import { equals, round } from "@carbon/database/precision";
+import type { TaxCodeInput } from "@carbon/database/tax-components";
 import { getFileExtension } from "@carbon/files";
-import type {
-  DefaultRentalRates,
-  LeasePaymentTerms,
-  RateUnit,
-  RentalBillingCycle,
-  ScopedRentalRate,
-  TaxCodeInput,
-  Timing
-} from "@carbon/utils";
+import type { LeasePaymentTerms, Timing } from "@carbon/utils/lessor-lease";
 import {
   classifyLessorLease,
   classifyRentalLine,
-  defaultRentalRates,
-  equals,
-  invoiceLinePricing,
   leasePaymentTerms,
-  rentalTermMonths,
-  round
-} from "@carbon/utils";
+  rentalTermMonths
+} from "@carbon/utils/lessor-lease";
+import type {
+  DefaultRentalRates,
+  RateUnit,
+  RentalBillingCycle,
+  ScopedRentalRate
+} from "@carbon/utils/rental-periods";
+import { defaultRentalRates } from "@carbon/utils/rental-periods";
 import {
   parseAbsolute,
   parseDate,

@@ -23,7 +23,8 @@ import {
   type OptionalDefaultRole,
   resolveDefaultAccount
 } from "@carbon/database/journal-posting-status";
-import { credit, debit, round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
+import { credit, debit } from "@carbon/utils/accounting";
 import {
   assertChargeable,
   isUnallowableCharge,

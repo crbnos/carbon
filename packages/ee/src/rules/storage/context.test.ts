@@ -11,9 +11,11 @@
 // SURFACE_CONTEXT_AVAILABILITY out of sync — one of these assertions fails.
 
 import {
-  buildResolver,
   FIELD_REGISTRY,
-  type FieldContext,
+  type FieldContext
+} from "@carbon/utils/field-registry";
+import {
+  buildResolver,
   getFieldsForTargetTypeAndSurfaces,
   SURFACE_CONTEXT_AVAILABILITY,
   SURFACES_BY_TARGET_TYPE,
@@ -21,7 +23,7 @@ import {
   type TargetType,
   TRANSACTION_SURFACES,
   type TransactionSurface
-} from "@carbon/utils";
+} from "@carbon/utils/rules";
 import { describe, expect, it } from "vitest";
 import { buildLineContext, type RuleLineInput } from "./context";
 

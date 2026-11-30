@@ -184,15 +184,11 @@ describe("receiptUnitCost", () => {
   };
 
   it("matches the historical formula with no recoverable tax", () => {
-    expect(receiptUnitCost({ ...args, recoverableTaxAmount: 0 })).toBe(
-      100 + (200 + 30) / 10
-    );
+    expect(receiptUnitCost({ ...args, recoverableTaxAmount: 0 })).toBe(123);
   });
 
   it("leaves fully recoverable tax out of the unit cost", () => {
-    expect(receiptUnitCost({ ...args, recoverableTaxAmount: 200 })).toBe(
-      100 + 30 / 10
-    );
+    expect(receiptUnitCost({ ...args, recoverableTaxAmount: 200 })).toBe(103);
   });
 
   it("converts purchase units to inventory units", () => {
@@ -202,7 +198,7 @@ describe("receiptUnitCost", () => {
         conversionFactor: 2,
         recoverableTaxAmount: 0
       })
-    ).toBe(100 / 2 + 230 / 20);
+    ).toBe(61.5);
   });
 });
 

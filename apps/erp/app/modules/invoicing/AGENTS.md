@@ -18,8 +18,8 @@ there too. `project-charges.ts` (plain, server-only) is the purchase invoice's p
 their receipt already charged to a project (the invoice then writes only the price
 variance).
 
-`invoicing.reports.ts` holds pure report helpers (`previousPeriod`, `aggregateSpend`,
-`agingCsvTable`, `daysPastDue`); the aging CSV and Excel routes use its export helper.
+`invoicing.reports.ts` holds pure report helpers (`agingCsvTable`,
+`daysPastDue`); the aging CSV and Excel routes use its export helper.
 `ui/SalesInvoice/` has no `index.ts` and is NOT
 in `ui/index.ts`; `x+/sales-invoice+/` deep-imports it. Every other `ui/` folder (`Charge`,
 `Dashboard`, `Memo`, `Payment`, `PurchaseInvoice`, `Reimbursement`, `Workbench`) is barrel-exported.

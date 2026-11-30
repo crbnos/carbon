@@ -4,7 +4,7 @@
 
 import { ValidatedForm } from "@carbon/form";
 import { Badge, Button, Copy, cn, useDisclosure, VStack } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { type ReactNode, useMemo } from "react";
 import { LuBuilding2 } from "react-icons/lu";

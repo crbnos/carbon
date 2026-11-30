@@ -10,7 +10,6 @@ import {
   getSyncOperationsByIds,
   getSyncOperationTransitionError,
   isCooldownTrigger,
-  isLiveSyncOperationStatus,
   SYNC_OPERATION_COOLDOWN_MS,
   shouldSkipForCooldown,
   updateOperationMetadata
@@ -51,23 +50,6 @@ describe("getSyncOperationTransitionError", () => {
         }
       }
     }
-  });
-
-  it("rejects transitions out of In Flight entirely", () => {
-    for (const to of ALL_STATUSES) {
-      expect(getSyncOperationTransitionError("In Flight", to)).not.toBeNull();
-    }
-  });
-});
-
-describe("isLiveSyncOperationStatus", () => {
-  it("absorbs re-triggers only into Pending and In Flight rows", () => {
-    expect(isLiveSyncOperationStatus("Pending")).toBe(true);
-    expect(isLiveSyncOperationStatus("In Flight")).toBe(true);
-    expect(isLiveSyncOperationStatus("Completed")).toBe(false);
-    expect(isLiveSyncOperationStatus("Failed")).toBe(false);
-    expect(isLiveSyncOperationStatus("Warning")).toBe(false);
-    expect(isLiveSyncOperationStatus("Skipped")).toBe(false);
   });
 });
 

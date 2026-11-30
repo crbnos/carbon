@@ -6,7 +6,7 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { fetchAllFromTable } from "@carbon/database";
 import { planningGroupMrpDeps } from "@carbon/ee/pegging.server";
 import { runMrp } from "@carbon/planning";
-import { Edition } from "@carbon/utils";
+import { Edition } from "@carbon/utils/types";
 import { fromAbsolute, now } from "@internationalized/date";
 import { getJobDatabaseClient } from "../../../db";
 import { inngest } from "../../client";

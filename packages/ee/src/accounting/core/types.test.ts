@@ -4,11 +4,13 @@
 
 import { describe, expect, it } from "vitest";
 import { type FakeDatabase, fakeDatabase } from "./fake-database-test-fixture";
+import { JournalEntrySyncError } from "./posting";
 import {
   BaseEntitySyncer,
   getPushedVersion,
   type RemoteUpsertOutcome,
-  type SyncContext
+  type SyncContext,
+  toSyncResultError
 } from "./types";
 import { RatelimitError } from "./utils";
 
@@ -200,4 +202,18 @@ describe("mayExistRemotely", () => {
       ["b", true]
     ]);
   });
+});
+
+// The ledger reads a structured failure's code to decide Warning or Failed.
+it("keeps a structured failure whole and flattens anything else to its message", () => {
+  const failure = {
+    errorCode: "NAME_TOO_LONG" as const,
+    message: "too long",
+    warning: true
+  };
+  expect(toSyncResultError(new JournalEntrySyncError(failure))).toEqual(
+    failure
+  );
+  expect(toSyncResultError(new Error("boom"))).toBe("boom");
+  expect(toSyncResultError("boom")).toBe("boom");
 });

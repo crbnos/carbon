@@ -26,7 +26,8 @@ import {
   useDebounce,
   VStack
 } from "@carbon/react";
-import { distinctItemText, INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
+import { distinctItemText } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { LuSearch } from "react-icons/lu";

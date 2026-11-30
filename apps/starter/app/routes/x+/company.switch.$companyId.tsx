@@ -10,7 +10,7 @@ import {
   flash,
   updateCompanySession
 } from "@carbon/auth/session.server";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { path, requestReferrer } from "~/utils/path";
 

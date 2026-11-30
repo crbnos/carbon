@@ -6,9 +6,14 @@ import { getAppUrl } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { issueOAuthState } from "@carbon/auth/oauth-state.server";
 import { getIntegrationIdsByRole, integrations } from "@carbon/ee";
-import { redirectExternal } from "@carbon/utils";
+import { redirectExternal } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
-import { buildIntegrationOAuthUrl } from "~/modules/settings/integration-oauth";
+import {
+  buildIntegrationOAuthUrl,
+  type IntegrationRole,
+  planIntegrationConnect,
+  takesRoleSlot
+} from "~/modules/settings/integration-oauth";
 import { isIntegrationInstallWithheld } from "~/modules/settings/settings.service";
 import { path } from "~/utils/path";
 
@@ -67,52 +72,37 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // database enforces this too (`companyIntegration_single_active_role`), but
   // reaching that refusal AFTER the customer has authorized at the provider
   // leaves them with a live grant and no install.
-  const role = (
-    integration as { providerRole?: "accounting" | "spend" | "oee" }
-  ).providerRole;
-  // Several OEE providers may be active at once, so the role has no incumbent.
-  if (role && role !== "oee") {
-    const roleIds = new Set<string>(getIntegrationIdsByRole(role));
-    const existing = await client
-      .from("companyIntegration")
-      .select("id")
-      .eq("companyId", companyId)
-      .eq("active", true);
+  const role = (integration as { providerRole?: IntegrationRole }).providerRole;
+  const existing = takesRoleSlot(role)
+    ? await client
+        .from("companyIntegration")
+        .select("id")
+        .eq("companyId", companyId)
+        .eq("active", true)
+    : null;
 
-    const incumbent = (existing.data ?? []).find(
-      (row) => row.id && roleIds.has(row.id) && row.id !== integrationId
+  const plan = planIntegrationConnect({
+    integrationId,
+    scopes: oauth.scopes,
+    modes:
+      (
+        integration as {
+          modes?: Array<{ id: string; scopes: readonly string[] }>;
+        }
+      ).modes ?? [],
+    requestedMode: new URL(request.url).searchParams.get("mode"),
+    roleIds: takesRoleSlot(role) ? getIntegrationIdsByRole(role) : [],
+    activeIds: (existing?.data ?? []).map((row) => row.id)
+  });
+  if ("error" in plan) {
+    const conflict = plan.conflictsWith
+      ? `&conflictsWith=${plan.conflictsWith}`
+      : "";
+    return redirectExternal(
+      `${getAppUrl()}${path.to.integrations}?error=${plan.error}&integration=${integrationId}${conflict}`
     );
-    if (incumbent?.id) {
-      return redirectExternal(
-        `${getAppUrl()}${path.to.integrations}?error=role-conflict&integration=${integrationId}&conflictsWith=${incumbent.id}`
-      );
-    }
   }
-
-  const declaredModes =
-    (
-      integration as {
-        modes?: Array<{ id: string; scopes: readonly string[] }>;
-      }
-    ).modes ?? [];
-  const requestedMode = new URL(request.url).searchParams.get("mode");
-
-  // An unrecognised or absent mode is an ERROR, never a silent default. Falling
-  // back to the first mode would request `accounting:write` against a customer
-  // who chose push-only — exactly the thing the mode exists to prevent.
-  let scopes = oauth.scopes;
-  let mode: string | undefined;
-
-  if (declaredModes.length > 0) {
-    const chosen = declaredModes.find((m) => m.id === requestedMode);
-    if (!chosen) {
-      return redirectExternal(
-        `${getAppUrl()}${path.to.integrations}?error=invalid-mode&integration=${integrationId}`
-      );
-    }
-    mode = chosen.id;
-    scopes = [...chosen.scopes];
-  }
+  const { mode, scopes } = plan;
 
   // Pass the request so any OTHER integration's pending state already in the
   // cookie survives this Set-Cookie — the state cookie holds one entry per

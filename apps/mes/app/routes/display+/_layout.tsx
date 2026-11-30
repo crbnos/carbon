@@ -10,8 +10,8 @@ import type {
   ShouldRevalidateFunction
 } from "react-router";
 import { Outlet, useLoaderData } from "react-router";
-import { userMiddleware } from "~/middleware/user";
-import { path } from "~/utils/path";
+import { userMiddleware } from "#/middleware/user";
+import { path } from "#/utils/path";
 
 /**
  * Layout for the wall-mounted work center displays.

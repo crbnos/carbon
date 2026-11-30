@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
-import { ValidatedForm } from "@carbon/form";
+import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import {
   Badge,
   CardAction,
@@ -23,11 +23,10 @@ import {
   ModalCardHeader,
   ModalCardProvider,
   ModalCardTitle,
-  toastError,
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { distinctItemText } from "@carbon/utils";
+import { distinctItemText } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { BsThreeDotsVertical } from "react-icons/bs";
@@ -108,42 +107,40 @@ const PurchasingRFQLineForm = ({
     conversionFactor: initialValues.conversionFactor ?? 1
   });
 
-  const onItemChange = async (itemId: string) => {
-    if (!carbon) return;
-
-    const item = await carbon
-      .from("item")
-      .select("name, readableIdWithRevision, type, unitOfMeasureCode")
-      .eq("id", itemId)
-      .eq("companyId", company.id)
-      .single();
-
-    if (item.error) {
-      toastError(t`Failed to load item details`, item.error);
-      return;
-    }
-
-    // A service is always bought and "stocked" in EA, 1:1.
-    const isServiceItem = item.data?.type === "Service";
-    const newItemData = {
-      ...itemData,
-      itemId,
-      itemReadableId: item.data?.readableIdWithRevision ?? "",
-      description: item.data?.name ?? "",
-      inventoryUom: isServiceItem
+  // Picking a part fills its readable id, description and units.
+  const itemAutofill = useAutofillQuery({
+    key: ["purchasing-rfq-line", itemData.itemId],
+    enabled: Boolean(itemData.itemId),
+    query: async () => {
+      const item = await carbon
+        .from("item")
+        .select("name, readableIdWithRevision, type, unitOfMeasureCode")
+        .eq("id", itemData.itemId)
+        .eq("companyId", company.id)
+        .single();
+      if (item.error) throw item.error;
+      return item.data;
+    },
+    values: itemData,
+    fields: (item) => {
+      // A service is always bought and "stocked" in EA, 1:1.
+      const isServiceItem = item.type === "Service";
+      const unit = isServiceItem
         ? EACH_UNIT_OF_MEASURE_CODE
-        : (item.data?.unitOfMeasureCode ?? "EA"),
-      purchaseUom: isServiceItem
-        ? EACH_UNIT_OF_MEASURE_CODE
-        : (item.data?.unitOfMeasureCode ?? "EA"),
-      conversionFactor: 1
-    };
-
-    setItemData(newItemData);
-    if (item.data?.type) {
-      setItemType(item.data.type as ItemType);
+        : (item.unitOfMeasureCode ?? "EA");
+      return {
+        itemReadableId: item.readableIdWithRevision ?? "",
+        description: item.name ?? "",
+        inventoryUom: unit,
+        purchaseUom: unit,
+        conversionFactor: 1
+      };
+    },
+    onFill: (patch, item) => {
+      setItemData((d) => ({ ...d, ...patch }));
+      if (item.type) setItemType(item.type as ItemType);
     }
-  };
+  });
 
   const deleteDisclosure = useDisclosure();
   const canDelete = !isLocked && permissions.has({ "purchasing.rfqs": "Full" });
@@ -279,8 +276,12 @@ const PurchasingRFQLineForm = ({
                         locationId={
                           routeData?.rfqSummary?.locationId ?? undefined
                         }
+                        isLoading={itemAutofill.isFetching}
                         onChange={(value) => {
-                          onItemChange(value?.value as string);
+                          setItemData((d) => ({
+                            ...d,
+                            itemId: (value?.value as string) ?? ""
+                          }));
                         }}
                         onTypeChange={(type) => {
                           setItemType(type as ItemType);

@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { getPostgresClient } from "@carbon/database/client";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
 import { anyOfRule, rowRule } from "./permissions";
@@ -15,33 +14,9 @@ import {
   originOf,
   type Result,
   type RouteResult,
-  refusalOf,
   toPublicResult,
   toResult
 } from "./service-fn.server";
-
-// Stands in for Kysely's transaction: it commits when the body resolves and
-// rolls back when it throws, which is all `ctx.transaction` relies on.
-function database() {
-  const outcomes: ("commit" | "rollback")[] = [];
-  const trx = { isTransaction: true };
-  const pg = {
-    isTransaction: false,
-    transaction: () => ({
-      execute: async (body: (trx: unknown) => Promise<unknown>) => {
-        try {
-          const value = await body(trx);
-          outcomes.push("commit");
-          return value;
-        } catch (err) {
-          outcomes.push("rollback");
-          throw err;
-        }
-      }
-    })
-  };
-  return { pg, trx, outcomes };
-}
 
 const productionView = {
   "production.jobs": { view: ["company-1"], create: [], update: [], delete: [] }
@@ -285,51 +260,27 @@ describe("the gate", () => {
   });
 });
 
-// The boundary is the Postgres wire: a driver that records what Kysely sends
-// and answers with the rows the database would return. Kysely runs real.
-function rowsDatabase(rows: Record<string, unknown>[]) {
-  const sent: { sql: string; parameters: readonly unknown[] }[] = [];
-  const connection = {
-    executeQuery: async (query: {
-      sql: string;
-      parameters: readonly unknown[];
-    }) => {
-      sent.push({ sql: query.sql, parameters: query.parameters });
-      return { rows };
-    },
-    // oxlint-disable-next-line require-yield -- never streamed
-    streamQuery: async function* () {
-      throw new Error("not streamed");
-    }
-  };
-  const done = async () => undefined;
-  class Driver {
-    init = done;
-    acquireConnection = async () => connection;
-    beginTransaction = done;
-    commitTransaction = done;
-    rollbackTransaction = done;
-    releaseConnection = done;
-    destroy = done;
+// What the rows say, and whose company they are in, is in the ERP's database
+// tests (service-fn-row-rule.test.ts). Here a read of the database fails.
+const noDatabase = {
+  selectFrom: () => {
+    throw new Error("read the database");
   }
-  return { pg: getPostgresClient({} as never, Driver as never), sent };
-}
+};
 
 describe("the gate on a row rule", () => {
-  const tools = {
-    "parts.tools": {
-      view: ["company-1"],
-      create: ["company-1"],
-      update: ["company-1"],
-      delete: []
-    },
-    "parts.parts": { view: ["company-1"], create: [], update: [], delete: [] }
-  };
   const user: Actor = {
     type: "user",
     role: "employee",
     userId: "user-1",
-    permissions: tools
+    permissions: {
+      "parts.tools": {
+        view: ["company-1"],
+        create: ["company-1"],
+        update: ["company-1"],
+        delete: []
+      }
+    }
   };
   const setCost = defineServiceFn({
     input: z.object({ itemId: z.string() }),
@@ -337,72 +288,6 @@ describe("the gate on a row rule", () => {
     async run() {
       return "ran";
     }
-  });
-
-  it("checks the page of the row's type, read in one query", async () => {
-    const tool = rowsDatabase([{ id: "i1", type: "Tool" }]);
-    expect(
-      (await setCost(contextWith(tool.pg, user), { itemId: "i1" })).data
-    ).toBe("ran");
-    expect(tool.sent).toHaveLength(1);
-    expect([...(tool.sent[0]?.parameters ?? [])].sort()).toEqual([
-      "company-1",
-      "i1"
-    ]);
-    const part = rowsDatabase([{ id: "i1", type: "Part" }]);
-    const { error } = await setCost(contextWith(part.pg, user), {
-      itemId: "i1"
-    });
-    expect(error).toMatchObject({
-      category: "forbidden",
-      message: "You do not have permission to do this"
-    });
-  });
-
-  it("joins hop by hop, every table in the caller's company", async () => {
-    const deleteSupplierPart = defineServiceFn({
-      input: z.object({ ids: z.array(z.string()) }),
-      permission: rowRule("item", "View", {
-        id: "ids",
-        from: "supplierPart",
-        path: [["itemId", "item"]]
-      }),
-      async run() {
-        return "ran";
-      }
-    });
-    const db = rowsDatabase([
-      { id: "sp1", type: "Tool" },
-      { id: "sp2", type: "Part" }
-    ]);
-    const { data } = await deleteSupplierPart(contextWith(db.pg, user), {
-      ids: ["sp1", "sp2"]
-    });
-    expect(data).toBe("ran");
-    // One query; the company is bound once for supplierPart and once for item.
-    expect(db.sent).toHaveLength(1);
-    expect([...(db.sent[0]?.parameters ?? [])].sort()).toEqual([
-      "company-1",
-      "company-1",
-      "sp1",
-      "sp2"
-    ]);
-  });
-
-  it("answers not found for an id with no row, and forbidden for a Fixture", async () => {
-    const missing = await setCost(contextWith(rowsDatabase([]).pg, user), {
-      itemId: "i1"
-    });
-    expect(missing.error).toMatchObject({
-      category: "notFound",
-      status: 404,
-      message: "item i1 was not found"
-    });
-    const fixture = await setCost(
-      contextWith(rowsDatabase([{ id: "i1", type: "Fixture" }]).pg, user),
-      { itemId: "i1" }
-    );
-    expect(fixture.error?.category).toBe("forbidden");
   });
 
   it("refuses an empty id list as invalid input, before reading", async () => {
@@ -413,15 +298,14 @@ describe("the gate on a row rule", () => {
         return "ran";
       }
     });
-    const db = rowsDatabase([]);
-    const { error } = await setCosts(contextWith(db.pg, user), { ids: [] });
+    const { error } = await setCosts(contextWith(noDatabase, user), {
+      ids: []
+    });
     expect(error?.category).toBe("validation");
-    expect(db.sent).toEqual([]);
   });
 
   it("reads nothing for the system actor or a nested call", async () => {
-    const db = rowsDatabase([]);
-    const system = contextWith(db.pg, {
+    const system = contextWith(noDatabase, {
       type: "system",
       onBehalfOf: "user-1"
     });
@@ -433,11 +317,10 @@ describe("the gate on a row rule", () => {
         return setCost(ctx, { itemId: "i1" });
       }
     });
-    expect((await outer(contextWith(db.pg, user), {})).data).toEqual({
+    expect((await outer(contextWith(noDatabase, user), {})).data).toEqual({
       data: "ran",
       error: null
     });
-    expect(db.sent).toEqual([]);
   });
 
   it("passes an anyOf rule on any one page", async () => {
@@ -453,26 +336,6 @@ describe("the gate on a row rule", () => {
     expect((await list(contextWith({}, viewer), {})).error?.category).toBe(
       "forbidden"
     );
-  });
-
-  it("lets run check a rule only it can name", async () => {
-    const db = rowsDatabase([{ id: "i1", type: "Part" }]);
-    expect(
-      await refusalOf(
-        contextWith(db.pg, user),
-        rowRule("item", "View", { id: "itemId" }),
-        { itemId: "i1" }
-      )
-    ).toBeNull();
-    expect(
-      (
-        await refusalOf(
-          contextWith(db.pg, user),
-          rowRule("item", "Edit", { id: "itemId" }),
-          { itemId: "i1" }
-        )
-      )?.category
-    ).toBe("forbidden");
   });
 });
 
@@ -612,69 +475,6 @@ describe("an internal failure's reason", () => {
   });
 });
 
-describe("ctx.transaction", () => {
-  it("commits a value and hands the body the transaction", async () => {
-    const { pg, trx, outcomes } = database();
-    const result = await contextWith(pg).transaction(async (tx) => {
-      expect(tx.asSystem.pg).toBe(trx);
-      return "done";
-    });
-    expect(result).toEqual({ data: "done", error: null });
-    expect(outcomes).toEqual(["commit"]);
-  });
-
-  it("rolls back when the body returns an error, and returns that error", async () => {
-    const { pg, outcomes } = database();
-    const refused = new CarbonError("conflict", "Job unavailable");
-    const result = await contextWith(pg).transaction(async () => refused);
-    expect(result).toEqual({ data: null, error: refused });
-    expect(outcomes).toEqual(["rollback"]);
-  });
-
-  it("rolls back and rethrows when the body throws", async () => {
-    const { pg, outcomes } = database();
-    await expect(
-      contextWith(pg).transaction(async () => {
-        throw new Error("connection lost");
-      })
-    ).rejects.toThrow("connection lost");
-    expect(outcomes).toEqual(["rollback"]);
-  });
-
-  it("lets a service function run inside the transaction", async () => {
-    const { pg, outcomes } = database();
-    const write = defineServiceFn({
-      input: z.object({}),
-      permission: { "production.jobs": "View" },
-      async run(ctx) {
-        return ctx.asSystem.pg;
-      }
-    });
-    const result = await contextWith(pg).transaction((tx) => write(tx, {}));
-    expect(result.data?.data).toEqual({ isTransaction: true });
-    expect(outcomes).toEqual(["commit"]);
-  });
-
-  it("refuses the caller's client inside the transaction", async () => {
-    const { pg } = database();
-    await expect(
-      contextWith(pg).transaction(async (tx) => tx.asCaller.supabase)
-    ).rejects.toThrow("not part of the transaction");
-  });
-
-  it("joins a transaction that is already open", async () => {
-    const { pg, outcomes } = database();
-    const result = await contextWith(pg).transaction((tx) =>
-      tx.transaction(async () => "inner")
-    );
-    expect(result).toEqual({
-      data: { data: "inner", error: null },
-      error: null
-    });
-    expect(outcomes).toEqual(["commit"]);
-  });
-});
-
 describe("originOf", () => {
   const headers = (values: Record<string, string>) => ({
     headers: new Headers(values)
@@ -718,7 +518,7 @@ describe("the request's origin", () => {
       return echo(ctx, {});
     }
   });
-  const withOrigin = (pg: unknown = {}) =>
+  const withOrigin = () =>
     createServiceContext({
       actor: {
         type: "apiKey",
@@ -729,7 +529,7 @@ describe("the request's origin", () => {
       origin,
       caller: {} as never,
       system: () => ({}) as never,
-      pg: () => pg as never,
+      pg: () => ({}) as never,
       kv: () => ({}) as never
     });
 
@@ -740,12 +540,6 @@ describe("the request's origin", () => {
     });
     const nested = await outer(withOrigin(), {});
     expect(nested.data?.data).toEqual(origin);
-  });
-
-  it("reaches a transaction's body", async () => {
-    const { pg } = database();
-    const result = await withOrigin(pg).transaction(async (tx) => tx.origin);
-    expect(result.data).toEqual(origin);
   });
 
   it("is empty for a context no request made", async () => {

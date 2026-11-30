@@ -4,7 +4,7 @@
 
 import type { AvatarProps } from "@carbon/react";
 import { HStack } from "@carbon/react";
-import { usePeople } from "~/stores";
+import { usePeople } from "#/stores";
 import Avatar from "./Avatar";
 
 type EmployeeAvatarProps = AvatarProps & {

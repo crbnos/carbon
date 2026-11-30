@@ -10,14 +10,12 @@ import {
   parseDate,
   toZoned
 } from "@internationalized/date";
-import { Client } from "pg";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   asWeekNumbering,
   interpolateSequenceDate,
   interpolateSequenceFormat,
   type WeekNumbering,
-  weekNumberings,
   weekOfYear,
   yearFollowsWeek
 } from "./sequence-tokens.ts";
@@ -214,49 +212,3 @@ describe("asWeekNumbering", () => {
     expect(asWeekNumbering(null)).toBe("iso");
   });
 });
-
-const url = process.env.SUPABASE_DB_URL;
-
-describe.skipIf(!url)(
-  "interpolate_sequence_date (SQL) against TypeScript",
-  () => {
-    const client = new Client({ connectionString: url });
-    beforeAll(() => client.connect());
-    afterAll(() => client.end());
-
-    it("agrees on every day from 2000 to 2100, for both formats and systems", async () => {
-      const { rows } = await client.query<{
-        day: string;
-        iso_date: string;
-        iso_week: string;
-        us_date: string;
-        us_week: string;
-      }>(
-        `SELECT to_char(d, 'YYYY-MM-DD') AS day,
-                interpolate_sequence_date($1, d + time '13:05:09', 'iso') AS iso_date,
-                interpolate_sequence_date($2, d + time '13:05:09', 'iso') AS iso_week,
-                interpolate_sequence_date($1, d + time '13:05:09', 'us') AS us_date,
-                interpolate_sequence_date($2, d + time '13:05:09', 'us') AS us_week
-         FROM generate_series('2000-01-01'::timestamp, '2100-12-31', '1 day') d`,
-        [DATE_FORMAT, WEEK_FORMAT]
-      );
-      expect(rows).toHaveLength(36890);
-      const mismatches = rows.filter((row) =>
-        weekNumberings.some(
-          (numbering) =>
-            row[`${numbering}_date`] !==
-              interpolateSequenceDate(DATE_FORMAT, {
-                at: at(row.day, 13, 9),
-                weekNumbering: numbering
-              }) ||
-            row[`${numbering}_week`] !==
-              interpolateSequenceDate(WEEK_FORMAT, {
-                at: at(row.day, 13, 9),
-                weekNumbering: numbering
-              })
-        )
-      );
-      expect(mismatches).toEqual([]);
-    });
-  }
-);

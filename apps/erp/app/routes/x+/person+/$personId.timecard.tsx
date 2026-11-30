@@ -34,12 +34,9 @@ import {
   Tr,
   toast
 } from "@carbon/react";
-import {
-  datetime,
-  fromLocalDateTime,
-  redirect,
-  toLocalDateTime
-} from "@carbon/utils";
+import { fromLocalDateTime, toLocalDateTime } from "@carbon/utils/date";
+import { datetime } from "@carbon/utils/datetime";
+import { redirect } from "@carbon/utils/redirect";
 import type { CalendarDateTime } from "@internationalized/date";
 import {
   getDayOfWeek,

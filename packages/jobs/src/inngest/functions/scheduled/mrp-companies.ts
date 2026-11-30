@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { filterEmpty } from "@carbon/utils";
+import { filterEmpty } from "@carbon/utils/arrays";
 import {
   parseTime,
   toCalendarDate,

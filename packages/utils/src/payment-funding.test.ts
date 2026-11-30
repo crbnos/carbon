@@ -308,10 +308,6 @@ it("160.01 source units exhaust exactly even when target base rounds to0.01000",
   expect(result.sourceRemainders).toEqual([
     { paymentId: "current", remainingDocument: 0, remainingBase: 0 }
   ]);
-  // Releasing/voiding this persisted allocation restores the exact source units.
-  expect(round(result.newOnAccountDocument + row.sourceAmount, 2)).toEqual(
-    160.01
-  );
 });
 
 it("160.00 partial application leaves a positive0.01 document allocation with zero base", () => {

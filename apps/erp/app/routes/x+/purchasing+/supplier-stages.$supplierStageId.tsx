@@ -7,7 +7,7 @@ import { notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
-import { asColor } from "@carbon/utils";
+import { asColor } from "@carbon/utils/color";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { supplierStageValidator } from "~/modules/purchasing/purchasing.models";

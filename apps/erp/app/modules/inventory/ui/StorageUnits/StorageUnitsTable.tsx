@@ -23,7 +23,7 @@ import {
   toast,
   useDisclosure
 } from "@carbon/react";
-import { async } from "@carbon/utils";
+import { async } from "@carbon/utils/async";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { CellContext, ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";

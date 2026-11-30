@@ -11,10 +11,10 @@ import {
 import { validationError, validator } from "@carbon/form";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { getDatabaseClient } from "~/services/database.server";
-import { erpPosting } from "~/services/erp";
-import { scrapPartsValidator } from "~/services/models";
-import { abilityBlockRefusal } from "~/services/operations.service";
+import { getDatabaseClient } from "#/services/database.server";
+import { erpPosting } from "#/services/erp";
+import { scrapPartsValidator } from "#/services/models";
+import { abilityBlockRefusal } from "#/services/operations.service";
 
 /** The parts an operator can scrap at an operation and replace from the shelf. */
 export async function loader({ request, params }: LoaderFunctionArgs) {

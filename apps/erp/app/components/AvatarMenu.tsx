@@ -24,7 +24,7 @@ import {
   useEdition,
   useMode
 } from "@carbon/react";
-import { Edition } from "@carbon/utils";
+import { Edition } from "@carbon/utils/types";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ReactElement, ReactNode } from "react";

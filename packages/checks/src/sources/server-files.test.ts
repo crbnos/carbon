@@ -6,7 +6,6 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { noLocalTimezone } from "../conformance/server";
 import { loadServerFiles, maskClientCode } from "./server-files";
 
 /** A temp checkout holding the given repo-relative files. */
@@ -59,8 +58,13 @@ describe("loadServerFiles", () => {
  * component, its hooks, and clientLoader/clientAction are not.
  */
 describe("maskClientCode", () => {
-  const scan = (src: string) =>
-    noLocalTimezone.scan("apps/erp/app/routes/x+/r.tsx", maskClientCode(src));
+  /** The lines that read the timezone in what the mask leaves. */
+  const scanned = (src: string) =>
+    maskClientCode(src)
+      .split("\n")
+      .flatMap((line, index) =>
+        line.includes("getLocalTimeZone") ? [index + 1] : []
+      );
 
   it("keeps loader bodies", () => {
     const src = [
@@ -68,7 +72,7 @@ describe("maskClientCode", () => {
       "  const d = today(getLocalTimeZone());",
       "}"
     ].join("\n");
-    expect(scan(src)).toHaveLength(1);
+    expect(scanned(src)).toEqual([2]);
   });
 
   it("keeps action bodies, including the arrow-const form", () => {
@@ -77,7 +81,7 @@ describe("maskClientCode", () => {
       "  const d = today(getLocalTimeZone());",
       "};"
     ].join("\n");
-    expect(scan(src)).toHaveLength(1);
+    expect(scanned(src)).toEqual([2]);
   });
 
   it("keeps module-level server helpers a loader calls", () => {
@@ -90,7 +94,7 @@ describe("maskClientCode", () => {
       "  return client.lt('expirationDate', today(getLocalTimeZone()));",
       "}"
     ].join("\n");
-    expect(scan(src)).toHaveLength(1);
+    expect(scanned(src)).toEqual([6]);
   });
 
   it("skips the default-export component", () => {
@@ -100,7 +104,7 @@ describe("maskClientCode", () => {
       "  return null;",
       "}"
     ].join("\n");
-    expect(scan(src)).toHaveLength(0);
+    expect(scanned(src)).toEqual([]);
   });
 
   it("masks a component whose destructured props span lines", () => {
@@ -119,7 +123,7 @@ describe("maskClientCode", () => {
       "  const d = today(getLocalTimeZone());",
       "}"
     ].join("\n");
-    expect(scan(src)).toHaveLength(1);
+    expect(scanned(src)).toEqual([11]);
   });
 
   it("skips clientLoader and clientAction, which run in the browser", () => {
@@ -129,7 +133,7 @@ describe("maskClientCode", () => {
       "  return serverAction();",
       "}"
     ].join("\n");
-    expect(scan(src)).toHaveLength(0);
+    expect(scanned(src)).toEqual([]);
   });
 
   it("skips PascalCase components and use-prefixed hooks", () => {
@@ -142,7 +146,7 @@ describe("maskClientCode", () => {
       "  return today(getLocalTimeZone());",
       "}"
     ].join("\n");
-    expect(scan(src)).toHaveLength(0);
+    expect(scanned(src)).toEqual([]);
   });
 
   it("does not swallow server code after an expression-bodied component", () => {
@@ -153,9 +157,7 @@ describe("maskClientCode", () => {
       "  const d = today(getLocalTimeZone());",
       "}"
     ].join("\n");
-    const violations = scan(src);
-    expect(violations).toHaveLength(1);
-    expect(violations[0]?.line).toBe(4);
+    expect(scanned(src)).toEqual([4]);
   });
 
   it("closes a paren-wrapped expression-bodied component at its `)` closer", () => {
@@ -168,9 +170,7 @@ describe("maskClientCode", () => {
       "  const d = today(getLocalTimeZone());",
       "}"
     ].join("\n");
-    const violations = scan(src);
-    expect(violations).toHaveLength(1);
-    expect(violations[0]?.line).toBe(6);
+    expect(scanned(src)).toEqual([6]);
   });
 
   it("keeps masking a hook whose signature spans multiple lines", () => {
@@ -187,9 +187,7 @@ describe("maskClientCode", () => {
       "  const d = today(getLocalTimeZone());",
       "}"
     ].join("\n");
-    const violations = scan(src);
-    expect(violations).toHaveLength(1);
-    expect(violations[0]?.line).toBe(8);
+    expect(scanned(src)).toEqual([8]);
   });
 
   it("resumes scanning after a client region closes", () => {
@@ -202,8 +200,6 @@ describe("maskClientCode", () => {
       "  const d = today(getLocalTimeZone());",
       "}"
     ].join("\n");
-    const violations = scan(src);
-    expect(violations).toHaveLength(1);
-    expect(violations[0]?.line).toBe(6);
+    expect(scanned(src)).toEqual([6]);
   });
 });

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
-import { indexBy, indexByMapped, pluckUnique } from "@carbon/utils";
+import { indexBy, indexByMapped, pluckUnique } from "@carbon/utils/arrays";
 import { inngest } from "../../client";
 
 // 50 ids per `.in()` keeps the request line under the gateway's 4,096 bytes.

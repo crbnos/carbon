@@ -4,26 +4,32 @@
 
 import type { Database } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
-import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
 import {
-  addDays,
-  addMonths,
-  bicMatchesCountry,
-  colorNames,
   EPSILON,
   equals,
-  getBankFieldConfig,
-  getCompletionAfterQuantityChange,
-  getRemainingQuantityToInvoice,
-  groupBy,
-  isValidSwiftBic,
   RoundingMode,
-  round,
+  round
+} from "@carbon/database/precision";
+import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
+import {
+  bicMatchesCountry,
+  getBankFieldConfig,
+  isValidSwiftBic
+} from "@carbon/utils/bank";
+import { colorNames } from "@carbon/utils/color";
+import { addMonths } from "@carbon/utils/lease-math";
+import { groupBy } from "@carbon/utils/object";
+import { addDays } from "@carbon/utils/revenue-schedule";
+import {
+  getCompletionAfterQuantityChange,
+  getRemainingQuantityToInvoice
+} from "@carbon/utils/short-close";
+import {
   type TaxPair,
   taxableBase,
   taxPairFromAmount,
   taxPairFromPercent
-} from "@carbon/utils";
+} from "@carbon/utils/tax";
 import {
   type CalendarDate,
   getLocalTimeZone,
