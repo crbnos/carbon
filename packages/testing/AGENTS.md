@@ -69,7 +69,7 @@ A test is an `e2e/ui/**/*.e2e.ts` file. It imports `test` and `expect` from `e2e
 
 ## What a test needs from where it runs
 
-`test` reads three settings: `CARBON_TEST_API_URL` and `CARBON_TEST_SERVICE_ROLE_KEY` (Carbon's API; tests never connect to Postgres, since a hosted instance exposes only the API) and `CARBON_TEST_EMAIL` (a user that signs in without a password and belongs to one company). The runner sets them, from the checkout's `.env.local` by default.
+`test` reads three settings: `CARBON_TEST_API_URL` and `CARBON_TEST_SERVICE_ROLE_KEY` (Carbon's API; tests never connect to Postgres, since a hosted instance exposes only the API) and `CARBON_TEST_EMAIL` (a user who belongs to one company; the run signs them in with a one-time code from the auth API, so no password or shortcut is needed). `e2e/ui/e2e.config.ts` sets them, from the checkout's `.env.local` by default, and starts the built ERP in production mode for the run.
 
 A suite runs e2e from this package's own install: `test` registers with that copy of e2e, so a second copy would never see the tests.
 
