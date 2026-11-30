@@ -9,6 +9,7 @@ import {
   refusalOf
 } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
+import { databaseOf } from "@carbon/auth/database.server";
 import {
   type Database,
   fetchAllByIds,
@@ -18,6 +19,16 @@ import {
 import { anyOf, ITEM_PAGES } from "@carbon/database/access";
 import { assertPostingStatusUnchanged } from "@carbon/database/journal-posting-status";
 import { applyRate, round, SCALE } from "@carbon/database/precision";
+import {
+  MAX_ROWS,
+  dbCall,
+  fetchMany,
+  fetchMaybeOne,
+  fetchOne,
+  inList,
+  runWrite,
+  upsert
+} from "@carbon/database/query";
 import {
   convertUnitPrice,
   supplierPartCurrency
@@ -55,6 +66,7 @@ import { sanitize } from "@carbon/utils/supabase";
 import { taxableBase } from "@carbon/utils/tax";
 import { tiptapToHTML } from "@carbon/utils/tiptap";
 import { type CalendarDate, parseDate } from "@internationalized/date";
+import { jsonArrayFrom, jsonObjectFrom } from "kysely/helpers/postgres";
 import { z } from "zod";
 import {
   getExchangeRate,
@@ -281,11 +293,12 @@ export const updatePurchasingRfqs = defineServiceFn({
     }
 
     if (input.field === "supplierIds") {
-      const removed = await client
-        .from("purchasingRfqSupplier")
-        .delete()
-        .in("purchasingRfqId", input.ids)
-        .eq("companyId", companyId);
+      const removed = await runWrite(
+        databaseOf(client)
+          .deleteFrom("purchasingRfqSupplier")
+          .where("purchasingRfqId", "=", inList(input.ids))
+          .where("companyId", "=", companyId)
+      );
       if (removed.error) {
         return ctx.error(
           "internal",
@@ -294,15 +307,19 @@ export const updatePurchasingRfqs = defineServiceFn({
         );
       }
       if (input.value.length === 0) return { ids: input.ids };
-      const added = await client.from("purchasingRfqSupplier").insert(
-        input.ids.flatMap((purchasingRfqId) =>
-          input.value.map((supplierId) => ({
-            purchasingRfqId,
-            supplierId,
-            companyId,
-            createdBy: ctx.auditUserId
-          }))
-        )
+      const added = await runWrite(
+        databaseOf(client)
+          .insertInto("purchasingRfqSupplier")
+          .values(
+            input.ids.flatMap((purchasingRfqId) =>
+              input.value.map((supplierId) => ({
+                purchasingRfqId,
+                supplierId,
+                companyId,
+                createdBy: ctx.auditUserId
+              }))
+            )
+          )
       );
       if (added.error) {
         return ctx.error("internal", "Failed to update suppliers", added.error);
@@ -310,17 +327,19 @@ export const updatePurchasingRfqs = defineServiceFn({
       return { ids: input.ids };
     }
 
-    const update = await client
-      .from("purchasingRfq")
-      .update(
-        unchecked({
-          [input.field]: input.value || null,
-          updatedBy: ctx.auditUserId,
-          updatedAt: datetime.timestamp()
-        })
-      )
-      .in("id", input.ids)
-      .eq("companyId", companyId);
+    const update = await runWrite(
+      databaseOf(client)
+        .updateTable("purchasingRfq")
+        .set(
+          unchecked({
+            [input.field]: input.value || null,
+            updatedBy: ctx.auditUserId,
+            updatedAt: datetime.timestamp()
+          })
+        )
+        .where("id", "=", inList(input.ids))
+        .where("companyId", "=", companyId)
+    );
     if (update.error) {
       return ctx.error("internal", "Failed to update the RFQ", update.error);
     }
@@ -358,11 +377,13 @@ export const cancelPurchasingRfq = defineServiceFn({
     if (quoteIds.length > 0) {
       // Purchasing → Supplier Quotes owns the quotes: cancelled as the
       // system, after this page's permission, this company's only.
-      const quotes = await ctx.asSystem.supabase
-        .from("supplierQuote")
-        .update({ status: "Cancelled", updatedBy: ctx.auditUserId })
-        .in("id", quoteIds)
-        .eq("companyId", ctx.company.id);
+      const quotes = await runWrite(
+        databaseOf(ctx.asSystem.supabase)
+          .updateTable("supplierQuote")
+          .set({ status: "Cancelled", updatedBy: ctx.auditUserId })
+          .where("id", "=", inList(quoteIds))
+          .where("companyId", "=", ctx.company.id)
+      );
       if (quotes.error) {
         logger.error("Failed to cancel the RFQ's supplier quotes", {
           companyId: ctx.company.id,
@@ -494,11 +515,24 @@ export const finalizePurchasingRfqAndNotify = defineServiceFn({
       )
     );
     const contacts = contactIdBySupplier.size
-      ? await client
-          .from("supplierContact")
-          .select("id, contact(email, firstName)")
-          .in("id", [...contactIdBySupplier.values()])
-          .eq("companyId", companyId)
+      ? await fetchMany(
+          databaseOf(client)
+            .selectFrom("supplierContact")
+            .select("id")
+            .select((eb) =>
+              jsonObjectFrom(
+                eb
+                  .selectFrom("contact")
+                  .select(["contact.email", "contact.firstName"])
+                  .whereRef("contact.id", "=", "supplierContact.contactId")
+              )
+                .$notNull()
+                .as("contact")
+            )
+            .where("id", "=", inList([...contactIdBySupplier.values()]))
+            .where("companyId", "=", companyId)
+            .limit(MAX_ROWS)
+        )
       : null;
     const contactById = new Map(
       (contacts?.data ?? []).map((row) => [row.id, row.contact])
@@ -623,25 +657,28 @@ export const updateSupplierQuotes = defineServiceFn({
     const write = (
       patch: Database["public"]["Tables"]["supplierQuote"]["Update"]
     ) =>
-      client
-        .from("supplierQuote")
-        .update({
-          ...patch,
-          updatedBy: ctx.auditUserId,
-          updatedAt: datetime.timestamp()
-        })
-        .in("id", ids)
-        .eq("companyId", companyId);
+      runWrite(
+        databaseOf(client)
+          .updateTable("supplierQuote")
+          .set({
+            ...patch,
+            updatedBy: ctx.auditUserId,
+            updatedAt: datetime.timestamp()
+          })
+          .where("id", "=", inList(ids))
+          .where("companyId", "=", companyId)
+      );
 
     let patch: Database["public"]["Tables"]["supplierQuote"]["Update"];
     if (field === "supplierId") {
       patch = { supplierId: value ?? undefined };
       if (value && ids.length === 1) {
-        const supplier = await client
-          .from("supplier")
-          .select("currencyCode")
-          .eq("id", value)
-          .single();
+        const supplier = await fetchOne(
+          databaseOf(client)
+            .selectFrom("supplier")
+            .select("currencyCode")
+            .where("id", "=", value)
+        );
         if (supplier.data?.currencyCode) {
           patch.currencyCode = supplier.data.currencyCode;
         }
@@ -931,12 +968,14 @@ export const recordSupplierQuoteLinkVisit = defineServiceFn({
 
   async run(ctx, { externalLinkId }) {
     const visited = await requireAffected(
-      ctx.asSystem.supabase
-        .from("externalLink")
-        .update({ lastAccessedAt: datetime.timestamp() } as never)
-        .eq("id", externalLinkId)
-        .eq("companyId", ctx.company.id)
-        .select("id")
+      fetchMany(
+        databaseOf(ctx.asSystem.supabase)
+          .updateTable("externalLink")
+          .set({ lastAccessedAt: datetime.timestamp() } as never)
+          .where("id", "=", externalLinkId)
+          .where("companyId", "=", ctx.company.id)
+          .returning("id")
+      )
     );
     if (visited.error) {
       return ctx.error("internal", "Failed to record the visit", visited.error);
@@ -990,12 +1029,15 @@ export const submitDigitalSupplierQuote = defineServiceFn({
     const lineIds = [...new Set(prices.map(({ lineId }) => lineId))];
     const itemByLine = new Map<string, string | null>();
     if (lineIds.length > 0) {
-      const owned = await client
-        .from("supplierQuoteLine")
-        .select("id, itemId")
-        .eq("supplierQuoteId", supplierQuoteId)
-        .eq("companyId", companyId)
-        .in("id", lineIds);
+      const owned = await fetchMany(
+        databaseOf(client)
+          .selectFrom("supplierQuoteLine")
+          .select(["id", "itemId"])
+          .where("supplierQuoteId", "=", supplierQuoteId)
+          .where("companyId", "=", companyId)
+          .where("id", "=", inList(lineIds))
+          .limit(MAX_ROWS)
+      );
       if (owned.error) {
         return ctx.error(
           "internal",
@@ -1011,11 +1053,14 @@ export const submitDigitalSupplierQuote = defineServiceFn({
 
     const existing =
       lineIds.length > 0
-        ? await client
-            .from("supplierQuoteLinePrice")
-            .select("supplierQuoteLineId, quantity, taxCodeId")
-            .eq("supplierQuoteId", supplierQuoteId)
-            .in("supplierQuoteLineId", lineIds)
+        ? await fetchMany(
+            databaseOf(client)
+              .selectFrom("supplierQuoteLinePrice")
+              .select(["supplierQuoteLineId", "quantity", "taxCodeId"])
+              .where("supplierQuoteId", "=", supplierQuoteId)
+              .where("supplierQuoteLineId", "=", inList(lineIds))
+              .limit(MAX_ROWS)
+          )
         : { data: [], error: null };
     if (existing.error) {
       return ctx.error(
@@ -1063,21 +1108,27 @@ export const submitDigitalSupplierQuote = defineServiceFn({
         ...taxes.data[index]
       };
       return stored.has(`${lineId}:${quantity}`)
-        ? client
-            .from("supplierQuoteLinePrice")
-            .update({ ...fields, updatedAt: now, updatedBy: userId })
-            .eq("supplierQuoteId", supplierQuoteId)
-            .eq("supplierQuoteLineId", lineId)
-            .eq("quantity", quantity)
-        : client.from("supplierQuoteLinePrice").insert({
-            ...fields,
-            supplierQuoteId,
-            supplierQuoteLineId: lineId,
-            companyId,
-            quantity,
-            exchangeRate: quote.exchangeRate ?? 1,
-            createdBy: userId
-          });
+        ? runWrite(
+            databaseOf(client)
+              .updateTable("supplierQuoteLinePrice")
+              .set({ ...fields, updatedAt: now, updatedBy: userId })
+              .where("supplierQuoteId", "=", supplierQuoteId)
+              .where("supplierQuoteLineId", "=", lineId)
+              .where("quantity", "=", quantity)
+          )
+        : runWrite(
+            databaseOf(client)
+              .insertInto("supplierQuoteLinePrice")
+              .values({
+                ...fields,
+                supplierQuoteId,
+                supplierQuoteLineId: lineId,
+                companyId,
+                quantity,
+                exchangeRate: quote.exchangeRate ?? 1,
+                createdBy: userId
+              })
+          );
     });
     // ponytail: one write per price, as the page always did; batch if quotes grow large.
     const failed = (await Promise.all(writes)).find((write) => write.error);
@@ -1086,21 +1137,23 @@ export const submitDigitalSupplierQuote = defineServiceFn({
     }
 
     const submitted = await requireAffected(
-      client
-        .from("supplierQuote")
-        .update({
-          status: "Active",
-          updatedAt: now,
-          externalNotes: {
-            ...((quote.externalNotes as Record<string, unknown>) || {}),
-            lastSubmittedBy: submittedBy,
-            lastSubmittedByEmail: submittedByEmail,
-            lastSubmittedAt: now
-          }
-        })
-        .eq("id", supplierQuoteId)
-        .eq("companyId", companyId)
-        .select("id")
+      fetchMany(
+        databaseOf(client)
+          .updateTable("supplierQuote")
+          .set({
+            status: "Active",
+            updatedAt: now,
+            externalNotes: {
+              ...((quote.externalNotes as Record<string, unknown>) || {}),
+              lastSubmittedBy: submittedBy,
+              lastSubmittedByEmail: submittedByEmail,
+              lastSubmittedAt: now
+            }
+          })
+          .where("id", "=", supplierQuoteId)
+          .where("companyId", "=", companyId)
+          .returning("id")
+      )
     );
     if (submitted.error) {
       return ctx.error(
@@ -1111,11 +1164,13 @@ export const submitDigitalSupplierQuote = defineServiceFn({
     }
 
     if (quote.externalLinkId) {
-      await client
-        .from("externalLink")
-        .update({ submittedAt: now, submittedBy, submittedByEmail } as never)
-        .eq("id", quote.externalLinkId)
-        .eq("companyId", companyId);
+      await runWrite(
+        databaseOf(client)
+          .updateTable("externalLink")
+          .set({ submittedAt: now, submittedBy, submittedByEmail } as never)
+          .where("id", "=", quote.externalLinkId)
+          .where("companyId", "=", companyId)
+      );
     }
 
     const settings = await getCompanySettings(client, companyId);
@@ -1164,22 +1219,24 @@ export const declineDigitalSupplierQuote = defineServiceFn({
 
     const now = datetime.timestamp();
     const declined = await requireAffected(
-      client
-        .from("supplierQuote")
-        .update({
-          status: "Declined",
-          updatedAt: now,
-          externalNotes: {
-            ...((quote.externalNotes as Record<string, unknown>) || {}),
-            declineNote: note ?? null,
-            declinedBy: submittedBy,
-            declinedByEmail: submittedByEmail,
-            declinedAt: now
-          }
-        })
-        .eq("id", supplierQuoteId)
-        .eq("companyId", ctx.company.id)
-        .select("id")
+      fetchMany(
+        databaseOf(client)
+          .updateTable("supplierQuote")
+          .set({
+            status: "Declined",
+            updatedAt: now,
+            externalNotes: {
+              ...((quote.externalNotes as Record<string, unknown>) || {}),
+              declineNote: note ?? null,
+              declinedBy: submittedBy,
+              declinedByEmail: submittedByEmail,
+              declinedAt: now
+            }
+          })
+          .where("id", "=", supplierQuoteId)
+          .where("companyId", "=", ctx.company.id)
+          .returning("id")
+      )
     );
     if (declined.error) {
       return ctx.error(
@@ -1190,16 +1247,18 @@ export const declineDigitalSupplierQuote = defineServiceFn({
     }
 
     if (quote.externalLinkId) {
-      await client
-        .from("externalLink")
-        .update({
-          declinedAt: now,
-          declinedBy: submittedBy,
-          declinedByEmail: submittedByEmail,
-          declineNote: note ?? null
-        } as never)
-        .eq("id", quote.externalLinkId)
-        .eq("companyId", ctx.company.id);
+      await runWrite(
+        databaseOf(client)
+          .updateTable("externalLink")
+          .set({
+            declinedAt: now,
+            declinedBy: submittedBy,
+            declinedByEmail: submittedByEmail,
+            declineNote: note ?? null
+          } as never)
+          .where("id", "=", quote.externalLinkId)
+          .where("companyId", "=", ctx.company.id)
+      );
     }
     return { supplierQuoteId };
   }
@@ -1222,16 +1281,18 @@ export const updateDigitalSupplierQuoteLineNotes = defineServiceFn({
 
   async run(ctx, { supplierQuoteId, lineId, notes }) {
     const updated = await requireAffected(
-      ctx.asSystem.supabase
-        .from("supplierQuoteLine")
-        .update({
-          externalNotes: (notes ?? null) as Json,
-          updatedAt: datetime.timestamp()
-        })
-        .eq("id", lineId)
-        .eq("supplierQuoteId", supplierQuoteId)
-        .eq("companyId", ctx.company.id)
-        .select("id")
+      fetchMany(
+        databaseOf(ctx.asSystem.supabase)
+          .updateTable("supplierQuoteLine")
+          .set({
+            externalNotes: (notes ?? null) as Json,
+            updatedAt: datetime.timestamp()
+          })
+          .where("id", "=", lineId)
+          .where("supplierQuoteId", "=", supplierQuoteId)
+          .where("companyId", "=", ctx.company.id)
+          .returning("id")
+      )
     );
     if (updated.error) {
       return ctx.error("internal", "Failed to update notes", updated.error);
@@ -1282,16 +1343,18 @@ export const requestSupplierApproval = defineServiceFn({
     }
 
     const update = await requireAffected(
-      ctx.asCaller.supabase
-        .from("supplier")
-        .update({
-          supplierStatus: "Pending",
-          updatedBy: userId,
-          updatedAt: datetime.timestamp()
-        })
-        .eq("id", supplierId)
-        .eq("companyId", companyId)
-        .select("id")
+      fetchMany(
+        ctx.asCaller.pg
+          .updateTable("supplier")
+          .set({
+            supplierStatus: "Pending",
+            updatedBy: userId,
+            updatedAt: datetime.timestamp()
+          })
+          .where("id", "=", supplierId)
+          .where("companyId", "=", companyId)
+          .returning("id")
+      )
     );
     if (update.error) {
       return ctx.error(
@@ -1348,16 +1411,18 @@ export const deactivateSupplier = defineServiceFn({
     }
 
     const update = await requireAffected(
-      ctx.asCaller.supabase
-        .from("supplier")
-        .update({
-          supplierStatus: "Inactive",
-          updatedBy: ctx.auditUserId,
-          updatedAt: datetime.timestamp()
-        })
-        .eq("id", supplierId)
-        .eq("companyId", companyId)
-        .select("id")
+      fetchMany(
+        ctx.asCaller.pg
+          .updateTable("supplier")
+          .set({
+            supplierStatus: "Inactive",
+            updatedBy: ctx.auditUserId,
+            updatedAt: datetime.timestamp()
+          })
+          .where("id", "=", supplierId)
+          .where("companyId", "=", companyId)
+          .returning("id")
+      )
     );
     if (update.error) {
       return ctx.error(
@@ -1481,11 +1546,12 @@ export const updateReturnOrders = defineServiceFn({
     if (field === "supplierId") {
       patch = { supplierId: value ?? undefined };
       if (value && ids.length === 1) {
-        const supplier = await client
-          .from("supplier")
-          .select("currencyCode")
-          .eq("id", value)
-          .single();
+        const supplier = await fetchOne(
+          databaseOf(client)
+            .selectFrom("supplier")
+            .select("currencyCode")
+            .where("id", "=", value)
+        );
         const currencyCode = supplier.data?.currencyCode;
         if (currencyCode) {
           const rate = await getExchangeRate(client, companyId, currencyCode);
@@ -1503,15 +1569,17 @@ export const updateReturnOrders = defineServiceFn({
       patch = unchecked({ [field]: value ? value : null });
     }
 
-    const update = await client
-      .from("purchaseReturnOrder")
-      .update({
-        ...patch,
-        updatedBy: ctx.auditUserId,
-        updatedAt: datetime.timestamp()
-      })
-      .in("id", ids)
-      .eq("companyId", companyId);
+    const update = await runWrite(
+      databaseOf(client)
+        .updateTable("purchaseReturnOrder")
+        .set({
+          ...patch,
+          updatedBy: ctx.auditUserId,
+          updatedAt: datetime.timestamp()
+        })
+        .where("id", "=", inList(ids))
+        .where("companyId", "=", companyId)
+    );
     if (update.error) {
       return ctx.error(
         "internal",
@@ -1641,30 +1709,34 @@ export const addReturnOrderLine = defineServiceFn({
     if (!order.data.purchaseOrderId) {
       let purchaseOrderLineId = line.purchaseOrderLineId ?? null;
       if (!purchaseOrderLineId && line.receiptLineId) {
-        const receiptLine = await client
-          .from("receiptLine")
-          .select("lineId")
-          .eq("id", line.receiptLineId)
-          .eq("companyId", companyId)
-          .maybeSingle();
+        const receiptLine = await fetchMaybeOne(
+          databaseOf(client)
+            .selectFrom("receiptLine")
+            .select("lineId")
+            .where("id", "=", line.receiptLineId)
+            .where("companyId", "=", companyId)
+        );
         purchaseOrderLineId = receiptLine.data?.lineId ?? null;
       }
       if (purchaseOrderLineId) {
-        const purchaseOrderLine = await client
-          .from("purchaseOrderLine")
-          .select("purchaseOrderId")
-          .eq("id", purchaseOrderLineId)
-          .eq("companyId", companyId)
-          .maybeSingle();
+        const purchaseOrderLine = await fetchMaybeOne(
+          databaseOf(client)
+            .selectFrom("purchaseOrderLine")
+            .select("purchaseOrderId")
+            .where("id", "=", purchaseOrderLineId)
+            .where("companyId", "=", companyId)
+        );
         if (purchaseOrderLine.data?.purchaseOrderId) {
-          await client
-            .from("purchaseReturnOrder")
-            .update({
-              purchaseOrderId: purchaseOrderLine.data.purchaseOrderId,
-              updatedBy: userId
-            })
-            .eq("id", orderId)
-            .eq("companyId", companyId);
+          await runWrite(
+            databaseOf(client)
+              .updateTable("purchaseReturnOrder")
+              .set({
+                purchaseOrderId: purchaseOrderLine.data.purchaseOrderId,
+                updatedBy: userId
+              })
+              .where("id", "=", orderId)
+              .where("companyId", "=", companyId)
+          );
         }
       }
     }
@@ -1730,14 +1802,23 @@ export const updateReturnOrderLine = defineServiceFn({
       );
     }
 
-    const existing = await client
-      .from("purchaseReturnOrderLine")
-      .select(
-        "purchaseReturnOrderId, quantity, itemId, unitPrice, restockFeePercent, unitOfMeasureCode, purchaseOrderLineId, receiptLineId, purchaseInvoiceLineId"
-      )
-      .eq("id", lineId)
-      .eq("companyId", companyId)
-      .single();
+    const existing = await fetchOne(
+      databaseOf(client)
+        .selectFrom("purchaseReturnOrderLine")
+        .select([
+          "purchaseReturnOrderId",
+          "quantity",
+          "itemId",
+          "unitPrice",
+          "restockFeePercent",
+          "unitOfMeasureCode",
+          "purchaseOrderLineId",
+          "receiptLineId",
+          "purchaseInvoiceLineId"
+        ])
+        .where("id", "=", lineId)
+        .where("companyId", "=", companyId)
+    );
     if (existing.error || existing.data.purchaseReturnOrderId !== orderId) {
       return ctx.error(
         "notFound",
@@ -2083,11 +2164,13 @@ export const updatePurchaseOrders = defineServiceFn({
       }
 
       if ((purchaseOrderDeliveryFields as readonly string[]).includes(field)) {
-        const delivery = await client
-          .from("purchaseOrderDelivery")
-          .update(unchecked({ [field]: value, ...stamp() }))
-          .in("id", ids)
-          .eq("companyId", companyId);
+        const delivery = await runWrite(
+          databaseOf(client)
+            .updateTable("purchaseOrderDelivery")
+            .set(unchecked({ [field]: value, ...stamp() }))
+            .where("id", "=", inList(ids))
+            .where("companyId", "=", companyId)
+        );
         return delivery.error ? failed(delivery.error) : { ids };
       }
 
@@ -2095,11 +2178,12 @@ export const updatePurchaseOrders = defineServiceFn({
       if (field === "supplierId") {
         patch = { supplierId: value ?? undefined };
         if (value && ids.length === 1) {
-          const supplier = await client
-            .from("supplier")
-            .select("currencyCode")
-            .eq("id", value)
-            .single();
+          const supplier = await fetchOne(
+            databaseOf(client)
+              .selectFrom("supplier")
+              .select("currencyCode")
+              .where("id", "=", value)
+          );
           const currencyCode = supplier.data?.currencyCode;
           if (currencyCode) {
             const rate = await getExchangeRate(client, companyId, currencyCode);
@@ -2137,11 +2221,13 @@ export const updatePurchaseOrders = defineServiceFn({
         .catch((error: unknown) => failed(error));
       if (priorVersions instanceof CarbonError) return priorVersions;
 
-      const update = await client
-        .from("purchaseOrder")
-        .update({ ...patch, ...stamp() })
-        .in("id", ids)
-        .eq("companyId", companyId);
+      const update = await runWrite(
+        databaseOf(client)
+          .updateTable("purchaseOrder")
+          .set({ ...patch, ...stamp() })
+          .where("id", "=", inList(ids))
+          .where("companyId", "=", companyId)
+      );
       if (update.error) return failed(update.error);
 
       for (const order of before?.data?.values() ?? []) {
@@ -2332,12 +2418,12 @@ export const deletePurchaseOrders = defineServiceFn({
     const ids = [...new Set(purchaseOrderIds)];
 
     const orders = await fetchAllByIds(ids, (batch) =>
-      system
-        .from("purchaseOrder")
-        .select("id, status")
-        .in("id", batch)
-        .eq("companyId", companyId)
-        .order("id")
+      databaseOf(system)
+        .selectFrom("purchaseOrder")
+        .select(["id", "status"])
+        .where("id", "=", inList(batch))
+        .where("companyId", "=", companyId)
+        .orderBy("id")
     );
     if (orders.error) {
       return ctx.error(
@@ -2353,15 +2439,21 @@ export const deletePurchaseOrders = defineServiceFn({
     const pending =
       inApproval.length > 0
         ? await fetchAllByIds(inApproval, (batch) =>
-            system
-              .from("approvalRequest")
-              .select("id, documentId, requestedBy, amount, requestedAt")
-              .eq("documentType", "purchaseOrder")
-              .in("documentId", batch)
-              .eq("companyId", companyId)
-              .eq("status", "Pending")
-              .order("requestedAt", { ascending: false })
-              .order("id")
+            databaseOf(system)
+              .selectFrom("approvalRequest")
+              .select([
+                "id",
+                "documentId",
+                "requestedBy",
+                "amount",
+                "requestedAt"
+              ])
+              .where("documentType", "=", "purchaseOrder")
+              .where("documentId", "=", inList(batch))
+              .where("companyId", "=", companyId)
+              .where("status", "=", "Pending")
+              .orderBy("requestedAt", "desc")
+              .orderBy("id")
           )
         : null;
     if (pending?.error) {
@@ -3085,12 +3177,13 @@ export const reopenPurchaseOrder = defineServiceFn({
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
 
-    const current = await ctx.asCaller.supabase
-      .from("purchaseOrder")
-      .select("status, orderDate")
-      .eq("id", purchaseOrderId)
-      .eq("companyId", companyId)
-      .maybeSingle();
+    const current = await fetchMaybeOne(
+      ctx.asCaller.pg
+        .selectFrom("purchaseOrder")
+        .select(["status", "orderDate"])
+        .where("id", "=", purchaseOrderId)
+        .where("companyId", "=", companyId)
+    );
     if (current.error) {
       return ctx.error(
         "internal",
@@ -3124,15 +3217,16 @@ export const reopenPurchaseOrder = defineServiceFn({
     }
 
     if (currentStatus === "Needs Approval") {
-      const latest = await ctx.asSystem.supabase
-        .from("approvalRequest")
-        .select("requestedBy, amount")
-        .eq("documentType", "purchaseOrder")
-        .eq("documentId", purchaseOrderId)
-        .eq("companyId", companyId)
-        .eq("status", "Pending")
-        .limit(1)
-        .maybeSingle();
+      const latest = await fetchMaybeOne(
+        databaseOf(ctx.asSystem.supabase)
+          .selectFrom("approvalRequest")
+          .select(["requestedBy", "amount"])
+          .where("documentType", "=", "purchaseOrder")
+          .where("documentId", "=", purchaseOrderId)
+          .where("companyId", "=", companyId)
+          .where("status", "=", "Pending")
+          .limit(1)
+      );
       if (latest.error) {
         return ctx.error(
           "internal",
@@ -3398,17 +3492,19 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
     // A planning order, untouched by hand since, skips the approval rule when
     // the company allows it. Fail closed: a failed read is an ordinary check.
     const [planningOrigin, planningSettings] = await Promise.all([
-      system
-        .from("purchaseOrder")
-        .select("createdFromPlanning")
-        .eq("id", purchaseOrderId)
-        .eq("companyId", companyId)
-        .maybeSingle(),
-      system
-        .from("companySettings")
-        .select("skipApprovalForPlanningPurchaseOrders")
-        .eq("id", companyId)
-        .maybeSingle()
+      fetchMaybeOne(
+        databaseOf(system)
+          .selectFrom("purchaseOrder")
+          .select("createdFromPlanning")
+          .where("id", "=", purchaseOrderId)
+          .where("companyId", "=", companyId)
+      ),
+      fetchMaybeOne(
+        databaseOf(system)
+          .selectFrom("companySettings")
+          .select("skipApprovalForPlanningPurchaseOrders")
+          .where("id", "=", companyId)
+      )
     ]);
     if (planningOrigin.error || planningSettings.error) {
       logger.error("Failed to read the planning approval bypass", {
@@ -4016,14 +4112,14 @@ export const orderPlannedPurchases = defineServiceFn({
 
     // Whether purchasing is blocked, and the lead time an order with no order
     // date is dated by, for every item ordered, in one read.
-    const purchasingRows = await client
-      .from("itemReplenishment")
-      .select("itemId, purchasingBlocked, leadTime")
-      .in(
-        "itemId",
-        itemsToOrder.map((item) => item.id)
-      )
-      .eq("companyId", companyId);
+    const purchasingRows = await fetchMany(
+      databaseOf(client)
+        .selectFrom("itemReplenishment")
+        .select(["itemId", "purchasingBlocked", "leadTime"])
+        .where("itemId", "=", inList(itemsToOrder.map((item) => item.id)))
+        .where("companyId", "=", companyId)
+        .limit(MAX_ROWS)
+    );
     const purchasingByItem = new Map(
       (purchasingRows.data ?? []).map((row) => [row.itemId, row])
     );
@@ -4035,11 +4131,14 @@ export const orderPlannedPurchases = defineServiceFn({
       id: locationId
     });
     if (location) return location;
-    const ownedItems = await client
-      .from("item")
-      .select("id, readableId, readableIdWithRevision, taxable")
-      .in("id", Array.from(itemIds))
-      .eq("companyId", companyId);
+    const ownedItems = await fetchMany(
+      databaseOf(client)
+        .selectFrom("item")
+        .select(["id", "readableId", "readableIdWithRevision", "taxable"])
+        .where("id", "=", inList(Array.from(itemIds)))
+        .where("companyId", "=", companyId)
+        .limit(MAX_ROWS)
+    );
     if (ownedItems.error || (ownedItems.data?.length ?? 0) !== itemIds.size) {
       logger.error("Planning order references records outside company", {
         companyId,
@@ -4148,27 +4247,46 @@ export const orderPlannedPurchases = defineServiceFn({
 
     const [suppliers, supplierParts, company, currencies, exchangeRates] =
       await Promise.all([
-        client
-          .from("supplier")
-          .select("id, name, taxPercent, currencyCode")
-          .in("id", Array.from(supplierIds))
-          .eq("companyId", companyId),
-        client
-          .from("supplierPart")
-          .select("*")
-          .in("itemId", Array.from(itemIds))
-          .eq("companyId", companyId),
-        client
-          .from("company")
-          .select("id, baseCurrencyCode")
-          .eq("id", companyId)
-          .single(),
-        client
-          .from("currencies")
-          .select("code, decimalPlaces")
-          .eq("companyGroupId", companyGroupId),
+        fetchMany(
+          databaseOf(client)
+            .selectFrom("supplier")
+            .select(["id", "name", "taxPercent", "currencyCode"])
+            .where("id", "=", inList(Array.from(supplierIds)))
+            .where("companyId", "=", companyId)
+            .limit(MAX_ROWS)
+        ),
+        fetchMany(
+          databaseOf(client)
+            .selectFrom("supplierPart")
+            .selectAll()
+            .where("itemId", "=", inList(Array.from(itemIds)))
+            .where("companyId", "=", companyId)
+            .limit(MAX_ROWS)
+        ),
+        fetchOne(
+          databaseOf(client)
+            .selectFrom("company")
+            .select(["id", "baseCurrencyCode"])
+            .where("id", "=", companyId)
+        ),
+        fetchMany(
+          databaseOf(client)
+            .selectFrom("currencies")
+            .select(["code", "decimalPlaces"])
+            .where("companyGroupId", "=", companyGroupId)
+            .limit(MAX_ROWS)
+        ),
         // Today's rate for each currency a supplier part is priced in.
-        client.rpc("get_exchange_rates", { p_company_id: companyId })
+        fetchMany(
+          databaseOf(client)
+            .selectFrom(
+              dbCall("get_exchange_rates", { p_company_id: companyId }).as(
+                "get_exchange_rates"
+              )
+            )
+            .selectAll()
+            .limit(MAX_ROWS)
+        )
       ]);
     if (suppliers.error) {
       return ctx.error(
@@ -4216,11 +4334,14 @@ export const orderPlannedPurchases = defineServiceFn({
     const itemTaxable = new Map(
       ownedItems.data.map((item) => [item.id, item.taxable])
     );
-    const supplierTaxes = await client
-      .from("supplierTax")
-      .select("supplierId, taxCodeId")
-      .in("supplierId", Array.from(supplierIds))
-      .eq("companyId", companyId);
+    const supplierTaxes = await fetchMany(
+      databaseOf(client)
+        .selectFrom("supplierTax")
+        .select(["supplierId", "taxCodeId"])
+        .where("supplierId", "=", inList(Array.from(supplierIds)))
+        .where("companyId", "=", companyId)
+        .limit(MAX_ROWS)
+    );
     const taxCodeIds = Array.from(
       new Set(
         (supplierTaxes.data ?? [])
@@ -4249,17 +4370,66 @@ export const orderPlannedPurchases = defineServiceFn({
     // suppliers' Draft / Planned purchase orders at this location, oldest
     // first. The lines tell which weeks a PO already covers, and which line a
     // same-item, same-date order adds its quantity to.
-    const openPurchaseOrders = await client
-      .from("purchaseOrder")
-      .select(
-        "id, purchaseOrderId, supplierId, currencyCode, exchangeRate, createdFromPlanning, purchaseOrderDelivery!inner(locationId), purchaseOrderLine!purchaseOrderLine_purchaseOrderId_fkey(id, itemId, projectId, planningGroupId, requiredDate, purchaseQuantity, conversionFactor, supplierUnitPrice, supplierShippingCost, taxPercent, supplierTaxAmount)"
-      )
-      .eq("companyId", companyId)
-      .in("supplierId", Array.from(ordersBySupplier.keys()))
-      .eq("purchaseOrderType", "Purchase")
-      .in("status", ["Draft", "Planned"])
-      .eq("purchaseOrderDelivery.locationId", locationId)
-      .order("createdAt", { ascending: true });
+    const openPurchaseOrders = await fetchMany(
+      databaseOf(client)
+        .selectFrom("purchaseOrder")
+        .select([
+          "id",
+          "purchaseOrderId",
+          "supplierId",
+          "currencyCode",
+          "exchangeRate",
+          "createdFromPlanning"
+        ])
+        .select((eb) => [
+          jsonObjectFrom(
+            eb
+              .selectFrom("purchaseOrderDelivery")
+              .select("purchaseOrderDelivery.locationId")
+              .whereRef("purchaseOrderDelivery.id", "=", "purchaseOrder.id")
+              .where("purchaseOrderDelivery.locationId", "=", locationId)
+          )
+            .$notNull()
+            .as("purchaseOrderDelivery"),
+          jsonArrayFrom(
+            eb
+              .selectFrom("purchaseOrderLine")
+              .select([
+                "purchaseOrderLine.id",
+                "purchaseOrderLine.itemId",
+                "purchaseOrderLine.projectId",
+                "purchaseOrderLine.planningGroupId",
+                "purchaseOrderLine.requiredDate",
+                "purchaseOrderLine.purchaseQuantity",
+                "purchaseOrderLine.conversionFactor",
+                "purchaseOrderLine.supplierUnitPrice",
+                "purchaseOrderLine.supplierShippingCost",
+                "purchaseOrderLine.taxPercent",
+                "purchaseOrderLine.supplierTaxAmount"
+              ])
+              .whereRef(
+                "purchaseOrderLine.purchaseOrderId",
+                "=",
+                "purchaseOrder.id"
+              )
+          ).as("purchaseOrderLine")
+        ])
+        .where((eb) =>
+          eb.exists(
+            eb
+              .selectFrom("purchaseOrderDelivery")
+              .select("purchaseOrderDelivery.id")
+              .whereRef("purchaseOrderDelivery.id", "=", "purchaseOrder.id")
+              .where("purchaseOrderDelivery.locationId", "=", locationId)
+          )
+        )
+        .where("companyId", "=", companyId)
+        .where("supplierId", "=", inList(Array.from(ordersBySupplier.keys())))
+        .where("purchaseOrderType", "=", "Purchase")
+        .where("status", "=", inList(["Draft", "Planned"]))
+        .orderBy("createdAt")
+        .limit(MAX_ROWS)
+    );
     if (openPurchaseOrders.error) {
       return ctx.error(
         "internal",
@@ -4392,16 +4562,18 @@ export const orderPlannedPurchases = defineServiceFn({
               purchaseQuantity,
               decimals
             );
-            const updateLine = await client
-              .from("purchaseOrderLine")
-              .update({
-                purchaseQuantity,
-                taxPercent: tax.percent,
-                supplierTaxAmount: tax.amount,
-                updatedBy: userId
-              })
-              .eq("id", existing.id)
-              .eq("companyId", companyId);
+            const updateLine = await runWrite(
+              databaseOf(client)
+                .updateTable("purchaseOrderLine")
+                .set({
+                  purchaseQuantity,
+                  taxPercent: tax.percent,
+                  supplierTaxAmount: tax.amount,
+                  updatedBy: userId
+                })
+                .where("id", "=", existing.id)
+                .where("companyId", "=", companyId)
+            );
             if (updateLine.error) {
               errors.push(
                 `Failed to update PO line for ${readableIdOf(itemId)}: ${updateLine.error.message}`
@@ -4578,12 +4750,14 @@ export const orderPlannedPurchases = defineServiceFn({
     }
 
     if (allSupplyForecasts.length > 0) {
-      const forecasts = await client
-        .from("supplyForecast")
-        .upsert(service.deduplicateForecasts(allSupplyForecasts), {
-          onConflict: "itemId,locationId,periodId,planningSegmentId",
-          ignoreDuplicates: false
-        });
+      const forecasts = await runWrite(
+        upsert(
+          databaseOf(client),
+          "supplyForecast",
+          service.deduplicateForecasts(allSupplyForecasts),
+          ["itemId", "locationId", "periodId", "planningSegmentId"]
+        )
+      );
       if (forecasts.error) {
         const message = `Failed to insert supply forecasts: ${forecasts.error.message}`;
         logger.error("Failed to insert supply forecasts", {
@@ -4596,11 +4770,13 @@ export const orderPlannedPurchases = defineServiceFn({
     }
 
     if (planningPurchaseOrderIds.size > 0) {
-      const flagged = await client
-        .from("purchaseOrder")
-        .update({ createdFromPlanning: true })
-        .in("id", [...planningPurchaseOrderIds])
-        .eq("companyId", companyId);
+      const flagged = await runWrite(
+        databaseOf(client)
+          .updateTable("purchaseOrder")
+          .set({ createdFromPlanning: true })
+          .where("id", "=", inList([...planningPurchaseOrderIds]))
+          .where("companyId", "=", companyId)
+      );
       if (flagged.error) {
         // The orders stand; they go through approval like any other PO.
         logger.error("Failed to mark planning purchase orders", {
@@ -4689,14 +4865,51 @@ export const updatePlanningPurchaseOrderLine = defineServiceFn({
         "This purchase order is in approval or has been sent to the supplier. Change it on the order."
       );
 
-    const target = await ctx.asSystem.supabase
-      .from("purchaseOrderLine")
-      .select(
-        "id, locationId, promisedDate, purchaseOrder!purchaseOrderLine_purchaseOrderId_fkey!inner(id, status, purchaseOrderDelivery(receiptPromisedDate))"
-      )
-      .eq("id", line.id)
-      .eq("companyId", companyId)
-      .maybeSingle();
+    const target = await fetchMaybeOne(
+      databaseOf(ctx.asSystem.supabase)
+        .selectFrom("purchaseOrderLine")
+        .select(["id", "locationId", "promisedDate"])
+        .select((eb) =>
+          jsonObjectFrom(
+            eb
+              .selectFrom("purchaseOrder")
+              .select(["purchaseOrder.id", "purchaseOrder.status"])
+              .select((eb) =>
+                jsonObjectFrom(
+                  eb
+                    .selectFrom("purchaseOrderDelivery")
+                    .select("purchaseOrderDelivery.receiptPromisedDate")
+                    .whereRef(
+                      "purchaseOrderDelivery.id",
+                      "=",
+                      "purchaseOrder.id"
+                    )
+                ).as("purchaseOrderDelivery")
+              )
+              .whereRef(
+                "purchaseOrder.id",
+                "=",
+                "purchaseOrderLine.purchaseOrderId"
+              )
+          )
+            .$notNull()
+            .as("purchaseOrder")
+        )
+        .where((eb) =>
+          eb.exists(
+            eb
+              .selectFrom("purchaseOrder")
+              .select("purchaseOrder.id")
+              .whereRef(
+                "purchaseOrder.id",
+                "=",
+                "purchaseOrderLine.purchaseOrderId"
+              )
+          )
+        )
+        .where("id", "=", line.id)
+        .where("companyId", "=", companyId)
+    );
     if (target.error || !target.data) {
       return ctx.error(
         "notFound",
@@ -5249,12 +5462,13 @@ export const convertSupplierQuoteToOrder = defineServiceFn({
   async run(ctx, input) {
     const system = ctx.asSystem.supabase;
     const companyId = ctx.company.id;
-    const quote = await system
-      .from("supplierQuote")
-      .select("supplierId")
-      .eq("id", input.id)
-      .eq("companyId", companyId)
-      .maybeSingle();
+    const quote = await fetchMaybeOne(
+      databaseOf(system)
+        .selectFrom("supplierQuote")
+        .select("supplierId")
+        .where("id", "=", input.id)
+        .where("companyId", "=", companyId)
+    );
     if (quote.error) {
       return ctx.error(
         "internal",
@@ -5638,12 +5852,13 @@ export const getPurchaseOrderApproval = defineServiceFn({
   permission: { "purchasing.purchaseOrders": "View" },
   async run(ctx, { purchaseOrderId }) {
     // approvalRequest has no RLS policies: prove the caller can see the order.
-    const order = await ctx.asCaller.supabase
-      .from("purchaseOrder")
-      .select("id")
-      .eq("id", purchaseOrderId)
-      .eq("companyId", ctx.company.id)
-      .maybeSingle();
+    const order = await fetchMaybeOne(
+      ctx.asCaller.pg
+        .selectFrom("purchaseOrder")
+        .select("id")
+        .where("id", "=", purchaseOrderId)
+        .where("companyId", "=", ctx.company.id)
+    );
     if (order.error) {
       return ctx.error(
         "internal",
@@ -6753,18 +6968,22 @@ export const assignSupplierTaxCode = defineServiceFn({
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
     const [taxCode, suppliers] = await Promise.all([
-      client
-        .from("taxCode")
-        .select("id")
-        .eq("id", taxCodeId)
-        .eq("companyId", companyId)
-        .eq("active", true)
-        .maybeSingle(),
-      client
-        .from("supplier")
-        .select("id")
-        .in("id", ids)
-        .eq("companyId", companyId)
+      fetchMaybeOne(
+        databaseOf(client)
+          .selectFrom("taxCode")
+          .select("id")
+          .where("id", "=", taxCodeId)
+          .where("companyId", "=", companyId)
+          .where("active", "=", true)
+      ),
+      fetchMany(
+        databaseOf(client)
+          .selectFrom("supplier")
+          .select("id")
+          .where("id", "=", inList(ids))
+          .where("companyId", "=", companyId)
+          .limit(MAX_ROWS)
+      )
     ]);
     if (taxCode.error) {
       return ctx.error("internal", taxCode.error.message, taxCode.error);
@@ -9045,20 +9264,24 @@ export const getRequestQuoteRows = defineServiceFn({
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
 
-    const item = await client
-      .from("item")
-      .select("id, readableIdWithRevision, name, replenishmentSystem")
-      .eq("id", itemId)
-      .eq("companyId", companyId)
-      .single();
+    const item = await fetchOne(
+      databaseOf(client)
+        .selectFrom("item")
+        .select(["id", "readableIdWithRevision", "name", "replenishmentSystem"])
+        .where("id", "=", itemId)
+        .where("companyId", "=", companyId)
+    );
     if (item.error) return ctx.error("notFound", "Item not found");
 
-    const methods = await client
-      .from("makeMethod")
-      .select("id, status, version")
-      .eq("itemId", itemId)
-      .eq("companyId", companyId)
-      .order("version", { ascending: false });
+    const methods = await fetchMany(
+      databaseOf(client)
+        .selectFrom("makeMethod")
+        .select(["id", "status", "version"])
+        .where("itemId", "=", itemId)
+        .where("companyId", "=", companyId)
+        .orderBy("version", "desc")
+        .limit(MAX_ROWS)
+    );
     if (methods.error) {
       return ctx.error("internal", "Failed to read the methods", methods.error);
     }
@@ -9085,20 +9308,20 @@ export const getRequestQuoteRows = defineServiceFn({
     const itemIds = [itemId, ...lines.map((line) => line.itemId)];
     const [replenishment, supplierParts] = await Promise.all([
       fetchAllByIds(itemIds, (batch) =>
-        client
-          .from("itemReplenishment")
-          .select("itemId, preferredSupplierId")
-          .in("itemId", batch)
-          .eq("companyId", companyId)
-          .order("itemId")
+        databaseOf(client)
+          .selectFrom("itemReplenishment")
+          .select(["itemId", "preferredSupplierId"])
+          .where("itemId", "=", inList(batch))
+          .where("companyId", "=", companyId)
+          .orderBy("itemId")
       ),
       fetchAllByIds(itemIds, (batch) =>
-        client
-          .from("supplierPart")
-          .select("itemId, supplierId")
-          .in("itemId", batch)
-          .eq("companyId", companyId)
-          .order("id")
+        databaseOf(client)
+          .selectFrom("supplierPart")
+          .select(["itemId", "supplierId"])
+          .where("itemId", "=", inList(batch))
+          .where("companyId", "=", companyId)
+          .orderBy("id")
       )
     ]);
     if (replenishment.error || supplierParts.error) {
