@@ -11,7 +11,12 @@ import {
   type DatabaseIdentity,
   getCallerDatabase
 } from "@carbon/database/caller";
-import { many, maybeOne, one, write } from "@carbon/database/query";
+import {
+  fetchMany,
+  fetchMaybeOne,
+  fetchOne,
+  runWrite
+} from "@carbon/database/query";
 import type { createCompany } from "@e2e/helpers/company";
 import { type Db, localDatabaseUrl, testId } from "@e2e/helpers/database";
 import { employeeSession } from "@e2e/helpers/session";
@@ -154,6 +159,7 @@ async function compare(
   const as = getCallerDatabase(pool, identity);
   const queue = [...names];
   const differences: object[] = [];
+  const retries = new Map<Relation, number>();
   let rows = 0;
   const work = async () => {
     for (let name = queue.pop(); name; name = queue.pop()) {
@@ -162,7 +168,7 @@ async function compare(
           .from(name as "item")
           .select("*")
           .limit(1000),
-        many(
+        fetchMany(
           as
             .selectFrom(name as "item")
             .selectAll()
@@ -171,9 +177,12 @@ async function compare(
       ]);
       const [theirs, ours] = [seen(rest as never), seen(direct)];
       rows += ours.rows?.length ?? 0;
-      if (JSON.stringify(theirs) !== JSON.stringify(ours)) {
-        differences.push({ name, theirs, ours });
-      }
+      if (JSON.stringify(theirs) === JSON.stringify(ours)) retries.delete(name);
+      else if ((retries.get(name) ?? 0) < 3) {
+        // Another test may have written between the two reads.
+        retries.set(name, (retries.get(name) ?? 0) + 1);
+        queue.unshift(name);
+      } else differences.push({ name, theirs, ours });
     }
   };
   await Promise.all([work(), work(), work(), work()]);
@@ -208,7 +217,7 @@ test("a caller with less sees less", async ({ company, pool }) => {
   const [admin, , , nobody] = await callersOf(company);
   const count = async (identity: DatabaseIdentity) =>
     (
-      await many(
+      await fetchMany(
         getCallerDatabase(pool, identity).selectFrom("item").select("id")
       )
     ).data?.length;
@@ -226,18 +235,18 @@ test("a caller changes only what they may", async ({ company, pool }) => {
   const asAdmin = getCallerDatabase(pool, admin!.identity);
   const asSeller = getCallerDatabase(pool, seller!.identity);
 
-  const refused = await one(
+  const refused = await fetchOne(
     asSeller.insertInto("customer").values(values).returning("id")
   );
   expect(refused.error).toMatchObject({ code: "42501" });
 
-  const made = await one(
+  const made = await fetchOne(
     asAdmin.insertInto("customer").values(values).returning(["id", "name"])
   );
   expect(made.data?.name).toBe("Caller's customer");
 
   const id = made.data!.id;
-  const untouched = await many(
+  const untouched = await fetchMany(
     asSeller
       .updateTable("customer")
       .set({ name: "Renamed" })
@@ -247,7 +256,7 @@ test("a caller changes only what they may", async ({ company, pool }) => {
   expect(untouched).toEqual({ data: [], error: null });
   expect(
     (
-      await maybeOne(
+      await fetchMaybeOne(
         asAdmin.selectFrom("customer").select("name").where("id", "=", id)
       )
     ).data
@@ -280,7 +289,7 @@ test("a transaction is the caller's, and rolls back whole", async ({
         throw new Error("no");
       })
   ).rejects.toThrow("no");
-  const found = await many(
+  const found = await fetchMany(
     as.selectFrom("customer").select("id").where("name", "=", "Rolled back")
   );
   expect(found).toEqual({ data: [], error: null });
@@ -315,7 +324,7 @@ test("nothing of a caller stays on the connection", async ({
       key: identity.apiKey ?? null
     };
     if (i % 3 === 0) {
-      const failed = await write(
+      const failed = await runWrite(
         as.insertInto("customer").values({ name: "x", companyId: "nowhere" })
       );
       expect(failed.error).not.toBeNull();
@@ -339,7 +348,7 @@ test("a query whose settings fail never runs", async ({ company, pool }) => {
     readableId: testId(),
     companyId: company.companyId
   };
-  const { error } = await write(as.insertInto("customer").values(values));
+  const { error } = await runWrite(as.insertInto("customer").values(values));
   expect(error?.message).toContain("no_such_role");
   await expect(
     as
@@ -401,7 +410,7 @@ test("rows have PostgREST's shape, from a read, an embed and a write", async ({
     .select("*, itemCost(*)")
     .eq("companyId", company.companyId)
     .order("id");
-  const direct = await many(
+  const direct = await fetchMany(
     as
       .selectFrom("item")
       .selectAll()
@@ -426,7 +435,7 @@ test("rows have PostgREST's shape, from a read, an embed and a write", async ({
     .eq("id", id)
     .select("id, name, createdAt, type")
     .single();
-  const directWrite = await one(
+  const directWrite = await fetchOne(
     as
       .updateTable("item")
       .set({ name: "Renamed" })
@@ -438,7 +447,7 @@ test("rows have PostgREST's shape, from a read, an embed and a write", async ({
 
 test("a write inside a read's WITH still runs", async ({ company, pool }) => {
   const as = getCallerDatabase(pool, { role: "service_role" });
-  const made = await one(
+  const made = await fetchOne(
     as
       .with("made", (db) =>
         db
@@ -457,27 +466,85 @@ test("a write inside a read's WITH still runs", async ({ company, pool }) => {
   expect(made.data?.name).toBe("From a WITH");
 });
 
+test("JSON and arrays are written as PostgREST writes them", async ({
+  company,
+  client,
+  pool
+}) => {
+  const as = getCallerDatabase(pool, { role: "service_role" });
+  const row = {
+    companyId: company.companyId,
+    name: testId(),
+    tags: ["a", "b, c", 'd"e'],
+    customFields: { list: [1, { two: ["x"] }], none: null, text: "it's" },
+    createdBy: "system"
+  };
+  const values = { ...row, readableId: testId() };
+  const direct = await fetchOne(
+    as
+      .insertInto("customer")
+      .values(values)
+      .returning(["id", "tags", "customFields", "createdAt"])
+  );
+  expect(direct.error).toBeNull();
+  const rest = await client
+    .from("customer")
+    .select("id, tags, customFields, createdAt")
+    .eq("id", direct.data!.id)
+    .single();
+  expect(direct.data).toEqual(rest.data);
+  expect(direct.data).toMatchObject({
+    tags: row.tags,
+    customFields: row.customFields
+  });
+
+  const customFields = [1, "two", { three: 3 }];
+  const updated = await fetchOne(
+    as
+      .updateTable("customer")
+      .set({ customFields, tags: [] })
+      .where("id", "=", direct.data!.id)
+      .returning(["tags", "customFields"])
+  );
+  expect(updated).toEqual({ data: { tags: [], customFields }, error: null });
+
+  const none = await fetchMany(
+    as.insertInto("customer").values([]).returning("id")
+  );
+  expect(none).toEqual({ data: [], error: null });
+  const several = await fetchMany(
+    as
+      .insertInto("customer")
+      .values([
+        { ...row, name: testId(), readableId: testId() },
+        { ...row, name: testId(), readableId: testId(), tags: null }
+      ])
+      .returning("tags")
+  );
+  expect(several.data).toEqual([{ tags: row.tags }, { tags: null }]);
+});
+
 test("one row means one row", async ({ company, pool }) => {
   const as = getCallerDatabase(pool, { role: "service_role" });
   const items = as
     .selectFrom("item")
     .select("id")
     .where("companyId", "=", company.companyId);
-  expect((await one(items.where("id", "=", "nothing"))).error?.code).toBe(
+  expect((await fetchOne(items.where("id", "=", "nothing"))).error?.code).toBe(
     "PGRST116"
   );
-  expect(await maybeOne(items.where("id", "=", "nothing"))).toEqual({
+  expect(await fetchMaybeOne(items.where("id", "=", "nothing"))).toEqual({
     data: null,
     error: null
   });
-  expect((await many(items)).data?.length).toBeGreaterThan(1);
-  expect((await one(items)).error?.code).toBe("PGRST116");
-  expect((await maybeOne(items)).error?.code).toBe("PGRST116");
+  expect((await fetchMany(items)).data?.length).toBeGreaterThan(1);
+  expect((await fetchOne(items)).error?.code).toBe("PGRST116");
+  expect((await fetchMaybeOne(items)).error?.code).toBe("PGRST116");
 });
 
 test("a query that is wrong is thrown, not returned", async () => {
   const broken = {
     execute: () => Promise.reject(new TypeError("x is not a function"))
   };
-  await expect(many(broken)).rejects.toThrow(TypeError);
+  await expect(fetchMany(broken)).rejects.toThrow(TypeError);
 });

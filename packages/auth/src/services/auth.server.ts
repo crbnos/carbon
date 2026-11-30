@@ -38,6 +38,7 @@ import {
   getCarbonServiceRole,
   requestFetch
 } from "../lib/supabase/client.server";
+import { actsAs } from "../lib/supabase/database.server";
 import type { AuthSession, CompanyRole, Permission } from "../types";
 import { path } from "../utils/path";
 import { error } from "../utils/result";
@@ -343,7 +344,10 @@ export async function authorizeApiKey(
   }
 
   return {
-    client: getCarbonAPIKeyClient(rawKey, requestFetch(request)),
+    client: actsAs(
+      getCarbonAPIKeyClient(rawKey, requestFetch(request)),
+      () => ({ role: "anon", apiKey: rawKey })
+    ),
     companyId,
     companyGroupId,
     userId,

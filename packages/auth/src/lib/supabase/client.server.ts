@@ -23,6 +23,7 @@ import {
   storageReadFetch,
   urlAndMethod
 } from "./client";
+import { actsAs, identityOf, SERVICE_ROLE } from "./database.server";
 
 // How many Supabase calls one request has in flight at once, across every
 // client it builds — its share of PostgREST's connections, like an HTTP
@@ -87,12 +88,18 @@ export const getCarbonForRequest = (
   request: Request
 ): SupabaseClient<Database> =>
   oncePerRequest(`carbon:${accessToken}`, () =>
-    getCarbonClient(SUPABASE_ANON_KEY!, accessToken, requestFetch(request))
+    actsAs(
+      getCarbonClient(SUPABASE_ANON_KEY!, accessToken, requestFetch(request)),
+      () => identityOf(accessToken)
+    )
   );
 
 /** Bound to the request being handled, if any — see `requestFetch`. */
 export const getCarbonServiceRole = (): SupabaseClient<Database> => {
-  return getCarbonClient(SUPABASE_SERVICE_ROLE_KEY!, undefined, requestFetch());
+  return actsAs(
+    getCarbonClient(SUPABASE_SERVICE_ROLE_KEY!, undefined, requestFetch()),
+    () => SERVICE_ROLE
+  );
 };
 
 export async function getUserScopedClient(
@@ -117,5 +124,7 @@ export async function getUserScopedClient(
     .setExpirationTime("5m")
     .sign(secret);
 
-  return getCarbonClient(SUPABASE_ANON_KEY!, jwt, requestFetch());
+  return actsAs(getCarbonClient(SUPABASE_ANON_KEY!, jwt, requestFetch()), () =>
+    identityOf(jwt)
+  );
 }
