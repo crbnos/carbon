@@ -161,10 +161,14 @@ exists, but no code reads it.
     deleted), and drops an unchanged one (`withoutSupersededEntries`,
     `resources.service.ts`). Both throw `TIME_ENTRY_BEFORE_CUTOVER_ERROR` ("…
     Record a journal entry to correct it instead.").
-  - A company with no cutover has nothing before it, so every void works. An invoice,
-    memo or payment void then posts on the document's own posting date (`voidPostingDate`,
-    `shared.service.ts`): on a later date, the enable would supersede the posting and
+  - A company with no cutover has nothing before it, so every void works. Every void
+    then dates its journal, stock and cost rows on the document's own posting date
+    (`voidPostingDate`, `shared.service.ts`): on a later date, the enable would supersede the posting and
     keep its reversal.
+    The opening unit cost leaves out the layer such a void took back
+    (`takenBackBeforeCutover`, `packages/database/src/accounting-cutover/inventory.ts`). Proof:
+    `e2e/database/accounting/activate-accounting/voids-before-enable.test.ts`. A force
+    delete's own unapply and reversal journals still post today.
 - **Zero-cost outbound movements keep their pair.** The adjustment core
   (`valueMovement`, `shared.service.ts`) skips the journal of an inbound
   movement at no value, but always writes the pair of an outbound one, at zero too.

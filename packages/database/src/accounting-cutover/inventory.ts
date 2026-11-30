@@ -132,6 +132,32 @@ export async function inventoryFor(
   return rows.map(({ type: _type, ...item }) => item);
 }
 
+/** The documents whose void leaves the layer it takes back in the ledger. */
+const REVERSIBLE_LAYER_DOCUMENTS = [
+  "Purchase Receipt",
+  "Purchase Invoice",
+  "Sales Return Receipt"
+] as const;
+
+/**
+ * A layer of a document that moved none of the item before the cutover, all
+ * told: its void took the stock back. Read from the item ledger, as a force
+ * delete removes the document.
+ */
+function takenBackBeforeCutover(companyId: string, cutoverDate: string) {
+  return sql<boolean>`(
+    "costLedger"."documentType" IN (${sql.join(REVERSIBLE_LAYER_DOCUMENTS)})
+    AND (
+      SELECT abs(sum(movement."quantity"))
+      FROM "itemLedger" movement
+      WHERE movement."companyId" = ${companyId}
+        AND movement."documentId" = "costLedger"."documentId"
+        AND movement."itemId" = "costLedger"."itemId"
+        AND movement."postingDate" < ${cutoverDate}::date
+    ) < ${EPSILON}
+  ) IS TRUE`;
+}
+
 async function inventoryRowsFor(
   db: CutoverDb,
   {
@@ -198,6 +224,7 @@ async function inventoryRowsFor(
       .where("costLedger.companyId", "=", companyId)
       .where("costLedger.postingDate", "<", cutoverDate)
       .where(isCostLayer)
+      .where(takenBackBeforeCutover(companyId, cutoverDate), "=", false)
       .orderBy("costLedger.postingDate")
       .orderBy("costLedger.createdAt")
       .execute()

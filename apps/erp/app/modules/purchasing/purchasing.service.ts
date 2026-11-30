@@ -31,6 +31,7 @@ import {
 import {
   type AutomaticJournalStatus,
   journalPostingStatus,
+  postingStatusFor,
   readAccountingCutoverDate
 } from "@carbon/database/journal-posting-status";
 import { toJson } from "@carbon/database/json";
@@ -216,7 +217,8 @@ import {
   invokePostingOrThrow,
   isContactEmailRequired,
   resolveAccountingPeriod,
-  upsertExternalLink
+  upsertExternalLink,
+  voidPostingDate
 } from "../shared/shared.service";
 import { updateSortOrder } from "../shared/sort-order";
 import type {
@@ -12086,8 +12088,8 @@ export async function heldByRun(
   return row?.runId ?? null;
 }
 
-/** Voids a lease journal with a negated copy dated today (the next open
- *  period when today's is Locked or Closed), keeping its documents and
+/** Voids a lease journal with a negated copy dated `date` (the next open
+ *  period when its own is Locked or Closed), keeping its documents and
  *  dimensions. */
 export async function voidLeaseJournal(
   trx: Trx,
@@ -12096,7 +12098,7 @@ export async function voidLeaseJournal(
     postingStatus: AutomaticJournalStatus;
     companyId: string;
     userId: string;
-    today: string;
+    date: string;
   }
 ): Promise<string> {
   const { companyId } = args;
@@ -12124,7 +12126,7 @@ export async function voidLeaseJournal(
     description: `VOID ${original.description ?? "Lease"}`,
     sourceType: "Lease",
     postingStatus: args.postingStatus,
-    date: args.today,
+    date: args.date,
     periodMode: "historical-with-shift",
     postedAt: datetime.timestamp()
   });
@@ -14008,12 +14010,17 @@ async function cancel(
           "This lease commenced before accounting was set up; its balances came from the opening journal. Terminate it instead."
         );
       }
+      const postingStatus = postingStatusFor(cutoverDate);
       await voidLeaseJournal(trx, {
         journalId: lease.commencementJournalId,
-        postingStatus: await journalPostingStatus(trx, companyId),
+        postingStatus,
         companyId,
         userId,
-        today
+        date: voidPostingDate({
+          documentPostingDate: journal.postingDate,
+          today,
+          postingStatus
+        })
       });
     }
 

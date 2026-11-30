@@ -174,6 +174,30 @@ test("cancelling an untouched active lease voids its commencement journal", asyn
   expect(net).toBeCloseTo(0, 5);
 });
 
+test("cancelling a lease before the cutover dates the void on its commencement journal", async ({
+  db
+}) => {
+  const draft = await createLease(db, { commencementDate: "2026-02-01" });
+  await db
+    .updateTable("companySettings")
+    .set({ accountingCutoverDate: null })
+    .where("id", "=", draft.companyId)
+    .execute();
+  for (const type of ["activate", "cancel"] as const) {
+    expect(
+      (await run(draft, { type, leaseId: draft.leaseId })).error
+    ).toBeNull();
+  }
+  const journals = await db
+    .selectFrom("journal")
+    .select(["status", sql<string>`"postingDate"::text`.as("postingDate")])
+    .where("companyId", "=", draft.companyId)
+    .execute();
+  expect(journals).toHaveLength(2);
+  expect(journals[1]).toEqual(journals[0]);
+  expect(journals[0]!.status).toBe("Provisional");
+});
+
 test("modify remeasures from the effective month and keeps posted months", async ({
   db
 }) => {
