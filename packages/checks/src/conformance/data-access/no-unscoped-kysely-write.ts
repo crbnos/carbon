@@ -58,6 +58,11 @@ import { lineOf } from "../../sources/text";
 // A statement built across several variables (`let q = …; q = q.where(…)`)
 // ends at the first `;` and is flagged — inline it or baseline it.
 //
+// A caller's connection (`ctx.asCaller.pg`, `databaseOf(client)`) is under
+// row-level security, which scopes the write: no predicate is needed. The
+// system's is not, under whatever name it is held (`system`, `serviceRole`,
+// `ctx.asSystem`).
+//
 // `updateRows` / `deleteRows` (`@carbon/database/rows`) are the same writes in
 // another spelling: their last argument is the WHERE, and it must name
 // `companyId`.
@@ -98,6 +103,8 @@ export const noUnscopedKyselyWrite = defineCheck({
     const groupScopedTables = new Set(["account", "currency"]);
 
     const write = /\.(updateTable|deleteFrom)\s*\(/g;
+    const asCaller =
+      /(?:\basCaller\.pg|\bdatabaseOf\(\s*(?!(?:system|serviceRole|serviceClient|ctx\.asSystem|getCarbonServiceRole)\b)[\w.]+\s*\))\s*$/;
     const companyPredicate =
       /\.where(?:Ref)?\s*\(\s*["'`](?:\w+\.)?companyId["'`]/;
     const idPredicate = /\.where(?:Ref)?\s*\(\s*["'`](?:\w+\.)?id["'`]/;
@@ -148,6 +155,8 @@ export const noUnscopedKyselyWrite = defineCheck({
         const openParen = start + m[0].length - 1;
         const table = literalTable(text, openParen);
         if (table && exemptTables.has(table)) continue;
+        if (asCaller.test(text.slice(Math.max(0, start - 200), start)))
+          continue;
 
         const statement = statementFrom(text, start + 1);
         if (companyPredicate.test(statement)) continue;

@@ -44,6 +44,25 @@ describe("noUnscopedKyselyWrite", () => {
     expect(unscopedScan(ts)).toHaveLength(0);
   });
 
+  it("allows a write under the caller's row-level security", () => {
+    const where = '.updateTable("quoteLine").set({ a }).where("id", "=", id)';
+    expect(unscopedScan(`runWrite(databaseOf(client)${where})`)).toEqual([]);
+    expect(unscopedScan(`runWrite(ctx.asCaller.pg\n  ${where})`)).toEqual([]);
+  });
+
+  it("flags one on the system's connection, however it is held", () => {
+    const where = '.updateTable("quoteLine").set({ a }).where("id", "=", id)';
+    for (const system of [
+      "databaseOf(system)",
+      "databaseOf(serviceRole)",
+      "databaseOf(ctx.asSystem.supabase)",
+      "databaseOf(getCarbonServiceRole())",
+      "ctx.asSystem.pg"
+    ]) {
+      expect(unscopedScan(`runWrite(${system}${where})`)).toHaveLength(1);
+    }
+  });
+
   it("accepts companyGroupId on a group-scoped table with no companyId", () => {
     const ts = [
       "await trx",
