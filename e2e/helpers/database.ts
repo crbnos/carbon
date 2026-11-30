@@ -8,7 +8,13 @@
 // the app's client reads with, in node-postgres' process-wide registry.
 import "@carbon/database/client";
 import type { KyselyDatabase } from "@carbon/database/client";
-import { Kysely, PostgresDialect, type RawBuilder, sql } from "kysely";
+import {
+  Kysely,
+  PostgresDialect,
+  type RawBuilder,
+  sql,
+  type Transaction
+} from "kysely";
 import { type Client, Pool } from "pg";
 import { expect, inject } from "vitest";
 import { localDatabaseUrl } from "./database-url";
@@ -57,53 +63,37 @@ const openPool = (max: number) =>
 /** Opens a connection that closes itself: the test's `connect` fixture. */
 export type Connect = typeof connectLocalTestDatabase;
 
-/** BEGIN, COMMIT and ROLLBACK as a savepoint of the transaction already open. */
-const NESTED_TRANSACTION = {
-  begin: "SAVEPOINT nested",
-  start: "SAVEPOINT nested",
-  commit: "RELEASE SAVEPOINT nested",
-  rollback: "ROLLBACK TO SAVEPOINT nested; RELEASE SAVEPOINT nested"
-};
+/** Runs `fn` in one transaction with foreign keys and triggers off, for rows
+ *  that need nothing behind them. */
+export const withoutTriggers = <T>(
+  db: Db,
+  fn: (trx: Transaction<KyselyDatabase>) => Promise<T>
+): Promise<T> =>
+  db.transaction().execute(async (trx) => {
+    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+    return fn(trx);
+  });
 
-function nested(statement: unknown): unknown {
-  if (typeof statement !== "string") return statement;
-  const transaction = /^\s*(begin|start|commit|rollback)\b(?!\s+to\b)/i.exec(
-    statement
-  )?.[1];
-  return transaction
-    ? NESTED_TRANSACTION[
-        transaction.toLowerCase() as keyof typeof NESTED_TRANSACTION
-      ]
-    : statement;
+/** A connection of the test's own with foreign keys and triggers off for its
+ *  whole life, for rows that need nothing behind them while the code under test
+ *  writes to them. */
+export async function connectWithoutTriggers(connect: Connect): Promise<Db> {
+  const db = await connect();
+  await sql`SET session_replication_role = replica`.execute(db);
+  return db;
 }
 
-/** Opens a transaction on a connection of its own, and `rollback` which ends
- *  it. A transaction the code under test opens, on `db` or on `client`, is a
- *  savepoint inside it. */
-export async function openTransaction() {
-  const pool = openPool(1);
-  const outer = await pool.connect();
-  const client = Object.assign(Object.create(outer), {
-    release: () => undefined,
-    query: (statement: unknown, ...rest: unknown[]) =>
-      Reflect.apply(outer.query, outer, [nested(statement), ...rest])
-  });
-  const db = new Kysely<KyselyDatabase>({
+/** Kysely over a `pg` client, for what must share its session. */
+export const databaseOver = (client: Client): Db =>
+  new Kysely<KyselyDatabase>({
     dialect: new PostgresDialect({
-      pool: { connect: async () => client, end: async () => undefined }
+      pool: {
+        // The client is the test's: Kysely gives it back to nobody.
+        connect: async () => Object.assign(client, { release() {} }),
+        end: async () => undefined
+      }
     })
   });
-  await outer.query("BEGIN");
-  return {
-    db,
-    client: client as Client,
-    // Closing the connection rolls it back.
-    rollback: async () => {
-      outer.release(true);
-      await pool.end();
-    }
-  };
-}
 
 /**
  * Runs `fn` with `db`'s writes to `table` refused where `refused` holds, so a

@@ -61,7 +61,7 @@ describe("requiring two-factor authentication", () => {
         { requireMfa }
       );
       expect(result.error).toBeNull();
-      return (await receivedEvents({ companyId: company.companyId })).map(
+      return receivedEvents({ companyId: company.companyId }).map(
         ({ data }) => data.to
       );
     };

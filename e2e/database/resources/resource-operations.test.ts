@@ -99,7 +99,7 @@ const rowsOf = (
 
 /** The resources the scheduler was told about. */
 const scheduleNotices = async (company: Company) =>
-  (await receivedEvents({ companyId: company.companyId }))
+  receivedEvents({ companyId: company.companyId })
     .filter(({ name }) => name === "carbon/schedule.inputs.changed")
     .map(({ data }) => data.entityId);
 
@@ -761,9 +761,9 @@ describe("a training", () => {
         .where("companyId", "=", company.companyId)
         .execute()
     ).toEqual([{ id: first.data!.id }]);
-    const notified = (
-      await receivedEvents({ companyId: company.companyId })
-    ).filter(({ data }) => data.documentId === first.data!.id);
+    const notified = receivedEvents({ companyId: company.companyId }).filter(
+      ({ data }) => data.documentId === first.data!.id
+    );
     expect(notified).toHaveLength(1);
   });
 

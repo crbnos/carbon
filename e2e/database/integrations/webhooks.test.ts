@@ -124,12 +124,10 @@ const hmac = (
 
 /** What the deliveries queued for the company, without their event names. */
 const queued = async (company: Company) =>
-  (await receivedEvents({ companyId: company.companyId })).map(
-    ({ name, data }) => ({
-      name,
-      ...data
-    })
-  );
+  receivedEvents({ companyId: company.companyId }).map(({ name, data }) => ({
+    name,
+    ...data
+  }));
 
 /** Answers a provider's API; everything else is the local stack's. */
 function answering(

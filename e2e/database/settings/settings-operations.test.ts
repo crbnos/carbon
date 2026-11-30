@@ -133,7 +133,7 @@ describe("a location's staffing requirement", () => {
         }
       );
       expect(result.error).toBeNull();
-      return (await receivedEvents({ companyId: company.companyId }))
+      return receivedEvents({ companyId: company.companyId })
         .filter(({ name }) => name === "carbon/schedule.inputs.changed")
         .map(({ data }) => data.entityId);
     };

@@ -26,6 +26,7 @@ const DATABASE_WORKERS = 5;
 // deadlocks with every other test's company and broadcast. They run after the
 // rest, one at a time.
 const ALONE = [
+  "database/platform/authz-helpers.test.ts",
   "database/platform/authz-sync.test.ts",
   "database/platform/event-attachments.test.ts"
 ];
@@ -168,6 +169,6 @@ export default defineConfig({
     ],
     passWithNoTests: true,
     // Once for the run; a project that extended this config would run it again.
-    globalSetup: ["./helpers/inngest-receiver.ts", "./helpers/setup.ts"]
+    globalSetup: ["./helpers/setup.ts"]
   }
 });

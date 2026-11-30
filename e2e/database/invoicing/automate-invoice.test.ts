@@ -389,7 +389,7 @@ const post = (t: TwoCompanies, f: Company = t.company, db = f.db) =>
   });
 
 const momentsOf = async (company: Company) =>
-  (await receivedEvents({ companyId: company.companyId })).filter(
+  receivedEvents({ companyId: company.companyId }).filter(
     ({ data }) => data.moment === "invoicing.salesInvoicePosted"
   );
 

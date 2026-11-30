@@ -162,6 +162,7 @@ Interaction belongs in a browser playbook.
   | `db` | the worker's connection: ONE, which every trigger and posting of the test shares, and which the next test uses too. For `test.beforeAll` as well |
   | `connect` | opens one more, for a race: two `Promise.all` posts over `db` run one after the other |
   | `transaction` | a transaction rolled back at the end (`{ db, client }`), for DDL or rows no other test may see |
+  | `pg` | a `pg` client on a connection of its own, for code that takes one |
   | `client` | the local PostgREST as the service role |
   | `company`, `otherCompany` | a company each, with accounts, items and partners |
   | `as` | callers of `company`: `as.system()`, `as.employee({…})`, `as.apiKey({…})` |
@@ -208,6 +209,9 @@ Interaction belongs in a browser playbook.
   are set before any module loads (`e2e/helpers/environment.ts`), and Vitest
   runs such files in workers of their own. Never write `process.env` in a test
   file, and never `vi.stubEnv` what `@carbon/env` reads as it loads.
+- Code that opens a transaction of its own cannot run in the `transaction`
+  fixture. Where it must also run with foreign keys and triggers off, give it
+  `connectWithoutTriggers(connect)`; to insert such rows, `withoutTriggers(db, …)`.
 - Nothing is put back on `db` between tests. A test that changes its session
   (a temp table, a `SET`, a session advisory lock) opens a connection of its own
   with `connect`, or undoes it.
@@ -216,7 +220,7 @@ Interaction belongs in a browser playbook.
 - To wait on the database use `vi.waitUntil`, never a loop with a sleep. To wait
   for one connection to block on another, `waitUntilBlocked`
   (`e2e/helpers/row-lock-race.ts`).
-- Inngest events go to a local receiver (`e2e/helpers/inngest-receiver.ts`),
+- Inngest events go to a receiver in the worker (`e2e/helpers/inngest-receiver.ts`),
   never to Inngest's cloud. Assert what was sent with `receivedEvents({ companyId })`,
   and a failing send with `refusingEvents`. Never mock `trigger` or the client.
 - Import the app as `~/…`. A package file it does not export is `@packages/…`

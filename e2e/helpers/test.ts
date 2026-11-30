@@ -9,15 +9,17 @@
 // test files that import what a change touches, and the run's teardown
 // (`setup.ts`) removes every row at once.
 
+import { Client } from "pg";
 import { test as base } from "vitest";
 import { callersOf, type TwoCompanies } from "./callers";
 import { createCompany } from "./company";
 import {
   connectLocalTestDatabase,
+  databaseOver,
   type Db,
-  openTransaction,
   workerDatabase
 } from "./database";
+import { localDatabaseUrl } from "./database-url";
 import { localServiceRoleClient } from "./supabase";
 
 export { expect } from "vitest";
@@ -40,14 +42,24 @@ export const test = base
       return db;
     };
   })
+  /** A `pg` client on a connection of its own, for code that takes one. */
+  .extend("pg", async ({}, { onCleanup }) => {
+    const client = new Client({ connectionString: localDatabaseUrl() });
+    await client.connect();
+    onCleanup(() => client.end());
+    return client;
+  })
   /** One transaction for the whole test, rolled back when it ends: for rows, or
    *  DDL on a table of the test's own, that must never reach another test. A
    *  lock it takes is held to the end, so it must not write to a row or a table
-   *  another test uses. */
-  .extend("transaction", async ({}, { onCleanup }) => {
-    const { db, client, rollback } = await openTransaction();
-    onCleanup(rollback);
-    return { db, client };
+   *  another test uses. Code that opens a transaction of its own cannot run in
+   *  it. */
+  .extend("transaction", async ({ pg }, { onCleanup }) => {
+    const db = await databaseOver(pg).startTransaction().execute();
+    onCleanup(async () => {
+      await db.rollback().execute();
+    });
+    return { db, client: pg };
   })
   /** The local PostgREST as the service role. */
   .extend("client", () => localServiceRoleClient())

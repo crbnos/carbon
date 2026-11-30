@@ -4,7 +4,7 @@
 
 // @vitest-environment-options {"CARBON_EDITION":"enterprise"}
 
-import { expect, test } from "@e2e/helpers/test";
+import { expect, test as base } from "@e2e/helpers/test";
 import { manifest as authzManifest } from "@packages/database/src/authz/manifest";
 import {
   inCompany,
@@ -14,9 +14,21 @@ import {
 import { syncAuthz } from "@packages/database/src/authz/sync";
 import { describe } from "vitest";
 
+/** A table of the test's own. */
+const test = base.extend("scratch", async ({ pg }, { onCleanup }) => {
+  const scratch = `authz_sync_test_${crypto.randomUUID().slice(0, 8)}`;
+  await pg.query(
+    `CREATE TABLE public.${scratch} ("id" TEXT PRIMARY KEY, "companyId" TEXT NOT NULL)`
+  );
+  onCleanup(async () => {
+    await pg.query(`DROP TABLE public.${scratch}`);
+  });
+  return scratch;
+});
+
 describe("syncAuthz against a migrated database", () => {
   test("canonical tables already match their rule exactly", async ({
-    transaction: { client }
+    pg: client
   }) => {
     const manifest: Manifest = {
       documentTemplate: authzManifest.documentTemplate,
@@ -30,12 +42,9 @@ describe("syncAuthz against a migrated database", () => {
   });
 
   test("applies, is idempotent, and heals a hand-added policy", async ({
-    transaction: { client }
+    pg: client,
+    scratch
   }) => {
-    const scratch = `authz_sync_test_${crypto.randomUUID().slice(0, 8)}`;
-    await client.query(
-      `CREATE TABLE public.${scratch} ("id" TEXT PRIMARY KEY, "companyId" TEXT NOT NULL)`
-    );
     const manifest = {
       [scratch]: policies({ all: inCompany("companyId", "employee") })
     } as Manifest;

@@ -76,6 +76,8 @@ DO $$
 DECLARE
   run text := current_setting('test.run');
   people text[] := ARRAY(SELECT id FROM "user" WHERE id LIKE run OR email LIKE run);
+  -- A group the app made for a company has an id of its own.
+  groups text[] := ARRAY(SELECT "companyGroupId" FROM company WHERE id LIKE run AND "companyGroupId" IS NOT NULL);
   target record;
 BEGIN
   -- Rows that name their company only through a parent.
@@ -94,8 +96,8 @@ BEGIN
           WHERE x.attrelid = c.conrelid AND NOT x.attisdropped
             AND x.attname IN ('companyId', 'companyGroupId'))
   LOOP
-    EXECUTE format('DELETE FROM %s c USING %s p WHERE c.%I = p.%I AND p.%I LIKE $1',
-      target.child, target.parent, target.col, target.ref, target.scope) USING run;
+    EXECUTE format('DELETE FROM %s c USING %s p WHERE c.%I = p.%I AND (p.%I LIKE $1 OR p.%I = ANY($2))',
+      target.child, target.parent, target.col, target.ref, target.scope, target.scope) USING run, groups;
   END LOOP;
   FOR target IN
     SELECT a.attrelid::regclass AS tbl, a.attname AS col
@@ -103,7 +105,7 @@ BEGIN
      WHERE c.relkind = 'r' AND c.relnamespace = 'public'::regnamespace
        AND a.attname IN ('companyId', 'companyGroupId') AND NOT a.attisdropped
   LOOP
-    EXECUTE format('DELETE FROM %s WHERE %I LIKE $1', target.tbl, target.col) USING run;
+    EXECUTE format('DELETE FROM %s WHERE %I LIKE $1 OR %I = ANY($2)', target.tbl, target.col, target.col) USING run, groups;
   END LOOP;
   DELETE FROM membership WHERE "memberUserId" = ANY(people) OR "groupId" = ANY(people);
   DELETE FROM "userPermission" WHERE id = ANY(people);
@@ -112,7 +114,7 @@ BEGIN
   DELETE FROM "user" WHERE id = ANY(people);
   DELETE FROM auth.users WHERE id::text = ANY(people);
   DELETE FROM company WHERE id LIKE run;
-  DELETE FROM "companyGroup" WHERE id LIKE run;
+  DELETE FROM "companyGroup" WHERE id LIKE run OR id = ANY(groups);
   DELETE FROM period WHERE id LIKE 'test-week-%';
   DELETE FROM storage.objects WHERE name LIKE run OR bucket_id LIKE run;
   DELETE FROM storage.buckets WHERE id LIKE run;

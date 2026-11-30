@@ -266,13 +266,13 @@ async function createPeople(db: Db) {
     as,
     /** The `user-admin` and `update-permissions` events sent for our company. */
     queued: async () =>
-      (await receivedEvents({ companyId: ours }))
+      receivedEvents({ companyId: ours })
         .filter(({ name }) =>
           ["carbon/user-admin", "carbon/update-permissions"].includes(name)
         )
         .map(({ data }) => data),
     emails: async () =>
-      (await receivedEvents({ companyId: ours }))
+      receivedEvents({ companyId: ours })
         .filter(({ name }) => name === "carbon/send-email")
         .map(({ data }) => data),
     auditedInvites: async () => {
