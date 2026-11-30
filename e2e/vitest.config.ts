@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { linguiWithoutIdQuery, moduleMacrosOnly } from "@carbon/dev/vite";
+import { datasetAssets, linguiWithoutIdQuery, moduleMacrosOnly } from "@carbon/dev/vite";
 import { lingui } from "@lingui/vite-plugin";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -65,9 +65,6 @@ const database = {
   sequence: DATABASE_GROUP,
   env: databaseEnv
 };
-const usesDatabase = (file: string) => file.startsWith("database/");
-const withoutDatabase = (files: string[]) =>
-  files.filter((file) => !usesDatabase(file));
 // Most database tests build their own company, so the tests of one file can
 // run at the same time: they spend most of their time waiting on Postgres. A
 // file whose tests share something (a hook's fixture, a module-level `let`, a
@@ -119,7 +116,7 @@ export default defineConfig({
   // reads a `msg` table can be imported without stubbing the macro. Components
   // (.tsx) keep their tests' own `@lingui/react/macro` mocks: compiled, the
   // hooks would need an I18nProvider no component test renders.
-  plugins: [moduleMacrosOnly(linguiWithoutIdQuery(lingui({ macroTransform: true })))],
+  plugins: [datasetAssets(), moduleMacrosOnly(linguiWithoutIdQuery(lingui({ macroTransform: true })))],
   resolve: {
     tsconfigPaths: true,
   },

@@ -712,7 +712,7 @@ export async function listDatasetAssetFiles(directory) {
  *
  * @returns {import("vite").Plugin}
  */
-function datasetAssets() {
+export function datasetAssets() {
   return {
     name: "carbon:dataset-assets",
     apply: "serve",
