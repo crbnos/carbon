@@ -255,6 +255,13 @@ Interaction belongs in a browser playbook.
   changes. A file a test depends on without importing it (SQL, a config the
   stack reads) belongs in `forceRerunTriggers`.
 
+## Running tests while you work
+
+`pnpm exec vitest run --sinceLastRun` in the package runs the tests whose loaded
+files changed since they last ran, and those that failed then, whatever you
+committed in between. The first run in a checkout runs everything. Run the
+suite without it before you finish: it cannot see a file no test loaded.
+
 ## Bug fixes
 
 Reproduce the bug first, red then green. Then ask the three questions. A bug

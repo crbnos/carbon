@@ -50,6 +50,8 @@ export default defineConfig({
       }
     ],
     passWithNoTests: true,
+    // A test that asserts nothing fails.
+    expect: { requireAssertions: true },
     globalSetup: ["../../e2e/helpers/inngest-receiver.ts"],
     // @carbon/env throws at import time when these are unset; tests that
     // transitively import a module barrel (e.g. modules/shared) hit it.
