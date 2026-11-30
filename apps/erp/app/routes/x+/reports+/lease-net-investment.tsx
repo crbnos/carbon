@@ -4,7 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { round } from "@carbon/database/precision";
-import { cn, DatePicker, HStack, VStack } from "@carbon/react";
+import { cn, DatePicker, HStack, VStack, MoneyText } from "@carbon/react";
 import { formatDate } from "@carbon/utils/date";
 import { datetime } from "@carbon/utils/datetime";
 import { parseDate } from "@internationalized/date";
@@ -134,7 +134,11 @@ export default function LeaseNetInvestmentRoute() {
 
   const columns = useMemo<ColumnDef<DisplayRow>[]>(() => {
     const money = (value: number | null) =>
-      value === null ? "" : currencyFormatter.format(value);
+      value === null ? (
+        ""
+      ) : (
+        <MoneyText value={value} formatter={currencyFormatter} />
+      );
     const moneyCell =
       (pick: (row: DisplayRow) => number | null) =>
       ({ row }: { row: { original: DisplayRow } }) => (

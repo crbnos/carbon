@@ -39,7 +39,8 @@ import {
   Th,
   Thead,
   Tr,
-  VStack
+  VStack,
+  MoneyText
 } from "@carbon/react";
 import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { parseDate } from "@internationalized/date";
@@ -121,7 +122,11 @@ export default function ContractFinancingRequest({
     fetcher.submit({ intent }, { method: "post", action });
 
   const amount = (value: number | boolean | undefined) =>
-    typeof value === "number" ? formatMoney.format(value) : "—";
+    typeof value === "number" ? (
+      <MoneyText value={value} formatter={formatMoney} />
+    ) : (
+      "—"
+    );
 
   const visibleLines = SF1443_LINES.filter(
     (line) =>

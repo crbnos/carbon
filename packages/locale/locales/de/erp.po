@@ -21660,7 +21660,7 @@ msgstr "von {budgetText}"
 msgid "Of the funded cost, from 75% to 85%"
 msgstr "Von den finanzierten Kosten zwischen 75% und 85%"
 
-#. placeholder {0}: money(burden)
+#. placeholder {0}: amount(burden)
 msgid "of which burden: {0}"
 msgstr "davon Gemeinkosten: {0}"
 

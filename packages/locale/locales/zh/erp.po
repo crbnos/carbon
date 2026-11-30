@@ -21660,7 +21660,7 @@ msgstr "共{budgetText}"
 msgid "Of the funded cost, from 75% to 85%"
 msgstr "在拨款成本中，从75%到85%"
 
-#. placeholder {0}: money(burden)
+#. placeholder {0}: amount(burden)
 msgid "of which burden: {0}"
 msgstr "其中负担: {0}"
 

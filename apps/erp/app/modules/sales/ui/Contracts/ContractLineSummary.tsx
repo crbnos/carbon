@@ -8,7 +8,8 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  HStack
+  HStack,
+  MoneyText
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
@@ -128,7 +129,9 @@ export default function ContractLineSummary({
 
   const isBilling = isProjectBillingMethod(line.billingMethod);
   const money = (value: number | null) =>
-    value === null ? null : formatMoney.format(Number(value));
+    value === null ? null : (
+      <MoneyText value={Number(value)} formatter={formatMoney} />
+    );
   const percent = (fraction: number | null) =>
     fraction === null ? null : formatPercent.format(Number(fraction));
   const date = (value: string | null) => (value ? formatDate(value) : null);
