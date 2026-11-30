@@ -22,11 +22,13 @@ import {
 import { useNavigate } from "react-router";
 import { CustomerAvatar, Hyperlink, New, Table } from "~/components";
 import { ConfirmDelete } from "~/components/Modals";
+import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
 import {
   useCurrencyFormatter,
   useDateFormatter,
-  usePermissions
+  usePermissions,
+  useBaseCurrency
 } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
 import { useCustomers } from "~/stores";
@@ -35,7 +37,6 @@ import {
   customerContractStatuses,
   customerContractTypes
 } from "../../sales.models";
-import ContractMoney from "./ContractMoney";
 import ContractStatus from "./ContractStatus";
 import type { ContractListItem } from "./types";
 
@@ -57,6 +58,7 @@ const scheduleOnlyColumns = new Set([
 ]);
 
 const ContractsTable = memo((props: ContractsTableProps) => {
+  const baseCurrency = useBaseCurrency();
   const { data, count, billingBasis, infinite } = props;
   const { t } = useLingui();
   const permissions = usePermissions();
@@ -169,9 +171,9 @@ const ContractsTable = memo((props: ContractsTableProps) => {
           !Number(row.original.contractValue) ? (
             <span>—</span>
           ) : (
-            <ContractMoney
+            <Money
               value={row.original.contractValue}
-              currencyCode={row.original.currencyCode}
+              currency={row.original.currencyCode ?? baseCurrency}
             />
           ),
         meta: {
@@ -233,7 +235,7 @@ const ContractsTable = memo((props: ContractsTableProps) => {
         : defaultColumns;
 
     return [...basisColumns, ...customColumns];
-  }, [billingBasis, customers, customColumns, formatDate, t]);
+  }, [billingBasis, customers, customColumns, formatDate, t, baseCurrency]);
 
   const isProject = billingBasis === "Project";
 

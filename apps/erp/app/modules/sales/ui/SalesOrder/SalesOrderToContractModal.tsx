@@ -32,7 +32,13 @@ import {
   Input,
   Submit
 } from "~/components/Form";
-import { useCompanyToday, usePermissions, useRouteData } from "~/hooks";
+import Money from "~/components/Money";
+import {
+  useCompanyToday,
+  usePermissions,
+  useRouteData,
+  useBaseCurrency
+} from "~/hooks";
 import { path } from "~/utils/path";
 import {
   type ContractDuration,
@@ -47,7 +53,6 @@ import {
 } from "../../sales.models";
 import { createContractFromSalesOrderPermission } from "../../sales.utils";
 import type { SalesOrder, SalesOrderLine } from "../../types";
-import ContractMoney from "../Contracts/ContractMoney";
 import { useContractLabels } from "../Contracts/useContractLabels";
 
 type RevenueType = (typeof contractRevenueTypes)[number];
@@ -93,6 +98,7 @@ const SalesOrderToContractBody = ({
   lines,
   onClose
 }: Omit<SalesOrderToContractModalProps, "open">) => {
+  const baseCurrency = useBaseCurrency();
   const { t } = useLingui();
   const permissions = usePermissions();
   const fetcher = useFetcher<{}>();
@@ -324,9 +330,9 @@ const SalesOrderToContractBody = ({
                           )}
                           <span className="text-xs text-muted-foreground tabular-nums">
                             {line.saleQuantity} ×{" "}
-                            <ContractMoney
+                            <Money
                               value={line.convertedUnitPrice ?? line.unitPrice}
-                              currencyCode={currencyCode}
+                              currency={currencyCode ?? baseCurrency}
                               rate
                             />
                           </span>

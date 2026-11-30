@@ -21,8 +21,9 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
-import { DateTime, MotionMoney } from "~/components";
+import { DateTime } from "~/components";
 import { Hidden, Submit } from "~/components/Form";
+import Money from "~/components/Money";
 import { useCurrencyDecimals, usePermissions } from "~/hooks";
 import { stripeCustomerChoiceValidator } from "~/modules/invoicing/invoicing.models";
 import StripeCustomerPanel, {
@@ -189,7 +190,7 @@ const ContractConfirmBody = ({
                 <span className="flex items-center gap-2">
                   <DateTime value={first.invoiceDate} variant="date" />
                   <span aria-hidden>·</span>
-                  <MotionMoney
+                  <Money
                     value={first.total}
                     currency={currencyCode}
                     decimalPlaces={currencyDecimals}

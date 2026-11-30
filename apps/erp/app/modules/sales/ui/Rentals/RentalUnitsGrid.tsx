@@ -30,6 +30,7 @@ import { Table } from "~/components";
 import { EditableList, EditableNumber } from "~/components/Editable";
 import { Submit } from "~/components/Form";
 import { ConfirmDelete } from "~/components/Modals";
+import Money from "~/components/Money";
 import {
   rowMenuColumn,
   setupGridHeight,
@@ -41,7 +42,6 @@ import {
   rentalAgreementLinesAddValidator,
   rentalRateUnits
 } from "../../sales.models";
-import RentalMoney from "./RentalMoney";
 import type {
   RentableFleetAsset,
   RentalAgreement,
@@ -162,11 +162,7 @@ const RentalUnitsGrid = ({
         header: t`Rate`,
         cell: ({ row }) =>
           row.original.rate > 0 ? (
-            <RentalMoney
-              value={row.original.rate}
-              currencyCode={currencyCode}
-              rate
-            />
+            <Money value={row.original.rate} currency={currencyCode} rate />
           ) : (
             <span className="text-red-500">
               <Trans>No rate</Trans>

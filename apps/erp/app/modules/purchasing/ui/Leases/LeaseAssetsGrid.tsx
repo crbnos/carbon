@@ -44,7 +44,12 @@ import {
   setupGridHeight,
   useCellSave
 } from "~/components/Setup";
-import { useCurrencyDecimals, useDrawerItem, usePermissions } from "~/hooks";
+import {
+  useCurrencyDecimals,
+  useDrawerItem,
+  usePermissions,
+  useBaseCurrency
+} from "~/hooks";
 import { path } from "~/utils/path";
 import { leaseLineValidator } from "../../purchasing.models";
 import type { Lease, LeaseLine } from "./types";
@@ -67,6 +72,7 @@ type LeaseAssetsGridProps = {
  *  the asset's update route. A payment change cuts that asset's payment rows
  *  again. */
 const LeaseAssetsGrid = ({ lease, lines }: LeaseAssetsGridProps) => {
+  const baseCurrency = useBaseCurrency();
   const { t } = useLingui();
   const permissions = usePermissions();
   const save = useCellSave();
@@ -157,7 +163,7 @@ const LeaseAssetsGrid = ({ lease, lines }: LeaseAssetsGridProps) => {
           row.original.paymentAmount > 0 ? (
             <Money
               value={row.original.paymentAmount}
-              currencyCode={currencyCode}
+              currency={currencyCode ?? baseCurrency}
             />
           ) : (
             <span className="text-red-500">
@@ -166,7 +172,7 @@ const LeaseAssetsGrid = ({ lease, lines }: LeaseAssetsGridProps) => {
           )
       }
     ],
-    [t, currencyCode, locationName]
+    [t, currencyCode, locationName, baseCurrency]
   );
 
   const editableComponents = useMemo(() => {

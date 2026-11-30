@@ -25,7 +25,8 @@ import {
   TruncatedTooltipText,
   useDisclosure,
   useViewport,
-  VStack
+  VStack,
+  MoneyText
 } from "@carbon/react";
 import { distinctItemText } from "@carbon/utils/items";
 import type { SalesOrderForProductionCheck } from "@carbon/utils/status";
@@ -51,14 +52,9 @@ import {
   LuTriangleAlert
 } from "react-icons/lu";
 import { Link, useParams } from "react-router";
-import {
-  CustomerAvatar,
-  DateTime,
-  Hyperlink,
-  MethodIcon,
-  MotionMoney
-} from "~/components";
+import { CustomerAvatar, DateTime, Hyperlink, MethodIcon } from "~/components";
 import { Confirm } from "~/components/Modals";
+import Money from "~/components/Money";
 import { SummaryLineList, SummaryLineRow } from "~/components/SummaryLineRow";
 import {
   useCurrencyDecimals,
@@ -253,7 +249,7 @@ const SalesOrderSummary = ({
               <span>
                 <Trans>Subtotal:</Trans>
               </span>
-              <MotionMoney
+              <Money
                 value={subtotal}
                 currency={routeData?.salesOrder?.currencyCode ?? "USD"}
                 decimalPlaces={currencyDecimals}
@@ -263,7 +259,7 @@ const SalesOrderSummary = ({
               <span>
                 <Trans>Tax:</Trans>
               </span>
-              <MotionMoney
+              <Money
                 value={tax}
                 currency={routeData?.salesOrder?.currencyCode ?? "USD"}
                 decimalPlaces={currencyDecimals}
@@ -282,7 +278,7 @@ const SalesOrderSummary = ({
                     <Trans>Shipping:</Trans>
                   </span>
                   <span className="flex items-center gap-1">
-                    <MotionMoney
+                    <Money
                       value={convertedShippingCost}
                       currency={routeData?.salesOrder?.currencyCode ?? "USD"}
                       decimalPlaces={currencyDecimals}
@@ -308,7 +304,7 @@ const SalesOrderSummary = ({
                         <Trans>Edit Shipping</Trans>
                       </Button>
                     </VStack>
-                    <MotionMoney
+                    <Money
                       value={convertedShippingCost}
                       currency={routeData?.salesOrder?.currencyCode ?? "USD"}
                       decimalPlaces={currencyDecimals}
@@ -330,7 +326,7 @@ const SalesOrderSummary = ({
               <span>
                 <Trans>Total:</Trans>
               </span>
-              <MotionMoney
+              <Money
                 value={total}
                 currency={routeData?.salesOrder?.currencyCode ?? "USD"}
                 decimalPlaces={currencyDecimals}
@@ -341,7 +337,7 @@ const SalesOrderSummary = ({
               <span>
                 <Trans>Invoiced Amount:</Trans>
               </span>
-              <MotionMoney
+              <Money
                 value={routeData?.invoiceSummary?.invoicedAmount ?? 0}
                 currency={routeData?.salesOrder?.currencyCode ?? "USD"}
                 decimalPlaces={currencyDecimals}
@@ -351,7 +347,7 @@ const SalesOrderSummary = ({
               <span>
                 <Trans>Paid Amount:</Trans>
               </span>
-              <MotionMoney
+              <Money
                 value={routeData?.invoiceSummary?.paidAmount ?? 0}
                 currency={routeData?.salesOrder?.currencyCode ?? "USD"}
                 decimalPlaces={currencyDecimals}
@@ -420,7 +416,7 @@ function LineItems({
                   : line.itemReadableId
               }
               value={
-                <MotionMoney
+                <Money
                   value={getSalesOrderLineTotal(line)}
                   currency={currencyCode}
                   decimalPlaces={currencyDecimals}
@@ -434,7 +430,11 @@ function LineItems({
               )}
               meta={
                 <>
-                  {line.saleQuantity} × {formatter.format(line.unitPrice ?? 0)}{" "}
+                  {line.saleQuantity} ×{" "}
+                  <MoneyText
+                    value={line.unitPrice ?? 0}
+                    formatter={formatter}
+                  />{" "}
                   {line.unitOfMeasureCode}
                 </>
               }
@@ -523,7 +523,7 @@ function LineItems({
                       className="flex-shrink-0 items-end w-auto"
                     >
                       <HStack spacing={4}>
-                        <MotionMoney
+                        <Money
                           className="font-semibold text-xl whitespace-nowrap"
                           value={getSalesOrderLineTotal(line)}
                           currency={currencyCode}
@@ -565,7 +565,10 @@ function LineItems({
                           )}
                         </Badge>
                         <Badge variant="green">
-                          {formatter.format(line.unitPrice ?? 0)}{" "}
+                          <MoneyText
+                            value={line.unitPrice ?? 0}
+                            formatter={formatter}
+                          />{" "}
                           {line.unitOfMeasureCode}
                         </Badge>
                         {(line.taxPercent ?? 0) > 0 ? (
@@ -657,7 +660,7 @@ function LineItems({
                         <Tr>
                           <Td>Unit Price</Td>
                           <Td className="text-right">
-                            <MotionMoney
+                            <Money
                               value={line.convertedUnitPrice ?? 0}
                               currency={currencyCode}
                               decimalPlaces={currencyDecimals}
@@ -668,7 +671,7 @@ function LineItems({
                         <Tr className="border-b border-border">
                           <Td>Extended Price</Td>
                           <Td className="text-right">
-                            <MotionMoney
+                            <Money
                               value={
                                 (line.convertedUnitPrice ?? 0) *
                                 (line.saleQuantity ?? 0)
@@ -683,7 +686,7 @@ function LineItems({
                           <Tr>
                             <Td>Additional Charges</Td>
                             <Td className="text-right">
-                              <MotionMoney
+                              <Money
                                 value={line.addOnCost ?? 0}
                                 currency={currencyCode}
                                 decimalPlaces={currencyDecimals}
@@ -696,7 +699,7 @@ function LineItems({
                           <Tr>
                             <Td>Non-Taxable Charges</Td>
                             <Td className="text-right">
-                              <MotionMoney
+                              <Money
                                 value={line.nonTaxableAddOnCost ?? 0}
                                 currency={currencyCode}
                                 decimalPlaces={currencyDecimals}
@@ -708,7 +711,7 @@ function LineItems({
                         <Tr key="subtotal">
                           <Td>Subtotal</Td>
                           <Td className="text-right">
-                            <MotionMoney
+                            <Money
                               value={
                                 (line.convertedUnitPrice ?? 0) *
                                   (line.saleQuantity ?? 0) +
@@ -728,7 +731,7 @@ function LineItems({
                             )
                           </Td>
                           <Td className="text-right">
-                            <MotionMoney
+                            <Money
                               value={
                                 ((line.convertedUnitPrice ?? 0) *
                                   (line.saleQuantity ?? 0) +
@@ -745,7 +748,7 @@ function LineItems({
                         <Tr key="total" className="font-semibold">
                           <Td>Total</Td>
                           <Td className="text-right">
-                            <MotionMoney
+                            <Money
                               value={getSalesOrderLineTotal(line)}
                               currency={currencyCode}
                               decimalPlaces={currencyDecimals}
