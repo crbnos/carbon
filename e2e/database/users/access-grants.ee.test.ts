@@ -2,7 +2,8 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-// @edition enterprise
+// @vitest-environment-options {"CARBON_EDITION":"enterprise"}
+
 // The one grant write (`writeAccessGrants`) and
 // the API key operations that reach it: what it refuses, and what a save
 // clears.

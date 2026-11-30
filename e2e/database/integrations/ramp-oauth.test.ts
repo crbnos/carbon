@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+// @vitest-environment-options {"RAMP_CLIENT_ID":"client","RAMP_CLIENT_SECRET":"secret"}
+
 // The Ramp OAuth callback, end to end but for Ramp's own API.
 import { issueOAuthState } from "@carbon/auth/oauth-state.server";
 import { resolveIntegrationSecrets } from "@carbon/ee/integrations/secrets";
@@ -31,8 +33,6 @@ const refusedSave = (path: string) =>
 
 beforeEach(() => {
   saveError = null;
-  vi.stubEnv("RAMP_CLIENT_ID", "client");
-  vi.stubEnv("RAMP_CLIENT_SECRET", "secret");
   calls = [];
   ramp = () => undefined;
   const real = globalThis.fetch;
@@ -49,7 +49,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.restoreAllMocks();
-  vi.unstubAllEnvs();
 });
 
 const isToken = (path: string) => path.endsWith("/token");

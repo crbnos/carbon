@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+// @vitest-environment-options {"CARBON_EDITION":"enterprise"}
+
 // The customer portal is an open link, so what
 // its reads return is what anyone holding the link sees.
 
@@ -15,7 +17,6 @@ import {
 import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 
-// @edition enterprise: the portal is a commercial feature, off in the
 // community edition the other tests run (vitest.config.ts).
 
 const { getJobOperationFileRecord } =

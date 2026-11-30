@@ -31,7 +31,6 @@
     "kysely": "catalog:",
     "nanoid": "catalog:",
     "pg": "8.20.0",
-    "tinyglobby": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:",

@@ -26,17 +26,13 @@ function localDatabase(): string {
   return url;
 }
 
-/** Vitest's global setup: refuses to run without a database, names the run, and removes what its database tests
- *  wrote when it ends. Each project runs it; the first one owns the run. */
+/** Vitest's global setup: refuses to run without a database, names the run,
+ *  and removes what its database tests wrote when it ends. */
 export default function setup(project: TestProject) {
   const url = localDatabase();
-  const owner = process.env.TEST_RUN === undefined;
-  process.env.TEST_RUN ??= `test${crypto.randomUUID().slice(0, 8)}`;
-  project.provide("run", process.env.TEST_RUN);
-  if (!owner) return;
+  const run = `test${crypto.randomUUID().slice(0, 8)}`;
+  project.provide("run", run);
   return async () => {
-    const run = process.env.TEST_RUN!;
-    delete process.env.TEST_RUN;
     // On CI the database is thrown away with the job.
     if (process.env.CI) return;
     const client = new Client({ connectionString: url });

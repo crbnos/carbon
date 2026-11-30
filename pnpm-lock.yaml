@@ -2072,9 +2072,6 @@ importers:
       pg:
         specifier: 8.20.0
         version: 8.20.0
-      tinyglobby:
-        specifier: 'catalog:'
-        version: 0.2.17
       typescript:
         specifier: 'catalog:'
         version: 7.1.0-beta

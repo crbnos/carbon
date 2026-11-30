@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+// @vitest-environment-options {"CARBON_EDITION":"enterprise","SMTP_USER":"","SMTP_FROM":"Carbon <no-reply@carbon.ms>","TENANT_TYPE":"single","STRIPE_SECRET_KEY":"sk_test_local"}
+
 // What the recurring-billing job does to an invoice with no one to ask: post
 // it, file its PDF, and send it by email or Stripe. The rules, the posting and
 // the document are the real ones. Mail goes to an SMTP server here, Stripe's
@@ -52,11 +54,6 @@ const smtp = await vi.hoisted(async () => {
   const server = await startSmtp();
   vi.stubEnv("SMTP_HOST", server.host);
   vi.stubEnv("SMTP_PORT", String(server.port));
-  vi.stubEnv("SMTP_USER", "");
-  vi.stubEnv("SMTP_FROM", "Carbon <no-reply@carbon.ms>");
-  vi.stubEnv("TENANT_TYPE", "single");
-  vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_local");
-  vi.stubEnv("CARBON_EDITION", "enterprise");
   return server;
 });
 

@@ -13,6 +13,7 @@ import { type Db, testId } from "@e2e/helpers/database";
 import { localApiKeyClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
+import { vi } from "vitest";
 import { setRecordCustomFields } from "~/modules/settings/settings.server";
 import { DataType } from "~/modules/shared/types";
 
@@ -176,11 +177,12 @@ test("two saves that wait on one record both stand", async ({
     );
     // pg_stat_activity is read once per transaction unless cleared. The
     // first save waits on this lock, the second on the first.
-    for (let attempt = 0; ; attempt++) {
-      await sql`SELECT pg_stat_clear_snapshot()`.execute(trx);
-      // Only saves this transaction holds up, directly or behind another
-      // waiting save: another test's save may be waiting at the same time.
-      const waiting = await sql<{ count: number }>`
+    await vi.waitUntil(
+      async () => {
+        await sql`SELECT pg_stat_clear_snapshot()`.execute(trx);
+        // Only saves this transaction holds up, directly or behind another
+        // waiting save: another test's save may be waiting at the same time.
+        const waiting = await sql<{ count: number }>`
             SELECT count(*)::int AS count FROM pg_stat_activity
             WHERE pg_blocking_pids("pid") && (
                 pg_backend_pid() || ARRAY(
@@ -189,12 +191,10 @@ test("two saves that wait on one record both stand", async ({
                 )
               )
               AND "query" LIKE '%set_record_custom_fields%'`.execute(trx);
-      if (waiting.rows[0]!.count === 2) break;
-      if (attempt > 100) {
-        throw new Error("The saves never waited on the lock");
-      }
-      await new Promise((resolve) => setTimeout(resolve, 25));
-    }
+        return waiting.rows[0]!.count === 2;
+      },
+      { timeout: 2_500, interval: 25 }
+    );
   });
   const results = (await Promise.all(started)) as { error: unknown }[];
   expect(results.map((result) => result.error)).toEqual([null, null]);
@@ -231,11 +231,12 @@ test("a stored value sent back unchanged leaves alone a save made while it waite
       [tone]: "Blue",
       [company.field("size")]: "L"
     });
-    for (let attempt = 0; ; attempt++) {
-      await sql`SELECT pg_stat_clear_snapshot()`.execute(trx);
-      // Only saves this transaction holds up, directly or behind another
-      // waiting save: another test's save may be waiting at the same time.
-      const waiting = await sql<{ count: number }>`
+    await vi.waitUntil(
+      async () => {
+        await sql`SELECT pg_stat_clear_snapshot()`.execute(trx);
+        // Only saves this transaction holds up, directly or behind another
+        // waiting save: another test's save may be waiting at the same time.
+        const waiting = await sql<{ count: number }>`
             SELECT count(*)::int AS count FROM pg_stat_activity
             WHERE pg_blocking_pids("pid") && (
                 pg_backend_pid() || ARRAY(
@@ -244,12 +245,10 @@ test("a stored value sent back unchanged leaves alone a save made while it waite
                 )
               )
               AND "query" LIKE '%set_record_custom_fields%'`.execute(trx);
-      if (waiting.rows[0]!.count === 1) break;
-      if (attempt > 100) {
-        throw new Error("The save never waited on the lock");
-      }
-      await new Promise((resolve) => setTimeout(resolve, 25));
-    }
+        return waiting.rows[0]!.count === 1;
+      },
+      { timeout: 2_500, interval: 25 }
+    );
   });
 
   expect((await saving).error).toBeNull();

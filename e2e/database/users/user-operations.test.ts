@@ -2,7 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// @edition enterprise
+// @vitest-environment-options {"CARBON_EDITION":"enterprise"}
+
 // Inviting, revoking, deactivating and grouping people, each in one company:
 // the users are global rows, read and written with the service role.
 import { createServiceContext } from "@carbon/api/service-fn.server";

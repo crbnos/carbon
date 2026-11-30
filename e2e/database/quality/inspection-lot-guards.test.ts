@@ -15,6 +15,7 @@ import { countUnits } from "@e2e/helpers/count-units";
 import { type Db } from "@e2e/helpers/database";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
+import { vi } from "vitest";
 
 async function setup(db: Db) {
   const f = await createCompany(db);
@@ -158,14 +159,16 @@ test("a sample saved while a cancel holds the lot is refused and the lot stays C
     inspectedBy: USER
   });
   // Commit the cancel only once the save waits behind it.
-  for (let attempt = 0; attempt < 100; attempt += 1) {
-    const { rows } = await sql<{ waiting: number }>`
+  await vi.waitUntil(
+    async () => {
+      const { rows } = await sql<{ waiting: number }>`
           SELECT count(*)::int AS waiting FROM pg_stat_activity
           WHERE ${pid} = ANY(pg_blocking_pids(pid))
         `.execute(watcher);
-    if (rows[0]!.waiting > 0) break;
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
+      return rows[0]!.waiting > 0;
+    },
+    { timeout: 2_000, interval: 20 }
+  );
   release();
   await cancel;
 

@@ -6,6 +6,7 @@ import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { createInvoicedCompany } from "@e2e/helpers/payment";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
+import { vi } from "vitest";
 import {
   closeAccountingPeriod,
   postJournalEntry,
@@ -26,19 +27,19 @@ async function waitForBlockedConnection(
   blockerPid: number,
   waitingPid?: number
 ) {
-  const deadline = performance.now() + 15_000;
-  while (performance.now() < deadline) {
-    const { rows } = await sql<{ blocked: boolean }>`
+  await vi.waitUntil(
+    async () => {
+      const { rows } = await sql<{ blocked: boolean }>`
       SELECT EXISTS (
         SELECT 1 FROM pg_stat_activity
         WHERE ${blockerPid} = ANY(pg_blocking_pids(pid))
           AND (${waitingPid ?? null}::int IS NULL OR pid = ${waitingPid ?? null}::int)
       ) AS blocked
     `.execute(db);
-    if (rows[0]?.blocked) return;
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
-  throw new Error("Expected database connection to wait for the held lock");
+      return rows[0]?.blocked;
+    },
+    { timeout: 15_000, interval: 20 }
+  );
 }
 
 async function prepareClose(
@@ -464,9 +465,9 @@ async function waitForUnlockQueued(
   periodId: string,
   closePid: number
 ) {
-  const deadline = performance.now() + 15_000;
-  while (performance.now() < deadline) {
-    const { rows } = await sql<{ queued: boolean }>`
+  await vi.waitUntil(
+    async () => {
+      const { rows } = await sql<{ queued: boolean }>`
       SELECT EXISTS (
         SELECT 1 FROM pg_stat_activity
         WHERE pid <> ${closePid}
@@ -474,11 +475,9 @@ async function waitForUnlockQueued(
           AND query ILIKE '%UPDATE "public"."accountingPeriod"%'
       ) AS queued
     `.execute(db);
-    if (rows[0]?.queued) return;
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
-  throw new Error(
-    `Expected the unlock of ${periodId} to wait for the period row`
+      return rows[0]?.queued;
+    },
+    { timeout: 15_000, interval: 20 }
   );
 }
 

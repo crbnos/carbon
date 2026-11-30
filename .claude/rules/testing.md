@@ -202,12 +202,18 @@ Interaction belongs in a browser playbook.
   company's rows; a count over a whole table changes under you.
 - A posting run from handles (`invokePosting(handlesOf(…))`) builds its
   service-role client from `@carbon/env`, which the vitest config points at the
-  local stack for every database test. Never mock `@carbon/env` for it: a file
-  with a `vi.mock` loads the whole app again for itself.
-- A file that tests a commercial feature says `// @edition enterprise`; those
-  files run with `CARBON_EDITION` set. Never write `process.env` in a test file.
-- To wait on the database use `vi.waitUntil`, not `expect.poll`: it fails at
-  random while a file's tests run together.
+  local stack for every database test. Never mock `@carbon/env` for it: files
+  share loaded modules, so a `vi.mock` does not reach one loaded before it.
+- A file that needs its own environment variables says so, in Vitest's own
+  comment: `// @vitest-environment-options {"CARBON_EDITION":"enterprise"}`. They
+  are set before any module loads (`e2e/helpers/environment.ts`), and Vitest
+  runs such files in workers of their own. Never write `process.env` in a test
+  file, and never `vi.stubEnv` what `@carbon/env` reads as it loads.
+- The tests of one file run in order, and files share loaded modules: put back
+  what a file stubs (`vi.unstubAllGlobals` in `afterAll`).
+- To wait on the database use `vi.waitUntil`, never a loop with a sleep. To wait
+  for one connection to block on another, `waitUntilBlocked`
+  (`e2e/helpers/row-lock-race.ts`).
 - Inngest events go to a local receiver (`e2e/helpers/inngest-receiver.ts`),
   never to Inngest's cloud. Assert what was sent with `receivedEvents({ companyId })`,
   and a failing send with `refusingEvents`. Never mock `trigger` or the client.

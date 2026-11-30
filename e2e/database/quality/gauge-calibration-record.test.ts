@@ -13,7 +13,7 @@ import { insertCompany } from "@e2e/helpers/company";
 import { testId } from "@e2e/helpers/database";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
-import { describe } from "vitest";
+import { describe, vi } from "vitest";
 import {
   createGaugeCalibrationRecord,
   updateGaugeCalibrationRecord
@@ -120,17 +120,18 @@ const record = (id: string) =>
     .executeTakeFirstOrThrow();
 
 async function waitUntilBlockedBy(monitor: Db, blockerPid: number) {
-  for (let attempt = 0; attempt < 500; attempt++) {
-    const { rows } = await sql<{ blocked: boolean }>`
+  await vi.waitUntil(
+    async () => {
+      const { rows } = await sql<{ blocked: boolean }>`
       SELECT EXISTS (
         SELECT 1 FROM pg_stat_activity
         WHERE ${blockerPid} = ANY(pg_blocking_pids(pid))
       ) AS blocked
     `.execute(monitor);
-    if (rows[0]?.blocked) return;
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
-  throw new Error("The save never waited for the held record lock");
+      return rows[0]?.blocked;
+    },
+    { timeout: 10000, interval: 20 }
+  );
 }
 
 test.beforeAll(async ({ fileDb }) => {

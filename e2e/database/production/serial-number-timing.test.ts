@@ -623,15 +623,16 @@ describe("serial number timing", () => {
       // The same completion again waits for the job row, then finds the two
       // units already received.
       const repeat = completeToInventory(second, args);
-      for (let attempt = 0; ; attempt++) {
-        const { rows } = await sql<{ waiting: number }>`
+      await vi.waitUntil(
+        async () => {
+          const { rows } = await sql<{ waiting: number }>`
           SELECT count(*)::int AS waiting FROM pg_stat_activity
           WHERE ${firstPid}::int = ANY(pg_blocking_pids(pid))
             AND query ILIKE '%complete_job_to_inventory%'`.execute(watcher);
-        if (rows[0]!.waiting > 0) break;
-        if (attempt === 200) throw new Error("The repeat never waited");
-        await new Promise((resolve) => setTimeout(resolve, 25));
-      }
+          return rows[0]!.waiting > 0;
+        },
+        { timeout: 5_000, interval: 25 }
+      );
       commit();
       await first;
 

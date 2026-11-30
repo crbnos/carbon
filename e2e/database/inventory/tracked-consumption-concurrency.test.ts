@@ -5,6 +5,7 @@
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
 import { type Company, createJob, seed, USER } from "@e2e/helpers/company";
 import { type Connect } from "@e2e/helpers/database";
+import { backendPid, waitUntilBlocked } from "@e2e/helpers/row-lock-race";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { issueMaterial } from "~/modules/inventory/inventory.service";
@@ -16,33 +17,6 @@ function signal() {
     resolve = done;
   });
   return { promise, resolve };
-}
-
-async function backendPid(db: Kysely<KyselyDatabase>) {
-  const { rows } = await sql<{
-    pid: number;
-  }>`SELECT pg_backend_pid() AS pid`.execute(db);
-  return rows[0]!.pid;
-}
-
-async function waitForBlockedConnection(
-  db: Kysely<KyselyDatabase>,
-  blockerPid: number,
-  waitingPid: number
-) {
-  const deadline = performance.now() + 15_000;
-  while (performance.now() < deadline) {
-    const { rows } = await sql<{ blocked: boolean }>`
-      SELECT EXISTS (
-        SELECT 1 FROM pg_stat_activity
-        WHERE ${blockerPid} = ANY(pg_blocking_pids(pid))
-          AND pid = ${waitingPid}
-      ) AS blocked
-    `.execute(db);
-    if (rows[0]?.blocked) return;
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
-  throw new Error("Expected database connection to wait for the held lock");
 }
 
 /** A batch-tracked kit, a job material of 10 of it, Reserved assembly units
@@ -203,7 +177,7 @@ async function runBehindRowLock<T>(
 
     running = later(second);
     void running.catch(() => {});
-    await waitForBlockedConnection(monitor, blockerPid, secondPid);
+    await waitUntilBlocked(monitor, blockerPid, secondPid);
     await options.meanwhile?.();
     release.resolve();
     await blocking;
