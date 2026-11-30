@@ -84,6 +84,8 @@ import {
   assertPostingStatusUnchanged,
   journalPostingStatus,
   type OptionalDefaultRole,
+  POSTING_STATUS_CHANGED_ERROR,
+  postingStatusFor,
   readAccountingCutoverDate,
   resolveDefaultAccount
 } from "@carbon/database/journal-posting-status";
@@ -16777,6 +16779,68 @@ export async function refuseVoidBeforeCutover(
   const cutoverDate = await readAccountingCutoverDate(db, companyId);
   if (isBeforeCutover(postingDate, cutoverDate)) {
     throw new InvalidInputError(message);
+  }
+}
+
+/**
+ * What a void decides from the company's cutover, read once: whether it may
+ * run (`message` when the document is dated before the cutover), its journal
+ * status and the date it posts on (`voidPostingDate`). A document whose date
+ * depends on the cutover passes a function of it, which may refuse. The void's
+ * transaction reads the cutover again with `assertCutoverUnchanged`, so an
+ * enable that commits after this read refuses the void instead of letting it
+ * pass a check made before the enable and post on a date made after it.
+ */
+export async function voidAtCutover(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  args: {
+    documentPostingDate:
+      | string
+      | null
+      | ((cutoverDate: string | null) => string | null);
+    today: string;
+    message: string;
+  }
+): Promise<{
+  cutoverDate: string | null;
+  postingStatus: AutomaticJournalStatus;
+  voidDate: string;
+}> {
+  const cutoverDate = await readAccountingCutoverDate(db, companyId);
+  const documentPostingDate =
+    typeof args.documentPostingDate === "function"
+      ? args.documentPostingDate(cutoverDate)
+      : args.documentPostingDate;
+  if (
+    documentPostingDate &&
+    isBeforeCutover(documentPostingDate, cutoverDate)
+  ) {
+    throw new InvalidInputError(args.message);
+  }
+  const postingStatus = postingStatusFor(cutoverDate);
+  return {
+    cutoverDate,
+    postingStatus,
+    voidDate: voidPostingDate({
+      documentPostingDate,
+      today: args.today,
+      postingStatus
+    })
+  };
+}
+
+/**
+ * Reads the cutover inside the void's transaction, where FOR SHARE holds it
+ * until commit, and refuses when it is not the one `voidAtCutover` read.
+ */
+export async function assertCutoverUnchanged(
+  trx: Kysely<KyselyDatabase>,
+  companyId: string,
+  expected: string | null
+): Promise<void> {
+  if ((await readAccountingCutoverDate(trx, companyId)) !== expected) {
+    throw new Error(POSTING_STATUS_CHANGED_ERROR);
   }
 }
 

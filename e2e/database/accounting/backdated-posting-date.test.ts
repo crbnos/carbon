@@ -22,6 +22,10 @@ import {
   postPurchaseInvoice,
   postSalesInvoice
 } from "~/modules/invoicing/invoicing.service";
+import {
+  createLeaseInvoices,
+  postLeaseAction
+} from "~/modules/purchasing/purchasing.service";
 import { invokePosting } from "~/modules/shared/shared.service";
 import {
   createUnbookedCompany,
@@ -43,6 +47,7 @@ import {
   shipSalesOrder
 } from "../../helpers/documents";
 import { handlesOf } from "../../helpers/handles";
+import { createLease } from "../../helpers/lease";
 import { createProjectCompany } from "../../helpers/project";
 import { expect, test } from "../../helpers/test";
 
@@ -1079,6 +1084,149 @@ test("a backdated memo cannot credit a return order", async ({ company }) => {
   const posted = await postings.memo(company, id, POSTED);
   expect(posted.error?.status).toBe(400);
   expect(posted.error?.message).toMatch(/return order/);
+  expect(await journalsOf(company)).toEqual([]);
+});
+
+test("a backdated purchase invoice cannot bill a lease", async ({ db }) => {
+  const lease = await createLease(db, { commencementDate: "2026-02-01" });
+  await seed(lease, (trx) =>
+    trx
+      .updateTable("companySettings")
+      .set({ accountingCutoverDate: null })
+      .where("id", "=", lease.companyId)
+      .execute()
+  );
+  unwrap(
+    await invokePosting(
+      handlesOf(lease.ctx),
+      "post-lease",
+      { type: "activate", leaseId: lease.leaseId },
+      postLeaseAction
+    )
+  );
+  const drafted = unwrap(
+    await invokePosting(
+      handlesOf(lease.ctx),
+      "create-lease-invoices",
+      { asOf: "2026-02-28" },
+      createLeaseInvoices
+    )
+  );
+  const [invoiceId] = drafted.invoiceIds;
+  const posted = await postings.purchaseInvoice(lease, invoiceId!, POSTED);
+  expect(posted.error?.status).toBe(400);
+  expect(posted.error?.message).toMatch(/cannot bill a lease/);
+  const invoice = await db
+    .selectFrom("purchaseInvoice")
+    .select("status")
+    .where("id", "=", invoiceId!)
+    .executeTakeFirstOrThrow();
+  expect(invoice.status).toBe("Draft");
+});
+
+test("a backdated purchase invoice cannot charge an Expense project", async ({
+  db
+}) => {
+  const project = await createProjectCompany(db, { costTreatment: "Expense" });
+  const { locationId } = await project.addStockedItem("filler", {
+    quantity: 1,
+    unitCost: 1
+  });
+  const { supplierId } = await project.addPurchaseOrder("late", {
+    locationId,
+    lines: []
+  });
+  const { invoiceId } = await project.addPurchaseInvoice("late", {
+    supplierId,
+    lines: [
+      {
+        invoiceLineType: "G/L Account",
+        accountId: project.account("indirect"),
+        quantity: 1,
+        unitPrice: 200,
+        charged: true
+      }
+    ]
+  });
+  await seed(project, (trx) =>
+    trx
+      .updateTable("companySettings")
+      .set({ accountingCutoverDate: null })
+      .where("id", "=", project.companyId)
+      .execute()
+  );
+  const posted = await postings.purchaseInvoice(
+    { ctx: { db, companyId: project.companyId, userId: USER } },
+    invoiceId,
+    POSTED
+  );
+  expect(posted.error?.status).toBe(400);
+  expect(posted.error?.message).toMatch(/a project/);
+  const ledger = await db
+    .selectFrom("projectLedger")
+    .select("id")
+    .where("companyId", "=", project.companyId)
+    .execute();
+  expect(ledger).toEqual([]);
+});
+
+test("a backdated sales invoice cannot defer revenue", async ({ company }) => {
+  const id = await drafts.salesInvoice(company);
+  await seed(company, async (trx) => {
+    await trx
+      .updateTable("accountDefault")
+      // Any Liability will do: the post is refused before it writes.
+      .set({ deferredRevenueAccount: company.account("payables") })
+      .where("companyId", "=", company.companyId)
+      .execute();
+    await trx
+      .updateTable("salesInvoiceLine")
+      .set({ serviceStartDate: "2026-01-01", serviceEndDate: "2026-03-31" })
+      .where("invoiceId", "=", id)
+      .execute();
+  });
+  const posted = await postings.salesInvoice(company, id, POSTED);
+  expect(posted.error).toMatchObject({
+    status: 400,
+    message: expect.stringMatching(/cannot defer revenue/)
+  });
+  expect(await journalsOf(company)).toEqual([]);
+});
+
+test("a backdated memo cannot credit a customer contract", async ({
+  company
+}) => {
+  const id = await drafts.memo(company);
+  const customerContractId = `${company.prefix}-contract`;
+  await seed(company, async (trx) => {
+    await trx
+      .insertInto("customerContract")
+      .values({
+        id: customerContractId,
+        customerContractId: "CON-1",
+        name: "Support",
+        customerId: company.customerId,
+        status: "Active",
+        closeDate: "2026-01-01",
+        startDate: "2026-01-01",
+        endDate: "2026-12-31",
+        billingFrequency: "Month",
+        billingAlignment: "Calendar",
+        billingTiming: "Arrears",
+        currencyCode: "USD",
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .updateTable("memo")
+      .set({ customerContractId })
+      .where("id", "=", id)
+      .execute();
+  });
+  const posted = await postings.memo(company, id, POSTED);
+  expect(posted.error?.status).toBe(400);
+  expect(posted.error?.message).toMatch(/customer contract/);
   expect(await journalsOf(company)).toEqual([]);
 });
 

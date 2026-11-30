@@ -135,7 +135,7 @@ Setting up accounting opens your books in Carbon at a **cutover date**.
 
 - The caller needs Edit on **Journal Entries**. After you set up accounting, a past `postingDate` is refused.
 - A backdated invoice keeps the **Date Issued** and **Due Date** you gave it, and a memo its memo date. A Date Issued that is missing or after `postingDate` becomes `postingDate`.
-- A backdated invoice cannot move stock, acquire or dispose of a fixed asset, or bill an order line, a rental, a service job or a project. Use a Service line on a sales invoice, and a G/L Account or Service line on a purchase invoice. A backdated memo cannot credit a return order.
+- A backdated invoice cannot move stock, acquire or dispose of a fixed asset, bill an order line, a lease, a rental, a service job or a project, or defer revenue or bill a customer contract. Use a Service line with no project or deferral dates on a sales invoice, and a G/L Account or Service line with no project on a purchase invoice. A backdated memo cannot credit a return order, a rental or a customer contract.
 - To correct a document before you set up accounting, void it and load it again. The void posts on the document's own posting date, so neither counts in the opening balances.
 - Load opening stock with positive inventory adjustments. No other adjustment takes a past date.
 
@@ -286,8 +286,8 @@ A post was sent a `postingDate`. It can be a past date only before the company s
 ### "Posting on a past date needs Edit on Journal Entries."
 The user or API key that sent a past `postingDate` needs Edit on Journal Entries, besides the permission to post the document.
 
-### "A backdated post cannot bill an order line." / "… bill a rental, a service job or a project." / "… move stock …" / "… acquire or dispose of a fixed asset." / "… credit a return order."
-A document posted on a past date holds only its own balance. Use a Service line on a sales invoice, or a G/L Account or Service line on a purchase invoice, or post it today.
+### "A backdated post cannot bill an order line." / "… bill a lease, a rental, a service job or a project." / "… defer revenue or bill a customer contract." / "… move stock …" / "… acquire or dispose of a fixed asset." / "… credit a return order." / "… credit a rental or a customer contract."
+A document posted on a past date holds only its own balance. Use a Service line with no project or deferral dates on a sales invoice, or a G/L Account or Service line with no project on a purchase invoice, or post it today.
 
 ### "Only a positive adjustment can take a posting date."
 Load opening stock on a past date with a positive adjustment. Other adjustments, and moves between storage units, post today.

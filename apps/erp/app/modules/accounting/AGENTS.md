@@ -164,8 +164,16 @@ exists, but no code reads it.
   - A company with no cutover has nothing before it, so every void works. Every void
     then dates its journal, stock and cost rows on the document's own posting date
     (`voidPostingDate`, `shared.service.ts`): on a later date, the enable would supersede the posting and
-    keep its reversal.
-    The opening unit cost leaves out the layer such a void took back
+    keep its reversal. A receipt void reverses each rejected-inspection move on the move's own
+    date. An Outbound Transfer shipment stamps its posting date; one posted without it takes
+    the day its stock left (`legacyTransferShipmentDates`, `inventory.service.ts`). Its void is
+    refused when no such day is found, or when several are and they straddle the cutover or
+    no cutover is set; several on or after the cutover void today (`legacyShipmentVoidDate`). A shipment
+    void reads the cutover once for both its refusal and its date (`voidAtCutover`), and its
+    transaction refuses when the cutover changed since (`assertCutoverUnchanged`).
+    The opening unit cost leaves out the layer such a void took back: a Voided (or
+    force-deleted) document whose movements net to nothing before the cutover. A live
+    document keeps its layers even when its lines net to nothing
     (`takenBackBeforeCutover`, `packages/database/src/accounting-cutover/inventory.ts`). Proof:
     `e2e/database/accounting/activate-accounting/voids-before-enable.test.ts`. A force
     delete's own unapply and reversal journals still post today.
@@ -180,8 +188,9 @@ exists, but no code reads it.
   optional `postingDate` (API and MCP only), so a company can load its open items and
   opening stock today and choose an earlier cutover date. Refused after today, for a past
   date once the company has a cutover, and without Edit on `accounting.journalEntries`.
-  A backdated invoice moves no stock, changes no fixed asset, and bills no order line,
-  rental, service job or project; a backdated memo credits no return order; only a
+  A backdated invoice moves no stock, changes no fixed asset, bills no order line,
+  lease, rental, service job or project, and defers no revenue or customer contract;
+  a backdated memo credits no return order, rental or customer contract; only a
   `Positive Adjmt.` takes a past date. It keeps its stored `dateIssued` (the posting date
   when that is later) and `dateDue`. Proof: `e2e/database/accounting/backdated-posting-date.test.ts`.
 - **Manual accounting work is refused before the cutover.**

@@ -38,6 +38,7 @@ describe(
       "spn",
       "del",
       "vs",
+      "vd",
       "a",
       "b",
       "c",
@@ -716,6 +717,100 @@ describe(
       expect(await idsWithLiveStockHistory(f.db, f.companyId, [unit])).toEqual(
         new Set()
       );
+    });
+
+    // Received on October 30, rejected on November 2, voided before a
+    // November 1 cutover is chosen: each reversal takes its movement's date.
+    test("a receipt void before the cutover reverses a Reject move on the move's own date", async () => {
+      const [received, rejected, cutover] = [
+        "2026-10-30",
+        "2026-11-02",
+        "2026-11-01"
+      ];
+      const unit = `${f.prefix}-sn-vd`;
+      const lot = await serialLot("vd", [unit], { status: "Pending" });
+      const receiptId = await receiptOf(lot);
+      await seed(f, async (trx) => {
+        await trx
+          .insertInto("itemLedger")
+          .values({
+            entryType: "Purchase",
+            documentType: "Purchase Receipt",
+            documentId: receiptId,
+            itemId: `${f.prefix}-serial-vd`,
+            locationId: f.locationId,
+            storageUnitId: unitOf("vd"),
+            trackedEntityId: unit,
+            quantity: 1,
+            companyId: f.companyId,
+            createdBy: USER
+          })
+          .execute();
+        await trx
+          .updateTable("receipt")
+          .set({ postingDate: received })
+          .where("id", "=", receiptId)
+          .where("companyId", "=", f.companyId)
+          .execute();
+        await trx
+          .updateTable("itemLedger")
+          .set({ postingDate: received })
+          .where("documentId", "=", receiptId)
+          .where("companyId", "=", f.companyId)
+          .execute();
+      });
+      expect((await decide(lot, "Reject")).error).toBeNull();
+      await seed(f, (trx) =>
+        trx
+          .updateTable("itemLedger")
+          .set({ postingDate: rejected })
+          .where("documentId", "=", lot)
+          .where("documentType", "=", "Direct Transfer")
+          .where("companyId", "=", f.companyId)
+          .execute()
+      );
+      const voided = await invokePosting(
+        handlesOf(f.ctx),
+        "post-receipt",
+        { type: "void", receiptId },
+        postReceipt
+      );
+      expect(voided.error).toBeNull();
+
+      const atCutover = await f.db
+        .selectFrom("itemLedger")
+        .select(["storageUnitId", sql<number>`SUM("quantity")`.as("quantity")])
+        .where("trackedEntityId", "=", unit)
+        .where("postingDate", "<", cutover)
+        .where("companyId", "=", f.companyId)
+        .groupBy("storageUnitId")
+        .execute();
+      const onHandAtCutover = (bin: string) =>
+        Number(atCutover.find((row) => row.storageUnitId === bin)?.quantity ?? 0);
+      expect(onHandAtCutover(unitOf("vd"))).toBe(0);
+      expect(onHandAtCutover(rejectedUnit)).toBe(0);
+      const moves = await f.db
+        .selectFrom("itemLedger")
+        .select([
+          "storageUnitId",
+          "quantity",
+          sql<string>`"postingDate"::text`.as("postingDate")
+        ])
+        .where("trackedEntityId", "=", unit)
+        .where("documentType", "=", "Direct Transfer")
+        .where("companyId", "=", f.companyId)
+        .execute();
+      // The move (out of the receipt unit, into the rejected unit) and its
+      // reversal, all on November 2.
+      expect(moves).toHaveLength(4);
+      expect(moves.every((row) => row.postingDate === rejected)).toBe(true);
+      for (const bin of [unitOf("vd"), rejectedUnit]) {
+        expect(
+          moves
+            .filter((row) => row.storageUnitId === bin)
+            .reduce((sum, row) => sum + Number(row.quantity), 0)
+        ).toBe(0);
+      }
     });
 
     test("deleting a serial unit held under an open lot is refused", async () => {
