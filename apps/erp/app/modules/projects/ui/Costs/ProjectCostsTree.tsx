@@ -132,7 +132,7 @@ export default function ProjectCostsTree({
               </span>
             </TooltipTrigger>
             <TooltipContent>
-              {t`of which burden: ${amount(burden)}`}
+              {t`of which burden: ${money(burden)}`}
             </TooltipContent>
           </Tooltip>
         ) : (
