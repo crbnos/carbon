@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { fixtureDatabase } from "@e2e/helpers/database";
 import {
   type InvoicedCompany,
   createInvoicedCompany
@@ -13,7 +12,6 @@ import {
   postPaymentTransaction,
   postMemoTransaction
 } from "~/modules/invoicing/invoicing.service";
-
 async function memoFixture(f: InvoicedCompany) {
   const id = `${f.companyId}-memo`;
   await f.db
@@ -369,112 +367,110 @@ async function contractMemoFixture(
   const contractId = `${f.companyId}-contract`;
   const contractLineId = `${f.companyId}-contract-line`;
   const memoId = `${f.companyId}-contract-memo`;
-  await fixtureDatabase(f.db)
-    .transaction()
-    .execute(async (trx) => {
-      await trx
-        .insertInto("account")
-        .values(
-          [
-            { name: "deferred", class: "Liability" as const },
-            { name: "contract-asset", class: "Asset" as const }
-          ].map((row) => ({
-            id: f.account(row.name),
-            name: row.name,
-            class: row.class,
-            incomeBalance: "Balance Sheet" as const,
-            companyGroupId: f.groupId,
-            createdBy: "system"
-          }))
-        )
-        .execute();
-      await trx
-        .updateTable("accountDefault")
-        .set({
-          deferredRevenueAccount: f.account("deferred"),
-          contractAssetAccount: f.account("contract-asset")
-        })
-        .where("companyId", "=", f.companyId)
-        .execute();
-      // The contract line names an item this fixture has no reason to build;
-      // only the position and the credited rows matter here.
-      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-      await trx
-        .insertInto("customerContract")
-        .values({
-          id: contractId,
-          customerContractId: "CON-TEST",
-          name: "Test contract",
-          status: "Active",
-          customerId: f.customerId,
-          closeDate: "2026-07-01",
-          startDate: "2026-07-01",
-          currencyCode: "USD",
-          companyId: f.companyId,
+  await f.db.transaction().execute(async (trx) => {
+    await trx
+      .insertInto("account")
+      .values(
+        [
+          { name: "deferred", class: "Liability" as const },
+          { name: "contract-asset", class: "Asset" as const }
+        ].map((row) => ({
+          id: f.account(row.name),
+          name: row.name,
+          class: row.class,
+          incomeBalance: "Balance Sheet" as const,
+          companyGroupId: f.groupId,
           createdBy: "system"
-        })
-        .execute();
-      await trx
-        .insertInto("customerContractLine")
-        .values({
-          id: contractLineId,
-          customerContractId: contractId,
-          revenueType: "Recurring",
-          rateUnit: "Month",
-          itemId: `${f.companyId}-item`,
-          rate: 420,
-          startDate: "2026-07-01",
-          companyId: f.companyId,
-          createdBy: "system"
-        })
-        .execute();
-      await sql`SET LOCAL session_replication_role = origin`.execute(trx);
-      await trx
-        .insertInto("customerContractLedgerEntry")
-        .values({
-          customerContractId: contractId,
-          customerContractLineId: contractLineId,
-          entryType: "Invoice",
-          postingDate: "2026-09-01",
-          deferredAmount: deferred,
-          deferredBase: deferred,
-          companyId: f.companyId,
-          createdBy: "system"
-        })
-        .execute();
-      await trx
-        .insertInto("memo")
-        .values({
-          id: memoId,
-          memoId: "CREDIT-CON",
-          companyId: f.companyId,
-          customerId: f.customerId,
-          customerContractId: contractId,
-          direction: "Credit",
-          memoDate: "2026-09-07",
-          currencyCode: "USD",
-          exchangeRate: 1,
-          amount: memoAmount,
-          createdBy: "system"
-        })
-        .execute();
-      await trx
-        .insertInto("customerContractInvoiceLine")
-        .values({
-          customerContractId: contractId,
-          customerContractLineId: contractLineId,
-          periodStart: "2026-09-01",
-          periodEnd: "2026-09-30",
-          units: 1,
-          isAdjustment: true,
-          unitPrice: -memoAmount,
-          amount: -memoAmount,
-          memoId,
-          companyId: f.companyId,
-          createdBy: "system"
-        })
-        .execute();
-    });
+        }))
+      )
+      .execute();
+    await trx
+      .updateTable("accountDefault")
+      .set({
+        deferredRevenueAccount: f.account("deferred"),
+        contractAssetAccount: f.account("contract-asset")
+      })
+      .where("companyId", "=", f.companyId)
+      .execute();
+    // The contract line names an item this fixture has no reason to build;
+    // only the position and the credited rows matter here.
+    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+    await trx
+      .insertInto("customerContract")
+      .values({
+        id: contractId,
+        customerContractId: "CON-TEST",
+        name: "Test contract",
+        status: "Active",
+        customerId: f.customerId,
+        closeDate: "2026-07-01",
+        startDate: "2026-07-01",
+        currencyCode: "USD",
+        companyId: f.companyId,
+        createdBy: "system"
+      })
+      .execute();
+    await trx
+      .insertInto("customerContractLine")
+      .values({
+        id: contractLineId,
+        customerContractId: contractId,
+        revenueType: "Recurring",
+        rateUnit: "Month",
+        itemId: `${f.companyId}-item`,
+        rate: 420,
+        startDate: "2026-07-01",
+        companyId: f.companyId,
+        createdBy: "system"
+      })
+      .execute();
+    await sql`SET LOCAL session_replication_role = origin`.execute(trx);
+    await trx
+      .insertInto("customerContractLedgerEntry")
+      .values({
+        customerContractId: contractId,
+        customerContractLineId: contractLineId,
+        entryType: "Invoice",
+        postingDate: "2026-09-01",
+        deferredAmount: deferred,
+        deferredBase: deferred,
+        companyId: f.companyId,
+        createdBy: "system"
+      })
+      .execute();
+    await trx
+      .insertInto("memo")
+      .values({
+        id: memoId,
+        memoId: "CREDIT-CON",
+        companyId: f.companyId,
+        customerId: f.customerId,
+        customerContractId: contractId,
+        direction: "Credit",
+        memoDate: "2026-09-07",
+        currencyCode: "USD",
+        exchangeRate: 1,
+        amount: memoAmount,
+        createdBy: "system"
+      })
+      .execute();
+    await trx
+      .insertInto("customerContractInvoiceLine")
+      .values({
+        customerContractId: contractId,
+        customerContractLineId: contractLineId,
+        periodStart: "2026-09-01",
+        periodEnd: "2026-09-30",
+        units: 1,
+        isAdjustment: true,
+        unitPrice: -memoAmount,
+        amount: -memoAmount,
+        memoId,
+        companyId: f.companyId,
+        createdBy: "system"
+      })
+      .execute();
+  });
   return { memoId, contractLineId };
 }
 
@@ -601,29 +597,27 @@ test("an RMA credit memo carrying tax books its net to Sales Returns and its tax
     .where("companyId", "=", company.companyId)
     .execute();
   const memoId = `${company.companyId}-rma-credit`;
-  await fixtureDatabase(db)
-    .transaction()
-    .execute(async (trx) => {
-      // The memo names a return order this fixture has no reason to build.
-      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-      await trx
-        .insertInto("memo")
-        .values({
-          id: memoId,
-          memoId: "CREDIT-RMA",
-          companyId: company.companyId,
-          customerId: company.customerId,
-          salesReturnOrderId: `${company.companyId}-return-order`,
-          direction: "Credit",
-          memoDate: "2026-09-07",
-          currencyCode: "EUR",
-          exchangeRate: 1.1,
-          amount: 66,
-          taxAmount: 11,
-          createdBy: "system"
-        })
-        .execute();
-    });
+  await db.transaction().execute(async (trx) => {
+    // The memo names a return order this fixture has no reason to build.
+    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+    await trx
+      .insertInto("memo")
+      .values({
+        id: memoId,
+        memoId: "CREDIT-RMA",
+        companyId: company.companyId,
+        customerId: company.customerId,
+        salesReturnOrderId: `${company.companyId}-return-order`,
+        direction: "Credit",
+        memoDate: "2026-09-07",
+        currencyCode: "EUR",
+        exchangeRate: 1.1,
+        amount: 66,
+        taxAmount: 11,
+        createdBy: "system"
+      })
+      .execute();
+  });
 
   const { journalId } = await postMemoTransaction(db, {
     ...company.args,

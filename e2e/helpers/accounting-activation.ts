@@ -43,9 +43,8 @@ import {
   USER,
   seed
 } from "./company";
-import { type Db, fixtureDatabase } from "./database";
+import type { Db } from "./database";
 import { handlesOf } from "./handles";
-
 type SourceType = Database["public"]["Enums"]["journalEntrySourceType"];
 
 const ACCOUNTS = {
@@ -388,7 +387,7 @@ export async function pay(
  *  cutover, as if it had been posted then. */
 export async function moveBeforeCutover(f: UnbookedCompany) {
   const date = f.beforeCutover;
-  await seed({ db: fixtureDatabase(f.db) }, async (trx) => {
+  await seed(f, async (trx) => {
     for (const table of [
       "journal",
       "itemLedger",
@@ -442,28 +441,26 @@ type ReimbursementCompany = {
  */
 export async function insertEmployee(f: ReimbursementCompany) {
   const employeeId = `${f.prefix}-employee`;
-  await fixtureDatabase(f.db)
-    .transaction()
-    .execute(async (trx) => {
-      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-      await trx
-        .insertInto("employeeType")
-        .values({
-          id: `${f.prefix}-employee-type`,
-          name: "Employee",
-          companyId: f.companyId
-        })
-        .execute();
-      await trx
-        .insertInto("employee")
-        .values({
-          id: employeeId,
-          companyId: f.companyId,
-          employeeTypeId: `${f.prefix}-employee-type`,
-          active: true
-        })
-        .execute();
-    });
+  await f.db.transaction().execute(async (trx) => {
+    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+    await trx
+      .insertInto("employeeType")
+      .values({
+        id: `${f.prefix}-employee-type`,
+        name: "Employee",
+        companyId: f.companyId
+      })
+      .execute();
+    await trx
+      .insertInto("employee")
+      .values({
+        id: employeeId,
+        companyId: f.companyId,
+        employeeTypeId: `${f.prefix}-employee-type`,
+        active: true
+      })
+      .execute();
+  });
   return employeeId;
 }
 
@@ -848,7 +845,7 @@ export async function deleteJournals(
   f: UnbookedCompany,
   sourceTypes: SourceType[]
 ) {
-  await seed({ db: fixtureDatabase(f.db) }, async (trx) => {
+  await seed(f, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     for (const table of ["payment", "memo", "charge"] as const) {
       await trx

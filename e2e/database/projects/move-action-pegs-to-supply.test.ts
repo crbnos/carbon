@@ -9,7 +9,6 @@
 // Soft peg. Every moved peg is superseded, never updated in place.
 
 import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
-import { fixtureDatabase } from "@e2e/helpers/database";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
@@ -99,7 +98,7 @@ describe("moveActionPegsToSupply", () => {
     projectA = `${f.prefix}-project-a`;
     projectB = `${f.prefix}-project-b`;
     planner = `${f.prefix}-planner`;
-    await seed({ db: fixtureDatabase(f.db) }, async (trx) => {
+    await seed(f, async (trx) => {
       await sql`SET LOCAL session_replication_role = replica`.execute(trx);
       await trx
         .insertInto("user")

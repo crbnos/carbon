@@ -8,7 +8,6 @@ import { createHash } from "node:crypto";
 import { redis } from "@carbon/kv";
 import { keyCaller } from "@e2e/helpers/callers";
 import { type Company, seed, USER } from "@e2e/helpers/company";
-import { fixtureDatabase } from "@e2e/helpers/database";
 import { receivedEvents } from "@e2e/helpers/inngest-receiver";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
@@ -24,7 +23,7 @@ describe("requiring two-factor authentication", () => {
     company
   }) => {
     const email = `${company.prefix}@acme.com`;
-    await seed({ db: fixtureDatabase(company.db) }, async (trx) => {
+    await seed(company, async (trx) => {
       // No triggers: the employee type would want the groups a seed makes.
       await sql`SET LOCAL session_replication_role = replica`.execute(trx);
       const employeeTypeId = `${company.prefix}-type`;

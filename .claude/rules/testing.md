@@ -219,13 +219,6 @@ Interaction belongs in a browser playbook.
 - A test of MES code that writes lives in `e2e/database/mes`. MES imports its
   own modules as `#/…` (`imports` in its package.json), which resolves from the
   file that says it, so the ERP typechecks the MES code a test reaches.
-- A fixture that turns triggers off (`SET LOCAL session_replication_role`)
-  opens its transaction on `fixtureDatabase(db)` (`e2e/helpers/database.ts`),
-  never on `db`: `fixtureDatabase(db).transaction()`, or
-  `seed({ db: fixtureDatabase(db) }, …)`. Postgres drops every plan a connection
-  has cached each time that setting changes, and the test's connection is the
-  next test's. Inside the `transaction` fixture it stays where it is: no other
-  connection sees those rows.
 - A test that creates or drops a trigger or policy runs alone (`ALONE` in
   `e2e/vitest.config.ts`): Supabase's hook on those locks
   `storage.buckets` and `realtime.messages` until the transaction ends.

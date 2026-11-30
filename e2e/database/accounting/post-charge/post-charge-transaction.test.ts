@@ -4,7 +4,7 @@
 
 import { createCharge } from "@e2e/helpers/charge";
 import { seed } from "@e2e/helpers/company";
-import { withRefusedWrites, fixtureDatabase } from "@e2e/helpers/database";
+import { withRefusedWrites } from "@e2e/helpers/database";
 import { createProjectCompany } from "@e2e/helpers/project";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
@@ -364,16 +364,14 @@ test("void refuses a forged original journal", async ({ db }) => {
   const charge = await createCharge(db);
   const posted = await postChargeTransaction(db, charge.args);
   expect(posted.journalId).toBeDefined();
-  await fixtureDatabase(db)
-    .transaction()
-    .execute(async (trx) => {
-      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-      await trx
-        .updateTable("journal")
-        .set({ sourceType: "Payment" })
-        .where("id", "=", posted.journalId)
-        .execute();
-    });
+  await db.transaction().execute(async (trx) => {
+    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+    await trx
+      .updateTable("journal")
+      .set({ sourceType: "Payment" })
+      .where("id", "=", posted.journalId)
+      .execute();
+  });
   await expect(
     postChargeTransaction(db, {
       ...charge.args,

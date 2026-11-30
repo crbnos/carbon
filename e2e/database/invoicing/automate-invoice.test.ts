@@ -18,7 +18,7 @@ import {
   stampCutover,
   USER
 } from "@e2e/helpers/company";
-import { withRefusedWrites, fixtureDatabase } from "@e2e/helpers/database";
+import { withRefusedWrites } from "@e2e/helpers/database";
 import { receivedEvents } from "@e2e/helpers/inngest-receiver";
 import { expect, test } from "@e2e/helpers/test";
 import {
@@ -180,7 +180,7 @@ const put = <T extends keyof KyselyDatabase & string>(
   table: T,
   row: Insertable<KyselyDatabase[T]>
 ) =>
-  seed({ db: fixtureDatabase(company.db) }, async (trx) => {
+  seed(company, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
       .insertInto(table)
@@ -194,7 +194,7 @@ const change = <T extends keyof KyselyDatabase & string>(
   id: string,
   set: Updateable<KyselyDatabase[T]>
 ) =>
-  seed({ db: fixtureDatabase(company.db) }, async (trx) => {
+  seed(company, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     // Typed by the parameters; the builder takes one table's type, since a
     // union of every table's columns is too deep.
@@ -319,7 +319,7 @@ const agreement = (
   } as Insertable<KyselyDatabase["rentalAgreement"]>);
 
 const billAgreement = (company: Company, agreementId: string) =>
-  seed({ db: fixtureDatabase(company.db) }, async (trx) => {
+  seed(company, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
       .updateTable("salesInvoiceLine")
@@ -1036,7 +1036,7 @@ test("a zero invoice is left unsent, with no error", async ({
   await posted(company);
   await connectStripe(company);
   await linkStripe(company, "customer", company.customerId, "cus_ours");
-  await seed({ db: fixtureDatabase(company.db) }, async (trx) => {
+  await seed(company, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
       .updateTable("salesInvoiceLine")

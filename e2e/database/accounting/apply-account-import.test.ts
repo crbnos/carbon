@@ -19,7 +19,7 @@ import {
 } from "@carbon/database/account-import";
 import type { KyselyDatabase } from "@carbon/database/client";
 import { seed } from "@e2e/helpers/company";
-import { type Db, testId, fixtureDatabase } from "@e2e/helpers/database";
+import { type Db, testId } from "@e2e/helpers/database";
 import { expect, test } from "@e2e/helpers/test";
 import { type Insertable, type Kysely, sql, type Transaction } from "kysely";
 import { describe } from "vitest";
@@ -218,27 +218,25 @@ async function fixture(db: Db, { cutover = false } = {}) {
     const supplierId = `${prefix}-supplier`;
     // An employee to reimburse. Its type's group interceptors need the
     // company's root group, which the scratch company does not have.
-    await fixtureDatabase(db)
-      .transaction()
-      .execute(async (trx) => {
-        await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-        await trx
-          .insertInto("employeeType")
-          .values({
-            id: `${prefix}-type`,
-            name: `${prefix} Type`,
-            companyId: companies[0]!
-          })
-          .execute();
-        await trx
-          .insertInto("employee")
-          .values({
-            id: USER,
-            employeeTypeId: `${prefix}-type`,
-            companyId: companies[0]!
-          })
-          .execute();
-      });
+    await db.transaction().execute(async (trx) => {
+      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+      await trx
+        .insertInto("employeeType")
+        .values({
+          id: `${prefix}-type`,
+          name: `${prefix} Type`,
+          companyId: companies[0]!
+        })
+        .execute();
+      await trx
+        .insertInto("employee")
+        .values({
+          id: USER,
+          employeeTypeId: `${prefix}-type`,
+          companyId: companies[0]!
+        })
+        .execute();
+    });
     await seed({ db }, async (trx) => {
       await trx
         .insertInto("supplier")

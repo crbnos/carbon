@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { seed } from "@e2e/helpers/company";
-import { type Db, fixtureDatabase } from "@e2e/helpers/database";
+import { type Db } from "@e2e/helpers/database";
 import { handlesOf } from "@e2e/helpers/handles";
 import {
   type ProjectCompany,
@@ -125,7 +125,7 @@ test("a reimbursement line on an Expressly Unallowable account makes its ledger 
   const allowability = await createAllowability(db);
   const reimbursementId = `${allowability.prefix}-reimbursement`;
   const employeeTypeId = `${allowability.prefix}-employee-type`;
-  await seed({ db: fixtureDatabase(allowability.db) }, async (trx) => {
+  await seed(allowability, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
       .insertInto("employeeType")

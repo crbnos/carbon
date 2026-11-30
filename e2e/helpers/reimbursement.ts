@@ -4,7 +4,7 @@
 
 import { sql } from "kysely";
 import { insertCompany, newCompany, seed } from "./company";
-import { type Db, fixtureDatabase } from "./database";
+import type { Db } from "./database";
 
 export async function createReimbursement(
   db: Db,
@@ -23,7 +23,7 @@ export async function createReimbursement(
   const costCenterDimensionId = `${prefix}-dimension-cc`;
   const projectDimensionId = `${prefix}-dimension-pj`;
 
-  await seed({ db: fixtureDatabase(db) }, async (trx) => {
+  await seed({ db }, async (trx) => {
     await insertCompany(trx, company, {
       accounts: {
         payable: "Liability",

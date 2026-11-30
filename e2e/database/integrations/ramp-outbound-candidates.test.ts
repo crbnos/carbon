@@ -6,7 +6,6 @@
 // PostgREST as the service role.
 import type { KyselyDatabase } from "@carbon/database/client";
 import { type Company, seed, USER } from "@e2e/helpers/company";
-import { fixtureDatabase } from "@e2e/helpers/database";
 import { expect, test } from "@e2e/helpers/test";
 import { loadRampOutboundCandidates } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-outbound";
 import { type Insertable, sql } from "kysely";
@@ -54,7 +53,7 @@ async function documents(company: Company) {
     postingDate,
     ...by
   });
-  await seed({ db: fixtureDatabase(company.db) }, async (trx) => {
+  await seed(company, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
       .insertInto("purchaseOrder")

@@ -8,7 +8,7 @@
 // which company.
 
 import { type Company, seed, USER } from "@e2e/helpers/company";
-import { fixtureDatabase } from "@e2e/helpers/database";
+import {} from "@e2e/helpers/database";
 import { backendPid, waitUntilBlocked } from "@e2e/helpers/row-lock-race";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
@@ -1000,7 +1000,7 @@ describe("a rental agreement's charge", () => {
   async function agreementLine(company: Company, taxCodeId: string) {
     const id = `${company.prefix}-rental`;
     const lineId = `${company.prefix}-rental-line`;
-    await seed({ db: fixtureDatabase(company.db) }, async (trx) => {
+    await seed(company, async (trx) => {
       // No triggers: an Active agreement is reached through its own posting.
       await sql`SET LOCAL session_replication_role = replica`.execute(trx);
       await trx

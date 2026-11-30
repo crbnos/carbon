@@ -7,7 +7,6 @@
 // only, as a sales rule takes its own items.
 
 import { type Company, seed, USER } from "@e2e/helpers/company";
-import { fixtureDatabase } from "@e2e/helpers/database";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
@@ -18,7 +17,7 @@ const SALES = { sales: "all" } as const;
 /** One Draft of each document, and one of each record they can name. */
 async function documents(company: Company) {
   const id = (key: string) => `${company.prefix}-${key}`;
-  await seed({ db: fixtureDatabase(company.db) }, async (trx) => {
+  await seed(company, async (trx) => {
     const document = {
       customerId: company.customerId,
       currencyCode: "USD",

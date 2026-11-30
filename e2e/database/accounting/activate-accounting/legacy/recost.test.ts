@@ -18,7 +18,6 @@ import {
   createUnbookedCompany
 } from "@e2e/helpers/accounting-activation";
 import { USER, unwrap, seed } from "@e2e/helpers/company";
-import { fixtureDatabase } from "@e2e/helpers/database";
 import { handlesOf } from "@e2e/helpers/handles";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
@@ -28,7 +27,6 @@ import {
 } from "~/modules/accounting/accounting.service";
 import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
 import { bookAdjustment, invokePosting } from "~/modules/shared/shared.service";
-
 test("the enable's re-cost leaves a job return out of the layers", async ({
   db
 }) => {
@@ -372,51 +370,49 @@ async function setCostingMethod(
 /** Takes away the shipment's "Sale" row, its relief of the layers and its
  *  journal, past the posted journal's immutability. */
 async function forgetSale(company: UnbookedCompany) {
-  await fixtureDatabase(company.db)
-    .transaction()
-    .execute(async (trx) => {
-      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-      await trx
-        .deleteFrom("costLedger")
-        .where("companyId", "=", company.companyId)
-        .where("itemLedgerType", "=", "Sale")
-        .execute();
-      await trx
-        .updateTable("costLedger")
-        .set({ remainingQuantity: sql`"quantity"` })
-        .where("companyId", "=", company.companyId)
-        .where("itemLedgerType", "=", "Purchase")
-        .where("quantity", ">", 0)
-        .execute();
-      const journalIds = trx
-        .selectFrom("journal")
-        .select("id")
-        .where("companyId", "=", company.companyId)
-        .where("sourceType", "=", "Sales Shipment");
-      await trx
-        .deleteFrom("journalLineDimension")
-        .where("companyId", "=", company.companyId)
-        .where(
-          "journalLineId",
-          "in",
-          trx
-            .selectFrom("journalLine")
-            .select("id")
-            .where("companyId", "=", company.companyId)
-            .where("journalId", "in", journalIds)
-        )
-        .execute();
-      await trx
-        .deleteFrom("journalLine")
-        .where("companyId", "=", company.companyId)
-        .where("journalId", "in", journalIds)
-        .execute();
-      await trx
-        .deleteFrom("journal")
-        .where("companyId", "=", company.companyId)
-        .where("sourceType", "=", "Sales Shipment")
-        .execute();
-    });
+  await company.db.transaction().execute(async (trx) => {
+    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+    await trx
+      .deleteFrom("costLedger")
+      .where("companyId", "=", company.companyId)
+      .where("itemLedgerType", "=", "Sale")
+      .execute();
+    await trx
+      .updateTable("costLedger")
+      .set({ remainingQuantity: sql`"quantity"` })
+      .where("companyId", "=", company.companyId)
+      .where("itemLedgerType", "=", "Purchase")
+      .where("quantity", ">", 0)
+      .execute();
+    const journalIds = trx
+      .selectFrom("journal")
+      .select("id")
+      .where("companyId", "=", company.companyId)
+      .where("sourceType", "=", "Sales Shipment");
+    await trx
+      .deleteFrom("journalLineDimension")
+      .where("companyId", "=", company.companyId)
+      .where(
+        "journalLineId",
+        "in",
+        trx
+          .selectFrom("journalLine")
+          .select("id")
+          .where("companyId", "=", company.companyId)
+          .where("journalId", "in", journalIds)
+      )
+      .execute();
+    await trx
+      .deleteFrom("journalLine")
+      .where("companyId", "=", company.companyId)
+      .where("journalId", "in", journalIds)
+      .execute();
+    await trx
+      .deleteFrom("journal")
+      .where("companyId", "=", company.companyId)
+      .where("sourceType", "=", "Sales Shipment")
+      .execute();
+  });
 }
 
 /** A document's cost rows, in the order they were written. */

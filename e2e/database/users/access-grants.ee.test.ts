@@ -17,7 +17,7 @@ import {
 } from "@carbon/ee/permissions.server";
 import { redis } from "@carbon/kv";
 import { insertCompany } from "@e2e/helpers/company";
-import { type Db, testId, fixtureDatabase } from "@e2e/helpers/database";
+import { type Db, testId } from "@e2e/helpers/database";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
@@ -87,68 +87,66 @@ const keysNamed = (name: string) =>
 
 test.beforeAll(async ({ fileDb }) => {
   db = fileDb;
-  await fixtureDatabase(db)
-    .transaction()
-    .execute(async (trx) => {
-      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-      await trx
-        .insertInto("user")
-        .values(
-          [ids.user, ids.mover].map((id) => ({
-            id,
-            email: `${id}@carbon.ms`,
-            firstName: "Grants",
-            lastName: "Test"
-          }))
-        )
-        .execute();
-      for (const [companyId, groupId] of [
-        [ids.ours, ids.ourGroup],
-        [ids.theirs, ids.theirGroup]
-      ] as const) {
-        await insertCompany(trx, { prefix: companyId, companyId, groupId });
-      }
-      await trx
-        .insertInto("employeeType")
-        .values([
-          { id: ids.ourType, name: prefix, companyId: ids.ours },
-          { id: ids.otherType, name: `${prefix}-other`, companyId: ids.ours },
-          {
-            id: ids.adminType,
-            name: `${prefix}-admin`,
-            companyId: ids.ours,
-            systemType: "Admin"
-          },
-          { id: ids.theirType, name: prefix, companyId: ids.theirs }
-        ])
-        .execute();
-      await trx
-        .insertInto("employee")
-        .values(
-          [ids.user, ids.mover].map((id) => ({
-            id,
-            companyId: ids.ours,
-            employeeTypeId: ids.ourType,
-            active: true
-          }))
-        )
-        .execute();
-      await trx
-        .insertInto("apiKey")
-        .values(
-          [
-            [ids.ourKey, ids.ours],
-            [ids.theirKey, ids.theirs]
-          ].map(([id, companyId]) => ({
-            id: id!,
-            companyId: companyId!,
-            name: id!,
-            keyHash: id!,
-            createdBy: ids.user
-          }))
-        )
-        .execute();
-    });
+  await db.transaction().execute(async (trx) => {
+    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+    await trx
+      .insertInto("user")
+      .values(
+        [ids.user, ids.mover].map((id) => ({
+          id,
+          email: `${id}@carbon.ms`,
+          firstName: "Grants",
+          lastName: "Test"
+        }))
+      )
+      .execute();
+    for (const [companyId, groupId] of [
+      [ids.ours, ids.ourGroup],
+      [ids.theirs, ids.theirGroup]
+    ] as const) {
+      await insertCompany(trx, { prefix: companyId, companyId, groupId });
+    }
+    await trx
+      .insertInto("employeeType")
+      .values([
+        { id: ids.ourType, name: prefix, companyId: ids.ours },
+        { id: ids.otherType, name: `${prefix}-other`, companyId: ids.ours },
+        {
+          id: ids.adminType,
+          name: `${prefix}-admin`,
+          companyId: ids.ours,
+          systemType: "Admin"
+        },
+        { id: ids.theirType, name: prefix, companyId: ids.theirs }
+      ])
+      .execute();
+    await trx
+      .insertInto("employee")
+      .values(
+        [ids.user, ids.mover].map((id) => ({
+          id,
+          companyId: ids.ours,
+          employeeTypeId: ids.ourType,
+          active: true
+        }))
+      )
+      .execute();
+    await trx
+      .insertInto("apiKey")
+      .values(
+        [
+          [ids.ourKey, ids.ours],
+          [ids.theirKey, ids.theirs]
+        ].map(([id, companyId]) => ({
+          id: id!,
+          companyId: companyId!,
+          name: id!,
+          keyHash: id!,
+          createdBy: ids.user
+        }))
+      )
+      .execute();
+  });
 });
 
 describe("writeAccessGrants", () => {

@@ -7,7 +7,7 @@
 // keeps one row per person, day, shift and station.
 
 import { createCompany, type Company, USER, seed } from "@e2e/helpers/company";
-import { type Db, fixtureDatabase } from "@e2e/helpers/database";
+import { type Db } from "@e2e/helpers/database";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import {
@@ -22,7 +22,7 @@ const NEXT_DAY = "2026-03-03";
 
 async function peopleFixture(db: Db) {
   const f = await createCompany(db);
-  await seed({ db: fixtureDatabase(f.db) }, async (trx) => {
+  await seed(f, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     const employeeTypeId = `${f.prefix}-employee-type`;
     await trx

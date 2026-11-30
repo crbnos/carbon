@@ -13,7 +13,6 @@ import {
   USER,
   createWorkCenter
 } from "@e2e/helpers/company";
-import { fixtureDatabase } from "@e2e/helpers/database";
 import { receivedEvents } from "@e2e/helpers/inngest-receiver";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
@@ -78,7 +77,7 @@ const issuesOf = (company: Company) =>
 /** A user who is an active employee of the company. */
 async function person(company: Company, key: string, active = true) {
   const id = `${company.prefix}-${key}`;
-  await seed({ db: fixtureDatabase(company.db) }, async (trx) => {
+  await seed(company, async (trx) => {
     // No triggers: the employee type would want the groups a seed makes.
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     const employeeTypeId = `${company.prefix}-employee-type`;

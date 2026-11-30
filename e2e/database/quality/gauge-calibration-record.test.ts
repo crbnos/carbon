@@ -10,7 +10,7 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { insertCompany } from "@e2e/helpers/company";
-import { testId, fixtureDatabase } from "@e2e/helpers/database";
+import { testId } from "@e2e/helpers/database";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
@@ -135,99 +135,94 @@ async function waitUntilBlockedBy(monitor: Db, blockerPid: number) {
 
 test.beforeAll(async ({ fileDb }) => {
   db = fileDb;
-  await fixtureDatabase(db)
-    .transaction()
-    .execute(async (trx) => {
-      // No triggers: a company here needs none of what a seed makes.
-      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-      await trx
-        .insertInto("user")
-        .values(
-          [ids.user, ids.departed, ids.outsider].map((id) => ({
-            id,
-            email: `${id}@carbon.ms`,
-            firstName: "Calibration",
-            lastName: "Test"
-          }))
-        )
-        .execute();
-      for (const [companyId, groupId] of [
-        [ids.ours, ids.ourGroup],
-        [ids.theirs, ids.theirGroup]
-      ] as const) {
-        await insertCompany(trx, { prefix: companyId, companyId, groupId });
-      }
-      await trx
-        .insertInto("gaugeType")
-        .values([
-          {
-            id: ids.ourType,
-            name: prefix,
-            companyId: ids.ours,
-            createdBy: ids.user
-          },
-          {
-            id: ids.theirType,
-            name: prefix,
-            companyId: ids.theirs,
-            createdBy: ids.user
-          }
-        ])
-        .execute();
-      await trx
-        .insertInto("employee")
-        .values(
-          [
-            { id: ids.user, companyId: ids.ours, active: true },
-            { id: ids.departed, companyId: ids.ours, active: false },
-            { id: ids.outsider, companyId: ids.theirs, active: true }
-          ].map((employee) => ({
-            ...employee,
-            employeeTypeId: ids.employeeType
-          }))
-        )
-        .execute();
-      await trx
-        .insertInto("supplier")
-        .values(
-          [
-            { id: ids.ourSupplier, companyId: ids.ours },
-            { id: ids.theirSupplier, companyId: ids.theirs }
-          ].map((supplier) => ({
-            ...supplier,
-            name: supplier.id,
-            createdBy: ids.user
-          }))
-        )
-        .execute();
-      await trx
-        .insertInto("gauge")
-        .values(
-          [
-            ...ourGauges.map((id) => [id, ids.ourType, ids.ours]),
-            [ids.theirGauge, ids.theirType, ids.theirs]
-          ].map(([id, gaugeTypeId, companyId]) => ({
-            id: id!,
-            gaugeId: id!,
-            gaugeTypeId: gaugeTypeId!,
-            companyId: companyId!,
-            calibrationIntervalInMonths: 6,
-            createdBy: ids.user
-          }))
-        )
-        .execute();
-      await trx
-        .insertInto("gaugeCalibrationRecord")
-        .values({
-          id: ids.theirRecord,
-          gaugeId: ids.theirGauge,
-          dateCalibrated: "2400-01-01",
-          inspectionStatus: "Pass",
+  await db.transaction().execute(async (trx) => {
+    // No triggers: a company here needs none of what a seed makes.
+    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+    await trx
+      .insertInto("user")
+      .values(
+        [ids.user, ids.departed, ids.outsider].map((id) => ({
+          id,
+          email: `${id}@carbon.ms`,
+          firstName: "Calibration",
+          lastName: "Test"
+        }))
+      )
+      .execute();
+    for (const [companyId, groupId] of [
+      [ids.ours, ids.ourGroup],
+      [ids.theirs, ids.theirGroup]
+    ] as const) {
+      await insertCompany(trx, { prefix: companyId, companyId, groupId });
+    }
+    await trx
+      .insertInto("gaugeType")
+      .values([
+        {
+          id: ids.ourType,
+          name: prefix,
+          companyId: ids.ours,
+          createdBy: ids.user
+        },
+        {
+          id: ids.theirType,
+          name: prefix,
           companyId: ids.theirs,
           createdBy: ids.user
-        })
-        .execute();
-    });
+        }
+      ])
+      .execute();
+    await trx
+      .insertInto("employee")
+      .values(
+        [
+          { id: ids.user, companyId: ids.ours, active: true },
+          { id: ids.departed, companyId: ids.ours, active: false },
+          { id: ids.outsider, companyId: ids.theirs, active: true }
+        ].map((employee) => ({ ...employee, employeeTypeId: ids.employeeType }))
+      )
+      .execute();
+    await trx
+      .insertInto("supplier")
+      .values(
+        [
+          { id: ids.ourSupplier, companyId: ids.ours },
+          { id: ids.theirSupplier, companyId: ids.theirs }
+        ].map((supplier) => ({
+          ...supplier,
+          name: supplier.id,
+          createdBy: ids.user
+        }))
+      )
+      .execute();
+    await trx
+      .insertInto("gauge")
+      .values(
+        [
+          ...ourGauges.map((id) => [id, ids.ourType, ids.ours]),
+          [ids.theirGauge, ids.theirType, ids.theirs]
+        ].map(([id, gaugeTypeId, companyId]) => ({
+          id: id!,
+          gaugeId: id!,
+          gaugeTypeId: gaugeTypeId!,
+          companyId: companyId!,
+          calibrationIntervalInMonths: 6,
+          createdBy: ids.user
+        }))
+      )
+      .execute();
+    await trx
+      .insertInto("gaugeCalibrationRecord")
+      .values({
+        id: ids.theirRecord,
+        gaugeId: ids.theirGauge,
+        dateCalibrated: "2400-01-01",
+        inspectionStatus: "Pass",
+        companyId: ids.theirs,
+        createdBy: ids.user
+      })
+      .execute();
+  });
 });
 
 describe("a calibration record operation", () => {

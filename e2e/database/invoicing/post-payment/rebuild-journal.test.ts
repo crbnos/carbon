@@ -5,7 +5,6 @@
 // A payment's journal built again from its stored rows is the journal its
 // posting wrote: the same lines, stand-in roles and dimensions.
 
-import { fixtureDatabase } from "@e2e/helpers/database";
 import {
   type InvoicedCompany,
   createInvoicedCompany
@@ -16,7 +15,6 @@ import {
   postPaymentTransaction,
   rebuildPaymentJournals
 } from "~/modules/invoicing/invoicing.service";
-
 /** The journal's lines, in a fixed order, with what the parity compares. */
 async function postedLines(f: InvoicedCompany, journalId: string) {
   const lines = await f.db
@@ -169,17 +167,15 @@ test("two targets whose control lines stand in for different defaults keep their
   // each naming another default.
   const first = await company.invoice();
   const second = await company.invoice();
-  await fixtureDatabase(db)
-    .transaction()
-    .execute(async (trx) => {
-      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-      await sql`UPDATE "journalLine" SET "accountDefaultRole" =
+  await db.transaction().execute(async (trx) => {
+    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+    await sql`UPDATE "journalLine" SET "accountDefaultRole" =
             CASE "documentId" WHEN ${first} THEN 'intercompanyReceivablesAccount'
               ELSE 'contractAssetAccount' END
           WHERE "companyId" = ${company.companyId}
             AND "documentId" IN (${first}, ${second})
             AND "accountId" = ${company.account("control")}`.execute(trx);
-    });
+  });
   // 275 EUR at 1.1: 100 base to each invoice and 50 on account, on the
   // same receivables account as both stand-ins.
   const paymentId = await company.payment({ amount: 275, invoiceId: first });

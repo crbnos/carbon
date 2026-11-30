@@ -9,7 +9,6 @@
 // `workCenters` reads): it must belong to the caller's company.
 
 import { seed, USER } from "@e2e/helpers/company";
-import { fixtureDatabase } from "@e2e/helpers/database";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { resolveLocationId } from "~/modules/shared/shared.service";
@@ -38,7 +37,7 @@ test("a ?location= is taken only from the caller's company; any other falls back
   expect(await resolve(otherCompany.locationId)).toBe(company.locationId);
 
   // The user's default is the location of their job.
-  await seed({ db: fixtureDatabase(company.db) }, async (trx) => {
+  await seed(company, async (trx) => {
     // No triggers: an employee wants the groups a seed makes.
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx

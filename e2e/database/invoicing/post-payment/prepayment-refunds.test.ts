@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { getCutoverOpenItems } from "@carbon/database/accounting-cutover-reads";
 import { loadPurchaseInvoiceDocumentIds } from "@carbon/database/deposit-scope";
-import { type Db, fixtureDatabase } from "@e2e/helpers/database";
+import { type Db } from "@e2e/helpers/database";
 import { createInvoicedCompany } from "@e2e/helpers/payment";
 import { localApiKeyClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
@@ -195,33 +195,31 @@ test("a supplier prepayment refund releases original carrying value and account,
   expect(openingItems.filter((item) => item.documentId === refund)).toEqual([]);
   const rollback = new Error("restore refund journal");
   await expect(
-    fixtureDatabase(prepayment.db)
-      .transaction()
-      .execute(async (trx) => {
-        await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-        await trx
-          .deleteFrom("journalLine")
-          .where("journalId", "=", posted.journalId!)
-          .where("companyId", "=", prepayment.companyId)
-          .execute();
-        await sql`SET LOCAL session_replication_role = origin`.execute(trx);
-        const legacyItems = await getCutoverOpenItems(trx, {
-          companyId: prepayment.companyId,
-          cutoverDate: "2026-09-08"
-        });
-        expect(
-          legacyItems
-            .filter((item) => item.documentId === source)
-            .map((item) => ({
-              accountId: item.accountId,
-              amount: item.amount
-            }))
-        ).toEqual([{ accountId: prepayment.originalAccount, amount: 50 }]);
-        expect(
-          legacyItems.filter((item) => item.documentId === refund)
-        ).toEqual([]);
-        throw rollback;
-      })
+    prepayment.db.transaction().execute(async (trx) => {
+      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+      await trx
+        .deleteFrom("journalLine")
+        .where("journalId", "=", posted.journalId!)
+        .where("companyId", "=", prepayment.companyId)
+        .execute();
+      await sql`SET LOCAL session_replication_role = origin`.execute(trx);
+      const legacyItems = await getCutoverOpenItems(trx, {
+        companyId: prepayment.companyId,
+        cutoverDate: "2026-09-08"
+      });
+      expect(
+        legacyItems
+          .filter((item) => item.documentId === source)
+          .map((item) => ({
+            accountId: item.accountId,
+            amount: item.amount
+          }))
+      ).toEqual([{ accountId: prepayment.originalAccount, amount: 50 }]);
+      expect(legacyItems.filter((item) => item.documentId === refund)).toEqual(
+        []
+      );
+      throw rollback;
+    })
   ).rejects.toBe(rollback);
   await expect(prepayment.post(source, "void")).rejects.toThrow();
   const excess = await prepayment.payment(55.01, true);
@@ -308,35 +306,33 @@ test("a fully refunded prepayment rebuilds from its original deposit account aft
     .set({ supplierPrepaymentAccount: prepayment.changedAccount })
     .where("companyId", "=", prepayment.companyId)
     .execute();
-  await fixtureDatabase(prepayment.db)
-    .transaction()
-    .execute(async (trx) => {
-      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-      await trx
-        .updateTable("journal")
-        .set({ status: "Superseded" })
-        .where("id", "in", [original.journalId!, posted.journalId!])
-        .where("companyId", "=", prepayment.companyId)
-        .execute();
-      await sql`SET LOCAL session_replication_role = origin`.execute(trx);
-      const payment = await trx
-        .selectFrom("payment")
-        .selectAll()
-        .where("id", "=", refund)
-        .where("companyId", "=", prepayment.companyId)
-        .executeTakeFirstOrThrow();
-      const [rebuilt] = await rebuildPaymentJournals(
-        trx,
-        [payment],
-        prepayment.companyId,
-        { postingStatus: "Posted", feeByPaymentId: new Map() }
-      );
-      expect(
-        rebuilt!.lines
-          .map(({ accountId, amount }) => ({ accountId, amount }))
-          .sort((a, b) => a.accountId.localeCompare(b.accountId))
-      ).toEqual(expected);
-    });
+  await prepayment.db.transaction().execute(async (trx) => {
+    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+    await trx
+      .updateTable("journal")
+      .set({ status: "Superseded" })
+      .where("id", "in", [original.journalId!, posted.journalId!])
+      .where("companyId", "=", prepayment.companyId)
+      .execute();
+    await sql`SET LOCAL session_replication_role = origin`.execute(trx);
+    const payment = await trx
+      .selectFrom("payment")
+      .selectAll()
+      .where("id", "=", refund)
+      .where("companyId", "=", prepayment.companyId)
+      .executeTakeFirstOrThrow();
+    const [rebuilt] = await rebuildPaymentJournals(
+      trx,
+      [payment],
+      prepayment.companyId,
+      { postingStatus: "Posted", feeByPaymentId: new Map() }
+    );
+    expect(
+      rebuilt!.lines
+        .map(({ accountId, amount }) => ({ accountId, amount }))
+        .sort((a, b) => a.accountId.localeCompare(b.accountId))
+    ).toEqual(expected);
+  });
 });
 
 type PrepaymentFixture = Awaited<ReturnType<typeof createPrepayment>>;
@@ -1043,59 +1039,57 @@ async function createCustomerDeposit(db: Db) {
     postPaymentTransaction(f.db, { ...f.args, paymentId, type });
   const historicalRefund = async (amount: number, rate = 1.1) => {
     const id = await payment(amount, true, rate);
-    await fixtureDatabase(f.db)
-      .transaction()
-      .execute(async (trx) => {
-        // Before advance-consumption applications existed, posting wrote only these journal lines.
-        await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-        const journal = await trx
-          .insertInto("journal")
-          .values({
-            journalEntryId: id,
-            companyId: f.companyId,
-            sourceType: "Payment",
-            status: "Posted",
-            postingDate: "2026-09-07",
-            createdBy: "system"
-          })
-          .returning("id")
-          .executeTakeFirstOrThrow();
-        await trx
-          .insertInto("journalLine")
-          .values(
-            [
-              {
-                accountId: f.account("bank"),
-                amount: -toBaseAmount(amount, rate),
-                description: "Bank / Cash"
-              },
-              {
-                accountId: depositAccount,
-                amount: -toBaseAmount(amount, rate),
-                description: "Customer Deposit"
-              }
-            ].map((line) => ({
-              ...line,
-              journalId: journal.id,
-              companyId: f.companyId,
-              documentType: "Payment" as const,
-              documentId: id,
-              quantity: 1,
-              journalLineReference: id
-            }))
-          )
-          .execute();
-        await trx
-          .updateTable("payment")
-          .set({
-            status: "Posted",
+    await f.db.transaction().execute(async (trx) => {
+      // Before advance-consumption applications existed, posting wrote only these journal lines.
+      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+      const journal = await trx
+        .insertInto("journal")
+        .values({
+          journalEntryId: id,
+          companyId: f.companyId,
+          sourceType: "Payment",
+          status: "Posted",
+          postingDate: "2026-09-07",
+          createdBy: "system"
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto("journalLine")
+        .values(
+          [
+            {
+              accountId: f.account("bank"),
+              amount: -toBaseAmount(amount, rate),
+              description: "Bank / Cash"
+            },
+            {
+              accountId: depositAccount,
+              amount: -toBaseAmount(amount, rate),
+              description: "Customer Deposit"
+            }
+          ].map((line) => ({
+            ...line,
             journalId: journal.id,
-            postingDate: "2026-09-07"
-          })
-          .where("id", "=", id)
-          .where("companyId", "=", f.companyId)
-          .execute();
-      });
+            companyId: f.companyId,
+            documentType: "Payment" as const,
+            documentId: id,
+            quantity: 1,
+            journalLineReference: id
+          }))
+        )
+        .execute();
+      await trx
+        .updateTable("payment")
+        .set({
+          status: "Posted",
+          journalId: journal.id,
+          postingDate: "2026-09-07"
+        })
+        .where("id", "=", id)
+        .where("companyId", "=", f.companyId)
+        .execute();
+    });
     return id;
   };
   return {
@@ -1590,52 +1584,50 @@ test("a historical refund fully used for a memo does not reserve a deposit", asy
   const advance = await customerDeposit.payment(110);
   await customerDeposit.post(advance);
   const refund = await customerDeposit.historicalRefund(44);
-  await fixtureDatabase(customerDeposit.db)
-    .transaction()
-    .execute(async (trx) => {
-      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-      const memo = await trx
-        .insertInto("memo")
-        .values({
-          memoId: crypto.randomUUID(),
-          companyId: customerDeposit.companyId,
-          customerId: customerDeposit.customerId,
-          direction: "Credit",
-          memoDate: "2026-09-07",
-          currencyCode: "EUR",
-          exchangeRate: 1.1,
-          amount: 44,
-          status: "Posted",
-          createdBy: "system"
-        })
-        .returning("id")
-        .executeTakeFirstOrThrow();
-      await trx
-        .updateTable("journalLine")
-        .set({
-          accountId: customerDeposit.account("control"),
-          amount: 40,
-          description: "Accounts Receivable"
-        })
-        .where("companyId", "=", customerDeposit.companyId)
-        .where("documentId", "=", refund)
-        .where("description", "=", "Customer Deposit")
-        .execute();
-      await trx
-        .insertInto("invoiceSettlement")
-        .values({
-          paymentId: refund,
-          targetMemoId: memo.id,
-          sourceAmount: 44,
-          appliedAmount: 40,
-          sourceExchangeRate: 1.1,
-          targetExchangeRate: 1.1,
-          appliedDate: "2026-09-07",
-          companyId: customerDeposit.companyId,
-          createdBy: "system"
-        })
-        .execute();
-    });
+  await customerDeposit.db.transaction().execute(async (trx) => {
+    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+    const memo = await trx
+      .insertInto("memo")
+      .values({
+        memoId: crypto.randomUUID(),
+        companyId: customerDeposit.companyId,
+        customerId: customerDeposit.customerId,
+        direction: "Credit",
+        memoDate: "2026-09-07",
+        currencyCode: "EUR",
+        exchangeRate: 1.1,
+        amount: 44,
+        status: "Posted",
+        createdBy: "system"
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await trx
+      .updateTable("journalLine")
+      .set({
+        accountId: customerDeposit.account("control"),
+        amount: 40,
+        description: "Accounts Receivable"
+      })
+      .where("companyId", "=", customerDeposit.companyId)
+      .where("documentId", "=", refund)
+      .where("description", "=", "Customer Deposit")
+      .execute();
+    await trx
+      .insertInto("invoiceSettlement")
+      .values({
+        paymentId: refund,
+        targetMemoId: memo.id,
+        sourceAmount: 44,
+        appliedAmount: 40,
+        sourceExchangeRate: 1.1,
+        targetExchangeRate: 1.1,
+        appliedDate: "2026-09-07",
+        companyId: customerDeposit.companyId,
+        createdBy: "system"
+      })
+      .execute();
+  });
   const available = await getAvailableOnAccountCreditSources(
     client,
     customerDeposit.companyId,

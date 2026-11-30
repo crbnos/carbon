@@ -18,7 +18,6 @@ import {
   type TwoCompanies
 } from "@e2e/helpers/callers";
 import { type Company, seed, USER } from "@e2e/helpers/company";
-import { fixtureDatabase } from "@e2e/helpers/database";
 import { expect, test } from "@e2e/helpers/test";
 import { runUpdateAction } from "@packages/jobs/src/workflows/actions/update";
 import { sql } from "kysely";
@@ -34,7 +33,7 @@ const BUYER = `${CUSTOM_FIELD_PREFIX}buyer`;
 /** A job and a person in each company. */
 async function rows(t: TwoCompanies) {
   for (const f of [t.company, t.otherCompany]) {
-    await seed({ db: fixtureDatabase(f.db) }, async (trx) => {
+    await seed(f, async (trx) => {
       await sql`SET LOCAL session_replication_role = replica`.execute(trx);
       await trx
         .insertInto("job")

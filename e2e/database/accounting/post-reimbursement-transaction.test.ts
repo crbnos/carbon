@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { seed } from "@e2e/helpers/company";
-import { fixtureDatabase } from "@e2e/helpers/database";
 import { createProjectCompany } from "@e2e/helpers/project";
 import {
   createReimbursement,
@@ -599,7 +598,7 @@ test("a line on an Expense project debits the project account and writes a ledge
   const f = await createProjectCompany(db, { costTreatment: "Expense" });
   const reimbursementId = `${f.prefix}-reimbursement`;
   const employeeTypeId = `${f.prefix}-employee-type`;
-  await seed({ db: fixtureDatabase(f.db) }, async (trx) => {
+  await seed(f, async (trx) => {
     // The employee is only an FK target; its sync interceptors need
     // scaffolding a journal does not, so its inserts run with triggers off.
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);

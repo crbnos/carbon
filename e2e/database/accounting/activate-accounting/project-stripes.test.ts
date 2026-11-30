@@ -15,7 +15,6 @@ import {
   createUnbookedCompany
 } from "@e2e/helpers/accounting-activation";
 import { USER, seed } from "@e2e/helpers/company";
-import { fixtureDatabase } from "@e2e/helpers/database";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import {
@@ -46,7 +45,7 @@ async function transferToProject(
   }
 ) {
   const type = args.type ?? "Transfer";
-  return seed({ db: fixtureDatabase(company.db) }, async (trx) => {
+  return seed(company, async (trx) => {
     if (type === "Payback") {
       await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     }

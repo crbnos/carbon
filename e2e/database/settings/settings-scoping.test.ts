@@ -10,7 +10,7 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { insertCompany } from "@e2e/helpers/company";
-import { type Db, testId, fixtureDatabase } from "@e2e/helpers/database";
+import { type Db, testId } from "@e2e/helpers/database";
 import { pageClaims } from "@e2e/helpers/page-claims";
 import { localAnonClient, localServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
@@ -105,72 +105,67 @@ const theirLocation = () => locationOf(ids.theirLocation);
 test.beforeAll(async ({ fileDb }) => {
   if (!client) return;
   db = fileDb;
-  await fixtureDatabase(db)
-    .transaction()
-    .execute(async (trx) => {
-      // No triggers: the employee type would want the groups a seed makes.
-      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-      await trx
-        .insertInto("user")
-        .values({
-          id: ids.user,
-          email: `${prefix}@carbon.ms`,
-          firstName: "Settings",
-          lastName: "Test"
-        })
-        .execute();
-      for (const [companyId, groupId] of [
-        [ids.ours, ids.ourGroup],
-        [ids.theirs, ids.theirGroup]
-      ] as const) {
-        await insertCompany(trx, { prefix: companyId, companyId, groupId });
-      }
-      await trx
-        .insertInto("location")
-        .values(
-          [
-            [ids.theirLocation, ids.theirs],
-            [ids.ourLocation, ids.ours]
-          ].map(([id, companyId]) => ({
-            id: id!,
-            name: id!,
-            addressLine1: "1 Test Way",
-            city: "Testville",
-            postalCode: "00000",
-            timezone: "America/New_York",
-            // An owner, so a refused change of it shows.
-            responsibleEmployee: ids.user,
-            companyId: companyId!,
-            createdBy: ids.user
-          }))
-        )
-        .execute();
-      await trx
-        .insertInto("companySettings")
-        .values({ id: ids.ours })
-        .execute();
-      await trx
-        .insertInto("companyAccountsPayableBillingAddress")
-        .values({ id: ids.ours })
-        .execute();
-      await trx
-        .insertInto("employeeType")
-        .values({
-          id: ids.theirEmployeeType,
-          name: prefix,
-          companyId: ids.theirs
-        })
-        .execute();
-      await trx
-        .insertInto("employee")
-        .values({
-          id: ids.user,
-          companyId: ids.theirs,
-          employeeTypeId: ids.theirEmployeeType,
-          active: true
-        })
-        .execute();
-    });
+  await db.transaction().execute(async (trx) => {
+    // No triggers: the employee type would want the groups a seed makes.
+    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+    await trx
+      .insertInto("user")
+      .values({
+        id: ids.user,
+        email: `${prefix}@carbon.ms`,
+        firstName: "Settings",
+        lastName: "Test"
+      })
+      .execute();
+    for (const [companyId, groupId] of [
+      [ids.ours, ids.ourGroup],
+      [ids.theirs, ids.theirGroup]
+    ] as const) {
+      await insertCompany(trx, { prefix: companyId, companyId, groupId });
+    }
+    await trx
+      .insertInto("location")
+      .values(
+        [
+          [ids.theirLocation, ids.theirs],
+          [ids.ourLocation, ids.ours]
+        ].map(([id, companyId]) => ({
+          id: id!,
+          name: id!,
+          addressLine1: "1 Test Way",
+          city: "Testville",
+          postalCode: "00000",
+          timezone: "America/New_York",
+          // An owner, so a refused change of it shows.
+          responsibleEmployee: ids.user,
+          companyId: companyId!,
+          createdBy: ids.user
+        }))
+      )
+      .execute();
+    await trx.insertInto("companySettings").values({ id: ids.ours }).execute();
+    await trx
+      .insertInto("companyAccountsPayableBillingAddress")
+      .values({ id: ids.ours })
+      .execute();
+    await trx
+      .insertInto("employeeType")
+      .values({
+        id: ids.theirEmployeeType,
+        name: prefix,
+        companyId: ids.theirs
+      })
+      .execute();
+    await trx
+      .insertInto("employee")
+      .values({
+        id: ids.user,
+        companyId: ids.theirs,
+        employeeTypeId: ids.theirEmployeeType,
+        active: true
+      })
+      .execute();
+  });
 });
 
 describe("a settings operation", () => {

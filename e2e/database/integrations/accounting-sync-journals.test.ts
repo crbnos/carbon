@@ -13,7 +13,6 @@ import {
 import { asCarbonOwnedSettings } from "@carbon/ee/sync";
 import { type TwoCompanies } from "@e2e/helpers/callers";
 import { type Company, seed, USER } from "@e2e/helpers/company";
-import { fixtureDatabase } from "@e2e/helpers/database";
 import { expect, test } from "@e2e/helpers/test";
 import {
   drainSyncOperations,
@@ -29,7 +28,7 @@ const put = <T extends keyof KyselyDatabase & string>(
   table: T,
   rows: Partial<Insertable<KyselyDatabase[T]>>[]
 ) =>
-  seed({ db: fixtureDatabase(company.db) }, async (trx) => {
+  seed(company, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
       .insertInto(table)

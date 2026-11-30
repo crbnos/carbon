@@ -15,7 +15,6 @@ import {
 } from "@carbon/ee/workflows";
 import { type TwoCompanies } from "@e2e/helpers/callers";
 import { type Company, seed, USER } from "@e2e/helpers/company";
-import { fixtureDatabase } from "@e2e/helpers/database";
 import { expect, test } from "@e2e/helpers/test";
 import { runSearch } from "@packages/jobs/src/workflows/actions/search";
 import { type Insertable, sql } from "kysely";
@@ -25,7 +24,7 @@ type Order = Partial<Insertable<KyselyDatabase["purchaseOrder"]>>;
 const orderId = (company: Company, name: string) => `${company.prefix}-${name}`;
 
 async function orders(company: Company, rows: Record<string, Order>) {
-  await seed({ db: fixtureDatabase(company.db) }, async (trx) => {
+  await seed(company, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
       .insertInto("purchaseOrder")
@@ -245,7 +244,7 @@ async function people(t: TwoCompanies) {
   });
   const both = person(t.company, "both");
   const elsewhere = person(t.otherCompany, "elsewhere");
-  await seed({ db: fixtureDatabase(t.company.db) }, async (trx) => {
+  await seed(t.company, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx.insertInto("user").values([both, elsewhere]).execute();
     await trx

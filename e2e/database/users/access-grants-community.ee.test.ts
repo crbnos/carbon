@@ -7,7 +7,6 @@
 
 import { writeAccessGrants } from "@carbon/ee/permissions.server";
 import { USER } from "@e2e/helpers/company";
-import { fixtureDatabase } from "@e2e/helpers/database";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 
@@ -17,50 +16,48 @@ test("without the Permissions plan a person moves type keeping their grants, and
 }) => {
   const person = `${company.companyId}-person`;
   const [from, to] = [`${company.companyId}-from`, `${company.companyId}-to`];
-  await fixtureDatabase(db)
-    .transaction()
-    .execute(async (trx) => {
-      // The bare fixture company has no groups for the sync triggers.
-      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-      await trx
-        .insertInto("user")
-        .values({
-          id: person,
-          email: `${person}@carbon.ms`,
-          firstName: "Grants",
-          lastName: "Test"
-        })
-        .execute();
-      await trx
-        .insertInto("employeeType")
-        .values(
-          [from!, to!].map((id) => ({
-            id,
-            name: id,
-            companyId: company.companyId
-          }))
-        )
-        .execute();
-      await trx
-        .insertInto("employee")
-        .values({
-          id: person,
-          companyId: company.companyId,
-          employeeTypeId: from!,
-          active: true
-        })
-        .execute();
-      await trx
-        .insertInto("permission")
-        .values({
-          companyId: company.companyId,
-          userId: person,
-          module: "Sales",
-          level: "View",
-          createdBy: USER
-        })
-        .execute();
-    });
+  await db.transaction().execute(async (trx) => {
+    // The bare fixture company has no groups for the sync triggers.
+    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+    await trx
+      .insertInto("user")
+      .values({
+        id: person,
+        email: `${person}@carbon.ms`,
+        firstName: "Grants",
+        lastName: "Test"
+      })
+      .execute();
+    await trx
+      .insertInto("employeeType")
+      .values(
+        [from!, to!].map((id) => ({
+          id,
+          name: id,
+          companyId: company.companyId
+        }))
+      )
+      .execute();
+    await trx
+      .insertInto("employee")
+      .values({
+        id: person,
+        companyId: company.companyId,
+        employeeTypeId: from!,
+        active: true
+      })
+      .execute();
+    await trx
+      .insertInto("permission")
+      .values({
+        companyId: company.companyId,
+        userId: person,
+        module: "Sales",
+        level: "View",
+        createdBy: USER
+      })
+      .execute();
+  });
   const write = (
     change: Parameters<typeof writeAccessGrants>[2]["change"],
     employeeType?: string

@@ -4,7 +4,7 @@
 
 // An issue item's quantity: who may set it, and how linked units grow it.
 import { createCompany, seed, USER } from "@e2e/helpers/company";
-import { type Db, fixtureDatabase } from "@e2e/helpers/database";
+import { type Db } from "@e2e/helpers/database";
 import { backendPid, waitUntilBlocked } from "@e2e/helpers/row-lock-race";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
@@ -146,7 +146,7 @@ test("the quantity of a linked, inspected or closed issue's row, or another comp
   ).toBe("Issue item not found");
 
   const inspection = `${issue.prefix}-inspection`;
-  await seed({ db: fixtureDatabase(issue.db) }, async (trx) => {
+  await seed(issue, async (trx) => {
     // The inspection itself is not read.
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
