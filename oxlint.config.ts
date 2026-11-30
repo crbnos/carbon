@@ -30,7 +30,7 @@ export default defineConfig({
     "!*/",
     "!apps/**/app/**/*.ts",
     "!apps/**/app/**/*.tsx",
-    "!apps/**/test/**/*.ts",
+    "!e2e/**/*.ts",
     "!packages/**/src/**/*.ts",
     "!packages/**/src/**/*.tsx",
     "!packages/database/supabase/functions/**/*.ts",
