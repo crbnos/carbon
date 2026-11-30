@@ -36,7 +36,7 @@ import {
 } from "~/components/Form";
 import CustomFormInlineFields from "~/components/Form/CustomFormInlineFields";
 import Money from "~/components/Money";
-import { usePermissions, useRouteData, useBaseCurrency } from "~/hooks";
+import { usePermissions, useRouteData } from "~/hooks";
 import { path } from "~/utils/path";
 import { copyToClipboard } from "~/utils/string";
 // What can change once a lease has started (`update.tsx`): the name, the
@@ -83,7 +83,6 @@ const SectionHeading = ({ children }: { children: ReactNode }) => (
  *  editable; every other term changes only through Modify, Terminate and
  *  Purchase, and is read only. */
 const LeaseProperties = () => {
-  const baseCurrency = useBaseCurrency();
   const { t } = useLingui();
   const { id } = useParams();
   if (!id) throw new Error("id not found");
@@ -299,10 +298,7 @@ const LeaseProperties = () => {
             <Trans>Payment</Trans>
           </span>
           <span>
-            <Money
-              value={lease.paymentAmount}
-              currency={currencyCode ?? baseCurrency}
-            />
+            <Money value={lease.paymentAmount} currency={currencyCode} />
             {Number(lease.assetCount ?? 0) > 1 && (
               <span className="text-muted-foreground">
                 {" "}

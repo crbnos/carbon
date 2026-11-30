@@ -563,11 +563,12 @@ const PurchaseOrderSummary = ({
   const { locale } = useLocale();
   const formatter = useCurrencyFormatter();
   const baseCurrency = useBaseCurrency();
+  const orderCurrency =
+    routeData?.purchaseOrder?.currencyCode ??
+    company?.baseCurrencyCode ??
+    "USD";
   const presentationCurrencyFormatter = useCurrencyFormatter({
-    currency:
-      routeData?.purchaseOrder?.currencyCode ??
-      company?.baseCurrencyCode ??
-      "USD"
+    currency: orderCurrency
   });
 
   const shouldConvertCurrency =
@@ -663,14 +664,7 @@ const PurchaseOrderSummary = ({
               </span>
               {shouldConvertCurrency && (
                 <span className="text-sm">
-                  <Money
-                    value={supplierSubtotal}
-                    currency={
-                      routeData?.purchaseOrder?.currencyCode ??
-                      company?.baseCurrencyCode ??
-                      "USD"
-                    }
-                  />
+                  <Money value={supplierSubtotal} currency={orderCurrency} />
                 </span>
               )}
             </VStack>
@@ -683,14 +677,7 @@ const PurchaseOrderSummary = ({
               </span>
               {shouldConvertCurrency && (
                 <span className="text-sm">
-                  <Money
-                    value={supplierTax}
-                    currency={
-                      routeData?.purchaseOrder?.currencyCode ??
-                      company?.baseCurrencyCode ??
-                      "USD"
-                    }
-                  />
+                  <Money value={supplierTax} currency={orderCurrency} />
                 </span>
               )}
             </VStack>
@@ -720,11 +707,7 @@ const PurchaseOrderSummary = ({
                     <span className="text-sm">
                       <Money
                         value={supplierShippingCost}
-                        currency={
-                          routeData?.purchaseOrder?.currencyCode ??
-                          company?.baseCurrencyCode ??
-                          "USD"
-                        }
+                        currency={orderCurrency}
                       />
                     </span>
                   )}
@@ -750,14 +733,7 @@ const PurchaseOrderSummary = ({
               </span>
               {shouldConvertCurrency && (
                 <span className="text-sm">
-                  <Money
-                    value={supplierTotal}
-                    currency={
-                      routeData?.purchaseOrder?.currencyCode ??
-                      company?.baseCurrencyCode ??
-                      "USD"
-                    }
-                  />
+                  <Money value={supplierTotal} currency={orderCurrency} />
                 </span>
               )}
             </VStack>

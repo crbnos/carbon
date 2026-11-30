@@ -13,12 +13,7 @@ import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { CreatableMultiSelect, Employee, MultiSelect } from "~/components/Form";
 import Money from "~/components/Money";
-import {
-  useCurrencyDecimals,
-  usePermissions,
-  useUser,
-  useBaseCurrency
-} from "~/hooks";
+import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
 import FixedAssetStatus from "~/modules/accounting/ui/FixedAssets/FixedAssetStatus";
 import { path } from "~/utils/path";
 import {
@@ -116,7 +111,6 @@ export function ElementSidebar({
   const { t } = useLingui();
   const typeLabels = useElementTypeLabels();
   const priorityLabels = usePriorityLabels();
-  const baseCurrency = useBaseCurrency();
   const { company } = useUser();
   const currency = company.baseCurrencyCode;
   const decimals = useCurrencyDecimals(currency);
@@ -182,7 +176,7 @@ export function ElementSidebar({
     costs.plan !== 0 || costs.committed !== 0 || costs.actual !== 0;
   const money = (value: number) => (
     <span className={cn("tabular-nums", value < 0 && "text-red-500")}>
-      <Money value={value} currency={baseCurrency} />
+      <Money value={value} currency={currency} />
     </span>
   );
 

@@ -114,9 +114,6 @@ const SupplierQuoteLinePricing = ({
   const currencyDecimals =
     routeData?.presentationCurrency?.decimalPlaces ?? configuredDecimals;
 
-  // The inventory-unit price (unitPrice / conversionFactor) is a RATE, not a
-  // settlement amount — `formatter` above is also used for an extended total
-  // (unitPrice*qty + shipping + tax), so it can't just take rate:true.
   /** One writer for every price-break field. The optimistic patch, the
    *  insert-or-update branch and the rollback are identical whichever field
    *  moved, so they live here once; callers say WHAT changed, not how to save

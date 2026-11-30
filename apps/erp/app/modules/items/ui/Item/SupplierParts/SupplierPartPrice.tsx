@@ -20,13 +20,11 @@ const SupplierPartPrice = ({
   const { company } = useUser();
   if (price === null || price === undefined) return null;
   return (
-    <>
-      <Money
-        value={price}
-        currency={currencyCode ?? company.baseCurrencyCode}
-        rate
-      />
-    </>
+    <Money
+      value={price}
+      currency={currencyCode ?? company.baseCurrencyCode}
+      rate
+    />
   );
 };
 

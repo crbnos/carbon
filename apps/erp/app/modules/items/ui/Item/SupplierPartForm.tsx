@@ -479,11 +479,7 @@ function PurchaseHistoryPrice({
   price: number;
   currencyCode: string;
 }) {
-  return (
-    <>
-      <Money value={price} currency={currencyCode} rate />
-    </>
-  );
+  return <Money value={price} currency={currencyCode} rate />;
 }
 
 function PriceBreaks({

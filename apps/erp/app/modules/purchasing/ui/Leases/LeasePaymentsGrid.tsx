@@ -24,12 +24,7 @@ import {
   setupGridHeight,
   useCellSave
 } from "~/components/Setup";
-import {
-  useCurrencyDecimals,
-  useDrawerItem,
-  usePermissions,
-  useBaseCurrency
-} from "~/hooks";
+import { useCurrencyDecimals, useDrawerItem, usePermissions } from "~/hooks";
 import { path } from "~/utils/path";
 import LeasePaymentForm from "./LeasePaymentForm";
 import type { Lease, LeaseLine, LeasePayment } from "./types";
@@ -62,7 +57,6 @@ const LeasePaymentsGrid = ({
   lines,
   payments
 }: LeasePaymentsGridProps) => {
-  const baseCurrency = useBaseCurrency();
   const { t } = useLingui();
   const permissions = usePermissions();
   const save = useCellSave();
@@ -173,14 +167,11 @@ const LeasePaymentsGrid = ({
         accessorKey: "amount",
         header: t`Amount`,
         cell: ({ row }) => (
-          <Money
-            value={row.original.amount}
-            currency={currencyCode ?? baseCurrency}
-          />
+          <Money value={row.original.amount} currency={currencyCode} />
         )
       }
     ],
-    [t, currencyCode, paymentTypeLabel, hasSeveralAssets, baseCurrency]
+    [t, currencyCode, paymentTypeLabel, hasSeveralAssets]
   );
 
   const editableComponents = useMemo(
@@ -294,7 +285,7 @@ const LeasePaymentsGrid = ({
                 <span className="text-muted-foreground">
                   <Trans>Total Payments</Trans>
                 </span>
-                <Money value={total} currency={currencyCode ?? baseCurrency} />
+                <Money value={total} currency={currencyCode} />
               </span>
             </div>
           </>

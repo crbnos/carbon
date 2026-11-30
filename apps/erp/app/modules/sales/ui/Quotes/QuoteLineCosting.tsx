@@ -114,31 +114,22 @@ const QuoteLineCosting = ({
                   <Td key={quantity.toString()}>
                     <VStack spacing={0}>
                       <span>
-                        {totalMaterialCost ? (
-                          <Money
-                            value={totalMaterialCost}
-                            currency={baseCurrency}
-                          />
-                        ) : (
-                          <Money value={0} currency={baseCurrency} />
-                        )}
+                        <Money
+                          value={totalMaterialCost || 0}
+                          currency={baseCurrency}
+                        />
                       </span>
                       <span className="text-muted-foreground text-xs">
-                        {totalMaterialCost && quantity > 0 ? (
-                          <Money
-                            value={totalMaterialCost / quantity}
-                            currency={baseCurrency}
-                            rate
-                            decimalPlaces={unitPricePrecision}
-                          />
-                        ) : (
-                          <Money
-                            value={0}
-                            currency={baseCurrency}
-                            rate
-                            decimalPlaces={unitPricePrecision}
-                          />
-                        )}
+                        <Money
+                          value={
+                            totalMaterialCost && quantity > 0
+                              ? totalMaterialCost / quantity
+                              : 0
+                          }
+                          currency={baseCurrency}
+                          rate
+                          decimalPlaces={unitPricePrecision}
+                        />
                       </span>
                     </VStack>
                   </Td>
@@ -173,31 +164,22 @@ const QuoteLineCosting = ({
                       <Td key={quantity.toString()}>
                         <VStack spacing={0}>
                           <span>
-                            {costs.partCost ? (
-                              <Money
-                                value={costs.partCost}
-                                currency={baseCurrency}
-                              />
-                            ) : (
-                              <Money value={0} currency={baseCurrency} />
-                            )}
+                            <Money
+                              value={costs.partCost || 0}
+                              currency={baseCurrency}
+                            />
                           </span>
                           <span className="text-muted-foreground text-xs">
-                            {costs.partCost && quantity > 0 ? (
-                              <Money
-                                value={costs.partCost / quantity}
-                                currency={baseCurrency}
-                                rate
-                                decimalPlaces={unitPricePrecision}
-                              />
-                            ) : (
-                              <Money
-                                value={0}
-                                currency={baseCurrency}
-                                rate
-                                decimalPlaces={unitPricePrecision}
-                              />
-                            )}
+                            <Money
+                              value={
+                                costs.partCost && quantity > 0
+                                  ? costs.partCost / quantity
+                                  : 0
+                              }
+                              currency={baseCurrency}
+                              rate
+                              decimalPlaces={unitPricePrecision}
+                            />
                           </span>
                         </VStack>
                       </Td>
@@ -220,31 +202,22 @@ const QuoteLineCosting = ({
                       <Td key={quantity.toString()}>
                         <VStack spacing={0}>
                           <span>
-                            {costs.materialCost ? (
-                              <Money
-                                value={costs.materialCost}
-                                currency={baseCurrency}
-                              />
-                            ) : (
-                              <Money value={0} currency={baseCurrency} />
-                            )}
+                            <Money
+                              value={costs.materialCost || 0}
+                              currency={baseCurrency}
+                            />
                           </span>
                           <span className="text-muted-foreground text-xs">
-                            {costs.materialCost && quantity > 0 ? (
-                              <Money
-                                value={costs.materialCost / quantity}
-                                currency={baseCurrency}
-                                rate
-                                decimalPlaces={unitPricePrecision}
-                              />
-                            ) : (
-                              <Money
-                                value={0}
-                                currency={baseCurrency}
-                                rate
-                                decimalPlaces={unitPricePrecision}
-                              />
-                            )}
+                            <Money
+                              value={
+                                costs.materialCost && quantity > 0
+                                  ? costs.materialCost / quantity
+                                  : 0
+                              }
+                              currency={baseCurrency}
+                              rate
+                              decimalPlaces={unitPricePrecision}
+                            />
                           </span>
                         </VStack>
                       </Td>
@@ -267,31 +240,22 @@ const QuoteLineCosting = ({
                       <Td key={quantity.toString()}>
                         <VStack spacing={0}>
                           <span>
-                            {costs.toolCost ? (
-                              <Money
-                                value={costs.toolCost}
-                                currency={baseCurrency}
-                              />
-                            ) : (
-                              <Money value={0} currency={baseCurrency} />
-                            )}
+                            <Money
+                              value={costs.toolCost || 0}
+                              currency={baseCurrency}
+                            />
                           </span>
                           <span className="text-muted-foreground text-xs">
-                            {costs.toolCost && quantity > 0 ? (
-                              <Money
-                                value={costs.toolCost / quantity}
-                                currency={baseCurrency}
-                                rate
-                                decimalPlaces={unitPricePrecision}
-                              />
-                            ) : (
-                              <Money
-                                value={0}
-                                currency={baseCurrency}
-                                rate
-                                decimalPlaces={unitPricePrecision}
-                              />
-                            )}
+                            <Money
+                              value={
+                                costs.toolCost && quantity > 0
+                                  ? costs.toolCost / quantity
+                                  : 0
+                              }
+                              currency={baseCurrency}
+                              rate
+                              decimalPlaces={unitPricePrecision}
+                            />
                           </span>
                         </VStack>
                       </Td>
@@ -314,31 +278,22 @@ const QuoteLineCosting = ({
                       <Td key={quantity.toString()}>
                         <VStack spacing={0}>
                           <span>
-                            {costs.consumableCost ? (
-                              <Money
-                                value={costs.consumableCost}
-                                currency={baseCurrency}
-                              />
-                            ) : (
-                              <Money value={0} currency={baseCurrency} />
-                            )}
+                            <Money
+                              value={costs.consumableCost || 0}
+                              currency={baseCurrency}
+                            />
                           </span>
                           <span className="text-muted-foreground text-xs">
-                            {costs.consumableCost && quantity > 0 ? (
-                              <Money
-                                value={costs.consumableCost / quantity}
-                                currency={baseCurrency}
-                                rate
-                                decimalPlaces={unitPricePrecision}
-                              />
-                            ) : (
-                              <Money
-                                value={0}
-                                currency={baseCurrency}
-                                rate
-                                decimalPlaces={unitPricePrecision}
-                              />
-                            )}
+                            <Money
+                              value={
+                                costs.consumableCost && quantity > 0
+                                  ? costs.consumableCost / quantity
+                                  : 0
+                              }
+                              currency={baseCurrency}
+                              rate
+                              decimalPlaces={unitPricePrecision}
+                            />
                           </span>
                         </VStack>
                       </Td>
@@ -392,21 +347,16 @@ const QuoteLineCosting = ({
                         />
                       </span>
                       <span className="text-muted-foreground text-xs">
-                        {totalDirectCost && quantity > 0 ? (
-                          <Money
-                            value={totalDirectCost / quantity}
-                            currency={baseCurrency}
-                            rate
-                            decimalPlaces={unitPricePrecision}
-                          />
-                        ) : (
-                          <Money
-                            value={0}
-                            currency={baseCurrency}
-                            rate
-                            decimalPlaces={unitPricePrecision}
-                          />
-                        )}
+                        <Money
+                          value={
+                            totalDirectCost && quantity > 0
+                              ? totalDirectCost / quantity
+                              : 0
+                          }
+                          currency={baseCurrency}
+                          rate
+                          decimalPlaces={unitPricePrecision}
+                        />
                       </span>
                     </VStack>
                   </Td>
@@ -432,31 +382,22 @@ const QuoteLineCosting = ({
                       <Td key={quantity.toString()}>
                         <VStack spacing={0}>
                           <span>
-                            {costs.laborCost ? (
-                              <Money
-                                value={costs.laborCost}
-                                currency={baseCurrency}
-                              />
-                            ) : (
-                              <Money value={0} currency={baseCurrency} />
-                            )}
+                            <Money
+                              value={costs.laborCost || 0}
+                              currency={baseCurrency}
+                            />
                           </span>
                           <span className="text-muted-foreground text-xs">
-                            {costs.laborCost && quantity > 0 ? (
-                              <Money
-                                value={costs.laborCost / quantity}
-                                currency={baseCurrency}
-                                rate
-                                decimalPlaces={unitPricePrecision}
-                              />
-                            ) : (
-                              <Money
-                                value={0}
-                                currency={baseCurrency}
-                                rate
-                                decimalPlaces={unitPricePrecision}
-                              />
-                            )}
+                            <Money
+                              value={
+                                costs.laborCost && quantity > 0
+                                  ? costs.laborCost / quantity
+                                  : 0
+                              }
+                              currency={baseCurrency}
+                              rate
+                              decimalPlaces={unitPricePrecision}
+                            />
                           </span>
                         </VStack>
                       </Td>
@@ -507,31 +448,22 @@ const QuoteLineCosting = ({
                       <Td key={quantity.toString()}>
                         <VStack spacing={0}>
                           <span>
-                            {costs.machineCost ? (
-                              <Money
-                                value={costs.machineCost}
-                                currency={baseCurrency}
-                              />
-                            ) : (
-                              <Money value={0} currency={baseCurrency} />
-                            )}
+                            <Money
+                              value={costs.machineCost || 0}
+                              currency={baseCurrency}
+                            />
                           </span>
                           <span className="text-muted-foreground text-xs">
-                            {costs.machineCost && quantity > 0 ? (
-                              <Money
-                                value={costs.machineCost / quantity}
-                                currency={baseCurrency}
-                                rate
-                                decimalPlaces={unitPricePrecision}
-                              />
-                            ) : (
-                              <Money
-                                value={0}
-                                currency={baseCurrency}
-                                rate
-                                decimalPlaces={unitPricePrecision}
-                              />
-                            )}
+                            <Money
+                              value={
+                                costs.machineCost && quantity > 0
+                                  ? costs.machineCost / quantity
+                                  : 0
+                              }
+                              currency={baseCurrency}
+                              rate
+                              decimalPlaces={unitPricePrecision}
+                            />
                           </span>
                         </VStack>
                       </Td>
@@ -579,31 +511,22 @@ const QuoteLineCosting = ({
                   <Td key={quantity.toString()}>
                     <VStack spacing={0}>
                       <span>
-                        {costs.overheadCost ? (
-                          <Money
-                            value={costs.overheadCost}
-                            currency={baseCurrency}
-                          />
-                        ) : (
-                          <Money value={0} currency={baseCurrency} />
-                        )}
+                        <Money
+                          value={costs.overheadCost || 0}
+                          currency={baseCurrency}
+                        />
                       </span>
                       <span className="text-muted-foreground text-xs">
-                        {costs.overheadCost && quantity > 0 ? (
-                          <Money
-                            value={costs.overheadCost / quantity}
-                            currency={baseCurrency}
-                            rate
-                            decimalPlaces={unitPricePrecision}
-                          />
-                        ) : (
-                          <Money
-                            value={0}
-                            currency={baseCurrency}
-                            rate
-                            decimalPlaces={unitPricePrecision}
-                          />
-                        )}
+                        <Money
+                          value={
+                            costs.overheadCost && quantity > 0
+                              ? costs.overheadCost / quantity
+                              : 0
+                          }
+                          currency={baseCurrency}
+                          rate
+                          decimalPlaces={unitPricePrecision}
+                        />
                       </span>
                     </VStack>
                   </Td>
@@ -622,31 +545,22 @@ const QuoteLineCosting = ({
                   <Td key={quantity.toString()}>
                     <VStack spacing={0}>
                       <span>
-                        {costs.outsideCost ? (
-                          <Money
-                            value={costs.outsideCost}
-                            currency={baseCurrency}
-                          />
-                        ) : (
-                          <Money value={0} currency={baseCurrency} />
-                        )}
+                        <Money
+                          value={costs.outsideCost || 0}
+                          currency={baseCurrency}
+                        />
                       </span>
                       <span className="text-muted-foreground text-xs">
-                        {costs.outsideCost && quantity > 0 ? (
-                          <Money
-                            value={costs.outsideCost / quantity}
-                            currency={baseCurrency}
-                            rate
-                            decimalPlaces={unitPricePrecision}
-                          />
-                        ) : (
-                          <Money
-                            value={0}
-                            currency={baseCurrency}
-                            rate
-                            decimalPlaces={unitPricePrecision}
-                          />
-                        )}
+                        <Money
+                          value={
+                            costs.outsideCost && quantity > 0
+                              ? costs.outsideCost / quantity
+                              : 0
+                          }
+                          currency={baseCurrency}
+                          rate
+                          decimalPlaces={unitPricePrecision}
+                        />
                       </span>
                     </VStack>
                   </Td>
@@ -673,28 +587,17 @@ const QuoteLineCosting = ({
                   <Td key={quantity.toString()}>
                     <VStack spacing={0}>
                       <span>
-                        {totalCost ? (
-                          <Money value={totalCost} currency={baseCurrency} />
-                        ) : (
-                          <Money value={0} currency={baseCurrency} />
-                        )}
+                        <Money value={totalCost || 0} currency={baseCurrency} />
                       </span>
                       <span className="text-muted-foreground text-xs">
-                        {totalCost && quantity > 0 ? (
-                          <Money
-                            value={totalCost / quantity}
-                            currency={baseCurrency}
-                            rate
-                            decimalPlaces={unitPricePrecision}
-                          />
-                        ) : (
-                          <Money
-                            value={0}
-                            currency={baseCurrency}
-                            rate
-                            decimalPlaces={unitPricePrecision}
-                          />
-                        )}
+                        <Money
+                          value={
+                            totalCost && quantity > 0 ? totalCost / quantity : 0
+                          }
+                          currency={baseCurrency}
+                          rate
+                          decimalPlaces={unitPricePrecision}
+                        />
                       </span>
                     </VStack>
                   </Td>

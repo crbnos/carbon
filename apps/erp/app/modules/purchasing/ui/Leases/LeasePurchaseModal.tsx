@@ -32,8 +32,7 @@ import Money from "~/components/Money";
 import {
   useCurrencyDecimals,
   useCurrencyFormatter,
-  usePermissions,
-  useBaseCurrency
+  usePermissions
 } from "~/hooks";
 import { path } from "~/utils/path";
 import { leasePurchaseValidator } from "../../purchasing.models";
@@ -80,7 +79,6 @@ const LeasePurchaseModal = ({
   open = true,
   onClose
 }: LeasePurchaseModalProps) => {
-  const baseCurrency = useBaseCurrency();
   const { t } = useLingui();
   const permissions = usePermissions();
   const fetcher = useFetcher<{}>();
@@ -197,7 +195,7 @@ const LeasePurchaseModal = ({
                     <span className="text-xs font-medium text-muted-foreground">
                       <Trans>Purchase Price</Trans>
                     </span>
-                    <Money value={0} currency={currencyCode ?? baseCurrency} />
+                    <Money value={0} currency={currencyCode} />
                   </VStack>
                 </>
               ) : (

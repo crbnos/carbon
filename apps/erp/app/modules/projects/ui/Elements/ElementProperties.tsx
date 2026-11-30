@@ -54,8 +54,7 @@ import {
   useDateFormatter,
   usePermissions,
   useQuantityFormatter,
-  useUser,
-  useBaseCurrency
+  useUser
 } from "~/hooks";
 import { getPriorityIcon } from "~/modules/quality/ui/Issue/IssueIcons";
 import { usePeople } from "~/stores";
@@ -935,7 +934,6 @@ export function NumberControl({
   const { company } = useUser();
   const currency = company.baseCurrencyCode;
   const decimals = useCurrencyDecimals(currency);
-  const baseCurrency = useBaseCurrency();
   const formatQuantity = useQuantityFormatter();
 
   const isHours = field === "estimatedHours";
@@ -952,7 +950,7 @@ export function NumberControl({
               {isHours ? (
                 t`${formatQuantity(value)} h`
               ) : (
-                <Money value={value} currency={baseCurrency} />
+                <Money value={value} currency={currency} />
               )}
             </span>
           ) : (

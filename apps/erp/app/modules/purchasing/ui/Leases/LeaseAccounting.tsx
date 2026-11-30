@@ -16,7 +16,7 @@ import {
   TermForm,
   useCellSave
 } from "~/components/Setup";
-import { useCurrencyDecimals, usePermissions, useBaseCurrency } from "~/hooks";
+import { useCurrencyDecimals, usePermissions } from "~/hooks";
 import { path } from "~/utils/path";
 import { LeaseClassificationPreview } from "./LeaseClassificationPreview";
 import { useLeaseTermSave } from "./LeaseSetupSteps";
@@ -153,7 +153,6 @@ function LeaseAssetInputsGrid({
   lines: LeaseLine[];
   isDisabled: boolean;
 }) {
-  const baseCurrency = useBaseCurrency();
   const { t } = useLingui();
   const save = useCellSave();
   const currencyDecimals = useCurrencyDecimals(currencyCode);
@@ -199,9 +198,9 @@ function LeaseAssetInputsGrid({
       value === null ? (
         <span className="text-muted-foreground">—</span>
       ) : (
-        <Money value={value} currency={currencyCode ?? baseCurrency} />
+        <Money value={value} currency={currencyCode} />
       ),
-    [currencyCode, baseCurrency]
+    [currencyCode]
   );
   const yesNo = useCallback(
     (value: Switch) =>

@@ -18,7 +18,6 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { DateTime, Hyperlink } from "~/components";
 import Money from "~/components/Money";
-import { useBaseCurrency } from "~/hooks";
 import { path } from "~/utils/path";
 import LeaseInvoiceStatus from "./LeaseInvoiceStatus";
 import { LeasePaymentStatus } from "./LeaseStatus";
@@ -46,7 +45,6 @@ const LeasePayments = ({
   payments,
   paymentInvoices
 }: LeasePaymentsProps) => {
-  const baseCurrency = useBaseCurrency();
   const { t } = useLingui();
   const paymentTypeLabel = useLeasePaymentTypeLabel();
   const currencyCode = lease.currencyCode ?? "";
@@ -137,10 +135,7 @@ const LeasePayments = ({
                       <DateTime value={payment.periodEnd} variant="date" />
                     </Td>
                     <Td className="text-right whitespace-nowrap">
-                      <Money
-                        value={payment.amount}
-                        currency={currencyCode ?? baseCurrency}
-                      />
+                      <Money value={payment.amount} currency={currencyCode} />
                     </Td>
                     <Td className="whitespace-nowrap">
                       {invoice ? (
@@ -173,10 +168,7 @@ const LeasePayments = ({
                 {severalTypes && <Td />}
                 <Td />
                 <Td className="text-right font-medium whitespace-nowrap">
-                  <Money
-                    value={total}
-                    currency={currencyCode ?? baseCurrency}
-                  />
+                  <Money value={total} currency={currencyCode} />
                 </Td>
                 <Td />
                 <Td />

@@ -43,8 +43,7 @@ import {
   useCurrencyDecimals,
   useDateFormatter,
   usePermissions,
-  useUser,
-  useBaseCurrency
+  useUser
 } from "~/hooks";
 import { path } from "~/utils/path";
 import { laborCategoryValidator, rdActivityRoles } from "../../projects.models";
@@ -199,7 +198,6 @@ function LaborRatesGrid({
   const { t } = useLingui();
   const today = useCompanyToday();
   const save = useCellSave();
-  const baseCurrency = useBaseCurrency();
   const { formatDate } = useDateFormatter();
   const { company } = useUser();
   const currencyCode = company.baseCurrencyCode;
@@ -304,7 +302,7 @@ function LaborRatesGrid({
             <span className="block text-right tabular-nums">
               <Money
                 value={row.original.costRate}
-                currency={baseCurrency}
+                currency={currencyCode}
                 rate
               />
             </span>
@@ -324,14 +322,14 @@ function LaborRatesGrid({
             <span className="block text-right tabular-nums">
               <Money
                 value={row.original.billRate}
-                currency={baseCurrency}
+                currency={currencyCode}
                 rate
               />
             </span>
           )
       }
     ],
-    [t, formatDate, baseCurrency]
+    [t, formatDate, currencyCode]
   );
 
   return (
