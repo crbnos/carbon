@@ -78,6 +78,20 @@ describe("no-currency-string-in-jsx", () => {
     expect(scan(src)).toEqual([2, 3]);
   });
 
+  it("flags a local helper that returns the string", () => {
+    const src = [
+      "const f = useCurrencyFormatter();",
+      "const money = useCallback((n: number) => f.format(n), [f]);",
+      "function fmt(v: number | null) {",
+      "  return v === null ? '' : f.format(v);",
+      "}",
+      "const a = <Td>{money(total)}</Td>;",
+      "const b = <Td>{fmt(total)}</Td>;",
+      "const c = <Button aria-label={money(total)} />;"
+    ].join("\n");
+    expect(scan(src)).toEqual([6, 7]);
+  });
+
   it("does not mistake another formatter for a currency one", () => {
     const src = [
       "const q = useQuantityFormatter();",

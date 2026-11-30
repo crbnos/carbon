@@ -72,10 +72,15 @@ export const noCurrencyStringInJsx = defineCheck({
           formatters.add(node.id.name);
       });
 
+      // A local helper that returns a formatter's string, one hop:
+      // `const money = (n) => formatter.format(n)`.
+      const helpers = new Set<string>();
+
       const isCurrencyString = (node: Node): boolean => {
         if (node.type !== "CallExpression") return false;
         const callee = node.callee;
-        if (callee.type === "Identifier") return callee.name === "formatMoney";
+        if (callee.type === "Identifier")
+          return callee.name === "formatMoney" || helpers.has(callee.name);
         return (
           callee.type === "MemberExpression" &&
           !callee.computed &&
@@ -85,6 +90,61 @@ export const noCurrencyStringInJsx = defineCheck({
           formatters.has(callee.object.name)
         );
       };
+
+      // What a function returns: its expression body, or its return statements.
+      const returned = (fn: Node): Node[] => {
+        if (
+          fn.type !== "ArrowFunctionExpression" &&
+          fn.type !== "FunctionExpression" &&
+          fn.type !== "FunctionDeclaration"
+        )
+          return [];
+        if (fn.body?.type !== "BlockStatement") return fn.body ? [fn.body] : [];
+        const out: Node[] = [];
+        walk(fn.body, (inner) => {
+          if (inner !== fn.body && /Function/.test(inner.type)) return false;
+          if (inner.type === "ReturnStatement" && inner.argument)
+            out.push(inner.argument);
+        });
+        return out;
+      };
+      const returnsCurrencyString = (expr: Node): boolean => {
+        let found = false;
+        walk(expr, (node, ancestors) => {
+          const parent = ancestors[ancestors.length - 1];
+          if (parent?.type === "ConditionalExpression" && parent.test === node)
+            return false;
+          if (isCurrencyString(node)) {
+            found = true;
+            return false;
+          }
+          if (node.type === "BinaryExpression" && node.operator !== "+")
+            return false;
+          if (node !== expr && !passthrough.has(node.type)) return false;
+        });
+        return found;
+      };
+      walk(program, (node) => {
+        const fn =
+          node.type === "FunctionDeclaration"
+            ? node
+            : node.type === "VariableDeclarator" && node.init
+              ? node.init.type === "CallExpression" &&
+                node.init.callee.type === "Identifier" &&
+                node.init.callee.name === "useCallback"
+                ? node.init.arguments[0]
+                : node.init
+              : null;
+        const name =
+          node.type === "FunctionDeclaration"
+            ? node.id?.name
+            : node.type === "VariableDeclarator" &&
+                node.id.type === "Identifier"
+              ? node.id.name
+              : undefined;
+        if (fn && name && returned(fn as Node).some(returnsCurrencyString))
+          helpers.add(name);
+      });
 
       const violations: Violation[] = [];
       const report = (node: Node) =>
