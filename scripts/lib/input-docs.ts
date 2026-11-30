@@ -116,7 +116,10 @@ export function inputFieldDescriptions(
 
 const genericFilterCache = new Map<string, Set<string>>();
 
-/** The functions of a service file that call `setGenericQueryFilters`. */
+/** The two that apply the generic list filters: to a Supabase query, and to Kysely's. */
+const GENERIC_FILTER_CALLS = ["setGenericQueryFilters(", "applyListFilters("];
+
+/** The functions of a service file that apply the generic list filters. */
 function genericFilterFunctions(serviceFile: string): Set<string> {
   let names = genericFilterCache.get(serviceFile);
   if (names) return names;
@@ -131,7 +134,8 @@ function genericFilterFunctions(serviceFile: string): Set<string> {
   const starts = [...text.matchAll(/^export (?:async )?function (\w+)\(/gm)];
   starts.forEach((match, index) => {
     const end = starts[index + 1]?.index ?? text.length;
-    if (text.slice(match.index, end).includes("setGenericQueryFilters(")) {
+    const body = text.slice(match.index, end);
+    if (GENERIC_FILTER_CALLS.some((call) => body.includes(call))) {
       names.add(match[1]!);
     }
   });
