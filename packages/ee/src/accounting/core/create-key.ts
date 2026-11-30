@@ -32,3 +32,18 @@ export function remoteCreateKey(args: {
     .update(`${args.companyId}:${args.operation}:${args.localId}`)
     .digest("hex") as RemoteCreateKey;
 }
+
+/**
+ * The key of a create that replaces `deletedId`: the record an earlier create
+ * under `key` made, since deleted in the provider. Derived from both, so every
+ * attempt that finds the same deleted record sends the same key, and a lost
+ * response of the replacement does not make a second one.
+ */
+export function replacementCreateKey(
+  key: RemoteCreateKey,
+  deletedId: string
+): RemoteCreateKey {
+  return createHash("sha256")
+    .update(`${key}:replacing:${deletedId}`)
+    .digest("hex") as RemoteCreateKey;
+}

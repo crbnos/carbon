@@ -9,7 +9,11 @@ import type {
   ExternalIdentityKind,
   RemoteCandidate
 } from "../../core/counterpart-types";
-import { type RemoteCreateKey, remoteCreateKey } from "../../core/create-key";
+import {
+  type RemoteCreateKey,
+  remoteCreateKey,
+  replacementCreateKey
+} from "../../core/create-key";
 import { ProviderID } from "../../core/models";
 import { TAX_DIRECTIONS, type TaxRateOption } from "../../core/tax-mapping";
 import {
@@ -148,7 +152,9 @@ export const QBO_FAULT_CODES = {
   /** "Stale Object Error" — the SyncToken sent is no longer current. */
   STALE_OBJECT: "5010",
   /** "Account Period Closed" — books are closed for the transaction date. */
-  ACCOUNT_PERIOD_CLOSED: "6210"
+  ACCOUNT_PERIOD_CLOSED: "6210",
+  /** "Object Not Found" — a read of a transaction deleted in QuickBooks. */
+  OBJECT_NOT_FOUND: "610"
 } as const;
 
 type QboFaultError = {
@@ -738,7 +744,9 @@ export class QboProvider extends BaseProvider {
    * - a validation fault means nothing was created under the key (Intuit may
    *   be replaying an earlier attempt's fault), so the create runs once more
    *   under this attempt's own key. Any other failure is thrown: that create
-   *   may have landed.
+   *   may have landed;
+   * - the replay may name a record since deleted in QuickBooks, so the answer
+   *   is read back, and a deleted one is created again under a key naming it.
    */
   private async createEntity<T>(
     resource: string,
@@ -764,8 +772,11 @@ export class QboProvider extends BaseProvider {
       if (!isQboValidationFault(error)) throw error;
       return create(retry.attemptKey);
     }
-    if (!retry.refresh) return created;
     const { Id, SyncToken } = created as { Id?: string; SyncToken?: string };
+    if (Id && (await this.isDeleted(resource, Id))) {
+      return create(replacementCreateKey(key, Id));
+    }
+    if (!retry.refresh) return created;
     if (!Id || SyncToken === undefined) return created;
     return this.writeEntity<T>(
       resource,
@@ -773,6 +784,25 @@ export class QboProvider extends BaseProvider {
       operation.replace(/^create /, "update "),
       { ...(payload as object), Id, SyncToken, sparse: true }
     );
+  }
+
+  /**
+   * True when QuickBooks answers a read of `id` with "Object Not Found", its
+   * answer for a transaction deleted there. Any other failed read is thrown:
+   * reading it as deleted would create the record a second time.
+   */
+  private async isDeleted(resource: string, id: string): Promise<boolean> {
+    const response = await this.request<unknown>("GET", `/${resource}/${id}`);
+    if (!response.error) return false;
+    const { providerErrorCode } = extractQboErrorDetails(
+      response.code,
+      response.message,
+      response.data
+    );
+    if (String(providerErrorCode) === QBO_FAULT_CODES.OBJECT_NOT_FOUND) {
+      return true;
+    }
+    throwQboApiError(`read ${resource}`, response);
   }
 
   /** POST an update (sparse, SyncToken-guarded); creates go through createEntity. */

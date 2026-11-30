@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { RemoteCreateKey } from "../../../core/create-key";
 import { DEFAULT_SYNC_CONFIG } from "../../../core/models";
 import type { ProviderCredentials } from "../../../core/types";
 import { AccountingApiError } from "../../../core/utils";
@@ -185,6 +186,11 @@ describe("QboProvider retried creates", () => {
       )
       .mockResolvedValueOnce(
         jsonResponse({
+          Customer: { Id: "1", SyncToken: "0", DisplayName: "Before" }
+        })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
           Customer: { Id: "1", SyncToken: "1", DisplayName: "After" }
         })
       );
@@ -197,8 +203,9 @@ describe("QboProvider retried creates", () => {
     );
 
     expect(customer).toMatchObject({ Id: "1", DisplayName: "After" });
-    expect(requestIds()).toEqual([toQboRequestId(stable), null]);
-    expect(JSON.parse(String(requestInit(1)?.body))).toEqual({
+    expect(requestIds()).toEqual([toQboRequestId(stable), null, null]);
+    expect(requestInit(1)?.method).toBe("GET");
+    expect(JSON.parse(String(requestInit(2)?.body))).toEqual({
       DisplayName: "After",
       Id: "1",
       SyncToken: "0",
@@ -242,6 +249,93 @@ describe("QboProvider retried creates", () => {
       })
     ).rejects.toThrow();
     expect(new Set(requestIds())).toEqual(new Set([toQboRequestId(stable)]));
+  });
+
+  // Intuit replays the stored response even after the record it names was
+  // deleted in QuickBooks. Linked as is, the document is missing from the
+  // ledger while Carbon shows it synced; updated, it fails on every retry.
+  const deleted = () =>
+    jsonResponse(
+      {
+        Fault: {
+          Error: [{ Message: "Object Not Found", code: "610" }],
+          type: "ValidationFault"
+        }
+      },
+      400
+    );
+
+  it.each([
+    {
+      record: "bill",
+      create: (provider: QboProvider, key: RemoteCreateKey) =>
+        provider.createBill({ DocNumber: "AP1" } as never, key, {
+          attemptKey: attempt,
+          refresh: true
+        }),
+      envelope: "Bill"
+    },
+    {
+      record: "journal entry",
+      create: (provider: QboProvider, key: RemoteCreateKey) =>
+        provider.createJournalEntry({ DocNumber: "JE1" } as never, key, {
+          attemptKey: attempt,
+          refresh: false
+        }),
+      envelope: "JournalEntry"
+    }
+  ])(
+    "creates a $record an earlier attempt made and someone since deleted again, under one key on every attempt",
+    async ({ create, envelope }) => {
+      const replacementKeys: Array<string | null> = [];
+      for (const run of [1, 2]) {
+        fetchMock.mockReset();
+        fetchMock
+          .mockResolvedValueOnce(
+            jsonResponse({ [envelope]: { Id: "154", SyncToken: "0" } })
+          )
+          .mockResolvedValueOnce(deleted())
+          .mockResolvedValueOnce(
+            jsonResponse({ [envelope]: { Id: `17${run}`, SyncToken: "0" } })
+          );
+        const { provider } = makeProvider();
+
+        const created = await create(provider, stable);
+
+        expect(created.Id).toBe(`17${run}`);
+        expect(fetchMock).toHaveBeenCalledTimes(3);
+        expect(requestInit(1)?.method).toBe("GET");
+        expect(requestUrl(1)).toContain("/154");
+        replacementKeys.push(requestIds()[2] ?? null);
+      }
+
+      const [first, second] = replacementKeys;
+      expect(first).toMatch(/^[a-f0-9]{40}$/);
+      expect(first).not.toBe(toQboRequestId(stable));
+      expect(first).not.toBe(toQboRequestId(attempt));
+      expect(second).toBe(first);
+    }
+  );
+
+  // Only Intuit's own "Object Not Found" says the record is gone; a read that
+  // fails for any other reason must not make a second document.
+  it("does not create again when the read-back fails for another reason", async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse({ JournalEntry: { Id: "154", SyncToken: "0" } })
+      )
+      .mockResolvedValueOnce(jsonResponse({ Fault: {} }, 503));
+    const { provider } = makeProvider();
+
+    await expect(
+      provider.createJournalEntry({ DocNumber: "JE1" } as never, stable, {
+        attemptKey: attempt,
+        refresh: false
+      })
+    ).rejects.toThrow();
+    expect(
+      fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")
+    ).toHaveLength(1);
   });
 
   it("sends one create and no update on a first attempt", async () => {
