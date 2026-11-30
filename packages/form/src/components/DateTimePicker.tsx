@@ -11,6 +11,7 @@ import {
   FormLabel,
   LabelWithHelp
 } from "@carbon/react";
+import { getFieldProps } from "@carbon/testing";
 import { formatDateTime } from "@carbon/utils/date";
 import type { CalendarDateTime } from "@internationalized/date";
 import {
@@ -113,7 +114,7 @@ const DateTimePicker = ({
   );
 
   return (
-    <FormControl isInvalid={!!error}>
+    <FormControl {...getFieldProps(name, "datetime")} isInvalid={!!error}>
       {label && inlineField.showLabel && (
         <FormLabel htmlFor={name} isOptional={fieldIsOptional ?? false}>
           <LabelWithHelp termId={termId}>{label}</LabelWithHelp>

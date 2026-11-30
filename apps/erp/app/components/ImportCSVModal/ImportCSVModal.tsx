@@ -192,7 +192,6 @@ export const ImportCSVModal = ({
                   )}
                   {page === ImportCSVPage.FieldMappings && (
                     <FieldMapping
-                      formId={formId}
                       table={table}
                       onReset={() => {
                         flushSync(() => {

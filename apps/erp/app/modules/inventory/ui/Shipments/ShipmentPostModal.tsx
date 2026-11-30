@@ -420,7 +420,7 @@ const ShipmentPostBody = ({
           </form>
         </HStack>
       </ModalFooter>
-      <ruleViolations.ViolationModal />
+      {ruleViolations.violationModal}
     </>
   );
 };

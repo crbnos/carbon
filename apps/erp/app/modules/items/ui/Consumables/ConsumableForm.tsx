@@ -160,7 +160,7 @@ const ConsumableForm = ({
                     }
                     value={id}
                     onChange={onIdChange}
-                    isDisabled={loading}
+                    isReadOnly={loading}
                     isUppercase={!allowLowercaseItemIds}
                     autoFocus
                   />

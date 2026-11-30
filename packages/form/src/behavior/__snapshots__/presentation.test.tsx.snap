@@ -1,0 +1,53 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`how fields present themselves > disables every field of a disabled form 1`] = `
+{
+  "active": {
+    "disabled": true,
+    "readOnly": false,
+  },
+  "kind": {
+    "disabled": true,
+    "readOnly": false,
+  },
+  "name": {
+    "disabled": true,
+    "readOnly": false,
+  },
+  "pick": {
+    "disabled": true,
+    "readOnly": false,
+  },
+  "quantity": {
+    "disabled": true,
+    "readOnly": true,
+  },
+}
+`;
+
+exports[`how fields present themselves > makes every field of a read-only form read-only 1`] = `
+{
+  "active": {
+    "disabled": true,
+    "readOnly": false,
+  },
+  "kind": {
+    "disabled": true,
+    "readOnly": false,
+  },
+  "name": {
+    "disabled": false,
+    "readOnly": true,
+  },
+  "pick": {
+    "disabled": true,
+    "readOnly": false,
+  },
+  "quantity": {
+    "disabled": false,
+    "readOnly": true,
+  },
+}
+`;
+
+exports[`how fields present themselves > renders a field with inline labels as today 1`] = `"<label for="notes" id="field-:id:-label" class="flex items-center justify-between max-md:gap-2"><span class="text-xs font-medium text-muted-foreground">Notes</span><div class="flex items-center gap-1 max-md:gap-2"><span data-optional-tag="true" class="text-muted-foreground text-xxs max-md:text-xs">Optional</span></div></label><input class="flex w-full py-1 bg-transparent text-foreground transition-colors placeholder:text-muted-foreground disabled:opacity-50 h-10 rounded-md px-4 text-sm max-md:h-11 max-md:text-base border border-input shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed file:border-0 file:bg-transparent file:text-sm file:font-medium" id="notes" name="notes" type="text" data-rac="">"`;

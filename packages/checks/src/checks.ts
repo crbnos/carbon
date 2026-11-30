@@ -67,6 +67,7 @@ import { linguiMacroMisuse } from "./conformance/ui/lingui-macro-misuse";
 import { listSelectCoversColumns } from "./conformance/ui/list-select-covers-columns";
 import { noDefaultOnEffects } from "./conformance/ui/no-default-on-effects";
 import { noInlineSensorOptions } from "./conformance/ui/no-inline-sensor-options";
+import { noLiteralTestId } from "./conformance/ui/no-literal-test-id";
 import { noNoopOpenChange } from "./conformance/ui/no-noop-open-change";
 import { noRawRevalidator } from "./conformance/ui/no-raw-revalidator";
 import { noUnguardedSubmit } from "./conformance/ui/no-unguarded-submit";
@@ -141,5 +142,6 @@ export const CHECKS: Check[] = [
   noRawRevalidator,
   linguiMacroMisuse,
   noInlineSensorOptions,
-  listSelectCoversColumns
+  listSelectCoversColumns,
+  noLiteralTestId
 ];

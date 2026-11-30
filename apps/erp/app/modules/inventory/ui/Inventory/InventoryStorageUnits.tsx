@@ -1036,7 +1036,7 @@ const InventoryStorageUnits = ({
           </ValidatedForm>
         </ModalContent>
       </Modal>
-      <ruleViolations.ViolationModal />
+      {ruleViolations.violationModal}
       <Modal
         open={printerModal.isOpen && !!pendingPrintEntityId}
         onOpenChange={(open) => !open && printerModal.onClose()}

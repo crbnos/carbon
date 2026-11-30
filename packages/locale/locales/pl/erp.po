@@ -9064,6 +9064,9 @@ msgstr "Nie można załadować powiązanych dokumentów. Odśwież przed utworze
 msgid "Couldn't load the choices for this field."
 msgstr "Nie można było załadować opcji dla tego pola."
 
+msgid "Couldn't load the details"
+msgstr "Nie udało się załadować szczegółów"
+
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "Nie udało się wczytać plików części, więc żaden nie zostanie wysłany."
 
@@ -12944,12 +12947,6 @@ msgstr "Błąd podczas usuwania pliku"
 msgid "Error downloading file"
 msgstr "Błąd pobierania pliku"
 
-msgid "Error fetching customer data"
-msgstr "Błąd podczas pobierania danych klienta"
-
-msgid "Error fetching supplier data"
-msgstr "Błąd podczas pobierania danych dostawcy"
-
 msgid "Error loading assigned dispatches"
 msgstr "Błąd przy wczytywaniu przypisanych zleceń utrzymania ruchu"
 
@@ -13773,9 +13770,6 @@ msgstr "Nie udało się załadować parametrów konfiguracji"
 msgid "Failed to load customer assets"
 msgstr "Nie udało się załadować zasobów klienta"
 
-msgid "Failed to load customer part details"
-msgstr "Nie udało się załadować szczegółów części klienta"
-
 msgid "Failed to load data"
 msgstr "Nie udało się załadować danych"
 
@@ -13784,9 +13778,6 @@ msgstr "Nie udało się załadować kontroli dostaw"
 
 msgid "Failed to load item data"
 msgstr "Nie udało się załadować danych elementu"
-
-msgid "Failed to load item details"
-msgstr "Nie udało się załadować szczegółów artykułu"
 
 msgid "Failed to load job operations"
 msgstr "Nie udało się załadować operacji zleceń"
@@ -13827,17 +13818,14 @@ msgstr "Nie udało się załadować pozycji wysyłki"
 msgid "Failed to load shipments"
 msgstr "Nie udało się załadować wysyłek"
 
-msgid "Failed to load supplier part details"
-msgstr "Nie udało się załadować szczegółów części dostawcy"
-
 msgid "Failed to load supplier return lines"
 msgstr "Nie udało się załadować linii zwrotów dostawcy"
 
 msgid "Failed to load supplier returns"
 msgstr "Nie udało się załadować zwrotów dostawcy"
 
-msgid "Failed to load the rental rates"
-msgstr "Nie udało się załadować stawek wynajmu"
+msgid "Failed to load the supplier part"
+msgstr "Nie udało się załadować części dostawcy"
 
 msgid "Failed to load the suppliers"
 msgstr "Nie udało się wczytać dostawców"

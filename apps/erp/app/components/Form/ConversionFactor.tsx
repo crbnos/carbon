@@ -27,6 +27,7 @@ import {
   NumberInputStepper,
   VStack
 } from "@carbon/react";
+import { getFieldProps } from "@carbon/testing";
 import { SCALE_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ElementRef } from "react";
@@ -213,7 +214,11 @@ const ConversionFactor = forwardRef<
     const resolvedIsOptional = isRequired ? false : (fieldIsOptional ?? false);
 
     return (
-      <FormControl isInvalid={!!error} isRequired={isRequired}>
+      <FormControl
+        {...getFieldProps(name, "conversion-factor")}
+        isInvalid={!!error}
+        isRequired={isRequired}
+      >
         {label && (
           <FormLabel htmlFor={name} isOptional={resolvedIsOptional}>
             <LabelWithHelp termId={termId}>{label}</LabelWithHelp>

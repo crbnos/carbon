@@ -27,6 +27,7 @@ import {
   useUiScale,
   ViewportProvider
 } from "@carbon/react";
+import { AppState } from "@carbon/react/AppState";
 import { DocumentHiddenMotion } from "@carbon/react/DocumentHidden";
 import { RootErrorBoundary } from "@carbon/react/ErrorBoundary";
 import { RouteAnnouncer } from "@carbon/react/RouteAnnouncer";
@@ -453,6 +454,8 @@ export default function App() {
                     env={env}
                   >
                     <Outlet />
+                    {/* Tells end-to-end tests when the page is hydrated. */}
+                    <AppState />
                     {/* Says which page opened and moves focus to it on navigation. */}
                     <RouteAnnouncer />
                     {/* Closed menus and dialogs unmount at once in a hidden tab. */}

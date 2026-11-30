@@ -15,6 +15,7 @@ import {
 } from "./provenance";
 
 const CONFORMANCE = join(__dirname, "conformance");
+const REPO_ROOT = join(__dirname, "../../..");
 
 /**
  * Checks written before a check had to name the fix it encodes. Their tests
@@ -146,7 +147,10 @@ describe("every registered check proves itself on the fix it encodes", () => {
         siblingIncidents: exported
           .filter((other) => other.file === file && other.check !== check)
           .flatMap((other) => other.check.provenance?.incidents ?? []),
-        unproven: UNPROVEN_CHECKS.has(id)
+        unproven: UNPROVEN_CHECKS.has(id),
+        guardsRuleExists: check.provenance?.guards
+          ? existsSync(join(REPO_ROOT, check.provenance.guards.rule))
+          : false
       });
       expect(problems).toEqual([]);
     }
@@ -185,7 +189,7 @@ it("passes the de82a88cc6 fix", () => {
         testSource: REPLAY
       })
     ).toEqual([
-      "c declares no provenance.incidents: name the commit of the past fix it encodes, and replay its parent revision in c.test.ts (a new check cannot join UNPROVEN_CHECKS)"
+      "c declares no provenance.incidents: name the commit of the past fix it encodes, and replay its parent revision in c.test.ts. A check that protects a written rule before anyone broke it declares provenance.guards instead (a new check cannot join UNPROVEN_CHECKS)"
     ]);
     expect(
       provenanceProblems({
@@ -235,6 +239,77 @@ it("passes the de82a88cc6 fix", () => {
       provenanceProblems({ ...input, unproven: true, testSource: REPLAY })
     ).toEqual([
       "c is on UNPROVEN_CHECKS but its provenance or test names a fix (de82a88cc6): declare it in provenance.incidents and remove c from the list"
+    ]);
+  });
+});
+
+describe("provenanceProblems for a check that guards a written rule", () => {
+  const GUARDS: Provenance = {
+    deprecates: "x",
+    replacedBy: "y",
+    guards: {
+      rule: ".claude/rules/conventions-ui.md",
+      reason: "a string id breaks the end-to-end suite at run time"
+    }
+  };
+  const FIRES = `it("c: flags the shape the rule forbids", () => {
+  expect(scan(BAD)).toHaveLength(1);
+});`;
+  const input = {
+    id: "c",
+    provenance: GUARDS,
+    unproven: false,
+    guardsRuleExists: true
+  };
+
+  it("passes when the rule exists and a case naming the check expects a finding", () => {
+    expect(provenanceProblems({ ...input, testSource: FIRES })).toEqual([]);
+  });
+
+  it("fails when the rule it names is not a file", () => {
+    expect(
+      provenanceProblems({
+        ...input,
+        guardsRuleExists: false,
+        testSource: FIRES
+      })
+    ).toEqual([
+      "c: provenance.guards.rule names .claude/rules/conventions-ui.md, which is not a file in the repository"
+    ]);
+  });
+
+  it("fails when no case naming the check expects a finding, or there is no test", () => {
+    const passesOnly = `it("c: passes the right shape", () => {
+  expect(scan(GOOD)).toEqual([]);
+});
+it("another check flags something", () => {
+  expect(scan(BAD)).toHaveLength(1);
+});`;
+    expect(provenanceProblems({ ...input, testSource: passesOnly })).toEqual([
+      "c: no case in c.test.ts names c and expects a finding — show that it flags code shaped as the app would write what .claude/rules/conventions-ui.md forbids"
+    ]);
+    expect(provenanceProblems({ ...input, testSource: null })).toEqual([
+      "c has no c.test.ts to show that it flags what .claude/rules/conventions-ui.md forbids"
+    ]);
+  });
+
+  it("fails a check that declares both a past fix and a guarded rule", () => {
+    expect(
+      provenanceProblems({
+        ...input,
+        provenance: { ...GUARDS, incidents: ["de82a88cc6"] },
+        testSource: FIRES
+      })
+    ).toEqual([
+      "c declares both provenance.incidents and provenance.guards: a check encodes a past fix or guards a written rule, not both"
+    ]);
+  });
+
+  it("sends an unproven check that gained a guarded rule off the list", () => {
+    expect(
+      provenanceProblems({ ...input, unproven: true, testSource: FIRES })
+    ).toEqual([
+      "c is on UNPROVEN_CHECKS but its provenance names a guarded rule (.claude/rules/conventions-ui.md): remove c from the list"
     ]);
   });
 });

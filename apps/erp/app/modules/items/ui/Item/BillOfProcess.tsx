@@ -6,7 +6,13 @@
 import { useCarbon } from "@carbon/auth";
 import { getCompanyPrivateBucket, storage } from "@carbon/files";
 import { convertHeicToJpeg, isHeic } from "@carbon/files/media";
-import { Array as ArrayInput, Input, ValidatedForm } from "@carbon/form";
+import {
+  Array as ArrayInput,
+  Input,
+  useAutofillQuery,
+  usePick,
+  ValidatedForm
+} from "@carbon/form";
 import { useAction, useRevalidator } from "@carbon/query";
 import type { JSONContent } from "@carbon/react";
 import {
@@ -1063,73 +1069,99 @@ function OperationForm({
     operationUnitCost: item.data.operationUnitCost ?? 0
   });
 
-  const onProcessChange = async (processId: string) => {
-    if (!carbon || !processId) return;
-    const [process, workCenters, supplierProcesses] = await Promise.all([
-      carbon.from("process").select("*").eq("id", processId).single(),
-      carbon
-        .from("workCenterProcess")
-        .select("workCenter(id, locationId, active)")
-        .eq("processId", processId)
-        .eq("workCenter.active", true),
-      carbon.from("supplierProcess").select("*").eq("processId", processId)
-    ]);
+  // Picking a process fills its name, units and type, and the averages of its
+  // suppliers' costs. A cost with nothing to average keeps its value. The
+  // work center stays if it runs the new process, else the process's own.
+  const processAutofill = useAutofillQuery({
+    key: ["item-operation-process", processData.processId],
+    enabled: !!processData.processId,
+    query: async () => {
+      const [process, workCenters, supplierProcesses] = await Promise.all([
+        carbon
+          .from("process")
+          .select("*")
+          .eq("id", processData.processId)
+          .single(),
+        carbon
+          .from("workCenterProcess")
+          .select("workCenter(id, locationId, active)")
+          .eq("processId", processData.processId)
+          .eq("workCenter.active", true),
+        carbon
+          .from("supplierProcess")
+          .select("*")
+          .eq("processId", processData.processId)
+      ]);
+      if (process.error) throw process.error;
+      // A failed read would leave no work centers, and clear a valid one.
+      if (workCenters.error) throw workCenters.error;
+      return {
+        process: process.data,
+        workCenters: workCenters.data.flatMap((wc) =>
+          wc.workCenter ? [wc.workCenter] : []
+        ),
+        supplierProcesses: supplierProcesses.data ?? []
+      };
+    },
+    values: processData,
+    fields: ({ process, supplierProcesses }) => {
+      const average = (values: number[]) =>
+        values.length
+          ? values.reduce((acc, value) => acc + value, 0) / values.length
+          : undefined;
+      return {
+        procedureId: "",
+        description: process.name ?? "",
+        laborUnit: process.defaultStandardFactor ?? "Hours/Piece",
+        laborUnitHint: getUnitHint(process.defaultStandardFactor),
+        machineUnit: process.defaultStandardFactor ?? "Hours/Piece",
+        machineUnitHint: getUnitHint(process.defaultStandardFactor),
+        // processType and operationType share one enum — the process's type is
+        // the default operation type.
+        operationType: process.processType ?? "Process",
+        operationMinimumCost: average(
+          supplierProcesses.map((sp) => sp.minimumCost ?? 0)
+        ),
+        operationUnitCost: item.data.operationUnitCost ?? 0,
+        operationLeadTime: average(
+          supplierProcesses.map((sp) => sp.leadTime ?? 0)
+        )
+      };
+    },
+    onFill: (patch, { workCenters }) => {
+      const workCenterId = keepForProcess(workCenters);
+      setProcessData((d) => ({ ...d, ...patch, workCenterId }));
+    }
+  });
 
-    if (process.error) throw new Error(process.error.message);
-    if (workCenters.error) throw new Error(workCenters.error.message);
-
-    const nextWorkCenterId = keepForProcess(
-      workCenters.data.flatMap((wc) => (wc.workCenter ? [wc.workCenter] : []))
-    );
-
-    setProcessData((p) => ({
-      ...p,
-      processId,
-      workCenterId: nextWorkCenterId,
-      procedureId: "",
-      description: process.data?.name ?? "",
-      laborUnit: process.data?.defaultStandardFactor ?? "Hours/Piece",
-      laborUnitHint: getUnitHint(process.data?.defaultStandardFactor),
-      machineUnit: process.data?.defaultStandardFactor ?? "Hours/Piece",
-      machineUnitHint: getUnitHint(process.data?.defaultStandardFactor),
-      // processType and operationType share one enum — the process's type is the
-      // default operation type.
-      operationType: process.data?.processType ?? "Process",
-      operationMinimumCost:
-        supplierProcesses.data && supplierProcesses.data.length > 0
-          ? supplierProcesses.data.reduce((acc, sp) => {
-              return (acc += sp.minimumCost ?? 0);
-            }, 0) / supplierProcesses.data.length
-          : p.operationMinimumCost,
-      operationUnitCost: item.data.operationUnitCost ?? 0,
-      operationLeadTime:
-        supplierProcesses.data && supplierProcesses.data.length > 0
-          ? supplierProcesses.data.reduce((acc, sp) => {
-              return (acc += sp.leadTime ?? 0);
-            }, 0) / supplierProcesses.data.length
-          : p.operationLeadTime
-    }));
-  };
-
-  const onWorkCenterChange = async (workCenterId: string) => {
-    if (!carbon || !workCenterId) return;
-    const { data, error } = await carbon
-      .from("workCenter")
-      .select("*")
-      .eq("id", workCenterId)
-      .single();
-
-    if (error) throw new Error(error.message);
-
-    setProcessData((p) => ({
-      ...p,
-      workCenterId,
-      laborUnit: data?.defaultStandardFactor ?? "Hours/Piece",
-      laborUnitHint: getUnitHint(data?.defaultStandardFactor),
-      machineUnit: data?.defaultStandardFactor ?? "Hours/Piece",
-      machineUnitHint: getUnitHint(data?.defaultStandardFactor)
-    }));
-  };
+  // Picking a work center fills its units. One the process brought does not:
+  // the units are the process's then.
+  const [workCenterPick, pickWorkCenter] = usePick();
+  const workCenterAutofill = useAutofillQuery({
+    key: [
+      "item-operation-work-center",
+      workCenterPick.value,
+      workCenterPick.count
+    ],
+    enabled: !!workCenterPick.value,
+    query: async () => {
+      const workCenter = await carbon
+        .from("workCenter")
+        .select("*")
+        .eq("id", workCenterPick.value)
+        .single();
+      if (workCenter.error) throw workCenter.error;
+      return workCenter.data;
+    },
+    values: processData,
+    fields: (workCenter) => ({
+      laborUnit: workCenter.defaultStandardFactor ?? "Hours/Piece",
+      laborUnitHint: getUnitHint(workCenter.defaultStandardFactor),
+      machineUnit: workCenter.defaultStandardFactor ?? "Hours/Piece",
+      machineUnitHint: getUnitHint(workCenter.defaultStandardFactor)
+    }),
+    onFill: (patch) => setProcessData((d) => ({ ...d, ...patch }))
+  });
 
   const key = (field: string) => getFieldKey(field, item.id);
 
@@ -1177,8 +1209,10 @@ function OperationForm({
                 }
               : undefined
           }
+          isLoading={processAutofill.isFetching}
           onChange={(value) => {
-            onProcessChange(value?.value as string);
+            const processId = value?.value as string;
+            if (processId) setProcessData((d) => ({ ...d, processId }));
           }}
         />
 
@@ -1297,9 +1331,12 @@ function OperationForm({
                     }
                   : undefined
               }
+              isLoading={workCenterAutofill.isFetching}
               onChange={(value) => {
                 if (value) {
-                  onWorkCenterChange(value?.value as string);
+                  const workCenterId = value.value as string;
+                  setProcessData((d) => ({ ...d, workCenterId }));
+                  pickWorkCenter(workCenterId);
                 }
               }}
             />

@@ -297,7 +297,7 @@ const QuotationFinalizeBody = ({
           </Button>
         </ModalFooter>
       </ValidatedForm>
-      <ruleViolations.ViolationModal />
+      {ruleViolations.violationModal}
     </>
   );
 };

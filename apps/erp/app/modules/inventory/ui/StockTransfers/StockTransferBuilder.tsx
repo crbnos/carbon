@@ -1707,7 +1707,7 @@ function WizardFooter({
           {content}
         </div>
       )}
-      <createRules.ViolationModal />
+      {createRules.violationModal}
     </>
   );
 }

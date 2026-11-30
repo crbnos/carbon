@@ -10,6 +10,7 @@ import {
   FormErrorMessage,
   FormLabel
 } from "@carbon/react";
+import { getFieldProps } from "@carbon/testing";
 import {
   SURFACES_BY_TARGET_TYPE,
   TRANSACTION_SURFACES,
@@ -171,7 +172,7 @@ export default function SurfacesField<S extends string = TransactionSurface>({
   };
 
   return (
-    <FormControl isInvalid={!!error}>
+    <FormControl {...getFieldProps(name, "choice-select")} isInvalid={!!error}>
       <FormLabel isOptional={isOptional} htmlFor={name}>
         {label ?? t`Triggers`}
       </FormLabel>

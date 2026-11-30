@@ -584,7 +584,7 @@ const SalesInvoiceHeader = () => {
         fetcher={postFetcher}
         defaultCc={routeData?.defaultCc ?? []}
       />
-      <postRules.ViolationModal />
+      {postRules.violationModal}
       <SalesInvoiceVoidModal
         open={voidModal.isOpen}
         onClose={voidModal.onClose}

@@ -6,6 +6,7 @@
     "@ai-sdk/openai": "catalog:",
     "@ai-sdk/react": "catalog:",
     "@carbon/serve": "workspace:*",
+    "@carbon/testing": "workspace:*",
     "ai": "catalog:",
     "exceljs": "4.4.0"
   },

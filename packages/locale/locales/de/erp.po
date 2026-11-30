@@ -9064,6 +9064,9 @@ msgstr "Konnte zugehörige Dokumente nicht laden. Aktualisieren Sie den Bereich,
 msgid "Couldn't load the choices for this field."
 msgstr "Die Auswahlmöglichkeiten für dieses Feld konnten nicht geladen werden."
 
+msgid "Couldn't load the details"
+msgstr "Die Details konnten nicht geladen werden"
+
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "Die Teildateien konnten nicht geladen werden, daher wird keine davon gesendet."
 
@@ -12944,12 +12947,6 @@ msgstr "Fehler beim Löschen der Datei"
 msgid "Error downloading file"
 msgstr "Fehler beim Herunterladen der Datei"
 
-msgid "Error fetching customer data"
-msgstr "Fehler beim Abrufen von Kundendaten"
-
-msgid "Error fetching supplier data"
-msgstr "Fehler beim Abrufen von Lieferantendaten"
-
 msgid "Error loading assigned dispatches"
 msgstr "Fehler beim Laden zugewiesener Instandhaltungsaufträge"
 
@@ -13773,9 +13770,6 @@ msgstr "Fehler beim Laden der Konfigurationsparameter"
 msgid "Failed to load customer assets"
 msgstr "Fehler beim Laden der Kundenvermögenswerte"
 
-msgid "Failed to load customer part details"
-msgstr "Fehler beim Laden der Kundenteiledetails"
-
 msgid "Failed to load data"
 msgstr "Fehler beim Laden von Daten"
 
@@ -13784,9 +13778,6 @@ msgstr "Wareneingangsprüfungen konnten nicht geladen werden"
 
 msgid "Failed to load item data"
 msgstr "Fehler beim Laden der Elementdaten"
-
-msgid "Failed to load item details"
-msgstr "Fehler beim Laden der Artikeldetails"
 
 msgid "Failed to load job operations"
 msgstr "Auftragsvorgänge konnten nicht geladen werden"
@@ -13827,17 +13818,14 @@ msgstr "Lieferpositionen konnten nicht geladen werden"
 msgid "Failed to load shipments"
 msgstr "Fehler beim Laden von Lieferungen"
 
-msgid "Failed to load supplier part details"
-msgstr "Fehler beim Laden der Lieferantenteildetails"
-
 msgid "Failed to load supplier return lines"
 msgstr "Fehler beim Laden von Lieferantenrückgabezeilen"
 
 msgid "Failed to load supplier returns"
 msgstr "Fehler beim Laden von Lieferantenrückgaben"
 
-msgid "Failed to load the rental rates"
-msgstr "Fehler beim Laden der Miettarife"
+msgid "Failed to load the supplier part"
+msgstr "Fehler beim Laden des Lieferantenteils"
 
 msgid "Failed to load the suppliers"
 msgstr "Fehler beim Laden der Lieferanten"

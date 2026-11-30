@@ -2,4 +2,4 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-export type InternalFormId = string | symbol;
+export { default } from "@carbon/config/vitest";
