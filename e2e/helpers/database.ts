@@ -9,7 +9,7 @@
 import "@carbon/database/client";
 import type { KyselyDatabase } from "@carbon/database/client";
 import { Kysely, PostgresDialect, type RawBuilder, sql } from "kysely";
-import { type Client, Pool, type PoolClient } from "pg";
+import { type Client, Pool } from "pg";
 import { expect, inject } from "vitest";
 
 export type Db = Kysely<KyselyDatabase>;
@@ -20,91 +20,10 @@ export type Db = Kysely<KyselyDatabase>;
 export const testId = () =>
   `${inject("run")}-${crypto.randomUUID().replaceAll("-", "").slice(0, 10)}`;
 
-/** The test worker's connections. A new connection starts cold: Postgres
- *  compiles every trigger, foreign-key cascade and posting function again for
- *  it, and a company delete takes five times as long on one as on a
- *  connection that has deleted a company before. Fixtures lease these. */
-let workerConnections: Pool | undefined;
-
-function warmConnections(databaseUrl: string): Pool {
-  workerConnections ??= new Pool({
-    connectionString: databaseUrl,
-    // No cap of its own: a test holding a lock on one connection while it
-    // waits for a second would deadlock with tests waiting on that lock.
-    // max_connections is the limit.
-    max: Infinity,
-    // The next test takes a connection within milliseconds. Idle ones close
-    // soon: every worker holding its peak would use up max_connections and
-    // shut PostgREST out.
-    idleTimeoutMillis: 1_000,
-    allowExitOnIdle: true
-  });
-  return workerConnections;
-}
-
 /** The running test file, from the database tests' folder. */
 function testFile(): string {
   const path = expect.getState().testPath ?? "";
   return path.slice(path.indexOf("e2e/database/") + "e2e/database/".length);
-}
-
-/** Puts back what a test may have left on a connection: an open
- *  transaction, temp tables and views, settings and session advisory locks. */
-async function resetConnection(client: PoolClient): Promise<void> {
-  await client.query("ROLLBACK");
-  await client.query(
-    "DISCARD TEMP; RESET ALL; SELECT pg_advisory_unlock_all()"
-  );
-}
-
-/** `size` of the worker's connections, as a pool of that size: each is taken
- *  by the first query that needs it, and a query waits while all are busy. `end` resets them and gives them back;
- *  one that fails its reset is closed. */
-function lease(size: number) {
-  // Each leased connection's own release, which gives it back to the worker.
-  const leased = new Map<PoolClient, PoolClient["release"]>();
-  const free: PoolClient[] = [];
-  const waiting: ((client: PoolClient) => void)[] = [];
-  let opening = 0;
-  const giveBack = (client: PoolClient) => {
-    const next = waiting.shift();
-    if (next) next(client);
-    else free.push(client);
-  };
-  return {
-    async connect(): Promise<PoolClient> {
-      const ready = free.pop();
-      if (ready) return ready;
-      if (leased.size + opening >= size) {
-        return new Promise((resolve) => waiting.push(resolve));
-      }
-      const connections = warmConnections(localDatabaseUrl());
-      opening += 1;
-      const client = await connections.connect().finally(() => {
-        opening -= 1;
-      });
-      leased.set(client, client.release);
-      client.release = () => giveBack(client);
-      // pg_stat_activity then names the test file holding each connection.
-      await client.query("SELECT set_config('application_name', $1, false)", [
-        testFile()
-      ]);
-      return client;
-    },
-    async end(): Promise<void> {
-      await Promise.all(
-        [...leased].map(async ([client, returnToWorker]) => {
-          try {
-            await resetConnection(client);
-            returnToWorker();
-          } catch (error) {
-            returnToWorker(error instanceof Error ? error : true);
-          }
-        })
-      );
-      leased.clear();
-    }
-  };
 }
 
 function localDatabaseUrl(): string {
@@ -123,10 +42,51 @@ function localDatabaseUrl(): string {
  * share one transaction's connection in production. */
 export async function connectLocalTestDatabase({
   maxConnections = 1
-}: { maxConnections?: number } = {}) {
+}: { maxConnections?: number } = {}): Promise<Db> {
+  return new Kysely<KyselyDatabase>({
+    dialect: new PostgresDialect({ pool: openPool(maxConnections) })
+  });
+}
+
+const openPool = (max: number) =>
+  new Pool({
+    connectionString: localDatabaseUrl(),
+    max,
+    application_name: testFile(),
+    // The next test takes the connection within milliseconds. Idle ones close
+    // soon: every worker holding its peak would use up max_connections and
+    // shut PostgREST out.
+    idleTimeoutMillis: 1_000,
+    allowExitOnIdle: true
+  });
+
+/**
+ * The same, on a pool of one from `idle`, which it goes back to when the test
+ * ends. A new connection starts cold: Postgres compiles every trigger,
+ * foreign key and posting function again for it, and one for each test costs
+ * the suite 60% more of Postgres' time.
+ */
+export async function connectFrom(idle: Pool[]): Promise<Db> {
+  const pool = idle.pop() ?? openPool(1);
+  // pg_stat_activity then names the test file holding each connection.
+  await pool.query("SELECT set_config('application_name', $1, false)", [
+    testFile()
+  ]);
+  const end = async () => {
+    try {
+      // What a test may have left: temp tables and views, settings and
+      // session advisory locks.
+      await pool.query(
+        "ROLLBACK; DISCARD TEMP; RESET ALL; SELECT pg_advisory_unlock_all()"
+      );
+      idle.push(pool);
+    } catch {
+      await pool.end();
+    }
+  };
   return new Kysely<KyselyDatabase>({
     dialect: new PostgresDialect({
-      pool: lease(maxConnections)
+      pool: { connect: () => pool.connect(), end }
     })
   });
 }
@@ -158,8 +118,8 @@ function nested(statement: unknown): unknown {
  *  it. A transaction the code under test opens, on `db` or on `client`, is a
  *  savepoint inside it. */
 export async function openTransaction() {
-  const connection = lease(1);
-  const outer = await connection.connect();
+  const pool = openPool(1);
+  const outer = await pool.connect();
   const client = Object.assign(Object.create(outer), {
     release: () => undefined,
     query: (statement: unknown, ...rest: unknown[]) =>
@@ -171,11 +131,14 @@ export async function openTransaction() {
     })
   });
   await outer.query("BEGIN");
-  // Giving the connection back rolls it back.
   return {
     db,
     client: client as Client,
-    rollback: () => connection.end()
+    // Closing the connection rolls it back.
+    rollback: async () => {
+      outer.release(true);
+      await pool.end();
+    }
   };
 }
 
