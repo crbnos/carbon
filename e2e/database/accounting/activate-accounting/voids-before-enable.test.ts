@@ -12,6 +12,25 @@ import {
   saveOpeningTrialBalance
 } from "@carbon/database/accounting-cutover-reads";
 import {
+  type AccountName,
+  createUnbookedCompany,
+  glBalance,
+  insertEmployee,
+  moveBeforeCutover,
+  openLayersValue,
+  postReimbursementOf,
+  receiveFiveParts,
+  shipFiveParts,
+  type UnbookedCompany
+} from "@e2e/helpers/accounting-activation";
+import { seed, unwrap, USER } from "@e2e/helpers/company";
+import {
+  draftServiceInvoice,
+  draftSuppliesInvoice
+} from "@e2e/helpers/documents";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
+import {
   activateAccounting,
   postCharge,
   postReimbursement
@@ -26,25 +45,6 @@ import {
   postSalesInvoice
 } from "~/modules/invoicing/invoicing.service";
 import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
-import {
-  type AccountName,
-  createUnbookedCompany,
-  glBalance,
-  insertEmployee,
-  moveBeforeCutover,
-  openLayersValue,
-  postReimbursementOf,
-  receiveFiveParts,
-  shipFiveParts,
-  type UnbookedCompany
-} from "../../../helpers/accounting-activation";
-import { seed, unwrap, USER } from "../../../helpers/company";
-import {
-  draftServiceInvoice,
-  draftSuppliesInvoice
-} from "../../../helpers/documents";
-import { handlesOf } from "../../../helpers/handles";
-import { expect, test } from "../../../helpers/test";
 
 /** Puts 5 parts on hand at `unitCost` (a FIFO layer), before the cutover. */
 async function stockFive(company: UnbookedCompany, unitCost: number) {

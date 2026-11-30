@@ -10,6 +10,28 @@ import {
   getCutoverOpenItems,
   saveOpeningTrialBalance
 } from "@carbon/database/accounting-cutover-reads";
+import {
+  createUnbookedCompany,
+  glBalance,
+  pay
+} from "@e2e/helpers/accounting-activation";
+import {
+  type Company,
+  seed,
+  stampCutover,
+  unwrap,
+  USER
+} from "@e2e/helpers/company";
+import {
+  draftCreditMemo,
+  draftReceiptFromPurchaseOrder,
+  draftServiceInvoice,
+  draftSuppliesInvoice,
+  shipSalesOrder
+} from "@e2e/helpers/documents";
+import { handlesOf } from "@e2e/helpers/handles";
+import { createProjectCompany } from "@e2e/helpers/project";
+import { expect, test } from "@e2e/helpers/test";
 import { parseDate } from "@internationalized/date";
 import { sql } from "kysely";
 import { activateAccounting } from "~/modules/accounting/accounting.service";
@@ -23,28 +45,6 @@ import {
   postSalesInvoice
 } from "~/modules/invoicing/invoicing.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import {
-  createUnbookedCompany,
-  glBalance,
-  pay
-} from "../../helpers/accounting-activation";
-import {
-  type Company,
-  seed,
-  stampCutover,
-  unwrap,
-  USER
-} from "../../helpers/company";
-import {
-  draftCreditMemo,
-  draftReceiptFromPurchaseOrder,
-  draftServiceInvoice,
-  draftSuppliesInvoice,
-  shipSalesOrder
-} from "../../helpers/documents";
-import { handlesOf } from "../../helpers/handles";
-import { createProjectCompany } from "../../helpers/project";
-import { expect, test } from "../../helpers/test";
 
 // The invoice was issued before, and is due after, the date it posts on.
 const DATES = { dateIssued: "2026-01-05", dateDue: "2026-03-20" };
@@ -66,7 +66,11 @@ const postings = {
       { type: "post" as const, invoiceId, postingDate },
       postSalesInvoice
     ),
-  purchaseInvoice: (f: Pick<Company, "ctx">, invoiceId: string, postingDate?: string) =>
+  purchaseInvoice: (
+    f: Pick<Company, "ctx">,
+    invoiceId: string,
+    postingDate?: string
+  ) =>
     invokePosting(
       handlesOf(f.ctx),
       "post-purchase-invoice",
@@ -366,10 +370,7 @@ test("a backdated positive adjustment dates its stock, its cost layer and its jo
   const postedOn = (table: "itemLedger" | "costLedger") =>
     company.db
       .selectFrom(table)
-      .select([
-        "quantity",
-        sql<string>`"postingDate"::text`.as("postingDate")
-      ])
+      .select(["quantity", sql<string>`"postingDate"::text`.as("postingDate")])
       .where("companyId", "=", company.companyId)
       .execute();
   expect(await postedOn("itemLedger")).toEqual([
@@ -1116,9 +1117,7 @@ test("a company loads backdated open items and stock today, and enables accounti
   ]);
 
   // Every load journal is superseded by the one opening journal.
-  const statuses = (await journalsOf(company)).map(
-    (row) => row.status
-  );
+  const statuses = (await journalsOf(company)).map((row) => row.status);
   expect(statuses.filter((status) => status === "Superseded")).toHaveLength(3);
   expect(statuses.filter((status) => status === "Posted")).toHaveLength(1);
   expect(statuses).toHaveLength(4);
@@ -1187,7 +1186,12 @@ test("each operation passes its posting date to the posting", async ({
       postingDate: POSTED
     })
   ];
-  expect(results.map((result) => result.error)).toEqual([null, null, null, null]);
+  expect(results.map((result) => result.error)).toEqual([
+    null,
+    null,
+    null,
+    null
+  ]);
   expect((await journalsOf(company)).map((row) => row.postingDate)).toEqual([
     POSTED,
     POSTED,

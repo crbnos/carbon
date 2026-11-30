@@ -179,10 +179,7 @@ type DocumentDates = { dateIssued?: string; dateDue?: string };
 
 /** A Draft sales invoice for one service line of 100. */
 export async function draftServiceInvoice(
-  f: Pick<
-    Company,
-    "db" | "prefix" | "companyId" | "customerId" | "serviceId"
-  >,
+  f: Pick<Company, "db" | "prefix" | "companyId" | "customerId" | "serviceId">,
   dates: DocumentDates = {}
 ): Promise<string> {
   const invoiceId = `${f.prefix}-sales-invoice`;
