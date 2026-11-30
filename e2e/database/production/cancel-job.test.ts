@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // Cancelling a job sets it Cancelled, then returns the material picked to its
 // lineside bin and closes its picking list. The status goes first, guarded on
 // the statuses a job can be cancelled from, so a refused cancel returns
@@ -11,21 +11,21 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { SUPABASE_SERVICE_ROLE_KEY } from "@carbon/env";
-import { createClient } from "@supabase/supabase-js";
-import { postPicking } from "~/modules/inventory/inventory.service";
-import { cancelJob } from "~/modules/production/production.server";
-import { invokePosting } from "~/modules/shared/shared.service";
 import {
   type Company,
   createJob,
   seed,
   USER,
   unwrap
-} from "../../helpers/company";
-import { stockPart } from "../../helpers/documents";
-import { handlesOf } from "../../helpers/handles";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import { stockPart } from "@e2e/helpers/documents";
+import { handlesOf } from "@e2e/helpers/handles";
+import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
+import { createClient } from "@supabase/supabase-js";
+import { postPicking } from "~/modules/inventory/inventory.service";
+import { cancelJob } from "~/modules/production/production.server";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 const caller = localServiceRoleClient();
 

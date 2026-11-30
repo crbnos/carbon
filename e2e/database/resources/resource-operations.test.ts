@@ -5,15 +5,20 @@
 // What
 // the published resources operations write, and refuse, read back from the rows.
 
+import { clientRefusingWritesTo, keyCaller } from "@e2e/helpers/callers";
+import {
+  type Company,
+  seed,
+  USER,
+  createWorkCenter
+} from "@e2e/helpers/company";
+import { withRefusedWrites } from "@e2e/helpers/database";
+import { stockPart } from "@e2e/helpers/documents";
+import { receivedEvents } from "@e2e/helpers/inngest-receiver";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
 import * as resources from "~/modules/resources/resources.server";
-import { receivedEvents } from "../../helpers/inngest-receiver";
-import { clientRefusingWritesTo, keyCaller } from "../../helpers/callers";
-import { type Company, seed, USER, createWorkCenter } from "../../helpers/company";
-import { withRefusedWrites } from "../../helpers/database";
-import { stockPart } from "../../helpers/documents";
-import { expect, test } from "../../helpers/test";
 
 type DispatchStatus = "Open" | "In Progress" | "Completed" | "Cancelled";
 

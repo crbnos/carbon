@@ -2,17 +2,17 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { sql } from "kysely";
-import { postLeaseAction as postLease } from "~/modules/purchasing/purchasing.service";
-import { invokePosting } from "~/modules/shared/shared.service";
-import { handlesOf } from "../../../helpers/handles";
+import { handlesOf } from "@e2e/helpers/handles";
 import {
   createLease,
   type Lease,
   postScheduleThrough
-} from "../../../helpers/lease";
-import { holdInDraftRun } from "../../../helpers/run";
-import { expect, test } from "../../../helpers/test";
+} from "@e2e/helpers/lease";
+import { holdInDraftRun } from "@e2e/helpers/run";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import { postLeaseAction as postLease } from "~/modules/purchasing/purchasing.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 async function run(
   f: Lease,

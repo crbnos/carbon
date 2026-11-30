@@ -10,10 +10,10 @@ import {
   deactivateSupplier,
   deactivateUser
 } from "@carbon/auth/users.server";
+import { type TwoCompanies } from "@e2e/helpers/callers";
+import { type Company, seed as write, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
-import { type TwoCompanies } from "../../helpers/callers";
-import { type Company, seed as write, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 type Role = "employee" | "customer" | "supplier";
 

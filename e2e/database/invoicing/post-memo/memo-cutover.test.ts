@@ -6,16 +6,16 @@
 // to Sales before the cutover, and the void of a customer credit memo dated
 // before the cutover that credits a contract or a rental agreement refuses.
 
+import {
+  type InvoicedCompany,
+  createInvoicedCompany
+} from "@e2e/helpers/payment";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import {
   postMemoTransaction,
   MEMO_CREDIT_VOID_BEFORE_CUTOVER_ERROR
 } from "~/modules/invoicing/invoicing.service";
-import {
-  type InvoicedCompany,
-  createInvoicedCompany
-} from "../../../helpers/payment";
-import { expect, test } from "../../../helpers/test";
 /** A Draft customer credit memo of 55 EUR at 1.1 (50 base). */
 async function creditMemo(
   f: InvoicedCompany,

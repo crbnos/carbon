@@ -15,15 +15,15 @@ import {
   upsertAccountMappings,
   upsertLocalPaymentDraft
 } from "@carbon/ee/accounting";
-import { afterAll, beforeEach, vi } from "vitest";
-import { postings } from "~/modules/postings.server";
-import { seed } from "../../../helpers/company";
-import { type Db } from "../../../helpers/database";
+import { seed } from "@e2e/helpers/company";
+import { type Db } from "@e2e/helpers/database";
 import {
   type InvoicedCompany,
   createInvoicedCompany
-} from "../../../helpers/payment";
-import { expect, test } from "../../../helpers/test";
+} from "@e2e/helpers/payment";
+import { expect, test } from "@e2e/helpers/test";
+import { afterAll, beforeEach, vi } from "vitest";
+import { postings } from "~/modules/postings.server";
 
 // A pulled payment posts through `post-payment`, which the app registers at
 // start.

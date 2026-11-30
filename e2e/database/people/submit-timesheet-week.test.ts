@@ -2,17 +2,17 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { locationOf } from "@e2e/helpers/company";
+import { type Db } from "@e2e/helpers/database";
+import { handlesOf } from "@e2e/helpers/handles";
+import { PROJECT_TEST_USER, createProjectCompany } from "@e2e/helpers/project";
+import { expect, test } from "@e2e/helpers/test";
 import { parseDate } from "@internationalized/date";
 import {
   submitTimesheetWeek,
   TIMESHEET_REVIEW_PENDING
 } from "~/modules/projects/projects.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { locationOf } from "../../helpers/company";
-import { type Db } from "../../helpers/database";
-import { handlesOf } from "../../helpers/handles";
-import { PROJECT_TEST_USER, createProjectCompany } from "../../helpers/project";
-import { expect, test } from "../../helpers/test";
 
 const WEEK_START = "2026-09-07"; // a Monday
 const EXEMPT_TEXT = "I certify this week's hours, exempt.";

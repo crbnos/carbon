@@ -9,6 +9,11 @@
 // saves them through the system handle, not through RLS.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { insertCompany } from "@e2e/helpers/company";
+import { type Db, testId } from "@e2e/helpers/database";
+import { pageClaims } from "@e2e/helpers/page-claims";
+import { localAnonClient, localServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
 import {
@@ -19,11 +24,6 @@ import {
   updatePurchasingSettings,
   updateResourcesSettings
 } from "~/modules/settings/settings.server";
-import { pageClaims } from "../../helpers/page-claims";
-import { insertCompany } from "../../helpers/company";
-import { type Db, testId } from "../../helpers/database";
-import { localAnonClient, localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
 const client = localServiceRoleClient();
 /** A caller RLS refuses everything: a write that lands came as the system. */

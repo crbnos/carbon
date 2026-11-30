@@ -16,14 +16,14 @@ import {
   upsertIndirectPool,
   upsertIndirectPoolAccount
 } from "@carbon/ee/indirect-rates.server";
-import { describe } from "vitest";
-import { type Db } from "../../../helpers/database";
+import { type Db } from "@e2e/helpers/database";
 import {
   type ProjectCompany,
   PROJECT_TEST_USER as USER,
   createProjectCompany
-} from "../../../helpers/project";
-import { expect, test } from "../../../helpers/test";
+} from "@e2e/helpers/project";
+import { expect, test } from "@e2e/helpers/test";
+import { describe } from "vitest";
 
 type RateType = "Provisional" | "Target" | "Final" | "Actual";
 const YEAR = 2026;

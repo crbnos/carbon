@@ -8,13 +8,13 @@
 
 import type { KyselyDatabase } from "@carbon/database/client";
 import { datetime } from "@carbon/utils/datetime";
+import { handlesOf } from "@e2e/helpers/handles";
+import { createRental, type Rental } from "@e2e/helpers/rental";
+import { expect, test } from "@e2e/helpers/test";
 import { type Insertable, sql } from "kysely";
 import { synthesizeRentalAccruals } from "~/modules/accounting/accounting.service";
 import { postShipment } from "~/modules/inventory/inventory.service";
 import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
-import { handlesOf } from "../../../helpers/handles";
-import { createRental, type Rental } from "../../../helpers/rental";
-import { expect, test } from "../../../helpers/test";
 const TIME_ZONE = "America/New_York";
 
 async function draftShipment(f: Rental): Promise<string> {

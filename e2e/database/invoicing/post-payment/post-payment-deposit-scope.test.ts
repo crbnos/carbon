@@ -7,11 +7,11 @@
 // the customer drew it in date order — RA000001's deposit paid RA000003's
 // invoice. Posting re-derives funding, so these run through the post itself: a
 // crafted Draft cannot get past it.
+import { locationOf } from "@e2e/helpers/company";
+import { type Db } from "@e2e/helpers/database";
+import { createInvoicedCompany } from "@e2e/helpers/payment";
+import { expect, test } from "@e2e/helpers/test";
 import { postPaymentTransaction } from "~/modules/invoicing/invoicing.service";
-import { locationOf } from "../../../helpers/company";
-import { type Db } from "../../../helpers/database";
-import { createInvoicedCompany } from "../../../helpers/payment";
-import { expect, test } from "../../../helpers/test";
 
 async function createDeposit(db: Db) {
   const f = await createInvoicedCompany(db);

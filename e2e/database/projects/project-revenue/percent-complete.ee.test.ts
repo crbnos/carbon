@@ -10,6 +10,13 @@
 
 import { generateCostPlusItems } from "@carbon/ee/project-revenue.server";
 import { datetime } from "@carbon/utils/datetime";
+import { type Db } from "@e2e/helpers/database";
+import { handlesOf } from "@e2e/helpers/handles";
+import {
+  type BillingCompany,
+  createBillingCompany
+} from "@e2e/helpers/project-billing";
+import { expect, test } from "@e2e/helpers/test";
 import { endOfMonth } from "@internationalized/date";
 import {
   postRevenueRecognitionRun,
@@ -17,13 +24,6 @@ import {
 } from "~/modules/accounting/accounting.service";
 import { postProjectIssue } from "~/modules/projects/projects.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { type Db } from "../../../helpers/database";
-import { handlesOf } from "../../../helpers/handles";
-import {
-  type BillingCompany,
-  createBillingCompany
-} from "../../../helpers/project-billing";
-import { expect, test } from "../../../helpers/test";
 
 async function createCompany(db: Db) {
   const f = await createBillingCompany(db);

@@ -14,8 +14,8 @@ import {
   postReceiptOf,
   receive,
   wipAccount
-} from "../../../helpers/outside-processing";
-import { expect, test } from "../../../helpers/test";
+} from "@e2e/helpers/outside-processing";
+import { expect, test } from "@e2e/helpers/test";
 
 test("an outside processing order received in parts completes the operation by what was received and costs the job from every receipt", async ({
   company

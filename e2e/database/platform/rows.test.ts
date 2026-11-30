@@ -11,9 +11,9 @@ import {
   selectRows,
   updateRows
 } from "@carbon/database/rows";
+import { testId } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
-import { testId } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 test("selectRows returns rows the way PostgREST does, with embeds", async ({
   connect

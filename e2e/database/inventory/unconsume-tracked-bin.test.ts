@@ -2,22 +2,22 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // Unconsuming a serial or batch from a job puts it back in the bin its job
 // consumption took it from, not in a bin it left earlier (its receipt bin).
 
-import { describe } from "vitest";
-import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
-import { invokePosting } from "~/modules/shared/shared.service";
 import {
   createCompany,
   type Company,
   createJob,
   seed,
   USER
-} from "../../helpers/company";
-import { handlesOf } from "../../helpers/handles";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
+import { describe } from "vitest";
+import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 describe("unconsume tracked bin", () => {
   let f: Company;

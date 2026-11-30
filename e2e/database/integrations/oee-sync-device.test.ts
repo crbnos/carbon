@@ -13,11 +13,11 @@
 import { randomUUID } from "node:crypto";
 import type { KyselyDatabase } from "@carbon/database/client";
 import type { OeeProvider, OeeStateChange } from "@carbon/ee/oee";
+import { expect, test } from "@e2e/helpers/test";
 import { syncOeeDevice } from "@packages/jobs/src/inngest/functions/integrations/oee-sync-device";
 import type { Kysely } from "kysely";
 import type { Client } from "pg";
 import { afterEach, beforeEach, describe, vi } from "vitest";
-import { expect, test } from "../../helpers/test";
 
 type Row = Record<string, unknown>;
 

@@ -5,6 +5,14 @@
 import type { KyselyDatabase } from "@carbon/database/client";
 import { chunkArray } from "@carbon/utils/arrays";
 import {
+  createCompany,
+  type Company,
+  stampCutover
+} from "@e2e/helpers/company";
+import { type Db } from "@e2e/helpers/database";
+import { receiveFromPurchaseOrder } from "@e2e/helpers/documents";
+import { expect, test } from "@e2e/helpers/test";
+import {
   dropCompanyTables,
   dropOrphanCompanyTables,
   purgeCompany
@@ -15,10 +23,6 @@ import {
 } from "@packages/jobs/src/inngest/functions/tasks/company-backup";
 import { type Kysely, sql } from "kysely";
 import { describe } from "vitest";
-import { createCompany, type Company, stampCutover } from "../../helpers/company";
-import { type Db } from "../../helpers/database";
-import { receiveFromPurchaseOrder } from "../../helpers/documents";
-import { expect, test } from "../../helpers/test";
 
 /** Rows whose foreign key points at a row that no longer exists, per constraint. */
 async function danglingForeignKeys(

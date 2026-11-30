@@ -5,6 +5,9 @@
 // A run as the queue and the builder start one. No JWT secret is set, so the
 // owner's client cannot be made: a run that gets as far as acting as its owner
 // crashes there, and one that does not was stopped first.
+import { type TwoCompanies } from "@e2e/helpers/callers";
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import {
   executeWorkflowRun,
   type RunPayload
@@ -12,9 +15,6 @@ import {
 import { executeManualWorkflowRun } from "@packages/jobs/src/workflows/engine/manual";
 import { sql } from "kysely";
 import { afterAll, beforeEach, vi } from "vitest";
-import { type TwoCompanies } from "../../helpers/callers";
-import { type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 vi.hoisted(() => {
   vi.stubEnv("SUPABASE_JWT_SECRET", "");

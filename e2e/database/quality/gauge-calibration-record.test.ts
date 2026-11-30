@@ -9,16 +9,15 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { insertCompany } from "@e2e/helpers/company";
+import { testId } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
 import {
   createGaugeCalibrationRecord,
   updateGaugeCalibrationRecord
 } from "~/modules/quality/quality.server";
-import { insertCompany } from "../../helpers/company";
-import { testId } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
-
 
 const prefix = testId();
 const ids = {

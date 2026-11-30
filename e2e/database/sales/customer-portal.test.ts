@@ -5,15 +5,15 @@
 // The customer portal is an open link, so what
 // its reads return is what anyone holding the link sees.
 
-import { describe } from "vitest";
 import {
   createCompany,
   type Company,
   createJob,
   seed,
   USER
-} from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
+import { describe } from "vitest";
 
 // @edition enterprise: the portal is a commercial feature, off in the
 // community edition the other tests run (vitest.config.ts).

@@ -2,16 +2,16 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { seed } from "@e2e/helpers/company";
+import { type Db } from "@e2e/helpers/database";
+import { handlesOf } from "@e2e/helpers/handles";
+import { PROJECT_TEST_USER } from "@e2e/helpers/project";
+import { createServiceCompany } from "@e2e/helpers/service-job";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { postSalesInvoice } from "~/modules/invoicing/invoicing.service";
 import { createServiceInvoice } from "~/modules/service/service.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { seed } from "../../../helpers/company";
-import { type Db } from "../../../helpers/database";
-import { handlesOf } from "../../../helpers/handles";
-import { PROJECT_TEST_USER } from "../../../helpers/project";
-import { createServiceCompany } from "../../../helpers/service-job";
-import { expect, test } from "../../../helpers/test";
 
 /**
  * The service job fixture with AR, Sales, Service Revenue and Contract

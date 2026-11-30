@@ -6,6 +6,10 @@ import { createHash } from "node:crypto";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { getCutoverOpenItems } from "@carbon/database/accounting-cutover-reads";
 import { loadPurchaseInvoiceDocumentIds } from "@carbon/database/deposit-scope";
+import { type Db } from "@e2e/helpers/database";
+import { createInvoicedCompany } from "@e2e/helpers/payment";
+import { localApiKeyClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import {
   getAvailableOnAccountCreditSources,
@@ -14,10 +18,6 @@ import {
   replaceInvoiceSettlements,
   rebuildPaymentJournals
 } from "~/modules/invoicing/invoicing.service";
-import { type Db } from "../../../helpers/database";
-import { createInvoicedCompany } from "../../../helpers/payment";
-import { localApiKeyClient } from "../../../helpers/supabase";
-import { expect, test } from "../../../helpers/test";
 
 /** An API key of the company whose one grant is View on Invoicing. */
 async function invoicingViewKey(

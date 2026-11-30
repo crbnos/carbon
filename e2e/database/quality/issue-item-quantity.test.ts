@@ -3,15 +3,15 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // An issue item's quantity: who may set it, and how linked units grow it.
+import { createCompany, seed, USER } from "@e2e/helpers/company";
+import { type Db } from "@e2e/helpers/database";
+import { backendPid, waitUntilBlocked } from "@e2e/helpers/row-lock-race";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import {
   linkEntitiesToIssueItemRow,
   updateIssueItemQuantity
 } from "~/modules/quality/quality.service";
-import { createCompany, seed, USER } from "../../helpers/company";
-import { type Db } from "../../helpers/database";
-import { backendPid, waitUntilBlocked } from "../../helpers/row-lock-race";
-import { expect, test } from "../../helpers/test";
 
 /** An In Progress issue with one empty row of the fixture's part. */
 async function createIssue(db: Db) {

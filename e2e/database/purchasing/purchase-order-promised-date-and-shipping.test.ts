@@ -10,10 +10,10 @@ import {
   getPostgresClient,
   type KyselyDatabase
 } from "@carbon/database/client";
+import { createBuyer, type Buyer } from "@e2e/helpers/purchasing";
+import { expect, test } from "@e2e/helpers/test";
 import { PostgresDriver, sql } from "kysely";
 import { Pool } from "pg";
-import { createBuyer, type Buyer } from "../../helpers/purchasing";
-import { expect, test } from "../../helpers/test";
 
 // @edition enterprise: approval rules are a commercial feature, off in the
 // community edition the other tests run (vitest.config.ts).

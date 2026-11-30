@@ -8,10 +8,10 @@
 // with no work on it, and refuses one with work.
 
 import { textToRichTextDoc } from "@carbon/utils/tiptap";
+import { handlesOf } from "@e2e/helpers/handles";
+import { createReturnsCompany } from "@e2e/helpers/service-return";
+import { expect, test } from "@e2e/helpers/test";
 import { invokeCreate } from "~/modules/shared/shared.service";
-import { handlesOf } from "../../../helpers/handles";
-import { createReturnsCompany } from "../../../helpers/service-return";
-import { expect, test } from "../../../helpers/test";
 
 test("a Return for Service line receives at no value and opens a Billable Depot job; the stock line keeps its value", async ({
   db

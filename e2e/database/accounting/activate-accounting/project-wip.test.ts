@@ -10,16 +10,16 @@ import {
   getMigrationClearing,
   saveOpeningTrialBalance
 } from "@carbon/database/accounting-cutover-reads";
-import { activateAccounting } from "~/modules/accounting/accounting.service";
-import { invokePosting } from "~/modules/shared/shared.service";
 import {
   type UnbookedCompany,
   glBalance,
   createUnbookedCompany
-} from "../../../helpers/accounting-activation";
-import { USER, unwrap, seed } from "../../../helpers/company";
-import { handlesOf } from "../../../helpers/handles";
-import { expect, test } from "../../../helpers/test";
+} from "@e2e/helpers/accounting-activation";
+import { USER, unwrap, seed } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
+import { activateAccounting } from "~/modules/accounting/accounting.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 /** A Contract project whose Project WIP is the WIP account, charged 100.00
  *  before the cutover, with 30.00 of it relieved by a Cost Relief row the

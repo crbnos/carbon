@@ -7,13 +7,6 @@
 // 12 before the cutover, so its opening layer holds 10 at 10; the movements
 // after it are re-costed against that layer.
 
-import { sql } from "kysely";
-import {
-  repairLegacyJournals as journalLegacyDocuments,
-  activateAccounting
-} from "~/modules/accounting/accounting.service";
-import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
-import { bookAdjustment, invokePosting } from "~/modules/shared/shared.service";
 import {
   enableWithStockAtTen,
   type UnbookedCompany,
@@ -23,10 +16,17 @@ import {
   receiveFiveParts,
   shipFiveParts,
   createUnbookedCompany
-} from "../../../../helpers/accounting-activation";
-import { USER, unwrap, seed } from "../../../../helpers/company";
-import { handlesOf } from "../../../../helpers/handles";
-import { expect, test } from "../../../../helpers/test";
+} from "@e2e/helpers/accounting-activation";
+import { USER, unwrap, seed } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import {
+  repairLegacyJournals as journalLegacyDocuments,
+  activateAccounting
+} from "~/modules/accounting/accounting.service";
+import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
+import { bookAdjustment, invokePosting } from "~/modules/shared/shared.service";
 test("the enable's re-cost leaves a job return out of the layers", async ({
   db
 }) => {

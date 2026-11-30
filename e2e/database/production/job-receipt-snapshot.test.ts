@@ -6,12 +6,12 @@
 // Complete dialog decides from getJobReceiptSnapshot which units a completion
 // receives, so the snapshot must agree with complete_job_to_inventory.
 
+import { type Company, createJob, seed, USER } from "@e2e/helpers/company";
+import { stockPart } from "@e2e/helpers/documents";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { getJobReceiptSnapshot } from "~/modules/production/production.service";
 import { getSerialCompleteChoice } from "~/modules/production/ui/Jobs/job-complete-logic";
-import { type Company, createJob, seed, USER } from "../../helpers/company";
-import { stockPart } from "../../helpers/documents";
-import { expect, test } from "../../helpers/test";
 
 /** A Ready serial job with one numbered single unit per serial. */
 async function numberedSerialJob(

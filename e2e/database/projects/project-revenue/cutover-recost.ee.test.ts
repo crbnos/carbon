@@ -7,9 +7,6 @@
 // Cost Plus billing and the project cost summary read the project ledger,
 // so both show the re-costed cost.
 
-import { sql } from "kysely";
-import { postProjectIssue } from "~/modules/projects/projects.service";
-import { invokePosting } from "~/modules/shared/shared.service";
 import {
   addReleasedProject,
   enableWithStockAtTen,
@@ -17,12 +14,15 @@ import {
   moveBeforeCutover,
   receiveFiveParts,
   createUnbookedCompany
-} from "../../../helpers/accounting-activation";
-import { USER, seed } from "../../../helpers/company";
-import { handlesOf } from "../../../helpers/handles";
+} from "@e2e/helpers/accounting-activation";
+import { USER, seed } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { sql } from "kysely";
+import { postProjectIssue } from "~/modules/projects/projects.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 import { generateCostPlusItems } from "@carbon/ee/project-revenue.server";
-import { expect, test } from "../../../helpers/test";
+import { expect, test } from "@e2e/helpers/test";
 
 /** A Cost Plus line (fee 8 %) billing the project's element. */
 async function costPlusLine(

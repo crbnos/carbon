@@ -2,19 +2,19 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // What an MRP run reads for its planning actions: the nettable stock of each
 // netting segment, and who owns an action.
 
 import type { KyselyDatabase } from "@carbon/database/client";
 import { COMMON_SEGMENT } from "@carbon/database/mrp-engine";
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { itemLocationSegmentKey } from "@packages/planning/src/mrp/open-supply-orders";
 import { loadSegmentOnHand } from "@packages/planning/src/mrp/planning-actions";
 import { loadResponsibleEmployeeResolver } from "@packages/planning/src/mrp/responsible-employee";
 import type { Transaction } from "kysely";
 import { describe } from "vitest";
-import { createCompany, type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 let f: Company;
 let other: Company;

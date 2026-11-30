@@ -5,16 +5,16 @@
 // Importing a Ramp reimbursement: it is created once, as a Draft, and never
 // written again.
 
+import { insertEmployee } from "@e2e/helpers/accounting-activation";
+import { type Db } from "@e2e/helpers/database";
+import { createRampCompany } from "@e2e/helpers/ramp";
+import { expect, test } from "@e2e/helpers/test";
 import {
   createRampReimbursement,
   RAMP_REIMBURSEMENT_ENTITY_TYPE,
   type RampReimbursementDraft
 } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-reimbursement";
 import { describe } from "vitest";
-import { insertEmployee } from "../../helpers/accounting-activation";
-import { type Db } from "../../helpers/database";
-import { createRampCompany } from "../../helpers/ramp";
-import { expect, test } from "../../helpers/test";
 
 /** A Ramp company with an employee to reimburse and two expense accounts. */
 async function createEmployee(db: Db) {

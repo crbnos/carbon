@@ -4,12 +4,12 @@
 
 import { getCompanyTimeZone } from "@carbon/database";
 import { datetime } from "@carbon/utils/datetime";
-import { SERVICE_LABOR_COST_RATE_MISSING } from "~/modules/service/service.service";
 import {
   type ServiceCompany,
   createServiceCompany
-} from "../../helpers/service-job";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/service-job";
+import { expect, test } from "@e2e/helpers/test";
+import { SERVICE_LABOR_COST_RATE_MISSING } from "~/modules/service/service.service";
 
 /** Runs `post-time` and returns the journal it wrote, or null. */
 async function postTime(f: ServiceCompany, serviceJobId: string) {

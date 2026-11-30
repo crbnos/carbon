@@ -15,6 +15,23 @@ import {
   resolveSerialNumberTiming,
   type SerialNumberTiming
 } from "@carbon/database/sequence";
+import {
+  createCompany,
+  type Company,
+  createJob,
+  seed,
+  TIME_ZONE,
+  USER,
+  unwrap
+} from "@e2e/helpers/company";
+import { stockPart } from "@e2e/helpers/documents";
+import { handlesOf } from "@e2e/helpers/handles";
+import { holdUnits, raiseIssueOnUnit } from "@e2e/helpers/job-unit-hold";
+import {
+  localApiKeyClient,
+  localServiceRoleClient
+} from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { now } from "@internationalized/date";
 import { sql } from "kysely";
 import { describe, vi } from "vitest";
@@ -26,20 +43,6 @@ import {
 import { assignJobSerialNumbers } from "~/modules/production/production.service";
 import { closeIssue } from "~/modules/quality/quality.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import {
-  createCompany,
-  type Company,
-  createJob,
-  seed,
-  TIME_ZONE,
-  USER,
-  unwrap
-} from "../../helpers/company";
-import { stockPart } from "../../helpers/documents";
-import { handlesOf } from "../../helpers/handles";
-import { holdUnits, raiseIssueOnUnit } from "../../helpers/job-unit-hold";
-import { localApiKeyClient, localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
 const client = localServiceRoleClient();
 

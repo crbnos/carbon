@@ -9,21 +9,21 @@ import {
   type Actor,
   createServiceContext
 } from "@carbon/api/service-fn.server";
-import { describe } from "vitest";
-import * as production from "~/modules/production/production.server";
-import {
-  jobMethodReplacementRefusal,
-  upsertJobMethod
-} from "~/modules/production/production.service";
 import {
   createCompany,
   type Company,
   createJob,
   seed,
   USER
-} from "../../helpers/company";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
+import { describe } from "vitest";
+import * as production from "~/modules/production/production.server";
+import {
+  jobMethodReplacementRefusal,
+  upsertJobMethod
+} from "~/modules/production/production.service";
 
 const client = localServiceRoleClient();
 

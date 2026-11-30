@@ -4,9 +4,9 @@
 
 import { randomUUID } from "node:crypto";
 import { getTimesheetCloseReadiness } from "@carbon/database/timesheet-readiness";
+import { expect, test } from "@e2e/helpers/test";
 import type { Client } from "pg";
 import { describe } from "vitest";
-import { expect, test } from "../../helpers/test";
 
 // The fixtures are inserted with `session_replication_role = replica` (foreign
 // keys and triggers off) so they need no group, location or employee type

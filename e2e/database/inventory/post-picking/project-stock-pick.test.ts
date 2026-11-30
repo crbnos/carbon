@@ -6,6 +6,9 @@
 // and consumption out of the picked stock books that stripe.
 
 import { getPickedBudgets } from "@carbon/database/picked-consumption";
+import { handlesOf } from "@e2e/helpers/handles";
+import { createProjectCompany } from "@e2e/helpers/project";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import {
   issueMaterial,
@@ -13,9 +16,6 @@ import {
   postStockTransfer as postStockTransferBody
 } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { handlesOf } from "../../../helpers/handles";
-import { createProjectCompany } from "../../../helpers/project";
-import { expect, test } from "../../../helpers/test";
 
 type Ctx = Parameters<typeof handlesOf>[0];
 

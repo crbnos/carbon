@@ -6,13 +6,13 @@
 // invoice header's field names its own company's record, and is written on
 // its own company's invoice.
 
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import {
   updatePurchaseInvoiceField,
   updateSalesInvoiceField
 } from "~/modules/invoicing/invoicing.server";
-import { type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 const INVOICING = { invoicing: ["view", "update"] } as const;
 

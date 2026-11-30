@@ -2,6 +2,16 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import {
+  type Company,
+  createJob,
+  seed,
+  USER,
+  unwrap,
+  createWorkCenter
+} from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import {
   dryRunJobOperationIssues,
@@ -18,16 +28,6 @@ import {
 } from "~/modules/settings/settings.service";
 import { invokePosting } from "~/modules/shared/shared.service";
 import { assertMethodHasPullFrom } from "~/modules/shared/strict-backflush";
-import {
-  type Company,
-  createJob,
-  seed,
-  USER,
-  unwrap,
-  createWorkCenter
-} from "../../helpers/company";
-import { handlesOf } from "../../helpers/handles";
-import { expect, test } from "../../helpers/test";
 
 type Ctx = Company["ctx"];
 

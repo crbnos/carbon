@@ -6,6 +6,9 @@
 // it twice. An id is unique within a company only, so every write names both.
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { datetime } from "@carbon/utils/datetime";
+import { type TwoCompanies } from "@e2e/helpers/callers";
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import {
   claimStep,
   failInterruptedSteps,
@@ -19,9 +22,6 @@ import {
   loadRunContext
 } from "@packages/jobs/src/workflows/engine/log";
 import { type Insertable, sql } from "kysely";
-import { type TwoCompanies } from "../../helpers/callers";
-import { type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 type RunRow = Partial<Insertable<KyselyDatabase["workflowRun"]>>;
 

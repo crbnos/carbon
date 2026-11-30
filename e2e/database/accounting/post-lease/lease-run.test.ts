@@ -5,13 +5,13 @@
 // Posting a lease run stamps each lessee schedule line it posts; reversing
 // the run clears the stamps. The posting is one Kysely transaction.
 
+import { createLease } from "@e2e/helpers/lease";
+import { holdInDraftRun } from "@e2e/helpers/run";
+import { expect, test } from "@e2e/helpers/test";
 import {
   postRevenueRecognitionRun,
   reverseRevenueRecognitionRun
 } from "~/modules/accounting/accounting.service";
-import { createLease } from "../../../helpers/lease";
-import { holdInDraftRun } from "../../../helpers/run";
-import { expect, test } from "../../../helpers/test";
 
 test("a lease run stamps its lessee schedule lines and Reverse Run clears them", async ({
   db

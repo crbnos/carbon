@@ -6,8 +6,8 @@
 // outside-processing line stocks nothing (the job it serves is the supply),
 // so counting it too made planning see a job's quantity twice.
 
-import { type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 
 async function openPurchaseOrder(
   company: Company,

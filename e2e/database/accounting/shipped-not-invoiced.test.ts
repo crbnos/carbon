@@ -2,9 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { getShippedNotInvoiced } from "~/modules/accounting/accounting.service";
-import { expect, test } from "../../helpers/test";
 
 test("warns only for net shipments whose quantity remains uninvoiced, including fixed assets", async ({
   connect
