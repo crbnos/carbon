@@ -21,7 +21,7 @@ import {
   useCurrencyDecimals,
   useCurrencyDecimalsLookup
 } from "./useCurrencies";
-import { useCurrencyFormatter } from "./useCurrencyFormatter";
+import { useBaseCurrency, useCurrencyFormatter } from "./useCurrencyFormatter";
 import { useDateFormatter } from "./useDateFormatter";
 import { useDrawerItem, useLinkedDrawerItem } from "./useDrawerItem";
 import { useFileUpload } from "./useFileUpload";
@@ -63,6 +63,7 @@ export {
   useCurrencies,
   useCurrencyDecimals,
   useCurrencyDecimalsLookup,
+  useBaseCurrency,
   useCurrencyFormatter,
   useDateFormatter,
   useDrawerItem,
