@@ -4,6 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { holdsGate } from "@carbon/database/access";
+import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { EPSILON } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
@@ -142,12 +143,37 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const confirmedLines = confirmed.flatMap((contract) =>
     contractLinesBillingProject(contract, projectId)
   );
+  // The card is in the base currency. A contract with billing lines is in
+  // base already; a Fixed Price contract may not be, so its funded, billed and
+  // recognized amounts are converted with its own rate before they are added.
+  const inBase = (amount: number, exchangeRate: number) => {
+    if (Number.isFinite(exchangeRate) && exchangeRate > 0)
+      return toBaseAmount(amount, exchangeRate);
+    logger.warning("A project contract has no usable exchange rate", {
+      companyId,
+      projectId,
+      exchangeRate
+    });
+    return amount;
+  };
+  const rateOfLine = new Map(
+    confirmed.flatMap((contract) =>
+      contract.lines.map((line) => [line.id, contract.exchangeRate] as const)
+    )
+  );
+  const lineInBase = (lineId: string, amount: number) =>
+    inBase(amount, rateOfLine.get(lineId) ?? 1);
   // Funded counts each line once at its current terms: an amendment's copy
   // replaces the line it amends, on whichever project the copy now bills.
-  const currentLines = confirmed.flatMap((contract) =>
-    contractLinesBillingProject(
-      { ...contract, lines: currentContractLines(contract.lines) },
-      projectId
+  const fundedByContract = confirmed.map((contract) =>
+    inBase(
+      projectContractFunded(
+        contractLinesBillingProject(
+          { ...contract, lines: currentContractLines(contract.lines) },
+          projectId
+        )
+      ),
+      contract.exchangeRate
     )
   );
   const billingLineIds = confirmedLines
@@ -171,7 +197,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             ? client
                 .from("customerContractInvoiceLine")
                 .select(
-                  "amount, invoice:customerContractInvoice!customerContractInvoiceLine_invoice_fkey!inner(status)"
+                  "amount, customerContractLineId, invoice:customerContractInvoice!customerContractInvoiceLine_invoice_fkey!inner(status)"
                 )
                 .eq("companyId", companyId)
                 .in("customerContractLineId", fixedLineIds)
@@ -202,15 +228,19 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           id: (
             confirmed.find((row) => row.status === "Active") ?? confirmed[0]!
           ).id,
-          funded: projectContractFunded(currentLines),
+          funded: sum(fundedByContract),
           incurred: sum(fundingRows.map((row) => Number(row.incurred))),
           billed:
             sum(fundingRows.map((row) => Number(row.billed))) +
-            sum((fixedBilled?.data ?? []).map((row) => Number(row.amount))),
+            sum(
+              (fixedBilled?.data ?? []).map((row) =>
+                lineInBase(row.customerContractLineId, Number(row.amount))
+              )
+            ),
           unbilled: sum(fundingRows.map((row) => Number(row.unbilled))),
           revenue: sum(
-            Object.values(revenue?.data ?? {}).map(
-              (line) => line.recognizedToDate
+            Object.entries(revenue?.data ?? {}).map(([lineId, line]) =>
+              lineInBase(lineId, line.recognizedToDate)
             )
           )
         }

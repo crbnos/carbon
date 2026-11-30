@@ -3224,7 +3224,7 @@ export async function getProjectContracts(
     client
       .from("customerContract")
       .select(
-        "id, customerContractId, name, status, projectId, lines:customerContractLine!customerContractLine_contract_fkey(id, projectId, amendsLineId, billingMethod, fundedAmount, quantity, rate)"
+        "id, customerContractId, name, status, projectId, currencyCode, exchangeRate, lines:customerContractLine!customerContractLine_contract_fkey(id, projectId, amendsLineId, billingMethod, fundedAmount, quantity, rate)"
       )
       .eq("companyId", args.companyId)
       .eq("projectId", args.projectId)
@@ -3232,7 +3232,7 @@ export async function getProjectContracts(
     client
       .from("customerContractLine")
       .select(
-        "contract:customerContract!customerContractLine_contract_fkey!inner(id, customerContractId, name, status, projectId, lines:customerContractLine!customerContractLine_contract_fkey(id, projectId, amendsLineId, billingMethod, fundedAmount, quantity, rate))"
+        "contract:customerContract!customerContractLine_contract_fkey!inner(id, customerContractId, name, status, projectId, currencyCode, exchangeRate, lines:customerContractLine!customerContractLine_contract_fkey(id, projectId, amendsLineId, billingMethod, fundedAmount, quantity, rate))"
       )
       .eq("companyId", args.companyId)
       .eq("projectId", args.projectId)
