@@ -1,5 +1,5 @@
 {
-  "totalTools": 1875,
+  "totalTools": 1876,
   "modules": 16,
   "tools": [
     {"name":"accounting_closePeriod","classification":"WRITE","schema":"7e5905ac5974","response":"7e5905ac5974","permission":"accounting.accountingPeriods:create+update+view","paginates":false},
@@ -1435,6 +1435,7 @@
     {"name":"sales_cancelContract","classification":"WRITE","schema":"ed974737cc9b","response":"fcd0a812e4ea","permission":"sales.serviceContracts:create+update+view","paginates":false},
     {"name":"sales_cancelSalesReturnOrder","classification":"WRITE","schema":"7f8214d1083f","response":"3797626bd17e","permission":"sales.returns:create+update+view","paginates":false},
     {"name":"sales_changeReturnLineToService","classification":"WRITE","schema":"db23e8f5b514","response":"f9d1513a44f3","permission":"all of sales.returns:Edit+service.jobs:Edit","paginates":false},
+    {"name":"sales_checkQuoteDeliveryDates","classification":"READ","schema":"1c6c36b4556c","response":"c2ac76814623","permission":"sales:view one of sales.customers|sales.portals|sales.rfqs|sales.quotes|sales.salesOrders|sales.returns|sales.serviceContracts|sales.projectContracts|sales.rentalAgreements|sales.priceLists|sales.pricingRules|sales.salesRules|sales.noQuoteReasons|sales.returnReasons|sales.statuses|sales.types","paginates":false},
     {"name":"sales_checkSalesOrderLineDeliveryDate","classification":"READ","schema":"13cda3e941a1","response":"35d67732fc52","permission":"none one of inventory.shipments|invoicing.salesInvoices|sales.customers|sales.portals|sales.rfqs|sales.quotes|sales.salesOrders|sales.returns|sales.serviceContracts|sales.projectContracts|sales.rentalAgreements|sales.priceLists|sales.pricingRules|sales.salesRules|sales.noQuoteReasons|sales.returnReasons|sales.statuses|sales.types","paginates":false},
     {"name":"sales_classifyRentalUnit","classification":"WRITE","schema":"c0302e950d66","response":"c2c8ef2bbef1","permission":"accounting.revenueRecognition:create+update+view","paginates":false},
     {"name":"sales_confirmContract","classification":"WRITE","schema":"a806875e8efc","response":"3797626bd17e","permission":"sales.serviceContracts:create+update+view","paginates":false},

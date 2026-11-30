@@ -373,6 +373,10 @@ export const path = {
         generatePath(
           `${api}/sales/quote/line/${methodId}/bom.csv?withOperations=${withOperations}`
         ),
+      quoteDeliveryDate: (quoteId: string, entries: string[]) =>
+        `${generatePath(`${api}/quote/${quoteId}/delivery-date`)}?${new URLSearchParams(
+          entries.map((entry) => ["entry", entry])
+        )}`,
       quoteLines: (quoteId: string) =>
         generatePath(`${api}/sales/quotes/${quoteId}/lines`),
       quotes: `${api}/sales/quotes`,

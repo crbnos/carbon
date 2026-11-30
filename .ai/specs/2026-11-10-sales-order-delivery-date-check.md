@@ -140,7 +140,7 @@ If a later save passes the check, the server clears the 2 override columns. A co
 
 | Decision | Choice | Rationale |
 |---|---|---|
-| Where the check runs | Sales order line only; no RFQ check; the quote keeps its lead-time simulation | Every product surveyed checks the sales order line; none checks an RFQ (research pattern 1) |
+| Where the check runs | Sales order line only; no RFQ check; the quote keeps its lead-time simulation. **Changed 2026-11-26:** the quote also shows the check, read-only, per quantity break at today + its lead time (line pricing and the Won drawer), so a user sees before converting what the conversion will flag; still no RFQ check | Every product surveyed checks the sales order line; none checks an RFQ (research pattern 1) |
 | Check levels | `None`, `Lead Time`, `Stock`, `Capacity` | D365 `Delivery date control`, Oracle promising modes (research pattern 2) |
 | Where the level lives | `companySettings` default + `itemPlanning` override per item and location, NULL = inherit | Copies `defaultPlanningHorizonDays` / `itemPlanning.planningHorizonDays`; the line has a location |
 | The fence | The cumulative lead time through the BOM; no separate fence setting | The user decided; SAP RLT and Oracle infinite fence; no setup; no clash with `planningTimeFenceDays` |

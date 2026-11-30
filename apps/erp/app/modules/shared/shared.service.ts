@@ -1579,6 +1579,28 @@ export async function requireCompanyRecord(
 }
 
 /**
+ * The location of a sales order made from a quote. An order always has one; a
+ * quote can lack one (Paperless Parts imports never set it), so it falls back
+ * to the quote's shipment location, then the company's first location.
+ */
+export async function quoteOrderLocationId(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  quote: { locationId: string | null; shipmentLocationId: string | null }
+): Promise<string | null> {
+  if (quote.locationId) return quote.locationId;
+  if (quote.shipmentLocationId) return quote.shipmentLocationId;
+  const first = await db
+    .selectFrom("location")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .orderBy("createdAt")
+    .orderBy("id")
+    .executeTakeFirst();
+  return first?.id ?? null;
+}
+
+/**
  * `requireCompanyRecord` for a service function: a refusal instead of a thrown
  * `Response`. Checked with the service role, so it holds for an RLS-bypassing
  * write that follows.
@@ -10054,21 +10076,10 @@ export async function convertDocument(
           ? "To Ship and Invoice"
           : "To Invoice";
 
-        // An order always has a location. A quote can reach here without
-        // one (Paperless Parts imports never set it), so fall back to the
-        // quote's shipment location, then the company's first location.
-        const locationId =
-          quote.data.locationId ??
-          quoteShipping.data.locationId ??
-          (
-            await trx
-              .selectFrom("location")
-              .select("id")
-              .where("companyId", "=", companyId)
-              .orderBy("createdAt")
-              .orderBy("id")
-              .executeTakeFirst()
-          )?.id;
+        const locationId = await quoteOrderLocationId(trx, companyId, {
+          locationId: quote.data.locationId,
+          shipmentLocationId: quoteShipping.data.locationId
+        });
         if (!locationId) {
           throw new Error("The company has no location for the sales order");
         }

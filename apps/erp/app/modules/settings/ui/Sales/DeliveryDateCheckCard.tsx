@@ -48,8 +48,9 @@ export function DeliveryDateCheckCard({
           </CardTitle>
           <CardDescription>
             <Trans>
-              Warn when a sales order line's promised date can't be met. To use
-              a different check for one item, set it on the item's Planning tab.
+              Warn when a sales order line's promised date, or a quote's lead
+              time, can't be met. To use a different check for one item, set it
+              on the item's Planning tab.
             </Trans>
           </CardDescription>
         </CardHeader>

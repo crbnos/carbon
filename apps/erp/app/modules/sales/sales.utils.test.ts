@@ -17,6 +17,7 @@ import {
   customerPortalRefusal,
   customerPortalServesFile,
   decideRecalcPricing,
+  deliveryCheckRounds,
   getEffectiveDefaultMarkups,
   leaseCommencementPreview,
   leaseTermMonths,
@@ -955,6 +956,44 @@ describe("customerPortalEarliestExpiry", () => {
     ["2026-11-05", "2026-10-01", "2026-10-01"]
   ])("today %s, stored %s → %s", (today, stored, earliest) => {
     expect(customerPortalEarliestExpiry(today, stored)).toBe(earliest);
+  });
+});
+
+describe("deliveryCheckRounds", () => {
+  const check = (key: string, itemId: string, locationId = "loc_1") => ({
+    key,
+    itemId,
+    locationId
+  });
+
+  it("puts each quantity break of one item and location in its own round", () => {
+    expect(
+      deliveryCheckRounds([
+        check("a:10", "item_a"),
+        check("a:50", "item_a"),
+        check("b:5", "item_b"),
+        check("a:100", "item_a")
+      ])
+    ).toEqual([
+      [check("a:10", "item_a"), check("b:5", "item_b")],
+      [check("a:50", "item_a")],
+      [check("a:100", "item_a")]
+    ]);
+  });
+
+  it("checks one item at two locations together", () => {
+    expect(
+      deliveryCheckRounds([
+        check("a:10", "item_a", "loc_1"),
+        check("a:20", "item_a", "loc_2")
+      ])
+    ).toEqual([
+      [check("a:10", "item_a", "loc_1"), check("a:20", "item_a", "loc_2")]
+    ]);
+  });
+
+  it("returns no rounds for no checks", () => {
+    expect(deliveryCheckRounds([])).toEqual([]);
   });
 });
 

@@ -1127,6 +1127,26 @@ export const DELIVERY_CHECKED_LINE_TYPES: ReadonlySet<SalesOrderLineType> =
 type DeliveryDateConstraint =
   Database["public"]["Enums"]["deliveryDateConstraint"];
 
+/**
+ * Splits delivery checks into rounds that hold at most one check per item
+ * and location. The engine lets checks of one item and location in one call
+ * claim stock from each other, as the lines of one order do; a quote's
+ * quantity breaks are alternatives, so each must be checked alone. Pure.
+ */
+export function deliveryCheckRounds<
+  T extends { itemId: string | null; locationId: string | null }
+>(checks: T[]): T[][] {
+  const rounds: T[][] = [];
+  const countByKey = new Map<string, number>();
+  for (const check of checks) {
+    const key = `${check.itemId}:${check.locationId}`;
+    const round = countByKey.get(key) ?? 0;
+    countByKey.set(key, round + 1);
+    (rounds[round] ??= []).push(check);
+  }
+  return rounds;
+}
+
 export type StoredDeliveryDate = {
   deliveryDateStatus: DeliveryDateStatus | null;
   deliveryDateOverriddenBy: string | null;

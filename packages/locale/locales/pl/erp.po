@@ -1345,6 +1345,9 @@ msgstr "{previewCount, plural, one {Spowoduje ustawienie +{hoursInput}h godzin n
 msgid "{previewCount, plural, one {This will set +{hoursInput}h of overtime on # person-day.} other {This will set +{hoursInput}h of overtime on # person-days.}}"
 msgstr "{previewCount, plural, one {Spowoduje ustawienie +{hoursInput}h godzin nadliczbowych na # dzień pracy.} other {Spowoduje ustawienie +{hoursInput}h godzin nadliczbowych na # dni pracy.}}"
 
+msgid "{promised} cannot be met."
+msgstr "Termin {promised} jest nie do dotrzymania."
+
 msgid "{purgeRowCount, plural, one {Permanently delete # row?} other {Permanently delete # rows?}}"
 msgstr "{purgeRowCount, plural, one {Trwale usuń # wiersz?} other {Trwale usuń # wierszy?}}"
 
@@ -6594,6 +6597,9 @@ msgstr "Zwana metodą w Carbon — komponenty plus operacje, które tworzą czę
 msgid "Camera"
 msgstr "Kamera"
 
+msgid "Can be delivered by {promised}."
+msgstr "Dostawa możliwa do {promised}."
+
 msgid "can create"
 msgstr "może utworzyć"
 
@@ -9019,6 +9025,9 @@ msgstr "Nie można było zapisać"
 msgid "Couldn't calculate the buildable quantity"
 msgstr "Nie udało się obliczyć ilości możliwej do wyprodukowania"
 
+msgid "Couldn't check the delivery date."
+msgstr "Nie udało się sprawdzić daty dostawy."
+
 msgid "Couldn't check the delivery date. You can still save."
 msgstr "Nie udało się sprawdzić daty dostawy. Nadal możesz zapisać."
 
@@ -10932,6 +10941,9 @@ msgstr "Dostawy"
 msgid "Deliveries are signed with the new secret at once. Update your endpoint with it."
 msgstr "Dostawy są podpisywane nowym tajnym kluczem natychmiast. Aktualizuj swój punkt końcowy za jego pomocą."
 
+msgid "Delivery"
+msgstr "Dostawa"
+
 msgid "Delivery Address Line 1"
 msgstr "Dostawa – linia adresu 1"
 
@@ -11920,6 +11932,9 @@ msgstr "Każdy, lb, ft…"
 
 msgid "Earlier weeks are consumed first."
 msgstr "Wcześniejsze tygodnie są zużywane najpierw."
+
+msgid "Earliest {earliest}"
+msgstr "Najwcześniej {earliest}"
 
 msgid "Earliest operation start"
 msgstr "Najwcześniejszy początek operacji"
@@ -35528,8 +35543,8 @@ msgstr "Ostrzegaj, ale pozwól"
 msgid "Warn this many days before expiry"
 msgstr "Ostrzeż tyle dni przed terminem ważności"
 
-msgid "Warn when a sales order line's promised date can't be met. To use a different check for one item, set it on the item's Planning tab."
-msgstr "Ostrzega, gdy obiecana data pozycji zamówienia sprzedaży nie może zostać dotrzymana. Aby użyć innego sprawdzenia dla jednej pozycji, ustaw je na karcie Planowanie tej pozycji."
+msgid "Warn when a sales order line's promised date, or a quote's lead time, can't be met. To use a different check for one item, set it on the item's Planning tab."
+msgstr "Ostrzega, gdy obiecana data pozycji zamówienia sprzedaży lub czas realizacji oferty nie może zostać dotrzymany. Aby użyć innego sprawdzenia dla jednej pozycji, ustaw je na karcie Planowanie tej pozycji."
 
 msgid "Warn when the person inspecting an inbound item is the same person who received it."
 msgstr "Ostrzegaj, gdy osoba sprawdzająca przychodzący towar jest tą samą osobą, która go odebrała."

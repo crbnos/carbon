@@ -205,6 +205,7 @@ import {
   isContactEmailRequired,
   loadTaxCodes,
   lockOrderLines,
+  quoteOrderLocationId,
   refuseUnlessOwned,
   resolveInventoryAccount,
   sendSalesOrderEmail
@@ -284,6 +285,7 @@ import type {
   itemRentalRateValidator,
   noQuoteReasonValidator,
   pricingRuleValidator,
+  quoteDeliveryDateCheckValidator,
   quoteLineAdditionalChargesValidator,
   quoteLineValidator,
   quoteMaterialValidator,
@@ -337,6 +339,7 @@ import {
   DELIVERY_CHECKED_LINE_TYPES,
   type DeliveryDateColumns,
   decideRecalcPricing,
+  deliveryCheckRounds,
   draftInvoiceTotals,
   getDefaultRentalRates,
   getEffectiveDefaultMarkups,
@@ -16159,6 +16162,153 @@ export async function runDeliveryDateCheck(
     for (const result of checked) results.set(result.key, result);
   }
   return { results, controls };
+}
+
+/** One quantity break of a quote line, as the delivery date check answers it. */
+export type QuoteDeliveryCheck = {
+  quoteLineId: string;
+  quantity: number;
+  /** company today + the lead time: the date Convert to Order promises */
+  promisedDate: string;
+  control: DeliveryDateControl;
+  result: DeliveryDateResult | null;
+};
+
+/**
+ * The delivery date check of quote lines before they are converted. Each
+ * entry is one quantity break, promised on company today + its lead time,
+ * the date `convertDocument` gives the order line, at the location the order
+ * line gets. An entry without a lead time takes the break's saved one; a
+ * break with neither is not checked. Breaks are alternatives, so each is
+ * checked alone (`deliveryCheckRounds`). Writes nothing.
+ */
+export async function checkQuoteDeliveryDates(
+  ctx: ServiceContext,
+  input: z.infer<typeof quoteDeliveryDateCheckValidator>
+): Promise<QuoteDeliveryCheck[]> {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const lineIds = Array.from(new Set(input.entries.map((e) => e.quoteLineId)));
+
+  const [quote, shipment, lines, prices, timeZone] = await Promise.all([
+    db
+      .selectFrom("quote")
+      .select("locationId")
+      .where("id", "=", input.quoteId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst(),
+    db
+      .selectFrom("quoteShipment")
+      .select("locationId")
+      .where("id", "=", input.quoteId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst(),
+    db
+      .selectFrom("quoteLine")
+      .select([
+        "id",
+        "itemId",
+        "itemType",
+        "methodType",
+        "locationId",
+        "quantity"
+      ])
+      .where("id", "in", lineIds)
+      .where("quoteId", "=", input.quoteId)
+      .where("companyId", "=", companyId)
+      .execute(),
+    db
+      .selectFrom("quoteLinePrice")
+      .select(["quoteLineId", "quantity", "leadTime"])
+      .where("quoteLineId", "in", lineIds)
+      .where("quoteId", "=", input.quoteId)
+      .where("companyId", "=", companyId)
+      .execute(),
+    getCachedCompanyTimeZone(db, companyId)
+  ]);
+  if (!quote) return [];
+
+  const orderLocationId = await quoteOrderLocationId(db, companyId, {
+    locationId: quote.locationId,
+    shipmentLocationId: shipment?.locationId ?? null
+  });
+  const today = datetime.today(timeZone);
+  const lineById = new Map(lines.map((line) => [line.id, line]));
+  const savedLeadTime = new Map(
+    prices.map((p) => [`${p.quoteLineId}:${Number(p.quantity)}`, p.leadTime])
+  );
+
+  const entries = new Map<
+    string,
+    DeliveryCheckCandidate & { quoteLineId: string }
+  >();
+  for (const entry of input.entries) {
+    const key = `${entry.quoteLineId}:${entry.quantity}`;
+    const line = lineById.get(entry.quoteLineId);
+    const leadTime = entry.leadTime ?? savedLeadTime.get(key);
+    // Only a break the line offers: each is a capacity run at most.
+    const isBreak = (line?.quantity ?? []).some(
+      (quantity) => Number(quantity) === entry.quantity
+    );
+    if (!line || !isBreak || leadTime === undefined || entries.has(key)) {
+      continue;
+    }
+    entries.set(key, {
+      key,
+      quoteLineId: entry.quoteLineId,
+      salesOrderLineId: null,
+      salesOrderLineType: line.itemType as SalesOrderLineType,
+      itemId: line.itemId,
+      locationId: line.locationId ?? orderLocationId,
+      methodType: line.methodType,
+      quantity: entry.quantity,
+      // A fractional lead time gives "2026-11-27.5"; the day is what counts.
+      promisedDate: today
+        .add({ days: Number(leadTime) })
+        .toString()
+        .slice(0, 10),
+      hasOpenJob: false
+    });
+  }
+
+  const candidates = [...entries.values()];
+  const controls = await resolveDeliveryDateControls(
+    ctx,
+    candidates.flatMap((c) =>
+      c.itemId && c.locationId
+        ? [{ itemId: c.itemId, locationId: c.locationId }]
+        : []
+    )
+  );
+  const checked = candidates.filter(
+    (c) =>
+      DELIVERY_CHECKED_LINE_TYPES.has(c.salesOrderLineType) &&
+      controls.get(`${c.itemId}:${c.locationId}`) !== "None"
+  );
+
+  const results = new Map<string, DeliveryDateResult>();
+  // One round at a time: a capacity simulation is heavy.
+  for (const round of deliveryCheckRounds(checked)) {
+    const answered = await runDeliveryDateCheck(ctx, round, {
+      capacity: "run"
+    });
+    for (const [key, result] of answered.results) results.set(key, result);
+  }
+
+  return candidates.map((entry) => ({
+    quoteLineId: entry.quoteLineId,
+    quantity: entry.quantity,
+    promisedDate: entry.promisedDate!,
+    // A line type the check skips (a Service line) reads None, as its
+    // order line would.
+    control:
+      (DELIVERY_CHECKED_LINE_TYPES.has(entry.salesOrderLineType) &&
+        entry.itemId &&
+        entry.locationId &&
+        controls.get(`${entry.itemId}:${entry.locationId}`)) ||
+      "None",
+    result: results.get(entry.key) ?? null
+  }));
 }
 
 export async function salesOrderLinesWithOpenJobs(

@@ -1345,6 +1345,9 @@ msgstr "{previewCount, plural, one {यह # व्यक्ति के लि
 msgid "{previewCount, plural, one {This will set +{hoursInput}h of overtime on # person-day.} other {This will set +{hoursInput}h of overtime on # person-days.}}"
 msgstr "{previewCount, plural, one {यह # व्यक्ति-दिन पर +{hoursInput}h ओवरटाइम सेट करेगा।} other {यह # व्यक्ति-दिनों पर +{hoursInput}h ओवरटाइम सेट करेगा।}}"
 
+msgid "{promised} cannot be met."
+msgstr "{promised} पूरा नहीं किया जा सकता।"
+
 msgid "{purgeRowCount, plural, one {Permanently delete # row?} other {Permanently delete # rows?}}"
 msgstr "{purgeRowCount, plural, one {# पंक्ति को स्थायी रूप से हटाएँ?} other {# पंक्तियों को स्थायी रूप से हटाएँ?}}"
 
@@ -6594,6 +6597,9 @@ msgstr "Carbon में एक विधि कहा जाता है — �
 msgid "Camera"
 msgstr "कैमरा"
 
+msgid "Can be delivered by {promised}."
+msgstr "{promised} तक डिलीवर किया जा सकता है।"
+
 msgid "can create"
 msgstr "बना सकते हैं"
 
@@ -9019,6 +9025,9 @@ msgstr "सहेज नहीं सके"
 msgid "Couldn't calculate the buildable quantity"
 msgstr "निर्माण योग्य मात्रा की गणना नहीं हो सकी"
 
+msgid "Couldn't check the delivery date."
+msgstr "डिलीवरी तिथि की जाँच नहीं हो सकी।"
+
 msgid "Couldn't check the delivery date. You can still save."
 msgstr "डिलीवरी तिथि की जाँच नहीं हो सकी। फिर भी आप सहेज सकते हैं।"
 
@@ -10932,6 +10941,9 @@ msgstr "डिलीवरी"
 msgid "Deliveries are signed with the new secret at once. Update your endpoint with it."
 msgstr "डिलीवरीज़ नए रहस्य के साथ तुरंत हस्ताक्षरित की जाती हैं। अपना एंडपॉइंट इससे अपडेट करें।"
 
+msgid "Delivery"
+msgstr "डिलीवरी"
+
 msgid "Delivery Address Line 1"
 msgstr "डिलीवरी पता लाइन 1"
 
@@ -11920,6 +11932,9 @@ msgstr "प्रत्येक, lb, ft…"
 
 msgid "Earlier weeks are consumed first."
 msgstr "पहले के सप्ताह सबसे पहले उपयोग किए जाते हैं।"
+
+msgid "Earliest {earliest}"
+msgstr "सबसे जल्दी {earliest}"
 
 msgid "Earliest operation start"
 msgstr "सबसे पहले संचालन शुरू"
@@ -35528,8 +35543,8 @@ msgstr "चेतावनी दें लेकिन अनुमति द�
 msgid "Warn this many days before expiry"
 msgstr "समाप्ति से पहले इतने दिन पहले चेतावनी दें"
 
-msgid "Warn when a sales order line's promised date can't be met. To use a different check for one item, set it on the item's Planning tab."
-msgstr "जब किसी बिक्री ऑर्डर लाइन की वादा की गई तारीख पूरी नहीं हो सकती, तो चेतावनी देता है। किसी एक आइटम के लिए अलग जाँच इस्तेमाल करने हेतु, उसे आइटम के योजना टैब पर सेट करें।"
+msgid "Warn when a sales order line's promised date, or a quote's lead time, can't be met. To use a different check for one item, set it on the item's Planning tab."
+msgstr "जब किसी बिक्री ऑर्डर लाइन की वादा की गई तारीख या किसी कोटेशन का लीड टाइम पूरा नहीं हो सकता, तो चेतावनी देता है। किसी एक आइटम के लिए अलग जाँच इस्तेमाल करने हेतु, उसे आइटम के योजना टैब पर सेट करें।"
 
 msgid "Warn when the person inspecting an inbound item is the same person who received it."
 msgstr "चेतावनी दें जब आने वाली वस्तु का निरीक्षण करने वाला व्यक्ति वही व्यक्ति हो जिसने इसे प्राप्त किया था।"

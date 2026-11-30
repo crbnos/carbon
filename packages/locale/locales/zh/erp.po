@@ -1345,6 +1345,9 @@ msgstr "{previewCount, plural, one {这将为 # 个人设置 +{hoursInput} 小�
 msgid "{previewCount, plural, one {This will set +{hoursInput}h of overtime on # person-day.} other {This will set +{hoursInput}h of overtime on # person-days.}}"
 msgstr "{previewCount, plural, one {这将在 # 个人天设置 +{hoursInput} 小时加班。} other {这将在 # 个人天设置 +{hoursInput} 小时加班。}}"
 
+msgid "{promised} cannot be met."
+msgstr "无法在 {promised} 交货。"
+
 msgid "{purgeRowCount, plural, one {Permanently delete # row?} other {Permanently delete # rows?}}"
 msgstr "{purgeRowCount, plural, one {永久删除 # 行？} other {永久删除 # 行？}}"
 
@@ -6594,6 +6597,9 @@ msgstr "在Carbon中称为方法 — 生产一个零件的组成部分和工序�
 msgid "Camera"
 msgstr "摄像头"
 
+msgid "Can be delivered by {promised}."
+msgstr "可在 {promised} 前交货。"
+
 msgid "can create"
 msgstr "可创建"
 
@@ -9019,6 +9025,9 @@ msgstr "无法保存"
 msgid "Couldn't calculate the buildable quantity"
 msgstr "无法计算可生产数量"
 
+msgid "Couldn't check the delivery date."
+msgstr "无法检查交货日期。"
+
 msgid "Couldn't check the delivery date. You can still save."
 msgstr "无法检查交货日期。您仍可保存。"
 
@@ -10932,6 +10941,9 @@ msgstr "交付"
 msgid "Deliveries are signed with the new secret at once. Update your endpoint with it."
 msgstr "投递将立即使用新密钥进行签名。请使用此密钥配置您的端点。"
 
+msgid "Delivery"
+msgstr "交货"
+
 msgid "Delivery Address Line 1"
 msgstr "送货地址第1行"
 
@@ -11920,6 +11932,9 @@ msgstr "每个、磅、英尺…"
 
 msgid "Earlier weeks are consumed first."
 msgstr "较早的周次先被消耗。"
+
+msgid "Earliest {earliest}"
+msgstr "最早 {earliest}"
 
 msgid "Earliest operation start"
 msgstr "最早操作开始"
@@ -35528,8 +35543,8 @@ msgstr "警告但允许"
 msgid "Warn this many days before expiry"
 msgstr "在有效期前提醒多少天"
 
-msgid "Warn when a sales order line's promised date can't be met. To use a different check for one item, set it on the item's Planning tab."
-msgstr "当销售订单行的承诺日期无法满足时发出警告。要为某个物料使用不同的检查，请在该物料的“计划”选项卡中设置。"
+msgid "Warn when a sales order line's promised date, or a quote's lead time, can't be met. To use a different check for one item, set it on the item's Planning tab."
+msgstr "当销售订单行的承诺日期或报价的交货期无法满足时发出警告。要为某个物料使用不同的检查，请在该物料的“计划”选项卡中设置。"
 
 msgid "Warn when the person inspecting an inbound item is the same person who received it."
 msgstr "当检验入库物料的人与收货人相同时发出警告。"

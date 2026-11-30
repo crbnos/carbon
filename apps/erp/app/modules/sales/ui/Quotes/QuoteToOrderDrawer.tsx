@@ -80,6 +80,8 @@ import type {
   QuotationShipment
 } from "../../types";
 import { useOpportunityDocuments } from "../Opportunity/OpportunityDocuments";
+import { QuoteDeliveryDateBadge } from "./QuoteDeliveryDateBadge";
+import { useQuoteDeliveryDateCheck } from "./useQuoteDeliveryDateCheck";
 
 const logger = getLogger("erp", "quotetoorderdrawer");
 
@@ -536,6 +538,19 @@ const LinePricingOptions = ({
   const { t } = useLingui();
   const [selectedValue, setSelectedValue] = useState("");
   const currencyDecimals = useCurrencyDecimals(quoteCurrency);
+  // Each break at its saved lead time, the one the conversion promises. Sent
+  // in the URL, so a lead time changed since the last check is asked again.
+  const delivery = useQuoteDeliveryDateCheck({
+    quoteId: line.quoteId ?? "",
+    entries: (options ?? [])
+      .filter((option) => line.quantity?.includes(option.quantity))
+      .map((option) => ({
+        quoteLineId: line.id!,
+        quantity: option.quantity,
+        leadTime: option.leadTime
+      })),
+    enabled: Boolean(line.id && line.quoteId)
+  });
   const [showOverride, setShowOverride] = useState(false);
   const [overridePricing, setOverridePricing] = useState<SelectedLine>({
     quantity: 1,
@@ -723,7 +738,34 @@ const LinePricingOptions = ({
                         )}
                       </Td>
                       <Td>
-                        {option.leadTime} {pluralize(option.leadTime, "day")}
+                        {/* Stacked under the days, so the badge widens the
+                            column as little as it can. */}
+                        <div className="flex flex-col items-start gap-1 whitespace-nowrap">
+                          <span>
+                            {option.leadTime}{" "}
+                            {pluralize(option.leadTime, "day")}
+                          </span>
+                          {delivery.failed ? (
+                            <span className="text-xs text-muted-foreground">
+                              <Trans>Couldn't check the delivery date.</Trans>
+                            </span>
+                          ) : delivery.isChecked ? (
+                            <QuoteDeliveryDateBadge
+                              check={delivery.checkFor(
+                                line.id!,
+                                option.quantity
+                              )}
+                              isUpdating={delivery.showSpinner}
+                            />
+                          ) : (
+                            delivery.showSpinner && (
+                              <Spinner
+                                className="h-3 w-3"
+                                aria-label={t`Checking the delivery date`}
+                              />
+                            )
+                          )}
+                        </div>
                       </Td>
                       <Td>
                         {formatter.format(

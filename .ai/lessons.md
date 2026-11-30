@@ -5550,3 +5550,13 @@ A new stock-out path names which rule it follows in its code comment and has a d
 - A scripted multi-site edit can corrupt brackets; run the typecheck right after it.
 
 **Applies to:** Multi-path fixes run through the Agent tool or `/conductor`.
+
+## A day count from a NUMERIC column must be whole before CalendarDate.add
+
+**Context:** `quoteLinePrice.leadTime` is `NUMERIC(10,5)`, and the quote grid accepts decimals. The quote delivery check computes "today + lead time" the same way `convertDocument` writes `salesOrderLine.promisedDate`.
+
+**Problem:** `CalendarDate.add({ days: 1.5 })` throws no error. It returns a date whose `toString()` is `"2026-11-27.5"`, and Postgres refuses that string for a DATE column. So converting a quote whose chosen break has a fractional lead time fails, and a reader that formats the string shows a broken date.
+
+**Rule:** Before you pass a stored day count to `CalendarDate.add`, decide how a fraction is handled (round up for a lead time) or refuse it in the validator. Never pass a NUMERIC value through as it is.
+
+**Applies to:** `convertDocument` (quote to sales order `promisedDate`), `checkQuoteDeliveryDates`, and any date built from `leadTime`, `daysToClose` or a similar NUMERIC day column.

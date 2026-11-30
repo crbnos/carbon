@@ -129,6 +129,7 @@ import {
   isSalesRfqLocked,
   mergeContractLineChanges,
   projectContractTermDefaults,
+  quoteDeliveryDateCheckValidator,
   quoteLineValidator,
   quoteMaterialValidator,
   quoteStatusType,
@@ -2555,6 +2556,38 @@ export const checkSalesOrderLineDeliveryDate = defineServiceFn({
         : "None",
       result: results.get(key) ?? null
     };
+  }
+});
+
+/**
+ * Check a quote's delivery dates.
+ *
+ * @remarks
+ * Runs the sales order delivery date check on quote lines before the quote is
+ * converted, and writes nothing. Each entry is one quantity break of a line,
+ * promised on today + its lead time: the date Convert to Order gives the
+ * order line. Without a lead time, the break's saved lead time is used. Each
+ * break is checked alone, since a quote offers its breaks as alternatives.
+ * An entry is left out when its line is not on the quote or its break has no
+ * lead time; its result is null when the line ships no item or its level is
+ * None.
+ *
+ * @param entries - The quantity breaks to check, each a quote line, a
+ * quantity and, optionally, the lead time in days.
+ * @returns Per break: the promised date, the check level and, when checked,
+ * its status, the earliest date and the reason.
+ * @mcp read
+ */
+export const checkQuoteDeliveryDates = defineServiceFn({
+  input: quoteDeliveryDateCheckValidator,
+  permission: { "sales.quotes": "View" },
+
+  async run(ctx, input) {
+    const refused = await refuseUnlessOwned(ctx, "quote", {
+      id: input.quoteId
+    });
+    if (refused) return refused;
+    return { checks: await service.checkQuoteDeliveryDates(ctx, input) };
   }
 });
 

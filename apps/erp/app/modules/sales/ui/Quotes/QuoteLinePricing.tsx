@@ -89,8 +89,10 @@ import type {
 } from "../../types";
 import { hasPriceAdjustments } from "../Pricing/PriceTraceModal";
 import { CostRowLabel, costRowLabelCellClass } from "./CostRowLabel";
+import { QuoteDeliveryDateBadge } from "./QuoteDeliveryDateBadge";
 import QuoteLeadTimeModal from "./QuoteLeadTimeModal";
 import QuoteLinePriceTraceModal from "./QuoteLinePriceTraceModal";
+import { useQuoteDeliveryDateCheck } from "./useQuoteDeliveryDateCheck";
 
 const logger = getLogger("erp", "sales", "quote-line-pricing");
 
@@ -193,6 +195,21 @@ const QuoteLinePricing = ({
     permissions.has({ "sales.quotes": "Edit" }) &&
     isEmployee &&
     ["Draft"].includes(routeData?.quote?.status ?? "");
+
+  // Before the quote is won: can each break's lead time be kept, as the
+  // order line will be checked once the quote is converted?
+  const delivery = useQuoteDeliveryDateCheck({
+    quoteId,
+    entries: quantities.map((quantity) => ({
+      quoteLineId: lineId,
+      quantity,
+      // A break with no price row sends none, so the server skips it, as
+      // the conversion refuses it.
+      leadTime: editableFields.prices[quantity]?.leadTime
+    })),
+    enabled:
+      isEmployee && ["Draft", "Sent"].includes(routeData?.quote?.status ?? "")
+  });
 
   const fetcher = useFetcher<{ id?: string; error: string | null }>();
   useEffect(() => {
@@ -1040,6 +1057,30 @@ const QuoteLinePricing = ({
                 );
               })}
             </Tr>
+            {(delivery.isChecked || delivery.failed) && (
+              <Tr>
+                <Td className={costRowLabelCellClass}>
+                  <CostRowLabel label={<Trans>Delivery</Trans>} />
+                </Td>
+                {delivery.failed ? (
+                  <Td
+                    colSpan={quantities.length}
+                    className="text-muted-foreground"
+                  >
+                    <Trans>Couldn't check the delivery date.</Trans>
+                  </Td>
+                ) : (
+                  quantities.map((quantity) => (
+                    <Td key={quantity.toString()}>
+                      <QuoteDeliveryDateBadge
+                        check={delivery.checkFor(lineId, quantity)}
+                        isUpdating={delivery.showSpinner}
+                      />
+                    </Td>
+                  ))
+                )}
+              </Tr>
+            )}
             {isEmployee && (
               <Tr className={cn(hasCalculatedCost && "[&>td]:bg-muted/60")}>
                 <Td className={costRowLabelCellClass}>

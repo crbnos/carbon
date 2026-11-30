@@ -1261,6 +1261,24 @@ export const deliveryDateCheckValidator = z.object({
   promisedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 });
 
+/** At most this many quantity breaks are checked in one request. */
+const QUOTE_DELIVERY_CHECK_MAX_ENTRIES = 100;
+
+export const quoteDeliveryDateCheckValidator = z.object({
+  quoteId: z.string().min(1),
+  entries: z
+    .array(
+      z.object({
+        quoteLineId: z.string().min(1),
+        quantity: z.number().positive(),
+        // The lead time as the quote shows it; omitted, the saved one.
+        leadTime: z.number().min(0).max(3650).optional()
+      })
+    )
+    .min(1)
+    .max(QUOTE_DELIVERY_CHECK_MAX_ENTRIES)
+});
+
 // Sales Order Locked Status
 export const SALES_ORDER_LOCKED_STATUSES = [
   "To Ship and Invoice",

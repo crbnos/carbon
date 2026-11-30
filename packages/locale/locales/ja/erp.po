@@ -1345,6 +1345,9 @@ msgstr "{previewCount, plural, one {# 人に +{hoursInput}h の超勤を設定�
 msgid "{previewCount, plural, one {This will set +{hoursInput}h of overtime on # person-day.} other {This will set +{hoursInput}h of overtime on # person-days.}}"
 msgstr "{previewCount, plural, one {# 人・日に +{hoursInput}h の超勤を設定します。} other {# 人・日に +{hoursInput}h の超勤を設定します。}}"
 
+msgid "{promised} cannot be met."
+msgstr "{promised}には間に合いません。"
+
 msgid "{purgeRowCount, plural, one {Permanently delete # row?} other {Permanently delete # rows?}}"
 msgstr "{purgeRowCount, plural, one {# 行を永久に削除しますか？} other {# 行を永久に削除しますか？}}"
 
@@ -6594,6 +6597,9 @@ msgstr "Carbonで「製法」と呼ばれるもの — 部品を製造するた�
 msgid "Camera"
 msgstr "カメラ"
 
+msgid "Can be delivered by {promised}."
+msgstr "{promised}までに納品できます。"
+
 msgid "can create"
 msgstr "作成できる"
 
@@ -9019,6 +9025,9 @@ msgstr "保存できませんでした"
 msgid "Couldn't calculate the buildable quantity"
 msgstr "製造可能数量を計算できませんでした"
 
+msgid "Couldn't check the delivery date."
+msgstr "納期を確認できませんでした。"
+
 msgid "Couldn't check the delivery date. You can still save."
 msgstr "納期を確認できませんでしたが、保存はできます。"
 
@@ -10932,6 +10941,9 @@ msgstr "納品"
 msgid "Deliveries are signed with the new secret at once. Update your endpoint with it."
 msgstr "配信は新しいシークレットで直ちに署名されます。エンドポイントを更新してください。"
 
+msgid "Delivery"
+msgstr "納期"
+
 msgid "Delivery Address Line 1"
 msgstr "配送先住所 1行目"
 
@@ -11920,6 +11932,9 @@ msgstr "各、ポンド、フィート…"
 
 msgid "Earlier weeks are consumed first."
 msgstr "早い週から消費されます。"
+
+msgid "Earliest {earliest}"
+msgstr "最短 {earliest}"
 
 msgid "Earliest operation start"
 msgstr "最早操作開始"
@@ -35528,8 +35543,8 @@ msgstr "警告するが許可する"
 msgid "Warn this many days before expiry"
 msgstr "使用期限の何日前に警告"
 
-msgid "Warn when a sales order line's promised date can't be met. To use a different check for one item, set it on the item's Planning tab."
-msgstr "受注明細の約束日に間に合わない場合に警告します。特定の品目で別のチェックを使うには、その品目の「計画」タブで設定します。"
+msgid "Warn when a sales order line's promised date, or a quote's lead time, can't be met. To use a different check for one item, set it on the item's Planning tab."
+msgstr "受注明細の約束日、または見積のリードタイムに間に合わない場合に警告します。特定の品目で別のチェックを使うには、その品目の「計画」タブで設定します。"
 
 msgid "Warn when the person inspecting an inbound item is the same person who received it."
 msgstr "受け取った人と同じ人が受け入れ品を検査する場合に警告します。"

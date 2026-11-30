@@ -1345,6 +1345,9 @@ msgstr "{previewCount, plural, one {이것은 # 명을 위해 +{hoursInput}시�
 msgid "{previewCount, plural, one {This will set +{hoursInput}h of overtime on # person-day.} other {This will set +{hoursInput}h of overtime on # person-days.}}"
 msgstr "{previewCount, plural, one {이것은 # 개의 인원-일에 대해 +{hoursInput}시간의 초과근무를 설정합니다.} other {이것은 # 개의 인원-일에 대해 +{hoursInput}시간의 초과근무를 설정합니다.}}"
 
+msgid "{promised} cannot be met."
+msgstr "{promised}은(는) 맞출 수 없습니다."
+
 msgid "{purgeRowCount, plural, one {Permanently delete # row?} other {Permanently delete # rows?}}"
 msgstr "{purgeRowCount, plural, one {# 행을 영구 삭제하시겠습니까?} other {# 행을 영구 삭제하시겠습니까?}}"
 
@@ -6594,6 +6597,9 @@ msgstr "Carbon에서는 이를 방법(method)이라고 부릅니다 — 품목�
 msgid "Camera"
 msgstr "카메라"
 
+msgid "Can be delivered by {promised}."
+msgstr "{promised}까지 납품할 수 있습니다."
+
 msgid "can create"
 msgstr "생성 가능"
 
@@ -9019,6 +9025,9 @@ msgstr "저장할 수 없습니다"
 msgid "Couldn't calculate the buildable quantity"
 msgstr "생산 가능 수량을 계산할 수 없습니다"
 
+msgid "Couldn't check the delivery date."
+msgstr "납기일을 확인할 수 없습니다."
+
 msgid "Couldn't check the delivery date. You can still save."
 msgstr "납기일을 확인할 수 없습니다. 그래도 저장할 수 있습니다."
 
@@ -10932,6 +10941,9 @@ msgstr "배송"
 msgid "Deliveries are signed with the new secret at once. Update your endpoint with it."
 msgstr "전달이 즉시 새 비밀키로 서명됩니다. 엔드포인트를 업데이트하세요."
 
+msgid "Delivery"
+msgstr "납기"
+
 msgid "Delivery Address Line 1"
 msgstr "배송지 주소 1"
 
@@ -11920,6 +11932,9 @@ msgstr "개, lb, ft…"
 
 msgid "Earlier weeks are consumed first."
 msgstr "이전 주가 먼저 소진됩니다."
+
+msgid "Earliest {earliest}"
+msgstr "최소 {earliest}"
 
 msgid "Earliest operation start"
 msgstr "최초 작업 시작"
@@ -35528,8 +35543,8 @@ msgstr "경고 후 허용"
 msgid "Warn this many days before expiry"
 msgstr "유통기한 {0}일 전에 경고"
 
-msgid "Warn when a sales order line's promised date can't be met. To use a different check for one item, set it on the item's Planning tab."
-msgstr "판매 주문 라인의 약속 날짜를 맞출 수 없을 때 경고합니다. 한 품목에 다른 검사를 사용하려면 해당 품목의 계획 탭에서 설정하세요."
+msgid "Warn when a sales order line's promised date, or a quote's lead time, can't be met. To use a different check for one item, set it on the item's Planning tab."
+msgstr "판매 주문 라인의 약속 날짜나 견적의 리드 타임을 맞출 수 없을 때 경고합니다. 한 품목에 다른 검사를 사용하려면 해당 품목의 계획 탭에서 설정하세요."
 
 msgid "Warn when the person inspecting an inbound item is the same person who received it."
 msgstr "입고 품목을 검사하는 사람이 해당 품목을 입고 처리한 사람과 동일할 경우 경고합니다."

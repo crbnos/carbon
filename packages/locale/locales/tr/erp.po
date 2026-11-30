@@ -1345,6 +1345,9 @@ msgstr "{previewCount, plural, one {Bu # kişi için +{hoursInput}s fazla mesai 
 msgid "{previewCount, plural, one {This will set +{hoursInput}h of overtime on # person-day.} other {This will set +{hoursInput}h of overtime on # person-days.}}"
 msgstr "{previewCount, plural, one {Bu # kişi-gün için +{hoursInput}s fazla mesai ayarlayacaktır.} other {Bu # kişi-gün için +{hoursInput}s fazla mesai ayarlayacaktır.}}"
 
+msgid "{promised} cannot be met."
+msgstr "{promised} karşılanamaz."
+
 msgid "{purgeRowCount, plural, one {Permanently delete # row?} other {Permanently delete # rows?}}"
 msgstr "{purgeRowCount, plural, one {# satırı kalıcı olarak sil?} other {# satırı kalıcı olarak sil?}}"
 
@@ -6594,6 +6597,9 @@ msgstr "Carbon'da bir yöntem olarak adlandırılır — bir parçayı oluştura
 msgid "Camera"
 msgstr "Kamera"
 
+msgid "Can be delivered by {promised}."
+msgstr "{promised} tarihine kadar teslim edilebilir."
+
 msgid "can create"
 msgstr "oluşturabilir"
 
@@ -9019,6 +9025,9 @@ msgstr "Kaydedilemedi"
 msgid "Couldn't calculate the buildable quantity"
 msgstr "Üretilebilir miktar hesaplanamadı"
 
+msgid "Couldn't check the delivery date."
+msgstr "Teslim tarihi kontrol edilemedi."
+
 msgid "Couldn't check the delivery date. You can still save."
 msgstr "Teslim tarihi kontrol edilemedi. Yine de kaydedebilirsiniz."
 
@@ -10932,6 +10941,9 @@ msgstr "Teslimatlar"
 msgid "Deliveries are signed with the new secret at once. Update your endpoint with it."
 msgstr "Teslimatlar yeni sır ile hemen imzalanır. Uç noktanızı bununla güncelleyin."
 
+msgid "Delivery"
+msgstr "Teslimat"
+
 msgid "Delivery Address Line 1"
 msgstr "Teslimat Adres Satırı 1"
 
@@ -11920,6 +11932,9 @@ msgstr "Her, lb, ft…"
 
 msgid "Earlier weeks are consumed first."
 msgstr "Daha önceki haftalar önce tüketilir."
+
+msgid "Earliest {earliest}"
+msgstr "En erken {earliest}"
 
 msgid "Earliest operation start"
 msgstr "En erken operasyon başlangıcı"
@@ -35528,8 +35543,8 @@ msgstr "Uyarı ver ama izin ver"
 msgid "Warn this many days before expiry"
 msgstr "Son kullanma tarihinden önce bu kadar gün uyar"
 
-msgid "Warn when a sales order line's promised date can't be met. To use a different check for one item, set it on the item's Planning tab."
-msgstr "Bir satış siparişi satırının taahhüt edilen tarihi karşılanamadığında uyarır. Tek bir kalem için farklı bir kontrol kullanmak üzere bunu kalemin Planlama sekmesinde ayarlayın."
+msgid "Warn when a sales order line's promised date, or a quote's lead time, can't be met. To use a different check for one item, set it on the item's Planning tab."
+msgstr "Bir satış siparişi satırının taahhüt edilen tarihi veya bir teklifin teslim süresi karşılanamadığında uyarır. Tek bir kalem için farklı bir kontrol kullanmak üzere bunu kalemin Planlama sekmesinde ayarlayın."
 
 msgid "Warn when the person inspecting an inbound item is the same person who received it."
 msgstr "Gelen bir ürünü kontrol eden kişinin, onu alan kişiyle aynı olması durumunda uyarı ver."

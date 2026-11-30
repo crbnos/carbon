@@ -1345,6 +1345,9 @@ msgstr "{previewCount, plural, one {Questo imposterà +{hoursInput}h di straordi
 msgid "{previewCount, plural, one {This will set +{hoursInput}h of overtime on # person-day.} other {This will set +{hoursInput}h of overtime on # person-days.}}"
 msgstr "{previewCount, plural, one {Questo imposterà +{hoursInput}h di straordinario su # giornata per persona.} other {Questo imposterà +{hoursInput}h di straordinario su # giornate per persona.}}"
 
+msgid "{promised} cannot be met."
+msgstr "{promised} non può essere rispettato."
+
 msgid "{purgeRowCount, plural, one {Permanently delete # row?} other {Permanently delete # rows?}}"
 msgstr "{purgeRowCount, plural, one {Eliminare definitivamente # riga?} other {Eliminare definitivamente # righe?}}"
 
@@ -6594,6 +6597,9 @@ msgstr "Chiamata una metodo in Carbon — i componenti più le operazioni che pr
 msgid "Camera"
 msgstr "Fotocamera"
 
+msgid "Can be delivered by {promised}."
+msgstr "Consegnabile entro il {promised}."
+
 msgid "can create"
 msgstr "può creare"
 
@@ -9019,6 +9025,9 @@ msgstr "Impossibile salvare"
 msgid "Couldn't calculate the buildable quantity"
 msgstr "Impossibile calcolare la quantità producibile"
 
+msgid "Couldn't check the delivery date."
+msgstr "Impossibile verificare la data di consegna."
+
 msgid "Couldn't check the delivery date. You can still save."
 msgstr "Impossibile verificare la data di consegna. Puoi comunque salvare."
 
@@ -10932,6 +10941,9 @@ msgstr "Consegne"
 msgid "Deliveries are signed with the new secret at once. Update your endpoint with it."
 msgstr "Le consegne vengono firmate con la nuova chiave immediatamente. Aggiorna il tuo endpoint con essa."
 
+msgid "Delivery"
+msgstr "Consegna"
+
 msgid "Delivery Address Line 1"
 msgstr "Indirizzo Linea 1 di Consegna"
 
@@ -11920,6 +11932,9 @@ msgstr "Ogni, lb, ft…"
 
 msgid "Earlier weeks are consumed first."
 msgstr "Le settimane precedenti vengono consumate per prime."
+
+msgid "Earliest {earliest}"
+msgstr "Al più presto {earliest}"
 
 msgid "Earliest operation start"
 msgstr "Inizio operazione anticipato"
@@ -35528,8 +35543,8 @@ msgstr "Avvisa ma consenti"
 msgid "Warn this many days before expiry"
 msgstr "Avvisa questo numero di giorni prima della scadenza"
 
-msgid "Warn when a sales order line's promised date can't be met. To use a different check for one item, set it on the item's Planning tab."
-msgstr "Avvisa quando la data promessa di una riga d'ordine di vendita non può essere rispettata. Per usare un controllo diverso per un articolo, impostalo nella scheda Pianificazione dell'articolo."
+msgid "Warn when a sales order line's promised date, or a quote's lead time, can't be met. To use a different check for one item, set it on the item's Planning tab."
+msgstr "Avvisa quando la data promessa di una riga d'ordine di vendita, o il tempo di consegna di un preventivo, non può essere rispettato. Per usare un controllo diverso per un articolo, impostalo nella scheda Pianificazione dell'articolo."
 
 msgid "Warn when the person inspecting an inbound item is the same person who received it."
 msgstr "Avvisa quando la persona che ispeziona un articolo in entrata è la stessa persona che l'ha ricevuto."
