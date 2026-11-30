@@ -24,8 +24,8 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import type { SalesOrderForProductionCheck } from "@carbon/utils";
-import { hasLinesRequiringJobs } from "@carbon/utils";
+import type { SalesOrderForProductionCheck } from "@carbon/utils/status";
+import { hasLinesRequiringJobs } from "@carbon/utils/status";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Suspense, useMemo, useState } from "react";
 import {
@@ -184,7 +184,12 @@ const SalesOrderConfirmBody = ({
                     t`This will email the sales order to ${name}.`
                   }
                 />
-                <EmailRecipients name="cc" label={t`CC`} type="employee" />
+                <EmailRecipients
+                  name="cc"
+                  label={t`CC`}
+                  type="employee"
+                  customerId={salesOrder?.customerId ?? undefined}
+                />
               </>
             )}
           </VStack>
@@ -202,7 +207,7 @@ const SalesOrderConfirmBody = ({
           </Button>
         </ModalFooter>
       </ValidatedForm>
-      <ruleViolations.ViolationModal />
+      {ruleViolations.violationModal}
     </>
   );
 };

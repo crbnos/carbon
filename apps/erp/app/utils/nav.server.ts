@@ -9,7 +9,7 @@ import {
   type ModuleId,
   pagesOf
 } from "@carbon/database/access";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import { path } from "~/utils/path";
 

@@ -4,7 +4,7 @@
 
 import bwipjs from "@bwip-js/node";
 import type { Database } from "@carbon/database";
-import type { TrackedEntityAttributes } from "@carbon/utils";
+import type { TrackedEntityAttributes } from "@carbon/utils/types";
 import { Image, Text, View } from "@react-pdf/renderer";
 import { generateQRCode } from "../../../qr/qr-code";
 import {

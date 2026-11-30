@@ -14,7 +14,10 @@ import {
   MenuItem,
   Status
 } from "@carbon/react";
-import { SALES_RULE_SURFACES, type SalesRuleSurface } from "@carbon/utils";
+import {
+  SALES_RULE_SURFACES,
+  type SalesRuleSurface
+} from "@carbon/utils/rules";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";

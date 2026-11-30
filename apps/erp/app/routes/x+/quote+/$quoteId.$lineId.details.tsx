@@ -9,7 +9,7 @@ import { flash } from "@carbon/auth/session.server";
 import { validator } from "@carbon/form";
 import type { JSONContent } from "@carbon/react";
 import { RecordOutlet, VStack } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
 import { Fragment, Suspense, useMemo } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";

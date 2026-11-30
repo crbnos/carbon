@@ -194,7 +194,7 @@ export class XeroReimbursementSyncer extends ChargeSyncerBase<
   private postingSyncSettingsPromise?: Promise<PostingSyncSettings>;
   private dimensionValueMappingsPromise?: Promise<Map<string, string>>;
 
-  protected get documentLabel(): string {
+  protected override get documentLabel(): string {
     return "Reimbursement";
   }
 
@@ -353,7 +353,7 @@ export class XeroReimbursementSyncer extends ChargeSyncerBase<
   // 5. SHOULD SYNC — mirrors POSTING_POLICY.Reimbursement
   // =================================================================
 
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<XeroReimbursement, Xero.Invoice>
   ): boolean | string {
     if (context.direction === "pull") {

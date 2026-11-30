@@ -4,7 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
 
 // The Carbon memo source both QuickBooks memo syncers read (credit memo,
 // vendor credit): its shape, its tax facts and its loader.

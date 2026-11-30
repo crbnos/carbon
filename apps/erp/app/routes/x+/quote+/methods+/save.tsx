@@ -5,7 +5,7 @@
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { validationError, validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { getMethodValidator } from "~/modules/sales/sales.models";

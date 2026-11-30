@@ -6,7 +6,7 @@ import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
 import { useRouteData, useRouteDialog } from "@carbon/react";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import {
   demandProjectionValidator,

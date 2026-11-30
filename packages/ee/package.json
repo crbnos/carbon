@@ -39,7 +39,9 @@
     "./notifications": "./src/notifications/index.ts",
     "./onshape": "./src/onshape/lib/index.ts",
     "./onshape.server": "./src/onshape/lib/index.server.ts",
+    "./onshape/fields": "./src/onshape/fields.ts",
     "./onshape/integration-id": "./src/onshape/lib/integration-id.ts",
+    "./onshape/panel": "./src/onshape/panel/Panel.tsx",
     "./onshape/panel-session.server": "./src/onshape/panel/session.server.ts",
     "./paperless-parts": "./src/paperless-parts/lib/index.ts",
     "./pegging": "./src/pegging/index.ts",
@@ -81,7 +83,6 @@
   "private": true,
   "scripts": {
     "clean": "rimraf .turbo node_modules dist",
-    "dev": "tsup src/index.ts --format esm,cjs --watch --dts --external react",
     "lint": "oxlint --fix",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
@@ -99,6 +100,7 @@
     "@carbon/logger": "workspace:*",
     "@carbon/react": "workspace:*",
     "@carbon/stripe": "workspace:*",
+    "@carbon/testing": "workspace:*",
     "@carbon/utils": "workspace:*",
     "@carbon/workflows-core": "workspace:*",
     "@internationalized/date": "catalog:",
@@ -135,7 +137,7 @@
     "react-pdf": "catalog:",
     "sst": "catalog:",
     "supabase": "catalog:",
-    "tsup": "catalog:",
+    "tinyglobby": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

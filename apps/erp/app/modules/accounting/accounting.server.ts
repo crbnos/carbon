@@ -11,6 +11,7 @@ import {
   fetchAllRecords,
   getCompanyTimeZone
 } from "@carbon/database";
+import { round } from "@carbon/database/precision";
 import type { RunType } from "@carbon/database/run-type";
 import { EntitlementError } from "@carbon/ee/entitlements.server";
 import { burdenSettingsValidator } from "@carbon/ee/indirect-rates";
@@ -21,7 +22,7 @@ import {
 import { closeEarnedValuePeriod } from "@carbon/ee/project-control.server";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
-import { datetime, round } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { z } from "zod";
 import {
   insertPurchaseOrder,

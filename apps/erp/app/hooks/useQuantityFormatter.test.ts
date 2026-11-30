@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { SCALE_FORMAT } from "@carbon/utils";
+import { SCALE_FORMAT } from "@carbon/utils/format";
 import { describe, expect, it } from "vitest";
 import { formatQuantityForDisplay } from "./useQuantityFormatter";
 

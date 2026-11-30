@@ -26,7 +26,7 @@ import {
   Subheading,
   useViewport
 } from "@carbon/react";
-import { labelSizes } from "@carbon/utils";
+import { labelSizes } from "@carbon/utils/labels";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useState } from "react";
 import { LuArrowLeft, LuRefreshCw } from "react-icons/lu";

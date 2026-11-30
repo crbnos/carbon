@@ -4,27 +4,33 @@
 
 import type { Database } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
+import {
+  EPSILON,
+  equals,
+  RoundingMode,
+  round
+} from "@carbon/database/precision";
 import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
 import { getLogger } from "@carbon/logger";
 import {
-  addDays,
-  addMonths,
   bicMatchesCountry,
-  colorNames,
-  EPSILON,
-  equals,
   getBankFieldConfig,
+  isValidSwiftBic
+} from "@carbon/utils/bank";
+import { colorNames } from "@carbon/utils/color";
+import { addMonths } from "@carbon/utils/lease-math";
+import { groupBy } from "@carbon/utils/object";
+import { addDays } from "@carbon/utils/revenue-schedule";
+import {
   getCompletionAfterQuantityChange,
-  getRemainingQuantityToInvoice,
-  groupBy,
-  isValidSwiftBic,
-  RoundingMode,
-  round,
+  getRemainingQuantityToInvoice
+} from "@carbon/utils/short-close";
+import {
   type TaxPair,
   taxableBase,
   taxPairFromAmount,
   taxPairFromPercent
-} from "@carbon/utils";
+} from "@carbon/utils/tax";
 import {
   type CalendarDate,
   getLocalTimeZone,
@@ -162,6 +168,8 @@ export const plannedOrderValidator = z.object({
   supplierId: zfd.text(z.string().optional()),
   // The Order action this suggestion came from, which Order settles
   planningActionId: zfd.text(z.string().optional()),
+  // The planned order this suggestion stands for, which Order converts
+  plannedOrderId: zfd.text(z.string().optional()),
   itemReadableId: zfd.text(z.string().optional()),
   unitPrice: zfd.numeric(z.number().optional()),
   unitOfMeasureCode: zfd.text(z.string().optional()),
@@ -778,7 +786,7 @@ export type RequestQuoteLine = z.infer<
 >["lines"][number];
 
 /** Whole purchase units when the unit differs, as planning orders them; the
- * inner round strips float noise (1.1 / 0.1 = 11.000000000000002). */
+ * inner round strips float noise (0.07 / 0.01 = 7.000000000000001). */
 export function toPurchaseQuantity(inventoryQuantity: number, factor: number) {
   return factor === 1
     ? round(inventoryQuantity)
@@ -1661,7 +1669,7 @@ export function planningQuantityChange(
   const conversionFactor = Number(line.conversionFactor) || 1;
   // MRP suggests a whole number of purchase units already
   // (`quantityAfterApply`, @carbon/planning); the inner round strips float
-  // noise (1.1 / 0.1 = 11.000000000000002) that would otherwise ceil it a
+  // noise (0.07 / 0.01 = 7.000000000000001) that would otherwise ceil it a
   // whole purchase unit up.
   const toReceive =
     conversionFactor > 0

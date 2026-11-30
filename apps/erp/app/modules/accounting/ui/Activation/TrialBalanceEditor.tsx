@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { TrialBalanceLine } from "@carbon/database/accounting-cutover";
+import { equals, round } from "@carbon/database/precision";
 import { useAction } from "@carbon/query";
 import {
   Alert,
@@ -27,7 +28,7 @@ import {
   TooltipTrigger,
   Tr
 } from "@carbon/react";
-import { equals, INPUT_FORMAT, INPUT_STEP, round } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useRef, useState } from "react";
 import {

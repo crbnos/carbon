@@ -9,7 +9,7 @@ import { toastError } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import { nanoid } from "nanoid";
 import { useCallback, useMemo } from "react";
-import { getPrivateUrl } from "~/utils/path";
+import { getPrivateUrl } from "#/utils/path";
 import { useUser } from "./useUser";
 
 /**

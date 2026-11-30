@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { recurringValuePerPeriod } from "@carbon/database/contract-schedule";
 import {
   Card,
   CardContent,
@@ -11,7 +12,6 @@ import {
   HStack,
   VStack
 } from "@carbon/react";
-import { recurringValuePerPeriod } from "@carbon/utils";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { Link } from "react-router";

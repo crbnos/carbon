@@ -19,10 +19,10 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { LuGitBranchPlus, LuGitPullRequestCreateArrow } from "react-icons/lu";
 import { useFetcher } from "react-router";
-import type { action as endShiftAction } from "~/routes/x+/end-shift";
-import { inventoryAdjustmentValidator } from "~/services/inventory.service";
-import { useItems } from "~/stores";
-import { path } from "~/utils/path";
+import type { action as endShiftAction } from "#/routes/x+/end-shift";
+import { inventoryAdjustmentValidator } from "#/services/inventory.service";
+import { useItems } from "#/stores";
+import { path } from "#/utils/path";
 import { ToolSurface, useToolSurface } from "./MoreSheet";
 
 export function AdjustInventory({ add }: { add: boolean }) {

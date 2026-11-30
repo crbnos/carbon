@@ -20,7 +20,7 @@ import {
   SESSION_IDLE_LOCK_MS
 } from "@carbon/env";
 import { redis } from "@carbon/kv";
-import { getClientIp } from "@carbon/utils";
+import { getClientIp } from "@carbon/utils/headers";
 import {
   type PanelSession,
   panelSessionForCompany,

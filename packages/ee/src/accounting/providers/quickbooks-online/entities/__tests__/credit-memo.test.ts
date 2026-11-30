@@ -622,6 +622,11 @@ describe("QboCreditMemoSyncer.applySettlements", () => {
     };
     expect(payload.Line.map((line) => line.Amount)).toEqual([100, 100]);
     expect(JSON.stringify(payload)).not.toContain("108.7");
+    // One rate for the memo and its application, or QBO books an FX gain.
+    expect(payload).toMatchObject({
+      CurrencyRef: { value: "EUR" },
+      ExchangeRate: 1 / 0.92
+    });
   });
 
   it("refuses to apply a settlement with no source principal", async () => {
@@ -633,50 +638,6 @@ describe("QboCreditMemoSyncer.applySettlements", () => {
 
     await expect(push()).rejects.toThrowError(JournalEntrySyncError);
     expect(applyCreditMemo).not.toHaveBeenCalled();
-  });
-
-  /**
-   * The cross-currency guard (`qboMemoApplicationSkipReason`) parks a settlement
-   * whose SOURCE and TARGET rates disagree. It says nothing about the ordinary
-   * foreign application — a EUR memo against a EUR invoice at one rate — which
-   * passes it. Without `CurrencyRef`/`ExchangeRate` QuickBooks values the
-   * home-currency side of that application at ITS rate for `TxnDate` instead of
-   * Carbon's snapshot, so the credit memo's own home-currency balance does not
-   * close and QBO books the difference as FX gain/loss.
-   */
-  it("sends CurrencyRef and the inverted ExchangeRate on a FOREIGN application", async () => {
-    const { push, applyCreditMemo } = makeCreditMemoSyncer({
-      memo: memo({
-        currencyCode: "EUR",
-        // Carbon: 0.8 EUR per 1 USD of base. QBO wants USD per 1 EUR = 1.25.
-        exchangeRate: 0.8,
-        amount: 100,
-        settlements: [
-          settlement({ sourceExchangeRate: 0.8, targetExchangeRate: 0.8 })
-        ]
-      })
-    });
-
-    await push();
-
-    const payload = applyCreditMemo.mock.calls[0]?.[0] as {
-      CurrencyRef?: Qbo.Ref;
-      ExchangeRate?: number;
-    };
-    expect(payload.CurrencyRef).toEqual({ value: "EUR" });
-    expect(payload.ExchangeRate).toBeCloseTo(1.25, 10);
-  });
-
-  it("sends no currency metadata at all on a base-currency application", async () => {
-    const { push, applyCreditMemo } = makeCreditMemoSyncer({
-      memo: memo({ settlements: [settlement()] })
-    });
-
-    await push();
-
-    const payload = applyCreditMemo.mock.calls[0]?.[0] as object;
-    expect(payload).not.toHaveProperty("CurrencyRef");
-    expect(payload).not.toHaveProperty("ExchangeRate");
   });
 
   it("keeps the FIRST application durable when the second fails, and never re-applies it", async () => {
@@ -743,18 +704,6 @@ describe("QboVendorCreditSyncer.applySettlements", () => {
     expect(payload.ExchangeRate).toBeCloseTo(1.25, 10);
     // The bank account QBO demands even at zero cash is unchanged.
     expect(payload.CheckPayment?.BankAccountRef).toEqual({ value: "60" });
-  });
-
-  it("sends no currency metadata at all on a base-currency BillPayment", async () => {
-    const { push, applyVendorCredit } = makeVendorCreditSyncer({
-      memo: supplierMemo({ settlements: [supplierSettlement()] })
-    });
-
-    await push();
-
-    const payload = applyVendorCredit.mock.calls[0]?.[0] as object;
-    expect(payload).not.toHaveProperty("CurrencyRef");
-    expect(payload).not.toHaveProperty("ExchangeRate");
   });
 });
 

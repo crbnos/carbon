@@ -18,7 +18,8 @@ import {
   toTaxSummaryCodes
 } from "@carbon/documents/utils";
 import { getLogger } from "@carbon/logger";
-import { DEFAULT_CURRENCY_DECIMALS, datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { DEFAULT_CURRENCY_DECIMALS } from "@carbon/utils/format";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const logger = getLogger("lib", "sales-invoice-tax-summary");

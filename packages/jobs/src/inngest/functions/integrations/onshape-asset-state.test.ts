@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type {
   DrawingRecords,
   DrawingTargetRow,
@@ -25,12 +25,6 @@ import {
   uncheckedFiles
 } from "./onshape-asset-state";
 import { assemblySourceKeyAt, partSourceId } from "./onshape-source-keys";
-
-// Import stub: the package opens Redis and Supabase clients at import.
-vi.mock("@carbon/ee/onshape", () => ({
-  OnshapeWVMType: { WORKSPACE: "w", VERSION: "v" },
-  selectInBatches: vi.fn()
-}));
 
 const model = (over: Partial<ModelRow> = {}): ModelRow => ({
   kind: "partstudio",

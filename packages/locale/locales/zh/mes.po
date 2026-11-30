@@ -909,6 +909,9 @@ msgstr "无法加载生产线"
 msgid "Could not look up this label. Try again."
 msgstr "无法查询此标签，请重试。"
 
+msgid "Couldn't load the details"
+msgstr "无法加载详细信息"
+
 msgid "Count what is ruined. Replacements come from the shelf."
 msgstr "清点报废数量。补料来自货架。"
 

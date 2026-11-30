@@ -47,7 +47,7 @@ import {
   getOrCreateConnectAccount,
   isStaleConnectAccountError
 } from "@carbon/stripe/connect.server";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { z } from "zod";
 import { storageTypesGate } from "~/modules/inventory/inventory.models";
 import { nonConformancePriority } from "~/modules/quality/quality.models";

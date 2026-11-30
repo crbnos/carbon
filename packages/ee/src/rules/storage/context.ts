@@ -7,7 +7,7 @@
 // can be unit-tested without booting the server environment. `server.ts` owns
 // the DB I/O and calls `buildLineContext` with the rows it loaded.
 
-import type { RuleContext, TransactionSurface } from "@carbon/utils";
+import type { RuleContext, TransactionSurface } from "@carbon/utils/rules";
 
 export type RuleLineInput = {
   /** Diagnostic identifier — not used in eval. */

@@ -12,7 +12,7 @@ import {
   CardHeader,
   CardTitle
 } from "@carbon/react";
-import { richTextToPlainText } from "@carbon/utils";
+import { richTextToPlainText } from "@carbon/utils/tiptap";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   LuQrCode,

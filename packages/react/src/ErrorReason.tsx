@@ -7,7 +7,7 @@ import {
   type FailureReason,
   type FailureReasonCode,
   reasonText
-} from "@carbon/utils";
+} from "@carbon/utils/error-reason";
 import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { toast } from "./Toast";

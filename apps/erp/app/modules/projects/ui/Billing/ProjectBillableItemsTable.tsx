@@ -12,7 +12,7 @@ import {
   MenuIcon,
   MenuItem
 } from "@carbon/react";
-import { BILLABLE_REASON_FUNDING_LIMIT } from "@carbon/utils";
+import { BILLABLE_REASON_FUNDING_LIMIT } from "@carbon/utils/project-billing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { ReactNode } from "react";

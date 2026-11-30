@@ -22,7 +22,9 @@ import type { UnitLike } from "@carbon/lib/production/shop-floor";
 // The two rules the server's `resolveWorkUnit` reads too live in @carbon/lib.
 export {
   completedAtOperation,
-  operationUnits
+  isSerialEntityIncompleteForOperation,
+  operationUnits,
+  type SerialEntityForSelection
 } from "@carbon/lib/production/shop-floor";
 
 export type WorkUnitState = {

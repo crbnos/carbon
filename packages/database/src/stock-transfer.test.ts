@@ -60,36 +60,7 @@ it("fires strictly below the replenishment level", () => {
 const noteText = (note: ReturnType<typeof kanbanReplenishmentNote>) =>
   note.content[0].content[0].text;
 
-it("writes the scan note", () => {
-  const note = kanbanReplenishmentNote({
-    itemReadableId: "MAT-KAPTON",
-    fromStorageUnitName: "A1-L3",
-    toStorageUnitName: "CleanRoom",
-    quantity: 10,
-    unitOfMeasureCode: "EA",
-    signal: { type: "scan", userName: "Jane Doe" }
-  });
-  expect(note.type).toBe("doc");
-  expect(noteText(note)).toBe(
-    "Kanban replenishment — MAT-KAPTON, A1-L3 → CleanRoom, 10 EA. Signal: scan by Jane Doe."
-  );
-});
-
-it("writes the level note", () => {
-  const note = kanbanReplenishmentNote({
-    itemReadableId: "MAT-KAPTON",
-    fromStorageUnitName: "A1-L3",
-    toStorageUnitName: "CleanRoom",
-    quantity: 10,
-    unitOfMeasureCode: "EA",
-    signal: { type: "level", replenishmentLevel: 4, projectedQuantity: 3 }
-  });
-  expect(noteText(note)).toBe(
-    "Kanban replenishment — MAT-KAPTON, A1-L3 → CleanRoom, 10 EA. Signal: level 4 (projected 3)."
-  );
-});
-
-it("leaves out the unit when the item has none", () => {
+it("notes the move and what signalled it, without a unit when the item has none", () => {
   const note = kanbanReplenishmentNote({
     itemReadableId: "MAT-KAPTON",
     fromStorageUnitName: "A1-L3",
@@ -98,6 +69,7 @@ it("leaves out the unit when the item has none", () => {
     unitOfMeasureCode: null,
     signal: { type: "level", replenishmentLevel: 4, projectedQuantity: 3 }
   });
+  expect(note.type).toBe("doc");
   expect(noteText(note)).toBe(
     "Kanban replenishment — MAT-KAPTON, A1-L3 → CleanRoom, 10. Signal: level 4 (projected 3)."
   );

@@ -16,7 +16,7 @@ import {
   verifySsoDomain
 } from "@carbon/ee/sso.server";
 import { validationError, validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import {

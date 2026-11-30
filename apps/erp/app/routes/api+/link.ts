@@ -6,7 +6,7 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getCompanyId, setCompanyId } from "@carbon/auth/company.server";
 import { updateCompanySession } from "@carbon/auth/session.server";
 import type { NotificationEvent } from "@carbon/notifications";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import { getCompanies } from "~/modules/settings/settings.service";
 import {

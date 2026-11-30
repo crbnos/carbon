@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { numberUnitOnFirstTouch } from "@carbon/lib/production/serial-numbering";
-import { getDatabaseClient } from "~/services/database.server";
+import { getDatabaseClient } from "#/services/database.server";
 
 /**
  * Number a unit from its item's serial sequence when work first starts on it

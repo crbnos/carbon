@@ -5,7 +5,8 @@
 import { authorize } from "@carbon/auth/auth.server";
 import { getPickingListTravelerEntities } from "@carbon/database/travelers";
 import { ProductLabelPDF } from "@carbon/documents/pdf";
-import { labelSizes, redirect } from "@carbon/utils";
+import { labelSizes } from "@carbon/utils/labels";
+import { redirect } from "@carbon/utils/redirect";
 import { renderToStream } from "@react-pdf/renderer";
 import type { LoaderFunctionArgs } from "react-router";
 import {
@@ -13,12 +14,12 @@ import {
   getCompanySettings,
   getDocumentTemplateConfig,
   getLabelTrackingTypes
-} from "~/services/inventory.service";
+} from "#/services/inventory.service";
 import {
   getCompanyLogoForLabel,
   resolveLabelLogo
-} from "~/services/labelLogo.server";
-import { path } from "~/utils/path";
+} from "#/services/labelLogo.server";
+import { path } from "#/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId } = await authorize(request, {});

@@ -909,6 +909,9 @@ msgstr "Impossible de charger l'alimentation de ligne"
 msgid "Could not look up this label. Try again."
 msgstr "Impossible de rechercher cette étiquette. Réessayez."
 
+msgid "Couldn't load the details"
+msgstr "Impossible de charger les détails"
+
 msgid "Count what is ruined. Replacements come from the shelf."
 msgstr "Comptez les pièces rebutées. Les remplacements proviennent de l'étagère."
 

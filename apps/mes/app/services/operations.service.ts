@@ -8,6 +8,7 @@ import {
   fetchAllByIds,
   getCompanyTimeZone
 } from "@carbon/database";
+import { round } from "@carbon/database/precision";
 import { storage } from "@carbon/files";
 import { notFoundResponse } from "@carbon/lib/production/event-writes";
 import type { WorkSource } from "@carbon/lib/telemetry";
@@ -15,21 +16,16 @@ import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
-import {
-  async,
-  datetime,
-  type FlatTree,
-  flattenTree,
-  generateBomIds,
-  requireAffected,
-  round,
-  type TrackedActivityAttributes
-} from "@carbon/utils";
+import { async } from "@carbon/utils/async";
+import { type FlatTree, flattenTree, generateBomIds } from "@carbon/utils/bom";
+import { datetime } from "@carbon/utils/datetime";
+import { requireAffected } from "@carbon/utils/require-affected";
+import type { TrackedActivityAttributes } from "@carbon/utils/types";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import type { z } from "zod";
-import { erpPosting } from "~/services/erp";
-import { materialStockShortages } from "~/utils/materialStock";
-import { sanitize } from "~/utils/supabase";
+import { erpPosting } from "#/services/erp";
+import { materialStockShortages } from "#/utils/materialStock";
+import { sanitize } from "#/utils/supabase";
 import {
   batchRequiredScanMessage,
   firstOpenOperationIds,
@@ -37,11 +33,10 @@ import {
   netTrackedInputs,
   requiredScanMessage,
   requiredScanShortfall
-} from "~/utils/trackedMaterials";
+} from "#/utils/trackedMaterials";
 import { getPickedQuantitiesByJobMaterial } from "./inventory.service";
 import type {
   batchStepRecordsValidator,
-  documentTypes,
   nonScrapQuantityValidator,
   scrapQuantityValidator,
   stepRecordValidator
@@ -1034,47 +1029,6 @@ export async function getQualityIssueTypesList(
     .select("id, name")
     .eq("companyId", companyId)
     .order("name");
-}
-
-export function getFileType(fileName: string): (typeof documentTypes)[number] {
-  const extension = fileName.split(".").pop()?.toLowerCase() ?? "";
-  if (["zip", "rar", "7z", "tar", "gz"].includes(extension)) {
-    return "Archive";
-  }
-
-  if (["pdf"].includes(extension)) {
-    return "PDF";
-  }
-
-  if (["doc", "docx", "txt", "rtf"].includes(extension)) {
-    return "Document";
-  }
-
-  if (["ppt", "pptx"].includes(extension)) {
-    return "Presentation";
-  }
-
-  if (["csv", "xls", "xlsx"].includes(extension)) {
-    return "Spreadsheet";
-  }
-
-  if (["txt"].includes(extension)) {
-    return "Text";
-  }
-
-  if (["png", "jpg", "jpeg", "gif", "avif"].includes(extension)) {
-    return "Image";
-  }
-
-  if (["mp4", "mov", "avi", "wmv", "flv", "mkv"].includes(extension)) {
-    return "Video";
-  }
-
-  if (["mp3", "wav", "wma", "aac", "ogg", "flac"].includes(extension)) {
-    return "Audio";
-  }
-
-  return "Other";
 }
 
 export async function getJobOperationProcedure(

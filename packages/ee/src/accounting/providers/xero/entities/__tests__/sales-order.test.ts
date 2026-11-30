@@ -2,7 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Xero } from "../../models";
 import {
   SalesOrderSyncer,
@@ -10,6 +10,7 @@ import {
   type XeroSalesOrderLine,
   xeroSalesOrderLineTax
 } from "../sales-order";
+import { taxMapping, warning, xeroPush } from "./xero-push-test-fixture";
 
 /**
  * A sales order goes to Xero as a Quote. Each line carries Carbon's tax: the
@@ -37,45 +38,16 @@ const XERO_TAX_RATES: Xero.TaxRate[] = [
   { TaxType: "NONE", Name: "No VAT", EffectiveRate: 0 }
 ];
 
-function makeSalesOrderSyncer(
-  taxMappings: Array<{
-    entityId: string;
-    externalId: string;
-    metadata: unknown;
-  }> = []
-) {
-  const query = {
-    selectFrom: () => query,
-    select: () => query,
-    where: () => query,
-    leftJoin: () => query,
-    orderBy: () => query,
-    // The tax-code mapping read (and an empty account mapping).
-    execute: async () => taxMappings
-  };
-  const listTaxRates = vi.fn(async () => XERO_TAX_RATES);
-  const syncer = new SalesOrderSyncer({
-    database: query as never,
-    companyId: "company-1",
-    provider: {
-      id: "xero",
-      listChartOfAccounts: async () => [],
-      listTaxRates
-    } as never,
-    config: { enabled: true, direction: "push-to-accounting", owner: "carbon" },
-    entityType: "salesOrder"
+const UK20 = taxMapping("tc_uk20:sales", "OUTPUT2", 0.2);
+
+const quotePush = (options: Parameters<typeof xeroPush>[2] = {}) =>
+  xeroPush<XeroSalesOrder, Xero.Quote>(SalesOrderSyncer, "salesOrder", {
+    linked: { "customer:cust-1": "contact-1" },
+    taxRates: XERO_TAX_RATES,
+    ...options
   });
-  const internals = syncer as unknown as Record<string, unknown>;
-  internals.getRemoteId = async () => null;
-  internals.ensureDependencySynced = vi.fn(async () => "contact-1");
-  return Object.assign(
-    syncer as unknown as {
-      mapToRemote(local: XeroSalesOrder): Promise<Xero.Quote>;
-      ensureDependencySynced: unknown;
-    },
-    { listTaxRates }
-  );
-}
+
+afterEach(() => vi.unstubAllGlobals());
 
 const line = (overrides: Partial<XeroSalesOrderLine>): XeroSalesOrderLine => ({
   id: "sol-1",
@@ -111,13 +83,7 @@ const salesOrder = (lines: XeroSalesOrderLine[]): XeroSalesOrder => ({
 
 describe("Xero SalesOrderSyncer.mapToRemote (TaxType and TaxAmount)", () => {
   it("sends the code's mapped sales TaxType with the line's tax", async () => {
-    const payload = await makeSalesOrderSyncer([
-      {
-        entityId: "tc_uk20:sales",
-        externalId: "OUTPUT2",
-        metadata: { externalName: "20% (VAT on Income)", externalRate: 0.2 }
-      }
-    ]).mapToRemote(
+    const payload = await quotePush({ taxMappings: [UK20] }).map(
       salesOrder([line({ taxCodeId: "tc_uk20", taxPercent: 0.2 })])
     );
     expect(payload.LineItems?.[0]).toMatchObject({
@@ -128,14 +94,15 @@ describe("Xero SalesOrderSyncer.mapToRemote (TaxType and TaxAmount)", () => {
   });
 
   it("sends neither TaxType nor TaxAmount when no line is taxed", async () => {
-    const syncer = makeSalesOrderSyncer();
-    const payload = await syncer.mapToRemote(
+    const push = quotePush();
+    const payload = await push.map(
       salesOrder([
         line({ id: "sol-1" }),
         line({ id: "sol-2", lineAmount: 40 }),
         line({ id: "sol-3", salesOrderLineType: "Comment" })
       ])
     );
+    expect(payload.Contact).toEqual({ ContactID: "contact-1" });
     expect(payload.LineAmountTypes).toBe("Exclusive");
     expect(payload.LineItems).toHaveLength(2);
     for (const item of payload.LineItems ?? []) {
@@ -143,17 +110,11 @@ describe("Xero SalesOrderSyncer.mapToRemote (TaxType and TaxAmount)", () => {
       expect(item).not.toHaveProperty("TaxAmount");
     }
     // A company with no tax codes never waits on GET /TaxRates.
-    expect(syncer.listTaxRates).not.toHaveBeenCalled();
+    expect(push.requests).toEqual([]);
   });
 
   it("states NONE on an untaxed line beside a coded one", async () => {
-    const payload = await makeSalesOrderSyncer([
-      {
-        entityId: "tc_uk20:sales",
-        externalId: "OUTPUT2",
-        metadata: { externalName: "20% (VAT on Income)", externalRate: 0.2 }
-      }
-    ]).mapToRemote(
+    const payload = await quotePush({ taxMappings: [UK20] }).map(
       salesOrder([
         line({ id: "sol-1", taxCodeId: "tc_uk20", taxPercent: 0.2 }),
         line({ id: "sol-2" })
@@ -168,7 +129,7 @@ describe("Xero SalesOrderSyncer.mapToRemote (TaxType and TaxAmount)", () => {
   });
 
   it("matches a legacy 5% line by its percentage, and sends NONE untaxed", async () => {
-    const payload = await makeSalesOrderSyncer().mapToRemote(
+    const payload = await quotePush().map(
       salesOrder([
         line({ id: "sol-1", taxPercent: 0.05 }),
         line({ id: "sol-2" }),
@@ -184,15 +145,11 @@ describe("Xero SalesOrderSyncer.mapToRemote (TaxType and TaxAmount)", () => {
   });
 
   it("stops an unmapped code with the Warning before the customer is provisioned", async () => {
-    const syncer = makeSalesOrderSyncer();
+    const push = quotePush({ linked: {} });
     await expect(
-      syncer.mapToRemote(
-        salesOrder([line({ taxCodeId: "tc_uk20", taxPercent: 0.2 })])
-      )
-    ).rejects.toMatchObject({
-      failure: { errorCode: "UNMAPPED_TAX_CODES", warning: true }
-    });
-    expect(syncer.ensureDependencySynced).not.toHaveBeenCalled();
+      push.map(salesOrder([line({ taxCodeId: "tc_uk20", taxPercent: 0.2 })]))
+    ).rejects.toMatchObject(warning("UNMAPPED_TAX_CODES"));
+    expect(push.requests.filter(({ method }) => method !== "GET")).toEqual([]);
   });
 });
 

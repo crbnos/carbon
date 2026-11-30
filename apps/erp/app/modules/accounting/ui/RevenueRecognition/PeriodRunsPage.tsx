@@ -14,7 +14,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { formatDate } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
 import { endOfMonth, parseDate } from "@internationalized/date";
 import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";

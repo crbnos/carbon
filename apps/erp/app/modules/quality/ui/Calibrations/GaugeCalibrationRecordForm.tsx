@@ -48,11 +48,11 @@ import {
   VStack
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
-import { INPUT_FORMAT } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { FileObject } from "@supabase/storage-js";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { flushSync } from "react-dom";
 import { LuDraftingCompass, LuHash, LuShapes, LuShield } from "react-icons/lu";
 import { useFetcher, useLocation } from "react-router";
 import type { z } from "zod";
@@ -66,7 +66,7 @@ import {
   Supplier
 } from "~/components/Form";
 import { useGauges } from "~/components/Form/Gauge";
-import { useImageUpload, usePermissions, useRouteData } from "~/hooks";
+import { useImageUpload, usePermissions, useRouteData, useUser } from "~/hooks";
 import { path } from "~/utils/path";
 import { gaugeCalibrationRecordValidator } from "../../quality.models";
 import type { Gauge } from "../../types";
@@ -101,40 +101,39 @@ const GaugeCalibrationRecordForm = ({
   }>(path.to.authenticatedRoot);
   const isMetric = routeData?.companySettings?.useMetric ?? false;
 
-  const [selectedGauge, setSelectedGauge] = useState<Gauge | null>(null);
   const gaugeSelectionModal = useDisclosure({
     defaultIsOpen: !initialValues.gaugeId
   });
-  const [loading, setLoading] = useState(false);
 
   const { carbon } = useCarbon();
+  const { company } = useUser();
   const { options: gaugeOptions, gaugeTypes } = useGauges();
 
+  // The card shows the picked gauge: the record's own at first, then each pick.
+  // Keyed by the gauge, so a slow answer for an earlier pick never shows.
+  const [gaugeId, setGaugeId] = useState<string | null>(
+    initialValues.gaugeId ?? null
+  );
+  const gauge = useQuery({
+    queryKey: ["gauge-calibration-gauge", company.id, gaugeId],
+    enabled: !!gaugeId,
+    queryFn: async (): Promise<Gauge> => {
+      const { data, error } = await carbon
+        .from("gauges")
+        .select("*")
+        .eq("id", gaugeId ?? "")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    retry: false,
+    refetchOnWindowFocus: false
+  });
+  const selectedGauge = gaugeId ? (gauge.data ?? null) : null;
+  const loading = gauge.isFetching;
   useEffect(() => {
-    if (initialValues.gaugeId) {
-      onGaugeSelected(initialValues.gaugeId);
-    }
-    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
-  }, [initialValues.gaugeId]);
-
-  const onGaugeSelected = async (gaugeId: string) => {
-    flushSync(() => {
-      setLoading(true);
-    });
-    const result = await carbon
-      ?.from("gauges")
-      .select("*")
-      .eq("id", gaugeId)
-      .single();
-    if (!result?.data) {
-      toastError(t`Gauge not found`, result?.error);
-      setSelectedGauge(null);
-      setLoading(false);
-      return;
-    }
-    setSelectedGauge(result.data);
-    setLoading(false);
-  };
+    if (gauge.isError) toastError(t`Gauge not found`, gauge.error);
+  }, [gauge.isError, gauge.error, t]);
 
   const [notes, setNotes] = useState<JSONContent>(
     (JSON.parse(initialValues?.notes ?? {}) as JSONContent) ?? {}
@@ -429,7 +428,7 @@ const GaugeCalibrationRecordForm = ({
                   aria-label={t`Gauge`}
                   options={gaugeOptions}
                   onChange={(value) => {
-                    onGaugeSelected(value);
+                    setGaugeId(value);
                     gaugeSelectionModal.onClose();
                   }}
                   value={
@@ -447,9 +446,9 @@ const GaugeCalibrationRecordForm = ({
                     selectedGauge &&
                     selectedGauge.id !== initialValues.gaugeId
                   ) {
-                    onGaugeSelected(initialValues.gaugeId!);
+                    setGaugeId(initialValues.gaugeId ?? null);
                   } else {
-                    setSelectedGauge(null);
+                    setGaugeId(null);
                   }
                   gaugeSelectionModal.onClose();
                 }}

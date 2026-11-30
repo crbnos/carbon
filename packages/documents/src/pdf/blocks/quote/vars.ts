@@ -2,13 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { formatDate } from "@carbon/utils/date";
 import {
   DEFAULT_CURRENCY_DECIMALS,
-  formatDate,
   formatPercent,
-  moneyFormatOptions,
-  pluralize
-} from "@carbon/utils";
+  moneyFormatOptions
+} from "@carbon/utils/format";
+import { pluralize } from "@carbon/utils/string";
 import type { MergeToken, RowVars } from "../../../template";
 import {
   getLineDescription,

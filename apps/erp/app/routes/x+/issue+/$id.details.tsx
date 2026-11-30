@@ -8,7 +8,7 @@ import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
 import type { JSONContent } from "@carbon/react";
 import { Spinner, VStack } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
 import { Suspense } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -34,7 +34,7 @@ import { requireUnlocked } from "~/utils/lockedGuard.server";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, api } = await authorize(
+  const { client, api, companyId } = await authorize(
     request,
     { "quality.issues": "View" },
     { bypassRls: true }
@@ -51,6 +51,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   if (nonConformance.error) {
     throw new Error(nonConformance.error.message);
+  }
+
+  // bypassRls makes the service-role client, so the URL id is only proven to
+  // name a row, not one in the caller's company. Mirror the parent issue
+  // loader and reject a row from another company before returning it.
+  if (nonConformance.data.companyId !== companyId) {
+    throw redirect(path.to.issues);
   }
 
   return {

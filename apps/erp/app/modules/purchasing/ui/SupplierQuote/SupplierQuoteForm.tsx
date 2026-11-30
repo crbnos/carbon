@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { useCarbon } from "@carbon/auth";
 import { Select, ValidatedForm } from "@carbon/form";
 import {
   Card,
@@ -12,15 +11,12 @@ import {
   CardHeader,
   CardTitle,
   cn,
-  toast,
-  toastError,
   VStack
 } from "@carbon/react";
 import { getLocalTimeZone, today } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { flushSync } from "react-dom";
 import { useFetcher, useParams } from "react-router";
 import type { z } from "zod";
 import {
@@ -44,6 +40,7 @@ import {
   supplierQuoteValidator
 } from "../../purchasing.models";
 import type { SupplierQuote } from "../../types";
+import { useSupplierAutofill } from "../Supplier/useSupplierAutofill";
 
 type SupplierQuoteFormValues = z.infer<typeof supplierQuoteValidator>;
 
@@ -54,7 +51,6 @@ type SupplierQuoteFormProps = {
 const SupplierQuoteForm = ({ initialValues }: SupplierQuoteFormProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const { carbon } = useCarbon();
   const { company } = useUser();
   const [supplier, setSupplier] = useState<{
     id: string | undefined;
@@ -76,48 +72,16 @@ const SupplierQuoteForm = ({ initialValues }: SupplierQuoteFormProps) => {
 
   const exchangeRateFetcher = useFetcher<{ exchangeRate: number }>();
 
-  const onSupplierChange = async (
-    newValue: {
-      value: string | undefined;
-    } | null
-  ) => {
-    if (!carbon) {
-      toast.error(t`Carbon client not found`);
-      return;
-    }
-
-    if (newValue?.value) {
-      flushSync(() => {
-        // update the supplier immediately
-        setSupplier({
-          id: newValue?.value,
-          currencyCode: undefined,
-          supplierContactId: undefined
-        });
-      });
-
-      const { data, error } = await carbon
-        ?.from("supplier")
-        .select("currencyCode, purchasingContactId")
-        .eq("id", newValue.value)
-        .single();
-      if (error) {
-        toastError(t`Error fetching supplier data`, error);
-      } else {
-        setSupplier((prev) => ({
-          ...prev,
-          currencyCode: data.currencyCode ?? undefined,
-          supplierContactId: data.purchasingContactId ?? undefined
-        }));
-      }
-    } else {
-      setSupplier({
-        id: undefined,
-        currencyCode: undefined,
-        supplierContactId: undefined
-      });
-    }
+  // Picking a supplier clears the fields that belong to the previous one;
+  // the supplier's currency and contact then fill in.
+  const onSupplierChange = (newValue: { value: string | undefined } | null) => {
+    setSupplier({
+      id: newValue?.value,
+      currencyCode: undefined,
+      supplierContactId: undefined
+    });
   };
+  const supplierAutofill = useSupplierAutofill(supplier, setSupplier);
 
   return (
     <Card>
@@ -160,6 +124,7 @@ const SupplierQuoteForm = ({ initialValues }: SupplierQuoteFormProps) => {
                 autoFocus={!isEditing}
                 name="supplierId"
                 label={t`Supplier`}
+                isLoading={supplierAutofill.isFetching}
                 onChange={onSupplierChange}
               />
               <Input

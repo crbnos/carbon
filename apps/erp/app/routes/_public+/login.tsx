@@ -69,7 +69,9 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import { Edition, getClientIp, redirect } from "@carbon/utils";
+import { getClientIp } from "@carbon/utils/headers";
+import { redirect } from "@carbon/utils/redirect";
+import { Edition } from "@carbon/utils/types";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   browserSupportsWebAuthn,

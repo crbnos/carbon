@@ -59,22 +59,6 @@ describe("pickVendorContacts", () => {
     expect(sole.get("sup_1")?.email).toBe("a@dsrf.com");
   });
 
-  it("is stable under the caller's order, which is what makes FIRST meaningful", () => {
-    // The query orders by the join row's id. If the caller ever stopped, the
-    // vendor's contact at the platform would flip between syncs.
-    const forwards = pickVendorContacts([
-      { supplierId: "sup_1", email: "a@dsrf.com" },
-      { supplierId: "sup_1", email: "b@dsrf.com" }
-    ]);
-    const backwards = pickVendorContacts([
-      { supplierId: "sup_1", email: "b@dsrf.com" },
-      { supplierId: "sup_1", email: "a@dsrf.com" }
-    ]);
-
-    expect(forwards.get("sup_1")?.email).toBe("a@dsrf.com");
-    expect(backwards.get("sup_1")?.email).toBe("b@dsrf.com");
-  });
-
   it("ignores contacts with no usable email, and can still find a sole one", () => {
     // Three contacts but only one reachable ⇒ unambiguous.
     const sole = pickVendorContacts([

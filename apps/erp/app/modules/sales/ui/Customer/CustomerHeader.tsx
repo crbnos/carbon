@@ -26,7 +26,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { asColor } from "@carbon/utils";
+import { asColor } from "@carbon/utils/color";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback } from "react";
 import { LuEllipsisVertical, LuKeySquare, LuTrash } from "react-icons/lu";

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { RoundingMode, round } from "@carbon/database/precision";
 import {
   cn,
   Popover,
@@ -17,7 +18,7 @@ import {
   Thead,
   Tr
 } from "@carbon/react";
-import { formatDate, RoundingMode, round } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
 import {
   today as calendarToday,
   getLocalTimeZone

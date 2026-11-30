@@ -22,7 +22,8 @@ import {
 } from "@carbon/react";
 import type { ChartConfig } from "@carbon/react/Chart";
 import { ChartContainer, ChartTooltip } from "@carbon/react/Chart";
-import { formatDate, TEXT_SIZES } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
+import { TEXT_SIZES } from "@carbon/utils/ui-scale";
 import {
   getLocalTimeZone,
   parseDate,

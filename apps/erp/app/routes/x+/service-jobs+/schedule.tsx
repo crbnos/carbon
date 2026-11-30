@@ -5,7 +5,9 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { formatDate, redirect, richTextToPlainText } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
+import { redirect } from "@carbon/utils/redirect";
+import { richTextToPlainText } from "@carbon/utils/tiptap";
 import {
   getLocalTimeZone,
   now,

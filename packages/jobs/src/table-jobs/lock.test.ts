@@ -2,10 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
-
-// The Redis client itself is the boundary: only the reply is decided here.
-vi.mock("@carbon/kv", () => ({ redis: {} }));
+import { describe, expect, it } from "vitest";
 
 import { decideTableJobLock } from "./lock";
 

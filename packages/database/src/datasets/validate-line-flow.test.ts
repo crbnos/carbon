@@ -63,6 +63,10 @@ const withJobs = (patches: Record<string, Partial<JobSpec>>) =>
 const serialsOf = (prefix: string, count: number) =>
   Array.from({ length: count }, (_, i) => `${prefix}-${i + 1}`);
 
+const readyWith = (serial: string) => ({
+  ready: { serials: [serial, ...serialsOf("M45", 3)] }
+});
+
 describe("line-flow validation", () => {
   it("accepts motor as it ships", () => {
     expect(validateDataset(motor)).toEqual([]);
@@ -166,77 +170,50 @@ describe("line-flow validation", () => {
       "entity quantities"
     );
     expect(violations).toHaveLength(1);
-    expect(violations[0]).toContain("openingStock 483");
+    const stock = motor.inventory.openingStock.find(
+      (s) => s.item === "MAG-NDFB-45"
+    )!;
+    expect(violations[0]).toContain(`openingStock ${stock.qty}`);
   });
 
-  it("accepts tracked lots that sum to the opening stock", () => {
-    expect(
-      violationsOn(
-        withTracked("MAG-NDFB-38", { shelf: "Magnet-Vault" }),
-        "MAG-NDFB-38"
-      )
-    ).toEqual([]);
-  });
-
-  it("refuses serials on an item that is not Serial-tracked", () => {
-    const violations = violationsOn(
-      withJobs({ planned: { serials: serialsOf("STA", 4) } }),
-      "serials"
-    );
-    expect(violations).toHaveLength(1);
-    expect(violations[0]).toContain("not Serial-tracked");
-  });
-
-  it("refuses a serials count that differs from the job quantity", () => {
-    const violations = violationsOn(
-      withJobs({ "in-progress": { serials: serialsOf("MTR", 5) } }),
-      "serials"
-    );
-    expect(violations).toHaveLength(1);
-    expect(violations[0]).toContain("not the job quantity 6");
-  });
-
-  it("refuses a serial that repeats across jobs", () => {
-    const violations = violationsOn(
-      withJobs({
+  // Every refusal is of the serials, and says which rule they break.
+  it.each([
+    [
+      "an item that is not Serial-tracked",
+      () => ({ planned: { serials: serialsOf("STA", 4) } }),
+      "not Serial-tracked"
+    ],
+    [
+      "a count that differs from the job quantity",
+      () => ({ "in-progress": { serials: serialsOf("MTR", 5) } }),
+      "not the job quantity 6"
+    ],
+    [
+      "a serial that repeats across jobs",
+      () => ({
         "in-progress": { serials: serialsOf("MTR", 6) },
         ready: { serials: ["MTR-1", ...serialsOf("M45", 3)] }
       }),
-      "serials"
-    );
-    expect(violations).toHaveLength(1);
-    expect(violations[0]).toContain('"MTR-1" repeats across jobs');
-  });
-
-  it("refuses a serial that is an onHandTracked readableId", () => {
-    const violations = violationsOn(
-      withJobs({
-        ready: { serials: ["ENC2048-SN-0031", ...serialsOf("M45", 3)] }
-      }),
-      "serials"
-    );
-    expect(violations).toHaveLength(1);
-    expect(violations[0]).toContain("inventory.onHandTracked");
-  });
-
-  it("refuses a serial that is a genealogy input readableId", () => {
-    const input = motor.production.genealogyInputs[0]!.readableId;
-    const violations = violationsOn(
-      withJobs({ ready: { serials: [input, ...serialsOf("M45", 3)] } }),
-      "serials"
-    );
-    expect(violations).toHaveLength(1);
-    expect(violations[0]).toContain("production.genealogyInputs");
-  });
-
-  it("refuses a serial that is the genealogy assembly serial", () => {
-    const serial = motor.production.genealogyAssembly!.serial.readableId;
-    const violations = violationsOn(
-      withJobs({ ready: { serials: [serial, ...serialsOf("M45", 3)] } }),
-      "serials"
-    );
-    expect(violations).toHaveLength(1);
-    expect(violations[0]).toContain("production.genealogyAssembly");
+      '"MTR-1" repeats across jobs'
+    ],
+    [
+      "a serial that is an onHandTracked readableId",
+      () => readyWith("ENC2048-SN-0031"),
+      "inventory.onHandTracked"
+    ],
+    [
+      "a serial that is a genealogy input readableId",
+      () => readyWith(motor.production.genealogyInputs[0]!.readableId),
+      "production.genealogyInputs"
+    ],
+    [
+      "a serial that is the genealogy assembly serial",
+      () => readyWith(motor.production.genealogyAssembly!.serial.readableId),
+      "production.genealogyAssembly"
+    ]
+  ])("refuses %s", (_name, jobs, rule) => {
+    const violations = violationsOn(withJobs(jobs()), "serials");
+    expect(violations).toEqual([expect.stringContaining(rule)]);
   });
 
   it("accepts fractional tracked lots that sum to the opening stock", () => {

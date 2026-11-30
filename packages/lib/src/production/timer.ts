@@ -14,7 +14,7 @@
 import type { Database } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { abilityBlockRefusal } from "./ability";
 import {

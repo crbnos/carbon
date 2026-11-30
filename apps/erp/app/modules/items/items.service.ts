@@ -50,16 +50,13 @@ import { getLogger } from "@carbon/logger";
 import { oncePerRead } from "@carbon/logger/context.server";
 import { NotificationEvent } from "@carbon/notifications";
 import type { JSONContent } from "@carbon/react";
-import {
-  datetime,
-  getReadableIdWithRevision,
-  isUniqueViolation,
-  pick,
-  pluckUnique,
-  requireAffected,
-  searchFilter,
-  withPathIds
-} from "@carbon/utils";
+import { pluckUnique, withPathIds } from "@carbon/utils/arrays";
+import { datetime } from "@carbon/utils/datetime";
+import { isUniqueViolation } from "@carbon/utils/errors";
+import { getReadableIdWithRevision } from "@carbon/utils/items";
+import { pick } from "@carbon/utils/object";
+import { requireAffected } from "@carbon/utils/require-affected";
+import { searchFilter } from "@carbon/utils/supabase";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { sql, type Transaction } from "kysely";
 import { nanoid } from "nanoid";
@@ -431,9 +428,10 @@ async function copyItemPlanningAndPurchasing(
   // A reorder policy is only meaningful with its parameters (Maximum
   // Quantity needs a reorder point and a maximum, and so on), so the policy
   // and its sizing parameters are copied together, location by location.
-  // The planning horizon and the responsible employee are not copied: a new
-  // revision inherits the company defaults for both. A location the source
-  // has no planning row for keeps the defaults.
+  // The planning horizon, the planning time fence and the responsible
+  // employee are not copied: a new revision inherits the company defaults for
+  // the first and last, and the location's fence. A location the source has
+  // no planning row for keeps the defaults.
   await trx
     .updateTable("itemPlanning as target")
     .from("itemPlanning as source")

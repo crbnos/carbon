@@ -10,7 +10,7 @@ import type { SourceFile } from "../check";
 // packages/checks is left out: it is the one package whose tests read source
 // and migration text, by design.
 const TEST_PATHSPECS = [
-  ...["apps", "packages", "scripts", "docs/content"].flatMap((dir) => [
+  ...["apps", "packages", "scripts", "docs/content", "e2e"].flatMap((dir) => [
     `:(glob)${dir}/**/*.test.ts`,
     `:(glob)${dir}/**/*.test.tsx`
   ]),

@@ -45,11 +45,11 @@ checks it first ("Work center not found"). `machineStateChange` and
 | `packages/ee/src/sense/webhook.server.ts` | `ensureSenseWebhook` (`requireEntitlement("INTEGRATIONS")`; `repairOnly` for the sweep), `senseFromMetadata`, `webhookOrigin` |
 | `packages/ee/src/sense/config.tsx` | The descriptor: `apiKey` (secret), `environment`, `minimumStateSeconds` (default 60) |
 | `packages/ee/src/sense/hooks.server.ts` | `senseOnSave` (`onInstall` and `onUpdate`: `ensureSenseWebhook`), `senseHealthcheck` (`provider.validate()`, then the webhook) and `senseOnUninstall` (registered in `packages/ee/src/hooks.server.ts`; see "Uninstalling Sense" and "The Sense webhook") |
-| `apps/erp/app/routes/api+/webhook.sense.$companyId.ts` | Receives the Sense webhook and sends `carbon/oee-device-sync` for a mapped station. Pinned by `webhook.sense.$companyId.test.ts` |
+| `apps/erp/app/routes/api+/webhook.sense.$companyId.ts` | Receives the Sense webhook and sends `carbon/oee-device-sync` for a mapped station. Pinned by `e2e/database/integrations/webhooks.test.ts` |
 | `packages/jobs/src/inngest/functions/integrations/oee-sweep.ts` | Cron `*/10 * * * *`, the fallback. Sends one `carbon/oee-sync` per (company, OEE integration) that is active and has at least 1 mapped device, then repairs each one's webhook (`repairOeeWebhook`, see "The Sense webhook") |
 | `packages/jobs/src/inngest/functions/integrations/oee-sync.ts` | Two functions on one device loop (`syncDevices`). `oee-sync` (`carbon/oee-sync`, from the sweep): every device of the integration in ONE `step.run`, `singleton` (skip) per company and integration. `oee-device-sync` (`carbon/oee-device-sync`, from the webhook and from rechecks): one device, with no `debounce`, which the local Inngest dev server cannot run (`.ai/lessons.md`); a repeated delivery costs one read of what the device's cursor has not seen. Both share an env-scoped concurrency key (`"oee:" + companyId`, limit 1), so a webhook run and a sweep run never overlap for one company |
-| `packages/jobs/src/inngest/functions/integrations/oee-sync-device.ts` | `syncOeeDevice`: read, store, then plan and apply under the device lock. Pinned by `oee-sync-device.database.test.ts` (needs `SUPABASE_DB_URL`) |
-| `packages/database/src/machine-time.ts` | `lockWorkCenterDevice` (`FOR UPDATE` on the device row), `lockMachinePress` (the device lock, then a transaction advisory lock per work center), `recordManualMachinePress` and `endSensorMachineTime` (both return the ended event ids for the caller to post after commit). Shared by the sync, the MES, the device mapping writes and the Sense uninstall hook. Pinned by `machine-time.test.ts` (needs `SUPABASE_DB_URL`) |
+| `packages/jobs/src/inngest/functions/integrations/oee-sync-device.ts` | `syncOeeDevice`: read, store, then plan and apply under the device lock. Pinned by `e2e/database/integrations/oee-sync-device.test.ts` |
+| `packages/database/src/machine-time.ts` | `lockWorkCenterDevice` (`FOR UPDATE` on the device row), `lockMachinePress` (the device lock, then a transaction advisory lock per work center), `recordManualMachinePress` and `endSensorMachineTime` (both return the ended event ids for the caller to post after commit). Shared by the sync, the MES, the device mapping writes and the Sense uninstall hook. Pinned by `e2e/database/production/machine-time.test.ts` |
 | `packages/lib/src/production/event-writes.ts` | `startMachineProductionEvent` (press, event and tracked activity in one Kysely transaction), `endMachineProductionEvent` (press locks, then the open event's row lock), `endProductionEvent` (ends an open event, scoped by `companyId`). Called by `startOperationTimer` / `endOperationTimer` (`packages/lib/src/production/timer.ts`, which the MES `event.tsx` and the ERP's `production_startOperationTimer` / `production_endOperationTimer` run) and by the MES kanban Start |
 | `apps/mes/app/services/operations.service.ts` | `postEndedProductionEvents` (posts the events a press ended) |
 | `packages/database/src/event-system/handlers/sync_load_work_center_operation.sql` | `productionEvent` AFTER INSERT: writes a load into `workCenterLoad` (see "The loaded operation") |
@@ -137,7 +137,7 @@ exposes the open row's operation as `loadedJobOperationId`.
   its `unloadedAt`, unless a device on its work center has not planned past
   that unload yet (`appliedThrough` null or earlier than `unloadedAt`). An
   open row is never deleted. Pinned by
-  `supabase/tests/work-center-loaded-operation.test.sql`.
+  `e2e/database/sql/work-center-loaded-operation.test.sql`.
 
 Carbon never infers a job from the schedule. Only the load attributes time,
 read from the history at the moment each piece of a run happened: the order
@@ -490,7 +490,7 @@ the list and the queue read the view `unattributedMachineTimes` (migration
 `20261013233811`), which adds `startDate` and `endDate` in the location's
 timezone (else the company's, else UTC). `parseMachineTimeListFilters`
 (`machine-time-filters.ee.ts`, pinned by
-`apps/erp/test/machine-time-filters.ee.test.ts`) reads each range as two
+`apps/erp/app/modules/production/ui/MachineTime/machine-time-filters.ee.test.ts`) reads each range as two
 inclusive `YYYY-MM-DD` days, and `applyMachineTimeListFilters` applies them to
 the list and to the queue alike. The queue holds stopped rows only; a running row opens but shows
 "Running" in place of N of M:
@@ -502,7 +502,7 @@ start of the day it started to the end of the day it ended, or of today while
 it runs, in the location's timezone) ranked by the pure
 `suggestMachineTimeOperations` (`machine-time-suggestions.ee.ts`, its
 `window` argument; pinned by
-`apps/erp/test/machine-time-suggestions.ee.test.ts`): operations that can take
+`apps/erp/app/modules/production/ui/MachineTime/machine-time-suggestions.ee.test.ts`): operations that can take
 the time first, then by the gap to the row's interval (0 when they overlap),
 then by time run in the window; operations that `machineTimeRefusal` refuses
 show disabled. The search card reads `getMachineTimeOperationCandidates` (open

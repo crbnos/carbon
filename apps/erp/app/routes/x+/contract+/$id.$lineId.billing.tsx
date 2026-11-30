@@ -10,7 +10,7 @@ import {
   getIndirectPools
 } from "@carbon/ee/indirect-rates.server";
 import { getLogger } from "@carbon/logger";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { usePermissions, useRouteData } from "~/hooks";

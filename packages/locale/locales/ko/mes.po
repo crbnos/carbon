@@ -909,6 +909,9 @@ msgstr "라인 피드를 불러올 수 없습니다"
 msgid "Could not look up this label. Try again."
 msgstr "이 라벨을 조회할 수 없습니다. 다시 시도하세요."
 
+msgid "Couldn't load the details"
+msgstr "세부 정보를 불러올 수 없습니다"
+
 msgid "Count what is ruined. Replacements come from the shelf."
 msgstr "스크랩 수량을 입력하세요. 대체품은 선반에서 가져옵니다."
 

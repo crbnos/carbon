@@ -7,7 +7,7 @@ import {
   type RunTrigger,
   type WorkflowDefinition
 } from "@carbon/ee/workflows";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { nanoid } from "nanoid";
 import { getJobDatabaseClient } from "../../db";
 import type { EngineLogger, EngineStep, RunPayload } from "./execute";

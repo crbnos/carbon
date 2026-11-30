@@ -9,8 +9,8 @@ import { recordInspectionGauge } from "@carbon/database/quality";
 import { validationError, validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { getDatabaseClient } from "~/services/database.server";
-import { inspectionGaugeValidator } from "~/services/models";
+import { getDatabaseClient } from "#/services/database.server";
+import { inspectionGaugeValidator } from "#/services/models";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);

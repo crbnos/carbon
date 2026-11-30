@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { equals, round } from "@carbon/database/precision";
 import {
   Card,
   CardContent,
@@ -22,12 +23,10 @@ import {
 import {
   type ContractPositionMonth,
   type ContractRevenueRow,
-  CUSTOMER_CONTRACT_REVENUE_STATUS_COLOR_MAP,
   contractPositionPreview,
-  equals,
-  lineRevenueDates,
-  round
-} from "@carbon/utils";
+  lineRevenueDates
+} from "@carbon/utils/contract-revenue";
+import { CUSTOMER_CONTRACT_REVENUE_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";

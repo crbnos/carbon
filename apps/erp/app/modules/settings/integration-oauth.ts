@@ -25,6 +25,42 @@ export function buildIntegrationOAuthUrl(
   return url.toString();
 }
 
+export type IntegrationRole = "accounting" | "spend" | "oee";
+
+/** Several OEE providers may be active at once, so the role has no incumbent. */
+export function takesRoleSlot(
+  role: IntegrationRole | undefined
+): role is Exclude<IntegrationRole, "oee"> {
+  return role !== undefined && role !== "oee";
+}
+
+/** The mode and scopes of a connect, or why it is refused before consent. */
+export function planIntegrationConnect(args: {
+  integrationId: string;
+  scopes: readonly string[];
+  modes: readonly { id: string; scopes: readonly string[] }[];
+  requestedMode: string | null;
+  /** The integrations that share this one's role slot. */
+  roleIds: readonly string[];
+  /** The company's active integrations. */
+  activeIds: readonly (string | null)[];
+}):
+  | { error: "role-conflict" | "invalid-mode"; conflictsWith?: string }
+  | { mode: string | undefined; scopes: readonly string[] } {
+  const incumbent = args.activeIds.find(
+    (id) => id && id !== args.integrationId && args.roleIds.includes(id)
+  );
+  if (incumbent) return { error: "role-conflict", conflictsWith: incumbent };
+
+  if (args.modes.length === 0) return { mode: undefined, scopes: args.scopes };
+  // An unrecognised or absent mode is an ERROR, never a silent default. Falling
+  // back to the first mode would request `accounting:write` against a customer
+  // who chose push-only — exactly the thing the mode exists to prevent.
+  const chosen = args.modes.find((mode) => mode.id === args.requestedMode);
+  if (!chosen) return { error: "invalid-mode" };
+  return { mode: chosen.id, scopes: chosen.scopes };
+}
+
 export type XeroConnection = {
   id: string;
   authEventId?: string;

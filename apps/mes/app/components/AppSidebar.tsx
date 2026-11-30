@@ -54,11 +54,11 @@ import {
   useMatches,
   useNavigate
 } from "react-router";
-import type { Location } from "~/services/types";
-import { MES_NAV_SHORTCUTS } from "~/shortcuts";
-import type { PinnedInUser } from "~/types";
-import type { Handle } from "~/utils/handle";
-import { ERP_URL, path } from "~/utils/path";
+import type { Location } from "#/services/types";
+import { MES_NAV_SHORTCUTS } from "#/shortcuts";
+import type { PinnedInUser } from "#/types";
+import type { Handle } from "#/utils/handle";
+import { ERP_URL, path } from "#/utils/path";
 import { AdjustInventory } from "./AdjustInventory";
 import { EndShift } from "./EndShift";
 import { MoreSheet } from "./MoreSheet";

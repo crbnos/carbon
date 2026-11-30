@@ -7,7 +7,7 @@ import { cn, PrefetchLink, useMount } from "@carbon/react";
 import type {
   TrackedActivityAttributes,
   TrackedEntityAttributes
-} from "@carbon/utils";
+} from "@carbon/utils/types";
 import { useState } from "react";
 import { CustomerAvatar, EmployeeAvatar, SupplierAvatar } from "~/components";
 import { useWorkCenters } from "~/components/Form/WorkCenter";

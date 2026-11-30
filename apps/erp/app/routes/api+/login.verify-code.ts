@@ -19,7 +19,7 @@ import {
   SIGN_IN_CODE_LOCKOUT_PREFIX
 } from "@carbon/kv";
 import { getLogger } from "@carbon/logger";
-import { getClientIp } from "@carbon/utils";
+import { getClientIp } from "@carbon/utils/headers";
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";

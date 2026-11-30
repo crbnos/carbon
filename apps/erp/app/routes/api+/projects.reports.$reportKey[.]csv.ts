@@ -5,11 +5,11 @@
 import { authorize } from "@carbon/auth/auth.server";
 import { CSV_CONTENT_TYPE, encodeCsv } from "@carbon/files/csv";
 import { getLogger } from "@carbon/logger";
+import { chunkArray } from "@carbon/utils/arrays";
 import {
-  chunkArray,
   section6765FilingRows,
   section6765OfficerWages
-} from "@carbon/utils";
+} from "@carbon/utils/rd-tax";
 import type { LoaderFunctionArgs } from "react-router";
 import {
   buildLaborDistribution,

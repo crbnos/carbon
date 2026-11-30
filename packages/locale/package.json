@@ -9,7 +9,6 @@
     "@carbon/config": "workspace:*",
     "@types/react": "catalog:",
     "react": "catalog:",
-    "tsup": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },

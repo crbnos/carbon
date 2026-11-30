@@ -193,6 +193,57 @@ codebase settled on:
   (`apps/erp/app/utils/meta.ts`; MES `apps/mes/app/utils/meta.ts`), and every
   page has one `<h1>` (`RecordHeader`'s title is it on record pages).
 
+## Test ids
+
+End-to-end tests find elements by `data-testid`, never by label, text or CSS.
+Labels change with the copy and with the language; a test id changes only when
+someone changes it on purpose. Every id is in one typed list, `TestRegistry`
+in `packages/testing/src/registry.ts`, which the app and the tests both read
+through `getRegistryId(key)` from `@carbon/testing`. A key that is not in the
+list does not compile. There are five kinds:
+
+| Id | Goes on | Example |
+|---|---|---|
+| `field:<name>` | a form field's group; automatic (see `conventions-forms.md`, Test ids) | `field:supplierId` |
+| `action:<record>.<verb>` | the button or menu item that starts an action on a record | `action:purchase-order.finalize` |
+| `action:submit` | the button that goes ahead in a form or a dialog; automatic on `Submit` | `action:submit` |
+| `dialog:<record>.<verb>` | a modal's or drawer's content (`ModalContent`, `DrawerContent`) | `dialog:receipt.post` |
+| `form:<record>` | a `ValidatedForm`, only where one screen can show two forms | `form:purchase-order-line` |
+
+```tsx
+// The app
+<Button data-testid={getRegistryId("purchaseOrder.finalize")} onClick={open}>
+
+// A test (through `ui` from `@carbon/testing/helpers`)
+await ui.action(getRegistryId("purchaseOrder.finalize")).tap()
+await ui.dialog(getRegistryId("purchaseOrder.finalizeDialog")).submit()
+```
+
+- `<record>` is the record's name in kebab case, singular (`purchase-order`,
+  `receipt`); `<verb>` is what the user does (`finalize`, `add-line`,
+  `request-approval`). A shared dialog is named for what it is
+  (`dialog:approval.decide`, `dialog:rule-violation`).
+- Add the id to `TestRegistry` under the key `<record>.<name>` and pass
+  `getRegistryId("<record>.<name>")`. Never
+  type an id as a string at the element: the `no-literal-test-id` check
+  (`@carbon/checks`) fails it. A renamed id then breaks the typecheck of the
+  app and of every test that uses it, not a test run.
+- A shared component that swallows unknown props takes the id as a prop and
+  puts it on its main element (`SplitButton`'s `data-testid`).
+- One id is one element on a screen. Where the same action shows twice (the
+  empty state's "Add Line Item" and the bar's), only the one that is always
+  there gets the id.
+- A dialog's go-ahead button is `action:submit` whatever its label is
+  ("Finalize", "Post Receipt", "Acknowledge & continue"); the test finds it
+  inside the dialog's id. A hand-written `<Button type="submit">` passes the
+  id itself.
+- An action gets its id when a flow test first needs it; the ids are not
+  added in bulk. The receive-purchase-order flow is the worked example:
+  supplier approval, the purchase order's add-line, finalize and receive, and
+  the receipt's post.
+- Record data (a supplier's name in a list, an option in a combobox) is found
+  by its text inside a container that has an id. Data is not UI.
+
 ## Modals and Drawers
 
 A dialog stays mounted and closes through its `open` prop; Radix then plays the
@@ -414,6 +465,7 @@ Tailwind v4 utilities (NOT `text-wrap-*`):
 | Tiny hit areas | Extend to ~40×40px |
 | Hard borders | Use layered shadows |
 | Dropdown inside a Drawer won't scroll (shows ~6 items) | `stopPropagation` on `PopoverContent` `onWheel`/`onTouchMove` |
+| A component loads its data with an async call in `useEffect` (`(async () => …)()`, `.then(`) | An `api+` route read with `useLoaderQuery` (`clientAction-patterns.md` → "A component that loads its own data") |
 
 ## Review Checklist
 

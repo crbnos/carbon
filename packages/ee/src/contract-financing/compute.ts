@@ -2,7 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { applyRate, round } from "@carbon/utils";
+import { applyRate, round } from "@carbon/database/precision";
 
 // The pure contract financing engine: the SF 1443 progress payment request,
 // the performance-based payment request and the liquidation of a delivery

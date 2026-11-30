@@ -3,20 +3,16 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 "use client";
-import { getColorByValue, parseGeneratedAvatar } from "@carbon/utils";
+import { parseGeneratedAvatar } from "@carbon/utils/avatar";
+import { getColorByValue } from "@carbon/utils/color";
 import type { VariantProps } from "class-variance-authority";
 import { cva } from "class-variance-authority";
-import type {
-  ComponentProps,
-  Dispatch,
-  HTMLAttributes,
-  ReactNode,
-  SetStateAction
-} from "react";
+import type { ComponentProps, HTMLAttributes, ReactNode } from "react";
 import {
   Children,
   createContext,
   forwardRef,
+  isValidElement,
   useContext,
   useMemo,
   useState
@@ -150,7 +146,6 @@ Avatar.displayName = "Avatar";
 type AvatarGroupContextValue = {
   count?: number;
   limit?: number;
-  setCount?: Dispatch<SetStateAction<number>>;
   size: ComponentProps<typeof Avatar>["size"];
 };
 
@@ -160,24 +155,17 @@ const AvatarGroupContext = createContext<AvatarGroupContextValue>({
 
 const AvatarGroupProvider = ({
   children,
+  count,
   limit,
   size
 }: {
   children?: ReactNode;
+  count: number;
   limit?: number;
   size?: ComponentProps<typeof Avatar>["size"];
 }) => {
-  const [count, setCount] = useState<number>(0);
-
   return (
-    <AvatarGroupContext.Provider
-      value={{
-        count,
-        setCount,
-        limit,
-        size
-      }}
-    >
+    <AvatarGroupContext.Provider value={{ count, limit, size }}>
       {children}
     </AvatarGroupContext.Provider>
   );
@@ -193,7 +181,11 @@ export interface AvatarGroupProps extends HTMLAttributes<HTMLDivElement> {
 const AvatarGroup = forwardRef<HTMLDivElement, AvatarGroupProps>(
   ({ children, className, limit, size = "sm", ...props }, ref) => {
     return (
-      <AvatarGroupProvider limit={limit} size={size}>
+      <AvatarGroupProvider
+        count={countListed(children)}
+        limit={limit}
+        size={size}
+      >
         <div
           ref={ref}
           className={cn(
@@ -210,10 +202,20 @@ const AvatarGroup = forwardRef<HTMLDivElement, AvatarGroupProps>(
 );
 AvatarGroup.displayName = "AvatarGroup";
 
-const AvatarGroupList = ({ children }: { children?: ReactNode }) => {
-  const { limit, setCount } = useAvatarGroupContext();
+// The group counts its list's avatars as it renders. The list used to report
+// the count back by setting the group's state while it rendered, which React
+// rejects, and the server could not render the "+N" at all.
+function countListed(groupChildren: ReactNode) {
+  const list = Children.toArray(groupChildren).find(
+    (child) => isValidElement(child) && child.type === AvatarGroupList
+  );
+  return isValidElement<{ children?: ReactNode }>(list)
+    ? Children.count(list.props.children)
+    : 0;
+}
 
-  setCount?.(Children.count(children));
+const AvatarGroupList = ({ children }: { children?: ReactNode }) => {
+  const { limit } = useAvatarGroupContext();
 
   return <>{limit ? Children.toArray(children).slice(0, limit) : children}</>;
 };

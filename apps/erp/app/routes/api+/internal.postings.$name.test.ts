@@ -8,14 +8,13 @@ import {
   type Postings,
   registerPostings
 } from "@carbon/api/postings.server";
-import { redis } from "@carbon/kv";
 import { describe, expect, it } from "vitest";
 import { action } from "./internal.postings.$name";
 
-// SESSION_SECRET as vitest.config.ts sets it. Only the replay check needs a
-// real Redis: without one the endpoint accepts a signed call unchecked.
+// SESSION_SECRET as vitest.config.ts sets it. With no Redis here the endpoint
+// accepts a signed call without its replay check, which
+// e2e/database/platform/internal-postings-replay.test.ts covers.
 const SECRET = "test";
-const reachable = (await redis.ping()) === "PONG";
 
 // The one posting the calls below may reach, registered through the app's seam.
 const received: { handles: PostingHandles; input: unknown }[] = [];
@@ -113,13 +112,6 @@ describe("the internal postings endpoint", () => {
     } as never);
     expect(response.status).toBe(413);
     expect(received).toHaveLength(0);
-  });
-
-  it.skipIf(!reachable)("refuses the same call twice", async () => {
-    const first = call("issue", issue);
-    expect((await first.run()).status).toBe(200);
-    const again = call("issue", issue, { headers: first.headers });
-    expect((await again.run()).status).toBe(409);
   });
 
   it("refuses a posting or type MES does not send", async () => {

@@ -21,9 +21,9 @@ import {
 } from "@carbon/lib/production/timer";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { data } from "react-router";
-import { productionEventValidator } from "~/services/models";
-import { postEndedProductionEvents } from "~/services/operations.service";
-import type { assignSerialNumberOnFirstTouch } from "~/services/serial-number.server";
+import { productionEventValidator } from "#/services/models";
+import { postEndedProductionEvents } from "#/services/operations.service";
+import type { assignSerialNumberOnFirstTouch } from "#/services/serial-number.server";
 
 export type ProductionEventDeps = {
   /** The operator's client. */

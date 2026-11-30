@@ -5,7 +5,8 @@ Shared build configuration: Vitest preset, TypeScript configs, and Tailwind them
 ## Always
 
 - Import vitest config via `@carbon/config/vitest` in package `vitest.config.ts` files.
-- Extend the appropriate tsconfig: `base.json` (libraries), `react-library.json` (React packages), `vite.json` (Vite/React Router apps).
+- Extend the appropriate tsconfig: `base.json` (libraries), `react-library.json` (React packages), `app.json` (React Router apps), `nextjs.json` (the docs site).
+- A large generated data file gets a declaration (`x.d.json.ts`, or a `types` condition in `exports`), so TypeScript does not infer a type for its literals. `tool-metadata.d.json.ts` and `swagger-docs-schema.types.d.ts` are the models.
 - Import the Tailwind theme via `@import "@carbon/config/tailwind/theme.css"` in app CSS — this loads plugins (animate, typography, scrollbar) and custom variants.
 
 ## Ask First
@@ -19,20 +20,14 @@ Shared build configuration: Vitest preset, TypeScript configs, and Tailwind them
 - Add runtime application code here — this package is build/dev tooling only.
 - Duplicate Tailwind plugin configuration in individual apps (it's centralized in `theme.css`).
 
-## Validation Commands
-
-```bash
-pnpm --filter @carbon/config build   # Build vitest config
-```
-
 ## Key Exports
 
 | Subpath | Provides |
 |---------|----------|
-| `./vitest` | Base Vitest config (node env, v8 coverage, passWithNoTests) |
+| `./vitest` | Base Vitest config (node env, v8 coverage, passWithNoTests): `vitest.mts`, which Node loads as it is. Nothing here is built |
 | `./tsconfig/base.json` | Base TS config for libraries |
 | `./tsconfig/react-library.json` | TS config for React packages |
-| `./tsconfig/vite.json` | TS config for Vite/React Router apps |
+| `./tsconfig/app.json` | TS config for the React Router apps |
 | `./tailwind/theme.css` | Tailwind v4 theme with plugins, custom variants (`dark`, `tall`, `hover`), and base resets |
 
 ## Cross-References

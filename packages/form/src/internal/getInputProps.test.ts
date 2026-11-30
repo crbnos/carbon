@@ -86,6 +86,7 @@ it.each<{
       hasBeenSubmitted,
       validationBehavior,
       setTouched: vi.fn(),
+      setDirty: vi.fn(),
       clearError: vi.fn(),
       validate: vi.fn()
     };

@@ -21,7 +21,7 @@ import { loadAccountImportContext } from "@carbon/database/account-import-reads"
 import { getLogger } from "@carbon/logger";
 import { useAction } from "@carbon/query";
 import { Button, File } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { msg, plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { type ChangeEvent, useState } from "react";

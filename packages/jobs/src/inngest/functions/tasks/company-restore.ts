@@ -9,7 +9,7 @@ import {
 } from "@carbon/database/realtime-tables";
 import { requireBackupsEntitlement } from "@carbon/ee/backups.server";
 import { getLogger } from "@carbon/logger";
-import { chunkArray } from "@carbon/utils";
+import { chunkArray } from "@carbon/utils/arrays";
 import { NonRetriableError } from "inngest";
 import { sql } from "kysely";
 import { clearCompanyAccessCaches } from "../../../backups/access-cache";

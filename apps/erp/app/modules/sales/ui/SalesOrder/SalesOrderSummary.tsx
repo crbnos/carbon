@@ -27,12 +27,12 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
-import type { SalesOrderForProductionCheck } from "@carbon/utils";
+import { distinctItemText } from "@carbon/utils/items";
+import type { SalesOrderForProductionCheck } from "@carbon/utils/status";
 import {
-  distinctItemText,
   getSalesOrderJobStatus,
   hasLinesRequiringJobs
-} from "@carbon/utils";
+} from "@carbon/utils/status";
 import {
   getLocalTimeZone,
   isSameDay,

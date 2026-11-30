@@ -14,6 +14,7 @@ import {
   ModalHeader,
   ModalTitle
 } from "@carbon/react";
+import { getRegistryId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import type { FetcherWithComponents } from "react-router";
@@ -51,7 +52,7 @@ const ApprovalDecision = ({
         if (!open) onClose();
       }}
     >
-      <ModalContent>
+      <ModalContent data-testid={getRegistryId("approval.decideDialog")}>
         <ValidatedForm
           method="post"
           validator={approvalDecisionValidator}
@@ -78,6 +79,7 @@ const ApprovalDecision = ({
               <Trans>Cancel</Trans>
             </Button>
             <Button
+              data-testid={getRegistryId("submit")}
               type="submit"
               variant={isApproving ? "primary" : "destructive"}
             >

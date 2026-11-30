@@ -14,7 +14,7 @@ import {
   TruncatedTooltipText,
   VStack
 } from "@carbon/react";
-import { distinctItemText } from "@carbon/utils";
+import { distinctItemText } from "@carbon/utils/items";
 import { Trans } from "@lingui/react/macro";
 import { LuImage } from "react-icons/lu";
 import { Link, useParams } from "react-router";

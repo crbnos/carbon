@@ -5,7 +5,7 @@
 // Which supply each peg of an ordered planning action moves to. Pure —
 // unit-tested by peg-transfer-plan.test.ts; `moveActionPegsToSupply` writes it.
 
-import { round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
 
 export type PegToTransfer = { quantity: number; needDate: string | null };
 

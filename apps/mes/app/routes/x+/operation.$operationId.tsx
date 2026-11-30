@@ -7,12 +7,11 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { floorRule } from "@carbon/lib/production/floor";
-import { isSerialEntityIncompleteForOperation } from "@carbon/lib/production/shop-floor";
 import { getLogger } from "@carbon/logger";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData, useParams } from "react-router";
-import { JobOperation } from "~/components/JobOperation";
-import { getCompanySettings } from "~/services/inventory.service";
+import { JobOperation } from "#/components/JobOperation";
+import { getCompanySettings } from "#/services/inventory.service";
 import {
   getAbilityShortfall,
   getBatchMaterialTotals,
@@ -36,24 +35,27 @@ import {
   getTrackedEntitiesForOperation,
   getWorkCenter,
   isFirstOpenOperationOfMakeMethod
-} from "~/services/operations.service";
-import type { OperationWithDetails } from "~/services/types";
-import { readScreenUnitHolds } from "~/services/unit-hold.server";
-import { isFirstOperationOfMakeMethod } from "~/services/work-unit.server";
-import { recordMeta } from "~/utils/meta";
-import { operationUnits } from "~/utils/workUnit";
+} from "#/services/operations.service";
+import type { OperationWithDetails } from "#/services/types";
+import { readScreenUnitHolds } from "#/services/unit-hold.server";
+import { isFirstOperationOfMakeMethod } from "#/services/work-unit.server";
+import { recordMeta } from "#/utils/meta";
+import {
+  operationUnits,
+  isSerialEntityIncompleteForOperation
+} from "#/utils/workUnit";
 
 type ExpiredEntityPolicy = "Warn" | "Block" | "BlockWithOverride";
 
-import { redirect } from "@carbon/utils";
-import { makeDurations } from "~/utils/durations";
-import { type Handle, operationMaintenanceRealtime } from "~/utils/handle";
+import { redirect } from "@carbon/utils/redirect";
+import { makeDurations } from "#/utils/durations";
+import { type Handle, operationMaintenanceRealtime } from "#/utils/handle";
 import {
   OUTSIDE_PROCESSING_REFUSAL,
   resolveOperationView
-} from "~/utils/operationView";
-import { path } from "~/utils/path";
-import { isUnitOnHold } from "~/utils/unitHold";
+} from "#/utils/operationView";
+import { path } from "#/utils/path";
+import { isUnitOnHold } from "#/utils/unitHold";
 
 export const handle: Handle = {
   erpLink: ({ data }) =>

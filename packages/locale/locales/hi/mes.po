@@ -909,6 +909,9 @@ msgstr "लाइन फ़ीड लोड नहीं हो सका"
 msgid "Could not look up this label. Try again."
 msgstr "यह लेबल खोजा नहीं जा सका। फिर से प्रयास करें।"
 
+msgid "Couldn't load the details"
+msgstr "विवरण लोड नहीं हो सका"
+
 msgid "Count what is ruined. Replacements come from the shelf."
 msgstr "जो खराब हो गया उसकी गिनती करें। बदली जाने वाली इकाइयाँ शेल्फ से आएँगी।"
 

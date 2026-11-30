@@ -28,7 +28,7 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
-import { clamp } from "@carbon/utils";
+import { clamp } from "@carbon/utils/math";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
 import type {

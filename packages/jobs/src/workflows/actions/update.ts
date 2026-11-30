@@ -11,7 +11,7 @@ import {
   REGISTRY_ENTRIES,
   type RuntimeValue
 } from "@carbon/ee/workflows";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { COMPANY_MEMBERSHIP } from "../company-scope";
 import { toPlainValue } from "./values";

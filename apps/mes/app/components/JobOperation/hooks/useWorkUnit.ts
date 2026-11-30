@@ -6,13 +6,13 @@ import { toast } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useReducer } from "react";
 import { useSearchParams } from "react-router";
-import { TRAVELER_PARAM } from "~/utils/path";
+import { TRAVELER_PARAM } from "#/utils/path";
 import {
   initialWorkUnitState,
   pickEvent,
   serialUnitSelection,
   workUnitReducer
-} from "~/utils/workUnit";
+} from "#/utils/workUnit";
 
 /**
  * The serial unit an operation or assembly screen works on (`serialUnitSelection`).

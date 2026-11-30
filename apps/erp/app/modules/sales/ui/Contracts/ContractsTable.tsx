@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { ContractBillingBasis } from "@carbon/database/contract-schedule";
 import { BarProgress, MenuIcon, MenuItem, useDisclosure } from "@carbon/react";
-import type { ContractBillingBasis } from "@carbon/utils";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useMemo, useState } from "react";

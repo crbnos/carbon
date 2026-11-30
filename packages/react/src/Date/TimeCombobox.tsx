@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { formatTimeOfDay, parseTypedTime } from "@carbon/utils";
+import { formatTimeOfDay, parseTypedTime } from "@carbon/utils/date";
 import { Time } from "@internationalized/date";
 import { Trans } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";

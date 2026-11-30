@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SYNC_CONFIG } from "../../../core/models";
 import type { ProviderCredentials } from "../../../core/types";
 import { AccountingApiError } from "../../../core/utils";
+import { jsonResponse } from "../../provider-test-fixture";
 import { Qbo } from "../models";
 import {
   buildQboSyncConfig,
@@ -19,13 +20,6 @@ import {
 
 const REALM_ID = "9130357849328710";
 const TOKEN_URL = "https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer";
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" }
-  });
-}
 
 function tokenResponse(accessToken: string, refreshToken: string): Response {
   return jsonResponse({
@@ -95,7 +89,6 @@ describe("QboProvider base URL", () => {
       jsonResponse({ Purchase: { Id: "purchase-1", status: "Deleted" } })
     );
     const { provider } = makeProvider();
-    expect(provider.deletePurchase).toBeTypeOf("function");
     await provider.deletePurchase("purchase-1");
     expect(requestUrl(1)).toContain("/purchase?operation=delete");
     expect(JSON.parse(String(requestInit(1)?.body))).toEqual({
@@ -114,7 +107,6 @@ describe("QboProvider base URL", () => {
         )
       );
       const { provider } = makeProvider();
-      expect(provider.deletePurchase).toBeTypeOf("function");
       await expect(provider.deletePurchase("purchase-1")).rejects.toThrow();
       expect(fetchMock).toHaveBeenCalledTimes(1);
     }

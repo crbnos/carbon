@@ -9,7 +9,8 @@ import { serveMcpRequest } from "@carbon/ee/mcp.server";
 import { getAppUrl } from "@carbon/env";
 import { Ratelimit, redis } from "@carbon/kv";
 import { addLogContext } from "@carbon/logger/context.server";
-import { datetime, getRequestOrigin } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { getRequestOrigin } from "@carbon/utils/headers";
 import type { ActionFunctionArgs } from "react-router";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import {

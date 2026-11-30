@@ -24,7 +24,7 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
-import { formatSpecLabel } from "@carbon/utils";
+import { formatSpecLabel } from "@carbon/utils/inspection-entry";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   useCallback,
@@ -49,18 +49,18 @@ import {
   LuX
 } from "react-icons/lu";
 import { useFetcher } from "react-router";
-import { AbilityWarning } from "~/components/AbilityWarning";
-import { QualityIssueModal } from "~/components/JobOperation/components/QualityIssueModal";
-import { QuantityModal } from "~/components/JobOperation/components/QuantityModal";
-import { ReworkModal } from "~/components/JobOperation/components/ReworkModal";
-import { useScrapParts } from "~/components/JobOperation/components/ScrapPartsModal";
-import { MaintenanceBlockWarning } from "~/components/MaintenanceBlockWarning";
-import { MesAppBar } from "~/components/MesAppBar";
-import { useMesBottomBar } from "~/components/MesBottomBar";
-import { ReworkBadge } from "~/components/ReworkBadge";
-import { useUser } from "~/hooks";
-import { useWorkTypeElapsed } from "~/hooks/useEventTotals";
-import type { AbilityShortfall } from "~/services/operations.service";
+import { AbilityWarning } from "#/components/AbilityWarning";
+import { QualityIssueModal } from "#/components/JobOperation/components/QualityIssueModal";
+import { QuantityModal } from "#/components/JobOperation/components/QuantityModal";
+import { ReworkModal } from "#/components/JobOperation/components/ReworkModal";
+import { useScrapParts } from "#/components/JobOperation/components/ScrapPartsModal";
+import { MaintenanceBlockWarning } from "#/components/MaintenanceBlockWarning";
+import { MesAppBar } from "#/components/MesAppBar";
+import { useMesBottomBar } from "#/components/MesBottomBar";
+import { ReworkBadge } from "#/components/ReworkBadge";
+import { useUser } from "#/hooks";
+import { useWorkTypeElapsed } from "#/hooks/useEventTotals";
+import type { AbilityShortfall } from "#/services/operations.service";
 import type {
   InspectionGauge,
   InspectionMeasurement,
@@ -71,18 +71,18 @@ import type {
   OperationWithDetails,
   ProductionEvent,
   TrackedEntity
-} from "~/services/types";
-import { formatClock } from "~/utils/eventTime";
+} from "#/services/types";
+import { formatClock } from "#/utils/eventTime";
 import {
   canPostPassedSamples,
   getPostableInspectionUnits,
   getSerialCompletionCandidates,
   inspectionEntityEligible
-} from "~/utils/inspectionOutcome";
-import { OriginInput, useOrigin } from "~/utils/origin";
-import { path } from "~/utils/path";
-import type { UnitHolds } from "~/utils/unitHold";
-import { operationUnits } from "~/utils/workUnit";
+} from "#/utils/inspectionOutcome";
+import { OriginInput, useOrigin } from "#/utils/origin";
+import { path } from "#/utils/path";
+import type { UnitHolds } from "#/utils/unitHold";
+import { operationUnits } from "#/utils/workUnit";
 import type { AllocatableUnit, FailedFeatureSummary } from "./DispositionModal";
 import DispositionModal from "./DispositionModal";
 import {

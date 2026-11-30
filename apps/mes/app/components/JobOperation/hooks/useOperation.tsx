@@ -12,16 +12,16 @@ import {
   today
 } from "@internationalized/date";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRealtime, useUser } from "~/hooks";
+import { useRealtime, useUser } from "#/hooks";
 import type {
   JobMaterial,
   JobOperationParameter,
   JobOperationStep,
   OperationWithDetails,
   ProductionEvent
-} from "~/services/types";
-import { getEventTotals } from "~/utils/eventTime";
-import { path } from "~/utils/path";
+} from "#/services/types";
+import { getEventTotals } from "#/utils/eventTime";
+import { path } from "#/utils/path";
 
 export function useOperation({
   operation,

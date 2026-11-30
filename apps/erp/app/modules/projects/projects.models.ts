@@ -4,6 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import type { Gate } from "@carbon/database/access";
+import { EPSILON, equals, round } from "@carbon/database/precision";
 import {
   isPlanLayerField,
   PLAN_LAYER_FIELDS,
@@ -18,23 +19,23 @@ import {
   toPlanSnapshot
 } from "@carbon/database/project-plan";
 import { stripCsvFormulaPrefix } from "@carbon/files/csv";
+import { formatPercent, formatQuantity } from "@carbon/utils/format";
+import { estimateAtCompletion } from "@carbon/utils/project-billing";
+import {
+  type QualifiedHours,
+  type Section6765Input,
+  wageQres,
+  workCountryClass
+} from "@carbon/utils/rd-tax";
 import {
   computeWbsCodes,
-  EPSILON,
-  equals,
-  estimateAtCompletion,
-  formatPercent,
-  formatQuantity,
   isValidWbsCode,
-  type QualifiedHours,
-  round,
-  type Section6765Input,
-  type WbsNode,
+  type WbsNode
+} from "@carbon/utils/wbs";
+import {
   type WbsTemplateRow,
-  wageQres,
-  wbsTemplateParentCode,
-  workCountryClass
-} from "@carbon/utils";
+  wbsTemplateParentCode
+} from "@carbon/utils/wbs-templates";
 import { getDayOfWeek, parseDate, startOfWeek } from "@internationalized/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
@@ -1740,7 +1741,7 @@ export type ProjectCostFigures = {
 
 // The estimate at completion lives in `@carbon/utils` so the Costs tab and
 // the contract funding notice compute it the same way.
-export { estimateAtCompletion } from "@carbon/utils";
+export { estimateAtCompletion } from "@carbon/utils/project-billing";
 
 /**
  * The Costs tab figures for each element (its subtree) and for the project.
@@ -2217,8 +2218,9 @@ export function evaluateFormula(
           case "/":
             if (right === 0) return fail("Division by zero");
             return left / right;
+          default:
+            return fail("Unknown operator");
         }
-        return fail("Unknown operator");
       }
       case "call": {
         const values = node.args.map(evaluate);

@@ -15,8 +15,8 @@ import {
   ModalDrawerTitle,
   VStack
 } from "@carbon/react";
-import type { AccountLabelKey, BankCodeLabelKey } from "@carbon/utils";
-import { getBankFieldConfig } from "@carbon/utils";
+import type { AccountLabelKey, BankCodeLabelKey } from "@carbon/utils/bank";
+import { getBankFieldConfig } from "@carbon/utils/bank";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { useFetcher, useParams } from "react-router";

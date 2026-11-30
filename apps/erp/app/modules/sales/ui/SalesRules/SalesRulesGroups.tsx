@@ -33,7 +33,10 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { SALES_RULE_SURFACES, type SalesRuleSurface } from "@carbon/utils";
+import {
+  SALES_RULE_SURFACES,
+  type SalesRuleSurface
+} from "@carbon/utils/rules";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg, plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";

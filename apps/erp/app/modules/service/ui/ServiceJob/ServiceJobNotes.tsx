@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { RoundingMode, round } from "@carbon/database/precision";
 import {
   convertKbToString,
   downloadUrl,
@@ -44,7 +45,6 @@ import {
   useViewport
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
-import { RoundingMode, round } from "@carbon/utils";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { FileObject } from "@supabase/storage-js";
 import type { ChangeEvent, ReactNode } from "react";

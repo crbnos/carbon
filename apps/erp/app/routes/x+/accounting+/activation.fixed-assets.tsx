@@ -10,7 +10,7 @@ import {
   updateCutoverAccumulatedDepreciation
 } from "@carbon/database/accounting-cutover-reads";
 import { validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";

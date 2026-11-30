@@ -3,7 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { KyselyTx } from "@carbon/database/client";
-import { distributeRoundingResidual } from "@carbon/utils";
+import { distributeRoundingResidual } from "@carbon/database/precision";
 import { createMappingService } from "../../../core/external-mapping";
 import {
   type Accounting,
@@ -842,7 +842,7 @@ export class PurchaseOrderSyncer extends BaseEntitySyncer<
   // 9. SHOULD SYNC: Only sync POs that are past Draft/Planned status
   // =================================================================
 
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<XeroPurchaseOrder, Xero.PurchaseOrder>
   ): boolean | string {
     if (context.direction === "push" && context.localEntity) {

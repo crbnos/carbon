@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { round } from "@carbon/database/precision";
 import type { LabelLogoBlock } from "@carbon/documents/template";
 import {
   Button,
@@ -13,7 +14,6 @@ import {
   ModalHeader,
   ModalTitle
 } from "@carbon/react";
-import { round } from "@carbon/utils";
 import { useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useRef, useState } from "react";
 

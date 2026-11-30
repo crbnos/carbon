@@ -15,6 +15,7 @@ import {
   InputRightAddon,
   LabelWithHelp
 } from "@carbon/react";
+import { getFieldProps } from "@carbon/testing";
 import type { ChangeEvent, ReactNode } from "react";
 import { forwardRef, useState } from "react";
 import { useField } from "../hooks";
@@ -77,6 +78,7 @@ const Input = forwardRef<HTMLInputElement, FormInputProps>(
 
     return (
       <FormControl
+        {...getFieldProps(name, "text")}
         isInvalid={!!error}
         isRequired={isRequired}
         isDisabled={isDisabled}

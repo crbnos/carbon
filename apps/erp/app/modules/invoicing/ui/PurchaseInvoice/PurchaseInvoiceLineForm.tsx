@@ -3,11 +3,14 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import type { Database } from "@carbon/database";
+import { round } from "@carbon/database/precision";
 import { convertUnitPrice } from "@carbon/database/supplier-part-price";
 import {
   Combobox,
   DatePicker,
   InputControlled,
+  useAutofillQuery,
   ValidatedForm
 } from "@carbon/form";
 import {
@@ -38,14 +41,11 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import {
-  distinctItemText,
-  getItemReadableId,
-  INPUT_FORMAT,
-  round,
-  taxPairFromPercent
-} from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
+import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
+import { taxPairFromPercent } from "@carbon/utils/tax";
 import { Trans, useLingui } from "@lingui/react/macro";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { useState } from "react";
 import {
   LuBox,
@@ -478,137 +478,73 @@ const PurchaseInvoiceLineForm = ({
     });
   };
 
-  const onItemChange = async (itemId: string) => {
-    if (!carbon) throw new Error("Carbon client not found");
-    switch (lineType) {
-      // @ts-expect-error
-      case "Item":
-      case "Consumable":
-      case "Material":
-      case "Part":
-      case "Tool":
-      case "Service":
-      // @ts-expect-error
-      case "Fixture":
-        const [item, supplierPart, inventory] = await Promise.all([
-          carbon
-            .from("item")
-            .select(
-              "name, readableIdWithRevision, type, unitOfMeasureCode, taxable, itemCost(unitCost), itemReplenishment(purchasingUnitOfMeasureCode, conversionFactor, leadTime)"
-            )
-            .eq("id", itemId)
-            .eq("companyId", company.id)
-            .single(),
-          carbon
-            .from("supplierPart")
-            .select("*")
-            .eq("itemId", itemId)
-            .eq("companyId", company.id)
-            .eq("supplierId", routeData?.purchaseInvoice.supplierId!)
-            .maybeSingle(),
-          carbon
-            .from("pickMethod")
-            .select("defaultStorageUnitId")
-            .eq("itemId", itemId)
-            .eq("companyId", company.id)
-            .eq("locationId", locationId!)
-            .maybeSingle()
-        ]);
+  const supplierId = routeData?.purchaseInvoice?.supplierId;
 
-        const itemCost = item?.data?.itemCost?.[0];
-        const itemReplenishment = item?.data?.itemReplenishment;
-        const initialQty = supplierPart?.data?.minimumOrderQuantity ?? 1;
-        // The item's cost is in BASE currency; the line wants the invoice's.
-        const fallbackUnitPrice = convertUnitPrice(
-          itemCost?.unitCost ?? 0,
-          { currencyCode: company.baseCurrencyCode, exchangeRate: 1 },
-          invoiceCurrencyRate
-        );
-
-        // The supplier's price is in the supplier part's currency, converted
-        // into the invoice's at the current rate.
-        const pricing = supplierPart?.data
-          ? await getSupplierPartPricing(
-              carbon,
-              supplierPart.data,
-              company.baseCurrencyCode,
-              invoiceCurrency
-            )
-          : null;
-        if (pricing?.error) {
-          toast.error(pricing.error.message);
-        }
-        const resolvedPrice = resolveSupplierPrice(
-          pricing?.data ?? null,
-          initialQty,
-          invoiceCurrencyRate,
-          fallbackUnitPrice
-        );
-
-        // A service is always bought and "stocked" in EA, 1:1.
-        const isServiceItem = item.data?.type === "Service";
-        setItemData({
-          itemId: itemId,
-          description: item.data?.name ?? "",
-          quantity: initialQty,
-          supplierUnitPrice: resolvedPrice,
-          supplierShippingCost: 0,
-          purchaseUom: isServiceItem
-            ? EACH_UNIT_OF_MEASURE_CODE
-            : (supplierPart?.data?.supplierUnitOfMeasureCode ??
-              itemReplenishment?.purchasingUnitOfMeasureCode ??
-              item.data?.unitOfMeasureCode ??
-              "EA"),
-          inventoryUom: isServiceItem
-            ? EACH_UNIT_OF_MEASURE_CODE
-            : (item.data?.unitOfMeasureCode ?? "EA"),
-          conversionFactor: isServiceItem
-            ? 1
-            : (supplierPart?.data?.conversionFactor ??
-              itemReplenishment?.conversionFactor ??
-              1),
-          storageUnitId: inventory.data?.defaultStorageUnitId ?? null,
-          taxAmount: 0,
-          // A non-taxable item takes no tax; any other the supplier's.
-          ...(item.data?.taxable === false
-            ? { taxCodeId: "", taxPercent: 0 }
-            : defaultTax),
-          pricing: pricing?.data ?? null,
-          fallbackUnitPrice
-        });
-
-        if (item.data?.type) {
-          setLineType(item.data.type as ItemType);
-        }
-
-        break;
-      default:
+  // Picking an item fills its description, price, units and tax. A field the
+  // person changed since the pick keeps their value.
+  const itemAutofill = useAutofillQuery({
+    key: ["purchase-invoice-line", itemData.itemId],
+    enabled: Boolean(itemData.itemId),
+    query: () => {
+      if (![...itemType, "Fixture"].includes(lineType)) {
         throw new Error(
           `Invalid invoice line type: ${lineType} is not implemented`
         );
+      }
+      return getPurchaseInvoiceLineDefaults(carbon, {
+        itemId: itemData.itemId,
+        supplierId,
+        companyId: company.id,
+        baseCurrencyCode: company.baseCurrencyCode,
+        invoiceCurrencyRate,
+        defaultTax
+      });
+    },
+    values: itemData,
+    fields: (answer) => ({
+      ...answer.values,
+      // Without a location there is no storage unit to look up.
+      ...(locationId ? {} : { storageUnitId: null })
+    }),
+    onFill: (patch, answer) => {
+      setItemData((d) => ({ ...d, ...patch }));
+      if (answer.itemType) setLineType(answer.itemType);
+      if (answer.pricingError) toast.error(answer.pricingError);
+    },
+    fallback: {
+      values: {
+        description: "",
+        supplierUnitPrice: 0,
+        fallbackUnitPrice: 0,
+        pricing: null,
+        purchaseUom: "EA",
+        inventoryUom: "EA",
+        conversionFactor: 1,
+        storageUnitId: null
+      },
+      onFill: (patch) => setItemData((d) => ({ ...d, ...patch }))
     }
-  };
+  });
 
-  const onLocationChange = async (newLocation: { value: string } | null) => {
-    if (!carbon) throw new Error("carbon is not defined");
-    if (typeof newLocation?.value !== "string")
-      throw new Error("locationId is not a string");
-
-    setLocationId(newLocation.value);
-    if (!itemData.itemId) return;
-    const storageUnit = await carbon
-      .from("pickMethod")
-      .select("defaultStorageUnitId")
-      .eq("itemId", itemData.itemId)
-      .eq("companyId", company.id)
-      .eq("locationId", newLocation.value)
-      .maybeSingle();
-
-    setItemData((d) => ({
-      ...d,
-      storageUnitId: storageUnit?.data?.defaultStorageUnitId ?? ""
-    }));
-  };
+  // The storage unit is the item's default at the delivery location.
+  const storageUnitAutofill = useAutofillQuery({
+    key: ["purchase-invoice-line-storage-unit", itemData.itemId, locationId],
+    enabled: Boolean(itemData.itemId && locationId),
+    query: async () => {
+      const { data, error } = await carbon
+        .from("pickMethod")
+        .select("defaultStorageUnitId")
+        .eq("itemId", itemData.itemId)
+        .eq("companyId", company.id)
+        .eq("locationId", locationId)
+        .maybeSingle();
+      if (error) throw error;
+      return { storageUnitId: data?.defaultStorageUnitId ?? "" };
+    },
+    values: itemData,
+    fields: (answer) => answer,
+    onFill: (patch) => setItemData((d) => ({ ...d, ...patch }))
+  });
 
   const lineSubtitle = isLease
     ? indirectData.description
@@ -794,8 +730,12 @@ const PurchaseInvoiceLineForm = ({
                         // Required by a refine rather than the schema object,
                         // so the field can't infer this for itself.
                         isOptional={false}
+                        isLoading={itemAutofill.isFetching}
                         onChange={(value) => {
-                          onItemChange(value?.value as string);
+                          setItemData((d) => ({
+                            ...d,
+                            itemId: (value?.value as string) ?? ""
+                          }));
                         }}
                         onTypeChange={onTypeChange}
                       />
@@ -894,7 +834,12 @@ const PurchaseInvoiceLineForm = ({
                             name="locationId"
                             label={t`Delivery Location`}
                             value={locationId}
-                            onChange={onLocationChange}
+                            isLoading={storageUnitAutofill.isFetching}
+                            onChange={(newLocation) => {
+                              if (typeof newLocation?.value === "string") {
+                                setLocationId(newLocation.value);
+                              }
+                            }}
                           />
                           {lineType !== "Service" && (
                             <StorageUnit
@@ -1274,5 +1219,124 @@ const PurchaseInvoiceLineForm = ({
     </Tabs>
   );
 };
+
+type PurchaseInvoiceLineDefaults = {
+  itemType: ItemType | null;
+  pricingError: string | null;
+  values: {
+    description: string;
+    quantity: number;
+    supplierUnitPrice: number;
+    supplierShippingCost: number;
+    purchaseUom: string;
+    inventoryUom: string;
+    conversionFactor: number;
+    taxAmount: number;
+    taxCodeId: string;
+    taxPercent: number;
+    pricing: SupplierPartPricing | null;
+    fallbackUnitPrice: number;
+  };
+};
+
+/** What picking an item puts on a purchase invoice line: from the item, its supplier part and that part's prices. */
+async function getPurchaseInvoiceLineDefaults(
+  carbon: SupabaseClient<Database>,
+  {
+    itemId,
+    supplierId,
+    companyId,
+    baseCurrencyCode,
+    invoiceCurrencyRate,
+    defaultTax
+  }: {
+    itemId: string;
+    supplierId: string | null | undefined;
+    companyId: string;
+    baseCurrencyCode: string;
+    invoiceCurrencyRate: { currencyCode: string; exchangeRate: number };
+    defaultTax: { taxCodeId: string; taxPercent: number };
+  }
+): Promise<PurchaseInvoiceLineDefaults> {
+  const [item, supplierPart] = await Promise.all([
+    carbon
+      .from("item")
+      .select(
+        "name, readableIdWithRevision, type, unitOfMeasureCode, taxable, itemCost(unitCost), itemReplenishment(purchasingUnitOfMeasureCode, conversionFactor, leadTime)"
+      )
+      .eq("id", itemId)
+      .eq("companyId", companyId)
+      .single(),
+    carbon
+      .from("supplierPart")
+      .select("*")
+      .eq("itemId", itemId)
+      .eq("companyId", companyId)
+      .eq("supplierId", supplierId ?? "")
+      .maybeSingle()
+  ]);
+  if (item.error) throw item.error;
+
+  const itemCost = item.data.itemCost?.[0];
+  const itemReplenishment = item.data.itemReplenishment;
+  const initialQty = supplierPart?.data?.minimumOrderQuantity ?? 1;
+  // The item's cost is in BASE currency; the line wants the invoice's.
+  const fallbackUnitPrice = convertUnitPrice(
+    itemCost?.unitCost ?? 0,
+    { currencyCode: baseCurrencyCode, exchangeRate: 1 },
+    invoiceCurrencyRate
+  );
+
+  // The supplier's price is in the supplier part's currency, converted
+  // into the invoice's at the current rate.
+  const pricing = supplierPart?.data
+    ? await getSupplierPartPricing(
+        carbon,
+        supplierPart.data,
+        baseCurrencyCode,
+        invoiceCurrencyRate.currencyCode
+      )
+    : null;
+  const resolvedPrice = resolveSupplierPrice(
+    pricing?.data ?? null,
+    initialQty,
+    invoiceCurrencyRate,
+    fallbackUnitPrice
+  );
+
+  // A service is always bought and "stocked" in EA, 1:1.
+  const isServiceItem = item.data.type === "Service";
+  return {
+    itemType: (item.data.type as ItemType | undefined) ?? null,
+    pricingError: pricing?.error?.message ?? null,
+    values: {
+      description: item.data.name ?? "",
+      quantity: initialQty,
+      supplierUnitPrice: resolvedPrice,
+      supplierShippingCost: 0,
+      purchaseUom: isServiceItem
+        ? EACH_UNIT_OF_MEASURE_CODE
+        : (supplierPart?.data?.supplierUnitOfMeasureCode ??
+          itemReplenishment?.purchasingUnitOfMeasureCode ??
+          item.data.unitOfMeasureCode ??
+          "EA"),
+      inventoryUom: isServiceItem
+        ? EACH_UNIT_OF_MEASURE_CODE
+        : (item.data.unitOfMeasureCode ?? "EA"),
+      conversionFactor: isServiceItem
+        ? 1
+        : (supplierPart?.data?.conversionFactor ??
+          itemReplenishment?.conversionFactor ??
+          1),
+      taxAmount: 0,
+      // A non-taxable item takes no tax; any other the supplier's.
+      ...(item.data.taxable === false
+        ? { taxCodeId: "", taxPercent: 0 }
+        : defaultTax),
+      pricing: pricing?.data ?? null,
+      fallbackUnitPrice
+    }
+  };
+}
 
 export default PurchaseInvoiceLineForm;

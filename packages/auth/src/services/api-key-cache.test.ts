@@ -2,15 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  afterAll,
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi
-} from "vitest";
+  setRedisReachable,
+  testRedis
+} from "../../../kv/src/redis-test-fixture";
 import {
   type ApiKeyRecord,
   apiKeyCacheKey,
@@ -18,33 +14,6 @@ import {
   getApiKeyRecord,
   hashApiKey
 } from "./api-key.server";
-
-// The module reads its configuration once, at import.
-vi.hoisted(() => {
-  vi.stubEnv("SUPABASE_URL", "http://supabase.test");
-  vi.stubEnv("SUPABASE_ANON_KEY", "anon-key");
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role-key");
-});
-
-// Redis as an in-memory map that keeps each entry's TTL. With `down` set it
-// behaves as @carbon/kv's withResilience() does: every call resolves null.
-const kv = vi.hoisted(() => ({
-  entries: new Map<string, { value: string; ttl: number }>(),
-  down: false
-}));
-vi.mock("@carbon/kv", () => ({
-  redis: {
-    get: async (key: string) =>
-      kv.down ? null : (kv.entries.get(key)?.value ?? null),
-    set: async (key: string, value: string, _ex: "EX", ttl: number) => {
-      if (kv.down) return null;
-      kv.entries.set(key, { value, ttl });
-      return "OK";
-    },
-    del: async (key: string) =>
-      kv.down ? null : Number(kv.entries.delete(key))
-  }
-}));
 
 const KEY_ROW = {
   id: "key1",
@@ -90,9 +59,9 @@ const json = (body: unknown, status = 200) =>
     headers: { "Content-Type": "application/json" }
   });
 
-beforeEach(() => {
-  kv.entries.clear();
-  kv.down = false;
+beforeEach(async () => {
+  setRedisReachable(true);
+  await testRedis.flushall();
   db.reads = 0;
   db.respond = () => json(DB_ROW);
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
@@ -105,20 +74,17 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-afterAll(() => vi.unstubAllEnvs());
-
 describe("getApiKeyRecord", () => {
   it("reads the database on a miss and caches the record for 30 seconds", async () => {
     expect(await getApiKeyRecord(KEY)).toEqual(ROW);
     expect(db.reads).toBe(1);
-    const cached = kv.entries.get(CACHE_KEY);
-    expect(cached?.ttl).toBe(30);
-    expect(JSON.parse(cached?.value ?? "null")).toEqual(ROW);
+    expect(await testRedis.ttl(CACHE_KEY)).toBe(30);
+    expect(JSON.parse((await testRedis.get(CACHE_KEY)) ?? "null")).toEqual(ROW);
   });
 
   it("serves a cached record without reading the database", async () => {
     const record = { ...KEY_ROW, permissions: {} };
-    kv.entries.set(CACHE_KEY, { value: JSON.stringify(record), ttl: 30 });
+    await testRedis.set(CACHE_KEY, JSON.stringify(record));
 
     expect(await getApiKeyRecord(KEY)).toEqual(record);
     expect(db.reads).toBe(0);
@@ -132,7 +98,8 @@ describe("getApiKeyRecord", () => {
       );
 
     expect(await getApiKeyRecord(KEY)).toBeNull();
-    expect(kv.entries.get(CACHE_KEY)).toEqual({ value: "null", ttl: 30 });
+    expect(await testRedis.get(CACHE_KEY)).toBe("null");
+    expect(await testRedis.ttl(CACHE_KEY)).toBe(30);
 
     expect(await getApiKeyRecord(KEY)).toBeNull();
     expect(db.reads).toBe(1);
@@ -152,7 +119,7 @@ describe("getApiKeyRecord", () => {
       );
 
     expect(await getApiKeyRecord(KEY)).toBeNull();
-    expect(kv.entries.size).toBe(0);
+    expect(await testRedis.keys("*")).toEqual([]);
   });
 
   // A database the permission migrations have not reached has no `permission`
@@ -177,11 +144,11 @@ describe("getApiKeyRecord", () => {
 
     expect(await getApiKeyRecord(KEY)).toEqual(ROW);
     expect(db.reads).toBe(2);
-    expect(kv.entries.size).toBe(0);
+    expect(await testRedis.keys("*")).toEqual([]);
   });
 
   it("falls through to the database when Redis is down", async () => {
-    kv.down = true;
+    setRedisReachable(false);
 
     await expect(getApiKeyRecord(KEY)).resolves.toEqual(ROW);
     expect(db.reads).toBe(1);
@@ -190,10 +157,10 @@ describe("getApiKeyRecord", () => {
 
 describe("bustApiKeyCache", () => {
   it("deletes the cache entry for the key hash", async () => {
-    kv.entries.set(apiKeyCacheKey("abc"), { value: "null", ttl: 30 });
+    await testRedis.set(apiKeyCacheKey("abc"), "null");
 
     await bustApiKeyCache("abc");
 
-    expect(kv.entries.has(apiKeyCacheKey("abc"))).toBe(false);
+    expect(await testRedis.exists(apiKeyCacheKey("abc"))).toBe(0);
   });
 });

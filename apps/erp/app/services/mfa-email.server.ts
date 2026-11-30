@@ -6,7 +6,7 @@ import type { Database } from "@carbon/database";
 import { MfaEnabledEmail, MfaRequiredEmail } from "@carbon/documents/email";
 import { batchTrigger, trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
-import { chunkArray } from "@carbon/utils";
+import { chunkArray } from "@carbon/utils/arrays";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { render } from "react-email";
 import { getUser } from "~/modules/users/users.service";

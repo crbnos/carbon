@@ -4,7 +4,6 @@
 
 import { useCarbon } from "@carbon/auth";
 import type { Database, Json } from "@carbon/database";
-import { isSerialEntityIncompleteForOperation } from "@carbon/lib/production/shop-floor";
 import { getLogger } from "@carbon/logger";
 import { PrintButton } from "@carbon/printing/ui";
 import {
@@ -51,11 +50,9 @@ import {
   useShortcutKeys,
   useViewport
 } from "@carbon/react";
-import {
-  distinctItemText,
-  documentHasImages,
-  formatDurationMilliseconds
-} from "@carbon/utils";
+import { formatDurationMilliseconds } from "@carbon/utils/duration";
+import { distinctItemText } from "@carbon/utils/items";
+import { documentHasImages } from "@carbon/utils/tiptap";
 import type { AssemblyStep, CameraPose, Fastener } from "@carbon/viewer";
 import {
   AssemblyPlayer,
@@ -100,55 +97,59 @@ import {
   LuX
 } from "react-icons/lu";
 import { useFetcher, useSearchParams } from "react-router";
-import { AbilityWarning } from "~/components/AbilityWarning";
-import { TrackingTypeIcon } from "~/components/Icons";
+import { AbilityWarning } from "#/components/AbilityWarning";
+import { TrackingTypeIcon } from "#/components/Icons";
 import {
   OperationChat,
   useOperationNotes
-} from "~/components/JobOperation/components/Chat";
-import { IssueMaterialModal } from "~/components/JobOperation/components/IssueMaterialModal";
-import { MaintenanceDispatch } from "~/components/JobOperation/components/MaintenanceDispatch";
+} from "#/components/JobOperation/components/Chat";
+import { IssueMaterialModal } from "#/components/JobOperation/components/IssueMaterialModal";
+import { MaintenanceDispatch } from "#/components/JobOperation/components/MaintenanceDispatch";
 import {
   compareMaterialsByLocation,
   MaterialSource,
   ShortStockBadge
-} from "~/components/JobOperation/components/Materials";
-import { NeedMaterialModal } from "~/components/JobOperation/components/NeedMaterialModal";
-import { QualityIssueModal } from "~/components/JobOperation/components/QualityIssueModal";
-import { QuantityModal } from "~/components/JobOperation/components/QuantityModal";
-import { ReworkModal } from "~/components/JobOperation/components/ReworkModal";
-import { useScrapParts } from "~/components/JobOperation/components/ScrapPartsModal";
-import { SerialSelectorModal } from "~/components/JobOperation/components/SerialSelectorModal";
-import { RecordModal } from "~/components/JobOperation/components/Step";
-import { useTravelerScan } from "~/components/JobOperation/hooks/useTravelerScan";
-import { useWorkUnit } from "~/components/JobOperation/hooks/useWorkUnit";
-import { MaintenanceBlockWarning } from "~/components/MaintenanceBlockWarning";
-import { MesAppBar } from "~/components/MesAppBar";
-import { useMesBottomBar } from "~/components/MesBottomBar";
-import { ReworkBadge } from "~/components/ReworkBadge";
-import { UnitHoldBanner } from "~/components/UnitHoldBanner";
-import { useRealtime, useUser } from "~/hooks";
-import { useEventTotals, useWorkTypeElapsed } from "~/hooks/useEventTotals";
-import type { AbilityShortfall } from "~/services/operations.service";
-import { ownsLooseMaterial } from "~/services/step-backflush";
+} from "#/components/JobOperation/components/Materials";
+import { NeedMaterialModal } from "#/components/JobOperation/components/NeedMaterialModal";
+import { QualityIssueModal } from "#/components/JobOperation/components/QualityIssueModal";
+import { QuantityModal } from "#/components/JobOperation/components/QuantityModal";
+import { ReworkModal } from "#/components/JobOperation/components/ReworkModal";
+import { useScrapParts } from "#/components/JobOperation/components/ScrapPartsModal";
+import { SerialSelectorModal } from "#/components/JobOperation/components/SerialSelectorModal";
+import { RecordModal } from "#/components/JobOperation/components/Step";
+import { useTravelerScan } from "#/components/JobOperation/hooks/useTravelerScan";
+import { useWorkUnit } from "#/components/JobOperation/hooks/useWorkUnit";
+import { MaintenanceBlockWarning } from "#/components/MaintenanceBlockWarning";
+import { MesAppBar } from "#/components/MesAppBar";
+import { useMesBottomBar } from "#/components/MesBottomBar";
+import { ReworkBadge } from "#/components/ReworkBadge";
+import { UnitHoldBanner } from "#/components/UnitHoldBanner";
+import { useRealtime, useUser } from "#/hooks";
+import { useEventTotals, useWorkTypeElapsed } from "#/hooks/useEventTotals";
+import type { AbilityShortfall } from "#/services/operations.service";
+import { ownsLooseMaterial } from "#/services/step-backflush";
 import type {
   JobMaterial,
   JobOperationStep,
   OperationWithDetails,
   ProductionEvent as ProductionEventType
-} from "~/services/types";
-import { formatClock } from "~/utils/eventTime";
-import { parseItemCode } from "~/utils/itemScan";
+} from "#/services/types";
+import { formatClock } from "#/utils/eventTime";
+import { parseItemCode } from "#/utils/itemScan";
 import {
   isKanbanCompleteScan,
   kanbanCompleteTarget,
   soleUnitId
-} from "~/utils/kanban";
-import { ORIGIN_PARAM, readOrigin, useOrigin } from "~/utils/origin";
-import { getPrivateUrl, path } from "~/utils/path";
-import { holdingIssues, isUnitOnHold, type UnitHolds } from "~/utils/unitHold";
-import { deriveUnits } from "~/utils/units";
-import { operationUnits, shownRecordIndex } from "~/utils/workUnit";
+} from "#/utils/kanban";
+import { ORIGIN_PARAM, readOrigin, useOrigin } from "#/utils/origin";
+import { getPrivateUrl, path } from "#/utils/path";
+import { holdingIssues, isUnitOnHold, type UnitHolds } from "#/utils/unitHold";
+import { deriveUnits } from "#/utils/units";
+import {
+  operationUnits,
+  shownRecordIndex,
+  isSerialEntityIncompleteForOperation
+} from "#/utils/workUnit";
 
 const log = getLogger("mes", "assembly-view");
 

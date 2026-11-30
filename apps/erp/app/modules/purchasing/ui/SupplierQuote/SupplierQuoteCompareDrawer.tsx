@@ -33,7 +33,8 @@ import {
   TruncatedTooltipText,
   VStack
 } from "@carbon/react";
-import { distinctItemText, pluralize } from "@carbon/utils";
+import { distinctItemText } from "@carbon/utils/items";
+import { pluralize } from "@carbon/utils/string";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useState } from "react";
 import { LuArrowLeft, LuImage, LuStar } from "react-icons/lu";

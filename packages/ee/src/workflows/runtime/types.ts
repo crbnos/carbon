@@ -3,7 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { Gate } from "@carbon/database/access";
-import type { Operator } from "@carbon/utils";
+import type { Operator } from "@carbon/utils/rules";
 import type { WorkflowCatalog } from "../definition/catalog";
 import type { CardRefusal, DataOperation } from "../definition/data-operations";
 import type { WorkflowNode } from "../definition/schema";

@@ -3,12 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Button, cn, Heading, IconButton, Subheading } from "@carbon/react";
-import {
-  distinctItemText,
-  formatDateTimeInZone,
-  formatDurationMilliseconds,
-  formatRelativeTime
-} from "@carbon/utils";
+import { formatDateTimeInZone, formatRelativeTime } from "@carbon/utils/date";
+import { formatDurationMilliseconds } from "@carbon/utils/duration";
+import { distinctItemText } from "@carbon/utils/items";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";

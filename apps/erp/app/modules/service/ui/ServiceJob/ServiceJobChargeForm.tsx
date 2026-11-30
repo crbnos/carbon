@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { ValidatedForm } from "@carbon/form";
+import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
   Alert,
@@ -17,7 +17,7 @@ import {
   HStack,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
@@ -135,10 +135,23 @@ const ServiceJobChargeForm = ({
   const isEditing = !!initialValues.id;
   const isDisabled = isLocked || !permissions.has({ "service.jobs": "Edit" });
 
-  const [unitPrice, setUnitPrice] = useState(initialValues.unitPrice);
-  const [unitOfMeasureCode, setUnitOfMeasureCode] = useState(
-    initialValues.unitOfMeasureCode ?? ""
-  );
+  const [line, setLine] = useState({
+    itemId: initialValues.itemId,
+    unitPrice: initialValues.unitPrice,
+    unitOfMeasureCode: initialValues.unitOfMeasureCode ?? ""
+  });
+  // Picking an item fills its sale price and unit of measure.
+  const itemAutofill = useAutofillQuery({
+    key: ["service-job-charge", line.itemId],
+    enabled: !!line.itemId,
+    query: () => getSalePrice(line.itemId),
+    values: line,
+    fields: (defaults) => ({
+      unitPrice: defaults.unitPrice,
+      unitOfMeasureCode: defaults.unitOfMeasureCode ?? ""
+    }),
+    onFill: (patch) => setLine((d) => ({ ...d, ...patch }))
+  });
 
   const fetcher = useAction({ onSuccess: onClose });
 
@@ -174,19 +187,18 @@ const ServiceJobChargeForm = ({
           <DrawerBody>
             <Hidden name="id" />
             <Hidden name="serviceJobId" />
-            <Hidden name="unitOfMeasureCode" value={unitOfMeasureCode} />
+            <Hidden name="unitOfMeasureCode" value={line.unitOfMeasureCode} />
             <VStack spacing={4}>
               <Item
                 name="itemId"
                 label={t`Item`}
                 type="Service"
                 validItemTypes={["Service"]}
-                onChange={async (value) => {
+                isLoading={itemAutofill.isFetching}
+                onChange={(value) => {
                   const itemId = value?.value as string | undefined;
                   if (!itemId) return;
-                  const defaults = await getSalePrice(itemId);
-                  setUnitPrice(defaults.unitPrice);
-                  setUnitOfMeasureCode(defaults.unitOfMeasureCode ?? "");
+                  setLine((d) => ({ ...d, itemId }));
                 }}
               />
               <Input name="description" label={t`Description`} />
@@ -201,8 +213,8 @@ const ServiceJobChargeForm = ({
               <NumberControlled
                 name="unitPrice"
                 label={t`Unit Price`}
-                value={unitPrice}
-                onChange={setUnitPrice}
+                value={line.unitPrice}
+                onChange={(unitPrice) => setLine((d) => ({ ...d, unitPrice }))}
                 minValue={0}
                 formatOptions={INPUT_FORMAT.rate(
                   currencyCode,

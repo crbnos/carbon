@@ -11,7 +11,8 @@ import {
 } from "@carbon/files";
 import { Ratelimit, redis } from "@carbon/kv";
 import { getLogger } from "@carbon/logger";
-import { getClientIp, stripSpecialCharacters } from "@carbon/utils";
+import { getClientIp } from "@carbon/utils/headers";
+import { stripSpecialCharacters } from "@carbon/utils/string";
 import type { LoaderFunctionArgs } from "react-router";
 import {
   getFinalizedQuotePdf,

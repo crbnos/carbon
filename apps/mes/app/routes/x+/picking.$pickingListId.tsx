@@ -64,21 +64,21 @@ import {
 } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Await, useFetcher, useLoaderData } from "react-router";
-import { Enumerable } from "~/components/Enumerable";
-import ItemThumbnail from "~/components/ItemThumbnail";
-import { MesAppBar } from "~/components/MesAppBar";
-import { useMesBottomBar } from "~/components/MesBottomBar";
-import { PickingListStatus } from "~/components/PickingListStatus";
-import { ShortPickModal } from "~/components/ShortPickModal";
-import type { PickingListRecommendation } from "~/services/inventory.service";
-import { getPickingListRecommendations } from "~/services/inventory.service";
-import { isPickingListLocked } from "~/services/models";
-import type { UnresolvedPickingListLine } from "~/services/picking.service";
-import { getPickingListForExecution } from "~/services/picking.service";
-import { useItems } from "~/stores";
-import type { Handle } from "~/utils/handle";
-import { recordMeta } from "~/utils/meta";
-import { path } from "~/utils/path";
+import { Enumerable } from "#/components/Enumerable";
+import ItemThumbnail from "#/components/ItemThumbnail";
+import { MesAppBar } from "#/components/MesAppBar";
+import { useMesBottomBar } from "#/components/MesBottomBar";
+import { PickingListStatus } from "#/components/PickingListStatus";
+import { ShortPickModal } from "#/components/ShortPickModal";
+import type { PickingListRecommendation } from "#/services/inventory.service";
+import { getPickingListRecommendations } from "#/services/inventory.service";
+import { isPickingListLocked } from "#/services/models";
+import type { UnresolvedPickingListLine } from "#/services/picking.service";
+import { getPickingListForExecution } from "#/services/picking.service";
+import { useItems } from "#/stores";
+import type { Handle } from "#/utils/handle";
+import { recordMeta } from "#/utils/meta";
+import { path } from "#/utils/path";
 
 export const handle: Handle = {
   realtime: [

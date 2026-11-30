@@ -10,7 +10,7 @@ import {
   canApproveRequest,
   getLatestApprovalRequestForDocument
 } from "@carbon/ee/approvals.server";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import {
   type LoaderFunctionArgs,
   useLoaderData,

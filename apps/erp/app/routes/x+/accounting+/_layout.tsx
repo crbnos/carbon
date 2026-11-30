@@ -8,7 +8,7 @@ import { flash } from "@carbon/auth/session.server";
 import { anyOf, pagesOf } from "@carbon/database/access";
 import { getIntegrationIdsByRole } from "@carbon/ee";
 import { RecordOutlet, VStack } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import type { LoaderFunctionArgs } from "react-router";
 import { GroupedContentSidebar } from "~/components/Layout";

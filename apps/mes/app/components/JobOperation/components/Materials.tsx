@@ -18,7 +18,7 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
-import { getItemReadableId } from "@carbon/utils";
+import { getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Fragment } from "react";
 import {
@@ -29,12 +29,12 @@ import {
   LuQrCode,
   LuTriangleAlert
 } from "react-icons/lu";
-import { MethodIcon, TrackingTypeIcon } from "~/components/Icons";
-import ItemThumbnail from "~/components/ItemThumbnail";
-import type { JobMaterialPickedItem } from "~/services/inventory.service";
-import type { BatchMaterialTotal } from "~/services/operations.service";
-import type { JobMaterial, LiveStorageUnit } from "~/services/types";
-import { useItems } from "~/stores";
+import { MethodIcon, TrackingTypeIcon } from "#/components/Icons";
+import ItemThumbnail from "#/components/ItemThumbnail";
+import type { JobMaterialPickedItem } from "#/services/inventory.service";
+import type { BatchMaterialTotal } from "#/services/operations.service";
+import type { JobMaterial, LiveStorageUnit } from "#/services/types";
+import { useItems } from "#/stores";
 
 type MaterialRow = {
   material: JobMaterial;

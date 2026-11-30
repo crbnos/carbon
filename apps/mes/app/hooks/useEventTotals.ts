@@ -9,7 +9,7 @@ import {
   type EventTotals,
   getEventTotals,
   type TimedEvent
-} from "~/utils/eventTime";
+} from "#/utils/eventTime";
 
 type WorkType = "Setup" | "Labor" | "Machine";
 

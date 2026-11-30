@@ -4,18 +4,19 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { generateProductLabelZPL } from "@carbon/documents/zpl";
-import { labelSizes, redirect } from "@carbon/utils";
+import { labelSizes } from "@carbon/utils/labels";
+import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import {
   getCompanySettings,
   getDocumentTemplateConfig
-} from "~/services/inventory.service";
+} from "#/services/inventory.service";
 import {
   getCompanyLogoForLabel,
   resolveLabelLogo
-} from "~/services/labelLogo.server";
-import { getTrackedEntitiesByOperationId } from "~/services/operations.service";
-import { path } from "~/utils/path";
+} from "#/services/labelLogo.server";
+import { getTrackedEntitiesByOperationId } from "#/services/operations.service";
+import { path } from "#/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId } = await authorize(request, {});

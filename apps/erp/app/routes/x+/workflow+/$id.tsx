@@ -12,7 +12,8 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { deferRootActionPost, redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
+import { deferRootActionPost } from "@carbon/utils/revalidate";
 import { msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { ReactFlowProvider } from "@xyflow/react";

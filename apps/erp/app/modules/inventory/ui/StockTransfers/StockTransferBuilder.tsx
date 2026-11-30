@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Result } from "@carbon/auth";
+import { RoundingMode, round } from "@carbon/database/precision";
 import { useRuleViolations } from "@carbon/ee/rules";
 import {
   Badge,
@@ -28,7 +29,7 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP, RoundingMode, round } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import {
   createContext,
@@ -1706,7 +1707,7 @@ function WizardFooter({
           {content}
         </div>
       )}
-      <createRules.ViolationModal />
+      {createRules.violationModal}
     </>
   );
 }

@@ -5,7 +5,7 @@
 import { SUPABASE_URL } from "@carbon/auth";
 import type { AvatarProps } from "@carbon/react";
 import { Avatar } from "@carbon/react";
-import { avatarSrc } from "@carbon/utils";
+import { avatarSrc } from "@carbon/utils/avatar";
 
 /** `avatarUrl` is a generated avatar or a path in the public avatars bucket. */
 export default function AccountAvatar({

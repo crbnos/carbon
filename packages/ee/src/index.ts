@@ -146,7 +146,6 @@ export {
 } from "./onshape/panel/messages";
 export { correlateCopiedLines } from "./onshape/panel/method-version";
 export type { OnshapePanelMe, OnshapePanelPaths } from "./onshape/panel/Panel";
-export { OnshapePanel } from "./onshape/panel/Panel";
 export type { ModelExport } from "./onshape/panel/part-models";
 export { modelExportFor } from "./onshape/panel/part-models";
 export type {

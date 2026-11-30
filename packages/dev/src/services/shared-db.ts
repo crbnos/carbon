@@ -117,14 +117,16 @@ async function ensureTemplate(): Promise<void> {
 }
 
 /** A shared-mode worktree's data: its database, cloned from the template,
- *  and its Storage tenant. True when this call cloned the database. */
+ *  and its Storage tenant, unless no Storage runs. True when this call cloned
+ *  the database. */
 export async function provisionWorktreeData(
   database: string,
-  jwt: JwtCreds
+  jwt: JwtCreds,
+  { storage = true }: { storage?: boolean } = {}
 ): Promise<boolean> {
   await ensureTemplate();
   const created = await createWorktreeDatabase(database);
-  await registerStorageTenant(database, jwt);
+  if (storage) await registerStorageTenant(database, jwt);
   return created;
 }
 
