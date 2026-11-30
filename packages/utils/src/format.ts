@@ -11,7 +11,9 @@ export type CurrencyDisplay = "narrowSymbol" | "symbol" | "code";
 export type MoneyPresentation = {
   /** Picked by `currencyDisplay`; Intl's own default ("symbol") when absent. */
   currencyDisplay?: CurrencyDisplay;
-  /** "+$5.00" for a gain. A zero stays unsigned. */
+  /** On screen a zero never carries a sign, not even one that rounded to zero
+   *  ("$0", never "−$0"); `true` also marks a gain ("+$5.00"). Left out, Intl's
+   *  own default applies — what documents and editable fields keep. */
   signed?: boolean;
 };
 
@@ -97,12 +99,19 @@ export function moneyFormatOptions(
           ...(currencyDisplay ? { currencyDisplay } : {})
         }
       : { style: "decimal" as const }),
-    ...(signed ? { signDisplay: "exceptZero" as const } : {}),
+    ...(signed === undefined
+      ? {}
+      : {
+          signDisplay: signed ? ("exceptZero" as const) : ("negative" as const)
+        }),
     minimumFractionDigits: minDecimalPlaces,
     maximumFractionDigits: maxDecimalPlaces
   };
 }
 
+// Keyed by the reader's locale, which arrives with the request: the bound keeps
+// a stream of odd locale strings from growing it for the life of the process.
+const MAX_CACHED_SYMBOLS = 500;
 const symbolCache = new Map<string, string>();
 function currencySymbol(
   locale: string,
@@ -126,6 +135,7 @@ function currencySymbol(
   } catch {
     // Not a valid ISO code — the code itself is the only honest name.
   }
+  if (symbolCache.size >= MAX_CACHED_SYMBOLS) symbolCache.clear();
   symbolCache.set(key, symbol);
   return symbol;
 }

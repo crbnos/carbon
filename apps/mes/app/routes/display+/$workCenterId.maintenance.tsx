@@ -100,7 +100,8 @@ export default function MaintenanceDisplayRoute() {
         locale,
         moneyFormatOptions(0, {
           currency: currencyCode,
-          currencyDisplay: currencyDisplay(locale, currencyCode, currencyCode)
+          currencyDisplay: currencyDisplay(locale, currencyCode, currencyCode),
+          signed: false
         })
       ),
     [locale, currencyCode]

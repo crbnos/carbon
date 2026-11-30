@@ -53,7 +53,9 @@ export function useBaseCurrency(): string {
 
 // A table renders one <Money> per cell, and each would otherwise build its own
 // Intl.NumberFormat. Formatters are immutable, so every cell with the same
-// options shares one.
+// options shares one. The key starts with the reader's locale, which arrives
+// with the request, so the cache is bounded.
+const MAX_CACHED_FORMATTERS = 500;
 const formatters = new Map<string, Intl.NumberFormat>();
 
 /**
@@ -106,7 +108,7 @@ export function useCurrencyFormatter(options?: CurrencyFormatterOptions) {
   const cached = formatters.get(key);
   if (cached) return cached;
 
-  const presentation = { currencyDisplay: display, signed };
+  const presentation = { currencyDisplay: display, signed: !!signed };
   const formatter = new Intl.NumberFormat(locale, {
     ...(isRate
       ? rateFormatOptions(currency, decimals, min, presentation)
@@ -119,6 +121,7 @@ export function useCurrencyFormatter(options?: CurrencyFormatterOptions) {
       ? { notation: "compact" as const, compactDisplay: "short" as const }
       : {})
   });
+  if (formatters.size >= MAX_CACHED_FORMATTERS) formatters.clear();
   formatters.set(key, formatter);
   return formatter;
 }

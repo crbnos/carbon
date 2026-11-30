@@ -260,6 +260,13 @@ describe("moneyParts — which digits of an amount are dimmed", () => {
     expect(parts(0, "en-US", "USD", 2, { signed: true }).before).toBe("$0");
   });
 
+  it("never signs a zero, not even one that rounded to zero", () => {
+    expect(parts(-0, "en-US", "USD", 2).before).toBe("$0");
+    expect(parts(-0.001, "en-US", "USD", 2).before).toBe("$0");
+    expect(parts(-0.4, "en-US", "USD", 0).before).toBe("$0");
+    expect(parts(-0.6, "en-US", "USD", 0).before).toBe("\u2212$1");
+  });
+
   it("keeps zero as $0.00", () => {
     expect(parts(0, "en-US", "USD", 2)).toEqual({
       before: "$0",
