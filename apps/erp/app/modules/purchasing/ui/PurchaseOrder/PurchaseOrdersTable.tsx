@@ -303,11 +303,15 @@ const PurchaseOrdersTable = memo(
           accessorKey: "orderTotal",
           header: t`Order Total`,
           cell: (item) => (
-            <Money value={item.getValue<number>()} currency={baseCurrency} />
+            <Money
+              value={item.getValue<number | null>() ?? 0}
+              currency={baseCurrency}
+            />
           ),
           meta: {
             mobile: "P2",
             icon: <LuDollarSign />,
+            totalCurrency: baseCurrency,
             formatter: currencyFormatter.format,
             renderTotal: true
           }

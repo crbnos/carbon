@@ -218,11 +218,15 @@ const PurchaseInvoicesTable = memo(
           accessorKey: "orderTotal",
           header: t`Invoice Total`,
           cell: (item) => (
-            <Money value={item.getValue<number>()} currency={baseCurrency} />
+            <Money
+              value={item.getValue<number | null>() ?? 0}
+              currency={baseCurrency}
+            />
           ),
           meta: {
             mobile: "P2",
             icon: <LuDollarSign />,
+            totalCurrency: baseCurrency,
             formatter: currencyFormatter.format,
             renderTotal: true
           }
@@ -231,10 +235,14 @@ const PurchaseInvoicesTable = memo(
           accessorKey: "balance",
           header: t`Balance`,
           cell: (item) => (
-            <Money value={item.getValue<number>()} currency={baseCurrency} />
+            <Money
+              value={item.getValue<number | null>() ?? 0}
+              currency={baseCurrency}
+            />
           ),
           meta: {
             icon: <LuDollarSign />,
+            totalCurrency: baseCurrency,
             formatter: currencyFormatter.format,
             renderTotal: true
           }
