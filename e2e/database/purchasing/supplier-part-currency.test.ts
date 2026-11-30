@@ -2,12 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { seed } from "@e2e/helpers/company";
+import { type Db, testId } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { updatePurchasedPrices } from "~/modules/purchasing/purchasing.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { seed } from "../../helpers/company";
-import { type Db, testId } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 // A USD company buying one part from a supplier on a EUR purchase order at
 // 0.8 EUR per USD: 8 EUR a box of 2.

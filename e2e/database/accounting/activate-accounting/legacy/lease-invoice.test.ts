@@ -6,15 +6,15 @@
 // posts it (`resolveLeasePostingLine`): the liability takes the nominal
 // payment, and a line the posting would refuse is refused here too.
 
+import { handlesOf } from "@e2e/helpers/handles";
+import { type Lease, createLease } from "@e2e/helpers/lease";
+import { expect, test } from "@e2e/helpers/test";
 import { buildLegacyPurchaseInvoiceJournals } from "~/modules/accounting/accounting.service";
 import {
   createLeaseInvoices,
   postLeaseAction as postLease
 } from "~/modules/purchasing/purchasing.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { handlesOf } from "../../../../helpers/handles";
-import { type Lease, createLease } from "../../../../helpers/lease";
-import { expect, test } from "../../../../helpers/test";
 
 /** Drafts the invoices due by `asOf` and marks them posted with no journal,
  *  as an invoice posted before accounting was enabled. */

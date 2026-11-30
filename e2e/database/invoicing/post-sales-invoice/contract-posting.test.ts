@@ -10,6 +10,15 @@
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { EMPTY_POSITION } from "@carbon/database/contract-position";
 import type { SalesPostingAccount } from "@carbon/database/sales-posting-amounts";
+import { seed } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import {
+  type InvoicedCompany,
+  createInvoicedCompany
+} from "@e2e/helpers/payment";
+import { backendPid } from "@e2e/helpers/row-lock-race";
+import { holdInDraftRun } from "@e2e/helpers/run";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
 import {
@@ -25,15 +34,6 @@ import {
   invokePosting,
   lockContractPositions
 } from "~/modules/shared/shared.service";
-import { seed } from "../../../helpers/company";
-import { handlesOf } from "../../../helpers/handles";
-import {
-  type InvoicedCompany,
-  createInvoicedCompany
-} from "../../../helpers/payment";
-import { backendPid } from "../../../helpers/row-lock-race";
-import { holdInDraftRun } from "../../../helpers/run";
-import { expect, test } from "../../../helpers/test";
 
 const leaf = (id: string, accountClass: string): SalesPostingAccount => ({
   id,

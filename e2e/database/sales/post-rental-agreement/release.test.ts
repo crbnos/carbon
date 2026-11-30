@@ -8,12 +8,12 @@
 // as a sale, one on an open rental document, and a future date.
 
 import { datetime } from "@carbon/utils/datetime";
+import { handlesOf } from "@e2e/helpers/handles";
+import { type Rental, createRental } from "@e2e/helpers/rental";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { postRentalAgreement } from "~/modules/sales/sales.service";
 import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
-import { handlesOf } from "../../../helpers/handles";
-import { type Rental, createRental } from "../../../helpers/rental";
-import { expect, test } from "../../../helpers/test";
 // The fixture company's timezone.
 const TIME_ZONE = "America/New_York";
 

@@ -6,9 +6,9 @@
 // purchasing operations: an API or MCP caller reaches the operation, not the
 // route, so the operation is what has to refuse.
 
+import { createBuyer } from "@e2e/helpers/purchasing";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
-import { createBuyer } from "../../helpers/purchasing";
-import { expect, test } from "../../helpers/test";
 
 // @edition enterprise: approval rules are a commercial feature, off in the
 // community edition the other tests run (vitest.config.ts).

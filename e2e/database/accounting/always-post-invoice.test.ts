@@ -9,8 +9,6 @@
 // row needs refuses the posting in both states.
 
 import { MissingAccountDefaultError } from "@carbon/database/journal-posting-status";
-import { postSalesInvoice } from "~/modules/invoicing/invoicing.service";
-import { invokePosting } from "~/modules/shared/shared.service";
 import {
   expectPostedJournals,
   expectProvisionalJournals,
@@ -21,10 +19,12 @@ import {
   stampCutover,
   USER,
   unwrap
-} from "../../helpers/company";
-import { postSuppliesInvoice } from "../../helpers/documents";
-import { handlesOf } from "../../helpers/handles";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import { postSuppliesInvoice } from "@e2e/helpers/documents";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
+import { postSalesInvoice } from "~/modules/invoicing/invoicing.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 /** A Draft service invoice to the fixture's customer for 100, with shipping
  *  and an optional service period. */

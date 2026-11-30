@@ -2,11 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { handlesOf } from "@e2e/helpers/handles";
+import { createBillingCompany } from "@e2e/helpers/project-billing";
+import { expect, test } from "@e2e/helpers/test";
 import { createProjectBillingInvoices } from "~/modules/sales/sales.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { handlesOf } from "../../helpers/handles";
-import { createBillingCompany } from "../../helpers/project-billing";
-import { expect, test } from "../../helpers/test";
 
 // A Monthly / Calendar / Arrears contract from 2026-01-01: on 2026-03-05 the
 // latest ended period is February.

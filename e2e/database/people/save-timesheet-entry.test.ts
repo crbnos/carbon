@@ -4,6 +4,10 @@
 
 import { datetime } from "@carbon/utils/datetime";
 import { TIMESHEET_REFUSAL_NOT_DRAFT } from "@carbon/utils/timekeeping";
+import { type Db } from "@e2e/helpers/database";
+import { handlesOf } from "@e2e/helpers/handles";
+import { PROJECT_TEST_USER, createProjectCompany } from "@e2e/helpers/project";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import {
   saveTimesheetEntry,
@@ -14,10 +18,6 @@ import {
   TIMESHEET_SUPERVISOR_ENTRY_REFUSED
 } from "~/modules/projects/projects.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { type Db } from "../../helpers/database";
-import { handlesOf } from "../../helpers/handles";
-import { PROJECT_TEST_USER, createProjectCompany } from "../../helpers/project";
-import { expect, test } from "../../helpers/test";
 
 const TIMEZONE = "America/New_York";
 const today = datetime.today(TIMEZONE);

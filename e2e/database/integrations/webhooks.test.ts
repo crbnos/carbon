@@ -8,19 +8,19 @@
 import { createHmac } from "node:crypto";
 import { persistIntegrationSecrets } from "@carbon/ee/integrations/secrets";
 import {
+  createCompany,
+  type Company,
+  createWorkCenter
+} from "@e2e/helpers/company";
+import type { Db } from "@e2e/helpers/database";
+import { receivedEvents, refusingEvents } from "@e2e/helpers/inngest-receiver";
+import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
+import {
   recordedLogs,
   recordLogs
 } from "@packages/logger/src/log-test-fixture";
 import { afterEach, describe, vi } from "vitest";
-import { receivedEvents, refusingEvents } from "../../helpers/inngest-receiver";
-import {
-  createCompany,
-  type Company,
-  createWorkCenter
-} from "../../helpers/company";
-import type { Db } from "../../helpers/database";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
 // `@carbon/env` reads it as it loads.
 vi.hoisted(() => vi.stubEnv("XERO_WEBHOOK_SECRET", "xero-webhook-key"));

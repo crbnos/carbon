@@ -4,11 +4,11 @@
 
 // Applying Transfer and Borrow planning actions: each claimed action becomes
 // one Draft project stock transfer, or the whole batch changes nothing.
+import { createCompany, seed, USER } from "@e2e/helpers/company";
+import { type Db } from "@e2e/helpers/database";
+import { seedPlanningAction, seedPlanningWeeks } from "@e2e/helpers/planning";
+import { expect, test } from "@e2e/helpers/test";
 import { applyTransferPlanningActions } from "~/modules/projects/projects.service";
-import { createCompany, seed, USER } from "../../helpers/company";
-import { type Db } from "../../helpers/database";
-import { seedPlanningAction, seedPlanningWeeks } from "../../helpers/planning";
-import { expect, test } from "../../helpers/test";
 
 async function createPlanning(db: Db) {
   const f = await createCompany(db);

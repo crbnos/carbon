@@ -2,10 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { createCharge } from "@e2e/helpers/charge";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { postChargeTransaction } from "~/modules/accounting/accounting.service";
-import { createCharge } from "../../../helpers/charge";
-import { expect, test } from "../../../helpers/test";
 
 test("an edit started after posting's parent lock waits and then refuses", async ({
   connect,

@@ -6,9 +6,9 @@
 // never has: a move that keeps the grants needs none, changing them does.
 
 import { writeAccessGrants } from "@carbon/ee/permissions.server";
+import { USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
-import { USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 test("without the Permissions plan a person moves type keeping their grants, and nobody changes the grants", async ({
   company,

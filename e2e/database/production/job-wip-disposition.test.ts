@@ -3,6 +3,15 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { type Company, createJob, seed, USER } from "@e2e/helpers/company";
+import { systemServiceOf } from "@e2e/helpers/handles";
+import {
+  holdUnits,
+  raiseIssueOnUnit,
+  serialJob
+} from "@e2e/helpers/job-unit-hold";
+import { operationContext } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { assignSerialNumbers } from "~/modules/production/production.service";
@@ -15,15 +24,6 @@ import {
   deleteIssueAssociation,
   linkJobOperationLot
 } from "~/modules/quality/quality.service";
-import { type Company, createJob, seed, USER } from "../../helpers/company";
-import { systemServiceOf } from "../../helpers/handles";
-import {
-  holdUnits,
-  raiseIssueOnUnit,
-  serialJob
-} from "../../helpers/job-unit-hold";
-import { operationContext } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
 /** Puts the unit on a disposition row of the issue, and starts the issue. */
 async function addDisposition(

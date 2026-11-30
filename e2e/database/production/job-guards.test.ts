@@ -12,20 +12,20 @@ import {
 } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
 import type { ExpandedClaims } from "@carbon/database/access";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { describe } from "vitest";
-import { JOB_LOCKED_MESSAGE } from "~/modules/production/production.models";
-import * as production from "~/modules/production/production.server";
-import { pageClaims } from "../../helpers/page-claims";
 import {
   createCompany,
   type Company,
   createJob,
   seed,
   USER
-} from "../../helpers/company";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import { pageClaims } from "@e2e/helpers/page-claims";
+import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { describe } from "vitest";
+import { JOB_LOCKED_MESSAGE } from "~/modules/production/production.models";
+import * as production from "~/modules/production/production.server";
 
 const client = localServiceRoleClient();
 

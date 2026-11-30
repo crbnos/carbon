@@ -3,22 +3,22 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { KyselyDatabase } from "@carbon/database/client";
-import { insertProductionQuantityIfCurrent } from "@mes/services/production-quantity.server";
-import { sql, type Transaction } from "kysely";
-import { vi } from "vitest";
-import { issueMaterial } from "~/modules/inventory/inventory.service";
-import { invokePosting } from "~/modules/shared/shared.service";
 import {
   createJob,
   seed,
   USER,
   createWorkCenter,
   type Company
-} from "../../helpers/company";
-import { stockPart } from "../../helpers/documents";
-import { handlesOf } from "../../helpers/handles";
-import { holdUnits, serialJob } from "../../helpers/job-unit-hold";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import { stockPart } from "@e2e/helpers/documents";
+import { handlesOf } from "@e2e/helpers/handles";
+import { holdUnits, serialJob } from "@e2e/helpers/job-unit-hold";
+import { expect, test } from "@e2e/helpers/test";
+import { insertProductionQuantityIfCurrent } from "@mes/services/production-quantity.server";
+import { sql, type Transaction } from "kysely";
+import { vi } from "vitest";
+import { issueMaterial } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 async function addInspection(
   trx: Transaction<KyselyDatabase>,

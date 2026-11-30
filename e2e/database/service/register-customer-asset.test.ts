@@ -3,13 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { registerCustomerAsset } from "~/modules/service/service.server";
 import {
   type ServiceCompany,
   createServiceCompany
-} from "../../helpers/service-job";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/service-job";
+import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
+import { registerCustomerAsset } from "~/modules/service/service.server";
 
 function callerService(f: ServiceCompany) {
   const client = localServiceRoleClient();

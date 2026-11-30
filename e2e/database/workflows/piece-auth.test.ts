@@ -8,11 +8,11 @@ import {
   createConnection,
   disconnectConnection
 } from "@carbon/ee/integrations/connections";
+import { type TwoCompanies } from "@e2e/helpers/callers";
+import { type Company, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { resolvePieceAuth } from "@packages/jobs/src/workflows/integrations/piece-auth";
 import { afterAll, beforeAll, vi } from "vitest";
-import { type TwoCompanies } from "../../helpers/callers";
-import { type Company, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 const CALENDAR = "google-calendar";
 

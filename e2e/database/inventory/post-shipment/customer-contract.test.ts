@@ -8,14 +8,14 @@
 // Runs `create` and `post-shipment` through their real entry points on a
 // scratch company that is deleted afterwards.
 
+import { insertCompany, locationOf, seed } from "@e2e/helpers/company";
+import { type Db, testId } from "@e2e/helpers/database";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { postShipment } from "~/modules/inventory/inventory.service";
 import { postCustomerContract } from "~/modules/sales/sales.service";
 import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
-import { insertCompany, locationOf, seed } from "../../../helpers/company";
-import { type Db, testId } from "../../../helpers/database";
-import { handlesOf } from "../../../helpers/handles";
-import { expect, test } from "../../../helpers/test";
 
 const USER = "system";
 

@@ -6,11 +6,11 @@
 // order's oldest Draft receipt, not start another one.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
+import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import * as inventory from "~/modules/inventory/inventory.server";
-import { createCompany, type Company, seed, USER } from "../../helpers/company";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
 const client = localServiceRoleClient();
 

@@ -2,12 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 import { unitOfMeasureCatalog } from "@carbon/database/units-of-measure";
+import { testId } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import { seedCompany } from "~/modules/settings/settings.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { testId } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 test("seeds a company inserted without a group, as creating a company does", async ({
   transaction: { db }

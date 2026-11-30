@@ -14,15 +14,15 @@ import {
   upsertAccountMappings,
   XeroProvider
 } from "@carbon/ee/accounting";
-import { sql } from "kysely";
-import { afterAll, vi } from "vitest";
-import { seed } from "../../../helpers/company";
-import { type Db } from "../../../helpers/database";
+import { seed } from "@e2e/helpers/company";
+import { type Db } from "@e2e/helpers/database";
 import {
   createInvoicedCompany,
   type InvoicedCompany
-} from "../../../helpers/payment";
-import { expect, test } from "../../../helpers/test";
+} from "@e2e/helpers/payment";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import { afterAll, vi } from "vitest";
 
 type Lines = [account: string, amount: number, description: string][];
 

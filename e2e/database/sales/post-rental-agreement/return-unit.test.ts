@@ -6,12 +6,12 @@
 // periods: the invoiced period gets a credit for the unused days and the
 // periods after the return are dropped.
 
+import { handlesOf } from "@e2e/helpers/handles";
+import { type Rental, createRental } from "@e2e/helpers/rental";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { postReceipt } from "~/modules/inventory/inventory.service";
 import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
-import { handlesOf } from "../../../helpers/handles";
-import { type Rental, createRental } from "../../../helpers/rental";
-import { expect, test } from "../../../helpers/test";
 async function returnUnitOnSeptember20(f: Rental) {
   const receipt = await invokeCreate(handlesOf(f.ctx), {
     type: "receiptFromRentalAgreement",

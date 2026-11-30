@@ -3,24 +3,24 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // A service job draws a serial or lot from stock at the job's location, from
-// a storage unit there that holds the draw. 
-import { describe } from "vitest";
-import { issueMaterial } from "~/modules/inventory/inventory.service";
-import { invokePosting } from "~/modules/shared/shared.service";
-import { handlesOf } from "../../../helpers/handles";
+// a storage unit there that holds the draw.
+import { handlesOf } from "@e2e/helpers/handles";
 import {
   type LotStockRow,
   lotStock,
   lotStripesIn,
   seedLot
-} from "../../../helpers/lot-stock";
-import { PROJECT_TEST_USER } from "../../../helpers/project";
-import { raceBehindRowLock } from "../../../helpers/row-lock-race";
+} from "@e2e/helpers/lot-stock";
+import { PROJECT_TEST_USER } from "@e2e/helpers/project";
+import { raceBehindRowLock } from "@e2e/helpers/row-lock-race";
 import {
   type ServiceCompany,
   createServiceCompany
-} from "../../../helpers/service-job";
-import { expect, test } from "../../../helpers/test";
+} from "@e2e/helpers/service-job";
+import { expect, test } from "@e2e/helpers/test";
+import { describe } from "vitest";
+import { issueMaterial } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 describe("a service job's lot draw", () => {
   let f: ServiceCompany;

@@ -7,6 +7,10 @@
 // accounting/tax.test.ts; here, what each write reads to decide, and from
 // which company.
 
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import {} from "@e2e/helpers/database";
+import { backendPid, waitUntilBlocked } from "@e2e/helpers/row-lock-race";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
 import { deleteTaxCode } from "~/modules/accounting/accounting.service";
@@ -23,10 +27,6 @@ import {
   updateContractLine
 } from "~/modules/sales/sales.service";
 import { serviceInvoiceLineTaxes } from "~/modules/service/service.service";
-import { type Company, seed, USER } from "../../helpers/company";
-import {} from "../../helpers/database";
-import { backendPid, waitUntilBlocked } from "../../helpers/row-lock-race";
-import { expect, test } from "../../helpers/test";
 
 const DATE = "2026-10-01";
 const INVOICING = { invoicing: "all" } as const;

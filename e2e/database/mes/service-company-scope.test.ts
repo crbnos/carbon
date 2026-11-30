@@ -7,6 +7,9 @@
 // session's company themselves. The two companies here hold the same ids at
 // the same location: only that filter tells their rows apart.
 
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
+import { type Db } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import {
   getOpenServiceJobsByLocation,
   getOpenServiceJobsCount,
@@ -21,9 +24,6 @@ import {
   updateServiceJobFields,
   updateServiceJobStatus
 } from "@mes/services/service.service";
-import { createCompany, type Company, seed, USER } from "../../helpers/company";
-import { type Db } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 const DAY = "2026-10-01";
 const WEEK = { from: "2026-09-28", to: "2026-10-04" };

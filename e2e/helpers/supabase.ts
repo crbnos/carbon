@@ -39,16 +39,12 @@ export function localAnonClient(): SupabaseClient<Database> {
 }
 
 /** A local caller whose permissions come from its API key. */
-export function localApiKeyClient(
-  rawKey: string
-): SupabaseClient<Database> {
+export function localApiKeyClient(rawKey: string): SupabaseClient<Database> {
   return localClient("SUPABASE_ANON_KEY", { "carbon-key": rawKey });
 }
 
 /** A local user, whose permissions come from their access token. */
-export function localUserClient(
-  accessToken: string
-): SupabaseClient<Database> {
+export function localUserClient(accessToken: string): SupabaseClient<Database> {
   return localClient("SUPABASE_ANON_KEY", {
     Authorization: `Bearer ${accessToken}`
   });

@@ -16,6 +16,20 @@ import {
   POSTING_STATUS_CHANGED_ERROR
 } from "@carbon/database/journal-posting-status";
 import { datetime } from "@carbon/utils/datetime";
+import {
+  type Company,
+  newJournals,
+  seed,
+  stampCutover
+} from "@e2e/helpers/company";
+import {
+  postSuppliesInvoice,
+  shipSalesOrder,
+  stockPart
+} from "@e2e/helpers/documents";
+import { handlesOf } from "@e2e/helpers/handles";
+import { createReimbursement } from "@e2e/helpers/reimbursement";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { postReimbursementTransaction } from "~/modules/accounting/accounting.service";
 import { postShipment } from "~/modules/inventory/inventory.service";
@@ -26,20 +40,6 @@ import {
   REIMBURSEMENT_VOID_BEFORE_CUTOVER_ERROR,
   invokePosting
 } from "~/modules/shared/shared.service";
-import {
-  type Company,
-  newJournals,
-  seed,
-  stampCutover
-} from "../../helpers/company";
-import {
-  postSuppliesInvoice,
-  shipSalesOrder,
-  stockPart
-} from "../../helpers/documents";
-import { handlesOf } from "../../helpers/handles";
-import { createReimbursement } from "../../helpers/reimbursement";
-import { expect, test } from "../../helpers/test";
 
 /** Re-dates every posted row of the company to the day before the cutover,
  *  as if it had been posted then. */

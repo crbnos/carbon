@@ -6,11 +6,11 @@
 // The lookup reads on the jobs' own connection, so the object is committed.
 
 import { TEMP_STAGING_BUCKET } from "@carbon/files";
+import { type Db, testId } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import { resolveModelSourceBucket } from "@packages/jobs/src/inngest/functions/tasks/assembler-client";
 import { sql } from "kysely";
 import { describe } from "vitest";
-import { type Db, testId } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 /** Runs `fn` with a file staged under a company's own folder. */
 async function withStagedFile(

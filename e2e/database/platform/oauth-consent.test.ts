@@ -5,10 +5,10 @@
 // A key acts as its creator: consenting with one would issue an OAuth token
 // carrying the creator's full access, above the key's own grants.
 import { createHash } from "node:crypto";
+import { USER } from "@e2e/helpers/company";
+import { employeeSession } from "@e2e/helpers/session";
+import { expect, test } from "@e2e/helpers/test";
 import { action, loader } from "~/routes/_oauth+/authorize";
-import { USER } from "../../helpers/company";
-import { employeeSession } from "../../helpers/session";
-import { expect, test } from "../../helpers/test";
 
 const grant = {
   module: "Settings",

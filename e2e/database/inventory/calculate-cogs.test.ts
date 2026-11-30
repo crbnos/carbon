@@ -2,10 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { createCharge } from "@e2e/helpers/charge";
+import type { Db } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import { calculateCOGS } from "~/modules/shared/shared.service";
-import { createCharge } from "../../helpers/charge";
-import type { Db } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 const relieve = (db: Db, args: Parameters<typeof calculateCOGS>[1]) =>
   db.transaction().execute((trx) => calculateCOGS(trx, args));

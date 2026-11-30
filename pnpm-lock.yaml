@@ -2036,9 +2036,15 @@ importers:
       '@carbon/kv':
         specifier: workspace:*
         version: link:../packages/kv
+      '@carbon/testing':
+        specifier: workspace:*
+        version: link:../packages/testing
       '@carbon/utils':
         specifier: workspace:*
         version: link:../packages/utils
+      '@e2e-dev/web':
+        specifier: 0.16.1
+        version: 0.16.1(@e2e-dev/core@0.24.0(ai@7.0.116(zod@4.6.6)))(e2e@0.24.0(@ai-sdk/anthropic@4.0.65(zod@4.6.6))(@ai-sdk/openai@4.0.78(zod@4.6.6))(ai@7.0.116(zod@4.6.6)))
       '@internationalized/date':
         specifier: 'catalog:'
         version: 3.12.0
@@ -2051,6 +2057,9 @@ importers:
       '@types/pg':
         specifier: 8.15.6
         version: 8.15.6
+      e2e:
+        specifier: 0.24.0
+        version: 0.24.0(@ai-sdk/anthropic@4.0.65(zod@4.6.6))(@ai-sdk/openai@4.0.78(zod@4.6.6))(ai@7.0.116(zod@4.6.6))
       kysely:
         specifier: 'catalog:'
         version: 0.28.17

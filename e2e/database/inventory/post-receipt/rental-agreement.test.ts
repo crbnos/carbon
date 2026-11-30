@@ -6,13 +6,13 @@
 // back on the return date at the receipt's location, a Pending unit can come
 // back too, and a posted rental receipt is never voided.
 
+import { insertAccountDefaults } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { createRental, type Rental } from "@e2e/helpers/rental";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { postReceipt } from "~/modules/inventory/inventory.service";
 import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
-import { insertAccountDefaults } from "../../../helpers/company";
-import { handlesOf } from "../../../helpers/handles";
-import { createRental, type Rental } from "../../../helpers/rental";
-import { expect, test } from "../../../helpers/test";
 async function putOnRent(f: Rental, lineIds: string[]) {
   await f.db
     .updateTable("rentalAgreementLine")

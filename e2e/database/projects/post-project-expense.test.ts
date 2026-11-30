@@ -2,14 +2,14 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { handlesOf } from "@e2e/helpers/handles";
+import { createProjectCompany } from "@e2e/helpers/project";
+import { expect, test } from "@e2e/helpers/test";
 import {
   getChargeCostRefusal,
   postProjectExpense
 } from "~/modules/projects/projects.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { handlesOf } from "../../helpers/handles";
-import { createProjectCompany } from "../../helpers/project";
-import { expect, test } from "../../helpers/test";
 
 test("an expense on an Expense project posts Dr project expense / Cr the payable and an Other Direct ledger row", async ({
   db

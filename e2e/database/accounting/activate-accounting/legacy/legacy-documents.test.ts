@@ -14,22 +14,6 @@ import {
   getCutoverInventory,
   saveOpeningTrialBalance
 } from "@carbon/database/accounting-cutover-reads";
-import { sql } from "kysely";
-import {
-  postCharge,
-  activateAccounting
-} from "~/modules/accounting/accounting.service";
-import {
-  issueMaterial as issue,
-  postInventoryAdjustment
-} from "~/modules/inventory/inventory.service";
-import {
-  postMemo,
-  postPayment,
-  postPurchaseInvoice,
-  postSalesInvoice
-} from "~/modules/invoicing/invoicing.service";
-import { invokePosting } from "~/modules/shared/shared.service";
 import {
   deleteJournals,
   enableWithStockAtTen,
@@ -47,10 +31,26 @@ import {
   receiveFiveParts,
   shipFiveParts,
   createUnbookedCompany
-} from "../../../../helpers/accounting-activation";
-import { USER, unwrap, seed } from "../../../../helpers/company";
-import { handlesOf } from "../../../../helpers/handles";
-import { expect, test } from "../../../../helpers/test";
+} from "@e2e/helpers/accounting-activation";
+import { USER, unwrap, seed } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import {
+  postCharge,
+  activateAccounting
+} from "~/modules/accounting/accounting.service";
+import {
+  issueMaterial as issue,
+  postInventoryAdjustment
+} from "~/modules/inventory/inventory.service";
+import {
+  postMemo,
+  postPayment,
+  postPurchaseInvoice,
+  postSalesInvoice
+} from "~/modules/invoicing/invoicing.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 type SourceType = Database["public"]["Enums"]["journalEntrySourceType"];
 

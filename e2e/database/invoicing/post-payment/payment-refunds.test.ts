@@ -3,14 +3,14 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  type InvoicedCompany,
+  createInvoicedCompany
+} from "@e2e/helpers/payment";
+import { expect, test } from "@e2e/helpers/test";
+import {
   postMemoTransaction,
   postPaymentTransaction
 } from "~/modules/invoicing/invoicing.service";
-import {
-  type InvoicedCompany,
-  createInvoicedCompany
-} from "../../../helpers/payment";
-import { expect, test } from "../../../helpers/test";
 async function party(f: InvoicedCompany, isAR: boolean) {
   if (isAR) {
     await f.db

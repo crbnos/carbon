@@ -138,7 +138,7 @@ export default defineConfig({
     // (apps/erp/tsconfig.json). The app imports a package by its exports.
     "no-restricted-imports": [
       "error",
-      { patterns: ["@packages/**", "@mes/**"] }
+      { patterns: ["@packages/**", "@mes/**", "@e2e/**"] }
     ],
     // Use @carbon/logger (getLogger), never console.*: a console.error with an
     // Error prints a multi-line stack, and the log collector stores each line
@@ -182,11 +182,31 @@ export default defineConfig({
         "**/tests/**/*.ts",
         "**/__tests__/**/*.ts"
       ],
-      rules: { "no-console": "off" }
+      rules: {
+        "no-console": "off",
+        // A unit test may share the end-to-end tests' helpers.
+        "no-restricted-imports": [
+          "error",
+          { patterns: ["@packages/**", "@mes/**"] }
+        ]
+      }
     },
     {
       files: ["e2e/**"],
-      rules: { "no-console": "off", "no-restricted-imports": "off" }
+      rules: {
+        "no-console": "off",
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                regex: "^(\\.\\./)+helpers/",
+                message: "Import a helper as @e2e/helpers/…"
+              }
+            ]
+          }
+        ]
+      }
     },
     {
       // Terminal tools, whose output IS the console: every package's

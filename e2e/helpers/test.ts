@@ -12,11 +12,7 @@
 import { test as base } from "vitest";
 import { callersOf, type TwoCompanies } from "./callers";
 import { createCompany } from "./company";
-import {
-  connectLocalTestDatabase,
-  type Db,
-  openTransaction
-} from "./database";
+import { connectLocalTestDatabase, type Db, openTransaction } from "./database";
 import { localServiceRoleClient } from "./supabase";
 
 export { expect } from "vitest";

@@ -2,12 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { createBillingCompany } from "@e2e/helpers/project-billing";
+import { expect, test } from "@e2e/helpers/test";
 import {
   deleteContractFunding,
   upsertContractFunding
 } from "~/modules/sales/sales.service";
-import { createBillingCompany } from "../../../helpers/project-billing";
-import { expect, test } from "../../../helpers/test";
 
 const FUNDING = {
   modificationNumber: "P00001",

@@ -4,9 +4,18 @@
 
 // The post operations around the posting bodies: the claim a post takes on
 // the invoice, what a failed post gives back, and a failure after the post.
-// 
+//
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { MissingAccountDefaultError } from "@carbon/database/journal-posting-status";
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import {
+  payInvoice,
+  postServiceInvoice,
+  postSuppliesInvoice
+} from "@e2e/helpers/documents";
+import { createReimbursement } from "@e2e/helpers/reimbursement";
+import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { postReimbursementTransaction } from "~/modules/accounting/accounting.service";
 import {
   payReimbursement,
@@ -20,15 +29,6 @@ import {
   SALES_INVOICE_SETTLED_VOID_ERROR,
   sendPostedSalesInvoice
 } from "~/modules/invoicing/invoicing.service";
-import { type Company, seed, USER } from "../../helpers/company";
-import {
-  payInvoice,
-  postServiceInvoice,
-  postSuppliesInvoice
-} from "../../helpers/documents";
-import { createReimbursement } from "../../helpers/reimbursement";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
 const client = localServiceRoleClient();
 
@@ -367,9 +367,7 @@ test("the sales void operation refuses a settled invoice before the posting runs
 
   expect(result.error?.category).toBe("rule");
   expect(result.error?.message).toBe(SALES_INVOICE_SETTLED_VOID_ERROR);
-  expect((await salesInvoiceRow(company, invoiceId)).status).not.toBe(
-    "Voided"
-  );
+  expect((await salesInvoiceRow(company, invoiceId)).status).not.toBe("Voided");
 });
 
 test("the purchase void operation refuses a settled invoice before the posting runs", async ({

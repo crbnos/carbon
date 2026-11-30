@@ -8,10 +8,10 @@ import {
   endSensorMachineTime,
   recordManualMachinePress
 } from "@carbon/database/machine-time";
+import { expect, test } from "@e2e/helpers/test";
 import { parseAbsolute } from "@internationalized/date";
 import { type Kysely, sql } from "kysely";
 import { describe } from "vitest";
-import { expect, test } from "../../helpers/test";
 
 // Fixtures are inserted with `session_replication_role = replica` (foreign
 // keys and triggers off), so a Machine event needs no job behind it.

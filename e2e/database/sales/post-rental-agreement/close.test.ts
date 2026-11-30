@@ -5,11 +5,11 @@
 // Closing a rental agreement against the live database: a rental document
 // still open refuses the close and names the document.
 
+import { handlesOf } from "@e2e/helpers/handles";
+import { createRental } from "@e2e/helpers/rental";
+import { expect, test } from "@e2e/helpers/test";
 import { postRentalAgreement } from "~/modules/sales/sales.service";
 import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
-import { handlesOf } from "../../../helpers/handles";
-import { createRental } from "../../../helpers/rental";
-import { expect, test } from "../../../helpers/test";
 test("an open rental receipt refuses the agreement's close", async ({ db }) => {
   const rental = await createRental(db);
   await db

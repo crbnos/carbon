@@ -8,11 +8,11 @@
 // the operation, not the route, so the operation is what has to refuse.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { seed } from "@e2e/helpers/company";
+import { type Db, testId } from "@e2e/helpers/database";
+import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
-import { seed } from "../../helpers/company";
-import { type Db, testId } from "../../helpers/database";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
 // @edition enterprise: approval rules are a commercial feature, off in the
 // community edition the other tests run (vitest.config.ts).

@@ -6,8 +6,8 @@
 // back itself. Everything happens in one transaction that is rolled back.
 
 import { rebuildDerivedGroups } from "@carbon/jobs/backups";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
-import { expect, test } from "../../helpers/test";
 
 test("puts back a company's derived groups and nothing else", async ({
   transaction: { db }

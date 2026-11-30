@@ -9,6 +9,9 @@ import type { Database } from "@carbon/database";
 import { type PageGate, pageById } from "@carbon/database/access";
 import type { KyselyDatabase } from "@carbon/database/client";
 import { SUPABASE_SERVICE_ROLE_KEY } from "@carbon/env";
+import { insertCompany } from "@e2e/helpers/company";
+import { type Db, testId } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { type Kysely, sql } from "kysely";
 import { describe } from "vitest";
@@ -17,9 +20,6 @@ import {
   type PostingCredential,
   postingCredential
 } from "~/modules/shared/shared.service";
-import { insertCompany } from "../../helpers/company";
-import { type Db, testId } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 const jwt = (payload: object) =>
   `h.${Buffer.from(JSON.stringify(payload)).toString("base64url")}.s`;

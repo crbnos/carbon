@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // A person firms, unfirms and edits a planned order; Apply on a change action
 // that targets a planned order edits (and firms) or deletes it. A Converted
 // planned order is the history of its job or PO line and never changes.
@@ -11,6 +11,19 @@ import {
   createServiceContext,
   type ServiceContext
 } from "@carbon/api/service-fn.server";
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
+import { systemServiceOf } from "@e2e/helpers/handles";
+import { pageClaims } from "@e2e/helpers/page-claims";
+import {
+  type PlanningWeek,
+  seedJob,
+  seedPlannedOrder,
+  seedPlanningAction,
+  seedPlanningWeeks,
+  seedScrapRate
+} from "@e2e/helpers/planning";
+import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import {
   applyPlanningActions,
@@ -28,19 +41,6 @@ import {
   applyPlanningActions as applyPurchasingPlanningActions,
   dismissPurchasingPlanningActions
 } from "~/modules/purchasing/purchasing.server";
-import { pageClaims } from "../../helpers/page-claims";
-import { createCompany, type Company, seed, USER } from "../../helpers/company";
-import { systemServiceOf } from "../../helpers/handles";
-import {
-  type PlanningWeek,
-  seedJob,
-  seedPlannedOrder,
-  seedPlanningAction,
-  seedPlanningWeeks,
-  seedScrapRate
-} from "../../helpers/planning";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
 let f: Company;
 // The system with no Supabase client: the MRP run a change starts fails at

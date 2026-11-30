@@ -8,20 +8,20 @@
 // either writes. The line's counter must still count both documents.
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { sql } from "kysely";
-import { postReceipt } from "~/modules/inventory/inventory.service";
-import { postSalesInvoice } from "~/modules/invoicing/invoicing.service";
-import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
-import { type Company, seed, USER } from "../../helpers/company";
-import { type Connect } from "../../helpers/database";
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { type Connect } from "@e2e/helpers/database";
 import {
   draftReceiptFromPurchaseOrder,
   shipSalesOrder,
   stockPart
-} from "../../helpers/documents";
-import { handlesOf } from "../../helpers/handles";
-import { createReturnsCompany } from "../../helpers/service-return";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/documents";
+import { handlesOf } from "@e2e/helpers/handles";
+import { createReturnsCompany } from "@e2e/helpers/service-return";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import { postReceipt } from "~/modules/inventory/inventory.service";
+import { postSalesInvoice } from "~/modules/invoicing/invoicing.service";
+import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 
 async function backendPid(db: Kysely<KyselyDatabase>) {
   const { rows } = await sql<{

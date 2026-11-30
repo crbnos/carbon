@@ -8,8 +8,8 @@ import {
   waitForSalesInvoiceSendLock,
   withSalesInvoiceSendLock
 } from "@carbon/database/sales-invoice-send";
-import { testId } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
+import { testId } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 
 function signal() {
   let resolve!: () => void;

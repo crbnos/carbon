@@ -14,13 +14,6 @@ import {
   saveOpeningTrialBalance
 } from "@carbon/database/accounting-cutover-reads";
 import { REIMBURSEMENT_PAYABLE_POSTING_DESCRIPTION } from "@carbon/database/accounting-posting";
-import { activateAccounting } from "~/modules/accounting/accounting.service";
-import { postInventoryAdjustment } from "~/modules/inventory/inventory.service";
-import {
-  postPayment,
-  postSalesInvoice
-} from "~/modules/invoicing/invoicing.service";
-import { invokePosting } from "~/modules/shared/shared.service";
 import {
   debitOf,
   type UnbookedCompany,
@@ -34,10 +27,17 @@ import {
   receiveFiveParts,
   shipFiveParts,
   createUnbookedCompany
-} from "../../../helpers/accounting-activation";
-import { USER, unwrap, seed } from "../../../helpers/company";
-import { handlesOf } from "../../../helpers/handles";
-import { expect, test } from "../../../helpers/test";
+} from "@e2e/helpers/accounting-activation";
+import { USER, unwrap, seed } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
+import { activateAccounting } from "~/modules/accounting/accounting.service";
+import { postInventoryAdjustment } from "~/modules/inventory/inventory.service";
+import {
+  postPayment,
+  postSalesInvoice
+} from "~/modules/invoicing/invoicing.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 test("enabling accounting splits the Provisional ledger at the cutover and opens it with one journal", async ({
   db
 }) => {

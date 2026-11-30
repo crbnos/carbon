@@ -9,12 +9,12 @@ import {
   getMigrationClearing,
   saveOpeningTrialBalance
 } from "@carbon/database/accounting-cutover-reads";
+import { createUnbookedCompany } from "@e2e/helpers/accounting-activation";
+import { USER } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
 import { activateAccounting } from "~/modules/accounting/accounting.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { createUnbookedCompany } from "../../../helpers/accounting-activation";
-import { USER } from "../../../helpers/company";
-import { handlesOf } from "../../../helpers/handles";
-import { expect, test } from "../../../helpers/test";
 
 test("the trial balance save refuses a group account and an inactive account", async ({
   db

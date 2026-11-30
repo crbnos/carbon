@@ -10,6 +10,17 @@ import { createServer } from "node:http";
 import { registerPostings } from "@carbon/api/postings.server";
 import type { Database } from "@carbon/database";
 import type { KyselyDatabase } from "@carbon/database/client";
+import { type TwoCompanies } from "@e2e/helpers/callers";
+import {
+  createCompany,
+  type Company,
+  seed,
+  stampCutover,
+  USER
+} from "@e2e/helpers/company";
+import { withRefusedWrites, type Connect } from "@e2e/helpers/database";
+import { receivedEvents } from "@e2e/helpers/inngest-receiver";
+import { expect, test } from "@e2e/helpers/test";
 import {
   attachPostedInvoicePdf,
   emailPostedInvoice,
@@ -34,17 +45,6 @@ import {
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, vi } from "vitest";
 import { postings } from "~/modules/postings.server";
-import { receivedEvents } from "../../helpers/inngest-receiver";
-import { type TwoCompanies } from "../../helpers/callers";
-import {
-  createCompany,
-  type Company,
-  seed,
-  stampCutover,
-  USER
-} from "../../helpers/company";
-import { type Connect, withRefusedWrites } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 // Read once, at import.
 const smtp = await vi.hoisted(async () => {

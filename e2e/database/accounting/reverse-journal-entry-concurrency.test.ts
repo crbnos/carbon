@@ -3,15 +3,15 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { sql } from "kysely";
-import { reverseJournalEntry } from "~/modules/accounting/accounting.service";
-import { seed } from "../../helpers/company";
+import { seed } from "@e2e/helpers/company";
 import {
   type InvoicedCompany,
   createInvoicedCompany
-} from "../../helpers/payment";
-import { backendPid } from "../../helpers/row-lock-race";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/payment";
+import { backendPid } from "@e2e/helpers/row-lock-race";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import { reverseJournalEntry } from "~/modules/accounting/accounting.service";
 
 /** Waits until `count` connections are queued behind `blockerPid`, directly or
  *  behind another waiter (a second row-lock waiter queues on the first). */

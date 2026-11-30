@@ -2,15 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { previewRevenueRecognitionRun } from "~/modules/accounting/accounting.service";
-import { invokePosting } from "~/modules/shared/shared.service";
-import { handlesOf } from "../../helpers/handles";
+import { handlesOf } from "@e2e/helpers/handles";
 import {
   type InvoicedCompany,
   createInvoicedCompany
-} from "../../helpers/payment";
-import { holdInDraftRun } from "../../helpers/run";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/payment";
+import { holdInDraftRun } from "@e2e/helpers/run";
+import { expect, test } from "@e2e/helpers/test";
+import { previewRevenueRecognitionRun } from "~/modules/accounting/accounting.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 async function deferral(
   f: InvoicedCompany,

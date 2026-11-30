@@ -7,9 +7,6 @@
 // and every journal the enable writes again is kept out of provider sync.
 
 import { LEGACY_DOCUMENT_FAMILIES } from "@carbon/database/legacy-documents";
-import { sql } from "kysely";
-import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
-import { invokePosting } from "~/modules/shared/shared.service";
 import {
   deleteJournals,
   enableWithStockAtTen,
@@ -20,10 +17,13 @@ import {
   receiveFiveParts,
   shipFiveParts,
   createUnbookedCompany
-} from "../../../../helpers/accounting-activation";
-import { USER, unwrap, seed } from "../../../../helpers/company";
-import { handlesOf } from "../../../../helpers/handles";
-import { expect, test } from "../../../../helpers/test";
+} from "@e2e/helpers/accounting-activation";
+import { USER, unwrap, seed } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 const NONE = Object.fromEntries(
   LEGACY_DOCUMENT_FAMILIES.map((family) => [family, 0])

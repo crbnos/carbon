@@ -5,10 +5,10 @@
 // The purchase orders and invoices Ramp's hourly sweep looks at, through
 // PostgREST as the service role.
 import type { KyselyDatabase } from "@carbon/database/client";
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { loadRampOutboundCandidates } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-outbound";
 import { type Insertable, sql } from "kysely";
-import { type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 type Order = Insertable<KyselyDatabase["purchaseOrder"]>;
 type Invoice = Insertable<KyselyDatabase["purchaseInvoice"]>;

@@ -15,19 +15,19 @@ import {
   idsWithLiveStockHistory,
   idsWithStockHistory
 } from "@carbon/database/receipt-serials";
-import { sql } from "kysely";
-import { describe } from "vitest";
-import { postReceipt } from "~/modules/inventory/inventory.service";
-import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 import {
   createCompany,
   type Company,
   seed,
   USER,
   unwrap
-} from "../../../helpers/company";
-import { handlesOf } from "../../../helpers/handles";
-import { expect, test } from "../../../helpers/test";
+} from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import { describe } from "vitest";
+import { postReceipt } from "~/modules/inventory/inventory.service";
+import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 
 describe("voiding a receipt", () => {
   let f: Company;

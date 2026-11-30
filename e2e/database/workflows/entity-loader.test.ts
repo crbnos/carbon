@@ -10,11 +10,11 @@ import {
   type RuntimeContext,
   resolveRef
 } from "@carbon/ee/workflows";
+import { type TwoCompanies } from "@e2e/helpers/callers";
+import { type Company, seed } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { createEntityLoader } from "@packages/jobs/src/workflows/engine/loader";
 import { sql } from "kysely";
-import { type TwoCompanies } from "../../helpers/callers";
-import { type Company, seed } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 const loader = (t: TwoCompanies) =>
   createEntityLoader({
