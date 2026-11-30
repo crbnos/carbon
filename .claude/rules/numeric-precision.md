@@ -194,7 +194,8 @@ takes the same kinds as `useCurrencyFormatter` (`rate`, `wholeUnits`,
   A rate is never dimmed (its digits past the currency's are the price), nor
   is a compact figure or a non-zero amount below 1 (the fraction is the
   amount). Zero stays "$0.00"; a missing amount is "—";
-- `tabular-nums`, `whitespace-nowrap`, and the true minus sign U+2212.
+- `tabular-nums`, `whitespace-nowrap`, and the true minus sign U+2212. A zero
+  never carries a sign, not even one that rounded to zero ("$0", never "−$0").
 
 `currency` is required: a base amount passes the base currency
 (`useBaseCurrency()`) explicitly, so no amount gets it by accident. A component
@@ -273,10 +274,14 @@ Pinned by `packages/database/src/postgres-type-parsers.test.ts`.
 
 Four checks in `@carbon/checks` guard the standard: `no-derived-percent-column`
 (SQL migrations), `no-raw-rounding`, `no-inline-fraction-digits` and
-`no-currency-string-in-jsx` (all app TS via `sources/typescript.ts`). The last
-binds currency formatters BY NAME within a file (the hook, or a raw currency
-`Intl.NumberFormat`), so a formatter passed down under the same name is
-caught, but one renamed on the way into another file is not. That source also covers the shared packages —
+`no-currency-string-in-jsx` (the first three over all app TS via
+`sources/typescript.ts`). The last is a rule of the `carbon` oxlint plugin
+(`packages/checks/oxlint-plugins/carbon.mjs`), enabled for the apps' and
+packages' `.tsx` in the root `oxlint.config.ts`, so the editor shows it. It
+resolves each formatter through its binding (the hook, or a raw currency
+`Intl.NumberFormat`); one that arrives as a prop counts when the file binds a
+currency formatter under the same name, so a formatter renamed on its way in
+from another file is not seen. That source also covers the shared packages —
 `packages/{utils,form,react,printing,workflows}/src` — because the standard's own
 helpers live in `@carbon/utils` and `form`/`react` own the number inputs whose
 `formatOptions` are part of the storage round-trip. A bare `Number` field with no
