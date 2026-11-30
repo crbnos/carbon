@@ -39,8 +39,9 @@ import {
 import { Enumerable } from "~/components/Enumerable";
 import { useLineItemRows } from "~/components/LineItemRows";
 import { ConfirmDelete } from "~/components/Modals";
+import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
-import { useCurrencyFormatter, usePermissions } from "~/hooks";
+import { useCurrencyFormatter, usePermissions, useBaseCurrency } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
 import { purchaseInvoiceStatusType } from "~/modules/invoicing/invoicing.models";
 import type { PurchaseInvoiceListItem } from "~/modules/invoicing/types";
@@ -67,6 +68,7 @@ const PurchaseInvoicesTable = memo(
     const permissions = usePermissions();
     const navigate = useNavigate();
     const currencyFormatter = useCurrencyFormatter();
+    const baseCurrency = useBaseCurrency();
 
     const [selectedPurchaseInvoice, setSelectedPurchaseInvoice] =
       useState<PurchaseInvoiceListItem | null>(null);
@@ -215,7 +217,9 @@ const PurchaseInvoicesTable = memo(
         {
           accessorKey: "orderTotal",
           header: t`Invoice Total`,
-          cell: (item) => currencyFormatter.format(item.getValue<number>()),
+          cell: (item) => (
+            <Money value={item.getValue<number>()} currency={baseCurrency} />
+          ),
           meta: {
             mobile: "P2",
             icon: <LuDollarSign />,
@@ -226,7 +230,9 @@ const PurchaseInvoicesTable = memo(
         {
           accessorKey: "balance",
           header: t`Balance`,
-          cell: (item) => currencyFormatter.format(item.getValue<number>()),
+          cell: (item) => (
+            <Money value={item.getValue<number>()} currency={baseCurrency} />
+          ),
           meta: {
             icon: <LuDollarSign />,
             formatter: currencyFormatter.format,
@@ -374,7 +380,8 @@ const PurchaseInvoicesTable = memo(
       people,
       supplierNames,
       suppliers,
-      t
+      t,
+      baseCurrency
     ]);
 
     const renderContextMenu = useMemo(() => {

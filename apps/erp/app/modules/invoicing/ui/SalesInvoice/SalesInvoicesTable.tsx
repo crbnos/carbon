@@ -41,8 +41,9 @@ import {
 import { Enumerable } from "~/components/Enumerable";
 import { useLineItemRows } from "~/components/LineItemRows";
 import { ConfirmDelete } from "~/components/Modals";
+import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
-import { useCurrencyFormatter, usePermissions } from "~/hooks";
+import { useCurrencyFormatter, usePermissions, useBaseCurrency } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
 import { salesInvoiceStatusType } from "~/modules/invoicing/invoicing.models";
 import type { SalesInvoiceListItem } from "~/modules/invoicing/types";
@@ -63,6 +64,7 @@ const SalesInvoicesTable = memo((props: SalesInvoicesTableProps) => {
   const permissions = usePermissions();
   const navigate = useNavigate();
   const currencyFormatter = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
 
   const [selectedSalesInvoice, setSelectedSalesInvoice] =
     useState<SalesInvoiceListItem | null>(null);
@@ -211,7 +213,9 @@ const SalesInvoicesTable = memo((props: SalesInvoicesTableProps) => {
       {
         accessorKey: "invoiceTotal",
         header: t`Invoice Total`,
-        cell: (item) => currencyFormatter.format(item.getValue<number>()),
+        cell: (item) => (
+          <Money value={item.getValue<number>()} currency={baseCurrency} />
+        ),
         meta: {
           mobile: "P2",
           icon: <LuDollarSign />,
@@ -222,7 +226,9 @@ const SalesInvoicesTable = memo((props: SalesInvoicesTableProps) => {
       {
         accessorKey: "balance",
         header: t`Balance`,
-        cell: (item) => currencyFormatter.format(item.getValue<number>()),
+        cell: (item) => (
+          <Money value={item.getValue<number>()} currency={baseCurrency} />
+        ),
         meta: {
           icon: <LuDollarSign />,
           formatter: currencyFormatter.format,
@@ -363,7 +369,7 @@ const SalesInvoicesTable = memo((props: SalesInvoicesTableProps) => {
     ];
 
     return [...defaultColumns, ...customColumns];
-  }, [currencyFormatter, customColumns, people, customers, t]);
+  }, [currencyFormatter, customColumns, people, customers, t, baseCurrency]);
 
   const renderContextMenu = useMemo(() => {
     return (row: SalesInvoiceListItem) => (

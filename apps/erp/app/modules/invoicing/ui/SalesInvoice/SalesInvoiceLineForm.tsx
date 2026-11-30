@@ -68,10 +68,10 @@ import {
 } from "~/components/Form";
 import { itemTypeLabel } from "~/components/Form/itemTypeLabel";
 import { useTaxCodeRateOn } from "~/components/Form/RecoverableTax";
+import Money from "~/components/Money";
 import {
   useCompanyToday,
   useCurrencyDecimals,
-  useCurrencyFormatter,
   usePercentFormatter,
   usePermissions,
   useRouteData,
@@ -480,15 +480,6 @@ const SalesInvoiceItemLineForm = ({
   // These badges render DOCUMENT-currency values, so both formatters take the
   // document's currency and decimals. Defaulting to base currency is what
   // printed a JPY shipping cost as "$20.00".
-  const currencyFormatter = useCurrencyFormatter({
-    currency: routeData?.salesInvoice?.currencyCode ?? company.baseCurrencyCode,
-    decimalPlaces: currencyDecimals
-  });
-  const priceFormatter = useCurrencyFormatter({
-    rate: true,
-    currency: routeData?.salesInvoice?.currencyCode ?? company.baseCurrencyCode,
-    decimalPlaces: currencyDecimals
-  });
   const percentFormatter = usePercentFormatter();
 
   return (
@@ -572,9 +563,15 @@ const SalesInvoiceItemLineForm = ({
                             )}
                           </Badge>
                           <Badge variant="green">
-                            {priceFormatter.format(
-                              initialValues?.unitPrice ?? 0
-                            )}{" "}
+                            <Money
+                              value={initialValues?.unitPrice ?? 0}
+                              currency={
+                                routeData?.salesInvoice?.currencyCode ??
+                                company.baseCurrencyCode
+                              }
+                              rate
+                              decimalPlaces={currencyDecimals}
+                            />{" "}
                             {initialValues?.unitOfMeasureCode}
                           </Badge>
                           {(initialValues?.taxPercent ?? 0) > 0 ? (
@@ -859,9 +856,14 @@ const SalesInvoiceItemLineForm = ({
                                 >
                                   <LuTruck />
                                   <span>
-                                    {currencyFormatter.format(
-                                      itemData.shippingCost ?? 0
-                                    )}
+                                    <Money
+                                      value={itemData.shippingCost ?? 0}
+                                      currency={
+                                        routeData?.salesInvoice?.currencyCode ??
+                                        company.baseCurrencyCode
+                                      }
+                                      decimalPlaces={currencyDecimals}
+                                    />
                                   </span>
                                 </Badge>
                               )}
@@ -874,11 +876,19 @@ const SalesInvoiceItemLineForm = ({
                                   >
                                     <LuPlus />
                                     <span>
-                                      {currencyFormatter.format(
-                                        (initialValues?.addOnCost ?? 0) +
+                                      <Money
+                                        value={
+                                          (initialValues?.addOnCost ?? 0) +
                                           (initialValues?.nonTaxableAddOnCost ??
                                             0)
-                                      )}{" "}
+                                        }
+                                        currency={
+                                          routeData?.salesInvoice
+                                            ?.currencyCode ??
+                                          company.baseCurrencyCode
+                                        }
+                                        decimalPlaces={currencyDecimals}
+                                      />{" "}
                                       <Trans>Add-On</Trans>
                                     </span>
                                   </Badge>
