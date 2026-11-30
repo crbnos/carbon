@@ -9,6 +9,10 @@ paths:
   - "packages/ee/src/accounting/providers/xero/serialize.ts"
   - "apps/erp/app/components/Form/TaxFields.tsx"
   - "apps/erp/app/hooks/useCurrencies.ts"
+  - "apps/erp/app/hooks/useCurrencyFormatter.tsx"
+  - "apps/erp/app/components/Money.tsx"
+  - "apps/erp/app/components/HeadlineMoney.tsx"
+  - "packages/react/src/MoneyText.tsx"
 ---
 
 # Numeric Precision & Formatting
@@ -151,7 +155,7 @@ is module-private so the two percent kinds can never drift apart):
 | Measurement | min 0, max 20, no grouping | an inspection reading, never rounded: "0.0000004", "100000000000000.5". `MEASUREMENT_FORMAT` / `INPUT_FORMAT.measurement`; the grids write readings and limits with `formatReading` (`inspection-entry.ts`). At the quantity scale a typed 0.0000004 committed as 0 |
 | Money (settlement) | max = min = `currency.decimalPlaces` | "$300.00", "$3.50", "$0.00", "¥63", "BHD 0.563" — what someone PAYS: an invoice total, line amount, payment, tax amount. A currency cannot settle a fraction of its smallest unit, so its decimals are both floor and CEILING; a stored 300.33323 displays "$300.33" and storage keeps the rest. PADDED, because fixed-width money is the accounting convention |
 | Rate (per-unit price/cost) | min = `currency.decimalPlaces`, max = `SCALE` | "$300.00", "$3.50" — pads exactly like money, so a price column stays aligned — but the currency's decimals are only its FLOOR. Above them it carries the storage scale: "$0.164", "$0.00123", "$12.34567". A price is what you MULTIPLY BY, not what you settle, and a 2-decimal ceiling silently turned a real $0.00123 fastener price into $0.00 ([#1203](https://github.com/crbnos/carbon/issues/1203)). Every ERP splits these — Xero settles at 2 and takes 4 on `UnitAmount` (opt-in `unitdp=4`), QuickBooks Desktop shows 5 in the Rate column, SAP reaches sub-cent prices with a price unit (per 100/1000) — and none of them widens settlement values. `INPUT_STEP.rate` is the scale step, since `money`'s cent step would snap away exactly the digits this keeps |
-| ↳ trailing-zero preference | min 0 when set | `companySettings.showCurrencyTrailingZeros` (default true) turned OFF drops the non-significant zeros — "$300", "$3.5". DISPLAY and IN-APP only, and it covers EDITABLE fields too: `useCurrencyFormatter` and `MotionMoney` read it once via `useCurrencyMinDecimals`, and `~/components/Form`'s `Number`/`NumberControlled` wrappers (`CurrencyNumber.tsx`) apply it to any `style: "currency"` `formatOptions` — never a call site, which is why the ~80 `INPUT_FORMAT.money/price(...)` calls still pass two arguments. Overriding the MINIMUM is safe on an input even though `formatOptions` is part of the storage round-trip: react-aria commits `parse(format(x))` and only the MAXIMUM can change that. Documents render through the pure `formatMoney` and stay padded — a customer-facing invoice is where fixed-width money matters most. A PUBLIC page is not automatically settings-free: `useCompanySettings` reads `useRouteData(authenticatedRoot)`, which matches on the PATHNAME `/x` and so returns nothing under `/share/**`, so the quote share page passes its own service-role `companySettings` down through `CompanySettingsProvider` (`useCompanySettings.tsx`). Any other public route that wants the preference must do the same — the fallback is silent, and reads as "padded on purpose" rather than "never wired up" |
+| ↳ trailing-zero preference | min 0 when set | `companySettings.showCurrencyTrailingZeros` (default true) turned OFF drops the non-significant zeros — "$300", "$3.5". DISPLAY and IN-APP only, and it covers EDITABLE fields too: `useCurrencyFormatter` (and so `<Money>`) reads it once via `useCurrencyMinDecimals`, and `~/components/Form`'s `Number`/`NumberControlled` wrappers (`CurrencyNumber.tsx`) apply it to any `style: "currency"` `formatOptions` — never a call site, which is why the ~80 `INPUT_FORMAT.money/price(...)` calls still pass two arguments. Overriding the MINIMUM is safe on an input even though `formatOptions` is part of the storage round-trip: react-aria commits `parse(format(x))` and only the MAXIMUM can change that. Documents render through the pure `formatMoney` and stay padded — a customer-facing invoice is where fixed-width money matters most. A PUBLIC page is not automatically settings-free: `useCompanySettings` reads `useRouteData(authenticatedRoot)`, which matches on the PATHNAME `/x` and so returns nothing under `/share/**`, so the quote share page passes its own service-role `companySettings` down through `CompanySettingsProvider` (`useCompanySettings.tsx`). Any other public route that wants the preference must do the same — the fallback is silent, and reads as "padded on purpose" rather than "never wired up" |
 | Editable currency (`INPUT_FORMAT.money` / `.rate`) | same as its kind above | an input formats with the SAME digits it displays with, padding included — an empty cost reads "$0.00". react-aria's blur commit is literally `setNumberValue(parse(format(x)))`, so this is not decoration — it is what a typed amount is STORED at. `.money` commits 300.22121 as 300.22 in USD and 63.4 as 63 in JPY; `.rate` commits 0.00123 as 0.00123, which is the whole point of the rate kind |
 
 Call sites pick a kind (`formatMoney/Price/Percent/Quantity`, the
@@ -176,6 +180,57 @@ since the commit rounds through the format, a step below the field's own format
 can only produce values the formatter discards.
 A step literal at a call site is a violation for the same reason a digit
 literal is.
+
+## Amounts on screen: `<Money>`
+
+An amount on screen is `<Money value currency />` (`~/components/Money`). It
+takes the same kinds as `useCurrencyFormatter` (`rate`, `wholeUnits`,
+`compact`, `decimalPlaces`) plus `signed` ("+$5.00"), and renders through
+`MoneyText` (`@carbon/react`), which lays out what the formatter produces
+(`moneyParts`, `@carbon/utils/format`):
+
+- the decimal separator and fraction at 70% opacity of the current text colour,
+  so a red or green amount stays red or green, and a copy takes the amount whole.
+  A rate is never dimmed (its digits past the currency's are the price), nor
+  is a compact figure or a non-zero amount below 1 (the fraction is the
+  amount). Zero stays "$0.00"; a missing amount is "—";
+- `tabular-nums`, `whitespace-nowrap`, and the true minus sign U+2212.
+
+`currency` is required: a base amount passes the base currency
+(`useBaseCurrency()`) explicitly, so no amount gets it by accident. A component
+handed a formatter as a prop renders `<MoneyText value formatter />`.
+`HeadlineMoney` is a `MetricCard` figure: whole units, and a click or Enter
+opens the exact amount with a copy of the plain number (`plainAmount`:
+"1234.56", ASCII minus, no symbol or grouping). On a phone link tile the whole
+tile is the link, so there the figure is plain text.
+
+A formatted STRING remains only where JSX cannot go: aria-labels, toasts,
+translated sentences (`t`, `<Trans>`), chart axes, `<option>`, CSV export,
+search and sort. Strings keep the ASCII minus, so exported numbers parse. A
+table footer total in a currency sets `meta.totalCurrency` and renders as
+`<Money>`; when rows are in different currencies, `meta.totalValue` gives the
+per-row number to add (`toBaseAmount(amount, exchangeRate)`), never the cells
+summed as they are. `no-currency-string-in-jsx` flags a formatter's string
+rendered as a JSX child or a table cell.
+
+Animated digits are gone: `MotionMoney` and `motion-number` were removed, and
+an amount changes in place without motion.
+
+### The currency symbol
+
+`useCurrencyFormatter` names the currency with `currencyDisplay(locale,
+currency, baseCurrency)` (`@carbon/utils/format`), so strings and `<Money>`
+agree:
+
+- the base currency gets its narrow symbol: a USD company reading in en-GB
+  sees "$", not "US$";
+- another currency gets the locale's normal symbol ("CA$", "€");
+- unless that would read as the base currency's narrow symbol: then its code.
+  A CAD company in en-US sees CAD as "$" and USD as "USD".
+
+A public share page has no company in scope (its reader is the customer or the
+supplier, who does not share the company's books), so it keeps Intl's default
+symbol. PDFs and emails render through `formatMoney` and keep it too.
 
 ## Raw rounding is banned
 
@@ -216,9 +271,12 @@ Pinned by `packages/database/src/postgres-type-parsers.test.ts`.
 
 ## Conformance
 
-Three checks in `@carbon/checks` guard the standard: `no-derived-percent-column`
-(SQL migrations), `no-raw-rounding` and `no-inline-fraction-digits` (all app TS
-via `sources/typescript.ts`). That source also covers the shared packages —
+Four checks in `@carbon/checks` guard the standard: `no-derived-percent-column`
+(SQL migrations), `no-raw-rounding`, `no-inline-fraction-digits` and
+`no-currency-string-in-jsx` (all app TS via `sources/typescript.ts`). The last
+binds currency formatters BY NAME within a file (the hook, or a raw currency
+`Intl.NumberFormat`), so a formatter passed down under the same name is
+caught, but one renamed on the way into another file is not. That source also covers the shared packages —
 `packages/{utils,form,react,printing,workflows}/src` — because the standard's own
 helpers live in `@carbon/utils` and `form`/`react` own the number inputs whose
 `formatOptions` are part of the storage round-trip. A bare `Number` field with no
