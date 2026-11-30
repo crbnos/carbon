@@ -75,10 +75,10 @@ import {
 } from "~/components/Form";
 import { itemTypeLabel } from "~/components/Form/itemTypeLabel";
 import { useTaxCodeRateOn } from "~/components/Form/RecoverableTax";
+import Money from "~/components/Money";
 import {
   useCompanyToday,
   useCurrencyDecimals,
-  useCurrencyFormatter,
   usePercentFormatter,
   usePermissions,
   useRouteData,
@@ -320,7 +320,6 @@ const SalesOrderLineForm = ({
 
   const isService = lineType === "Service";
 
-  const currencyFormatter = useCurrencyFormatter();
   const percentFormatter = usePercentFormatter();
 
   const resolvePrice = useCallback(
@@ -608,9 +607,10 @@ const SalesOrderLineForm = ({
                               )}
                             </Badge>
                             <Badge variant="green">
-                              {currencyFormatter.format(
-                                initialValues?.unitPrice ?? 0
-                              )}{" "}
+                              <Money
+                                value={initialValues?.unitPrice ?? 0}
+                                currency={baseCurrency}
+                              />{" "}
                               {initialValues?.unitOfMeasureCode}
                             </Badge>
                             {initialValues?.taxPercent > 0 ? (
@@ -920,9 +920,10 @@ const SalesOrderLineForm = ({
                                   >
                                     <LuTruck />
                                     <span>
-                                      {currencyFormatter.format(
-                                        initialValues?.shippingCost ?? 0
-                                      )}
+                                      <Money
+                                        value={initialValues?.shippingCost ?? 0}
+                                        currency={baseCurrency}
+                                      />
                                     </span>
                                   </Badge>
                                 )}
@@ -935,11 +936,14 @@ const SalesOrderLineForm = ({
                                     >
                                       <LuPlus />
                                       <span>
-                                        {currencyFormatter.format(
-                                          (initialValues?.addOnCost ?? 0) +
+                                        <Money
+                                          value={
+                                            (initialValues?.addOnCost ?? 0) +
                                             (initialValues?.nonTaxableAddOnCost ??
                                               0)
-                                        )}{" "}
+                                          }
+                                          currency={baseCurrency}
+                                        />{" "}
                                         <Trans>Add-On</Trans>
                                       </span>
                                     </Badge>
@@ -1130,9 +1134,10 @@ const SalesOrderLineForm = ({
                                 >
                                   <LuTruck />
                                   <span>
-                                    {currencyFormatter.format(
-                                      assetData.shippingCost
-                                    )}
+                                    <Money
+                                      value={assetData.shippingCost}
+                                      currency={baseCurrency}
+                                    />
                                   </span>
                                 </Badge>
                               )}
