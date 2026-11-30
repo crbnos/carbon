@@ -10,6 +10,7 @@
 
 import { getSessionFlash } from "@carbon/auth/session.server";
 import { type Company, seed, USER } from "@e2e/helpers/company";
+import { withRefusedWrites } from "@e2e/helpers/database";
 import { interceptErpPostings } from "@e2e/helpers/erp-postings";
 import { receivedEvents } from "@e2e/helpers/inngest-receiver";
 import { holdUnits, raiseIssue } from "@e2e/helpers/job-unit-hold";
@@ -32,6 +33,7 @@ import { productionEventAction } from "@mes/services/production-event.server";
 import { completeAllSteps, recordStep } from "@mes/services/step-record.server";
 import { issueTravelerUnit } from "@mes/services/traveler.server";
 import { SELECT_UNIT_FIRST } from "@mes/services/work-unit.server";
+import { sql } from "kysely";
 import { afterAll, beforeAll, vi } from "vitest";
 
 type Client = Parameters<typeof issueTravelerUnit>[0];
@@ -76,9 +78,6 @@ async function setUp(client: Client, company: Company, floor: Floor) {
     posts.push({ name, input });
     return { data: {}, error: null };
   };
-  const noDatabase = () => {
-    throw new Error("neither machine time nor an untracked part");
-  };
   const step = { id: `${company.prefix}-step` };
   await seed(company, async (trx) => {
     await trx
@@ -107,7 +106,7 @@ async function setUp(client: Client, company: Company, floor: Floor) {
       client,
       serviceRole: client,
       post: post as never,
-      db: noDatabase,
+      db: () => company.db,
       permitted: async () => true,
       requireMachinePermission: async () => undefined,
       numberUnit: async ({ trackedEntityId }: { trackedEntityId: string }) => {
@@ -414,6 +413,27 @@ test("Start runs a first operation's timer on the next open unit, not the finish
   expect(await toast(response)).toMatch(/on the next open unit/);
   expect(await stamped(scene)).toEqual([unit(2)]);
   expect(scene.numbered).toEqual([unit(2)]);
+});
+
+test("Start on a unit leaves no timer when its unit's activity cannot be written", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, FIRST);
+  const activities = () =>
+    company.db
+      .selectFrom("trackedActivity")
+      .select("id")
+      .where("companyId", "=", company.companyId)
+      .where("sourceDocument", "=", "Production Event")
+      .execute();
+  // The third write of the Start fails: the event and the activity roll back with it.
+  await refused(scene, () =>
+    withRefusedWrites(company.db, "trackedActivityOutput", sql`true`, () =>
+      start(scene, { trackedEntityId: scene.unit(2) })
+    )
+  );
+  expect(await activities()).toEqual([]);
 });
 
 test("Start runs no timer on a unit of another job", async ({

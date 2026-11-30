@@ -52,6 +52,19 @@ export function ownOpenEvent<E extends TimedEvent>(
   );
 }
 
+// What already clocks the operator in, so an automatic Start skips: their own Setup or Labor (the exclusive Start would end it), or the open event of the type it starts.
+export function clockedInEvent<E extends TimedEvent>(
+  events: E[],
+  type: "Setup" | "Labor" | "Machine",
+  employeeId: string
+): E | undefined {
+  return (
+    ownOpenEvent(events, type, employeeId) ??
+    ownOpenEvent(events, "Setup", employeeId) ??
+    ownOpenEvent(events, "Labor", employeeId)
+  );
+}
+
 export function formatClock(ms: number) {
   const total = Math.max(0, ms);
   const s = (total - (total % 1000)) / 1000;

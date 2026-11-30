@@ -134,7 +134,7 @@ import type {
   OperationWithDetails,
   ProductionEvent as ProductionEventType
 } from "#/services/types";
-import { formatClock, ownOpenEvent } from "#/utils/eventTime";
+import { clockedInEvent, formatClock, ownOpenEvent } from "#/utils/eventTime";
 import { parseItemCode } from "#/utils/itemScan";
 import {
   isKanbanCompleteScan,
@@ -1388,7 +1388,8 @@ export function AssemblyView({
   // next step and kick off the labor clock. Gated on the step index being
   // unchanged so navigating BACK to an already-done step never bounces forward.
   const laborFetcher = useFetcher();
-  const openLaborEvent = openByType("Labor");
+  // Only the operator's own Labor ends when every step is recorded.
+  const openLaborEvent = ownOpenEvent(events, "Labor", user.id);
   const currentStepDone = step ? isStepDone(step) : false;
   const currentStepRecord = step?.jobOperationStepRecord?.find(
     (r) => r.index === shownIndex
@@ -3173,7 +3174,10 @@ export function AssemblyView({
           }
           workType={headerWorkTypes[0]}
           workCenterId={operation.workCenterId ?? undefined}
-          openEvent={openEventForWorkType(headerWorkTypes[0])}
+          openEvent={
+            clockedInEvent(events, headerWorkTypes[0], user.id) ??
+            openEventForWorkType(headerWorkTypes[0])
+          }
           trackedEntityId={isTracked ? workEntity?.id : undefined}
           unitIndex={activeIndex}
         />

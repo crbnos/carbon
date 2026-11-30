@@ -16,10 +16,12 @@ const log = getLogger("lib", "production-timer");
 
 type Client = SupabaseClient<Database>;
 
+const BATCH_NOT_CHECKED = "This operation's batch could not be checked";
+
 /**
  * The floor rule on statuses already read: a batched operation needs its
- * batch released (not Planned); an unbatched one needs its job released
- * (`activeJobStatuses`). The refusal text, or null.
+ * batch read and released (not Planned); an unbatched one needs its job
+ * released (`activeJobStatuses`). The refusal text, or null.
  */
 export function floorRule(state: {
   jobOperationBatchId: string | null | undefined;
@@ -27,6 +29,8 @@ export function floorRule(state: {
   jobStatus?: string | null;
 }): string | null {
   if (state.jobOperationBatchId) {
+    // An unread batch proves nothing about its release.
+    if (!state.batchStatus) return BATCH_NOT_CHECKED;
     return state.batchStatus === "Planned"
       ? "This operation is part of a batch that has not been released to the floor"
       : null;
@@ -80,7 +84,7 @@ export async function floorCheck(
         jobOperationBatchId,
         error: batch.error
       });
-      return noBatchStatus("This operation's batch could not be checked");
+      return noBatchStatus(floorRule({ jobOperationBatchId }));
     }
     return {
       refusal: floorRule({

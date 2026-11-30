@@ -7,13 +7,14 @@
 // that come before them are `startOperationTimer` (`./timer`).
 
 import type { Database } from "@carbon/database";
-import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
 import { toJson } from "@carbon/database/json";
 import {
   lockMachinePress,
   recordManualMachinePress
 } from "@carbon/database/machine-time";
 import { getLogger } from "@carbon/logger";
+import { isUniqueViolation } from "@carbon/utils/errors";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { nanoid } from "nanoid";
 import type { WorkSource } from "../telemetry/capture";
@@ -47,8 +48,6 @@ export function notFoundResponse(message: string) {
     statusText: "Not Found"
   };
 }
-
-const UNIQUE_VIOLATION = "23505";
 
 function conflictResponse(message: string) {
   return {
@@ -148,43 +147,43 @@ export async function endMachineProductionEvent(
   }
 }
 
-// A start flips a not-yet-started job and operation to "In Progress", so the
-// floor need not mark it by hand. The status guards make a re-start a no-op.
-// Best-effort: a failure here must not undo the event that already started.
-async function autoStartJobAndOperation(
-  client: Client,
+// The productionEvent insert rule (`sync_set_job_operation_in_progress`) marks
+// the operation In Progress, and its job when Ready. A batch member can start
+// while its job is still Draft or Planned (the batch is what is released), so
+// that job is marked here, with the service role: a caller with Create but not
+// Edit would update no row. Best effort: never undoes the event.
+async function markUnreleasedJobInProgress(
+  serviceRole: Client,
   args: { jobOperationId: string; userId: string; companyId: string }
 ) {
-  const op = await client
+  const { jobOperationId, companyId } = args;
+  const op = await serviceRole
     .from("jobOperation")
-    .select("jobId, status")
-    .eq("id", args.jobOperationId)
-    .eq("companyId", args.companyId)
+    .select("jobId")
+    .eq("id", jobOperationId)
+    .eq("companyId", companyId)
     .maybeSingle();
-  if (op.error || !op.data) return;
-
-  const updates: PromiseLike<unknown>[] = [];
-  if (["Todo", "Ready", "Waiting"].includes(op.data.status ?? "")) {
-    updates.push(
-      client
-        .from("jobOperation")
-        .update({ status: "In Progress", updatedBy: args.userId })
-        .eq("id", args.jobOperationId)
-        .eq("companyId", args.companyId)
-        .in("status", ["Todo", "Ready", "Waiting"])
-    );
+  if (op.error || !op.data?.jobId) {
+    if (op.error)
+      log.warning("Could not read the started operation's job", {
+        companyId,
+        jobOperationId,
+        error: op.error
+      });
+    return;
   }
-  if (op.data.jobId) {
-    updates.push(
-      client
-        .from("job")
-        .update({ status: "In Progress", updatedBy: args.userId })
-        .eq("id", op.data.jobId)
-        .eq("companyId", args.companyId)
-        .in("status", ["Draft", "Planned", "Ready"])
-    );
-  }
-  await Promise.all(updates);
+  const { error } = await serviceRole
+    .from("job")
+    .update({ status: "In Progress", updatedBy: args.userId })
+    .eq("id", op.data.jobId)
+    .eq("companyId", companyId)
+    .in("status", ["Draft", "Planned"]);
+  if (error)
+    log.error("Failed to mark the started job In Progress", {
+      companyId,
+      jobId: op.data.jobId,
+      error
+    });
 }
 
 /**
@@ -265,24 +264,113 @@ async function verifyProductionEventRefs(
   return { ok: true };
 }
 
+/** The clients a timer write takes (`TimerDeps` has the same three). */
+export type EventWriteDeps = {
+  /** Reads, and the insert of a Start with no unit: the caller's client or the service role. */
+  client: Client;
+  /** Marks a batch member's unreleased job In Progress after a Start. */
+  serviceRole: Client;
+  /** A Machine press, and a Start on a unit, in one transaction. Skips RLS. */
+  db: () => Kysely<KyselyDatabase>;
+};
+
+type StartData = {
+  jobOperationId: string;
+  type: ProductionEventType;
+  workCenterId?: string;
+  startTime: string;
+  employeeId: string;
+  companyId: string;
+  createdBy: string;
+  // Tags the event as part of an operation batch (sliced per-member at completion).
+  jobOperationBatchId?: string;
+};
+
+/** The tracked activity that records which unit an event built, and its output. */
+async function insertEventActivity(
+  trx: KyselyTx,
+  data: StartData,
+  eventId: string,
+  trackedEntityId: string,
+  unitIndex: number | undefined
+) {
+  const operation = await trx
+    .selectFrom("jobOperation")
+    .select(["description", "jobId"])
+    .where("id", "=", data.jobOperationId)
+    .where("companyId", "=", data.companyId)
+    .executeTakeFirstOrThrow();
+  const activityId = nanoid();
+  await trx
+    .insertInto("trackedActivity")
+    .values({
+      id: activityId,
+      type: `${operation.description} (${data.type})`,
+      sourceDocument: "Production Event",
+      sourceDocumentId: eventId,
+      attributes: toJson({
+        Job: operation.jobId,
+        "Job Operation": data.jobOperationId,
+        "Production Event": eventId,
+        "Work Center": data.workCenterId,
+        Employee: data.employeeId,
+        // The unit this event built, so traceability can scope this activity's
+        // step records to just this unit (see get_job_operation_step_records).
+        ...(typeof unitIndex === "number" ? { Unit: unitIndex } : {})
+      }),
+      companyId: data.companyId,
+      createdBy: data.createdBy
+    })
+    .execute();
+  await trx
+    .insertInto("trackedActivityOutput")
+    .values({
+      trackedActivityId: activityId,
+      trackedEntityId,
+      quantity: 1,
+      companyId: data.companyId,
+      createdBy: data.createdBy
+    })
+    .execute();
+}
+
+/** What every Start does once its event committed. */
+async function afterStart(
+  deps: EventWriteDeps,
+  data: StartData,
+  eventId: string,
+  source: WorkSource
+) {
+  await markUnreleasedJobInProgress(deps.serviceRole, {
+    jobOperationId: data.jobOperationId,
+    userId: data.createdBy,
+    companyId: data.companyId
+  });
+  trackWorkEvent("job_operation_started", {
+    companyId: data.companyId,
+    userId: data.createdBy,
+    productionEventId: eventId,
+    jobOperationId: data.jobOperationId,
+    eventType: data.type,
+    source
+  });
+}
+
+/**
+ * Starts a Setup, Labor or Machine event with no press. On a unit, the event,
+ * its tracked activity and the activity's output commit in one transaction
+ * over `deps.db`, which skips RLS: the caller checks that the user may create
+ * production events first.
+ */
 export async function startProductionEvent(
-  client: Client,
-  data: {
-    jobOperationId: string;
-    type: ProductionEventType;
-    workCenterId?: string;
-    startTime: string;
-    employeeId: string;
-    companyId: string;
-    createdBy: string;
-    // Tags the event as part of an operation batch (sliced per-member at completion).
-    jobOperationBatchId?: string;
-  },
+  deps: EventWriteDeps,
+  data: StartData,
   trackedEntityId: string | undefined,
   unitIndex?: number,
   /** `mes_qr` when the operator scanned a traveller rather than tapping a station. */
   source: WorkSource = "mes"
 ) {
+  const { client } = deps;
   const refs = await verifyProductionEventRefs(client, {
     companyId: data.companyId,
     jobOperationId: data.jobOperationId,
@@ -325,8 +413,7 @@ export async function startProductionEvent(
           `A ${data.type.toLowerCase()} timer is already running on this operation for another unit. Stop it before starting this one.`
         );
   };
-  const raced = (error: PostgrestError | null) =>
-    isTimer && error?.code === UNIQUE_VIOLATION;
+  const raced = (error: unknown) => isTimer && isUniqueViolation(error);
 
   if (isTimer) {
     const running = await runningTimer();
@@ -334,88 +421,40 @@ export async function startProductionEvent(
   }
 
   if (trackedEntityId) {
-    const activityId = nanoid();
-
-    const [eventInsert, operation] = await Promise.all([
-      client.from("productionEvent").insert(data).select("id").single(),
-      client
-        .from("jobOperation")
-        .select("*")
-        .eq("id", data.jobOperationId)
-        .eq("companyId", data.companyId)
-        .single()
-    ]);
-
-    if (eventInsert.error) {
-      if (raced(eventInsert.error))
-        return (await runningTimer()) ?? eventInsert;
-      return eventInsert;
-    }
-    if (operation.error) return operation;
-
-    const trackedActivityInsert = await client
-      .from("trackedActivity")
-      .insert({
-        id: activityId,
-        type: `${operation.data?.description} (${data.type})`,
-        sourceDocument: "Production Event",
-        sourceDocumentId: eventInsert.data?.id,
-        attributes: {
-          Job: operation.data?.jobId,
-          "Job Operation": data.jobOperationId,
-          "Production Event": eventInsert.data?.id,
-          "Work Center": data.workCenterId,
-          Employee: data.employeeId,
-          // The unit this event built, so traceability can scope this activity's
-          // step records to just this unit (see get_job_operation_step_records).
-          ...(typeof unitIndex === "number" ? { Unit: unitIndex } : {})
-        },
+    let eventId: string;
+    try {
+      eventId = await deps
+        .db()
+        .transaction()
+        .execute(async (trx) => {
+          const inserted = await trx
+            .insertInto("productionEvent")
+            .values(data)
+            .returning("id")
+            .executeTakeFirstOrThrow();
+          await insertEventActivity(
+            trx,
+            data,
+            inserted.id,
+            trackedEntityId,
+            unitIndex
+          );
+          return inserted.id;
+        });
+    } catch (error) {
+      if (raced(error)) {
+        return (await runningTimer()) ?? { data: null, error };
+      }
+      log.error("Failed to start the event on a unit", {
         companyId: data.companyId,
-        createdBy: data.createdBy
-      })
-      .select("id")
-      .single();
-
-    if (trackedActivityInsert.error) {
-      log.error("Failed to insert tracked activity", {
-        error: trackedActivityInsert.error
-      });
-      return trackedActivityInsert;
-    }
-
-    const trackedActivityOutputInsert = await client
-      .from("trackedActivityOutput")
-      .insert({
-        trackedActivityId: activityId,
+        jobOperationId: data.jobOperationId,
         trackedEntityId,
-        quantity: 1,
-        companyId: data.companyId,
-        createdBy: data.createdBy
+        error
       });
-
-    if (trackedActivityOutputInsert.error) {
-      log.error("Failed to insert tracked activity output", {
-        error: trackedActivityOutputInsert.error
-      });
-      return trackedActivityOutputInsert;
+      return { data: null, error };
     }
-
-    await autoStartJobAndOperation(client, {
-      jobOperationId: data.jobOperationId,
-      userId: data.createdBy,
-      companyId: data.companyId
-    });
-
-    trackWorkEvent("job_operation_started", {
-      companyId: data.companyId,
-      userId: data.createdBy,
-      productionEventId: eventInsert.data.id,
-      jobOperationId: data.jobOperationId,
-      eventType: data.type,
-      source
-    });
-
-    return eventInsert;
+    await afterStart(deps, data, eventId, source);
+    return { data: { id: eventId }, error: null };
   }
 
   const eventInsert = await client
@@ -425,24 +464,9 @@ export async function startProductionEvent(
 
   if (raced(eventInsert.error)) return (await runningTimer()) ?? eventInsert;
 
-  if (!eventInsert.error) {
-    await autoStartJobAndOperation(client, {
-      jobOperationId: data.jobOperationId,
-      userId: data.createdBy,
-      companyId: data.companyId
-    });
-
-    const inserted = eventInsert.data?.[0];
-    if (inserted) {
-      trackWorkEvent("job_operation_started", {
-        companyId: data.companyId,
-        userId: data.createdBy,
-        productionEventId: inserted.id,
-        jobOperationId: data.jobOperationId,
-        eventType: data.type,
-        source
-      });
-    }
+  const inserted = eventInsert.data?.[0];
+  if (!eventInsert.error && inserted) {
+    await afterStart(deps, data, inserted.id, source);
   }
 
   return eventInsert;
@@ -456,9 +480,8 @@ export async function startProductionEvent(
  * create production events first.
  */
 export async function startMachineProductionEvent(
-  db: Kysely<KyselyDatabase>,
-  client: Client,
-  data: Parameters<typeof startProductionEvent>[1] & { workCenterId: string },
+  deps: EventWriteDeps,
+  data: StartData & { workCenterId: string },
   trackedEntityId: string | undefined,
   unitIndex?: number,
   source: WorkSource = "mes"
@@ -466,7 +489,7 @@ export async function startMachineProductionEvent(
   data: { id: string; endedEventIds: string[] } | null;
   error: unknown;
 }> {
-  const refs = await verifyProductionEventRefs(client, {
+  const refs = await verifyProductionEventRefs(deps.client, {
     companyId: data.companyId,
     jobOperationId: data.jobOperationId,
     workCenterId: data.workCenterId,
@@ -476,73 +499,33 @@ export async function startMachineProductionEvent(
   if (!refs.ok) return notFoundResponse(refs.message);
 
   try {
-    const started = await db.transaction().execute(async (trx) => {
-      const press = await recordManualMachinePress(trx, {
-        workCenterId: data.workCenterId,
-        companyId: data.companyId,
-        userId: data.createdBy
-      });
-      const inserted = await trx
-        .insertInto("productionEvent")
-        .values({ ...data, startTime: press.pressedAt })
-        .returning("id")
-        .executeTakeFirstOrThrow();
-
-      if (trackedEntityId) {
-        const operation = await trx
-          .selectFrom("jobOperation")
-          .select(["description", "jobId"])
-          .where("id", "=", data.jobOperationId)
-          .where("companyId", "=", data.companyId)
+    const started = await deps
+      .db()
+      .transaction()
+      .execute(async (trx) => {
+        const press = await recordManualMachinePress(trx, {
+          workCenterId: data.workCenterId,
+          companyId: data.companyId,
+          userId: data.createdBy
+        });
+        const inserted = await trx
+          .insertInto("productionEvent")
+          .values({ ...data, startTime: press.pressedAt })
+          .returning("id")
           .executeTakeFirstOrThrow();
-        const activityId = nanoid();
-        await trx
-          .insertInto("trackedActivity")
-          .values({
-            id: activityId,
-            type: `${operation.description} (${data.type})`,
-            sourceDocument: "Production Event",
-            sourceDocumentId: inserted.id,
-            attributes: toJson({
-              Job: operation.jobId,
-              "Job Operation": data.jobOperationId,
-              "Production Event": inserted.id,
-              "Work Center": data.workCenterId,
-              Employee: data.employeeId,
-              ...(typeof unitIndex === "number" ? { Unit: unitIndex } : {})
-            }),
-            companyId: data.companyId,
-            createdBy: data.createdBy
-          })
-          .execute();
-        await trx
-          .insertInto("trackedActivityOutput")
-          .values({
-            trackedActivityId: activityId,
+        if (trackedEntityId) {
+          await insertEventActivity(
+            trx,
+            data,
+            inserted.id,
             trackedEntityId,
-            quantity: 1,
-            companyId: data.companyId,
-            createdBy: data.createdBy
-          })
-          .execute();
-      }
+            unitIndex
+          );
+        }
+        return { id: inserted.id, endedEventIds: press.endedEventIds };
+      });
 
-      return { id: inserted.id, endedEventIds: press.endedEventIds };
-    });
-
-    await autoStartJobAndOperation(client, {
-      jobOperationId: data.jobOperationId,
-      userId: data.createdBy,
-      companyId: data.companyId
-    });
-    trackWorkEvent("job_operation_started", {
-      companyId: data.companyId,
-      userId: data.createdBy,
-      productionEventId: started.id,
-      jobOperationId: data.jobOperationId,
-      eventType: data.type,
-      source
-    });
+    await afterStart(deps, data, started.id, source);
     return { data: started, error: null };
   } catch (error) {
     log.error("Failed to start the Machine event", {

@@ -72,7 +72,7 @@ import type {
   ProductionEvent,
   TrackedEntity
 } from "#/services/types";
-import { formatClock, ownOpenEvent } from "#/utils/eventTime";
+import { clockedInEvent, formatClock, ownOpenEvent } from "#/utils/eventTime";
 import {
   canPostPassedSamples,
   getPostableInspectionUnits,
@@ -369,6 +369,10 @@ export function InspectionView({
     if ((operation.machineDuration ?? 0) > 0) list.push("Machine");
     return list.length > 0 ? list : ["Labor"];
   }, [operation]);
+
+  const autoWorkType: WorkType = workTypes.includes("Labor")
+    ? "Labor"
+    : workTypes[0];
 
   const user = useUser();
   const openEventForWorkType = useCallback(
@@ -820,21 +824,17 @@ export function InspectionView({
       </BottomSheet>
       {scrapParts.modal}
 
-      {/* Inspecting is work: start the labor clock on open whenever no clock
-          is running (any work type — the exclusive start would end it).
+      {/* Inspecting is work: start the labor clock on open unless the
+          operator is already clocked in (a colleague's clock does not count).
           Always on for inspections, independent of the company-level
           autoStartOperationTimer setting. Mounted whatever the blocks, so a
           block that clears later never starts a timer. */}
       <AutoTimer
         operationId={operationId}
         enabled={!abilityBlocked && !maintenanceBlock}
-        workType={workTypes.includes("Labor") ? "Labor" : workTypes[0]}
+        workType={autoWorkType}
         workCenterId={operation.workCenterId ?? undefined}
-        openEvent={
-          (events.find((e) => !e.endTime) as
-            | { id: string; startTime: string }
-            | undefined) ?? null
-        }
+        openEvent={clockedInEvent(events, autoWorkType, user.id) ?? null}
       />
     </div>
   );

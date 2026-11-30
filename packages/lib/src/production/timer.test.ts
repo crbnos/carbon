@@ -12,7 +12,11 @@ import {
   startOperationTimer,
   type TimerDeps
 } from "./timer";
-import { fakeClient, serialOperation } from "./work-unit-test-fixture";
+import {
+  fakeClient,
+  serialOperation,
+  serialUnits
+} from "./work-unit-test-fixture";
 
 const op = "op_1";
 
@@ -43,12 +47,15 @@ function floor({
 
 function depsOf(
   fake: ReturnType<typeof fakeClient>,
-  { permitted = true }: { permitted?: boolean } = {}
+  {
+    permitted = true,
+    serviceRole = fake
+  }: { permitted?: boolean; serviceRole?: ReturnType<typeof fakeClient> } = {}
 ) {
   const posted: string[][] = [];
   const deps: TimerDeps = {
     client: fake.client,
-    serviceRole: fake.client,
+    serviceRole: serviceRole.client,
     db: () => {
       throw new Error("no machine time here");
     },
@@ -198,6 +205,103 @@ describe("startOperationTimer", () => {
     expect(fake.writes()).toEqual([]);
   });
 
+  it("marks a released batch member's Planned job In Progress with the service role", async () => {
+    // The insert rule marks the operation, and a Ready job. A caller with
+    // Create but not Edit would update no job row through RLS.
+    const plannedMember = () =>
+      floor({
+        jobStatus: "Planned",
+        operation: { jobOperationBatchId: "bat_1" },
+        extra: {
+          jobOperationBatch: [
+            { id: "bat_1", companyId: "co", status: "Active" }
+          ]
+        }
+      });
+    const caller = plannedMember();
+    const system = plannedMember();
+    const { deps } = depsOf(caller, { serviceRole: system });
+    const started = await startOperationTimer(deps, {
+      companyId: "co",
+      employeeId: "operator",
+      jobOperationId: op,
+      type: "Labor"
+    });
+    expect(started.ok).toBe(true);
+    const jobWrites = (fake: ReturnType<typeof fakeClient>) =>
+      fake.writes().filter((w) => w.table === "job");
+    expect(jobWrites(caller)).toEqual([]);
+    expect(jobWrites(system)).toEqual([
+      {
+        table: "job",
+        op: "update",
+        filters: [
+          ["id", "job"],
+          ["companyId", "co"],
+          ["status", ["Draft", "Planned"]]
+        ],
+        values: { status: "In Progress", updatedBy: "operator" }
+      }
+    ]);
+  });
+
+  it("refuses a Start on a unit without production.jobs Create, before anything is written", async () => {
+    const fake = fakeClient({
+      jobOperation: [
+        serialOperation({ id: op, jobMakeMethodId: "jmm", later: false })
+      ],
+      job: [{ id: "job", companyId: "co", status: "Ready" }],
+      trackedEntity: serialUnits("jmm", op, [{ id: "u1" }, { id: "u2" }])
+    });
+    const started = await start(fake, "operator", {}, false);
+    expect(started).toMatchObject({ ok: false, category: "forbidden" });
+    expect(fake.writes()).toEqual([]);
+  });
+
+  it("ends the operator's other open types in one update before an exclusive Start", async () => {
+    const open = (id: string, type: string, employeeId: string) => ({
+      id,
+      companyId: "co",
+      jobOperationId: op,
+      type,
+      employeeId,
+      endTime: null
+    });
+    const fake = floor({
+      extra: {
+        productionEvent: [
+          open("own_setup", "Setup", "operator"),
+          open("own_machine", "Machine", "operator"),
+          open("colleague_setup", "Setup", "colleague")
+        ]
+      }
+    });
+    const { deps, posted } = depsOf(fake);
+    const started = await startOperationTimer(deps, {
+      companyId: "co",
+      employeeId: "operator",
+      jobOperationId: op,
+      type: "Labor",
+      exclusive: true
+    });
+    expect(started.ok).toBe(true);
+    expect(eventWrites(fake).filter((w) => w.op === "update")).toEqual([
+      {
+        table: "productionEvent",
+        op: "update",
+        filters: [
+          ["jobOperationId", op],
+          ["employeeId", "operator"],
+          ["companyId", "co"],
+          ["type", "neq.Labor"],
+          ["endTime", null]
+        ],
+        values: { endTime: expect.any(String), updatedBy: "operator" }
+      }
+    ]);
+    expect(posted).toEqual([["own_setup", "own_machine"]]);
+  });
+
   it("refuses an operation of another company as not found", async () => {
     const fake = floor({ operation: { companyId: "other" } });
     expect(await start(fake)).toMatchObject({
@@ -258,6 +362,60 @@ describe("endOperationTimer", () => {
     expect(posted).toEqual([]);
   });
 
+  const endAs = (userId: string, event: Record<string, unknown>) => {
+    const fake = floor({
+      extra: {
+        productionEvent: [
+          {
+            id: "ev_1",
+            companyId: "co",
+            jobOperationId: op,
+            workCenterId: null,
+            endTime: null,
+            ...event
+          }
+        ]
+      }
+    });
+    const { deps, posted } = depsOf(fake);
+    return {
+      fake,
+      posted,
+      ended: endOperationTimer(deps, {
+        companyId: "co",
+        userId,
+        eventId: "ev_1"
+      })
+    };
+  };
+
+  it("refuses to end another operator's Labor timer, writing nothing", async () => {
+    const { fake, posted, ended } = endAs("intruder", {
+      type: "Labor",
+      employeeId: "operator"
+    });
+    expect(await ended).toMatchObject({ ok: false, category: "forbidden" });
+    expect(fake.writes()).toEqual([]);
+    expect(posted).toEqual([]);
+  });
+
+  it("ends the operator's own Labor timer", async () => {
+    const { ended } = endAs("operator", {
+      type: "Labor",
+      employeeId: "operator"
+    });
+    expect(await ended).toMatchObject({ ok: true, endedEventIds: ["ev_1"] });
+  });
+
+  it("ends a Machine event another operator started", async () => {
+    // Machine time is the machine's: with no work center it ends without a press.
+    const { ended } = endAs("intruder", {
+      type: "Machine",
+      employeeId: "operator"
+    });
+    expect(await ended).toMatchObject({ ok: true, endedEventIds: ["ev_1"] });
+  });
+
   it("refuses a Machine End without production.jobs Edit, before the press", async () => {
     const fake = floor({
       extra: {
@@ -295,6 +453,7 @@ describe("endOperationTimer", () => {
             jobOperationId: op,
             type: "Labor",
             workCenterId: null,
+            employeeId: "operator",
             endTime: null
           }
         ]

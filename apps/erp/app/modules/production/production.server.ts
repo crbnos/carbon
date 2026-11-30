@@ -1692,7 +1692,8 @@ export const startOperationTimer = defineServiceFn({
  * and type; a Machine event is ended with a press, which ends every open
  * Machine event on the work center. Needs the caller's own sign-in (the MCP
  * connector or a session); an API key is refused. Refused when the event has
- * already ended. Each event it ended is posted to the GL, and a posting that is
+ * already ended, and for a Setup or Labor event of another operator (Machine
+ * time is the machine's: anyone may end it). Each event it ended is posted to the GL, and a posting that is
  * skipped or fails is returned in `postingErrors`.
  *
  * @param productionEventId - The running event, as `production_startOperationTimer` returned it.

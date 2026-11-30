@@ -27555,6 +27555,9 @@ msgstr "विधि सहेजें"
 msgid "Save signature"
 msgstr "हस्ताक्षर सहेजें"
 
+msgid "Save Step"
+msgstr "चरण सहेजें"
+
 msgid "Save the form you're editing"
 msgstr "जिस फॉर्म को आप संपादित कर रहे हैं उसे सहेजें"
 

@@ -3,7 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import { useRangeAnchor } from "~/components/Table/rangeSelection";
+import {
+  clickSelects,
+  useRangeAnchor
+} from "~/components/Table/rangeSelection";
 import { path } from "~/utils/path";
 import type { OpenInvoiceRow, WorkbenchRow } from "./types";
 
@@ -51,14 +54,13 @@ export function useWorkbenchSelection({
 
   const toggleCounterparty = useCallback(
     (partyId: string) => {
-      const kids = childrenByParty[partyId] ?? [];
+      const kids = (childrenByParty[partyId] ?? []).map((k) => k.invoiceId);
       setSelectedIds((prev) => {
         const next = new Set(prev);
-        const allSelected =
-          kids.length > 0 && kids.every((k) => next.has(k.invoiceId));
-        for (const k of kids) {
-          if (allSelected) next.delete(k.invoiceId);
-          else next.add(k.invoiceId);
+        const select = clickSelects(kids, (id) => prev.has(id));
+        for (const id of kids) {
+          if (select) next.add(id);
+          else next.delete(id);
         }
         return next;
       });
@@ -96,7 +98,7 @@ export function useWorkbenchSelection({
     []
   );
 
-  // A counterparty in the range sets all its invoices, as its own click does.
+  // A counterparty in the range sets all its invoices; the clicked row decides select or deselect, as its own click does.
   const selectTreeRow = useCallback(
     (row: WorkbenchRow, checked: boolean, shiftKey: boolean) => {
       dropStaleAnchors();
@@ -110,6 +112,13 @@ export function useWorkbenchSelection({
         else toggleInvoice(row.invoiceId);
         return;
       }
+      const select =
+        row.kind === "counterparty"
+          ? clickSelects(
+              (childrenByParty[row.partyId] ?? []).map((k) => k.invoiceId),
+              (id) => selectedIds.has(id)
+            )
+          : checked;
       const inRange = new Set(range);
       setInvoicesSelected(
         displayRows
@@ -119,13 +128,14 @@ export function useWorkbenchSelection({
               ? (childrenByParty[r.partyId] ?? []).map((k) => k.invoiceId)
               : [r.invoiceId]
           ),
-        checked
+        select
       );
     },
     [
       childrenByParty,
       displayRows,
       dropStaleAnchors,
+      selectedIds,
       setInvoicesSelected,
       toggleCounterparty,
       toggleInvoice,

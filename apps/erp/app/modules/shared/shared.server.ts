@@ -1303,7 +1303,8 @@ export const upsertSavedView = defineServiceFn({
     filters: z.array(z.string()).optional(),
     sorts: z.array(z.string()).optional(),
     columnPinning: z.record(z.string(), z.unknown()).optional(),
-    columnVisibility: z.record(z.string(), z.unknown()).optional(),
+    // Stored as sent (not through payload), so only booleans.
+    columnVisibility: z.record(z.string(), z.boolean()).optional(),
     columnOrder: z.array(z.string()).optional()
   }),
   permission: "employee",

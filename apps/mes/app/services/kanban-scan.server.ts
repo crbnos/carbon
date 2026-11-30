@@ -247,17 +247,17 @@ export async function startOperationByScan(
     companyId,
     createdBy: userId
   };
+  const writes = { client: serviceRole, serviceRole, db: deps.db };
   const startEvent = machineWorkCenterId
     ? await startMachineProductionEvent(
-        deps.db(),
-        serviceRole,
+        writes,
         { ...event, workCenterId: machineWorkCenterId },
         trackedEntityId || undefined,
         undefined,
         "mes_qr"
       )
     : await startProductionEvent(
-        serviceRole,
+        writes,
         event,
         trackedEntityId || undefined,
         undefined,

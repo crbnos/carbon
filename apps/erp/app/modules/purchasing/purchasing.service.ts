@@ -3515,6 +3515,9 @@ export async function upsertSupplierTaxCodes(
   );
 }
 
+// Left out takes the supplier's default; sent as null means "leave it empty".
+const isLeftOut = (value: unknown): value is undefined => value === undefined;
+
 export async function insertPurchaseOrder(
   client: SupabaseClient<Database>,
   input: {
@@ -3528,9 +3531,9 @@ export async function insertPurchaseOrder(
     status?: (typeof purchaseOrderStatusType)[number];
     currencyCode?: string;
     orderDate?: string;
-    supplierContactId?: string;
-    supplierLocationId?: string;
-    /** Fill a contact or location not sent from the supplier's defaults. */
+    supplierContactId?: string | null;
+    supplierLocationId?: string | null;
+    /** Fill a contact or location left out (not sent as null) from the supplier's defaults. */
     defaultSupplierParty?: boolean;
     supplierQuoteId?: string;
     receiptRequestedDate?: string;
@@ -3581,8 +3584,7 @@ export async function insertPurchaseOrder(
 
   const needsParty =
     input.defaultSupplierParty &&
-    (input.supplierContactId === undefined ||
-      input.supplierLocationId === undefined);
+    (isLeftOut(input.supplierContactId) || isLeftOut(input.supplierLocationId));
   const shippingRead = getSupplierShipping(client, input.supplierId);
   const [supplierPayment, supplierShipping, purchaser, parties] =
     await Promise.all([
@@ -3643,10 +3645,12 @@ export async function insertPurchaseOrder(
       purchaseOrderId,
       purchaseOrderType: input.purchaseOrderType,
       supplierId: input.supplierId,
-      supplierContactId:
-        input.supplierContactId ?? party?.supplierContactId ?? undefined,
-      supplierLocationId:
-        input.supplierLocationId ?? party?.supplierLocationId ?? undefined,
+      supplierContactId: isLeftOut(input.supplierContactId)
+        ? (party?.supplierContactId ?? undefined)
+        : input.supplierContactId,
+      supplierLocationId: isLeftOut(input.supplierLocationId)
+        ? (party?.supplierLocationId ?? undefined)
+        : input.supplierLocationId,
       supplierInteractionId: supplierInteraction.data?.id,
       status: input.status ?? "Draft",
       orderDate,

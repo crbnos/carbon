@@ -11,15 +11,13 @@
 // Not named `.server`: MES service files sit in the client graph (components
 // import their types), and a `.server` specifier fails the React Router build.
 
-import type { Database } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
-import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { datetime } from "@carbon/utils/datetime";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { abilityBlockRefusal } from "./ability";
 import {
   endMachineProductionEvent,
   endProductionEvent,
+  type EventWriteDeps,
   type ProductionEventType,
   startMachineProductionEvent,
   startProductionEvent
@@ -32,8 +30,6 @@ import {
 } from "./floor";
 import { OUTSIDE_PROCESSING_REFUSAL } from "./shop-floor";
 import { resolveWorkUnit } from "./work-unit-resolve";
-
-type Client = SupabaseClient<Database>;
 
 export type TimerRefusal = {
   ok: false;
@@ -62,14 +58,9 @@ function writeRefusal(message: string, error: unknown): TimerRefusal {
   return refuse("internal", message, { cause: error });
 }
 
-export type TimerDeps = {
-  /** The caller: row-level security applies. */
-  client: Client;
-  /** Reads the gates (the operation, the job, the abilities, the units). */
-  serviceRole: Client;
-  /** The Machine press, which skips row-level security. */
-  db: () => Kysely<KyselyDatabase>;
-  /** Whether the caller holds a gate (a Machine press). */
+/** `client` is the caller (RLS applies); `serviceRole` also reads the gates. */
+export type TimerDeps = EventWriteDeps & {
+  /** Whether the caller holds a gate (a Machine press, a Start on a unit). */
   permitted: (gate: PageGate) => boolean | Promise<boolean>;
   /** Numbers a unit on its first touch (`numberUnitOnFirstTouch`). */
   numberUnit: (args: {
@@ -99,11 +90,11 @@ export type StartTimerInput = {
 
 /**
  * Starts a timer: the checks a shop-floor Start runs, in order, then the
- * write. Refused before anything is written for a Machine press without
- * `production.jobs` Create, Outside Processing, an operation not on the floor,
- * a work center that does not run the operation's process, a work center
- * blocked for maintenance, a missing required ability (Block policy) or a
- * unit the operation cannot run.
+ * write. Refused before anything is written for a Machine press or a Start
+ * on a unit without `production.jobs` Create, Outside Processing, an
+ * operation not on the floor, a work center that does not run the
+ * operation's process, a work center blocked for maintenance, a missing
+ * required ability (Block policy) or a unit the operation cannot run.
  */
 export async function startOperationTimer(
   deps: TimerDeps,
@@ -191,32 +182,38 @@ export async function startOperationTimer(
   // The unit the screen named is not open here: say what the timer runs on.
   const dropped = !!input.trackedEntityId && unitId !== input.trackedEntityId;
 
+  // A Start on a unit writes over Kysely, past RLS, like a Machine press.
+  if (
+    unitId &&
+    !machineWorkCenterId &&
+    !(await deps.permitted({ "production.jobs": "Create" }))
+  ) {
+    return refuse("forbidden", "You do not have permission to start a timer");
+  }
+
   // Single-phase (assembly) clocking: end any other open work type for this
   // operator on this operation before starting, so Setup and Labor can never
-  // run simultaneously. Post each ended event so its cost still books.
+  // run simultaneously. One statement; each ended event is posted so its cost
+  // still books.
+  let endedOthers = false;
   if (input.exclusive) {
-    const openOthers = await client
+    const ended = await client
       .from("productionEvent")
-      .select("id")
+      .update({ endTime: datetime.timestamp(), updatedBy: employeeId })
       .eq("jobOperationId", jobOperationId)
       .eq("employeeId", employeeId)
       .eq("companyId", companyId)
+      .neq("type", type)
       .is("endTime", null)
-      .neq("type", type);
-    if (openOthers.data && openOthers.data.length > 0) {
-      const endTime = datetime.timestamp();
-      const ended: string[] = [];
-      for (const ev of openOthers.data) {
-        const result = await endProductionEvent(client, {
-          id: ev.id,
-          endTime,
-          employeeId,
-          companyId
-        });
-        const row = result.data?.[0];
-        if (row) ended.push(row.id);
-      }
-      await deps.postEnded(ended);
+      .select("id");
+    if (ended.error) {
+      return refuse("internal", "Failed to end the other running timers", {
+        cause: ended.error
+      });
+    }
+    if (ended.data.length > 0) {
+      endedOthers = true;
+      await deps.postEnded(ended.data.map((row) => row.id));
     }
   }
 
@@ -237,16 +234,21 @@ export async function startOperationTimer(
   };
   const startEvent = machineWorkCenterId
     ? await startMachineProductionEvent(
-        deps.db(),
-        client,
+        deps,
         { ...event, workCenterId: machineWorkCenterId },
         unitId,
         unitAt
       )
-    : await startProductionEvent(client, event, unitId, unitAt);
+    : await startProductionEvent(deps, event, unitId, unitAt);
 
   if (startEvent.error) {
-    return writeRefusal("Failed to start event", startEvent.error);
+    // The ended timers stay ended: they are not in the Start's transaction.
+    return writeRefusal(
+      endedOthers
+        ? "Your other timer was stopped, but this one failed to start"
+        : "Failed to start event",
+      startEvent.error
+    );
   }
   if (startEvent.data && "endedEventIds" in startEvent.data) {
     await deps.postEnded(startEvent.data.endedEventIds);
@@ -273,10 +275,11 @@ export async function startOperationTimer(
 }
 
 /**
- * Ends a running timer on the event's own work center and type. A Machine
- * End is a press (`production.jobs` Edit): it ends every open Machine event on
- * the work center. Never blocked by the floor rule: time already running must
- * always stop.
+ * Ends a running timer on the event's own work center and type. A Setup or
+ * Labor event ends only for the operator it belongs to. A Machine End is a
+ * press (`production.jobs` Edit), by anyone: it ends every open Machine event
+ * on the work center. Never blocked by the floor rule: time already running
+ * must always stop.
  */
 export async function endOperationTimer(
   deps: TimerDeps,
@@ -286,7 +289,7 @@ export async function endOperationTimer(
   const { companyId, userId, eventId } = input;
   const event = await client
     .from("productionEvent")
-    .select("workCenterId, type, endTime")
+    .select("workCenterId, type, endTime, employeeId")
     .eq("id", eventId)
     .eq("companyId", companyId)
     .maybeSingle();
@@ -303,6 +306,10 @@ export async function endOperationTimer(
   // press.
   if (event.data.endTime) {
     return refuse("conflict", "This event has already ended");
+  }
+  // Setup and Labor are a person's time; Machine time is the machine's.
+  if (type !== "Machine" && event.data.employeeId !== userId) {
+    return refuse("forbidden", "This timer belongs to another operator");
   }
 
   if (type === "Machine" && event.data.workCenterId) {

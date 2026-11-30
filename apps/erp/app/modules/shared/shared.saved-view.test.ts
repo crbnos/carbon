@@ -7,7 +7,14 @@ import { testContext } from "@e2e/helpers/test-context";
 import { describe, expect, it } from "vitest";
 import { upsertSavedView } from "~/modules/shared/shared.server";
 
-function saveView(id?: string) {
+function saveView(
+  id?: string,
+  columnVisibility: Record<string, unknown> = {
+    createdBy: false,
+    updatedBy: true,
+    name: true
+  }
+) {
   const { client, writes } = filteringSupabase({
     tableView: id
       ? [{ id, companyId: "company-1", createdBy: "user-0", sortOrder: 1 }]
@@ -21,7 +28,7 @@ function saveView(id?: string) {
       name: "Audit columns",
       table: "part",
       type: "Private",
-      columnVisibility: { createdBy: false, updatedBy: true, name: true }
+      columnVisibility: columnVisibility as Record<string, boolean>
     })
   };
 }
@@ -44,4 +51,11 @@ describe("upsertSavedView", () => {
       });
     }
   );
+
+  // The service stores visibility as sent, so a value that is not a boolean is refused.
+  it("refuses a column visibility that is not a boolean", async () => {
+    const { writes, result } = saveView(undefined, { name: "user-1" });
+    expect((await result).error?.category).toBe("validation");
+    expect(writes).toEqual([]);
+  });
 });

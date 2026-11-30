@@ -122,6 +122,10 @@ import {
 } from "~/hooks";
 import { useProcessWorkCenter } from "~/hooks/useProcessWorkCenter";
 import {
+  AddStepActions,
+  AddStepPanel
+} from "~/modules/items/ui/Item/AddStepPanel";
+import {
   OperationRowDetails,
   OperationRowTitle
 } from "~/modules/items/ui/Item/MethodRow";
@@ -143,6 +147,7 @@ import type { action as newQuoteOperationAction } from "~/routes/x+/quote+/metho
 import type { action as editQuoteOperationParameterAction } from "~/routes/x+/quote+/methods+/operation.parameter.$id";
 import type { action as newQuoteOperationParameterAction } from "~/routes/x+/quote+/methods+/operation.parameter.new";
 import type { action as editQuoteOperationStepAction } from "~/routes/x+/quote+/methods+/operation.step.$id";
+import type { action as newQuoteOperationStepAction } from "~/routes/x+/quote+/methods+/operation.step.new";
 import type { action as editQuoteOperationToolAction } from "~/routes/x+/quote+/methods+/operation.tool.$id";
 import type { action as newQuoteOperationToolAction } from "~/routes/x+/quote+/methods+/operation.tool.new";
 import { useItems, useTools } from "~/stores";
@@ -845,9 +850,9 @@ function AttributesForm({
   const { t } = useLingui();
   const addStepDisclosure = useDisclosure();
   // Closes once the step exists; a refused save keeps the form open.
-  const fetcher = useAction<typeof newQuoteOperationParameterAction>({
+  const fetcher = useAction<typeof newQuoteOperationStepAction>({
     onSuccess: (data) => {
-      if ((data as { id?: string | null }).id) addStepDisclosure.onClose();
+      if (data.id) addStepDisclosure.onClose();
     }
   });
   const sortOrderFetcher = useFetcher<{ success: boolean }>();
@@ -941,149 +946,135 @@ function AttributesForm({
       isLoading={fetcher.state !== "idle"}
       // this is a hack to re-render the editor component when the form is submitted with the default values
     >
-      {!isDisabled && !addStepDisclosure.isOpen && (
-        <Button
-          variant="secondary"
-          leftIcon={<LuCirclePlus />}
-          className="self-start"
-          onClick={addStepDisclosure.onOpen}
+      <AddStepPanel
+        isOpen={addStepDisclosure.isOpen}
+        isDisabled={isDisabled}
+        onOpen={addStepDisclosure.onOpen}
+      >
+        <ValidatedForm
+          action={path.to.newQuoteOperationStep}
+          method="post"
+          validator={operationStepValidator}
+          fetcher={fetcher}
+          resetAfterSubmit
+          defaultValues={{
+            id: undefined,
+            name: "",
+            description: "",
+            type: "Task",
+            unitOfMeasureCode: "",
+            minValue: 0,
+            maxValue: 0,
+            listValues: [],
+            sortOrder:
+              steps.reduce((acc, a) => Math.max(acc, a.sortOrder ?? 0), 0) + 1,
+            operationId
+          }}
+          onSubmit={() => {
+            setType("Task");
+            setDescription({});
+          }}
+          className="w-full"
         >
-          <Trans>Add Step</Trans>
-        </Button>
-      )}
-      {addStepDisclosure.isOpen && (
-        <div className="p-6 border rounded-lg bg-card mb-6">
-          <ValidatedForm
-            action={path.to.newQuoteOperationStep}
-            method="post"
-            validator={operationStepValidator}
-            fetcher={fetcher}
-            resetAfterSubmit
-            defaultValues={{
-              id: undefined,
-              name: "",
-              description: "",
-              type: "Task",
-              unitOfMeasureCode: "",
-              minValue: 0,
-              maxValue: 0,
-              listValues: [],
-              sortOrder:
-                steps.reduce((acc, a) => Math.max(acc, a.sortOrder ?? 0), 0) +
-                1,
-              operationId
-            }}
-            onSubmit={() => {
-              setType("Task");
-              setDescription({});
-            }}
-            className="w-full"
-          >
-            <Hidden name="operationId" />
-            <Hidden name="sortOrder" />
-            <Hidden name="description" value={JSON.stringify(description)} />
-            <VStack spacing={4}>
-              <div className="w-full grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-                <SelectControlled
-                  name="type"
-                  label={t`Type`}
-                  options={typeOptions}
-                  value={type}
-                  onChange={(option) => {
-                    if (option) {
-                      setType(option.value as OperationStep["type"]);
-                    }
-                  }}
-                />
-                <Input name="name" label={t`Name`} />
-              </div>
+          <Hidden name="operationId" />
+          <Hidden name="sortOrder" />
+          <Hidden name="description" value={JSON.stringify(description)} />
+          <VStack spacing={4}>
+            <div className="w-full grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+              <SelectControlled
+                name="type"
+                label={t`Type`}
+                options={typeOptions}
+                value={type}
+                onChange={(option) => {
+                  if (option) {
+                    setType(option.value as OperationStep["type"]);
+                  }
+                }}
+              />
+              <Input name="name" label={t`Name`} />
+            </div>
 
-              <VStack
-                spacing={2}
-                className="w-full col-span-2 max-md:col-span-full"
-              >
-                <Label>Description</Label>
-                <Editor
-                  label={t`Description`}
-                  initialValue={description}
-                  onUpload={onUploadImage}
-                  onChange={(value) => {
-                    setDescription(value);
-                  }}
-                  mentions={[{ char: "@", items: itemMentions }]}
-                  className="[&_.is-empty]:text-muted-foreground min-h-[120px] p-4 rounded-lg border w-full"
-                />
-              </VStack>
-
-              {type === "Measurement" && (
-                <div className="w-full grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-                  <UnitOfMeasure
-                    name="unitOfMeasureCode"
-                    label={t`Unit of Measure`}
-                  />
-
-                  <ToggleGroup
-                    type="multiple"
-                    value={numericControls}
-                    onValueChange={setNumericControls}
-                    className="justify-start items-start mt-6"
-                  >
-                    <ToggleGroupItem size="sm" value="min">
-                      <LuMinimize2 className="mr-2" />
-                      Minimum
-                    </ToggleGroupItem>
-                    <ToggleGroupItem size="sm" value="max">
-                      <LuMaximize2 className="mr-2" />
-                      Maximum
-                    </ToggleGroupItem>
-                  </ToggleGroup>
-
-                  {numericControls.includes("min") && (
-                    <Number
-                      name="minValue"
-                      label={t`Minimum`}
-                      formatOptions={{
-                        minimumFractionDigits: 0,
-                        maximumFractionDigits: 10
-                      }}
-                    />
-                  )}
-                  {numericControls.includes("max") && (
-                    <Number
-                      name="maxValue"
-                      label={t`Maximum`}
-                      formatOptions={{
-                        minimumFractionDigits: 0,
-                        maximumFractionDigits: 10
-                      }}
-                    />
-                  )}
-                </div>
-              )}
-              {type === "List" && (
-                <ArrayInput
-                  name="listValues"
-                  label={t`List Options`}
-                  isRequired
-                />
-              )}
-
-              <HStack className="w-full justify-end" spacing={2}>
-                <Button variant="secondary" onClick={onCancelAddStep}>
-                  <Trans>Cancel</Trans>
-                </Button>
-                <Submit
-                  leftIcon={<LuCirclePlus />}
-                  isDisabled={isDisabled || fetcher.state !== "idle"}
-                  isLoading={fetcher.state !== "idle"}
-                >
-                  Save Step
-                </Submit>
-              </HStack>
+            <VStack
+              spacing={2}
+              className="w-full col-span-2 max-md:col-span-full"
+            >
+              <Label>
+                <Trans>Description</Trans>
+              </Label>
+              <Editor
+                label={t`Description`}
+                initialValue={description}
+                onUpload={onUploadImage}
+                onChange={(value) => {
+                  setDescription(value);
+                }}
+                mentions={[{ char: "@", items: itemMentions }]}
+                className="[&_.is-empty]:text-muted-foreground min-h-[120px] p-4 rounded-lg border w-full"
+              />
             </VStack>
-          </ValidatedForm>
-        </div>
-      )}
+
+            {type === "Measurement" && (
+              <div className="w-full grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+                <UnitOfMeasure
+                  name="unitOfMeasureCode"
+                  label={t`Unit of Measure`}
+                />
+
+                <ToggleGroup
+                  type="multiple"
+                  value={numericControls}
+                  onValueChange={setNumericControls}
+                  className="justify-start items-start mt-6"
+                >
+                  <ToggleGroupItem size="sm" value="min">
+                    <LuMinimize2 className="mr-2" />
+                    <Trans>Minimum</Trans>
+                  </ToggleGroupItem>
+                  <ToggleGroupItem size="sm" value="max">
+                    <LuMaximize2 className="mr-2" />
+                    <Trans>Maximum</Trans>
+                  </ToggleGroupItem>
+                </ToggleGroup>
+
+                {numericControls.includes("min") && (
+                  <Number
+                    name="minValue"
+                    label={t`Minimum`}
+                    formatOptions={{
+                      minimumFractionDigits: 0,
+                      maximumFractionDigits: 10
+                    }}
+                  />
+                )}
+                {numericControls.includes("max") && (
+                  <Number
+                    name="maxValue"
+                    label={t`Maximum`}
+                    formatOptions={{
+                      minimumFractionDigits: 0,
+                      maximumFractionDigits: 10
+                    }}
+                  />
+                )}
+              </div>
+            )}
+            {type === "List" && (
+              <ArrayInput
+                name="listValues"
+                label={t`List Options`}
+                isRequired
+              />
+            )}
+
+            <AddStepActions
+              onCancel={onCancelAddStep}
+              isDisabled={isDisabled}
+              isSubmitting={fetcher.state !== "idle"}
+            />
+          </VStack>
+        </ValidatedForm>
+      </AddStepPanel>
 
       {steps.length > 0 && (
         <div className="border rounded-lg">
@@ -1262,7 +1253,9 @@ function AttributesListItem({
               spacing={2}
               className="w-full col-span-2 max-md:col-span-full"
             >
-              <Label>Description</Label>
+              <Label>
+                <Trans>Description</Trans>
+              </Label>
               <Editor
                 label={t`Description`}
                 initialValue={description}
@@ -1290,11 +1283,11 @@ function AttributesListItem({
                 >
                   <ToggleGroupItem size="sm" value="min">
                     <LuMinimize2 className="mr-2" />
-                    Minimum
+                    <Trans>Minimum</Trans>
                   </ToggleGroupItem>
                   <ToggleGroupItem size="sm" value="max">
                     <LuMaximize2 className="mr-2" />
-                    Maximum
+                    <Trans>Maximum</Trans>
                   </ToggleGroupItem>
                 </ToggleGroup>
 

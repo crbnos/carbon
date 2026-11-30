@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { rangeBetween } from "./rangeSelection";
+import { clickSelects, rangeBetween } from "./rangeSelection";
 
 const ids = ["a", "b", "c", "d", "e"];
 
@@ -30,5 +30,29 @@ describe("rangeBetween", () => {
 
   it("returns null when the clicked id is not in the list", () => {
     expect(rangeBetween(ids, "a", "gone")).toBeNull();
+  });
+});
+
+describe("clickSelects", () => {
+  const selectedOf = (...selectedIds: string[]) => {
+    const selected = new Set(selectedIds);
+    return (id: string) => selected.has(id);
+  };
+
+  // A partly selected parent shows as checked, so its checkbox reports "uncheck".
+  it("selects a partly selected parent", () => {
+    expect(clickSelects(["a", "b", "c"], selectedOf("a"))).toBe(true);
+  });
+
+  it("deselects a parent whose children are all selected", () => {
+    expect(clickSelects(["a", "b"], selectedOf("a", "b"))).toBe(false);
+  });
+
+  it("selects a parent with nothing selected", () => {
+    expect(clickSelects(["a", "b"], selectedOf())).toBe(true);
+  });
+
+  it("selects a parent with no children", () => {
+    expect(clickSelects([], selectedOf())).toBe(true);
   });
 });

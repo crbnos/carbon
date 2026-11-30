@@ -157,7 +157,7 @@ a request or write a flash. The caller passes `postEnded` (the MES:
 |---|---|
 | `timer.ts` | `startOperationTimer`, `endOperationTimer`, `TimerDeps`, `TimerRefusal` |
 | `event-writes.ts` | `startProductionEvent`, `startMachineProductionEvent`, `endProductionEvent`, `endMachineProductionEvent`, `notFoundResponse` |
-| `floor.ts` | `floorRule` (on statuses already read), `floorRuleRefusal`, `floorCheck` (the same, plus the batch status it read), `workCenterRefusal`, `maintenanceBlock`, `maintenanceRefusal` |
+| `floor.ts` | `floorRule` (on statuses already read; a batched operation whose batch status is missing is refused, "could not be checked"), `floorRuleRefusal`, `floorCheck` (the same, plus the batch status it read), `workCenterRefusal`, `maintenanceBlock`, `maintenanceRefusal` |
 | `ability.ts` | `getAbilityShortfall`, `abilityBlockRefusal` |
 | `serial-numbering.ts` | `numberUnitOnFirstTouch` |
 
@@ -168,14 +168,31 @@ in one `Promise.all`, refused in this order: the floor rule
 (`floorCheck`), the work center (`workCenterRefusal`: the operation's
 own, or one whose `workCenterProcess` runs the operation's process, so an API
 caller cannot press another machine and end its time), the maintenance block
-(`maintenanceBlock`), the ability block. Then `resolveWorkUnit` (`optional`),
-`exclusive`, and the write. The event is tagged with the operation's own
+(`maintenanceBlock`), the ability block. Then `resolveWorkUnit` (`optional`);
+a Start on a unit needs `production.jobs` Create too, because its write skips
+RLS. Then `exclusive`: ONE update ends the caller's other open types on the
+operation (scoped by operation, employee, company, `endTime IS NULL`) and
+posts them; it is not in the Start's transaction, because a Start with no unit
+inserts through the caller's PostgREST client. Then the write: a Start on a
+unit inserts the event, its `trackedActivity` and the output in ONE Kysely
+transaction (`deps.db`, as the Machine press does), so a failed activity
+leaves no event; a Start with no unit is one PostgREST insert. The event
+insert's rule (`sync_set_job_operation_in_progress`) sets the operation, and
+its job when Ready, In Progress. A batch member can start while its job is
+Draft or Planned (the batch is released); after the Start commits the service
+role sets that job In Progress (`markUnreleasedJobInProgress`), since a caller
+with Create but not Edit would update nothing through RLS. When an exclusive
+Start ended the operator's other timers and then fails, they stay ended and
+the refusal says so. The event is tagged with the operation's own
 `jobOperationBatchId` when `floorCheck` read its batch as `Active` or
 `Completing`, whoever starts it (the MES, the API, or the kanban Start,
 `startOperationByScan`, which applies the same rule to its own `floorCheck`);
 a `Completed` batch's member, or an unbatched one, starts untagged. The caller
 sends no batch id.
-End is never gated by the floor rule.
+End is never gated by the floor rule. A Setup or Labor event ends only for
+the operator it belongs to (`employeeId`; "This timer belongs to another
+operator", `forbidden`), so neither the MES nor the API ends a colleague's
+labor. A Machine event ends for anyone: machine time is the machine's.
 
 **The screens agree with Start.** The operation, assembly and inspection
 loaders apply the same floor rule and redirect with its text: the operation
@@ -187,7 +204,11 @@ assembly and inspection views skip their automatic starts (`AutoTimer`, and
 the assembly view's Labor start on the first recorded step). Pausing a
 running timer stays enabled. `AutoTimer` stays mounted whatever the blocks and
 decides once, when the view opens (the views are keyed by operation id): a
-block that clears later never starts a timer. The inspection loader reads
+block that clears later never starts a timer. It also skips while the
+operator is already clocked in (`clockedInEvent`, `#/utils/eventTime`: their
+own open Setup or Labor, or the open event of the type it starts); a
+colleague's clock does not stop it. The assembly view's auto-end on the last
+recorded step ends only the operator's own Labor (`ownOpenEvent`). The inspection loader reads
 `maintenanceBlock` for the operation's work center; the operation and
 assembly loaders read the work center once (`getWorkCenter`, the same view)
 and take the block, the work center name and the Maintenance button from it.

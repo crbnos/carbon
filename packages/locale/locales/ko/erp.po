@@ -27555,6 +27555,9 @@ msgstr "저장 방법"
 msgid "Save signature"
 msgstr "서명 저장"
 
+msgid "Save Step"
+msgstr "단계 저장"
+
 msgid "Save the form you're editing"
 msgstr "편집 중인 양식 저장"
 

@@ -5,6 +5,7 @@
 import { parseAbsolute } from "@internationalized/date";
 import { describe, expect, it } from "vitest";
 import {
+  clockedInEvent,
   formatClock,
   getEventTotals,
   ownOpenEvent,
@@ -126,5 +127,37 @@ describe("ownOpenEvent", () => {
 
   it("picks the machine's open Machine event whoever started it", () => {
     expect(ownOpenEvent(events, "Machine", "b")?.id).toBe("sensor");
+  });
+});
+
+describe("clockedInEvent", () => {
+  const open = (id: string, type: string, employeeId: string | null) => ({
+    id,
+    type,
+    startTime: "2026-11-30T10:00:00Z",
+    endTime: null,
+    employeeId
+  });
+
+  it("lets an automatic Start run while only a colleague's clock runs", () => {
+    const events = [
+      open("b-labor", "Labor", "b"),
+      open("b-setup", "Setup", "b")
+    ];
+    expect(clockedInEvent(events, "Labor", "a")).toBeUndefined();
+  });
+
+  it("skips it while the operator's own Setup runs", () => {
+    const events = [
+      open("b-labor", "Labor", "b"),
+      open("a-setup", "Setup", "a")
+    ];
+    expect(clockedInEvent(events, "Labor", "a")?.id).toBe("a-setup");
+  });
+
+  it("skips an automatic Machine Start while the machine runs", () => {
+    expect(
+      clockedInEvent([open("sensor", "Machine", null)], "Machine", "a")?.id
+    ).toBe("sensor");
   });
 });

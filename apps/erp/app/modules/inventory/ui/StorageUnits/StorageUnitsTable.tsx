@@ -46,7 +46,10 @@ import { Enumerable } from "~/components/Enumerable";
 import { useLocations } from "~/components/Form/Location";
 import { useStorageTypes } from "~/components/Form/StorageTypes";
 import { IndeterminateCheckbox } from "~/components/Table/components";
-import { useRangeAnchor } from "~/components/Table/rangeSelection";
+import {
+  clickSelects,
+  useRangeAnchor
+} from "~/components/Table/rangeSelection";
 import { usePermissions, usePrinting, useUrlParams } from "~/hooks";
 import { path } from "~/utils/path";
 
@@ -283,7 +286,7 @@ const StorageUnitsTable = memo(
       (id: string) => {
         setSelectedIds((prev) => {
           const next = new Set(prev);
-          const isSelecting = !next.has(id);
+          const isSelecting = clickSelects([id], (rowId) => prev.has(rowId));
           if (isSelecting) {
             next.add(id);
             for (const descId of collectDescendantIds(id)) next.add(descId);
@@ -330,10 +333,10 @@ const StorageUnitsTable = memo(
       clearAnchor();
     }, [displayRows, clearAnchor]);
 
-    // Shift-click sets every visible row from the anchor to this one (and
-    // their loaded descendants) to `checked`, as the shared Table does.
+    // Shift-click sets every visible row from the anchor to this one (and their
+    // loaded descendants) the way a click on this row would, as the shared Table does.
     const selectRow = useCallback(
-      (id: string, checked: boolean, shiftKey: boolean) => {
+      (id: string, shiftKey: boolean) => {
         const range = rangeTo(
           displayRows.map((r) => r.id),
           id,
@@ -345,9 +348,11 @@ const StorageUnitsTable = memo(
         }
         setSelectedIds((prev) => {
           const next = new Set(prev);
+          // A partly selected parent reports "uncheck"; select it as its own click does.
+          const select = clickSelects([id], (rowId) => prev.has(rowId));
           for (const rangeId of range) {
             for (const rowId of [rangeId, ...collectDescendantIds(rangeId)]) {
-              if (checked) next.add(rowId);
+              if (select) next.add(rowId);
               else next.delete(rowId);
             }
           }
@@ -465,9 +470,7 @@ const StorageUnitsTable = memo(
               <IndeterminateCheckbox
                 checked={isChecked}
                 indeterminate={isIndeterminate}
-                onChange={(checked, shiftKey) =>
-                  selectRow(id, checked, shiftKey)
-                }
+                onChange={(_checked, shiftKey) => selectRow(id, shiftKey)}
               />
             );
           }

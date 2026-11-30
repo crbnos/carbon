@@ -23,6 +23,14 @@ export function rangeBetween(
   );
 }
 
+// A parent row's click selects unless all its ids are; a partly selected one's checkbox reports "uncheck".
+export function clickSelects(
+  ids: readonly string[],
+  isSelected: (id: string) => boolean
+): boolean {
+  return ids.length === 0 || !ids.every(isSelected);
+}
+
 /**
  * Shift-click range selection for a checkbox list that keeps its own
  * selection state. One hook per selection area, so each has its own anchor.

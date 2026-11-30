@@ -1840,7 +1840,7 @@
     {"name":"shared_insertTag","classification":"WRITE","schema":"9fd690c21fa5","response":"27f67ae1958c","permission":"none","paginates":false},
     {"name":"shared_setNotes","classification":"WRITE","schema":"e72bf4fb2dad","response":"3797626bd17e","permission":"none","paginates":false},
     {"name":"shared_updateSavedViewOrder","classification":"WRITE","schema":"33fd534d3ffe","response":"393a0d83325c","permission":"none","paginates":false},
-    {"name":"shared_upsertSavedView","classification":"WRITE","schema":"0bfaff189d21","response":"3797626bd17e","permission":"none","paginates":false},
+    {"name":"shared_upsertSavedView","classification":"WRITE","schema":"1c3d9c09709c","response":"3797626bd17e","permission":"none","paginates":false},
     {"name":"users_createGroup","classification":"WRITE","schema":"98dc65332a38","response":"3797626bd17e","permission":"users.groups:create+view","paginates":false},
     {"name":"users_deactivateUsers","classification":"DESTRUCTIVE","schema":"03c9e14bacf3","response":"f090c6b26579","permission":"users.accounts:create+delete+update+view","paginates":false},
     {"name":"users_deleteGroup","classification":"DESTRUCTIVE","schema":"6624f3863074","response":"8394fbabd845","permission":"users.groups:create+delete+update+view","paginates":false},

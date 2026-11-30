@@ -75,6 +75,11 @@ describe("insertPurchaseOrder with supplier defaults", () => {
       "keeps the sent contact and fills only the missing location",
       { supplierContactId: "scon-sent" },
       { supplierContactId: "scon-sent", supplierLocationId: "sloc-1" }
+    ],
+    [
+      "leaves a contact sent empty and fills only the location left out",
+      { supplierContactId: null },
+      { supplierContactId: null, supplierLocationId: "sloc-1" }
     ]
   ])("%s", async (_, sent, stored) => {
     const { client, writes } = filteringSupabase(base(), {
