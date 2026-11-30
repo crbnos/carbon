@@ -18,13 +18,13 @@ import {
   UNCLASSIFIED_ACCOUNT_REFERENCES
 } from "@carbon/database/account-import";
 import type { KyselyDatabase } from "@carbon/database/client";
+import { seed } from "@e2e/helpers/company";
+import { type Db, testId } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import { type Insertable, type Kysely, sql, type Transaction } from "kysely";
 import { describe } from "vitest";
 import { applyAccountImport } from "~/modules/accounting/accounting.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { seed } from "../../helpers/company";
-import { type Db, testId } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 const USER = "system";
 

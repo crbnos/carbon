@@ -6,9 +6,9 @@
 // optional) receives into the job's own location and storage unit. Before,
 // the Job Receipt posted with no location, so no location counted the units.
 
+import { type Company, createJob, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
-import { type Company, createJob, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 /** A job whose own storage unit is a shelf at the job's location. */
 async function jobWithShelf(company: Company, key: string) {

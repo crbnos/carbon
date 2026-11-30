@@ -3,19 +3,19 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // @edition enterprise
-// 
+//
 import { createHash } from "node:crypto";
 import { redis } from "@carbon/kv";
+import { keyCaller } from "@e2e/helpers/callers";
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { receivedEvents } from "@e2e/helpers/inngest-receiver";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { afterEach, describe, vi } from "vitest";
 import {
   revokeApiKey,
   updateSecuritySettings
 } from "~/modules/settings/settings.server";
-import { receivedEvents } from "../../helpers/inngest-receiver";
-import { keyCaller } from "../../helpers/callers";
-import { type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 describe("requiring two-factor authentication", () => {
   test("emails the company's active employees when it turns on, and only then", async ({

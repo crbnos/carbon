@@ -6,6 +6,12 @@
 // composer offers. The allocation arithmetic is tested in
 // `packages/utils/src/payment-funding.test.ts`; these run the rows it is given.
 import type { KyselyDatabase } from "@carbon/database/client";
+import { locationOf, seed } from "@e2e/helpers/company";
+import {
+  type InvoicedCompany,
+  createInvoicedCompany
+} from "@e2e/helpers/payment";
+import { expect, test } from "@e2e/helpers/test";
 import { sql, type Insertable } from "kysely";
 import {
   applyCreditsToInvoices,
@@ -17,12 +23,6 @@ import {
   replaceInvoiceSettlements,
   upsertPayment
 } from "~/modules/invoicing/invoicing.service";
-import { locationOf, seed } from "../../helpers/company";
-import {
-  type InvoicedCompany,
-  createInvoicedCompany
-} from "../../helpers/payment";
-import { expect, test } from "../../helpers/test";
 
 type Applications = Parameters<
   typeof replaceInvoiceSettlements

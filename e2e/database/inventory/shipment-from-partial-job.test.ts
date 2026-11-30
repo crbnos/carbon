@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // A shipment for a serial line filled from a partly built job tagged every
 // serial of the job, the unbuilt ones too, so posting it refused with
 // "<serial> has no stock to ship at this location". A line takes only the
@@ -12,21 +12,21 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { sql } from "kysely";
-import { describe } from "vitest";
-import * as inventory from "~/modules/inventory/inventory.server";
-import { postShipment } from "~/modules/inventory/inventory.service";
-import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 import {
   createCompany,
   type Company,
   seed,
   USER,
   unwrap
-} from "../../helpers/company";
-import { handlesOf } from "../../helpers/handles";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { sql } from "kysely";
+import { describe } from "vitest";
+import * as inventory from "~/modules/inventory/inventory.server";
+import { postShipment } from "~/modules/inventory/inventory.service";
+import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 
 describe("shipment from a partly built job", () => {
   let f: Company;

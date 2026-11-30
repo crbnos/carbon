@@ -13,19 +13,19 @@ import {
   getOpeningTrialBalance,
   setCutoverInvoiceIgnored
 } from "@carbon/database/accounting-cutover-reads";
-import { sql } from "kysely";
-import { activateAccounting } from "~/modules/accounting/accounting.service";
-import { postPayment } from "~/modules/invoicing/invoicing.service";
-import { invokePosting } from "~/modules/shared/shared.service";
 import {
   moveBeforeCutover,
   pay,
   postServiceInvoice,
   createUnbookedCompany
-} from "../../../helpers/accounting-activation";
-import { USER, unwrap } from "../../../helpers/company";
-import { handlesOf } from "../../../helpers/handles";
-import { expect, test } from "../../../helpers/test";
+} from "@e2e/helpers/accounting-activation";
+import { USER, unwrap } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import { activateAccounting } from "~/modules/accounting/accounting.service";
+import { postPayment } from "~/modules/invoicing/invoicing.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 test("an ignored invoice leaves Carbon's opening total and closes as Paid the day before the cutover", async ({
   db

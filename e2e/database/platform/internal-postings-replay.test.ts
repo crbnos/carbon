@@ -8,8 +8,8 @@
 import { signInternalCall } from "@carbon/api/internal-call";
 import { type Postings, registerPostings } from "@carbon/api/postings.server";
 import { redis } from "@carbon/kv";
+import { expect, test } from "@e2e/helpers/test";
 import { action } from "~/routes/api+/internal.postings.$name";
-import { expect, test } from "../../helpers/test";
 
 // The one posting the calls below reach, registered through the app's seam.
 const received: unknown[] = [];

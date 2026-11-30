@@ -13,19 +13,19 @@ import {
   getMigrationClearing,
   saveOpeningTrialBalance
 } from "@carbon/database/accounting-cutover-reads";
-import { activateAccounting } from "~/modules/accounting/accounting.service";
-import { postReceipt } from "~/modules/inventory/inventory.service";
-import { postPurchaseInvoice } from "~/modules/invoicing/invoicing.service";
-import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
 import {
   type UnbookedCompany,
   glBalance,
   moveBeforeCutover,
   createUnbookedCompany
-} from "../../../helpers/accounting-activation";
-import { USER, unwrap, seed } from "../../../helpers/company";
-import { handlesOf } from "../../../helpers/handles";
-import { expect, test } from "../../../helpers/test";
+} from "@e2e/helpers/accounting-activation";
+import { USER, unwrap, seed } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
+import { activateAccounting } from "~/modules/accounting/accounting.service";
+import { postReceipt } from "~/modules/inventory/inventory.service";
+import { postPurchaseInvoice } from "~/modules/invoicing/invoicing.service";
+import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
 
 /** A purchase order for 5 parts at `unitPrice`; returns its line id. */
 async function orderFiveParts(company: UnbookedCompany, unitPrice: number) {

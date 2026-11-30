@@ -2,14 +2,14 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
+import { createJob, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import {
   getOperationRuns,
   getOperationTimeDistributions,
   operationKey
 } from "~/modules/production/operation-time-analysis";
-import { createJob, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 test("operation times are per unit, with runs beyond the fences set aside", async ({
   company,

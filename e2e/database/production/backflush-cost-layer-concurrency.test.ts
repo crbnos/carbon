@@ -3,10 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { createJob, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { calculateCOGS } from "~/modules/shared/shared.service";
-import { createJob, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 function signal() {
   let resolve!: () => void;

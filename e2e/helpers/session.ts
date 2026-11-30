@@ -32,7 +32,7 @@ function accessToken(userId: string): string {
  * nothing (the vitest config stubs SUPABASE_ANON_KEY, and the gateway checks
  * it): call routes for what they refuse and for what they read as the service
  * role. A route that runs operations (`api`) needs
- * `import "../../app/modules/carbon.server"`, which registers them.
+ * `import "~/modules/carbon.server"`, which registers them.
  */
 export async function employeeSession(
   f: { db: Kysely<KyselyDatabase>; companyId: string; groupId: string },

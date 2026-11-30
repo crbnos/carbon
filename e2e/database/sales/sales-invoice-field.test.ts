@@ -11,16 +11,20 @@ import { createHash } from "node:crypto";
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { createCompany, seed, USER } from "@e2e/helpers/company";
+import {
+  type Db,
+  type Connect,
+  withRefusedWrites
+} from "@e2e/helpers/database";
+import { localApiKeyClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import {
   updatePurchaseInvoiceField,
   updateSalesInvoiceField
 } from "~/modules/invoicing/invoicing.server";
-import { createCompany, seed, USER } from "../../helpers/company";
-import { type Db, type Connect, withRefusedWrites } from "../../helpers/database";
-import { localApiKeyClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
 /** The fixture's company with a second customer, a ship-to of the first, a
  *  Net 10 term, and one Draft invoice of the first customer per key, each on

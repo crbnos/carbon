@@ -2,13 +2,22 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // A stock transfer pick takes untracked stock out of its From bin. It wrote
 // the negative row with no on-hand check, so a pick after the stock had moved
 // took "no storage unit" (or an empty bin) below zero. The pick is refused
 // when the From bin holds less common stock than the picks of that item and
 // bin take together.
 
+import {
+  createCompany,
+  type Company,
+  seed,
+  USER,
+  unwrap
+} from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import {
   pickUntrackedStockTransferLines,
@@ -16,15 +25,6 @@ import {
   StockTransferPickRefusal
 } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import {
-  createCompany,
-  type Company,
-  seed,
-  USER,
-  unwrap
-} from "../../helpers/company";
-import { handlesOf } from "../../helpers/handles";
-import { expect, test } from "../../helpers/test";
 
 describe("stock transfer pick stock check", () => {
   let f: Company;

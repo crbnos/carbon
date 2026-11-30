@@ -6,10 +6,10 @@
 // sample, so nothing is scanned; a lot that samples some of its units does not.
 
 import { prefillInspectionSamples } from "@carbon/database/quality";
-import { createCompany, type Company, seed, USER } from "../../helpers/company";
-import { countUnits } from "../../helpers/count-units";
-import { type Db } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
+import { countUnits } from "@e2e/helpers/count-units";
+import { type Db } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 
 /** A receipt lot over three serials, sampling `sampleSize` of them. */
 async function receiptLot(db: Db, sampleSize: number) {

@@ -2,25 +2,25 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // A new shipment line for an untracked item names a bin that holds the stock,
 // so the post takes it from there. Before, a warehouse transfer line with no
 // From bin and every return order line posted at "no storage unit", which went
 // negative while the real bin kept its stock. A return draws held units
 // (quarantine, rejected) first: returned and rejected stock is set aside there.
 
-import { describe } from "vitest";
-import { postShipment } from "~/modules/inventory/inventory.service";
-import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 import {
   createCompany,
   type Company,
   seed,
   USER,
   unwrap
-} from "../../helpers/company";
-import { handlesOf } from "../../helpers/handles";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
+import { describe } from "vitest";
+import { postShipment } from "~/modules/inventory/inventory.service";
+import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 
 describe("shipment create source bins", () => {
   let f: Company;

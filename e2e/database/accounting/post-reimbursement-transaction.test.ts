@@ -2,15 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { sql } from "kysely";
-import { postReimbursementTransaction } from "~/modules/accounting/accounting.service";
-import { seed } from "../../helpers/company";
-import { createProjectCompany } from "../../helpers/project";
+import { seed } from "@e2e/helpers/company";
+import { createProjectCompany } from "@e2e/helpers/project";
 import {
   createReimbursement,
   type Reimbursement
-} from "../../helpers/reimbursement";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/reimbursement";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import { postReimbursementTransaction } from "~/modules/accounting/accounting.service";
 
 type Fixture = Reimbursement;
 

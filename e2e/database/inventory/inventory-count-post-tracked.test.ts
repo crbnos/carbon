@@ -8,6 +8,20 @@
 // (.ai/specs/2026-10-30-inventory-count-tracked-units.md, Post).
 
 import {
+  createCompany,
+  type Company,
+  newJournals,
+  seed,
+  USER
+} from "@e2e/helpers/company";
+import {
+  type CountUnits,
+  countUnits,
+  draftCount
+} from "@e2e/helpers/count-units";
+import { type Db } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
+import {
   assignInventoryCountSerial,
   generateInventoryCountLines,
   postInventoryCount,
@@ -15,20 +29,6 @@ import {
   setInventoryCountUnnumberedQuantity
 } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import {
-  createCompany,
-  type Company,
-  newJournals,
-  seed,
-  USER
-} from "../../helpers/company";
-import {
-  type CountUnits,
-  countUnits,
-  draftCount
-} from "../../helpers/count-units";
-import { type Db } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 async function setup(db: Db, scope?: { storageUnitIds: string[] }) {
   const f = await createCompany(db);

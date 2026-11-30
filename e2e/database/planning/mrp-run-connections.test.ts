@@ -2,14 +2,14 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // A lock a run holds on one connection while it works on another hung a run
 // on a one-connection pool. A fixture's pool has one connection.
 
+import { USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { runMrp } from "@packages/planning/src/mrp/mrp";
 import { sql } from "kysely";
-import { USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 test("an MRP run needs one connection and leaves no lock on it", async ({
   client,

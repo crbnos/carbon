@@ -6,14 +6,14 @@
 // shipped and puts its asset back In Service. A sales order line that
 // replaces a Return for Warranty line ships to Warranty Expense.
 
-import { scrapServiceReturnLine } from "~/modules/sales/sales.service";
-import { seed } from "../../../helpers/company";
-import { PROJECT_TEST_USER } from "../../../helpers/project";
+import { seed } from "@e2e/helpers/company";
+import { PROJECT_TEST_USER } from "@e2e/helpers/project";
 import {
   type ReturnsCompany,
   createReturnsCompany
-} from "../../../helpers/service-return";
-import { expect, test } from "../../../helpers/test";
+} from "@e2e/helpers/service-return";
+import { expect, test } from "@e2e/helpers/test";
+import { scrapServiceReturnLine } from "~/modules/sales/sales.service";
 
 async function completeJob(f: ReturnsCompany, lineId: string) {
   await f.db

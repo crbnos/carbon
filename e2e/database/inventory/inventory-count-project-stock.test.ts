@@ -2,16 +2,19 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { seed } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import {
+  createProjectCompany,
+  type ProjectCompany
+} from "@e2e/helpers/project";
+import { expect, test } from "@e2e/helpers/test";
 import {
   generateInventoryCountLines,
   postInventoryCount,
   recordInventoryCountUnit
 } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { seed } from "../../helpers/company";
-import { handlesOf } from "../../helpers/handles";
-import { createProjectCompany, type ProjectCompany } from "../../helpers/project";
-import { expect, test } from "../../helpers/test";
 
 /** Two bins at a location and a Draft count of it, taken after `stock` runs. */
 async function countOf(

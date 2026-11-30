@@ -2,11 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { insertCompany, seed } from "@e2e/helpers/company";
+import { testId } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { importPayrollTotals } from "~/modules/shared/payroll-total-import";
-import { insertCompany, seed } from "../../helpers/company";
-import { testId } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 const USER = "system";
 

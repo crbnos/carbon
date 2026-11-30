@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // Planning's Make / Order settles the Make / Order actions it answers by the
 // QUANTITY ordered against them. MRP sums a week's orders into one action, so
 // ordering part of a week (a row removed or lowered in the drawer, or one
@@ -11,11 +11,11 @@
 // when what was ordered covers it; otherwise it keeps its status and drops to
 // the remainder.
 
+import { createCompany, type Company, USER } from "@e2e/helpers/company";
+import { seedPlanningAction, seedPlanningWeeks } from "@e2e/helpers/planning";
+import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import { settleNewSupplyPlanningActions } from "~/modules/production/production.service";
-import { createCompany, type Company, USER } from "../../helpers/company";
-import { seedPlanningAction, seedPlanningWeeks } from "../../helpers/planning";
-import { expect, test } from "../../helpers/test";
 
 type ActionType = "Order" | "Make";
 type Status = "Open" | "Dismissed" | "Actioned";

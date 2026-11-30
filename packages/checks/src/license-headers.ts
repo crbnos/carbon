@@ -45,7 +45,8 @@ export const LICENSE_ROOTS = [
   "crates",
   "docs",
   "ci",
-  "scripts"
+  "scripts",
+  "e2e"
 ] as const;
 
 /** Extensions in scope. SQL, CSS, JSON and MDX are not. */

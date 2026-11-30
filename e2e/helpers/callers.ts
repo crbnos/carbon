@@ -6,9 +6,9 @@ import { createHash } from "node:crypto";
 import type { Actor } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { claims, testContext } from "./test-context";
 import { type Company, USER } from "./company";
 import { localApiKeyClient } from "./supabase";
+import { claims, testContext } from "./test-context";
 
 type Held = Parameters<typeof claims>[0];
 type Handles = Omit<

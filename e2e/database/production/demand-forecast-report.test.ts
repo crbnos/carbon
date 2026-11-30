@@ -2,10 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { getDemandForecastReport } from "~/modules/production/production.service";
 import { decodeCursor } from "~/utils/cursor";
-import { USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 test("forecast filters and cursor pages return dated rows in order", async ({
   company,

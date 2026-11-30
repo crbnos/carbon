@@ -6,18 +6,18 @@
 // and each action needs the page of what it changes (a job, a PO line, a
 // planned order). Planning edits only this location's Draft or Planned jobs.
 
-import { sql } from "kysely";
-import { describe } from "vitest";
-import * as production from "~/modules/production/production.server";
-import * as purchasing from "~/modules/purchasing/purchasing.server";
-import { type Company, createJob, seed, USER } from "../../helpers/company";
-import { withRefusedWrites } from "../../helpers/database";
+import { type Company, createJob, seed, USER } from "@e2e/helpers/company";
+import { withRefusedWrites } from "@e2e/helpers/database";
 import {
   seedPlannedOrder,
   seedPlanningAction,
   seedPlanningWeeks
-} from "../../helpers/planning";
-import { expect, test as base } from "../../helpers/test";
+} from "@e2e/helpers/planning";
+import { expect, test as base } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import { describe } from "vitest";
+import * as production from "~/modules/production/production.server";
+import * as purchasing from "~/modules/purchasing/purchasing.server";
 
 // This file's own year: a lookup of a date's week reads every company's.
 const FIRST_DAY = "2297-03-04";

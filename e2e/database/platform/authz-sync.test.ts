@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { expect, test } from "@e2e/helpers/test";
 import { manifest as authzManifest } from "@packages/database/src/authz/manifest";
 import {
   inCompany,
@@ -10,7 +11,6 @@ import {
 } from "@packages/database/src/authz/rules";
 import { syncAuthz } from "@packages/database/src/authz/sync";
 import { describe } from "vitest";
-import { expect, test } from "../../helpers/test";
 
 describe("syncAuthz against a migrated database", () => {
   test("canonical tables already match their rule exactly", async ({

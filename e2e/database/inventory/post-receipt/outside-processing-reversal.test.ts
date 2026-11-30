@@ -7,6 +7,15 @@
 // leave the WIP and GR/IR accounts at what the receipt's journal undoes or
 // settles.
 
+import { type Company, seed, USER, unwrap } from "@e2e/helpers/company";
+import {
+  outsideProcessingOrder,
+  postReceiptOf,
+  receive,
+  wipAccount
+} from "@e2e/helpers/outside-processing";
+import { operationContext } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import {
   getForceDeleteDocument,
   postPurchaseInvoice,
@@ -14,15 +23,6 @@ import {
 } from "~/modules/invoicing/invoicing.service";
 import { resolveForceDeleteReversalAccounting } from "~/modules/purchasing/purchasing.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { type Company, seed, USER, unwrap } from "../../../helpers/company";
-import {
-  outsideProcessingOrder,
-  postReceiptOf,
-  receive,
-  wipAccount
-} from "../../../helpers/outside-processing";
-import { operationContext } from "../../../helpers/supabase";
-import { expect, test } from "../../../helpers/test";
 
 /** The balance of one of the fixture's accounts, from the ledger. */
 async function balanceOf(

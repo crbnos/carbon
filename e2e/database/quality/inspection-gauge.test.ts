@@ -9,9 +9,9 @@ import {
   RECENT_INSPECTION_GAUGE_LIMIT,
   recordInspectionGauge
 } from "@carbon/database/quality";
+import { expect, test } from "@e2e/helpers/test";
 import { type Kysely, sql } from "kysely";
 import { describe } from "vitest";
-import { expect, test } from "../../helpers/test";
 
 // Fixtures are inserted with `session_replication_role = replica` (foreign
 // keys and triggers off), so a lot needs no job, item or document behind it;

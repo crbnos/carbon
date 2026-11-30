@@ -10,11 +10,11 @@ import {
   dispositionInspection,
   upsertInspectionSample
 } from "@carbon/database/quality";
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
+import { countUnits } from "@e2e/helpers/count-units";
+import { type Db } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
-import { createCompany, type Company, seed, USER } from "../../helpers/company";
-import { countUnits } from "../../helpers/count-units";
-import { type Db } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 async function setup(db: Db) {
   const f = await createCompany(db);

@@ -6,16 +6,16 @@
 // routes: which serial units they ask the ERP to complete. `fetch` stands in
 // for the ERP's posting endpoint, so a test makes the row a posting would.
 
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { interceptErpPostings } from "@e2e/helpers/erp-postings";
+import { holdUnits, raiseIssue } from "@e2e/helpers/job-unit-hold";
+import { mesFloor } from "@e2e/helpers/mes-floor";
+import { employeeSession } from "@e2e/helpers/session";
+import { expect, test } from "@e2e/helpers/test";
 import { action as completePassed } from "@mes/routes/x+/inspection-lot.$id.complete-passed";
 import { action as disposition } from "@mes/routes/x+/inspection-lot.$id.disposition";
 import { getInspectionOutcomeState } from "@mes/services/quality.server";
 import { afterAll, beforeAll, vi } from "vitest";
-import { type Company, seed, USER } from "../../helpers/company";
-import { interceptErpPostings } from "../../helpers/erp-postings";
-import { holdUnits, raiseIssue } from "../../helpers/job-unit-hold";
-import { mesFloor } from "../../helpers/mes-floor";
-import { employeeSession } from "../../helpers/session";
-import { expect, test } from "../../helpers/test";
 
 let erp: ReturnType<typeof interceptErpPostings>;
 beforeAll(() => {

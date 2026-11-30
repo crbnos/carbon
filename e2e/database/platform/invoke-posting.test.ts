@@ -9,11 +9,11 @@ import { createHash } from "node:crypto";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { insertCompany } from "@e2e/helpers/company";
+import { type Db, testId } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import { createClient } from "@supabase/supabase-js";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { insertCompany } from "../../helpers/company";
-import { type Db, testId } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 type Scratch = {
   db: Kysely<KyselyDatabase>;

@@ -4,6 +4,14 @@
 
 // The planned-order write of an MRP run, in a company of its own.
 
+import { createCompany, type Company, USER } from "@e2e/helpers/company";
+import { type Db } from "@e2e/helpers/database";
+import {
+  type PlanningWeek,
+  seedPlannedOrder,
+  seedPlanningWeeks
+} from "@e2e/helpers/planning";
+import { expect, test } from "@e2e/helpers/test";
 import {
   assertPlannedOrdersUnchanged,
   PlannedOrdersChangedError,
@@ -14,14 +22,6 @@ import {
   type GeneratedPlannedOrder,
   plannedOrderNaturalKey
 } from "@packages/planning/src/mrp/planned-orders";
-import { createCompany, type Company, USER } from "../../helpers/company";
-import { type Db } from "../../helpers/database";
-import {
-  type PlanningWeek,
-  seedPlannedOrder,
-  seedPlanningWeeks
-} from "../../helpers/planning";
-import { expect, test } from "../../helpers/test";
 
 /** A run's company with three planned orders of one week: two Planned (split
  *  0 and 1) and one Firm (split 2). The run generates split 0 as 15 and a new

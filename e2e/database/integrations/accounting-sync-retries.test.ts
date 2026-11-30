@@ -27,16 +27,16 @@ import {
   type XeroProvider
 } from "@carbon/ee/accounting";
 import { buildIntegrationTopology } from "@carbon/ee/sync";
+import { insertCompany, newCompany, seed } from "@e2e/helpers/company";
+import { type Db } from "@e2e/helpers/database";
+import { localEnv } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { consolidateIntegration } from "@packages/jobs/src/inngest/functions/integrations/accounting-consolidation";
 import { drainSyncOperations } from "@packages/jobs/src/inngest/functions/integrations/accounting-sync-operations";
 import { reconcileEntities } from "@packages/jobs/src/inngest/functions/integrations/reconcile-executor";
 import { createClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { afterAll, describe, vi } from "vitest";
-import { insertCompany, newCompany, seed } from "../../helpers/company";
-import { type Db } from "../../helpers/database";
-import { localEnv } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
 const realFetch = globalThis.fetch;
 /** When set and it returns true for a request, the ledger client's request fails as a 500. */

@@ -9,6 +9,17 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { createMethodImport } from "@e2e/helpers/method-import";
+import {
+  deadlocked,
+  race,
+  raceRounds,
+  raceTimeout,
+  succeeded,
+  unexpectedRefusals
+} from "@e2e/helpers/race";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import {
   createMakeMethodVersion,
@@ -18,17 +29,6 @@ import {
   convertDocument,
   invokePosting
 } from "~/modules/shared/shared.service";
-import { type Company, seed, USER } from "../../helpers/company";
-import { createMethodImport } from "../../helpers/method-import";
-import {
-  deadlocked,
-  race,
-  raceRounds,
-  raceTimeout,
-  succeeded,
-  unexpectedRefusals
-} from "../../helpers/race";
-import { expect, test } from "../../helpers/test";
 
 function signal() {
   let resolve!: () => void;

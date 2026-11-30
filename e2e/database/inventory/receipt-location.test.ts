@@ -5,10 +5,10 @@
 // Changing a Draft receipt's location rebuilds it from the purchase order; the
 // rebuild must keep the location the user chose, not fall back to the order's.
 
+import { type Company, seed, USER, unwrap } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
 import { invokeCreate } from "~/modules/shared/shared.service";
-import { type Company, seed, USER, unwrap } from "../../helpers/company";
-import { handlesOf } from "../../helpers/handles";
-import { expect, test } from "../../helpers/test";
 
 async function purchaseOrderAt(
   company: Company,

@@ -4,11 +4,11 @@
 
 import { randomUUID } from "node:crypto";
 import type { KyselyDatabase } from "@carbon/database/client";
+import { locationOf } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { loadBuildable } from "@packages/planning/src/promising/buildable";
 import { type Kysely, sql } from "kysely";
 import { describe } from "vitest";
-import { locationOf } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 // Fixtures are inserted with `session_replication_role = replica` (foreign
 // keys and triggers off).

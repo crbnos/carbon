@@ -2,11 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { datasetAssets, linguiWithoutIdQuery, moduleMacrosOnly } from "@carbon/dev/vite";
-import { lingui } from "@lingui/vite-plugin";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseEnv } from "node:util";
+import {
+  datasetAssets,
+  linguiWithoutIdQuery,
+  moduleMacrosOnly
+} from "@carbon/dev/vite";
+import { lingui } from "@lingui/vite-plugin";
 import { globSync } from "tinyglobby";
 import { configDefaults, defineConfig } from "vitest/config";
 
@@ -116,9 +120,12 @@ export default defineConfig({
   // reads a `msg` table can be imported without stubbing the macro. Components
   // (.tsx) keep their tests' own `@lingui/react/macro` mocks: compiled, the
   // hooks would need an I18nProvider no component test renders.
-  plugins: [datasetAssets(), moduleMacrosOnly(linguiWithoutIdQuery(lingui({ macroTransform: true })))],
+  plugins: [
+    datasetAssets(),
+    moduleMacrosOnly(linguiWithoutIdQuery(lingui({ macroTransform: true })))
+  ],
   resolve: {
-    tsconfigPaths: true,
+    tsconfigPaths: true
   },
   test: {
     // Each test file loading the app's modules afresh was nearly all of the

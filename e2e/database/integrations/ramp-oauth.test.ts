@@ -5,12 +5,12 @@
 // The Ramp OAuth callback, end to end but for Ramp's own API.
 import { issueOAuthState } from "@carbon/auth/oauth-state.server";
 import { resolveIntegrationSecrets } from "@carbon/ee/integrations/secrets";
+import { type Company } from "@e2e/helpers/company";
+import { employeeSession } from "@e2e/helpers/session";
+import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test as base } from "@e2e/helpers/test";
 import { afterEach, beforeEach, vi } from "vitest";
 import { loader } from "~/routes/api+/integrations.ramp.oauth";
-import { type Company } from "../../helpers/company";
-import { employeeSession } from "../../helpers/session";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test as base } from "../../helpers/test";
 
 type Answer = (path: string, method: string) => Response | undefined;
 

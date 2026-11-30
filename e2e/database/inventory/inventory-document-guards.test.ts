@@ -7,9 +7,6 @@
 // caller, and see only the caller's active company.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { sql } from "kysely";
-import { describe } from "vitest";
-import * as inventory from "~/modules/inventory/inventory.server";
 import {
   insertCompany,
   createCompany,
@@ -17,10 +14,16 @@ import {
   seed,
   USER,
   locationOf
-} from "../../helpers/company";
-import { receiveFromPurchaseOrder, shipSalesOrder } from "../../helpers/documents";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import {
+  receiveFromPurchaseOrder,
+  shipSalesOrder
+} from "@e2e/helpers/documents";
+import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import { describe } from "vitest";
+import * as inventory from "~/modules/inventory/inventory.server";
 
 const client = localServiceRoleClient();
 

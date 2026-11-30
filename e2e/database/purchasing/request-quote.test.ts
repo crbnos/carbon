@@ -6,10 +6,10 @@
 // draft RFQ per set of suppliers, in one transaction.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { pageClaims } from "@e2e/helpers/page-claims";
+import { type Buyer, createBuyer } from "@e2e/helpers/purchasing";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
-import { pageClaims } from "../../helpers/page-claims";
-import { type Buyer, createBuyer } from "../../helpers/purchasing";
-import { expect, test } from "../../helpers/test";
 
 // @edition enterprise: approval rules are a commercial feature, off in the
 // community edition the other tests run (vitest.config.ts).

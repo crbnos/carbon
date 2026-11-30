@@ -6,15 +6,18 @@
 // views read its balance as 0, so the list's Balance total and the exports
 // leave it out.
 
+import { type Company } from "@e2e/helpers/company";
+import {
+  postServiceInvoice,
+  postSuppliesInvoice
+} from "@e2e/helpers/documents";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
 import {
   postPurchaseInvoice,
   postSalesInvoice
 } from "~/modules/invoicing/invoicing.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { type Company } from "../../helpers/company";
-import { postServiceInvoice, postSuppliesInvoice } from "../../helpers/documents";
-import { handlesOf } from "../../helpers/handles";
-import { expect, test } from "../../helpers/test";
 
 /** NUMERIC reads as a string; a NULL balance stays null so it fails `0`. */
 function amount(value: unknown) {

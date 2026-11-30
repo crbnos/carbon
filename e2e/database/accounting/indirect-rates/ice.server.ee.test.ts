@@ -6,12 +6,12 @@
 // Every ICE schedule against the local database: each reader runs its SQL,
 // and Schedules A, B, G and H read the seeded values back.
 
+import { createBillingCompany } from "@e2e/helpers/project-billing";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { createBillingCompany } from "../../../helpers/project-billing";
 
 import { ICE_SCHEDULES } from "@carbon/ee/indirect-rates";
 import { buildIceSchedule } from "@carbon/ee/indirect-rates.server";
-import { expect, test } from "../../../helpers/test";
+import { expect, test } from "@e2e/helpers/test";
 
 // Read only by the plan check, which an enterprise company skips.
 const client = {} as SupabaseClient;

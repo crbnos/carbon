@@ -7,6 +7,8 @@
 
 import type { Database } from "@carbon/database";
 import { insertAuditLogEntries } from "@carbon/ee/audit.server";
+import type { createCompany } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import {
   type AuditPayload,
   writeAuditEvent,
@@ -14,8 +16,6 @@ import {
 } from "@packages/jobs/src/inngest/functions/events/audit";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { type Kysely, sql } from "kysely";
-import type { createCompany } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 const entry = {
   tableName: "customer" as const,

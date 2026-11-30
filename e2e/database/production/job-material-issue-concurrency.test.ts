@@ -3,9 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { sql } from "kysely";
-import { issueMaterial } from "~/modules/inventory/inventory.service";
-import { invokePosting } from "~/modules/shared/shared.service";
 import {
   createCompany,
   type Company,
@@ -13,17 +10,20 @@ import {
   seed,
   USER,
   createWorkCenter
-} from "../../helpers/company";
-import { type Db, type Connect } from "../../helpers/database";
-import { handlesOf } from "../../helpers/handles";
+} from "@e2e/helpers/company";
+import { type Db, type Connect } from "@e2e/helpers/database";
+import { handlesOf } from "@e2e/helpers/handles";
 import {
   deadlocked,
   outcomeOf,
   race,
   raceRounds,
   raceTimeout
-} from "../../helpers/race";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/race";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import { issueMaterial } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 function signal() {
   let resolve!: () => void;

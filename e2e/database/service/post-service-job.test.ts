@@ -2,11 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { seed } from "@e2e/helpers/company";
+import { PROJECT_TEST_USER } from "@e2e/helpers/project";
+import { createServiceCompany } from "@e2e/helpers/service-job";
+import { expect, test } from "@e2e/helpers/test";
 import { SERVICE_JOB_UNIT_LEFT_ERROR } from "~/modules/service/service.service";
-import { seed } from "../../helpers/company";
-import { PROJECT_TEST_USER } from "../../helpers/project";
-import { createServiceCompany } from "../../helpers/service-job";
-import { expect, test } from "../../helpers/test";
 
 /** The ids of the job's 'Service Job' journals. */
 async function serviceJobJournals(

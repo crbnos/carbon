@@ -5,6 +5,10 @@
 // // Scanning units into a Draft inventory count: each row of the spec's scan
 // table (.ai/specs/2026-10-30-inventory-count-tracked-units.md).
 
+import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
+import { countUnits, draftCount } from "@e2e/helpers/count-units";
+import { type Db } from "@e2e/helpers/database";
+import { expect, test } from "@e2e/helpers/test";
 import {
   generateInventoryCountLines,
   importInventoryCountRows,
@@ -13,10 +17,6 @@ import {
   removeInventoryCountUnit
 } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { createCompany, type Company, seed, USER } from "../../helpers/company";
-import { countUnits, draftCount } from "../../helpers/count-units";
-import { type Db } from "../../helpers/database";
-import { expect, test } from "../../helpers/test";
 
 async function setup(db: Db) {
   const f = await createCompany(db);

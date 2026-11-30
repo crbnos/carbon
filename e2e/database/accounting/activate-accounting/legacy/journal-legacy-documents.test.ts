@@ -12,6 +12,22 @@
 import type { Database } from "@carbon/database";
 import { LEGACY_DOCUMENT_FAMILIES } from "@carbon/database/legacy-documents";
 import { formatPeriodLabel } from "@carbon/utils/accounting";
+import {
+  type UnbookedCompany,
+  glBalance,
+  journaledFamilies,
+  legacyDocumentCounts,
+  openLayersValue,
+  pay,
+  postServiceInvoice,
+  provisionalJournals,
+  receiveFiveParts,
+  shipFiveParts,
+  createUnbookedCompany
+} from "@e2e/helpers/accounting-activation";
+import { USER, unwrap, seed } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import {
   repairLegacyJournals as journalLegacyDocuments,
@@ -25,22 +41,6 @@ import {
   ACCOUNTING_NOT_STARTED,
   invokePosting
 } from "~/modules/shared/shared.service";
-import {
-  type UnbookedCompany,
-  glBalance,
-  journaledFamilies,
-  legacyDocumentCounts,
-  openLayersValue,
-  pay,
-  postServiceInvoice,
-  provisionalJournals,
-  receiveFiveParts,
-  shipFiveParts,
-  createUnbookedCompany
-} from "../../../../helpers/accounting-activation";
-import { USER, unwrap, seed } from "../../../../helpers/company";
-import { handlesOf } from "../../../../helpers/handles";
-import { expect, test } from "../../../../helpers/test";
 
 type SourceType = Database["public"]["Enums"]["journalEntrySourceType"];
 

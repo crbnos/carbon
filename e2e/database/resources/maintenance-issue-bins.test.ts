@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// 
+//
 // A maintenance spare-part issue took its whole quantity from the single
 // fullest bin, ignoring the item's default and never splitting, so that bin
 // went negative while another bin kept stock. It now draws like any untracked
@@ -10,18 +10,18 @@
 // them, never a quarantine unit. The un-issue puts each part back where it
 // was drawn.
 
-import { describe } from "vitest";
-import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
-import { invokePosting } from "~/modules/shared/shared.service";
 import {
   createCompany,
   type Company,
   seed,
   USER,
   unwrap
-} from "../../helpers/company";
-import { handlesOf } from "../../helpers/handles";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
+import { describe } from "vitest";
+import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 describe("maintenance spare-part issue bins", () => {
   let f: Company;

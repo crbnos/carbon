@@ -6,9 +6,9 @@
 // Cloud, the one edition where it reads the company's plan.
 
 import { companyHasFeature } from "@carbon/ee/plan.server";
+import { createCompany } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import { vi } from "vitest";
-import { createCompany } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 // `@carbon/env` reads these as it loads, so they are set before any import.
 vi.hoisted(() => {

@@ -8,14 +8,14 @@
 // lands while the delete runs.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { insertCompany, seed } from "@e2e/helpers/company";
+import { type Db, testId } from "@e2e/helpers/database";
+import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { Client } from "pg";
 import { describe } from "vitest";
 import * as resources from "~/modules/resources/resources.server";
-import { insertCompany, seed } from "../../helpers/company";
-import { type Db, testId } from "../../helpers/database";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
 const client = localServiceRoleClient();
 

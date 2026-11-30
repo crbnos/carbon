@@ -7,18 +7,18 @@
 // rows. The writes a page makes past RLS are in settings-scoping.test.ts, and
 // one record's custom fields in record-custom-fields.test.ts.
 
-import { sql } from "kysely";
-import { describe } from "vitest";
-import * as settings from "~/modules/settings/settings.server";
-import { DataType } from "~/modules/shared/types";
-import { receivedEvents } from "../../helpers/inngest-receiver";
 import {
   clientRefusingWritesTo,
   keyCaller,
   type TwoCompanies
-} from "../../helpers/callers";
-import { type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/callers";
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { receivedEvents } from "@e2e/helpers/inngest-receiver";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import { describe } from "vitest";
+import * as settings from "~/modules/settings/settings.server";
+import { DataType } from "~/modules/shared/types";
 
 type Client = TwoCompanies["client"];
 

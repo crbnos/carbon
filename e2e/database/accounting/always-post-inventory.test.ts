@@ -8,11 +8,6 @@
 // Posted in the period of the posting date.
 
 import {
-  postReceipt,
-  postShipment
-} from "~/modules/inventory/inventory.service";
-import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
-import {
   expectPostedJournals,
   expectProvisionalJournals,
   type Company,
@@ -21,10 +16,15 @@ import {
   stampCutover,
   USER,
   unwrap
-} from "../../helpers/company";
-import { stockPart } from "../../helpers/documents";
-import { handlesOf } from "../../helpers/handles";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/company";
+import { stockPart } from "@e2e/helpers/documents";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
+import {
+  postReceipt,
+  postShipment
+} from "~/modules/inventory/inventory.service";
+import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
 
 /** Ships two parts back to the supplier on a purchase return order. */
 async function shipPurchaseReturn(company: Company, key: string) {

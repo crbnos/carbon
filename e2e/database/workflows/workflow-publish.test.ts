@@ -4,12 +4,12 @@
 
 // @edition enterprise
 // A published workflow runs as its owner, so only its owner publishes it.
+import { type Company, seed, USER } from "@e2e/helpers/company";
+import { expect, test } from "@e2e/helpers/test";
 import {
   OWNER_ONLY_PUBLISH_MESSAGE,
   publishWorkflowVersion
 } from "~/modules/workflows/workflows.service";
-import { type Company, seed, USER } from "../../helpers/company";
-import { expect, test } from "../../helpers/test";
 
 /** A workflow of `USER`'s with one version holding only a trigger. */
 async function workflow(company: Company, key: string) {

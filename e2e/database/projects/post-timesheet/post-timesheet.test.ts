@@ -2,15 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { locationOf, seed } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { createProjectCompany, PROJECT_TEST_USER } from "@e2e/helpers/project";
+import { expect, test } from "@e2e/helpers/test";
 import {
   createTimesheetCorrection,
   postTimesheet
 } from "~/modules/projects/projects.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { locationOf, seed } from "../../../helpers/company";
-import { handlesOf } from "../../../helpers/handles";
-import { createProjectCompany, PROJECT_TEST_USER } from "../../../helpers/project";
-import { expect, test } from "../../../helpers/test";
 
 test("a submitted entry on an Expense project posts a journal, a ledger row and the Posted stamp", async ({
   db

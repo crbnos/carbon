@@ -5,15 +5,15 @@
 // Posting and voiding a lessee lease's purchase invoice, against a live
 // database: the account each Lease line debits, and the lines it refuses.
 
+import { handlesOf } from "@e2e/helpers/handles";
+import { createLease, type Lease } from "@e2e/helpers/lease";
+import { expect, test } from "@e2e/helpers/test";
 import { postPurchaseInvoice } from "~/modules/invoicing/invoicing.service";
 import {
   createLeaseInvoices,
   postLeaseAction as postLease
 } from "~/modules/purchasing/purchasing.service";
 import { invokePosting } from "~/modules/shared/shared.service";
-import { handlesOf } from "../../../helpers/handles";
-import { createLease, type Lease } from "../../../helpers/lease";
-import { expect, test } from "../../../helpers/test";
 
 async function activate(f: Lease) {
   const result = await invokePosting(

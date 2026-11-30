@@ -5,10 +5,10 @@
 // The method tree read
 // through PostgREST, which returns at most 1000 rows a request (max_rows).
 
+import { createBuyer } from "@e2e/helpers/purchasing";
+import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
-import { createBuyer } from "../../helpers/purchasing";
-import { localServiceRoleClient } from "../../helpers/supabase";
-import { expect, test } from "../../helpers/test";
 
 const { getMethodTree, getMethodTreeArray } =
   await import("~/modules/items/items.service");

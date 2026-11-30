@@ -6,14 +6,14 @@
 // and two imports of one file at the same time write each line once. Runs
 // against the local database; skips without one.
 
-import { sql } from "kysely";
-import { describe } from "vitest";
-import type { Db } from "../../helpers/database";
+import type { Db } from "@e2e/helpers/database";
 import {
   type MethodImport,
   createMethodImport
-} from "../../helpers/method-import";
-import { expect, test } from "../../helpers/test";
+} from "@e2e/helpers/method-import";
+import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
+import { describe } from "vitest";
 
 type Rows = Record<string, string>[];
 
