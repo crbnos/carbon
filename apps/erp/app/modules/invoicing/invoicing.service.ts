@@ -10013,16 +10013,22 @@ export const postSalesInvoiceInput = z.object({
 /** What a backdated invoice may not do: what it bills, moves or changes holds its own date. */
 function refuseBackdatedInvoice(invoice: {
   billsOrderLine: boolean;
-  billsRentalServiceOrProject: boolean;
+  billsLeaseRentalServiceOrProject: boolean;
+  schedulesRevenue: boolean;
   movesStock: boolean;
   changesAsset: boolean;
 }): void {
   if (invoice.billsOrderLine) {
     throw new InvalidInputError("A backdated post cannot bill an order line.");
   }
-  if (invoice.billsRentalServiceOrProject) {
+  if (invoice.billsLeaseRentalServiceOrProject) {
     throw new InvalidInputError(
-      "A backdated post cannot bill a rental, a service job or a project."
+      "A backdated post cannot bill a lease, a rental, a service job or a project."
+    );
+  }
+  if (invoice.schedulesRevenue) {
+    throw new InvalidInputError(
+      "A backdated post cannot defer revenue or bill a customer contract."
     );
   }
   if (invoice.movesStock) {
@@ -10919,8 +10925,12 @@ export async function postSalesInvoice(
         if (backdatedTo) {
           refuseBackdatedInvoice({
             billsOrderLine: salesOrderLineIds.length > 0,
-            billsRentalServiceOrProject:
+            billsLeaseRentalServiceOrProject:
               rentalInvoiceLines.length > 0 || billedServiceLineIds.size > 0,
+            // Their schedule rows and contract movements hold their own dates.
+            schedulesRevenue:
+              journal.deferrals.length > 0 ||
+              journal.contractMovements.length > 0,
             movesStock:
               shipmentLineInserts.length > 0 ||
               itemLedgerInserts.length > 0 ||
@@ -12798,6 +12808,12 @@ export function postMemoTransaction(
     ) {
       throw new InvalidInputError(
         "A backdated post cannot credit a return order."
+      );
+    }
+    // Their schedule rows and contract movements hold their own dates.
+    if (backdatedTo && (memo.customerContractId || memo.rentalAgreementId)) {
+      throw new InvalidInputError(
+        "A backdated post cannot credit a rental or a customer contract."
       );
     }
     const postingDate =
@@ -15049,7 +15065,7 @@ export function postPaymentTransaction(
       type === "post"
         ? payment.paymentDate
         : voidPostingDate({
-            documentPostingDate: payment.postingDate,
+            documentPostingDate: payment.postingDate ?? payment.paymentDate,
             today,
             postingStatus
           });
@@ -19954,7 +19970,13 @@ export async function postPurchaseInvoice(
         billsOrderLine: purchaseInvoiceLines.data.some(
           (line) => !!line.purchaseOrderLineId
         ),
-        billsRentalServiceOrProject: false,
+        // A lease line settles a lease payment row, and a project charge
+        // posts to the project's ledger; both hold their own dates.
+        billsLeaseRentalServiceOrProject:
+          purchaseInvoiceLines.data.some(
+            (line) => line.invoiceLineType === "Lease"
+          ) || posting.projectDrafts.some((draft) => !draft.fixedAssetId),
+        schedulesRevenue: false,
         movesStock:
           receiptLineInserts.length > 0 ||
           itemLedgerInserts.length > 0 ||

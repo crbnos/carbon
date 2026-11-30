@@ -140,13 +140,31 @@ const REVERSIBLE_LAYER_DOCUMENTS = [
 ] as const;
 
 /**
- * A layer of a document that moved none of the item before the cutover, all
- * told: its void took the stock back. Read from the item ledger, as a force
- * delete removes the document.
+ * A layer of a voided document that moved none of the item before the
+ * cutover, all told: its void took the stock back. A document still live
+ * keeps its layers, even when its own lines net to nothing (a receipt that
+ * takes units in and returns older ones). A force delete voids the document
+ * and then removes it, so a missing document counts as voided; the movements
+ * are read from the item ledger, which it keeps.
  */
 function takenBackBeforeCutover(companyId: string, cutoverDate: string) {
   return sql<boolean>`(
     "costLedger"."documentType" IN (${sql.join(REVERSIBLE_LAYER_DOCUMENTS)})
+    AND NOT EXISTS (
+      SELECT 1
+      FROM "receipt" document
+      WHERE document."companyId" = ${companyId}
+        AND document."id" = "costLedger"."documentId"
+        AND "costLedger"."documentType" IN ('Purchase Receipt', 'Sales Return Receipt')
+        AND document."status" <> 'Voided'
+      UNION ALL
+      SELECT 1
+      FROM "purchaseInvoice" document
+      WHERE document."companyId" = ${companyId}
+        AND document."id" = "costLedger"."documentId"
+        AND "costLedger"."documentType" = 'Purchase Invoice'
+        AND document."status" <> 'Voided'
+    )
     AND (
       SELECT abs(sum(movement."quantity"))
       FROM "itemLedger" movement

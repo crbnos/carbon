@@ -23,13 +23,14 @@ import {
   shipFiveParts,
   type UnbookedCompany
 } from "@e2e/helpers/accounting-activation";
-import { seed, unwrap, USER } from "@e2e/helpers/company";
+import { locationOf, seed, unwrap, USER } from "@e2e/helpers/company";
 import {
   draftServiceInvoice,
   draftSuppliesInvoice
 } from "@e2e/helpers/documents";
 import { handlesOf } from "@e2e/helpers/handles";
 import { expect, test } from "@e2e/helpers/test";
+import { sql } from "kysely";
 import {
   activateAccounting,
   postCharge,
@@ -120,7 +121,131 @@ async function shipPurchaseReturnOf(
   return shipment.id;
 }
 
-/** Enables from a trial balance of `assets` against retained earnings. */
+/** Ships two parts to a second location on a warehouse transfer. */
+async function shipTransferOfTwo(
+  company: UnbookedCompany,
+  beforePost?: (shipmentId: string) => Promise<void>
+): Promise<string> {
+  const warehouseId = `${company.prefix}-warehouse`;
+  const warehouseTransferId = `${company.prefix}-wt`;
+  await seed(company, async (trx) => {
+    await trx
+      .insertInto("location")
+      .values(locationOf(company, warehouseId, "Warehouse"))
+      .execute();
+    await trx
+      .insertInto("warehouseTransfer")
+      .values({
+        id: warehouseTransferId,
+        transferId: "WT-1",
+        fromLocationId: company.locationId,
+        toLocationId: warehouseId,
+        status: "To Ship and Receive",
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .insertInto("warehouseTransferLine")
+      .values({
+        transferId: warehouseTransferId,
+        itemId: company.partId,
+        quantity: 2,
+        fromLocationId: company.locationId,
+        toLocationId: warehouseId,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+  });
+  const shipment = unwrap(
+    await invokeCreate(handlesOf(company.ctx), {
+      type: "shipmentFromWarehouseTransfer",
+      warehouseTransferId
+    })
+  ) as { id: string };
+  await beforePost?.(shipment.id);
+  unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "post-shipment",
+      { type: "post", shipmentId: shipment.id },
+      postShipment
+    )
+  );
+  return shipment.id;
+}
+
+/** The part on hand per location, dated before the cutover. */
+async function stockByLocationAtCutover(company: UnbookedCompany) {
+  const rows = await company.db
+    .selectFrom("itemLedger")
+    .select([
+      "locationId",
+      (eb) => eb.fn.sum<number>("quantity").as("quantity")
+    ])
+    .where("companyId", "=", company.companyId)
+    .where("itemId", "=", company.partId)
+    .where("postingDate", "<", company.cutoverDate)
+    .groupBy("locationId")
+    .execute();
+  return Object.fromEntries(
+    rows
+      .filter((row) => Number(row.quantity) !== 0)
+      .map((row) => [row.locationId, Number(row.quantity)])
+  );
+}
+
+/**
+ * `db`, which runs `afterRead` once, right after the first read of the
+ * company's cutover date returns.
+ */
+function afterCutoverRead<T extends object>(
+  db: T,
+  afterRead: () => Promise<unknown>
+): T {
+  let fired = false;
+  const wrap = (builder: object, readsCutover: boolean): object =>
+    new Proxy(builder, {
+      get(target, key) {
+        const value: unknown = Reflect.get(target, key, target);
+        if (typeof value !== "function") return value;
+        return (...args: unknown[]) => {
+          if (typeof key === "string" && key.startsWith("execute")) {
+            return (async () => {
+              const result = await value.apply(target, args);
+              if (readsCutover && !fired) {
+                fired = true;
+                await afterRead();
+              }
+              return result;
+            })();
+          }
+          const next: unknown = value.apply(target, args);
+          const reads =
+            readsCutover ||
+            (key === "select" && args.flat().includes("accountingCutoverDate"));
+          return next && typeof next === "object" ? wrap(next, reads) : next;
+        };
+      }
+    });
+  return new Proxy(db, {
+    get(target, key) {
+      const value: unknown = Reflect.get(target, key, target);
+      if (typeof value !== "function") return value;
+      if (key === "selectFrom") {
+        return (table: unknown) => {
+          const builder = value.call(target, table) as object;
+          return table === "companySettings" ? wrap(builder, false) : builder;
+        };
+      }
+      return value.bind(target);
+    }
+  });
+}
+
+/** Enables from a trial balance of `balances` (a credit as a negative)
+ *  against retained earnings. */
 async function enable(
   company: UnbookedCompany,
   assets: Partial<Record<AccountName, number>>
@@ -142,14 +267,18 @@ async function enable(
     lines: [
       ...entries.map(([name, amount]) => ({
         accountId: company.account(name),
-        debit: amount,
-        credit: 0
+        debit: Math.max(amount, 0),
+        credit: Math.max(-amount, 0)
       })),
-      {
-        accountId: company.account("retained-earnings"),
-        debit: 0,
-        credit: total
-      }
+      ...(total === 0
+        ? []
+        : [
+            {
+              accountId: company.account("retained-earnings"),
+              debit: Math.max(-total, 0),
+              credit: Math.max(total, 0)
+            }
+          ])
     ]
   });
   unwrap(
@@ -316,6 +445,194 @@ test("a receipt voided on a date after the cutover still opens with its stock", 
   ]);
 });
 
+test("a voided sales return receipt leaves the stock before it", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  await stockFive(company, 8);
+  // With no shipment to follow, the return comes back at the item's unit
+  // cost: 20, against 8 for the stock on hand.
+  const salesReturnOrderId = `${company.prefix}-rma`;
+  await seed(company, async (trx) => {
+    await trx
+      .updateTable("itemCost")
+      .set({ unitCost: 20 })
+      .where("itemId", "=", company.partId)
+      .where("companyId", "=", company.companyId)
+      .execute();
+    await trx
+      .insertInto("salesReturnOrder")
+      .values({
+        id: salesReturnOrderId,
+        salesReturnOrderId: "RMA-1",
+        customerId: company.customerId,
+        currencyCode: "USD",
+        orderDate: company.today,
+        locationId: company.locationId,
+        status: "To Receive",
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .insertInto("salesReturnOrderLine")
+      .values({
+        salesReturnOrderId,
+        itemId: company.partId,
+        quantity: 2,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+  });
+  const receipt = unwrap(
+    await invokeCreate(handlesOf(company.ctx), {
+      type: "receiptFromSalesReturnOrder",
+      salesReturnOrderId,
+      locationId: company.locationId
+    })
+  );
+  unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "post-receipt",
+      { type: "post", receiptId: receipt.id },
+      postReceipt
+    )
+  );
+  const returned = await db
+    .selectFrom("costLedger")
+    .select(["quantity", "cost"])
+    .where("documentId", "=", receipt.id)
+    .where("companyId", "=", company.companyId)
+    .execute();
+  expect(
+    returned.map((row) => [Number(row.quantity), Number(row.cost)])
+  ).toEqual([[2, 40]]);
+  await moveBeforeCutover(company);
+  unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "post-receipt",
+      { type: "void", receiptId: receipt.id },
+      postReceipt
+    )
+  );
+  await expectFiveAtEight(company);
+});
+
+// A live receipt whose lines net to nothing is not a void: it keeps its layer.
+test("a receipt that takes in five at 12 and returns five older at 8 opens with its five at 12", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  const purchaseOrderId = `${company.prefix}-po-mixed`;
+  const [older, newer] = await seed(company, async (trx) => {
+    const interaction = await trx
+      .insertInto("supplierInteraction")
+      .values({ supplierId: company.supplierId, companyId: company.companyId })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto("purchaseOrder")
+      .values({
+        id: purchaseOrderId,
+        purchaseOrderId: "PO-MIXED",
+        supplierId: company.supplierId,
+        supplierInteractionId: interaction.id,
+        currencyCode: "USD",
+        exchangeRate: 1,
+        status: "To Receive and Invoice",
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .insertInto("purchaseOrderDelivery")
+      .values({
+        id: purchaseOrderId,
+        locationId: company.locationId,
+        companyId: company.companyId
+      })
+      .execute();
+    const lines = await trx
+      .insertInto("purchaseOrderLine")
+      .values(
+        [
+          { purchaseQuantity: 10, supplierUnitPrice: 8 },
+          { purchaseQuantity: 5, supplierUnitPrice: 12 }
+        ].map((line) => ({
+          ...line,
+          purchaseOrderId,
+          purchaseOrderLineType: "Part" as const,
+          itemId: company.partId,
+          exchangeRate: 1,
+          conversionFactor: 1,
+          inventoryUnitOfMeasureCode: "EA",
+          locationId: company.locationId,
+          companyId: company.companyId,
+          createdBy: USER
+        }))
+      )
+      .returning(["id", "supplierUnitPrice"])
+      .execute();
+    return [8, 12].map(
+      (price) =>
+        lines.find((line) => Number(line.supplierUnitPrice) === price)!.id
+    );
+  });
+  const receive = async (received: [string, number][]) => {
+    const receipt = unwrap(
+      await invokeCreate(handlesOf(company.ctx), {
+        type: "receiptFromPurchaseOrder",
+        purchaseOrderId,
+        locationId: company.locationId
+      })
+    );
+    await seed(company, async (trx) => {
+      for (const [lineId, receivedQuantity] of received) {
+        await trx
+          .updateTable("receiptLine")
+          .set({ receivedQuantity })
+          .where("receiptId", "=", receipt.id)
+          .where("lineId", "=", lineId)
+          .where("companyId", "=", company.companyId)
+          .execute();
+      }
+    });
+    unwrap(
+      await invokePosting(
+        handlesOf(company.ctx),
+        "post-receipt",
+        { type: "post", receiptId: receipt.id },
+        postReceipt
+      )
+    );
+  };
+  await receive([
+    [older!, 5],
+    [newer!, 0]
+  ]);
+  // The same receipt takes in five at 12 and sends back the five at 8.
+  await receive([
+    [older!, -5],
+    [newer!, 5]
+  ]);
+  await moveBeforeCutover(company);
+
+  const inventory = await getCutoverInventory(db, {
+    companyId: company.companyId,
+    cutoverDate: company.cutoverDate
+  });
+  expect(inventory.map((row) => [row.quantity, row.unitCost])).toEqual([
+    [5, 12]
+  ]);
+  // Neither receipt is invoiced: 40 + 60 - 40 received, not invoiced.
+  await enable(company, { inventory: 60, grni: -60 });
+  expect(await balances(company)).toEqual({ inventory: 60, grni: 60 });
+  expect(await openLayersValue(company)).toBeCloseTo(60, 6);
+});
+
 test("a voided purchase return leaves the stock and the cost it took out", async ({
   db
 }) => {
@@ -363,6 +680,206 @@ test("a voided shipment leaves the stock it took out", async ({ db }) => {
     )
   );
   await expectFiveAtEight(company);
+});
+
+test("a transfer shipment posts on today's date, and its void before the cutover takes that date", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  await stockFive(company, 8);
+  const shipmentId = await shipTransferOfTwo(company);
+  const shipment = await db
+    .selectFrom("shipment")
+    .select(sql<string | null>`"postingDate"::text`.as("postingDate"))
+    .where("id", "=", shipmentId)
+    .executeTakeFirstOrThrow();
+  expect(shipment.postingDate).toBe(company.today);
+  await moveBeforeCutover(company);
+  await seed(company, (trx) =>
+    trx
+      .updateTable("shipment")
+      .set({ postingDate: company.beforeCutover })
+      .where("id", "=", shipmentId)
+      .execute()
+  );
+  unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "post-shipment",
+      { type: "void", shipmentId },
+      postShipment
+    )
+  );
+  expect(await stockByLocationAtCutover(company)).toEqual({
+    [company.locationId]: 5
+  });
+});
+
+// Posted before transfer shipments took a posting date: the date is the
+// day its stock left.
+test("a transfer shipment posted with no posting date voids on the day its stock left", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  await stockFive(company, 8);
+  const shipmentId = await shipTransferOfTwo(company);
+  await seed(company, (trx) =>
+    trx
+      .updateTable("shipment")
+      .set({ postingDate: null })
+      .where("id", "=", shipmentId)
+      .execute()
+  );
+  await moveBeforeCutover(company);
+  unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "post-shipment",
+      { type: "void", shipmentId },
+      postShipment
+    )
+  );
+  expect(await stockByLocationAtCutover(company)).toEqual({
+    [company.locationId]: 5
+  });
+});
+
+// Its post skips a line that names no line of the transfer, so the day is
+// read from the lines it moved.
+test("a transfer shipment with no posting date and a line its transfer lacks voids on the day its stock left", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  await stockFive(company, 8);
+  const shipmentId = await shipTransferOfTwo(company, (id) =>
+    seed(company, async (trx) => {
+      const {
+        id: _id,
+        createdAt: _createdAt,
+        ...line
+      } = await trx
+        .selectFrom("shipmentLine")
+        .selectAll()
+        .where("shipmentId", "=", id)
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto("shipmentLine")
+        .values({ ...line, lineId: `${company.prefix}-no-such-line` })
+        .execute();
+    })
+  );
+  await seed(company, (trx) =>
+    trx
+      .updateTable("shipment")
+      .set({ postingDate: null })
+      .where("id", "=", shipmentId)
+      .execute()
+  );
+  await moveBeforeCutover(company);
+  unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "post-shipment",
+      { type: "void", shipmentId },
+      postShipment
+    )
+  );
+  expect(await stockByLocationAtCutover(company)).toEqual({
+    [company.locationId]: 5
+  });
+});
+
+test("a transfer shipment with no posting date whose movements cannot be found is not voided", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  await stockFive(company, 8);
+  const shipmentId = await shipTransferOfTwo(company);
+  // Renaming the transfer leaves its ledger rows under the old number.
+  await seed(company, async (trx) => {
+    await trx
+      .updateTable("shipment")
+      .set({ postingDate: null })
+      .where("id", "=", shipmentId)
+      .execute();
+    await trx
+      .updateTable("warehouseTransfer")
+      .set({ transferId: "WT-RENAMED" })
+      .where("id", "=", `${company.prefix}-wt`)
+      .execute();
+  });
+  const stock = async () =>
+    (
+      await db
+        .selectFrom("itemLedger")
+        .select(["locationId", "quantity", "postingDate"])
+        .where("companyId", "=", company.companyId)
+        .orderBy("createdAt")
+        .orderBy("locationId")
+        .execute()
+    ).map((row) => [row.locationId, Number(row.quantity), row.postingDate]);
+  const before = await stock();
+  const voided = await invokePosting(
+    handlesOf(company.ctx),
+    "post-shipment",
+    { type: "void", shipmentId },
+    postShipment
+  );
+  expect(voided.error?.status).toBe(400);
+  expect(await stock()).toEqual(before);
+  const shipment = await db
+    .selectFrom("shipment")
+    .select("status")
+    .where("id", "=", shipmentId)
+    .executeTakeFirstOrThrow();
+  expect(shipment.status).toBe("Posted");
+});
+
+test("a shipment void is refused when accounting is set up after it reads the cutover", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  await stockFive(company, 8);
+  const shipmentId = await shipFiveParts(company);
+  await moveBeforeCutover(company);
+  await seed(company, (trx) =>
+    trx
+      .updateTable("shipment")
+      .set({ postingDate: company.beforeCutover })
+      .where("id", "=", shipmentId)
+      .execute()
+  );
+  const ledgerRows = async () =>
+    (
+      await db
+        .selectFrom("itemLedger")
+        .select("id")
+        .where("companyId", "=", company.companyId)
+        .execute()
+    ).length;
+  const before = await ledgerRows();
+  // The enable commits right after the void reads the cutover.
+  const racing = afterCutoverRead(db, () =>
+    db
+      .updateTable("companySettings")
+      .set({ accountingCutoverDate: company.cutoverDate })
+      .where("id", "=", company.companyId)
+      .execute()
+  );
+  const voided = await invokePosting(
+    handlesOf({ ...company.ctx, db: racing }),
+    "post-shipment",
+    { type: "void", shipmentId },
+    postShipment
+  );
+  expect(voided.error).not.toBeNull();
+  const shipment = await db
+    .selectFrom("shipment")
+    .select("status")
+    .where("id", "=", shipmentId)
+    .executeTakeFirstOrThrow();
+  expect(shipment.status).toBe("Posted");
+  expect(await ledgerRows()).toBe(before);
 });
 
 test("a voided purchase invoice of stock leaves the stock and the cost before it", async ({
