@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { ServerFnError } from "@carbon/api/errors";
-import { testContext } from "@tests/support/test-context";
+import { testContext } from "@e2e/helpers/test-context";
 import { describe, expect, it } from "vitest";
 import { adjustInventory } from "~/modules/inventory/inventory.server";
 import {

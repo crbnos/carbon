@@ -7,14 +7,14 @@
     },
     "test": {
       "dependsOn": ["$TURBO_EXTENDS$", "//#generate:mcp"],
-      "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/tests/support/**"]
+      "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/e2e/helpers/**"]
     },
     "typecheck": {
       "dependsOn": ["$TURBO_EXTENDS$", "//#generate:mcp"],
       "inputs": [
         "$TURBO_EXTENDS$",
-        "$TURBO_ROOT$/tests/**/*.ts",
-        "$TURBO_ROOT$/tests/package.json"
+        "$TURBO_ROOT$/e2e/**/*.ts",
+        "$TURBO_ROOT$/e2e/package.json"
       ]
     }
   }

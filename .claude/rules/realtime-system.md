@@ -81,7 +81,7 @@ manifest (`"realtime.messages"`): an employee of the company may join a
 `company:` topic, and a user may join a `user:` topic that carries their own id.
 Realtime checks the policy once, at join — not per change per subscriber, which
 is what made `postgres_changes` a single-threaded bottleneck across tenants.
-Pinned by `tests/database/sql/realtime-broadcast.test.sql`.
+Pinned by `e2e/database/sql/realtime-broadcast.test.sql`.
 
 ## Making a page live
 

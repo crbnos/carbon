@@ -128,7 +128,7 @@ up the `Consume` edges (input = the unit, output = the parent) while the unit is
 
 It returns no row when the scanned unit is not in the company. It is `SECURITY INVOKER`, so the
 caller's RLS applies. The MES calls it through `getTravelerTarget` (`apps/mes/app/services/traveler.server.ts`).
-Pinned by `tests/database/sql/traveler-target.test.sql`.
+Pinned by `e2e/database/sql/traveler-target.test.sql`.
 
 **Batch variants** (`20260430090114`, take a `TEXT[]`, add a `sourceEntityId` output column;
 `20260929152451` adds `p_company_id`):

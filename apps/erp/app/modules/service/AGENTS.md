@@ -41,11 +41,11 @@ pnpm exec turbo run typecheck --filter=erp
 cd apps/erp && pnpm exec vitest run app/modules/service apps/erp/app/components/ScheduleMatrix/schedule-matrix.test.ts
 pnpm --filter @carbon/utils exec vitest run src/service-job.test.ts
 # live database (load the worktree SUPABASE_* env first):
-cd tests && pnpm exec vitest run database/post-service-job database/create-service-invoice \
-  tests/database/inventory/issue/service-job.test.ts tests/database/inventory/post-receipt/service-return.test.ts \
-  tests/database/inventory/post-shipment/service-return.test.ts \
-  tests/database/invoicing/post-sales-invoice/service-job-posting.test.ts \
-  tests/database/accounting/propose-revenue-recognition-run-service-job-revenue.test.ts
+cd e2e && pnpm exec vitest run database/post-service-job database/create-service-invoice \
+  e2e/database/inventory/issue/service-job.test.ts e2e/database/inventory/post-receipt/service-return.test.ts \
+  e2e/database/inventory/post-shipment/service-return.test.ts \
+  e2e/database/invoicing/post-sales-invoice/service-job-posting.test.ts \
+  e2e/database/accounting/propose-revenue-recognition-run-service-job-revenue.test.ts
 ```
 
 ## Key Data Model

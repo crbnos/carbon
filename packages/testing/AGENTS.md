@@ -1,6 +1,6 @@
 # @carbon/testing
 
-The helpers Carbon's end-to-end tests are written with, and what the app shares with them. No tests, records or runner live here: the official suite (its tests, its records and the runner) is closed source and is cloned into `tests/e2e/.harness/`, and this checkout's own tests go in `tests/e2e/` (see `tests/e2e/README.md`).
+The helpers Carbon's end-to-end tests are written with, and what the app shares with them. No tests, records or runner live here: the official suite (its tests, its records and the runner) is closed source and is cloned into `e2e/ui/.harness/`, and this checkout's own tests go in `e2e/ui/` (see `e2e/ui/README.md`).
 
 | Export | What it is | Who imports it |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ test("my-fork.part: a part keeps its name", { session: "user" }, async ({ erp })
 
 ## Always
 
-- **Keep tests and records out of this package.** It holds what every suite shares; the official suite lives in `tests/e2e/.harness/`, this checkout's own tests in `tests/e2e/`.
+- **Keep tests and records out of this package.** It holds what every suite shares; the official suite lives in `e2e/ui/.harness/`, this checkout's own tests in `e2e/ui/`.
 - **Find app elements by test id**: `getRegistryId(key)` for actions, dialogs and forms, the field's validator key for a field. Record data (a name in a list) is found by its text inside an element that has an id.
 - **Add an id to `TestRegistry` when a test first needs it**, keyed `<record>.<name>`, then put it on the element: `data-testid={getRegistryId("purchaseOrder.finalize")}`. Write its text by the scheme in the header of `src/registry.ts`; `src/registry.test.ts` fails one that breaks it or repeats another. Land the id in Carbon before the test that uses it: an id does nothing on its own.
 - **Drive through the app, check in the database.** Actions use `app` and `ui`; questions read `db`, Carbon's API signed in with the service role key. That key can write, so only questions use `db`, and they only read: every change goes through the app.
@@ -65,7 +65,7 @@ test("my-fork.part: a part keeps its name", { session: "user" }, async ({ erp })
 
 ## This checkout's own tests
 
-A test in `tests/e2e/**/*.e2e.ts` imports from `@carbon/testing/helpers` and uses `{ session: "user" }`, the signed-in session the official runner saves. The runner finds and runs these beside its own tests; nothing here lists them.
+A test in `e2e/ui/**/*.e2e.ts` imports from `@carbon/testing/helpers` and uses `{ session: "user" }`, the signed-in session the official runner saves. The runner finds and runs these beside its own tests; nothing here lists them.
 
 ## What a test needs from where it runs
 

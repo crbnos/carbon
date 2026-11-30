@@ -308,7 +308,7 @@ Phase-7 write) and throws on failure.
      are already committed. The write is `writePlanningActionDiff`
      (`planning-action-write.ts`, with `naturalKey`, `keyPeriodFor`,
      `diffPlanningActions`, `writePlanningActions` and `writePegs`;
-     tested in `tests/database/planning/planning-actions-write.test.ts`). Under the lock,
+     tested in `e2e/database/planning/planning-actions-write.test.ts`). Under the lock,
      `writePlanningActions` first reads which of the jobs, PO lines and planned
      orders the candidates name still exist (one `FOR KEY SHARE` read per kind,
      `withLiveTargets`) and drops a candidate whose order is gone, so a document
@@ -600,7 +600,7 @@ Actions filter and `latestOrderDate` (`20261126091514`).
   retrying in step, then the run fails with "Run MRP again". Any other error is
   not retried. Without it a convert that
   committed between the run's read and its write was overwritten (a converted
-  week planned again is a second Make). Tested in `tests/database/planning/planned-order-write.test.ts`.
+  week planned again is a second Make). Tested in `e2e/database/planning/planned-order-write.test.ts`.
 - **Diff-write.** `writePlannedOrderDiff(trx, …)` (`planned-order-write.ts`) is the
   first write of the Phase-7 transaction, after only the `mrp:` lock and the
   newest-run check (*Planning actions* above): it takes the planning lock, runs the
@@ -611,7 +611,7 @@ Actions filter and `latestOrderDate` (`20261126091514`).
   `status = 'Planned'`). Set-based, 500 rows a statement, every statement scoped by
   `companyId`. Returns natural key → id for the worklist (`withPlannedOrderIds`
   then names each new Order / Make's id). Tested in
-  `tests/database/planning/planned-order-write.test.ts`, with the failed later
+  `e2e/database/planning/planned-order-write.test.ts`, with the failed later
   statement that leaves the previous planned orders unchanged. A dataset apply drops `plannedOrder`
   (`TRANSIENT_MRP_TABLES`, `datasets/wipe.ts`); a backup keeps it (Firm rows are
   planner state).
@@ -707,7 +707,7 @@ Actions filter and `latestOrderDate` (`20261126091514`).
   UPDATE, one DELETE for the batch. A planned order with no document left
   stays; the next run sizes it again. Two orders merged into one PO line point
   both planned orders at it. A Converted row cascades away with its document.
-  Pinned by `tests/database/planning/convert-planned-orders.test.ts` and
+  Pinned by `e2e/database/planning/convert-planned-orders.test.ts` and
   `apps/erp/app/modules/production/ui/Planning/planned-orders-from-actions.test.ts` ("suggestions from the
   week's planned orders").
 - **Firm / unfirm / edit / apply** (`production.service.ts`, operations in
@@ -768,7 +768,7 @@ Actions filter and `latestOrderDate` (`20261126091514`).
   no other row of the page moves. A Make order explodes to its components,
   which may be rows of the production grid too. Placing an order drops only
   its own row's draft. Pinned by
-  `tests/database/planning/planned-order-firm.test.ts`.
+  `e2e/database/planning/planned-order-firm.test.ts`.
 - **UI.** Both order drawers render `DrawerPlannedOrders` (Planned Orders section,
   above Suggested Jobs / Orders, common segment only): `useLoaderQuery` reads
   `api+/production.planned-orders` (`path.to.api.plannedOrders`; its loader runs
@@ -799,7 +799,7 @@ Actions filter and `latestOrderDate` (`20261126091514`).
   keeps the stored fence; the location form route always sends it, an emptied
   field as 0. `updateItemPlanning` (`items.server.ts`) keeps the stored item fence
   the same way when `planningTimeFenceDays` is left out; `null` inherits the
-  location's, and the four item planning routes send an emptied field as `null`. Pinned by `tests/database/resources/location-planning-fence.test.ts`.
+  location's, and the four item planning routes send an emptied field as `null`. Pinned by `e2e/database/resources/location-planning-fence.test.ts`.
 - **Horizon gap.** The engine plans 72 weeks, the worklist reads 48
   (`WEEKS_TO_PLAN`): a new planned order due after week 48 gets no Order /
   Make. A change action on a held planned order in a later week goes in the
@@ -914,7 +914,7 @@ All join through `itemReplenishment` to expose `replenishmentSystem`, `leadTime`
   scrap allowance (`productionQuantity − quantity`) is expected to be lost,
   so it is not supply. Every reader books that one figure: MRP, the planning
   actions, available-to-promise, the buildable check's on-order and the item
-  planning chart. Pinned by `tests/database/planning/open-production-orders.test.ts`.
+  planning chart. Pinned by `e2e/database/planning/open-production-orders.test.ts`.
 - `openPurchaseOrderLines` — `purchaseOrderLineType != 'Service'`, `purchaseOrderType <>
   'Outside Processing'` (the job it serves is the supply; receiving it stocks nothing), status IN
   `('To Receive','To Receive and Invoice','Planned')`; `dueDate` = the line's
@@ -1267,7 +1267,7 @@ never offered a Cancel, Defer or Expedite.
   or targets a planned order of the page's `orderType` (Buy for purchasing, Make
   for production — `20261126091514`; the grid's `latestOrderDate` reads the same
   set). Before that, a row whose only action was on a planned order was hidden
-  (pinned by `tests/database/planning/planning-grid-planned-order-actions.test.ts`). The
+  (pinned by `e2e/database/planning/planning-grid-planned-order-actions.test.ts`). The
   loader then reads the actions for the rows ON THE PAGE (`getPlanningActions`
   with `itemIds`, paged). An earlier version loaded the location's first 500
   actions and resolved item ids from them — it silently dropped items past the

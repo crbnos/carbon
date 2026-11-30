@@ -13,7 +13,7 @@ import { action } from "./internal.postings.$name";
 
 // SESSION_SECRET as vitest.config.ts sets it. With no Redis here the endpoint
 // accepts a signed call without its replay check, which
-// tests/database/platform/internal-postings-replay.test.ts covers.
+// e2e/database/platform/internal-postings-replay.test.ts covers.
 const SECRET = "test";
 
 // The one posting the calls below may reach, registered through the app's seam.

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { testContext } from "@tests/support/test-context";
+import { testContext } from "@e2e/helpers/test-context";
 import { describe, expect, it } from "vitest";
 import {
   addItemPredecessor,

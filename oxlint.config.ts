@@ -185,7 +185,7 @@ export default defineConfig({
       rules: { "no-console": "off" }
     },
     {
-      files: ["tests/**"],
+      files: ["e2e/**"],
       rules: { "no-console": "off", "no-restricted-imports": "off" }
     },
     {

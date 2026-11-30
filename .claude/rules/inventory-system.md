@@ -52,7 +52,7 @@ Key service functions (verified):
   shipment's ledger rows) and `issue`'s `createMaterialWipEntries`. Receipt and job-output
   layers cover many units and stay unstamped, so a received serial is still FIFO-costed.
   Pinned by `apps/erp/app/modules/shared/shared.cost-layer-order.test.ts` and the database test
-  `tests/database/inventory/calculate-cogs.test.ts`. **Children of a layer** (`appliesToCostLedgerId`,
+  `e2e/database/inventory/calculate-cogs.test.ts`. **Children of a layer** (`appliesToCostLedgerId`,
   `adjustment = true`: purchase price variance, a `Revaluation` and
   write-down) are applied with their parent. On an unstamped layer the children cover
   its units in turn (`createdAt` order, each only up to the quantity taken). On a layer
@@ -60,7 +60,7 @@ Key service functions (verified):
   backflush (`backflush_job_materials`, migration `20261021003200`) follows the same rules:
   it issues only untracked material, so it takes unstamped layers first and a stamped
   layer last, and it applies every open child of a stamped layer in full. Pinned by
-  `tests/database/sql/backflush-layer-children.test.sql`.
+  `e2e/database/sql/backflush-layer-children.test.sql`.
   **`get_inventory_valuation`** (migration
   `20261021003000_valuation-child-rows.sql`) counts only parent rows as layers and adds each
   open child's remaining cost to its parent; it counted an open child as a layer of its
@@ -159,7 +159,7 @@ Key service functions (verified):
   (`untrackedPickShortfall`, under the draw lock; single pick, Pick All and the move
   dialog). A Put Away line keeps its own check (`putAwayPickShortfall`). The lines are
   ordered by item id with numbers as numbers. Pinned by
-  `tests/database/inventory/stock-transfer-pick-stock.test.ts`.
+  `e2e/database/inventory/stock-transfer-pick-stock.test.ts`.
 - Pick, unpick and unissue post from the ledger, not from the saved bin (`postPicking`,
   `issueMaterial`). An untracked pick locks the draw (`lockUntrackedDraws`), reads the bins
   again, chooses the source with `chooseSourceBin` and splits it with
@@ -173,7 +173,7 @@ Key service functions (verified):
   (`unconsumeTrackedEntities` in `issueMaterial`) returns each unit to the bin and stripe of
   its newest negative `Consumption` row (ledger read newest first by `createdAt`), not to any
   other row of its history: a unit picked or transferred after receipt has rows in bins it
-  has left. Pinned by `tests/database/inventory/unconsume-tracked-bin.test.ts`.
+  has left. Pinned by `e2e/database/inventory/unconsume-tracked-bin.test.ts`.
 - A picking list line's lineside (`toStorageUnitId`) can be empty: a release picking list is
   made before the scheduler gives an operation with only a process its work center. Each pick
   (`inventory`, `serial`, `batch` in `postPicking`) fills it under the line lock
@@ -386,7 +386,7 @@ not supply (migration `20261029090412_non-nettable-storage.sql`). The form field
   (a kanban scan included) keep a non-nettable pick method default, since receiving into an
   inspection area is a deliberate setup. Under strict backflush a non-nettable Pull From
   counts as none at activation and release (production `AGENTS.md` → Strict backflush).
-  Pinned by `tests/database/inventory/non-nettable-fullest-bin.test.ts` and
+  Pinned by `e2e/database/inventory/non-nettable-fullest-bin.test.ts` and
   `strict-backflush.test.ts`.
 - **An untracked draw takes stock from the bins that hold it.** Outside strict backflush, the
   completion backflush (`issueJobOperationMaterials`), the manual and step issue
@@ -410,8 +410,8 @@ not supply (migration `20261029090412_non-nettable-storage.sql`). The form field
   The MES step backflush sends `maxQuantityIssued` (its target), and `partToOperation` issues only
   what still reaches it under the job material's lock. A draw records what picked and
   lineside budgets already took from a bin before it plans the rest. Pinned by
-  `picked-consumption.test.ts`, `tests/database/inventory/consumption-bins.test.ts` and
-  `tests/database/sql/backflush-split-across-bins.test.sql`.
+  `picked-consumption.test.ts`, `e2e/database/inventory/consumption-bins.test.ts` and
+  `e2e/database/sql/backflush-split-across-bins.test.sql`.
 - **Every stock-out with no bin chosen takes its bin from stock, never NULL by default.**
   An empty bin field must never mean "take it from no storage unit". Each writer of a
   negative untracked `itemLedger` row follows one of two shared rules

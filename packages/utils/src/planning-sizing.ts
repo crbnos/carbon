@@ -6,7 +6,7 @@
 // writes Order / Make planning actions; the planning pages list those actions
 // rather than sizing again. The math mirrors the SQL
 // `calculate_quantity_to_order`. A database test runs both on the same inputs
-// (tests/database/planning/planning-sizing-parity.test.ts) — do NOT "improve"
+// (e2e/database/planning/planning-sizing-parity.test.ts) — do NOT "improve"
 // the math here without updating the SQL copy too.
 //
 // Pure and clock-free: `todayDate` is injected by the caller

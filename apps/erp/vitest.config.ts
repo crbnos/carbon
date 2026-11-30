@@ -50,7 +50,7 @@ export default defineConfig({
       }
     ],
     passWithNoTests: true,
-    globalSetup: ["../../tests/support/inngest-receiver.ts"],
+    globalSetup: ["../../e2e/helpers/inngest-receiver.ts"],
     // @carbon/env throws at import time when these are unset; tests that
     // transitively import a module barrel (e.g. modules/shared) hit it.
     // Stub values that satisfy "is set" without enabling any side-effects.

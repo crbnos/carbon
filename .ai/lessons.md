@@ -458,7 +458,7 @@ Format: `Context → Problem → Rule → Applies to`
 
 **Rule:** When booking a consumption/split/movement ledger row for a tracked entity, resolve the storage unit from **net on-hand per bin** (the bin with the highest positive net), never `.find(...)?.storageUnitId` over an unordered/`createdBy`-ordered list. See `resolveTrackedEntityBin` (`packages/utils/src/resolve-tracked-entity-bin.ts`, pure + test-covered; exported by `@carbon/utils`). Scope such a fix to the path you can verify; don't blanket-replace untested paths.
 
-A reversal is different: once a unit is consumed, no bin nets positive, so `resolveTrackedEntityBin` has nothing to find. A put-back (unconsume, unissue, unpick, a void) books against the row it reverses. Read the entity's ledger with `.where("companyId", …)` and `.orderBy("createdAt", "desc")` and take the newest row of the entry type being reversed (for unconsume: the newest negative `Consumption` row). Take its bin and its `projectId` from that one row. `createdBy` is a user id, not a time: ordering by it, then taking the first row, returned a unit consumed from bin B to the bin it was received into (`unconsumeTrackedEntities`, fixed 2026-11-24, pinned by `tests/database/inventory/unconsume-tracked-bin.test.ts`).
+A reversal is different: once a unit is consumed, no bin nets positive, so `resolveTrackedEntityBin` has nothing to find. A put-back (unconsume, unissue, unpick, a void) books against the row it reverses. Read the entity's ledger with `.where("companyId", …)` and `.orderBy("createdAt", "desc")` and take the newest row of the entry type being reversed (for unconsume: the newest negative `Consumption` row). Take its bin and its `projectId` from that one row. `createdBy` is a user id, not a time: ordering by it, then taking the first row, returned a unit consumed from bin B to the bin it was received into (`unconsumeTrackedEntities`, fixed 2026-11-24, pinned by `e2e/database/inventory/unconsume-tracked-bin.test.ts`).
 
 **Applies to:** `issueMaterial` (`apps/erp/app/modules/inventory/inventory.service.ts`) and any posting inserting `itemLedger` rows for a tracked entity that may hold stock in multiple bins, or reversing one.
 
@@ -776,7 +776,7 @@ still reads `authenticated` inside the nested call. Make those `SECURITY INVOKER
 
 **Problem:** The upload fails with "Invalid key", but the modal had already rendered the file card (`setFile` before the await), so the operator saw the file "attached" with the Record button permanently disabled — no actionable error. Separately, the customer-portal file route (`share+/customer.$id.$.tsx`) validated paths with a regex hardcoded to the *old* flat layout `companyId/job/operationId/file`; when `032f8d0e` nested step uploads under `/stepId/nanoid/`, every portal file link started returning 403 and nobody noticed for months.
 
-**Rule:** (1) Any storage key that embeds a user-controlled filename must pass it through `stripSpecialCharacters` (canonical copy in `@carbon/utils`, re-exported by `~/utils/string` in ERP) with a `|| "file"` fallback for names that sanitize to empty. (2) The share-route path validation (`parseJobFilePath` in `apps/erp/app/utils/supabase.ts`, unit-tested) is coupled to every writer of the `companyId/job/...` prefix — changing an upload path shape requires updating the parser and its test in the same PR. The route also serves a file only when a File step's `jobOperationStepRecord.value` is that exact path (`getJobOperationFileRecord`) and its extension is a photo or PDF (`customerPortalServesFile`, `sales.utils.ts`), so a writer that stores a different value than the uploaded key breaks portal downloads the same way (`tests/database/sales/customer-portal.test.ts`). (3) On upload failure, reset the picker UI so the user can retry; never leave a dead-end state.
+**Rule:** (1) Any storage key that embeds a user-controlled filename must pass it through `stripSpecialCharacters` (canonical copy in `@carbon/utils`, re-exported by `~/utils/string` in ERP) with a `|| "file"` fallback for names that sanitize to empty. (2) The share-route path validation (`parseJobFilePath` in `apps/erp/app/utils/supabase.ts`, unit-tested) is coupled to every writer of the `companyId/job/...` prefix — changing an upload path shape requires updating the parser and its test in the same PR. The route also serves a file only when a File step's `jobOperationStepRecord.value` is that exact path (`getJobOperationFileRecord`) and its extension is a photo or PDF (`customerPortalServesFile`, `sales.utils.ts`), so a writer that stores a different value than the uploaded key breaks portal downloads the same way (`e2e/database/sales/customer-portal.test.ts`). (3) On upload failure, reset the picker UI so the user can retry; never leave a dead-end state.
 
 **Applies to:** all `storage.from(...).upload(...)` call sites in `apps/mes` and `apps/erp`; `share+/customer.$id.$.tsx`; any new externally-shared file route.
 
@@ -1351,7 +1351,7 @@ canvas hosting Radix popovers/selects.
 
 **Problem:** Pair-level aggregation preserves the TOTAL (net income and total assets stay correct) but mis-allocates the writedown ACROSS accounts when trades in the pair have different margins. Two companies trade repeatedly in a real ERP, so this is a normal case, not a corner. It was invisible in single-trade tests and only surfaced when regenerate re-matched a second trade into the same pair.
 
-**Rule:** Eliminate/allocate at the grain of the TRANSACTION (the matched seller↔buyer document), not the company pair. Matching links the two sides via `targetJournalLineId` = the other side's `sourceJournalLineId`; use that to pull each trade's own revenue/COGS (seller side) and capitalization (buyer side) and write each asset down by ITS margin. Any consolidation adjustment that aggregates then re-splits proportionally is suspect — prove per-item allocation with a multi-trade, mixed-margin, mixed-account test. The harness (`tests/database/sql/intercompany-elimination.test.sql`) pins this.
+**Rule:** Eliminate/allocate at the grain of the TRANSACTION (the matched seller↔buyer document), not the company pair. Matching links the two sides via `targetJournalLineId` = the other side's `sourceJournalLineId`; use that to pull each trade's own revenue/COGS (seller side) and capitalization (buyer side) and write each asset down by ITS margin. Any consolidation adjustment that aggregates then re-splits proportionally is suspect — prove per-item allocation with a multi-trade, mixed-margin, mixed-account test. The harness (`e2e/database/sql/intercompany-elimination.test.sql`) pins this.
 
 **Applies to:** `generateEliminationEntries`; any margin/cost allocation that groups by counterparty rather than by document.
 
@@ -2532,11 +2532,11 @@ touch — `post-charge` next to `post-reimbursement`. Identical failure counts i
 untouched code means the environment, not the diff.
 
 Vitest reads `SUPABASE_DB_URL` from the root `.env` too, so DB-backed vitest suites
-(`tests/database`) connect to the stale port: they do not skip, because the host is still local. Export the
+(`e2e/database`) connect to the stale port: they do not skip, because the host is still local. Export the
 worktree's URL before you run them:
 `export SUPABASE_DB_URL="$(grep -h '^SUPABASE_DB_URL' .env.local | cut -d= -f2- | tr -d '"')"`.
 
-**Applies to:** DB-backed tests (`tests/database`); any `pnpm db:check:*` or psql work inside
+**Applies to:** DB-backed tests (`e2e/database`); any `pnpm db:check:*` or psql work inside
 a Conductor worktree.
 
 ## The `@carbon/ee` barrel boots the server env — four places that breaks
@@ -2684,7 +2684,7 @@ function as `anon` and as another company's user, not by reading the catalog. Ed
 
 **Applies to:** every `CREATE FUNCTION` in `packages/database/supabase/migrations/**`,
 `packages/database/supabase/functions/*/index.ts`; enforced by the
-`public-definer-function-authorizes-caller` invariant and `tests/database/sql/rpc-privileges.test.sql`.
+`public-definer-function-authorizes-caller` invariant and `e2e/database/sql/rpc-privileges.test.sql`.
 
 ## `CREATE OR REPLACE VIEW` without `WITH (...)` silently drops `security_invoker`
 
@@ -2721,7 +2721,7 @@ filtered `UPDATE … WHERE` checks the new row against the SELECT policy too.
 carries it (`migration.test.ts` → `authz migration`). Test a WITH CHECK with an unfiltered
 UPDATE or by evaluating the policy expression directly, and prove the test red first.
 
-**Applies to:** `packages/database/src/authz/**`, `tests/database/sql/authz-*.sql`.
+**Applies to:** `packages/database/src/authz/**`, `e2e/database/sql/authz-*.sql`.
 
 ## A PostgREST update that matches no row reports success
 
@@ -3716,7 +3716,7 @@ of `salesInvoice`; backfilled by `20261006220901_sales-invoice-opportunity-backf
 
 Commit b9f897608c removed zero-value documents from the detection. Commits b9f897608c and 188a710e24 made every outbound cost row write its pair, at zero too.
 
-**Rule:** Write the zero rule once and apply it on both sides. If the builder writes no line for a document, the detection leaves the document out. If a later step adjusts a line, the builder writes that line even at zero. Pin the pair with a test that runs the detection, the builder, and the detection again: the second detection must find nothing (`tests/database/accounting/activate-accounting/legacy/detection.test.ts`).
+**Rule:** Write the zero rule once and apply it on both sides. If the builder writes no line for a document, the detection leaves the document out. If a later step adjusts a line, the builder writes that line even at zero. Pin the pair with a test that runs the detection, the builder, and the detection again: the second detection must find nothing (`e2e/database/accounting/activate-accounting/legacy/detection.test.ts`).
 
 **Applies to:** `packages/database/src/legacy-documents.ts`; `apps/erp/app/modules/accounting/accounting.service.ts`; `apps/erp/app/modules/accounting/accounting.service.ts`; `valueMovement` in `apps/erp/app/modules/shared/shared.service.ts`; any detect-then-repair pair.
 
@@ -3886,7 +3886,7 @@ Never edit main's migration to make it apply.
 
 **Rule:** Give a new foreign key to `account` `ON DELETE RESTRICT`, and classify it in `REFERENCE_POLICY` (`packages/database/src/account-import.ts`): `repoint`, `repoint-if-draft`, `repoint-if-unposted-journal` or `history`. The `apply-account-import` live-database test fails until it is listed. A soft reference (no FK) goes in `SOFT_REFERENCES` and the apply's `repointReferences`. (Enforced by `account-fk-restrict` for the RESTRICT half.)
 
-**Applies to:** migrations that add a column referencing `account`; `packages/database/src/account-import.ts`; `applyAccountImport` (`apps/erp/app/modules/accounting/accounting.service.ts`) and its live test `tests/database/accounting/apply-account-import.test.ts`.
+**Applies to:** migrations that add a column referencing `account`; `packages/database/src/account-import.ts`; `applyAccountImport` (`apps/erp/app/modules/accounting/accounting.service.ts`) and its live test `e2e/database/accounting/apply-account-import.test.ts`.
 
 ## Committing with the hook off skips the linter too
 
@@ -4478,13 +4478,13 @@ The write was then removed (nothing reads it), so the rail always starts collaps
 
 ## An SQL test that inserts an employee needs the company's root group first
 
-**Context:** Seeding employees in a `tests/database/sql/*.test.sql` file (`rpc-privileges.test.sql`, 2026-10-26).
+**Context:** Seeding employees in a `e2e/database/sql/*.test.sql` file (`rpc-privileges.test.sql`, 2026-10-26).
 
 **Problem:** The `employee` insert fires the employee-type group interceptor, which needs the company's "All Employees" root group. A test company made by hand has no root group, so the insert fails. `SET session_replication_role` is not permitted there.
 
 **Rule:** Insert the root group first, with the id `getGroupId` builds: `'00000000-0000-' || substr(c,1,4) || '-' || substr(c,5,4) || '-' || substr(c,9,12)` for company id `c`. Then insert the employee type and the employee.
 
-**Applies to:** SQL tests under `tests/database/sql/` that create employees.
+**Applies to:** SQL tests under `e2e/database/sql/` that create employees.
 
 ## `setGenericQueryFilters` erases a query's row type
 
@@ -5352,7 +5352,7 @@ separately and keep Turbo cache hits distinct from TypeScript incremental runs.
 
 **Rule:** For a policy restricted by `TO <role>`, or whenever the role decides, test the behaviour instead: select from the table, or call the function that reads it (`get_exchange_rate`), as that role. Prove the assertion red against the old policy before trusting it.
 
-**Applies to:** `tests/database/sql/authz-*.test.sql` and any test built on `pg_temp.allows`.
+**Applies to:** `e2e/database/sql/authz-*.test.sql` and any test built on `pg_temp.allows`.
 
 ## A helper that writes the rows you are about to update
 
@@ -5417,9 +5417,9 @@ separately and keep Turbo cache hits distinct from TypeScript incremental runs.
 
 **Problem:** Two posts run with `Promise.all` interleave by timing. Often one finishes before the other starts, so the test passes with the row lock removed.
 
-**Rule:** Hold `FOR UPDATE` on the row from a third connection. Start each post on its own connection. Release the row only once every post's backend waits on a lock (`pg_stat_activity.wait_event_type = 'Lock'` by pid). `raceBehindRowLock` (`tests/database/fixtures/row-lock-race.ts`) does this. Check the test fails with the lock removed.
+**Rule:** Hold `FOR UPDATE` on the row from a third connection. Start each post on its own connection. Release the row only once every post's backend waits on a lock (`pg_stat_activity.wait_event_type = 'Lock'` by pid). `raceBehindRowLock` (`e2e/helpers/row-lock-race.ts`) does this. Check the test fails with the lock removed.
 
-**Applies to:** Concurrency tests under `tests/database/`.
+**Applies to:** Concurrency tests under `e2e/database/`.
 
 ## A merge of stored fields into a partial update overwrites a concurrent save
 

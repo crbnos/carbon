@@ -144,10 +144,10 @@ gates, ledger rows and contract billable items every module's posting uses),
 pnpm exec turbo run typecheck --filter=erp
 pnpm --filter erp test   # the module's pure tests, projects.*.test.ts
 # live-database posting tests (need the local stack):
-cd tests && pnpm exec vitest run database/post-timesheet database/save-timesheet-entry \
-  tests/database/submit-timesheet-week tests/database/post-project-issue tests/database/post-project-expense \
-  tests/database/post-project-stock-transfer \
-  tests/database/post-project-burden tests/database/projects/project-posting.test.ts
+cd e2e && pnpm exec vitest run database/post-timesheet database/save-timesheet-entry \
+  e2e/database/submit-timesheet-week e2e/database/post-project-issue e2e/database/post-project-expense \
+  e2e/database/post-project-stock-transfer \
+  e2e/database/post-project-burden e2e/database/projects/project-posting.test.ts
 ```
 
 ## Key Data Model

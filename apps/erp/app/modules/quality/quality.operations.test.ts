@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { testContext } from "@e2e/helpers/test-context";
 import { parseDate } from "@internationalized/date";
-import { testContext } from "@tests/support/test-context";
 import { describe, expect, it } from "vitest";
 import {
   createRisk,
@@ -103,7 +103,7 @@ describe("a quality operation", () => {
 
 // The record and the gauge are saved in one transaction through Kysely; the
 // saves, their locks and refusals are tested against the database
-// (`tests/database/quality/gauge-calibration-record.test.ts`). This is the decision
+// (`e2e/database/quality/gauge-calibration-record.test.ts`). This is the decision
 // what a calibration does to its gauge.
 describe("gaugeCalibrationPatch", () => {
   const today = parseDate("2026-11-25");

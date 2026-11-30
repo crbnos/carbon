@@ -12,7 +12,7 @@ import {
   MODULES,
   PAGES
 } from "@carbon/database/access";
-import { pageClaims } from "@tests/support/page-claims";
+import { pageClaims } from "@e2e/helpers/page-claims";
 import { describe, expect, it } from "vitest";
 
 import { nonOperatorPinResetPermission } from "./users.models";

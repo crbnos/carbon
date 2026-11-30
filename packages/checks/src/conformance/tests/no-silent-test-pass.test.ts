@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { noSilentTestPass } from "./no-silent-test-pass";
 
 const scanSilentPass = (contents: string) =>
-  noSilentTestPass.scan("tests/database/x.test.ts", contents);
+  noSilentTestPass.scan("e2e/database/x.test.ts", contents);
 const snippets = (contents: string) =>
   scanSilentPass(contents).map((v) => v.snippet);
 
@@ -24,7 +24,7 @@ cancelTest("a Ready job is cancelled", async () => {
 });`;
     expect(scanSilentPass(source)).toEqual([
       {
-        file: "tests/database/x.test.ts",
+        file: "e2e/database/x.test.ts",
         line: 4,
         snippet: "if (!caller) return;",
         message: expect.stringContaining("it.skipIf(!x)")

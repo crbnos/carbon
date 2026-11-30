@@ -68,7 +68,7 @@ full-screen execution UI at `/x/inspection/{id}` (`InspectionView` +
   not Consumed / Rejected / Scrapped), a manual lot's own. Called on every load
   by the ERP `x+/inspection+/$id.tsx` and MES `inspection.$operationId.tsx`
   loaders (idempotent); a lot sampling a subset is left to the scanner. Pinned by
-  `tests/database/quality/inspection-prefill.test.ts`.
+  `e2e/database/quality/inspection-prefill.test.ts`.
 
 (The pre-unification "fallback" samples table and the scanner's `mode="record"`
 pass/fail path were removed 2026-07-25; scanning is always identify.)
@@ -196,8 +196,8 @@ ON DELETE SET NULL) and no PDF; each feature names its PMI item
   `deleteUnusedPmiInspectionPlans` (`@carbon/database/quality`), which deletes
   the items' PMI plans no `inspection` used, so an automatic plan never trips
   `partId`'s RESTRICT; a used one still refuses the delete. Pinned, with
-  `createPmiInspectionPlan`, by `tests/database/quality/pmi-inspection-plan.test.ts`;
-  the trigger by `tests/database/sql/pmi-inspection-plans.test.sql`; the mapping
+  `createPmiInspectionPlan`, by `e2e/database/quality/pmi-inspection-plan.test.ts`;
+  the trigger by `e2e/database/sql/pmi-inspection-plans.test.sql`; the mapping
   against `valuateMeasurement` by `packages/jobs/.../pmi-inspection-plan.test.ts`.
 - **Screens.** `InspectionView` (ERP and MES) shows `ModelUploadPreview`
   (`@carbon/viewer/model-upload-preview`, shared — not an app copy) in the
@@ -287,7 +287,7 @@ references).
   with `version`, `status` and `versions`. The plan picker shows each version
   with its status. New plans (by hand and by the PMI job) start Draft; the
   datasets seed their plans Active. Pinned by
-  `tests/database/quality/inspection-plan-versions.test.ts`.
+  `e2e/database/quality/inspection-plan-versions.test.ts`.
 
 ## Plan parameters (`20261109200337_inspection-plan-parameters.sql`)
 
@@ -307,7 +307,7 @@ parameters live, as it reads the characteristics.
   `replaceInspectionDocumentParameters` (`quality.service.ts`, Kysely): it locks
   the plan, deletes the rows not sent and upserts the rest by id; an id that is
   another plan's row throws and rolls the save back. Pinned by
-  `tests/database/quality/inspection-plan-parameters.test.ts`.
+  `e2e/database/quality/inspection-plan-parameters.test.ts`.
 - **Editor** — `Characteristics | Parameters` tabs sit in the header after the
   title's ⋮ menu (no counts), with the matching Add Characteristic / Add Parameter
   button in the header's actions; the bottom pane shows the chosen `Grid` (the
@@ -352,7 +352,7 @@ upload, the same `generateHTML` read-only render.
   `optionalTiptapDoc`). It is refused on an Active or Archived version
   (`inspectionDocumentLockRefusal`); a locked version renders the HTML.
   `copyInspectionDocumentAsVersion` copies it (pinned by
-  `tests/database/quality/inspection-plan-versions.test.ts`).
+  `e2e/database/quality/inspection-plan-versions.test.ts`).
 - **Execution** — `getInspectionDocument` (`mapInspectionDocument`'s
   `workInstruction`) for the ERP `$id` loader, MES
   `getInspectionDocumentWithBalloons` for both MES views. The ERP grid and the
@@ -725,7 +725,7 @@ upload, the same `generateHTML` read-only render.
   only those units. `closeIssue` refreshes its receipts again after the
   restore posts: the status flip ran the roll-up before the tagged restore
   rows existed. Pinned by
-  `tests/database/quality/inspection-hold-use-as-is.test.ts`.
+  `e2e/database/quality/inspection-hold-use-as-is.test.ts`.
 - **Put Away.** `createReceiptPutAway` runs the `stockTransfer` storage rules,
   then `insertReceiptPutAway` locks the receipt, reads `getReceiptPutAwayLines`
   and inserts one stock transfer (`stockTransfer.receiptId`, line
@@ -777,8 +777,8 @@ upload, the same `generateHTML` read-only render.
 - **Put Away acknowledgement.** The receipt's Put Away button submits through
   `useRuleViolations`, so a warn-severity storage rule asks to be
   acknowledged and the route passes `acknowledged` to `createReceiptPutAway`.
-- Pinned by `tests/database/sql/inspection-hold.test.sql` and
-  `tests/database/quality/inspection-hold.test.ts`,
+- Pinned by `e2e/database/sql/inspection-hold.test.sql` and
+  `e2e/database/quality/inspection-hold.test.ts`,
   `inspection-hold-worst-cases.test.ts`, `inspection-hold-concurrency.test.ts`,
   `inspection-hold-partial-short.test.ts`,
   `inspection-hold-project.test.ts`, `inspection-hold-edges.test.ts` and
@@ -922,7 +922,7 @@ stock to its shelf either).
   for a manual lot with the lot's own entities and no supplier or receipt line.
 - **ERP** — `InspectionView`'s `hasErpDisposition` (Receipt or Manual) shows
   Accept / Reject; the list has a New button, a Manual source filter and Work
-  Center / Assignee columns. Pinned by `tests/database/quality/manual-inspection.test.ts`.
+  Center / Assignee columns. Pinned by `e2e/database/quality/manual-inspection.test.ts`.
 - **Cancel and delete** (`20261109201803_manual-inspection-cancel.sql`) — manual
   lots only. `inspectionTrackedEntity.previousStatus` records each entity's
   status at create. `cancelManualInspection` (`@carbon/database/quality`;

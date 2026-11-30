@@ -5,8 +5,8 @@
     "**/*.ts",
     "**/*.tsx",
     // They import the app, so a typecheck of their own would be a second of it.
-    "../../tests/database/**/*.ts",
-    "../../tests/support/**/*.ts"
+    "../../e2e/database/**/*.ts",
+    "../../e2e/helpers/**/*.ts"
   ],
   "exclude": ["node_modules"],
   "compilerOptions": {
@@ -16,7 +16,7 @@
       "~/*": ["./app/*"],
       "@mes/*": ["../mes/app/*"],
       "@packages/*": ["../../packages/*"],
-      "@tests/*": ["../../tests/*"]
+      "@e2e/*": ["../../e2e/*"]
     }
   }
 }

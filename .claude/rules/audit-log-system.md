@@ -62,7 +62,7 @@ each by locking 23 of its own tables exclusively (`auth.users`, `auth.sessions`,
 killed users' transactions and lost the entry. `CREATE TABLE`, indexes, `ENABLE ROW LEVEL SECURITY`,
 `REVOKE` and `CREATE [OR REPLACE] TRIGGER` take none of those locks. Two first writes at once wait
 on an advisory lock, then read `pg_class` (never `to_regclass`, which answers from its cache).
-Pinned by `tests/database/platform/audit-log-writes.test.ts`.
+Pinned by `e2e/database/platform/audit-log-writes.test.ts`.
 
 The RPCs are all SECURITY DEFINER, so each one begins with
 `assert_audit_log_access(p_company_id, <permission>)`:

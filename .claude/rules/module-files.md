@@ -96,8 +96,8 @@ function kept its logic as is:
   checks every one names a real page and none is open to every member
   without review. A row rule passed as `as` is read by `authorizePostingCaller`
   through `readRowRequirement`, as the gate reads it.
-- Its live-database tests move to `tests/database/`, on the fixtures in
-  `tests/database/fixtures/` (`always-post.ts`, whose `service` is a
+- Its live-database tests move to `e2e/database/`, on the fixtures in
+  `e2e/helpers/` (`always-post.ts`, whose `service` is a
   system `ServiceContext`).
 
 ## Shared code: `@carbon/api`

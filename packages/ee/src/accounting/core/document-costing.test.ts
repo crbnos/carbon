@@ -16,7 +16,7 @@ import {
 
 // The reads (company, provider, currency group, Posted journals only) are
 // covered against Postgres by
-// tests/database/integrations/accounting-sync/bill-costing.ee.test.ts.
+// e2e/database/integrations/accounting-sync/bill-costing.ee.test.ts.
 
 const row = (overrides: Partial<PostedBillRow> = {}): PostedBillRow => ({
   id: "jl-1",

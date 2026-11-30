@@ -381,7 +381,7 @@ is refused with an error on its first row.
   would replace these fallbacks. Step descriptions go through `toTiptapDoc`, as the step form's
   validator does. `customFields` is `{}` on lines and operations, as the
   routes' `setCustomFields` writes it.
-  `tests/database/items/method-import-parity.test.ts` builds one method
+  `e2e/database/items/method-import-parity.test.ts` builds one method
   through the editors' validators and building blocks and one through the
   import, and compares every column but ids and timestamps.
 - **Refusals match the editors' validators** (`methodMaterialValidator`,
