@@ -39,6 +39,11 @@ function warmConnections(databaseUrl: string): Pool {
     idleTimeoutMillis: 1_000,
     allowExitOnIdle: true
   });
+  // As the process pool does (`@carbon/database/client`): a leased client whose
+  // session the server ends must fail its test's queries, not the worker.
+  workerConnections.on("connect", (client) => {
+    client.on("error", () => undefined);
+  });
   return workerConnections;
 }
 

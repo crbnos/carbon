@@ -101,3 +101,40 @@ test("a job's sender waits for the first sender and then runs", async ({
     finish.resolve();
   }
 });
+
+test("a sender idle past its hold limit loses the lock to the next sender", async ({
+  connect
+}) => {
+  const first = await connect();
+  const second = await connect();
+  const invoice = { companyId: testId(), invoiceId: "inv-1" };
+  const inside = signal();
+  const finish = signal();
+  try {
+    // A hung or frozen worker: its send never returns, and its connection
+    // stays open.
+    const holding = withSalesInvoiceSendLock(
+      first,
+      invoice,
+      async () => {
+        inside.resolve();
+        await finish.promise;
+        return "sent";
+      },
+      { holdLimit: "1s" }
+    );
+    await inside.promise;
+
+    // Postgres ends the holder's session after 1 s, so the job gets the lock
+    // well inside its own 30 s wait.
+    expect(
+      await waitForSalesInvoiceSendLock(second, invoice, async () => "next")
+    ).toBe("next");
+
+    // The first send's outcome stands: only ending its transaction failed.
+    finish.resolve();
+    expect(await holding).toEqual({ locked: true, result: "sent" });
+  } finally {
+    finish.resolve();
+  }
+});
