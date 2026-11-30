@@ -849,6 +849,12 @@ function PlanLineBody({
     }),
     onFill: (patch) => {
       if (patch.unitCost !== undefined) setUnitCost(patch.unitCost);
+    },
+    fallback: {
+      values: { unitCost: null },
+      onFill: (patch) => {
+        if (patch.unitCost !== undefined) setUnitCost(patch.unitCost);
+      }
     }
   });
 

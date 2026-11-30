@@ -437,6 +437,17 @@ const SalesInvoiceItemLineForm = ({
       // A non-taxable item takes no tax.
       if (item.taxable === false) setItemTaxCodeId("");
       if (item.type) setLineType(item.type as ItemType);
+    },
+    fallback: {
+      values: {
+        description: "",
+        methodType: "",
+        unitPrice: 0,
+        shippingCost: 0,
+        unitOfMeasureCode: "EA",
+        storageUnitId: null
+      },
+      onFill: (patch) => setItemData((d) => ({ ...d, ...patch }))
     }
   });
 

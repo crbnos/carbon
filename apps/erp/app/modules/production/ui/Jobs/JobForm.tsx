@@ -376,6 +376,20 @@ const JobForm = ({
       } else {
         setConfigurationParameters(answer.configuration);
       }
+    },
+    fallback: {
+      values: {
+        description: "",
+        uom: "EA",
+        modelUploadId: null,
+        scrapPercentage: 0,
+        scrapQuantity: 0
+      },
+      onFill: (patch) => {
+        setItemData((d) => ({ ...d, ...patch }));
+        setRequiresConfiguration(false);
+        setConfigurationParameters(null);
+      }
     }
   });
 
