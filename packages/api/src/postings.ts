@@ -389,7 +389,9 @@ export const postInventoryAdjustmentInput = z
     // The stock stripe of untracked stock, and of a NEW tracked entity: a
     // project with project stock, or null / omitted for common stock. An
     // existing tracked entity always moves in the stripe that holds it.
-    projectId: z.string().optional().nullable()
+    projectId: z.string().optional().nullable(),
+    // A past date for opening stock, before the accounting cutover only.
+    postingDate: z.iso.date().optional()
   })
   .superRefine((data, ctx) => {
     if (data.adjustmentType === "Scrap" && !data.scrapReasonId) {

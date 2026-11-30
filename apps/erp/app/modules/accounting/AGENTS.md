@@ -166,6 +166,16 @@ exists, but no code reads it.
   (`valueMovement`, `shared.service.ts`) skips the journal of an inbound
   movement at no value, but always writes the pair of an outbound one, at zero too.
   The enable's re-cost may give that movement a cost, and it adjusts the pair it finds.
+- **A post on a past date, before the cutover only** (`backdatedPostingDate`,
+  `shared.service.ts`; `backdatedPostingDateRefusal` in
+  `@carbon/database/accounting-cutover-dates`).
+  `postSalesInvoice`, `postPurchaseInvoice`, `postMemo` and `adjustInventory` take an
+  optional `postingDate` (API and MCP only), so a company can load its open items and
+  opening stock today and choose an earlier cutover date. Refused after today, for a past
+  date once the company has a cutover, and without Edit on `accounting.journalEntries`.
+  A void ignores it. A backdated invoice moves no stock, bills no order line and changes
+  no fixed asset; a backdated memo credits no return order; only a `Positive Adjmt.`
+  takes a past date. Proof: `e2e/database/accounting/backdated-posting-date.test.ts`.
 - **Manual accounting work is refused before the cutover.**
   `assertAccountingCutover` (`shared.service.ts`) throws
   `ACCOUNTING_NOT_STARTED` ("Set up accounting before you post journals, runs or period

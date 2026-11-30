@@ -3802,7 +3802,8 @@ export const postInventoryCount = defineServiceFn({
  * move is refused. A serial item moves one unit at a time, and an increase
  * that would give a serial more than one unit is refused.
  *
- * The posting date is today in the company's time zone; there is no other.
+ * The posting date is today in the company's time zone, unless `postingDate`
+ * loads opening stock before the accounting cutover.
  * An increase is valued at the item's current cost: its standard cost
  * (Standard), its unit cost (Average), or the average of its open cost
  * layers, else its unit cost (FIFO, LIFO). To value opening stock at another
@@ -3814,6 +3815,7 @@ export const postInventoryCount = defineServiceFn({
  * @param readableId - The serial or batch number. It numbers a new serial or lot, finds the one a decrease takes when `trackedEntityId` is left out, and renames the one `trackedEntityId` names.
  * @param expirationDate - The expiry of the serial or lot (YYYY-MM-DD). A new one left without takes the item's fixed-duration shelf life; a change to an existing one is kept in its history.
  * @param projectId - The project that owns untracked stock or a new serial or lot: a project that keeps project stock. Left out, common stock. An existing serial or lot stays with its owner.
+ * @param postingDate - A past date to post on (YYYY-MM-DD), to load opening stock with a positive adjustment before the accounting cutover. Left out, today. Refused after today, for a past date once accounting is enabled, and without Edit on Journal Entries.
  *
  * @mcp
  */
@@ -3834,6 +3836,7 @@ export const adjustInventory = defineServiceFn({
       unscrapOfItemLedgerId: z.string().optional(),
       // The stock owner the quantities page sends for a row in project stock.
       projectId: z.string().optional(),
+      postingDate: z.iso.date().optional(),
       acknowledged: z.boolean().default(false)
     })
     .refine((d) => d.adjustmentType !== "Scrap" || !!d.scrapReasonId, {

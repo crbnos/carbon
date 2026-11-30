@@ -174,7 +174,17 @@ export async function shipSalesOrder(f: Company, key = "1"): Promise<string> {
   return shipment.id;
 }
 
-export async function postServiceInvoice(f: Company): Promise<string> {
+/** The dates a migrated document was issued and is due. */
+type DocumentDates = { dateIssued?: string; dateDue?: string };
+
+/** A Draft sales invoice for one service line of 100. */
+export async function draftServiceInvoice(
+  f: Pick<
+    Company,
+    "db" | "prefix" | "companyId" | "customerId" | "serviceId"
+  >,
+  dates: DocumentDates = {}
+): Promise<string> {
   const invoiceId = `${f.prefix}-sales-invoice`;
   await seed(f, async (trx) => {
     await trx
@@ -186,6 +196,7 @@ export async function postServiceInvoice(f: Company): Promise<string> {
         currencyCode: "USD",
         exchangeRate: 1,
         status: "Draft",
+        ...dates,
         companyId: f.companyId,
         createdBy: USER
       })
@@ -214,6 +225,11 @@ export async function postServiceInvoice(f: Company): Promise<string> {
       })
       .execute();
   });
+  return invoiceId;
+}
+
+export async function postServiceInvoice(f: Company): Promise<string> {
+  const invoiceId = await draftServiceInvoice(f);
   unwrap(
     await invokePosting(
       handlesOf(f.ctx),
@@ -225,7 +241,11 @@ export async function postServiceInvoice(f: Company): Promise<string> {
   return invoiceId;
 }
 
-export async function postSuppliesInvoice(f: Company): Promise<string> {
+/** A Draft purchase invoice for one G/L Account line of 60. */
+export async function draftSuppliesInvoice(
+  f: Company,
+  dates: DocumentDates = {}
+): Promise<string> {
   const invoiceId = `${f.prefix}-purchase-invoice`;
   await seed(f, async (trx) => {
     const interaction = await trx
@@ -243,6 +263,7 @@ export async function postSuppliesInvoice(f: Company): Promise<string> {
         currencyCode: "USD",
         exchangeRate: 1,
         status: "Draft",
+        ...dates,
         companyId: f.companyId,
         createdBy: USER
       })
@@ -265,6 +286,11 @@ export async function postSuppliesInvoice(f: Company): Promise<string> {
       })
       .execute();
   });
+  return invoiceId;
+}
+
+export async function postSuppliesInvoice(f: Company): Promise<string> {
+  const invoiceId = await draftSuppliesInvoice(f);
   unwrap(
     await invokePosting(
       handlesOf(f.ctx),
@@ -326,7 +352,11 @@ export async function payInvoice(
   return paymentId;
 }
 
-export async function postCreditMemo(f: Company): Promise<string> {
+/** A Draft customer credit memo of 20. */
+export async function draftCreditMemo(
+  f: Company,
+  memoDate: string = f.today
+): Promise<string> {
   const memoId = `${f.prefix}-memo`;
   await f.db
     .insertInto("memo")
@@ -335,7 +365,7 @@ export async function postCreditMemo(f: Company): Promise<string> {
       memoId: "CM-1",
       customerId: f.customerId,
       direction: "Credit",
-      memoDate: f.today,
+      memoDate,
       currencyCode: "USD",
       exchangeRate: 1,
       amount: 20,
@@ -343,6 +373,11 @@ export async function postCreditMemo(f: Company): Promise<string> {
       createdBy: USER
     })
     .execute();
+  return memoId;
+}
+
+export async function postCreditMemo(f: Company): Promise<string> {
+  const memoId = await draftCreditMemo(f);
   unwrap(
     await invokePosting(
       handlesOf(f.ctx),

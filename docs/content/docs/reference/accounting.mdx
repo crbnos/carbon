@@ -131,6 +131,13 @@ On the first day of each month Carbon proposes a draft run of each type for the 
 
 Setting up accounting opens your books in Carbon at a **cutover date**.
 
+**Loading open items from another system.** An invoice, a memo or a stock adjustment normally posts on today's date. Before you set up accounting, the API and MCP post calls of sales invoices, purchase invoices and memos, and the inventory adjustment, also take a `postingDate` in the past. Date what you load before the cutover date you plan to choose, so the setup counts it as open. A payment posts on its own payment date.
+
+- The caller needs Edit on **Journal Entries**. After you set up accounting, a past `postingDate` is refused.
+- A backdated sales invoice takes the date as its **Date Issued** and keeps the **Due Date** you gave it. A purchase invoice keeps both its dates, and a memo its memo date.
+- A backdated invoice cannot move stock, bill an order line, or acquire or dispose of a fixed asset. Use lines with no stock effect, such as a G/L account or a service. A backdated memo cannot credit a return order.
+- Load opening stock with positive inventory adjustments. No other adjustment takes a past date.
+
 Carbon takes the open items it already knows (for example invoices, unapplied payments, goods received but not invoiced, open jobs, stock and fixed assets) and your prior system's trial balance, and posts one opening journal from them. Open it from **Settings → Accounting** with **Set up accounting**.
 
 Until it is done, the **Reporting**, **Journal Entries**, **Intercompany**, **Accounting Periods**, **Depreciation** and **Assets** pages are blurred behind an overlay that reads "Accounting is not set up for this company." and has a **Set up accounting** button. You need permission to view accounting to open the wizard, and to update accounting to save a step or enable. Editing an item's unit cost on the Inventory step needs permission to update parts.

@@ -204,6 +204,7 @@ import {
 } from "~/modules/sales/sales.service";
 import * as settingsService from "~/modules/settings/settings.service";
 import {
+  backdatedPostingDate,
   type AdjustmentItemCost,
   type AverageCostChange,
   allocateJournalLineIds,
@@ -25141,7 +25142,8 @@ async function planInventoryAdjustment(
     comment,
     scrapReasonId,
     unscrapOfItemLedgerId,
-    projectId
+    projectId,
+    postingDate: requestedPostingDate
   } = input;
 
   const db = ctx.asSystem.pg;
@@ -25307,6 +25309,25 @@ async function planInventoryAdjustment(
   // the company's accounting cutover, Posted after it. Read here to decide
   // whether to resolve a period, and again inside the transaction.
   const postingStatus = await journalPostingStatus(db, companyId);
+  // Storage-unit transfer for a tracked entity: negative at the original
+  // unit, positive at the new one. Value does not move — no GL, no layers.
+  const isStorageUnitTransfer =
+    trackedEntityId &&
+    originalStorageUnitId &&
+    originalStorageUnitId !== storageUnitId;
+  const backdatedTo = backdatedPostingDate(ctx, {
+    requested: requestedPostingDate,
+    today,
+    postingStatus
+  });
+  if (
+    backdatedTo &&
+    (adjustmentType !== "Positive Adjmt." || isStorageUnitTransfer)
+  ) {
+    throw new InvalidInputError(
+      "Only a positive adjustment can take a posting date."
+    );
+  }
   const accountDefaults = await getDefaultPostingGroup(db, companyId);
   if (accountDefaults.error || !accountDefaults.data) {
     throw new Error("Error getting account defaults");
@@ -25409,7 +25430,7 @@ async function planInventoryAdjustment(
   const entityStripe = lotStripe(lotRows, requestedStripe);
 
   const ledgerBase = {
-    postingDate: today,
+    postingDate: backdatedTo ?? today,
     itemId,
     locationId,
     storageUnitId: storageUnitId ?? null,
@@ -25497,13 +25518,6 @@ async function planInventoryAdjustment(
       .where("companyId", "=", companyId)
       .execute();
   };
-
-  // Storage-unit transfer for a tracked entity: negative at the original
-  // unit, positive at the new one. Value does not move — no GL, no layers.
-  const isStorageUnitTransfer =
-    trackedEntityId &&
-    originalStorageUnitId &&
-    originalStorageUnitId !== storageUnitId;
 
   // Scrap/Unscrap offset to the company's scrapAccount so cost of quality is
   // separable on the P&L; analysis slices by dimension (ScrapReason /

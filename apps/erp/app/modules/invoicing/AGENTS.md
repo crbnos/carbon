@@ -353,6 +353,10 @@ tagged `@mcp` (all below except the two `*LinePostedAccount` reads) as `invoicin
 
 How they behave:
 
+- `postSalesInvoice`, `postPurchaseInvoice` and `postMemo` take an optional `postingDate`: a past
+  date, before the accounting cutover only (accounting AGENTS → Journals and the accounting
+  cutover). A backdated sales invoice takes it as `dateIssued` too and keeps its stored `dateDue`;
+  a purchase invoice keeps both dates and a memo its `memoDate`.
 - `postSalesInvoice` runs, in order: the party-contact gate, the sales-rule gate (blocked
   returns `{ violations, ruleNames }` as data, which the route returns to
   `useRuleViolations`), the Stripe customer preflight, the Draft→Pending claim, then

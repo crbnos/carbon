@@ -72,6 +72,7 @@ import {
   journalPostingStatus,
   MissingAccountDefaultError,
   type OptionalDefaultRole,
+  POSTING_STATUS_CHANGED_ERROR,
   postingStatusFor,
   readAccountingCutoverDate,
   resolveDefaultAccount
@@ -282,6 +283,7 @@ import {
   applyAverageCostChanges,
   assertNoMigrationClearing,
   assertPostable,
+  backdatedPostingDate,
   bookAdjustment,
   calculateCOGS,
   copyJournalLineDimensions,
@@ -10003,8 +10005,31 @@ const postSalesInvoiceLogger = getLogger(
 
 export const postSalesInvoiceInput = z.object({
   type: z.enum(["post", "void"]).default("post"),
-  invoiceId: z.string()
+  invoiceId: z.string(),
+  // A past date, before the accounting cutover only; a void ignores it.
+  postingDate: z.iso.date().optional()
 });
+
+/** What a backdated invoice may not do: stock, orders and assets hold their own dates. */
+function refuseBackdatedInvoice(invoice: {
+  billsOrderLine: boolean;
+  movesStock: boolean;
+  changesAsset: boolean;
+}): void {
+  if (invoice.billsOrderLine) {
+    throw new InvalidInputError("A backdated post cannot bill an order line.");
+  }
+  if (invoice.movesStock) {
+    throw new InvalidInputError(
+      "A backdated post cannot move stock. Use a line with no stock effect."
+    );
+  }
+  if (invoice.changesAsset) {
+    throw new InvalidInputError(
+      "A backdated post cannot acquire or dispose of a fixed asset."
+    );
+  }
+}
 
 const RECOGNIZED_REVENUE_VOID_ERROR =
   "Invoice has recognized revenue; reverse the revenue recognition or lease run that posted it first";
@@ -10018,7 +10043,11 @@ export async function postSalesInvoice(
   ctx: ServiceContext,
   raw: z.input<typeof postSalesInvoiceInput>
 ) {
-  const { type, invoiceId } = postSalesInvoiceInput.parse(raw);
+  const {
+    type,
+    invoiceId,
+    postingDate: requestedPostingDate
+  } = postSalesInvoiceInput.parse(raw);
 
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
@@ -10101,6 +10130,12 @@ export async function postSalesInvoice(
 
     switch (type) {
       case "post": {
+        const backdatedTo = backdatedPostingDate(ctx, {
+          requested: requestedPostingDate,
+          today,
+          postingStatus
+        });
+        const postingDate = backdatedTo ?? today;
         const headerShippingAllocations = allocateSalesHeaderShipping(
           salesInvoiceLines.data,
           shippingCost
@@ -10393,7 +10428,7 @@ export async function postSalesInvoice(
         // The lines' tax codes on the invoice's tax point (the date issued,
         // when its rates were taken), and their own Tax Received accounts,
         // which load with the defaults.
-        const taxPointDate = invoiceHeader.dateIssued ?? today;
+        const taxPointDate = invoiceHeader.dateIssued ?? postingDate;
         const taxCodes = await loadTaxCodesInForce(db, {
           companyId,
           taxCodeIds: salesInvoiceLines.data.map(
@@ -10820,7 +10855,7 @@ export async function postSalesInvoice(
           if (itemTrackingType === "Inventory") {
             const ledger: Database["public"]["Tables"]["itemLedger"]["Insert"] =
               {
-                postingDate: today,
+                postingDate,
                 itemId: invoiceLine.itemId!,
                 quantity: round(-invoiceLine.quantity),
                 locationId: invoiceLine.locationId,
@@ -10845,6 +10880,30 @@ export async function postSalesInvoice(
           }
         }
 
+        // The stocked lines with no sales order: each relieves its cost below.
+        const directInvoiceItems = salesInvoiceLines.data.filter(
+          (line) =>
+            line.salesOrderLineId === null &&
+            line.itemId &&
+            line.invoiceLineType !== "Rental" &&
+            !billedServiceLineIds.has(line.id) &&
+            (items.data.find((item) => item.id === line.itemId)
+              ?.itemTrackingType ?? "Inventory") === "Inventory"
+        );
+
+        if (backdatedTo) {
+          refuseBackdatedInvoice({
+            billsOrderLine: salesOrderLineIds.length > 0,
+            movesStock:
+              shipmentLineInserts.length > 0 ||
+              itemLedgerInserts.length > 0 ||
+              directInvoiceItems.length > 0,
+            changesAsset:
+              journal.directDisposals.length > 0 ||
+              journal.shippedDisposals.length > 0
+          });
+        }
+
         // An exercised purchase option sells the unit to the lessee. It is a
         // custody fact, so it applies whether or not accounting is on.
         const soldAgreementLineIds = [
@@ -10863,7 +10922,7 @@ export async function postSalesInvoice(
         // A Provisional journal has no accounting period.
         const accountingPeriodId =
           postingStatus === "Posted"
-            ? await getCurrentAccountingPeriod(companyId, db, today)
+            ? await getCurrentAccountingPeriod(companyId, db, postingDate)
             : null;
 
         await db.transaction().execute(async (trx) => {
@@ -10950,7 +11009,7 @@ export async function postSalesInvoice(
                   customerId: invoiceHeader.customerId,
                   externalDocumentId: invoiceHeader.customerReference,
                   status: "Posted",
-                  postingDate: today,
+                  postingDate,
                   postedBy: userId,
                   invoiced: true,
                   opportunityId: invoiceHeader.opportunityId,
@@ -11047,22 +11106,8 @@ export async function postSalesInvoice(
           }
 
           // Calculate COGS for direct invoice items (no sales order)
-          const directInvoiceItems = salesInvoiceLines.data.filter(
-            (line) =>
-              line.salesOrderLineId === null &&
-              line.itemId &&
-              line.invoiceLineType !== "Rental" &&
-              !billedServiceLineIds.has(line.id)
-          );
-
           for (const directLine of directInvoiceItems) {
             if (!directLine.itemId) continue;
-
-            const itemTrackingType =
-              items.data.find((item) => item.id === directLine.itemId)
-                ?.itemTrackingType ?? "Inventory";
-
-            if (itemTrackingType !== "Inventory") continue;
 
             // A direct invoice ships common stock only (Projects Phase 2a).
             const cogsResult = await calculateCOGS(trx, {
@@ -11094,7 +11139,7 @@ export async function postSalesInvoice(
                   remainingQuantity: 0,
                   projectId: null,
                   companyId,
-                  postingDate: today
+                  postingDate
                 })
                 .execute();
             }
@@ -11116,7 +11161,7 @@ export async function postSalesInvoice(
                 journalEntryId,
                 accountingPeriodId,
                 description: `Sales Invoice ${invoiceHeader.invoiceId}`,
-                postingDate: today,
+                postingDate,
                 companyId,
                 sourceType: "Sales Invoice",
                 status: postingStatus,
@@ -11145,7 +11190,7 @@ export async function postSalesInvoice(
               documentType: "Sales Invoice",
               documentId: invoiceId,
               journalId: journalResult.id,
-              postingDate: today,
+              postingDate,
               customerId: invoiceHeader.customerId,
               currencyCode: invoiceCurrencyCode,
               exchangeRate: invoiceExchangeRate,
@@ -11224,7 +11269,7 @@ export async function postSalesInvoice(
                   journal.contractMovements.map(({ movement, ...entry }) => ({
                     ...entry,
                     entryType: "Invoice" as const,
-                    postingDate: today,
+                    postingDate,
                     deferredAmount: movement.deferredAmount,
                     deferredBase: movement.deferredBase,
                     assetAmount: movement.assetAmount,
@@ -11518,7 +11563,7 @@ export async function postSalesInvoice(
               .updateTable("fixedAsset")
               .set({
                 status: "Disposed",
-                disposalDate: today,
+                disposalDate: postingDate,
                 disposalMethod: "Sale",
                 updatedBy: userId
               })
@@ -11535,7 +11580,7 @@ export async function postSalesInvoice(
                 journal.directDisposals.map((entry) => ({
                   fixedAssetId: entry.assetId,
                   disposalMethod: "Sale" as const,
-                  disposalDate: today,
+                  disposalDate: postingDate,
                   saleProceeds: entry.saleProceeds,
                   netBookValueAtDisposal: entry.netBookValue,
                   gainLoss: entry.gainLoss,
@@ -11546,8 +11591,9 @@ export async function postSalesInvoice(
               .execute();
           }
 
-          // Posting stamps dateIssued with today, so recompute dateDue from
-          // the payment term to keep it consistent with the new issue date.
+          // Posting stamps dateIssued with the posting date, so recompute
+          // dateDue from the payment term to keep it consistent with the new
+          // issue date. A backdated invoice keeps the due date it was given.
           // With no payment term the invoice still gets one, via Net 30.
           const paymentTerm = invoiceHeader.paymentTermId
             ? await trx
@@ -11557,14 +11603,16 @@ export async function postSalesInvoice(
                 .where("companyId", "=", companyId)
                 .executeTakeFirst()
             : undefined;
-          const dateDue = calculateDueDate(today, paymentTerm);
+          const dateDue =
+            (backdatedTo && invoiceHeader.dateDue) ||
+            calculateDueDate(postingDate, paymentTerm);
 
           await trx
             .updateTable("salesInvoice")
             .set({
-              dateIssued: today,
+              dateIssued: postingDate,
               ...(dateDue ? { dateDue } : {}),
-              postingDate: today,
+              postingDate,
               status: "Submitted"
             })
             .where("id", "=", invoiceId)
@@ -12665,6 +12713,8 @@ export type PostMemoArgs = {
   companyId: string;
   userId: string;
   today: string;
+  /** The past date a post takes (`backdatedPostingDate`), else today's. */
+  backdatedTo?: string | null;
 };
 
 /** The endpoint's commit boundary. Headers, defaults and account classes come from this transaction. */
@@ -12673,6 +12723,9 @@ export function postMemoTransaction(
   args: PostMemoArgs
 ): Promise<{ journalId: string | null }> {
   const { type, memoId, companyId, userId, today } = args;
+  // A void reverses the memo on the day it is voided.
+  const backdatedTo = type === "post" ? args.backdatedTo : null;
+  const postingDate = backdatedTo ?? today;
   return db.transaction().execute(async (trx) => {
     const memo = await trx
       .selectFrom("memo")
@@ -12696,13 +12749,24 @@ export function postMemoTransaction(
     // Provisional journal has no accounting period.
     const cutoverDate = await readAccountingCutoverDate(trx, companyId);
     const postingStatus = postingStatusFor(cutoverDate);
+    if (backdatedTo) {
+      // The date was accepted on a company with no cutover.
+      if (postingStatus !== "Provisional") {
+        throw new Error(POSTING_STATUS_CHANGED_ERROR);
+      }
+      if (memo.salesReturnOrderId || memo.purchaseReturnOrderId) {
+        throw new InvalidInputError(
+          "A backdated post cannot credit a return order."
+        );
+      }
+    }
     const timestamp = datetime.timestamp();
     let accountingPeriodId: string | null = null;
     if (postingStatus === "Posted") {
       accountingPeriodId = await getCurrentAccountingPeriod(
         companyId,
         trx,
-        today
+        postingDate
       );
       const period = await trx
         .selectFrom("accountingPeriod")
@@ -12771,7 +12835,7 @@ export function postMemoTransaction(
               ),
               accountingPeriodId,
               description: `VOID Memo ${memo.memoId}`,
-              postingDate: today,
+              postingDate,
               companyId,
               sourceType:
                 memo.direction === "Credit" ? "Credit Memo" : "Debit Memo",
@@ -12795,7 +12859,7 @@ export function postMemoTransaction(
           documentType: "Memo",
           documentId: memoId,
           journalId: reversedId,
-          postingDate: today,
+          postingDate,
           createdBy: userId
         });
         const lines = await trx
@@ -12870,7 +12934,7 @@ export function postMemoTransaction(
           documentType: "Memo",
           documentId: memoId,
           journalId: reversedId,
-          postingDate: today,
+          postingDate,
           createdBy: userId
         });
         const lines = await trx
@@ -13225,7 +13289,7 @@ export function postMemoTransaction(
         journalEntryId: await getNextSequence(trx, "journalEntry", companyId),
         accountingPeriodId,
         description: `${memo.direction} Memo ${memo.memoId}`,
-        postingDate: today,
+        postingDate,
         companyId,
         sourceType: memo.direction === "Credit" ? "Credit Memo" : "Debit Memo",
         status: postingStatus,
@@ -13259,7 +13323,7 @@ export function postMemoTransaction(
         companyId,
         createdBy: userId,
         journalId: journal.id,
-        postingDate: today,
+        postingDate,
         currencyDecimals: currency.decimalPlaces
       });
       await trx.insertInto("taxLedger").values(memoLedgerRows).execute();
@@ -13293,7 +13357,7 @@ export function postMemoTransaction(
             customerContractId: memo.customerContractId!,
             customerContractLineId: lineId,
             entryType: "Credit Memo" as const,
-            postingDate: today,
+            postingDate,
             memoId,
             journalId: journal.id,
             deferredAmount: movement.deferredAmount,
@@ -13329,7 +13393,7 @@ export function postMemoTransaction(
       .updateTable("memo")
       .set({
         status: "Posted",
-        postingDate: today,
+        postingDate,
         journalId,
         // A stand-in is not the memo's reason account; the enable re-points
         // the line, and the memo keeps none, as before the cutover.
@@ -13997,7 +14061,9 @@ export function planRentalCredit(args: {
 }
 export const postMemoInput = z.object({
   type: z.enum(["post", "void"]).default("post"),
-  memoId: z.string()
+  memoId: z.string(),
+  // A past date, before the accounting cutover only; a void ignores it.
+  postingDate: z.iso.date().optional()
 });
 
 export const postMemoPermission = rowRule("memo", "Edit", {
@@ -14009,7 +14075,11 @@ export async function postMemo(
   ctx: ServiceContext,
   raw: z.input<typeof postMemoInput>
 ) {
-  const { type, memoId } = postMemoInput.parse(raw);
+  const {
+    type,
+    memoId,
+    postingDate: requestedPostingDate
+  } = postMemoInput.parse(raw);
 
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
@@ -14062,7 +14132,15 @@ export async function postMemo(
     memoId,
     userId,
     companyId,
-    today
+    today,
+    backdatedTo:
+      type === "post"
+        ? backdatedPostingDate(ctx, {
+            requested: requestedPostingDate,
+            today,
+            postingStatus: await journalPostingStatus(db, companyId)
+          })
+        : null
   });
   return { success: true, ...result };
 }
@@ -18037,7 +18115,9 @@ function fixedAssetReceiptCost(receiptLines: JournalLineRow[]): number {
 export const postPurchaseInvoiceInput = z.object({
   type: z.enum(["post", "void"]).default("post"),
   invoiceId: z.string(),
-  skipReceiptPost: z.boolean().optional()
+  skipReceiptPost: z.boolean().optional(),
+  // A past date, before the accounting cutover only; a void ignores it.
+  postingDate: z.iso.date().optional()
 });
 
 export const postPurchaseInvoicePermission = {
@@ -18049,8 +18129,12 @@ export async function postPurchaseInvoice(
   ctx: ServiceContext,
   raw: z.input<typeof postPurchaseInvoiceInput>
 ) {
-  const { type, invoiceId, skipReceiptPost } =
-    postPurchaseInvoiceInput.parse(raw);
+  const {
+    type,
+    invoiceId,
+    skipReceiptPost,
+    postingDate: requestedPostingDate
+  } = postPurchaseInvoiceInput.parse(raw);
 
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
@@ -18821,6 +18905,13 @@ export async function postPurchaseInvoice(
     if (companyRecord.error) throw new Error("Failed to fetch company");
     const companyGroupId = companyRecord.data.companyGroupId;
 
+    const backdatedTo = backdatedPostingDate(ctx, {
+      requested: requestedPostingDate,
+      today,
+      postingStatus
+    });
+    const postingDate = backdatedTo ?? today;
+
     const [
       purchaseInvoice,
       purchaseInvoiceLines,
@@ -18907,7 +18998,7 @@ export async function postPurchaseInvoice(
     const taxCodes = await loadTaxCodesInForce(db, {
       companyId,
       taxCodeIds: purchaseInvoiceLines.data.map((line) => line.taxCodeId),
-      taxPointDate: purchaseInvoice.data.dateIssued ?? today,
+      taxPointDate: purchaseInvoice.data.dateIssued ?? postingDate,
       document: "purchase invoice"
     });
     const linesWithTax = withPurchaseTax(purchaseInvoiceLines.data, taxCodes);
@@ -19388,7 +19479,7 @@ export async function postPurchaseInvoice(
     const projectCharges = await loadInvoiceProjectCharges(db, companyId, {
       invoiceLines: purchaseInvoiceLines.data,
       purchaseOrderLines: purchaseOrderLines.data,
-      postingDate: today
+      postingDate
     });
 
     // Lease lines: the leases, payment rows and lease accounts they name.
@@ -19608,7 +19699,7 @@ export async function postPurchaseInvoice(
               value: totalLineCostWithWeightedShipping
             });
             itemLedgerInserts.push({
-              postingDate: today,
+              postingDate,
               itemId: invoiceLine.itemId!,
               quantity: round(invoiceLineQuantityInInventoryUnit),
               locationId: invoiceLine.locationId,
@@ -19643,7 +19734,7 @@ export async function postPurchaseInvoice(
               supplierId: purchaseInvoice.data?.supplierId,
               projectId: directStockStripe,
               companyId,
-              postingDate: today
+              postingDate
             });
           }
           continue;
@@ -19686,7 +19777,7 @@ export async function postPurchaseInvoice(
             supplierId: purchaseInvoice.data?.supplierId,
             projectId: entry.projectId ?? null,
             companyId,
-            postingDate: today
+            postingDate
           });
         }
 
@@ -19719,7 +19810,7 @@ export async function postPurchaseInvoice(
             supplierId: purchaseInvoice.data?.supplierId,
             projectId: projectCharges.stockStripe(invoiceLine.id),
             companyId,
-            postingDate: today
+            postingDate
           });
         }
         continue;
@@ -19748,7 +19839,7 @@ export async function postPurchaseInvoice(
               sourceDocumentId: invoiceId,
               sourceDocumentLineId: invoiceLine.id,
               amount: round(variance),
-              costDate: today,
+              costDate: postingDate,
               companyId,
               createdBy: userId
             });
@@ -19769,12 +19860,12 @@ export async function postPurchaseInvoice(
         updatedBy: userId
       };
       if (!assetRecord.acquisitionDate) {
-        updateData.acquisitionDate = today;
+        updateData.acquisitionDate = postingDate;
       }
       // A CIP asset does not depreciate until it is capitalized, so its
       // depreciation start date stays null and it goes Under Construction.
       if (!isConstructionInProgress && !assetRecord.depreciationStartDate) {
-        updateData.depreciationStartDate = today;
+        updateData.depreciationStartDate = postingDate;
       }
       if (assetRecord.status === "Draft") {
         updateData.status = isConstructionInProgress
@@ -19795,17 +19886,33 @@ export async function postPurchaseInvoice(
           sourceDocumentId: invoiceId,
           sourceDocumentLineId: invoiceLine.id,
           amount: round(totalLineCostWithWeightedShipping),
-          costDate: today,
+          costDate: postingDate,
           companyId,
           createdBy: userId
         });
       }
     }
 
+    if (backdatedTo) {
+      refuseBackdatedInvoice({
+        billsOrderLine: purchaseInvoiceLines.data.some(
+          (line) => !!line.purchaseOrderLineId
+        ),
+        movesStock:
+          receiptLineInserts.length > 0 ||
+          itemLedgerInserts.length > 0 ||
+          costLedgerInserts.length > 0,
+        // A line charged to a Capitalize project raises its asset's cost.
+        changesAsset:
+          fixedAssetWrites.staged ||
+          posting.projectDrafts.some((draft) => !!draft.fixedAssetId)
+      });
+    }
+
     // A Provisional journal has no accounting period.
     const accountingPeriodId =
       postingStatus === "Posted"
-        ? await getCurrentAccountingPeriod(companyId, db, today)
+        ? await getCurrentAccountingPeriod(companyId, db, postingDate)
         : null;
 
     const createdReceiptIds: string[] = [];
@@ -19902,7 +20009,7 @@ export async function postPurchaseInvoice(
               externalDocumentId: purchaseInvoice.data!.supplierReference,
               supplierId: purchaseInvoice.data!.supplierId,
               status: skipReceiptPost ? "Draft" : "Posted",
-              postingDate: skipReceiptPost ? null : today,
+              postingDate: skipReceiptPost ? null : postingDate,
               postedBy: skipReceiptPost ? null : userId,
               invoiced: true,
               companyId,
@@ -20011,7 +20118,7 @@ export async function postPurchaseInvoice(
             journalEntryId,
             accountingPeriodId,
             description: `Purchase Invoice ${purchaseInvoice.data?.invoiceId}`,
-            postingDate: today,
+            postingDate,
             companyId,
             sourceType: "Purchase Invoice",
             status: postingStatus,
@@ -20056,7 +20163,7 @@ export async function postPurchaseInvoice(
           documentType: "Purchase Invoice",
           documentId: invoiceId,
           journalId,
-          postingDate: today,
+          postingDate,
           supplierId: purchaseInvoice.data?.supplierId ?? null,
           currencyCode: ledgerCurrencyCode,
           exchangeRate: purchaseInvoice.data?.exchangeRate ?? 1,
@@ -20283,7 +20390,7 @@ export async function postPurchaseInvoice(
               companyId,
               projectId: draft.projectId,
               projectElementId: draft.projectElementId,
-              postingDate: today,
+              postingDate,
               costType: draft.costType,
               documentType: "Purchase Invoice",
               documentId: invoiceId,
@@ -20317,7 +20424,7 @@ export async function postPurchaseInvoice(
               sourceDocumentId: invoiceId,
               sourceDocumentLineId: draft.invoiceLineId,
               amount: draft.amount,
-              costDate: today,
+              costDate: postingDate,
               journalId: invoiceJournalId
             })
           )
@@ -20373,7 +20480,7 @@ export async function postPurchaseInvoice(
       const dateDue = purchaseInvoice.data?.dateDue
         ? null
         : calculateDueDate(
-            purchaseInvoice.data?.dateIssued ?? today,
+            purchaseInvoice.data?.dateIssued ?? postingDate,
             paymentTerm
           );
 
@@ -20381,7 +20488,7 @@ export async function postPurchaseInvoice(
         .updateTable("purchaseInvoice")
         .set({
           ...(dateDue ? { dateDue } : {}),
-          postingDate: today,
+          postingDate,
           status: "Open"
         })
         .where("id", "=", invoiceId)
