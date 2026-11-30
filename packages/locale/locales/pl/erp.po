@@ -8538,6 +8538,9 @@ msgstr "Kopiuje punkty etapowe, elementy, łącza i zaplanowane materiały, robo
 msgid "Copy"
 msgstr "Kopiuj"
 
+msgid "Copy {plain}"
+msgstr "Kopiuj {plain}"
+
 msgid "Copy agreement number"
 msgstr "Skopiuj numer umowy"
 
@@ -13206,6 +13209,9 @@ msgstr "Całość produkcji z tego cyklu trafia do jednej partii. Hala produkcyj
 
 msgid "Evidence"
 msgstr "Dowód"
+
+msgid "Exact amount"
+msgstr "Dokładna kwota"
 
 msgid "Exceeds {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB total — remove some attachments to send."
 msgstr "Przekracza {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB łącznie — usuń kilka załączników, aby wysłać."
@@ -22617,6 +22623,9 @@ msgstr "Kooperacja"
 
 msgid "Outstanding"
 msgstr "Do zapłaty"
+
+msgid "over <0/>"
+msgstr "powyżej <0/>"
 
 msgid "Over estimate first"
 msgstr "Zawyż szacunek najpierw"

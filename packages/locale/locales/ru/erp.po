@@ -8538,6 +8538,9 @@ msgstr "Копирует вехи, элементы, связи и заплан�
 msgid "Copy"
 msgstr "Копировать"
 
+msgid "Copy {plain}"
+msgstr "Копировать {plain}"
+
 msgid "Copy agreement number"
 msgstr "Скопировать номер договора"
 
@@ -13206,6 +13209,9 @@ msgstr "Всё, что производится в этом цикле, попа
 
 msgid "Evidence"
 msgstr "Доказательство"
+
+msgid "Exact amount"
+msgstr "Точная сумма"
 
 msgid "Exceeds {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB total — remove some attachments to send."
 msgstr "Превышает {PO_EMAIL_ATTACHMENT_LIMIT_MB} МБ всего — удалите некоторые вложения для отправки."
@@ -22617,6 +22623,9 @@ msgstr "Кооперация"
 
 msgid "Outstanding"
 msgstr "Неоплаченные"
+
+msgid "over <0/>"
+msgstr "свыше <0/>"
 
 msgid "Over estimate first"
 msgstr "Превышение сметы сначала"

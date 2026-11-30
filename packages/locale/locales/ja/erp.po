@@ -8538,6 +8538,9 @@ msgstr "マイルストーン、要素、リンク、計画済の材料、労務
 msgid "Copy"
 msgstr "コピー"
 
+msgid "Copy {plain}"
+msgstr "{plain} をコピー"
+
 msgid "Copy agreement number"
 msgstr "契約番号をコピー"
 
@@ -13206,6 +13209,9 @@ msgstr "このランで製造されるすべてが1つのロットに入りま�
 
 msgid "Evidence"
 msgstr "証拠"
+
+msgid "Exact amount"
+msgstr "正確な金額"
 
 msgid "Exceeds {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB total — remove some attachments to send."
 msgstr "{PO_EMAIL_ATTACHMENT_LIMIT_MB} MBを超えています。送信するために一部の添付ファイルを除去してください。"
@@ -22617,6 +22623,9 @@ msgstr "外注加工"
 
 msgid "Outstanding"
 msgstr "未払い"
+
+msgid "over <0/>"
+msgstr "<0/> 超"
 
 msgid "Over estimate first"
 msgstr "見積もりを優先"

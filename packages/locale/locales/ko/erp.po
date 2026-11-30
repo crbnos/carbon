@@ -8538,6 +8538,9 @@ msgstr "마일스톤, 요소, 링크 및 계획된 자재, 노무 및 원가를 
 msgid "Copy"
 msgstr "복사"
 
+msgid "Copy {plain}"
+msgstr "{plain} 복사"
+
 msgid "Copy agreement number"
 msgstr "계약 번호 복사"
 
@@ -13206,6 +13209,9 @@ msgstr "이 작업이 생산하는 모든 것은 한 로트로 분류됩니다. 
 
 msgid "Evidence"
 msgstr "증거"
+
+msgid "Exact amount"
+msgstr "정확한 금액"
 
 msgid "Exceeds {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB total — remove some attachments to send."
 msgstr "총 {PO_EMAIL_ATTACHMENT_LIMIT_MB}MB를 초과합니다 — 발송하려면 일부 첨부 파일을 제거하세요."
@@ -22617,6 +22623,9 @@ msgstr "외주 가공"
 
 msgid "Outstanding"
 msgstr "미해결"
+
+msgid "over <0/>"
+msgstr "<0/> 초과"
 
 msgid "Over estimate first"
 msgstr "먼저 초과 추정"

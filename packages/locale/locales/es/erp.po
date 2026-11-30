@@ -8538,6 +8538,9 @@ msgstr "Copia los hitos, elementos, enlaces y materiales, mano de obra y costos 
 msgid "Copy"
 msgstr "Copiar"
 
+msgid "Copy {plain}"
+msgstr "Copiar {plain}"
+
 msgid "Copy agreement number"
 msgstr "Copiar número de acuerdo"
 
@@ -13206,6 +13209,9 @@ msgstr "Todo lo que esta ejecución fabrica cae en un lote. La planta no puede c
 
 msgid "Evidence"
 msgstr "Evidencia"
+
+msgid "Exact amount"
+msgstr "Cantidad exacta"
 
 msgid "Exceeds {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB total — remove some attachments to send."
 msgstr "Excede {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB en total — elimine algunos archivos adjuntos para enviar."
@@ -22617,6 +22623,9 @@ msgstr "Subcontratación"
 
 msgid "Outstanding"
 msgstr "Pendiente"
+
+msgid "over <0/>"
+msgstr "más de <0/>"
 
 msgid "Over estimate first"
 msgstr "Sobrestimar primero"

@@ -8538,6 +8538,9 @@ msgstr "Copies the milestones, elements, links and planned materials, labor and 
 msgid "Copy"
 msgstr "Copy"
 
+msgid "Copy {plain}"
+msgstr "Copy {plain}"
+
 msgid "Copy agreement number"
 msgstr "Copy agreement number"
 
@@ -13206,6 +13209,9 @@ msgstr "Everything this run makes lands in one lot. The shop floor can't change 
 
 msgid "Evidence"
 msgstr "Evidence"
+
+msgid "Exact amount"
+msgstr "Exact amount"
 
 msgid "Exceeds {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB total — remove some attachments to send."
 msgstr "Exceeds {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB total — remove some attachments to send."
@@ -22617,6 +22623,9 @@ msgstr "Outside Processing"
 
 msgid "Outstanding"
 msgstr "Outstanding"
+
+msgid "over <0/>"
+msgstr "over <0/>"
 
 msgid "Over estimate first"
 msgstr "Over estimate first"

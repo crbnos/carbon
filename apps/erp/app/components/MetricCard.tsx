@@ -12,9 +12,14 @@ import {
   useViewport
 } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import { LuArrowUpRight, LuChevronRight } from "react-icons/lu";
 import { Link } from "react-router";
+
+// A phone tile with `to` is one link, so what it shows must not be a control
+// of its own: a value reads this to drop its interactivity there.
+const LinkTileContext = createContext(false);
+export const useInLinkTile = () => useContext(LinkTileContext);
 
 type MetricCardProps = {
   title: ReactNode;
@@ -78,8 +83,11 @@ const MetricCard = ({
         )}
       </CardHeader>
       <CardContent>
-        <h3 className="text-4xl font-medium tracking-tighter tabular-nums truncate max-md:text-[1.625rem] max-md:font-semibold max-md:tracking-tight">
-          {value}
+        {/* Not truncated: a cut-off figure reads as a different number. */}
+        <h3 className="text-4xl font-medium tracking-tighter tabular-nums whitespace-nowrap max-md:text-[1.625rem] max-md:font-semibold max-md:tracking-tight">
+          <LinkTileContext.Provider value={isLinkTile}>
+            {value}
+          </LinkTileContext.Provider>
         </h3>
         {description && (
           <span className="text-xs text-muted-foreground">{description}</span>

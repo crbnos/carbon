@@ -8538,6 +8538,9 @@ msgstr "Copie les jalons, éléments, liens et matériaux, main-d'œuvre et coû
 msgid "Copy"
 msgstr "Copier"
 
+msgid "Copy {plain}"
+msgstr "Copier {plain}"
+
 msgid "Copy agreement number"
 msgstr "Copier le numéro d'accord"
 
@@ -13206,6 +13209,9 @@ msgstr "Tout ce que cette exécution fabrique se retrouve dans un lot. L'atelier
 
 msgid "Evidence"
 msgstr "Preuve"
+
+msgid "Exact amount"
+msgstr "Montant exact"
 
 msgid "Exceeds {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB total — remove some attachments to send."
 msgstr "Dépasse {PO_EMAIL_ATTACHMENT_LIMIT_MB} Mo au total — supprimez certaines pièces jointes pour envoyer."
@@ -22617,6 +22623,9 @@ msgstr "Sous-traitance"
 
 msgid "Outstanding"
 msgstr "En attente"
+
+msgid "over <0/>"
+msgstr "au-delà de <0/>"
 
 msgid "Over estimate first"
 msgstr "Dépassement en premier"

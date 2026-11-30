@@ -8538,6 +8538,9 @@ msgstr "Kilometre taşlarını, öğeleri, bağlantıları ve planlı malzemeler
 msgid "Copy"
 msgstr "Kopyala"
 
+msgid "Copy {plain}"
+msgstr "{plain} kopyala"
+
 msgid "Copy agreement number"
 msgstr "Sözleşme numarasını kopyala"
 
@@ -13206,6 +13209,9 @@ msgstr "Bu çalışmanın ürettiği her şey bir Lota iniş yapar. Atölye bunu
 
 msgid "Evidence"
 msgstr "Kanıt"
+
+msgid "Exact amount"
+msgstr "Tam tutar"
 
 msgid "Exceeds {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB total — remove some attachments to send."
 msgstr "Toplamda {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB'ı aşıyor — göndermek için bazı ekler kaldırın."
@@ -22617,6 +22623,9 @@ msgstr "Fason işlem"
 
 msgid "Outstanding"
 msgstr "Ödenmemiş"
+
+msgid "over <0/>"
+msgstr "<0/> üzeri"
 
 msgid "Over estimate first"
 msgstr "Önce Tahminini Aşma"

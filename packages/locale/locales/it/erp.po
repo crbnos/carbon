@@ -8538,6 +8538,9 @@ msgstr "Copia i milestone, gli elementi, i link e i materiali, la manodopera e i
 msgid "Copy"
 msgstr "Copia"
 
+msgid "Copy {plain}"
+msgstr "Copia {plain}"
+
 msgid "Copy agreement number"
 msgstr "Copia numero accordo"
 
@@ -13206,6 +13209,9 @@ msgstr "Tutta la Produzione di questo ciclo finisce in un unico Lotto. L'Officin
 
 msgid "Evidence"
 msgstr "Evidenza"
+
+msgid "Exact amount"
+msgstr "Importo esatto"
 
 msgid "Exceeds {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB total — remove some attachments to send."
 msgstr "Supera {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB totali — rimuovi alcuni allegati per inviare."
@@ -22617,6 +22623,9 @@ msgstr "Conto lavoro"
 
 msgid "Outstanding"
 msgstr "In sospeso"
+
+msgid "over <0/>"
+msgstr "oltre <0/>"
 
 msgid "Over estimate first"
 msgstr "Sovrastima prima"

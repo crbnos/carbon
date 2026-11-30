@@ -8538,6 +8538,9 @@ msgstr "माइलस्टोन, एलिमेंट, लिंक और 
 msgid "Copy"
 msgstr "कॉपी करें"
 
+msgid "Copy {plain}"
+msgstr "{plain} कॉपी करें"
+
 msgid "Copy agreement number"
 msgstr "समझौता संख्या की प्रतिलिपि बनाएँ"
 
@@ -13206,6 +13209,9 @@ msgstr "इस रन में निर्माण होने वाली 
 
 msgid "Evidence"
 msgstr "साक्ष्य"
+
+msgid "Exact amount"
+msgstr "सटीक रकम"
 
 msgid "Exceeds {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB total — remove some attachments to send."
 msgstr "{PO_EMAIL_ATTACHMENT_LIMIT_MB} MB कुल से अधिक है — भेजने के लिए कुछ अनुलग्नक निकालें।"
@@ -22617,6 +22623,9 @@ msgstr "बाहरी प्रसंस्करण"
 
 msgid "Outstanding"
 msgstr "बकाया"
+
+msgid "over <0/>"
+msgstr "<0/> से अधिक"
 
 msgid "Over estimate first"
 msgstr "पहले ओवर अनुमान करें"
