@@ -8,7 +8,6 @@ import {
   createServiceContext,
   type ServiceContext
 } from "@carbon/api/service-fn.server";
-import { actsAs, identityOf, SERVICE_ROLE } from "@carbon/auth/database.server";
 import type { Database } from "@carbon/database";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
@@ -31,30 +30,24 @@ export function localEnv(): Record<string, string> {
  * service function's Supabase reads need the real values from that file.
  */
 export function localServiceRoleClient(): SupabaseClient<Database> {
-  return actsAs(localClient("SUPABASE_SERVICE_ROLE_KEY"), () => SERVICE_ROLE);
+  return localClient("SUPABASE_SERVICE_ROLE_KEY");
 }
 
 /** The same PostgREST with the anonymous key: a caller with no permissions. */
 export function localAnonClient(): SupabaseClient<Database> {
-  return actsAs(localClient("SUPABASE_ANON_KEY"), () => ({ role: "anon" }));
+  return localClient("SUPABASE_ANON_KEY");
 }
 
 /** A local caller whose permissions come from its API key. */
 export function localApiKeyClient(rawKey: string): SupabaseClient<Database> {
-  return actsAs(
-    localClient("SUPABASE_ANON_KEY", { "carbon-key": rawKey }),
-    () => ({ role: "anon", apiKey: rawKey })
-  );
+  return localClient("SUPABASE_ANON_KEY", { "carbon-key": rawKey });
 }
 
 /** A local user, whose permissions come from their access token. */
 export function localUserClient(accessToken: string): SupabaseClient<Database> {
-  return actsAs(
-    localClient("SUPABASE_ANON_KEY", {
-      Authorization: `Bearer ${accessToken}`
-    }),
-    () => identityOf(accessToken)
-  );
+  return localClient("SUPABASE_ANON_KEY", {
+    Authorization: `Bearer ${accessToken}`
+  });
 }
 
 function localClient(

@@ -17,7 +17,6 @@
     "./auth.server": "./src/services/auth.server.ts",
     "./auth-events.server": "./src/services/auth-events.server.ts",
     "./client.server": "./src/lib/supabase/client.server.ts",
-    "./database.server": "./src/lib/supabase/database.server.ts",
     "./download-token.server": "./src/lib/download-token.server.ts",
     "./erp-proxy.server": "./src/services/erp-proxy.server.ts",
     "./oauth-state.server": "./src/lib/oauth-state.server.ts",

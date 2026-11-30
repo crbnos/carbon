@@ -113,7 +113,7 @@ function lease(size: number, connections: () => Pool = warmConnections) {
   };
 }
 
-export function localDatabaseUrl(): string {
+function localDatabaseUrl(): string {
   const databaseUrl = process.env.SUPABASE_DB_URL;
   if (!databaseUrl) {
     throw new Error("These regressions require a local SUPABASE_DB_URL");

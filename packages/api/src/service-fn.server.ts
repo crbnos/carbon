@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { databaseOf } from "@carbon/auth/database.server";
 import type { Database } from "@carbon/database";
 import {
   type AccessRequirement,
@@ -131,10 +130,7 @@ export type ServiceContext = {
    * Runs as the caller: row-level security applies. Not part of a
    * transaction: inside `ctx.transaction` reading it throws.
    */
-  asCaller: {
-    supabase: SupabaseClient<Database>;
-    pg: Kysely<KyselyDatabase>;
-  };
+  asCaller: { supabase: SupabaseClient<Database> };
   /** Bypasses row-level security: every query scopes by `company.id` itself. */
   asSystem: {
     supabase: SupabaseClient<Database>;
@@ -236,10 +232,6 @@ class CallerHandles {
       );
     }
     return this.client;
-  }
-
-  get pg() {
-    return databaseOf(this.supabase);
   }
 }
 

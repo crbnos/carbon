@@ -7,8 +7,6 @@
 // enforce the cap, which is exactly why truncated reads ship unnoticed — always
 // use this (or `fetchAllRecords`) for a read that can exceed 1000 rows.
 
-import { queryError } from "./query-error.ts";
-
 const BATCH_SIZE = 1000;
 // Backstop only: a server that ignored `Range` would otherwise loop forever.
 // 1000 pages = 1M rows, far past any real input.
@@ -25,14 +23,6 @@ export async function fetchAll<T>(
   buildQuery: () => any
 ): Promise<PageResult<T>> {
   const allData: T[] = [];
-  const query = buildQuery();
-  if ("execute" in query) {
-    try {
-      return { data: await query.execute(), error: null };
-    } catch (error) {
-      return { data: null, error: queryError(error) as never };
-    }
-  }
 
   for (let page = 0; page < MAX_PAGES; page++) {
     const offset = page * BATCH_SIZE;

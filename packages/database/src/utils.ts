@@ -10,7 +10,6 @@ import type {
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Kysely } from "kysely";
 import type { KyselyDatabase } from "./client.ts";
-import { queryError } from "./query-error.ts";
 import type { Database } from "./types.ts";
 
 /**
@@ -94,9 +93,6 @@ type PageQuery<T extends object> = {
   ): PromiseLike<{ data: T[] | null; error: PostgrestError | null }>;
 };
 
-/** A Kysely query: it has no row cap, so there is nothing to page. */
-type WholeQuery<T extends object> = { execute(): Promise<T[]> };
-
 /**
  * Fetches all records from a table by automatically handling pagination
  * to work around Supabase's 1000 row limit per request.
@@ -107,25 +103,13 @@ type WholeQuery<T extends object> = { execute(): Promise<T[]> };
  * (`./fetch-all.ts`) is the serial, loosely typed variant.
  */
 export async function fetchAllRecords<T extends object>(
-  buildQuery: () => PageQuery<T> | WholeQuery<T>
+  buildQuery: () => PageQuery<T>
 ): Promise<PaginatedResult<T>> {
-  const query = buildQuery();
-  if ("execute" in query) {
-    try {
-      const data = await query.execute();
-      return { data, count: data.length, error: null };
-    } catch (error) {
-      return { data: null, count: null, error: queryError(error) };
-    }
-  }
   const fetchPage = async (page: number) =>
-    await (buildQuery() as PageQuery<T>).range(
-      page * BATCH_SIZE,
-      (page + 1) * BATCH_SIZE - 1
-    );
+    await buildQuery().range(page * BATCH_SIZE, (page + 1) * BATCH_SIZE - 1);
 
   // The first page alone, so a table that fits in one page stays at one request.
-  const first = await query.range(0, BATCH_SIZE - 1);
+  const first = await fetchPage(0);
   if (first.error) {
     return { data: null, count: null, error: first.error };
   }
@@ -184,7 +168,7 @@ const IN_FILTER_BATCH_SIZE = 100;
  */
 export async function fetchAllByIds<T extends object>(
   ids: readonly string[],
-  buildQuery: (batch: string[]) => PageQuery<T> | WholeQuery<T>
+  buildQuery: (batch: string[]) => PageQuery<T>
 ): Promise<PaginatedResult<T>> {
   const rows: T[] = [];
   for (let start = 0; start < ids.length; start += IN_FILTER_BATCH_SIZE) {

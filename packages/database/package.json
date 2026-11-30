@@ -20,9 +20,6 @@
   "exports": {
     ".": "./src/index.ts",
     "./client": "./src/client.ts",
-    "./caller": "./src/caller.ts",
-    "./json-rows": "./src/json-rows.ts",
-    "./query": "./src/query.ts",
     "./configuration-rule": "./src/configuration-rule.ts",
     "./fetch-all": "./src/fetch-all.ts",
     "./job-quantities-engine": "./src/job-quantities-engine.ts",

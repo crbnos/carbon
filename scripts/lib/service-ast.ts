@@ -129,14 +129,8 @@ function declaredFunction(
     : undefined;
 }
 
-/**
- * App code: a building block whose reads are the operation's. Packages are
- * plumbing, and so are the list helpers: they filter, sort and page the query
- * they are given, and read no relation of their own.
- */
-const isAppFile = (file: SourceFile) =>
-  file.getFilePath().includes("/apps/") &&
-  !file.getFilePath().endsWith("/app/utils/list.server.ts");
+/** App code: a building block whose reads are the operation's. Packages are plumbing. */
+const isAppFile = (file: SourceFile) => file.getFilePath().includes("/apps/");
 
 type CallTarget =
   | { kind: "function"; fn: ServiceFunctionNode }

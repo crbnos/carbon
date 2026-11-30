@@ -13,7 +13,6 @@ import {
   CarbonError,
   type ServiceContext
 } from "@carbon/api/service-fn.server";
-import { databaseOf } from "@carbon/auth/database.server";
 import type { Database, Json } from "@carbon/database";
 import {
   fetchAllByIds,
@@ -46,19 +45,6 @@ import {
   round
 } from "@carbon/database/precision";
 import { withInspectionRelease } from "@carbon/database/quality";
-import {
-  MAX_ROWS,
-  dbCall,
-  fetchCounted,
-  fetchMany,
-  fetchMaybeOne,
-  fetchOne,
-  fetchValue,
-  inList,
-  runWrite,
-  upsert,
-  type Settled
-} from "@carbon/database/query";
 import {
   gte,
   inOrder,
@@ -150,16 +136,17 @@ import {
   getPurchaseOrderStatus,
   getPurchaseReturnOrderStatus
 } from "@carbon/utils/status";
+import { searchFilter } from "@carbon/utils/supabase";
 import { taxableBase } from "@carbon/utils/tax";
 import { escapeHTMLChars } from "@carbon/utils/tiptap";
 import { parseDate } from "@internationalized/date";
 import {
   PostgrestError,
+  type PostgrestResponse,
   type PostgrestSingleResponse,
   type SupabaseClient
 } from "@supabase/supabase-js";
 import { sql, type Transaction } from "kysely";
-import { jsonArrayFrom, jsonObjectFrom } from "kysely/helpers/postgres";
 import { nanoid } from "nanoid";
 import { render } from "react-email";
 import { z } from "zod";
@@ -186,17 +173,10 @@ import {
   contactNameOrEmailMessage,
   hasContactNameOrEmail
 } from "~/types/validators";
-import {
-  applyListFilters,
-  columnsOf,
-  matches,
-  searchLines,
-  showsSearchLines
-} from "~/utils/list.server";
 import { path } from "~/utils/path";
 import type { GenericQueryFilters, Paging } from "~/utils/query";
-import { listCount } from "~/utils/query";
-import { searchTerms } from "~/utils/search";
+import { listCount, setGenericQueryFilters } from "~/utils/query";
+import { searchTerms, withSearchLines } from "~/utils/search";
 import { ruleError, sanitize } from "~/utils/supabase";
 import {
   getCurrencyByCode,
@@ -216,6 +196,7 @@ import {
   claimPlanningActions,
   releasePlanningActionClaims
 } from "../production/planning-action-claims";
+import { planningSegmentFilter } from "../production/ui/Planning/planning-action-scope";
 import { isItemTaxable } from "../sales/sales.service";
 import * as sharedPostings from "../shared/shared.service";
 import {
@@ -360,12 +341,7 @@ export async function deletePurchaseOrder(
   purchaseOrderId: string
 ) {
   return requireAffected(
-    fetchMany(
-      databaseOf(client)
-        .deleteFrom("purchaseOrder")
-        .where("id", "=", purchaseOrderId)
-        .returning("id")
-    )
+    client.from("purchaseOrder").delete().eq("id", purchaseOrderId).select("id")
   );
 }
 
@@ -386,23 +362,20 @@ async function clearPlanningOrigin(
   if ("purchaseOrderId" in where) {
     purchaseOrderId = where.purchaseOrderId;
   } else {
-    const line = await fetchMaybeOne(
-      databaseOf(client)
-        .selectFrom("purchaseOrderLine")
-        .select("purchaseOrderId")
-        .where("id", "=", where.purchaseOrderLineId)
-    );
+    const line = await client
+      .from("purchaseOrderLine")
+      .select("purchaseOrderId")
+      .eq("id", where.purchaseOrderLineId)
+      .maybeSingle();
     if (line.error) return { error: line.error };
     purchaseOrderId = line.data?.purchaseOrderId ?? null;
   }
   if (!purchaseOrderId) return { error: null };
-  const cleared = await runWrite(
-    databaseOf(client)
-      .updateTable("purchaseOrder")
-      .set({ createdFromPlanning: false })
-      .where("id", "=", purchaseOrderId)
-      .where("createdFromPlanning", "=", true)
-  );
+  const cleared = await client
+    .from("purchaseOrder")
+    .update({ createdFromPlanning: false })
+    .eq("id", purchaseOrderId)
+    .eq("createdFromPlanning", true);
   return { error: cleared.error };
 }
 
@@ -413,12 +386,11 @@ export async function deletePurchaseOrderLine(
   const cleared = await clearPlanningOrigin(client, { purchaseOrderLineId });
   if (cleared.error) return { data: null, error: cleared.error };
   return requireAffected(
-    fetchMany(
-      databaseOf(client)
-        .deleteFrom("purchaseOrderLine")
-        .where("id", "=", purchaseOrderLineId)
-        .returning("id")
-    )
+    client
+      .from("purchaseOrderLine")
+      .delete()
+      .eq("id", purchaseOrderLineId)
+      .select("id")
   );
 }
 
@@ -443,70 +415,26 @@ export async function duplicatePurchaseOrder(
   error: import("@supabase/supabase-js").PostgrestError | null;
 }> {
   const [source, sourceDelivery, sourceLines] = await Promise.all([
-    fetchOne(
-      databaseOf(client)
-        .selectFrom("purchaseOrder")
-        .select([
-          "id",
-          "supplierId",
-          "supplierContactId",
-          "supplierLocationId",
-          "supplierReference",
-          "currencyCode",
-          "purchaseOrderType",
-          "internalNotes",
-          "externalNotes"
-        ])
-        .where("id", "=", sourcePurchaseOrderId)
-        .where("companyId", "=", companyId)
-    ),
-    fetchMaybeOne(
-      databaseOf(client)
-        .selectFrom("purchaseOrderDelivery")
-        .select(["locationId", "receiptRequestedDate"])
-        .where("id", "=", sourcePurchaseOrderId)
-    ),
-    fetchMany(
-      databaseOf(client)
-        .selectFrom("purchaseOrderLine")
-        .select([
-          "purchaseOrderLineType",
-          "itemId",
-          "assetId",
-          "description",
-          "purchaseQuantity",
-          "supplierUnitPrice",
-          "inventoryUnitOfMeasureCode",
-          "purchaseUnitOfMeasureCode",
-          "locationId",
-          "storageUnitId",
-          "setupPrice",
-          "customFields",
-          "conversionFactor",
-          "tags",
-          "internalNotes",
-          "externalNotes",
-          "exchangeRate",
-          "supplierShippingCost",
-          "modelUploadId",
-          "supplierTaxAmount",
-          "taxCodeId",
-          "taxPercent",
-          "jobId",
-          "jobOperationId",
-          "promisedDate",
-          "requiredDate",
-          "accountId",
-          "costCenterId",
-          "ownerId",
-          "sortOrder",
-          "supplierPartId",
-          "partNumberDisplay"
-        ])
-        .where("purchaseOrderId", "=", sourcePurchaseOrderId)
-        .where("companyId", "=", companyId)
-        .limit(MAX_ROWS)
-    )
+    client
+      .from("purchaseOrder")
+      .select(
+        "id, supplierId, supplierContactId, supplierLocationId, supplierReference, currencyCode, purchaseOrderType, internalNotes, externalNotes"
+      )
+      .eq("id", sourcePurchaseOrderId)
+      .eq("companyId", companyId)
+      .single(),
+    client
+      .from("purchaseOrderDelivery")
+      .select("locationId, receiptRequestedDate")
+      .eq("id", sourcePurchaseOrderId)
+      .maybeSingle(),
+    client
+      .from("purchaseOrderLine")
+      .select(
+        "purchaseOrderLineType, itemId, assetId, description, purchaseQuantity, supplierUnitPrice, inventoryUnitOfMeasureCode, purchaseUnitOfMeasureCode, locationId, storageUnitId, setupPrice, customFields, conversionFactor, tags, internalNotes, externalNotes, exchangeRate, supplierShippingCost, modelUploadId, supplierTaxAmount, taxCodeId, taxPercent, jobId, jobOperationId, promisedDate, requiredDate, accountId, costCenterId, ownerId, sortOrder, supplierPartId, partNumberDisplay"
+      )
+      .eq("purchaseOrderId", sourcePurchaseOrderId)
+      .eq("companyId", companyId)
   ]);
 
   if (source.error || !source.data) {
@@ -547,11 +475,9 @@ export async function duplicatePurchaseOrder(
       companyId,
       createdBy: userId
     }));
-    const lineInsert = await runWrite(
-      databaseOf(client)
-        .insertInto("purchaseOrderLine")
-        .values(lineRows as never)
-    );
+    const lineInsert = await client
+      .from("purchaseOrderLine")
+      .insert(lineRows as never);
     if (lineInsert.error) {
       // Best-effort rollback so we don't leave an orphan header.
       await deletePurchaseOrder(client, newId);
@@ -567,12 +493,7 @@ export async function deleteSupplier(
   supplierId: string
 ) {
   return requireAffected(
-    fetchMany(
-      databaseOf(client)
-        .deleteFrom("supplier")
-        .where("id", "=", supplierId)
-        .returning("id")
-    )
+    client.from("supplier").delete().eq("id", supplierId).select("id")
   );
 }
 
@@ -581,21 +502,19 @@ export async function deleteSupplierContact(
   supplierId: string,
   supplierContactId: string
 ) {
-  const supplierContact = await fetchOne(
-    databaseOf(client)
-      .selectFrom("supplierContact")
-      .select("contactId")
-      .where("supplierId", "=", supplierId)
-      .where("id", "=", supplierContactId)
-  );
+  const supplierContact = await client
+    .from("supplierContact")
+    .select("contactId")
+    .eq("supplierId", supplierId)
+    .eq("id", supplierContactId)
+    .single();
   if (supplierContact.data) {
     const contactDelete = await requireAffected(
-      fetchMany(
-        databaseOf(client)
-          .deleteFrom("contact")
-          .where("id", "=", supplierContact.data.contactId)
-          .returning("id")
-      )
+      client
+        .from("contact")
+        .delete()
+        .eq("id", supplierContact.data.contactId)
+        .select("id")
     );
 
     if (contactDelete.error) {
@@ -610,33 +529,30 @@ export async function deleteSupplierLocation(
   supplierId: string,
   supplierLocationId: string
 ) {
-  const { data: supplierLocation } = await fetchOne(
-    databaseOf(client)
-      .selectFrom("supplierLocation")
-      .select("addressId")
-      .where("supplierId", "=", supplierId)
-      .where("id", "=", supplierLocationId)
-  );
+  const { data: supplierLocation } = await client
+    .from("supplierLocation")
+    .select("addressId")
+    .eq("supplierId", supplierId)
+    .eq("id", supplierLocationId)
+    .single();
 
   if (supplierLocation?.addressId) {
     return requireAffected(
-      fetchMany(
-        databaseOf(client)
-          .deleteFrom("address")
-          .where("id", "=", supplierLocation.addressId)
-          .returning("id")
-      )
+      client
+        .from("address")
+        .delete()
+        .eq("id", supplierLocation.addressId)
+        .select("id")
     );
   } else {
     // The supplierLocation should always have an addressId, but just in case
     return requireAffected(
-      fetchMany(
-        databaseOf(client)
-          .deleteFrom("supplierLocation")
-          .where("supplierId", "=", supplierId)
-          .where("id", "=", supplierLocationId)
-          .returning("id")
-      )
+      client
+        .from("supplierLocation")
+        .delete()
+        .eq("supplierId", supplierId)
+        .eq("id", supplierLocationId)
+        .select("id")
     );
   }
 }
@@ -646,12 +562,7 @@ export async function deleteSupplierBankAccount(
   id: string
 ) {
   return requireAffected(
-    fetchMany(
-      databaseOf(client)
-        .deleteFrom("supplierBankAccount")
-        .where("id", "=", id)
-        .returning("id")
-    )
+    client.from("supplierBankAccount").delete().eq("id", id).select("id")
   );
 }
 
@@ -665,14 +576,11 @@ export async function getSupplierBankAccounts(
   client: SupabaseClient<Database>,
   supplierId: string
 ) {
-  return fetchMany(
-    databaseOf(client)
-      .selectFrom("supplierBankAccount")
-      .selectAll()
-      .where("supplierId", "=", supplierId)
-      .orderBy("name")
-      .limit(MAX_ROWS)
-  );
+  return client
+    .from("supplierBankAccount")
+    .select("*")
+    .eq("supplierId", supplierId)
+    .order("name");
 }
 
 export async function upsertSupplierBankAccount(
@@ -742,12 +650,11 @@ export async function deleteSupplierProcess(
   supplierProcessId: string
 ) {
   return requireAffected(
-    fetchMany(
-      databaseOf(client)
-        .deleteFrom("supplierProcess")
-        .where("id", "=", supplierProcessId)
-        .returning("id")
-    )
+    client
+      .from("supplierProcess")
+      .delete()
+      .eq("id", supplierProcessId)
+      .select("id")
   );
 }
 
@@ -756,12 +663,7 @@ export async function deleteSupplierQuote(
   supplierQuoteId: string
 ) {
   return requireAffected(
-    fetchMany(
-      databaseOf(client)
-        .deleteFrom("supplierQuote")
-        .where("id", "=", supplierQuoteId)
-        .returning("id")
-    )
+    client.from("supplierQuote").delete().eq("id", supplierQuoteId).select("id")
   );
 }
 
@@ -770,12 +672,7 @@ export async function deleteSupplierQuoteLine(
   id: string
 ) {
   return requireAffected(
-    fetchMany(
-      databaseOf(client)
-        .deleteFrom("supplierQuoteLine")
-        .where("id", "=", id)
-        .returning("id")
-    )
+    client.from("supplierQuoteLine").delete().eq("id", id).select("id")
   );
 }
 
@@ -784,12 +681,7 @@ export async function deleteSupplierType(
   supplierTypeId: string
 ) {
   return requireAffected(
-    fetchMany(
-      databaseOf(client)
-        .deleteFrom("supplierType")
-        .where("id", "=", supplierTypeId)
-        .returning("id")
-    )
+    client.from("supplierType").delete().eq("id", supplierTypeId).select("id")
   );
 }
 
@@ -797,12 +689,11 @@ export async function getPurchaseOrder(
   client: SupabaseClient<Database>,
   purchaseOrderId: string
 ) {
-  return fetchOne(
-    databaseOf(client)
-      .selectFrom("purchaseOrders")
-      .selectAll()
-      .where("id", "=", purchaseOrderId)
-  );
+  return client
+    .from("purchaseOrders")
+    .select("*")
+    .eq("id", purchaseOrderId)
+    .single();
 }
 
 export const PURCHASE_ORDERS_PAGING: Paging = {
@@ -818,64 +709,62 @@ export async function getPurchaseOrders(
     supplierId: string | null;
   }
 ) {
-  const columns = columnsOf(PURCHASE_ORDERS_LIST_COLUMNS);
-  let query = databaseOf(client)
-    .selectFrom("purchaseOrders")
-    .select(columns)
-    .where("companyId", "=", companyId);
+  let query = client
+    .from("purchaseOrders")
+    // Later pages (`cursor`) skip the count: the first page already has it.
+    .select(withSearchLines(PURCHASE_ORDERS_LIST_COLUMNS, args), {
+      count: listCount(args)
+    })
+    .eq("companyId", companyId);
 
   // Every word must occur in the order or one of its lines. `searchPurchaseOrders`
   // returns the view's rows, so the filters below apply as they are.
   const terms = searchTerms(args.search);
   if (terms.length > 0) {
-    query = databaseOf(client)
-      .selectFrom(
-        dbCall("searchPurchaseOrders", { company_id: companyId, terms }).as(
-          "purchaseOrders"
-        )
+    query = client
+      .rpc(
+        "searchPurchaseOrders",
+        { company_id: companyId, terms },
+        { count: listCount(args), get: true }
       )
-      .select(columns)
-      .$if(showsSearchLines(args), (list) =>
-        list.select(searchLines("purchaseOrders"))
+      .select(
+        withSearchLines(PURCHASE_ORDERS_LIST_COLUMNS, args)
       ) as unknown as typeof query;
   }
 
   if (args.supplierId) {
-    query = query.where("supplierId", "=", args.supplierId);
+    query = query.eq("supplierId", args.supplierId);
   }
 
   if (args.status) {
-    query = query.where("status", "=", args.status as never);
+    query = query.eq("status", args.status as never);
   }
 
-  query = applyListFilters(query, args, PURCHASE_ORDERS_PAGING);
+  query = setGenericQueryFilters(query, args, PURCHASE_ORDERS_PAGING);
 
-  // Later pages (`cursor`) skip the count: the first page already has it.
-  return fetchCounted(query, listCount(args));
+  return query;
 }
 
 export async function getPurchaseOrderDelivery(
   client: SupabaseClient<Database>,
   purchaseOrderId: string
 ) {
-  return fetchOne(
-    databaseOf(client)
-      .selectFrom("purchaseOrderDelivery")
-      .selectAll()
-      .where("id", "=", purchaseOrderId)
-  );
+  return client
+    .from("purchaseOrderDelivery")
+    .select("*")
+    .eq("id", purchaseOrderId)
+    .single();
 }
 
 export async function getPurchaseOrderLocations(
   client: SupabaseClient<Database>,
   purchaseOrderId: string
 ) {
-  return fetchOne(
-    databaseOf(client)
-      .selectFrom("purchaseOrderLocations")
-      .selectAll()
-      .where("id", "=", purchaseOrderId)
-  );
+  return client
+    .from("purchaseOrderLocations")
+    .select("*")
+    .eq("id", purchaseOrderId)
+    .single();
 }
 
 /**
@@ -906,13 +795,12 @@ export async function getPurchaseOrderApproval(
       purchaseOrderId,
       companyId
     ),
-    fetchMaybeOne(
-      databaseOf(serviceRole)
-        .selectFrom("purchaseOrder")
-        .select("status")
-        .where("id", "=", purchaseOrderId)
-        .where("companyId", "=", companyId)
-    )
+    serviceRole
+      .from("purchaseOrder")
+      .select("status")
+      .eq("id", purchaseOrderId)
+      .eq("companyId", companyId)
+      .maybeSingle()
   ]);
   // A Rejected order (a first approval refused, or an edit's rejection that
   // could not restore it) runs under no approval, whatever came before.
@@ -967,53 +855,45 @@ export async function getPurchaseOrderPayment(
   client: SupabaseClient<Database>,
   purchaseOrderId: string
 ) {
-  return fetchOne(
-    databaseOf(client)
-      .selectFrom("purchaseOrderPayment")
-      .selectAll()
-      .where("id", "=", purchaseOrderId)
-  );
+  return client
+    .from("purchaseOrderPayment")
+    .select("*")
+    .eq("id", purchaseOrderId)
+    .single();
 }
 
 export async function getPurchaseOrderLines(
   client: SupabaseClient<Database>,
   purchaseOrderId: string
 ) {
-  return fetchMany(
-    databaseOf(client)
-      .selectFrom("purchaseOrderLines")
-      .selectAll()
-      .where("purchaseOrderId", "=", purchaseOrderId)
-      .orderBy("sortOrder")
-      .orderBy("createdAt")
-      .limit(MAX_ROWS)
-  );
+  return client
+    .from("purchaseOrderLines")
+    .select("*")
+    .eq("purchaseOrderId", purchaseOrderId)
+    .order("sortOrder", { ascending: true })
+    .order("createdAt", { ascending: true });
 }
 
 export async function getPurchaseOrderLine(
   client: SupabaseClient<Database>,
   purchaseOrderLineId: string
 ) {
-  return fetchOne(
-    databaseOf(client)
-      .selectFrom("purchaseOrderLines")
-      .selectAll()
-      .where("id", "=", purchaseOrderLineId)
-  );
+  return client
+    .from("purchaseOrderLines")
+    .select("*")
+    .eq("id", purchaseOrderLineId)
+    .single();
 }
 
 export async function getPurchaseOrderSuppliers(
   client: SupabaseClient<Database>,
   companyId: string
 ) {
-  return fetchMany(
-    databaseOf(client)
-      .selectFrom("purchaseOrderSuppliers")
-      .select(["id", "name"])
-      .where("companyId", "=", companyId)
-      .orderBy("name")
-      .limit(MAX_ROWS)
-  );
+  return client
+    .from("purchaseOrderSuppliers")
+    .select("id, name")
+    .eq("companyId", companyId)
+    .order("name");
 }
 
 export async function getPurchasingDocumentsAssignedToMe(
@@ -1022,30 +902,21 @@ export async function getPurchasingDocumentsAssignedToMe(
   companyId: string
 ) {
   const [purchaseOrders, supplierQuotes, purchaseInvoices] = await Promise.all([
-    fetchMany(
-      databaseOf(client)
-        .selectFrom("purchaseOrder")
-        .selectAll()
-        .where("assignee", "=", userId)
-        .where("companyId", "=", companyId)
-        .limit(MAX_ROWS)
-    ),
-    fetchMany(
-      databaseOf(client)
-        .selectFrom("supplierQuote")
-        .selectAll()
-        .where("assignee", "=", userId)
-        .where("companyId", "=", companyId)
-        .limit(MAX_ROWS)
-    ),
-    fetchMany(
-      databaseOf(client)
-        .selectFrom("purchaseInvoice")
-        .selectAll()
-        .where("assignee", "=", userId)
-        .where("companyId", "=", companyId)
-        .limit(MAX_ROWS)
-    )
+    client
+      .from("purchaseOrder")
+      .select("*")
+      .eq("assignee", userId)
+      .eq("companyId", companyId),
+    client
+      .from("supplierQuote")
+      .select("*")
+      .eq("assignee", userId)
+      .eq("companyId", companyId),
+    client
+      .from("purchaseInvoice")
+      .select("*")
+      .eq("assignee", userId)
+      .eq("companyId", companyId)
   ]);
 
   const merged = [
@@ -1105,33 +976,35 @@ export async function getPurchasingPlanning(
   // projection goes negative and the latest order date — and it evaluates the
   // action filter in the database, so it is complete at any volume and paging
   // stays correct.
-  let query = databaseOf(client)
-    .selectFrom(
-      dbCall("get_purchasing_planning_grid", {
-        location_id: locationId,
-        company_id: companyId,
-        periods,
-        as_of: args.asOf,
-        action_types: args.actionTypes,
-        action_assignees: args.actionAssignees
-      }).as("planning")
-    )
-    .selectAll();
+  let query = client.rpc(
+    "get_purchasing_planning_grid",
+    {
+      location_id: locationId,
+      company_id: companyId,
+      periods,
+      as_of: args.asOf,
+      action_types: args.actionTypes,
+      action_assignees: args.actionAssignees
+    },
+    {
+      // Later pages (`cursor`) skip the count: the first page already has it.
+      count: listCount(args)
+    }
+  );
 
   if (args?.search) {
-    query = query.where(
-      matches(["name", "readableIdWithRevision"], args.search)
+    query = query.or(
+      searchFilter(["name", "readableIdWithRevision"], args.search)
     );
   }
 
   if (args.segments && args.segments.length > 0) {
-    query = query.where("planningSegmentId", "=", inList(args.segments));
+    query = query.or(planningSegmentFilter(args.segments));
   }
 
-  query = applyListFilters(query, args, PURCHASING_PLANNING_PAGING);
+  query = setGenericQueryFilters(query, args, PURCHASING_PLANNING_PAGING);
 
-  // Later pages (`cursor`) skip the count: the first page already has it.
-  return fetchCounted(query, listCount(args));
+  return query;
 }
 
 /** The default suppliers (`defaultSupplierId`) of the items the purchasing
@@ -1143,42 +1016,29 @@ export async function getPurchasingPlanningSuppliers(
   companyId: string,
   periods: string[]
 ) {
-  return fetchMany(
-    databaseOf(client)
-      .selectFrom(
-        dbCall("get_purchasing_planning_suppliers", {
-          location_id: locationId,
-          company_id: companyId,
-          periods
-        }).as("get_purchasing_planning_suppliers")
-      )
-      .selectAll()
-      .limit(MAX_ROWS)
-  );
+  return client.rpc("get_purchasing_planning_suppliers", {
+    location_id: locationId,
+    company_id: companyId,
+    periods
+  });
 }
 
 export async function getPurchasingTerms(
   client: SupabaseClient<Database>,
   companyId: string
 ) {
-  return fetchOne(
-    databaseOf(client)
-      .selectFrom("terms")
-      .select("purchasingTerms")
-      .where("id", "=", companyId)
-  );
+  return client
+    .from("terms")
+    .select("purchasingTerms")
+    .eq("id", companyId)
+    .single();
 }
 
 export async function getSupplier(
   client: SupabaseClient<Database>,
   supplierId: string
 ) {
-  return fetchOne(
-    databaseOf(client)
-      .selectFrom("suppliers")
-      .selectAll()
-      .where("id", "=", supplierId)
-  );
+  return client.from("suppliers").select("*").eq("id", supplierId).single();
 }
 
 export async function getSupplierContact(
@@ -1186,33 +1046,14 @@ export async function getSupplierContact(
   supplierContactId: string,
   companyId?: string
 ) {
-  let query = databaseOf(client)
-    .selectFrom("supplierContact")
-    .selectAll("supplierContact")
-    .select((eb) =>
-      jsonObjectFrom(
-        eb
-          .selectFrom("contact")
-          .select([
-            "contact.id",
-            "contact.firstName",
-            "contact.lastName",
-            "contact.email",
-            "contact.mobilePhone",
-            "contact.homePhone",
-            "contact.workPhone",
-            "contact.fax",
-            "contact.title",
-            "contact.notes"
-          ])
-          .whereRef("contact.id", "=", "supplierContact.contactId")
-      )
-        .$notNull()
-        .as("contact")
+  let query = client
+    .from("supplierContact")
+    .select(
+      "*, contact(id, firstName, lastName, email, mobilePhone, homePhone, workPhone, fax, title, notes)"
     )
-    .where("id", "=", supplierContactId);
-  if (companyId) query = query.where("companyId", "=", companyId);
-  return fetchOne(query);
+    .eq("id", supplierContactId);
+  if (companyId) query = query.eq("companyId", companyId);
+  return query.single();
 }
 
 /** Whether a supplier contact can be emailed. A failed read counts as no. */
@@ -1229,41 +1070,12 @@ export async function getSupplierContacts(
   client: SupabaseClient<Database>,
   supplierId: string
 ) {
-  return fetchMany(
-    databaseOf(client)
-      .selectFrom("supplierContact")
-      .selectAll("supplierContact")
-      .select((eb) => [
-        jsonObjectFrom(
-          eb
-            .selectFrom("contact")
-            .select([
-              "contact.id",
-              "contact.fullName",
-              "contact.firstName",
-              "contact.lastName",
-              "contact.email",
-              "contact.mobilePhone",
-              "contact.homePhone",
-              "contact.workPhone",
-              "contact.fax",
-              "contact.title",
-              "contact.notes"
-            ])
-            .whereRef("contact.id", "=", "supplierContact.contactId")
-        )
-          .$notNull()
-          .as("contact"),
-        jsonObjectFrom(
-          eb
-            .selectFrom("user")
-            .select(["user.id", "user.active"])
-            .whereRef("user.id", "=", "supplierContact.userId")
-        ).as("user")
-      ])
-      .where("supplierId", "=", supplierId)
-      .limit(MAX_ROWS)
-  );
+  return client
+    .from("supplierContact")
+    .select(
+      "*, contact(id, fullName, firstName, lastName, email, mobilePhone, homePhone, workPhone, fax, title, notes), user(id, active)"
+    )
+    .eq("supplierId", supplierId);
 }
 
 export async function getSupplierInteraction(
@@ -1287,15 +1099,11 @@ export async function getSupplierInteraction(
     };
   }
 
-  const response = await fetchMany(
-    databaseOf(client)
-      .selectFrom(
-        dbCall("get_supplier_interaction_with_related_records", {
-          supplier_interaction_id: opportunityId
-        }).as("get_supplier_interaction_with_related_records")
-      )
-      .selectAll()
-      .limit(MAX_ROWS)
+  const response = await client.rpc(
+    "get_supplier_interaction_with_related_records",
+    {
+      supplier_interaction_id: opportunityId
+    }
   );
 
   return {
@@ -1398,161 +1206,100 @@ export async function getSupplierLocations(
   client: SupabaseClient<Database>,
   supplierId: string
 ) {
-  return fetchMany(
-    databaseOf(client)
-      .selectFrom("supplierLocation")
-      .selectAll("supplierLocation")
-      .select((eb) =>
-        jsonObjectFrom(
-          eb
-            .selectFrom("address")
-            .select([
-              "address.id",
-              "address.addressLine1",
-              "address.addressLine2",
-              "address.city",
-              "address.stateProvince",
-              "address.postalCode"
-            ])
-            .select((eb) =>
-              jsonObjectFrom(
-                eb
-                  .selectFrom("country")
-                  .select(["country.alpha2", "country.name"])
-                  .whereRef("country.alpha2", "=", "address.countryCode")
-              ).as("country")
-            )
-            .whereRef("address.id", "=", "supplierLocation.addressId")
-        )
-          .$notNull()
-          .as("address")
-      )
-      .where("supplierId", "=", supplierId)
-      .limit(MAX_ROWS)
-  );
+  return client
+    .from("supplierLocation")
+    .select(
+      "*, address(id, addressLine1, addressLine2, city, stateProvince, country(alpha2, name), postalCode)"
+    )
+    .eq("supplierId", supplierId);
 }
 
 export async function getSupplierLocation(
   client: SupabaseClient<Database>,
   supplierContactId: string
 ) {
-  return fetchOne(
-    databaseOf(client)
-      .selectFrom("supplierLocation")
-      .selectAll("supplierLocation")
-      .select((eb) =>
-        jsonObjectFrom(
-          eb
-            .selectFrom("address")
-            .select([
-              "address.id",
-              "address.addressLine1",
-              "address.addressLine2",
-              "address.city",
-              "address.stateProvince",
-              "address.postalCode"
-            ])
-            .select((eb) =>
-              jsonObjectFrom(
-                eb
-                  .selectFrom("country")
-                  .select(["country.alpha2", "country.name"])
-                  .whereRef("country.alpha2", "=", "address.countryCode")
-              ).as("country")
-            )
-            .whereRef("address.id", "=", "supplierLocation.addressId")
-        )
-          .$notNull()
-          .as("address")
-      )
-      .where("id", "=", supplierContactId)
-  );
+  return client
+    .from("supplierLocation")
+    .select(
+      "*, address(id, addressLine1, addressLine2, city, stateProvince, country(alpha2, name), postalCode)"
+    )
+    .eq("id", supplierContactId)
+    .single();
 }
 
 export async function getSupplierPayment(
   client: SupabaseClient<Database>,
   supplierId: string
 ) {
-  return fetchOne(
-    databaseOf(client)
-      .selectFrom("supplierPayment")
-      .selectAll()
-      .where("supplierId", "=", supplierId)
-  );
+  return client
+    .from("supplierPayment")
+    .select("*")
+    .eq("supplierId", supplierId)
+    .single();
 }
 
 export async function getSupplierProcessById(
   client: SupabaseClient<Database>,
   supplierProcessId: string
 ) {
-  return fetchOne(
-    databaseOf(client)
-      .selectFrom("supplierProcesses")
-      .selectAll()
-      .where("id", "=", supplierProcessId)
-  );
+  return client
+    .from("supplierProcesses")
+    .select("*")
+    .eq("id", supplierProcessId)
+    .single();
 }
 
 export async function getSupplierProcessesByProcess(
   client: SupabaseClient<Database>,
   processId: string
 ) {
-  return fetchMany(
-    databaseOf(client)
-      .selectFrom("supplierProcesses")
-      .selectAll()
-      .where("processId", "=", processId)
-      .limit(MAX_ROWS)
-  );
+  return client
+    .from("supplierProcesses")
+    .select("*")
+    .eq("processId", processId);
 }
 
 export async function getSupplierProcessesBySupplier(
   client: SupabaseClient<Database>,
   supplierId: string
 ) {
-  return fetchMany(
-    databaseOf(client)
-      .selectFrom("supplierProcesses")
-      .selectAll()
-      .where("supplierId", "=", supplierId)
-      .limit(MAX_ROWS)
-  );
+  return client
+    .from("supplierProcesses")
+    .select("*")
+    .eq("supplierId", supplierId);
 }
 
 export async function getSupplierQuote(
   client: SupabaseClient<Database>,
   supplierQuoteId: string
 ) {
-  return fetchOne(
-    databaseOf(client)
-      .selectFrom("supplierQuotes")
-      .selectAll()
-      .where("id", "=", supplierQuoteId)
-  );
+  return client
+    .from("supplierQuotes")
+    .select("*")
+    .eq("id", supplierQuoteId)
+    .single();
 }
 
 export async function getSupplierQuoteByInteractionId(
   client: SupabaseClient<Database>,
   interactionId: string
 ) {
-  return fetchOne(
-    databaseOf(client)
-      .selectFrom("supplierQuotes")
-      .selectAll()
-      .where("supplierInteractionId", "=", interactionId)
-  );
+  return client
+    .from("supplierQuotes")
+    .select("*")
+    .eq("supplierInteractionId", interactionId)
+    .single();
 }
 
 export async function getSupplierQuoteByExternalLinkId(
   client: SupabaseClient<Database>,
   externalLinkId: string
 ) {
-  return fetchOne(
-    databaseOf(client)
-      .selectFrom("supplierQuote")
-      .selectAll()
-      .where("externalLinkId", "=", externalLinkId)
-  );
+  return client
+    .from("supplierQuote")
+    .select("*")
+    .eq("externalLinkId", externalLinkId)
+    .single();
 }
 
 export const SUPPLIER_QUOTES_PAGING: Paging = {
@@ -1566,82 +1313,69 @@ export async function getSupplierQuotes(
     search: string | null;
   }
 ) {
-  let query = databaseOf(client)
-    .selectFrom("supplierQuotes")
-    .selectAll()
-    .where("companyId", "=", companyId);
+  let query = client
+    .from("supplierQuotes")
+    .select(withSearchLines("*", args), { count: listCount(args) })
+    .eq("companyId", companyId);
 
   // Every word must occur in the quote or one of its lines. `searchSupplierQuotes`
   // returns the view's rows, so the filters below apply as they are.
   const terms = searchTerms(args.search);
   if (terms.length > 0) {
-    query = databaseOf(client)
-      .selectFrom(
-        dbCall("searchSupplierQuotes", { company_id: companyId, terms }).as(
-          "supplierQuotes"
-        )
+    query = client
+      .rpc(
+        "searchSupplierQuotes",
+        { company_id: companyId, terms },
+        { count: listCount(args), get: true }
       )
-      .selectAll()
-      .$if(showsSearchLines(args), (list) =>
-        list.select(searchLines("supplierQuotes"))
-      ) as unknown as typeof query;
+      .select(withSearchLines("*", args)) as unknown as typeof query;
   }
 
-  query = applyListFilters(query, args, SUPPLIER_QUOTES_PAGING);
-  return fetchCounted(query, listCount(args));
+  query = setGenericQueryFilters(query, args, SUPPLIER_QUOTES_PAGING);
+  return query;
 }
 
 export async function getSupplierQuoteLine(
   client: SupabaseClient<Database>,
   supplierQuoteLineId: string
 ) {
-  return fetchOne(
-    databaseOf(client)
-      .selectFrom("supplierQuoteLines")
-      .selectAll()
-      .where("id", "=", supplierQuoteLineId)
-  );
+  return client
+    .from("supplierQuoteLines")
+    .select("*")
+    .eq("id", supplierQuoteLineId)
+    .single();
 }
 
 export async function getSupplierQuoteLines(
   client: SupabaseClient<Database>,
   supplierQuoteId: string
 ) {
-  return fetchMany(
-    databaseOf(client)
-      .selectFrom("supplierQuoteLines")
-      .selectAll()
-      .where("supplierQuoteId", "=", supplierQuoteId)
-      .orderBy("sortOrder")
-      .limit(MAX_ROWS)
-  );
+  return client
+    .from("supplierQuoteLines")
+    .select("*")
+    .eq("supplierQuoteId", supplierQuoteId)
+    .order("sortOrder", { ascending: true });
 }
 
 export async function getSupplierQuoteLinePrices(
   client: SupabaseClient<Database>,
   supplierQuoteLineId: string
 ) {
-  return fetchMany(
-    databaseOf(client)
-      .selectFrom("supplierQuoteLinePrice")
-      .selectAll()
-      .where("supplierQuoteLineId", "=", supplierQuoteLineId)
-      .limit(MAX_ROWS)
-  );
+  return client
+    .from("supplierQuoteLinePrice")
+    .select("*")
+    .eq("supplierQuoteLineId", supplierQuoteLineId);
 }
 
 export async function getSupplierQuoteLinePricesByQuoteId(
   client: SupabaseClient<Database>,
   supplierQuoteId: string
 ) {
-  return fetchMany(
-    databaseOf(client)
-      .selectFrom("supplierQuoteLinePrice")
-      .selectAll()
-      .where("supplierQuoteId", "=", supplierQuoteId)
-      .orderBy("supplierQuoteLineId")
-      .limit(MAX_ROWS)
-  );
+  return client
+    .from("supplierQuoteLinePrice")
+    .select("*")
+    .eq("supplierQuoteId", supplierQuoteId)
+    .order("supplierQuoteLineId", { ascending: true });
 }
 
 export async function getSupplierQuotesList(
@@ -1660,12 +1394,11 @@ export async function getSupplierShipping(
   client: SupabaseClient<Database>,
   supplierId: string
 ) {
-  return fetchOne(
-    databaseOf(client)
-      .selectFrom("supplierShipping")
-      .selectAll()
-      .where("supplierId", "=", supplierId)
-  );
+  return client
+    .from("supplierShipping")
+    .select("*")
+    .eq("supplierId", supplierId)
+    .single();
 }
 
 // Batched report data for the Suppliers CSV export: the Purchasing/Invoice/Shipping
@@ -1682,177 +1415,38 @@ export async function getSupplierReportContacts(
 ) {
   return Promise.all([
     fetchAllByIds(supplierIds, (batch) =>
-      databaseOf(client)
-        .selectFrom("supplier")
-        .select("id")
-        .select((eb) =>
-          jsonObjectFrom(
-            eb
-              .selectFrom("supplierContact")
-              .select((eb) =>
-                jsonObjectFrom(
-                  eb
-                    .selectFrom("contact")
-                    .select([
-                      "contact.fullName",
-                      "contact.email",
-                      "contact.workPhone"
-                    ])
-                    .whereRef("contact.id", "=", "supplierContact.contactId")
-                )
-                  .$notNull()
-                  .as("contact")
-              )
-              .whereRef(
-                "supplierContact.id",
-                "=",
-                "supplier.purchasingContactId"
-              )
-          ).as("purchasingContact")
+      client
+        .from("supplier")
+        .select(
+          `id, purchasingContact:supplierContact!supplier_purchasingContactId_fkey(contact(fullName, email, workPhone))`
         )
-        .where("companyId", "=", companyId)
-        .where("id", "=", inList(batch))
-        .orderBy("id")
+        .eq("companyId", companyId)
+        .in("id", batch)
+        .order("id", { ascending: true })
     ),
     fetchAllByIds(supplierIds, (batch) =>
-      databaseOf(client)
-        .selectFrom("supplierPayment")
-        .select("supplierId")
-        .select((eb) => [
-          jsonObjectFrom(
-            eb
-              .selectFrom("supplierContact")
-              .select((eb) =>
-                jsonObjectFrom(
-                  eb
-                    .selectFrom("contact")
-                    .select([
-                      "contact.fullName",
-                      "contact.email",
-                      "contact.workPhone"
-                    ])
-                    .whereRef("contact.id", "=", "supplierContact.contactId")
-                )
-                  .$notNull()
-                  .as("contact")
-              )
-              .whereRef(
-                "supplierContact.id",
-                "=",
-                "supplierPayment.invoiceSupplierContactId"
-              )
-          ).as("invoiceContact"),
-          jsonObjectFrom(
-            eb
-              .selectFrom("supplierLocation")
-              .select((eb) =>
-                jsonObjectFrom(
-                  eb
-                    .selectFrom("address")
-                    .select([
-                      "address.addressLine1",
-                      "address.addressLine2",
-                      "address.city",
-                      "address.stateProvince",
-                      "address.postalCode"
-                    ])
-                    .select((eb) =>
-                      jsonObjectFrom(
-                        eb
-                          .selectFrom("country")
-                          .select("country.name")
-                          .whereRef(
-                            "country.alpha2",
-                            "=",
-                            "address.countryCode"
-                          )
-                      ).as("country")
-                    )
-                    .whereRef("address.id", "=", "supplierLocation.addressId")
-                )
-                  .$notNull()
-                  .as("address")
-              )
-              .whereRef(
-                "supplierLocation.id",
-                "=",
-                "supplierPayment.invoiceSupplierLocationId"
-              )
-          ).as("invoiceLocation")
-        ])
-        .where("companyId", "=", companyId)
-        .where("supplierId", "=", inList(batch))
-        .orderBy("supplierId")
+      client
+        .from("supplierPayment")
+        .select(
+          `supplierId,
+         invoiceContact:supplierContact!supplierPayment_invoiceSupplierContactId_fkey(contact(fullName, email, workPhone)),
+         invoiceLocation:supplierLocation!supplierPayment_invoiceSupplierLocationId_fkey(address(addressLine1, addressLine2, city, stateProvince, postalCode, country(name)))`
+        )
+        .eq("companyId", companyId)
+        .in("supplierId", batch)
+        .order("supplierId", { ascending: true })
     ),
     fetchAllByIds(supplierIds, (batch) =>
-      databaseOf(client)
-        .selectFrom("supplierShipping")
-        .select("supplierId")
-        .select((eb) => [
-          jsonObjectFrom(
-            eb
-              .selectFrom("supplierContact")
-              .select((eb) =>
-                jsonObjectFrom(
-                  eb
-                    .selectFrom("contact")
-                    .select([
-                      "contact.fullName",
-                      "contact.email",
-                      "contact.workPhone"
-                    ])
-                    .whereRef("contact.id", "=", "supplierContact.contactId")
-                )
-                  .$notNull()
-                  .as("contact")
-              )
-              .whereRef(
-                "supplierContact.id",
-                "=",
-                "supplierShipping.shippingSupplierContactId"
-              )
-          ).as("shippingContact"),
-          jsonObjectFrom(
-            eb
-              .selectFrom("supplierLocation")
-              .select((eb) =>
-                jsonObjectFrom(
-                  eb
-                    .selectFrom("address")
-                    .select([
-                      "address.addressLine1",
-                      "address.addressLine2",
-                      "address.city",
-                      "address.stateProvince",
-                      "address.postalCode"
-                    ])
-                    .select((eb) =>
-                      jsonObjectFrom(
-                        eb
-                          .selectFrom("country")
-                          .select("country.name")
-                          .whereRef(
-                            "country.alpha2",
-                            "=",
-                            "address.countryCode"
-                          )
-                      ).as("country")
-                    )
-                    .whereRef("address.id", "=", "supplierLocation.addressId")
-                )
-                  .$notNull()
-                  .as("address")
-              )
-              .whereRef(
-                "supplierLocation.id",
-                "=",
-                "supplierShipping.shippingSupplierLocationId"
-              )
-          ).as("shippingLocation")
-        ])
-        .where("companyId", "=", companyId)
-        .where("supplierId", "=", inList(batch))
-        .orderBy("supplierId")
+      client
+        .from("supplierShipping")
+        .select(
+          `supplierId,
+         shippingContact:supplierContact!supplierShipping_shippingSupplierContactId_fkey(contact(fullName, email, workPhone)),
+         shippingLocation:supplierLocation!supplierShipping_shippingSupplierLocationId_fkey(address(addressLine1, addressLine2, city, stateProvince, postalCode, country(name)))`
+        )
+        .eq("companyId", companyId)
+        .in("supplierId", batch)
+        .order("supplierId", { ascending: true })
     )
   ]);
 }
@@ -1870,29 +1464,30 @@ export async function getSuppliers(
     status: string | null;
   }
 ) {
-  let query = databaseOf(client)
-    .selectFrom("suppliers")
-    .select(columnsOf(SUPPLIERS_LIST_COLUMNS))
-    .where("companyId", "=", companyId);
+  let query = client
+    .from("suppliers")
+    .select(SUPPLIERS_LIST_COLUMNS, {
+      count: listCount(args)
+    })
+    .eq("companyId", companyId);
 
   if (args.search) {
-    query = query.where("name", "ilike", `%${args.search}%`);
+    query = query.ilike("name", `%${args.search}%`);
   }
 
   if (args.type) {
-    query = query.where("supplierTypeId", "=", args.type);
+    query = query.eq("supplierTypeId", args.type);
   }
 
   if (args.status) {
-    query = query.where(
+    query = query.eq(
       "status",
-      "=",
       args.status as "Active" | "Inactive" | "Pending" | "Rejected"
     );
   }
 
-  query = applyListFilters(query, args, SUPPLIERS_PAGING);
-  return fetchCounted(query, listCount(args));
+  query = setGenericQueryFilters(query, args, SUPPLIERS_PAGING);
+  return query;
 }
 
 export async function getSuppliersList(
@@ -1911,12 +1506,11 @@ export async function getSupplierType(
   client: SupabaseClient<Database>,
   supplierTypeId: string
 ) {
-  return fetchOne(
-    databaseOf(client)
-      .selectFrom("supplierType")
-      .selectAll()
-      .where("id", "=", supplierTypeId)
-  );
+  return client
+    .from("supplierType")
+    .select("*")
+    .eq("id", supplierTypeId)
+    .single();
 }
 
 export async function getSupplierStage(
@@ -1924,13 +1518,12 @@ export async function getSupplierStage(
   supplierStageId: string,
   companyId: string
 ) {
-  return fetchOne(
-    databaseOf(client)
-      .selectFrom("supplierStage")
-      .selectAll()
-      .where("id", "=", supplierStageId)
-      .where("companyId", "=", companyId)
-  );
+  return client
+    .from("supplierStage")
+    .select("*")
+    .eq("id", supplierStageId)
+    .eq("companyId", companyId)
+    .single();
 }
 
 export const SUPPLIER_STAGES_PAGING: Paging = {
@@ -1942,34 +1535,33 @@ export async function getSupplierStages(
   companyId: string,
   args?: GenericQueryFilters & { search: string | null }
 ) {
-  let query = databaseOf(client)
-    .selectFrom("supplierStage")
-    .select(["id", "name", "color"])
-    .where("companyId", "=", companyId);
+  let query = client
+    .from("supplierStage")
+    .select("id, name, color", {
+      count: listCount(args)
+    })
+    .eq("companyId", companyId);
 
   if (args?.search) {
-    query = query.where("name", "ilike", `%${args.search}%`);
+    query = query.ilike("name", `%${args.search}%`);
   }
 
   if (args) {
-    query = applyListFilters(query, args, SUPPLIER_STAGES_PAGING);
+    query = setGenericQueryFilters(query, args, SUPPLIER_STAGES_PAGING);
   }
 
-  return fetchCounted(query, listCount(args));
+  return query;
 }
 
 export async function getSupplierStagesList(
   client: SupabaseClient<Database>,
   companyId: string
 ) {
-  return fetchMany(
-    databaseOf(client)
-      .selectFrom("supplierStage")
-      .select(["id", "name", "color"])
-      .where("companyId", "=", companyId)
-      .orderBy("name")
-      .limit(MAX_ROWS)
-  );
+  return client
+    .from("supplierStage")
+    .select("id, name, color")
+    .eq("companyId", companyId)
+    .order("name");
 }
 
 export async function deleteSupplierStage(
@@ -1978,13 +1570,12 @@ export async function deleteSupplierStage(
   companyId: string
 ) {
   return requireAffected(
-    fetchMany(
-      databaseOf(client)
-        .deleteFrom("supplierStage")
-        .where("id", "=", supplierStageId)
-        .where("companyId", "=", companyId)
-        .returning("id")
-    )
+    client
+      .from("supplierStage")
+      .delete()
+      .eq("id", supplierStageId)
+      .eq("companyId", companyId)
+      .select("id")
   );
 }
 
@@ -1997,12 +1588,7 @@ export async function insertSupplierStage(
     createdBy: string;
   }
 ) {
-  return fetchMany(
-    databaseOf(client)
-      .insertInto("supplierStage")
-      .values([supplierStage])
-      .returning("id")
-  );
+  return client.from("supplierStage").insert([supplierStage]).select("id");
 }
 
 export async function updateSupplierStage(
@@ -2018,19 +1604,17 @@ export async function updateSupplierStage(
 ) {
   const { id, companyId, name, color, updatedBy } = supplierStage;
   return requireAffected(
-    fetchMany(
-      databaseOf(client)
-        .updateTable("supplierStage")
-        .set({
-          name,
-          ...(color !== undefined && { color }),
-          updatedBy,
-          updatedAt: datetime.timestamp()
-        })
-        .where("id", "=", id)
-        .where("companyId", "=", companyId)
-        .returning("id")
-    )
+    client
+      .from("supplierStage")
+      .update({
+        name,
+        ...(color !== undefined && { color }),
+        updatedBy,
+        updatedAt: datetime.timestamp()
+      })
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id")
   );
 }
 
@@ -2043,34 +1627,31 @@ export async function getSupplierTypes(
   companyId: string,
   args?: GenericQueryFilters & { search: string | null }
 ) {
-  let query = databaseOf(client)
-    .selectFrom("supplierType")
-    .selectAll()
-    .where("companyId", "=", companyId);
+  let query = client
+    .from("supplierType")
+    .select("*", { count: listCount(args) })
+    .eq("companyId", companyId);
 
   if (args?.search) {
-    query = query.where("name", "ilike", `%${args.search}%`);
+    query = query.ilike("name", `%${args.search}%`);
   }
 
   if (args) {
-    query = applyListFilters(query, args, SUPPLIER_TYPES_PAGING);
+    query = setGenericQueryFilters(query, args, SUPPLIER_TYPES_PAGING);
   }
 
-  return fetchCounted(query, listCount(args));
+  return query;
 }
 
 export async function getSupplierTypesList(
   client: SupabaseClient<Database>,
   companyId: string
 ) {
-  return fetchMany(
-    databaseOf(client)
-      .selectFrom("supplierType")
-      .select(["id", "name"])
-      .where("companyId", "=", companyId)
-      .orderBy("name")
-      .limit(MAX_ROWS)
-  );
+  return client
+    .from("supplierType")
+    .select("id, name")
+    .eq("companyId", companyId)
+    .order("name");
 }
 
 export async function insertSupplier(
@@ -2081,9 +1662,7 @@ export async function insertSupplier(
     customFields?: Json;
   }
 ) {
-  return fetchOne(
-    databaseOf(client).insertInto("supplier").values([supplier]).returningAll()
-  );
+  return client.from("supplier").insert([supplier]).select("*").single();
 }
 
 export async function insertSupplierContact(
@@ -2175,12 +1754,11 @@ export async function insertSupplierInteraction(
   companyId: string,
   supplierId: string
 ) {
-  return fetchOne(
-    databaseOf(client)
-      .insertInto("supplierInteraction")
-      .values([{ companyId, supplierId }])
-      .returning("id")
-  );
+  return client
+    .from("supplierInteraction")
+    .insert([{ companyId, supplierId }])
+    .select("id")
+    .single();
 }
 
 export async function insertSupplierLocation(
@@ -2200,14 +1778,13 @@ export async function insertSupplierLocation(
     customFields?: Json;
   }
 ) {
-  const insertAddress = await fetchOne(
-    databaseOf(client)
-      .insertInto("address")
-      .values([
-        { ...supplierLocation.address, companyId: supplierLocation.companyId }
-      ])
-      .returning("id")
-  );
+  const insertAddress = await client
+    .from("address")
+    .insert([
+      { ...supplierLocation.address, companyId: supplierLocation.companyId }
+    ])
+    .select("id")
+    .single();
   if (insertAddress.error) {
     return insertAddress;
   }
@@ -2217,20 +1794,19 @@ export async function insertSupplierLocation(
     return { data: null, error: new Error("Address ID not found") };
   }
 
-  return fetchOne(
-    databaseOf(client)
-      .insertInto("supplierLocation")
-      .values([
-        {
-          supplierId: supplierLocation.supplierId,
-          addressId,
-          name: supplierLocation.name,
-          companyId: supplierLocation.companyId,
-          customFields: supplierLocation.customFields
-        }
-      ])
-      .returning("id")
-  );
+  return client
+    .from("supplierLocation")
+    .insert([
+      {
+        supplierId: supplierLocation.supplierId,
+        addressId,
+        name: supplierLocation.name,
+        companyId: supplierLocation.companyId,
+        customFields: supplierLocation.customFields
+      }
+    ])
+    .select("id")
+    .single();
 }
 
 /** Not published: `purchasing_finalizePurchaseOrderAndNotify` finalizes, and runs the approval rule this skips. */
@@ -2261,13 +1837,11 @@ export async function finalizePurchaseOrder(
   }
 
   return requireAffected(
-    fetchMany(
-      databaseOf(client)
-        .updateTable("purchaseOrder")
-        .set(updateData)
-        .where("id", "=", purchaseOrderId)
-        .returning("id")
-    )
+    client
+      .from("purchaseOrder")
+      .update(updateData)
+      .eq("id", purchaseOrderId)
+      .select("id")
   );
 }
 
@@ -2280,17 +1854,15 @@ export async function sendSupplierQuote(
 ) {
   // Send keeps status as Draft, just updates timestamp
   const quoteUpdate = await requireAffected(
-    fetchMany(
-      databaseOf(client)
-        .updateTable("supplierQuote")
-        .set({
-          ...(sharedFilePaths ? { sharedFilePaths } : {}),
-          updatedAt: datetime.timestamp(),
-          updatedBy: userId
-        })
-        .where("id", "=", supplierQuoteId)
-        .returning("id")
-    )
+    client
+      .from("supplierQuote")
+      .update({
+        ...(sharedFilePaths ? { sharedFilePaths } : {}),
+        updatedAt: datetime.timestamp(),
+        updatedBy: userId
+      })
+      .eq("id", supplierQuoteId)
+      .select("id")
   );
 
   if (quoteUpdate.error) {
@@ -2314,13 +1886,7 @@ export async function updatePurchaseOrderExchangeRate(
   };
 
   return requireAffected(
-    fetchMany(
-      databaseOf(client)
-        .updateTable("purchaseOrder")
-        .set(update)
-        .where("id", "=", update.id)
-        .returning("id")
-    )
+    client.from("purchaseOrder").update(update).eq("id", update.id).select("id")
   );
 }
 
@@ -2334,18 +1900,15 @@ export async function updatePurchaseOrderFavorite(
 ) {
   const { id, favorite, userId } = args;
   if (!favorite) {
-    return runWrite(
-      databaseOf(client)
-        .deleteFrom("purchaseOrderFavorite")
-        .where("purchaseOrderId", "=", id)
-        .where("userId", "=", userId)
-    );
+    return client
+      .from("purchaseOrderFavorite")
+      .delete()
+      .eq("purchaseOrderId", id)
+      .eq("userId", userId);
   } else {
-    return runWrite(
-      databaseOf(client)
-        .insertInto("purchaseOrderFavorite")
-        .values({ purchaseOrderId: id, userId: userId })
-    );
+    return client
+      .from("purchaseOrderFavorite")
+      .insert({ purchaseOrderId: id, userId: userId });
   }
 }
 
@@ -2360,13 +1923,7 @@ export async function updatePurchaseOrderStatus(
   }
 ) {
   return requireAffected(
-    fetchMany(
-      databaseOf(client)
-        .updateTable("purchaseOrder")
-        .set(update)
-        .where("id", "=", update.id)
-        .returning("id")
-    )
+    client.from("purchaseOrder").update(update).eq("id", update.id).select("id")
   );
 }
 
@@ -2906,33 +2463,24 @@ export async function getPurchaseOrderApprovalStates(
   if (ids.length === 0) return { data: states, error: null };
 
   const [orders, approved] = await Promise.all([
-    fetchMany(
-      databaseOf(system)
-        .selectFrom("purchaseOrders")
-        .select([
-          "id",
-          "purchaseOrderId",
-          "status",
-          "orderTotal",
-          "receivedQuantity"
-        ])
-        .where("companyId", "=", companyId)
-        .where("id", "=", inList(ids))
-        .limit(MAX_ROWS)
-    ),
+    system
+      .from("purchaseOrders")
+      .select("id, purchaseOrderId, status, orderTotal, receivedQuantity")
+      .eq("companyId", companyId)
+      .in("id", ids),
     // Paged: many orders at once (an invoice's) can hold more approved
     // requests than one response returns, and a cut tail would read as
     // "no approved amount".
     fetchAllRecords(() =>
-      databaseOf(system)
-        .selectFrom("approvalRequest")
-        .select(["id", "documentId", "amount", "decisionAt"])
-        .where("companyId", "=", companyId)
-        .where("documentType", "=", "purchaseOrder")
-        .where("status", "=", "Approved")
-        .where("documentId", "=", inList(ids))
-        .orderBy("decisionAt", "desc")
-        .orderBy("id")
+      system
+        .from("approvalRequest")
+        .select("id, documentId, amount, decisionAt")
+        .eq("companyId", companyId)
+        .eq("documentType", "purchaseOrder")
+        .eq("status", "Approved")
+        .in("documentId", ids)
+        .order("decisionAt", { ascending: false })
+        .order("id")
     )
   ]);
   if (orders.error) return { data: null, error: orders.error };
@@ -3031,14 +2579,11 @@ export async function purchaseOrderFundsGate(
     Boolean(id)
   );
   if (lineIds.length > 0) {
-    const lines = await fetchMany(
-      databaseOf(ctx.asSystem.supabase)
-        .selectFrom("purchaseOrderLine")
-        .select("purchaseOrderId")
-        .where("companyId", "=", ctx.company.id)
-        .where("id", "=", inList(lineIds))
-        .limit(MAX_ROWS)
-    );
+    const lines = await ctx.asSystem.supabase
+      .from("purchaseOrderLine")
+      .select("purchaseOrderId")
+      .eq("companyId", ctx.company.id)
+      .in("id", lineIds);
     if (lines.error) {
       return ctx.error(
         "internal",
@@ -3087,13 +2632,12 @@ export async function getPurchaseOrderEditRefusal(
     }
   | { data: null; error: PostgrestError }
 > {
-  const order = await fetchMaybeOne(
-    databaseOf(client)
-      .selectFrom("purchaseOrders")
-      .select(["status", "orderTotal", "supplierId", "currencyCode"])
-      .where("id", "=", purchaseOrderId)
-      .where("companyId", "=", companyId)
-  );
+  const order = await client
+    .from("purchaseOrders")
+    .select("status, orderTotal, supplierId, currencyCode")
+    .eq("id", purchaseOrderId)
+    .eq("companyId", companyId)
+    .maybeSingle();
   if (order.error) return { data: null, error: order.error };
   if (!order.data) return { data: null, error: null };
   const changesSupplierOrCurrency =
@@ -3369,13 +2913,12 @@ export async function lineOperationJob(
   line: { jobId?: string | null; jobOperationId?: string | null }
 ): Promise<string | null | CarbonError> {
   if (!line.jobOperationId) return line.jobId ?? null;
-  const operation = await fetchMaybeOne(
-    databaseOf(ctx.asSystem.supabase)
-      .selectFrom("jobOperation")
-      .select("jobId")
-      .where("id", "=", line.jobOperationId)
-      .where("companyId", "=", ctx.company.id)
-  );
+  const operation = await ctx.asSystem.supabase
+    .from("jobOperation")
+    .select("jobId")
+    .eq("id", line.jobOperationId)
+    .eq("companyId", ctx.company.id)
+    .maybeSingle();
   if (operation.error) {
     return ctx.error(
       "internal",
@@ -3398,30 +2941,14 @@ export async function getPurchaseOrderLineForAmendment(
   ctx: ServiceContext,
   purchaseOrderLineId: string
 ) {
-  return fetchMaybeOne(
-    ctx.asCaller.pg
-      .selectFrom("purchaseOrderLine")
-      .select([
-        "id",
-        "purchaseOrderId",
-        "quantityReceived",
-        "quantityInvoiced",
-        "receivedComplete",
-        "purchaseOrderLineType",
-        "itemId",
-        "assetId",
-        "purchaseUnitOfMeasureCode",
-        "conversionFactor",
-        "jobId",
-        "jobOperationId",
-        "requiredDate",
-        "promisedDate",
-        "receivedDate",
-        "partNumberDisplay"
-      ])
-      .where("id", "=", purchaseOrderLineId)
-      .where("companyId", "=", ctx.company.id)
-  );
+  return ctx.asCaller.supabase
+    .from("purchaseOrderLine")
+    .select(
+      "id, purchaseOrderId, quantityReceived, quantityInvoiced, receivedComplete, purchaseOrderLineType, itemId, assetId, purchaseUnitOfMeasureCode, conversionFactor, jobId, jobOperationId, requiredDate, promisedDate, receivedDate, partNumberDisplay"
+    )
+    .eq("id", purchaseOrderLineId)
+    .eq("companyId", ctx.company.id)
+    .maybeSingle();
 }
 
 /**
@@ -3622,32 +3149,17 @@ export async function updateSupplierContact(
 ) {
   if (!supplierContact.contact.email?.trim()) {
     const [owner, settings] = await Promise.all([
-      fetchMaybeOne(
-        databaseOf(client)
-          .selectFrom("supplierContact")
-          .select((eb) =>
-            jsonObjectFrom(
-              eb
-                .selectFrom("contact")
-                .select([
-                  "contact.firstName",
-                  "contact.lastName",
-                  "contact.email"
-                ])
-                .whereRef("contact.id", "=", "supplierContact.contactId")
-            )
-              .$notNull()
-              .as("contact")
-          )
-          .where("contactId", "=", supplierContact.contactId)
-          .where("companyId", "=", supplierContact.companyId)
-      ),
-      fetchMaybeOne(
-        databaseOf(client)
-          .selectFrom("companySettings")
-          .select("requireSupplierContactEmail")
-          .where("id", "=", supplierContact.companyId)
-      )
+      client
+        .from("supplierContact")
+        .select("contact(firstName, lastName, email)")
+        .eq("contactId", supplierContact.contactId)
+        .eq("companyId", supplierContact.companyId)
+        .maybeSingle(),
+      client
+        .from("companySettings")
+        .select("requireSupplierContactEmail")
+        .eq("id", supplierContact.companyId)
+        .maybeSingle()
     ]);
     if (owner.error) return { data: null, error: owner.error };
     if (settings.error) return { data: null, error: settings.error };
@@ -3682,15 +3194,13 @@ export async function updateSupplierContact(
   }
 
   if (supplierContact.customFields) {
-    const customFieldUpdate = await runWrite(
-      databaseOf(client)
-        .updateTable("supplierContact")
-        .set({
-          customFields: supplierContact.customFields,
-          supplierLocationId: supplierContact.supplierLocationId
-        })
-        .where("contactId", "=", supplierContact.contactId)
-    );
+    const customFieldUpdate = await client
+      .from("supplierContact")
+      .update({
+        customFields: supplierContact.customFields,
+        supplierLocationId: supplierContact.supplierLocationId
+      })
+      .eq("contactId", supplierContact.contactId);
 
     if (customFieldUpdate.error) {
       return customFieldUpdate;
@@ -3703,13 +3213,12 @@ export async function updateSupplierContact(
     supplierLocationId: _supplierLocationId,
     ...contact
   } = supplierContact.contact;
-  return fetchOne(
-    databaseOf(client)
-      .updateTable("contact")
-      .set(sanitize(contact))
-      .where("id", "=", supplierContact.contactId)
-      .returning("id")
-  );
+  return client
+    .from("contact")
+    .update(sanitize(contact))
+    .eq("id", supplierContact.contactId)
+    .select("id")
+    .single();
 }
 
 export async function updateSupplierLocation(
@@ -3729,27 +3238,24 @@ export async function updateSupplierLocation(
   }
 ) {
   if (supplierLocation.customFields) {
-    const customFieldUpdate = await runWrite(
-      databaseOf(client)
-        .updateTable("supplierLocation")
-        .set({
-          name: supplierLocation.name,
-          customFields: supplierLocation.customFields
-        })
-        .where("addressId", "=", supplierLocation.addressId)
-    );
+    const customFieldUpdate = await client
+      .from("supplierLocation")
+      .update({
+        name: supplierLocation.name,
+        customFields: supplierLocation.customFields
+      })
+      .eq("addressId", supplierLocation.addressId);
 
     if (customFieldUpdate.error) {
       return customFieldUpdate;
     }
   }
-  return fetchOne(
-    databaseOf(client)
-      .updateTable("address")
-      .set(sanitize(supplierLocation.address))
-      .where("id", "=", supplierLocation.addressId)
-      .returning("id")
-  );
+  return client
+    .from("address")
+    .update(sanitize(supplierLocation.address))
+    .eq("id", supplierLocation.addressId)
+    .select("id")
+    .single();
 }
 
 export async function updateSupplierPayment(
@@ -3759,12 +3265,10 @@ export async function updateSupplierPayment(
     customFields?: Json;
   }
 ) {
-  return runWrite(
-    databaseOf(client)
-      .updateTable("supplierPayment")
-      .set(sanitize(supplierPayment))
-      .where("supplierId", "=", supplierPayment.supplierId)
-  );
+  return client
+    .from("supplierPayment")
+    .update(sanitize(supplierPayment))
+    .eq("supplierId", supplierPayment.supplierId);
 }
 
 export async function updateSupplierQuoteExchangeRate(
@@ -3781,13 +3285,7 @@ export async function updateSupplierQuoteExchangeRate(
   };
 
   return requireAffected(
-    fetchMany(
-      databaseOf(client)
-        .updateTable("supplierQuote")
-        .set(update)
-        .where("id", "=", update.id)
-        .returning("id")
-    )
+    client.from("supplierQuote").update(update).eq("id", update.id).select("id")
   );
 }
 
@@ -3801,18 +3299,15 @@ export async function updateSupplierQuoteFavorite(
 ) {
   const { id, favorite, userId } = args;
   if (!favorite) {
-    return runWrite(
-      databaseOf(client)
-        .deleteFrom("supplierQuoteFavorite")
-        .where("supplierQuoteId", "=", id)
-        .where("userId", "=", userId)
-    );
+    return client
+      .from("supplierQuoteFavorite")
+      .delete()
+      .eq("supplierQuoteId", id)
+      .eq("userId", userId);
   } else {
-    return runWrite(
-      databaseOf(client)
-        .insertInto("supplierQuoteFavorite")
-        .values({ supplierQuoteId: id, userId: userId })
-    );
+    return client
+      .from("supplierQuoteFavorite")
+      .insert({ supplierQuoteId: id, userId: userId });
   }
 }
 
@@ -3826,13 +3321,7 @@ export async function updateSupplierQuoteStatus(
   }
 ) {
   return requireAffected(
-    fetchMany(
-      databaseOf(client)
-        .updateTable("supplierQuote")
-        .set(update)
-        .where("id", "=", update.id)
-        .returning("id")
-    )
+    client.from("supplierQuote").update(update).eq("id", update.id).select("id")
   );
 }
 
@@ -3843,24 +3332,21 @@ export async function updateSupplierShipping(
     customFields?: Json;
   }
 ) {
-  return runWrite(
-    databaseOf(client)
-      .updateTable("supplierShipping")
-      .set(sanitize(supplierShipping))
-      .where("supplierId", "=", supplierShipping.supplierId)
-  );
+  return client
+    .from("supplierShipping")
+    .update(sanitize(supplierShipping))
+    .eq("supplierId", supplierShipping.supplierId);
 }
 
 export async function getSupplierTax(
   client: SupabaseClient<Database>,
   supplierId: string
 ) {
-  return fetchMaybeOne(
-    databaseOf(client)
-      .selectFrom("supplierTax")
-      .selectAll()
-      .where("supplierId", "=", supplierId)
-  );
+  return client
+    .from("supplierTax")
+    .select("*")
+    .eq("supplierId", supplierId)
+    .maybeSingle();
 }
 
 export async function updateSupplierTax(
@@ -3871,13 +3357,11 @@ export async function updateSupplierTax(
     taxExemptionCertificatePath?: string | null;
   }
 ) {
-  return runWrite(
-    databaseOf(client)
-      .updateTable("supplierTax")
-      .set(sanitize({ ...supplierTax, updatedAt: new Date().toISOString() }))
-      .where("supplierId", "=", supplierTax.supplierId)
-      .where("companyId", "=", supplierTax.companyId)
-  );
+  return client
+    .from("supplierTax")
+    .update(sanitize({ ...supplierTax, updatedAt: new Date().toISOString() }))
+    .eq("supplierId", supplierTax.supplierId)
+    .eq("companyId", supplierTax.companyId);
 }
 
 /**
@@ -3896,19 +3380,15 @@ export async function upsertSupplierTaxCodes(
     userId: string;
   }
 ) {
-  return runWrite(
-    upsert(
-      databaseOf(serviceRole),
-      "supplierTax",
-      args.supplierIds.map((supplierId) => ({
-        supplierId,
-        companyId: args.companyId,
-        taxCodeId: args.taxCodeId,
-        updatedBy: args.userId,
-        updatedAt: datetime.timestamp()
-      })),
-      ["supplierId"]
-    )
+  return serviceRole.from("supplierTax").upsert(
+    args.supplierIds.map((supplierId) => ({
+      supplierId,
+      companyId: args.companyId,
+      taxCodeId: args.taxCodeId,
+      updatedBy: args.userId,
+      updatedAt: datetime.timestamp()
+    })),
+    { onConflict: "supplierId" }
   );
 }
 
@@ -3942,13 +3422,10 @@ export async function insertPurchaseOrder(
   if (input.purchaseOrderId) {
     purchaseOrderId = input.purchaseOrderId;
   } else {
-    const seq = await fetchValue(
-      databaseOf(client),
-      dbCall("get_next_sequence", {
-        sequence_name: "purchaseOrder",
-        company_id: input.companyId
-      })
-    );
+    const seq = await client.rpc("get_next_sequence", {
+      sequence_name: "purchaseOrder",
+      company_id: input.companyId
+    });
     if (seq.error || !seq.data) {
       return {
         data: null,
@@ -4004,67 +3481,58 @@ export async function insertPurchaseOrder(
 
   const locationId = input.locationId ?? purchaser?.data?.locationId ?? null;
 
-  const order = await fetchOne(
-    databaseOf(client)
-      .insertInto("purchaseOrder")
-      .values({
-        purchaseOrderId,
-        purchaseOrderType: input.purchaseOrderType,
-        supplierId: input.supplierId,
-        supplierContactId: input.supplierContactId,
-        supplierLocationId: input.supplierLocationId,
-        supplierInteractionId: supplierInteraction.data?.id,
-        status: input.status ?? "Draft",
-        orderDate:
-          input.orderDate ??
-          datetime
-            .today(await getCompanyTimeZone(client, input.companyId))
-            .toString(),
-        currencyCode: input.currencyCode,
-        exchangeRate,
-        exchangeRateUpdatedAt,
-        supplierReference: input.supplierReference ?? null,
-        internalNotes: input.notes ?? null,
-        externalNotes: input.externalNotes ?? null,
-        customFields: input.customFields,
-        companyId: input.companyId,
-        createdBy: input.createdBy,
-        updatedBy: input.createdBy
-      })
-      .returning(["id", "purchaseOrderId"])
-  );
+  const order = await client
+    .from("purchaseOrder")
+    .insert({
+      purchaseOrderId,
+      purchaseOrderType: input.purchaseOrderType,
+      supplierId: input.supplierId,
+      supplierContactId: input.supplierContactId,
+      supplierLocationId: input.supplierLocationId,
+      supplierInteractionId: supplierInteraction.data?.id,
+      status: input.status ?? "Draft",
+      orderDate:
+        input.orderDate ??
+        datetime
+          .today(await getCompanyTimeZone(client, input.companyId))
+          .toString(),
+      currencyCode: input.currencyCode,
+      exchangeRate,
+      exchangeRateUpdatedAt,
+      supplierReference: input.supplierReference ?? null,
+      internalNotes: input.notes ?? null,
+      externalNotes: input.externalNotes ?? null,
+      customFields: input.customFields,
+      companyId: input.companyId,
+      createdBy: input.createdBy,
+      updatedBy: input.createdBy
+    })
+    .select("id, purchaseOrderId")
+    .single();
 
   if (order.error) return { data: null, error: order.error };
 
   const orderId = order.data.id;
 
   const [delivery, payment] = await Promise.all([
-    runWrite(
-      databaseOf(client)
-        .insertInto("purchaseOrderDelivery")
-        .values({
-          id: orderId,
-          locationId,
-          receiptRequestedDate: input.receiptRequestedDate ?? null,
-          shippingMethodId,
-          shippingTermId,
-          incoterm,
-          incotermLocation,
-          companyId: input.companyId
-        })
-    ),
-    runWrite(
-      databaseOf(client)
-        .insertInto("purchaseOrderPayment")
-        .values({
-          id: orderId,
-          paymentTermId,
-          invoiceSupplierId: invoiceSupplierId ?? input.supplierId,
-          invoiceSupplierContactId,
-          invoiceSupplierLocationId,
-          companyId: input.companyId
-        })
-    )
+    client.from("purchaseOrderDelivery").insert({
+      id: orderId,
+      locationId,
+      receiptRequestedDate: input.receiptRequestedDate ?? null,
+      shippingMethodId,
+      shippingTermId,
+      incoterm,
+      incotermLocation,
+      companyId: input.companyId
+    }),
+    client.from("purchaseOrderPayment").insert({
+      id: orderId,
+      paymentTermId,
+      invoiceSupplierId: invoiceSupplierId ?? input.supplierId,
+      invoiceSupplierContactId,
+      invoiceSupplierLocationId,
+      companyId: input.companyId
+    })
   ]);
 
   if (delivery.error || payment.error) {
@@ -4119,12 +3587,11 @@ export async function updatePurchaseOrder(
   let exchangeRate: number | undefined;
   let exchangeRateUpdatedAt: string | undefined;
   if (updates.currencyCode) {
-    const existing = await fetchOne(
-      databaseOf(client)
-        .selectFrom("purchaseOrder")
-        .select("companyId")
-        .where("id", "=", id)
-    );
+    const existing = await client
+      .from("purchaseOrder")
+      .select("companyId")
+      .eq("id", id)
+      .single();
     if (existing.error) return { data: null, error: existing.error };
 
     const rate = await getExchangeRate(
@@ -4137,20 +3604,19 @@ export async function updatePurchaseOrder(
     exchangeRateUpdatedAt = new Date().toISOString();
   }
 
-  return fetchOne(
-    databaseOf(client)
-      .updateTable("purchaseOrder")
-      .set({
-        ...sanitize(updates),
-        ...(exchangeRate !== undefined && { exchangeRate }),
-        ...(exchangeRateUpdatedAt && { exchangeRateUpdatedAt }),
-        ...(notes !== undefined && { internalNotes: notes }),
-        updatedBy,
-        updatedAt: new Date().toISOString()
-      })
-      .where("id", "=", id)
-      .returning("id")
-  );
+  return client
+    .from("purchaseOrder")
+    .update({
+      ...sanitize(updates),
+      ...(exchangeRate !== undefined && { exchangeRate }),
+      ...(exchangeRateUpdatedAt && { exchangeRateUpdatedAt }),
+      ...(notes !== undefined && { internalNotes: notes }),
+      updatedBy,
+      updatedAt: new Date().toISOString()
+    })
+    .eq("id", id)
+    .select("id")
+    .single();
 }
 
 export async function upsertPurchaseOrderDelivery(
@@ -4168,20 +3634,18 @@ export async function upsertPurchaseOrderDelivery(
       })
 ) {
   if ("id" in purchaseOrderDelivery) {
-    return fetchOne(
-      databaseOf(client)
-        .updateTable("purchaseOrderDelivery")
-        .set(sanitize(purchaseOrderDelivery))
-        .where("id", "=", purchaseOrderDelivery.id)
-        .returning("id")
-    );
+    return client
+      .from("purchaseOrderDelivery")
+      .update(sanitize(purchaseOrderDelivery))
+      .eq("id", purchaseOrderDelivery.id)
+      .select("id")
+      .single();
   }
-  return fetchOne(
-    databaseOf(client)
-      .insertInto("purchaseOrderDelivery")
-      .values([purchaseOrderDelivery])
-      .returning("id")
-  );
+  return client
+    .from("purchaseOrderDelivery")
+    .insert([purchaseOrderDelivery])
+    .select("id")
+    .single();
 }
 
 const PURCHASE_ORDER_LINE_ITEM_TYPES = [
@@ -4249,13 +3713,17 @@ async function updatePurchaseOrderLineRestatingCompletion(
   line: { id: string; purchaseQuantity?: number }
 ) {
   for (let attempt = 0; attempt < COMPLETION_CAS_ATTEMPTS; attempt++) {
-    const current = await fetchOne(
-      databaseOf(client)
-        .selectFrom("purchaseOrderLine")
-        .select(COMPLETION_SOURCE_COLUMNS)
-        .where("id", "=", line.id)
-        .where("companyId", "=", companyId)
-    );
+    const current = await client
+      .from("purchaseOrderLine")
+      .select(COMPLETION_SOURCE_COLUMNS.join(", "))
+      .eq("id", line.id)
+      .eq("companyId", companyId)
+      .single<
+        Pick<
+          Database["public"]["Tables"]["purchaseOrderLine"]["Row"],
+          (typeof COMPLETION_SOURCE_COLUMNS)[number]
+        >
+      >();
     if (current.error) return { data: null, error: current.error };
 
     const quantityChanged =
@@ -4276,9 +3744,9 @@ async function updatePurchaseOrderLineRestatingCompletion(
       }
     }
 
-    let update = databaseOf(client)
-      .updateTable("purchaseOrderLine")
-      .set(
+    let update = client
+      .from("purchaseOrderLine")
+      .update(
         sanitize({
           ...line,
           ...(quantityChanged
@@ -4289,19 +3757,17 @@ async function updatePurchaseOrderLineRestatingCompletion(
             : {})
         })
       )
-      .where("id", "=", line.id)
-      .where("companyId", "=", companyId);
+      .eq("id", line.id)
+      .eq("companyId", companyId);
     if (quantityChanged) {
       for (const column of COMPLETION_SOURCE_COLUMNS) {
         const value = current.data[column];
         update =
-          value === null
-            ? update.where(column, "is", null)
-            : update.where(column, "=", value);
+          value === null ? update.is(column, null) : update.eq(column, value);
       }
     }
 
-    const updated = await fetchMaybeOne(update.returning("id"));
+    const updated = await update.select("id").maybeSingle();
     if (updated.error) return { data: null, error: updated.error };
     if (updated.data) return { data: updated.data, error: null };
   }
@@ -4351,20 +3817,16 @@ export async function upsertPurchaseOrderLine(
   }
 
   const [existing, delivery] = await Promise.all([
-    fetchMany(
-      databaseOf(client)
-        .selectFrom("purchaseOrderLine")
-        .select("sortOrder")
-        .where("purchaseOrderId", "=", normalized.purchaseOrderId)
-        .limit(MAX_ROWS)
-    ),
-    fetchMaybeOne(
-      databaseOf(client)
-        .selectFrom("purchaseOrderDelivery")
-        .select(["receiptRequestedDate", "receiptPromisedDate"])
-        .where("id", "=", normalized.purchaseOrderId)
-        .where("companyId", "=", normalized.companyId)
-    )
+    client
+      .from("purchaseOrderLine")
+      .select("sortOrder")
+      .eq("purchaseOrderId", normalized.purchaseOrderId),
+    client
+      .from("purchaseOrderDelivery")
+      .select("receiptRequestedDate, receiptPromisedDate")
+      .eq("id", normalized.purchaseOrderId)
+      .eq("companyId", normalized.companyId)
+      .maybeSingle()
   ]);
   if (delivery.error) return { data: null, error: delivery.error };
 
@@ -4373,25 +3835,24 @@ export async function upsertPurchaseOrderLine(
     0
   );
 
-  return fetchOne(
-    databaseOf(client)
-      .insertInto("purchaseOrderLine")
-      .values([
-        {
-          ...normalized,
-          requiredDate:
-            normalized.requiredDate ??
-            delivery.data?.receiptRequestedDate ??
-            undefined,
-          promisedDate:
-            normalized.promisedDate ??
-            delivery.data?.receiptPromisedDate ??
-            undefined,
-          sortOrder: maxSortOrder + 1
-        }
-      ])
-      .returning("id")
-  );
+  return client
+    .from("purchaseOrderLine")
+    .insert([
+      {
+        ...normalized,
+        requiredDate:
+          normalized.requiredDate ??
+          delivery.data?.receiptRequestedDate ??
+          undefined,
+        promisedDate:
+          normalized.promisedDate ??
+          delivery.data?.receiptPromisedDate ??
+          undefined,
+        sortOrder: maxSortOrder + 1
+      }
+    ])
+    .select("id")
+    .single();
 }
 
 export type PurchaseLineTax = {
@@ -4599,14 +4060,11 @@ export async function newPurchaseOrderLineTaxes(
         datetime.today(tz).toString()
       ),
     itemIds.length > 0
-      ? fetchMany(
-          databaseOf(client)
-            .selectFrom("item")
-            .select(["id", "taxable"])
-            .where("id", "=", inList(itemIds))
-            .where("companyId", "=", companyId)
-            .limit(MAX_ROWS)
-        )
+      ? client
+          .from("item")
+          .select("id, taxable")
+          .in("id", itemIds)
+          .eq("companyId", companyId)
       : null,
     settlementDecimals(client, {
       companyId,
@@ -4680,14 +4138,11 @@ export async function supplierQuotePriceTaxes(
   ] as string[];
   const [items, supplier] = await Promise.all([
     itemIds.length > 0
-      ? fetchMany(
-          databaseOf(client)
-            .selectFrom("item")
-            .select(["id", "taxable"])
-            .where("id", "=", inList(itemIds))
-            .where("companyId", "=", companyId)
-            .limit(MAX_ROWS)
-        )
+      ? client
+          .from("item")
+          .select("id, taxable")
+          .in("id", itemIds)
+          .eq("companyId", companyId)
       : null,
     args.prices.some((price) => price.storedTaxCodeId === undefined) &&
     args.supplierId
@@ -4772,13 +4227,12 @@ async function readPurchaseTaxDocument(
   | { data: null; error: string }
 > {
   if (document === "purchaseOrder") {
-    const order = await fetchOne(
-      databaseOf(client)
-        .selectFrom("purchaseOrder")
-        .select(["supplierId", "orderDate", "currencyCode"])
-        .where("id", "=", documentId)
-        .where("companyId", "=", companyId)
-    );
+    const order = await client
+      .from("purchaseOrder")
+      .select("supplierId, orderDate, currencyCode")
+      .eq("id", documentId)
+      .eq("companyId", companyId)
+      .single();
     if (order.error) return { data: null, error: order.error.message };
     return {
       data: {
@@ -4789,13 +4243,12 @@ async function readPurchaseTaxDocument(
       error: null
     };
   }
-  const invoice = await fetchOne(
-    databaseOf(client)
-      .selectFrom("purchaseInvoice")
-      .select(["supplierId", "dateIssued", "postingDate", "currencyCode"])
-      .where("id", "=", documentId)
-      .where("companyId", "=", companyId)
-  );
+  const invoice = await client
+    .from("purchaseInvoice")
+    .select("supplierId, dateIssued, postingDate, currencyCode")
+    .eq("id", documentId)
+    .eq("companyId", companyId)
+    .single();
   if (invoice.error) return { data: null, error: invoice.error.message };
   return {
     data: {
@@ -4829,21 +4282,14 @@ async function readPurchaseTaxLine(
   | { data: null; error: string }
 > {
   if (document === "purchaseOrder") {
-    const line = await fetchOne(
-      databaseOf(client)
-        .selectFrom("purchaseOrderLine")
-        .select([
-          "itemId",
-          "taxCodeId",
-          "taxPercent",
-          "supplierTaxAmount",
-          "supplierUnitPrice",
-          "purchaseQuantity",
-          "supplierShippingCost"
-        ])
-        .where("id", "=", lineId)
-        .where("companyId", "=", companyId)
-    );
+    const line = await client
+      .from("purchaseOrderLine")
+      .select(
+        "itemId, taxCodeId, taxPercent, supplierTaxAmount, supplierUnitPrice, purchaseQuantity, supplierShippingCost"
+      )
+      .eq("id", lineId)
+      .eq("companyId", companyId)
+      .single();
     if (line.error) return { data: null, error: line.error.message };
     return {
       data: {
@@ -4858,21 +4304,14 @@ async function readPurchaseTaxLine(
       error: null
     };
   }
-  const line = await fetchOne(
-    databaseOf(client)
-      .selectFrom("purchaseInvoiceLine")
-      .select([
-        "itemId",
-        "taxCodeId",
-        "taxPercent",
-        "supplierTaxAmount",
-        "supplierUnitPrice",
-        "quantity",
-        "supplierShippingCost"
-      ])
-      .where("id", "=", lineId)
-      .where("companyId", "=", companyId)
-  );
+  const line = await client
+    .from("purchaseInvoiceLine")
+    .select(
+      "itemId, taxCodeId, taxPercent, supplierTaxAmount, supplierUnitPrice, quantity, supplierShippingCost"
+    )
+    .eq("id", lineId)
+    .eq("companyId", companyId)
+    .single();
   if (line.error) return { data: null, error: line.error.message };
   return {
     data: {
@@ -4900,12 +4339,11 @@ async function settlementDecimals(
 ): Promise<number | null> {
   let currencyCode = args.currencyCode;
   if (!currencyCode) {
-    const company = await fetchOne(
-      databaseOf(client)
-        .selectFrom("company")
-        .select("baseCurrencyCode")
-        .where("id", "=", args.companyId)
-    );
+    const company = await client
+      .from("company")
+      .select("baseCurrencyCode")
+      .eq("id", args.companyId)
+      .single();
     if (company.error) throw company.error;
     currencyCode = company.data.baseCurrencyCode;
   }
@@ -5392,20 +4830,18 @@ export async function upsertPurchaseOrderPayment(
       })
 ) {
   if ("id" in purchaseOrderPayment) {
-    return fetchOne(
-      databaseOf(client)
-        .updateTable("purchaseOrderPayment")
-        .set(sanitize(purchaseOrderPayment))
-        .where("id", "=", purchaseOrderPayment.id)
-        .returning("id")
-    );
+    return client
+      .from("purchaseOrderPayment")
+      .update(sanitize(purchaseOrderPayment))
+      .eq("id", purchaseOrderPayment.id)
+      .select("id")
+      .single();
   }
-  return fetchOne(
-    databaseOf(client)
-      .insertInto("purchaseOrderPayment")
-      .values([purchaseOrderPayment])
-      .returning("id")
-  );
+  return client
+    .from("purchaseOrderPayment")
+    .insert([purchaseOrderPayment])
+    .select("id")
+    .single();
 }
 
 export async function upsertSupplier(
@@ -5423,23 +4859,21 @@ export async function upsertSupplier(
       })
 ) {
   if ("createdBy" in supplier) {
-    return fetchOne(
-      databaseOf(client)
-        .insertInto("supplier")
-        .values([supplier])
-        .returning(["id", "name", "website", "supplierStatus", "readableId"])
-    );
+    return client
+      .from("supplier")
+      .insert([supplier])
+      .select("id, name, website, supplierStatus, readableId")
+      .single();
   }
-  return fetchOne(
-    databaseOf(client)
-      .updateTable("supplier")
-      .set({
-        ...sanitize(supplier),
-        updatedAt: datetime.timestamp()
-      })
-      .where("id", "=", supplier.id)
-      .returning("id")
-  );
+  return client
+    .from("supplier")
+    .update({
+      ...sanitize(supplier),
+      updatedAt: datetime.timestamp()
+    })
+    .eq("id", supplier.id)
+    .select("id")
+    .single();
 }
 
 export async function upsertSupplierProcess(
@@ -5457,20 +4891,18 @@ export async function upsertSupplierProcess(
       })
 ) {
   if ("createdBy" in supplierProcess) {
-    return fetchOne(
-      databaseOf(client)
-        .insertInto("supplierProcess")
-        .values([supplierProcess])
-        .returning("id")
-    );
+    return client
+      .from("supplierProcess")
+      .insert([supplierProcess])
+      .select("id")
+      .single();
   }
-  return fetchOne(
-    databaseOf(client)
-      .updateTable("supplierProcess")
-      .set(sanitize(supplierProcess))
-      .where("id", "=", supplierProcess.id)
-      .returning("id")
-  );
+  return client
+    .from("supplierProcess")
+    .update(sanitize(supplierProcess))
+    .eq("id", supplierProcess.id)
+    .select("id")
+    .single();
 }
 
 export async function insertSupplierQuote(
@@ -5501,13 +4933,10 @@ export async function insertSupplierQuote(
   if (input.supplierQuoteId) {
     supplierQuoteId = input.supplierQuoteId;
   } else {
-    const seq = await fetchValue(
-      databaseOf(client),
-      dbCall("get_next_sequence", {
-        sequence_name: "supplierQuote",
-        company_id: input.companyId
-      })
-    );
+    const seq = await client.rpc("get_next_sequence", {
+      sequence_name: "supplierQuote",
+      company_id: input.companyId
+    });
     if (seq.error || !seq.data) {
       return {
         data: null,
@@ -5543,31 +4972,30 @@ export async function insertSupplierQuote(
   if (supplierInteraction.error)
     return { data: null, error: supplierInteraction.error };
 
-  const quote = await fetchOne(
-    databaseOf(client)
-      .insertInto("supplierQuote")
-      .values({
-        supplierQuoteId,
-        supplierId: input.supplierId,
-        supplierContactId: input.supplierContactId,
-        supplierLocationId: input.supplierLocationId,
-        supplierInteractionId: supplierInteraction.data?.id,
-        status: input.status ?? "Draft",
-        expirationDate: input.expirationDate,
-        currencyCode: input.currencyCode,
-        exchangeRate,
-        exchangeRateUpdatedAt,
-        internalNotes: input.notes,
-        customFields: input.customFields,
-        quotedDate: input.quotedDate ?? new Date().toISOString(),
-        supplierReference: input.supplierReference ?? null,
-        supplierQuoteType: input.supplierQuoteType ?? "Purchase",
-        companyId: input.companyId,
-        createdBy: input.createdBy,
-        updatedBy: input.createdBy
-      })
-      .returning(["id", "supplierQuoteId", "externalLinkId"])
-  );
+  const quote = await client
+    .from("supplierQuote")
+    .insert({
+      supplierQuoteId,
+      supplierId: input.supplierId,
+      supplierContactId: input.supplierContactId,
+      supplierLocationId: input.supplierLocationId,
+      supplierInteractionId: supplierInteraction.data?.id,
+      status: input.status ?? "Draft",
+      expirationDate: input.expirationDate,
+      currencyCode: input.currencyCode,
+      exchangeRate,
+      exchangeRateUpdatedAt,
+      internalNotes: input.notes,
+      customFields: input.customFields,
+      quotedDate: input.quotedDate ?? new Date().toISOString(),
+      supplierReference: input.supplierReference ?? null,
+      supplierQuoteType: input.supplierQuoteType ?? "Purchase",
+      companyId: input.companyId,
+      createdBy: input.createdBy,
+      updatedBy: input.createdBy
+    })
+    .select("id, supplierQuoteId, externalLinkId")
+    .single();
 
   if (quote.error) return { data: null, error: quote.error };
 
@@ -5583,12 +5011,10 @@ export async function insertSupplierQuote(
     });
 
     if (externalLink.data) {
-      await runWrite(
-        databaseOf(client)
-          .updateTable("supplierQuote")
-          .set({ externalLinkId: externalLink.data.id })
-          .where("id", "=", createdQuoteId)
-      );
+      await client
+        .from("supplierQuote")
+        .update({ externalLinkId: externalLink.data.id })
+        .eq("id", createdQuoteId);
     }
   }
 
@@ -5617,12 +5043,11 @@ export async function updateSupplierQuote(
   let exchangeRate: number | undefined;
   let exchangeRateUpdatedAt: string | undefined;
 
-  const existing = await fetchOne(
-    databaseOf(client)
-      .selectFrom("supplierQuote")
-      .select(["currencyCode", "companyId"])
-      .where("id", "=", id)
-  );
+  const existing = await client
+    .from("supplierQuote")
+    .select("currencyCode, companyId")
+    .eq("id", id)
+    .single();
 
   if (existing.error) return { data: null, error: existing.error };
 
@@ -5640,20 +5065,19 @@ export async function updateSupplierQuote(
     exchangeRateUpdatedAt = new Date().toISOString();
   }
 
-  return fetchOne(
-    databaseOf(client)
-      .updateTable("supplierQuote")
-      .set({
-        ...sanitize(updates),
-        ...(exchangeRate !== undefined && { exchangeRate }),
-        ...(exchangeRateUpdatedAt && { exchangeRateUpdatedAt }),
-        ...(notes !== undefined && { internalNotes: notes }),
-        updatedBy,
-        updatedAt: new Date().toISOString()
-      })
-      .where("id", "=", id)
-      .returning("id")
-  );
+  return client
+    .from("supplierQuote")
+    .update({
+      ...sanitize(updates),
+      ...(exchangeRate !== undefined && { exchangeRate }),
+      ...(exchangeRateUpdatedAt && { exchangeRateUpdatedAt }),
+      ...(notes !== undefined && { internalNotes: notes }),
+      updatedBy,
+      updatedAt: new Date().toISOString()
+    })
+    .eq("id", id)
+    .select("id")
+    .single();
 }
 
 export async function upsertSupplierQuoteLine(
@@ -5671,40 +5095,35 @@ export async function upsertSupplierQuoteLine(
       })
 ) {
   if ("id" in supplierQuoteLine) {
-    return fetchOne(
-      databaseOf(client)
-        .updateTable("supplierQuoteLine")
-        .set(sanitize(supplierQuoteLine))
-        .where("id", "=", supplierQuoteLine.id)
-        .returning("id")
-    );
+    return client
+      .from("supplierQuoteLine")
+      .update(sanitize(supplierQuoteLine))
+      .eq("id", supplierQuoteLine.id)
+      .select("id")
+      .single();
   }
 
-  const existing = await fetchMany(
-    databaseOf(client)
-      .selectFrom("supplierQuoteLine")
-      .select("sortOrder")
-      .where("supplierQuoteId", "=", supplierQuoteLine.supplierQuoteId)
-      .limit(MAX_ROWS)
-  );
+  const existing = await client
+    .from("supplierQuoteLine")
+    .select("sortOrder")
+    .eq("supplierQuoteId", supplierQuoteLine.supplierQuoteId);
 
   const maxSortOrder = (existing.data ?? []).reduce(
     (max, row) => Math.max(max, row.sortOrder ?? 0),
     0
   );
 
-  return fetchOne(
-    databaseOf(client)
-      .insertInto("supplierQuoteLine")
-      .values([
-        {
-          ...supplierQuoteLine,
-          description: supplierQuoteLine.description ?? "",
-          sortOrder: maxSortOrder + 1
-        }
-      ])
-      .returning("id")
-  );
+  return client
+    .from("supplierQuoteLine")
+    .insert([
+      {
+        ...supplierQuoteLine,
+        description: supplierQuoteLine.description ?? "",
+        sortOrder: maxSortOrder + 1
+      }
+    ])
+    .select("id")
+    .single();
 }
 
 export async function updateSupplierQuoteLineOrder(
@@ -5739,21 +5158,18 @@ export async function upsertSupplierType(
       })
 ) {
   if ("createdBy" in supplierType) {
-    return fetchOne(
-      databaseOf(client)
-        .insertInto("supplierType")
-        .values([supplierType])
-        .returning("id")
-    );
+    return client
+      .from("supplierType")
+      .insert([supplierType])
+      .select("id")
+      .single();
   } else {
     return requireAffected(
-      fetchMany(
-        databaseOf(client)
-          .updateTable("supplierType")
-          .set(sanitize(supplierType))
-          .where("id", "=", supplierType.id)
-          .returning("id")
-      )
+      client
+        .from("supplierType")
+        .update(sanitize(supplierType))
+        .eq("id", supplierType.id)
+        .select("id")
     );
   }
 }
@@ -5767,12 +5183,7 @@ export async function deletePurchasingRFQ(
   purchasingRfqId: string
 ) {
   return requireAffected(
-    fetchMany(
-      databaseOf(client)
-        .deleteFrom("purchasingRfq")
-        .where("id", "=", purchasingRfqId)
-        .returning("id")
-    )
+    client.from("purchasingRfq").delete().eq("id", purchasingRfqId).select("id")
   );
 }
 
@@ -5781,12 +5192,11 @@ export async function deletePurchasingRFQLine(
   purchasingRfqLineId: string
 ) {
   return requireAffected(
-    fetchMany(
-      databaseOf(client)
-        .deleteFrom("purchasingRfqLine")
-        .where("id", "=", purchasingRfqLineId)
-        .returning("id")
-    )
+    client
+      .from("purchasingRfqLine")
+      .delete()
+      .eq("id", purchasingRfqLineId)
+      .select("id")
   );
 }
 
@@ -5794,12 +5204,7 @@ export async function getPurchasingRFQ(
   client: SupabaseClient<Database>,
   id: string
 ) {
-  return fetchOne(
-    databaseOf(client)
-      .selectFrom("purchasingRfqs")
-      .selectAll()
-      .where("id", "=", id)
-  );
+  return client.from("purchasingRfqs").select("*").eq("id", id).single();
 }
 
 export const PURCHASING_RFQS_PAGING: Paging = {
@@ -5813,55 +5218,48 @@ export async function getPurchasingRFQs(
     search: string | null;
   }
 ) {
-  let query = databaseOf(client)
-    .selectFrom("purchasingRfqs")
-    .selectAll()
-    .where("companyId", "=", companyId);
+  let query = client
+    .from("purchasingRfqs")
+    .select(withSearchLines("*", args), { count: listCount(args) })
+    .eq("companyId", companyId);
 
   // Every word must occur in the RFQ or one of its lines. `searchPurchasingRfqs`
   // returns the view's rows, so the filters below apply as they are.
   const terms = searchTerms(args.search);
   if (terms.length > 0) {
-    query = databaseOf(client)
-      .selectFrom(
-        dbCall("searchPurchasingRfqs", { company_id: companyId, terms }).as(
-          "purchasingRfqs"
-        )
+    query = client
+      .rpc(
+        "searchPurchasingRfqs",
+        { company_id: companyId, terms },
+        { count: listCount(args), get: true }
       )
-      .selectAll()
-      .$if(showsSearchLines(args), (list) =>
-        list.select(searchLines("purchasingRfqs"))
-      ) as unknown as typeof query;
+      .select(withSearchLines("*", args)) as unknown as typeof query;
   }
 
-  query = applyListFilters(query, args, PURCHASING_RFQS_PAGING);
-  return fetchCounted(query, listCount(args));
+  query = setGenericQueryFilters(query, args, PURCHASING_RFQS_PAGING);
+  return query;
 }
 
 export async function getPurchasingRFQLine(
   client: SupabaseClient<Database>,
   lineId: string
 ) {
-  return fetchOne(
-    databaseOf(client)
-      .selectFrom("purchasingRfqLines")
-      .selectAll()
-      .where("id", "=", lineId)
-  );
+  return client
+    .from("purchasingRfqLines")
+    .select("*")
+    .eq("id", lineId)
+    .single();
 }
 
 export async function getPurchasingRFQLines(
   client: SupabaseClient<Database>,
   purchasingRfqId: string
 ) {
-  return fetchMany(
-    databaseOf(client)
-      .selectFrom("purchasingRfqLines")
-      .selectAll()
-      .where("purchasingRfqId", "=", purchasingRfqId)
-      .orderBy("order")
-      .limit(MAX_ROWS)
-  );
+  return client
+    .from("purchasingRfqLines")
+    .select("*")
+    .eq("purchasingRfqId", purchasingRfqId)
+    .order("order", { ascending: true });
 }
 
 type PurchasingRfqSupplierWithSupplier =
@@ -5881,31 +5279,13 @@ type LinkedSupplierQuote = {
 export async function getPurchasingRFQSuppliers(
   client: SupabaseClient<Database>,
   purchasingRfqId: string
-): Promise<Settled<PurchasingRfqSupplierWithSupplier[]>> {
+): Promise<PostgrestResponse<PurchasingRfqSupplierWithSupplier>> {
   // TypeScript's limit; the cliff shifts as unrelated modules join the
   // program. ts-ignore, not ts-expect-error, since the error comes and goes.
-  return fetchMany(
-    databaseOf(client)
-      .selectFrom("purchasingRfqSupplier")
-      .selectAll("purchasingRfqSupplier")
-      .select((eb) =>
-        jsonObjectFrom(
-          eb
-            .selectFrom("supplier")
-            .select(["supplier.id", "supplier.name"])
-            .whereRef("supplier.id", "=", "purchasingRfqSupplier.supplierId")
-            .whereRef(
-              "supplier.companyId",
-              "=",
-              "purchasingRfqSupplier.companyId"
-            )
-        )
-          .$notNull()
-          .as("supplier")
-      )
-      .where("purchasingRfqId", "=", purchasingRfqId)
-      .limit(MAX_ROWS)
-  );
+  return client
+    .from("purchasingRfqSupplier")
+    .select("*, supplier(id, name)")
+    .eq("purchasingRfqId", purchasingRfqId);
 }
 
 /** Not published: `purchasing_createPurchasingRfq` creates an RFQ with its suppliers. */
@@ -5931,13 +5311,10 @@ export async function insertPurchasingRFQ(
   if (input.rfqId) {
     rfqId = input.rfqId;
   } else {
-    const seq = await fetchValue(
-      databaseOf(client),
-      dbCall("get_next_sequence", {
-        sequence_name: "purchasingRfq",
-        company_id: input.companyId
-      })
-    );
+    const seq = await client.rpc("get_next_sequence", {
+      sequence_name: "purchasingRfq",
+      company_id: input.companyId
+    });
     if (seq.error || !seq.data) {
       return {
         data: null,
@@ -5951,28 +5328,27 @@ export async function insertPurchasingRFQ(
     rfqId = seq.data;
   }
 
-  const rfq = await fetchOne(
-    databaseOf(client)
-      .insertInto("purchasingRfq")
-      .values({
-        rfqId,
-        rfqDate:
-          input.rfqDate ??
-          datetime
-            .today(await getCompanyTimeZone(client, input.companyId))
-            .toString(),
-        expirationDate: input.expirationDate,
-        locationId: input.locationId,
-        employeeId: input.employeeId,
-        status: input.status ?? "Draft",
-        notes: input.notes,
-        customFields: input.customFields,
-        companyId: input.companyId,
-        createdBy: input.createdBy,
-        updatedBy: input.createdBy
-      })
-      .returning(["id", "rfqId"])
-  );
+  const rfq = await client
+    .from("purchasingRfq")
+    .insert({
+      rfqId,
+      rfqDate:
+        input.rfqDate ??
+        datetime
+          .today(await getCompanyTimeZone(client, input.companyId))
+          .toString(),
+      expirationDate: input.expirationDate,
+      locationId: input.locationId,
+      employeeId: input.employeeId,
+      status: input.status ?? "Draft",
+      notes: input.notes,
+      customFields: input.customFields,
+      companyId: input.companyId,
+      createdBy: input.createdBy,
+      updatedBy: input.createdBy
+    })
+    .select("id, rfqId")
+    .single();
 
   if (rfq.error) return { data: null, error: rfq.error };
 
@@ -5998,17 +5374,16 @@ export async function updatePurchasingRFQ(
 }> {
   const { id, updatedBy, ...updates } = input;
 
-  return fetchOne(
-    databaseOf(client)
-      .updateTable("purchasingRfq")
-      .set({
-        ...sanitize(updates),
-        updatedBy,
-        updatedAt: new Date().toISOString()
-      })
-      .where("id", "=", id)
-      .returning("id")
-  );
+  return client
+    .from("purchasingRfq")
+    .update({
+      ...sanitize(updates),
+      updatedBy,
+      updatedAt: new Date().toISOString()
+    })
+    .eq("id", id)
+    .select("id")
+    .single();
 }
 
 /**
@@ -6031,20 +5406,18 @@ export async function upsertPurchasingRFQ(
   }
 ) {
   if (purchasingRfq.id) {
-    return fetchOne(
-      databaseOf(client)
-        .updateTable("purchasingRfq")
-        .set(sanitize(purchasingRfq))
-        .where("id", "=", purchasingRfq.id)
-        .returning("id")
-    );
+    return client
+      .from("purchasingRfq")
+      .update(sanitize(purchasingRfq))
+      .eq("id", purchasingRfq.id)
+      .select("id")
+      .single();
   }
-  return fetchOne(
-    databaseOf(client)
-      .insertInto("purchasingRfq")
-      .values([purchasingRfq])
-      .returning("id")
-  );
+  return client
+    .from("purchasingRfq")
+    .insert([purchasingRfq])
+    .select("id")
+    .single();
 }
 
 export async function upsertPurchasingRFQLine(
@@ -6079,20 +5452,18 @@ export async function upsertPurchasingRFQLine(
       }
 ) {
   if ("id" in purchasingRfqLine) {
-    return fetchOne(
-      databaseOf(client)
-        .updateTable("purchasingRfqLine")
-        .set(sanitize(purchasingRfqLine))
-        .where("id", "=", purchasingRfqLine.id)
-        .returning("id")
-    );
+    return client
+      .from("purchasingRfqLine")
+      .update(sanitize(purchasingRfqLine))
+      .eq("id", purchasingRfqLine.id)
+      .select("id")
+      .single();
   }
-  return fetchOne(
-    databaseOf(client)
-      .insertInto("purchasingRfqLine")
-      .values([purchasingRfqLine])
-      .returning("id")
-  );
+  return client
+    .from("purchasingRfqLine")
+    .insert([purchasingRfqLine])
+    .select("id")
+    .single();
 }
 
 export async function updatePurchasingRFQLineOrder(
@@ -6120,11 +5491,10 @@ export async function upsertPurchasingRFQSuppliers(
   createdBy: string
 ) {
   // Delete existing suppliers for this RFQ
-  await runWrite(
-    databaseOf(client)
-      .deleteFrom("purchasingRfqSupplier")
-      .where("purchasingRfqId", "=", purchasingRfqId)
-  );
+  await client
+    .from("purchasingRfqSupplier")
+    .delete()
+    .eq("purchasingRfqId", purchasingRfqId);
 
   // Insert new suppliers
   if (supplierIds.length === 0) {
@@ -6138,12 +5508,10 @@ export async function upsertPurchasingRFQSuppliers(
     createdBy
   }));
 
-  return fetchMany(
-    databaseOf(client)
-      .insertInto("purchasingRfqSupplier")
-      .values(suppliersToInsert)
-      .returning("id")
-  );
+  return client
+    .from("purchasingRfqSupplier")
+    .insert(suppliersToInsert)
+    .select("id");
 }
 
 /**
@@ -6351,150 +5719,80 @@ export async function updatePurchasingRFQStatus(
     updatedBy: string;
   }
 ) {
-  return fetchOne(
-    databaseOf(client)
-      .updateTable("purchasingRfq")
-      .set({
-        status: args.status,
-        assignee: args.assignee,
-        updatedBy: args.updatedBy,
-        updatedAt: new Date().toISOString()
-      })
-      .where("id", "=", args.id)
-      .returning("id")
-  );
+  return client
+    .from("purchasingRfq")
+    .update({
+      status: args.status,
+      assignee: args.assignee,
+      updatedBy: args.updatedBy,
+      updatedAt: new Date().toISOString()
+    })
+    .eq("id", args.id)
+    .select("id")
+    .single();
 }
 
 export async function getLinkedSupplierQuotes(
   client: SupabaseClient<Database>,
   purchasingRfqId: string
-): Promise<Settled<LinkedSupplierQuote[]>> {
-  return fetchMany(
-    databaseOf(client)
-      .selectFrom("purchasingRfqToSupplierQuote")
-      .select("supplierQuoteId")
-      .select((eb) =>
-        jsonObjectFrom(
-          eb
-            .selectFrom("supplierQuote")
-            .selectAll("supplierQuote")
-            .select((eb) =>
-              jsonObjectFrom(
-                eb
-                  .selectFrom("supplier")
-                  .selectAll()
-                  .whereRef("supplier.id", "=", "supplierQuote.supplierId")
-                  .whereRef(
-                    "supplier.companyId",
-                    "=",
-                    "supplierQuote.companyId"
-                  )
-              )
-                .$notNull()
-                .as("supplier")
-            )
-            .whereRef(
-              "supplierQuote.id",
-              "=",
-              "purchasingRfqToSupplierQuote.supplierQuoteId"
-            )
-        )
-          .$notNull()
-          .as("supplierQuote")
-      )
-      .where("purchasingRfqId", "=", purchasingRfqId)
-      .limit(MAX_ROWS)
-  );
+): Promise<PostgrestResponse<LinkedSupplierQuote>> {
+  return client
+    .from("purchasingRfqToSupplierQuote")
+    .select(
+      `
+      supplierQuoteId,
+      supplierQuote:supplierQuoteId (*, supplier(*))
+    `
+    )
+    .eq("purchasingRfqId", purchasingRfqId);
 }
 
 export async function getLinkedPurchasingRfqs(
   client: SupabaseClient<Database>,
   supplierQuoteId: string
 ) {
-  return fetchMany(
-    databaseOf(client)
-      .selectFrom("purchasingRfqToSupplierQuote")
-      .select("purchasingRfqId")
-      .select((eb) =>
-        jsonObjectFrom(
-          eb
-            .selectFrom("purchasingRfq")
-            .selectAll()
-            .whereRef(
-              "purchasingRfq.id",
-              "=",
-              "purchasingRfqToSupplierQuote.purchasingRfqId"
-            )
-        )
-          .$notNull()
-          .as("purchasingRfq")
-      )
-      .where("supplierQuoteId", "=", supplierQuoteId)
-      .limit(MAX_ROWS)
-  );
+  return client
+    .from("purchasingRfqToSupplierQuote")
+    .select(
+      `
+      purchasingRfqId,
+      purchasingRfq:purchasingRfqId (*)
+    `
+    )
+    .eq("supplierQuoteId", supplierQuoteId);
 }
 
 // Get sibling quotes (quotes sharing any RFQ with current quote)
 export async function getSiblingQuotesForQuote(
   client: SupabaseClient<Database>,
   supplierQuoteId: string
-): Promise<Settled<LinkedSupplierQuote[]>> {
+): Promise<PostgrestResponse<LinkedSupplierQuote>> {
   // First get all RFQ IDs linked to this quote
-  const { data: linkedRfqs, error: rfqError } = await fetchMany(
-    databaseOf(client)
-      .selectFrom("purchasingRfqToSupplierQuote")
-      .select("purchasingRfqId")
-      .where("supplierQuoteId", "=", supplierQuoteId)
-      .limit(MAX_ROWS)
-  );
+  const { data: linkedRfqs, error: rfqError } = await client
+    .from("purchasingRfqToSupplierQuote")
+    .select("purchasingRfqId")
+    .eq("supplierQuoteId", supplierQuoteId);
 
   if (rfqError || !linkedRfqs || linkedRfqs.length === 0) {
     return {
       data: [],
       error: rfqError
-    } as unknown as Settled<LinkedSupplierQuote[]>;
+    } as unknown as PostgrestResponse<LinkedSupplierQuote>;
   }
 
   const rfqIds = linkedRfqs.map((r) => r.purchasingRfqId);
 
   // Get all quotes linked to any of these RFQs (excluding current quote)
-  return fetchMany(
-    databaseOf(client)
-      .selectFrom("purchasingRfqToSupplierQuote")
-      .select("supplierQuoteId")
-      .select((eb) =>
-        jsonObjectFrom(
-          eb
-            .selectFrom("supplierQuote")
-            .selectAll("supplierQuote")
-            .select((eb) =>
-              jsonObjectFrom(
-                eb
-                  .selectFrom("supplier")
-                  .selectAll()
-                  .whereRef("supplier.id", "=", "supplierQuote.supplierId")
-                  .whereRef(
-                    "supplier.companyId",
-                    "=",
-                    "supplierQuote.companyId"
-                  )
-              )
-                .$notNull()
-                .as("supplier")
-            )
-            .whereRef(
-              "supplierQuote.id",
-              "=",
-              "purchasingRfqToSupplierQuote.supplierQuoteId"
-            )
-        )
-          .$notNull()
-          .as("supplierQuote")
-      )
-      .where("purchasingRfqId", "=", inList(rfqIds))
-      .where("supplierQuoteId", "!=", supplierQuoteId)
-      .limit(MAX_ROWS)
-  );
+  return client
+    .from("purchasingRfqToSupplierQuote")
+    .select(
+      `
+      supplierQuoteId,
+      supplierQuote:supplierQuoteId (*, supplier(*))
+    `
+    )
+    .in("purchasingRfqId", rfqIds)
+    .neq("supplierQuoteId", supplierQuoteId);
 }
 
 export async function getSupplierQuotesForComparison(
@@ -6502,42 +5800,15 @@ export async function getSupplierQuotesForComparison(
   purchasingRfqId: string
 ) {
   // 1. Get all supplier quote IDs linked to this RFQ with supplier info
-  const linksResult: Settled<LinkedSupplierQuote[]> = await fetchMany(
-    databaseOf(client)
-      .selectFrom("purchasingRfqToSupplierQuote")
-      .select("supplierQuoteId")
-      .select((eb) =>
-        jsonObjectFrom(
-          eb
-            .selectFrom("supplierQuote")
-            .selectAll("supplierQuote")
-            .select((eb) =>
-              jsonObjectFrom(
-                eb
-                  .selectFrom("supplier")
-                  .selectAll()
-                  .whereRef("supplier.id", "=", "supplierQuote.supplierId")
-                  .whereRef(
-                    "supplier.companyId",
-                    "=",
-                    "supplierQuote.companyId"
-                  )
-              )
-                .$notNull()
-                .as("supplier")
-            )
-            .whereRef(
-              "supplierQuote.id",
-              "=",
-              "purchasingRfqToSupplierQuote.supplierQuoteId"
-            )
-        )
-          .$notNull()
-          .as("supplierQuote")
-      )
-      .where("purchasingRfqId", "=", purchasingRfqId)
-      .limit(MAX_ROWS)
-  );
+  const linksResult: PostgrestResponse<LinkedSupplierQuote> = await client
+    .from("purchasingRfqToSupplierQuote")
+    .select(
+      `
+      supplierQuoteId,
+      supplierQuote:supplierQuoteId (*, supplier(*))
+    `
+    )
+    .eq("purchasingRfqId", purchasingRfqId);
   const { data: links, error: linksError } = linksResult;
 
   if (linksError || !links?.length) {
@@ -6567,21 +5838,15 @@ export async function getSupplierQuotesForComparison(
     };
   }
 
-  const lines = await fetchMany(
-    databaseOf(client)
-      .selectFrom("supplierQuoteLines")
-      .selectAll()
-      .where("supplierQuoteId", "=", inList(activeQuoteIds))
-      .limit(MAX_ROWS)
-  );
+  const lines = await client
+    .from("supplierQuoteLines")
+    .select("*")
+    .in("supplierQuoteId", activeQuoteIds);
 
-  const prices = await fetchMany(
-    databaseOf(client)
-      .selectFrom("supplierQuoteLinePrice")
-      .selectAll()
-      .where("supplierQuoteId", "=", inList(activeQuoteIds))
-      .limit(MAX_ROWS)
-  );
+  const prices = await client
+    .from("supplierQuoteLinePrice")
+    .select("*")
+    .in("supplierQuoteId", activeQuoteIds);
 
   return {
     data: {
@@ -6597,29 +5862,11 @@ export async function getSupplierQuotesForComparison(
 export async function getPurchasingRFQSuppliersWithLinks(
   client: SupabaseClient<Database>,
   purchasingRfqId: string
-): Promise<Settled<PurchasingRfqSupplierWithSupplier[]>> {
-  return fetchMany(
-    databaseOf(client)
-      .selectFrom("purchasingRfqSupplier")
-      .selectAll("purchasingRfqSupplier")
-      .select((eb) =>
-        jsonObjectFrom(
-          eb
-            .selectFrom("supplier")
-            .select(["supplier.id", "supplier.name"])
-            .whereRef("supplier.id", "=", "purchasingRfqSupplier.supplierId")
-            .whereRef(
-              "supplier.companyId",
-              "=",
-              "purchasingRfqSupplier.companyId"
-            )
-        )
-          .$notNull()
-          .as("supplier")
-      )
-      .where("purchasingRfqId", "=", purchasingRfqId)
-      .limit(MAX_ROWS)
-  );
+): Promise<PostgrestResponse<PurchasingRfqSupplierWithSupplier>> {
+  return client
+    .from("purchasingRfqSupplier")
+    .select("*, supplier(id, name)")
+    .eq("purchasingRfqId", purchasingRfqId);
 }
 
 export type PoDefaultAttachment = {
@@ -6798,57 +6045,25 @@ export async function updatePurchaseOrderLineSchedule(
   let tax: { taxPercent: number; supplierTaxAmount: number } | undefined;
 
   if (args.purchaseQuantity !== undefined) {
-    const line = await fetchOne(
-      databaseOf(client)
-        .selectFrom("purchaseOrderLine")
-        .select([
-          "supplierUnitPrice",
-          "supplierShippingCost",
-          "purchaseQuantity",
-          "taxPercent",
-          "supplierTaxAmount"
-        ])
-        .select((eb) =>
-          jsonObjectFrom(
-            eb
-              .selectFrom("purchaseOrder")
-              .select("purchaseOrder.currencyCode")
-              .whereRef(
-                "purchaseOrder.id",
-                "=",
-                "purchaseOrderLine.purchaseOrderId"
-              )
-          )
-            .$notNull()
-            .as("purchaseOrder")
-        )
-        .where((eb) =>
-          eb.exists(
-            eb
-              .selectFrom("purchaseOrder")
-              .select("purchaseOrder.id")
-              .whereRef(
-                "purchaseOrder.id",
-                "=",
-                "purchaseOrderLine.purchaseOrderId"
-              )
-          )
-        )
-        .where("id", "=", args.lineId)
-        .where("companyId", "=", args.companyId)
-    );
+    const line = await client
+      .from("purchaseOrderLine")
+      .select(
+        "supplierUnitPrice, supplierShippingCost, purchaseQuantity, taxPercent, supplierTaxAmount, purchaseOrder!purchaseOrderLine_purchaseOrderId_fkey!inner(currencyCode)"
+      )
+      .eq("id", args.lineId)
+      .eq("companyId", args.companyId)
+      .single();
     if (line.error) return { updated: false, error: line.error };
 
     // A PO with no currency is in the company's base currency, as the PO
     // line form reads it.
     let currencyCode = line.data.purchaseOrder?.currencyCode ?? null;
     if (!currencyCode) {
-      const company = await fetchOne(
-        databaseOf(client)
-          .selectFrom("company")
-          .select("baseCurrencyCode")
-          .where("id", "=", args.companyId)
-      );
+      const company = await client
+        .from("company")
+        .select("baseCurrencyCode")
+        .eq("id", args.companyId)
+        .single();
       if (company.error) return { updated: false, error: company.error };
       currencyCode = company.data.baseCurrencyCode;
     }
@@ -6954,43 +6169,41 @@ export async function getPurchaseReturnOrders(
     supplierId: string | null;
   }
 ) {
-  let query = databaseOf(client)
-    .selectFrom("purchaseReturnOrders")
-    .selectAll()
-    .where("companyId", "=", companyId);
+  let query = client
+    .from("purchaseReturnOrders")
+    .select("*", { count: listCount(args) })
+    .eq("companyId", companyId);
 
   if (args.search) {
-    query = query.where(
-      matches(["purchaseReturnOrderId", "supplierReference"], args.search)
+    query = query.or(
+      searchFilter(["purchaseReturnOrderId", "supplierReference"], args.search)
     );
   }
 
   if (args.status) {
-    query = query.where(
+    query = query.eq(
       "status",
-      "=",
       args.status as (typeof purchaseReturnOrderStatusType)[number]
     );
   }
 
   if (args.supplierId) {
-    query = query.where("supplierId", "=", args.supplierId);
+    query = query.eq("supplierId", args.supplierId);
   }
 
-  query = applyListFilters(query, args, PURCHASE_RETURN_ORDERS_PAGING);
-  return fetchCounted(query, listCount(args));
+  query = setGenericQueryFilters(query, args, PURCHASE_RETURN_ORDERS_PAGING);
+  return query;
 }
 
 export async function getPurchaseReturnOrder(
   client: SupabaseClient<Database>,
   purchaseReturnOrderId: string
 ) {
-  return fetchOne(
-    databaseOf(client)
-      .selectFrom("purchaseReturnOrders")
-      .selectAll()
-      .where("id", "=", purchaseReturnOrderId)
-  );
+  return client
+    .from("purchaseReturnOrders")
+    .select("*")
+    .eq("id", purchaseReturnOrderId)
+    .single();
 }
 
 export async function getPurchaseReturnOrderLines(
@@ -6998,89 +6211,35 @@ export async function getPurchaseReturnOrderLines(
   purchaseReturnOrderId: string,
   companyId: string
 ) {
-  return fetchMany(
-    databaseOf(client)
-      .selectFrom("purchaseReturnOrderLine")
-      .selectAll("purchaseReturnOrderLine")
-      .select((eb) => [
-        jsonObjectFrom(
-          eb
-            .selectFrom("returnReason")
-            .select("returnReason.name")
-            .whereRef(
-              "returnReason.id",
-              "=",
-              "purchaseReturnOrderLine.returnReasonId"
-            )
-            .whereRef(
-              "returnReason.companyId",
-              "=",
-              "purchaseReturnOrderLine.companyId"
-            )
-        ).as("returnReason"),
-        jsonObjectFrom(
-          eb
-            .selectFrom("item")
-            .select([
-              "item.name",
-              "item.readableIdWithRevision",
-              "item.itemTrackingType",
-              "item.thumbnailPath"
-            ])
-            .whereRef("item.id", "=", "purchaseReturnOrderLine.itemId")
-        )
-          .$notNull()
-          .as("item")
-      ])
-      .where("purchaseReturnOrderId", "=", purchaseReturnOrderId)
-      .where("companyId", "=", companyId)
-      .orderBy("lineNumber")
-      .limit(MAX_ROWS)
-  );
+  return client
+    .from("purchaseReturnOrderLine")
+    .select(
+      "*, returnReason(name), item(name, readableIdWithRevision, itemTrackingType, thumbnailPath)"
+    )
+    .eq("purchaseReturnOrderId", purchaseReturnOrderId)
+    .eq("companyId", companyId)
+    .order("lineNumber");
 }
 
 export async function getPurchaseReturnOrderLine(
   client: SupabaseClient<Database>,
   lineId: string
 ) {
-  return fetchOne(
-    databaseOf(client)
-      .selectFrom("purchaseReturnOrderLine")
-      .selectAll()
-      .where("id", "=", lineId)
-  );
+  return client
+    .from("purchaseReturnOrderLine")
+    .select("*")
+    .eq("id", lineId)
+    .single();
 }
 
 export async function getPurchaseReturnOrderLineTrackedEntities(
   client: SupabaseClient<Database>,
   lineIds: string[]
 ) {
-  return fetchMany(
-    databaseOf(client)
-      .selectFrom("purchaseReturnOrderLineTrackedEntity")
-      .selectAll("purchaseReturnOrderLineTrackedEntity")
-      .select((eb) =>
-        jsonObjectFrom(
-          eb
-            .selectFrom("trackedEntity")
-            .select([
-              "trackedEntity.id",
-              "trackedEntity.readableId",
-              "trackedEntity.status",
-              "trackedEntity.quantity"
-            ])
-            .whereRef(
-              "trackedEntity.id",
-              "=",
-              "purchaseReturnOrderLineTrackedEntity.trackedEntityId"
-            )
-        )
-          .$notNull()
-          .as("trackedEntity")
-      )
-      .where("purchaseReturnOrderLineId", "=", inList(lineIds))
-      .limit(MAX_ROWS)
-  );
+  return client
+    .from("purchaseReturnOrderLineTrackedEntity")
+    .select("*, trackedEntity(id, readableId, status, quantity)")
+    .in("purchaseReturnOrderLineId", lineIds);
 }
 
 export async function insertPurchaseReturnOrder(
@@ -7110,13 +6269,10 @@ export async function insertPurchaseReturnOrder(
   if (input.purchaseReturnOrderId) {
     purchaseReturnOrderId = input.purchaseReturnOrderId;
   } else {
-    const seq = await fetchValue(
-      databaseOf(client),
-      dbCall("get_next_sequence", {
-        sequence_name: "purchaseReturnOrder",
-        company_id: input.companyId
-      })
-    );
+    const seq = await client.rpc("get_next_sequence", {
+      sequence_name: "purchaseReturnOrder",
+      company_id: input.companyId
+    });
     if (seq.error || !seq.data) {
       return {
         data: null,
@@ -7133,18 +6289,16 @@ export async function insertPurchaseReturnOrder(
   let currencyCode = input.currencyCode;
   if (!currencyCode) {
     const [supplier, company] = await Promise.all([
-      fetchOne(
-        databaseOf(client)
-          .selectFrom("supplier")
-          .select("currencyCode")
-          .where("id", "=", input.supplierId)
-      ),
-      fetchOne(
-        databaseOf(client)
-          .selectFrom("company")
-          .select("baseCurrencyCode")
-          .where("id", "=", input.companyId)
-      )
+      client
+        .from("supplier")
+        .select("currencyCode")
+        .eq("id", input.supplierId)
+        .single(),
+      client
+        .from("company")
+        .select("baseCurrencyCode")
+        .eq("id", input.companyId)
+        .single()
     ]);
     currencyCode =
       supplier.data?.currencyCode ?? company.data?.baseCurrencyCode ?? "USD";
@@ -7166,28 +6320,27 @@ export async function insertPurchaseReturnOrder(
     exchangeRate = exchangeRateResult.data;
   }
 
-  const order = await fetchOne(
-    databaseOf(client)
-      .insertInto("purchaseReturnOrder")
-      .values({
-        purchaseReturnOrderId,
-        supplierId: input.supplierId,
-        supplierLocationId: input.supplierLocationId,
-        supplierContactId: input.supplierContactId,
-        supplierReference: input.supplierReference ?? null,
-        locationId: input.locationId,
-        purchaseOrderId: input.purchaseOrderId,
-        currencyCode,
-        exchangeRate,
-        orderDate: input.orderDate,
-        expirationDate: input.expirationDate,
-        assignee: input.assignee,
-        companyId: input.companyId,
-        createdBy: input.createdBy,
-        customFields: input.customFields
-      })
-      .returning(["id", "purchaseReturnOrderId"])
-  );
+  const order = await client
+    .from("purchaseReturnOrder")
+    .insert({
+      purchaseReturnOrderId,
+      supplierId: input.supplierId,
+      supplierLocationId: input.supplierLocationId,
+      supplierContactId: input.supplierContactId,
+      supplierReference: input.supplierReference ?? null,
+      locationId: input.locationId,
+      purchaseOrderId: input.purchaseOrderId,
+      currencyCode,
+      exchangeRate,
+      orderDate: input.orderDate,
+      expirationDate: input.expirationDate,
+      assignee: input.assignee,
+      companyId: input.companyId,
+      createdBy: input.createdBy,
+      customFields: input.customFields
+    })
+    .select("id, purchaseReturnOrderId")
+    .single();
 
   return order;
 }
@@ -7214,36 +6367,33 @@ export async function upsertPurchaseReturnOrderLine(
       })
 ) {
   if ("createdBy" in line) {
-    const existing = await fetchMaybeOne(
-      databaseOf(client)
-        .selectFrom("purchaseReturnOrderLine")
-        .select("lineNumber")
-        .where("purchaseReturnOrderId", "=", line.purchaseReturnOrderId)
-        .where("companyId", "=", line.companyId)
-        .orderBy("lineNumber", "desc")
-        .limit(1)
-    );
+    const existing = await client
+      .from("purchaseReturnOrderLine")
+      .select("lineNumber")
+      .eq("purchaseReturnOrderId", line.purchaseReturnOrderId)
+      .eq("companyId", line.companyId)
+      .order("lineNumber", { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
-    return fetchOne(
-      databaseOf(client)
-        .insertInto("purchaseReturnOrderLine")
-        .values([
-          {
-            ...line,
-            lineNumber: (existing.data?.lineNumber ?? 0) + 1
-          }
-        ])
-        .returning("id")
-    );
+    return client
+      .from("purchaseReturnOrderLine")
+      .insert([
+        {
+          ...line,
+          lineNumber: (existing.data?.lineNumber ?? 0) + 1
+        }
+      ])
+      .select("id")
+      .single();
   }
   const { id, ...update } = line;
-  return fetchOne(
-    databaseOf(client)
-      .updateTable("purchaseReturnOrderLine")
-      .set({ ...sanitize(update), updatedAt: datetime.timestamp() })
-      .where("id", "=", id)
-      .returning("id")
-  );
+  return client
+    .from("purchaseReturnOrderLine")
+    .update({ ...sanitize(update), updatedAt: datetime.timestamp() })
+    .eq("id", id)
+    .select("id")
+    .single();
 }
 
 export async function deletePurchaseReturnOrder(
@@ -7251,12 +6401,11 @@ export async function deletePurchaseReturnOrder(
   purchaseReturnOrderId: string
 ) {
   return requireAffected(
-    fetchMany(
-      databaseOf(client)
-        .deleteFrom("purchaseReturnOrder")
-        .where("id", "=", purchaseReturnOrderId)
-        .returning("id")
-    )
+    client
+      .from("purchaseReturnOrder")
+      .delete()
+      .eq("id", purchaseReturnOrderId)
+      .select("id")
   );
 }
 
@@ -7265,12 +6414,11 @@ export async function deletePurchaseReturnOrderLine(
   lineId: string
 ) {
   return requireAffected(
-    fetchMany(
-      databaseOf(client)
-        .deleteFrom("purchaseReturnOrderLine")
-        .where("id", "=", lineId)
-        .returning("id")
-    )
+    client
+      .from("purchaseReturnOrderLine")
+      .delete()
+      .eq("id", lineId)
+      .select("id")
   );
 }
 
@@ -7282,27 +6430,22 @@ export async function setPurchaseReturnOrderLineTrackedEntities(
   entityIds: string[],
   userId: string
 ) {
-  const deleteExisting = await runWrite(
-    databaseOf(client)
-      .deleteFrom("purchaseReturnOrderLineTrackedEntity")
-      .where("purchaseReturnOrderLineId", "=", lineId)
-      .where("companyId", "=", companyId)
-  );
+  const deleteExisting = await client
+    .from("purchaseReturnOrderLineTrackedEntity")
+    .delete()
+    .eq("purchaseReturnOrderLineId", lineId)
+    .eq("companyId", companyId);
   if (deleteExisting.error) return deleteExisting;
   if (entityIds.length === 0) return deleteExisting;
 
-  return runWrite(
-    databaseOf(client)
-      .insertInto("purchaseReturnOrderLineTrackedEntity")
-      .values(
-        entityIds.map((trackedEntityId) => ({
-          purchaseReturnOrderLineId: lineId,
-          trackedEntityId,
-          quantity: 1,
-          companyId,
-          createdBy: userId
-        }))
-      )
+  return client.from("purchaseReturnOrderLineTrackedEntity").insert(
+    entityIds.map((trackedEntityId) => ({
+      purchaseReturnOrderLineId: lineId,
+      trackedEntityId,
+      quantity: 1,
+      companyId,
+      createdBy: userId
+    }))
   );
 }
 
@@ -7311,16 +6454,13 @@ export async function getPurchaseReturnOrderShipments(
   purchaseReturnOrderId: string,
   companyId: string
 ) {
-  return fetchMany(
-    databaseOf(client)
-      .selectFrom("shipment")
-      .select(["id", "shipmentId", "status", "postingDate", "createdAt"])
-      .where("sourceDocumentId", "=", purchaseReturnOrderId)
-      .where("sourceDocument", "=", "Purchase Return Order")
-      .where("companyId", "=", companyId)
-      .orderBy("createdAt", "desc")
-      .limit(MAX_ROWS)
-  );
+  return client
+    .from("shipment")
+    .select("id, shipmentId, status, postingDate, createdAt")
+    .eq("sourceDocumentId", purchaseReturnOrderId)
+    .eq("sourceDocument", "Purchase Return Order")
+    .eq("companyId", companyId)
+    .order("createdAt", { ascending: false });
 }
 
 export async function getPurchaseReturnOrderCredits(
@@ -7328,23 +6468,12 @@ export async function getPurchaseReturnOrderCredits(
   purchaseReturnOrderId: string,
   companyId: string
 ) {
-  return fetchMany(
-    databaseOf(client)
-      .selectFrom("memo")
-      .select([
-        "id",
-        "memoId",
-        "status",
-        "amount",
-        "currencyCode",
-        "memoDate",
-        "postingDate"
-      ])
-      .where("purchaseReturnOrderId", "=", purchaseReturnOrderId)
-      .where("companyId", "=", companyId)
-      .orderBy("createdAt", "desc")
-      .limit(MAX_ROWS)
-  );
+  return client
+    .from("memo")
+    .select("id, memoId, status, amount, currencyCode, memoDate, postingDate")
+    .eq("purchaseReturnOrderId", purchaseReturnOrderId)
+    .eq("companyId", companyId)
+    .order("createdAt", { ascending: false });
 }
 
 export async function getPurchaseReturnOrderIssues(
@@ -7352,33 +6481,13 @@ export async function getPurchaseReturnOrderIssues(
   purchaseReturnOrderId: string,
   companyId: string
 ) {
-  return fetchMany(
-    databaseOf(client)
-      .selectFrom("nonConformancePurchaseReturnOrderLine")
-      .select(["id", "purchaseReturnOrderLineId"])
-      .select((eb) =>
-        jsonObjectFrom(
-          eb
-            .selectFrom("nonConformance")
-            .select([
-              "nonConformance.id",
-              "nonConformance.nonConformanceId",
-              "nonConformance.name",
-              "nonConformance.status"
-            ])
-            .whereRef(
-              "nonConformance.id",
-              "=",
-              "nonConformancePurchaseReturnOrderLine.nonConformanceId"
-            )
-        )
-          .$notNull()
-          .as("nonConformance")
-      )
-      .where("purchaseReturnOrderId", "=", purchaseReturnOrderId)
-      .where("companyId", "=", companyId)
-      .limit(MAX_ROWS)
-  );
+  return client
+    .from("nonConformancePurchaseReturnOrderLine")
+    .select(
+      "id, purchaseReturnOrderLineId, nonConformance(id, nonConformanceId, name, status)"
+    )
+    .eq("purchaseReturnOrderId", purchaseReturnOrderId)
+    .eq("companyId", companyId);
 }
 
 /**
@@ -7844,21 +6953,14 @@ export async function getReturnableLinesForSupplier(
     offset?: number;
   }
 ) {
-  return fetchMany(
-    databaseOf(client)
-      .selectFrom(
-        dbCall("get_returnable_receipt_lines", {
-          company_id: companyId,
-          supplier_id: supplierId,
-          purchase_order_id: args?.purchaseOrderId || undefined,
-          search: args?.search?.trim() || undefined,
-          limit_count: args?.limit ?? 5,
-          offset_count: args?.offset ?? 0
-        }).as("get_returnable_receipt_lines")
-      )
-      .selectAll()
-      .limit(MAX_ROWS)
-  );
+  return client.rpc("get_returnable_receipt_lines", {
+    company_id: companyId,
+    supplier_id: supplierId,
+    purchase_order_id: args?.purchaseOrderId || undefined,
+    search: args?.search?.trim() || undefined,
+    limit_count: args?.limit ?? 5,
+    offset_count: args?.offset ?? 0
+  });
 }
 
 /** The statuses a supplier return ships (`shippableEntityStatuses`). */
@@ -7880,15 +6982,12 @@ export async function getReturnableEntitiesForSupplier(
   supplierId: string,
   itemId: string
 ) {
-  const receipts = await fetchMany(
-    databaseOf(client)
-      .selectFrom("receipt")
-      .select("id")
-      .where("companyId", "=", companyId)
-      .where("supplierId", "=", supplierId)
-      .where("status", "=", "Posted")
-      .limit(MAX_ROWS)
-  );
+  const receipts = await client
+    .from("receipt")
+    .select("id")
+    .eq("companyId", companyId)
+    .eq("supplierId", supplierId)
+    .eq("status", "Posted");
   if (receipts.error) {
     return { data: null, error: receipts.error };
   }
@@ -7896,20 +6995,13 @@ export async function getReturnableEntitiesForSupplier(
   if (receiptIds.length === 0) {
     return { data: [], error: null };
   }
-  return fetchMany(
-    databaseOf(client)
-      .selectFrom("trackedEntity")
-      .select(["id", "readableId", "quantity", "status", "attributes"])
-      .where("companyId", "=", companyId)
-      .where("itemId", "=", itemId)
-      .where("status", "=", inList(RETURNABLE_ENTITY_STATUSES))
-      .where(
-        sql<string>`${sql.ref("attributes")} ->> ${"Receipt"}`,
-        "=",
-        inList(receiptIds)
-      )
-      .limit(MAX_ROWS)
-  );
+  return client
+    .from("trackedEntity")
+    .select("id, readableId, quantity, status, attributes")
+    .eq("companyId", companyId)
+    .eq("itemId", itemId)
+    .in("status", RETURNABLE_ENTITY_STATUSES)
+    .in("attributes ->> Receipt", receiptIds);
 }
 
 /**
@@ -7923,20 +7015,13 @@ export async function getReturnableEntitiesForReceiptLine(
   itemId: string,
   receiptLineId: string
 ) {
-  return fetchMany(
-    databaseOf(client)
-      .selectFrom("trackedEntity")
-      .select(["id", "readableId", "quantity", "status"])
-      .where("companyId", "=", companyId)
-      .where("itemId", "=", itemId)
-      .where("status", "=", inList(RETURNABLE_ENTITY_STATUSES))
-      .where(
-        sql<string>`${sql.ref("attributes")} ->> ${"Receipt Line"}`,
-        "=",
-        receiptLineId
-      )
-      .limit(MAX_ROWS)
-  );
+  return client
+    .from("trackedEntity")
+    .select("id, readableId, quantity, status")
+    .eq("companyId", companyId)
+    .eq("itemId", itemId)
+    .in("status", RETURNABLE_ENTITY_STATUSES)
+    .eq("attributes ->> Receipt Line", receiptLineId);
 }
 
 /**
@@ -7949,53 +7034,22 @@ export async function getCreditableQuantitiesForPurchaseReturn(
   purchaseReturnOrderId: string,
   companyId: string
 ) {
-  const lines = await fetchMany(
-    databaseOf(client)
-      .selectFrom("purchaseReturnOrderLine")
-      .select([
-        "id",
-        "lineNumber",
-        "quantityShipped",
-        "unitPrice",
-        "restockFeePercent"
-      ])
-      .where("purchaseReturnOrderId", "=", purchaseReturnOrderId)
-      .where("companyId", "=", companyId)
-      .orderBy("lineNumber")
-      .limit(MAX_ROWS)
-  );
+  const lines = await client
+    .from("purchaseReturnOrderLine")
+    .select("id, lineNumber, quantityShipped, unitPrice, restockFeePercent")
+    .eq("purchaseReturnOrderId", purchaseReturnOrderId)
+    .eq("companyId", companyId)
+    .order("lineNumber");
   if (lines.error) return { data: null, error: lines.error };
   const lineIds = (lines.data ?? []).map((l) => l.id);
   if (lineIds.length === 0) return { data: [], error: null };
 
-  const credits = await fetchMany(
-    databaseOf(client)
-      .selectFrom("purchaseReturnOrderCreditLine")
-      .select(["purchaseReturnOrderLineId", "quantity"])
-      .select((eb) =>
-        jsonObjectFrom(
-          eb
-            .selectFrom("memo")
-            .select("memo.status")
-            .whereRef("memo.id", "=", "purchaseReturnOrderCreditLine.memoId")
-            .where("memo.status", "!=", "Voided")
-        )
-          .$notNull()
-          .as("memo")
-      )
-      .where((eb) =>
-        eb.exists(
-          eb
-            .selectFrom("memo")
-            .select("memo.id")
-            .whereRef("memo.id", "=", "purchaseReturnOrderCreditLine.memoId")
-            .where("memo.status", "!=", "Voided")
-        )
-      )
-      .where("purchaseReturnOrderLineId", "=", inList(lineIds))
-      .where("companyId", "=", companyId)
-      .limit(MAX_ROWS)
-  );
+  const credits = await client
+    .from("purchaseReturnOrderCreditLine")
+    .select("purchaseReturnOrderLineId, quantity, memo!inner(status)")
+    .in("purchaseReturnOrderLineId", lineIds)
+    .eq("companyId", companyId)
+    .neq("memo.status", "Voided");
   if (credits.error) return { data: null, error: credits.error };
 
   const creditedByLine = new Map<string, number>();
@@ -8070,20 +7124,14 @@ export async function createPurchaseReturnOrderCredit(
     lines: { purchaseReturnOrderLineId: string; quantity: number }[];
   }
 ) {
-  const order = await fetchOne(
-    databaseOf(client)
-      .selectFrom("purchaseReturnOrder")
-      .select([
-        "id",
-        "status",
-        "supplierId",
-        "currencyCode",
-        "exchangeRate",
-        "purchaseReturnOrderId"
-      ])
-      .where("id", "=", purchaseReturnOrderId)
-      .where("companyId", "=", companyId)
-  );
+  const order = await client
+    .from("purchaseReturnOrder")
+    .select(
+      "id, status, supplierId, currencyCode, exchangeRate, purchaseReturnOrderId"
+    )
+    .eq("id", purchaseReturnOrderId)
+    .eq("companyId", companyId)
+    .single();
   if (order.error) throw new Error("Return order not found");
   if (["Draft", "Cancelled"].includes(order.data.status)) {
     throw new Error(
@@ -8332,13 +7380,12 @@ export async function createReplacementPurchaseOrder(
   data: { id: string } | null;
   error: PostgrestError | null;
 }> {
-  const order = await fetchOne(
-    databaseOf(client)
-      .selectFrom("purchaseReturnOrder")
-      .selectAll()
-      .where("id", "=", purchaseReturnOrderId)
-      .where("companyId", "=", companyId)
-  );
+  const order = await client
+    .from("purchaseReturnOrder")
+    .select("*")
+    .eq("id", purchaseReturnOrderId)
+    .eq("companyId", companyId)
+    .single();
   if (order.error) return { data: null, error: order.error };
   if (["Draft", "Cancelled"].includes(order.data.status)) {
     return {
@@ -8355,24 +7402,11 @@ export async function createReplacementPurchaseOrder(
     };
   }
 
-  const lines = await fetchMany(
-    databaseOf(client)
-      .selectFrom("purchaseReturnOrderLine")
-      .selectAll("purchaseReturnOrderLine")
-      .select((eb) =>
-        jsonObjectFrom(
-          eb
-            .selectFrom("item")
-            .select("item.type")
-            .whereRef("item.id", "=", "purchaseReturnOrderLine.itemId")
-        )
-          .$notNull()
-          .as("item")
-      )
-      .where("purchaseReturnOrderId", "=", purchaseReturnOrderId)
-      .where("companyId", "=", companyId)
-      .limit(MAX_ROWS)
-  );
+  const lines = await client
+    .from("purchaseReturnOrderLine")
+    .select("*, item(type)")
+    .eq("purchaseReturnOrderId", purchaseReturnOrderId)
+    .eq("companyId", companyId);
   if (lines.error) return { data: null, error: lines.error };
   if ((lines.data ?? []).length === 0) {
     return {
@@ -8386,39 +7420,28 @@ export async function createReplacementPurchaseOrder(
     .filter(Boolean) as string[];
   const poLines =
     linkedPoLineIds.length > 0
-      ? await fetchMany(
-          databaseOf(client)
-            .selectFrom("purchaseOrderLine")
-            .select([
-              "id",
-              "supplierUnitPrice",
-              "conversionFactor",
-              "purchaseUnitOfMeasureCode",
-              "inventoryUnitOfMeasureCode"
-            ])
-            .where("id", "=", inList(linkedPoLineIds))
-            .where("companyId", "=", companyId)
-            .limit(MAX_ROWS)
-        )
+      ? await client
+          .from("purchaseOrderLine")
+          .select(
+            "id, supplierUnitPrice, conversionFactor, purchaseUnitOfMeasureCode, inventoryUnitOfMeasureCode"
+          )
+          .in("id", linkedPoLineIds)
+          .eq("companyId", companyId)
       : { data: [], error: null };
   if (poLines.error) return { data: null, error: poLines.error };
   const poLineById = new Map((poLines.data ?? []).map((l) => [l.id, l]));
 
-  const supplierParts = await fetchMany(
-    databaseOf(client)
-      .selectFrom("supplierPart")
-      .select([
-        "itemId",
-        "currencyCode",
-        "supplierUnitPrice",
-        "conversionFactor",
-        "supplierUnitOfMeasureCode"
-      ])
-      .where("supplierId", "=", order.data.supplierId)
-      .where("companyId", "=", companyId)
-      .where("itemId", "=", inList((lines.data ?? []).map((l) => l.itemId)))
-      .limit(MAX_ROWS)
-  );
+  const supplierParts = await client
+    .from("supplierPart")
+    .select(
+      "itemId, currencyCode, supplierUnitPrice, conversionFactor, supplierUnitOfMeasureCode"
+    )
+    .eq("supplierId", order.data.supplierId)
+    .eq("companyId", companyId)
+    .in(
+      "itemId",
+      (lines.data ?? []).map((l) => l.itemId)
+    );
   if (supplierParts.error) {
     return { data: null, error: supplierParts.error };
   }
@@ -8445,22 +7468,12 @@ export async function createReplacementPurchaseOrder(
   // A supplier part's price is in its own currency; the replacement order is
   // in the return's, so it converts at today's rate.
   const [company, exchangeRates] = await Promise.all([
-    fetchOne(
-      databaseOf(client)
-        .selectFrom("company")
-        .select("baseCurrencyCode")
-        .where("id", "=", companyId)
-    ),
-    fetchMany(
-      databaseOf(client)
-        .selectFrom(
-          dbCall("get_exchange_rates", { p_company_id: companyId }).as(
-            "get_exchange_rates"
-          )
-        )
-        .selectAll()
-        .limit(MAX_ROWS)
-    )
+    client
+      .from("company")
+      .select("baseCurrencyCode")
+      .eq("id", companyId)
+      .single(),
+    client.rpc("get_exchange_rates", { p_company_id: companyId })
   ]);
   if (company.error || exchangeRates.error) {
     await deletePurchaseOrder(client, purchaseOrderId);
@@ -8569,34 +7582,27 @@ export async function createReplacementPurchaseOrder(
     return { data: null, error: { message: taxes.error } as PostgrestError };
   }
 
-  const insertLines = await runWrite(
-    databaseOf(client)
-      .insertInto("purchaseOrderLine")
-      .values(
-        replacementLines.map((line, index) => ({
-          ...line,
-          ...taxes.data[index]
-        }))
-      )
-  );
+  const insertLines = await client
+    .from("purchaseOrderLine")
+    .insert(
+      replacementLines.map((line, index) => ({ ...line, ...taxes.data[index] }))
+    );
   if (insertLines.error) {
     await deletePurchaseOrder(client, purchaseOrderId);
     return { data: null, error: insertLines.error };
   }
 
   const link = await requireAffected(
-    fetchMany(
-      databaseOf(system)
-        .updateTable("purchaseReturnOrder")
-        .set({
-          replacementPurchaseOrderId: purchaseOrderId,
-          updatedBy: userId,
-          updatedAt: datetime.timestamp()
-        })
-        .where("id", "=", purchaseReturnOrderId)
-        .where("companyId", "=", companyId)
-        .returning("id")
-    )
+    system
+      .from("purchaseReturnOrder")
+      .update({
+        replacementPurchaseOrderId: purchaseOrderId,
+        updatedBy: userId,
+        updatedAt: datetime.timestamp()
+      })
+      .eq("id", purchaseReturnOrderId)
+      .eq("companyId", companyId)
+      .select("id")
   );
   if (link.error) return { data: null, error: link.error };
 
@@ -8669,19 +7675,19 @@ export async function getLeases(
   companyId: string,
   args: GenericQueryFilters & { search: string | null }
 ) {
-  let query = databaseOf(client)
-    .selectFrom("leases")
-    .selectAll()
-    .where("companyId", "=", companyId);
+  let query = client
+    .from("leases")
+    .select("*", { count: listCount(args) })
+    .eq("companyId", companyId);
 
   if (args.search) {
-    query = query.where(
-      matches(["leaseId", "name", "supplierName"], args.search)
+    query = query.or(
+      searchFilter(["leaseId", "name", "supplierName"], args.search)
     );
   }
 
-  query = applyListFilters(query, args, LEASES_PAGING);
-  return fetchCounted(query, listCount(args));
+  query = setGenericQueryFilters(query, args, LEASES_PAGING);
+  return query;
 }
 
 export async function getLease(
@@ -8689,13 +7695,12 @@ export async function getLease(
   leaseId: string,
   companyId: string
 ) {
-  return fetchOne(
-    databaseOf(client)
-      .selectFrom("leases")
-      .selectAll()
-      .where("id", "=", leaseId)
-      .where("companyId", "=", companyId)
-  );
+  return client
+    .from("leases")
+    .select("*")
+    .eq("id", leaseId)
+    .eq("companyId", companyId)
+    .single();
 }
 
 /** `leaseId` (the readable LSE number) comes from the caller — the route
@@ -8711,20 +7716,19 @@ export async function insertLease(
     customFields?: Json;
   }
 ) {
-  return fetchOne(
-    databaseOf(client)
-      .insertInto("lease")
-      .values([
-        {
-          ...leaseTermColumns(lease),
-          leaseId: lease.leaseId,
-          companyId: lease.companyId,
-          createdBy: lease.createdBy,
-          customFields: lease.customFields
-        }
-      ])
-      .returning(["id", "leaseId"])
-  );
+  return client
+    .from("lease")
+    .insert([
+      {
+        ...leaseTermColumns(lease),
+        leaseId: lease.leaseId,
+        companyId: lease.companyId,
+        createdBy: lease.createdBy,
+        customFields: lease.customFields
+      }
+    ])
+    .select("id, leaseId")
+    .single();
 }
 
 /** A lease's details — its name, notes, owner and notice date
@@ -8754,18 +7758,17 @@ export async function updateLeaseDetails(
   if (Object.keys(details).length === 0) {
     return leaseRefusal("LEASE_NO_DETAILS", "Nothing to update");
   }
-  const updated = await fetchMaybeOne(
-    databaseOf(client)
-      .updateTable("lease")
-      .set({
-        ...details,
-        updatedBy: lease.updatedBy,
-        updatedAt: datetime.timestamp()
-      })
-      .where("id", "=", lease.id)
-      .where("companyId", "=", lease.companyId)
-      .returning("id")
-  );
+  const updated = await client
+    .from("lease")
+    .update({
+      ...details,
+      updatedBy: lease.updatedBy,
+      updatedAt: datetime.timestamp()
+    })
+    .eq("id", lease.id)
+    .eq("companyId", lease.companyId)
+    .select("id")
+    .maybeSingle();
   if (updated.error) return updated;
   if (!updated.data) return leaseRefusal("LEASE_NOT_FOUND", "Lease not found");
   return updated;
@@ -8777,14 +7780,13 @@ export async function deleteLease(
   leaseId: string,
   companyId: string
 ) {
-  const deleted = await fetchMany(
-    databaseOf(client)
-      .deleteFrom("lease")
-      .where("id", "=", leaseId)
-      .where("companyId", "=", companyId)
-      .where("status", "=", "Draft")
-      .returning("id")
-  );
+  const deleted = await client
+    .from("lease")
+    .delete()
+    .eq("id", leaseId)
+    .eq("companyId", companyId)
+    .eq("status", "Draft")
+    .select("id");
   if (deleted.error) return deleted;
   if (deleted.data.length === 0) {
     return leaseRefusal(
@@ -8802,29 +7804,14 @@ export async function getLeaseLines(
   companyId: string
 ) {
   return fetchAllRecords(() =>
-    databaseOf(client)
-      .selectFrom("leaseLine")
-      .selectAll("leaseLine")
-      .select((eb) =>
-        jsonObjectFrom(
-          eb
-            .selectFrom("fixedAsset")
-            .select((eb) =>
-              jsonObjectFrom(
-                eb
-                  .selectFrom("item")
-                  .select("item.thumbnailPath")
-                  .whereRef("item.id", "=", "fixedAsset.itemId")
-              ).as("item")
-            )
-            .whereRef("fixedAsset.id", "=", "leaseLine.fixedAssetId")
-        ).as("fixedAsset")
-      )
-      .where("leaseId", "=", leaseId)
-      .where("companyId", "=", companyId)
-      .orderBy("sortOrder")
-      .orderBy("createdAt")
-      .orderBy("id")
+    client
+      .from("leaseLine")
+      .select("*, fixedAsset(item(thumbnailPath))")
+      .eq("leaseId", leaseId)
+      .eq("companyId", companyId)
+      .order("sortOrder")
+      .order("createdAt")
+      .order("id")
   );
 }
 
@@ -8836,15 +7823,15 @@ export async function getLeasePayments(
   companyId: string
 ) {
   return fetchAllRecords(() =>
-    databaseOf(client)
-      .selectFrom("leasePayment")
-      .selectAll()
-      .where("leaseId", "=", leaseId)
-      .where("companyId", "=", companyId)
-      .orderBy("dueDate")
-      .orderBy("paymentType")
-      .orderBy("leaseLineId")
-      .orderBy("id")
+    client
+      .from("leasePayment")
+      .select("*")
+      .eq("leaseId", leaseId)
+      .eq("companyId", companyId)
+      .order("dueDate")
+      .order("paymentType")
+      .order("leaseLineId")
+      .order("id")
   );
 }
 
@@ -8855,13 +7842,12 @@ async function requireDraftLease(
   companyId: string,
   what = "A payment row"
 ) {
-  const lease = await fetchMaybeOne(
-    databaseOf(client)
-      .selectFrom("lease")
-      .select(["status", "invoiceFromDate"])
-      .where("id", "=", leaseId)
-      .where("companyId", "=", companyId)
-  );
+  const lease = await client
+    .from("lease")
+    .select("status, invoiceFromDate")
+    .eq("id", leaseId)
+    .eq("companyId", companyId)
+    .maybeSingle();
   if (lease.error) return { lease: null, refusal: lease.error.message };
   if (!lease.data) return { lease: null, refusal: "Lease not found" };
   if (lease.data.status !== "Draft") {
@@ -8885,14 +7871,13 @@ export async function deleteLeaseLine(
     "An asset"
   );
   if (refusal) return leaseRefusal("LEASE_NOT_DRAFT", refusal);
-  const deleted = await fetchMany(
-    databaseOf(client)
-      .deleteFrom("leaseLine")
-      .where("id", "=", args.leaseLineId)
-      .where("leaseId", "=", args.leaseId)
-      .where("companyId", "=", args.companyId)
-      .returning("id")
-  );
+  const deleted = await client
+    .from("leaseLine")
+    .delete()
+    .eq("id", args.leaseLineId)
+    .eq("leaseId", args.leaseId)
+    .eq("companyId", args.companyId)
+    .select("id");
   if (deleted.error) return deleted;
   if (deleted.data.length === 0) {
     return leaseRefusal("LEASE_LINE_NOT_FOUND", "Asset not found");
@@ -8918,14 +7903,13 @@ export async function upsertLeasePayment(
   if (refusal || !lease) {
     return leaseRefusal("LEASE_NOT_DRAFT", refusal ?? "Lease not found");
   }
-  const line = await fetchMaybeOne(
-    databaseOf(client)
-      .selectFrom("leaseLine")
-      .select("id")
-      .where("id", "=", payment.leaseLineId)
-      .where("leaseId", "=", payment.leaseId)
-      .where("companyId", "=", payment.companyId)
-  );
+  const line = await client
+    .from("leaseLine")
+    .select("id")
+    .eq("id", payment.leaseLineId)
+    .eq("leaseId", payment.leaseId)
+    .eq("companyId", payment.companyId)
+    .maybeSingle();
   if (line.error) return line;
   if (!line.data) {
     return leaseRefusal("LEASE_LINE_NOT_FOUND", "Asset not found");
@@ -8945,28 +7929,26 @@ export async function upsertLeasePayment(
         : ("Pending" as const)
   };
   if (payment.id) {
-    return fetchOne(
-      databaseOf(client)
-        .updateTable("leasePayment")
-        .set({
-          ...row,
-          updatedBy: payment.userId,
-          updatedAt: datetime.timestamp()
-        })
-        .where("id", "=", payment.id)
-        .where("leaseId", "=", payment.leaseId)
-        .where("companyId", "=", payment.companyId)
-        .returning("id")
-    );
+    return client
+      .from("leasePayment")
+      .update({
+        ...row,
+        updatedBy: payment.userId,
+        updatedAt: datetime.timestamp()
+      })
+      .eq("id", payment.id)
+      .eq("leaseId", payment.leaseId)
+      .eq("companyId", payment.companyId)
+      .select("id")
+      .single();
   }
-  return fetchOne(
-    databaseOf(client)
-      .insertInto("leasePayment")
-      .values([
-        { ...row, companyId: payment.companyId, createdBy: payment.userId }
-      ])
-      .returning("id")
-  );
+  return client
+    .from("leasePayment")
+    .insert([
+      { ...row, companyId: payment.companyId, createdBy: payment.userId }
+    ])
+    .select("id")
+    .single();
 }
 
 export async function deleteLeasePayment(
@@ -8979,14 +7961,13 @@ export async function deleteLeasePayment(
     args.companyId
   );
   if (refusal) return leaseRefusal("LEASE_NOT_DRAFT", refusal);
-  const deleted = await fetchMany(
-    databaseOf(client)
-      .deleteFrom("leasePayment")
-      .where("id", "=", args.paymentId)
-      .where("leaseId", "=", args.leaseId)
-      .where("companyId", "=", args.companyId)
-      .returning("id")
-  );
+  const deleted = await client
+    .from("leasePayment")
+    .delete()
+    .eq("id", args.paymentId)
+    .eq("leaseId", args.leaseId)
+    .eq("companyId", args.companyId)
+    .select("id");
   if (deleted.error) return deleted;
   if (deleted.data.length === 0) {
     return leaseRefusal("LEASE_PAYMENT_NOT_FOUND", "Payment not found");
@@ -9003,35 +7984,15 @@ export async function getLeaseSchedule(
   companyId: string
 ) {
   return fetchAllRecords(() =>
-    databaseOf(client)
-      .selectFrom("leaseScheduleLine")
-      .selectAll("leaseScheduleLine")
-      .select((eb) =>
-        jsonArrayFrom(
-          eb
-            .selectFrom("revenueRecognitionSchedule")
-            .select([
-              "revenueRecognitionSchedule.id",
-              "revenueRecognitionSchedule.type",
-              "revenueRecognitionSchedule.status",
-              "revenueRecognitionSchedule.journalId"
-            ])
-            .whereRef(
-              "revenueRecognitionSchedule.leaseScheduleLineId",
-              "=",
-              "leaseScheduleLine.id"
-            )
-            .whereRef(
-              "revenueRecognitionSchedule.companyId",
-              "=",
-              "leaseScheduleLine.companyId"
-            )
-        ).as("rows")
+    client
+      .from("leaseScheduleLine")
+      .select(
+        "*, rows:revenueRecognitionSchedule!revenueRecognitionSchedule_leaseScheduleLine_fkey(id, type, status, journalId)"
       )
-      .where("leaseId", "=", leaseId)
-      .where("companyId", "=", companyId)
-      .orderBy("periodDate")
-      .orderBy("id")
+      .eq("leaseId", leaseId)
+      .eq("companyId", companyId)
+      .order("periodDate")
+      .order("id")
   );
 }
 
@@ -9041,13 +8002,13 @@ export async function getLeaseEvents(
   companyId: string
 ) {
   return fetchAllRecords(() =>
-    databaseOf(client)
-      .selectFrom("leaseEvent")
-      .selectAll()
-      .where("leaseId", "=", leaseId)
-      .where("companyId", "=", companyId)
-      .orderBy("effectiveDate", "desc")
-      .orderBy("id")
+    client
+      .from("leaseEvent")
+      .select("*")
+      .eq("leaseId", leaseId)
+      .eq("companyId", companyId)
+      .order("effectiveDate", { ascending: false })
+      .order("id")
   );
 }
 
@@ -9062,21 +8023,21 @@ export async function getLeaseRelatedDocuments(
   // Paged: every lease run month adds journal lines.
   const [invoiceLines, journalLines] = await Promise.all([
     fetchAllRecords(() =>
-      databaseOf(client)
-        .selectFrom("purchaseInvoiceLine")
-        .select(["id", "invoiceId"])
-        .where("leaseId", "=", leaseId)
-        .where("companyId", "=", companyId)
-        .orderBy("id")
+      client
+        .from("purchaseInvoiceLine")
+        .select("id, invoiceId")
+        .eq("leaseId", leaseId)
+        .eq("companyId", companyId)
+        .order("id")
     ),
     fetchAllRecords(() =>
-      databaseOf(client)
-        .selectFrom("journalLine")
-        .select(["id", "journalId"])
-        .where("documentType", "=", "Lease")
-        .where("documentId", "=", leaseId)
-        .where("companyId", "=", companyId)
-        .orderBy("id")
+      client
+        .from("journalLine")
+        .select("id, journalId")
+        .eq("documentType", "Lease")
+        .eq("documentId", leaseId)
+        .eq("companyId", companyId)
+        .order("id")
     )
   ]);
   if (invoiceLines.error) return { data: null, error: invoiceLines.error };
@@ -9092,20 +8053,20 @@ export async function getLeaseRelatedDocuments(
   const [invoices, journals] = await Promise.all([
     fetchAllByIds(invoiceIds, (batch) =>
       // The view, not the table: Paid and Overdue exist only in the view.
-      databaseOf(client)
-        .selectFrom("purchaseInvoices")
-        .select(["id", "invoiceId", "status", "dateIssued"])
-        .where("id", "=", inList(batch))
-        .where("companyId", "=", companyId)
-        .orderBy("id")
+      client
+        .from("purchaseInvoices")
+        .select("id, invoiceId, status, dateIssued")
+        .in("id", batch)
+        .eq("companyId", companyId)
+        .order("id")
     ),
     fetchAllByIds(journalIds, (batch) =>
-      databaseOf(client)
-        .selectFrom("journal")
-        .select(["id", "journalEntryId", "postingDate", "status", "sourceType"])
-        .where("id", "=", inList(batch))
-        .where("companyId", "=", companyId)
-        .orderBy("id")
+      client
+        .from("journal")
+        .select("id, journalEntryId, postingDate, status, sourceType")
+        .in("id", batch)
+        .eq("companyId", companyId)
+        .order("id")
     )
   ]);
   if (invoices.error) return { data: null, error: invoices.error };
@@ -9644,13 +8605,12 @@ export async function draftLeaseSetupPath(
   args: { companyId: string; permissions: ExpandedClaims; id: string }
 ): Promise<string | null> {
   const { companyId, permissions, id } = args;
-  const lease = await fetchMaybeOne(
-    databaseOf(client)
-      .selectFrom("lease")
-      .select("status")
-      .where("id", "=", id)
-      .where("companyId", "=", companyId)
-  );
+  const lease = await client
+    .from("lease")
+    .select("status")
+    .eq("id", id)
+    .eq("companyId", companyId)
+    .maybeSingle();
   if (lease.error || lease.data?.status !== "Draft") return null;
   if (!holdsGate(permissions, { "purchasing.leases": "Edit" }, companyId)) {
     return null;
@@ -9780,14 +8740,11 @@ export async function getItemModelFiles(
   itemIds: string[]
 ): Promise<ItemSupplierFile[]> {
   if (itemIds.length === 0) return [];
-  const items = await fetchMany(
-    databaseOf(client)
-      .selectFrom("item")
-      .select(["id", "modelUploadId"])
-      .where("id", "=", inList(itemIds))
-      .where("companyId", "=", companyId)
-      .limit(MAX_ROWS)
-  );
+  const items = await client
+    .from("item")
+    .select("id, modelUploadId")
+    .in("id", itemIds)
+    .eq("companyId", companyId);
   const modelByItem = new Map(
     (items.data ?? []).map((item) => [item.id, item.modelUploadId])
   );
@@ -9808,14 +8765,11 @@ export async function getItemModelFiles(
     }
     return [];
   }
-  const models = await fetchMany(
-    databaseOf(client)
-      .selectFrom("modelUpload")
-      .select(["id", "name", "size", "modelPath", "originalPath"])
-      .where("id", "=", inList(modelIds))
-      .where("companyId", "=", companyId)
-      .limit(MAX_ROWS)
-  );
+  const models = await client
+    .from("modelUpload")
+    .select("id, name, size, modelPath, originalPath")
+    .in("id", modelIds)
+    .eq("companyId", companyId);
   if (models.error) {
     logger.error("Failed to read models for attachments", {
       companyId,
@@ -10025,14 +8979,11 @@ export async function statusesOf(
     | "supplierQuote",
   ids: string[]
 ): Promise<(string | null)[] | CarbonError> {
-  const rows = await fetchMany(
-    ctx.asCaller.pg
-      .selectFrom(table as "purchaseOrder")
-      .select("status")
-      .where("id", "=", inList(ids))
-      .where("companyId", "=", ctx.company.id)
-      .limit(MAX_ROWS)
-  );
+  const rows = await ctx.asCaller.supabase
+    .from(table as "purchaseOrder")
+    .select("status")
+    .in("id", ids)
+    .eq("companyId", ctx.company.id);
   if (rows.error) {
     return ctx.error("internal", "Failed to read the records", rows.error);
   }
@@ -10053,13 +9004,12 @@ export async function purchaseOrderPromisedDateChangeRefusal(
   if (receiptPromisedDate === undefined) return null;
   const [statuses, stored] = await Promise.all([
     statusesOf(ctx, "purchaseOrder", [purchaseOrderId]),
-    fetchMaybeOne(
-      ctx.asCaller.pg
-        .selectFrom("purchaseOrderDelivery")
-        .select("receiptPromisedDate")
-        .where("id", "=", purchaseOrderId)
-        .where("companyId", "=", ctx.company.id)
-    )
+    ctx.asCaller.supabase
+      .from("purchaseOrderDelivery")
+      .select("receiptPromisedDate")
+      .eq("id", purchaseOrderId)
+      .eq("companyId", ctx.company.id)
+      .maybeSingle()
   ]);
   if (statuses instanceof CarbonError) return statuses;
   if (stored.error) {
@@ -10106,13 +9056,11 @@ export async function supplierQuoteLink(
     return ctx.error("internal", "Failed to create the share link", link.error);
   }
   if (quote.externalLinkId !== link.data.id) {
-    await runWrite(
-      databaseOf(client)
-        .updateTable("supplierQuote")
-        .set({ externalLinkId: link.data.id })
-        .where("id", "=", quote.id)
-        .where("companyId", "=", ctx.company.id)
-    );
+    await client
+      .from("supplierQuote")
+      .update({ externalLinkId: link.data.id })
+      .eq("id", quote.id)
+      .eq("companyId", ctx.company.id);
   }
   return link.data.id;
 }
@@ -10127,21 +9075,14 @@ export async function sharedSupplierQuote(
   ctx: ServiceContext,
   supplierQuoteId: string
 ) {
-  const quote = await fetchMaybeOne(
-    databaseOf(ctx.asSystem.supabase)
-      .selectFrom("supplierQuote")
-      .select([
-        "id",
-        "createdBy",
-        "exchangeRate",
-        "externalLinkId",
-        "externalNotes",
-        "supplierId",
-        "quotedDate"
-      ])
-      .where("id", "=", supplierQuoteId)
-      .where("companyId", "=", ctx.company.id)
-  );
+  const quote = await ctx.asSystem.supabase
+    .from("supplierQuote")
+    .select(
+      "id, createdBy, exchangeRate, externalLinkId, externalNotes, supplierId, quotedDate"
+    )
+    .eq("id", supplierQuoteId)
+    .eq("companyId", ctx.company.id)
+    .maybeSingle();
   if (quote.error) {
     return ctx.error("internal", "Failed to read the quote", quote.error);
   }
@@ -10222,25 +9163,19 @@ export async function writeClassificationOverride(
   const client = ctx.asSystem.supabase;
   const companyId = ctx.company.id;
   const [lease, line] = await Promise.all([
-    fetchMaybeOne(
-      databaseOf(client)
-        .selectFrom("lease")
-        .select(["id", "status"])
-        .where("id", "=", leaseId)
-        .where("companyId", "=", companyId)
-    ),
-    fetchMaybeOne(
-      databaseOf(client)
-        .selectFrom("leaseLine")
-        .select([
-          "id",
-          "classificationOverride",
-          "classificationOverrideReason"
-        ])
-        .where("id", "=", leaseLineId)
-        .where("leaseId", "=", leaseId)
-        .where("companyId", "=", companyId)
-    )
+    client
+      .from("lease")
+      .select("id, status")
+      .eq("id", leaseId)
+      .eq("companyId", companyId)
+      .maybeSingle(),
+    client
+      .from("leaseLine")
+      .select("id, classificationOverride, classificationOverrideReason")
+      .eq("id", leaseLineId)
+      .eq("leaseId", leaseId)
+      .eq("companyId", companyId)
+      .maybeSingle()
   ]);
   if (lease.error || line.error) {
     return ctx.error(
@@ -10262,21 +9197,20 @@ export async function writeClassificationOverride(
   // Activation stamps `lesseeClassification`, so an unstamped asset is one
   // still to be classified: an asset activated since the read above matches
   // no row, and its commenced treatment is never overwritten.
-  const update = await fetchMaybeOne(
-    databaseOf(client)
-      .updateTable("leaseLine")
-      .set({
-        classificationOverride: override?.classification ?? null,
-        classificationOverrideReason: override?.reason ?? null,
-        updatedBy: ctx.auditUserId,
-        updatedAt: datetime.timestamp()
-      })
-      .where("id", "=", leaseLineId)
-      .where("leaseId", "=", leaseId)
-      .where("companyId", "=", companyId)
-      .where("lesseeClassification", "is", null)
-      .returning("id")
-  );
+  const update = await client
+    .from("leaseLine")
+    .update({
+      classificationOverride: override?.classification ?? null,
+      classificationOverrideReason: override?.reason ?? null,
+      updatedBy: ctx.auditUserId,
+      updatedAt: datetime.timestamp()
+    })
+    .eq("id", leaseLineId)
+    .eq("leaseId", leaseId)
+    .eq("companyId", companyId)
+    .is("lesseeClassification", null)
+    .select("id")
+    .maybeSingle();
   if (update.error) {
     return ctx.error(
       "internal",
