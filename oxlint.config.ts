@@ -22,14 +22,15 @@ export default defineConfig({
     // Suppress with oxlint-disable comments; eslint-disable ones are not read.
     respectEslintDisableDirectives: false
   },
-  // Lints only the apps' app/ and the packages' src/ TypeScript, the Deno edge
-  // functions and the contrib examples. Everything else is ignored, even when
+  // Lints only the apps' app/ and test/ and the packages' src/ TypeScript, the
+  // Deno edge functions and the contrib examples. Everything else is ignored, even when
   // named on the command line.
   ignorePatterns: [
     "*",
     "!*/",
     "!apps/**/app/**/*.ts",
     "!apps/**/app/**/*.tsx",
+    "!e2e/**/*.ts",
     "!packages/**/src/**/*.ts",
     "!packages/**/src/**/*.tsx",
     "!packages/database/supabase/functions/**/*.ts",
@@ -133,6 +134,12 @@ export default defineConfig({
     // Suspicious
     "no-ex-assign": "warn",
     "react/jsx-no-comment-textnodes": "warn",
+    // The aliases for what a package does not export are the ERP tests' own
+    // (apps/erp/tsconfig.json). The app imports a package by its exports.
+    "no-restricted-imports": [
+      "error",
+      { patterns: ["@packages/**", "@mes/**", "@e2e/**"] }
+    ],
     // Use @carbon/logger (getLogger), never console.*: a console.error with an
     // Error prints a multi-line stack, and the log collector stores each line
     // as its own entry with no level. The logger writes one JSON record per
@@ -175,7 +182,31 @@ export default defineConfig({
         "**/tests/**/*.ts",
         "**/__tests__/**/*.ts"
       ],
-      rules: { "no-console": "off" }
+      rules: {
+        "no-console": "off",
+        // A unit test may share the end-to-end tests' helpers.
+        "no-restricted-imports": [
+          "error",
+          { patterns: ["@packages/**", "@mes/**"] }
+        ]
+      }
+    },
+    {
+      files: ["e2e/**"],
+      rules: {
+        "no-console": "off",
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                regex: "^(\\.\\./)+helpers/",
+                message: "Import a helper as @e2e/helpers/…"
+              }
+            ]
+          }
+        ]
+      }
     },
     {
       // Terminal tools, whose output IS the console: every package's

@@ -18,7 +18,8 @@ import {
   IconButton,
   MENU_ITEM_SHORTCUTS
 } from "@carbon/react";
-import { INPUT_FORMAT, unchecked } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
+import { unchecked } from "@carbon/utils/object";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useCallback, useMemo } from "react";

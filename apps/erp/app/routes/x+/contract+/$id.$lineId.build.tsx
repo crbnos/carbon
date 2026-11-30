@@ -5,7 +5,7 @@
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { contractLineBuildValidator } from "~/modules/sales/sales.models";
 import { path } from "~/utils/path";

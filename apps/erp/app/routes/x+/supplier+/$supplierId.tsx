@@ -8,7 +8,7 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { getDocumentApprovalState } from "@carbon/ee/approvals/document.server";
 import { RecordOutlet } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import SupplierHeader from "~/modules/purchasing/ui/Supplier/SupplierHeader";

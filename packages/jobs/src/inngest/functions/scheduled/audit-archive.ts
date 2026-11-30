@@ -9,7 +9,7 @@ import { auditConfig } from "@carbon/database/audit.config";
 import type { AuditLogEntry } from "@carbon/database/audit.types";
 import { getCompanyPrivateBucket } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { inngest } from "../../client";
 
 const log = getLogger("jobs", "audit-archive");

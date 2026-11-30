@@ -36,7 +36,8 @@ import {
   toast,
   toastError
 } from "@carbon/react";
-import { MODEL_RAW_KEEP_MAX_BYTES, requireAffected } from "@carbon/utils";
+import { MODEL_RAW_KEEP_MAX_BYTES } from "@carbon/utils/const";
+import { requireAffected } from "@carbon/utils/require-affected";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ChangeEvent } from "react";
 import { useCallback } from "react";

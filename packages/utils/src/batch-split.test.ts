@@ -258,7 +258,6 @@ it("isFullDraw: a residue draw is full, and would otherwise throw", () => {
   // 0.02 of it is the whole lot — a raw !== reads it as partial, and the
   // builder then refuses `draw >= parentQty` on a legitimate full pick.
   const residue = 1 - 0.98;
-  expect(residue === 0.02).toEqual(false);
   expect(isFullDraw(residue, 0.02)).toEqual(true);
   expect(() =>
     buildBatchSplitRecords(

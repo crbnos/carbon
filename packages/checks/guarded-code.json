@@ -10,43 +10,43 @@
         "closeAccountingPeriod",
         "reopenAccountingPeriod"
       ],
-      "tests": ["apps/erp/test/database/period-close-concurrency.test.ts"]
+      "tests": ["e2e/database/accounting/period-close-concurrency.test.ts"]
     },
     {
       "file": "apps/erp/app/modules/inventory/inventory.service.ts",
       "functions": ["issueJobOperationMaterials"],
-      "tests": ["apps/erp/test/database/job-material-issue-concurrency.test.ts"]
+      "tests": [
+        "e2e/database/production/job-material-issue-concurrency.test.ts"
+      ]
     },
     {
       "file": "apps/erp/app/modules/inventory/inventory.service.ts",
       "functions": ["lockPostedReceipt", "lockPostedShipment"],
-      "tests": ["apps/erp/test/database/document-posting-concurrency.test.ts"]
+      "tests": ["e2e/database/platform/document-posting-concurrency.test.ts"]
     },
     {
       "file": "apps/erp/app/modules/shared/shared.service.ts",
       "functions": ["lockPostable"],
-      "tests": ["apps/erp/test/database/document-posting-concurrency.test.ts"]
+      "tests": ["e2e/database/platform/document-posting-concurrency.test.ts"]
     },
     {
       "file": "apps/erp/app/modules/shared/shared.service.ts",
       "functions": ["lockOrderLines", "lockOrderLinesAsRead"],
       "tests": [
-        "apps/erp/test/database/order-line-counters-concurrency.test.ts"
+        "e2e/database/purchasing/order-line-counters-concurrency.test.ts"
       ]
     },
     {
       "file": "apps/erp/app/modules/shared/shared.service.ts",
       "functions": ["lockItemMakeMethods"],
-      "tests": [
-        "apps/erp/test/database/make-method-version-concurrency.test.ts"
-      ]
+      "tests": ["e2e/database/items/make-method-version-concurrency.test.ts"]
     },
     {
       "file": "apps/erp/app/modules/shared/shared.service.ts",
       "functions": ["lockUntrackedDraws", "calculateCOGS"],
       "tests": [
-        "apps/erp/test/database/job-material-issue-concurrency.test.ts",
-        "apps/erp/test/database/backflush-cost-layer-concurrency.test.ts"
+        "e2e/database/production/job-material-issue-concurrency.test.ts",
+        "e2e/database/production/backflush-cost-layer-concurrency.test.ts"
       ]
     },
     {
@@ -63,7 +63,7 @@
         "writeDraftInvoices",
         "lockDraftInvoices"
       ],
-      "tests": ["apps/erp/test/database/sales-invoice-field.test.ts"]
+      "tests": ["e2e/database/sales/sales-invoice-field.test.ts"]
     },
     {
       "file": "apps/erp/app/modules/items/items.service.ts",
@@ -75,12 +75,12 @@
         "createRevision",
         "insertTypedItem"
       ],
-      "tests": ["apps/erp/test/database/item-write-transactions.test.ts"]
+      "tests": ["e2e/database/items/item-write-transactions.test.ts"]
     },
     {
       "file": "apps/erp/app/modules/settings/settings.service.ts",
       "functions": ["updateRecordCustomFields"],
-      "tests": ["apps/erp/test/database/record-custom-fields.test.ts"]
+      "tests": ["e2e/database/settings/record-custom-fields.test.ts"]
     },
     {
       "file": "apps/erp/app/modules/inventory/inventory.service.ts",
@@ -93,7 +93,7 @@
         "reduceResolvedLot"
       ],
       "tests": [
-        "apps/erp/test/database/post-inventory-adjustment/lot-draw-concurrency.test.ts"
+        "e2e/database/inventory/post-inventory-adjustment/lot-draw-concurrency.test.ts"
       ]
     },
     {
@@ -106,12 +106,12 @@
         "writeCalibrationRecord",
         "gaugeUpdatesAfterSave"
       ],
-      "tests": ["apps/erp/test/database/gauge-calibration-record.test.ts"]
+      "tests": ["e2e/database/quality/gauge-calibration-record.test.ts"]
     },
     {
       "file": "apps/erp/app/modules/settings/settings.server.ts",
       "functions": ["setRecordCustomFields"],
-      "tests": ["apps/erp/test/database/record-custom-fields.test.ts"]
+      "tests": ["e2e/database/settings/record-custom-fields.test.ts"]
     },
     {
       "file": "apps/erp/app/modules/sales/sales.service.ts",
@@ -121,15 +121,31 @@
         "writeDraftContractLine"
       ],
       "tests": [
-        "apps/erp/test/database/post-customer-contract/contract-lifecycle.test.ts"
+        "e2e/database/sales/post-customer-contract/contract-lifecycle.test.ts"
       ]
     },
     {
       "file": "apps/erp/app/modules/inventory/inventory.service.ts",
       "functions": ["consumeTrackedEntitiesIntoOperation"],
       "tests": [
-        "apps/erp/test/database/tracked-consumption-concurrency.test.ts"
+        "e2e/database/inventory/tracked-consumption-concurrency.test.ts"
       ]
+    },
+    {
+      "file": "packages/planning/src/mrp/planned-order-write.ts",
+      "functions": [
+        "plannedOrdersChangedSince",
+        "assertPlannedOrdersUnchanged",
+        "readPlannedOrderSnapshot",
+        "retryOnPlannedOrderChange",
+        "writePlannedOrderDiff"
+      ],
+      "tests": ["e2e/database/planning/planned-order-run-race.test.ts"]
+    },
+    {
+      "file": "packages/planning/src/mrp/planning-action-write.ts",
+      "functions": ["writePlanningActions"],
+      "tests": ["e2e/database/planning/planned-order-run-race.test.ts"]
     }
   ]
 }

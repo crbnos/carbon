@@ -3,7 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
-import { distinctItemText, EPSILON } from "@carbon/utils";
+import { EPSILON } from "@carbon/database/precision";
+import { distinctItemText } from "@carbon/utils/items";
 import { formatLinePartNumber, type PartNumberDisplay } from "./part-number";
 
 type SalesInvoiceLineRow =

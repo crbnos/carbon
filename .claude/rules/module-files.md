@@ -3,7 +3,7 @@ paths:
   - "apps/erp/app/modules/**"
   - "apps/erp/app/routes/**"
   - "packages/api/src/**"
-  - "packages/checks/src/conformance/modules.ts"
+  - "packages/checks/src/conformance/modules/**"
 ---
 
 # Module files: service functions, building blocks, no barrels
@@ -66,7 +66,9 @@ that defines it: `~/modules/sales/sales.models`, never `~/modules/sales`.
 Server-only. It may import `.server` packages (`@carbon/auth/client.server`,
 `@carbon/ee/*.server`) and other modules' service files. Nothing in the browser
 imports it (the `no-server-code-in-client` check), so it carries no bundle cost.
-A function a component calls lives in `<module>.utils.ts` instead.
+A function a component calls lives in `<module>.utils.ts` instead. A browser
+build that reaches `kysely` or `pg` fails and names the file that imports it
+(`serverOnly` in `packages/dev/vite.js`).
 
 ## A posting ported from the deleted `@carbon/server-functions`
 
@@ -90,12 +92,12 @@ function kept its logic as is:
   `companyId` and `userId` passes those in place of `ctx`; with `{ as: rule }`
   it checks the caller behind `client` first.
 - The operation keeps the function's permission exactly: a `<name>Permission`
-  constant beside the body, passed as `as`. `apps/erp/test/posting-permissions.test.ts`
+  constant beside the body, passed as `as`. `apps/erp/app/modules/shared/shared.posting-permissions.test.ts`
   checks every one names a real page and none is open to every member
   without review. A row rule passed as `as` is read by `authorizePostingCaller`
   through `readRowRequirement`, as the gate reads it.
-- Its live-database tests move to `apps/erp/test/database/`, on the fixtures in
-  `apps/erp/test/database/fixtures/` (`always-post.ts`, whose `service` is a
+- Its live-database tests move to `e2e/database/`, on the fixtures in
+  `e2e/helpers/` (`always-post.ts`, whose `service` is a
   system `ServiceContext`).
 
 ## Shared code: `@carbon/api`

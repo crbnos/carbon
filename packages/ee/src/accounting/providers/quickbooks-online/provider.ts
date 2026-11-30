@@ -418,9 +418,9 @@ export function buildQboSyncConfig(
 }
 
 export class QboProvider extends BaseProvider {
-  static id = ProviderID.QUICKBOOKS;
+  static override id = ProviderID.QUICKBOOKS;
 
-  readonly capabilities: ProviderCapabilities = {
+  override readonly capabilities: ProviderCapabilities = {
     role: "accounting",
     transport: "rest",
     supportsWebhooks: false,
@@ -546,7 +546,7 @@ export class QboProvider extends BaseProvider {
    * must not read as "no match exists", which would create a duplicate vendor
    * in the customer's master data. `query` throws, so this is the default.
    */
-  async findRemoteCandidates(
+  override async findRemoteCandidates(
     kind: ExternalIdentityKind,
     keys: CounterpartSearchKeys
   ): Promise<RemoteCandidate[]> {
@@ -571,7 +571,9 @@ export class QboProvider extends BaseProvider {
    * Every remote id of a master-data kind, for the one-shot import. `query`
    * pages internally, so an unfiltered SELECT drains the whole list.
    */
-  async listRemoteEntityIds(kind: ExternalIdentityKind): Promise<string[]> {
+  override async listRemoteEntityIds(
+    kind: ExternalIdentityKind
+  ): Promise<string[]> {
     const entity =
       kind === "customer" ? "Customer" : kind === "vendor" ? "Vendor" : null;
     if (!entity) return [];
@@ -1310,7 +1312,7 @@ export class QboProvider extends BaseProvider {
    * push-time failure. A feature that is on but has no values yet still
    * yields its target.
    */
-  async journalDimensionTargets(): Promise<DimensionTarget[]> {
+  override async journalDimensionTargets(): Promise<DimensionTarget[]> {
     const targets: DimensionTarget[] = [];
 
     try {

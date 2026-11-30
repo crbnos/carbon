@@ -11,7 +11,8 @@ import {
   findIconImports,
   inlineDatasetAssetGlob,
   listDatasetAssetFiles,
-  rewriteIconImports
+  rewriteIconImports,
+  serverOnly
 } from "../vite.js";
 
 describe("clientOnlyAlias", () => {
@@ -39,6 +40,56 @@ describe("clientOnlyAlias", () => {
     expect(id.test("unpdf/pdfjs")).toBe(true);
     expect(id.test("unpdf/pdfjs/x")).toBe(false);
     expect(id.test("xunpdf/pdfjs")).toBe(false);
+  });
+});
+
+describe("serverOnly", () => {
+  const plugin = serverOnly(["kysely", "pg"]) as unknown as {
+    applyToEnvironment: (environment: { name: string }) => boolean;
+    resolveId: {
+      filter: { id: RegExp };
+      handler: (
+        this: { error: (message: string) => never },
+        source: string,
+        importer?: string
+      ) => void;
+    };
+  };
+  const reach = (source: string, importer?: string) =>
+    plugin.resolveId.handler.call(
+      {
+        error: (message) => {
+          throw new Error(message);
+        }
+      },
+      source,
+      importer
+    );
+
+  it("applies to the client environment only", () => {
+    expect(plugin.applyToEnvironment({ name: "client" })).toBe(true);
+    expect(plugin.applyToEnvironment({ name: "ssr" })).toBe(false);
+  });
+
+  it("covers the packages and their subpaths, and no other name", () => {
+    const { id } = plugin.resolveId.filter;
+    expect(
+      ["kysely", "kysely/helpers/postgres", "pg", "kysely-x", "pg-types"].map(
+        (source) => id.test(source)
+      )
+    ).toEqual([true, true, true, false, false]);
+  });
+
+  it("fails the build, naming the file that reached it", () => {
+    expect(() => reach("kysely", "/app/time-analysis.ts")).toThrow(
+      /"kysely" must not reach the browser: \/app\/time-analysis\.ts/
+    );
+  });
+
+  it("lets a package import itself", () => {
+    expect(
+      reach("kysely", "/node_modules/kysely/dist/index.js")
+    ).toBeUndefined();
   });
 });
 

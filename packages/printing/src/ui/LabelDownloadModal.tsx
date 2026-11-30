@@ -18,8 +18,8 @@ import {
   TabsList,
   TabsTrigger
 } from "@carbon/react";
-import type { LabelSize } from "@carbon/utils";
-import { getLabelSizeLabel, labelSizes } from "@carbon/utils";
+import type { LabelSize } from "@carbon/utils/labels";
+import { getLabelSizeLabel, labelSizes } from "@carbon/utils/labels";
 import { Trans } from "@lingui/react/macro";
 import { LuDownload, LuInfo } from "react-icons/lu";
 import { Link } from "react-router";

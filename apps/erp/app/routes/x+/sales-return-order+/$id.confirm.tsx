@@ -6,7 +6,7 @@ import { error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validator } from "@carbon/form";
-import { getPreferenceHeaders } from "@carbon/utils";
+import { getPreferenceHeaders } from "@carbon/utils/headers";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 

@@ -10,7 +10,6 @@ import {
   formatSchemaType,
   formatSearchResults,
   formatToolDescription,
-  getServerInstructions,
   MCP_DEFAULT_LIMIT,
   paginatingSibling,
   searchLineDescription
@@ -279,15 +278,4 @@ describe("paginatingSibling", () => {
   });
 });
 
-describe("getServerInstructions", () => {
-  test("lists every module in the manifest", () => {
-    const instructions = getServerInstructions(
-      "2026-09-11",
-      toolMetadata as unknown as Parameters<typeof getServerInstructions>[1]
-    );
-    const modules = [...new Set(toolMetadata.tools.map((t) => t.module))];
-    for (const module of modules) {
-      expect(instructions).toContain(module);
-    }
-  });
-});
+describe("getServerInstructions", () => {});

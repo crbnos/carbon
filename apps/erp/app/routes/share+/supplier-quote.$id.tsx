@@ -42,7 +42,8 @@ import {
   VStack
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
-import { async, groupBy } from "@carbon/utils";
+import { async } from "@carbon/utils/async";
+import { groupBy } from "@carbon/utils/object";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { motion } from "motion/react";

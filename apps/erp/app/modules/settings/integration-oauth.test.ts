@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import {
   buildIntegrationOAuthUrl,
   pickXeroConnection,
+  planIntegrationConnect,
+  takesRoleSlot,
   xeroAuthEventId
 } from "./integration-oauth";
 
@@ -47,6 +49,61 @@ describe("integration OAuth URL", () => {
     expect(url.searchParams.get("scope")).toBe(
       "accounting:read offline_access"
     );
+  });
+});
+
+describe("planIntegrationConnect", () => {
+  const plan = (
+    overrides: Partial<Parameters<typeof planIntegrationConnect>[0]> = {}
+  ) =>
+    planIntegrationConnect({
+      integrationId: "ramp",
+      scopes: ["accounting:write"],
+      modes: [
+        { id: "provider", scopes: ["accounting:write"] },
+        { id: "push-only", scopes: ["bills:write"] }
+      ],
+      requestedMode: "push-only",
+      roleIds: ["ramp", "brex"],
+      activeIds: [],
+      ...overrides
+    });
+
+  it.each([
+    ["provider", "accounting:write"],
+    ["push-only", "bills:write"]
+  ])("asks for exactly the %s mode's scopes", (mode, scope) => {
+    expect(plan({ requestedMode: mode })).toEqual({ mode, scopes: [scope] });
+  });
+
+  it("asks for the integration's own scopes when it has no modes", () => {
+    expect(plan({ modes: [], requestedMode: "provider" })).toEqual({
+      mode: undefined,
+      scopes: ["accounting:write"]
+    });
+  });
+
+  it.each(["nonsense", "", null])("refuses the mode %j", (requestedMode) => {
+    expect(plan({ requestedMode })).toEqual({ error: "invalid-mode" });
+  });
+
+  it("refuses while another integration holds the role", () => {
+    expect(plan({ activeIds: ["xero", "brex"] })).toEqual({
+      error: "role-conflict",
+      conflictsWith: "brex"
+    });
+  });
+
+  it("lets the integration that holds the role reconnect, beside other roles'", () => {
+    expect(plan({ activeIds: ["ramp", "xero", null] })).toMatchObject({
+      mode: "push-only"
+    });
+  });
+
+  it("gives OEE providers no slot to take", () => {
+    expect(
+      (["accounting", "spend", "oee", undefined] as const).map(takesRoleSlot)
+    ).toEqual([true, true, false, false]);
   });
 });
 

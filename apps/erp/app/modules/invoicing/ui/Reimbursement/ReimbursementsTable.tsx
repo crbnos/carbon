@@ -3,7 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
-import { formatDate, formatMoney } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
+import { formatMoney } from "@carbon/utils/format";
 import { useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ColumnDef } from "@tanstack/react-table";

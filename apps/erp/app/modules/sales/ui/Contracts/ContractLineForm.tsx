@@ -3,7 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
-import { ValidatedForm } from "@carbon/form";
+import type { ContractBillingBasis } from "@carbon/database/contract-schedule";
+import { round } from "@carbon/database/precision";
+import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import {
   Button,
   ChoiceCardGroup,
@@ -17,8 +19,7 @@ import {
   ModalCardProvider,
   ModalCardTitle
 } from "@carbon/react";
-import type { ContractBillingBasis } from "@carbon/utils";
-import { INPUT_FORMAT, INPUT_STEP, round } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
@@ -243,21 +244,32 @@ const ContractLineForm = ({
     permissions.has({ "sales.serviceContracts": "Full" });
 
   // A non-taxable item takes no tax.
-  const onItemChange = async (itemId: string | undefined) => {
-    if (!itemId || !carbon) return;
-    const { data: item, error } = await carbon
-      .from("item")
-      .select("taxable")
-      .eq("id", itemId)
-      .eq("companyId", company.id)
-      .maybeSingle();
-    // Unread, the item keeps the tax the line already has.
-    if (error) return;
-    if (item?.taxable === false) {
-      setTaxCodeId("");
-      setTaxPercent(0);
+  const itemAutofill = useAutofillQuery({
+    key: ["contract-line-item", itemId],
+    enabled: Boolean(itemId),
+    query: async () => {
+      const { data, error } = await carbon
+        .from("item")
+        .select("taxable")
+        .eq("id", itemId)
+        .eq("companyId", company.id)
+        .maybeSingle();
+      if (error) throw error;
+      return { taxable: data?.taxable ?? null };
+    },
+    values: { taxCodeId, taxPercent },
+    fields: (item) => {
+      const takesNoTax = item.taxable === false;
+      return {
+        taxCodeId: takesNoTax ? "" : undefined,
+        taxPercent: takesNoTax ? 0 : undefined
+      };
+    },
+    onFill: (patch) => {
+      if (patch.taxCodeId !== undefined) setTaxCodeId(patch.taxCodeId);
+      if (patch.taxPercent !== undefined) setTaxPercent(patch.taxPercent);
     }
-  };
+  });
 
   // The line's tax code and its percent, in percent points. Picking a code
   // sets the percent to its rate on the line's start date.
@@ -457,10 +469,8 @@ const ContractLineForm = ({
                         isProject ? ["Part", "Service"] : undefined
                       }
                       isReadOnly={isLocked}
-                      onChange={(option) => {
-                        setItemId(option?.value ?? "");
-                        onItemChange(option?.value);
-                      }}
+                      isLoading={itemAutofill.isFetching}
+                      onChange={(option) => setItemId(option?.value ?? "")}
                     />
                     {isProject && isGovernmentContracting && (
                       <Input

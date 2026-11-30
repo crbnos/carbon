@@ -7,13 +7,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
-  vi.doUnmock("@carbon/utils");
   vi.resetModules();
 });
 
-// The first import transforms @carbon/utils cold. On a CI runner that alone
-// takes 5-6 s, past the default 5 s timeout, whichever test happens to run first.
-describe("module load", { timeout: 30_000 }, () => {
+describe("module load", () => {
   it("stops a server with one report of everything missing", async () => {
     vi.stubEnv("VITEST", "");
     vi.stubEnv("SESSION_SECRET", "");
@@ -24,10 +21,8 @@ describe("module load", { timeout: 30_000 }, () => {
   });
 
   it("never throws in the browser, and keeps secrets out", async () => {
-    vi.doMock("@carbon/utils", async (original) => ({
-      ...(await original<typeof import("@carbon/utils")>()),
-      isBrowser: true
-    }));
+    vi.stubGlobal("document", {});
+    vi.stubGlobal("process", undefined);
     vi.stubGlobal("window", {
       env: { VERCEL_URL: "https://erp.test", SESSION_SECRET: "leaked" }
     });
@@ -50,7 +45,7 @@ describe("module load", { timeout: 30_000 }, () => {
   });
 });
 
-describe("internalSupabaseUrl", { timeout: 30_000 }, () => {
+describe("internalSupabaseUrl", () => {
   const signed =
     "https://api.example.com/storage/v1/object/sign/co/a.pdf?token=t";
 

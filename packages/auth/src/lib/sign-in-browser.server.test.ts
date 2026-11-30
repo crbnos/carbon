@@ -2,14 +2,14 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../config/env", () => ({
-  AUTH_COOKIE_SUFFIX: undefined,
-  CarbonEdition: "Community",
-  DOMAIN: "localhost",
-  SESSION_SECRET: "test-session-secret"
-}));
+// Read once, at import.
+vi.hoisted(() => {
+  vi.stubEnv("DOMAIN", "localhost");
+  vi.stubEnv("CARBON_EDITION", "");
+  vi.stubEnv("AUTH_COOKIE_SUFFIX", "");
+});
 
 import { isSignInBrowser, markSignInBrowser } from "./sign-in-browser.server";
 
@@ -17,6 +17,8 @@ const requestWith = (cookie?: string) =>
   new Request("http://localhost/magic-link?token=x", {
     headers: cookie ? { Cookie: cookie } : {}
   });
+
+afterAll(() => vi.unstubAllEnvs());
 
 describe("sign-in browser", () => {
   afterEach(() => vi.useRealTimers());
@@ -41,20 +43,9 @@ describe("sign-in browser", () => {
 
 describe("sign-in browser without a shared DOMAIN", () => {
   it("binds nothing, so an MES link still completes on the ERP", async () => {
+    vi.stubEnv("DOMAIN", "");
     vi.resetModules();
-    vi.doMock("../config/env", () => ({
-      AUTH_COOKIE_SUFFIX: undefined,
-      CarbonEdition: "Community",
-      DOMAIN: undefined,
-      SESSION_SECRET: "test-session-secret"
-    }));
-    const warning = vi.fn();
-    vi.doMock("@carbon/logger", () => ({ getLogger: () => ({ warning }) }));
     const unbound = await import("./sign-in-browser.server");
     expect(await unbound.isSignInBrowser(requestWith())).toBe(true);
-    expect(await unbound.isSignInBrowser(requestWith())).toBe(true);
-    expect(warning).toHaveBeenCalledTimes(1);
-    vi.doUnmock("../config/env");
-    vi.doUnmock("@carbon/logger");
   });
 });

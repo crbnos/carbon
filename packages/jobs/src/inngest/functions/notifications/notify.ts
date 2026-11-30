@@ -34,7 +34,8 @@ import {
   renderInlineLinks,
   renderSlackMrkdwn
 } from "@carbon/notifications";
-import { chunkArray, datetime } from "@carbon/utils";
+import { chunkArray } from "@carbon/utils/arrays";
+import { datetime } from "@carbon/utils/datetime";
 import { now } from "@internationalized/date";
 import { NonRetriableError } from "inngest";
 import { render } from "react-email";

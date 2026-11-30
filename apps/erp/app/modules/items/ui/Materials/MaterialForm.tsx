@@ -15,14 +15,12 @@ import {
   ModalCardTitle,
   toast
 } from "@carbon/react";
-import {
-  getMaterialDescription,
-  getMaterialId,
-  INPUT_FORMAT
-} from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
+import { getMaterialDescription, getMaterialId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
-import { useEffect, useId, useState } from "react";
+import type { MutableRefObject } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import type { z } from "zod";
 import { TrackingTypeIcon } from "~/components";
@@ -71,6 +69,21 @@ function startsWithLetter(value: string) {
   return /^[A-Za-z]/.test(value);
 }
 
+type FieldSetter = (name: string, value: unknown) => void;
+
+/** Rendered inside the form: puts the form's field setter in `setterRef`. */
+function FormFieldSetter({
+  setterRef
+}: {
+  setterRef: MutableRefObject<FieldSetter | null>;
+}) {
+  const setField = useUpdateControlledField();
+  useEffect(() => {
+    setterRef.current = setField;
+  }, [setField, setterRef]);
+  return null;
+}
+
 const MaterialForm = ({
   initialValues,
   type = "card",
@@ -98,9 +111,12 @@ const MaterialForm = ({
   const [formId, setFormId] = useState<string | undefined>();
 
   // A new substance or shape clears the picks that belong to the old one, as
-  // the properties panel does; their pickers would otherwise hide them.
-  const validatedFormId = useId();
-  const setField = useUpdateControlledField(validatedFormId);
+  // the properties panel does; their pickers would otherwise hide them. The
+  // pickers' handlers run here, outside the form, so FormFieldSetter (inside
+  // it) hands over the form's setter.
+  const formFieldSetter = useRef<FieldSetter | null>(null);
+  const setField: FieldSetter = (name, value) =>
+    formFieldSetter.current?.(name, value);
 
   const { company } = useUser();
   const baseCurrency = company?.baseCurrencyCode ?? "USD";
@@ -169,7 +185,6 @@ const MaterialForm = ({
       <ModalCard open={open} onClose={onClose}>
         <ModalCardContent>
           <ValidatedForm
-            id={validatedFormId}
             action={path.to.newMaterial}
             method="post"
             validator={
@@ -180,6 +195,7 @@ const MaterialForm = ({
             defaultValues={initialValues}
             fetcher={fetcher}
           >
+            <FormFieldSetter setterRef={formFieldSetter} />
             <ModalCardHeader>
               <ModalCardTitle aria-level={type === "card" ? 1 : undefined}>
                 <Trans>New Material</Trans>
@@ -218,7 +234,7 @@ const MaterialForm = ({
                       }
                       value={id}
                       onChange={onIdChange}
-                      isDisabled={loading}
+                      isReadOnly={loading}
                       isUppercase={!allowLowercaseItemIds}
                       autoFocus
                     />

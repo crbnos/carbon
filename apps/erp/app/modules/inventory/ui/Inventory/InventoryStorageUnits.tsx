@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { round } from "@carbon/database/precision";
 import { useRuleViolations } from "@carbon/ee/rules";
 import {
   DatePicker,
@@ -44,7 +45,8 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { groupBy, INPUT_FORMAT, round } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
+import { groupBy } from "@carbon/utils/object";
 import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { nanoid } from "nanoid";
@@ -1034,7 +1036,7 @@ const InventoryStorageUnits = ({
           </ValidatedForm>
         </ModalContent>
       </Modal>
-      <ruleViolations.ViolationModal />
+      {ruleViolations.violationModal}
       <Modal
         open={printerModal.isOpen && !!pendingPrintEntityId}
         onOpenChange={(open) => !open && printerModal.onClose()}

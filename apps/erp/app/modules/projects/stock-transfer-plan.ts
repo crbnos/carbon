@@ -6,7 +6,7 @@
 // Payback settles open borrows, and what it costs the borrower.
 
 import { InvalidInputError } from "@carbon/api/errors";
-import { round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
 
 export interface OpenBorrow {
   id: string;

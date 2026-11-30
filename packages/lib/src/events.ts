@@ -8,7 +8,7 @@ import type {
   NotificationEvent,
   RecurringInvoicingDocumentType
 } from "@carbon/notifications";
-import type { InvoiceAutomation } from "@carbon/utils";
+import type { InvoiceAutomation } from "@carbon/utils/rental-invoice-plan";
 import type { RunTrigger } from "@carbon/workflows-core";
 
 type ApprovalDocumentType = Database["public"]["Enums"]["approvalDocumentType"];

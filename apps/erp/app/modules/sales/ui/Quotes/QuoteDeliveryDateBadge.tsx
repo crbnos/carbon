@@ -9,7 +9,7 @@ import {
   TooltipContent,
   TooltipTrigger
 } from "@carbon/react";
-import { formatDate } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
 import { Trans } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { LuCalendarCheck, LuCalendarX } from "react-icons/lu";

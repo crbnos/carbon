@@ -97,7 +97,14 @@ import {
   type StripedBinDraw,
   untrackedDrawLockKey
 } from "@carbon/database/picked-consumption";
-import { equals, SCALE } from "@carbon/database/precision";
+import {
+  equals,
+  SCALE,
+  assertBalanced,
+  deriveRate,
+  EPSILON,
+  round
+} from "@carbon/database/precision";
 import { quoteToOrderPriceTrace } from "@carbon/database/price-trace";
 import {
   assignReceiptBatchNumbers,
@@ -124,6 +131,7 @@ import {
   type SalesPostingAmountsInput,
   salesTaxableBase
 } from "@carbon/database/sales-posting-amounts";
+import type { SalesPostingAccount } from "@carbon/database/sales-posting-amounts";
 import { getNextSequence } from "@carbon/database/sequence";
 import {
   type CurrencyRate,
@@ -171,31 +179,26 @@ import { NotificationEvent } from "@carbon/notifications";
 import type { Signals } from "@carbon/onboarding";
 import { detectImplementationSignals } from "@carbon/onboarding/server";
 import type { PrinterRoute } from "@carbon/printing";
-import type { SalesPostingAccount } from "@carbon/utils";
+import { credit, debit } from "@carbon/utils/accounting";
+import { indexByMapped, pluckUnique } from "@carbon/utils/arrays";
+import { async } from "@carbon/utils/async";
+import { EMAIL_ATTACHMENT_URL_SECONDS } from "@carbon/utils/const";
+import { datetime } from "@carbon/utils/datetime";
+import { settleQuantity } from "@carbon/utils/entity-drain";
+import { getReadableIdWithRevision } from "@carbon/utils/items";
 import {
-  assertBalanced,
-  async,
-  credit,
-  datetime,
-  debit,
-  deriveRate,
-  EMAIL_ATTACHMENT_URL_SECONDS,
-  EPSILON,
-  escapeLike,
   generateLeasePayments,
-  getReadableIdWithRevision,
-  groupBy,
-  indexByMapped,
   type LeasePaymentRowInput,
-  pluckUnique,
-  redirect,
-  remainingLeasePayments,
-  requireAffected,
+  remainingLeasePayments
+} from "@carbon/utils/lease-math";
+import { groupBy } from "@carbon/utils/object";
+import { redirect } from "@carbon/utils/redirect";
+import { requireAffected } from "@carbon/utils/require-affected";
+import {
   resolveTrackedEntityBins,
-  round,
-  settleQuantity,
   type TrackedEntityBin
-} from "@carbon/utils";
+} from "@carbon/utils/resolve-tracked-entity-bin";
+import { escapeLike } from "@carbon/utils/supabase";
 import {
   type CalendarDate,
   endOfMonth,

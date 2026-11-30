@@ -192,11 +192,11 @@ export class RilletChargeSyncer extends RilletTransactionSyncer<
   // 1. LOCAL FETCH (Single + Batch)
   // =================================================================
 
-  protected isVoided(local: CardCharge): boolean {
+  protected override isVoided(local: CardCharge): boolean {
     return local.status === "Voided";
   }
 
-  protected async deleteRemote(remoteId: string): Promise<void> {
+  protected override async deleteRemote(remoteId: string): Promise<void> {
     await this.rilletProvider.deleteCharge(remoteId);
   }
 
@@ -244,7 +244,7 @@ export class RilletChargeSyncer extends RilletTransactionSyncer<
   // 3. SHOULD SYNC — mirrors isDocBackedCharge exactly
   // =================================================================
 
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<CardCharge, Rillet.Charge>
   ): boolean | string {
     if (context.direction === "pull") {

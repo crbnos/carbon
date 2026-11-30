@@ -9,7 +9,7 @@ import type { Database } from "@carbon/database";
 import { admits, userActor } from "@carbon/database/access";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
-import { Edition } from "@carbon/utils";
+import { Edition } from "@carbon/utils/types";
 import { getLocalTimeZone } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { nanoid } from "nanoid";
@@ -248,6 +248,7 @@ export async function provisionOnboardingCompany(
       upsertLocation(serviceRole, {
         ...location,
         ...addressData,
+        companyId: company.id!,
         timezone: companyData.timezone || getLocalTimeZone(),
         updatedBy: userId
       })

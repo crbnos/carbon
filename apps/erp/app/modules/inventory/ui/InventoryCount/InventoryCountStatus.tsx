@@ -4,7 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import { Status } from "@carbon/react";
-import { RECEIPT_STATUS_COLOR_MAP } from "@carbon/utils";
+import { RECEIPT_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 import { Trans } from "@lingui/react/macro";
 
 type InventoryCountStatusProps = {

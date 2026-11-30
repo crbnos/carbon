@@ -3,8 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
-import { toast, toastError } from "@carbon/react";
-import { useLingui } from "@lingui/react/macro";
+import { useAutofillQuery } from "@carbon/form";
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import type { z } from "zod";
@@ -39,7 +38,6 @@ type InvoiceSupplierState = {
 export function usePurchaseInvoiceAutoFill(
   initialValues: PurchaseInvoiceFormValues
 ) {
-  const { t } = useLingui();
   const { carbon } = useCarbon();
 
   const [invoiceSupplier, setInvoiceSupplier] = useState<InvoiceSupplierState>({
@@ -211,82 +209,72 @@ export function usePurchaseInvoiceAutoFill(
     setFormKey((prev) => prev + 1);
   };
 
-  const onSupplierChange = async (
-    newValue: { value: string | undefined } | null
-  ) => {
+  const onSupplierChange = (newValue: { value: string | undefined } | null) => {
     setSupplier({ id: newValue?.value });
     if (newValue?.value !== invoiceSupplier.id) {
       onInvoiceSupplierChange(newValue);
     }
   };
 
-  const onInvoiceSupplierChange = async (
+  // Picking an invoice supplier clears the fields that belong to the previous
+  // one. Picking the same supplier again changes nothing.
+  const onInvoiceSupplierChange = (
     newValue: { value: string | undefined } | null
   ) => {
-    if (!carbon) {
-      toast.error(t`Carbon client not found`);
-      return;
-    }
+    if (newValue?.value === invoiceSupplier.id) return;
+    setInvoiceSupplier({
+      id: newValue?.value || undefined,
+      currencyCode: undefined,
+      paymentTermId: undefined,
+      invoiceSupplierContactId: undefined,
+      invoiceSupplierLocationId: undefined
+    });
+  };
 
-    if (newValue?.value) {
-      flushSync(() => {
-        // update the supplier immediately
-        setInvoiceSupplier({
-          id: newValue?.value,
-          currencyCode: undefined,
-          paymentTermId: undefined,
-          invoiceSupplierContactId: undefined,
-          invoiceSupplierLocationId: undefined
-        });
-      });
-
+  // The invoice supplier's contact, location, currency and terms fill only the
+  // fields still empty: an extraction sets the supplier with the values it
+  // matched, and those stay.
+  const supplierAutofill = useAutofillQuery({
+    key: ["purchase-invoice-supplier", invoiceSupplier.id],
+    enabled: Boolean(invoiceSupplier.id),
+    query: async () => {
       const [supplierData, paymentTermData] = await Promise.all([
         carbon
           .from("supplier")
           .select(
             "currencyCode, purchasingContactId, supplierShipping!supplierShipping_supplierId_fkey(shippingSupplierLocationId)"
           )
-          .eq("id", newValue.value)
+          .eq("id", invoiceSupplier.id ?? "")
           .single(),
         carbon
           .from("supplierPayment")
           .select("*")
-          .eq("supplierId", newValue.value)
+          .eq("supplierId", invoiceSupplier.id ?? "")
           .single()
       ]);
-
-      if (supplierData.error || paymentTermData.error) {
-        toastError(
-          t`Error fetching supplier data`,
-          supplierData.error ?? paymentTermData.error
-        );
-      } else {
-        setInvoiceSupplier((prev) => ({
-          ...prev,
-          id: newValue.value,
-          invoiceSupplierContactId:
-            paymentTermData.data.invoiceSupplierContactId ??
-            supplierData.data.purchasingContactId ??
-            undefined,
-          invoiceSupplierLocationId:
-            paymentTermData.data.invoiceSupplierLocationId ??
-            supplierData.data.supplierShipping?.[0]
-              ?.shippingSupplierLocationId ??
-            undefined,
-          currencyCode: supplierData.data.currencyCode ?? undefined,
-          paymentTermId: paymentTermData.data.paymentTermId ?? undefined
-        }));
-      }
-    } else {
-      setInvoiceSupplier({
-        id: undefined,
-        currencyCode: undefined,
-        paymentTermId: undefined,
-        invoiceSupplierContactId: undefined,
-        invoiceSupplierLocationId: undefined
-      });
-    }
-  };
+      if (supplierData.error) throw supplierData.error;
+      if (paymentTermData.error) throw paymentTermData.error;
+      return { supplier: supplierData.data, payment: paymentTermData.data };
+    },
+    values: invoiceSupplier,
+    fields: ({ supplier, payment }) => ({
+      invoiceSupplierContactId:
+        invoiceSupplier.invoiceSupplierContactId ??
+        payment.invoiceSupplierContactId ??
+        supplier.purchasingContactId ??
+        undefined,
+      invoiceSupplierLocationId:
+        invoiceSupplier.invoiceSupplierLocationId ??
+        payment.invoiceSupplierLocationId ??
+        supplier.supplierShipping?.[0]?.shippingSupplierLocationId ??
+        undefined,
+      currencyCode:
+        invoiceSupplier.currencyCode ?? supplier.currencyCode ?? undefined,
+      paymentTermId:
+        invoiceSupplier.paymentTermId ?? payment.paymentTermId ?? undefined
+    }),
+    onFill: (patch) => setInvoiceSupplier((prev) => ({ ...prev, ...patch }))
+  });
 
   return {
     supplier,
@@ -299,6 +287,7 @@ export function usePurchaseInvoiceAutoFill(
     extractedStoragePath,
     handleExtractionComplete,
     onSupplierChange,
-    onInvoiceSupplierChange
+    onInvoiceSupplierChange,
+    isSupplierLoading: supplierAutofill.isFetching
   };
 }

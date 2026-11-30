@@ -40,9 +40,9 @@ import {
   LuUsers
 } from "react-icons/lu";
 import { Form, useLocation } from "react-router";
-import type { Location } from "~/services/types";
-import type { PinnedInUser } from "~/types";
-import { path } from "~/utils/path";
+import type { Location } from "#/services/types";
+import type { PinnedInUser } from "#/types";
+import { path } from "#/utils/path";
 import { useUserNav } from "./UserNav";
 
 type Screen =

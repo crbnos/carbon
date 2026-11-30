@@ -116,51 +116,14 @@ import type {
   StandardFieldWriter
 } from "@carbon/ee";
 import {
-  assemblyAssetRows,
   integrations as availableIntegrations,
-  BOM_LINE_FIELDS,
-  bomAssemblySources,
-  bomLineItemType,
-  CUSTOM_FIELD_TYPE_LABELS,
-  changeNoticeDescriptionJson,
-  createdItemExtras,
-  defaultUnitOfMeasureCode,
-  externalIdForAssembly,
-  externalIdForBomLine,
-  externalIdForPart,
-  flattenNodes,
-  getIntegrationConfigById,
-  getIntegrationIdsByRole,
-  IDENTITY_FIELDS,
   type IntegrationHealthcheckResult,
   type IntegrationID,
-  ITEM_METHOD_TYPES,
-  ITEM_REPLENISHMENT_SYSTEMS,
-  ITEM_TRACKING_TYPES,
-  isModelReleaseItem,
-  MAPPABLE_VALUE_TYPES,
-  MAPPING_MODES,
-  mappedFieldValues,
-  mergeChangeNoticeEdit,
-  mergeCustomFieldValues,
-  mergeEditsForCreates,
-  mergeExistingItemEdits,
-  normalizeConfiguration,
-  pickAdoptTarget,
-  pickBomChildRow,
-  pickReuseRow,
-  pickRevisionBase,
+  getIntegrationConfigById,
+  getIntegrationIdsByRole,
   picksCredentialFreeEmail,
-  proposeItem,
-  reconcilePushDefaults,
-  releaseBomKey,
   resolveIntegrationSecrets,
-  STANDARD_FIELD_IDS,
-  splitSecrets,
-  standardField,
-  standardSourceErrors,
-  targetKey,
-  translationErrors
+  splitSecrets
 } from "@carbon/ee";
 import {
   buildRilletFieldTarget,
@@ -227,6 +190,45 @@ import {
   patchOnshapeSettings
 } from "@carbon/ee/onshape.server";
 import {
+  BOM_LINE_FIELDS,
+  CUSTOM_FIELD_TYPE_LABELS,
+  IDENTITY_FIELDS,
+  ITEM_METHOD_TYPES,
+  ITEM_REPLENISHMENT_SYSTEMS,
+  ITEM_TRACKING_TYPES,
+  MAPPABLE_VALUE_TYPES,
+  MAPPING_MODES,
+  STANDARD_FIELD_IDS,
+  assemblyAssetRows,
+  bomAssemblySources,
+  bomLineItemType,
+  changeNoticeDescriptionJson,
+  createdItemExtras,
+  defaultUnitOfMeasureCode,
+  externalIdForAssembly,
+  externalIdForBomLine,
+  externalIdForPart,
+  flattenNodes,
+  isModelReleaseItem,
+  mappedFieldValues,
+  mergeChangeNoticeEdit,
+  mergeCustomFieldValues,
+  mergeEditsForCreates,
+  mergeExistingItemEdits,
+  normalizeConfiguration,
+  pickAdoptTarget,
+  pickBomChildRow,
+  pickReuseRow,
+  pickRevisionBase,
+  proposeItem,
+  reconcilePushDefaults,
+  releaseBomKey,
+  standardField,
+  standardSourceErrors,
+  targetKey,
+  translationErrors
+} from "@carbon/ee/onshape/fields";
+import {
   ONSHAPE_PANEL_INTEGRATION_IDS,
   ONSHAPE_V2_INTEGRATION_ID
 } from "@carbon/ee/onshape/integration-id";
@@ -256,17 +258,16 @@ import { redis } from "@carbon/kv";
 import { loadTaxSummary } from "@carbon/lib/sales-invoice-document.server";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
+import { indexBy } from "@carbon/utils/arrays";
 import {
-  datetime,
-  indexBy,
   isInternalEmail,
-  labelSizes,
-  requireAffected,
-  requiresItarEntityCertification,
-  searchFilter,
-  toSafeHref,
-  withLabelDpi
-} from "@carbon/utils";
+  requiresItarEntityCertification
+} from "@carbon/utils/const";
+import { datetime } from "@carbon/utils/datetime";
+import { labelSizes, withLabelDpi } from "@carbon/utils/labels";
+import { requireAffected } from "@carbon/utils/require-affected";
+import { searchFilter } from "@carbon/utils/supabase";
+import { toSafeHref } from "@carbon/utils/url";
 import { parseAbsolute, parseDate } from "@internationalized/date";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { type Insertable, type Selectable, sql } from "kysely";

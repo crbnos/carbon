@@ -2,10 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { it } from "vitest";
+import { assert, expect, it } from "vitest";
 import { applyWorkCenterSelections } from "./apply-work-center-selections.ts";
 import { placementWrites } from "./run-overlay.ts";
-import { assert, assertEquals } from "./test-helpers.ts";
 import type { ScheduledOperation, WorkCenterSelection } from "./types.ts";
 
 function makeOp(
@@ -49,13 +48,13 @@ it("finite placement sets dates and clears any prior conflict", () => {
   const result = applyWorkCenterSelections(ops, selections);
   const op = result.get("op-1");
   assert(op);
-  assertEquals(op.startDate, "2026-07-14");
+  expect(op.startDate).toBe("2026-07-14");
   // The forecast is the EXACT placed-end instant; the stored need-by target
   // (dueDate) is never touched by the forward pass.
-  assertEquals(op.projectedCompletionAt, "2026-07-14T08:00:00.000Z");
-  assertEquals(op.dueDate, "2026-07-14");
-  assertEquals(op.hasConflict, false);
-  assertEquals(op.conflictReason, null);
+  expect(op.projectedCompletionAt).toBe("2026-07-14T08:00:00.000Z");
+  expect(op.dueDate).toBe("2026-07-14");
+  expect(op.hasConflict).toBe(false);
+  expect(op.conflictReason).toBeNull();
 });
 
 it("late finite placement records the finite conflict reason", () => {
@@ -80,8 +79,8 @@ it("late finite placement records the finite conflict reason", () => {
   const result = applyWorkCenterSelections(ops, selections);
   const op = result.get("op-1");
   assert(op);
-  assertEquals(op.hasConflict, true);
-  assertEquals(op.conflictReason, finiteReason);
+  expect(op.hasConflict).toBe(true);
+  expect(op.conflictReason).toEqual(finiteReason);
 });
 
 it("selection without a placement leaves the op's dates and conflict untouched (e.g. a pin)", () => {
@@ -95,9 +94,9 @@ it("selection without a placement leaves the op's dates and conflict untouched (
   const result = applyWorkCenterSelections(ops, selections);
   const op = result.get("op-1");
   assert(op);
-  assertEquals(op.startDate, "2026-07-13");
-  assertEquals(op.hasConflict, true);
-  assertEquals(op.conflictReason, PRIOR_CONFLICT);
+  expect(op.startDate).toBe("2026-07-13");
+  expect(op.hasConflict).toBe(true);
+  expect(op.conflictReason).toEqual(PRIOR_CONFLICT);
 });
 
 it("outside placement (no work center) applies dates and clears any prior conflict", () => {
@@ -128,13 +127,13 @@ it("outside placement (no work center) applies dates and clears any prior confli
   const result = applyWorkCenterSelections(ops, selections);
   const op = result.get("op-1");
   assert(op);
-  assertEquals(op.workCenterId, undefined);
-  assertEquals(op.startDate, "2026-07-15");
-  assertEquals(op.projectedCompletionAt, "2026-07-15T08:00:00.000Z");
+  expect(op.workCenterId).toEqual(undefined);
+  expect(op.startDate).toBe("2026-07-15");
+  expect(op.projectedCompletionAt).toBe("2026-07-15T08:00:00.000Z");
   // The stored need-by target is untouched by placement.
-  assertEquals(op.dueDate, "2026-06-18");
-  assertEquals(op.hasConflict, false);
-  assertEquals(op.conflictReason, null);
+  expect(op.dueDate).toBe("2026-06-18");
+  expect(op.hasConflict).toBe(false);
+  expect(op.conflictReason).toBeNull();
 });
 
 it("operation without a selection passes through unchanged", () => {
@@ -148,7 +147,7 @@ it("operation without a selection passes through unchanged", () => {
     ops,
     new Map<string, WorkCenterSelection>()
   );
-  assertEquals(result.get("op-1"), original);
+  expect(result.get("op-1")).toEqual(original);
 });
 
 it("placed start is recorded as the factory's calendar day; the projected finish keeps its exact instant", () => {
@@ -168,17 +167,17 @@ it("placed start is recorded as the factory's calendar day; the projected finish
   ]);
 
   const utc = applyWorkCenterSelections(ops, selections).get("op-1")!;
-  assertEquals(utc.startDate, "2026-07-19");
-  assertEquals(utc.projectedCompletionAt, "2026-07-20T21:34:00.000Z");
+  expect(utc.startDate).toBe("2026-07-19");
+  expect(utc.projectedCompletionAt).toBe("2026-07-20T21:34:00.000Z");
 
   const ist = applyWorkCenterSelections(ops, selections, "Asia/Kolkata").get(
     "op-1"
   )!;
-  assertEquals(ist.startDate, "2026-07-20");
+  expect(ist.startDate).toBe("2026-07-20");
   // The instant is timezone-independent — no business-day rounding.
-  assertEquals(ist.projectedCompletionAt, "2026-07-20T21:34:00.000Z");
+  expect(ist.projectedCompletionAt).toBe("2026-07-20T21:34:00.000Z");
   // The stored need-by target survives in every zone.
-  assertEquals(ist.dueDate, "2026-07-14");
+  expect(ist.dueDate).toBe("2026-07-14");
 });
 
 const PLACED = {
@@ -198,13 +197,12 @@ function appliedWorkCenter(
 }
 
 it("an unstarted op is stored on the work center the plan placed it on", () => {
-  assertEquals(
+  expect(
     appliedWorkCenter(
       { workCenterId: "wc-cnc", status: "Ready" },
       { workCenterId: "wc-tig", ...PLACED }
-    ),
-    "wc-tig"
-  );
+    )
+  ).toBe("wc-tig");
 });
 
 it.each([
@@ -216,7 +214,7 @@ it.each([
   // machine not active at the job's location, and the row must follow.
   "a started op (status %s, %i complete) is stored where the plan placed it",
   (status, quantityComplete) => {
-    assertEquals(
+    expect(
       appliedWorkCenter(
         {
           workCenterId: "wc-cnc",
@@ -224,14 +222,13 @@ it.each([
           quantityComplete
         },
         { workCenterId: "wc-tig", ...PLACED }
-      ),
-      "wc-tig"
-    );
+      )
+    ).toBe("wc-tig");
   }
 );
 
 it("a placeholder keeps its stored work center; its fallback is only where it would run", () => {
-  assertEquals(
+  expect(
     appliedWorkCenter(
       { workCenterId: "wc-clean-room", status: "Ready" },
       {
@@ -239,19 +236,17 @@ it("a placeholder keeps its stored work center; its fallback is only where it wo
         priority: 0,
         conflict: "No qualified operator available"
       }
-    ),
-    "wc-clean-room"
-  );
+    )
+  ).toBe("wc-clean-room");
 });
 
 it("an op with no work center takes the selected one, placed or not", () => {
-  assertEquals(
+  expect(
     appliedWorkCenter(
       { workCenterId: null },
       { workCenterId: "wc-potting", priority: 0, conflict: "No slot" }
-    ),
-    "wc-potting"
-  );
+    )
+  ).toBe("wc-potting");
 });
 
 it("the run writes the work center the plan placed an unstarted op on", () => {
@@ -269,7 +264,7 @@ it("the run writes the work center the plan placed an unstarted op on", () => {
     needByByOperation: new Map([["op-1", "2026-07-14"]])
   });
 
-  assertEquals(write?.placement.workCenterId, "wc-tig");
+  expect(write?.placement.workCenterId).toBe("wc-tig");
 });
 
 it("the run never writes the need-by of a pinned op, nor an unchanged one", () => {
@@ -292,14 +287,11 @@ it("the run never writes the need-by of a pinned op, nor an unchanged one", () =
     ])
   });
 
-  assertEquals(
-    writes.map((w) => [w.id, w.placement.dueDate]),
-    [
-      ["op-pinned", undefined],
-      ["op-same", undefined],
-      ["op-moved", "2026-07-11"]
-    ]
-  );
+  expect(writes.map((w) => [w.id, w.placement.dueDate])).toEqual([
+    ["op-pinned", undefined],
+    ["op-same", undefined],
+    ["op-moved", "2026-07-11"]
+  ]);
 });
 
 it("a pinned outside op keeps its stored start day, an empty one included", () => {
@@ -329,6 +321,6 @@ it("a pinned outside op keeps its stored start day, an empty one included", () =
 
   const op = applyWorkCenterSelections(ops, selections).get("op-1");
   assert(op);
-  assertEquals(op.startDate, null);
-  assertEquals(op.projectedCompletionAt, "2026-07-17T23:59:59.999Z");
+  expect(op.startDate).toBeNull();
+  expect(op.projectedCompletionAt).toBe("2026-07-17T23:59:59.999Z");
 });

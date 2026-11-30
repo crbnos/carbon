@@ -45,6 +45,19 @@ const base: Omit<BuildTaxLedgerRowsInput, "lines"> = {
   sign: 1
 };
 
+const line = (
+  overrides: Partial<BuildTaxLedgerRowsInput["lines"][number]> = {}
+): BuildTaxLedgerRowsInput["lines"][number] => ({
+  documentLineId: "line",
+  taxCodeId: null,
+  taxableBase: 100,
+  components: [],
+  taxPercent: 0,
+  taxAmount: 0,
+  exempt: null,
+  ...overrides
+});
+
 describe("buildTaxLedgerRows", () => {
   it("writes one row per component with the authority and base", () => {
     const components = [
@@ -60,8 +73,7 @@ describe("buildTaxLedgerRows", () => {
     const rows = buildTaxLedgerRows({
       ...base,
       lines: [
-        {
-          documentLineId: "line",
+        line({
           taxCodeId: "austin-code",
           taxableBase: 1000,
           components: splitLineTax({
@@ -71,9 +83,8 @@ describe("buildTaxLedgerRows", () => {
             scale: SCALE
           }),
           taxPercent: 0.0825,
-          taxAmount: 82.5,
-          exempt: null
-        }
+          taxAmount: 82.5
+        })
       ]
     });
     expect(
@@ -93,15 +104,10 @@ describe("buildTaxLedgerRows", () => {
     const rows = buildTaxLedgerRows({
       ...base,
       lines: [
-        {
-          documentLineId: "line",
-          taxCodeId: null,
-          taxableBase: 100,
-          components: [],
+        line({
           taxPercent: 0.08,
-          taxAmount: 8,
-          exempt: null
-        }
+          taxAmount: 8
+        })
       ]
     });
     expect(rows).toHaveLength(1);
@@ -118,15 +124,10 @@ describe("buildTaxLedgerRows", () => {
     const [row] = buildTaxLedgerRows({
       ...base,
       lines: [
-        {
-          documentLineId: "line",
-          taxCodeId: null,
+        line({
           taxableBase: 500,
-          components: [],
-          taxPercent: 0,
-          taxAmount: 0,
           exempt: { reason: "Resale", certificateNumber: "CERT-1" }
-        }
+        })
       ]
     });
     expect(row).toMatchObject({
@@ -144,15 +145,10 @@ describe("buildTaxLedgerRows", () => {
       currencyCode: "EUR",
       exchangeRate: 0.92,
       lines: [
-        {
-          documentLineId: "line",
-          taxCodeId: null,
-          taxableBase: 100,
-          components: [],
+        line({
           taxPercent: 0.2,
-          taxAmount: 20,
-          exempt: null
-        }
+          taxAmount: 20
+        })
       ]
     });
     expect(row).toMatchObject({
@@ -170,8 +166,7 @@ describe("buildTaxLedgerRows", () => {
       customerId: null,
       supplierId: "supp",
       lines: [
-        {
-          documentLineId: "line",
+        line({
           taxCodeId: "car-lease",
           taxableBase: 1000,
           components: splitLineTax({
@@ -183,9 +178,8 @@ describe("buildTaxLedgerRows", () => {
             scale: SCALE
           }),
           taxPercent: 0.2,
-          taxAmount: 200,
-          exempt: null
-        }
+          taxAmount: 200
+        })
       ]
     });
     expect(row).toMatchObject({
@@ -205,8 +199,7 @@ describe("buildTaxLedgerRows", () => {
       customerId: null,
       supplierId: "supp",
       lines: [
-        {
-          documentLineId: "line",
+        line({
           taxCodeId: "use-tax",
           taxableBase: 1000,
           components: splitLineTax({
@@ -225,18 +218,13 @@ describe("buildTaxLedgerRows", () => {
           }),
           taxPercent: 0.0825,
           taxAmount: 82.5,
-          exempt: null,
           selfAssessed: true
-        },
-        {
+        }),
+        line({
           documentLineId: "other",
-          taxCodeId: null,
-          taxableBase: 100,
-          components: [],
           taxPercent: 0.1,
-          taxAmount: 10,
-          exempt: null
-        }
+          taxAmount: 10
+        })
       ]
     });
     expect(rows.map((r) => [r.documentLineId, r.selfAssessed])).toEqual([
@@ -256,15 +244,10 @@ describe("buildTaxLedgerRows", () => {
     const rows = buildTaxLedgerRows({
       ...base,
       lines: [
-        {
-          documentLineId: "line",
-          taxCodeId: null,
-          taxableBase: 100,
-          components: [],
+        line({
           taxPercent: 0.1,
-          taxAmount: 10,
-          exempt: null
-        }
+          taxAmount: 10
+        })
       ]
     });
     const [voided] = negateTaxLedgerRows(rows, {

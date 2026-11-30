@@ -34,12 +34,12 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { LuCheck, LuMessageSquarePlus, LuSearch } from "react-icons/lu";
-import ItemThumbnail from "~/components/ItemThumbnail";
-import type { loader as catalogLoader } from "~/routes/api+/material-request.catalog";
-import type { loader as jobItemsLoader } from "~/routes/api+/material-request.job-items";
-import type { RequestableItem } from "~/services/material-request.service";
-import { materialRequestValidator } from "~/services/models";
-import { path } from "~/utils/path";
+import ItemThumbnail from "#/components/ItemThumbnail";
+import type { loader as catalogLoader } from "#/routes/api+/material-request.catalog";
+import type { loader as jobItemsLoader } from "#/routes/api+/material-request.job-items";
+import type { RequestableItem } from "#/services/material-request.service";
+import { materialRequestValidator } from "#/services/models";
+import { path } from "#/utils/path";
 
 export function NeedMaterialModal({
   operationId,

@@ -6,7 +6,7 @@ import { useAction } from "@carbon/query";
 import { Button, toast } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuCheck } from "react-icons/lu";
-import { path } from "~/utils/path";
+import { path } from "#/utils/path";
 
 export function ResolveMaterialRequestButton({
   materialRequestId

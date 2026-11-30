@@ -194,13 +194,16 @@ describe("variableTree", () => {
   });
 
   it("hides properties the field cannot accept", () => {
-    const tree = variableTree([variable], catalog, { accepts: number });
-    for (const node of flatten(tree)) {
-      if (!node.item) continue;
-      expect(decodeTokenId(node.item.id)).toBeDefined();
-    }
-    // Every surviving row is either pickable or a door to something pickable.
-    expect(flatten(tree).every((n) => n.item || n.children?.length)).toBe(true);
+    const offered = (accepts?: typeof number) =>
+      flatten(
+        variableTree([variable], catalog, accepts ? { accepts } : undefined)
+      )
+        .filter((n) => n.item)
+        .map((n) => n.label);
+    for (const label of ["exchangeRate", "email"])
+      expect(offered()).toContain(label);
+    expect(offered(number)).toContain("exchangeRate");
+    expect(offered(number)).not.toContain("email");
   });
 
   it("drops a step whose outputs are all incompatible", () => {

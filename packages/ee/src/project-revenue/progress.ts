@@ -8,7 +8,7 @@
 // `.ai/plans/2026-10-09-project-billing-phase-4b.md` (decision R8).
 
 import type { Database } from "@carbon/database";
-import { round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
 
 type ContractBillingMethod =
   Database["public"]["Enums"]["contractBillingMethod"];

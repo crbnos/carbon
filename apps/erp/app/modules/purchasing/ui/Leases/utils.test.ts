@@ -8,7 +8,7 @@ import {
   lesseeScheduleSpan,
   paymentMonthIndex,
   presentValueOfPayments
-} from "@carbon/utils";
+} from "@carbon/utils/lease-math";
 import { describe, expect, it } from "vitest";
 import {
   canCancelLease,

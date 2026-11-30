@@ -53,7 +53,7 @@ it("billing in advance is an annuity-due, worth more than the same stream in arr
   const advance = presentValue({ ...LEASE, timing: "Advance" });
   const arrears = presentValue(LEASE);
   expect(advance.pvRent).toEqual(33035.37132);
-  expect(advance.pvRent > arrears.pvRent).toBeTruthy();
+  expect(advance.pvRent).toBeGreaterThan(arrears.pvRent);
 });
 
 it("a zero rate is the undiscounted sum", () => {
@@ -186,9 +186,7 @@ it("the effective-interest schedule closes on the purchase option exactly", () =
   }
   // The last line's interest absorbs only rounding drift.
   const last = schedule[35]!;
-  expect(
-    Math.abs(last.interestAmount - last.openingNetInvestment * 0.005) < 0.001
-  ).toBeTruthy();
+  expect(last.interestAmount).toBeCloseTo(last.openingNetInvestment * 0.005, 3);
 });
 
 it("in advance the payment lands first and interest accrues on the remainder", () => {
@@ -216,8 +214,12 @@ it("a zero-rate schedule is straight principal", () => {
     closingTarget: 5000,
     periodDates: DATES
   });
-  expect(schedule.every((line) => line.interestAmount === 0)).toBeTruthy();
-  expect(schedule.every((line) => line.principalAmount === 1000)).toBeTruthy();
+  expect(new Set(schedule.map((line) => line.interestAmount))).toEqual(
+    new Set([0])
+  );
+  expect(new Set(schedule.map((line) => line.principalAmount))).toEqual(
+    new Set([1000])
+  );
   expect(schedule[0]!.closingNetInvestment).toEqual(40000);
   expect(schedule[35]!.closingNetInvestment).toEqual(5000);
 });

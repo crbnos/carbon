@@ -13,9 +13,7 @@ import {
   parseAllMatching,
   parseTableExportId,
   refreshingClientFactory,
-  resolveUserClient,
   rowLimitRefusal,
-  splitIdsByStatus,
   type TableJobClaims,
   tableJobBusyMessage,
   tableJobBusyRefusal,
@@ -71,11 +69,6 @@ describe("refreshingClientFactory", () => {
     expect(await getClient()).toBe(2);
     clock += 1_000;
     expect(await getClient()).toBe(2);
-  });
-
-  it("serves the request's client as it is", async () => {
-    const client = { from: () => null } as never;
-    expect(await resolveUserClient(client)).toBe(client);
   });
 });
 
@@ -135,34 +128,6 @@ describe("itemsBulkUpdateGate", () => {
       "Consumable"
     );
     expect(itemListType(list("jobs", "production.jobs"))).toBeNull();
-  });
-});
-
-describe("splitIdsByStatus", () => {
-  const isDraft = (status: string | null) => status === "Draft";
-
-  it("keeps the ids whose status the action accepts, in request order", () => {
-    expect(
-      splitIdsByStatus(
-        ["b", "a", "c"],
-        [
-          { id: "a", status: "Draft" },
-          { id: "b", status: "Draft" },
-          { id: "c", status: "Released" }
-        ],
-        isDraft
-      )
-    ).toEqual({ allowed: ["b", "a"], skipped: 1 });
-  });
-
-  it("skips an id the database did not return", () => {
-    expect(
-      splitIdsByStatus(
-        ["a", "other-company"],
-        [{ id: "a", status: "Draft" }],
-        isDraft
-      )
-    ).toEqual({ allowed: ["a"], skipped: 1 });
   });
 });
 

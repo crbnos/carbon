@@ -1,8 +1,7 @@
 {
   "extends": "@carbon/config/tsconfig/base.json",
+  "include": ["src"],
   "compilerOptions": {
     "types": ["node"]
-  },
-  "include": ["src"],
-  "exclude": ["dist", "build", "node_modules"]
+  }
 }

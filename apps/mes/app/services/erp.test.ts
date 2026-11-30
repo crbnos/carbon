@@ -7,11 +7,6 @@ import { verifyInternalCall } from "@carbon/api/internal-call";
 import { createClient } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-// `@carbon/auth`'s barrel reaches components whose Lingui macros only run compiled.
-vi.mock("@lingui/core/macro", () => ({
-  msg: (strings: TemplateStringsArray) => ({ id: strings.join("") })
-}));
-
 const { erpPosting, erpPostingUrl } = await import("./erp");
 
 // SESSION_SECRET and SUPABASE_SERVICE_ROLE_KEY as vitest.config.ts sets them.

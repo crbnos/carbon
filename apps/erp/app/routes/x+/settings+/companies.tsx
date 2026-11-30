@@ -15,7 +15,8 @@ import {
   TabsList,
   TabsTrigger
 } from "@carbon/react";
-import { isInternalEmail, redirect } from "@carbon/utils";
+import { isInternalEmail } from "@carbon/utils/const";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback } from "react";

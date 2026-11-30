@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import { expect, test } from "../test.ts";
+
+test.describe("items.part", { session: "user" }, () => {
+  test("a new part is saved with its unit of measure and unit cost", async ({
+    erp
+  }) => {
+    const part = await erp.part.create({
+      name: "Bracket",
+      replenishmentSystem: "Buy",
+      unitOfMeasure: "Box",
+      unitCost: 4.5
+    });
+
+    expect(await part.item()).toEqual({
+      readableId: part.readableId,
+      name: "Bracket",
+      type: "Part",
+      replenishmentSystem: "Buy",
+      unitOfMeasureCode: "BX",
+      active: true
+    });
+    expect(await part.cost()).toMatchObject({ unitCost: 4.5 });
+  });
+
+  test("the costing form changes what the part costs", async ({ erp }) => {
+    const part = await erp.part.create({ unitCost: 4.5 });
+
+    await part.setCost({ unitCost: 7.25, costingMethod: "FIFO" });
+
+    expect(await part.cost()).toEqual({
+      unitCost: 7.25,
+      costingMethod: "FIFO"
+    });
+  });
+
+  test("a second part with the same ID is not saved", async ({
+    app,
+    ui,
+    erp
+  }) => {
+    const first = await erp.part.create({});
+
+    await app.open("/x/part/new");
+    await ui.fill({ id: first.readableId, name: "Duplicate" });
+    await ui.submit();
+
+    expect(await first.itemsWithSameId()).toEqual([
+      { name: `Test part ${first.readableId}` }
+    ]);
+  });
+});

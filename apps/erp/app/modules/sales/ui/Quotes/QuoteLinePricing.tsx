@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { round } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
 import {
   Button,
@@ -38,7 +39,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, round } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { getLocalTimeZone, today } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -1442,19 +1443,23 @@ const QuoteLinePricing = ({
                         />
                         <HStack spacing={1} className="items-center pr-1">
                           <Tooltip>
-                            <TooltipTrigger>
-                              <Switch
-                                variant="small"
-                                aria-label={t`Taxable for charge ${chargeNumber}`}
-                                checked={charge.taxable !== false}
-                                disabled={!isEditable}
-                                onCheckedChange={(checked) =>
-                                  onUpdateChargeTaxable(
-                                    chargeId,
-                                    checked === true
-                                  )
-                                }
-                              />
+                            {/* A span, not the switch: a disabled switch takes no hover, and a
+                                switch inside the trigger's own button would nest buttons. */}
+                            <TooltipTrigger asChild>
+                              <span className="inline-flex">
+                                <Switch
+                                  variant="small"
+                                  aria-label={t`Taxable for charge ${chargeNumber}`}
+                                  checked={charge.taxable !== false}
+                                  disabled={!isEditable}
+                                  onCheckedChange={(checked) =>
+                                    onUpdateChargeTaxable(
+                                      chargeId,
+                                      checked === true
+                                    )
+                                  }
+                                />
+                              </span>
                             </TooltipTrigger>
                             <TooltipContent>Taxable</TooltipContent>
                           </Tooltip>

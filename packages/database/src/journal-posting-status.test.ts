@@ -9,11 +9,9 @@ import {
   OPEN_ITEM_JOURNAL_STATUSES
 } from "./accounting-posting.ts";
 import {
-  assertPostingStatusUnchanged,
   configuredDefaultAccount,
   MissingAccountDefaultError,
   OPTIONAL_DEFAULT_ROLES,
-  POSTING_STATUS_CHANGED_ERROR,
   postingStatusFor,
   resolveDefaultAccount
 } from "./journal-posting-status.ts";
@@ -107,38 +105,5 @@ describe("resolveDefaultAccount", () => {
     for (const role of OPTIONAL_DEFAULT_ROLES) {
       expect(new MissingAccountDefaultError(role).message).not.toContain(role);
     }
-  });
-});
-
-describe("assertPostingStatusUnchanged", () => {
-  // A transaction stand-in whose companySettings read returns `cutoverDate`.
-  const trxReading = (cutoverDate: string | null) =>
-    ({
-      selectFrom: () => ({
-        select: () => ({
-          where: () => ({
-            forShare: () => ({
-              executeTakeFirst: async () => ({
-                accountingCutoverDate: cutoverDate
-              })
-            })
-          })
-        })
-      })
-    }) as unknown as Parameters<typeof assertPostingStatusUnchanged>[0];
-
-  it("passes when the status inside the transaction is the one read before it", async () => {
-    await expect(
-      assertPostingStatusUnchanged(trxReading(null), "c", "Provisional")
-    ).resolves.toBeUndefined();
-    await expect(
-      assertPostingStatusUnchanged(trxReading("2026-10-01"), "c", "Posted")
-    ).resolves.toBeUndefined();
-  });
-
-  it("refuses when the enable committed between the two reads", async () => {
-    await expect(
-      assertPostingStatusUnchanged(trxReading("2026-10-01"), "c", "Provisional")
-    ).rejects.toThrow(POSTING_STATUS_CHANGED_ERROR);
   });
 });

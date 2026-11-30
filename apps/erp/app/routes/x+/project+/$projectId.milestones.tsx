@@ -8,7 +8,7 @@ import { flash } from "@carbon/auth/session.server";
 import { getCompanyTimeZone } from "@carbon/database";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import {
   type ActionFunctionArgs,
   data,

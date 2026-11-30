@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
-import { searchFilter } from "@carbon/utils";
+import { searchFilter } from "@carbon/utils/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const ITEM_COLUMNS = "id, readableIdWithRevision, name, thumbnailPath, type";

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { round } from "@carbon/database/precision";
 import { companyHasFeature } from "@carbon/ee/plan.server";
 import {
   getEarnedValue,
@@ -10,7 +11,7 @@ import {
 } from "@carbon/ee/project-control.server";
 import { getLogger } from "@carbon/logger";
 import { RecordOutlet } from "@carbon/react";
-import { datetime, round } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData, useParams } from "react-router";
 import {

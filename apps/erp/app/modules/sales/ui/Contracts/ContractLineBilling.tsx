@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { round } from "@carbon/database/precision";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -36,7 +37,7 @@ import {
   toast,
   VStack
 } from "@carbon/react";
-import { BILLABLE_REASON_FUNDING_LIMIT, round } from "@carbon/utils";
+import { BILLABLE_REASON_FUNDING_LIMIT } from "@carbon/utils/project-billing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import {

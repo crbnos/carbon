@@ -7,8 +7,8 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { erpPosting } from "~/services/erp";
-import { convertEntityValidator } from "~/services/models";
+import { erpPosting } from "#/services/erp";
+import { convertEntityValidator } from "#/services/models";
 
 const log = getLogger("mes");
 

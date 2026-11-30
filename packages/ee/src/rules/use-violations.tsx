@@ -3,7 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { toast } from "@carbon/react";
-import type { Violation } from "@carbon/utils";
+import type { Violation } from "@carbon/utils/rules";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import RuleViolationModal from "./violation-modal";
@@ -44,10 +44,13 @@ type UseRuleViolationsResult<T> = {
   /** Submit a form. Captures the FormData so acknowledge can re-post it. */
   submit: (formData: FormData) => void;
   /**
-   * Render this somewhere in your component to surface violations. Returns
-   * `null` when there's nothing to show.
+   * Render this somewhere in your component to surface violations. It is
+   * always rendered and opens while there are violations, so it can animate
+   * closed. An element, not a component: a component
+   * made in this hook would be new on every render, so React would remount
+   * the dialog each time the fetcher changes state.
    */
-  ViolationModal: () => JSX.Element | null;
+  violationModal: JSX.Element;
 };
 
 /**
@@ -61,7 +64,7 @@ type UseRuleViolationsResult<T> = {
  * - resets the dismissed/ack flags on every fresh submission
  *
  * Call sites only have to swap `fetcher.submit(...)` for `rules.submit(...)`
- * and render `<rules.ViolationModal />`. Everything else is wired internally.
+ * and render `{rules.violationModal}`. Everything else is wired internally.
  */
 export function useRuleViolations<T = unknown>({
   action,
@@ -182,18 +185,16 @@ export function useRuleViolations<T = unknown>({
 
   const cancel = useCallback(() => setDismissed(true), []);
 
-  const ViolationModal = useCallback(() => {
-    if (!hasViolations) return null;
-    return (
-      <RuleViolationModal
-        violations={violations}
-        ruleNames={ruleNames}
-        isSubmitting={!idle}
-        onCancel={cancel}
-        onAcknowledge={acknowledge}
-      />
-    );
-  }, [hasViolations, violations, ruleNames, idle, cancel, acknowledge]);
+  const violationModal = (
+    <RuleViolationModal
+      open={hasViolations}
+      violations={violations}
+      ruleNames={ruleNames}
+      isSubmitting={!idle}
+      onCancel={cancel}
+      onAcknowledge={acknowledge}
+    />
+  );
 
-  return { fetcher, submit, ViolationModal };
+  return { fetcher, submit, violationModal };
 }

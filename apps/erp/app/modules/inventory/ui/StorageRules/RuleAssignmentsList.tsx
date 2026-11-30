@@ -22,7 +22,7 @@ import {
   Thead,
   Tr
 } from "@carbon/react";
-import type { TransactionSurface } from "@carbon/utils";
+import type { TransactionSurface } from "@carbon/utils/rules";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo } from "react";
 import { LuLibrary, LuPlus, LuShieldCheck, LuTrash } from "react-icons/lu";

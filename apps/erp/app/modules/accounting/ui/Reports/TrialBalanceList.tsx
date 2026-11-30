@@ -3,7 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { cn } from "@carbon/react";
-import { DEFAULT_CURRENCY_DECIMALS, moneyFormatOptions } from "@carbon/utils";
+import {
+  DEFAULT_CURRENCY_DECIMALS,
+  moneyFormatOptions
+} from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { memo, useMemo, useRef } from "react";

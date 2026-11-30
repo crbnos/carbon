@@ -48,8 +48,7 @@ export {
 export {
   ACCOUNT_DEFAULT_COLUMNS,
   ACCOUNTING_ALREADY_SET_UP,
-  type CutoverDb,
-  FEATURE_ACCOUNT_DEFAULTS
+  type CutoverDb
 } from "./accounting-cutover/shared";
 export {
   applyCarbonToOpeningTrialBalance,

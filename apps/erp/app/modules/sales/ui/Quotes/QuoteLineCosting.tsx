@@ -25,7 +25,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { formatDurationHours } from "@carbon/utils";
+import { formatDurationHours } from "@carbon/utils/duration";
 import { Trans } from "@lingui/react/macro";
 import { LuClock, LuInfo } from "react-icons/lu";
 import { useParams } from "react-router";

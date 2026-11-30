@@ -17,8 +17,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   useDisclosure
 } from "@carbon/react";
-import type { BankCodeLabelKey } from "@carbon/utils";
-import { getBankFieldConfig, maskAccountNumber } from "@carbon/utils";
+import type { BankCodeLabelKey } from "@carbon/utils/bank";
+import { getBankFieldConfig, maskAccountNumber } from "@carbon/utils/bank";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useState } from "react";
 import {

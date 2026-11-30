@@ -5,7 +5,7 @@
 // The inspection plan editor's rows and the pure helpers that build them. The
 // editor, its hooks and its drawing components share these.
 
-import { BALLOON_H_NORM, BALLOON_W_NORM } from "@carbon/utils";
+import { BALLOON_H_NORM, BALLOON_W_NORM } from "@carbon/utils/balloons";
 import type { BalloonRegionAnalysis } from "~/modules/quality/quality.models";
 import { compareInspectionFeatures } from "~/modules/quality/quality.utils";
 import type { procedureStepType } from "~/modules/shared/shared.models";

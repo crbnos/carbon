@@ -94,13 +94,35 @@ export function getXeroPaymentDate(raw: string | undefined): string {
   return raw.slice(0, 10);
 }
 
+/** Xero payment + composite entity id → the family-agnostic payment. */
+export function normalizeXeroPayment(
+  remote: Xero.Payment,
+  entityId: string
+): NormalizedPayment {
+  const { family, documentRemoteId, paymentRemoteId } =
+    parseXeroPaymentSyncEntityId(entityId);
+
+  return {
+    family,
+    documentRemoteId,
+    paymentRemoteId,
+    amount: remote.Amount ?? 0,
+    currencyCode: remote.Invoice?.CurrencyCode ?? null,
+    exchangeRate: remote.CurrencyRate ?? null,
+    paidDate: getXeroPaymentDate(remote.Date),
+    // The Xero PaymentID is the human/provider reference.
+    reference: paymentRemoteId,
+    status: remote.Status === "DELETED" ? "void" : "settled"
+  };
+}
+
 export class XeroPaymentSyncer extends PaymentSyncerBase<Xero.Payment> {
   private get xeroProvider(): XeroProvider {
     return this.provider as XeroProvider;
   }
 
   /** Xero accepts Carbon-born payments back out (Phase G). */
-  protected supportsPaymentPush = true;
+  protected override supportsPaymentPush = true;
 
   /** Carbon account.id → Xero account code, read once per syncer instance. */
   private accountCodesByIdPromise?: Promise<Map<string, string>>;
@@ -166,7 +188,7 @@ export class XeroPaymentSyncer extends PaymentSyncerBase<Xero.Payment> {
     return Number.isNaN(parsed.getTime()) ? null : parsed;
   }
 
-  protected async shouldSync(
+  protected override async shouldSync(
     context: ShouldSyncContext<Xero.Payment, Xero.Payment>
   ): Promise<boolean | string> {
     // Push is gated entirely in PaymentSyncerBase.pushToAccounting (origin,
@@ -217,21 +239,7 @@ export class XeroPaymentSyncer extends PaymentSyncerBase<Xero.Payment> {
     remote: Xero.Payment,
     entityId: string
   ): NormalizedPayment {
-    const { family, documentRemoteId, paymentRemoteId } =
-      parseXeroPaymentSyncEntityId(entityId);
-
-    return {
-      family,
-      documentRemoteId,
-      paymentRemoteId,
-      amount: remote.Amount ?? 0,
-      currencyCode: remote.Invoice?.CurrencyCode ?? null,
-      exchangeRate: remote.CurrencyRate ?? null,
-      paidDate: getXeroPaymentDate(remote.Date),
-      // The Xero PaymentID is the human/provider reference.
-      reference: paymentRemoteId,
-      status: remote.Status === "DELETED" ? "void" : "settled"
-    };
+    return normalizeXeroPayment(remote, entityId);
   }
 
   // =================================================================
@@ -250,7 +258,7 @@ export class XeroPaymentSyncer extends PaymentSyncerBase<Xero.Payment> {
    * non-bank code surfaces a fixable Warning instead of an opaque Xero 400. AR
    * (ACCREC) and AP (ACCPAY) both settle through the same /Payments call.
    */
-  protected async pushRemotePayment(
+  protected override async pushRemotePayment(
     context: PaymentPushContext
   ): Promise<{ remoteId: string; compositeEntityId: string }> {
     // An employee reimbursement IS a Xero ACCPAY invoice (see

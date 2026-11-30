@@ -16,7 +16,8 @@ it.each<[WorkflowNodeType, boolean]>([
   ["filter", true],
   ["lookup", true],
   ["compute", true],
-  ["action", true]
+  ["action", true],
+  ["integration", true]
 ])("a %s node has an executor: %s", (type, runs) => {
   expect(executorFor(nodeOf(type)) !== undefined).toBe(runs);
 });

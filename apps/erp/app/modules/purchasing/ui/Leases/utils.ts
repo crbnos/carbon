@@ -2,12 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { equals, round } from "@carbon/database/precision";
+import { getErrorMessage } from "@carbon/utils/errors";
 import {
-  addDays,
   endedPaymentsAddBack,
-  equals,
   escalatedLeasePayment,
-  getErrorMessage,
   isPaidBeforeOpening,
   isTermWithinTwelveMonths,
   type LeasePaymentFrequency,
@@ -23,9 +22,9 @@ import {
   normalizeLesseeLegs,
   paymentMonthIndex,
   remainingLeasePayments,
-  remeasureLease,
-  round
-} from "@carbon/utils";
+  remeasureLease
+} from "@carbon/utils/lease-math";
+import { addDays } from "@carbon/utils/revenue-schedule";
 import type {
   Lease,
   LeaseLine,

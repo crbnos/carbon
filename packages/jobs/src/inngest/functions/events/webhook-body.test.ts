@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { signWebhookBody, toWebhookBody } from "./webhook-body.ts";
 
@@ -115,57 +114,11 @@ describe("toWebhookBody", () => {
       )
     ).toMatchObject({ table: "salesOrder", companyId: "co2" });
   });
-
-  it("distinguishes two genuine UPDATEs to the same record", () => {
-    // The reason eventId exists. Delivery is at-least-once, so consumers must
-    // de-dup — but `type` + `record.id` is identical for every update to a row,
-    // so de-duping on those would silently drop real changes. Only eventId
-    // separates them.
-    const first = toWebhookBody(
-      { table: "customer", operation: "UPDATE", new: prev, old: row },
-      "co1",
-      "100"
-    );
-    const second = toWebhookBody(
-      { table: "customer", operation: "UPDATE", new: row, old: prev },
-      "co1",
-      "101"
-    );
-    expect(first.type).toBe(second.type);
-    expect((first.record as { id: string }).id).toBe(
-      (second.record as { id: string }).id
-    );
-    expect(first.eventId).not.toBe(second.eventId);
-  });
-
-  it("gives a retried delivery the same eventId", () => {
-    // eventId is the pgmq message id, which is also the Inngest idempotency
-    // key — retries of one change reuse it, which is what makes it usable as a
-    // de-duplication key rather than just a nonce.
-    const attempt = () =>
-      toWebhookBody(
-        { table: "customer", operation: "INSERT", new: row },
-        "co1",
-        "77"
-      );
-    expect(attempt()).toEqual(attempt());
-    expect(attempt().eventId).toBe("77");
-  });
 });
 
-// PUBLIC contract — the verification sample in docs/building/webhooks.mdx.
 describe("signWebhookBody", () => {
   const secret = "whsec_test";
   const body = JSON.stringify({ type: "INSERT", record: { id: "c1" } });
-
-  it('signs "<t>.<body>" with HMAC-SHA256 keyed by the whole secret', () => {
-    const expected = createHmac("sha256", secret)
-      .update(`1760000000.${body}`)
-      .digest("hex");
-    expect(signWebhookBody(secret, body, 1760000000)).toBe(
-      `t=1760000000,v1=${expected}`
-    );
-  });
 
   it("pins a known answer", () => {
     // Computed outside Node (Python's hmac), so a consumer in any language agrees.

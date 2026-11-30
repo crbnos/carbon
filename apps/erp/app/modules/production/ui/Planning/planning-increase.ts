@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // Pure helper for the Increase actions MRP folds new supply into.
-// No JSX, no lingui — unit-tested by apps/erp/test/planning-increase.test.ts.
+// No JSX, no lingui — unit-tested by apps/erp/app/modules/production/ui/Planning/planning-increase.test.ts.
 //
 // When an open order lands in the same window as a new-supply suggestion, MRP
 // folds the suggestion INTO that order: one Increase replaces the Order / Make

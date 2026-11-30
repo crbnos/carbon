@@ -6,7 +6,7 @@ import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { resolveMaterialRequest } from "@carbon/database/material-request";
 import { getLogger } from "@carbon/logger";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import type { ActionFunctionArgs } from "react-router";
 
 const logger = getLogger("mes", "line-feed-resolve");

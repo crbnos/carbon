@@ -2,7 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { equals, formatDate, formatDurationHours } from "@carbon/utils";
+import { equals } from "@carbon/database/precision";
+import { formatDate } from "@carbon/utils/date";
+import { formatDurationHours } from "@carbon/utils/duration";
 import { useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ReactNode, PointerEvent as ReactPointerEvent } from "react";

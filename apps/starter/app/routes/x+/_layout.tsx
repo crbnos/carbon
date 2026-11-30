@@ -16,7 +16,7 @@ import {
 } from "@carbon/auth/session.server";
 import { setClientCompanyId } from "@carbon/query/cache";
 import { Toaster, useNProgress } from "@carbon/react";
-import { redirectExternal } from "@carbon/utils";
+import { redirectExternal } from "@carbon/utils/redirect";
 import type {
   LoaderFunctionArgs,
   ShouldRevalidateFunction

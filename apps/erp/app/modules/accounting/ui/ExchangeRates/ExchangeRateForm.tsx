@@ -41,12 +41,12 @@ import {
   ChartTooltip,
   ChartTooltipContent
 } from "@carbon/react/Chart";
+import { formatDate } from "@carbon/utils/date";
 import {
-  formatDate,
   formatExchangeRate,
   INPUT_FORMAT,
   INPUT_STEP
-} from "@carbon/utils";
+} from "@carbon/utils/format";
 import { useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { useCallback, useMemo } from "react";

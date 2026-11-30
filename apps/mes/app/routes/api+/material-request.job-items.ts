@@ -6,7 +6,7 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getLogger } from "@carbon/logger";
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { getJobRequestItems } from "~/services/material-request.service";
+import { getJobRequestItems } from "#/services/material-request.service";
 
 const logger = getLogger("mes", "material-request-job-items");
 

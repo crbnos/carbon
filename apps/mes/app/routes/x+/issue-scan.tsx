@@ -9,7 +9,7 @@ import { validationError, validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
-import { issueScannedItem } from "~/services/issue.server";
+import { issueScannedItem } from "#/services/issue.server";
 
 const issueScanValidator = z.object({
   jobOperationId: z.string().min(1),

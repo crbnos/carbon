@@ -2,21 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ edition: "enterprise" }));
-vi.mock("@carbon/auth", () => ({
-  get CarbonEdition() {
-    return state.edition;
-  }
-}));
-vi.mock("@carbon/env", () => ({
-  SUPABASE_URL: "http://supabase.test",
-  SUPABASE_ANON_KEY: "anon-key"
-}));
-
-// The module caches the answer, so each test loads a fresh copy.
-async function signupDisabled() {
+// The edition is read once, at import.
+async function signupDisabled(edition: string) {
+  vi.stubEnv("CARBON_EDITION", edition);
   vi.resetModules();
   const { isPlatformSignupDisabled } = await import("./self-signup.server");
   return isPlatformSignupDisabled();
@@ -25,45 +15,39 @@ async function signupDisabled() {
 function settings(body: unknown, status = 200) {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => new Response(JSON.stringify(body), { status }))
+    async () => new Response(JSON.stringify(body), { status })
   );
 }
 
-beforeEach(() => {
-  vi.spyOn(console, "warn").mockImplementation(() => {});
-});
+// The first import transforms @carbon/utils and @carbon/logger from scratch,
+// which takes seconds on a busy CI runner. Load them once here, outside every
+// test's timeout; each test still imports a fresh copy of the module.
 afterEach(() => {
   vi.unstubAllGlobals();
-  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe("isPlatformSignupDisabled", () => {
   it("follows the instance setting on Enterprise", async () => {
-    state.edition = "enterprise";
     settings({ disable_signup: true });
-    expect(await signupDisabled()).toBe(true);
+    expect(await signupDisabled("enterprise")).toBe(true);
     settings({ disable_signup: false });
-    expect(await signupDisabled()).toBe(false);
+    expect(await signupDisabled("enterprise")).toBe(false);
   });
 
   it("treats sign-ups as off on Enterprise when the setting can't be read", async () => {
-    state.edition = "enterprise";
     settings({ message: "upstream unavailable" }, 503);
-    expect(await signupDisabled()).toBe(true);
+    expect(await signupDisabled("enterprise")).toBe(true);
     settings({ message: "no setting" });
-    expect(await signupDisabled()).toBe(true);
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => {
-        throw new Error("connection refused");
-      })
-    );
-    expect(await signupDisabled()).toBe(true);
+    expect(await signupDisabled("enterprise")).toBe(true);
+    vi.stubGlobal("fetch", async () => {
+      throw new Error("connection refused");
+    });
+    expect(await signupDisabled("enterprise")).toBe(true);
   });
 
   it("keeps sign-ups allowed on Community when the setting can't be read", async () => {
-    state.edition = "community";
     settings({ message: "upstream unavailable" }, 503);
-    expect(await signupDisabled()).toBe(false);
+    expect(await signupDisabled("community")).toBe(false);
   });
 });

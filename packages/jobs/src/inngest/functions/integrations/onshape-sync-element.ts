@@ -17,7 +17,8 @@ import type { OnshapeOAuthIntegrationId } from "@carbon/ee/onshape/integration-i
 import { getAppUrl } from "@carbon/env";
 import { TEMP_STAGING_BUCKET } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
-import { datetime, getFileSizeLimit } from "@carbon/utils";
+import { getFileSizeLimit } from "@carbon/utils/const";
+import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NonRetriableError } from "inngest";
 import { assemblerEnabled } from "../tasks/assembler-client";
