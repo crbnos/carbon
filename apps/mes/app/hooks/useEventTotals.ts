@@ -57,6 +57,11 @@ export function useWorkTypeElapsed({
           }
         ]
       : events;
-  const totals = useEventTotals(timed, frozen, employeeId);
+  // Machine time is the machine's (the sensor logs it with no operator), so it is not filtered.
+  const totals = useEventTotals(
+    timed,
+    frozen,
+    workType === "Machine" ? undefined : employeeId
+  );
   return totals[workType.toLowerCase() as keyof EventTotals];
 }

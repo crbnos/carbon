@@ -72,7 +72,7 @@ import type {
   ProductionEvent,
   TrackedEntity
 } from "#/services/types";
-import { formatClock } from "#/utils/eventTime";
+import { formatClock, ownOpenEvent } from "#/utils/eventTime";
 import {
   canPostPassedSamples,
   getPostableInspectionUnits,
@@ -370,12 +370,13 @@ export function InspectionView({
     return list.length > 0 ? list : ["Labor"];
   }, [operation]);
 
+  const user = useUser();
   const openEventForWorkType = useCallback(
     (type: WorkType) =>
-      (events.find((e) => e.type === type && !e.endTime) as
+      (ownOpenEvent(events, type, user.id) as
         | { id: string; startTime: string }
         | undefined) ?? null,
-    [events]
+    [events, user.id]
   );
   const openByType = (type: string) =>
     (events.find((e) => e.type === type && !e.endTime) ?? undefined) as

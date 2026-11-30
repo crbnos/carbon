@@ -930,8 +930,10 @@ while its serial or batch materials are not scanned in.
   its totals come from `getEventTotals` (`#/utils/eventTime`): logged time for the work type,
   every operator, plus the running time. The assembly and inspection timer buttons use the same
   sum through `useWorkTypeElapsed` (`#/hooks/useEventTotals`), filtered by `employeeId` to the
-  signed-in operator's own logged and running time; the Progress panel and the status bar
-  meters still show the whole team's),
+  signed-in operator's own logged and running time (Setup and Labor; Machine time is the
+  machine's and is not filtered), and they Start or Pause the event `ownOpenEvent`
+  (`#/utils/eventTime`) picks: the operator's own open Setup or Labor event, any open Machine
+  event. The Progress panel and the status bar meters still show the whole team's),
   `hooks/useFiles.tsx` (`downloadFile`/`downloadModel` via `path.to.file.previewFile`).
 
 ## Tabs

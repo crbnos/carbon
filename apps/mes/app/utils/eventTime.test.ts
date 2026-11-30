@@ -4,7 +4,12 @@
 
 import { parseAbsolute } from "@internationalized/date";
 import { describe, expect, it } from "vitest";
-import { formatClock, getEventTotals, type TimedEvent } from "./eventTime";
+import {
+  formatClock,
+  getEventTotals,
+  ownOpenEvent,
+  type TimedEvent
+} from "./eventTime";
 
 const NOW = parseAbsolute("2026-08-04T12:00:00.000Z", "America/Chicago");
 
@@ -86,5 +91,40 @@ describe("formatClock", () => {
     expect(formatClock(0)).toBe("00:00:00");
     expect(formatClock(2_400_999)).toBe("00:40:00");
     expect(formatClock(90_061_000)).toBe("25:01:01");
+  });
+});
+
+describe("ownOpenEvent", () => {
+  const events = [
+    {
+      id: "a-labor",
+      type: "Labor",
+      startTime: "2026-11-30T10:00:00Z",
+      endTime: null,
+      employeeId: "a"
+    },
+    {
+      id: "b-labor",
+      type: "Labor",
+      startTime: "2026-11-30T10:05:00Z",
+      endTime: null,
+      employeeId: "b"
+    },
+    {
+      id: "sensor",
+      type: "Machine",
+      startTime: "2026-11-30T10:00:00Z",
+      endTime: null,
+      employeeId: null
+    }
+  ];
+
+  it("picks the operator's own open Labor event, never a colleague's", () => {
+    expect(ownOpenEvent(events, "Labor", "b")?.id).toBe("b-labor");
+    expect(ownOpenEvent(events, "Labor", "c")).toBeUndefined();
+  });
+
+  it("picks the machine's open Machine event whoever started it", () => {
+    expect(ownOpenEvent(events, "Machine", "b")?.id).toBe("sensor");
   });
 });

@@ -134,7 +134,7 @@ import type {
   OperationWithDetails,
   ProductionEvent as ProductionEventType
 } from "#/services/types";
-import { formatClock } from "#/utils/eventTime";
+import { formatClock, ownOpenEvent } from "#/utils/eventTime";
 import { parseItemCode } from "#/utils/itemScan";
 import {
   isKanbanCompleteScan,
@@ -660,7 +660,7 @@ export function AssemblyView({
   // Labor event may not be in `events` yet (the realtime channel keeps the
   // `openEvent` prop fresher), so fall back to it for Labor.
   const openEventForWorkType = (type: "Setup" | "Labor" | "Machine") =>
-    events.find((e) => e.type === type && !e.endTime) ??
+    ownOpenEvent(events, type, user.id) ??
     (type === "Labor" ? openEvent : null);
 
   const isTracked = requiresSerialTracking || requiresBatchTracking;

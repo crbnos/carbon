@@ -38,6 +38,20 @@ export function getEventTotals(
   return totals;
 }
 
+// The open event a timer button acts on: the operator's own Setup or Labor; Machine time is the machine's, whoever started it.
+export function ownOpenEvent<E extends TimedEvent>(
+  events: E[],
+  type: "Setup" | "Labor" | "Machine",
+  employeeId: string
+): E | undefined {
+  return events.find(
+    (e) =>
+      e.type === type &&
+      !e.endTime &&
+      (type === "Machine" || e.employeeId === employeeId)
+  );
+}
+
 export function formatClock(ms: number) {
   const total = Math.max(0, ms);
   const s = (total - (total % 1000)) / 1000;
