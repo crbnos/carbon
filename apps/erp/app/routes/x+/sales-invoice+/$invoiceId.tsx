@@ -12,7 +12,7 @@ import { getExpectedLiquidation } from "@carbon/ee/contract-financing.server";
 import { getLogger } from "@carbon/logger";
 import { RecordOutlet, VStack } from "@carbon/react";
 import { STRIPE_CONNECT_INTEGRATION } from "@carbon/stripe/send-sales-invoice.server";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import type {
   ActionFunctionArgs,

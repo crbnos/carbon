@@ -921,6 +921,9 @@ msgstr "Could not load the line feed"
 msgid "Could not look up this label. Try again."
 msgstr "Could not look up this label. Try again."
 
+msgid "Couldn't load the details"
+msgstr "Couldn't load the details"
+
 msgid "Count what is ruined. Replacements come from the shelf."
 msgstr "Count what is ruined. Replacements come from the shelf."
 

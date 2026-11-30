@@ -16,7 +16,7 @@ import {
   upsertCheckStates,
   upsertFieldValue
 } from "@carbon/onboarding/server";
-import { isInternalEmail } from "@carbon/utils";
+import { isInternalEmail } from "@carbon/utils/const";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 

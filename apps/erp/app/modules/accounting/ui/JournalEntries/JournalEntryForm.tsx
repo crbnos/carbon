@@ -2,9 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { isBalanced } from "@carbon/database/precision";
 import { ValidatedForm } from "@carbon/form";
 import { LabelWithHelp, Status } from "@carbon/react";
-import { isBalanced } from "@carbon/utils";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { LuPlus } from "react-icons/lu";

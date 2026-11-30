@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { MeasurementFeatureSpec } from "@carbon/database/inspection-verdict";
 import {
+  type MeasurementFeatureSpec,
   measurementDeviation,
   parseSpecNumber,
   toleranceLimits,
@@ -11,12 +11,10 @@ import {
 } from "@carbon/database/inspection-verdict";
 import type { RevaluatedDependentMeasurement } from "@carbon/database/quality";
 import { getLogger } from "@carbon/logger";
-import type {
-  InspectionParameter,
-  InspectionPlanTab,
-  JSONContent
-} from "@carbon/react";
 import {
+  type InspectionParameter,
+  type InspectionPlanTab,
+  type JSONContent,
   Badge,
   Button,
   cn,
@@ -36,14 +34,14 @@ import {
   TruncatedTooltipText,
   toast
 } from "@carbon/react";
-import type { InspectionGridLayout } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import {
+  type InspectionGridLayout,
   compareSamplesByCreation,
   defaultInspectionGridLayout,
   formatReading,
   formatSpecLabel,
   formatToleranceLimits,
-  INPUT_FORMAT,
   INSPECTION_GRID_LAYOUT_STORAGE_KEY,
   isInspectionGridLayout,
   isMultiCellPaste,
@@ -53,7 +51,7 @@ import {
   passAllTargets,
   placeSamples,
   planPaste
-} from "@carbon/utils";
+} from "@carbon/utils/inspection-entry";
 import { useLingui } from "@lingui/react/macro";
 import type { PostgrestSingleResponse } from "@supabase/supabase-js";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -67,8 +65,10 @@ import {
   LuX
 } from "react-icons/lu";
 import { Table } from "~/components";
-import type { EditableTableCellComponentProps } from "~/components/Editable";
-import { EditableNumber } from "~/components/Editable";
+import {
+  type EditableTableCellComponentProps,
+  EditableNumber
+} from "~/components/Editable";
 import { useQuantityFormatter } from "~/hooks";
 import type {
   InspectionGauge,

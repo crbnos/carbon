@@ -57,7 +57,7 @@ const config = {
   // The monorepo pins React 18 (catalog) while this app runs React 19, so two
   // @types/react versions coexist and `next build` trips on the ReactNode /
   // ReactPortal type skew (a types-only artifact, not a runtime bug). Skip Next's
-  // build-time typecheck; `pnpm typecheck` still runs tsc in CI.
+  // build-time typecheck; the Docs workflow (docs.yml) runs tsc.
   typescript: { ignoreBuildErrors: true },
   // Serving the dev server through a tunnel (ngrok) is cross-origin to
   // localhost:3002. Next 16 blocks cross-origin requests to its /_next dev

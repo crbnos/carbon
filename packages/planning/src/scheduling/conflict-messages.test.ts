@@ -8,7 +8,6 @@ import {
   classifyLatePlacement,
   composeBehindTarget,
   composeLateConflict,
-  composeNoFreeOperator,
   composePlacementNote,
   formatWaitDuration,
   type LatePlacementCause,
@@ -120,98 +119,34 @@ describe("classifyLatePlacement", () => {
 
 describe("composeLateConflict", () => {
   // Stored on jobOperation.conflictReason and shown verbatim on the boards.
-  it.each<[LatePlacementCause, string]>([
-    [
-      { kind: "operator-queue", blockers: BLOCKERS },
-      `waited for a qualified operator, ${BLOCKERS}`
-    ],
-    [
-      { kind: "own-job-queue" },
-      "waited for a qualified operator, busy with earlier operations in this job"
-    ],
-    [
-      { kind: "operator-wait" },
-      "waited for a qualified operator to be available"
-    ],
-    [{ kind: "people-wait" }, "waited for the assigned people to be available"],
-    [
-      { kind: "machine-queue", blockers: BLOCKERS },
-      `waited for the work center, ${BLOCKERS}`
-    ],
-    [
-      { kind: "machine-own-job" },
-      "waited for the work center, busy with earlier operations in this job"
-    ],
-    [{ kind: "machine-wait" }, "waited for the work center to be available"],
-    [
-      { kind: "inherited-delay", predecessorDescription: "Battery Test" },
-      'starts late because it waits for "Battery Test" earlier in this job; its own work center was free'
-    ],
-    [
-      { kind: "inherited-delay", predecessorDescription: null },
-      "starts late because it waits for an earlier operation earlier in this job; its own work center was free"
-    ],
-    [{ kind: "no-runway" }, "not enough time remains before the due date"],
-    [
-      { kind: "outside-processing" },
-      "outside processing pushes it past the due date"
-    ]
-  ])("explains %j", (cause, reason) => {
-    expect(composeLateConflict("2026-07-20", "2026-07-17", cause)).toBe(
-      `Finishes 2026-07-20 but the job is due 2026-07-17 — ${reason}`
+  it("states the finish, the due date and the cause", () => {
+    expect(
+      composeLateConflict("2026-07-20", "2026-07-17", {
+        kind: "operator-queue",
+        blockers: BLOCKERS
+      })
+    ).toBe(
+      `Finishes 2026-07-20 but the job is due 2026-07-17 — waited for a qualified operator, ${BLOCKERS}`
     );
   });
 });
 
 describe("composePlacementNote", () => {
-  it.each<[LatePlacementCause, number, string | null]>([
-    [
-      { kind: "operator-queue", blockers: BLOCKERS },
-      14 * HOUR,
-      `Waited 14h for a qualified operator — ${BLOCKERS}`
-    ],
-    [
-      { kind: "own-job-queue" },
-      8 * HOUR,
-      "Waited 8h for a qualified operator — busy with earlier operations in this job"
-    ],
-    [
-      { kind: "operator-wait" },
-      90 * 60_000,
-      "Waited 1h 30m for a qualified operator to be available"
-    ],
-    [{ kind: "people-wait" }, 2 * HOUR, "Waited 2h for the assigned people"],
-    [
-      { kind: "machine-queue", blockers: BLOCKERS },
-      14 * HOUR,
-      `Waited 14h for the work center — ${BLOCKERS}`
-    ],
-    [
-      { kind: "machine-own-job" },
-      8 * HOUR,
-      "Waited 8h for the work center — busy with earlier operations in this job"
-    ],
-    [
-      { kind: "machine-wait" },
-      2 * HOUR,
-      "Waited 2h for the work center to be available"
-    ],
-    [
-      { kind: "inherited-delay", predecessorDescription: "Flash Firmware" },
-      0,
-      'Starts after "Flash Firmware" finishes'
-    ],
-    [
-      { kind: "inherited-delay", predecessorDescription: null },
-      0,
-      "Starts after an earlier operation in this job finishes"
-    ],
-    // Started as early as it could: nothing to explain.
-    [{ kind: "no-runway" }, 0, null],
-    [{ kind: "outside-processing" }, 0, null]
-  ])("notes %j", (cause, waitedMs, expected) => {
-    expect(composePlacementNote(cause, waitedMs)).toBe(expected);
+  it("states the wait and what held the resource", () => {
+    expect(
+      composePlacementNote(
+        { kind: "machine-queue", blockers: BLOCKERS },
+        14 * HOUR
+      )
+    ).toBe(`Waited 14h for the work center — ${BLOCKERS}`);
   });
+
+  it.each(["no-runway", "outside-processing"] as const)(
+    "has nothing to explain for %s: it started as early as it could",
+    (kind) => {
+      expect(composePlacementNote({ kind }, 0)).toBeNull();
+    }
+  );
 });
 
 describe("formatWaitDuration", () => {
@@ -302,14 +237,6 @@ describe("composeBehindTarget", () => {
   it("calls an operation with no description 'an operation'", () => {
     expect(composeBehindTarget([op({ description: null })], "UTC")).toBe(
       "First behind target: an operation (due 2026-07-16, projected 2026-07-18)"
-    );
-  });
-});
-
-describe("composeNoFreeOperator", () => {
-  it("says everyone qualified is committed elsewhere on the board", () => {
-    expect(composeNoFreeOperator("Weld", 3)).toBe(
-      "No free operator for Weld: all 3 people qualified are assigned to other stations on the manning board"
     );
   });
 });

@@ -2,20 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   type AttachOnshapeAssetsInput,
   attachOnshapeAssetsToItem
 } from "./onshape-attach";
 
-vi.mock("../tasks/assembler-client", () => ({
-  resolveModelSourceBucket: vi.fn(async () => "temp-staging")
-}));
-
 type Row = Record<string, unknown>;
 type TableName = "company" | "item" | "modelUpload" | "document";
 type QueryError = { code?: string; message: string };
-type Call = { table: string; operation: string; filters: Row; values?: Row };
 
 // Stateful query/storage fake: exercise persisted state across redelivery,
 // partial failures and overlapping uploads, rather than asserting one payload.
@@ -46,7 +41,6 @@ function database() {
     ],
     document: []
   };
-  const calls: Call[] = [];
   const objects = new Map<string, Blob>();
   const uploads: string[] = [];
   const moves: string[] = [];
@@ -60,7 +54,6 @@ function database() {
       let values: Row | undefined;
       const filters: Row = {};
       const execute = () => {
-        calls.push({ table, operation, filters: { ...filters }, values });
         const index = failures.findIndex(
           (f) => f.table === table && f.operation === operation
         );
@@ -168,7 +161,6 @@ function database() {
       typeof attachOnshapeAssetsToItem
     >[0],
     tables,
-    calls,
     objects,
     uploads,
     moves,
@@ -203,12 +195,8 @@ function attach(
   if (args.model) {
     db.objects.set(`temp-staging/${args.model.stagedPath}`, new Blob([bytes]));
   }
-  return attachOnshapeAssetsToItem(db.client, args);
+  return attachOnshapeAssetsToItem(db.client, args, async () => "temp-staging");
 }
-
-beforeEach(() => {
-  vi.clearAllMocks();
-});
 
 describe("immutable released-part attachments", () => {
   it("replaces a bad generation while keeping item data and the prior model intact", async () => {
@@ -483,15 +471,32 @@ describe("immutable released-part attachments", () => {
     expect(db.tables.item[0]!.modelUploadId).toBe(result.modelUploadId);
   });
 
-  it("keeps every item/model read and update company-scoped", async () => {
+  it("reads and changes no other company's item or model of the same ids", async () => {
     const db = database();
-    await attach(db, input);
-    for (const call of db.calls.filter(
-      (call) =>
-        ["item", "modelUpload"].includes(call.table) &&
-        call.operation !== "insert"
-    )) {
-      expect(call.filters.companyId).toBe("company");
-    }
+    withManualPriorModel(db, "Ours.step");
+    const theirItem: Row = {
+      id: "item",
+      companyId: "other",
+      modelUploadId: null,
+      thumbnailPath: null
+    };
+    const theirModel: Row = {
+      ...db.tables.modelUpload[0],
+      companyId: "other",
+      name: "Theirs.step"
+    };
+    const before = structuredClone([theirItem, theirModel]);
+    // First, so a read that drops the company finds theirs.
+    db.tables.item.unshift(theirItem);
+    db.tables.modelUpload.unshift(theirModel);
+
+    const result = await attach(db, input);
+
+    expect([theirItem, theirModel]).toEqual(before);
+    expect(db.tables.item[1]!.modelUploadId).toBe(result.modelUploadId);
+    // Our prior model is the one kept as a document.
+    expect(db.tables.document.map((row) => row.name)).toEqual([
+      "Ours.step.zst"
+    ]);
   });
 });

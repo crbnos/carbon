@@ -29,7 +29,8 @@ import {
   useShortcutKeys,
   useViewport
 } from "@carbon/react";
-import { formatDurationMilliseconds, lerp } from "@carbon/utils";
+import { formatDurationMilliseconds } from "@carbon/utils/duration";
+import { lerp } from "@carbon/utils/math";
 import { plural } from "@lingui/core/macro";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import type { Virtualizer } from "@tanstack/react-virtual";

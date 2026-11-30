@@ -3,8 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useLoaderQuery } from "@carbon/query";
-import type { JSONContent } from "@carbon/react";
 import {
+  type JSONContent,
   Alert,
   AlertDescription,
   AlertTitle,
@@ -40,9 +40,9 @@ import {
 } from "@carbon/react";
 import {
   formatSpecLabel,
-  getReadableIdWithRevision,
   INSPECTION_DRAWING_HIDDEN_STORAGE_KEY
-} from "@carbon/utils";
+} from "@carbon/utils/inspection-entry";
+import { getReadableIdWithRevision } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   lazy,

@@ -20,7 +20,7 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { Suspense } from "react";
 import { LuShoppingCart } from "react-icons/lu";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";

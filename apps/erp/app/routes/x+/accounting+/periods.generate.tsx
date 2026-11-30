@@ -19,12 +19,10 @@ import {
   ModalTitle,
   VStack
 } from "@carbon/react";
-import {
-  datetime,
-  fiscalYearAndPeriodFor,
-  formatDate,
-  redirect
-} from "@carbon/utils";
+import { fiscalYearAndPeriodFor } from "@carbon/utils/accounting";
+import { formatDate } from "@carbon/utils/date";
+import { datetime } from "@carbon/utils/datetime";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";

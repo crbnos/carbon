@@ -4,21 +4,24 @@
 
 import type { Database } from "@carbon/database";
 import { anyOf, type PageGate } from "@carbon/database/access";
+import { equals, round } from "@carbon/database/precision";
 import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
 import {
   bicMatchesCountry,
-  colorNames,
+  getBankFieldConfig,
+  isValidSwiftBic
+} from "@carbon/utils/bank";
+import { colorNames } from "@carbon/utils/color";
+import { getFieldDef } from "@carbon/utils/field-registry";
+import {
+  isFieldAvailableOnSalesRuleSurfaces,
+  SALES_RULE_SURFACES
+} from "@carbon/utils/rules";
+import {
   conditionAstFormField,
   conditionAstSchema,
-  equals,
-  getBankFieldConfig,
-  getFieldDef,
-  isFieldAvailableOnSalesRuleSurfaces,
-  isValidSwiftBic,
-  RULE_SEVERITIES,
-  round,
-  SALES_RULE_SURFACES
-} from "@carbon/utils";
+  RULE_SEVERITIES
+} from "@carbon/utils/rules-schema";
 import { parseDate } from "@internationalized/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";

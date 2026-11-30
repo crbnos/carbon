@@ -4,7 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { getLogger } from "@carbon/logger";
-import { getPreferenceHeaders } from "@carbon/utils";
+import { getPreferenceHeaders } from "@carbon/utils/headers";
 import type { LoaderFunctionArgs } from "react-router";
 import {
   getCertificateOfConformancePreviewHeader,

@@ -11,7 +11,8 @@ import {
   receiptLotIssueType,
   requiredActionIdList,
   samplingRuleForPlanType,
-  scarForSupplier
+  scarForSupplier,
+  nonTrackedOrigin
 } from "./quality.utils";
 
 describe("receiptLotIssueType", () => {
@@ -279,5 +280,21 @@ describe("issueTrendAxis", () => {
     expect(
       issueTrendAxis(weeks, 20, new Set(["opened", "target"])).niceMax
     ).toBe(4);
+  });
+});
+
+describe("nonTrackedOrigin", () => {
+  it("treats a receipt reject as already written off", () => {
+    expect(nonTrackedOrigin(["Receipt"])).toBe("receipt");
+    expect(nonTrackedOrigin(["First Article", "Receipt"])).toBe("receipt");
+  });
+
+  it("moves no stock for work-in-process inspections", () => {
+    expect(nonTrackedOrigin(["First Article"])).toBe("production");
+    expect(nonTrackedOrigin(["Job Operation"])).toBe("production");
+  });
+
+  it("writes off stock that no inspection touched", () => {
+    expect(nonTrackedOrigin([])).toBe("none");
   });
 });

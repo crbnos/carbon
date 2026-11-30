@@ -72,6 +72,7 @@ import {
 } from "@carbon/database/methods";
 import { effectiveReplenishment } from "@carbon/database/mrp-engine";
 import { lockCompanyPlanning } from "@carbon/database/planning-lock";
+import { equals, round, scrapAllowance } from "@carbon/database/precision";
 import type * as rows from "@carbon/database/rows";
 import {
   inOrder,
@@ -139,35 +140,31 @@ import {
   subtractIntervals
 } from "@carbon/planning";
 import type { JSONContent } from "@carbon/react";
+import { credit, debit } from "@carbon/utils/accounting";
+import { chunkArray } from "@carbon/utils/arrays";
+import { nameSimilarity } from "@carbon/utils/assembly-units";
+import { async } from "@carbon/utils/async";
+import {
+  BATCH_RULE_DIMENSIONS,
+  type BatchRules,
+  type MemberValueSets,
+  mustViolations,
+  resolveBatchRules
+} from "@carbon/utils/batch-compatibility";
 import {
   assertAllOperationsClaimed,
   assertBatchCompletionMembership,
   assertBatchWorkCenterMutable,
-  async,
-  BATCH_RULE_DIMENSIONS,
-  type BatchRules,
   buildBatchCompletionPlan,
-  chunkArray,
-  credit,
-  datetime,
-  debit,
-  equals,
-  getErrorMessage,
-  groupBy,
-  HOUR_MS,
-  isUniqueViolation,
-  type MemberValueSets,
-  mustViolations,
-  nameSimilarity,
-  planBatchCompletion,
-  plannedOrderWeekIndex,
-  requireAffected,
-  resolveBatchRules,
-  round,
-  scrapAllowance,
-  searchFilter,
-  unchecked
-} from "@carbon/utils";
+  planBatchCompletion
+} from "@carbon/utils/batch-time-split";
+import { HOUR_MS } from "@carbon/utils/date";
+import { datetime } from "@carbon/utils/datetime";
+import { getErrorMessage, isUniqueViolation } from "@carbon/utils/errors";
+import { groupBy, unchecked } from "@carbon/utils/object";
+import { plannedOrderWeekIndex } from "@carbon/utils/planning-time-fence";
+import { requireAffected } from "@carbon/utils/require-affected";
+import { searchFilter } from "@carbon/utils/supabase";
 import {
   type AssemblyGraph,
   type AssemblyGraphIndex,
@@ -178,7 +175,7 @@ import {
   groupComponentNodeIds,
   indexAssemblyGraph,
   validateSubAssemblies
-} from "@carbon/viewer";
+} from "@carbon/viewer/assembly";
 import {
   parseDate,
   parseDateTime,
@@ -222,8 +219,9 @@ import {
 import type { StorageItem } from "~/types";
 import { type Cursor, encodeCursor } from "~/utils/cursor";
 import { PAGE_SIZE } from "~/utils/pagination";
-import type { GenericQueryFilters, Paging } from "~/utils/query";
 import {
+  type GenericQueryFilters,
+  type Paging,
   getGenericFilter,
   LIST_COUNT,
   listCount,
@@ -8467,23 +8465,17 @@ export async function getWorkCenterDayEvents(
     dayEnd: string;
   }
 ) {
-  return (
-    client
-      .from("productionEvent")
-      // TS5114 — supabase select-string instantiation depth sits on
-      // TypeScript's limit; the cliff shifts as unrelated tables join the
-      // types. ts-ignore, not ts-expect-error, since the error comes and goes.
-      // @ts-ignore TS5114
-      .select(
-        "jobOperationId, startTime, endTime, jobOperation(id, description, status, job(id, jobId, status, item(readableIdWithRevision)))"
-      )
-      .eq("companyId", args.companyId)
-      .eq("workCenterId", args.workCenterId)
-      .lt("startTime", args.dayEnd)
-      .or(`endTime.is.null,endTime.gt."${args.dayStart}"`)
-      .order("startTime", { ascending: true })
-      .limit(1000)
-  );
+  return client
+    .from("productionEvent")
+    .select(
+      "jobOperationId, startTime, endTime, jobOperation!productionEvent_jobOperationId_fkey(id, description, status, job!jobOperation_jobId_fkey(id, jobId, status, item!job_itemId_fkey(readableIdWithRevision)))"
+    )
+    .eq("companyId", args.companyId)
+    .eq("workCenterId", args.workCenterId)
+    .lt("startTime", args.dayEnd)
+    .or(`endTime.is.null,endTime.gt."${args.dayStart}"`)
+    .order("startTime", { ascending: true })
+    .limit(1000);
 }
 
 // The operations a supervisor can search to assign machine time to: open

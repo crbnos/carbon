@@ -670,6 +670,23 @@ describe("resolveQboPurchaseTaxLines", () => {
 });
 
 describe("QboTaxContext", () => {
+  it("reads the catalog once, and again after a failed read", async () => {
+    let reads = 0;
+    const context = new QboTaxContext({
+      catalog: async () => {
+        if (reads++ === 0) throw new Error("temporary provider outage");
+        return gbCatalog();
+      },
+      mappings: async () => ({ data: [], error: null })
+    });
+    await expect(context.catalog("doc")).rejects.toMatchObject({
+      failure: { errorCode: "UNMAPPED_TAX_CODES", warning: true }
+    });
+    expect((await context.catalog("doc")).country).toBe("GB");
+    await context.catalog("doc");
+    expect(reads).toBe(2);
+  });
+
   it("reads the mappings once, and again after a failed read", async () => {
     const results = [
       { data: null, error: "connection reset" },

@@ -363,7 +363,7 @@ export class QboVendorCreditSyncer extends BaseEntitySyncer<
   // 1. ID MAPPING — record SyncToken + the applied settlement ids
   // =================================================================
 
-  protected async linkEntities(
+  protected override async linkEntities(
     tx: KyselyTx,
     localId: string,
     remoteId: string,
@@ -433,7 +433,7 @@ export class QboVendorCreditSyncer extends BaseEntitySyncer<
   // 3. SHOULD SYNC — party, posted status, and the v1 increaser skip
   // =================================================================
 
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<QboMemoSource, Qbo.VendorCredit>
   ): boolean | string {
     if (context.direction === "pull") {

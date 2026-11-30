@@ -4,7 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import { useRuleViolations } from "@carbon/ee/rules";
-import { Combobox, ValidatedForm } from "@carbon/form";
+import { Combobox, useAutofillQuery, ValidatedForm } from "@carbon/form";
 import {
   Alert,
   AlertTitle,
@@ -34,14 +34,9 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import {
-  distinctItemText,
-  getItemReadableId,
-  INPUT_FORMAT,
-  INPUT_STEP,
-  taxableBase,
-  taxPairFromPercent
-} from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
+import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
+import { taxableBase, taxPairFromPercent } from "@carbon/utils/tax";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
@@ -150,7 +145,7 @@ const SalesInvoiceItemLineForm = ({
   if (!invoiceId) throw new Error("invoiceId not found");
 
   // Sales-rule enforcement: submissions run through the violation hook's
-  // fetcher so a blocked response opens <rules.ViolationModal /> with an
+  // fetcher so a blocked response opens {rules.violationModal} with an
   // acknowledge-and-resubmit path for warns. Modal close happens on success
   // (not on submit) so violations can surface first.
   const rules = useRuleViolations({
@@ -368,117 +363,118 @@ const SalesInvoiceItemLineForm = ({
     });
   };
 
-  const onItemChange = async (itemId: string) => {
-    if (!carbon) throw new Error("Carbon client not found");
-    switch (lineType) {
-      // @ts-expect-error
-      case "Item":
-      case "Consumable":
-      case "Material":
-      case "Part":
-      case "Tool":
-      case "Service":
-      // @ts-expect-error
-      case "Fixture":
-        const [item, inventory] = await Promise.all([
-          carbon
-            .from("item")
-            .select(
-              "name, readableIdWithRevision, type, unitOfMeasureCode, defaultMethodType, itemTrackingType, taxable, itemCost(unitCost)"
-            )
-            .eq("id", itemId)
-            .eq("companyId", company.id)
-            .single(),
-          carbon
-            .from("pickMethod")
-            .select("defaultStorageUnitId")
-            .eq("itemId", itemId)
-            .eq("companyId", company.id)
-            .eq("locationId", locationId!)
-            .maybeSingle()
-        ]);
-
-        const itemCost = item?.data?.itemCost?.[0];
-        const trackingType = item?.data?.itemTrackingType;
-
-        // Check if item requires a sales order (excluding Make items which can be changed to Pick)
-        if (trackingType === "Batch" || trackingType === "Serial") {
-          const errorMessage =
-            trackingType === "Batch"
-              ? t`Batch items require a sales order`
-              : t`Serial items require a sales order`;
-          toast.error(errorMessage);
-          setItemData({
-            itemId: "",
-            methodType: "",
-            description: "",
-            quantity: 1,
-            unitPrice: 0,
-            discountPercent: 0,
-            shippingCost: 0,
-            unitOfMeasureCode: "",
-            storageUnitId: "",
-            taxAmount: 0,
-            taxPercent: initialValues.taxPercent ?? 0
-          });
-          return;
-        }
-
-        // A non-taxable item takes no tax.
-        const isTaxable = item.data?.taxable !== false;
-        if (!isTaxable) setItemTaxCodeId("");
-        setItemData((prev) => ({
-          ...prev,
-          itemId: itemId,
-          description: item.data?.name ?? "",
-          methodType: item.data?.defaultMethodType ?? "",
-          unitPrice:
-            (itemCost?.unitCost ?? 0) /
-            (routeData?.salesInvoice?.exchangeRate ?? 1),
-          shippingCost: 0,
-          // A service is always sold in "EA"
-          unitOfMeasureCode:
-            item.data?.type === "Service"
-              ? "EA"
-              : (item.data?.unitOfMeasureCode ?? "EA"),
-          storageUnitId: inventory.data?.defaultStorageUnitId ?? null,
-          // The rate the line opened with (the document's resolved tax) stays;
-          // useTaxPair re-derives the amount from the new price.
-          taxAmount: isTaxable ? prev.taxAmount : 0,
-          taxPercent: isTaxable ? prev.taxPercent : 0
-        }));
-
-        if (item.data?.type) {
-          setLineType(item.data.type as ItemType);
-        }
-
-        break;
-      default:
+  // Picking an item fills its description, method, unit and cost-based
+  // price. A field the person changed since the pick keeps their value.
+  const itemAutofill = useAutofillQuery({
+    key: ["sales-invoice-line", itemData.itemId],
+    enabled: Boolean(itemData.itemId),
+    query: async () => {
+      if (![...itemType, "Fixture"].includes(lineType)) {
         throw new Error(
           `Invalid invoice line type: ${lineType} is not implemented`
         );
+      }
+      const item = await carbon
+        .from("item")
+        .select(
+          "name, readableIdWithRevision, type, unitOfMeasureCode, defaultMethodType, itemTrackingType, taxable, itemCost(unitCost)"
+        )
+        .eq("id", itemData.itemId)
+        .eq("companyId", company.id)
+        .single();
+      if (item.error) throw item.error;
+      const trackingType = item.data.itemTrackingType;
+      // Check if item requires a sales order (excluding Make items which can be changed to Pick)
+      const refusal =
+        trackingType === "Batch"
+          ? t`Batch items require a sales order`
+          : trackingType === "Serial"
+            ? t`Serial items require a sales order`
+            : null;
+      return { item: item.data, refusal };
+    },
+    values: itemData,
+    fields: ({ item, refusal }) => {
+      // A refused item fills nothing: onFill clears the line.
+      if (refusal) return {};
+      const isTaxable = item.taxable !== false;
+      return {
+        description: item.name ?? "",
+        methodType: item.defaultMethodType ?? "",
+        unitPrice:
+          (item.itemCost?.[0]?.unitCost ?? 0) /
+          (routeData?.salesInvoice?.exchangeRate ?? 1),
+        shippingCost: 0,
+        // A service is always sold in "EA"
+        unitOfMeasureCode:
+          item.type === "Service" ? "EA" : (item.unitOfMeasureCode ?? "EA"),
+        // Without a location there is no storage unit to look up.
+        ...(locationId ? {} : { storageUnitId: null }),
+        // The rate the line opened with (the document's resolved tax) stays;
+        // useTaxPair re-derives the amount from the new price.
+        ...(isTaxable ? {} : { taxAmount: 0, taxPercent: 0 })
+      };
+    },
+    onFill: (patch, { item, refusal }) => {
+      if (refusal) {
+        toast.error(refusal);
+        setItemData({
+          itemId: "",
+          methodType: "",
+          description: "",
+          quantity: 1,
+          unitPrice: 0,
+          discountPercent: 0,
+          shippingCost: 0,
+          unitOfMeasureCode: "",
+          storageUnitId: "",
+          taxAmount: 0,
+          taxPercent: initialValues.taxPercent ?? 0
+        });
+        return;
+      }
+      setItemData((d) => ({ ...d, ...patch }));
+      // A non-taxable item takes no tax.
+      if (item.taxable === false) setItemTaxCodeId("");
+      if (item.type) setLineType(item.type as ItemType);
+    },
+    fallback: {
+      values: {
+        description: "",
+        methodType: "",
+        unitPrice: 0,
+        shippingCost: 0,
+        unitOfMeasureCode: "EA",
+        storageUnitId: null
+      },
+      onFill: (patch) => setItemData((d) => ({ ...d, ...patch }))
     }
-  };
+  });
 
-  const onLocationChange = async (newLocation: { value: string } | null) => {
-    if (!carbon) throw new Error("carbon is not defined");
-    if (typeof newLocation?.value !== "string")
-      throw new Error("locationId is not a string");
+  // The storage unit is the item's default at the shipping location.
+  const storageUnitAutofill = useAutofillQuery({
+    key: ["sales-invoice-line-storage-unit", itemData.itemId, locationId],
+    enabled: Boolean(itemData.itemId && locationId),
+    query: async () => {
+      const { data, error } = await carbon
+        .from("pickMethod")
+        .select("defaultStorageUnitId")
+        .eq("itemId", itemData.itemId)
+        .eq("companyId", company.id)
+        .eq("locationId", locationId)
+        .maybeSingle();
+      if (error) throw error;
+      return { storageUnitId: data?.defaultStorageUnitId ?? "" };
+    },
+    values: itemData,
+    fields: (answer) => answer,
+    onFill: (patch) => setItemData((d) => ({ ...d, ...patch }))
+  });
 
-    setLocationId(newLocation.value);
-    if (!itemData.itemId) return;
-    const storageUnit = await carbon
-      .from("pickMethod")
-      .select("defaultStorageUnitId")
-      .eq("itemId", itemData.itemId)
-      .eq("companyId", company.id)
-      .eq("locationId", newLocation.value)
-      .maybeSingle();
-
-    setItemData((d) => ({
-      ...d,
-      storageUnitId: storageUnit?.data?.defaultStorageUnitId ?? ""
-    }));
+  const onLocationChange = (newLocation: { value: string } | null) => {
+    if (typeof newLocation?.value === "string") {
+      setLocationId(newLocation.value);
+    }
   };
 
   // These badges render DOCUMENT-currency values, so both formatters take the
@@ -672,8 +668,12 @@ const SalesInvoiceItemLineForm = ({
                           // Required by a refine rather than the schema object,
                           // so the field can't infer this for itself.
                           isOptional={false}
+                          isLoading={itemAutofill.isFetching}
                           onChange={(value) => {
-                            onItemChange(value?.value as string);
+                            setItemData((d) => ({
+                              ...d,
+                              itemId: (value?.value as string) ?? ""
+                            }));
                           }}
                           onTypeChange={onTypeChange}
                         />
@@ -800,6 +800,7 @@ const SalesInvoiceItemLineForm = ({
                               name="locationId"
                               label={t`Shipping Location`}
                               value={locationId}
+                              isLoading={storageUnitAutofill.isFetching}
                               onChange={onLocationChange}
                             />
                           )}
@@ -1162,7 +1163,7 @@ const SalesInvoiceItemLineForm = ({
           </ModalCardContent>
         </ModalCard>
       </ModalCardProvider>
-      <rules.ViolationModal />
+      {rules.violationModal}
     </Tabs>
   );
 };

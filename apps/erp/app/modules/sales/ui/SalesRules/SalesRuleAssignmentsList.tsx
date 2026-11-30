@@ -28,7 +28,10 @@ import {
   Thead,
   Tr
 } from "@carbon/react";
-import { SALES_RULE_SURFACES, type SalesRuleSurface } from "@carbon/utils";
+import {
+  SALES_RULE_SURFACES,
+  type SalesRuleSurface
+} from "@carbon/utils/rules";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo } from "react";
 import { LuLibrary, LuPlus, LuShieldCheck, LuTrash } from "react-icons/lu";

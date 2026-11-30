@@ -461,7 +461,7 @@ change for every role while `base_currency_change_blockers(companyId)` returns a
 unless the transaction set `app.base_currency_change`, which only
 `updateCompanyWithBaseCurrencyChange` sets (never honoured for an API role). So a dataset that
 seeds journals, documents or ledger rows locks the company's base currency, and no tier changes
-it. Pinned by `packages/database/supabase/tests/accounting-cutover-guards.test.sql` and
+it. Pinned by `e2e/database/sql/accounting-cutover-guards.test.sql` and
 `base-currency-change.test.sql`.
 
 Demo-template companies that predate the cutover got theirs from section 7 of

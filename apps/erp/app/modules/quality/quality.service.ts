@@ -2,6 +2,43 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import {
+  type Database,
+  type Json,
+  fetchAllFromTable,
+  getCompanyTimeZone
+} from "@carbon/database";
+import { EPSILON, round } from "@carbon/database/precision";
+import { storage, getDocumentType } from "@carbon/files";
+import { getLogger } from "@carbon/logger";
+import type { JSONContent } from "@carbon/react";
+import { pluckUnique } from "@carbon/utils/arrays";
+import { buildBatchSplitRecords } from "@carbon/utils/batch-split";
+import { datetime } from "@carbon/utils/datetime";
+import { pick } from "@carbon/utils/object";
+import { requireAffected } from "@carbon/utils/require-affected";
+import { resolveTrackedEntityBin } from "@carbon/utils/resolve-tracked-entity-bin";
+import { searchFilter } from "@carbon/utils/supabase";
+import { type CalendarDate, parseDate } from "@internationalized/date";
+import type { SupabaseClient, PostgrestError } from "@supabase/supabase-js";
+import { z } from "zod";
+import {
+  type GenericQueryFilters,
+  type Paging,
+  listCount,
+  setGenericQueryFilters
+} from "~/utils/query";
+import { sanitize } from "~/utils/supabase";
+import {
+  calibrationFlags,
+  calibrationInspectionStatusRefusal,
+  compareInspectionFeatures,
+  gaugeCalibrationStatusFromDates,
+  nonTrackedOrigin,
+  receiptLotIssueType,
+  samplingRuleForPlanType
+} from "./quality.utils";
+
 import { openai } from "@ai-sdk/openai";
 import { NotFoundError, raisedMessage } from "@carbon/api/errors";
 import type { PermissionRule } from "@carbon/api/permissions";
@@ -14,12 +51,6 @@ import {
   trackedEntityStripe
 } from "@carbon/api/stock-stripes";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
-import {
-  type Database,
-  type Json,
-  fetchAllFromTable,
-  getCompanyTimeZone
-} from "@carbon/database";
 import {
   type Kysely,
   type KyselyDatabase,
@@ -61,30 +92,13 @@ import {
 } from "@carbon/database/rows";
 import { openApprovalRequests } from "@carbon/ee/approvals/document.server";
 import { notifyIssueCreated } from "@carbon/ee/notifications";
-import { getDocumentType, storage } from "@carbon/files";
 import { trigger } from "@carbon/jobs";
-import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
-import type { JSONContent } from "@carbon/react";
-import {
-  EPSILON,
-  buildBatchSplitRecords,
-  datetime,
-  pick,
-  pluckUnique,
-  requireAffected,
-  resolveTrackedEntityBin,
-  round,
-  searchFilter,
-  stripSpecialCharacters
-} from "@carbon/utils";
-import { type CalendarDate, parseDate } from "@internationalized/date";
-import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+import { stripSpecialCharacters } from "@carbon/utils/string";
 import { Output, generateText } from "ai";
 import { sql } from "kysely";
 import template from "lodash.template";
 import { nanoid } from "nanoid";
-import { z } from "zod";
 import { systemContext } from "~/modules/service-context.server";
 import { getCachedCompanyIntegrations } from "~/modules/settings/settings.service";
 import {
@@ -104,13 +118,6 @@ import {
 } from "~/modules/shared/shared.service";
 import { getUserDefaults } from "~/modules/users/users.service";
 import { ERP_URL, path } from "~/utils/path";
-import {
-  type GenericQueryFilters,
-  type Paging,
-  listCount,
-  setGenericQueryFilters
-} from "~/utils/query";
-import { sanitize } from "~/utils/supabase";
 import type { inspectionStatus } from "../shared/shared.models";
 import {
   type CertificationLineageRow,
@@ -156,18 +163,9 @@ import {
   type riskSource,
   type riskStatus
 } from "./quality.models";
-import {
-  calibrationFlags,
-  calibrationInspectionStatusRefusal,
-  compareInspectionFeatures,
-  gaugeCalibrationStatusFromDates,
-  receiptLotIssueType,
-  samplingRuleForPlanType
-} from "./quality.utils";
 import type { Certificate } from "./types";
 
 const logger = getLogger("erp", "quality");
-
 const firstArticleLogger = getLogger("erp", "first-article");
 
 export async function activateGauge(
@@ -6836,21 +6834,6 @@ type DispositionRow = {
 };
 
 type IssueClosureBlocker = { nonConformanceItemId: string; reason: string };
-
-export type NonTrackedOrigin = "receipt" | "production" | "none";
-
-/**
- * Where an NCR's non-tracked stock stands, from the source documents of its
- * linked inspections. A Receipt reject already wrote the lot off; a Job
- * Operation or First Article lot is WIP that never reached on-hand; with no
- * inspection link the stock is still on hand.
- */
-export function nonTrackedOrigin(
-  inspectionSources: readonly (string | null | undefined)[]
-): NonTrackedOrigin {
-  if (inspectionSources.includes("Receipt")) return "receipt";
-  return inspectionSources.length > 0 ? "production" : "none";
-}
 
 type DispositionMovement = {
   itemId: string;

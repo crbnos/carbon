@@ -11,7 +11,7 @@ import {
   CardHeader,
   CardTitle
 } from "@carbon/react";
-import { INPUT_FORMAT } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { z } from "zod";
 import { Hidden, Number, Submit } from "~/components/Form";

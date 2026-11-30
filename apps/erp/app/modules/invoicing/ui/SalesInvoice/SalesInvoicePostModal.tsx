@@ -26,19 +26,15 @@ import {
   toast,
   VStack
 } from "@carbon/react";
-import {
-  DEFAULT_PAYMENT_TERM,
-  distinctItemText,
-  formatExchangeRate
-} from "@carbon/utils";
+import { DEFAULT_PAYMENT_TERM } from "@carbon/utils/calculate-due-date";
+import { formatExchangeRate } from "@carbon/utils/format";
+import { distinctItemText } from "@carbon/utils/items";
 import { parseDate } from "@internationalized/date";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
-import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
-import type { FetcherWithComponents } from "react-router";
-import { useFetcher } from "react-router";
+import { type FetcherWithComponents, useFetcher } from "react-router";
 import { CustomerAvatar } from "~/components";
 import {
   CustomerContact,
@@ -59,11 +55,9 @@ import { useIntegrations } from "~/hooks/useIntegrations";
 import type { StripeCustomerResolution } from "~/modules/invoicing/invoicing.service";
 import { path } from "~/utils/path";
 import { salesInvoicePostValidator } from "../../invoicing.models";
-import type {
-  SalesInvoicePostCheck,
-  SalesInvoicePostFacts
-} from "../../invoicing.utils";
 import {
+  type SalesInvoicePostCheck,
+  type SalesInvoicePostFacts,
   salesInvoiceLineAmounts,
   salesInvoicePostChecks
 } from "../../invoicing.utils";

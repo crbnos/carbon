@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { clamp } from "@carbon/utils";
+import { clamp } from "@carbon/utils/math";
 import type { RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 import { PREFETCH_DISTANCE } from "./infiniteRowsStore";

@@ -136,7 +136,7 @@ is the one on the operator's screen. Spec:
 `.ai/specs/implemented/2026-11-23-unit-quality-hold.md`.
 
 - **One reader:** `readUnitHolds` (`services/unit-hold.server.ts`) returns
-  `UnitHolds` (`~/utils/unitHold`): the blocking issues and dispositions per unit, oldest first. With
+  `UnitHolds` (`#/utils/unitHold`): the blocking issues and dispositions per unit, oldest first. With
   the setting off it reads the settings row and nothing else.
 - **The server:** `resolveWorkUnit` reads the holds of the units still to do
   (not in `member` mode, never for a lot) and `decideWorkUnit` treats a unit on
@@ -330,17 +330,17 @@ Enter or Tab ends after 700 ms of quiet. Ending sooner acted on the first half
 of a paused URL, which is itself a valid link.
 
 - The MES layout opens MES/ERP links. A kanban Create, Start or Link label
-  (`kanbanScanPath`, `~/utils/kanban`) opens its path on this deployment's
+  (`kanbanScanPath`, `#/utils/kanban`) opens its path on this deployment's
   `ERP_URL`, whatever origin it was printed from; matching the whole origin
   sent a label printed from another address to the traveler lookup ("Nothing on
   this page uses that barcode"). On an operation or assembly page
   (`/x/operation/`, `/x/assembly/`) it leaves a traveler link to the page's own
   `useTravelerScan` (see Traveler scan below). `JobOperation` and `AssemblyView`
-  complete the kanban (`isKanbanCompleteScan`, `~/utils/kanban`). That check
+  complete the kanban (`isKanbanCompleteScan`, `#/utils/kanban`). That check
   compares the label's PATH, because a label holds the origin it was printed
   from. It accepts the completed barcode override and the printed label.
 - An ERP item link (`/x/part/<id>`, also material, tool, consumable;
-  `parseItemCode`, `~/utils/itemScan`) scanned on the operation page is issued
+  `parseItemCode`, `#/utils/itemScan`) scanned on the operation page is issued
   to the job, and the operator stays on the page (`useItemScan` →
   `x+/issue-scan.tsx` → `issueScannedItem`, `services/issue.server.ts`). The
   server decides (`planItemScanIssue`, tested). A part or tool is counted: ONE
@@ -356,7 +356,7 @@ of a paused URL, which is itself a valid link.
   suggests at the job's location. The action returns numbers (`quantity`,
   `issued`, `required` over every line of the item a scan can fill,
   `itemScanTotals`), and the hook words the toast with `formatQuantity`.
-- **The scan queue** (`useItemScan`, `~/utils/itemScanQueue`, tested). No scan
+- **The scan queue** (`useItemScan`, `#/utils/itemScanQueue`, tested). No scan
   may be lost, so a scan made while an issue is in flight waits; scans of one
   item for one unit are sent together as `pieces`, into that unit. A loading toast shows how many wait.
   The wedge callback returns no promise and sets `whilePending`
@@ -377,7 +377,7 @@ of a paused URL, which is itself a valid link.
   after EVERY action on the page, and acting on each reload reopened the last
   scanned unit's traveler page after each issue.
 - A kanban Complete scan on a serial part completes the unit the operator
-  holds: `kanbanCompleteTarget` (`~/utils/kanban`, tested) sends the held unit
+  holds: `kanbanCompleteTarget` (`#/utils/kanban`, tested) sends the held unit
   (`useWorkUnit`) to `end.$operationId` when it is still open here. With none,
   the first operation lets the route take the next unit in order; a later
   operation asks for the unit instead. The route decides the same way with
@@ -404,7 +404,7 @@ of a paused URL, which is itself a valid link.
   A scan no handler takes stays in the field.
 - A scan outside a field that no handler takes is kept from the page, and
   the layout's `onUnrecognized` handles it. A traveler link
-  (`parseTravelerCode`, `~/utils/traveler`) opens `path.to.traveler(id)`. Any
+  (`parseTravelerCode`, `#/utils/traveler`) opens `path.to.traveler(id)`. Any
   other code goes to `x+/traveler.resolve.tsx`. It finds a unit by id, then by
   `readableId` (`findTrackedEntityByCode`). So the raw id on an old label still
   opens its traveler. A code that matches 2 units, or none, shows a toast.
@@ -461,7 +461,7 @@ calling the resolver or being listed; its test lists every unit writer, so a
 new one has to be reviewed.
 
 **The screen: `useWorkUnit`** (`JobOperation/hooks/useWorkUnit.ts`) over the
-pure `serialUnitSelection` and `workUnitReducer` (`~/utils/workUnit`, tested),
+pure `serialUnitSelection` and `workUnitReducer` (`#/utils/workUnit`, tested),
 the same for `JobOperation` and `AssemblyView`.
 
 - **The units** are `operationUnits`. Completed serials consume operation capacity.
@@ -496,7 +496,7 @@ the same for `JobOperation` and `AssemblyView`.
   stays disabled while the held unit is done here. Paging to a unit in
   `AssemblyView` picks it.
 - On a later serial operation with no unit on screen, neither view shows any
-  unit's records (`shownRecordIndex`, `~/utils/workUnit`): steps read "not
+  unit's records (`shownRecordIndex`, `#/utils/workUnit`): steps read "not
   recorded", the steps bar shows none, and the unit counter reads "No unit
   selected".
 - A finished unit looked back at still takes the `member` writes, which name
@@ -517,7 +517,7 @@ the same for `JobOperation` and `AssemblyView`.
   (each queue entry keeps it). When the held unit changes, the scans waiting
   for the old one are dropped with the "not issued" toast. The Issue dialog
   opens only on the unit the scan was made for, never while no unit is held
-  (`keepScansForUnit`, `canChooseInDialog`, `~/utils/itemScanQueue`, tested).
+  (`keepScansForUnit`, `canChooseInDialog`, `#/utils/itemScanQueue`, tested).
 - **Inspection view.** A lot decides its units through Reject / Partial, which
   name each one. Its action-sheet Scrap and Quality Issue name a serial unit
   only when one is left open; Scrap is disabled for a serial lot with more.
@@ -563,7 +563,7 @@ was printed from.
      asks for the unit.
   3. Anything else navigates to the traveler route.
 - **Later operations of a serial part** (`decideTravelerClaim`,
-  `~/utils/traveler`, tested). Each claim option carries `laterSerial`: its
+  `#/utils/traveler`, tested). Each claim option carries `laterSerial`: its
   make method is serial and it is not the first operation of it
   (`readOperationUnitFacts`, `services/work-unit.server.ts`: the rule
   `resolveWorkUnit` uses, read once for all candidates in `getClaimOptions`;
@@ -580,7 +580,7 @@ was printed from.
   `jobOperationTrackedEntity` rows applies only to the units in those rows.
   An operation with no rows applies to every unit. `getOperationScopes`
   (`services/traveler.server.ts`) reads the rows of a set of operations in
-  one paged read. `isUnitInOperationScope` (`~/utils/traveler`) does the
+  one paged read. `isUnitInOperationScope` (`#/utils/traveler`) does the
   check. The traveler route reads the rows once for all of its active
   operations. It uses them for the open operations of the unit and for the
   next unit of each issue candidate. `isUnitInProduction` reads them for the
@@ -606,7 +606,7 @@ was printed from.
   the rows, and switching back fills Select again. A scanned lot takes the
   quantity needed, up to what it holds, and the scanner's Enter submits it.
   The header shows the part's photo and number.
-- **What still needs the item** (`pickTravelerMaterial`, `~/utils/traveler`,
+- **What still needs the item** (`pickTravelerMaterial`, `#/utils/traveler`,
   tested). Only a material on this operation, then one with no operation, can
   take the unit (each group in id order). A serial parent
   (`jobMakeMethod.requiresSerialTracking`) takes a material while its
@@ -637,7 +637,7 @@ was printed from.
 `companySettings.requireTrackedMaterialsIssued` refuses to complete a unit
 while its serial or batch materials are not scanned in.
 
-- **The rule.** `unissuedTrackedMaterials` (`~/utils/trackedMaterials`, tested)
+- **The rule.** `unissuedTrackedMaterials` (`#/utils/trackedMaterials`, tested)
   lists the tracked materials of the make method that the operation consumes:
   its own materials, plus the materials with no operation when it is the
   first open operation of its make method (lowest `order`, then id: where
@@ -835,7 +835,7 @@ while its serial or batch materials are not scanned in.
 - **Short stock.** `getJobMaterialsByOperationId` sets `stockShortage`
   (`{ available, needed }`) on a Pull from Inventory material when the stock in
   its `liveStorageUnits` is less than what the job's materials of that item still
-  need (`materialStockShortages`, `~/utils/materialStock`, tested; job-wide, set
+  need (`materialStockShortages`, `#/utils/materialStock`, tested; job-wide, set
   before `quantityIssued` is narrowed to one unit). `ShortStockBadge` shows it in
   the materials table and list, the assembly parts list and the Issue dialog
   header. No shortage is shown when the bin read failed.
@@ -859,7 +859,7 @@ when `parentIsSerial`) Serial Numbers.
 `useOperation` subscribes on topic `job-operations:${operation.id}` to postgres changes
 on `job`, `productionEvent` (filtered by `jobOperationId`), and `jobOperation`. Event
 inserts/updates/deletes patch local state; a job update revalidates through
-`useRealtimeRevalidator` (`~/hooks`), which skips while any fetcher is
+`useRealtimeRevalidator` (`#/hooks`), which skips while any fetcher is
 submitting — a submission's own writes echo back mid-action, and a revalidation
 started then makes React Router drop the action's redirect. `AssemblyView`'s
 live sync uses the same hook. A
@@ -878,7 +878,7 @@ deleted operation toasts and redirects to `path.to.operations`.
 
 ## Printing (serials)
 
-Serial Numbers section uses shared `~/components` `PrintButton` with
+Serial Numbers section uses shared `#/components` `PrintButton` with
 `context="workCenter"` and `workCenterId={operation.workCenterId}`: per-operation
 (`sourceDocument="Operation"`, routes `operationLabelsPdf`/`operationLabelsZpl`) and
 per-entity (`sourceDocument="Entity"`, `trackedEntityLabel*`). See

@@ -6,10 +6,16 @@
       "dependsOn": ["$TURBO_EXTENDS$", "//#generate:mcp"]
     },
     "test": {
-      "dependsOn": ["$TURBO_EXTENDS$", "//#generate:mcp"]
+      "dependsOn": ["$TURBO_EXTENDS$", "//#generate:mcp"],
+      "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/e2e/helpers/**"]
     },
     "typecheck": {
-      "dependsOn": ["$TURBO_EXTENDS$", "//#generate:mcp"]
+      "dependsOn": ["$TURBO_EXTENDS$", "//#generate:mcp"],
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/e2e/**/*.ts",
+        "$TURBO_ROOT$/e2e/package.json"
+      ]
     }
   }
 }

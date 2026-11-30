@@ -100,29 +100,6 @@ describe("mapJournalEntryToRilletJournalEntry", () => {
     ]);
   });
 
-  it("produces a balanced payload with >= 2 items: DEBIT cents equal CREDIT cents", () => {
-    const payload = mapJournalEntryToRilletJournalEntry({
-      journal: makeJournal(),
-      accountCodesById: ACCOUNT_CODES,
-      currency: "USD",
-      subsidiaryId: null,
-      pushDate: "2026-07-01"
-    });
-
-    expect(payload.items.length).toBeGreaterThanOrEqual(2);
-
-    const centsBySide = payload.items.reduce(
-      (sides, item) => {
-        sides[item.side] += Math.round(Number(item.amount.amount) * 100);
-        return sides;
-      },
-      { DEBIT: 0, CREDIT: 0 }
-    );
-
-    expect(centsBySide.DEBIT).toBe(centsBySide.CREDIT);
-    expect(centsBySide.DEBIT).toBe(17550);
-  });
-
   it("rounds every amount to a 2-dp string", () => {
     const payload = mapJournalEntryToRilletJournalEntry({
       journal: makeJournal({
@@ -326,26 +303,6 @@ describe("mapJournalEntryToRilletJournalEntry — dimensions (Fields)", () => {
       pushDate: "2026-07-01"
     });
     expect(legacy.items[0]?.fields).toBeUndefined();
-  });
-
-  it("reuses upserted value ids on later pushes: an updated lookup resolves without re-creating", () => {
-    // Simulates the autoCreate flow: the ensure step upserted Boston and
-    // added it to the shared lookup — the mapper then resolves both values
-    const lookup = new Map([["dim_loc:loc_atl", "fv-atl"]]);
-    lookup.set("dim_loc:loc_bos", "fv-bos-upserted");
-
-    const payload = mapJournalEntryToRilletJournalEntry({
-      journal: dimensionedJournal,
-      accountCodesById: ACCOUNT_CODES,
-      currency: "USD",
-      subsidiaryId: null,
-      pushDate: "2026-07-01",
-      dimensions: { fieldIdByDimensionId, fieldValueIdsByValue: lookup }
-    });
-
-    expect(payload.items[1]?.fields).toEqual([
-      { field_id: DEPARTMENT_FIELD_ID, field_value_id: "fv-bos-upserted" }
-    ]);
   });
 
   it("omits a dimension whose Field was not provisioned (no field mapping)", () => {

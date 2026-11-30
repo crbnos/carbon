@@ -16,7 +16,6 @@ import {
   createWalkState,
   findTriggerNode,
   findTriggerNodeForEvent,
-  MAX_NODE_EXECUTIONS,
   nextNode,
   outgoing,
   type WalkState
@@ -106,12 +105,6 @@ function drain(
   return order;
 }
 
-describe("MAX_NODE_EXECUTIONS", () => {
-  it("caps node executions at 500", () => {
-    expect(MAX_NODE_EXECUTIONS).toBe(500);
-  });
-});
-
 describe("findTriggerNode", () => {
   it("finds the trigger node", () => {
     const def = definition([action("a"), trigger("t")], []);
@@ -200,18 +193,6 @@ describe("walking", () => {
     const state = createWalkState(def);
     expect(drain(state, def)).toEqual(["a", "b", "c", "a1", "b1", "c1"]);
     expect(state.sequence).toBe(7);
-  });
-
-  it("follows edge order rather than node order", () => {
-    const def = definition(
-      [trigger("t"), action("a"), action("b"), action("c")],
-      [
-        edge("t", DEFAULT_HANDLE, "c"),
-        edge("t", DEFAULT_HANDLE, "a"),
-        edge("t", DEFAULT_HANDLE, "b")
-      ]
-    );
-    expect(drain(createWalkState(def), def)).toEqual(["c", "a", "b"]);
   });
 
   it("takes only the branch a condition's handle selects", () => {

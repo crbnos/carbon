@@ -174,5 +174,3 @@ export function workEventId(parts: {
     CARBON_WORK_EVENT_NAMESPACE
   );
 }
-
-export const __testing = { uuidv5, sha1, toHex, CARBON_WORK_EVENT_NAMESPACE };

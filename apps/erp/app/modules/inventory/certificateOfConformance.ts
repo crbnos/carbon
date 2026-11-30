@@ -8,7 +8,7 @@
  * the inputs; this only turns them into the printed lines. No I/O.
  */
 import { firstArticleItemRevision } from "@carbon/database/first-article";
-import { round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
 import type { CertificationLineageRow } from "../quality/certificationLineage";
 
 /**

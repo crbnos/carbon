@@ -3,8 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { DB } from "@carbon/database/client";
-import type { BatchType } from "@carbon/utils";
-import { batchDuration, datetime } from "@carbon/utils";
+import type { BatchType } from "@carbon/utils/batch-duration";
+import { batchDuration } from "@carbon/utils/batch-duration";
+import { datetime } from "@carbon/utils/datetime";
 import type { Kysely } from "kysely";
 import type { CalendarWindow } from "./calendar-utils.ts";
 import { nextWorkingInstant } from "./calendar-utils.ts";

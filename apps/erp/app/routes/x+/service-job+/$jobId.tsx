@@ -15,7 +15,8 @@ import {
   RecordOutlet,
   VStack
 } from "@carbon/react";
-import { isServiceJobLocked, redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
+import { isServiceJobLocked } from "@carbon/utils/service-job";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { SupabaseClient } from "@supabase/supabase-js";

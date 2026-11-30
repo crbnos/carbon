@@ -21,8 +21,9 @@ import {
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { userHasVerifiedTotpFactor } from "@carbon/auth/mfa.server";
 import { consumeOAuthState } from "@carbon/auth/oauth-state.server";
-import type { Database, Json } from "@carbon/database";
 import {
+  type Database,
+  type Json,
   activeJobStatuses,
   fetchAllFromTable,
   getCompanyTimeZone
@@ -70,19 +71,17 @@ import {
   missingPullFromLocations,
   PULLED_ITEM_TYPES
 } from "@carbon/database/strict-backflush";
-import type {
-  DocumentBlock,
-  DocumentEdit,
-  DocumentEditType,
-  DocumentSectionPlacement,
-  DocumentSettings,
-  DocumentTemplate,
-  DocumentTemplateType,
-  DocumentTheme,
-  ResolvedSection,
-  ValueEdits
-} from "@carbon/documents/template";
 import {
+  type DocumentBlock,
+  type DocumentEdit,
+  type DocumentEditType,
+  type DocumentSectionPlacement,
+  type DocumentSettings,
+  type DocumentTemplate,
+  type DocumentTemplateType,
+  type DocumentTheme,
+  type ResolvedSection,
+  type ValueEdits,
   CURRENT_TEMPLATE_FORMAT_VERSION,
   getBuiltInSection,
   isBuiltInSectionId,
@@ -97,70 +96,31 @@ import {
   withRevisionSuffix
 } from "@carbon/documents/utils";
 import { generateTestLabelZPL } from "@carbon/documents/zpl";
-import type {
-  DescriptionModes,
-  ItemEdit,
-  ItemFieldSnapshot,
-  MappedRowPlan,
-  OnshapeBomNode,
-  OnshapePushDefaults,
-  OwnedFieldChange,
-  PartPlan,
-  PartPlanRow,
-  PlanCustomField,
-  PlanCustomFieldDefinition,
-  PlanItemRow,
-  PropertyMapEntry,
-  ProposedItem,
-  ReleasePlanItem,
-  StandardFieldWriter
-} from "@carbon/ee";
 import {
-  assemblyAssetRows,
+  type DescriptionModes,
+  type ItemEdit,
+  type ItemFieldSnapshot,
+  type MappedRowPlan,
+  type OnshapeBomNode,
+  type OnshapePushDefaults,
+  type OwnedFieldChange,
+  type PartPlan,
+  type PartPlanRow,
+  type PlanCustomField,
+  type PlanCustomFieldDefinition,
+  type PlanItemRow,
+  type PropertyMapEntry,
+  type ProposedItem,
+  type ReleasePlanItem,
+  type StandardFieldWriter,
   integrations as availableIntegrations,
-  BOM_LINE_FIELDS,
-  bomAssemblySources,
-  bomLineItemType,
-  CUSTOM_FIELD_TYPE_LABELS,
-  changeNoticeDescriptionJson,
-  createdItemExtras,
-  defaultUnitOfMeasureCode,
-  externalIdForAssembly,
-  externalIdForBomLine,
-  externalIdForPart,
-  flattenNodes,
-  getIntegrationConfigById,
-  getIntegrationIdsByRole,
-  IDENTITY_FIELDS,
   type IntegrationHealthcheckResult,
   type IntegrationID,
-  ITEM_METHOD_TYPES,
-  ITEM_REPLENISHMENT_SYSTEMS,
-  ITEM_TRACKING_TYPES,
-  isModelReleaseItem,
-  MAPPABLE_VALUE_TYPES,
-  MAPPING_MODES,
-  mappedFieldValues,
-  mergeChangeNoticeEdit,
-  mergeCustomFieldValues,
-  mergeEditsForCreates,
-  mergeExistingItemEdits,
-  normalizeConfiguration,
-  pickAdoptTarget,
-  pickBomChildRow,
-  pickReuseRow,
-  pickRevisionBase,
+  getIntegrationConfigById,
+  getIntegrationIdsByRole,
   picksCredentialFreeEmail,
-  proposeItem,
-  reconcilePushDefaults,
-  releaseBomKey,
   resolveIntegrationSecrets,
-  STANDARD_FIELD_IDS,
-  splitSecrets,
-  standardField,
-  standardSourceErrors,
-  targetKey,
-  translationErrors
+  splitSecrets
 } from "@carbon/ee";
 import {
   buildRilletFieldTarget,
@@ -194,15 +154,13 @@ import {
 } from "@carbon/ee/integrations/connections";
 import type { OeeDevice } from "@carbon/ee/oee";
 import { getOeeProvider } from "@carbon/ee/oee.server";
-import type {
-  DraftCandidate,
-  ManualLineRow,
-  MappedLineRow,
-  ReleaseExportSelection,
-  StoredAssemblyPlan,
-  StoredReleasePlan
-} from "@carbon/ee/onshape";
 import {
+  type DraftCandidate,
+  type ManualLineRow,
+  type MappedLineRow,
+  type ReleaseExportSelection,
+  type StoredAssemblyPlan,
+  type StoredReleasePlan,
   chunkFilterValues,
   DRAFT_MARKER_ENTITY_TYPE,
   exchangeOnshapeAuthorizationCode,
@@ -226,6 +184,45 @@ import {
   patchOnshapeOAuthGrant,
   patchOnshapeSettings
 } from "@carbon/ee/onshape.server";
+import {
+  BOM_LINE_FIELDS,
+  CUSTOM_FIELD_TYPE_LABELS,
+  IDENTITY_FIELDS,
+  ITEM_METHOD_TYPES,
+  ITEM_REPLENISHMENT_SYSTEMS,
+  ITEM_TRACKING_TYPES,
+  MAPPABLE_VALUE_TYPES,
+  MAPPING_MODES,
+  STANDARD_FIELD_IDS,
+  assemblyAssetRows,
+  bomAssemblySources,
+  bomLineItemType,
+  changeNoticeDescriptionJson,
+  createdItemExtras,
+  defaultUnitOfMeasureCode,
+  externalIdForAssembly,
+  externalIdForBomLine,
+  externalIdForPart,
+  flattenNodes,
+  isModelReleaseItem,
+  mappedFieldValues,
+  mergeChangeNoticeEdit,
+  mergeCustomFieldValues,
+  mergeEditsForCreates,
+  mergeExistingItemEdits,
+  normalizeConfiguration,
+  pickAdoptTarget,
+  pickBomChildRow,
+  pickReuseRow,
+  pickRevisionBase,
+  proposeItem,
+  reconcilePushDefaults,
+  releaseBomKey,
+  standardField,
+  standardSourceErrors,
+  targetKey,
+  translationErrors
+} from "@carbon/ee/onshape/fields";
 import {
   ONSHAPE_PANEL_INTEGRATION_IDS,
   ONSHAPE_V2_INTEGRATION_ID
@@ -256,17 +253,16 @@ import { redis } from "@carbon/kv";
 import { loadTaxSummary } from "@carbon/lib/sales-invoice-document.server";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
+import { indexBy } from "@carbon/utils/arrays";
 import {
-  datetime,
-  indexBy,
   isInternalEmail,
-  labelSizes,
-  requireAffected,
-  requiresItarEntityCertification,
-  searchFilter,
-  toSafeHref,
-  withLabelDpi
-} from "@carbon/utils";
+  requiresItarEntityCertification
+} from "@carbon/utils/const";
+import { datetime } from "@carbon/utils/datetime";
+import { labelSizes, withLabelDpi } from "@carbon/utils/labels";
+import { requireAffected } from "@carbon/utils/require-affected";
+import { searchFilter } from "@carbon/utils/supabase";
+import { toSafeHref } from "@carbon/utils/url";
 import { parseAbsolute, parseDate } from "@internationalized/date";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { type Insertable, type Selectable, sql } from "kysely";
@@ -337,27 +333,32 @@ import { DataType } from "~/modules/shared/types";
 import { getItarCertificationStatus } from "~/modules/users/users.service";
 import { canAccessBackups } from "~/utils/backups";
 import { path } from "~/utils/path";
-import type { GenericQueryFilters, Paging } from "~/utils/query";
-import { listCount, setGenericQueryFilters } from "~/utils/query";
+import {
+  type GenericQueryFilters,
+  type Paging,
+  listCount,
+  setGenericQueryFilters
+} from "~/utils/query";
 import { sanitize } from "~/utils/supabase";
 import {
   type CompanyBackupSummary,
   listCompanyBackupFolders
 } from "./backups.service";
-import type {
-  IntegrationErrorCode,
-  SharedIntegrationErrorCode
-} from "./integration-errors";
-import { integrationErrorSearch } from "./integration-errors";
-import type { OAuthPopupOutcome, OAuthPopupResult } from "./oauth-popup";
-import { OAUTH_POPUP_MESSAGE } from "./oauth-popup";
-import { oeeDevicesCacheKey } from "./oee-devices-cache";
-import type {
-  itemSerialSequenceValidator,
-  sequenceValidator,
-  subsidiaryValidator
-} from "./settings.models";
 import {
+  type IntegrationErrorCode,
+  type SharedIntegrationErrorCode,
+  integrationErrorSearch
+} from "./integration-errors";
+import {
+  type OAuthPopupOutcome,
+  type OAuthPopupResult,
+  OAUTH_POPUP_MESSAGE
+} from "./oauth-popup";
+import { oeeDevicesCacheKey } from "./oee-devices-cache";
+import {
+  type itemSerialSequenceValidator,
+  type sequenceValidator,
+  type subsidiaryValidator,
   type BaseCurrencyChangeBlocker,
   companyValidator,
   type customFieldValidator

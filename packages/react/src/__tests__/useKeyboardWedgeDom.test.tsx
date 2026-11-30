@@ -8,15 +8,7 @@ import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi
-} from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useKeyboardWedge, useScanPending } from "../hooks/useKeyboardWedge";
 
 const LABEL = "https://erp.carbon.ms/api/kanban/complete/kbn_8f3k2m1q";
@@ -70,12 +62,6 @@ function scan(
   }
   return suffix ? press(suffix, target) : null;
 }
-
-beforeAll(() => {
-  (
-    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-  ).IS_REACT_ACT_ENVIRONMENT = true;
-});
 
 beforeEach(() => {
   // jsdom stamps every event with Date.now(): faking it sets the key timing.

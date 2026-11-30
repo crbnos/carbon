@@ -5,7 +5,7 @@
 import { authorize } from "@carbon/auth/auth.server";
 import { getLogger } from "@carbon/logger";
 import { Button, LabelWithHelp } from "@carbon/react";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuCirclePlus } from "react-icons/lu";
 import type { LoaderFunctionArgs } from "react-router";

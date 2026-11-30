@@ -105,7 +105,6 @@
     "tailwind-scrollbar-hide": "catalog:",
     "tailwindcss": "catalog:",
     "tailwindcss-animate": "catalog:",
-    "tsup": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:",
@@ -127,5 +126,14 @@
   },
   "sideEffects": [
     "./app/zod.client.ts"
-  ]
+  ],
+  "imports": {
+    "#/*": [
+      "./app/*",
+      "./app/*.ts",
+      "./app/*.tsx",
+      "./app/*/index.ts",
+      "./app/*/index.tsx"
+    ]
+  }
 }

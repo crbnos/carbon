@@ -9168,6 +9168,9 @@ msgstr "관련 문서를 로드할 수 없습니다. 새 문서를 생성하기 
 msgid "Couldn't load the choices for this field."
 msgstr "이 필드의 선택 항목을 로드할 수 없습니다."
 
+msgid "Couldn't load the details"
+msgstr "세부 정보를 불러올 수 없습니다"
+
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "부품 파일을 불러오지 못해 아무 파일도 전송되지 않습니다."
 
@@ -13118,12 +13121,6 @@ msgstr "파일 삭제 오류"
 msgid "Error downloading file"
 msgstr "파일 다운로드 오류"
 
-msgid "Error fetching customer data"
-msgstr "고객 데이터 조회 오류"
-
-msgid "Error fetching supplier data"
-msgstr "공급업체 데이터 조회 오류"
-
 msgid "Error loading assigned dispatches"
 msgstr "할당된 유지보수 지시 로드 오류"
 
@@ -13962,9 +13959,6 @@ msgstr "설정 파라미터를 불러오지 못했습니다"
 msgid "Failed to load customer assets"
 msgstr "고객 자산을 로드할 수 없습니다"
 
-msgid "Failed to load customer part details"
-msgstr "고객 부품 세부정보를 불러오지 못했습니다"
-
 msgid "Failed to load data"
 msgstr "데이터를 불러오지 못했습니다"
 
@@ -13973,9 +13967,6 @@ msgstr "수입 검사 로드 실패"
 
 msgid "Failed to load item data"
 msgstr "품목 데이터를 불러오지 못했습니다"
-
-msgid "Failed to load item details"
-msgstr "품목 세부정보를 불러오지 못했습니다"
 
 msgid "Failed to load job operations"
 msgstr "작업 지시 공정 로드 실패"
@@ -14016,17 +14007,14 @@ msgstr "출하 라인을 불러오지 못했습니다"
 msgid "Failed to load shipments"
 msgstr "출하를 불러오지 못했습니다"
 
-msgid "Failed to load supplier part details"
-msgstr "공급업체 부품 세부정보를 불러오지 못했습니다"
-
 msgid "Failed to load supplier return lines"
 msgstr "공급업체 반품 라인을 로드하지 못했습니다"
 
 msgid "Failed to load supplier returns"
 msgstr "공급업체 반품을 로드하지 못했습니다"
 
-msgid "Failed to load the rental rates"
-msgstr "렌탈 요금을 로드하지 못했습니다."
+msgid "Failed to load the supplier part"
+msgstr "공급업체 부품을 불러오지 못했습니다"
 
 msgid "Failed to load the suppliers"
 msgstr "공급업체를 불러오지 못했습니다"

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { scrapAllowance } from "@carbon/database/precision";
 import { DatePicker, ValidatedForm } from "@carbon/form";
 import {
   Badge,
@@ -30,7 +31,6 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import { scrapAllowance } from "@carbon/utils";
 import {
   getLocalTimeZone,
   isSameDay,

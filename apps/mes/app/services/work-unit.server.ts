@@ -21,13 +21,13 @@ import {
   isUnitOnHold,
   type UnitHolds,
   unitOnHoldMessage
-} from "~/utils/unitHold";
-import { operationUnits } from "~/utils/workUnit";
+} from "#/utils/unitHold";
 import {
-  getOperationUnitAxis,
+  operationUnits,
   isSerialEntityIncompleteForOperation,
   type SerialEntityForSelection
-} from "./operations.service";
+} from "#/utils/workUnit";
+import { getOperationUnitAxis } from "./operations.service";
 import { readUnitHolds } from "./unit-hold.server";
 
 const log = getLogger("mes", "work-unit");

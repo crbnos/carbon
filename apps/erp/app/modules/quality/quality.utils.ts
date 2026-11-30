@@ -281,3 +281,18 @@ export function issueTrendAxis(
     showCounts: busiestWeek > 0 && busiestWeek * 4 <= axis.niceMax
   };
 }
+
+export type NonTrackedOrigin = "receipt" | "production" | "none";
+
+/**
+ * Where an NCR's non-tracked stock stands, from the source documents of its
+ * linked inspections. A Receipt reject already wrote the lot off; a Job
+ * Operation or First Article lot is WIP that never reached on-hand; with no
+ * inspection link the stock is still on hand.
+ */
+export function nonTrackedOrigin(
+  inspectionSources: readonly (string | null | undefined)[]
+): NonTrackedOrigin {
+  if (inspectionSources.includes("Receipt")) return "receipt";
+  return inspectionSources.length > 0 ? "production" : "none";
+}

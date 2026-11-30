@@ -10,12 +10,10 @@ import { trigger } from "@carbon/jobs";
 import { postSuggestionToCarbonSlack } from "@carbon/lib/slack.server";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
-import {
-  datetime,
-  NOT_APPLIED_CODE,
-  requireAffected,
-  unchecked
-} from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { NOT_APPLIED_CODE } from "@carbon/utils/error-reason";
+import { unchecked } from "@carbon/utils/object";
+import { requireAffected } from "@carbon/utils/require-affected";
 import { parseAbsolute } from "@internationalized/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";

@@ -7,9 +7,8 @@ import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
-import { getPreferenceHeaders } from "@carbon/utils";
-import type { ActionFunctionArgs } from "react-router";
-import { data } from "react-router";
+import { getPreferenceHeaders } from "@carbon/utils/headers";
+import { type ActionFunctionArgs, data } from "react-router";
 import { sendCertificateOfConformance } from "~/modules/inventory/certificateOfConformance.pdf";
 import { certificateOfConformanceSendValidator } from "~/modules/inventory/inventory.models";
 

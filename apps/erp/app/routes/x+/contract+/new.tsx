@@ -4,9 +4,10 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import type { ContractBillingBasis } from "@carbon/database/contract-schedule";
+import { suggestContractType } from "@carbon/database/contract-schedule";
 import { validator } from "@carbon/form";
-import type { ContractBillingBasis } from "@carbon/utils";
-import { redirect, suggestContractType } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";

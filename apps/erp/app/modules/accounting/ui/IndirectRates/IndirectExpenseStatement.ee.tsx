@@ -2,6 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { round } from "@carbon/database/precision";
 import type { IndirectPool, IndirectRate } from "@carbon/ee/indirect-rates";
 import {
   cn,
@@ -13,7 +14,7 @@ import {
   Thead,
   Tr
 } from "@carbon/react";
-import { formatQuantity, round } from "@carbon/utils";
+import { formatQuantity } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { Empty } from "~/components";

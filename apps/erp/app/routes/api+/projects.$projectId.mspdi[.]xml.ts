@@ -5,7 +5,7 @@
 import { authorize } from "@carbon/auth/auth.server";
 import { getCompanyTimeZone } from "@carbon/database";
 import { getLogger } from "@carbon/logger";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import type { LoaderFunctionArgs } from "react-router";
 import {
   buildMspdiXml,

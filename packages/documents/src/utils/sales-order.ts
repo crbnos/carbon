@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
-import { distinctItemText } from "@carbon/utils";
+import { distinctItemText } from "@carbon/utils/items";
 import { formatLinePartNumber, type PartNumberDisplay } from "./part-number";
 
 type LineCustomerPart = { id: string | null; revision: string | null };

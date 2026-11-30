@@ -26,8 +26,8 @@ import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { LuChevronLeft, LuEllipsisVertical } from "react-icons/lu";
 import { Link } from "react-router";
-import { Controls } from "~/components/JobOperation/components/Controls";
-import { MesAppBar } from "~/components/MesAppBar";
+import { Controls } from "#/components/JobOperation/components/Controls";
+import { MesAppBar } from "#/components/MesAppBar";
 
 /**
  * The job operation view's frame, for a record a technician works the same

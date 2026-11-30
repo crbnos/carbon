@@ -30,25 +30,25 @@ import {
 } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Link, useLoaderData } from "react-router";
-import { DateTime } from "~/components";
-import type { ColumnFilter } from "~/components/Filter";
-import { ActiveFilters, Filter, useFilters } from "~/components/Filter";
-import { MesAppBar, MesQueueHeader } from "~/components/MesAppBar";
-import { MesEmptyState } from "~/components/MesEmptyState";
-import { AssigneeTags } from "~/components/OperationCardParts";
-import SearchFilter from "~/components/SearchFilter";
-import { userContext } from "~/context";
-import { useUrlParams } from "~/hooks";
-import { getWorkCentersByCompany } from "~/services/operations.service";
+import { DateTime } from "#/components";
+import type { ColumnFilter } from "#/components/Filter";
+import { ActiveFilters, Filter, useFilters } from "#/components/Filter";
+import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
+import { MesEmptyState } from "#/components/MesEmptyState";
+import { AssigneeTags } from "#/components/OperationCardParts";
+import SearchFilter from "#/components/SearchFilter";
+import { userContext } from "#/context";
+import { useUrlParams } from "#/hooks";
+import { getWorkCentersByCompany } from "#/services/operations.service";
 import {
   getInspectionJobOperations,
   getInspectionReceiptLines,
   getOpenInspections
-} from "~/services/quality.service";
-import type { Handle } from "~/utils/handle";
-import { pageMeta } from "~/utils/meta";
-import { withOrigin } from "~/utils/origin";
-import { path } from "~/utils/path";
+} from "#/services/quality.service";
+import type { Handle } from "#/utils/handle";
+import { pageMeta } from "#/utils/meta";
+import { withOrigin } from "#/utils/origin";
+import { path } from "#/utils/path";
 
 export const handle: Handle = {
   realtime: ["inspection"]

@@ -9168,6 +9168,9 @@ msgstr "Impossibile caricare i documenti correlati. Aggiorna prima di crearne un
 msgid "Couldn't load the choices for this field."
 msgstr "Impossibile caricare le scelte per questo campo."
 
+msgid "Couldn't load the details"
+msgstr "Impossibile caricare i dettagli"
+
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "Impossibile caricare i file dei componenti, quindi non ne verrà inviato nessuno."
 
@@ -13118,12 +13121,6 @@ msgstr "Errore durante l'eliminazione del file"
 msgid "Error downloading file"
 msgstr "Errore durante il download del file"
 
-msgid "Error fetching customer data"
-msgstr "Errore nel recupero dei dati del cliente"
-
-msgid "Error fetching supplier data"
-msgstr "Errore nel recupero dei dati del fornitore"
-
 msgid "Error loading assigned dispatches"
 msgstr "Errore nel caricamento degli Interventi di manutenzione Assegnati"
 
@@ -13962,9 +13959,6 @@ msgstr "Impossibile caricare i parametri di configurazione"
 msgid "Failed to load customer assets"
 msgstr "Impossibile caricare le risorse del cliente"
 
-msgid "Failed to load customer part details"
-msgstr "Impossibile caricare i dettagli della parte cliente"
-
 msgid "Failed to load data"
 msgstr "Impossibile caricare i dati"
 
@@ -13973,9 +13967,6 @@ msgstr "Impossibile caricare i controlli in accettazione"
 
 msgid "Failed to load item data"
 msgstr "Impossibile caricare i dati dell'elemento"
-
-msgid "Failed to load item details"
-msgstr "Impossibile caricare i dettagli dell'articolo"
 
 msgid "Failed to load job operations"
 msgstr "Impossibile caricare le operazioni dell'ordine"
@@ -14016,17 +14007,14 @@ msgstr "Impossibile caricare le righe di spedizione"
 msgid "Failed to load shipments"
 msgstr "Impossibile caricare le spedizioni"
 
-msgid "Failed to load supplier part details"
-msgstr "Impossibile caricare i dettagli della parte fornitore"
-
 msgid "Failed to load supplier return lines"
 msgstr "Impossibile caricare le linee di reso del fornitore"
 
 msgid "Failed to load supplier returns"
 msgstr "Impossibile caricare i resi del fornitore"
 
-msgid "Failed to load the rental rates"
-msgstr "Impossibile caricare le tariffe di noleggio"
+msgid "Failed to load the supplier part"
+msgstr "Impossibile caricare la parte fornitore"
 
 msgid "Failed to load the suppliers"
 msgstr "Impossibile caricare i fornitori"

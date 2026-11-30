@@ -12,13 +12,15 @@ import {
   ModalOverlay,
   ModalTitle
 } from "@carbon/react";
-import type { Violation } from "@carbon/utils";
+import { getRegistryId } from "@carbon/testing";
+import type { Violation } from "@carbon/utils/rules";
 import { useMemo } from "react";
 import { LuOctagonAlert, LuTriangleAlert } from "react-icons/lu";
 
 type RuleNameMap = Record<string, string>;
 
 type RuleViolationModalProps = {
+  open: boolean;
   violations: Violation[];
   ruleNames?: RuleNameMap;
   onCancel: () => void;
@@ -27,6 +29,7 @@ type RuleViolationModalProps = {
 };
 
 export default function RuleViolationModal({
+  open,
   violations,
   ruleNames,
   onCancel,
@@ -49,17 +52,15 @@ export default function RuleViolationModal({
     };
   }, [violations]);
 
-  if (violations.length === 0) return null;
-
   return (
     <Modal
-      open
+      open={open}
       onOpenChange={(open) => {
         if (!open) onCancel();
       }}
     >
       <ModalOverlay />
-      <ModalContent>
+      <ModalContent data-testid={getRegistryId("ruleViolation.dialog")}>
         <ModalHeader>
           <ModalTitle>
             <span className="flex items-center gap-2">
@@ -100,6 +101,7 @@ export default function RuleViolationModal({
           </Button>
           <Button
             variant={hasError ? "destructive" : "solid"}
+            data-testid={getRegistryId("submit")}
             onClick={onAcknowledge}
             isDisabled={hasError || isSubmitting}
             isLoading={isSubmitting}

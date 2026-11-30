@@ -14,12 +14,10 @@ import {
   themeSchema
 } from "@carbon/documents/template";
 import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
-import {
-  isValidTimeZone,
-  labelSizes,
-  type ThemeName,
-  themeColorValidator
-} from "@carbon/utils";
+import { isValidTimeZone } from "@carbon/utils/geo";
+import { labelSizes } from "@carbon/utils/labels";
+import type { ThemeName } from "@carbon/utils/themes";
+import { themeColorValidator } from "@carbon/utils/types";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { plmReleaseControl } from "~/modules/items/items.models";

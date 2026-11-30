@@ -3,12 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
-import {
-  DEFAULT_LABEL_DPI,
-  datetime,
-  type LabelDpi,
-  searchFilter
-} from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { DEFAULT_LABEL_DPI, type LabelDpi } from "@carbon/utils/labels";
+import { searchFilter } from "@carbon/utils/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { LabelTemplateType } from "./registry";
 import type {

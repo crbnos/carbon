@@ -9,15 +9,15 @@
 
 import { error, success } from "@carbon/auth";
 import { flash } from "@carbon/auth/session.server";
-import type { Database } from "@carbon/database";
-import { activeJobStatuses } from "@carbon/database";
+import { type Database, activeJobStatuses } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { evaluateLinesForSurface, isBlocked } from "@carbon/ee/rules.server";
 import { getLogger } from "@carbon/logger";
-import { datetime, redirect } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { redirect } from "@carbon/utils/redirect";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { erpPosting } from "~/services/erp";
-import { getWorkCenterWithBlockingStatus } from "~/services/maintenance.service";
+import type { erpPosting } from "#/services/erp";
+import { getWorkCenterWithBlockingStatus } from "#/services/maintenance.service";
 import {
   abilityBlockRefusal,
   finishJobOperation,
@@ -26,16 +26,16 @@ import {
   postEndedProductionEvents,
   startMachineProductionEvent,
   startProductionEvent
-} from "~/services/operations.service";
-import { autoPrintOperationLabel } from "~/services/printing.server";
+} from "#/services/operations.service";
+import { autoPrintOperationLabel } from "#/services/printing.server";
 import {
   checkStrictBackflush,
   generateFirstArticlesForStartedJob
-} from "~/services/quality.server";
-import { assignSerialNumberOnFirstTouch } from "~/services/serial-number.server";
-import { resolveWorkUnit } from "~/services/work-unit.server";
-import { OUTSIDE_PROCESSING_REFUSAL } from "~/utils/operationView";
-import { path } from "~/utils/path";
+} from "#/services/quality.server";
+import { assignSerialNumberOnFirstTouch } from "#/services/serial-number.server";
+import { resolveWorkUnit } from "#/services/work-unit.server";
+import { OUTSIDE_PROCESSING_REFUSAL } from "#/utils/operationView";
+import { path } from "#/utils/path";
 
 const logger = getLogger("mes", "kanban-scan");
 

@@ -19,7 +19,8 @@ import {
   VStack
 } from "@carbon/react";
 import { getCheckoutUrl, hasUsedFreeTrial } from "@carbon/stripe/stripe.server";
-import { Edition, redirect, redirectExternal } from "@carbon/utils";
+import { redirect, redirectExternal } from "@carbon/utils/redirect";
+import { Edition } from "@carbon/utils/types";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { useMemo } from "react";

@@ -4,7 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import type { ActionFunctionArgs } from "react-router";
-import { clockIn, clockOut } from "~/services/people.service";
+import { clockIn, clockOut } from "#/services/people.service";
 
 export async function action({ request }: ActionFunctionArgs) {
   const { client, companyId, userId } = await authorize(request, {});

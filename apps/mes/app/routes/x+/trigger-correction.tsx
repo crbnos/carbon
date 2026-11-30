@@ -11,9 +11,9 @@ import { holdsGate } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { erpPosting } from "~/services/erp";
-import { triggerCorrectionValidator } from "~/services/models";
-import { resolveWorkUnit } from "~/services/work-unit.server";
+import { erpPosting } from "#/services/erp";
+import { triggerCorrectionValidator } from "#/services/models";
+import { resolveWorkUnit } from "#/services/work-unit.server";
 
 /** Sends a unit through the correction the operator confirmed. */
 export async function action({ request }: ActionFunctionArgs) {

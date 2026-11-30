@@ -4,7 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import { anyOf, ITEM_PAGES } from "@carbon/database/access";
-import { unchecked } from "@carbon/utils";
+import { unchecked } from "@carbon/utils/object";
 import { useCallback } from "react";
 import { usePermissions } from "~/hooks";
 import type { CustomerPart } from "../../../types";

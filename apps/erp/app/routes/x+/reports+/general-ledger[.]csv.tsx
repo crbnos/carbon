@@ -4,7 +4,7 @@
 
 import { CSV_CONTENT_TYPE, encodeCsvTable } from "@carbon/files/csv";
 import { getLogger } from "@carbon/logger";
-import { toDisplayCredit, toDisplayDebit } from "@carbon/utils";
+import { toDisplayCredit, toDisplayDebit } from "@carbon/utils/accounting";
 import type { LoaderFunctionArgs } from "react-router";
 import {
   getAllGeneralLedgerLines,

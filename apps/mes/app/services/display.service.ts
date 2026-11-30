@@ -10,7 +10,7 @@ import {
   isUnplanned,
   openDispatchStatuses,
   UNPLANNED_COST_DAYS
-} from "~/utils/display";
+} from "#/utils/display";
 
 /**
  * Data for the wall-mounted work center displays (`/display/:workCenterId/*`).

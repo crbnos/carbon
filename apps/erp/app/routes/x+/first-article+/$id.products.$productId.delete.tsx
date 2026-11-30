@@ -5,9 +5,8 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { redirect } from "@carbon/utils";
-import type { ActionFunctionArgs } from "react-router";
-import { data } from "react-router";
+import { redirect } from "@carbon/utils/redirect";
+import { type ActionFunctionArgs, data } from "react-router";
 import { deleteFirstArticleInspectionProduct } from "~/modules/quality/quality.service";
 import { getDatabaseClient } from "~/services/database.server";
 import { path } from "~/utils/path";

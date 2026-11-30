@@ -9168,6 +9168,9 @@ msgstr "无法加载相关文档。创建新文档前请刷新以避免重复。
 msgid "Couldn't load the choices for this field."
 msgstr "无法加载此字段的选项。"
 
+msgid "Couldn't load the details"
+msgstr "无法加载详细信息"
+
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "无法加载零件文件，因此不会发送任何文件。"
 
@@ -13118,12 +13121,6 @@ msgstr "删除文件出错"
 msgid "Error downloading file"
 msgstr "下载文件出错"
 
-msgid "Error fetching customer data"
-msgstr "获取客户数据出错"
-
-msgid "Error fetching supplier data"
-msgstr "获取供应商数据出错"
-
 msgid "Error loading assigned dispatches"
 msgstr "加载已分配的维护工单出错"
 
@@ -13962,9 +13959,6 @@ msgstr "加载配置参数失败"
 msgid "Failed to load customer assets"
 msgstr "加载客户资产失败"
 
-msgid "Failed to load customer part details"
-msgstr "无法加载客户零件详情"
-
 msgid "Failed to load data"
 msgstr "加载数据失败"
 
@@ -13973,9 +13967,6 @@ msgstr "加载来料检验失败"
 
 msgid "Failed to load item data"
 msgstr "加载项目数据失败"
-
-msgid "Failed to load item details"
-msgstr "加载项目详情失败"
 
 msgid "Failed to load job operations"
 msgstr "加载工单工序失败"
@@ -14016,17 +14007,14 @@ msgstr "加载发货行失败"
 msgid "Failed to load shipments"
 msgstr "加载发货失败"
 
-msgid "Failed to load supplier part details"
-msgstr "未能加载供应商零件详情"
-
 msgid "Failed to load supplier return lines"
 msgstr "加载供应商退货行失败"
 
 msgid "Failed to load supplier returns"
 msgstr "加载供应商退货失败"
 
-msgid "Failed to load the rental rates"
-msgstr "加载租赁费率失败"
+msgid "Failed to load the supplier part"
+msgstr "加载供应商零件失败"
 
 msgid "Failed to load the suppliers"
 msgstr "无法加载供应商"

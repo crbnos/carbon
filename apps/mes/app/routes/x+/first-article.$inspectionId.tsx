@@ -13,20 +13,23 @@ import {
 } from "@carbon/database/quality";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
-import { redirect } from "@carbon/utils";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
+import { redirect } from "@carbon/utils/redirect";
+import {
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  useLoaderData
+} from "react-router";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
-import { InspectionView } from "~/components/Inspection/InspectionView";
-import { getDatabaseClient } from "~/services/database.server";
-import { createInspectionRejectionIssue } from "~/services/quality.server";
+import { InspectionView } from "#/components/Inspection/InspectionView";
+import { getDatabaseClient } from "#/services/database.server";
+import { createInspectionRejectionIssue } from "#/services/quality.server";
 import {
   getInspection,
   getInspectionViewData
-} from "~/services/quality.service";
-import type { Job } from "~/services/types";
-import { path } from "~/utils/path";
+} from "#/services/quality.service";
+import type { Job } from "#/services/types";
+import { path } from "#/utils/path";
 
 const logger = getLogger("mes", "first-article");
 

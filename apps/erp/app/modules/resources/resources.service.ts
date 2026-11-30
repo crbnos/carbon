@@ -14,23 +14,21 @@ import {
   journalPostingStatus,
   resolveDefaultAccount
 } from "@carbon/database/journal-posting-status";
+import { EPSILON, round } from "@carbon/database/precision";
 import { storage } from "@carbon/files";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
+import { credit, debit } from "@carbon/utils/accounting";
+import { indexBy } from "@carbon/utils/arrays";
 import {
   type BatchRules,
   compactBatchRules,
-  credit,
-  datetime,
-  debit,
-  EPSILON,
-  indexBy,
-  requireAffected,
-  resolveBatchRules,
-  round,
-  searchFilter
-} from "@carbon/utils";
+  resolveBatchRules
+} from "@carbon/utils/batch-compatibility";
+import { datetime } from "@carbon/utils/datetime";
+import { requireAffected } from "@carbon/utils/require-affected";
+import { searchFilter } from "@carbon/utils/supabase";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { nanoid } from "nanoid";

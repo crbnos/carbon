@@ -8,7 +8,7 @@ import {
   getMESUrl,
   SUPABASE_URL
 } from "@carbon/auth";
-import { requestReferrer } from "@carbon/utils";
+import { requestReferrer } from "@carbon/utils/headers";
 import { generatePath } from "react-router";
 
 const x = "/x"; // from ~/routes/x+ folder

@@ -18,7 +18,7 @@ import {
   useLocalStorage,
   useViewport
 } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   LuArrowLeft,
@@ -27,20 +27,24 @@ import {
   LuTriangleAlert,
   LuWorkflow
 } from "react-icons/lu";
-import type { LoaderFunctionArgs, MetaFunction } from "react-router";
-import { Link, useLoaderData } from "react-router";
-import { JobDag } from "~/components/JobDag";
-import { JobOperationsList } from "~/components/JobDag/JobOperationsList";
-import { MesAppBar } from "~/components/MesAppBar";
+import {
+  type LoaderFunctionArgs,
+  type MetaFunction,
+  Link,
+  useLoaderData
+} from "react-router";
+import { JobDag } from "#/components/JobDag";
+import { JobOperationsList } from "#/components/JobDag/JobOperationsList";
+import { MesAppBar } from "#/components/MesAppBar";
 import {
   getJobOperationDependencies,
   getJobOperations
-} from "~/services/operations.service";
-import { getFirstArticlePlansMissingForJob } from "~/services/quality.server";
-import { getOpenFirstArticleInspectionsForJob } from "~/services/quality.service";
-import type { Handle } from "~/utils/handle";
-import { recordMeta } from "~/utils/meta";
-import { path } from "~/utils/path";
+} from "#/services/operations.service";
+import { getFirstArticlePlansMissingForJob } from "#/services/quality.server";
+import { getOpenFirstArticleInspectionsForJob } from "#/services/quality.service";
+import type { Handle } from "#/utils/handle";
+import { recordMeta } from "#/utils/meta";
+import { path } from "#/utils/path";
 
 export const handle: Handle = {
   realtime: [

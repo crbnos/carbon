@@ -22,18 +22,19 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { datetime, richTextToPlainText } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { richTextToPlainText } from "@carbon/utils/tiptap";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LuCirclePlus } from "react-icons/lu";
 import type { LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData } from "react-router";
-import EmployeeAvatar from "~/components/EmployeeAvatar";
-import type { ColumnFilter } from "~/components/Filter";
-import { ActiveFilters, Filter, useFilters } from "~/components/Filter";
-import { MesAppBar, MesQueueHeader } from "~/components/MesAppBar";
-import { MesEmptyState } from "~/components/MesEmptyState";
-import SearchFilter from "~/components/SearchFilter";
+import EmployeeAvatar from "#/components/EmployeeAvatar";
+import type { ColumnFilter } from "#/components/Filter";
+import { ActiveFilters, Filter, useFilters } from "#/components/Filter";
+import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
+import { MesEmptyState } from "#/components/MesEmptyState";
+import SearchFilter from "#/components/SearchFilter";
 import {
   CoverageBadge,
   NewServiceJobModal,
@@ -42,16 +43,16 @@ import {
   useCoverageLabels,
   useServiceJobStatusLabels,
   useWorkSiteLabels
-} from "~/components/ServiceJob";
-import { userContext } from "~/context";
-import { useUrlParams } from "~/hooks";
-import { serviceCoverages, serviceWorkSites } from "~/services/models";
+} from "#/components/ServiceJob";
+import { userContext } from "#/context";
+import { useUrlParams } from "#/hooks";
+import { serviceCoverages, serviceWorkSites } from "#/services/models";
 import {
   getOpenServiceJobsByLocation,
   getServiceJobsAssignedTo
-} from "~/services/service.service";
-import type { Handle } from "~/utils/handle";
-import { path } from "~/utils/path";
+} from "#/services/service.service";
+import type { Handle } from "#/utils/handle";
+import { path } from "#/utils/path";
 
 export const handle: Handle = {
   realtime: ["serviceJob"]

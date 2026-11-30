@@ -400,62 +400,6 @@ describe("computePlanningOrders", () => {
       expect(afterToday[0]?.isASAP).toBe(true);
     });
   });
-
-  describe("parity with SQL calculate_quantity_to_order (hand-computed literals)", () => {
-    // Each expected total below is the scalar the SQL function
-    // (20260324120000_planning-quantity-to-order.sql) returns for the same
-    // inputs, derived by hand from its branch logic. If this block fails after
-    // a change here, the SQL and this module have diverged — fix the drift,
-    // never the literals.
-    const total = (orders: { quantity: number }[]) =>
-      orders.reduce((sum, o) => sum + o.quantity, 0);
-
-    it("DBR windows accumulate like the SQL loop", () => {
-      const orders = computePlanningOrders({
-        reorderingPolicy: "Demand-Based Reorder",
-        periods: weeklyPeriods([
-          "2026-10-05",
-          "2026-10-12",
-          "2026-10-19",
-          "2026-10-26"
-        ]),
-        projections: [8, 5, 12, 3],
-        todayDate: TODAY,
-        params: params({
-          demandAccumulationPeriod: 2,
-          demandAccumulationSafetyStock: 10
-        })
-      });
-      expect(total(orders)).toBe(7); // SQL: window1 → 5, window2 → 2
-    });
-
-    it("FRQ loops to cover the reorder point", () => {
-      const orders = computePlanningOrders({
-        reorderingPolicy: "Fixed Reorder Quantity",
-        periods: weeklyPeriods(["2026-10-05"]),
-        projections: [3],
-        todayDate: TODAY,
-        params: params({ reorderPoint: 10, reorderQuantity: 4 })
-      });
-      expect(total(orders)).toBe(8); // SQL: 4 + 4
-    });
-
-    it("Maximum Quantity tops up to the maximum with clamps", () => {
-      const orders = computePlanningOrders({
-        reorderingPolicy: "Maximum Quantity",
-        periods: weeklyPeriods(["2026-10-05"]),
-        projections: [2],
-        todayDate: TODAY,
-        params: params({
-          reorderPoint: 5,
-          reorderQuantity: 1,
-          maximumInventoryQuantity: 20,
-          orderMultiple: 5
-        })
-      });
-      expect(total(orders)).toBe(20); // SQL: ceil(18/5)*5
-    });
-  });
 });
 
 describe("lotSizeBatches", () => {

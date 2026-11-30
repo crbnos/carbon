@@ -42,7 +42,7 @@ import { invokePosting } from "./shared/shared.service";
 
 /**
  * The permission each posting checks a caller's client against. Checked by
- * `apps/erp/test/posting-permissions.test.ts`.
+ * `apps/erp/app/modules/shared/shared.posting-permissions.test.ts`.
  */
 export const postingPermissions = {
   "post-sales-invoice": invoicing.postSalesInvoicePermission,

@@ -9168,6 +9168,9 @@ msgstr "İlgili belgeler yüklenemedi. Yinelemelerden kaçınmak için yeni bir 
 msgid "Couldn't load the choices for this field."
 msgstr "Bu alan için seçenekler yüklenemedi."
 
+msgid "Couldn't load the details"
+msgstr "Ayrıntılar yüklenemedi"
+
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "Parça dosyaları yüklenemedi, bu nedenle hiçbiri gönderilmeyecek."
 
@@ -13118,12 +13121,6 @@ msgstr "Dosyayı silme hatası"
 msgid "Error downloading file"
 msgstr "Dosya indirilirken hata oluştu"
 
-msgid "Error fetching customer data"
-msgstr "Müşteri verileri alınırken hata oluştu"
-
-msgid "Error fetching supplier data"
-msgstr "Tedarikçi verileri alınırken hata oluştu"
-
 msgid "Error loading assigned dispatches"
 msgstr "Atanan bakım emirleri yüklenirken hata"
 
@@ -13962,9 +13959,6 @@ msgstr "Yapılandırma parametreleri yüklenemedi"
 msgid "Failed to load customer assets"
 msgstr "Müşteri varlıkları yüklenemedi"
 
-msgid "Failed to load customer part details"
-msgstr "Müşteri parça ayrıntıları yüklenemedi"
-
 msgid "Failed to load data"
 msgstr "Verileri yüklenemedi"
 
@@ -13973,9 +13967,6 @@ msgstr "Girdi kontrolleri yüklenemedi"
 
 msgid "Failed to load item data"
 msgstr "Öğe verileri yüklenemedi"
-
-msgid "Failed to load item details"
-msgstr "Ürün detayları yüklenemedi"
 
 msgid "Failed to load job operations"
 msgstr "İş emri operasyonları yüklenemedi"
@@ -14016,17 +14007,14 @@ msgstr "Sevkiyat satırları yüklenemedi"
 msgid "Failed to load shipments"
 msgstr "Sevkiyatlar yüklenemedi"
 
-msgid "Failed to load supplier part details"
-msgstr "Tedarikçi parça detayları yüklenemedi"
-
 msgid "Failed to load supplier return lines"
 msgstr "Tedarikçi iade satırları yüklenemedi"
 
 msgid "Failed to load supplier returns"
 msgstr "Tedarikçi iadeleri yüklenemedi"
 
-msgid "Failed to load the rental rates"
-msgstr "Kiralama oranları yüklenemedi"
+msgid "Failed to load the supplier part"
+msgstr "Tedarikçi parçası yüklenemedi"
 
 msgid "Failed to load the suppliers"
 msgstr "Tedarikçiler yüklenemedi"

@@ -3,8 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Trans } from "@lingui/react/macro";
-import { MaintenanceAddPartModal } from "~/components/MaintenanceDispatch";
-import { path } from "~/utils/path";
+import { MaintenanceAddPartModal } from "#/components/MaintenanceDispatch";
+import { path } from "#/utils/path";
 
 /**
  * Adds a part to a service job and issues it from stock: the maintenance

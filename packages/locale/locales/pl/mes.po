@@ -921,6 +921,9 @@ msgstr "Nie udało się wczytać zasilania linii"
 msgid "Could not look up this label. Try again."
 msgstr "Nie udało się wyszukać tej etykiety. Spróbuj ponownie."
 
+msgid "Couldn't load the details"
+msgstr "Nie udało się załadować szczegółów"
+
 msgid "Count what is ruined. Replacements come from the shelf."
 msgstr "Policz to, co jest zepsute. Zamienniki pochodzą z półki."
 

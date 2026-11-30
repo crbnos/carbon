@@ -2,12 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { parseAbsolute } from "@internationalized/date";
 import { describe, expect, it } from "vitest";
-import type {
-  CrossJobOperation,
-  MasterDataProvider
-} from "./master-data-provider.ts";
+import type { CrossJobOperation } from "./master-data-provider.ts";
 import {
   dependencyEdgesEqual,
   mergeCrossJobOperations,
@@ -15,16 +11,21 @@ import {
   startedOperationsToHold,
   visibleReservations
 } from "./run-overlay.ts";
+import {
+  HOUR,
+  makeContext,
+  makeOp,
+  NOW as FIXTURE_NOW,
+  OPEN,
+  openCenters,
+  place
+} from "./selector-test-fixture.ts";
 import type { ReservationInterval } from "./slot-allocator.ts";
 import type {
   BaseOperation,
   PlannedReservation,
   ScheduledOperation
 } from "./types.ts";
-import {
-  type FiniteSchedulingContext,
-  WorkCenterSelector
-} from "./work-center-selector.ts";
 
 const NOW = 1_000;
 
@@ -162,72 +163,23 @@ describe("mergeCrossJobOperations", () => {
 });
 
 describe("startedOperationHolds", () => {
-  const HOUR = 3_600_000;
-  const start = parseAbsolute("2026-01-05T00:00:00Z", "UTC").toDate().getTime();
-  const windows = new Map([["wc1", [{ start, end: start + 30 * 24 * HOUR }]]]);
+  const start = FIXTURE_NOW;
+  const windows = new Map([["wc1", OPEN]]);
 
   // One job's run on wc1, seeing the given reservations, as buildFiniteContext
   // would hand them to the selector.
-  const place = (
+  const placeOnWc1 = (
     op: Partial<ScheduledOperation>,
     reservations: ReservationInterval[]
-  ) => {
-    const selector = new WorkCenterSelector(
-      {} as unknown as MasterDataProvider,
-      "loc1"
-    );
-    const ctx: FiniteSchedulingContext = {
-      capacityByWorkCenter: new Map([
-        [
-          "wc1",
-          {
-            workCenter: { id: "wc1" },
-            windows: windows.get("wc1")!,
-            reservations
-          }
-        ]
-      ]),
-      requirementByProcess: new Map(),
-      employeesByAbility: new Map(),
-      reservationsByEmployee: new Map(),
-      dependencies: [],
-      now: start,
-      horizonDays: 365,
-      windowsEnd: start + 30 * 24 * HOUR,
-      peopleByWorkCenter: new Map(),
-      assignmentsByEmployee: new Map(),
-      requiresStaffing: false,
-      peopleBudgets: new Map(),
-      windowsByEmployee: new Map(),
-      locationWindows: [],
-      clockedInByOperation: new Map(),
-      timeZone: "UTC",
-      operationsWithEvents: new Set()
-    };
-    selector.setFiniteContext(ctx);
-    const scheduled: ScheduledOperation = {
-      id: "op",
-      jobId: "job",
-      processId: "proc",
-      workCenterId: "wc1",
-      startDate: null,
-      dueDate: null,
-      priority: 1,
-      durationHours: 0,
-      durationDays: 1,
-      hasConflict: false,
-      conflictReason: null,
-      setupTime: 0,
-      laborUnit: "Total Hours",
-      machineTime: 0,
-      operationQuantity: 1,
-      quantityComplete: 0,
-      ...op
-    };
-    return selector
-      .selectWorkCentersForOperations([scheduled], { jobDueDate: null })
-      .get("op");
-  };
+  ) =>
+    place(
+      [makeOp({ id: "op", workCenterId: "wc1", ...op })],
+      makeContext({
+        capacityByWorkCenter: new Map([
+          ["wc1", { workCenter: { id: "wc1" }, windows: OPEN, reservations }]
+        ])
+      })
+    ).selections.get("op");
 
   it("keeps a running op on its machine ahead of a higher-priority job's unstarted op", () => {
     // job-1 runs first (higher priority): an unstarted 2h op on wc1.
@@ -255,14 +207,14 @@ describe("startedOperationHolds", () => {
     ]);
 
     // job-1 sees job-2's hold and waits for it.
-    const job1 = place({ laborTime: 2, status: "Ready" }, [...holds]);
+    const job1 = placeOnWc1({ laborTime: 2, status: "Ready" }, [...holds]);
     expect([job1?.placedStart, job1?.placedEnd]).toEqual([
       "2026-01-05T03:00:00.000Z",
       "2026-01-05T05:00:00.000Z"
     ]);
 
     // job-2's own run sees job-1's placement, not its own hold: it runs now.
-    const job2 = place({ laborTime: 3, status: "In Progress" }, [
+    const job2 = placeOnWc1({ laborTime: 3, status: "In Progress" }, [
       { startAt: start + 3 * HOUR, endAt: start + 5 * HOUR }
     ]);
     expect([job2?.placedStart, job2?.placedEnd]).toEqual([
@@ -294,70 +246,27 @@ describe("startedOperationHolds", () => {
     // job-1 runs first: a 2h gated op on a free machine (wc2) whose only
     // qualified operator is emp-1. It sees job-2's holds, as
     // buildFiniteContext hands Employee rows to the selector.
-    const free = [{ start, end: start + 30 * 24 * HOUR }];
-    const selector = new WorkCenterSelector(
-      {} as unknown as MasterDataProvider,
-      "loc1"
-    );
-    selector.setFiniteContext({
-      capacityByWorkCenter: new Map([
-        ["wc2", { workCenter: { id: "wc2" }, windows: free, reservations: [] }]
-      ]),
-      requirementByProcess: new Map([
-        ["proc", { abilityId: "ab1", abilityName: "Welding" }]
-      ]),
-      employeesByAbility: new Map([
-        ["ab1", [{ employeeId: "emp-1", expiresAt: null, windows: free }]]
-      ]),
-      reservationsByEmployee: new Map([
-        [
-          "emp-1",
-          holds
-            .filter((h) => h.resourceKind === "Employee")
-            .map((h) => ({ startAt: h.startAt, endAt: h.endAt }))
-        ]
-      ]),
-      dependencies: [],
-      now: start,
-      horizonDays: 365,
-      windowsEnd: start + 30 * 24 * HOUR,
-      peopleByWorkCenter: new Map(),
-      assignmentsByEmployee: new Map(),
-      requiresStaffing: false,
-      peopleBudgets: new Map(),
-      windowsByEmployee: new Map([["emp-1", free]]),
-      locationWindows: [],
-      clockedInByOperation: new Map(),
-      timeZone: "UTC",
-      operationsWithEvents: new Set()
-    });
-    const job1 = selector
-      .selectWorkCentersForOperations(
-        [
-          {
-            id: "op-1",
-            jobId: "job-1",
-            processId: "proc",
-            workCenterId: "wc2",
-            startDate: null,
-            dueDate: null,
-            priority: 1,
-            durationHours: 0,
-            durationDays: 1,
-            hasConflict: false,
-            conflictReason: null,
-            setupTime: 0,
-            laborTime: 2,
-            laborUnit: "Total Hours",
-            machineTime: 0,
-            operationQuantity: 1,
-            quantityComplete: 0,
-            status: "Ready"
-          }
-        ],
-        { jobDueDate: null }
-      )
-      .get("op-1");
+    const job1 = place(
+      [makeOp({ id: "op-1", workCenterId: "wc2", laborTime: 2 })],
+      makeContext({
+        capacityByWorkCenter: openCenters("wc2"),
+        requirementByProcess: new Map([
+          ["proc-1", { abilityId: "ab1", abilityName: "Welding" }]
+        ]),
+        employeesByAbility: new Map([
+          ["ab1", [{ employeeId: "emp-1", expiresAt: null, windows: OPEN }]]
+        ]),
+        reservationsByEmployee: new Map([
+          [
+            "emp-1",
+            holds
+              .filter((h) => h.resourceKind === "Employee")
+              .map((h) => ({ startAt: h.startAt, endAt: h.endAt }))
+          ]
+        ]),
+        windowsByEmployee: new Map([["emp-1", OPEN]])
+      })
+    ).selections.get("op-1");
     expect([job1?.placedStart, job1?.placedEnd]).toEqual([
       "2026-01-05T03:00:00.000Z",
       "2026-01-05T05:00:00.000Z"

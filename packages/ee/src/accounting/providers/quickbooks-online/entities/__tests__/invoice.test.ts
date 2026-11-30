@@ -2,17 +2,17 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { buildSalesDocumentComponents } from "../../../../core/sales-document-components";
-import { SyncFactory } from "../../../../core/sync";
 import type { Accounting } from "../../../../core/types";
 import { Qbo } from "../../models";
 import {
+  buildQboInvoice,
   buildQboInvoiceLines,
   deriveCarbonInvoiceStatus,
-  QboSalesInvoiceSyncer
+  planQboInvoicePush
 } from "../invoice";
-import { QboItemSyncer } from "../item";
+import type { QboInvoiceTaxCatalog } from "../invoice-tax";
 import { buildQboDocNumberFields, QBO_DOC_NUMBER_MAX_LENGTH } from "../shared";
 
 const makeLine = (
@@ -186,150 +186,88 @@ function fullInvoice(): Accounting.SalesInvoice {
     ]
   };
 }
-function setupInvoice(
+function plan(
+  local: Accounting.SalesInvoice,
   options: {
-    missingShipping?: boolean;
-    missingTax?: boolean;
     country?: string;
+    taxCodes?: QboInvoiceTaxCatalog["taxCodes"];
+    accountRefs?: Map<string, Qbo.Ref>;
   } = {}
 ) {
+  const document = buildSalesDocumentComponents(local);
   const country = options.country ?? "US";
-  const provider = {
-    id: "quickbooks",
-    getSyncConfig: () => ({
-      enabled: true,
-      direction: "push-to-accounting",
-      owner: "carbon"
-    }),
-    getCompanyInfo: vi.fn(async () => ({ Country: country })),
-    query: vi.fn(async (entity: string) =>
-      entity === "TaxRate"
-        ? [{ Id: "rate-ten", RateValue: 10 }]
-        : [
-            ...(options.missingTax
-              ? []
-              : [
-                  {
-                    Id: "ten",
-                    SalesTaxRateList: {
-                      TaxRateDetail: [{ TaxRateRef: { value: "rate-ten" } }]
-                    }
-                  }
-                ]),
-            ...(country === "US"
-              ? [
-                  { Id: "TAX", Taxable: true },
-                  { Id: "NON", Taxable: false }
-                ]
-              : [{ Id: "zero", Taxable: false }])
-          ]
-    ),
-    createInvoice: vi.fn(),
-    updateInvoice: vi.fn()
-  };
-  const database = {
-    selectFrom(table: string) {
-      const query: any = {
-        select: () => query,
-        innerJoin: () => query,
-        leftJoin: () => query,
-        where: () => query,
-        orderBy: () => query,
-        executeTakeFirst: async () =>
-          table === "accountDefault"
-            ? { salesShippingRevenueAccount: "replacement-shipping" }
-            : {
-                id: "acct-shipping",
-                class: "Revenue",
-                active: true,
-                isGroup: false
-              },
-        execute: async () =>
-          options.missingShipping
-            ? []
-            : [
-                {
-                  id: "mapping",
-                  accountId: "acct-shipping",
-                  externalId: "shipping-account",
-                  metadata: null,
-                  lastSyncedAt: null,
-                  accountNumber: "4010",
-                  accountName: "Shipping"
-                },
-                // Merchandise revenue needs its own mapping now that invoice
-                // lines carry a synthetic item per revenue account.
-                {
-                  id: "mapping-sales",
-                  accountId: "acct-sales",
-                  externalId: "sales-account",
-                  metadata: null,
-                  lastSyncedAt: null,
-                  accountNumber: "4000",
-                  accountName: "Sales"
-                }
-              ]
-      };
-      return query;
-    }
-  };
-  const context = {
-    database: database as never,
-    companyId: "company",
-    provider: provider as never,
-    config: {
-      enabled: true,
-      direction: "push-to-accounting" as const,
-      owner: "carbon" as const
+  const result = planQboInvoicePush({
+    local,
+    document,
+    catalog: {
+      country,
+      taxRates: [{ Id: "rate-ten", RateValue: 10 }],
+      taxCodes: options.taxCodes ?? [
+        {
+          Id: "ten",
+          SalesTaxRateList: {
+            TaxRateDetail: [{ TaxRateRef: { value: "rate-ten" } }]
+          }
+        },
+        ...(country === "US"
+          ? [
+              { Id: "TAX", Taxable: true },
+              { Id: "NON", Taxable: false }
+            ]
+          : [{ Id: "zero", Taxable: false }])
+      ]
     },
-    entityType: "invoice" as const
-  };
-  const syncer = new QboSalesInvoiceSyncer(context);
-  const ensureDependencySynced = vi.fn(
-    async (type: string) => `${type}-remote`
-  );
-  (syncer as any).ensureDependencySynced = ensureDependencySynced;
-  const itemSyncer = new QboItemSyncer({ ...context, entityType: "item" });
-  const ensureShippingItem = vi.fn(async () => "shipping-item");
-  itemSyncer.ensureShippingItem = ensureShippingItem;
-  const ensureSalesItem = vi.fn(
-    async ({ revenueAccountId }: { revenueAccountId: string }) =>
-      revenueAccountId === "acct-sales"
-        ? "sales-item"
-        : `item-${revenueAccountId}`
-  );
-  itemSyncer.ensureSalesItem = ensureSalesItem;
-  const factory = vi
-    .spyOn(SyncFactory, "getSyncer")
-    .mockReturnValue(itemSyncer);
-  return {
-    map: (source: Accounting.SalesInvoice) =>
-      (syncer as any).mapToRemote(source) as Promise<Qbo.Invoice>,
-    provider,
-    ensureDependencySynced,
-    ensureShippingItem,
-    ensureSalesItem,
-    factory
-  };
+    mappings: undefined,
+    accountRefs:
+      options.accountRefs ??
+      new Map([["acct-shipping", { value: "shipping-account" }]])
+  });
+  return { document, plan: result };
 }
-afterEach(() => vi.restoreAllMocks());
-describe("QBO actual invoice component/tax preflight", () => {
-  it.each(["US", "GB"])(
-    "sends one native tax detail and shipping ItemRef with reciprocal FX for %s",
-    async (country) => {
-      const test = setupInvoice({ country });
-      const payload = await test.map(fullInvoice());
+
+/** The invoice as the company's QuickBooks would be sent it. */
+function push(
+  local: Accounting.SalesInvoice,
+  options?: Parameters<typeof plan>[1]
+) {
+  const planned = plan(local, options);
+  const payload = buildQboInvoice({
+    local,
+    ...planned,
+    customerRemoteId: "customer-remote",
+    salesItemRemoteId: planned.plan.salesRevenueAccountId && "sales-item",
+    serviceItemRemoteId: planned.plan.serviceRevenueAccountId && "service-item",
+    shippingItemRemoteId: planned.plan.shippingAccountId && "shipping-item"
+  });
+  return { plan: planned.plan, payload };
+}
+
+/** Each line's amount and item. */
+const lineItems = (payload: ReturnType<typeof push>["payload"]) =>
+  payload.Line.map((line) => [
+    line.Amount,
+    line.SalesItemLineDetail?.ItemRef?.value
+  ]);
+
+describe("QBO invoice push", () => {
+  it.each([
+    ["US", undefined],
+    ["GB", "TaxExcluded"]
+  ])(
+    "sends one tax detail, a shipping item and the reciprocal rate for %s",
+    (country, globalTax) => {
+      const { payload } = push(fullInvoice(), { country });
       expect(payload).toMatchObject({
+        DocNumber: "INV-1",
+        TxnDate: "2026-09-07",
+        DueDate: "2026-10-07",
+        CustomerRef: { value: "customer-remote" },
         CurrencyRef: { value: "EUR" },
         ExchangeRate: 1.25,
         TxnTaxDetail: { TotalTax: 10.4 }
       });
-      expect(
-        payload.Line.map((line) => [
-          line.Amount,
-          line.SalesItemLineDetail?.ItemRef?.value
-        ])
-      ).toEqual([
+      expect(payload.GlobalTaxCalculation).toBe(globalTax);
+      expect(lineItems(payload)).toEqual([
         // All three merchandise lines carry the SAME synthetic sales item —
         // Carbon posts every merchandise line to one revenue account.
         [80, "sales-item"],
@@ -339,9 +277,6 @@ describe("QBO actual invoice component/tax preflight", () => {
         [4, "shipping-item"]
       ]);
       expect(
-        payload.Line.every((line) => line.DetailType === "SalesItemLineDetail")
-      ).toBe(true);
-      expect(
         payload.Line.reduce((sum, line) => sum + line.Amount, 0) +
           payload.TxnTaxDetail!.TotalTax
       ).toBeCloseTo(120.8, 8);
@@ -349,123 +284,114 @@ describe("QBO actual invoice component/tax preflight", () => {
         Qbo.InvoiceSchema.parse({ ...payload, Id: "remote", SyncToken: "1" })
           .TxnTaxDetail?.TotalTax
       ).toBe(10.4);
-      expect(test.ensureShippingItem).toHaveBeenCalledOnce();
-      expect(test.provider.getCompanyInfo).toHaveBeenCalledOnce();
-      expect(payload.GlobalTaxCalculation).toBe(
-        country === "US" ? undefined : "TaxExcluded"
+    }
+  );
+
+  it.each<
+    [
+      string,
+      Partial<Accounting.SalesInvoice>,
+      Parameters<typeof plan>[1],
+      string
+    ]
+  >([
+    [
+      "shipping on an unmapped account",
+      {},
+      { accountRefs: new Map() },
+      "UNMAPPED_ACCOUNTS"
+    ],
+    [
+      "tax QuickBooks has no code for",
+      {},
+      { taxCodes: [] },
+      "UNMAPPED_TAX_CODES"
+    ],
+    [
+      "a fixed-asset disposal",
+      {
+        lines: [{ ...fullInvoice().lines[0]!, invoiceLineType: "Fixed Asset" }]
+      },
+      {},
+      "UNMAPPED_ACCOUNTS"
+    ],
+    [
+      "no posted sales account",
+      { salesRevenueAccountId: null },
+      {},
+      "UNMAPPED_ACCOUNTS"
+    ],
+    [
+      "no posted service revenue account",
+      {
+        serviceRevenueAccountId: null,
+        lines: [{ ...fullInvoice().lines[0]!, serviceJobId: "sj-1" }]
+      },
+      {},
+      "UNMAPPED_ACCOUNTS"
+    ]
+  ])(
+    "refuses %s in the plan, before any dependency is written",
+    (_, source, options, errorCode) => {
+      expect(() => plan({ ...fullInvoice(), ...source }, options)).toThrow(
+        expect.objectContaining({
+          failure: expect.objectContaining({ errorCode, warning: true })
+        })
       );
     }
   );
-  it.each(["missingShipping", "missingTax"] as const)(
-    "refuses %s before dependencies/helpers/invoice writes",
-    async (option) => {
-      const test = setupInvoice({ [option]: true });
-      await expect(test.map(fullInvoice())).rejects.toMatchObject({
-        failure: {
-          errorCode:
-            option === "missingTax"
-              ? "UNMAPPED_TAX_CODES"
-              : "UNMAPPED_ACCOUNTS",
-          warning: true
-        }
-      });
-      expect(test.ensureDependencySynced).not.toHaveBeenCalled();
-      expect(test.ensureShippingItem).not.toHaveBeenCalled();
-      expect(test.provider.createInvoice).not.toHaveBeenCalled();
-      expect(test.provider.updateInvoice).not.toHaveBeenCalled();
-    }
-  );
-  it.each(["assetDisposal", "missingSalesAccount"] as const)(
-    "refuses %s before the CUSTOMER is pushed to QuickBooks",
-    async (option) => {
-      // Both of these refusals are PURE — they read the document and the local
-      // invoice only. Running them after `ensureDependencySynced("customer", …)`
-      // creates a QBO Customer in the customer's books for an invoice QBO will
-      // never receive: a counterparty they did not ask for, from a push that
-      // failed.
-      const source = fullInvoice();
-      if (option === "assetDisposal") {
-        source.lines[0]!.invoiceLineType = "Fixed Asset";
-      } else {
-        source.salesRevenueAccountId = null;
-      }
-      const test = setupInvoice();
 
-      await expect(test.map(source)).rejects.toMatchObject({
-        failure: { errorCode: "UNMAPPED_ACCOUNTS", warning: true }
-      });
-      expect(test.ensureDependencySynced).not.toHaveBeenCalled();
-      expect(test.ensureSalesItem).not.toHaveBeenCalled();
-      expect(test.provider.createInvoice).not.toHaveBeenCalled();
-    }
-  );
-  it("rejects a non-finite reciprocal FX rate before provisioning", async () => {
-    const source = fullInvoice();
-    source.exchangeRate = Number.MIN_VALUE;
-    source.lines[0]!.convertedUnitPrice = null;
-    const test = setupInvoice();
-    await expect(test.map(source)).rejects.toThrow(/exchange rate|finite/i);
-    expect(test.ensureDependencySynced).not.toHaveBeenCalled();
+  it("refuses a rate with no finite reciprocal", () => {
+    expect(() =>
+      plan({
+        ...fullInvoice(),
+        exchangeRate: Number.MIN_VALUE,
+        lines: [{ ...fullInvoice().lines[0]!, convertedUnitPrice: null }]
+      })
+    ).toThrow(/exchange rate|finite/i);
   });
-  it("does not provision a shipping helper for a zero shipping document", async () => {
-    const source = fullInvoice();
-    source.headerShippingCost = 0;
-    source.subtotal = 123;
-    source.totalTax = 12;
-    source.totalAmount = 135;
-    source.balance = 135;
-    source.lines[0]!.shippingCost = 0;
-    const test = setupInvoice();
-    const payload = await test.map(source);
+
+  it("plans no shipping item for an invoice without shipping", () => {
+    const { plan, payload } = push(
+      {
+        ...fullInvoice(),
+        headerShippingCost: 0,
+        subtotal: 123,
+        totalTax: 12,
+        totalAmount: 135,
+        balance: 135,
+        lines: [{ ...fullInvoice().lines[0]!, shippingCost: 0 }]
+      },
+      { accountRefs: new Map() }
+    );
     expect(payload.Line).toHaveLength(3);
-    expect(test.ensureShippingItem).not.toHaveBeenCalled();
-    // The SALES item is still provisioned — the invoice has merchandise, and a
-    // QBO revenue line cannot direct its GL without an item.
-    expect(test.ensureSalesItem).toHaveBeenCalledOnce();
+    expect(plan).toMatchObject({
+      shippingAccountId: null,
+      salesRevenueAccountId: "acct-sales"
+    });
   });
 });
 
 describe("QBO service job revenue", () => {
-  /** `fullInvoice` with its one line billed by a service job. */
-  function serviceInvoice(): Accounting.SalesInvoice {
-    const source = fullInvoice();
-    source.salesRevenueAccountId = null;
-    source.serviceRevenueAccountId = "acct-service";
-    source.lines[0] = { ...source.lines[0]!, serviceJobId: "sj-1" };
-    return source;
-  }
-
-  it("maps a service job's lines to the Service Revenue item and shipping to the shipping item", async () => {
-    const test = setupInvoice();
-    const payload = await test.map(serviceInvoice());
-    expect(
-      payload.Line.map((line) => [
-        line.Amount,
-        line.SalesItemLineDetail?.ItemRef?.value
-      ])
-    ).toEqual([
-      [80, "item-acct-service"],
-      [16, "item-acct-service"],
-      [2.4, "item-acct-service"],
+  it("maps a service job's lines to the Service Revenue item and needs no sales item", () => {
+    const { plan, payload } = push({
+      ...fullInvoice(),
+      salesRevenueAccountId: null,
+      serviceRevenueAccountId: "acct-service",
+      lines: [{ ...fullInvoice().lines[0]!, serviceJobId: "sj-1" }]
+    });
+    expect(plan).toMatchObject({
+      salesRevenueAccountId: null,
+      serviceRevenueAccountId: "acct-service",
+      shippingAccountId: "acct-shipping"
+    });
+    expect(lineItems(payload)).toEqual([
+      [80, "service-item"],
+      [16, "service-item"],
+      [2.4, "service-item"],
       [8, "shipping-item"],
       [4, "shipping-item"]
     ]);
-    // A service-only invoice posts no "Sales Account" line, so it needs no
-    // sales item.
-    expect(test.ensureSalesItem).toHaveBeenCalledOnce();
-    expect(test.ensureSalesItem).toHaveBeenCalledWith({
-      revenueAccountId: "acct-service"
-    });
-  });
-
-  it("refuses a service invoice with no replayed Service Revenue account before the customer push", async () => {
-    const source = serviceInvoice();
-    source.serviceRevenueAccountId = null;
-    const test = setupInvoice();
-    await expect(test.map(source)).rejects.toMatchObject({
-      failure: { errorCode: "UNMAPPED_ACCOUNTS", warning: true }
-    });
-    expect(test.ensureDependencySynced).not.toHaveBeenCalled();
   });
 
   it("gives part lines the sales item and service lines the service item on one invoice", () => {
@@ -534,18 +460,3 @@ function lineArguments(
     )
   };
 }
-
-it("retries a failed tax catalog read on the same syncer and caches a later success", async () => {
-  const test = setupInvoice();
-  test.provider.getCompanyInfo.mockRejectedValueOnce(
-    new Error("temporary provider outage")
-  );
-  await expect(test.map(fullInvoice())).rejects.toThrow(
-    /temporary provider outage/
-  );
-  await expect(test.map(fullInvoice())).resolves.toMatchObject({
-    TxnTaxDetail: { TotalTax: 10.4 }
-  });
-  await test.map(fullInvoice());
-  expect(test.provider.getCompanyInfo).toHaveBeenCalledTimes(2);
-});

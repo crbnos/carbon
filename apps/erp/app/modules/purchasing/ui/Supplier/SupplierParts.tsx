@@ -20,7 +20,7 @@ import {
   InputLeftElement,
   MENU_ITEM_SHORTCUTS
 } from "@carbon/react";
-import { distinctItemText } from "@carbon/utils";
+import { distinctItemText } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import {

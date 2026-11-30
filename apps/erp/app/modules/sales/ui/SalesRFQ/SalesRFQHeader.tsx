@@ -517,7 +517,7 @@ function ConvertToQuoteModal({
           </fetcher.Form>
         </ModalFooter>
       </ModalContent>
-      <ruleViolations.ViolationModal />
+      {ruleViolations.violationModal}
     </Modal>
   );
 }

@@ -3,7 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
-import { Boolean, Hidden, SelectControlled, ValidatedForm } from "@carbon/form";
+import {
+  Boolean,
+  Hidden,
+  SelectControlled,
+  useAutofillQuery,
+  ValidatedForm
+} from "@carbon/form";
 import {
   Button,
   Drawer,
@@ -82,101 +88,6 @@ const KanbanForm = ({
   const { carbon } = useCarbon();
   const { company } = useUser();
 
-  const onItemChange = async (value: { value: string } | null) => {
-    if (!carbon || !value) return;
-
-    setItemId(value.value);
-
-    const [item, storageUnit] = await Promise.all([
-      carbon
-        .from("item")
-        .select("replenishmentSystem, unitOfMeasureCode")
-        .eq("id", value.value)
-        .single(),
-      carbon
-        .from("pickMethod")
-        .select("defaultStorageUnitId")
-        .eq("itemId", value.value)
-        .eq("companyId", company.id)
-        .eq("locationId", locationId)
-        .maybeSingle()
-    ]);
-    if (item.error) {
-      toastError(t`Failed to load item details`, item.error);
-      return;
-    }
-    // The item-level enum can be "Buy and Make", which a kanban cannot be —
-    // map anything other than "Make" (incl. "Buy and Make"/null) to "Buy".
-    // A user who already chose Transfer keeps it: the item's own
-    // replenishment says nothing about moving stock between storage units.
-    setSelectedReplenishmentSystem((current) =>
-      current === "Transfer"
-        ? current
-        : item.data?.replenishmentSystem === "Make"
-          ? "Make"
-          : "Buy"
-    );
-    if (storageUnit.data?.defaultStorageUnitId) {
-      setStorageUnitId(storageUnit.data.defaultStorageUnitId);
-    }
-
-    // Set inventory unit of measure from item
-    const itemUnitOfMeasure = item.data?.unitOfMeasureCode || "";
-    setInventoryUnitOfMeasureCode(itemUnitOfMeasure);
-
-    // If there's no supplier selected, set purchase unit to match inventory unit
-    if (!supplierId) {
-      setPurchaseUnitOfMeasureCode(itemUnitOfMeasure);
-      setConversionFactor(1);
-    } else {
-      // If there's a supplier, look up supplier part for this item/supplier combo
-      const supplierPart = await carbon
-        .from("supplierPart")
-        .select("supplierUnitOfMeasureCode, conversionFactor")
-        .eq("itemId", value.value)
-        .eq("supplierId", supplierId)
-        .eq("companyId", company.id)
-        .maybeSingle();
-
-      if (supplierPart.data) {
-        setPurchaseUnitOfMeasureCode(
-          supplierPart.data.supplierUnitOfMeasureCode || itemUnitOfMeasure
-        );
-        setConversionFactor(supplierPart.data.conversionFactor || 1);
-      } else {
-        setPurchaseUnitOfMeasureCode(itemUnitOfMeasure);
-        setConversionFactor(1);
-      }
-    }
-  };
-
-  const onSupplierChange = async (value: { value: string } | null) => {
-    setSupplierId(value?.value || "");
-
-    // If we have both item and supplier, look up supplier part
-    if (carbon && value?.value && itemId) {
-      const supplierPart = await carbon
-        .from("supplierPart")
-        .select("supplierUnitOfMeasureCode, conversionFactor")
-        .eq("itemId", itemId)
-        .eq("supplierId", value.value)
-        .eq("companyId", company.id)
-        .maybeSingle();
-
-      if (supplierPart.data) {
-        setPurchaseUnitOfMeasureCode(
-          supplierPart.data.supplierUnitOfMeasureCode ||
-            inventoryUnitOfMeasureCode
-        );
-        setConversionFactor(supplierPart.data.conversionFactor || 1);
-      }
-    } else if (!value?.value) {
-      // If supplier is cleared, reset to inventory unit of measure
-      setPurchaseUnitOfMeasureCode(inventoryUnitOfMeasureCode);
-      setConversionFactor(1);
-    }
-  };
-
   const [locationId, setLocationId] = useState<string>(
     initialValues.locationId || ""
   );
@@ -187,6 +98,129 @@ const KanbanForm = ({
   const [autoStartJob, setAutoStartJob] = useState<boolean>(
     initialValues.autoStartJob || false
   );
+
+  // The fields a picked item or supplier fills.
+  const filled = {
+    replenishmentSystem: selectedReplenishmentSystem,
+    storageUnitId,
+    inventoryUnitOfMeasureCode,
+    purchaseUnitOfMeasureCode,
+    conversionFactor
+  };
+  const fill = (patch: Partial<typeof filled>) => {
+    if (patch.replenishmentSystem !== undefined)
+      setSelectedReplenishmentSystem(patch.replenishmentSystem);
+    if (patch.storageUnitId !== undefined)
+      setStorageUnitId(patch.storageUnitId);
+    if (patch.inventoryUnitOfMeasureCode !== undefined)
+      setInventoryUnitOfMeasureCode(patch.inventoryUnitOfMeasureCode);
+    if (patch.purchaseUnitOfMeasureCode !== undefined)
+      setPurchaseUnitOfMeasureCode(patch.purchaseUnitOfMeasureCode);
+    if (patch.conversionFactor !== undefined)
+      setConversionFactor(patch.conversionFactor);
+  };
+
+  // Picking an item fills its replenishment, its default storage unit at the
+  // location, its unit, and the purchase unit of the picked supplier's part.
+  const itemAutofill = useAutofillQuery({
+    key: ["kanban-item", itemId],
+    enabled: !!itemId,
+    query: async () => {
+      const [item, storageUnit] = await Promise.all([
+        carbon
+          .from("item")
+          .select("replenishmentSystem, unitOfMeasureCode")
+          .eq("id", itemId)
+          .single(),
+        carbon
+          .from("pickMethod")
+          .select("defaultStorageUnitId")
+          .eq("itemId", itemId)
+          .eq("companyId", company.id)
+          .eq("locationId", locationId)
+          .maybeSingle()
+      ]);
+      if (item.error) throw item.error;
+      if (!supplierId) {
+        return {
+          item: item.data,
+          storageUnit: storageUnit.data,
+          supplierPart: null,
+          supplierPartError: null
+        };
+      }
+      const { data: supplierPart, error: supplierPartError } = await carbon
+        .from("supplierPart")
+        .select("supplierUnitOfMeasureCode, conversionFactor")
+        .eq("itemId", itemId)
+        .eq("supplierId", supplierId)
+        .eq("companyId", company.id)
+        .maybeSingle();
+      return {
+        item: item.data,
+        storageUnit: storageUnit.data,
+        supplierPart,
+        supplierPartError
+      };
+    },
+    values: filled,
+    fields: ({ item, storageUnit, supplierPart }): Partial<typeof filled> => {
+      const itemUnitOfMeasure = item.unitOfMeasureCode || "";
+      return {
+        // The item-level enum can be "Buy and Make", which a kanban cannot be —
+        // map anything other than "Make" (incl. "Buy and Make"/null) to "Buy".
+        // A user who already chose Transfer keeps it: the item's own
+        // replenishment says nothing about moving stock between storage units.
+        replenishmentSystem:
+          selectedReplenishmentSystem === "Transfer"
+            ? undefined
+            : item.replenishmentSystem === "Make"
+              ? "Make"
+              : "Buy",
+        storageUnitId: storageUnit?.defaultStorageUnitId || undefined,
+        inventoryUnitOfMeasureCode: itemUnitOfMeasure,
+        purchaseUnitOfMeasureCode:
+          supplierPart?.supplierUnitOfMeasureCode || itemUnitOfMeasure,
+        conversionFactor: supplierPart?.conversionFactor || 1
+      };
+    },
+    onFill: (patch, { supplierPartError }) => {
+      fill(patch);
+      if (supplierPartError) {
+        toastError(t`Failed to load the supplier part`, supplierPartError);
+      }
+    }
+  });
+
+  // Picking a supplier for a picked item fills the purchase unit of its part.
+  const supplierAutofill = useAutofillQuery({
+    key: ["kanban-supplier", supplierId],
+    enabled: !!supplierId,
+    query: async () => {
+      if (!itemId) return { itemId, supplierPart: null };
+      const { data, error } = await carbon
+        .from("supplierPart")
+        .select("supplierUnitOfMeasureCode, conversionFactor")
+        .eq("itemId", itemId)
+        .eq("supplierId", supplierId)
+        .eq("companyId", company.id)
+        .maybeSingle();
+      if (error) throw error;
+      return { itemId, supplierPart: data };
+    },
+    values: filled,
+    // An answer for an item the person has since replaced fills nothing.
+    fields: (answer): Partial<typeof filled> =>
+      answer.supplierPart && answer.itemId === itemId
+        ? {
+            purchaseUnitOfMeasureCode:
+              answer.supplierPart.supplierUnitOfMeasureCode ||
+              inventoryUnitOfMeasureCode,
+            conversionFactor: answer.supplierPart.conversionFactor || 1
+          }
+        : {},
+    onFill: fill
+  });
 
   const onLocationChange = (value: { value: string } | null) => {
     setLocationId(value?.value || "");
@@ -236,7 +270,10 @@ const KanbanForm = ({
                   type={itemType}
                   locationId={locationId || undefined}
                   onTypeChange={(t) => setItemType(t as MethodItemType)}
-                  onChange={onItemChange}
+                  isLoading={itemAutofill.isFetching}
+                  onChange={(value) => {
+                    if (value) setItemId(value.value);
+                  }}
                   isReadOnly={isEditing}
                 />
 
@@ -271,7 +308,17 @@ const KanbanForm = ({
                       name="supplierId"
                       label={t`Supplier`}
                       value={supplierId}
-                      onChange={onSupplierChange}
+                      isLoading={supplierAutofill.isFetching}
+                      onChange={(value) => {
+                        setSupplierId(value?.value || "");
+                        // A cleared supplier leaves the inventory unit.
+                        if (!value?.value) {
+                          setPurchaseUnitOfMeasureCode(
+                            inventoryUnitOfMeasureCode
+                          );
+                          setConversionFactor(1);
+                        }
+                      }}
                     />
 
                     <UnitOfMeasure

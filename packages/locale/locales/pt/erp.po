@@ -9168,6 +9168,9 @@ msgstr "Não foi possível carregar os documentos relacionados. Atualize antes d
 msgid "Couldn't load the choices for this field."
 msgstr "Não foi possível carregar as opções para este campo."
 
+msgid "Couldn't load the details"
+msgstr "Não foi possível carregar os detalhes"
+
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "Não foi possível carregar os arquivos de peça, portanto nenhum será enviado."
 
@@ -13118,12 +13121,6 @@ msgstr "Erro ao eliminar ficheiro"
 msgid "Error downloading file"
 msgstr "Erro ao baixar arquivo"
 
-msgid "Error fetching customer data"
-msgstr "Erro ao buscar dados do cliente"
-
-msgid "Error fetching supplier data"
-msgstr "Erro ao buscar dados do fornecedor"
-
 msgid "Error loading assigned dispatches"
 msgstr "Erro ao carregar ordens de manutenção atribuídas"
 
@@ -13962,9 +13959,6 @@ msgstr "Falha ao carregar parâmetros de configuração"
 msgid "Failed to load customer assets"
 msgstr "Falha ao carregar ativos do cliente"
 
-msgid "Failed to load customer part details"
-msgstr "Falha ao carregar detalhes da peça do cliente"
-
 msgid "Failed to load data"
 msgstr "Falha ao carregar dados"
 
@@ -13973,9 +13967,6 @@ msgstr "Falha ao carregar inspeções de recebimento"
 
 msgid "Failed to load item data"
 msgstr "Falha ao carregar dados do item"
-
-msgid "Failed to load item details"
-msgstr "Falha ao carregar detalhes do item"
 
 msgid "Failed to load job operations"
 msgstr "Falha ao carregar operações da ordem"
@@ -14016,17 +14007,14 @@ msgstr "Falha ao carregar linhas da remessa"
 msgid "Failed to load shipments"
 msgstr "Falha ao carregar remessas"
 
-msgid "Failed to load supplier part details"
-msgstr "Falha ao carregar detalhes da peça do fornecedor"
-
 msgid "Failed to load supplier return lines"
 msgstr "Falha ao carregar linhas de devolução do fornecedor"
 
 msgid "Failed to load supplier returns"
 msgstr "Falha ao carregar devoluções de fornecedor"
 
-msgid "Failed to load the rental rates"
-msgstr "Falha ao carregar as taxas de aluguel"
+msgid "Failed to load the supplier part"
+msgstr "Falha ao carregar a peça do fornecedor"
 
 msgid "Failed to load the suppliers"
 msgstr "Falha ao carregar os fornecedores"

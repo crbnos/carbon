@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { MeasurementFeatureSpec } from "@carbon/database/inspection-verdict";
 import {
+  type MeasurementFeatureSpec,
   measurementDeviation,
   parseSpecNumber,
   toleranceLimits,
@@ -11,12 +11,10 @@ import {
 } from "@carbon/database/inspection-verdict";
 import type { RevaluatedDependentMeasurement } from "@carbon/database/quality";
 import { getLogger } from "@carbon/logger";
-import type {
-  InspectionParameter,
-  InspectionPlanTab,
-  JSONContent
-} from "@carbon/react";
 import {
+  type InspectionParameter,
+  type InspectionPlanTab,
+  type JSONContent,
   Badge,
   Button,
   cn,
@@ -32,11 +30,11 @@ import {
   ToggleGroupItem,
   toast
 } from "@carbon/react";
-import type { InspectionGridLayout } from "@carbon/utils";
+import { formatQuantity } from "@carbon/utils/format";
 import {
+  type InspectionGridLayout,
   compareSamplesByCreation,
   defaultInspectionGridLayout,
-  formatQuantity,
   formatReading,
   formatSpecLabel,
   formatToleranceLimits,
@@ -49,11 +47,12 @@ import {
   passAllTargets,
   placeSamples,
   planPaste
-} from "@carbon/utils";
+} from "@carbon/utils/inspection-entry";
 import { useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
-import type { MutableRefObject, ReactNode } from "react";
 import {
+  type MutableRefObject,
+  type ReactNode,
   useCallback,
   useEffect,
   useId,
@@ -74,8 +73,8 @@ import type {
   InspectionMeasurement,
   InspectionSample,
   InspectionSamplingPlan
-} from "~/services/types";
-import { path } from "~/utils/path";
+} from "#/services/types";
+import { path } from "#/utils/path";
 import InspectionGaugePicker from "./InspectionGaugePicker";
 
 const logger = getLogger("mes", "inspection");

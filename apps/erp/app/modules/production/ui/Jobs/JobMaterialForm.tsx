@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
-import { ValidatedForm } from "@carbon/form";
+import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import {
   Card,
   CardContent,
@@ -12,10 +12,9 @@ import {
   CardHeader,
   CardTitle,
   Copy,
-  toastError,
   VStack
 } from "@carbon/react";
-import { getItemReadableId } from "@carbon/utils";
+import { getItemReadableId } from "@carbon/utils/items";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { useFetcher, useLocation, useNavigate, useParams } from "react-router";
@@ -33,6 +32,7 @@ import {
 } from "~/components/Form";
 import { itemTypeLabel } from "~/components/Form/itemTypeLabel";
 import { usePermissions, useRouteData, useUrlParams } from "~/hooks";
+import { methodType } from "~/modules/shared/shared.models";
 import type { MethodItemType, MethodType } from "~/modules/shared/types";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
@@ -99,39 +99,41 @@ const JobMaterialForm = ({
     });
   };
 
-  const onItemChange = async (itemId: string) => {
-    if (!carbon) return;
-
-    const [item, itemCost] = await Promise.all([
-      carbon
-        .from("item")
-        .select(
-          "name, readableIdWithRevision, type, unitOfMeasureCode, defaultMethodType, replenishmentSystem"
-        )
-        .eq("id", itemId)
-        .single(),
-      carbon.from("itemCost").select("unitCost").eq("itemId", itemId).single()
-    ]);
-
-    if (item.error) {
-      toastError(t`Failed to load item details`, item.error);
-      return;
+  // Picking an item fills its description, unit, method, cost and type.
+  const itemAutofill = useAutofillQuery({
+    key: ["job-material", itemData.itemId],
+    enabled: Boolean(itemData.itemId),
+    query: async () => {
+      const [item, itemCost] = await Promise.all([
+        carbon
+          .from("item")
+          .select(
+            "name, readableIdWithRevision, type, unitOfMeasureCode, defaultMethodType, replenishmentSystem"
+          )
+          .eq("id", itemData.itemId)
+          .single(),
+        carbon
+          .from("itemCost")
+          .select("unitCost")
+          .eq("itemId", itemData.itemId)
+          .single()
+      ]);
+      if (item.error) throw item.error;
+      return { item: item.data, unitCost: itemCost.data?.unitCost ?? 0 };
+    },
+    values: itemData,
+    fields: ({ item, unitCost }): Partial<typeof itemData> => ({
+      description: item.name ?? "",
+      unitCost,
+      unitOfMeasureCode: item.unitOfMeasureCode ?? "EA",
+      methodType: item.defaultMethodType ?? "Purchase to Order",
+      itemReplenishmentSystem: item.replenishmentSystem ?? "Buy"
+    }),
+    onFill: (patch, { item }) => {
+      setItemData((d) => ({ ...d, ...patch }));
+      if (item.type) setItemType(item.type as MethodItemType);
     }
-
-    setItemData((d) => ({
-      ...d,
-      itemId,
-      description: item.data?.name ?? "",
-      unitCost: itemCost.data?.unitCost ?? 0,
-      unitOfMeasureCode: item.data?.unitOfMeasureCode ?? "EA",
-      methodType: item.data?.defaultMethodType ?? "Purchase to Order",
-      itemReplenishmentSystem: item.data?.replenishmentSystem ?? "Buy"
-    }));
-
-    if (item.data?.type) {
-      setItemType(item.data.type as MethodItemType);
-    }
-  };
+  });
 
   const [, setSearchParams] = useUrlParams();
 
@@ -189,8 +191,12 @@ const JobMaterialForm = ({
                 type={itemType}
                 includeInactive
                 locationId={jobData?.job?.locationId ?? undefined}
+                isLoading={itemAutofill.isFetching}
                 onChange={(value) => {
-                  onItemChange(value?.value as string);
+                  setItemData((d) => ({
+                    ...d,
+                    itemId: (value?.value as string) ?? ""
+                  }));
                 }}
                 onTypeChange={onTypeChange}
               />
@@ -220,6 +226,11 @@ const JobMaterialForm = ({
                 termId="method-type"
                 value={itemData.methodType}
                 replenishmentSystem={itemData.itemReplenishmentSystem}
+                onChange={(newValue) => {
+                  const picked = methodType.find((m) => m === newValue?.value);
+                  if (picked)
+                    setItemData((d) => ({ ...d, methodType: picked }));
+                }}
               />
               <Number
                 name="quantity"
@@ -242,6 +253,9 @@ const JobMaterialForm = ({
                   label={t`Unit Cost`}
                   value={itemData.unitCost}
                   minValue={0}
+                  onChange={(newValue) =>
+                    setItemData((d) => ({ ...d, unitCost: newValue }))
+                  }
                 />
               )}
             </div>

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   assertNoLegacyUntrackedPayment,
   ensureRampPaymentPosted,
@@ -13,76 +13,66 @@ import {
 } from "./ramp-sync-payment";
 
 describe("resumable Ramp payments", () => {
-  it("posts a newly staged Draft and requires an observable Posted state", async () => {
-    const stage = vi.fn().mockResolvedValue({
-      paymentRowId: "pay-1",
-      postAction: "post"
-    });
-    const post = vi.fn().mockResolvedValue({ error: false });
-    const readStatus = vi.fn().mockResolvedValue("Posted");
+  type Deps = Parameters<typeof ensureRampPaymentPosted>[0];
+  type Case = {
+    postAction: Awaited<ReturnType<Deps["stage"]>>["postAction"];
+    postError?: string;
+    status: Awaited<ReturnType<Deps["readStatus"]>>;
+  };
 
-    await expect(
-      ensureRampPaymentPosted({ stage, post, readStatus })
-    ).resolves.toEqual({ paymentRowId: "pay-1" });
-    expect(post).toHaveBeenCalledWith("pay-1");
-  });
-
-  it("resumes a mapped Draft after a prior post failure", async () => {
-    const stage = vi.fn().mockResolvedValue({
-      paymentRowId: "pay-draft",
-      postAction: "post"
-    });
-    const post = vi.fn().mockResolvedValue({ error: false });
-    const readStatus = vi.fn().mockResolvedValue("Posted");
-
-    await ensureRampPaymentPosted({ stage, post, readStatus });
-    expect(post).toHaveBeenCalledWith("pay-draft");
-  });
-
-  it("does not repost an already Posted mapped payment", async () => {
-    const post = vi.fn();
-    await expect(
-      ensureRampPaymentPosted({
-        stage: vi.fn().mockResolvedValue({
-          paymentRowId: "pay-posted",
-          postAction: "none"
-        }),
-        post,
-        readStatus: vi.fn().mockResolvedValue("Posted")
-      })
-    ).resolves.toEqual({ paymentRowId: "pay-posted" });
-    expect(post).not.toHaveBeenCalled();
-  });
-
-  it("accepts an ambiguous post response only when the row is observably Posted", async () => {
+  async function run({ postAction, postError, status }: Case) {
+    const posted: string[] = [];
     const result = await ensureRampPaymentPosted({
-      stage: vi.fn().mockResolvedValue({
-        paymentRowId: "pay-1",
-        postAction: "post"
-      }),
-      post: vi.fn().mockResolvedValue({
-        error: true,
-        message: "request timed out"
-      }),
-      readStatus: vi.fn().mockResolvedValue("Posted")
-    });
-    expect(result).toEqual({ paymentRowId: "pay-1" });
-  });
+      stage: async () => ({ paymentRowId: "pay-1", postAction }),
+      post: async (id) => {
+        posted.push(id);
+        return { error: postError !== undefined, message: postError };
+      },
+      readStatus: async () => status
+    }).catch((error: Error) => error.message);
+    return { posted, result };
+  }
 
-  it("fails instead of confirming while the payment remains Draft", async () => {
-    await expect(
-      ensureRampPaymentPosted({
-        stage: vi.fn().mockResolvedValue({
-          paymentRowId: "pay-1",
-          postAction: "post"
-        }),
-        post: vi.fn().mockResolvedValue({
-          error: true,
-          message: "request timed out"
-        }),
-        readStatus: vi.fn().mockResolvedValue("Draft")
-      })
-    ).rejects.toThrow("request timed out");
+  // The stored status is the truth: a lost response can still have posted.
+  it.each<[string, Case, string[], unknown]>([
+    [
+      "posts a staged Draft",
+      { postAction: "post", status: "Posted" },
+      ["pay-1"],
+      { paymentRowId: "pay-1" }
+    ],
+    [
+      "does not repost one already Posted",
+      { postAction: "none", status: "Posted" },
+      [],
+      { paymentRowId: "pay-1" }
+    ],
+    [
+      "accepts a lost response when the payment is Posted",
+      { postAction: "post", postError: "request timed out", status: "Posted" },
+      ["pay-1"],
+      { paymentRowId: "pay-1" }
+    ],
+    [
+      "fails with the posting's error while it stays Draft",
+      { postAction: "post", postError: "request timed out", status: "Draft" },
+      ["pay-1"],
+      "request timed out"
+    ],
+    [
+      "fails when a clean response left it Draft",
+      { postAction: "post", status: "Draft" },
+      ["pay-1"],
+      "Payment pay-1 is Draft, not Posted"
+    ],
+    [
+      "fails when the payment is gone",
+      { postAction: "none", status: null },
+      [],
+      "Payment pay-1 is missing, not Posted"
+    ]
+  ])("%s", async (_, input, posted, result) => {
+    expect(await run(input)).toEqual({ posted, result });
   });
 
   it("refuses to guess the mapping for a legacy untracked payment", () => {

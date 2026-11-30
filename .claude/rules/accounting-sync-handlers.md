@@ -1064,7 +1064,7 @@ Three things that are easy to get wrong, all of them shipped wrong once:
 `post-sales-invoice` posts NO `"Sales Account"` line for a `Fixed Asset` invoice line
 (`sales-posting-amounts.ts`, `if (!isAsset)`) — the proceeds go to the asset's disposal
 gain/loss accounts. `SalesDocumentComponent` therefore carries `invoiceLineType`, and
-`isRevenueComponent` / `hasRevenueComponent` / `assertNoAssetDisposalComponents`
+`isRevenueComponent` / `assertNoAssetDisposalComponents`
 (`core/sales-document-components.ts`) are the one place that decides.
 
 All three invoice mappers call `assertNoAssetDisposalComponents` and refuse a document

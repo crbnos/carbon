@@ -3,17 +3,18 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { GateLevel } from "@carbon/database/access";
+import { equals, round } from "@carbon/database/precision";
+import { getFieldDef } from "@carbon/utils/field-registry";
 import {
-  conditionAstFormField,
-  equals,
-  getFieldDef,
   isFieldAvailableOnSurfaces,
-  RULE_SEVERITIES,
-  round,
   SURFACES_BY_TARGET_TYPE,
   TARGET_TYPES,
   TRANSACTION_SURFACES
-} from "@carbon/utils";
+} from "@carbon/utils/rules";
+import {
+  conditionAstFormField,
+  RULE_SEVERITIES
+} from "@carbon/utils/rules-schema";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { batchPropertyDataTypes } from "../items/items.models";

@@ -9,13 +9,10 @@ import { postServiceJobInput } from "@carbon/api/postings";
 import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { getCompanyTimeZone, type Json } from "@carbon/database";
+import { round } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
-import {
-  datetime,
-  isServiceJobLocked,
-  round,
-  suggestCoverage
-} from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { isServiceJobLocked, suggestCoverage } from "@carbon/utils/service-job";
 import { z } from "zod";
 import * as inventoryPostings from "../inventory/inventory.service";
 import {

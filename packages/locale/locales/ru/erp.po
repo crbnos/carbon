@@ -9168,6 +9168,9 @@ msgstr "Не удалось загрузить связанные докумен
 msgid "Couldn't load the choices for this field."
 msgstr "Не удалось загрузить варианты для этого поля."
 
+msgid "Couldn't load the details"
+msgstr "Не удалось загрузить сведения"
+
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "Не удалось загрузить файлы деталей, поэтому ни один из них не будет отправлен."
 
@@ -13118,12 +13121,6 @@ msgstr "Ошибка при удалении файла"
 msgid "Error downloading file"
 msgstr "Ошибка при загрузке файла"
 
-msgid "Error fetching customer data"
-msgstr "Ошибка получения данных покупателя"
-
-msgid "Error fetching supplier data"
-msgstr "Ошибка при получении данных поставщика"
-
 msgid "Error loading assigned dispatches"
 msgstr "Ошибка загрузки назначенных заявок на техобслуживание"
 
@@ -13962,9 +13959,6 @@ msgstr "Не удалось загрузить параметры конфигу
 msgid "Failed to load customer assets"
 msgstr "Не удалось загрузить активы покупателя"
 
-msgid "Failed to load customer part details"
-msgstr "Ошибка при загрузке сведений о номенклатуре покупателя"
-
 msgid "Failed to load data"
 msgstr "Не удалось загрузить данные"
 
@@ -13973,9 +13967,6 @@ msgstr "Ошибка при загрузке входных контролей"
 
 msgid "Failed to load item data"
 msgstr "Не удалось загрузить данные элемента"
-
-msgid "Failed to load item details"
-msgstr "Не удалось загрузить детали товара"
 
 msgid "Failed to load job operations"
 msgstr "Ошибка при загрузке операций заказа"
@@ -14016,17 +14007,14 @@ msgstr "Не удалось загрузить строки отгрузок"
 msgid "Failed to load shipments"
 msgstr "Не удалось загрузить отгрузки"
 
-msgid "Failed to load supplier part details"
-msgstr "Не удалось загрузить детали поставщика"
-
 msgid "Failed to load supplier return lines"
 msgstr "Не удалось загрузить строки возврата поставщика"
 
 msgid "Failed to load supplier returns"
 msgstr "Не удалось загрузить возвраты поставщика"
 
-msgid "Failed to load the rental rates"
-msgstr "Не удалось загрузить ставки аренды"
+msgid "Failed to load the supplier part"
+msgstr "Не удалось загрузить деталь поставщика"
 
 msgid "Failed to load the suppliers"
 msgstr "Не удалось загрузить поставщиков"

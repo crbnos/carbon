@@ -48,7 +48,7 @@ export class ContactSyncer extends BaseEntitySyncer<
   // 1. ID MAPPING (Override to check both customer and supplier)
   // =================================================================
 
-  async getRemoteId(localId: string): Promise<string | null> {
+  override async getRemoteId(localId: string): Promise<string | null> {
     // Try customer first
     const customerMapping = await this.mappingService.getExternalId(
       "customer",
@@ -70,7 +70,7 @@ export class ContactSyncer extends BaseEntitySyncer<
     return vendorMapping;
   }
 
-  async getLocalId(remoteId: string): Promise<string | null> {
+  override async getLocalId(remoteId: string): Promise<string | null> {
     // Check customer
     const customerMapping = await this.mappingService.getEntityId(
       this.provider.id,
@@ -88,7 +88,7 @@ export class ContactSyncer extends BaseEntitySyncer<
     return vendorMapping;
   }
 
-  protected async linkEntities(
+  protected override async linkEntities(
     tx: KyselyTx,
     localId: string,
     remoteId: string,

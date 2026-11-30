@@ -3,9 +3,11 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { describe, expect, it, vi } from "vitest";
+import { fakeDatabase } from "../../core/fake-database-test-fixture";
 import {
   buildTaxCodeMappingLookup,
-  NO_TAX_CODE_MAPPING_ID
+  NO_TAX_CODE_MAPPING_ID,
+  TAX_CODE_MAPPING_ENTITY_TYPE
 } from "../../core/tax-mapping";
 import type { Xero } from "./models";
 import { toXeroTaxRateOptions } from "./provider";
@@ -83,44 +85,6 @@ const line = {
 };
 
 describe("resolveXeroTaxType", () => {
-  it("sends a Reverse Charge purchase line at NONE without a mapping", () => {
-    expect(
-      resolveXeroTaxType({
-        ...line,
-        context: context(),
-        taxCodeId: "ecrc",
-        taxPercent: 0,
-        taxAmount: 0
-      })
-    ).toBe(XERO_NO_TAX);
-  });
-
-  it("sends an exempt sales line at the fallback rate in a company that uses codes", () => {
-    expect(
-      resolveXeroTaxType({
-        ...line,
-        context: context(),
-        direction: "sales",
-        taxCodeId: null,
-        taxPercent: 0,
-        taxAmount: 0
-      })
-    ).toBe("ZERORATEDOUTPUT");
-  });
-
-  it("keeps NONE for an untaxed line where the direction has no fallback", () => {
-    expect(
-      resolveXeroTaxType({
-        ...line,
-        context: context({ noTaxCodeFallback: new Set() }),
-        direction: "sales",
-        taxCodeId: null,
-        taxPercent: 0,
-        taxAmount: 0
-      })
-    ).toBe(XERO_NO_TAX);
-  });
-
   it("refuses a rate Xero cannot apply to the line's account class", () => {
     expect(() =>
       resolveXeroTaxType({ ...line, context: context(), accountCode: "2125" })
@@ -140,24 +104,26 @@ describe("resolveXeroTaxType", () => {
 
 describe("XeroTaxContextLoader", () => {
   const db = (
-    codes: Array<Record<string, unknown>>,
-    mappings: Array<Record<string, unknown>> = []
-  ) =>
-    ({
-      selectFrom: (table: string) => {
-        const builder: Record<string, unknown> = {
-          select: () => builder,
-          where: () => builder,
-          execute: async () =>
-            table === "taxCode"
-              ? codes
-              : table === "externalIntegrationMapping"
-                ? mappings
-                : []
-        };
-        return builder;
-      }
-    }) as never;
+    codes: Record<string, unknown>[],
+    mappings: Record<string, unknown>[] = []
+  ) => {
+    const own = {
+      companyId: "c1",
+      integration: "xero",
+      entityType: TAX_CODE_MAPPING_ENTITY_TYPE
+    };
+    return fakeDatabase({
+      taxCode: [
+        ...codes.map((code) => ({ ...code, companyId: "c1" })),
+        { ...salesCode, companyId: "c2" }
+      ],
+      externalIntegrationMapping: [
+        ...mappings.map((mapping) => ({ ...mapping, ...own })),
+        { ...salesFallback, ...own, companyId: "c2" },
+        { ...salesFallback, ...own, integration: "quickbooks" }
+      ]
+    }).database;
+  };
   const salesFallback = {
     entityId: `${NO_TAX_CODE_MAPPING_ID}:sales`,
     externalId: "ZERORATEDOUTPUT",

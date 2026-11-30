@@ -3,21 +3,13 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_SYNC_CONFIG } from "../../../core/models";
+import { jsonResponse, qboProvider } from "../../provider-test-fixture";
 import {
   QBO_DIMENSION_TARGET_CLASS,
-  QBO_DIMENSION_TARGET_DEPARTMENT,
-  QboProvider
+  QBO_DIMENSION_TARGET_DEPARTMENT
 } from "../provider";
 
 const REALM_ID = "9130357849328710";
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" }
-  });
-}
 
 function faultResponse(): Response {
   return jsonResponse(
@@ -37,18 +29,6 @@ function faultResponse(): Response {
   );
 }
 
-function makeProvider() {
-  return new QboProvider({
-    companyId: "company-1",
-    clientId: "client-id",
-    clientSecret: "client-secret",
-    accessToken: "token",
-    refreshToken: "refresh",
-    realmId: REALM_ID,
-    syncConfig: DEFAULT_SYNC_CONFIG
-  });
-}
-
 const fetchMock = vi.fn<typeof fetch>();
 
 beforeEach(() => {
@@ -62,7 +42,7 @@ afterEach(() => {
 
 describe("QboProvider dimension entities (Class / Department)", () => {
   it("declares the 2-slot structural cap (one ClassRef + one DepartmentRef per line)", () => {
-    expect(makeProvider().capabilities.maxJournalDimensionSlots).toBe(2);
+    expect(qboProvider().capabilities.maxJournalDimensionSlots).toBe(2);
   });
 
   it("lists active classes via /query", async () => {
@@ -74,7 +54,7 @@ describe("QboProvider dimension entities (Class / Department)", () => {
       })
     );
 
-    const classes = await makeProvider().listClasses();
+    const classes = await qboProvider().listClasses();
     expect(classes).toEqual([
       { Id: "300", SyncToken: "0", Name: "Atlanta", Active: true }
     ]);
@@ -85,10 +65,10 @@ describe("QboProvider dimension entities (Class / Department)", () => {
 
   it("returns [] instead of hard-failing when the Intuit plan has the feature off", async () => {
     fetchMock.mockResolvedValueOnce(faultResponse());
-    await expect(makeProvider().listClasses()).resolves.toEqual([]);
+    await expect(qboProvider().listClasses()).resolves.toEqual([]);
 
     fetchMock.mockResolvedValueOnce(faultResponse());
-    await expect(makeProvider().listDepartments()).resolves.toEqual([]);
+    await expect(qboProvider().listDepartments()).resolves.toEqual([]);
   });
 
   it("creates a Class by NAME (dimension autoCreate)", async () => {
@@ -96,7 +76,7 @@ describe("QboProvider dimension entities (Class / Department)", () => {
       jsonResponse({ Class: { Id: "301", SyncToken: "0", Name: "Boston" } })
     );
 
-    const created = await makeProvider().createClass({ Name: "Boston" });
+    const created = await qboProvider().createClass({ Name: "Boston" });
     expect(created.Id).toBe("301");
 
     const url = String(fetchMock.mock.calls[0]?.[0]);
@@ -114,7 +94,7 @@ describe("QboProvider dimension entities (Class / Department)", () => {
       })
     );
 
-    const created = await makeProvider().createDepartment({
+    const created = await qboProvider().createDepartment({
       Name: "Operations"
     });
     expect(created.Id).toBe("500");
@@ -130,7 +110,7 @@ describe("QboProvider.journalDimensionTargets", () => {
       .mockResolvedValueOnce(jsonResponse({ QueryResponse: {} })) // Class probe: feature on, no rows
       .mockResolvedValueOnce(jsonResponse({ QueryResponse: {} })); // Department probe
 
-    const targets = await makeProvider().journalDimensionTargets();
+    const targets = await qboProvider().journalDimensionTargets();
     expect(targets).toEqual([
       { id: QBO_DIMENSION_TARGET_CLASS, label: "Class" },
       { id: QBO_DIMENSION_TARGET_DEPARTMENT, label: "Department" }
@@ -142,7 +122,7 @@ describe("QboProvider.journalDimensionTargets", () => {
       .mockResolvedValueOnce(faultResponse()) // Class probe fails
       .mockResolvedValueOnce(jsonResponse({ QueryResponse: {} }));
 
-    const targets = await makeProvider().journalDimensionTargets();
+    const targets = await qboProvider().journalDimensionTargets();
     expect(targets).toEqual([
       { id: QBO_DIMENSION_TARGET_DEPARTMENT, label: "Department" }
     ]);

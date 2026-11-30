@@ -30,12 +30,12 @@ import {
   Tr,
   VStack
 } from "@carbon/react";
+import { formatPercent } from "@carbon/utils/format";
 import {
-  formatPercent,
   netInvestmentExceedsFairValue,
-  type RentalBillingCycle,
   salesTypeRequirementError
-} from "@carbon/utils";
+} from "@carbon/utils/lessor-lease";
+import type { RentalBillingCycle } from "@carbon/utils/rental-periods";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ReactNode } from "react";

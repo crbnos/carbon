@@ -38,7 +38,8 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
-import { formatDate } from "@carbon/utils";
+import { getRegistryId } from "@carbon/testing";
+import { formatDate } from "@carbon/utils/date";
 import {
   getLocalTimeZone,
   isSameDay,
@@ -75,8 +76,13 @@ import {
   LuZap
 } from "react-icons/lu";
 import { RiProgress8Line } from "react-icons/ri";
-import type { FetcherWithComponents } from "react-router";
-import { Link, useFetcher, useNavigate, useParams } from "react-router";
+import {
+  type FetcherWithComponents,
+  Link,
+  useFetcher,
+  useNavigate,
+  useParams
+} from "react-router";
 import { useAuditLog } from "~/components/AuditLog";
 import {
   EditDocumentMenuItem,
@@ -612,6 +618,7 @@ const JobHeader = () => {
 
             <RecordAction slot={isReleasable ? "primary" : "overflow"}>
               <SplitButton
+                data-testid={getRegistryId("job.release")}
                 onClick={releaseModal.onOpen}
                 isLoading={release.isPending}
                 isDisabled={
@@ -730,6 +737,7 @@ const JobHeader = () => {
 
             <RecordAction slot={isReleasable ? "overflow" : "primary"}>
               <Button
+                data-testid={getRegistryId("job.complete")}
                 onClick={completeModal.onOpen}
                 isLoading={complete.isPending}
                 isDisabled={
@@ -745,6 +753,7 @@ const JobHeader = () => {
             </RecordAction>
             <RecordAction slot="overflow">
               <Button
+                data-testid={getRegistryId("job.cancel")}
                 onClick={cancelModal.onOpen}
                 isLoading={cancel.isPending}
                 isDisabled={
@@ -1205,6 +1214,7 @@ export function JobStartModal({
       }}
     >
       <ModalContent
+        data-testid={getRegistryId("job.releaseDialog")}
         size={
           hasOutsideOperations && eachOutsideOperationHasASupplier
             ? "large"
@@ -1457,6 +1467,7 @@ export function JobStartModal({
                 <Trans>Cancel</Trans>
               </Button>
               <Button
+                data-testid={getRegistryId("submit")}
                 isLoading={release.isPending}
                 isDisabled={
                   release.isPending ||
@@ -1508,7 +1519,7 @@ function JobCancelModal({
         }
       }}
     >
-      <ModalContent>
+      <ModalContent data-testid={getRegistryId("job.cancelDialog")}>
         <ModalHeader>
           <ModalTitle>
             <Trans>Cancel</Trans> {job?.jobId}
@@ -1525,6 +1536,7 @@ function JobCancelModal({
             <Trans>Don't Cancel</Trans>
           </Button>
           <Button
+            data-testid={getRegistryId("submit")}
             variant="destructive"
             isLoading={cancel.isPending}
             isDisabled={cancel.isPending}
@@ -1850,7 +1862,10 @@ function JobCompleteModal({
 
   return (
     <Modal open={open} onOpenChange={onClose}>
-      <ModalContent size={hasLeftover ? "large" : "medium"}>
+      <ModalContent
+        data-testid={getRegistryId("job.completeDialog")}
+        size={hasLeftover ? "large" : "medium"}
+      >
         {loading ? (
           <ModalBody>
             <div className="flex flex-col h-[118px] w-full items-center justify-center gap-2">
@@ -2170,6 +2185,7 @@ function JobCompleteModal({
               </Button>
 
               <Button
+                data-testid={getRegistryId("submit")}
                 type="submit"
                 isDisabled={
                   !receiptSnapshot ||

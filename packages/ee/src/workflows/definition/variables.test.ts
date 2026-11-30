@@ -56,42 +56,32 @@ const edge = (
   target: string
 ) => ({ id, source, sourceHandle, target, targetHandle: "in" });
 
+/** What is offered: `node.output`, with a "?" when some path skips the node. */
+const offered = (variables: ReturnType<typeof availableVariables>) =>
+  variables
+    .map((v) => `${v.nodeId}.${v.output}${v.guaranteed ? "" : "?"}`)
+    .sort();
+
+const TRIGGER = ["trigger.before", "trigger.purchaseOrder"];
+
 describe("availableVariables", () => {
-  it("returns trigger and lookup outputs at action, all guaranteed", () => {
-    // trigger → lookup → action (linear)
+  it("offers every step before the node, guaranteed when all paths take it", () => {
     const definition = define(
       [trigger(), lookup("lkp", "part", "one"), action("act")],
       [edge("e1", "trigger", "out", "lkp"), edge("e2", "lkp", "success", "act")]
     );
 
-    const vars = availableVariables(definition, "act", catalog);
-
-    // trigger emits purchaseOrder + before, lookup emits result
-    const nodeIds = vars.map((v) => v.nodeId);
-    expect(nodeIds).toContain("trigger");
-    expect(nodeIds).toContain("lkp");
-
-    // All must be guaranteed — every path goes through both trigger and lookup
-    expect(vars.every((v) => v.guaranteed)).toBe(true);
-
-    // Lookup's output is "result"
-    const lookupVar = vars.find(
-      (v) => v.nodeId === "lkp" && v.output === "result"
-    );
-    expect(lookupVar).toBeDefined();
-    expect(lookupVar?.type).toEqual({ kind: "entity", of: "part" });
-
-    // Trigger outputs present
-    const triggerOutputs = vars
-      .filter((v) => v.nodeId === "trigger")
-      .map((v) => v.output);
-    expect(triggerOutputs).toContain("purchaseOrder");
-    expect(triggerOutputs).toContain("before");
+    const variables = availableVariables(definition, "act", catalog);
+    expect(offered(variables)).toEqual(["lkp.result", ...TRIGGER]);
+    expect(variables.find((v) => v.nodeId === "lkp")?.type).toEqual({
+      kind: "entity",
+      of: "part"
+    });
   });
 
   it("marks a node on one branch as not guaranteed at the reconverge point", () => {
-    // trigger → condition(yes/no) → lookupA(yes) → action
-    //                             → action(no) directly
+    // trigger → condition(yes) → lookup → action
+    //                    (no) → action
     const definition = define(
       [
         trigger(),
@@ -110,29 +100,13 @@ describe("availableVariables", () => {
       ]
     );
 
-    const vars = availableVariables(definition, "act", catalog);
-
-    // trigger is guaranteed — every path goes through it
-    const triggerVar = vars.find(
-      (v) => v.nodeId === "trigger" && v.output === "purchaseOrder"
-    );
-    expect(triggerVar?.guaranteed).toBe(true);
-
-    // condition is guaranteed — every path goes through it
-    const condVar = vars.find((v) => v.nodeId === "cond");
-    // condition emits {} so no variables, but we can check lkpA
-    expect(condVar).toBeUndefined(); // condition outputs {} → no variables emitted
-
-    // lkpA is NOT guaranteed — the "no" path skips it
-    const lkpVar = vars.find(
-      (v) => v.nodeId === "lkp_a" && v.output === "result"
-    );
-    expect(lkpVar).toBeDefined();
-    expect(lkpVar?.guaranteed).toBe(false);
+    expect(offered(availableVariables(definition, "act", catalog))).toEqual([
+      "lkp_a.result?",
+      ...TRIGGER
+    ]);
   });
 
   it("never offers a node its own outputs or a downstream node's outputs", () => {
-    // trigger → action1 → action2
     const definition = define(
       [
         trigger(),
@@ -145,40 +119,24 @@ describe("availableVariables", () => {
       ]
     );
 
-    // At action1: only trigger should be offered (action1 is not its own ancestor)
-    const varsAtAction1 = availableVariables(definition, "action1", catalog);
-    const nodeIdsAtAction1 = varsAtAction1.map((v) => v.nodeId);
-    expect(nodeIdsAtAction1).not.toContain("action1");
-    expect(nodeIdsAtAction1).not.toContain("action2");
-    expect(nodeIdsAtAction1).toContain("trigger");
-
-    // At action2: trigger + action1 offered, but NOT action2 itself
-    const varsAtAction2 = availableVariables(definition, "action2", catalog);
-    const nodeIdsAtAction2 = varsAtAction2.map((v) => v.nodeId);
-    expect(nodeIdsAtAction2).not.toContain("action2");
-    expect(nodeIdsAtAction2).toContain("trigger");
-    expect(nodeIdsAtAction2).toContain("action1");
+    expect(offered(availableVariables(definition, "action1", catalog))).toEqual(
+      TRIGGER
+    );
+    expect(offered(availableVariables(definition, "action2", catalog))).toEqual(
+      ["action1.issue", ...TRIGGER]
+    );
   });
 
   it("returns no variables when the trigger event is unknown in the catalog", () => {
     const thinCatalog = createFixtureCatalog({
       omitEvents: ["purchaseOrder.status.changed"]
     });
-
-    // Single trigger node; no downstream nodes
-    const _definition = define([trigger()]);
-
-    // Querying for variables available at the trigger itself → no ancestors
-    // Querying for variables at a non-existent node → also empty
-    // Instead: add an action and query there; trigger outputs are undefined → no vars
-    const withAction = define(
+    const definition = define(
       [trigger(), action("act")],
       [edge("e1", "trigger", "out", "act")]
     );
 
-    const vars = availableVariables(withAction, "act", thinCatalog);
-    // Trigger's outputsOf returns undefined (event not found) → nothing emitted
-    expect(vars).toHaveLength(0);
+    expect(availableVariables(definition, "act", thinCatalog)).toEqual([]);
   });
 });
 
@@ -192,7 +150,7 @@ describe("multiple triggers", () => {
     data: { events: ["part.created"] }
   };
 
-  it("offers both triggers outputs when both can reach the node", () => {
+  it("offers both when both can reach the node, neither guaranteed", () => {
     const definition = define(
       [t1, t2, action("act")],
       [
@@ -200,28 +158,14 @@ describe("multiple triggers", () => {
         edge("e2", "trigger2", "out", "act")
       ]
     );
-    const vars = availableVariables(definition, "act", catalog);
-    expect(vars.some((v) => v.nodeId === "trigger")).toBe(true);
-    expect(vars.some((v) => v.nodeId === "trigger2")).toBe(true);
-  });
-
-  it("marks both trigger outputs non-guaranteed when both can reach the node", () => {
-    const definition = define(
-      [t1, t2, action("act")],
-      [
-        edge("e1", "trigger", "out", "act"),
-        edge("e2", "trigger2", "out", "act")
-      ]
-    );
-    const vars = availableVariables(definition, "act", catalog);
-    const triggerVars = vars.filter(
-      (v) => v.nodeId === "trigger" || v.nodeId === "trigger2"
-    );
-    expect(triggerVars.every((v) => v.guaranteed === false)).toBe(true);
+    expect(offered(availableVariables(definition, "act", catalog))).toEqual([
+      "trigger.before?",
+      "trigger.purchaseOrder?",
+      "trigger2.part?"
+    ]);
   });
 
   it("marks the only reachable trigger guaranteed and excludes the other", () => {
-    // t1 → act1, t2 → act2 (no fan-in)
     const definition = define(
       [t1, t2, action("act1"), action("act2")],
       [
@@ -229,11 +173,9 @@ describe("multiple triggers", () => {
         edge("e2", "trigger2", "out", "act2")
       ]
     );
-    const vars = availableVariables(definition, "act1", catalog);
-    expect(
-      vars.some((v) => v.nodeId === "trigger" && v.guaranteed === true)
-    ).toBe(true);
-    expect(vars.some((v) => v.nodeId === "trigger2")).toBe(false);
+    expect(offered(availableVariables(definition, "act1", catalog))).toEqual(
+      TRIGGER
+    );
   });
 });
 
@@ -244,23 +186,15 @@ describe("variablesFromHandle", () => {
       [edge("e1", "trigger", "out", "lkp")]
     );
 
-    const atNode = availableVariables(definition, "lkp", catalog);
-    expect(atNode.some((v) => v.nodeId === "lkp")).toBe(false);
-
-    const afterHandle = variablesFromHandle(
-      definition,
-      "lkp",
-      "success",
-      catalog
+    expect(offered(availableVariables(definition, "lkp", catalog))).toEqual(
+      TRIGGER
     );
     expect(
-      afterHandle.some((v) => v.nodeId === "lkp" && v.output === "result")
-    ).toBe(true);
-    expect(afterHandle.some((v) => v.nodeId === "trigger")).toBe(true);
+      offered(variablesFromHandle(definition, "lkp", "success", catalog))
+    ).toEqual(["lkp.result", ...TRIGGER]);
   });
 
   it("hides what only the other branch of a condition produces", () => {
-    // trigger → cond, cond:yes → lkp_a, cond:no → act
     const definition = define(
       [
         trigger(),
@@ -278,10 +212,8 @@ describe("variablesFromHandle", () => {
       ]
     );
 
-    const fromNo = variablesFromHandle(definition, "cond", "no", catalog);
-    expect(fromNo.some((v) => v.nodeId === "lkp_a")).toBe(false);
-    expect(fromNo.some((v) => v.nodeId === "trigger" && v.guaranteed)).toBe(
-      true
-    );
+    expect(
+      offered(variablesFromHandle(definition, "cond", "no", catalog))
+    ).toEqual(TRIGGER);
   });
 });

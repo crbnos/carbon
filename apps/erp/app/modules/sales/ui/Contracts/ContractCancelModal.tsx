@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { currentPeriodEnd } from "@carbon/database/contract-schedule";
 import { ValidatedForm } from "@carbon/form";
 import {
   Alert,
@@ -19,7 +20,6 @@ import {
   useDebounce,
   VStack
 } from "@carbon/react";
-import { currentPeriodEnd } from "@carbon/utils";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { LuCircleAlert } from "react-icons/lu";

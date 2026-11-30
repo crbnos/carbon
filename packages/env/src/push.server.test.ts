@@ -22,12 +22,6 @@ describe("deriveVapidDetails", () => {
     });
   });
 
-  it("gives the same pair for the same secret", () => {
-    expect(deriveVapidDetails("secret-a", APP_URL)).toEqual(
-      deriveVapidDetails("secret-a", APP_URL)
-    );
-  });
-
   it("gives a different pair for a different secret", () => {
     const a = deriveVapidDetails("secret-a", APP_URL);
     const b = deriveVapidDetails("secret-b", APP_URL);

@@ -22,6 +22,7 @@ import {
   PopoverContent,
   PopoverTrigger
 } from "@carbon/react";
+import { getFieldProps } from "@carbon/testing";
 import { useLingui } from "@lingui/react/macro";
 import type {
   ElementRef,
@@ -66,7 +67,11 @@ const PhoneInput: ForwardRefExoticComponent<PhoneInputProps> = forwardRef<
   };
 
   return (
-    <FormControl isInvalid={!!error} isRequired={isRequired}>
+    <FormControl
+      {...getFieldProps(name, "text")}
+      isInvalid={!!error}
+      isRequired={isRequired}
+    >
       {label && (
         <FormLabel htmlFor={name} isOptional={resolvedIsOptional}>
           <LabelWithHelp termId={termId}>{label}</LabelWithHelp>

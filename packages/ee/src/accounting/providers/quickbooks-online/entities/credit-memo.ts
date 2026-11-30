@@ -3,7 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
-import { deriveRate } from "@carbon/utils";
+import { deriveRate } from "@carbon/database/precision";
 import {
   CREDIT_REASON_ITEM_ENTITY_TYPE,
   resolveCreditReasonItem
@@ -530,7 +530,7 @@ export class QboCreditMemoSyncer extends BaseEntitySyncer<
   // 1. ID MAPPING — record SyncToken + the applied settlement ids
   // =================================================================
 
-  protected async linkEntities(
+  protected override async linkEntities(
     tx: KyselyTx,
     localId: string,
     remoteId: string,
@@ -600,7 +600,7 @@ export class QboCreditMemoSyncer extends BaseEntitySyncer<
   // 3. SHOULD SYNC — party, posted status, and the v1 increaser skip
   // =================================================================
 
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<QboMemoSource, Qbo.CreditMemo>
   ): boolean | string {
     if (context.direction === "pull") {

@@ -10,10 +10,10 @@ import { CSV_CONTENT_TYPE, encodeCsvTable } from "@carbon/files/csv";
 import { VStack } from "@carbon/react";
 import {
   computeReportPeriodBuckets,
-  datetime,
-  defaultReportRange,
-  redirect
-} from "@carbon/utils";
+  defaultReportRange
+} from "@carbon/utils/accounting";
+import { datetime } from "@carbon/utils/datetime";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";

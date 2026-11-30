@@ -5,20 +5,18 @@
 import { journalReference } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
 import { dayBeforeCutover } from "@carbon/database/accounting-cutover";
+import { applyRate, equals, round } from "@carbon/database/precision";
 import {
-  applyRate,
   chargedTaxPercent,
-  credit,
-  debit,
   effectiveComponents,
   effectiveTaxPercent,
-  equals,
-  type PeriodPostingSource,
-  round,
   type TaxCodeInput,
-  type TaxComponentInput,
+  type TaxComponentInput
+} from "@carbon/database/tax-components";
+import {
+  type PeriodPostingSource,
   toStoredAmount
-} from "@carbon/utils";
+} from "@carbon/utils/accounting";
 import {
   CalendarDate,
   endOfMonth,
@@ -26,33 +24,6 @@ import {
   startOfMonth,
   today
 } from "@internationalized/date";
-
-/**
- * Gain/(loss) on disposal of a fixed asset = sale proceeds − net book value
- * (NBV = acquisition cost − accumulated depreciation). GAAP requires this net
- * gain/loss to land on a distinct non-operating P&L line rather than being
- * comingled with the NBV write-off.
- *
- * A gain is credited to the class's `gainOnDisposalAccountId` (a Revenue account)
- * and a loss is debited to `lossOnDisposalAccountId` (an Expense account); the
- * posting sites pick the account by sign. A zero gain/loss needs no line.
- *
- * Returns the raw `gainLoss` and, for the loss (expense) convention, the signed
- * `disposalStoredAmount` ready for a `journalLine.amount`.
- */
-export function computeDisposalGainLoss(
-  saleProceeds: number,
-  netBookValue: number
-): { gainLoss: number; disposalStoredAmount: number } {
-  const gainLoss = saleProceeds - netBookValue;
-  const disposalStoredAmount =
-    gainLoss > 0
-      ? credit("expense", gainLoss)
-      : gainLoss < 0
-        ? debit("expense", -gainLoss)
-        : 0;
-  return { gainLoss, disposalStoredAmount };
-}
 
 /**
  * Display figures for one depreciation-run line: the accumulated depreciation
@@ -449,13 +420,6 @@ export function getMonthsElapsed(
  *  keeps Aug 31 from overflowing a 30-day September into October. */
 export function addOneMonth(dateStr: string): CalendarDate {
   return startOfMonth(toCalendarDate(dateStr)).add({ months: 1 });
-}
-
-export function getLastDayOfMonth(year: number, month: number): string {
-  // Construct in UTC — a local-time Date serialized via toISOString() rolls
-  // back a day in east-of-UTC (positive-offset) timezones (e.g. Feb 28 → Feb 27).
-  const d = new Date(Date.UTC(year, month + 1, 0));
-  return d.toISOString().split("T")[0];
 }
 
 /**

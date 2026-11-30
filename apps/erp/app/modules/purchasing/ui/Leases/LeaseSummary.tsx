@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { round } from "@carbon/database/precision";
 import {
   Card,
   CardContent,
@@ -11,7 +12,7 @@ import {
   HStack,
   VStack
 } from "@carbon/react";
-import { formatPercent, round } from "@carbon/utils";
+import { formatPercent } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ReactNode } from "react";

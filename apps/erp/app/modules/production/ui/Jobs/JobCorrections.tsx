@@ -12,7 +12,8 @@ import {
   HStack,
   VStack
 } from "@carbon/react";
-import { formatDate, SCALE_FORMAT } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
+import { SCALE_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale, useNumberFormatter } from "@react-aria/i18n";
 import type { getJobCorrections } from "../../production.service";

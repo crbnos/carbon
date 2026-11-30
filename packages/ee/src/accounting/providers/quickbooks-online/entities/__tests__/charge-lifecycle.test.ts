@@ -75,7 +75,7 @@ function setup(provider: object, status: QboCardCharge["status"] = "Posted") {
 }
 
 describe("QBO charge durability", () => {
-  it("processes loaded mixed batch rows without single refetches and isolates each failure", async () => {
+  it("pushes a mixed batch, each row by its own state, and isolates each failure", async () => {
     for (const id of ["updated", "voided", "unchanged"])
       mapped(id, {
         externalId: `remote-${id}`,
@@ -97,9 +97,6 @@ describe("QBO charge durability", () => {
       updatePurchase,
       deletePurchase,
       createPurchase
-    });
-    vi.mocked(syncer.fetchLocal).mockImplementation(async () => {
-      throw new Error("must use batch snapshot");
     });
     const batch = syncer as unknown as {
       fetchLocalBatch(ids: string[]): Promise<Map<string, QboCardCharge>>;
@@ -138,8 +135,6 @@ describe("QBO charge durability", () => {
       { localId: "good", status: "success", action: "created" },
       { localId: "unchanged", status: "skipped", action: "none" }
     ]);
-    expect(syncer.fetchLocal).not.toHaveBeenCalled();
-    expect(batch.fetchLocalBatch).toHaveBeenCalledTimes(1);
     expect(updatePurchase).toHaveBeenCalledTimes(1);
     expect(deletePurchase).toHaveBeenCalledTimes(1);
     expect(mappingOf("good")?.externalId).toBe("remote-good");

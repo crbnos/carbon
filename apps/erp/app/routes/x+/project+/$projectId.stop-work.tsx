@@ -10,7 +10,7 @@ import { requireFeature } from "@carbon/ee/plan.server";
 import { stopWorkValidator } from "@carbon/ee/project-control";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { path, requestReferrer } from "~/utils/path";
 

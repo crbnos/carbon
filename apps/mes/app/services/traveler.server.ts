@@ -10,24 +10,24 @@ import {
   getLocationTimeZone
 } from "@carbon/database";
 import { getLogger } from "@carbon/logger";
-import { datetime, resolveTrackedEntityBins } from "@carbon/utils";
-import { erpPosting } from "~/services/erp";
+import { datetime } from "@carbon/utils/datetime";
+import { resolveTrackedEntityBins } from "@carbon/utils/resolve-tracked-entity-bin";
+import { erpPosting } from "#/services/erp";
 import {
   getIssueLotStock,
   getJobOperationIssueScope
-} from "~/services/inventory.service";
+} from "#/services/inventory.service";
 import {
   abilityBlockRefusal,
   getActiveJobOperationsByLocation,
-  getMyPeopleAssignment,
-  isSerialEntityIncompleteForOperation
-} from "~/services/operations.service";
+  getMyPeopleAssignment
+} from "#/services/operations.service";
 import {
   readOperationUnitFacts,
   resolveWorkUnit,
   SELECT_UNIT_FIRST
-} from "~/services/work-unit.server";
-import { makeDurations } from "~/utils/durations";
+} from "#/services/work-unit.server";
+import { makeDurations } from "#/utils/durations";
 import {
   batchScanQuantity,
   decideTravelerClaim,
@@ -38,7 +38,8 @@ import {
   type TravelerClaim,
   type TravelerConsumption,
   travelerIssueCandidates
-} from "~/utils/traveler";
+} from "#/utils/traveler";
+import { isSerialEntityIncompleteForOperation } from "#/utils/workUnit";
 
 type ServiceRole = Awaited<ReturnType<typeof getCarbonServiceRole>>;
 

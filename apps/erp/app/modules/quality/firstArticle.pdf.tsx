@@ -3,9 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
-import type { FirstArticleInspectionPDFProps } from "@carbon/documents/pdf";
-import { ensureFont, FirstArticleInspectionPDF } from "@carbon/documents/pdf";
-import { datetime, formatDate } from "@carbon/utils";
+import {
+  type FirstArticleInspectionPDFProps,
+  ensureFont,
+  FirstArticleInspectionPDF
+} from "@carbon/documents/pdf";
+import { formatDate } from "@carbon/utils/date";
+import { datetime } from "@carbon/utils/datetime";
 import { renderToStream } from "@react-pdf/renderer";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";

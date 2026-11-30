@@ -1,0 +1,26 @@
+{
+  "name": "@carbon/testing",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/registry.ts",
+    "./helpers": "./src/helpers.ts"
+  },
+  "scripts": {
+    "clean": "rimraf .turbo node_modules",
+    "lint": "oxlint --fix",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@carbon/config": "workspace:*",
+    "@carbon/database": "workspace:*",
+    "@e2e-dev/web": "0.16.1",
+    "@supabase/supabase-js": "catalog:",
+    "e2e": "0.24.0",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

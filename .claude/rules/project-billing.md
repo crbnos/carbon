@@ -284,8 +284,8 @@ then `synthesizeContractRevenue`; a lease run gets `synthesizeRentalAccruals` on
 preview and recalculate postings all call `runRowSynthesizers(type)`, so every caller
 gets the commercial synthesizer: the run routes, the close checklist preview
 (`getPeriodRunPreview`), the MCP tools and the job `revenue-recognition-proposal`.
-Pinned by `apps/erp/test/database/propose-revenue-recognition-run/synthesizer-order.test.ts`.
-The Percent Complete and cutover recost tests are `apps/erp/test/database/ee/project-revenue/{percent-complete,cutover-recost}.ee.test.ts`
+Pinned by `e2e/database/propose-revenue-recognition-run/synthesizer-order.test.ts`.
+The Percent Complete and cutover recost tests are `e2e/database/**/project-revenue/{percent-complete,cutover-recost}.ee.test.ts`
 (they call ERP posting bodies, which `packages/ee` cannot import).
 
 `projectRevenueSynthesizers(writers)` and `synthesizeCommercialProjectRevenue(writers)`
@@ -488,6 +488,6 @@ both choices visible with an upgrade notice (`ProjectRevenueUpgrade`) and Save d
   dates. A `change` to a line with a Posted delivery is refused ("… has deliveries, so
   it cannot be changed. End it and add a line for what is left."): the copy would bill
   the whole price again while the delivered row stays. Pinned by
-  `contract-schedule.test.ts` and `test/database/post-shipment/customer-contract.test.ts`.
+  `contract-schedule.test.ts` and `e2e/database/inventory/post-shipment/customer-contract.test.ts`.
 - On a project contract the amend modal's **Add Lines** offers parts and services; every
   added line is One-time, and a part line keeps its quantity and (Fixed) unit price.
