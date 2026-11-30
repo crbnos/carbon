@@ -152,8 +152,6 @@ export async function createRampCompany(db: Db) {
   };
 }
 
-export type RampCompany = Awaited<ReturnType<typeof createRampCompany>>;
-
 /** A `createRampCompany` that installed Ramp, and the context a run syncs it with. */
 export async function createRamp(db: Db, client: SupabaseClient<Database>) {
   // Every time: another file of this worker may have registered its own.

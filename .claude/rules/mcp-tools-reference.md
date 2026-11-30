@@ -382,29 +382,6 @@ callers get the exact data.
     (`pageMcpListResult`). `describe_tool` says so and names a paginating
     sibling when one exists (`paginatingSibling`).
 
-## The read-tool sweep
-
-`pnpm sweep:tools` (`apps/erp/test/sweep/`) runs every READ tool for real
-through `callOperation` (`authKind: "oauth"`, the user's own scopes) against a
-seeded company on a running local stack. Arguments are sampled from the
-company's rows: `publishedParamFilters` (`scripts/lib/service-ast.ts`) reads each
-published leaf's `run`, and the building block it hands its input to
-(`service.getJob(client, input.id)`), for the column each input field is
-compared to, as a path into the tool's input; the few nothing can answer are in
-`read-tools.inputs.ts`. A `notFound` refusal counts as not-found, not a failure.
-It gates on `read-tools.baseline.json`, which stays empty unless a failure is
-knowingly accepted. Seed first (`pnpm db:seed:dev`). Not part of `pnpm test`.
-
-## The agent evaluation
-
-`apps/erp/test/mcp-eval/satellite.xml`: ten read-only, multi-hop questions in
-the mcp-builder skill's format, answered only through the meta-tools,
-each with one answer checked by string comparison. The answers come from the
-satellite demo dataset (no dates or sequence ids), so they hold for any company
-seeded with it; the file's header names the traps it sets on purpose. Run it
-with that skill's `scripts/evaluation.py` and a `crbn_` key holding the view
-scopes. Not part of `pnpm test`.
-
 ## The 16 modules
 
 `accounting` · `documents` · `inventory` · `invoicing` · `items` · `people` ·
