@@ -358,7 +358,7 @@ const MOTIFS = [
   ["branch", /multi-entity|intercompany|storage rule/i],
   ["grid", /storage unit|inventory|bin|shelf|warehouse/i],
   ["rings", /passkey|sign-in|sso|two-factor|mcp|console|security/i],
-  ["ledger", /accounting|ledger|invoice|payment|card transaction|journal|budget|valuation/i],
+  ["ledger", /accounting|ledger|invoice|payment|card transaction|journal|budget|valuation|\btax\b/i],
   ["balloons", /balloon/i],
 ];
 
