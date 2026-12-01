@@ -133,7 +133,11 @@ const allParts = {
 async function jobInspectionSteps(jobId: string) {
   return f.db
     .selectFrom("jobOperationStep")
-    .innerJoin("jobOperation", "jobOperation.id", "jobOperationStep.operationId")
+    .innerJoin(
+      "jobOperation",
+      "jobOperation.id",
+      "jobOperationStep.operationId"
+    )
     .select(["jobOperationStep.photoCaptures"])
     .where("jobOperation.jobId", "=", jobId)
     .where("jobOperationStep.type", "=", "Inspection")
