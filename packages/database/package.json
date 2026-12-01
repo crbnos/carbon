@@ -8,7 +8,6 @@
     "cookie": "catalog:",
     "dompurify": "catalog:",
     "kysely-supabase": "0.2.1",
-    "npm-run-all": "catalog:",
     "react-pdf": "catalog:",
     "rimraf": "catalog:",
     "sst": "catalog:",

@@ -20,7 +20,6 @@
     "linguito": "^0.5.2",
     "lint-staged": "16.4.0",
     "nanoid": "catalog:",
-    "npm-run-all": "catalog:",
     "react-pdf": "catalog:",
     "remix-flat-routes": "catalog:",
     "rimraf": "catalog:",
