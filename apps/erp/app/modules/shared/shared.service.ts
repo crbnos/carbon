@@ -15204,6 +15204,8 @@ export async function createDocument(
       if (existingShipmentId && !shipment.data)
         throw new NotFoundError("Shipment not found");
       const hasShipment = !!shipment.data?.id;
+      if (hasShipment && shipment.data!.status !== "Draft")
+        throw new Error(`Cannot re-source a ${shipment.data!.status} shipment`);
 
       // Group jobs by sales order line ID
       const jobsBySalesOrderLine = (jobs.data || []).reduce<

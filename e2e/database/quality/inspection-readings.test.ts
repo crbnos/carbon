@@ -297,6 +297,19 @@ test("another company's lot and feature are refused", async ({
   expect(await readLot(otherCompany, theirs.lotId)).toEqual(UNTOUCHED);
 });
 
+test("a feature of another lot's plan is refused", async ({ as, company }) => {
+  const lot = await inspectionLot(company);
+  const other = await inspectionLot(company, "2");
+
+  const result = await recordInspectionMeasurement(
+    as.system(),
+    bore({ ...lot, boreId: other.boreId }, "10", { position: 0 })
+  );
+
+  expect(result.error?.category).toBe("rule");
+  expect(await readLot(company, lot.lotId)).toEqual(UNTOUCHED);
+});
+
 /** Records the readings at once, each on a connection of its own, while
  *  another connection holds the lot: all of them have begun before any of them
  *  may write. */

@@ -736,4 +736,34 @@ describe("shipment create source bins", () => {
     // Either line may come first.
     expect(bins.sort()).toEqual([binA, binB]);
   });
+
+  test("a posted shipment is not filled again from its order", async () => {
+    const item = await newItem("so-posted");
+    await stock(item, [{ storageUnitId: binA, quantity: 5 }]);
+    await shipSalesOrder("posted", [{ itemId: item, quantity: 2 }]);
+    const salesOrderId = `${f.prefix}-so-posted`;
+    const shipment = await f.db
+      .updateTable("shipment")
+      .set({ status: "Posted" })
+      .where("sourceDocumentId", "=", salesOrderId)
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const lines = () =>
+      f.db
+        .selectFrom("shipmentLine")
+        .select(["id", "shippedQuantity"])
+        .where("shipmentId", "=", shipment.id)
+        .execute();
+    const before = await lines();
+
+    const again = await invokeCreate(handlesOf(f.ctx), {
+      type: "shipmentFromSalesOrder",
+      salesOrderId,
+      locationId: f.locationId,
+      shipmentId: shipment.id
+    });
+
+    expect(again.error?.message).toBe("Cannot re-source a Posted shipment");
+    expect(await lines()).toEqual(before);
+  });
 });

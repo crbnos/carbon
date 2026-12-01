@@ -32,7 +32,8 @@ import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import {
   createPayment,
-  postPayment
+  postPayment,
+  voidPayment
 } from "~/modules/invoicing/invoicing.server";
 
 type Client = Parameters<typeof operationContext>[1];
@@ -232,6 +233,8 @@ async function financedContract(db: Db, client: Client, method: Method) {
     },
     post: async (paymentId: string) =>
       unwrap(await postPayment(ctx, { paymentId })),
+    void: async (paymentId: string) =>
+      unwrap(await voidPayment(ctx, { paymentId })),
     /** A posted invoice of the contract. */
     deliver: async (amount: number, postingDate: string) => {
       const invoiceId = await company.invoice({ amount, rate: 1 });
@@ -315,6 +318,19 @@ describe("a progress payment request", () => {
     await f.post(paymentId);
     expect(await f.request(id)).toEqual({ ...approved, status: "Paid" });
     expect((await f.financing()).unliquidated).toBe(120_000);
+
+    // The money went back: the request is owed again, and takes another payment.
+    await f.void(paymentId);
+    expect(await f.request(id)).toEqual(approved);
+    const secondPaymentId = await f.receive(120_000, {
+      financingRequestId: id
+    });
+    await f.post(secondPaymentId);
+    expect(await f.request(id)).toEqual({
+      ...approved,
+      paymentId: secondPaymentId,
+      status: "Paid"
+    });
   });
 
   test("clearing an override puts the computed request back", async ({

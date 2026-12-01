@@ -12,7 +12,8 @@ import { deriveRate } from "@carbon/database/precision";
 import { isCompanyAdmin } from "@carbon/ee/approvals.server";
 import {
   linkFinancingPayment,
-  markFinancingRequestsPaid
+  markFinancingRequestsPaid,
+  reopenFinancingRequests
 } from "@carbon/ee/contract-financing.server";
 import {
   dedupeViolations,
@@ -1702,6 +1703,19 @@ export const voidPayment = defineServiceFn({
     );
     if (voided.error) {
       return fromServerFn(ctx, voided.error, "Failed to void payment");
+    }
+    try {
+      await reopenFinancingRequests(ctx.asSystem.pg, {
+        companyId: ctx.company.id,
+        paymentId,
+        userId: ctx.auditUserId
+      });
+    } catch (err) {
+      logger.error("Failed to reopen the voided payment's financing request", {
+        companyId: ctx.company.id,
+        paymentId,
+        error: err
+      });
     }
     return { paymentId };
   }
