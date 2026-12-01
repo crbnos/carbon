@@ -38,6 +38,33 @@ async function generateBarcode(text: string): Promise<string> {
   return `data:image/png;base64,${buffer.toString("base64")}`;
 }
 
+/** A line's entities, in the order they were assigned on the shipment. */
+function groupEntitiesByLine(entities: PackingSlipTrackedEntity[]) {
+  const byLine = new Map<string, PackingSlipTrackedEntity[]>();
+  for (const entity of entities) {
+    const lineId = (entity.attributes as TrackedEntityAttributes)?.[
+      "Shipment Line"
+    ];
+    if (!lineId) continue;
+    const list = byLine.get(lineId);
+    if (list) list.push(entity);
+    else byLine.set(lineId, [entity]);
+  }
+  const index = (entity: PackingSlipTrackedEntity) =>
+    (entity.attributes as TrackedEntityAttributes)?.["Shipment Line Index"] ??
+    Number.POSITIVE_INFINITY;
+  for (const list of byLine.values()) {
+    list.sort(
+      (a, b) =>
+        index(a) - index(b) ||
+        (a.readableId ?? a.id).localeCompare(b.readableId ?? b.id, undefined, {
+          numeric: true
+        })
+    );
+  }
+  return byLine;
+}
+
 export function LineItemsBlock({
   block,
   data
@@ -49,17 +76,6 @@ export function LineItemsBlock({
   const { shipmentLines, trackedEntities, thumbnails, theme } = data;
   const opts = { ...DEFAULT_LINE_ITEMS_OPTIONS, ...block.options };
   const overflow = itemTextOverflowStyle(opts);
-  const hasTrackedEntities = trackedEntities.length > 0;
-  const entitiesByLine = new Map<string, PackingSlipTrackedEntity[]>();
-  for (const entity of trackedEntities) {
-    const lineId = (entity.attributes as TrackedEntityAttributes)?.[
-      "Shipment Line"
-    ];
-    if (!lineId) continue;
-    const list = entitiesByLine.get(lineId);
-    if (list) list.push(entity);
-    else entitiesByLine.set(lineId, [entity]);
-  }
   const t = makeText(packingSlipTexts.lineItems, block, data.vars);
   let rowIndex = 0;
 
@@ -143,8 +159,15 @@ export function LineItemsBlock({
     );
   }
 
+  const entitiesByLine = groupEntitiesByLine(trackedEntities);
+  const shippedLines = shipmentLines.filter(
+    (line) => (line?.shippedQuantity ?? 0) > 0
+  );
   // Without tracked entities the serial column is absent and the table is
   // 9/12 wide, as before.
+  const hasTrackedEntities = shippedLines.some(
+    (line) => line.id && entitiesByLine.has(line.id)
+  );
   const w = columnWidths(
     [
       { key: "description", width: hasTrackedEntities ? 500 / 12 : 700 / 12 },
@@ -176,91 +199,89 @@ export function LineItemsBlock({
         </TextCell>
       </View>
 
-      {shipmentLines
-        .filter((line) => (line?.shippedQuantity ?? 0) > 0)
-        .map((line: ShipmentLine) => {
-          const barcodeDataUrl = generateBarcode(line?.itemReadableId || "");
-          const trackedEntitiesForLine =
-            (line.id && entitiesByLine.get(line.id)) || [];
-          const isEven = rowIndex % 2 === 0;
-          rowIndex++;
-          const rowBg = !opts.zebra || isEven ? "bg-white" : "bg-gray-50";
-          const row = data.values.row(
-            "line",
-            line.id,
-            buildPackingSlipLineVars(line, trackedEntitiesForLine, data)
-          );
+      {shippedLines.map((line: ShipmentLine) => {
+        const barcodeDataUrl = generateBarcode(line?.itemReadableId || "");
+        const trackedEntitiesForLine =
+          (line.id && entitiesByLine.get(line.id)) || [];
+        const isEven = rowIndex % 2 === 0;
+        rowIndex++;
+        const rowBg = !opts.zebra || isEven ? "bg-white" : "bg-gray-50";
+        const row = data.values.row(
+          "line",
+          line.id,
+          buildPackingSlipLineVars(line, trackedEntitiesForLine, data)
+        );
 
-          return (
-            <View
-              key={line.id}
-              style={tw(
-                `flex flex-row py-2 px-3 border-b border-gray-200 text-[10px] ${rowBg}`
-              )}
-              wrap={false}
+        return (
+          <View
+            key={line.id}
+            style={tw(
+              `flex flex-row py-2 px-3 border-b border-gray-200 text-[10px] ${rowBg}`
+            )}
+            wrap={false}
+          >
+            <Cell width={w.description} style={tw("pr-2")}>
+              <Text
+                style={{ ...tw("text-gray-800"), ...overflow }}
+                hyphenationCallback={breakLongItemWord}
+              >
+                {t("itemCell", row)}
+              </Text>
+              <Text
+                style={{
+                  ...tw("text-[8px] text-gray-400 mt-0.5"),
+                  ...overflow
+                }}
+              >
+                {t("descriptionCell", row)}
+              </Text>
+              {opts.showThumbnails &&
+              thumbnails &&
+              line.id != null &&
+              line.id in thumbnails &&
+              thumbnails[line.id] ? (
+                <View style={tw("mt-1 w-16")}>
+                  <Image
+                    src={thumbnails[line.id]!}
+                    style={tw("w-full h-auto")}
+                  />
+                </View>
+              ) : null}
+              <View style={tw("mt-1")}>
+                <Image src={barcodeDataUrl} style={tw("max-w-[50%]")} />
+              </View>
+            </Cell>
+            <TextCell width={w.qty} style={tw("text-right text-gray-600")}>
+              {t("qtyCell", row)}
+            </TextCell>
+            <Cell
+              width={w.serialBatch}
+              style={tw("flex flex-col gap-1 items-end")}
             >
-              <Cell width={w.description} style={tw("pr-2")}>
-                <Text
-                  style={{ ...tw("text-gray-800"), ...overflow }}
-                  hyphenationCallback={breakLongItemWord}
-                >
-                  {t("itemCell", row)}
-                </Text>
-                <Text
-                  style={{
-                    ...tw("text-[8px] text-gray-400 mt-0.5"),
-                    ...overflow
-                  }}
-                >
-                  {t("descriptionCell", row)}
-                </Text>
-                {opts.showThumbnails &&
-                thumbnails &&
-                line.id != null &&
-                line.id in thumbnails &&
-                thumbnails[line.id] ? (
-                  <View style={tw("mt-1 w-16")}>
+              {trackedEntitiesForLine.map((entity) => {
+                const qrCodeDataUrl = generateQRCode(entity.id, 8);
+                return (
+                  <View
+                    key={entity.id}
+                    style={tw("mb-1 flex flex-row items-center gap-1")}
+                  >
+                    <Text style={tw("text-[8px] text-gray-600")}>
+                      {t("serialBatchCell", {
+                        ...row,
+                        ...buildPackingSlipEntityVars(entity)
+                      })}
+                    </Text>
                     <Image
-                      src={thumbnails[line.id]!}
-                      style={tw("w-full h-auto")}
+                      src={qrCodeDataUrl}
+                      style={{ width: 24, height: 24 }}
                     />
                   </View>
-                ) : null}
-                <View style={tw("mt-1")}>
-                  <Image src={barcodeDataUrl} style={tw("max-w-[50%]")} />
-                </View>
-              </Cell>
-              <TextCell width={w.qty} style={tw("text-right text-gray-600")}>
-                {t("qtyCell", row)}
-              </TextCell>
-              <Cell
-                width={w.serialBatch}
-                style={tw("flex flex-col gap-1 items-end")}
-              >
-                {trackedEntitiesForLine.map((entity) => {
-                  const qrCodeDataUrl = generateQRCode(entity.id, 8);
-                  return (
-                    <View
-                      key={entity.id}
-                      style={tw("mb-1 flex flex-row items-center gap-1")}
-                    >
-                      <Text style={tw("text-[8px] text-gray-600")}>
-                        {t("serialBatchCell", {
-                          ...row,
-                          ...buildPackingSlipEntityVars(entity)
-                        })}
-                      </Text>
-                      <Image
-                        src={qrCodeDataUrl}
-                        style={{ width: 24, height: 24 }}
-                      />
-                    </View>
-                  );
-                })}
-              </Cell>
-            </View>
-          );
-        })}
+                );
+              })}
+            </Cell>
+          </View>
+        );
+      })}
     </View>
   );
 }

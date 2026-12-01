@@ -28584,9 +28584,6 @@ msgstr "Serial numbers received"
 msgid "Serial numbers to return"
 msgstr "Serial numbers to return"
 
-msgid "Serial or Batch"
-msgstr "Serial or Batch"
-
 msgid "Serial or Batch Tracking Required"
 msgstr "Serial or Batch Tracking Required"
 

@@ -28584,9 +28584,6 @@ msgstr "Eingelagerte Seriennummern"
 msgid "Serial numbers to return"
 msgstr "Seriennummern zur Rückgabe"
 
-msgid "Serial or Batch"
-msgstr "Seriennummer oder Charge"
-
 msgid "Serial or Batch Tracking Required"
 msgstr "Serien- oder Chargenverfolgung erforderlich"
 

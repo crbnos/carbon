@@ -56,7 +56,7 @@ export function buildPackingSlipVars(
   };
 }
 
-/** An entity created before serial numbers were stored prints its id. */
+/** An entity without a serial or batch number prints its id. */
 const serialBatchNumber = (entity: PackingSlipTrackedEntity) =>
   entity.readableId || entity.id;
 

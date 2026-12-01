@@ -245,11 +245,14 @@ function getShipmentTracking(
   shipmentId: string,
   companyId: string
 ) {
-  return client
-    .from("trackedEntity")
-    .select("id, readableId, attributes")
-    .eq("attributes ->> Shipment", shipmentId)
-    .eq("companyId", companyId);
+  return (
+    client
+      .from("trackedEntity")
+      .select("id, readableId, attributes")
+      // `@>` is served by the GIN index on attributes; `->>` is not.
+      .contains("attributes", { Shipment: shipmentId })
+      .eq("companyId", companyId)
+  );
 }
 
 async function loadSource(
@@ -291,7 +294,7 @@ async function loadSource(
         shippingAddress: address(location.data?.address),
         paymentTerm: paymentTerm.data ?? NO_TERM,
         shippingMethod: shippingMethod.data ?? NO_TERM,
-        trackedEntities: tracking.data ?? [],
+        trackedEntities: must(tracking, "tracked entities"),
         meta: PACKING_SLIP_META
       };
     }
@@ -324,7 +327,7 @@ async function loadSource(
         shippingAddress: address(location.data?.address),
         paymentTerm: paymentTerm.data ?? NO_TERM,
         shippingMethod: shippingMethod.data ?? NO_TERM,
-        trackedEntities: tracking.data ?? [],
+        trackedEntities: must(tracking, "tracked entities"),
         meta: PACKING_SLIP_META
       };
     }
@@ -364,7 +367,7 @@ async function loadSource(
         shippingAddress: address(location.data?.address),
         paymentTerm: paymentTerm.data ?? NO_TERM,
         shippingMethod: shippingMethod.data ?? NO_TERM,
-        trackedEntities: tracking.data ?? [],
+        trackedEntities: must(tracking, "tracked entities"),
         meta: PACKING_SLIP_META
       };
     }
@@ -399,7 +402,7 @@ async function loadSource(
         ),
         paymentTerm: NO_TERM,
         shippingMethod: shippingMethod.data ?? NO_TERM,
-        trackedEntities: tracking.data ?? [],
+        trackedEntities: must(tracking, "tracked entities"),
         meta: PACKING_SLIP_META
       };
     }

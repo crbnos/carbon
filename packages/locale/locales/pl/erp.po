@@ -28584,9 +28584,6 @@ msgstr "Przyjęte numery seryjne"
 msgid "Serial numbers to return"
 msgstr "Numery seryjne do zwrotu"
 
-msgid "Serial or Batch"
-msgstr "Numer seryjny lub partia"
-
 msgid "Serial or Batch Tracking Required"
 msgstr "Wymagane śledzenie seryjne lub partyjne"
 

@@ -28584,9 +28584,6 @@ msgstr "Teslim alınan seri numaraları"
 msgid "Serial numbers to return"
 msgstr "İade edilecek seri numaraları"
 
-msgid "Serial or Batch"
-msgstr "Seri veya Parti"
-
 msgid "Serial or Batch Tracking Required"
 msgstr "Seri veya Parti Takibi Gerekli"
 
