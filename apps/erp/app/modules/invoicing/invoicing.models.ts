@@ -13,7 +13,12 @@ import { zfd } from "zod-form-data";
 // Import the constants from the models file directly (not the `../shared` barrel),
 // which also re-exports shared.service/shared.server — those transitively pull in
 // `@carbon/auth`'s Lingui-macro glossary and break plain unit tests of this module.
-import { incoterms, itemType, methodType } from "../shared/shared.models";
+import {
+  incoterms,
+  itemType,
+  methodType,
+  unitPriceInput
+} from "../shared/shared.models";
 
 /** The classes a purchase or purchase order G/L Account line may be coded to.
  *  Revenue is left out: a supplier's credit belongs on a credit memo, not a
@@ -192,7 +197,7 @@ export const purchaseInvoiceLineValidator = z
     purchaseUnitOfMeasureCode: zfd.text(z.string().optional()),
     inventoryUnitOfMeasureCode: zfd.text(z.string().optional()),
     conversionFactor: zfd.numeric(z.number().optional()),
-    supplierUnitPrice: zfd.numeric(z.number().optional()),
+    supplierUnitPrice: zfd.numeric(unitPriceInput.optional()),
     supplierShippingCost: zfd.numeric(z.number().optional().default(0)),
     supplierTaxAmount: zfd.numeric(z.number().optional().default(0)),
     taxCodeId: zfd.text(z.string().optional()),

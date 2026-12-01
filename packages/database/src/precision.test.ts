@@ -8,6 +8,7 @@ import {
   assertBalanced,
   deriveRate,
   distributeRoundingResidual,
+  fitsScale,
   isBalanced,
   RoundingMode,
   round,
@@ -39,6 +40,22 @@ describe("round", () => {
     expect(round(0.31, 0, RoundingMode.Up)).toBe(1);
     expect(round(-0.31, 0, RoundingMode.Up)).toBe(-1);
     expect(round(2.00001, 0, RoundingMode.Up)).toBe(3);
+  });
+});
+
+describe("fitsScale", () => {
+  it("holds for a value with no more decimals than the scale", () => {
+    expect(fitsScale(0.1893)).toBe(true);
+    expect(fitsScale(0.22323)).toBe(true);
+    expect(fitsScale(1200)).toBe(true);
+    expect(fitsScale(-4.5, 1)).toBe(true);
+  });
+
+  it("fails for a value the scale would have to round", () => {
+    expect(fitsScale(0.223229)).toBe(false);
+    expect(fitsScale(0.0000001)).toBe(false);
+    expect(fitsScale(302.8864, 2)).toBe(false);
+    expect(fitsScale(0.1 + 0.2)).toBe(false);
   });
 });
 

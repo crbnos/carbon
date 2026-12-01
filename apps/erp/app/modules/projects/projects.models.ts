@@ -45,7 +45,8 @@ import {
   methodType,
   months,
   optionalTiptapDoc,
-  toTiptapDoc
+  toTiptapDoc,
+  unitPriceInput
 } from "../shared/shared.models";
 
 type Enums = Database["public"]["Enums"];
@@ -3418,7 +3419,7 @@ const projectPurchaseLineFields = z.object({
   quantity: zfd.numeric(
     z.number().gt(0, { message: "Quantity must be greater than 0" }).optional()
   ),
-  unitPrice: zfd.numeric(z.number().min(0).optional()),
+  unitPrice: zfd.numeric(unitPriceInput.min(0).optional()),
   requiredDate: zfd.text(z.string().optional())
 });
 

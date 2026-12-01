@@ -260,7 +260,8 @@ import {
   type PurchaseOrderForceDeleteReceipt,
   purchaseOrderFundsGate,
   restorePurchaseOrderReceived,
-  reverseReceiptsByAdjustment
+  reverseReceiptsByAdjustment,
+  roundSettlementAmounts
 } from "~/modules/purchasing/purchasing.service";
 import {
   deleteSalesInvoiceReleasingRentals,
@@ -1263,7 +1264,10 @@ export async function insertPurchaseInvoice(
   }
 ): Promise<{
   data: { id: string; invoiceId: string } | null;
-  error: import("@supabase/supabase-js").PostgrestError | null;
+  error:
+    | import("@supabase/supabase-js").PostgrestError
+    | InvalidInputError
+    | null;
 }> {
   let invoiceId: string;
   if (input.invoiceId) {
@@ -1354,16 +1358,24 @@ export async function insertPurchaseInvoice(
 
   if (invoice.error) return { data: null, error: invoice.error };
 
-  const delivery = await client.from("purchaseInvoiceDelivery").insert({
-    id: invoice.data.id,
-    locationId,
-    shippingMethodId,
-    shippingTermId,
-    incoterm,
-    incotermLocation,
-    supplierShippingCost: input.supplierShippingCost ?? 0,
-    companyId: input.companyId
-  });
+  const shipping = await roundSettlementAmounts(
+    client,
+    "purchaseInvoice",
+    invoice.data.id,
+    { supplierShippingCost: input.supplierShippingCost ?? 0 }
+  );
+  const delivery = shipping.error
+    ? shipping
+    : await client.from("purchaseInvoiceDelivery").insert({
+        id: invoice.data.id,
+        locationId,
+        shippingMethodId,
+        shippingTermId,
+        incoterm,
+        incotermLocation,
+        ...shipping.data,
+        companyId: input.companyId
+      });
 
   if (delivery.error) {
     await client.from("purchaseInvoice").delete().eq("id", invoice.data.id);
@@ -1547,7 +1559,16 @@ export async function upsertPurchaseInvoiceDelivery(
   }
 ) {
   // The company scopes the row; it is never written to it.
-  const { companyId, ...delivery } = purchaseInvoiceDelivery;
+  const { companyId, ...sent } = purchaseInvoiceDelivery;
+  // The delivery row shares its invoice's id.
+  const settled = await roundSettlementAmounts(
+    client,
+    "purchaseInvoice",
+    sent.id,
+    sent
+  );
+  if (settled.error) return { data: null, error: settled.error };
+  const delivery = settled.data;
   return client
     .from("purchaseInvoiceDelivery")
     .update(sanitize(delivery))
@@ -1574,7 +1595,15 @@ export async function upsertPurchaseInvoiceLine(
   // Only `create-lease-invoices` links a line to a lease payment row, when
   // it bills the row; a caller cannot claim one (the row would stay Pending
   // and be billed again), and an edit keeps the stored link.
-  const { leasePaymentId: _leasePaymentId, ...line } = purchaseInvoiceLine;
+  const { leasePaymentId: _leasePaymentId, ...sent } = purchaseInvoiceLine;
+  const settled = await roundSettlementAmounts(
+    client,
+    "purchaseInvoice",
+    sent.invoiceId,
+    sent
+  );
+  if (settled.error) return { data: null, error: settled.error };
+  const line = settled.data;
   if ("id" in line) {
     return client
       .from("purchaseInvoiceLine")

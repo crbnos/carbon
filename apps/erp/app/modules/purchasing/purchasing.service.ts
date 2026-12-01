@@ -3791,17 +3791,26 @@ export async function upsertPurchaseOrderDelivery(
         customFields?: Json;
       })
 ) {
-  if ("id" in purchaseOrderDelivery) {
+  // The delivery row shares its order's id.
+  const settled = await roundSettlementAmounts(
+    client,
+    "purchaseOrder",
+    purchaseOrderDelivery.id,
+    purchaseOrderDelivery
+  );
+  if (settled.error) return { data: null, error: settled.error };
+  const delivery = settled.data;
+  if ("id" in delivery) {
     return client
       .from("purchaseOrderDelivery")
-      .update(sanitize(purchaseOrderDelivery))
-      .eq("id", purchaseOrderDelivery.id)
+      .update(sanitize(delivery))
+      .eq("id", delivery.id)
       .select("id")
       .single();
   }
   return client
     .from("purchaseOrderDelivery")
-    .insert([purchaseOrderDelivery])
+    .insert([delivery])
     .select("id")
     .single();
 }
@@ -3954,7 +3963,14 @@ export async function upsertPurchaseOrderLine(
         customFields?: Json;
       })
 ) {
-  const normalized = normalizePurchaseOrderLineReferences(purchaseOrderLine);
+  const settled = await roundSettlementAmounts(
+    client,
+    "purchaseOrder",
+    purchaseOrderLine.purchaseOrderId,
+    normalizePurchaseOrderLineReferences(purchaseOrderLine)
+  );
+  if (settled.error) return { data: null, error: settled.error };
+  const normalized = settled.data;
 
   // a manual line change forfeits the planning approval bypass
   const cleared = await clearPlanningOrigin(client, {
@@ -4483,6 +4499,72 @@ async function readPurchaseTaxLine(
     },
     error: null
   };
+}
+
+const SETTLEMENT_AMOUNTS = [
+  "supplierTaxAmount",
+  "supplierShippingCost"
+] as const;
+
+/**
+ * A purchase order or purchase invoice row (a line, or the delivery row that
+ * holds the header shipping cost) with its supplier tax and shipping at the
+ * document currency's `decimalPlaces`: what is settled has no digits below
+ * the minor unit. A whole amount is exact at any precision, so the currency
+ * is read only for a row that carries a fraction.
+ */
+export async function roundSettlementAmounts<
+  Row extends { [Field in (typeof SETTLEMENT_AMOUNTS)[number]]?: number }
+>(
+  client: SupabaseClient<Database>,
+  document: "purchaseOrder" | "purchaseInvoice",
+  documentId: string,
+  row: Row
+): Promise<
+  | { data: Row; error: null }
+  | { data: null; error: PostgrestError | InvalidInputError }
+> {
+  const fractional = SETTLEMENT_AMOUNTS.filter(
+    (field) => typeof row[field] === "number" && !Number.isInteger(row[field])
+  );
+  if (fractional.length === 0) return { data: row, error: null };
+
+  const header = await client
+    .from(document)
+    .select("currencyCode, company!inner(companyGroupId, baseCurrencyCode)")
+    .eq("id", documentId)
+    .single<{
+      currencyCode: string | null;
+      company: { companyGroupId: string; baseCurrencyCode: string };
+    }>();
+  if (header.error) return { data: null, error: header.error };
+  const { company } = header.data;
+  const currencyCode = header.data.currencyCode ?? company.baseCurrencyCode;
+
+  const currency = await client
+    .from("currency")
+    .select("decimalPlaces")
+    .eq("companyGroupId", company.companyGroupId)
+    .eq("code", currencyCode)
+    .maybeSingle();
+  if (currency.error) return { data: null, error: currency.error };
+  if (!currency.data) {
+    return {
+      data: null,
+      error: new InvalidInputError(
+        `Currency ${currencyCode} is not set up for this company`
+      )
+    };
+  }
+
+  const rounded = { ...row };
+  for (const field of fractional) {
+    rounded[field] = round(
+      row[field] as number,
+      currency.data.decimalPlaces
+    ) as Row[typeof field];
+  }
+  return { data: rounded, error: null };
 }
 
 /** The decimals a purchase tax amount settles at: the document currency's,

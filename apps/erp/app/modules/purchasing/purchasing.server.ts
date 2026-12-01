@@ -115,7 +115,9 @@ import {
   purchaseOrderExternalNotesNote,
   purchaseOrderLineDescriptionNote,
   rfqLineDescriptionNote,
-  supplierQuoteLineDescriptionNote
+  supplierQuoteLineDescriptionNote,
+  unitPriceInput,
+  unitPriceNote
 } from "~/modules/shared/shared.models";
 import {
   getLocationTimeZone,
@@ -2258,8 +2260,18 @@ export const updatePurchaseOrderDelivery = defineServiceFn({
   }),
   permission: { "purchasing.purchaseOrders": "Edit" },
 
-  async run(ctx, { id, customFields, ...delivery }) {
+  async run(ctx, { id, customFields, ...sent }) {
     const companyId = ctx.company.id;
+    const delivery = unwrap(
+      ctx,
+      await service.roundSettlementAmounts(
+        ctx.asCaller.supabase,
+        "purchaseOrder",
+        id,
+        sent
+      )
+    );
+    if (delivery instanceof CarbonError) return delivery;
     // The card re-sends an unchanged promised date; only a change is checked.
     const promised = await service.purchaseOrderPromisedDateChangeRefusal(
       ctx,
@@ -6965,7 +6977,8 @@ export const upsertPurchaseOrderDelivery = defineServiceFn({
  * supplier's tax code at the order date; an empty `taxCodeId` keeps the sent
  * percent with no code. A sent code sets the rate (its rate on the order
  * date), and a Reverse Charge code refuses a supplier tax amount. A
- * non-taxable item carries no tax, whatever was sent.
+ * non-taxable item carries no tax, whatever was sent. Supplier tax and
+ * shipping are stored rounded to the order currency's decimal places.
  *
  * @mcp
  */
@@ -7010,7 +7023,7 @@ export const createPurchaseOrderLine = defineServiceFn({
       .optional(),
     supplierShippingCost: z.number().optional(),
     supplierTaxAmount: z.number().optional(),
-    supplierUnitPrice: z.number().optional(),
+    supplierUnitPrice: unitPriceInput.describe(unitPriceNote).optional(),
     taxPercent: z
       .number()
       .min(0)
@@ -7090,7 +7103,8 @@ export const createPurchaseOrderLine = defineServiceFn({
  * Upsert purchase order line. A non-taxable item carries no tax, whatever was
  * sent. A sent code (or the stored one, when only a percent is sent) sets
  * the rate; an empty `taxCodeId` clears the code. A Reverse Charge code
- * refuses a supplier tax amount.
+ * refuses a supplier tax amount. Supplier tax and shipping are stored rounded
+ * to the order currency's decimal places.
  *
  * @mcp
  */
@@ -7134,7 +7148,7 @@ export const updatePurchaseOrderLine = defineServiceFn({
         .optional(),
       supplierShippingCost: z.number().optional(),
       supplierTaxAmount: z.number().optional(),
-      supplierUnitPrice: z.number().optional(),
+      supplierUnitPrice: unitPriceInput.describe(unitPriceNote).optional(),
       taxPercent: z
         .number()
         .min(0)

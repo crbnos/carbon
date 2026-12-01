@@ -71,7 +71,9 @@ import {
   forceDeleteDocumentLabel,
   forceDeleteDocumentTypes,
   forceDeleteWithdrawRefusal,
-  isForceDeleteConfirmed
+  isForceDeleteConfirmed,
+  unitPriceInput,
+  unitPriceNote
 } from "~/modules/shared/shared.models";
 import { refuseUnlessOwned } from "~/modules/shared/shared.service";
 import { stripSpecialCharacters } from "~/utils/string";
@@ -2642,7 +2644,8 @@ export const upsertPurchaseInvoiceDelivery = defineServiceFn({
  * supplier's tax code at the invoice date; an empty `taxCodeId` keeps the
  * sent percent with no code. A sent code sets the rate (its rate on the
  * invoice date), and a Reverse Charge code refuses a supplier tax amount. A
- * non-taxable item carries no tax, whatever was sent.
+ * non-taxable item carries no tax, whatever was sent. Supplier tax and
+ * shipping are stored rounded to the invoice currency's decimal places.
  *
  * @mcp
  */
@@ -2676,7 +2679,7 @@ export const createPurchaseInvoiceLine = defineServiceFn({
     purchaseUnitOfMeasureCode: z.string().optional(),
     inventoryUnitOfMeasureCode: z.string().optional(),
     conversionFactor: z.number().optional(),
-    supplierUnitPrice: z.number().optional(),
+    supplierUnitPrice: unitPriceInput.describe(unitPriceNote).optional(),
     supplierShippingCost: z
       .number()
       .default(0)
@@ -2768,7 +2771,8 @@ export const createPurchaseInvoiceLine = defineServiceFn({
  * A non-taxable item carries no tax, whatever was sent. A sent code (or the
  * stored one, when only a percent is sent) sets the rate; an empty
  * `taxCodeId` clears the code. A Reverse Charge code refuses a supplier tax
- * amount.
+ * amount. Supplier tax and shipping are stored rounded to the invoice
+ * currency's decimal places.
  *
  * @mcp
  */
@@ -2803,7 +2807,7 @@ export const updatePurchaseInvoiceLine = defineServiceFn({
       purchaseUnitOfMeasureCode: z.string().optional(),
       inventoryUnitOfMeasureCode: z.string().optional(),
       conversionFactor: z.number().optional(),
-      supplierUnitPrice: z.number().optional(),
+      supplierUnitPrice: unitPriceInput.describe(unitPriceNote).optional(),
       supplierShippingCost: z
         .number()
         .describe(

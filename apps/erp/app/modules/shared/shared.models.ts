@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Constants, type Database } from "@carbon/database";
+import { fitsScale, SCALE } from "@carbon/database/precision";
 import type {
   BuyPriceBreak,
   CurrencyRate,
@@ -38,6 +39,17 @@ export const incoterms = [
 ] as const;
 
 export const inspectionStatus = ["Pass", "Fail"] as const;
+
+/** A unit price as a person or an API client sends it. More than `SCALE`
+ *  decimals is refused, never rounded: the dropped digits times the quantity
+ *  is money (0.189304 stored as 0.1893 is 4 cents on 10,000 units). */
+export const unitPriceInput = z.number().refine((price) => fitsScale(price), {
+  message: `Unit price can have at most ${SCALE} decimal places`
+});
+
+/** The rule as the API schema states it: a literal, which the manifest reads. */
+export const unitPriceNote =
+  "At most 5 decimal places; more is refused, not rounded.";
 
 export const tablesWithTags = [
   "consumable",

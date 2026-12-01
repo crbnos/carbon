@@ -38,6 +38,12 @@ export function round(
   return shift(fn(shift(value, scale)), -scale);
 }
 
+/** Whether `value` is exact at `scale`: rounding it would change nothing. For
+ *  input that must be refused rather than rounded (a unit price). */
+export function fitsScale(value: number, scale: number = SCALE): boolean {
+  return round(value, scale) === value;
+}
+
 /** Value equality at the one float-noise tolerance. Two 5dp quantities that
  *  differ only by ~1e-12 float residue (0.98 + 0.02 vs 1) are the SAME
  *  quantity — use this instead of `===`/`!==` when a raw compare would mistake
