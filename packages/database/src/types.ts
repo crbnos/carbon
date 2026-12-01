@@ -113567,7 +113567,6 @@ export type Database = {
           targetCompanyId: string
         }[]
       }
-      move_inspection_values_to_step_files: { Args: never; Returns: number }
       nanoid: {
         Args: {
           additionalbytesfactor?: number

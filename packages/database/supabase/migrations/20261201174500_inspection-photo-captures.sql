@@ -12,27 +12,11 @@
 
 SET lock_timeout = '5s';
 
-DO $$
-DECLARE
-  t TEXT;
-BEGIN
-  FOREACH t IN ARRAY ARRAY[
-    'procedureStep',
-    'methodOperationStep',
-    'quoteOperationStep',
-    'jobOperationStep',
-    'assemblyInstructionStep'
-  ]
-  LOOP
-    EXECUTE format('ALTER TABLE %I ADD COLUMN IF NOT EXISTS "photoCaptures" JSONB', t);
-    EXECUTE format('ALTER TABLE %I DROP CONSTRAINT IF EXISTS %I', t, t || '_photoCaptures_check');
-    EXECUTE format(
-      'ALTER TABLE %I ADD CONSTRAINT %I CHECK ("photoCaptures" IS NULL OR jsonb_typeof("photoCaptures") = ''object'')',
-      t,
-      t || '_photoCaptures_check'
-    );
-  END LOOP;
-END $$;
+ALTER TABLE "procedureStep" ADD COLUMN IF NOT EXISTS "photoCaptures" JSONB;
+ALTER TABLE "methodOperationStep" ADD COLUMN IF NOT EXISTS "photoCaptures" JSONB;
+ALTER TABLE "quoteOperationStep" ADD COLUMN IF NOT EXISTS "photoCaptures" JSONB;
+ALTER TABLE "jobOperationStep" ADD COLUMN IF NOT EXISTS "photoCaptures" JSONB;
+ALTER TABLE "assemblyInstructionStep" ADD COLUMN IF NOT EXISTS "photoCaptures" JSONB;
 
 CREATE TABLE IF NOT EXISTS "jobOperationStepRecordFile" (
   "id" TEXT NOT NULL DEFAULT id('srf'),
@@ -62,59 +46,37 @@ CREATE TABLE IF NOT EXISTS "jobOperationStepRecordFile" (
 -- One file per photo capture per record. Also serves the stepRecordId FK.
 CREATE UNIQUE INDEX IF NOT EXISTS "jobOperationStepRecordFile_stepRecordId_photoCaptureId_key"
   ON "jobOperationStepRecordFile" ("stepRecordId", COALESCE("photoCaptureId", ''));
-CREATE INDEX IF NOT EXISTS "jobOperationStepRecordFile_companyId_idx"
-  ON "jobOperationStepRecordFile" ("companyId");
-CREATE INDEX IF NOT EXISTS "jobOperationStepRecordFile_createdBy_idx"
-  ON "jobOperationStepRecordFile" ("createdBy");
-CREATE INDEX IF NOT EXISTS "jobOperationStepRecordFile_updatedBy_idx"
-  ON "jobOperationStepRecordFile" ("updatedBy");
+-- A stored object belongs to one step file: two records can never share a
+-- photo, so removing one record's photo cannot take another's.
+CREATE UNIQUE INDEX IF NOT EXISTS "jobOperationStepRecordFile_companyId_path_key"
+  ON "jobOperationStepRecordFile" ("companyId", "path");
 
 ALTER TABLE "jobOperationStepRecordFile" ENABLE ROW LEVEL SECURITY;
 
 -- Move each existing Inspection photo into a step file, then clear "value".
--- A function so a database test can run it on rows it seeds; this migration
--- calls it once. The MES stored a path under the company's folder; any other
--- value (an API caller's text) is not a photo and stays where it is. The
--- unique index makes a second run insert nothing, and "value" is cleared only
--- where its step file exists, so no photo is lost. Returns the rows moved.
-CREATE OR REPLACE FUNCTION move_inspection_values_to_step_files()
-RETURNS INTEGER
-LANGUAGE plpgsql
-SECURITY INVOKER
-SET search_path = public
-AS $$
-DECLARE
-  moved INTEGER;
-BEGIN
-  INSERT INTO "jobOperationStepRecordFile" (
-    "companyId", "stepRecordId", "photoCaptureId", "label", "path", "fileName",
-    "sortOrder", "createdBy", "createdAt"
-  )
-  SELECT
-    r."companyId", r."id", NULL, 'Photo', r."value",
-    regexp_replace(r."value", '^.*/', ''), 0, r."createdBy", r."createdAt"
-  FROM "jobOperationStepRecord" r
-  JOIN "jobOperationStep" s ON s."id" = r."jobOperationStepId"
-  WHERE s."type" = 'Inspection'
-    AND r."value" LIKE r."companyId" || '/%'
-  ON CONFLICT DO NOTHING;
-  GET DIAGNOSTICS moved = ROW_COUNT;
+-- The MES stored a path under the company's folder; any other value (an API
+-- caller's text) is not a photo and stays where it is. The unique indexes make
+-- a second run insert nothing, and "value" is cleared only where its step
+-- file exists, so no photo is lost.
+INSERT INTO "jobOperationStepRecordFile" (
+  "companyId", "stepRecordId", "photoCaptureId", "label", "path", "fileName",
+  "sortOrder", "createdBy", "createdAt"
+)
+SELECT
+  r."companyId", r."id", NULL, 'Photo', r."value",
+  regexp_replace(r."value", '^.*/', ''), 0, r."createdBy", r."createdAt"
+FROM "jobOperationStepRecord" r
+JOIN "jobOperationStep" s ON s."id" = r."jobOperationStepId"
+WHERE s."type" = 'Inspection'
+  AND r."value" LIKE r."companyId" || '/%'
+ON CONFLICT DO NOTHING;
 
-  UPDATE "jobOperationStepRecord" r
-  SET "value" = NULL
-  FROM "jobOperationStep" s
-  WHERE s."id" = r."jobOperationStepId"
-    AND s."type" = 'Inspection'
-    AND r."value" IS NOT NULL
-    AND EXISTS (
-      SELECT 1 FROM "jobOperationStepRecordFile" f WHERE f."stepRecordId" = r."id"
-    );
-
-  RETURN moved;
-END;
-$$;
-
--- Not an API: only a migration or the service role runs it.
-REVOKE EXECUTE ON FUNCTION move_inspection_values_to_step_files() FROM PUBLIC, anon, authenticated;
-
-SELECT move_inspection_values_to_step_files();
+UPDATE "jobOperationStepRecord" r
+SET "value" = NULL
+FROM "jobOperationStep" s
+WHERE s."id" = r."jobOperationStepId"
+  AND s."type" = 'Inspection'
+  AND EXISTS (
+    SELECT 1 FROM "jobOperationStepRecordFile" f
+    WHERE f."stepRecordId" = r."id" AND f."path" = r."value"
+  );
