@@ -15,6 +15,7 @@ import {
   Submit,
   ValidatedForm
 } from "@carbon/form";
+import { getLogger } from "@carbon/logger";
 import { useAction } from "@carbon/query";
 import type { JSONContent } from "@carbon/react";
 import {
@@ -44,6 +45,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
+import { parsePhotoCaptures } from "@carbon/utils/photo-captures";
 import { stripSpecialCharacters } from "@carbon/utils/string";
 import {
   documentHasImages,
@@ -53,8 +55,9 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
 import { nanoid } from "nanoid";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
-import { useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
+  LuCamera,
   LuChevronDown,
   LuChevronRight,
   LuCircleCheck,
@@ -77,6 +80,15 @@ import { useItems, usePeople } from "#/stores";
 import { getPrivateUrl, path } from "#/utils/path";
 import FileDropzone from "../../FileDropzone";
 import { CorrectionPrompt } from "./CorrectionPrompt";
+import type { PhotoSequenceFile } from "./PhotoSequence";
+import {
+  missingRequiredPhotos,
+  PhotoSequence,
+  photoSequenceFiles,
+  usePhotoCountLabel
+} from "./PhotoSequence";
+
+const logger = getLogger("mes", "step-record");
 
 // Reference-image annotation pins (mirrors ImageZoomViewer's Annotation shape). The
 // slide row stores these as JSON, so we cast when passing them to the viewer.
@@ -485,11 +497,13 @@ export function PreviewStepRecord({
 }) {
   const [employees] = usePeople();
   const numberFormatter = useNumberFormatter();
-
-  if (!step.jobOperationStepRecord) return null;
-  const record = step.jobOperationStepRecord.find(
+  const record = step.jobOperationStepRecord?.find(
     (r) => r.index === activeStep
   );
+  const photoCount = record?.jobOperationStepRecordFile?.length ?? 0;
+  const photoCountLabel = usePhotoCountLabel()(photoCount);
+
+  if (!step.jobOperationStepRecord) return null;
   // A Task record exists only once the task is done; a Checkbox with no
   // answer yet (null) is neither Yes nor No.
   if (step.type === "Task" && !record) return null;
@@ -544,8 +558,14 @@ export function PreviewStepRecord({
       )}
       {step.type === "Inspection" && (
         <div className="flex justify-end gap-2 items-center text-sm">
-          {record?.value && (
-            <LuPaperclip className="size-4 text-muted-foreground" />
+          {photoCount > 0 && (
+            <span className="inline-flex items-center gap-1 text-muted-foreground">
+              <LuCamera className="size-4" aria-hidden="true" />
+              <span className="tabular-nums" aria-hidden="true">
+                {photoCount}
+              </span>
+              <span className="sr-only">{photoCountLabel}</span>
+            </span>
           )}
           <Checkbox
             aria-label={step.name}
@@ -598,7 +618,17 @@ export function RecordModal({
         }
       }}
     >
-      <ModalContent>
+      <ModalContent
+        // Room for a reference image beside the operator's photo.
+        size={
+          attribute.type === "Inspection" &&
+          parsePhotoCaptures(attribute.photoCaptures).items.some(
+            (item) => item.referenceImagePath
+          )
+            ? "xlarge"
+            : undefined
+        }
+      >
         {suggestion ? (
           <CorrectionPrompt
             suggestion={suggestion}
@@ -618,6 +648,26 @@ export function RecordModal({
       </ModalContent>
     </Modal>
   );
+}
+
+// Photos the window uploaded that no record uses. A failure only leaves an
+// unused file behind, so it is logged, not shown.
+function removeStoredPhotos(
+  carbon: ReturnType<typeof useCarbon>["carbon"],
+  companyId: string,
+  paths: string[]
+) {
+  if (!carbon || paths.length === 0) return;
+  void storage(carbon)
+    .company(companyId)
+    .remove(paths)
+    .then(({ error }) => {
+      if (error)
+        logger.warning("Failed to remove unused step photos", { error });
+    })
+    .catch((error) => {
+      logger.warning("Failed to remove unused step photos", { error });
+    });
 }
 
 function RecordBody({
@@ -649,12 +699,87 @@ function RecordBody({
   const [filePath, setFilePath] = useState<string | null>(null);
   // Bumped on every drop/remove so a stale in-flight upload can't set state
   const uploadIdRef = useRef(0);
+
+  const record = attribute?.jobOperationStepRecord.find(
+    (r) => r.index === activeStep
+  );
+
+  // Inspection photos. The window uploads each one as it is taken; on close
+  // it removes the ones the saved record does not use.
+  const [photoFiles, setPhotoFiles] = useState<PhotoSequenceFile[]>(() =>
+    photoSequenceFiles(
+      attribute.photoCaptures,
+      record?.jobOperationStepRecordFile ?? []
+    )
+  );
+  const photoFilesRef = useRef(photoFiles);
+  photoFilesRef.current = photoFiles;
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const uploadedPathsRef = useRef<string[]>([]);
+  const savedPathsRef = useRef(
+    new Set((record?.jobOperationStepRecordFile ?? []).map((f) => f.path))
+  );
+  const mountedRef = useRef(false);
+  const carbonRef = useRef(carbon);
+  carbonRef.current = carbon;
+  const companyId = company.id;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      const orphans = uploadedPathsRef.current.filter(
+        (p) => !savedPathsRef.current.has(p)
+      );
+      uploadedPathsRef.current = [];
+      removeStoredPhotos(carbonRef.current, companyId, orphans);
+    };
+  }, [companyId]);
+
+  const uploadPhoto = async (photo: File) => {
+    if (!carbon) return null;
+    const safeName = stripSpecialCharacters(photo.name) || "photo.jpg";
+    const photoPath = `${company.id}/job/${attribute.operationId}/${attribute.id}/${nanoid()}/${safeName}`;
+    const upload = await storage(carbon)
+      .company(company.id)
+      .upload(photoPath, photo, {
+        cacheControl: `${12 * 60 * 60}`,
+        upsert: true
+      });
+    if (upload.error || !upload.data?.path) {
+      toastError(t`Failed to upload file: ${photo.name}`, upload.error);
+      return null;
+    }
+    // Closed while it uploaded: nothing will use it.
+    if (!mountedRef.current) {
+      removeStoredPhotos(carbon, company.id, [upload.data.path]);
+      return null;
+    }
+    uploadedPathsRef.current.push(upload.data.path);
+    return { path: upload.data.path };
+  };
+
+  const missingPhotos =
+    attribute.type === "Inspection"
+      ? missingRequiredPhotos(attribute.photoCaptures, photoFiles)
+      : [];
+  const missingPhotoLabels = missingPhotos.join(", ");
+  const recordBlockedReason =
+    attribute.type !== "Inspection"
+      ? undefined
+      : photoUploading
+        ? t`Wait for the photo to upload`
+        : missingPhotos.length > 0
+          ? t`Take a photo for: ${missingPhotoLabels}`
+          : undefined;
+
   const fetcher = useAction<{
     success: boolean;
     correction?: CorrectionSuggestion | null;
   }>({
     onSuccess: (data) => {
       if (!data?.success) return;
+      savedPathsRef.current = new Set(photoFilesRef.current.map((f) => f.path));
       if (data.correction && onSuggestCorrection) {
         onSuggestCorrection(data.correction);
       } else {
@@ -697,10 +822,6 @@ function RecordBody({
       setFilePath(upload.data.path);
     }
   };
-
-  const record = attribute?.jobOperationStepRecord.find(
-    (r) => r.index === activeStep
-  );
 
   const [booleanControlled, setBooleanControlled] = useState(
     record?.booleanValue ?? false
@@ -762,11 +883,34 @@ function RecordBody({
         )}
         {attribute.type === "Inspection" && (
           <>
-            <Hidden name="value" value={filePath ?? ""} />
             <Hidden
               name="booleanValue"
               value={booleanControlled ? "true" : "false"}
             />
+            {photoFiles.map((photo, i) => (
+              <Fragment key={photo.path}>
+                <input
+                  type="hidden"
+                  name={`files[${i}].path`}
+                  value={photo.path}
+                />
+                <input
+                  type="hidden"
+                  name={`files[${i}].fileName`}
+                  value={photo.fileName}
+                />
+                <input
+                  type="hidden"
+                  name={`files[${i}].contentType`}
+                  value={photo.contentType ?? ""}
+                />
+                <input
+                  type="hidden"
+                  name={`files[${i}].photoCaptureId`}
+                  value={photo.photoCaptureId ?? ""}
+                />
+              </Fragment>
+            ))}
           </>
         )}
         <VStack spacing={4}>
@@ -851,17 +995,13 @@ function RecordBody({
             ))}
           {attribute.type === "Inspection" && (
             <>
-              {file ? (
-                <div className="flex flex-col gap-2 items-center justify-center py-6 w-full">
-                  <LuFile className="size-10 text-muted-foreground" />
-                  <p className="text-sm text-muted-foreground">{file.name}</p>
-                  <Button variant="secondary" size="sm" onClick={removeFile}>
-                    Remove
-                  </Button>
-                </div>
-              ) : (
-                <FileDropzone onDrop={onDrop} />
-              )}
+              <PhotoSequence
+                photoCaptures={attribute.photoCaptures}
+                value={photoFiles}
+                onChange={setPhotoFiles}
+                uploadFile={uploadPhoto}
+                onUploadingChange={setPhotoUploading}
+              />
               <div className="flex items-center justify-between py-4 w-full">
                 <span className="text-sm font-medium">
                   <Trans>Passed Inspection</Trans>
@@ -886,8 +1026,11 @@ function RecordBody({
           size="lg"
           isLoading={fetcher.state !== "idle"}
           isDisabled={
-            fetcher.state !== "idle" || (attribute.type === "File" && !filePath)
+            fetcher.state !== "idle" ||
+            (attribute.type === "File" && !filePath) ||
+            recordBlockedReason !== undefined
           }
+          title={recordBlockedReason}
           rightIcon={<LuCircleCheck />}
           // Focus in a field submits natively on Enter; this covers focus
           // elsewhere in the modal and renders the ↵ badge.
