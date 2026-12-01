@@ -87,10 +87,20 @@ export function withoutRoutesParam(path: string): string {
   return `${path.slice(0, start)}${query}${path.slice(beforeHash.length)}`;
 }
 
+/** What a browser reads `url` as, in the characters a header can hold: it drops
+ *  tabs and newlines and percent-encodes the rest. Only those change, so the
+ *  path stays as written — the parser's own could read as `//host`. */
+function headerSafe(url: string): string {
+  return url
+    .replace(/[\t\n\r]/g, "")
+    .replace(/\p{Surrogate}/gu, "\uFFFD")
+    .replace(/[^\x20-\x7e]+/g, encodeURIComponent);
+}
+
 function redirectResponse(url: string, init: number | ResponseInit = 302) {
   const responseInit = typeof init === "number" ? { status: init } : init;
   const headers = new Headers(responseInit.headers);
-  headers.set("Location", url);
+  headers.set("Location", headerSafe(url));
   return new Response(null, {
     ...responseInit,
     status: responseInit.status ?? 302,
@@ -112,7 +122,7 @@ export function redirect(to: RedirectTarget, init?: number | ResponseInit) {
     if (to) logger.warning("Refused a redirect target off this origin", { to });
     return redirectResponse(HOME, init);
   }
-  return redirectResponse(withoutRoutesParam(to), init);
+  return redirectResponse(withoutRoutesParam(headerSafe(to)), init);
 }
 
 /**

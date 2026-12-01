@@ -43,6 +43,7 @@ describe("redirect", () => {
     ["alone", "/x/a?_routes=root%2Croutes%2Fx", "/x/a"],
     ["among others", "/x/a?tab=b&_routes=root&c=d#e", "/x/a?tab=b&c=d#e"],
     ["repeated, and encoded", "/x/a?_routes=r&b=c&%5Froutes=s", "/x/a?b=c"],
+    ["split by a tab", "/x/a?_rou\ttes=r", "/x/a"],
     [
       "leaving the rest as written",
       "/x/a?index&filter=a:b%20c&q=%E0%A4&_routes=r",
@@ -60,6 +61,15 @@ describe("redirect", () => {
   it("leaves a query without _routes as it was written", () => {
     const to = "/x/a?filter=a:b&index&redirectTo=%2Fx%3F_routes%3Droot";
     expect(location(redirect(to))).toBe(to);
+  });
+
+  it.each([
+    ["a newline", "/x\n/a", "/x/a"],
+    ["a character outside Latin-1", "/x/a?q=日本", "/x/a?q=%E6%97%A5%E6%9C%AC"],
+    ["an emoji", "/x/😀", "/x/%F0%9F%98%80"],
+    ["a lone surrogate", "/x/\ud83d", "/x/%EF%BF%BD"]
+  ])("encodes a target holding %s", (_label, to, expected) => {
+    expect(location(redirect(to))).toBe(expected);
   });
 
   it("keeps the status and headers it is given", () => {
