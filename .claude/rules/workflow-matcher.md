@@ -171,7 +171,7 @@ Kysely bypasses RLS. **The caller authorizes first** — the publish and unpubli
 - `workflows/run.ts` hands the payload to `src/workflows/engine/` and declares
   `idempotency: "event.data.runId"` and no `concurrency` block — runs are limited by the
   account's concurrency, not a per-`companyId`/per-`workflowId` cap. See `workflow-engine.md`.
-- Deploy-time drift checks live with `packages/checks`: the `workflow-trigger-event-drift`
+- Deploy-time drift checks live with `ci/checks`: the `workflow-trigger-event-drift`
   SQL invariant and `pnpm --filter @carbon/checks workflow-events`.
 
 ## Custom-field trigger ids

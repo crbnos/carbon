@@ -2,34 +2,38 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { defineRecord, unique, row, rows } from "@carbon/testing/helpers";
+import {
+  defineRecord,
+  faker,
+  form,
+  row,
+  rows,
+  type TestFormInput,
+  unique
+} from "@carbon/testing/helpers";
+import type {
+  itemCostValidator,
+  partValidator
+} from "~/modules/items/items.models";
 
-export interface PartInput {
-  /** The part ID people see; a new unique one when left out. */
-  readableId?: string;
-  name?: string;
-  replenishmentSystem?: "Buy" | "Make" | "Buy and Make";
-  unitCost?: number;
-  /** The unit of measure's name as the picker lists it: "Box". */
-  unitOfMeasure?: string;
-}
+export type PartInput = TestFormInput<typeof partValidator>;
+export type CostInput = TestFormInput<typeof itemCostValidator>;
+
+export const newPart = form<PartInput>("part");
+const costing = form<CostInput>("part.costing");
 
 export const part = defineRecord({
   name: "part",
 
   async create({ app, ui, db, company }, input: PartInput) {
-    const readableId = input.readableId ?? unique("T").replace(" ", "-");
+    const readableId = input.id ?? unique("T").replace(" ", "-");
     await app.open("/x/part/new");
-    await ui.fill({
-      id: readableId,
-      name: input.name ?? `Test part ${readableId}`,
-      replenishmentSystem: input.replenishmentSystem ?? "Buy",
-      ...(input.unitOfMeasure === undefined
-        ? {}
-        : { unitOfMeasureCode: input.unitOfMeasure }),
-      ...(input.unitCost === undefined ? {} : { unitCost: input.unitCost })
+    await ui.save(newPart, {
+      name: faker.commerce.productName(),
+      replenishmentSystem: "Buy",
+      ...input,
+      id: readableId
     });
-    await ui.submit();
     const item = await row(
       db
         .from("item")
@@ -43,18 +47,9 @@ export const part = defineRecord({
 
   actions: (part, { app, ui }) => ({
     /** Saves the part's costing form. */
-    async setCost(cost: {
-      unitCost: number;
-      costingMethod?: "Average" | "FIFO" | "LIFO";
-    }) {
+    async setCost(cost: CostInput) {
       await app.open(`/x/part/${part.id}/costing`);
-      await ui.fill({
-        ...(cost.costingMethod === undefined
-          ? {}
-          : { costingMethod: cost.costingMethod }),
-        unitCost: cost.unitCost
-      });
-      await ui.submit();
+      await ui.save(costing, cost);
     }
   }),
 

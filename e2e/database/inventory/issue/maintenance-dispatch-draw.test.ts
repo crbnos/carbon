@@ -29,8 +29,8 @@ describe("a maintenance dispatch's lot draw", () => {
   let otherBin: string;
   let projectId: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     itemId = `${f.prefix}-spare`;
     binA = `${f.prefix}-bin-a`;
     binB = `${f.prefix}-bin-b`;
@@ -212,7 +212,9 @@ describe("a maintenance dispatch's lot draw", () => {
 
   // Read before the other wrote, both split the same 10 and the lot booked
   // -12.
-  test("lets one of two concurrent draws of a lot take its quantity", async () => {
+  test("lets one of two concurrent draws of a lot take its quantity", async ({
+    connect
+  }) => {
     const { id: lotId, readableId } = await lot([
       { locationId: f.locationId, storageUnitId: binA, quantity: 10 }
     ]);
@@ -220,6 +222,7 @@ describe("a maintenance dispatch's lot draw", () => {
     const take = (db: Company["db"]) =>
       draw([{ trackedEntityId: lotId, quantity: 6 }], db);
     const results = await raceBehindRowLock(
+      connect,
       { table: "trackedEntity", id: lotId },
       [take, take]
     );

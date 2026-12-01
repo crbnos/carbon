@@ -22,7 +22,7 @@ import {
   seedPlanningWeeks,
   seedScrapRate
 } from "@e2e/helpers/planning";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import {
@@ -109,8 +109,8 @@ async function actionStatus(id: string, fixture: Company = f) {
 }
 
 describe("planned order firm, edit and apply", () => {
-  test.beforeEach(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeEach(async ({ db }) => {
+    f = await createCompany(db);
     service = systemServiceOf(
       { db: f.db, companyId: f.companyId, userId: USER },
       f.service.company.groupId
@@ -539,11 +539,11 @@ describe("planned order firm, edit and apply", () => {
   });
 });
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 describe("a planned order change re-plans", () => {
-  test.beforeEach(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeEach(async ({ db }) => {
+    f = await createCompany(db);
   });
 
   // A planner holding every page of the module. The re-plan runs as the

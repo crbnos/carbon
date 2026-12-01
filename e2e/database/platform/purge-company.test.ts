@@ -108,11 +108,7 @@ describe("purgeCompany (Postgres)", () => {
       transaction.db
     );
     const before = await danglingForeignKeys(transaction.db);
-    await transaction.db
-      .transaction()
-      .execute((trx) =>
-        purgeCompany(trx, catalog, company.companyId, { replica })
-      );
+    await purgeCompany(transaction.db, catalog, company.companyId, { replica });
 
     const left = await transaction.db
       .selectFrom("company")

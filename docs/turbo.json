@@ -9,7 +9,8 @@
       "dependsOn": ["$TURBO_EXTENDS$", "//#generate:mcp"]
     },
     "typecheck": {
-      "dependsOn": ["$TURBO_EXTENDS$", "//#generate:mcp"]
+      "dependsOn": ["$TURBO_EXTENDS$", "//#generate:mcp"],
+      "outputs": [".source/**", "lib/*.generated.ts"]
     }
   }
 }

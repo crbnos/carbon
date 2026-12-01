@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+// @vitest-environment-options {"GOOGLE_CLIENT_ID":"client-id","GOOGLE_CLIENT_SECRET":"client-secret","GOOGLE_OAUTH_REDIRECT_URL":"https://erp.test/callback"}
+
 // Which connected account a workflow step may act as. The read is the service
 // role's, so its own company filter is all that keeps another's token out.
 import {

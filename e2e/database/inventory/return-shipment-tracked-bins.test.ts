@@ -33,8 +33,8 @@ describe("return shipment tracked bins", () => {
   let received: string;
   let moved: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     serialItemId = `${f.prefix}-serial`;
     batchItemId = `${f.prefix}-batch`;
     received = `${f.prefix}-received`;

@@ -28,8 +28,8 @@ import { stockPart } from "@e2e/helpers/documents";
 import { handlesOf } from "@e2e/helpers/handles";
 import { holdUnits, raiseIssueOnUnit } from "@e2e/helpers/job-unit-hold";
 import {
-  localApiKeyClient,
-  localServiceRoleClient
+  getTestApiKeyClient,
+  getTestServiceRoleClient
 } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { now } from "@internationalized/date";
@@ -44,7 +44,7 @@ import { assignJobSerialNumbers } from "~/modules/production/production.service"
 import { closeIssue } from "~/modules/quality/quality.service";
 import { invokePosting } from "~/modules/shared/shared.service";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 function contextFor(company: Company, system: () => unknown = () => client) {
   return createServiceContext({
@@ -201,7 +201,7 @@ async function inventoryIntegration(company: Company) {
     })
     .returning("id")
     .executeTakeFirstOrThrow();
-  return { caller: localApiKeyClient(rawKey), keyId: key.id };
+  return { caller: getTestApiKeyClient(rawKey), keyId: key.id };
 }
 
 async function grantTrackedEntityEdit(company: Company, keyId: string) {
@@ -623,15 +623,16 @@ describe("serial number timing", () => {
       // The same completion again waits for the job row, then finds the two
       // units already received.
       const repeat = completeToInventory(second, args);
-      for (let attempt = 0; ; attempt++) {
-        const { rows } = await sql<{ waiting: number }>`
+      await vi.waitUntil(
+        async () => {
+          const { rows } = await sql<{ waiting: number }>`
           SELECT count(*)::int AS waiting FROM pg_stat_activity
           WHERE ${firstPid}::int = ANY(pg_blocking_pids(pid))
             AND query ILIKE '%complete_job_to_inventory%'`.execute(watcher);
-        if (rows[0]!.waiting > 0) break;
-        if (attempt === 200) throw new Error("The repeat never waited");
-        await new Promise((resolve) => setTimeout(resolve, 25));
-      }
+          return rows[0]!.waiting > 0;
+        },
+        { timeout: 15_000, interval: 25 }
+      );
       commit();
       await first;
 

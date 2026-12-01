@@ -43,9 +43,9 @@ const insertProjects = (trx: Transaction<KyselyDatabase>, rows: ProjectRow[]) =>
     .execute();
 
 describe("an MRP run's reads", () => {
-  test.beforeEach(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
-    other = await createCompany(fileDb);
+  test.beforeEach(async ({ db }) => {
+    f = await createCompany(db);
+    other = await createCompany(db);
   });
 
   test("segment stock is the company's nettable stock, each project stripe in its own segment or in common", async () => {

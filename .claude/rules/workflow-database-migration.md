@@ -23,7 +23,7 @@ For the detail this workflow deliberately does NOT repeat:
 | --- | --- | --- |
 | `pnpm db:migrate:new <name>` | `supabase migration new` | **Create** a new timestamped migration file. |
 | `pnpm db:migrate` | `crbn migrate` | **Apply** pending migrations to the local DB, then regenerate types + swagger. |
-| `pnpm db:types` | `tsx scripts/generate-db-types.ts` | Regenerate generated DB types only (after migrations). |
+| `pnpm db:types` | `oxnode scripts/generate-db-types.ts` | Regenerate generated DB types only (after migrations). |
 
 - **There is NO `db:build` script.** Older docs/cache told people to run
   `npm run db:build` to "test" a migration — that command does not exist (it was
@@ -54,6 +54,10 @@ Creates `packages/database/supabase/migrations/<timestamp>_<name>.sql`.
 > **Timestamp warning:** never use `000000` for the HHMMSS portion (e.g.
 > `…000000_foo.sql`). The timestamp is the migration's primary key; randomize
 > HHMMSS (e.g. `20260619142853_…`) to avoid cross-branch collisions.
+>
+> It must come after the newest migration on `main`. CI (Database tests) fails one
+> that does not; `git mv` it to a later time. Locally:
+> `git fetch origin main && pnpm --filter @carbon/checks migration-order`.
 
 ### 3. Write the SQL
 

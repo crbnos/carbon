@@ -7,12 +7,12 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import * as inventory from "~/modules/inventory/inventory.server";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 let f: Company;
 let ids: ReturnType<typeof idsOf>;
@@ -55,9 +55,9 @@ const draftReceipt = (
   createdAt
 });
 
-test.beforeAll(async ({ fileDb }) => {
+test.beforeAll(async ({ db }) => {
   if (!client) return;
-  f = await createCompany(fileDb);
+  f = await createCompany(db);
   ids = idsOf(f.prefix);
   await seed(f, async (trx) => {
     const interaction = await trx

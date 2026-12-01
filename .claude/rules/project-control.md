@@ -164,7 +164,7 @@ refused (`chargeNumberError` has no status check).
 
 ## Known gaps
 
-- Browser-verified 2026-10-12 (playbook `government-contracting-phase-5c.md`). Not verified
+- Browser-verified 2026-10-12. Not verified
   in the browser: the snapshot freeze at period close and the Community upgrade overlay.
 - On an Issue project, a receipt Material row of an item that never goes through
   project stock is never recognized.

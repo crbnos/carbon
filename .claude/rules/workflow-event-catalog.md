@@ -232,7 +232,7 @@ tenancy checks, webhook signing and the SSRF guard — is in
    `apps/erp/app/routes/api+/mcp+/lib/tool-metadata.json` (run `pnpm run generate:mcp`), a
    `piece` block from the allowlist, or membership in the built-in set (`notify`, `webhook`).
 
-Deploy-time, against a live database (so not CI — they sit with `packages/checks`' invariants):
+Deploy-time, against a live database (so not CI — they sit with `ci/checks`' invariants):
 the `workflow-trigger-event-drift` SQL invariant and
 `pnpm --filter @carbon/checks workflow-events`.
 

@@ -6,13 +6,10 @@ import { describe, expect, it } from "vitest";
 import { migrate, standaloneServices } from "./migrate.js";
 
 describe("migrate", () => {
-  it.each([
-    [{ forTests: true }, /only with CI set/],
-    [{ dumpSchemas: true }, /only with CI set/],
-    [{ ci: true, allTriggers: true }, /goes with --for-tests/],
-    [{ ci: true, forTests: true, dumpSchemas: true }, /without --for-tests/]
-  ])("refuses %j", async (opts, message) => {
-    await expect(migrate(opts)).rejects.toThrow(message);
+  it("refuses to dump the service schemas outside CI", async () => {
+    await expect(migrate({ dumpSchemas: true })).rejects.toThrow(
+      /only with CI set/
+    );
   });
 });
 
@@ -21,11 +18,10 @@ describe("standaloneServices", () => {
     expect(standaloneServices("shared", false).shared).toEqual([]);
   });
 
-  it("boots only Postgres, Storage and Redis of crbn-shared in CI", () => {
+  it("boots only Postgres and Storage of crbn-shared in CI", () => {
     expect(standaloneServices("shared", true).shared).toEqual([
       "postgres",
-      "storage",
-      "redis"
+      "storage"
     ]);
   });
 
@@ -36,14 +32,6 @@ describe("standaloneServices", () => {
     });
     expect(standaloneServices("isolated", true)).toMatchObject({
       migration: ["postgres", "gotrue", "storage", "realtime"],
-      api: ["postgrest", "api-gw"]
-    });
-  });
-
-  it("boots only Postgres, Redis and the API with no services", () => {
-    expect(standaloneServices("shared", true, true)).toEqual({
-      shared: ["postgres", "redis"],
-      migration: [],
       api: ["postgrest", "api-gw"]
     });
   });

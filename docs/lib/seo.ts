@@ -13,7 +13,7 @@ import type { Metadata } from "next";
  */
 export const SITE = {
   url: "https://docs.carbon.ms",
-  name: "Carbon",
+  name: "Carbon"
 } as const;
 
 /**
@@ -26,64 +26,71 @@ export const SEO = {
   site: {
     title: "Carbon Docs",
     description:
-      "Docs for Carbon — the manufacturing system. ERP for the office, MES for the floor.",
+      "Docs for Carbon — the manufacturing system. ERP for the office, MES for the floor."
   },
   api: {
     intro: {
       title: "Data API",
       description:
-        "Direct REST access to Carbon's tables and views — the escape hatch under the Carbon API.",
+        "Direct REST access to Carbon's tables and views — the escape hatch under the Carbon API."
     },
     auth: {
       title: "Data API authentication",
-      description: "Create a scoped API key, send it as a bearer token.",
-    },
+      description: "Create a scoped API key, send it as a bearer token."
+    }
   },
   carbonApi: {
     intro: {
       title: "The Carbon API",
       description:
-        "Carbon's service layer — the safe way to read and write, with validation and permissions built in.",
+        "Carbon's service layer — the safe way to read and write, with validation and permissions built in."
     },
     mcp: {
       title: "Connect over MCP",
-      description: "Connect Carbon to Claude, Cursor, and other AI clients over MCP.",
+      description:
+        "Connect Carbon to Claude, Cursor, and other AI clients over MCP."
     },
     auth: {
       title: "Carbon API authentication",
-      description: "Authenticate with OAuth or a scoped API key.",
+      description: "Authenticate with OAuth or a scoped API key."
     },
     sdks: {
       title: "Client SDKs",
       description:
-        "Generate a typed client in any language from the Carbon API's OpenAPI spec.",
-    },
+        "Generate a typed client in any language from the Carbon API's OpenAPI spec."
+    }
   },
   // Per-guide blurb, keyed by flow slug — shared by every chapter of that guide.
   guides: {
     "make-to-order": {
-      description: "Follow one order from the sales desk to a shipped, traceable robot.",
+      description:
+        "Follow one order from the sales desk to a shipped, traceable robot."
     },
     "quote-to-cash": {
-      description: "From quote to sales order to cash in the bank.",
+      description: "From quote to sales order to cash in the bank."
     },
     "rfq-to-bill": {
-      description: "From RFQ to purchase order to a matched supplier bill.",
+      description: "From RFQ to purchase order to a matched supplier bill."
     },
     "manufacturing-accounting": {
-      description: "How a job costs out and posts to the ledger.",
+      description: "How a job costs out and posts to the ledger."
     },
     "project-to-cash": {
-      description: "From a project contract to billed work and earned revenue.",
-    },
-  } as Record<string, { description: string }>,
+      description: "From a project contract to billed work and earned revenue."
+    }
+  } as Record<string, { description: string }>
 };
 
 /** Descriptor for the dynamic OG image of a page, resolved against `metadataBase`. */
 export function ogImage(opts: { title: string; eyebrow?: string }) {
   const params = new URLSearchParams({ title: opts.title });
   if (opts.eyebrow) params.set("eyebrow", opts.eyebrow);
-  return { url: `/og?${params.toString()}`, width: 1200, height: 630, alt: opts.title };
+  return {
+    url: `/og?${params.toString()}`,
+    width: 1200,
+    height: 630,
+    alt: opts.title
+  };
 }
 
 /**
@@ -98,7 +105,10 @@ export function pageSeo(opts: {
   eyebrow?: string;
   ogTitle?: string;
 }): Metadata {
-  const image = ogImage({ title: opts.ogTitle ?? opts.title, eyebrow: opts.eyebrow });
+  const image = ogImage({
+    title: opts.ogTitle ?? opts.title,
+    eyebrow: opts.eyebrow
+  });
   return {
     title: opts.title,
     description: opts.description,
@@ -108,13 +118,13 @@ export function pageSeo(opts: {
       description: opts.description,
       url: opts.path,
       type: "article",
-      images: [image],
+      images: [image]
     },
     twitter: {
       card: "summary_large_image",
       title: opts.title,
       description: opts.description,
-      images: [image.url],
-    },
+      images: [image.url]
+    }
   };
 }

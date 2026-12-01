@@ -29,28 +29,30 @@ export function localEnv(): Record<string, string> {
  * `crbn up` writes. The unit-test config stubs SUPABASE_URL and the key, so a
  * service function's Supabase reads need the real values from that file.
  */
-export function localServiceRoleClient(): SupabaseClient<Database> {
-  return localClient("SUPABASE_SERVICE_ROLE_KEY");
+export function getTestServiceRoleClient(): SupabaseClient<Database> {
+  return createTestClient("SUPABASE_SERVICE_ROLE_KEY");
 }
 
 /** The same PostgREST with the anonymous key: a caller with no permissions. */
-export function localAnonClient(): SupabaseClient<Database> {
-  return localClient("SUPABASE_ANON_KEY");
+export function getTestAnonClient(): SupabaseClient<Database> {
+  return createTestClient("SUPABASE_ANON_KEY");
 }
 
 /** A local caller whose permissions come from its API key. */
-export function localApiKeyClient(rawKey: string): SupabaseClient<Database> {
-  return localClient("SUPABASE_ANON_KEY", { "carbon-key": rawKey });
+export function getTestApiKeyClient(rawKey: string): SupabaseClient<Database> {
+  return createTestClient("SUPABASE_ANON_KEY", { "carbon-key": rawKey });
 }
 
 /** A local user, whose permissions come from their access token. */
-export function localUserClient(accessToken: string): SupabaseClient<Database> {
-  return localClient("SUPABASE_ANON_KEY", {
+export function getTestUserClient(
+  accessToken: string
+): SupabaseClient<Database> {
+  return createTestClient("SUPABASE_ANON_KEY", {
     Authorization: `Bearer ${accessToken}`
   });
 }
 
-function localClient(
+function createTestClient(
   keyName: "SUPABASE_SERVICE_ROLE_KEY" | "SUPABASE_ANON_KEY",
   headers: Record<string, string> = {}
 ): SupabaseClient<Database> {
@@ -60,7 +62,7 @@ function localClient(
   if (!port || !key) {
     throw new Error(`.env.local names no PORT_API and ${keyName}`);
   }
-  return createClient<Database>(`http://localhost:${port}`, key, {
+  return createClient<Database>(`http://127.0.0.1:${port}`, key, {
     auth: { autoRefreshToken: false, persistSession: false },
     global: { headers }
   });

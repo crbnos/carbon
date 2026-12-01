@@ -56,10 +56,13 @@ describe("prepareTestDatabase", () => {
     ]);
   });
 
-  it("with all triggers, turns off the schema reloads alone", async () => {
+  it("with all triggers, turns off the schema reloads alone and gives broadcasts a partition", async () => {
     const { client, ran } = database();
     await prepareTestDatabase(client, { allTriggers: true });
-    expect(ran).toEqual(RELOADS_OFF);
+    expect(ran).toEqual([
+      ...RELOADS_OFF,
+      "CREATE TABLE realtime.messages_e2e PARTITION OF realtime.messages DEFAULT"
+    ]);
   });
 
   it.each([

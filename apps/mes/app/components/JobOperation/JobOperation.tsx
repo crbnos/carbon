@@ -68,6 +68,7 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { batchPlanBreakdown } from "@carbon/utils/batch-duration";
 import { convertDateStringToIsoString, formatDate } from "@carbon/utils/date";
 import { formatDurationMilliseconds } from "@carbon/utils/duration";
@@ -2981,6 +2982,7 @@ export const JobOperation = ({
                   variant="secondary"
                   className="w-full"
                   leftIcon={isBatched ? <LuPackageCheck /> : <FaPlus />}
+                  data-testid={getTestId("action", "operation.logCompleted")}
                   isDisabled={
                     abilityBlocked || (isSerialOperation && !heldUnitOpen)
                   }

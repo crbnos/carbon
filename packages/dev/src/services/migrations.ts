@@ -149,7 +149,7 @@ export async function applyBootstrapSql(root: string, db: DbTarget) {
 // `session_authorization=postgres` as non-superuser (`is_superuser=off`), so
 // the CLI cannot INSERT migration bookkeeping rows into
 // `supabase_migrations.schema_migrations` as `postgres`.
-async function applyMigrations(
+export async function applyMigrations(
   root: string,
   db: DbTarget
 ): Promise<{ applied: boolean }> {
@@ -291,7 +291,7 @@ export function databaseTasks(
 // one place policies are authored; migrations only create tables. Callers run it after
 // migrations (which create the tables) and after type regen, so a manifest problem
 // fails loudly without leaving the generated types stale.
-async function syncAuthz(root: string, db: DbTarget): Promise<string> {
+export async function syncAuthz(root: string, db: DbTarget): Promise<string> {
   const r = await execa(
     "pnpm",
     ["--silent", "--filter", "@carbon/database", "run", "authz", "sync"],

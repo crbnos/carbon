@@ -309,6 +309,11 @@ export const CLOUDFLARE_TURNSTILE_SECRET_KEY = IS_LOCAL_DEV
 // Docker, or a local stack, which all set VERCEL_ENV by hand. Server-only.
 export const IS_VERCEL = getEnv("VERCEL") === "1";
 
+// "1" where the browser tests run a production build on their own machine: the
+// DEV_BYPASS_EMAIL sign-in works there too. Refused wherever the app or its
+// database is on any other host (`allowsBypassSignIn`). Server-only.
+export const CARBON_TEST_SIGN_IN = getEnv("CARBON_TEST_SIGN_IN");
+
 // Which check guards login: "botid" or "turnstile". Unset picks one — BotID
 // for the Cloud edition on Vercel, else Turnstile when its keys are set. Set it
 // when the keys are there for something else (GoTrue, another form) and login

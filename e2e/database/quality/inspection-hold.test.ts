@@ -14,7 +14,7 @@ import {
   receiveFromPurchaseOrder
 } from "@e2e/helpers/documents";
 import { handlesOf } from "@e2e/helpers/handles";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
@@ -40,8 +40,8 @@ describe("goods-in inspection hold", () => {
   let otherSiteUnit: string;
   let receiptId: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     inspectionUnit = `${f.prefix}-qc`;
     rejectedUnit = `${f.prefix}-mrb`;
     shelf = `${f.prefix}-shelf`;
@@ -458,7 +458,7 @@ describe("goods-in inspection hold", () => {
     await expectNothingPosted(draftId);
   });
 
-  const client = localServiceRoleClient();
+  const client = getTestServiceRoleClient();
   test("refuses a receipt line storage unit of another location or company", async () => {
     const draftId = await draftReceiptFromPurchaseOrder(f, "line-unit");
     const line = await f.db

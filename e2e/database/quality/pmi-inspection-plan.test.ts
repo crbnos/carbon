@@ -2,19 +2,21 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { randomUUID } from "node:crypto";
-import type { KyselyDatabase } from "@carbon/database/client";
 import {
   createPmiInspectionPlan,
   deleteUnusedPmiInspectionPlans,
   type PmiPlanCharacteristic
 } from "@carbon/database/quality";
+import {
+  type Connect,
+  connectWithoutTriggers,
+  testId
+} from "@e2e/helpers/database";
 import { expect, test } from "@e2e/helpers/test";
-import { type Kysely, sql } from "kysely";
 import { describe } from "vitest";
 
-// Fixtures are inserted with `session_replication_role = replica` (foreign
-// keys and triggers off); the partial unique index
+// Each test's connection has foreign keys and triggers off; the partial unique
+// index
 // `inspectionDocument_part_model_key` still holds, which is what makes a
 // second plan for one item and model a no-op.
 
@@ -39,10 +41,10 @@ const characteristics: PmiPlanCharacteristic[] = [
   }
 ];
 
-async function plansIn(db: Kysely<KyselyDatabase>) {
-  await sql`SET LOCAL session_replication_role = replica`.execute(db);
-  const run = randomUUID().slice(0, 8);
-  const id = (name: string) => `t-${run}-${name}`;
+async function plansIn(connect: Connect) {
+  const db = await connectWithoutTriggers(connect);
+  const run = testId();
+  const id = (name: string) => `${run}-${name}`;
   const companyId = id("company");
   const model = id("model");
 
@@ -84,9 +86,9 @@ async function plansIn(db: Kysely<KyselyDatabase>) {
 
 describe("PMI inspection plans against a migrated database", () => {
   test("makes one plan per item and model, with a feature per characteristic", async ({
-    transaction
+    connect
   }) => {
-    const t = await plansIn(transaction.db);
+    const t = await plansIn(connect);
     await t.insertItem(t.id("item"), t.id("BRK"));
 
     const planId = await t.createPlan(t.id("item"));
@@ -128,9 +130,9 @@ describe("PMI inspection plans against a migrated database", () => {
   });
 
   test("suffixes a drawing number another plan already holds", async ({
-    transaction
+    connect
   }) => {
-    const plans = await plansIn(transaction.db);
+    const plans = await plansIn(connect);
     await plans.insertItem(plans.id("item"), plans.id("BRK"));
     await plans.insertPlan(
       plans.id("pdf-plan"),
@@ -148,9 +150,9 @@ describe("PMI inspection plans against a migrated database", () => {
   });
 
   test("deletes the items' unused PMI plans before an item delete, and keeps the rest", async ({
-    transaction
+    connect
   }) => {
-    const plans = await plansIn(transaction.db);
+    const plans = await plansIn(connect);
     const { db, id, companyId } = plans;
     await plans.insertItem(id("item"), id("BRK"));
     const unused = await plans.createPlan(id("item"));
