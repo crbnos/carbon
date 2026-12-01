@@ -44,7 +44,8 @@ import {
   useCurrencyDecimals,
   usePermissions,
   useRouteData,
-  useUser
+  useUser,
+  useSaveQueue
 } from "~/hooks";
 import type { LineTaxDecision } from "~/modules/accounting/accounting.utils";
 import { path } from "~/utils/path";
@@ -105,6 +106,7 @@ const SupplierQuoteLinePricing = ({
     ["Draft"].includes(routeData?.quote?.status ?? "");
 
   const { carbon } = useCarbon();
+  const { save, isSaving } = useSaveQueue();
   const { id: userId, company } = useUser();
   const baseCurrency = company?.baseCurrencyCode ?? "USD";
   // The loader's currency row first — correct on first paint; the hook covers
@@ -173,16 +175,18 @@ const SupplierQuoteLinePricing = ({
       }));
 
       if (hasPrice) {
-        const update = await carbon
-          ?.from("supplierQuoteLinePrice")
-          .update({
-            ...patch,
-            supplierQuoteLineId: lineId,
-            quantity,
-            updatedBy: userId
-          })
-          .eq("supplierQuoteLineId", lineId)
-          .eq("quantity", quantity);
+        const update = await save(async () =>
+          carbon
+            ?.from("supplierQuoteLinePrice")
+            .update({
+              ...patch,
+              supplierQuoteLineId: lineId,
+              quantity,
+              updatedBy: userId
+            })
+            .eq("supplierQuoteLineId", lineId)
+            .eq("quantity", quantity)
+        );
 
         if (update?.error) {
           logger.error("Failed to update a supplier quote line price", {
@@ -194,11 +198,13 @@ const SupplierQuoteLinePricing = ({
           setEditableFields((prev) => ({ ...prev, prices: oldPrices }));
         }
       } else {
-        const insert = await carbon?.from("supplierQuoteLinePrice").insert({
-          ...newPrices[quantity],
-          supplierQuoteLineId: lineId,
-          quantity
-        });
+        const insert = await save(async () =>
+          carbon?.from("supplierQuoteLinePrice").insert({
+            ...newPrices[quantity],
+            supplierQuoteLineId: lineId,
+            quantity
+          })
+        );
 
         if (insert?.error) {
           logger.error("Failed to insert a supplier quote line price", {
@@ -218,6 +224,7 @@ const SupplierQuoteLinePricing = ({
       exchangeRate,
       userId,
       carbon,
+      save,
       t,
       defaultTaxCodeId,
       defaultTaxPercent,
@@ -293,7 +300,7 @@ const SupplierQuoteLinePricing = ({
   const unitOfMeasures = useUnitOfMeasure();
 
   return (
-    <Card>
+    <Card aria-busy={isSaving || undefined}>
       <CardHeader>
         <CardTitle>
           <Trans>Prices</Trans>

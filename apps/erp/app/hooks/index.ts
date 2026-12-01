@@ -45,6 +45,7 @@ import {
   useRecentlyViewed,
   useRecordRecentlyViewed
 } from "./useRecentlyViewed";
+import { useSaveQueue } from "./useSaveQueue";
 import { useScrollPosition } from "./useScrollPosition";
 import { useScrollToHash } from "./useScrollToHash";
 import { useSettings } from "./useSettings";
@@ -95,6 +96,7 @@ export {
   useScrollToHash,
   useSettings,
   useSettingsModule,
+  useSaveQueue,
   useSupplierApprovalRequired,
   useTrainingPanel,
   useUrlParams,
