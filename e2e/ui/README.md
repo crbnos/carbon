@@ -17,6 +17,8 @@ With the stack's services up (`crbn up`; its dev servers are not used). The scri
 ```bash
 pnpm --filter @carbon/e2e ui                    # every test
 pnpm --filter @carbon/e2e ui purchasing         # one folder
+pnpm --filter @carbon/e2e ui:watch purchasing   # in a browser you can watch, one test at a time
+pnpm --filter @carbon/e2e ui:watch purchasing --step   # and one step at a time, when you press a key
 ```
 
 Run it through that script: it turns off the runner's usage telemetry, which is on by default (`E2E_TELEMETRY_DISABLED`).

@@ -15,7 +15,7 @@ import {
   TooltipTrigger,
   useShortcutKeys
 } from "@carbon/react";
-import { getRegistryId } from "@carbon/testing";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { AnimatePresence, motion } from "motion/react";
 import type { ComponentProps, MouseEvent, ReactNode } from "react";
@@ -417,7 +417,6 @@ export function StartStopButton({
       <Hidden name="workCenterId" value={operation.workCenterId ?? undefined} />
       {isActive ? (
         <PauseButton
-          data-testid={getRegistryId("operation.pause")}
           ref={startStopRef}
           workType={workTypeLabel}
           disabled={fetcher.state !== "idle"}
@@ -426,7 +425,7 @@ export function StartStopButton({
         />
       ) : (
         <PlayButton
-          data-testid={getRegistryId("operation.start")}
+          data-testid={getTestId("action", "operation.start")}
           ref={startStopRef}
           workType={workTypeLabel}
           disabled={startDisabled || fetcher.state !== "idle"}

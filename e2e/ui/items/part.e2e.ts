@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { newPart } from "../records/items/part.ts";
 import { expect, test } from "../test.ts";
 
 test.describe("items.part", { session: "user" }, () => {
@@ -11,7 +12,7 @@ test.describe("items.part", { session: "user" }, () => {
     const part = await carbon.part.create({
       name: "Bracket",
       replenishmentSystem: "Buy",
-      unitOfMeasure: "Box",
+      unitOfMeasureCode: "Box",
       unitCost: 4.5
     });
 
@@ -45,8 +46,7 @@ test.describe("items.part", { session: "user" }, () => {
     const first = await carbon.part.create({ name: "Original" });
 
     await app.open("/x/part/new");
-    await ui.fill({ id: first.readableId, name: "Duplicate" });
-    await ui.submit();
+    await ui.save(newPart, { id: first.readableId, name: "Duplicate" });
 
     expect(await first.itemsWithSameId()).toEqual([{ name: "Original" }]);
   });

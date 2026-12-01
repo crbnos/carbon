@@ -22,6 +22,8 @@
     "@supabase/supabase-js": "catalog:",
     "e2e": "0.24.0",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "zod": "catalog:",
+    "zod-form-data": "catalog:"
   }
 }

@@ -65,7 +65,7 @@ const builtApps = {
     env: {
       NODE_ENV: "production",
       ERP_URL,
-      MES_URL: process.env.CARBON_TEST_MES_URL,
+      MES_URL: process.env.CARBON_TEST_MES_URL ?? "",
       // No cookie domain: the session cookie is this host's alone.
       DOMAIN: "",
       // The sign-in shortcut, as on a dev server. Only a server whose

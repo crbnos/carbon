@@ -2312,6 +2312,9 @@ importers:
       '@carbon/env':
         specifier: workspace:*
         version: link:../env
+      '@carbon/testing':
+        specifier: workspace:*
+        version: link:../testing
       '@types/node':
         specifier: '24'
         version: 24.12.2
@@ -4050,6 +4053,12 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.1.1(@opentelemetry/api@1.9.0)(@types/node@24.12.2)(jsdom@26.1.0)(vite@8.3.3)
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.6
+      zod-form-data:
+        specifier: 'catalog:'
+        version: 3.0.3(zod@4.6.6)
 
   packages/tiptap:
     dependencies:

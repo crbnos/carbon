@@ -24,7 +24,7 @@ test.describe("purchasing.purchase-order", { session: "user" }, () => {
     const part = await carbon.part.create({ unitCost: 4.5 });
 
     const order = await carbon.purchaseOrder.create({ supplier });
-    await order.addLine({ part, quantity: 10, unitPrice: 4.5 });
+    await order.addLine({ part, purchaseQuantity: 10, supplierUnitPrice: 4.5 });
     await order.finalize();
     const receipt = carbon.receipt.find(await order.receive());
     await receipt.post({ acknowledgeWarnings: true });
@@ -46,7 +46,7 @@ test.describe("purchasing.purchase-order", { session: "user" }, () => {
     await supplier.approve();
     const part = await carbon.part.create({ unitCost: 4.5 });
     const order = await carbon.purchaseOrder.create({ supplier });
-    await order.addLine({ part, quantity: 3, unitPrice: 4.5 });
+    await order.addLine({ part, purchaseQuantity: 3, supplierUnitPrice: 4.5 });
     await order.finalize();
 
     const receipt = carbon.receipt.find(await order.receive());

@@ -62,7 +62,6 @@ const SelectionList = () => {
                 <HStack className="w-full">
                   <Checkbox
                     id={`${instanceId}:${id}:checkbox`}
-                    data-testid={id}
                     isChecked={item.isChecked}
                     onCheckedChange={() => onToggleChecked(item)}
                   />

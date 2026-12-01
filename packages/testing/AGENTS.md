@@ -4,8 +4,8 @@ The helpers Carbon's end-to-end tests are written with, and what the app shares 
 
 | Export | What it is | Who imports it |
 | --- | --- | --- |
-| `@carbon/testing` | `TestRegistry` and `getRegistryId(key)` for test ids, `getFieldProps(name, type)` and `getFieldId(name)` for form fields, `appStateAttributes`. No imports of its own. | the app and tests |
-| `@carbon/testing/helpers` | `test` and `expect` (e2e's, with `ui`, `mes`, `db` and `company` in every test), `faker`, `defineRecord`, `bindRecord`, `unique`, `row`, `rows` | tests and records |
+| `@carbon/testing` | `getTestId(kind, name)` for test ids, over the names in `TestRegistry`, and `appStateAttributes`. No imports of its own. | the app and tests |
+| `@carbon/testing/helpers` | `form`, `TestFormInput`, `test` and `expect` (e2e's, with `ui`, `mes`, `db` and `company` in every test), `faker`, `defineRecord`, `bindRecord`, `unique`, `row`, `rows` | tests and records |
 
 | Layer | File | What it does |
 | --- | --- | --- |
@@ -16,13 +16,15 @@ The helpers Carbon's end-to-end tests are written with, and what the app shares 
 ## How a record and a test read
 
 ```ts
+type PartInput = TestFormInput<typeof partValidator>;
+const newPart = form<PartInput>("part");
+
 export const part = defineRecord({
   name: "part",
-  async create({ app, ui, db, company }, input: { name: string }) {
+  async create({ app, ui, db, company }, input: PartInput) {
     const readableId = unique("P").replace(" ", "-");
     await app.open("/x/part/new");
-    await ui.fill({ id: readableId, name: input.name });
-    await ui.submit();
+    await ui.save(newPart, { ...input, id: readableId });
     return row(db.from("item").select("id, readableId").eq("readableId", readableId).eq("companyId", company.id));
   },
   actions: (part, { app, ui }) => ({ /* … */ }),
@@ -44,12 +46,13 @@ test("my-fork.part: a part keeps its name", { session: "user" }, async ({ carbon
 ## Always
 
 - **Keep tests and records out of this package.** It holds what every suite shares; the tests and records are in `e2e/ui/`.
-- **Find app elements by test id**: `getRegistryId(key)` for actions, dialogs and forms, the field's validator key for a field. Record data (a name in a list) is found by its text inside an element that has an id.
-- **Add an id to `TestRegistry` when a test first needs it**, keyed `<record>.<name>`, then put it on the element: `data-testid={getRegistryId("purchaseOrder.finalize")}`. Write its text by the scheme in the header of `src/registry.ts`; `src/registry.test.ts` fails one that breaks it or repeats another. Add it in the same change as the test that uses it: an id does nothing on its own.
+- **Find app elements by test id**, by its name in `TestRegistry`: `ui.action("job.release")`, `ui.dialog("job.release")`. Each takes only the names of its own kind, at compile time. A field is found by its validator key. Record data (a name in a list) is found by its text inside an element that has an id.
+- **Add a name to `TestRegistry` when a test first needs it**, `<record>.<verb>` under its kind, then put it on the element: `data-testid={getTestId("action", "purchaseOrder.finalize")}`. Add it in the same change as the test that uses it: the `unused-test-id` check (`@carbon/checks`) fails a name no element has or no test uses.
 - **Drive through the app, check in the database.** Actions use `app` and `ui`; questions read `db`, Carbon's API signed in with the service role key. That key can write, so only questions use `db`, and they only read: every change goes through the app.
 - **Filter every question by `company.id`** (and the record's own id). Some tables have no `companyId`; reach those through a row that has one.
 - **Keep one record for both apps.** `operation` is made in the ERP and worked in the MES. An action opens the page it works on (`app.open` or `mes.open`), so a test may go from one app to the other.
 - **Make up with `faker` what a test does not check**, in the record's `create`; write what it does check in the test. faker repeats itself, so wrap a value that must be new: `unique(faker.company.name())`.
+- **Take a form's input from the app's validator**: `type PartInput = TestFormInput<typeof partValidator>` (import the validator with `import type`), then declare the form once by its name, `form<PartInput>("part")`. The id goes on the `ValidatedForm`, next to the validator: `data-testid={getTestId("form", "part")}`. `ui.save(newPart, { … })` fills and saves it, and a record takes `PartInput`. Never write its fields or enums again.
 - **Put queries in a record**, not in a test. A test reads `await part.cost()`.
 - **Say whether a tap submits.** `tap({ waitForSubmission: true })` for a button that posts a form (saves, approves, receives); plain `tap()` for one that only opens a dialog or drawer in the page (Add Line Item, Finalize, Post). `ui` waits for that submission, not for any request: the page loads data on its own too. Waiting for a submission that never comes fails after 30 seconds.
 

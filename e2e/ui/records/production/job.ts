@@ -2,8 +2,20 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { getRegistryId } from "@carbon/testing";
-import { defineRecord, row } from "@carbon/testing/helpers";
+import {
+  defineRecord,
+  form,
+  row,
+  type TestFormInput
+} from "@carbon/testing/helpers";
+import type {
+  jobCompleteValidator,
+  jobValidator
+} from "~/modules/production/production.models";
+
+const newJob = form<TestFormInput<typeof jobValidator>>("job");
+const completion =
+  form<TestFormInput<typeof jobCompleteValidator>>("job.complete");
 
 export interface JobInput {
   /** A part made in house (`replenishmentSystem: "Make"`), by the ID the item picker lists. */
@@ -16,8 +28,10 @@ export const job = defineRecord({
 
   async create({ app, ui, db, company }, input: JobInput) {
     await app.open("/x/job/new");
-    await ui.fill({ itemId: input.part.readableId, quantity: input.quantity });
-    await ui.submit();
+    await ui.save(newJob, {
+      itemId: input.part.readableId,
+      quantity: input.quantity
+    });
     // The test's part is new, so this is its only job.
     const made = await row(
       db
@@ -33,21 +47,19 @@ export const job = defineRecord({
     /** Releases the job to the shop floor. A job needs an operation first. */
     async release() {
       await app.open(`/x/job/${job.id}/details`);
-      await ui.action(getRegistryId("job.release")).tap();
-      await ui.dialog(getRegistryId("job.releaseDialog")).submit();
+      await ui.action("job.release").tap();
+      await ui.dialog("job.release").submit();
     },
     /** Completes the job, putting `quantity` of the part in stock. */
     async complete(quantity: number) {
       await app.open(`/x/job/${job.id}/details`);
-      await ui.action(getRegistryId("job.complete")).tap();
-      const dialog = ui.dialog(getRegistryId("job.completeDialog"));
-      await dialog.fill({ quantityComplete: quantity });
-      await dialog.submit();
+      await ui.action("job.complete").tap();
+      await ui.save(completion, { quantityComplete: quantity });
     },
     async cancel() {
       await app.open(`/x/job/${job.id}/details`);
-      await ui.action(getRegistryId("job.cancel")).tap();
-      await ui.dialog(getRegistryId("job.cancelDialog")).submit();
+      await ui.action("job.cancel").tap();
+      await ui.dialog("job.cancel").submit();
     }
   }),
 
