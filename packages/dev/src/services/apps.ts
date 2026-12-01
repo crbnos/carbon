@@ -521,7 +521,7 @@ function depsInSync(root: string): boolean {
 }
 
 export async function syncEnvSymlinks(root: string) {
-  const r = await execa("tsx", [join("scripts", "setup-env-files.ts")], {
+  const r = await execa("oxnode", [join("scripts", "setup-env-files.ts")], {
     cwd: root,
     reject: false,
     preferLocal: true
@@ -575,7 +575,7 @@ export async function killOrphanedApps(ports: PortMap): Promise<void> {
   }
 }
 
-// Kill the stripe listener (`tsx ./stripe.dev.ts`) whose cwd matches this
+// Kill the stripe listener (`oxnode ./stripe.dev.ts`) whose cwd matches this
 // worktree. Cloud-edition only — silently no-ops when nothing matches.
 export async function killOrphanedStripe(root: string): Promise<void> {
   const r = await execa("pgrep", ["-f", "stripe.dev.ts"], { reject: false });

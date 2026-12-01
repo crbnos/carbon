@@ -1,6 +1,6 @@
 -- harden_pegs_for_supply: the one split rule of a grouped receipt or job completion.
 -- Isolated fixture company; no existing business data is read or edited. Always rolls back.
--- Run: pnpm exec tsx scripts/run-local-accounting-check.ts psql -X -f e2e/database/sql/harden-pegs-for-supply.test.sql
+-- Run: pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -f e2e/database/sql/harden-pegs-for-supply.test.sql
 \set ON_ERROR_STOP on
 BEGIN;
 SET LOCAL statement_timeout = '60s';

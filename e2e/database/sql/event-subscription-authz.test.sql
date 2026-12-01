@@ -2,7 +2,7 @@
 -- there, not only the one being written: any employee may manage a search or
 -- audit subscription, but a webhook's belongs to whoever may change settings.
 -- Run from the repository root against an existing local database:
--- pnpm exec tsx scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 -f e2e/database/sql/event-subscription-authz.test.sql
+-- pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 -f e2e/database/sql/event-subscription-authz.test.sql
 -- All fixtures and role changes are confined to the rolled-back transaction.
 \set ON_ERROR_STOP on
 BEGIN;

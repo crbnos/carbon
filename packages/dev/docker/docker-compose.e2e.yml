@@ -1,0 +1,78 @@
+###
+# What the e2e database tests run on (`crbn e2e`): Postgres, Redis, PostgREST
+# and the gateway, on ports of their own, with nothing kept. It shares no
+# container, network or volume with a worktree's stack. Images and settings are
+# the dev stack's (`extends`), so a version is named once.
+#
+# The project name must not start with `carbon-`: crbn removes a `carbon-*`
+# project with no slot.
+#
+# Required env (`crbn e2e` writes it to .env.local): PORT_DB, PORT_API,
+# PORT_REDIS, SUPABASE_JWT_SECRET, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY.
+###
+
+name: crbn-e2e
+
+services:
+  postgres:
+    extends:
+      file: docker-compose.shared.yml
+      service: postgres
+    container_name: !reset null
+    deploy: !reset null
+    ports: !override
+      - "127.0.0.1:${PORT_DB}:5432"
+    # No named volume: the database goes with its container.
+    volumes: !override
+      - ./init.sql:/docker-entrypoint-initdb.d/zz-carbon-roles.sql:ro
+    networks: !override [default]
+
+  # Keeps nothing: no snapshot, no log of commands, no volume, one database.
+  redis:
+    extends:
+      file: docker-compose.shared.yml
+      service: redis
+    container_name: !reset null
+    deploy: !reset null
+    command: !override ["redis-server", "--save", "", "--appendonly", "no", "--databases", "1"]
+    ports: !override
+      - "127.0.0.1:${PORT_REDIS}:6379"
+    volumes: !override []
+    tmpfs: [/data]
+    networks: !override [default]
+
+  postgrest:
+    extends:
+      file: docker-compose.dev.yml
+      service: postgrest
+    deploy: !reset null
+    environment:
+      PGRST_DB_URI: postgres://authenticator:postgres@postgres:5432/postgres
+    networks: !override
+      default:
+        aliases: [local-postgrest]
+
+  api-gw:
+    extends:
+      file: docker-compose.dev.yml
+      service: api-gw
+    deploy: !reset null
+    # The gateway's other routes have no service here. Envoy wants a name for
+    # Storage's all the same.
+    environment:
+      SUPABASE_PUBLIC_URL: http://127.0.0.1:${PORT_API}
+      STORAGE_HOST: storage
+      STORAGE_TENANT: e2e
+      STORAGE_PUBLIC_HOST: storage
+      STORAGE_PUBLIC_PROTO: http
+      STORAGE_PUBLIC_PORT: "80"
+      FUNCTIONS_API_URL: http://api-gw:8000
+    depends_on: !override [postgrest]
+    ports: !override
+      - "127.0.0.1:${PORT_API}:8000"
+    volumes: !override
+      - ./envoy/envoy.yaml:/etc/envoy/envoy.yaml:ro
+      - ./envoy/cds.template.yaml:/etc/envoy/cds.template.yaml:ro
+      - ./envoy/lds.template.yaml:/etc/envoy/lds.template.yaml:ro
+      - ./envoy/docker-entrypoint.sh:/docker-entrypoint.sh:ro
+    networks: !override [default]

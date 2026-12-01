@@ -1,7 +1,7 @@
 -- get_traveler_target (spec .ai/specs/2026-11-12-serial-traveler-line-flow.md, S3).
 -- Run from the repository root against a local database that has at least
 -- one company with an employee user:
--- pnpm exec tsx scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 -f e2e/database/sql/traveler-target.test.sql
+-- pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 -f e2e/database/sql/traveler-target.test.sql
 -- Every fixture row is confined to the rolled-back transaction.
 \set ON_ERROR_STOP on
 BEGIN;
