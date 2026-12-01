@@ -26,6 +26,7 @@ import {
   toast,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { DEFAULT_PAYMENT_TERM } from "@carbon/utils/calculate-due-date";
 import { formatExchangeRate } from "@carbon/utils/format";
 import { distinctItemText } from "@carbon/utils/items";
@@ -112,7 +113,7 @@ const SalesInvoicePostModal = ({
       if (!open) onClose();
     }}
   >
-    <ModalContent>
+    <ModalContent data-testid={getTestId("dialog", "salesInvoice.post")}>
       <SalesInvoicePostBody onClose={onClose} {...props} />
     </ModalContent>
   </Modal>
@@ -739,6 +740,7 @@ const SalesInvoicePostBody = ({
               (notificationType === "Email" && contactMissingEmail)
             }
             isLoading={fetcher.state !== "idle"}
+            data-testid={getTestId("action", "submit")}
             type="submit"
           >
             {hasLinesToShip ? "Post and Ship Invoice" : "Post Invoice"}

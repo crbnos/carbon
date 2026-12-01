@@ -20,6 +20,7 @@ import {
   toast,
   useDisclosure
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { formatDate } from "@carbon/utils/date";
 import { getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -539,6 +540,7 @@ const SalesInvoiceHeader = () => {
             </RecordAction>
             <RecordAction slot={isDraft ? "primary" : "secondary"}>
               <Button
+                data-testid={getTestId("action", "salesInvoice.post")}
                 leftIcon={<LuCheckCheck />}
                 variant={
                   routeData?.salesInvoice?.status === "Draft"

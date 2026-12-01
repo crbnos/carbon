@@ -23,6 +23,12 @@ export const TestRegistry = {
     "purchaseOrder.finalize",
     "purchaseOrder.receive",
     "receipt.post",
+    "salesInvoice.post",
+    "salesOrder.addLine",
+    "salesOrder.confirm",
+    "salesOrder.ship",
+    "shipment.invoice",
+    "shipment.post",
     "submit",
     "supplier.approve",
     "supplier.requestApproval"
@@ -34,10 +40,15 @@ export const TestRegistry = {
     "job.release",
     "purchaseOrder.finalize",
     "receipt.post",
-    "ruleViolation"
+    "ruleViolation",
+    "salesInvoice.post",
+    "salesOrder.confirm",
+    "shipment.post"
   ],
   /** A `ValidatedForm`. */
   form: [
+    "customer",
+    "customer.location",
     "job",
     "job.complete",
     "job.operation",
@@ -47,6 +58,8 @@ export const TestRegistry = {
     "part.costing",
     "purchaseOrder",
     "purchaseOrder.line",
+    "salesOrder",
+    "salesOrder.line",
     "supplier"
   ]
 } as const;

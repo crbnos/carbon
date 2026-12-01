@@ -2,7 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { defineRecord, expect, row, rows } from "@carbon/testing/helpers";
+import { defineRecord, row } from "@carbon/testing/helpers";
+import { journalOf } from "../journal.ts";
+import { acknowledgeRules } from "../rule-violation.ts";
 
 /** A receipt is started from its source document (`purchaseOrder.receive()`), not made on its own. */
 export const receipt = defineRecord({
@@ -25,57 +27,27 @@ export const receipt = defineRecord({
       await ui.action("receipt.post").tap();
       const confirm = ui.dialog("receipt.post");
       await confirm.submit();
-      // The post answers first; the rule question opens a render later. Wait
-      // for one of the two ends: the question, or the dialog closing on success.
-      const warnings = ui.dialog("ruleViolation");
-      const asked = warnings.action("submit").locator;
       const stillOpen = confirm.action("submit").locator;
-      await expect
-        .poll(
-          async () =>
-            (await asked.isVisible()) || !(await stillOpen.isVisible()),
-          {
-            message: "the receipt post neither finished nor asked about a rule",
-            timeout: 30_000
-          }
-        )
-        .toBe(true);
-      if (!(await asked.isVisible())) return;
-      if (!options.acknowledgeWarnings) {
-        throw new Error(
-          "posting broke a storage rule; pass acknowledgeWarnings if that is intended"
-        );
-      }
-      await warnings.submit();
+      await acknowledgeRules(
+        ui,
+        async () => !(await stillOpen.isVisible()),
+        options
+      );
     }
   }),
 
-  questions: (receipt, { db, company }) => ({
+  questions: (receipt, context) => ({
     async status() {
       const found = await row(
-        db
+        context.db
           .from("receipt")
           .select("status")
           .eq("id", receipt.id)
-          .eq("companyId", company.id)
+          .eq("companyId", context.company.id)
       );
       return found.status;
     },
     /** What the receipt put in the general ledger: account number to amount. */
-    async journal() {
-      const lines = await rows(
-        db
-          .from("journalLine")
-          .select("amount, account!journalLine_accountId_fkey(number)")
-          .eq("documentId", receipt.id)
-          .eq("companyId", company.id)
-      );
-      const byAccount: Record<string, number> = {};
-      for (const line of lines) {
-        const account = line.account?.number ?? "(no number)";
-        byAccount[account] = (byAccount[account] ?? 0) + line.amount;
-      }
-      return byAccount;
-    }
+    journal: () => journalOf(receipt.id, context)
   })
 });
