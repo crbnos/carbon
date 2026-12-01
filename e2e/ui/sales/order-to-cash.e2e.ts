@@ -5,7 +5,7 @@
 import { expect, test } from "../test.ts";
 
 test.describe("sales.order-to-cash", { session: "user" }, () => {
-  test("a sold part is shipped and invoiced at the price typed", async ({
+  test("a sold part is shipped, invoiced at the price typed, and paid", async ({
     carbon
   }) => {
     const customer = await carbon.customer.create({});
@@ -51,5 +51,11 @@ test.describe("sales.order-to-cash", { session: "user" }, () => {
     expect(await shipment.journal()).toEqual({ "1210": -18, "5010": 18 });
     // 4 x 9.00 is owed by the customer, as sales.
     expect(await invoice.journal()).toEqual({ "1110": 36, "4010": 36 });
+
+    const payment = carbon.payment.find(await invoice.pay());
+    await payment.post();
+
+    expect(await invoice.header()).toEqual({ status: "Paid", balance: 0 });
+    expect(await payment.journal()).toEqual({ "1010": 36, "1110": -36 });
   });
 });

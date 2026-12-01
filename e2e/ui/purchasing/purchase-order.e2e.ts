@@ -40,6 +40,30 @@ test.describe("purchasing.purchase-order", { session: "user" }, () => {
     expect(await receipt.journal()).toEqual({ "1210": 45, "2125": 45 });
   });
 
+  test("a received order is invoiced and paid", async ({ carbon }) => {
+    const supplier = await carbon.supplier.create({});
+    await supplier.requestApproval();
+    await supplier.approve();
+    const part = await carbon.part.create({ unitCost: 4.5 });
+    const order = await carbon.purchaseOrder.create({ supplier });
+    await order.addLine({ part, purchaseQuantity: 10, supplierUnitPrice: 4.5 });
+    await order.finalize();
+    const receipt = carbon.receipt.find(await order.receive());
+    await receipt.post({ acknowledgeWarnings: true });
+
+    const invoice = carbon.purchaseInvoice.find(await order.invoice());
+    await invoice.post();
+    expect(await order.status()).toBe("Completed");
+    // 10 x 4.50 moves from received-not-invoiced to what the supplier is owed.
+    expect(await invoice.journal()).toEqual({ "2010": 45, "2125": -45 });
+
+    const payment = carbon.payment.find(await invoice.pay());
+    await payment.post();
+
+    expect(await invoice.header()).toEqual({ status: "Paid", balance: 0 });
+    expect(await payment.journal()).toEqual({ "1010": -45, "2010": -45 });
+  });
+
   test("a draft receipt changes no stock", async ({ carbon }) => {
     const supplier = await carbon.supplier.create({});
     await supplier.requestApproval();

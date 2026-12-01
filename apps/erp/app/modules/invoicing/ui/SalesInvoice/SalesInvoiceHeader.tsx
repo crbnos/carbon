@@ -563,7 +563,10 @@ const SalesInvoiceHeader = () => {
             {canReceivePayment && (
               <RecordAction slot={isDraft ? "secondary" : "primary"}>
                 <Button variant="primary" leftIcon={<LuDollarSign />} asChild>
-                  <Link to={receivePaymentHref}>
+                  <Link
+                    data-testid={getTestId("action", "salesInvoice.pay")}
+                    to={receivePaymentHref}
+                  >
                     <Trans>Payment</Trans>
                   </Link>
                 </Button>

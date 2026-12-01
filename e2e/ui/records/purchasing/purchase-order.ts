@@ -42,7 +42,7 @@ export const purchaseOrder = defineRecord({
         .eq("supplierId", input.supplier.id)
         .eq("companyId", company.id)
     );
-    return { id: order.id };
+    return { id: order.id, supplierId: input.supplier.id };
   },
 
   actions: (order, { app, ui, db, company }) => ({
@@ -72,6 +72,20 @@ export const purchaseOrder = defineRecord({
           .eq("companyId", company.id)
       );
       return { id: receipt.id };
+    },
+
+    /** Makes a draft invoice of what was received. */
+    async invoice() {
+      await app.open(`/x/purchase-order/${order.id}/details`);
+      await ui.action("purchaseOrder.invoice").tap({ waitForSubmission: true });
+      const line = await row(
+        db
+          .from("purchaseInvoiceLine")
+          .select("invoiceId")
+          .eq("purchaseOrderId", order.id)
+          .eq("companyId", company.id)
+      );
+      return { id: line.invoiceId, supplierId: order.supplierId };
     }
   }),
 

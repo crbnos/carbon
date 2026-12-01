@@ -9,6 +9,8 @@ import {
 } from "@carbon/testing/helpers";
 import { receipt } from "./records/inventory/receipt.ts";
 import { shipment } from "./records/inventory/shipment.ts";
+import { payment } from "./records/invoicing/payment.ts";
+import { purchaseInvoice } from "./records/invoicing/purchase-invoice.ts";
 import { salesInvoice } from "./records/invoicing/sales-invoice.ts";
 import { part } from "./records/items/part.ts";
 import { job } from "./records/production/job.ts";
@@ -27,6 +29,8 @@ function bindRecords(context: RecordContext) {
     job: bindRecord(job, context),
     operation: bindRecord(operation, context),
     part: bindRecord(part, context),
+    payment: bindRecord(payment, context),
+    purchaseInvoice: bindRecord(purchaseInvoice, context),
     purchaseOrder: bindRecord(purchaseOrder, context),
     receipt: bindRecord(receipt, context),
     salesInvoice: bindRecord(salesInvoice, context),

@@ -35,7 +35,7 @@ export const shipment = defineRecord({
       return row(
         db
           .from("salesInvoice")
-          .select("id")
+          .select("id, customerId")
           .eq("shipmentId", shipment.id)
           .eq("companyId", company.id)
       );
