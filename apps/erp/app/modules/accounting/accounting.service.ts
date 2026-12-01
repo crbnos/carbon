@@ -22030,7 +22030,9 @@ export async function resetAndRecostInventory(
   );
 
   // The FIFO and LIFO items' layers and movements after the cutover, in the
-  // order they were posted, and the layers' invoice write-ups.
+  // order they were posted (a void dates its rows on its document's date, so
+  // a date can be earlier than a row posted before it), and the layers'
+  // invoice write-ups.
   const layeredItems = trx
     .selectFrom("itemCost")
     .select("itemId")
@@ -22065,7 +22067,6 @@ export async function resetAndRecostInventory(
           "projectId"
         ])
         .where((eb) => eb.or([isCostLayer(eb), isCostRelief(eb)]))
-        .orderBy("postingDate")
         .orderBy("createdAt")
         .orderBy("entryNumber")
         .execute(),
@@ -22165,7 +22166,8 @@ export async function resetAndRecostInventory(
           remainingQuantity: layer.quantity,
           trackedEntityId: null,
           children: []
-        }
+        },
+        postingDate: cutoverDate
       })),
     ...ledger.map((row): RecostEvent => {
       const itemId = row.itemId!;
@@ -22190,6 +22192,7 @@ export async function resetAndRecostInventory(
               remainingQuantity: Number(child.quantity)
             }))
           },
+          postingDate: String(row.postingDate),
           ...(costOf ? { costOf } : {})
         };
       }

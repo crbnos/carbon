@@ -20,6 +20,7 @@ import {
   type RecostLayer,
   recostOutbound,
   splitOpeningLayersByStripe,
+  type LayerBeforeCutover,
   type TrialBalanceLine,
   unitCostAtCutover
 } from "./accounting-cutover.ts";
@@ -544,6 +545,33 @@ describe("recostOutbound", () => {
     expect(result.remainingById.get("receipt")).toBe(5);
   });
 
+  it("relieves stock put back on an earlier date before a newer layer", () => {
+    const dated = (event: RecostEvent, postingDate: string): RecostEvent => ({
+      ...event,
+      postingDate
+    });
+    const result = recostOutbound(
+      [
+        dated(layer("receipt-8", 5, 40), "2026-11-02"),
+        ship("return", 5, 40),
+        dated(layer("receipt-12", 5, 60), "2026-11-05"),
+        // The return's void, posted now on the return's date.
+        dated(layer("return-void", 5, 40), "2026-11-02"),
+        ship("ship-1", 5, 60)
+      ],
+      fifo,
+      new Map([["item-a", 0]])
+    );
+
+    // calculateCOGS orders layers by posting date: the five at 8 go first.
+    expect(result.movements).toEqual([
+      { costLedgerId: "return", newCost: 40, delta: 0 },
+      { costLedgerId: "ship-1", newCost: 40, delta: -20 }
+    ]);
+    expect(result.remainingById.get("receipt-12")).toBe(5);
+    expect(result.remainingById.get("return-void")).toBe(0);
+  });
+
   it("takes the newest layer first for a LIFO item", () => {
     const result = recostOutbound(
       [layer("opening", 2, 20), layer("receipt", 5, 75), ship("ship-1", 3, 30)],
@@ -711,11 +739,19 @@ describe("splitOpeningLayersByStripe", () => {
 });
 
 describe("unitCostAtCutover", () => {
+  const row = (
+    quantity: number,
+    cost: number,
+    postingDate: string
+  ): LayerBeforeCutover => ({
+    quantity,
+    cost,
+    postingDate,
+    projectId: null,
+    trackedEntityId: null
+  });
   // Oldest first: 4 at 10, then 4 at 20.
-  const layers = [
-    { quantity: 4, cost: 40 },
-    { quantity: 4, cost: 80 }
-  ];
+  const layers = [row(4, 40, "2026-10-01"), row(4, 80, "2026-10-02")];
 
   it("values FIFO stock from the newest layers", () => {
     // 5 on hand: 4 × 20 + 1 × 10.
@@ -730,6 +766,26 @@ describe("unitCostAtCutover", () => {
   it("values the quantity no layer covers at the fallback cost", () => {
     // 10 on hand: 80 + 40 + 2 × 15.
     expect(unitCostAtCutover(layers, 10, "FIFO", 15)).toBe(15);
+  });
+
+  it("values FIFO stock put back on an earlier date after the newer layer was sold", () => {
+    // 5 at 8 returned to the supplier, 5 at 12 received and sold, then the
+    // return voided on its own date: the 5 on hand are the 8s it put back.
+    const rows = [
+      row(5, 40, "2026-10-01"),
+      row(-5, -40, "2026-10-05"),
+      row(5, 60, "2026-10-10"),
+      row(-5, -60, "2026-10-15"),
+      row(5, 40, "2026-10-05")
+    ];
+    expect(unitCostAtCutover(rows, 5, "FIFO", 0)).toBe(8);
+  });
+
+  it("values stock that came back with no layer at the units relieved last", () => {
+    // 4 at 10 and 4 at 20, 6 relieved (4 × 10, 2 × 20), 2 back from a job:
+    // 4 on hand, the 2 held at 20 and the 2 relieved last, at 20.
+    const rows = [...layers, row(-6, -80, "2026-10-03")];
+    expect(unitCostAtCutover(rows, 4, "FIFO", 0)).toBe(20);
   });
 });
 

@@ -11,7 +11,7 @@ import {
   unitCostAtCutover
 } from "../accounting-cutover";
 import { withTransaction } from "../client";
-import { isCostLayer } from "../cost-relief";
+import { isCostLayer, isCostRelief } from "../cost-relief";
 import { readAccountingCutoverDate } from "../journal-posting-status";
 import { EPSILON, round } from "../precision";
 import type { Database } from "../types";
@@ -141,9 +141,10 @@ export async function getCutoverInventoryValuation(
  * location and its unit cost (`openingUnitCost`): the standard cost for a
  * Standard item; for a FIFO or LIFO item, the cost typed on the Inventory
  * step (`accountingCutoverItemCost`), else the value of its stock at the
- * cutover replayed from the layers dated before it (`unitCostAtCutover`); for
- * an Average item, `itemCost.unitCost`. The inventory account follows the
- * item's replenishment, as the postings resolve it.
+ * cutover replayed from the layers and reliefs dated before it
+ * (`unitCostAtCutover`); for an Average item, `itemCost.unitCost`. The
+ * inventory account follows the item's replenishment, as the postings
+ * resolve it.
  */
 export async function getCutoverInventory(
   db: CutoverDb,
@@ -172,30 +173,45 @@ const REVERSIBLE_LAYER_DOCUMENTS = [
 ] as const;
 
 /**
- * A layer of a voided document that moved none of the item before the
- * cutover, all told: its void took the stock back. A document still live
- * keeps its layers, even when its own lines net to nothing (a receipt that
- * takes units in and returns older ones). A force delete voids the document
+ * A cost row of a voided document that moved none of the item before the
+ * cutover, all told, and none on or after it: its void, dated before the
+ * cutover, took the stock back. A document still live keeps its rows, even
+ * when its own lines net to nothing (a receipt that takes units in and
+ * returns older ones), and so does one voided on a date after the cutover
+ * (before voids took the document's date). A force delete voids the document
  * and then removes it, so a missing document counts as voided; the movements
  * are read from the item ledger, which it keeps.
+ *
+ * Of such a document, the layers its posting wrote are taken back, and so
+ * are the reliefs written after it: what took those layers back (a void's
+ * mirror row, a force delete's adjustment). The reliefs its posting wrote
+ * (a returned line) and the layers written after it (the void putting those
+ * units back) stay: they moved other layers, which the replay must see.
  */
 function takenBackBeforeCutover(companyId: string, cutoverDate: string) {
   return sql<boolean>`(
-    "costLedger"."documentType" IN (${sql.join(REVERSIBLE_LAYER_DOCUMENTS)})
-    AND NOT EXISTS (
+    EXISTS (
       SELECT 1
-      FROM "receipt" document
-      WHERE document."companyId" = ${companyId}
-        AND document."id" = "costLedger"."documentId"
-        AND "costLedger"."documentType" IN ('Purchase Receipt', 'Sales Return Receipt')
-        AND document."status" <> 'Voided'
-      UNION ALL
-      SELECT 1
-      FROM "purchaseInvoice" document
-      WHERE document."companyId" = ${companyId}
-        AND document."id" = "costLedger"."documentId"
-        AND "costLedger"."documentType" = 'Purchase Invoice'
-        AND document."status" <> 'Voided'
+      FROM "costLedger" posted
+      WHERE posted."companyId" = ${companyId}
+        AND posted."documentId" = "costLedger"."documentId"
+        AND posted."itemId" = "costLedger"."itemId"
+        AND posted."documentType" IN (${sql.join(REVERSIBLE_LAYER_DOCUMENTS)})
+        AND NOT EXISTS (
+          SELECT 1
+          FROM "receipt" document
+          WHERE document."companyId" = ${companyId}
+            AND document."id" = posted."documentId"
+            AND posted."documentType" IN ('Purchase Receipt', 'Sales Return Receipt')
+            AND document."status" <> 'Voided'
+          UNION ALL
+          SELECT 1
+          FROM "purchaseInvoice" document
+          WHERE document."companyId" = ${companyId}
+            AND document."id" = posted."documentId"
+            AND posted."documentType" = 'Purchase Invoice'
+            AND document."status" <> 'Voided'
+        )
     )
     AND (
       SELECT abs(sum(movement."quantity"))
@@ -205,6 +221,27 @@ function takenBackBeforeCutover(companyId: string, cutoverDate: string) {
         AND movement."itemId" = "costLedger"."itemId"
         AND movement."postingDate" < ${cutoverDate}::date
     ) < ${EPSILON}
+    AND NOT EXISTS (
+      SELECT 1
+      FROM "itemLedger" movement
+      WHERE movement."companyId" = ${companyId}
+        AND movement."documentId" = "costLedger"."documentId"
+        AND movement."itemId" = "costLedger"."itemId"
+        AND movement."postingDate" >= ${cutoverDate}::date
+    )
+    AND (
+      SELECT CASE
+        WHEN "costLedger"."quantity" > 0
+          THEN "costLedger"."createdAt" = min(own."createdAt")
+        ELSE "costLedger"."createdAt" > min(own."createdAt")
+      END
+      FROM "costLedger" own
+      WHERE own."companyId" = ${companyId}
+        AND own."documentId" = "costLedger"."documentId"
+        AND own."itemId" = "costLedger"."itemId"
+        AND own."adjustment" = false
+        AND own."appliesToCostLedgerId" IS NULL
+    )
   ) IS TRUE`;
 }
 
@@ -256,14 +293,18 @@ async function inventoryRowsFor(
       .having(sql`sum("itemLedger"."quantity")`, "<>", 0)
       .orderBy("item.readableId")
       .execute(),
-    // Every layer `calculateCOGS` relieves (`isCostLayer`), dated before the
-    // cutover, oldest first, with the cost adjustments posted against it
-    // before the cutover.
+    // Every layer `calculateCOGS` relieves (`isCostLayer`) and every relief
+    // (`isCostRelief`), dated before the cutover and not taken back by a
+    // void, in the order they were posted; a layer with the cost adjustments
+    // posted against it before the cutover.
     db
       .selectFrom("costLedger")
       .select((eb) => [
         "costLedger.itemId",
         "costLedger.quantity",
+        "costLedger.postingDate",
+        "costLedger.projectId",
+        "costLedger.trackedEntityId",
         sql<number>`${eb.ref("costLedger.cost")} + coalesce(${eb
           .selectFrom("costLedger as child")
           .select((child) => child.fn.sum<number>("child.cost").as("cost"))
@@ -273,10 +314,14 @@ async function inventoryRowsFor(
       ])
       .where("costLedger.companyId", "=", companyId)
       .where("costLedger.postingDate", "<", cutoverDate)
-      .where(isCostLayer)
-      .where(takenBackBeforeCutover(companyId, cutoverDate), "=", false)
-      .orderBy("costLedger.postingDate")
+      .where((eb) =>
+        eb.and([
+          eb.or([isCostLayer(eb), isCostRelief(eb)]),
+          eb(takenBackBeforeCutover(companyId, cutoverDate), "=", false)
+        ])
+      )
       .orderBy("costLedger.createdAt")
+      .orderBy("costLedger.entryNumber")
       .execute(),
     db
       .selectFrom("accountingCutoverItemCost")
@@ -292,7 +337,13 @@ async function inventoryRowsFor(
   for (const layer of layers) {
     if (!layer.itemId) continue;
     const list = layersByItem.get(layer.itemId) ?? [];
-    list.push({ quantity: Number(layer.quantity), cost: Number(layer.cost) });
+    list.push({
+      quantity: Number(layer.quantity),
+      cost: Number(layer.cost),
+      postingDate: layer.postingDate,
+      projectId: layer.projectId,
+      trackedEntityId: layer.trackedEntityId
+    });
     layersByItem.set(layer.itemId, list);
   }
 

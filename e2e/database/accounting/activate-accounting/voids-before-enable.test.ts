@@ -30,6 +30,7 @@ import {
 } from "@e2e/helpers/documents";
 import { handlesOf } from "@e2e/helpers/handles";
 import { expect, test } from "@e2e/helpers/test";
+import { parseDate } from "@internationalized/date";
 import { sql } from "kysely";
 import {
   activateAccounting,
@@ -521,11 +522,12 @@ test("a voided sales return receipt leaves the stock before it", async ({
   await expectFiveAtEight(company);
 });
 
-// A live receipt whose lines net to nothing is not a void: it keeps its layer.
-test("a receipt that takes in five at 12 and returns five older at 8 opens with its five at 12", async ({
-  db
-}) => {
-  const company = await createUnbookedCompany(db);
+/**
+ * A purchase order with a line of 10 at 8 (`older`) and one of 5 at 12
+ * (`newer`), and `receive`, which posts a receipt of it with the quantities
+ * given per line and returns the receipt.
+ */
+async function purchaseOrderAtEightAndTwelve(company: UnbookedCompany) {
   const purchaseOrderId = `${company.prefix}-po-mixed`;
   const [older, newer] = await seed(company, async (trx) => {
     const interaction = await trx
@@ -608,16 +610,37 @@ test("a receipt that takes in five at 12 and returns five older at 8 opens with 
         postReceipt
       )
     );
+    return receipt.id;
   };
+  return { older: older!, newer: newer!, receive };
+}
+
+/**
+ * Receives five parts at 8, then on a second receipt five at 12 while sending
+ * the five at 8 back. Returns the second receipt.
+ */
+async function receiveTwelveReturningEight(
+  company: UnbookedCompany
+): Promise<string> {
+  const { older, newer, receive } =
+    await purchaseOrderAtEightAndTwelve(company);
   await receive([
-    [older!, 5],
-    [newer!, 0]
+    [older, 5],
+    [newer, 0]
   ]);
   // The same receipt takes in five at 12 and sends back the five at 8.
-  await receive([
-    [older!, -5],
-    [newer!, 5]
+  return receive([
+    [older, -5],
+    [newer, 5]
   ]);
+}
+
+// A live receipt whose lines net to nothing is not a void: it keeps its layer.
+test("a receipt that takes in five at 12 and returns five older at 8 opens with its five at 12", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  await receiveTwelveReturningEight(company);
   await moveBeforeCutover(company);
 
   const inventory = await getCutoverInventory(db, {
@@ -631,6 +654,109 @@ test("a receipt that takes in five at 12 and returns five older at 8 opens with 
   await enable(company, { inventory: 60, grni: -60 });
   expect(await balances(company)).toEqual({ inventory: 60, grni: 60 });
   expect(await openLayersValue(company)).toBeCloseTo(60, 6);
+});
+
+// A company that voided one before voids took the document's date: its
+// lines net to nothing on either side of the cutover, and it held the five at
+// 12 at the cutover.
+test("a receipt that takes in five at 12 and returns five older at 8, voided after the cutover, opens with its five at 12", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  const receiptId = await receiveTwelveReturningEight(company);
+  await moveBeforeCutover(company);
+  const posted = await db
+    .selectFrom("itemLedger")
+    .select("id")
+    .where("companyId", "=", company.companyId)
+    .execute();
+  const postedCosts = await db
+    .selectFrom("costLedger")
+    .select("id")
+    .where("companyId", "=", company.companyId)
+    .execute();
+  unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "post-receipt",
+      { type: "void", receiptId },
+      postReceipt
+    )
+  );
+  // The void's rows, on the day it was made.
+  await seed(company, async (trx) => {
+    await trx
+      .updateTable("itemLedger")
+      .set({ postingDate: company.today })
+      .where("companyId", "=", company.companyId)
+      .where(
+        "id",
+        "not in",
+        posted.map((row) => row.id)
+      )
+      .execute();
+    await trx
+      .updateTable("costLedger")
+      .set({ postingDate: company.today })
+      .where("companyId", "=", company.companyId)
+      .where(
+        "id",
+        "not in",
+        postedCosts.map((row) => row.id)
+      )
+      .execute();
+  });
+  const inventory = await getCutoverInventory(db, {
+    companyId: company.companyId,
+    cutoverDate: company.cutoverDate
+  });
+  expect(inventory.map((row) => [row.quantity, row.unitCost])).toEqual([
+    [5, 12]
+  ]);
+});
+
+// The return took the five at 8 back; its void puts them back on the
+// return's date, after the five at 12 were sold.
+test("a return on a negative receipt voided after newer stock was sold opens with the five at 8 it put back", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  const { older, newer, receive } =
+    await purchaseOrderAtEightAndTwelve(company);
+  await receive([
+    [older, 5],
+    [newer, 0]
+  ]);
+  await receive([
+    [older, 0],
+    [newer, 5]
+  ]);
+  const returnId = await receive([
+    [older, -5],
+    [newer, 0]
+  ]);
+  await shipFiveParts(company);
+  await moveBeforeCutover(company);
+  unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "post-receipt",
+      { type: "void", receiptId: returnId },
+      postReceipt
+    )
+  );
+
+  const inventory = await getCutoverInventory(db, {
+    companyId: company.companyId,
+    cutoverDate: company.cutoverDate
+  });
+  expect(inventory.map((row) => [row.quantity, row.unitCost])).toEqual([
+    [5, 8]
+  ]);
+  // Nothing is invoiced: 40 + 60 received.
+  await enable(company, { inventory: 40, grni: -100 });
+  expect(await balances(company)).toEqual({ inventory: 40, grni: 100 });
+  expect(await openLayersValue(company)).toBeCloseTo(40, 6);
 });
 
 test("a voided purchase return leaves the stock and the cost it took out", async ({
@@ -657,6 +783,116 @@ test("a voided purchase return leaves the stock and the cost it took out", async
     )
   );
   await expectFiveAtEight(company);
+});
+
+// The void puts the five at 8 back on the return's date, before the five at
+// 12 that came in and went out after it.
+test("a purchase return voided after newer stock was sold opens with the five at 8 it put back", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  await stockFive(company, 8);
+  const shipmentId = await shipPurchaseReturnOf(company, 5);
+  const returnDate = parseDate(company.beforeCutover)
+    .subtract({ days: 1 })
+    .toString();
+  await seed(company, async (trx) => {
+    for (const table of ["itemLedger", "costLedger", "journal"] as const) {
+      await trx
+        .updateTable(table)
+        .set({ postingDate: returnDate })
+        .where("companyId", "=", company.companyId)
+        .execute();
+    }
+    await trx
+      .updateTable("shipment")
+      .set({ postingDate: returnDate })
+      .where("id", "=", shipmentId)
+      .where("companyId", "=", company.companyId)
+      .execute();
+  });
+  await receiveFiveParts(company, { id: "po-1", unitPrice: 12 });
+  await shipFiveParts(company);
+  await seed(company, async (trx) => {
+    for (const table of ["itemLedger", "costLedger", "journal"] as const) {
+      await trx
+        .updateTable(table)
+        .set({ postingDate: company.beforeCutover })
+        .where("companyId", "=", company.companyId)
+        .where("postingDate", ">", returnDate)
+        .execute();
+    }
+  });
+  unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "post-shipment",
+      { type: "void", shipmentId },
+      postShipment
+    )
+  );
+  const inventory = await getCutoverInventory(db, {
+    companyId: company.companyId,
+    cutoverDate: company.cutoverDate
+  });
+  expect(inventory.map((row) => [row.quantity, row.unitCost])).toEqual([
+    [5, 8]
+  ]);
+});
+
+// Every movement is after the cutover. The return's void puts the five at 8
+// back on the return's date, after the five at 12 were sold: the enable keeps
+// the cost each posting gave.
+test("a purchase return voided after newer stock was sold keeps its costs through the enable", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  // Two days on or after the cutover; the second may be tomorrow.
+  const returnDate = company.cutoverDate;
+  const saleDate = parseDate(returnDate).add({ days: 1 }).toString();
+  const datePosted = async (date: string, createdAfter?: string) =>
+    seed(company, async (trx) => {
+      for (const table of [
+        "itemLedger",
+        "costLedger",
+        "journal",
+        "receipt",
+        "shipment"
+      ] as const) {
+        await trx
+          .updateTable(table)
+          .set({ postingDate: date })
+          .where("companyId", "=", company.companyId)
+          .where("createdAt", ">", createdAfter ?? "-infinity")
+          .execute();
+      }
+    });
+  await receiveFiveParts(company, { id: "po-1", unitPrice: 8 });
+  const shipmentId = await shipPurchaseReturnOf(company, 5);
+  await datePosted(returnDate);
+  const { rows } = await sql<{
+    now: string;
+  }>`SELECT now()::text AS now`.execute(db);
+  await receiveFiveParts(company, { id: "po-2", unitPrice: 12 });
+  await shipFiveParts(company);
+  await datePosted(saleDate, rows[0]!.now);
+  unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "post-shipment",
+      { type: "void", shipmentId },
+      postShipment
+    )
+  );
+
+  await enable(company, {});
+  // Received 40 + 60, returned 40 and put back, sold the 60.
+  expect(await balances(company)).toEqual({
+    inventory: 40,
+    grni: 100,
+    cogs: 60
+  });
+  expect(await openLayersValue(company)).toBeCloseTo(40, 6);
 });
 
 test("a voided shipment leaves the stock it took out", async ({ db }) => {

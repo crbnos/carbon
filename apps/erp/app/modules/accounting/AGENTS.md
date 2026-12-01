@@ -172,8 +172,10 @@ exists, but no code reads it.
     void reads the cutover once for both its refusal and its date (`voidAtCutover`), and its
     transaction refuses when the cutover changed since (`assertCutoverUnchanged`).
     The opening unit cost leaves out the layer such a void took back: a Voided (or
-    force-deleted) document whose movements net to nothing before the cutover. A live
-    document keeps its layers even when its lines net to nothing
+    force-deleted) document whose movements net to nothing before the cutover. Its
+    posting's layers and the reliefs written after it (a void's mirror row, a force
+    delete's adjustment) are left out; its posting's reliefs and the layers its void
+    put back are kept. A live document keeps its layers even when its lines net to nothing
     (`takenBackBeforeCutover`, `packages/database/src/accounting-cutover/inventory.ts`). Proof:
     `e2e/database/accounting/activate-accounting/voids-before-enable.test.ts`. A force
     delete's own unapply and reversal journals still post today.
@@ -223,9 +225,11 @@ spec's section 5 numbering, as the code comments do:
    `getCutoverInventory`: a Standard item takes its standard cost, a FIFO or LIFO item
    the cost typed on the wizard's inventory step (`accountingCutoverItemCost`), else
    the value its layers held at the cutover (`unitCostAtCutover` replays the layers
-   dated before it), and an Average item `itemCost.unitCost`.
+   and reliefs dated before it in the order they were posted), and an Average item
+   `itemCost.unitCost`.
 3. Re-cost. Replays the layers and outbound movements of FIFO and LIFO items dated on
-   or after the cutover (`recostOutbound`), and books each document's difference as a
+   or after the cutover in the order they were posted, each layer taking its place by
+   its posting date as `calculateCOGS` orders them (`recostOutbound`), and books each document's difference as a
    Provisional "Cutover recost" journal, one per document and posting date. A
    `Revaluation` cost row (a serial recost) keeps its cost.
 4. Sets every Provisional journal dated before the cutover to `Superseded`.

@@ -175,10 +175,19 @@ export function relieveLayers(
  * One step of a replay: a layer that opens, or a quantity that leaves. A
  * layer with `costOf` takes its cost from the relief with that key, in
  * proportion to its quantity: stock moved at cost from one pool to another
- * (a project stock transfer between stripes).
+ * (a project stock transfer between stripes). A layer with `postingDate`
+ * takes its place among the open layers by that date, as `calculateCOGS`
+ * orders them: a layer posted later on an earlier date (a void that puts
+ * stock back on its document's date) is relieved before newer ones.
  */
 export type ReliefEvent =
-  | { kind: "layer"; itemId: string; layer: ReliefLayer; costOf?: string }
+  | {
+      kind: "layer";
+      itemId: string;
+      layer: ReliefLayer;
+      costOf?: string;
+      postingDate?: string;
+    }
   | {
       kind: "relief";
       key: string;
@@ -209,6 +218,7 @@ export function replayReliefs({
   layerCostById: Map<string, number>;
 } {
   const open = new Map<string, ReliefLayer[]>();
+  const postingDateById = new Map<string, string>();
   const costByKey = new Map<string, number>();
   const quantityByKey = new Map<string, number>();
   const remainingById = new Map<string, number>();
@@ -230,9 +240,17 @@ export function replayReliefs({
         layer.cost = round((reliefCost * layer.quantity) / reliefQuantity);
         layerCostById.set(layer.id, layer.cost);
       }
-      const layers = open.get(event.itemId);
-      if (layers) layers.push(layer);
-      else open.set(event.itemId, [layer]);
+      const layers = open.get(event.itemId) ?? [];
+      open.set(event.itemId, layers);
+      const { postingDate } = event;
+      const at =
+        postingDate === undefined
+          ? -1
+          : layers.findIndex(
+              (other) => (postingDateById.get(other.id) ?? "") > postingDate
+            );
+      layers.splice(at === -1 ? layers.length : at, 0, layer);
+      if (postingDate !== undefined) postingDateById.set(layer.id, postingDate);
       remainingById.set(layer.id, layer.remainingQuantity);
       for (const child of layer.children) {
         remainingById.set(child.id, child.remainingQuantity);

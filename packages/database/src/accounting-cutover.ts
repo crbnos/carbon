@@ -14,6 +14,7 @@ import {
   type CostingMethod,
   type ReliefEvent,
   type ReliefLayer,
+  relieveLayers,
   replayReliefs
 } from "./cost-relief";
 import { type AccountClass, debitSigned } from "./ledger";
@@ -511,33 +512,93 @@ export function planInventoryReset(
   });
 }
 
-/** A cost layer dated before the cutover, with its cost adjustments included. */
-export type LayerBeforeCutover = { quantity: number; cost: number };
+/**
+ * A cost row of one item dated before the cutover: a layer (a positive
+ * quantity, its cost with the adjustments posted against it before the
+ * cutover) or a relief (a negative quantity).
+ */
+export type LayerBeforeCutover = {
+  quantity: number;
+  cost: number;
+  postingDate: string;
+  /** The stock stripe: a relief takes only the layers of its own. */
+  projectId: string | null;
+  trackedEntityId: string | null;
+};
+
+type ReplayedLayer = ReliefLayer & {
+  postingDate: string;
+  projectId: string | null;
+};
 
 /**
- * The value of an item's stock at the cutover, replayed from its layers
- * dated before the cutover (oldest first). Relief before the cutover took
- * the oldest layers for FIFO and the newest for LIFO, so the stock left sits
- * in the newest layers for FIFO and the oldest for LIFO. Today's remaining
- * quantity cannot answer this: relief after the cutover has changed it.
- * A quantity no layer covers is valued at `fallbackUnitCost`.
+ * The value of an item's stock at the cutover, replayed from its cost rows
+ * dated before the cutover, in the order they were posted. Each relief takes
+ * the layers open when it was posted, as `calculateCOGS` took them: in
+ * posting-date order, the oldest for FIFO and the newest for LIFO. So a layer
+ * posted later on an earlier date (a void that puts stock back on its
+ * document's date) is not taken by the reliefs posted before it. Today's
+ * remaining quantity cannot answer this: relief after the cutover has changed
+ * it. The stock sits in what the layers still held, newest first for FIFO
+ * and oldest first for LIFO. Stock that came back with no layer of its own
+ * takes the cost of the units relieved, in the same order. A quantity no layer
+ * covers is valued at `fallbackUnitCost`.
  */
 export function unitCostAtCutover(
-  layers: LayerBeforeCutover[],
+  rows: LayerBeforeCutover[],
   onHandAtCutover: number,
   costingMethod: "FIFO" | "LIFO",
   fallbackUnitCost: number
 ): number {
   if (onHandAtCutover <= EPSILON) return fallbackUnitCost;
+  const layers: ReplayedLayer[] = [];
+  for (const [index, row] of rows.entries()) {
+    if (row.quantity > EPSILON) {
+      const at = layers.findIndex(
+        (layer) => layer.postingDate > row.postingDate
+      );
+      layers.splice(at === -1 ? layers.length : at, 0, {
+        id: String(index),
+        quantity: row.quantity,
+        cost: row.cost,
+        remainingQuantity: row.quantity,
+        trackedEntityId: row.trackedEntityId,
+        children: [],
+        postingDate: row.postingDate,
+        projectId: row.projectId
+      });
+      continue;
+    }
+    if (row.quantity >= -EPSILON) continue;
+    const stripe = layers.filter((layer) => layer.projectId === row.projectId);
+    const { remaining } = relieveLayers(
+      stripe,
+      costingMethod,
+      {
+        quantity: -row.quantity,
+        trackedEntityIds: row.trackedEntityId ? [row.trackedEntityId] : []
+      },
+      fallbackUnitCost
+    );
+    for (const layer of stripe) {
+      layer.remainingQuantity =
+        remaining.get(layer.id) ?? layer.remainingQuantity;
+    }
+  }
   const ordered = costingMethod === "FIFO" ? [...layers].reverse() : layers;
   let toCover = onHandAtCutover;
   let value = 0;
-  for (const layer of ordered) {
-    if (toCover <= EPSILON) break;
-    if (layer.quantity <= EPSILON) continue;
-    const take = Math.min(toCover, layer.quantity);
-    value += (take * layer.cost) / layer.quantity;
-    toCover -= take;
+  for (const held of [true, false]) {
+    for (const layer of ordered) {
+      if (toCover <= EPSILON) break;
+      const available = held
+        ? layer.remainingQuantity
+        : layer.quantity - layer.remainingQuantity;
+      if (available <= EPSILON) continue;
+      const take = Math.min(toCover, available);
+      value += (take * layer.cost) / layer.quantity;
+      toCover -= take;
+    }
   }
   if (toCover > EPSILON) value += toCover * fallbackUnitCost;
   return round(value / onHandAtCutover);
@@ -558,11 +619,12 @@ export type RecostOutbound = {
 };
 
 /** The re-cost's ledger, in order: the opening layers first, then every
- *  inbound layer and outbound movement after the cutover as it was posted.
- *  A layer with `costOf` takes its cost from that outbound movement (stock
- *  moved at cost between pools, see `ReliefEvent`). */
+ *  inbound layer and outbound movement after the cutover in the order it was
+ *  posted. A layer with `costOf` takes its cost from that outbound movement
+ *  (stock moved at cost between pools); one with `postingDate` takes its
+ *  place among the open layers by that date (see `ReliefEvent`). */
 export type RecostEvent =
-  | { layer: RecostLayer; costOf?: string }
+  | { layer: RecostLayer; costOf?: string; postingDate?: string }
   | { outbound: RecostOutbound };
 
 /**
@@ -594,7 +656,8 @@ export function recostOutbound(
             kind: "layer",
             itemId: event.layer.itemId,
             layer: event.layer,
-            costOf: event.costOf
+            costOf: event.costOf,
+            postingDate: event.postingDate
           }
         : {
             kind: "relief",
