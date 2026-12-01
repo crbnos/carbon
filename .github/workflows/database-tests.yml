@@ -89,19 +89,6 @@ jobs:
             with:
               node-version-file: .nvmrc
               package-manager-cache: false
-          # Restore only: Dependency cache (dependency-cache.yml) saves it on
-          # main.
-          - uses: actions/cache/restore@v6
-            with:
-              path: |
-                node_modules
-                apps/*/node_modules
-                docs/node_modules
-                packages/*/node_modules
-                ~/.cache/pnpm/lockfile-verified.jsonl
-              key: node-modules-${{ hashFiles('pnpm-lock.yaml') }}
-              restore-keys: |
-                node-modules-
       - run: pnpm install --frozen-lockfile
 
       # A deploy applies a migration dated before main's newest after it, and a

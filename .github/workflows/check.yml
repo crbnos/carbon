@@ -35,30 +35,16 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      # None of the four reads what another writes.
+      # None of the three reads what another writes.
       - &setup
         parallel:
           - uses: pnpm/action-setup@v6
-          # No pnpm store cache: it is keyed on the lockfile, as node_modules
-          # below is, so it only ever restored what node_modules already had.
+          # No cache of the pnpm store or node_modules, here or in the other pull
+          # request workflows: restoring one takes as long as downloading it.
           - uses: actions/setup-node@v7
             with:
               node-version-file: .nvmrc
               package-manager-cache: false
-          # Restore only: Dependency cache (dependency-cache.yml) saves it on
-          # main, where every pull request can read it. A changed lockfile
-          # restores the newest copy, and the install adds the difference.
-          - uses: actions/cache/restore@v6
-            with:
-              path: |
-                node_modules
-                apps/*/node_modules
-                docs/node_modules
-                packages/*/node_modules
-                ~/.cache/pnpm/lockfile-verified.jsonl
-              key: node-modules-${{ hashFiles('pnpm-lock.yaml') }}
-              restore-keys: |
-                node-modules-
           # Turborepo's local cache, carried between runs: the postinstall
           # (fonts), the MCP manifest, typecheck and test restore instead of
           # re-running for packages whose inputs did not change. Keyed per job
