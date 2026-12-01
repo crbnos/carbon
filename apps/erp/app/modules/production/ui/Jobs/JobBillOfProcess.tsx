@@ -1029,7 +1029,6 @@ const JobBillOfProcess = ({
 
     return (
       <SortableListItem<Operation>
-        testId={getTestId("row", "job.operation")}
         isReadOnly={isReadOnly}
         item={item}
         items={items}

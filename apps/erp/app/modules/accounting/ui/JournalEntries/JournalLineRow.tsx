@@ -103,7 +103,7 @@ const JournalLineRow = ({
   };
 
   return (
-    <div data-testid={getTestId("row", "journalEntry.line")} className="group">
+    <div role="group" aria-label={t`Line ${lineNumber}`} className="group">
       <div
         className={`${journalLineGridClassName} items-start py-4 px-4 transition-colors hover:bg-muted/30`}
       >

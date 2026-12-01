@@ -13,10 +13,10 @@ export async function expectJournal(
   accounts: Record<string, Amounts>
 ) {
   await app.open(page);
-  const document = await ui.text("record.title").read();
+  const document = await ui.title();
   await app.open(`/x/accounting/journals?search=${document}`);
   await ui.named("JE-").tap();
   for (const [account, amounts] of Object.entries(accounts)) {
-    await ui.row("journalEntry.line", account).shows(amounts);
+    await ui.in("group", { holding: account }).shows(amounts);
   }
 }

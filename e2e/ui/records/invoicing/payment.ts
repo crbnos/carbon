@@ -46,7 +46,7 @@ export const payment = defineRecord({
           expectJournal(context, `/x/payments/${payment.id}`, accounts),
         async hasStatus(status: string) {
           await app.open(`/x/payments/${payment.id}`);
-          await ui.text("record.status").shows(status);
+          await ui.in("group", "Status").sees(status);
         }
       }
     };

@@ -17,7 +17,6 @@ import {
   TooltipTrigger,
   VStack
 } from "@carbon/react";
-import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
 import { Suspense, useCallback, useState } from "react";
@@ -410,7 +409,8 @@ const PartProperties = ({
 
   return (
     <div
-      data-testid={getTestId("text", "record.properties")}
+      role="region"
+      aria-label={t`Properties`}
       className={cn(
         "text-sm w-full",
         formLayout

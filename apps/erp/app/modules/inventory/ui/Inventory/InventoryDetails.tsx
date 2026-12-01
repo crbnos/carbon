@@ -10,8 +10,7 @@ import {
   cn,
   VStack
 } from "@carbon/react";
-import { getTestId } from "@carbon/testing";
-import { Trans } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuMoveDown, LuMoveUp } from "react-icons/lu";
 import type { z } from "zod";
@@ -57,6 +56,7 @@ const InventoryDetails = ({
   storageUnits,
   variant
 }: InventoryDetailsProps) => {
+  const { t } = useLingui();
   const isQuantity = variant === "quantity";
   const formatQuantity = useQuantityFormatter();
   const [usageWindow, setUsageWindow] = useState<"30" | "90">("30");
@@ -103,17 +103,14 @@ const InventoryDetails = ({
           isQuantity && "max-md:grid-cols-2 max-md:gap-3"
         )}
       >
-        <Card>
+        <Card role="group" aria-label={t`Quantity on Hand`}>
           <CardHeader>
             <CardTitle>
               <Trans>Quantity on Hand</Trans>
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <h3
-              data-testid={getTestId("text", "item.quantityOnHand")}
-              className={valueClassName}
-            >
+            <h3 className={valueClassName}>
               {formatQuantity(quantities?.quantityOnHand ?? 0)}
             </h3>
           </CardContent>

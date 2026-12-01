@@ -94,9 +94,7 @@ export const supplier = defineRecord({
         await ui.form("supplier").shows(supplier.entered.supplier);
         await app.open(`/x/supplier/${supplier.id}/locations`);
         const { location } = supplier.entered;
-        await ui
-          .text("supplier.locations")
-          .shows(location.name, ...addressLines(location));
+        await ui.sees(location.name, ...addressLines(location));
         await app.open(`/x/supplier/${supplier.id}/contacts`);
         await ui.named(supplier.contact).tap();
         await ui.form("supplier.contact").shows(supplier.entered.contact);

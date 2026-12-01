@@ -12,7 +12,6 @@ import {
   IconButton,
   useViewport
 } from "@carbon/react";
-import { getTestId } from "@carbon/testing";
 import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { Children, useEffect, useRef, useState } from "react";
@@ -132,7 +131,6 @@ export function DocumentPageHeader({
           <div className="flex items-center justify-between gap-x-4 gap-y-2 flex-wrap">
             <div className="flex items-center gap-2 min-w-0">
               <Heading
-                data-testid={getTestId("text", "record.title")}
                 as="h1"
                 size="h2"
                 className="min-w-0 whitespace-nowrap truncate"
@@ -157,7 +155,8 @@ export function DocumentPageHeader({
               )}
               {status && (
                 <div
-                  data-testid={getTestId("text", "record.status")}
+                  role="group"
+                  aria-label={t`Status`}
                   className="flex items-center gap-1 shrink-0"
                 >
                   {status}

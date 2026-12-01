@@ -19,7 +19,6 @@ import {
   toast,
   useViewport
 } from "@carbon/react";
-import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useState } from "react";
@@ -324,12 +323,7 @@ export function RecordHeader({
     title
   ) : (
     // The page's one h1: the phone hero takes over while this row is hidden.
-    <Heading
-      data-testid={getTestId("text", "record.title")}
-      as="h1"
-      size="h4"
-      className="flex items-center gap-2"
-    >
+    <Heading as="h1" size="h4" className="flex items-center gap-2">
       {title}
     </Heading>
   );
@@ -397,7 +391,7 @@ export function RecordHeader({
             </>
           ) : null}
           {status ? (
-            <HStack data-testid={getTestId("text", "record.status")}>
+            <HStack role="group" aria-label={t`Status`}>
               {status}
             </HStack>
           ) : null}

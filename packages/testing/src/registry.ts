@@ -72,19 +72,6 @@ export const TestRegistry = {
     "supplier",
     "supplier.contact",
     "supplier.location"
-  ],
-  /** One line of a list: the test says which by what it reads. */
-  row: ["job.operation", "journalEntry.line"],
-  /** Something a page tells the user. */
-  text: [
-    "customer.locations",
-    "item.quantityOnHand",
-    "operation.completed",
-    "operation.timer",
-    "record.properties",
-    "record.status",
-    "record.title",
-    "supplier.locations"
   ]
 } as const;
 

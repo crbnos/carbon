@@ -11,7 +11,6 @@ import {
   HStack,
   useDisclosure
 } from "@carbon/react";
-import { getTestId } from "@carbon/testing";
 import { Trans } from "@lingui/react/macro";
 
 import { useCallback, useState } from "react";
@@ -86,10 +85,7 @@ const CustomerLocations = ({ locations }: CustomerLocationsProps) => {
               </p>
             </div>
           ) : (
-            <ul
-              data-testid={getTestId("text", "customer.locations")}
-              className="flex flex-col w-full gap-4"
-            >
+            <ul className="flex flex-col w-full gap-4">
               {locations?.map((location) => (
                 <li key={location.id}>
                   {location.address && !Array.isArray(location.address) ? (

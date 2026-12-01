@@ -31,7 +31,6 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Suspense, useCallback, useState } from "react";
 import { LuCopy, LuKeySquare, LuLink, LuUnlink2 } from "react-icons/lu";
@@ -216,7 +215,8 @@ const JobProperties = () => {
 
   return (
     <VStack
-      data-testid={getTestId("text", "record.properties")}
+      role="region"
+      aria-label={t`Properties`}
       spacing={4}
       className="w-96 bg-background/30 h-full overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent border-l border-border px-4 py-2 text-sm"
     >

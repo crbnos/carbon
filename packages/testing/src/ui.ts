@@ -9,8 +9,9 @@ import { any, type FieldValue, type FieldValues, type Form } from "./form.ts";
 import { getTestId, type TestIdName } from "./registry.ts";
 
 /**
- * The app as a test sees it: actions, fields, forms and dialogs found by their
- * test ids. Every call waits until the app is idle before it acts, so a test
+ * The app as a test uses it: actions, fields, forms and dialogs are found by
+ * their test ids; what a page shows is read as a person reads it, by its text
+ * and the names of its parts. Every call waits until the app is idle before it acts, so a test
  * never sleeps and never types into a page that is not live yet.
  */
 export interface Ui {
@@ -20,11 +21,17 @@ export interface Ui {
   dialog(name: TestIdName<"dialog">): Ui;
   /** The same calls, inside a form. */
   form(name: TestIdName<"form">): Ui;
-  /** The same calls, inside the line of a list that holds a text starting with
-   *  `text`: a journal line by its account number. */
-  row(name: TestIdName<"row">, text: string): Ui;
-  /** Something a page tells the user: a status, a quantity. */
-  text(name: TestIdName<"text">): Text;
+  /**
+   * The same calls, inside a part of the page as a reader would name it:
+   * `in("group", "Status")`, or the one `holding` a text that starts so:
+   * `in("listitem", { holding: "Deburr" })`.
+   */
+  in(role: Role, name?: string | { holding: string }): Ui;
+  /** Passes once each `text` is on the page here, exactly. A date is given as
+   *  YYYY-MM-DD and read as the app writes it; undefined is skipped. */
+  sees(...texts: (string | RegExp | undefined)[]): Promise<void>;
+  /** The page's title: its first heading. */
+  title(): Promise<string>;
   /** A link or button that names a record, by what it starts with: "T-100" for
    *  "T-100 Bracket", "JE-" for the one journal a search found. */
   named(record: string): Locator;
@@ -55,12 +62,7 @@ interface Scope extends Ui {
   fill(name: string, value: FieldValue | typeof any): Promise<FieldValue>;
 }
 
-export interface Text {
-  read(): Promise<string>;
-  /** Passes once it, or something in it, reads exactly each `text`. A date is
-   *  given as YYYY-MM-DD and read as the app writes it; undefined is skipped. */
-  shows(...text: (string | RegExp | undefined)[]): Promise<void>;
-}
+type Role = Parameters<Screen["getByRole"]>[0];
 
 export interface Action {
   locator: Locator;
@@ -184,8 +186,8 @@ function isAppIdle(): boolean {
 }
 
 /**
- * How long a submit may take to answer. The dev server compiles a route the
- * first time it opens, which can take seconds.
+ * How long the app may take to answer a submit or settle a page. The dev
+ * server compiles a route the first time it opens, which can take seconds.
  */
 const ANSWER_TIMEOUT = 30_000;
 
@@ -195,7 +197,9 @@ export function createUi(
   page: Page,
   scope: Screen | Locator = screen
 ): Scope {
-  const idle = async (timeout?: number) => {
+  // A loaded machine can take seconds to settle a page; waiting costs nothing
+  // once it has.
+  const idle = async (timeout = ANSWER_TIMEOUT) => {
     await expect
       .poll(() => page.evaluate(isAppIdle), {
         message: "the app never became idle",
@@ -216,7 +220,7 @@ export function createUi(
         timeout: ANSWER_TIMEOUT
       })
       .toBe(true);
-    await idle(ANSWER_TIMEOUT);
+    await idle();
   };
 
   const within = (id: string) => createUi(screen, page, scope.getByTestId(id));
@@ -242,7 +246,7 @@ export function createUi(
             timeout: ANSWER_TIMEOUT
           })
           .not.toBe(leaving);
-        await idle(ANSWER_TIMEOUT);
+        await idle();
       }
     };
   };
@@ -260,33 +264,33 @@ export function createUi(
     action,
     dialog: (name) => within(getTestId("dialog", name)),
     form: (name) => within(getTestId("form", name)),
-    row: (name, text) =>
+    in: (role, name) =>
       createUi(
         screen,
         page,
-        scope
-          .getByTestId(getTestId("row", name))
-          .filter({ has: screen.getByText(startsWith(text)) })
+        name === undefined
+          ? scope.getByRole(role)
+          : typeof name === "string"
+            ? scope.getByRole(role, name)
+            : scope
+                .getByRole(role)
+                .filter({ has: screen.getByText(startsWith(name.holding)) })
       ),
-    text: (name) => ({
-      async read() {
-        await idle();
-        const element = scope.getByTestId(getTestId("text", name));
-        return (await element.textContent()) ?? "";
-      },
-      async shows(...texts) {
-        await idle();
-        const element = scope.getByTestId(getTestId("text", name));
-        for (const text of texts) {
-          if (text === undefined) continue;
-          const read = typeof text === "string" ? written(text) : text;
-          await expect(
-            element.getByText(read).first(),
-            `${name} does not show ${text}`
-          ).toBeVisible();
-        }
+    async sees(...texts) {
+      await idle();
+      for (const text of texts) {
+        if (text === undefined) continue;
+        const read = typeof text === "string" ? written(text) : text;
+        await expect(
+          scope.getByText(read).first(),
+          `the page does not show ${text}`
+        ).toBeVisible();
       }
-    }),
+    },
+    async title() {
+      await idle();
+      return (await scope.getByRole("heading").first().textContent()) ?? "";
+    },
     named: (record) =>
       scope
         .getByRole("link", startsWith(record))
@@ -450,7 +454,31 @@ async function pick(
     .poll(() => options.count(), { message: `${label} lists nothing` })
     .toBeGreaterThan(0);
   if (value === any) {
-    await faker.helpers.arrayElement(await pickable(options)).tap();
+    // The list can draw itself again while it loads: choose once it holds
+    // still, and tap again if it moved under the tap.
+    let listed: number[] = [];
+    await expect
+      .poll(
+        async () => {
+          listed = await pickable(options).catch(() => []);
+          return listed.length;
+        },
+        { message: `${label} lists nothing to pick` }
+      )
+      .toBeGreaterThan(0);
+    const picked = options.nth(faker.helpers.arrayElement(listed));
+    await expect
+      .poll(
+        () =>
+          picked.tap().then(
+            () => true,
+            () => false
+          ),
+        {
+          message: `${label}: the option picked went away`
+        }
+      )
+      .toBe(true);
   } else if ((await search.count()) > 0) {
     // A searchable list names an option by more than its key ("P-100 Bracket"),
     // so after the search, pick the option that starts with what was typed.
@@ -471,16 +499,16 @@ async function pick(
   return page.evaluate(labelOf, popoverId);
 }
 
-/** The options a person could pick: a picker that can create one lists a
- *  "Create …" row too, the one with no checked state. */
+/** Where the options a person could pick are in the list: a picker that can
+ *  create one lists a "Create …" row too, the one with no checked state. */
 async function pickable(options: Locator) {
   const all = await options.all();
-  const checkable: Locator[] = [];
-  for (const option of all) {
+  const checkable: number[] = [];
+  for (const [index, option] of all.entries()) {
     if ((await option.getAttribute("aria-checked")) !== null)
-      checkable.push(option);
+      checkable.push(index);
   }
-  return checkable.length > 0 ? checkable : all;
+  return checkable.length > 0 ? checkable : [...all.keys()];
 }
 
 /** Runs in the page. What a picker's trigger reads, without the pictures beside

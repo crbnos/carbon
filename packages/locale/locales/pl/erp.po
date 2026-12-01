@@ -17737,6 +17737,9 @@ msgstr "Linia {line} nie ma numeru konta."
 msgid "Line {line}: account {accountNumber} is already on line {firstLine}. Put each account on one line."
 msgstr "Linia {line}: konto {accountNumber} jest już na linii {firstLine}. Każde konto powinno być na osobnej linii."
 
+msgid "Line {lineNumber}"
+msgstr ""
+
 msgid "line {position}"
 msgstr "pozycja {position}"
 

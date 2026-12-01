@@ -76,9 +76,7 @@ export const customer = defineRecord({
         await ui.form("customer").shows(customer.entered.customer);
         await app.open(`/x/customer/${customer.id}/locations`);
         const { location } = customer.entered;
-        await ui
-          .text("customer.locations")
-          .shows(location.name, ...addressLines(location));
+        await ui.sees(location.name, ...addressLines(location));
         await app.open(`/x/customer/${customer.id}/contacts`);
         await ui.named(customer.contact).tap();
         await ui.form("customer.contact").shows(customer.entered.contact);

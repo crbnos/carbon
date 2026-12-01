@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  any,
   defineRecord,
   faker,
   form,
@@ -33,8 +34,8 @@ export const operation = defineRecord({
     await ui.action("operation.showLabor").tap();
     const entered = await ui.save(newOperation, {
       processId: input.process,
-      // One that is running: the demo company has others down for maintenance.
-      workCenterId: "CNC Mill",
+      // Whichever: once the job is released, the scheduler places it itself.
+      workCenterId: any,
       description: faker.commerce.productDescription(),
       laborTime: faker.number.int({ min: 1, max: 60 })
     });
@@ -47,7 +48,7 @@ export const operation = defineRecord({
     const openInMes = async () => {
       await app.open(jobPage);
       await ui
-        .row("job.operation", operation.entered.description ?? "")
+        .in("listitem", { holding: operation.entered.description ?? "" })
         .action("operation.openInMes")
         .tap({ waitForPage: true });
     };
@@ -75,8 +76,8 @@ export const operation = defineRecord({
         /** What its MES page says of its timer and the good parts logged. */
         async hasProgressInMes(progress: { timer: RegExp; completed: string }) {
           await openInMes();
-          await ui.text("operation.timer").shows(progress.timer);
-          await ui.text("operation.completed").shows(progress.completed);
+          await ui.sees(progress.timer);
+          await ui.sees(progress.completed);
         }
       }
     };

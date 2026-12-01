@@ -35,7 +35,7 @@ export const salesInvoice = defineRecord({
           expectJournal(context, `/x/sales-invoice/${invoice.id}`, accounts),
         async hasStatus(status: string) {
           await app.open(`/x/sales-invoice/${invoice.id}`);
-          await ui.text("record.status").shows(status);
+          await ui.in("group", "Status").sees(status);
         }
       }
     };

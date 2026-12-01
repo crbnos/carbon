@@ -78,8 +78,8 @@ export const part = defineRecord({
           unitOfMeasureCode
         ];
         await ui
-          .text("record.properties")
-          .shows(...details.flatMap((value) => value ?? []));
+          .in("region", "Properties")
+          .sees(...details.flatMap((value) => value ?? []));
         await app.open(`/x/part/${part.id}/costing`);
         await ui.form("part.costing").shows({ unitCost, costingMethod });
         await app.open(`/x/part/${part.id}/inventory`);
@@ -89,7 +89,7 @@ export const part = defineRecord({
       /** Quantity on hand, as every stock screen shows it. */
       async hasStock(quantity: number) {
         await app.open(`/x/part/${part.id}/inventory`);
-        await ui.text("item.quantityOnHand").shows(String(quantity));
+        await ui.in("group", "Quantity on Hand").sees(String(quantity));
       }
     }
   })
