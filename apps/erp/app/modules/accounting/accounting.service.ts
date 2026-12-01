@@ -15466,7 +15466,7 @@ export async function applyAccountImport(
       if (emptied.rows.length === 0) break;
     }
 
-    await assertPostcondition(trx, groupId, companyIds, chart);
+    await assertPostcondition(trx, groupId, companyIds, plan.rows);
 
     return {
       counts: {
