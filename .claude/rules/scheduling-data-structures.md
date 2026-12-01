@@ -371,8 +371,10 @@ only; its output is read by nothing in the placement path (spec
   level and put targets weeks before the job's start. "With Previous" ops copy
   their partner's target dates; a
   pinned op's stored `dueDate` is taken as-is AND propagates upstream. Day math
-  runs on real calendars via `calendarAdapters` over the SAME availability-ladder
-  windows placement uses (one shared `loadAvailabilityWindows()` fetch):
+  runs on real calendars via `calendarAdapters` over the availability ladder's
+  `workCenterCalendars` — the same `loadAvailabilityWindows()` fetch placement uses,
+  before downtime is subtracted (`workCenterAvailability`), so a machine that is down
+  does not move a target:
   `calendarHoursPerDay(wc)` sizes duration-in-days, `workingDayTest` skips that
   calendar's zero-hour days. HARD RULE: targets are outputs, never placement
   constraints — placement never floors/delays on `op.dueDate` (comments at the
@@ -409,12 +411,12 @@ only; its output is read by nothing in the placement path (spec
   `dueDate` sets `hasConflict`/`conflictReason` but keeps the placement.
 - **Machine availability windows** come from the ladder resolved per work center in
   `machine-availability.ts` (`resolveWorkCenterWindows`) — the provider's
-  `getWorkCenterAvailability` does the reads and `buildFiniteContext` sets each WC's
+  `getWorkCenterCalendars` does the reads and `buildFiniteContext` sets each WC's
   `windows`: (1) `workCenter.alwaysOn` = one continuous 24×7 window (lights-out);
   (2) explicit `workCenterShift` rows; (3) the union of the work center's LOCATION's
   `shift` rows; (4) the stock Mon–Fri 08:00–16:00 (8h) week in the location tz
   (`STOCK_WEEK_SHIFTS` in `calendar-utils.ts`). **Machine downtime is subtracted**
-  (`calendar-utils.subtractIntervals`) from those windows, derived from open maintenance
+  (`getWorkCenterOutages` + `closeOutages`) from those windows, derived from open maintenance
   dispatches flagged `maintenanceDispatch.takesWorkCenterOffline` (status not
   Completed/Cancelled; outage `[actualStartTime ?? plannedStartTime ?? createdAt,
   actualEndTime ?? plannedEndTime ?? horizon)` on the dispatch's `workCenterId` + its

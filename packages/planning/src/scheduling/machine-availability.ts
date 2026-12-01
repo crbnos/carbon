@@ -17,7 +17,8 @@
  *      location's timezone.
  *
  * Downtime (open maintenance dispatches flagged `takesWorkCenterOffline`) is
- * subtracted from the resolved windows by the caller, using `downtimeOutages`.
+ * subtracted from the resolved windows by the caller, using `downtimeOutages`
+ * and `closeOutages`.
  */
 
 import {
@@ -25,6 +26,7 @@ import {
   type CalendarWindow,
   expandCalendar,
   STOCK_WEEK_SHIFTS,
+  subtractIntervals,
   unionWindows
 } from "./calendar-utils.ts";
 import { toInstantMs } from "./date-utils.ts";
@@ -251,4 +253,17 @@ export function downtimeOutages(args: {
     }
   }
   return outages;
+}
+
+/** The calendars less each work center's outages: the hours it can really run. */
+export function closeOutages(
+  calendars: Map<string, CalendarWindow[]>,
+  outages: Map<string, CalendarWindow[]>
+): Map<string, CalendarWindow[]> {
+  const result = new Map(calendars);
+  for (const [workCenterId, down] of outages) {
+    const windows = result.get(workCenterId);
+    if (windows) result.set(workCenterId, subtractIntervals(windows, down));
+  }
+  return result;
 }

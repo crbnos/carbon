@@ -621,8 +621,9 @@ async function runAtPlant(
   const operation = makeOp({ id: "op-1", workCenterId: "wc-hq", status });
   const availability = await loadAvailabilityWindows({
     provider: {
-      getWorkCenterAvailability: async (ids: string[]) =>
+      getWorkCenterCalendars: async (ids: string[]) =>
         new Map(ids.map((id) => [id, OPEN])),
+      getWorkCenterOutages: async () => new Map(),
       getLocationCalendarWindows: async () => OPEN
     },
     workCenterSelector: selector,

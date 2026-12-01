@@ -32,13 +32,13 @@
 import { getDayOfWeek, parseDate } from "@internationalized/date";
 import type { CalendarWindow } from "./calendar-utils.ts";
 import { businessDayFromMs, MINUTE_MS } from "./date-utils.ts";
+import type { AvailabilityWindows } from "./finite-context.ts";
 import type { DependencyGraph, ScheduledOperation } from "./types.ts";
 
 /**
  * Defensive termination for the working-day walk: a calendar that yields no
- * working day for a full year is treated as always-open from there. Keeps the
- * walk total when a target chain runs past the availability horizon (dates
- * with no loaded windows test as non-working).
+ * working day for a full year is treated as always-open from there. No calendar
+ * the ladder resolves is like that (its last rung is the stock week).
  */
 const MAX_CONSECUTIVE_CLOSED_DAYS = 366;
 
@@ -265,9 +265,13 @@ export function computeNeedByDates(args: {
 }
 
 /**
- * Adapt the availability ladder's resolved windows (the same shape
- * `getWorkCenterAvailability` / `getLocationCalendarWindows` return) into the
- * two calendar callbacks `computeNeedByDates` takes. Pure — no DB access.
+ * Adapt the availability ladder's calendars (`loadAvailabilityWindows`) into
+ * the two calendar callbacks `computeNeedByDates` takes. Pure — no DB access.
+ *
+ * It reads `workCenterCalendars`, not `workCenterAvailability`: a target says
+ * when the work is needed, and a machine being down does not change that. With
+ * downtime subtracted, a machine down until further notice has no open day at
+ * all, and the walk runs a year back per operation.
  *
  * - `calendarHoursPerDay`: hours in one WORKING day for that work center's
  *   calendar — per-weekday average window minutes across the horizon, then
@@ -276,14 +280,19 @@ export function computeNeedByDates(args: {
  *   center for the same work content.)
  * - `workingDayTest`: true iff that work center's windows contain any minutes
  *   on that local calendar date (`timezone` decides which instants fall on
- *   which date). Zero-hour days — weekends, a center closed Fridays, downtime
- *   already subtracted from the windows — test false.
- * - `locationWindows` serve ops with a null work center AND any work center
+ *   which date). Zero-hour days — weekends, a center closed Fridays — test
+ *   false.
+ * - `locationDefaultWindows` serve ops with a null work center AND any work center
  *   id missing from the map (same fallback the placement ladder uses).
  */
 export function calendarAdapters(
-  windowsByWorkCenter: Map<string, CalendarWindow[]>,
-  locationWindows: CalendarWindow[],
+  {
+    workCenterCalendars,
+    locationDefaultWindows
+  }: Pick<
+    AvailabilityWindows,
+    "workCenterCalendars" | "locationDefaultWindows"
+  >,
   timezone: string
 ): {
   calendarHoursPerDay: (workCenterId: string | null) => number;
@@ -300,9 +309,7 @@ export function calendarAdapters(
      * before today, and a literal per-date test reads every past day as
      * closed, walking the target years into the past (the runaway the
      * MAX_CONSECUTIVE_CLOSED_DAYS guard then compounds). The pattern extends
-     * infinitely in both directions and also keeps targets invariant to
-     * date-specific capacity loss (downtime), which is the demand-anchored
-     * semantic the spec wants.
+     * infinitely in both directions.
      */
     openWeekdays: boolean[];
   };
@@ -380,8 +387,8 @@ export function calendarAdapters(
     if (!profile) {
       const windows =
         workCenterId === null
-          ? locationWindows
-          : (windowsByWorkCenter.get(workCenterId) ?? locationWindows);
+          ? locationDefaultWindows
+          : (workCenterCalendars.get(workCenterId) ?? locationDefaultWindows);
       profile = buildProfile(windows);
       profiles.set(key, profile);
     }
