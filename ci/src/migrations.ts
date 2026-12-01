@@ -148,7 +148,7 @@ async function runPendingScripts(
     try {
       // reject: false, so a deferral (ONE_OFF_SCRIPT_DEFERRED) is read
       // rather than thrown.
-      const result = await $$({ reject: false })`tsx ${script.path}`;
+      const result = await $$({ reject: false })`oxnode ${script.path}`;
       const outcome = oneOffScriptOutcome(result.exitCode);
       if (outcome === "deferred") {
         console.warn(
@@ -317,7 +317,7 @@ async function migrate(): Promise<void> {
       if (!workspace.seeded) {
         try {
           console.log(`✅ 🌱 Seeding ${workspace.id}`);
-          await $$`tsx ../../packages/database/src/seed.ts`;
+          await $$`oxnode ../../packages/database/src/seed.ts`;
           const { error } = await client
             .from("workspaces")
             .update({ seeded: true })

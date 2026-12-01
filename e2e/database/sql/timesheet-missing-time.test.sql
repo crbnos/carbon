@@ -5,7 +5,7 @@
 -- yesterday) are 20261021012300_missing-time-population.sql.
 -- Run from the repository root against an existing local database that has an
 -- active employee in a company with a location:
--- pnpm exec tsx scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 -f e2e/database/sql/timesheet-missing-time.test.sql
+-- pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 -f e2e/database/sql/timesheet-missing-time.test.sql
 -- Everything is confined to the rolled-back transaction.
 \set ON_ERROR_STOP on
 BEGIN;

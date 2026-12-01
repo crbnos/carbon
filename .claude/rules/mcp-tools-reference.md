@@ -38,7 +38,7 @@ module sources, the app's `types`, `utils` and `services`, the generated DB
 types, the migrations (the id lookups read view SQL), `scripts/lib` and the
 package sources the modules' types reach (`@carbon/ee` included: published
 inputs use its validators).
-`packages/checks/src/manifest-cache-inputs.test.ts` fails when a models file or a
+`ci/checks/src/manifest-cache-inputs.test.ts` fails when a models file or a
 module's `<module>.server.ts` imports something those inputs do not cover.
 
 The committed record is `tool-manifest.digest.json`: one line per operation
@@ -98,13 +98,13 @@ decides it after the entries are built:
   listed in one warning and skipped.
 
 A field it cannot place gets no lookup. Pinned by
-`packages/checks/src/id-lookups.test.ts`.
+`ci/checks/src/id-lookups.test.ts`.
 
 ## How the generator reads a service function
 
 `buildManifest()` (`scripts/lib/build-manifest.ts`) runs
 `buildServiceFnTools` (`scripts/lib/service-fn-metadata.ts`), which walks
-`apps/erp/app/modules/router.server.ts` with ts-morph. Each module is a namespace
+`apps/erp/app/modules/router.server.ts` with the TypeScript 7 API. Each module is a namespace
 import of its server file, and each exported `defineServiceFn` const is a leaf;
 any other value export in a server file fails generation.
 

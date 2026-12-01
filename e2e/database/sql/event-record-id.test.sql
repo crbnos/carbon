@@ -12,7 +12,7 @@
 -- dispatch_event_batch() runs on it and queues to the real pgmq queue.
 --
 -- Run from the repository root against an existing local database:
--- pnpm exec tsx scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 -f e2e/database/sql/event-record-id.test.sql
+-- pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 -f e2e/database/sql/event-record-id.test.sql
 -- Everything is confined to the rolled-back transaction.
 \set ON_ERROR_STOP on
 BEGIN;

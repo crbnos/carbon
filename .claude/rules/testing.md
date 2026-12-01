@@ -37,7 +37,7 @@ regression guard.
 |---|---|---|
 | A decision, calculation, parser, plan | **Pure core** test next to the code (`foo.ts` → `foo.test.ts`) | every `pnpm test` |
 | Anything whose truth is in Postgres: posting, RLS, triggers, RPC results, ordering | **Database test**: `e2e/database/**` (vitest) or `e2e/database/sql/*.test.sql` | CI's Database tests job (`database-tests.yml`) and a local database |
-| A structural rule across many files ("every migration…", "no file imports…") | **Conformance check** in `packages/checks` | `pnpm test` (`@carbon/checks`) |
+| A structural rule across many files ("every migration…", "no file imports…") | **Conformance check** in `ci/checks` | `pnpm test` (`@carbon/checks`) |
 | A user flow across pages that must keep working | **Browser test**: `e2e/ui/<module>/*.e2e.ts` | by hand, `pnpm --filter @carbon/e2e ui`; CI does not run it yet |
 | "My change works" | **Scratch** | never committed |
 
@@ -47,7 +47,7 @@ their comments, which fail when it changes; a note beside them goes stale and
 nothing says so. `.ai/playbooks/` holds such notes: it is being emptied, so add
 none, and never count one as proof.
 
-`packages/checks` is the only place a test may read source or migration text.
+`ci/checks` is the only place a test may read source or migration text.
 Anywhere else, a regex over a `.sql` or `.ts` file is a change detector: an
 applied migration never changes, and a later migration can redefine the
 object while the test stays green.
@@ -249,17 +249,17 @@ Interaction that must keep working belongs in a browser test (`e2e/ui`).
   merges into): those that import a changed file. It runs the whole suite when
   it changes a file every test depends on without importing it: anything under
   `packages/database`, `packages/dev` or `packages/config`, any `package.json`
-  or `tsconfig*.json`, the lockfile, `pnpm-workspace.yaml`, `.npmrc`,
+  or `tsconfig*.json`, the lockfile, `pnpm-workspace.yaml`,
   `patches/`, `.nvmrc`, `lingui.config.js`, the vitest config or the workflow
   (`forceRerunTriggers` in `e2e/vitest.config.ts`). A manual run and the
   nightly run on main run the whole suite. The log says which, and why. With
   none affected, the job passes and says so without building a database.
-  Otherwise `crbn migrate --for-tests` builds an empty database: Postgres, Redis,
-  PostgREST and the gateway, with the auth, storage and realtime schemas loaded
-  from a file and the broadcast and search-index triggers off
-  (`packages/dev/src/services/test-database.ts`). The nightly run adds
-  `--all-triggers`: GoTrue, Storage and Realtime too, with their triggers on.
-  The database tests get the stack's real Redis, so CI boots it.
+  Otherwise `crbn e2e` (`packages/dev/src/commands/e2e.ts`) builds an empty
+  database: Postgres, Redis (it keeps nothing), PostgREST and the gateway, with
+  the auth, storage and realtime schemas loaded from a file and the broadcast
+  and search-index triggers off (`packages/dev/src/services/test-database.ts`).
+  The nightly run adds `--all-triggers`, which leaves those triggers on. It runs
+  in any checkout with no stack of its own, beside the others' stacks.
 - A file lives in the folder of the ERP module it tests (`e2e/database/inventory`),
   or in `mes`, `planning` (MRP), `integrations` or `platform` (auth, service
   functions, backups, events). One that touches no database is a unit test and
@@ -296,7 +296,7 @@ Delete it or move it to the seam. Don't edit it until it passes again.
 
 ## Enforced
 
-`packages/checks` flags, outside its own directory:
+`ci/checks` flags, outside its own directory:
 
 - `test-reads-source`: a test reading `.sql`, `.ts` or `.tsx` files as text
 - `test-mocks-own-module`: `vi.mock` / `vi.doMock` of a relative or `~/` path, of
