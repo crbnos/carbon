@@ -7,7 +7,7 @@ import type { Actor } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { type Company, USER } from "./company";
-import { localApiKeyClient } from "./supabase";
+import { getTestApiKeyClient } from "./supabase";
 import { claims, testContext } from "./test-context";
 
 type Held = Parameters<typeof claims>[0];
@@ -104,7 +104,7 @@ export async function keyCaller(
       })) as never
     )
     .execute();
-  return localApiKeyClient(rawKey);
+  return getTestApiKeyClient(rawKey);
 }
 
 /** The service role's client, whose requests PostgREST answers with an error

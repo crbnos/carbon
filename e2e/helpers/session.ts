@@ -7,7 +7,7 @@ import { setAuthSession } from "@carbon/auth/session.server";
 import type { KyselyDatabase } from "@carbon/database/client";
 import { type Insertable, type Kysely, sql } from "kysely";
 import { testId } from "./database";
-import { localEnv, localUserClient } from "./supabase";
+import { localEnv, getTestUserClient } from "./supabase";
 
 /** An access token of the user, as GoTrue signs it for the local stack. */
 function accessToken(userId: string): string {
@@ -90,6 +90,6 @@ export async function employeeSession(
   return {
     userId,
     headers: { Cookie: cookie.split(";")[0]! },
-    client: localUserClient(token)
+    client: getTestUserClient(token)
   };
 }

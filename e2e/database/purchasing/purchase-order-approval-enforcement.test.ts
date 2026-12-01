@@ -12,7 +12,7 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { seed } from "@e2e/helpers/company";
 import { type Db, testId } from "@e2e/helpers/database";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 
@@ -24,7 +24,7 @@ const purchasingService =
 const inventory = await import("~/modules/inventory/inventory.server");
 const invoicing = await import("~/modules/invoicing/invoicing.server");
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 type Status =
   | "Draft"

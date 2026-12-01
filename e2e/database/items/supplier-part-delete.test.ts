@@ -7,7 +7,7 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { insertCompany, seed, USER } from "@e2e/helpers/company";
 import { type Db, testId } from "@e2e/helpers/database";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import * as items from "~/modules/items/items.server";
 import * as purchasing from "~/modules/purchasing/purchasing.server";
@@ -77,7 +77,7 @@ async function createSupplierParts(db: Db) {
     return parts.map(({ id }) => id);
   });
 
-  const client = localServiceRoleClient();
+  const client = getTestServiceRoleClient();
   return {
     suppliers,
     supplierParts: [first!, second!] as const,

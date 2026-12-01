@@ -19,7 +19,7 @@ import {
   stockPart
 } from "@e2e/helpers/documents";
 import { handlesOf } from "@e2e/helpers/handles";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { vi } from "vitest";
@@ -31,7 +31,7 @@ import { postPurchaseInvoice as postPurchaseInvoiceOperation } from "~/modules/i
 import { postPurchaseInvoice } from "~/modules/invoicing/invoicing.service";
 import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 /**
  * The operation's context: the system on behalf of the test user, over the

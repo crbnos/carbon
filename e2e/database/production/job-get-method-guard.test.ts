@@ -16,7 +16,7 @@ import {
   seed,
   USER
 } from "@e2e/helpers/company";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import * as production from "~/modules/production/production.server";
@@ -25,7 +25,7 @@ import {
   upsertJobMethod
 } from "~/modules/production/production.service";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 const SYSTEM: Actor = { type: "system", onBehalfOf: USER };
 

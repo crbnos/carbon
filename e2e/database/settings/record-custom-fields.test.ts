@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { insertCompany, seed } from "@e2e/helpers/company";
 import { type Db, testId } from "@e2e/helpers/database";
-import { localApiKeyClient } from "@e2e/helpers/supabase";
+import { getTestApiKeyClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { vi } from "vitest";
@@ -88,7 +88,7 @@ async function createCompany(db: Db) {
         createdBy: USER
       } as never)
       .execute();
-    return localApiKeyClient(rawKey);
+    return getTestApiKeyClient(rawKey);
   }
 
   return {

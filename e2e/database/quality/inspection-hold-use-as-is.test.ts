@@ -11,7 +11,7 @@ import { refreshReceiptInspectionStatuses } from "@carbon/jobs/backups";
 import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
 import { draftReceiptFromPurchaseOrder } from "@e2e/helpers/documents";
 import { handlesOf } from "@e2e/helpers/handles";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
@@ -151,7 +151,7 @@ describe("Use As Is goes to Put Away", () => {
     });
   });
 
-  const client = localServiceRoleClient();
+  const client = getTestServiceRoleClient();
   const stackContext = () =>
     createServiceContext({
       actor: { type: "system", onBehalfOf: USER },

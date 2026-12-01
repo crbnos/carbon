@@ -20,14 +20,14 @@ import {
 } from "@e2e/helpers/company";
 import { stockPart } from "@e2e/helpers/documents";
 import { handlesOf } from "@e2e/helpers/handles";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { createClient } from "@supabase/supabase-js";
 import { postPicking } from "~/modules/inventory/inventory.service";
 import { cancelJob } from "~/modules/production/production.server";
 import { invokePosting } from "~/modules/shared/shared.service";
 
-const caller = localServiceRoleClient();
+const caller = getTestServiceRoleClient();
 
 /** A Ready job with one of its two parts picked from stock to a lineside bin,
  *  so its picking list is still open. */

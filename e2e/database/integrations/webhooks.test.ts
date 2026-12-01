@@ -16,7 +16,7 @@ import {
 } from "@e2e/helpers/company";
 import type { Db } from "@e2e/helpers/database";
 import { receivedEvents, refusingEvents } from "@e2e/helpers/inngest-receiver";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import {
   recordedLogs,
@@ -64,7 +64,7 @@ async function install(
     })
     .execute();
   await persistIntegrationSecrets(
-    localServiceRoleClient(),
+    getTestServiceRoleClient(),
     company.companyId,
     integration,
     metadata

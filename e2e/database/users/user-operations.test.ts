@@ -13,7 +13,7 @@ import { insertCompany } from "@e2e/helpers/company";
 import { testId, type Db } from "@e2e/helpers/database";
 import { receivedEvents, refusingEvents } from "@e2e/helpers/inngest-receiver";
 import { pageClaims } from "@e2e/helpers/page-claims";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { createClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
@@ -230,7 +230,7 @@ async function createPeople(db: Db) {
         ])
       )
     );
-  const as = (grants: Grants, client = localServiceRoleClient()) =>
+  const as = (grants: Grants, client = getTestServiceRoleClient()) =>
     createServiceContext({
       actor: {
         type: "user",
@@ -664,7 +664,7 @@ test("a user's revocation is read from this company's invite, not another's", as
   await people.invite(b);
   await people.invite(b, { companyId: people.theirs, revokedAt: REVOKED_AT });
   const revokedAt = await readInviteRevocations(
-    localServiceRoleClient(),
+    getTestServiceRoleClient(),
     people.ours,
     [a, b, a]
   );

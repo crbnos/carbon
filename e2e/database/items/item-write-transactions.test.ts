@@ -11,7 +11,7 @@ import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { insertCompany, locationOf, seed } from "@e2e/helpers/company";
 import { type Db, testId } from "@e2e/helpers/database";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
@@ -19,7 +19,7 @@ import { describe, vi } from "vitest";
 import * as items from "~/modules/items/items.server";
 import * as itemsService from "~/modules/items/items.service";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 const prefix = testId();
 const ids = {

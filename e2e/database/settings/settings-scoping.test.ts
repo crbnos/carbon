@@ -12,7 +12,10 @@ import { createServiceContext } from "@carbon/api/service-fn.server";
 import { insertCompany } from "@e2e/helpers/company";
 import { type Db, testId } from "@e2e/helpers/database";
 import { pageClaims } from "@e2e/helpers/page-claims";
-import { localAnonClient, localServiceRoleClient } from "@e2e/helpers/supabase";
+import {
+  getTestAnonClient,
+  getTestServiceRoleClient
+} from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
@@ -25,9 +28,9 @@ import {
   updateResourcesSettings
 } from "~/modules/settings/settings.server";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 /** A caller RLS refuses everything: a write that lands came as the system. */
-const anon = localAnonClient();
+const anon = getTestAnonClient();
 
 const prefix = testId();
 const ids = {

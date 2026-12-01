@@ -8,12 +8,12 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { seed } from "@e2e/helpers/company";
 import { type Db, testId } from "@e2e/helpers/database";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import * as sales from "~/modules/sales/sales.server";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 // Two companies, in groups of their own, each with a customer, a part and a
 // sales RFQ of one line.

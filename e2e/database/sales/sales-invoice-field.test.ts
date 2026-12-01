@@ -17,7 +17,7 @@ import {
   type Connect,
   withRefusedWrites
 } from "@e2e/helpers/database";
-import { localApiKeyClient } from "@e2e/helpers/supabase";
+import { getTestApiKeyClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
@@ -180,7 +180,7 @@ async function salesInvoicesKey(f: InvoiceFixture) {
       createdBy: USER
     } as never)
     .execute();
-  return localApiKeyClient(rawKey);
+  return getTestApiKeyClient(rawKey);
 }
 
 /** Waits until a statement of another connection waits on a lock `holder`
