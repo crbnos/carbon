@@ -9,7 +9,7 @@ import {
   type ProjectCompany,
   PROJECT_TEST_USER as USER
 } from "@e2e/helpers/project";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { postReceipt as postReceiptBody } from "~/modules/inventory/inventory.service";
 import { NEW_PURCHASE_ORDER } from "~/modules/projects/projects.models";
@@ -21,7 +21,7 @@ import { invokePosting } from "~/modules/shared/shared.service";
 
 /** The operations read with the caller's client: the local PostgREST. */
 function callerService(f: ProjectCompany) {
-  const client = localServiceRoleClient();
+  const client = getTestServiceRoleClient();
   if (!client) throw new Error("This test needs the local stack");
   return createServiceContext({
     actor: { type: "system", onBehalfOf: USER },

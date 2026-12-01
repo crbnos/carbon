@@ -10,14 +10,14 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { insertCompany, seed } from "@e2e/helpers/company";
 import { type Db, testId } from "@e2e/helpers/database";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { Client } from "pg";
 import { describe, vi } from "vitest";
 import * as resources from "~/modules/resources/resources.server";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 const prefix = testId();
 const companyId = `${prefix}-company`;

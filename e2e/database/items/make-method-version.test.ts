@@ -12,7 +12,10 @@ import { type Company, seed, USER } from "@e2e/helpers/company";
 import "~/modules/carbon.server";
 import { withRefusedWrites } from "@e2e/helpers/database";
 import { employeeSession } from "@e2e/helpers/session";
-import { localAnonClient, localServiceRoleClient } from "@e2e/helpers/supabase";
+import {
+  getTestAnonClient,
+  getTestServiceRoleClient
+} from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import {
@@ -26,8 +29,8 @@ import {
 import { ensureDraftMakeMethod } from "~/modules/settings/settings.service";
 import { action as activate } from "~/routes/x+/items+/methods+/versions.activate.$id";
 
-const system = localServiceRoleClient();
-const refused = localAnonClient();
+const system = getTestServiceRoleClient();
+const refused = getTestAnonClient();
 
 const PINS = [
   { id: "pin-1", x: 0.25, y: 0.5, color: "#ef4444" },

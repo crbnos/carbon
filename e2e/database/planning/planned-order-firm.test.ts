@@ -22,7 +22,7 @@ import {
   seedPlanningWeeks,
   seedScrapRate
 } from "@e2e/helpers/planning";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import {
@@ -539,7 +539,7 @@ describe("planned order firm, edit and apply", () => {
   });
 });
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 describe("a planned order change re-plans", () => {
   test.beforeEach(async ({ db }) => {

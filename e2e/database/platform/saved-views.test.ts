@@ -6,7 +6,7 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { insertCompany } from "@e2e/helpers/company";
 import { type Db, testId } from "@e2e/helpers/database";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
@@ -15,7 +15,7 @@ import {
   upsertSavedView
 } from "~/modules/shared/shared.server";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 const prefix = testId();
 const ids = {

@@ -7,7 +7,7 @@ import { stockPart } from "@e2e/helpers/documents";
 import { handlesOf } from "@e2e/helpers/handles";
 import { holdUnits, raiseIssue, serialJob } from "@e2e/helpers/job-unit-hold";
 import {
-  localServiceRoleClient,
+  getTestServiceRoleClient,
   operationContext
 } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
@@ -58,7 +58,7 @@ function submit(
   confirmation: Awaited<ReturnType<typeof dialogConfirmation>>
 ) {
   return completeJob(
-    operationContext(company, localServiceRoleClient(), USER),
+    operationContext(company, getTestServiceRoleClient(), USER),
     {
       jobId,
       ...confirmation

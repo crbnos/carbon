@@ -9,9 +9,9 @@ import { createServiceContext } from "@carbon/api/service-fn.server";
 import { sql } from "kysely";
 import { seed } from "./company";
 import { type Db, testId } from "./database";
-import { localServiceRoleClient } from "./supabase";
+import { getTestServiceRoleClient } from "./supabase";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 export type Setup = {
   status?: "Draft" | "Needs Approval" | "To Receive" | "Completed";

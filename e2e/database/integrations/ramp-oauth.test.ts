@@ -9,7 +9,7 @@ import { issueOAuthState } from "@carbon/auth/oauth-state.server";
 import { resolveIntegrationSecrets } from "@carbon/ee/integrations/secrets";
 import { type Company } from "@e2e/helpers/company";
 import { employeeSession } from "@e2e/helpers/session";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test as base } from "@e2e/helpers/test";
 import { afterEach, beforeEach, vi } from "vitest";
 import { loader } from "~/routes/api+/integrations.ramp.oauth";
@@ -139,7 +139,7 @@ async function stored(company: Company) {
     .executeTakeFirst();
   if (!row) return undefined;
   const metadata = (await resolveIntegrationSecrets(
-    localServiceRoleClient(),
+    getTestServiceRoleClient(),
     company.companyId,
     "ramp",
     row.metadata as never,

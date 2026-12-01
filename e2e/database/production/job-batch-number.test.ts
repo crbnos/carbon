@@ -13,12 +13,12 @@ import {
   seed,
   USER
 } from "@e2e/helpers/company";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import { updateJobBatchNumber } from "~/modules/production/production.server";
 
-const serviceRole = localServiceRoleClient();
+const serviceRole = getTestServiceRoleClient();
 
 // The trackedEntity write needs an inventory page under RLS and the field
 // needs Edit on production.jobs only: touching the caller's client fails the

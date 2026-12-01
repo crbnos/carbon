@@ -20,7 +20,7 @@ import {
   workerDatabase
 } from "./database";
 import { localDatabaseUrl } from "./database-url";
-import { localServiceRoleClient } from "./supabase";
+import { getTestServiceRoleClient } from "./supabase";
 
 export { expect } from "vitest";
 
@@ -62,7 +62,7 @@ export const test = base
     return { db, client: pg };
   })
   /** The local PostgREST as the service role. */
-  .extend("client", () => localServiceRoleClient())
+  .extend("client", () => getTestServiceRoleClient())
   /** A company with its accounts, an item to buy, make and sell, a customer and
    *  a supplier. */
   .extend("company", ({ db }) => createCompany(db))

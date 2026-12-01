@@ -14,7 +14,7 @@ import {
 import { draftReceiptFromPurchaseOrder } from "@e2e/helpers/documents";
 import { handlesOf } from "@e2e/helpers/handles";
 import { holdUnits, serialJob } from "@e2e/helpers/job-unit-hold";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
@@ -180,7 +180,7 @@ describe("goods-in inspection hold edges", () => {
     });
   });
 
-  const client = localServiceRoleClient();
+  const client = getTestServiceRoleClient();
   const stackContext = () =>
     createServiceContext({
       actor: { type: "system", onBehalfOf: USER },
