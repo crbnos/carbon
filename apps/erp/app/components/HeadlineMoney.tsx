@@ -28,7 +28,7 @@ const HeadlineMoney = ({ value, currency }: HeadlineMoneyProps) => {
       value={value}
       currency={currency}
       wholeUnits
-      className="text-2xl font-medium tracking-tight max-md:text-xl"
+      className="block text-2xl font-medium tracking-tight max-md:text-xl"
     />
   );
   if (inLinkTile) return figure;
@@ -39,7 +39,7 @@ const HeadlineMoney = ({ value, currency }: HeadlineMoneyProps) => {
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="cursor-pointer rounded-sm text-left decoration-muted-foreground decoration-dotted underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+          className="block cursor-pointer rounded-sm text-left decoration-muted-foreground decoration-dotted underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
         >
           {figure}
           {/* The figure is rounded; say so, and what the button does. */}
