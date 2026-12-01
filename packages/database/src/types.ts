@@ -1150,20 +1150,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "accountDefault_migrationClearingAccount_fkey"
-            columns: ["migrationClearingAccount"]
-            isOneToOne: false
-            referencedRelation: "account"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "accountDefault_migrationClearingAccount_fkey"
-            columns: ["migrationClearingAccount"]
-            isOneToOne: false
-            referencedRelation: "accounts"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "accountDefault_netInvestmentInLeasesAccount_fkey"
             columns: ["netInvestmentInLeasesAccount"]
             isOneToOne: false

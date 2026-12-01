@@ -2,11 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// A company loads its open items and opening stock on their own dates before
+// A company loads its open invoices, memos and payments on their own dates before
 // the accounting cutover.
 
 import {
-  getCutoverInventory,
   getCutoverOpenItems,
   saveOpeningTrialBalance
 } from "@carbon/database/accounting-cutover-reads";
@@ -27,7 +26,9 @@ import {
   draftReceiptFromPurchaseOrder,
   draftServiceInvoice,
   draftSuppliesInvoice,
-  shipSalesOrder
+  receiveFromPurchaseOrder,
+  shipSalesOrder,
+  stockPart
 } from "@e2e/helpers/documents";
 import { handlesOf } from "@e2e/helpers/handles";
 import { createLease } from "@e2e/helpers/lease";
@@ -36,10 +37,10 @@ import { expect, test } from "@e2e/helpers/test";
 import { parseDate } from "@internationalized/date";
 import { sql } from "kysely";
 import { activateAccounting } from "~/modules/accounting/accounting.service";
-import { adjustInventory } from "~/modules/inventory/inventory.server";
-import { postInventoryAdjustment } from "~/modules/inventory/inventory.service";
 import * as operations from "~/modules/invoicing/invoicing.server";
 import {
+  getArAging,
+  getApAging,
   postMemo,
   postPayment,
   postPurchaseInvoice,
@@ -115,28 +116,21 @@ const voids = {
     )
 };
 
-const adjust = (
-  f: Pick<Company, "ctx" | "partId" | "locationId">,
-  adjustmentType: "Positive Adjmt." | "Negative Adjmt." | "Set Quantity",
-  postingDate?: string
-) =>
-  invokePosting(
-    handlesOf(f.ctx),
-    "post-inventory-adjustment",
-    {
-      adjustmentType,
-      itemId: f.partId,
-      locationId: f.locationId,
-      quantity: 7,
-      postingDate
-    },
-    postInventoryAdjustment
-  );
+type DraftCompany = Pick<
+  Company,
+  | "db"
+  | "prefix"
+  | "companyId"
+  | "customerId"
+  | "supplierId"
+  | "serviceId"
+  | "today"
+> & { account: (name: "supplies") => string };
 
 const drafts = {
-  salesInvoice: (f: Company) => draftServiceInvoice(f, DATES),
-  purchaseInvoice: (f: Company) => draftSuppliesInvoice(f, DATES),
-  memo: (f: Company) => draftCreditMemo(f, DATES.dateIssued)
+  salesInvoice: (f: DraftCompany) => draftServiceInvoice(f, DATES),
+  purchaseInvoice: (f: DraftCompany) => draftSuppliesInvoice(f, DATES),
+  memo: (f: DraftCompany) => draftCreditMemo(f, DATES.dateIssued)
 };
 const documents = ["salesInvoice", "purchaseInvoice", "memo"] as const;
 
@@ -331,6 +325,39 @@ test("a backdated purchase invoice posts on the date and keeps its issue and due
   ]);
 });
 
+test("AR and AP aging use the migrated due date and issue date for their respective report methods", async ({
+  company,
+  client
+}) => {
+  const sales = await drafts.salesInvoice(company);
+  const purchase = await drafts.purchaseInvoice(company);
+  unwrap(await postings.salesInvoice(company, sales, POSTED));
+  unwrap(await postings.purchaseInvoice(company, purchase, POSTED));
+
+  // On March 30 the supplied due date is 10 days overdue and the issue
+  // date is 84 days old. Aging from the posting date would give 58 days.
+  for (const [getAging, amount] of [
+    [getArAging, 100],
+    [getApAging, 60]
+  ] as const) {
+    for (const [agingMethod, bucket] of [
+      ["dueDate", "bucket1"],
+      ["documentDate", "bucket3"]
+    ] as const) {
+      const { data, error } = await getAging(
+        client,
+        company.companyId,
+        "2026-03-30",
+        { agingMethod }
+      );
+      expect(error).toBeNull();
+      expect(data).toEqual([
+        expect.objectContaining({ [bucket]: amount, total: amount })
+      ]);
+    }
+  }
+});
+
 test("a backdated memo posts on the date and keeps its memo date", async ({
   company
 }) => {
@@ -363,30 +390,9 @@ test("a posted memo is refused on another date, and answers as posted on its own
   unwrap(await postings.memo(company, id));
   const posted = await postings.memo(company, id, POSTED);
   expect(posted.error?.status).toBe(409);
+  expect(posted.error?.message).toMatch(/replacement draft/);
   unwrap(await postings.memo(company, id, company.today));
   expect(await journalsOf(company)).toHaveLength(1);
-});
-
-test("a backdated positive adjustment dates its stock, its cost layer and its journal", async ({
-  company
-}) => {
-  unwrap(await adjust(company, "Positive Adjmt.", POSTED));
-
-  const postedOn = (table: "itemLedger" | "costLedger") =>
-    company.db
-      .selectFrom(table)
-      .select(["quantity", sql<string>`"postingDate"::text`.as("postingDate")])
-      .where("companyId", "=", company.companyId)
-      .execute();
-  expect(await postedOn("itemLedger")).toEqual([
-    { quantity: 7, postingDate: POSTED }
-  ]);
-  expect(await postedOn("costLedger")).toEqual([
-    { quantity: 7, postingDate: POSTED }
-  ]);
-  expect(await journalsOf(company)).toEqual([
-    { status: "Provisional", accountingPeriodId: null, postingDate: POSTED }
-  ]);
 });
 
 test("the enable counts what was backdated before its cutover date, and not what posts on it", async ({
@@ -400,32 +406,22 @@ test("the enable counts what was backdated before its cutover date, and not what
   );
   const memo = await drafts.memo(company);
   unwrap(await postings.memo(company, memo, company.beforeCutover));
-  unwrap(await adjust(company, "Positive Adjmt.", company.beforeCutover));
 
-  const readAt = async (cutoverDate: string) => {
-    const args = { companyId: company.companyId, cutoverDate };
-    const openItems = await getCutoverOpenItems(company.db, args);
-    const inventory = await getCutoverInventory(company.db, args);
-    return {
-      openItems: openItems
-        .map((item) => [item.openItemType, item.amount])
-        .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
-      stock: inventory.map((row) => row.quantity)
-    };
-  };
+  const readAt = (cutoverDate: string) =>
+    getCutoverOpenItems(company.db, {
+      companyId: company.companyId,
+      cutoverDate
+    });
   const counted = await readAt(company.cutoverDate);
-  expect(counted.openItems).toEqual(
+  expect(counted.map((item) => [item.openItemType, item.amount])).toEqual(
     expect.arrayContaining([
       ["Receivable", 100],
-      ["Payable", 60]
+      ["Payable", 60],
+      ["Receivable", -20]
     ])
   );
-  expect(counted.openItems).toHaveLength(3);
-  expect(counted.stock).toEqual([7]);
-  expect(await readAt(company.beforeCutover)).toEqual({
-    openItems: [],
-    stock: []
-  });
+  expect(counted).toHaveLength(3);
+  expect(await readAt(company.beforeCutover)).toEqual([]);
 });
 
 test("a payment dated after a backdated invoice settles it", async ({
@@ -525,12 +521,7 @@ for (const document of documents) {
     db
   }) => {
     const company = await createUnbookedCompany(db);
-    const supplies = company.account("travel");
-    const f = {
-      ...company,
-      account: (name: string) =>
-        name === "supplies" ? supplies : company.account(name as never)
-    } as unknown as Company;
+    const f = { ...company, account: () => company.account("travel") };
     const id = await drafts[document](f);
     unwrap(await postings[document](f, id, company.beforeCutover));
     // The date a void is sent is ignored.
@@ -643,114 +634,37 @@ test("a posting date that is not a calendar date is refused", async ({
   expect(await journalsOf(company)).toEqual([]);
 });
 
-for (const [name, date, message] of [
-  ["after today", 1, /after today/],
-  ["before today, once accounting is enabled", -1, /Accounting is enabled/]
-] as const) {
-  test(`an adjustment cannot post ${name}`, async ({ company }) => {
-    if (date < 0) await stampCutover(company);
-    const before = await rowCounts(company);
-    const posted = await adjust(company, "Positive Adjmt.", day(company, date));
-    expect(posted.error?.status).toBe(400);
-    expect(posted.error?.message).toMatch(message);
-    expect(await rowCounts(company)).toEqual(before);
-  });
-}
-
-for (const type of ["Negative Adjmt.", "Set Quantity"] as const) {
-  test(`a ${type} adjustment cannot take a past date`, async ({ company }) => {
-    unwrap(await adjust(company, "Positive Adjmt.", POSTED));
-    const before = await rowCounts(company);
-    const posted = await adjust(company, type, POSTED);
-    expect(posted.error?.status).toBe(400);
-    expect(posted.error?.message).toMatch(/Only a positive adjustment/);
-    expect(await rowCounts(company)).toEqual(before);
-  });
-}
-
-test("a backdated lot expires its shelf life after the date, and cannot be moved on one", async ({
-  company
-}) => {
-  const itemId = `${company.prefix}-batch`;
+/** Stage an invoice posted on a previous day, before voiding it today. */
+async function dateStockInvoice(
+  company: Company,
+  table: "salesInvoice" | "purchaseInvoice",
+  id: string
+) {
   await seed(company, async (trx) => {
     await trx
-      .insertInto("item")
-      .values({
-        id: itemId,
-        readableId: itemId,
-        name: "Batch part",
-        type: "Part",
-        itemTrackingType: "Batch",
-        replenishmentSystem: "Buy",
-        companyId: company.companyId,
-        createdBy: USER
-      })
+      .updateTable(table)
+      .set({ postingDate: company.beforeCutover })
+      .where("id", "=", id)
+      .where("companyId", "=", company.companyId)
       .execute();
+    for (const ledger of ["itemLedger", "costLedger"] as const) {
+      await trx
+        .updateTable(ledger)
+        .set({ postingDate: company.beforeCutover })
+        .where("documentId", "=", id)
+        .where("companyId", "=", company.companyId)
+        .execute();
+    }
     await trx
-      .insertInto("itemShelfLife")
-      .values({
-        itemId,
-        mode: "Fixed Duration",
-        days: 90,
-        companyId: company.companyId,
-        createdBy: USER
-      })
-      .execute();
-    await trx
-      .insertInto("storageUnit")
-      .values(
-        ["a", "b"].map((name) => ({
-          id: `${itemId}-${name}`,
-          name,
-          locationId: company.locationId,
-          companyId: company.companyId,
-          createdBy: USER
-        }))
-      )
+      .updateTable("journal")
+      .set({ postingDate: company.beforeCutover })
+      .where("companyId", "=", company.companyId)
       .execute();
   });
-  const increase = {
-    adjustmentType: "Positive Adjmt." as const,
-    itemId,
-    locationId: company.locationId,
-    quantity: 5,
-    postingDate: POSTED
-  };
-  const post = (input: Parameters<typeof postInventoryAdjustment>[1]) =>
-    invokePosting(
-      handlesOf(company.ctx),
-      "post-inventory-adjustment",
-      input,
-      postInventoryAdjustment
-    );
-  unwrap(
-    await post({
-      ...increase,
-      readableId: "B-1",
-      storageUnitId: `${itemId}-a`
-    })
-  );
-  const lot = await company.db
-    .selectFrom("trackedEntity")
-    .select(["id", sql<string>`"expirationDate"::text`.as("expirationDate")])
-    .where("itemId", "=", itemId)
-    .executeTakeFirstOrThrow();
-  expect(lot.expirationDate).toBe("2026-05-01");
-
-  const before = await rowCounts(company);
-  const moved = await post({
-    ...increase,
-    trackedEntityId: lot.id,
-    originalStorageUnitId: `${itemId}-a`,
-    storageUnitId: `${itemId}-b`
-  });
-  expect(moved.error?.status).toBe(400);
-  expect(moved.error?.message).toMatch(/Only a positive adjustment/);
-  expect(await rowCounts(company)).toEqual(before);
-});
+}
 
 test("a backdated sales invoice cannot move stock", async ({ company }) => {
-  unwrap(await adjust(company, "Positive Adjmt."));
+  await stockPart(company, 7);
   const id = await drafts.salesInvoice(company);
   await seed(company, (trx) =>
     trx
@@ -772,12 +686,24 @@ test("a backdated sales invoice cannot move stock", async ({ company }) => {
 
   // The same invoice posts today.
   unwrap(await postings.salesInvoice(company, id));
+
+  await dateStockInvoice(company, "salesInvoice", id);
+  unwrap(await voids.salesInvoice(company, id));
+  expect((await journalsOf(company)).at(-1)?.postingDate).toBe(company.today);
+  const reversed = await company.db
+    .selectFrom("itemLedger")
+    .select("postingDate")
+    .where("documentId", "=", id)
+    .where("companyId", "=", company.companyId)
+    .where("quantity", ">", 0)
+    .executeTakeFirstOrThrow();
+  expect(reversed.postingDate).toBe(company.today);
 });
 
 test("a backdated sales invoice cannot relieve the cost of a made item", async ({
   company
 }) => {
-  unwrap(await adjust(company, "Positive Adjmt."));
+  await stockPart(company, 7);
   const id = await drafts.salesInvoice(company);
   await seed(company, (trx) =>
     trx
@@ -820,10 +746,69 @@ test("a backdated purchase invoice cannot move stock", async ({ company }) => {
 
   // The same invoice posts today.
   unwrap(await postings.purchaseInvoice(company, id));
+
+  await dateStockInvoice(company, "purchaseInvoice", id);
+  unwrap(await voids.purchaseInvoice(company, id));
+  expect((await journalsOf(company)).at(-1)?.postingDate).toBe(company.today);
+  for (const ledger of ["itemLedger", "costLedger"] as const) {
+    const reversed = await company.db
+      .selectFrom(ledger)
+      .select("postingDate")
+      .where("documentId", "=", id)
+      .where("companyId", "=", company.companyId)
+      .where("quantity", "<", 0)
+      .executeTakeFirstOrThrow();
+    expect(reversed.postingDate).toBe(company.today);
+  }
+});
+
+test("a purchase invoice that only adjusted the cost of a receipt voids today", async ({
+  company
+}) => {
+  const receiptId = await receiveFromPurchaseOrder(company);
+  const line = await company.db
+    .selectFrom("receiptLine")
+    .select("lineId")
+    .where("receiptId", "=", receiptId)
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  const id = await drafts.purchaseInvoice(company);
+  await seed(company, (trx) =>
+    trx
+      .updateTable("purchaseInvoiceLine")
+      .set({
+        invoiceLineType: "Part",
+        accountId: null,
+        itemId: company.partId,
+        locationId: company.locationId,
+        purchaseOrderId: company.prefix + "-po-1",
+        purchaseOrderLineId: line.lineId,
+        quantity: 10,
+        supplierUnitPrice: 12,
+        inventoryUnitOfMeasureCode: "EA",
+        purchaseUnitOfMeasureCode: "EA",
+        conversionFactor: 1
+      })
+      .where("invoiceId", "=", id)
+      .where("companyId", "=", company.companyId)
+      .execute()
+  );
+  unwrap(await postings.purchaseInvoice(company, id));
+  const adjustment = await company.db
+    .selectFrom("costLedger")
+    .select("cost")
+    .where("documentId", "=", id)
+    .where("companyId", "=", company.companyId)
+    .where("adjustment", "=", true)
+    .executeTakeFirstOrThrow();
+  expect(Number(adjustment.cost)).toBe(20);
+  await dateStockInvoice(company, "purchaseInvoice", id);
+  unwrap(await voids.purchaseInvoice(company, id));
+  expect((await journalsOf(company)).at(-1)?.postingDate).toBe(company.today);
 });
 
 test("a backdated invoice cannot bill an order line", async ({ company }) => {
-  unwrap(await adjust(company, "Positive Adjmt."));
+  await stockPart(company, 7);
   await shipSalesOrder(company);
   const salesLine = await company.db
     .selectFrom("salesOrderLine")
@@ -1232,14 +1217,18 @@ test("a backdated memo cannot credit a customer contract", async ({
 });
 
 // The migration this exists for: load today, choose a cutover in the past.
-test("a company loads backdated open items and stock today, and enables accounting at an earlier cutover", async ({
+test("a company loads open AR, AP and a partial payment today and enables accounting at an earlier cutover", async ({
   db
 }) => {
   const company = await createUnbookedCompany(db);
   const date = company.beforeCutover;
   const invoiceId = await draftServiceInvoice(company, DATES);
   unwrap(await postings.salesInvoice(company, invoiceId, date));
-  unwrap(await adjust(company, "Positive Adjmt.", date));
+  const purchase = await draftSuppliesInvoice(
+    { ...company, account: () => company.account("travel") },
+    DATES
+  );
+  unwrap(await postings.purchaseInvoice(company, purchase, date));
   const paymentId = await pay(company, { id: "pay-1", invoiceId, amount: 40 });
   await seed(company, (trx) =>
     trx
@@ -1260,8 +1249,8 @@ test("a company loads backdated open items and stock today, and enables accounti
   await enable(company, [
     { accountId: company.account("receivables"), debit: 60, credit: 0 },
     { accountId: company.account("bank"), debit: 40, credit: 0 },
-    { accountId: company.account("inventory"), debit: 70, credit: 0 },
-    { accountId: company.account("retained-earnings"), debit: 0, credit: 170 }
+    { accountId: company.account("payables"), debit: 0, credit: 60 },
+    { accountId: company.account("retained-earnings"), debit: 0, credit: 40 }
   ]);
 
   // Every load journal is superseded by the one opening journal.
@@ -1272,9 +1261,9 @@ test("a company loads backdated open items and stock today, and enables accounti
   expect([
     await glBalance(company, "receivables"),
     await glBalance(company, "bank"),
-    await glBalance(company, "inventory"),
+    await glBalance(company, "payables"),
     await glBalance(company, "migration-clearing")
-  ]).toEqual([60, 40, 70, 0]);
+  ]).toEqual([60, 40, 60, 0]);
 });
 
 test("a caller without Edit on Journal Entries posts today, and not on a past date", async ({
@@ -1310,8 +1299,7 @@ test("each operation passes its posting date to the posting", async ({
     "accounting.journalEntries": ["update"],
     "invoicing.salesInvoices": "all",
     "invoicing.purchaseInvoices": "all",
-    "invoicing.creditMemos": "all",
-    "inventory.quantities": "all"
+    "invoicing.creditMemos": "all"
   });
   const sales = await drafts.salesInvoice(company);
   const purchase = await drafts.purchaseInvoice(company);
@@ -1325,23 +1313,10 @@ test("each operation passes its posting date to the posting", async ({
       invoiceId: purchase,
       postingDate: POSTED
     }),
-    await operations.postMemo(caller, { memoId: memo, postingDate: POSTED }),
-    await adjustInventory(caller, {
-      adjustmentType: "Positive Adjmt.",
-      itemId: company.partId,
-      locationId: company.locationId,
-      quantity: 7,
-      postingDate: POSTED
-    })
+    await operations.postMemo(caller, { memoId: memo, postingDate: POSTED })
   ];
-  expect(results.map((result) => result.error)).toEqual([
-    null,
-    null,
-    null,
-    null
-  ]);
+  expect(results.map((result) => result.error)).toEqual([null, null, null]);
   expect((await journalsOf(company)).map((row) => row.postingDate)).toEqual([
-    POSTED,
     POSTED,
     POSTED,
     POSTED

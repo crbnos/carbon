@@ -869,9 +869,6 @@ msgstr "{lotSize} içinden {acceptedQuantity} kabul edildi. Kalanı NCR'si kapan
 msgid "{account} has posted history, so it cannot be removed."
 msgstr "{account} muhasebeleştirilmiş geçmişe sahip olduğundan kaldırılamaz."
 
-msgid "{addedLabel} is not in your files, so Carbon adds it"
-msgstr "{addedLabel} dosyalarınızda yok, bu yüzden Carbon onu ekler"
-
 msgid "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 msgstr "{alreadyPlannedItemCount} parça atlandı — bunların zaten açık iş emirleri var"
 
@@ -6862,9 +6859,6 @@ msgstr "Carbon Kaydedildi"
 msgid "Carbon posts every document dated on or after this day. Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Carbon bu günün tarihli veya sonrasındaki her belgeyi muhasebeleştirir. Mevcut dönemin ilk gününü veya önceki 3 dönemden birinin ilk gününü seçin."
 
-msgid "Carbon posts opening balances against it when you set up accounting. To use an account of yours, enter its number in the default accounts file."
-msgstr "Muhasebeyi ayarladığınızda Carbon açılış bakiyelerini bu hesaba karşı muhasebeleştirir. Kendi hesabınızı kullanmak için numarasını varsayılan hesaplar dosyasına girin."
-
 msgid "Carbon posts the opening journal, posts every journal dated on or after the cutover date, and closes the periods before it."
 msgstr "Carbon açılış muhasebe fişini muhasebeleştirir, devir tarihinin tarihli veya sonrasındaki her muhasebe fişini muhasebeleştirir ve önceki dönemleri kapatır."
 
@@ -7211,8 +7205,8 @@ msgid "Chart line {0}: a new account needs a class."
 msgstr "Hesap planı satırı {0}: yeni bir hesap sınıfı gereklidir."
 
 #. placeholder {0}: error.line
-msgid "Chart line {0}: Migration Clearing must be an Equity account. Set the line's class to Equity, or take it out of both files and Carbon adds the account."
-msgstr "Hesap planı satırı {0}: Migration Clearing bir Özkaynak hesabı olmalıdır. Satırın sınıfını Equity yapın veya her iki dosyadan da çıkarın; Carbon hesabı ekler."
+msgid "Chart line {0}: Migration Clearing must be an Equity account."
+msgstr "Hesap planı satırı {0}: Migration Clearing bir Özkaynak hesabı olmalıdır."
 
 msgid "Chart line {line}: group \"{group}\" holds accounts of another class."
 msgstr "Hesap planı satırı {line}: grup «{group}» başka bir sınıfın hesaplarını içerir."

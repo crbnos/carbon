@@ -131,13 +131,13 @@ On the first day of each month Carbon proposes a draft run of each type for the 
 
 Setting up accounting opens your books in Carbon at a **cutover date**.
 
-**Loading open items from another system.** An invoice, a memo or a stock adjustment normally posts on today's date. Before you set up accounting, the API and MCP post calls of sales invoices, purchase invoices and memos, and the inventory adjustment, also take a `postingDate` in the past. Date what you load before the cutover date you plan to choose, so the setup counts it as open. A payment posts on its own payment date.
+**Loading open receivables and payables from another system.** Before you set up accounting, the API and MCP operations `postSalesInvoice`, `postPurchaseInvoice` and `postMemo` accept an optional `postingDate` (`YYYY-MM-DD`). To include an open item in your opening balances, post it on a date before the cutover you plan to choose. Omitting the date posts the document today.
 
-- The caller needs Edit on **Journal Entries**. After you set up accounting, a past `postingDate` is refused.
-- A backdated invoice keeps the **Date Issued** and **Due Date** you gave it, and a memo its memo date. A Date Issued that is missing or after `postingDate` becomes `postingDate`.
-- A backdated invoice cannot move stock, acquire or dispose of a fixed asset, bill an order line, a lease, a rental, a service job or a project, or defer revenue or bill a customer contract. Use a Service line with no project or deferral dates on a sales invoice, and a G/L Account or Service line with no project on a purchase invoice. A backdated memo cannot credit a return order, a rental or a customer contract.
-- To correct a document before you set up accounting, void it and load it again. The void posts on the document's own posting date, so neither counts in the opening balances.
-- Load opening stock with positive inventory adjustments. No other adjustment takes a past date.
+- A past date requires Edit on **Journal Entries** as well as permission to post the document. Future dates are refused. After accounting setup the document can post only on today's date.
+- A backdated invoice keeps the issue date and due date you supplied. If the issue date is missing or later than the posting date, Carbon uses the posting date. A backdated memo keeps its memo date.
+- Use a Service line on a sales invoice, or a G/L Account or Service line on a purchase invoice. Backdated invoices cannot move stock, change a fixed asset, bill an order line, lease, rental, service job, project or customer contract, or defer revenue. A backdated memo cannot credit a return order, rental or customer contract.
+- For a partly paid invoice, post the original invoice and record each payment on its own payment date.
+- To correct a standalone migration invoice, memo or payment before accounting setup, void it and load a replacement. The void takes the document's posting date so the posting and reversal cancel in the opening balances. If any line on a sales or purchase invoice affects stock or costing, Carbon dates the entire reversal today.
 
 Carbon takes the open items it already knows (for example invoices, unapplied payments, goods received but not invoiced, open jobs, stock and fixed assets) and your prior system's trial balance, and posts one opening journal from them. Open it from **Settings → Accounting** with **Set up accounting**.
 
@@ -218,13 +218,13 @@ Carbon reads the column names most systems use: `Account Number`, `Code` or `GL 
 To start from Carbon's chart instead, press **Download template**: it lists the current accounts in the columns the import reads.
 </Step>
 <Step>
-**Download the default accounts template and fill it in.** It has one row per default account, with the account it uses now in `Current Account`. In `Account Number`, enter the number of the account in your chart that takes it. A row marked `Required` needs a number. **Migration Clearing** is Carbon's own account, so leave it blank unless your chart has an account for it: Carbon adds one to your chart.
+**Download the default accounts template and fill it in.** It has one row per default account, with the account it uses now in `Current Account`. In `Account Number`, enter the number of the account in your chart that takes it. A row marked `Required` needs a number.
 </Step>
 <Step>
 **Upload the default accounts.** The review lists what the import does, and every error with its file and line number. Fix errors in the files and upload them again.
 </Step>
 <Step>
-**Apply.** Carbon applies both files in one step, or nothing. Afterwards the chart's accounts are exactly the rows of your chart, and Migration Clearing if Carbon added it.
+**Apply.** Carbon applies both files in one step, or nothing. Afterwards the chart's accounts are exactly the rows of your chart.
 </Step>
 </Steps>
 
@@ -281,19 +281,13 @@ The setup wizard is `x+/accounting+/activation.tsx` with one route per step (`ac
 The company has no cutover date. Manual journals, reversals, depreciation runs and disposals, revenue recognition and lease runs, intercompany matching and eliminations, and period lock and close all wait for the setup.
 
 ### "The posting date cannot be after today." / "Accounting is enabled. A document posts on today's date."
-A post was sent a `postingDate`. It can be a past date only before the company sets up accounting. Leave it out to post today.
+An invoice or memo can post on a past date only before accounting setup. Omit `postingDate` to post today.
 
 ### "Posting on a past date needs Edit on Journal Entries."
-The user or API key that sent a past `postingDate` needs Edit on Journal Entries, besides the permission to post the document.
+The caller needs Edit on Journal Entries in addition to permission to post the invoice or memo.
 
-### "A backdated post cannot bill an order line." / "… bill a lease, a rental, a service job or a project." / "… defer revenue or bill a customer contract." / "… move stock …" / "… acquire or dispose of a fixed asset." / "… credit a return order." / "… credit a rental or a customer contract."
-A document posted on a past date holds only its own balance. Use a Service line with no project or deferral dates on a sales invoice, or a G/L Account or Service line with no project on a purchase invoice, or post it today.
-
-### "Only a positive adjustment can take a posting date."
-Load opening stock on a past date with a positive adjustment. Other adjustments, and moves between storage units, post today.
-
-### "This memo is already posted on … Void it to post it on another date."
-A posted memo was posted again with a different `postingDate`.
+### "This memo is already posted on … To post it on another date, void it and create a replacement draft."
+The requested posting date differs from the posted memo's date. Before accounting setup, void the memo and post a new draft with the corrected date.
 
 ### "Accounting was just set up. Post the document again."
 Accounting was set up while this document was posting, so its journal status changed under it. Post it again; it now posts as Posted.
@@ -325,8 +319,8 @@ A production event or a maintenance time entry whose journal became Before cutov
 ### "Target is missing its original control account"
 A payment applied to a document posted before Carbon kept journals, dated on or after the cutover. Press **Write missing journals** on Settings → Accounting (the `journal-legacy-documents` posting), then apply the payment again.
 
-### "Set the Migration Clearing account to an active Equity account that is not a group." / "Migration Clearing must be an Equity account, not …" / "Chart line …: Migration Clearing must be an Equity account."
-The Migration Clearing default names an account of another class, or a group account. The opening journal signs its lines as equity. In a chart import, set that line's class to Equity, or take it out of both files and Carbon adds the account.
+### "Set the Migration Clearing account to an active Equity account that is not a group." / "Migration Clearing must be an Equity account, not …"
+The Migration Clearing default names an account of another class, or a group account. The opening journal signs its lines as equity.
 
 ### "Journal … was superseded at the accounting cutover and cannot change"
 A Before cutover journal is permanent. Nothing can edit, post, reverse or delete it.

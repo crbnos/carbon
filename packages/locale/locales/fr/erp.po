@@ -869,9 +869,6 @@ msgstr "{acceptedQuantity} sur {lotSize} acceptés. Le reste reste bloqué jusqu
 msgid "{account} has posted history, so it cannot be removed."
 msgstr "{account} a un historique comptabilisé, il ne peut donc pas être supprimé."
 
-msgid "{addedLabel} is not in your files, so Carbon adds it"
-msgstr "{addedLabel} n’est pas dans vos fichiers, Carbon l’ajoute donc"
-
 msgid "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 msgstr "{alreadyPlannedItemCount} pièces ignorées – elles ont déjà des ordres de fabrication ouverts"
 
@@ -6862,9 +6859,6 @@ msgstr "Enregistré dans Carbon"
 msgid "Carbon posts every document dated on or after this day. Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Carbon comptabilise tous les documents datés de ce jour ou après. Choisissez le premier jour de la période actuelle ou de l'une des 3 périodes précédentes."
 
-msgid "Carbon posts opening balances against it when you set up accounting. To use an account of yours, enter its number in the default accounts file."
-msgstr "Carbon comptabilise les soldes d’ouverture en contrepartie de ce compte lorsque vous configurez la comptabilité. Pour utiliser l’un de vos comptes, saisissez son numéro dans le fichier des comptes par défaut."
-
 msgid "Carbon posts the opening journal, posts every journal dated on or after the cutover date, and closes the periods before it."
 msgstr "Carbon comptabilise l'écriture d'ouverture, comptabilise chaque écriture datée de la date de transition ou après, et clôture les périodes antérieures."
 
@@ -7211,8 +7205,8 @@ msgid "Chart line {0}: a new account needs a class."
 msgstr "Ligne du plan comptable {0} : un nouveau compte a besoin d'une classe."
 
 #. placeholder {0}: error.line
-msgid "Chart line {0}: Migration Clearing must be an Equity account. Set the line's class to Equity, or take it out of both files and Carbon adds the account."
-msgstr "Ligne du plan comptable {0} : « Migration Clearing » doit être un compte de Capitaux propres. Définissez la classe de la ligne sur Equity, ou retirez-la des deux fichiers et Carbon ajoute le compte."
+msgid "Chart line {0}: Migration Clearing must be an Equity account."
+msgstr "Ligne du plan comptable {0} : « Migration Clearing » doit être un compte de Capitaux propres."
 
 msgid "Chart line {line}: group \"{group}\" holds accounts of another class."
 msgstr "Ligne du plan comptable {line} : le groupe « {group} » contient des comptes d'une autre classe."

@@ -240,7 +240,9 @@ export async function postServiceInvoice(f: Company): Promise<string> {
 
 /** A Draft purchase invoice for one G/L Account line of 60. */
 export async function draftSuppliesInvoice(
-  f: Company,
+  f: Pick<Company, "db" | "prefix" | "companyId" | "supplierId"> & {
+    account: (name: "supplies") => string;
+  },
   dates: DocumentDates = {}
 ): Promise<string> {
   const invoiceId = `${f.prefix}-purchase-invoice`;
@@ -351,7 +353,7 @@ export async function payInvoice(
 
 /** A Draft customer credit memo of 20. */
 export async function draftCreditMemo(
-  f: Company,
+  f: Pick<Company, "db" | "prefix" | "companyId" | "customerId" | "today">,
   memoDate: string = f.today
 ): Promise<string> {
   const memoId = `${f.prefix}-memo`;

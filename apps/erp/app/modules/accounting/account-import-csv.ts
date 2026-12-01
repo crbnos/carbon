@@ -19,7 +19,7 @@ import {
   type DefaultImportRow,
   FIXED_ASSET_CLASS_COLUMNS,
   ROLE_NAMES,
-  requiredFileRoles
+  requiredRoles
 } from "@carbon/database/account-import";
 import type { AccountClass } from "@carbon/database/ledger";
 import { type CsvLine, parseCsvLines } from "@carbon/files/csv";
@@ -83,7 +83,7 @@ export function defaultAccountsTemplate(
     if (!account) return "";
     return account.number ? `${account.number} ${account.name}` : account.name;
   };
-  const required = new Set<string>(requiredFileRoles());
+  const required = new Set<string>(requiredRoles());
   const defaults = ctx.defaultsByCompany[ctx.importingCompanyId];
 
   const roles = ACCOUNT_DEFAULT_COLUMNS.map((column) => ({

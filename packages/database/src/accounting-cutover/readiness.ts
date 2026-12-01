@@ -9,6 +9,7 @@ import { parseDate, startOfMonth, today } from "@internationalized/date";
 import { sql } from "kysely";
 import { MIGRATION_CLEARING_ACCOUNT_CLASS } from "../accounting-cutover";
 import { PRE_CUTOVER_JOURNAL_STATUSES } from "../accounting-posting";
+import { hasDefaultFallback } from "../journal-posting-status";
 import { getCompanyTimeZone } from "../timezone";
 import {
   ACCOUNT_DEFAULT_COLUMNS,
@@ -16,7 +17,7 @@ import {
   type CutoverDb,
   getAccounts,
   getCompany,
-  isOptionalAccountDefault,
+  isFeatureAccountDefault,
   OPENING_BALANCE_SOURCE
 } from "./shared";
 
@@ -115,8 +116,10 @@ export async function getActivationReadiness(
 
   // account-defaults: every account column set, to an active account; the
   // Migration Clearing account an Equity posting account, since the opening
-  // journal signs its lines as equity. A default with a fallback or a
-  // feature default may stay empty (isOptionalAccountDefault).
+  // journal signs its lines as equity. A default with a fallback
+  // (DEFAULT_FALLBACKS) may stay empty: every posting uses the fallback. A
+  // feature default (FEATURE_ACCOUNT_DEFAULTS) may stay empty: its postings
+  // refuse rather than write a stand-in line.
   const emptyDefaults: ActivationCheckItem[] = [];
   let clearingIsWrongKind = false;
   if (defaults) {
@@ -129,7 +132,12 @@ export async function getActivationReadiness(
     );
     for (const column of ACCOUNT_DEFAULT_COLUMNS) {
       const accountId = defaults[column];
-      if (!accountId && isOptionalAccountDefault(column)) continue;
+      if (
+        !accountId &&
+        (hasDefaultFallback(column) || isFeatureAccountDefault(column))
+      ) {
+        continue;
+      }
       const account = accountId ? accounts.get(accountId) : undefined;
       if (!account || !account.active) {
         emptyDefaults.push({

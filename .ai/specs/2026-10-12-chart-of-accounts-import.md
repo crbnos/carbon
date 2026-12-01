@@ -58,7 +58,7 @@ The parser takes the first header that matches each field, and uses a column onc
 |---|---|---|
 | `Key` | the `accountDefault` column, or `asset-class:<class name>:<column>` | Required. The parser also accepts the label in `Default` when there is no `Key` column. |
 | `Default` | the label (`Receivables`, `Vehicles – Asset`) | Ignored. |
-| `Required` | `Yes` for a role that may not stay empty, except `migrationClearingAccount`, and for every fixed asset class account | Ignored. |
+| `Required` | `Yes` for a role with no fallback and for every fixed asset class account | Ignored. |
 | `Current Account` | the number and name of the account the role uses now | Ignored. |
 | `Account Number` | blank | The number of the chart row that takes the role. Blank clears an optional role. |
 
@@ -77,17 +77,7 @@ The planner reads the importing company's defaults and fixed asset classes, in t
 5. **Create.** A row that no account became is a new account.
 6. **Defaults.** Every company of the group gets the account the defaults file names for each role and each fixed asset class account. A blank optional role is cleared.
 
-A required role is every `ACCOUNT_DEFAULT_COLUMNS` entry that `isOptionalAccountDefault` refuses to leave empty. Activation readiness asks the same function. The exception is `migrationClearingAccount`, because no other system's chart has that account. Left blank, it takes:
-
-1. the row that is its current account, with the same number and name
-2. else the row named "Migration Clearing"
-3. else a row that the planner adds past the end of the chart (`plan.addedLine`, in `plan.rows`)
-
-An added row is an Equity account in an Equity group. It keeps the Carbon account behind the default, and that account's number. If there is none, it takes the first free number from 3400. No Carbon account becomes the added row by its number, and no account merges into it.
-
-A blank role that may stay empty is cleared. That includes the 4 feature defaults (project WIP, project expense, warranty expense, contract loss provision), whose postings then refuse.
-
-Every fixed asset class account is required, because the columns are `NOT NULL`.
+A required role is every `ACCOUNT_DEFAULT_COLUMNS` entry with no `DEFAULT_FALLBACKS` entry, because activation readiness demands exactly those. Every fixed asset class account is required, because the columns are `NOT NULL`.
 
 **Groups.**
 - The planner matches a row's group to an existing group by name.
@@ -106,7 +96,7 @@ Every fixed asset class account is required, because the columns are `NOT NULL`.
 | `unknown-default` | defaults | A key that is no role and no fixed asset class account. |
 | `duplicate-default` | defaults | One key on 2 lines. |
 | `default-not-in-chart` | defaults | An account number that is not in the chart file. |
-| `default-missing` | defaults | A required key that is absent or blank. Never `migrationClearingAccount`. |
+| `default-missing` | defaults | A required key that is absent or blank. |
 | `class-type-mismatch` | chart | The row's type belongs to another class. |
 | `account-has-history` | – | An account to delete has posted history: a period balance, a sync tie-out, a Posted journal line or a Posted recognition row. Before the cutover none exists; the error is a guard. |
 | `target-not-in-chart` | – | A picked replacement is no longer in the chart file. |
@@ -214,7 +204,7 @@ No new table.
 9. Delete the merged and unused accounts and their `externalIntegrationMapping` rows.
 10. Delete the empty non-system groups.
 11. Check the postcondition. If it fails, log it and throw a 500, so the transaction rolls back:
-    1. Every row of `plan.rows` is a leaf with its number, name, class, type and group.
+    1. Every chart row is a leaf with its number, name, class, type and group.
     2. No empty non-system group is left.
     3. Every required default in every company of the group points at a leaf.
     4. `migrationClearingAccount` is Equity.
@@ -249,7 +239,7 @@ The UI copies existing screens: the activation wizard's `SetupFrame` and `SetupF
 - [ ] A merged account that a posted payment and a posted charge use moves to the target. Both documents stay Posted. Outside the import, the charge guard still refuses the change.
 - [ ] A required default left blank, or a number not in the chart, is an error with its line.
 - [ ] Any company of the group with a cutover refuses the import, on the review and in the apply.
-- [ ] After Apply, the leaf accounts match the chart file exactly, plus Migration Clearing if the planner added it.
+- [ ] After Apply, the leaf accounts match the chart file exactly.
 - [ ] The Import button is hidden after the cutover. No page shows inactive accounts.
 - [ ] Deleting an account that a document, a journal or a default account uses is refused, in any company of the group.
 - [ ] A comma-only row in a file is skipped, and every error names its real line.
@@ -286,4 +276,3 @@ The UI copies existing screens: the activation wizard's `SetupFrame` and `SetupF
 - 2026-10-12: Redesign after user review. One sheet with a `Carbon Account` column became 2 required files: the customer's chart and the default accounts template. The import refuses once any company of the group has a cutover, so the reclass journal, deactivation, control-account rules, `CONTROL_ROLES` and inactive-account handling are gone. The Active switch, the "Show inactive" filter, the deactivate intent and the chart download are removed. The delete modal disables Delete for an account with journal lines. A setup page with no steps draws no rule under its header. A subsidiary also copies its fixed asset class accounts from the group.
 - 2026-10-13: Posted documents move with a merge. Before the cutover their journals are Provisional, so `REFERENCE_POLICY` re-points invoice lines, payments, memos, charges and reimbursements whatever their status. Before, a posted document made its account history, and the import refused. Migration `20261013035046` lets the charge and reimbursement guards accept the account change while `app.account_import` is set.
 - 2026-10-13: Self-review fixes. `plan.replacements` replaces `exceptions` and keeps a pick, so the review can change it. `deletes` holds only accounts nothing uses. New error `class-type-mismatch`; a new group is checked for one class, as an existing one is. The references with no foreign key count as usage, and a deleted account's integration mappings go with it. The delete route checks every reference across the group (`isAccountInUse`). The parsers read through `parseCsvLines`. The RESTRICT migration is non-blocking (`20261013005913` validates). The postcondition checks class, type and group, and fails with a 500. The import returns to the activation wizard when opened from it, and redirects to the chart once accounting is set up.
-- 2026-12-01: A blank `migrationClearingAccount` is supplied by the planner instead of refused, and a role that readiness lets stay empty is no longer required. The plan carries the rows it leaves (`plan.rows`, `plan.addedLine`).

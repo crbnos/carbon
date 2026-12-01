@@ -10937,7 +10937,10 @@ export async function postSalesInvoice(
               directInvoiceItems.length > 0,
             changesAsset:
               journal.directDisposals.length > 0 ||
-              journal.shippedDisposals.length > 0
+              journal.shippedDisposals.length > 0 ||
+              salesInvoiceLines.data.some(
+                (line) => line.invoiceLineType === "Fixed Asset"
+              )
           });
         }
 
@@ -11668,11 +11671,6 @@ export async function postSalesInvoice(
           invoiceHeader.postingDate,
           SALES_INVOICE_VOID_BEFORE_CUTOVER_ERROR
         );
-        const voidDate = voidPostingDate({
-          documentPostingDate: invoiceHeader.postingDate,
-          today,
-          postingStatus
-        });
         const rentalLineIds = salesInvoiceLines.data
           .filter((line) => line.invoiceLineType === "Rental")
           .map((line) => line.id);
@@ -11681,12 +11679,19 @@ export async function postSalesInvoice(
         );
 
         // Get shipments created from this invoice
-        const { data: invoiceShipments } = await many(
+        const shipments = await many(
           db,
           "shipment",
-          { sourceDocument: "Sales Invoice", sourceDocumentId: invoiceId },
+          {
+            sourceDocument: "Sales Invoice",
+            sourceDocumentId: invoiceId,
+            companyId
+          },
           { columns: ["id"] }
         );
+        if (shipments.error)
+          throw new Error("Failed to fetch invoice shipments");
+        const invoiceShipments = shipments.data;
 
         const salesOrderLinesBySalesOrderLineId = salesOrderLines.reduce<
           Record<string, Database["public"]["Tables"]["salesOrderLine"]["Row"]>
@@ -11760,11 +11765,68 @@ export async function postSalesInvoice(
         const reversingItemLedgerEntries: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
           [];
 
-        const { data: originalItemLedgerEntries } = await many(
-          db,
-          "itemLedger",
-          { documentId: invoiceId, documentType: "Sales Shipment" }
-        );
+        const originalItemLedger = await many(db, "itemLedger", {
+          documentId: invoiceId,
+          documentType: "Sales Shipment",
+          companyId
+        });
+        if (originalItemLedger.error)
+          throw new Error("Failed to fetch item ledger entries");
+        const originalItemLedgerEntries = originalItemLedger.data;
+        let voidDate = today;
+        // Only standalone open AR is corrected on its own date. Keep a stock
+        // or operational invoice's journal and subledgers together on today.
+        if (
+          postingStatus === "Provisional" &&
+          invoiceHeader.postingDate &&
+          invoiceHeader.postingDate !== today &&
+          !originalItemLedgerEntries.length &&
+          invoiceShipments.length === 0 &&
+          salesOrderLineIds.length === 0 &&
+          rentalLineIds.length === 0 &&
+          !salesInvoiceLines.data.some(
+            (line) =>
+              line.serviceJobId || line.invoiceLineType === "Fixed Asset"
+          )
+        ) {
+          // Costs, billable items and revenue schedules can exist without
+          // an item movement. Use what the invoice actually posted.
+          const postedLineIds = db
+            .selectFrom("salesInvoiceLine")
+            .select("id")
+            .where("invoiceId", "=", invoiceId)
+            .where("companyId", "=", companyId);
+          const operationalRow = await db
+            .selectFrom("costLedger")
+            .select("id")
+            .where("documentId", "=", invoiceId)
+            .where("documentType", "=", "Sales Shipment")
+            .where("companyId", "=", companyId)
+            .unionAll(
+              db
+                .selectFrom("projectBillableItem")
+                .select("id")
+                .where("companyId", "=", companyId)
+                .where("salesInvoiceLineId", "in", postedLineIds)
+            )
+            .unionAll(
+              db
+                .selectFrom("revenueRecognitionSchedule")
+                .select("id")
+                .where("companyId", "=", companyId)
+                .where("salesInvoiceLineId", "in", postedLineIds)
+            )
+            .unionAll(
+              db
+                .selectFrom("customerContractLedgerEntry")
+                .select("id")
+                .where("companyId", "=", companyId)
+                .where("salesInvoiceLineId", "in", postedLineIds)
+            )
+            .limit(1)
+            .executeTakeFirst();
+          if (!operationalRow) voidDate = invoiceHeader.postingDate;
+        }
 
         if (originalItemLedgerEntries) {
           originalItemLedgerEntries.forEach((entry) => {
@@ -12778,7 +12840,7 @@ export function postMemoTransaction(
     if (type === "post" && memo.status === "Posted") {
       if (requested && requested.date !== memo.postingDate) {
         throw new ServerFnError(
-          `This memo is already posted on ${memo.postingDate}. Void it to post it on another date.`,
+          `This memo is already posted on ${memo.postingDate}. To post it on another date, void it and create a replacement draft.`,
           409
         );
       }
@@ -18250,11 +18312,6 @@ export async function postPurchaseInvoice(
         invoice.data.postingDate,
         PURCHASE_INVOICE_VOID_BEFORE_CUTOVER_ERROR
       );
-      const voidDate = voidPostingDate({
-        documentPostingDate: invoice.data.postingDate,
-        today,
-        postingStatus
-      });
 
       if (
         invoice.data.status === "Paid" ||
@@ -18291,6 +18348,27 @@ export async function postPurchaseInvoice(
       });
       if (invoiceLinesVoid.error)
         throw new Error("Failed to fetch purchase invoice lines");
+
+      // Receipt-backed invoices can write price adjustments without moving
+      // any units. Their cost reversal and their journal must both stay on
+      // today's date, as for other operational invoices.
+      const standalonePayable =
+        originalItemLedger.data.length === 0 &&
+        originalCostLedger.data.length === 0 &&
+        invoiceLinesVoid.data.every(
+          (line) =>
+            !line.purchaseOrderLineId &&
+            line.invoiceLineType !== "Lease" &&
+            line.invoiceLineType !== "Fixed Asset" &&
+            !line.projectId
+        );
+      const voidDate = standalonePayable
+        ? voidPostingDate({
+            documentPostingDate: invoice.data.postingDate,
+            today,
+            postingStatus
+          })
+        : today;
 
       // A Fixed Asset line that posted into Construction in Progress wrote a
       // CIP cost row; voiding removes those rows and takes their amount back
@@ -19975,7 +20053,10 @@ export async function postPurchaseInvoice(
         billsLeaseRentalServiceOrProject:
           purchaseInvoiceLines.data.some(
             (line) => line.invoiceLineType === "Lease"
-          ) || posting.projectDrafts.some((draft) => !draft.fixedAssetId),
+          ) ||
+          posting.projectDrafts.some((draft) => !draft.fixedAssetId) ||
+          (posting.projectDrafts.length === 0 &&
+            purchaseInvoiceLines.data.some((line) => !!line.projectId)),
         schedulesRevenue: false,
         movesStock:
           receiptLineInserts.length > 0 ||
@@ -19984,7 +20065,10 @@ export async function postPurchaseInvoice(
         // A line charged to a Capitalize project raises its asset's cost.
         changesAsset:
           fixedAssetWrites.staged ||
-          posting.projectDrafts.some((draft) => !!draft.fixedAssetId)
+          posting.projectDrafts.some((draft) => !!draft.fixedAssetId) ||
+          purchaseInvoiceLines.data.some(
+            (line) => line.invoiceLineType === "Fixed Asset"
+          )
       });
     }
 

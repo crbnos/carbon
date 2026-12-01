@@ -164,50 +164,6 @@ export async function inventoryFor(
   return rows.map(({ type: _type, ...item }) => item);
 }
 
-/** The documents whose void leaves the layer it takes back in the ledger. */
-const REVERSIBLE_LAYER_DOCUMENTS = [
-  "Purchase Receipt",
-  "Purchase Invoice",
-  "Sales Return Receipt"
-] as const;
-
-/**
- * A layer of a voided document that moved none of the item before the
- * cutover, all told: its void took the stock back. A document still live
- * keeps its layers, even when its own lines net to nothing (a receipt that
- * takes units in and returns older ones). A force delete voids the document
- * and then removes it, so a missing document counts as voided; the movements
- * are read from the item ledger, which it keeps.
- */
-function takenBackBeforeCutover(companyId: string, cutoverDate: string) {
-  return sql<boolean>`(
-    "costLedger"."documentType" IN (${sql.join(REVERSIBLE_LAYER_DOCUMENTS)})
-    AND NOT EXISTS (
-      SELECT 1
-      FROM "receipt" document
-      WHERE document."companyId" = ${companyId}
-        AND document."id" = "costLedger"."documentId"
-        AND "costLedger"."documentType" IN ('Purchase Receipt', 'Sales Return Receipt')
-        AND document."status" <> 'Voided'
-      UNION ALL
-      SELECT 1
-      FROM "purchaseInvoice" document
-      WHERE document."companyId" = ${companyId}
-        AND document."id" = "costLedger"."documentId"
-        AND "costLedger"."documentType" = 'Purchase Invoice'
-        AND document."status" <> 'Voided'
-    )
-    AND (
-      SELECT abs(sum(movement."quantity"))
-      FROM "itemLedger" movement
-      WHERE movement."companyId" = ${companyId}
-        AND movement."documentId" = "costLedger"."documentId"
-        AND movement."itemId" = "costLedger"."itemId"
-        AND movement."postingDate" < ${cutoverDate}::date
-    ) < ${EPSILON}
-  ) IS TRUE`;
-}
-
 async function inventoryRowsFor(
   db: CutoverDb,
   {
@@ -274,7 +230,6 @@ async function inventoryRowsFor(
       .where("costLedger.companyId", "=", companyId)
       .where("costLedger.postingDate", "<", cutoverDate)
       .where(isCostLayer)
-      .where(takenBackBeforeCutover(companyId, cutoverDate), "=", false)
       .orderBy("costLedger.postingDate")
       .orderBy("costLedger.createdAt")
       .execute(),

@@ -120,8 +120,7 @@ badge and account-mapping tabs all key on `active`, and they must keep working w
 
 The drawer header's `AccountingSyncControl` posts intent `update-sync-enabled`; the action
 refuses ON while `getUnmappedRequiredAccounts` (`core/account-mapping.ts`) is non-empty. The
-"required" set — `selectRequiredMappingAccountIds`: every `accountDefault` account except
-Migration Clearing (only the opening journal posts to it, and that never syncs) plus every
+"required" set — `selectRequiredMappingAccountIds`: every `accountDefault` account plus every
 Expense account, among active leaf accounts — is the same one the Account Mapping tab badges.
 For Xero and QBO (`TAX_RATE_MAPPING_PROVIDERS`) the action also refuses ON while
 `getUnmappedTaxCodes` is non-empty ("Map the remaining N tax codes before turning on sync"),

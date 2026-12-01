@@ -356,7 +356,7 @@ export const postPickingInput = z.discriminatedUnion("type", [
   })
 ]);
 
-/** A past date to post on, before the accounting cutover only. A void ignores it. */
+/** Optional posting date for an invoice or memo loaded before accounting setup. */
 export const backdatedPostingDateInput = z.iso.date().optional();
 
 export const postInventoryAdjustmentInput = z
@@ -392,8 +392,7 @@ export const postInventoryAdjustmentInput = z
     // The stock stripe of untracked stock, and of a NEW tracked entity: a
     // project with project stock, or null / omitted for common stock. An
     // existing tracked entity always moves in the stripe that holds it.
-    projectId: z.string().optional().nullable(),
-    postingDate: backdatedPostingDateInput
+    projectId: z.string().optional().nullable()
   })
   .superRefine((data, ctx) => {
     if (data.adjustmentType === "Scrap" && !data.scrapReasonId) {

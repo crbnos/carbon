@@ -316,7 +316,6 @@ async function fixture(db: Db, { cutover = false } = {}) {
 
   return {
     db,
-    groupId,
     companies,
     account,
     ctx,
@@ -380,32 +379,6 @@ async function accountRow(db: Kysely<KyselyDatabase>, id: string) {
     .executeTakeFirst();
 }
 
-const withoutClearing = (rows: DefaultImportRow[]) =>
-  rows.map((r) =>
-    r.key === "migrationClearingAccount" ? { ...r, number: null } : r
-  );
-
-type Fixture = Awaited<ReturnType<typeof fixture>>;
-
-async function clearingOf(f: Fixture) {
-  const rows = await f.db
-    .selectFrom("accountDefault")
-    .select("migrationClearingAccount")
-    .where("companyId", "in", f.companies)
-    .execute();
-  return rows.map((r) => r.migrationClearingAccount);
-}
-
-async function leafNumbers(f: Fixture) {
-  const rows = await f.db
-    .selectFrom("account")
-    .select("number")
-    .where("companyGroupId", "=", f.groupId)
-    .where("isGroup", "=", false)
-    .execute();
-  return rows.map((r) => r.number!).sort();
-}
-
 describe("apply-account-import", () => {
   test("updates the accounts behind the defaults and deletes the rest", async ({
     db
@@ -440,87 +413,6 @@ describe("apply-account-import", () => {
       f.account("1110"),
       f.account("1110")
     ]);
-  });
-
-  test("a blank Migration Clearing keeps the current account", async ({
-    db
-  }) => {
-    const f = await fixture(db);
-    const chart = customerChart();
-    const result = await invokePosting(
-      f.ctx,
-      "apply-account-import",
-      {
-        chart,
-        defaults: withoutClearing(defaultsFile(STANDARD, "10000")),
-        resolutions: { targets: {} }
-      },
-      applyAccountImport
-    );
-    expect(result.error).toBeNull();
-    expect(await accountRow(f.db, f.account("3400"))).toMatchObject({
-      number: "3400",
-      name: "Migration Clearing"
-    });
-    expect(await clearingOf(f)).toEqual([f.account("3400"), f.account("3400")]);
-    // Every row of the file, and Migration Clearing.
-    expect(await leafNumbers(f)).toEqual(
-      [...chart.map((r) => r.number), "3400"].sort()
-    );
-  });
-
-  test("a blank Migration Clearing creates the account for a company without one", async ({
-    db
-  }) => {
-    const f = await fixture(db);
-    // As a company from before the account existed: no default, and a 3400
-    // of its own that a Provisional journal uses.
-    await seed({ db }, async (trx) => {
-      await trx
-        .updateTable("accountDefault")
-        .set({ migrationClearingAccount: null })
-        .where("companyId", "in", f.companies)
-        .execute();
-      await trx
-        .updateTable("account")
-        .set({ name: "Share Premium" })
-        .where("id", "=", f.account("3400"))
-        .execute();
-    });
-    await f.provisionalLine(f.account("3400"), 10);
-    const chart = customerChart();
-    const result = await invokePosting(
-      f.ctx,
-      "apply-account-import",
-      {
-        chart,
-        defaults: withoutClearing(defaultsFile(STANDARD, "10000")),
-        resolutions: { targets: { [f.account("3400")]: chart[2]!.line } }
-      },
-      applyAccountImport
-    );
-    expect(result.error).toBeNull();
-    const [first, second] = await clearingOf(f);
-    expect(first).toBe(second);
-    const clearing = await f.db
-      .selectFrom("account")
-      .select(["number", "name", "class", "accountType", "isGroup"])
-      .where("id", "=", first!)
-      .executeTakeFirstOrThrow();
-    expect(clearing).toEqual({
-      number: "3400",
-      name: "Migration Clearing",
-      class: "Equity",
-      accountType: "Equity - No Close",
-      isGroup: false
-    });
-    // The journal line followed the picked row, not the number.
-    const lines = await f.db
-      .selectFrom("journalLine")
-      .select("amount")
-      .where("accountId", "=", first!)
-      .execute();
-    expect(lines).toEqual([]);
   });
 
   test("two accounts may swap numbers", async ({ db }) => {
@@ -791,22 +683,6 @@ describe("apply-account-import", () => {
     );
     expect(result.error?.message).toContain("Accounting is already set up");
     expect((await accountRow(f.db, f.account("1010")))?.number).toBe("1010");
-  });
-
-  // Without one, a backup restored into another company keeps the source
-  // company's account, and deleting the account leaves the default dangling.
-  test("every default account column refuses the delete of its account", async ({
-    db
-  }) => {
-    const { rows } = await sql<{ column: string }>`
-      SELECT a.attname AS "column"
-      FROM pg_constraint c
-      JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
-      WHERE c.contype = 'f' AND c.conrelid = '"accountDefault"'::regclass
-        AND c.confrelid = '"account"'::regclass
-        AND c.confdeltype IN ('r', 'a') AND c.convalidated`.execute(db);
-    const guarded = new Set(rows.map((r) => r.column));
-    expect(ACCOUNT_DEFAULT_COLUMNS.filter((c) => !guarded.has(c))).toEqual([]);
   });
 
   test("REFERENCE_POLICY classifies every foreign key to account", async ({

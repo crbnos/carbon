@@ -295,7 +295,6 @@ import {
   salesTaxLedgerLines,
   syncDraftRecognitionRuns,
   taxCodesInForceOn,
-  voidPostingDate,
   withPurchaseTax
 } from "../shared/shared.service";
 import type {
@@ -15466,7 +15465,7 @@ export async function applyAccountImport(
       if (emptied.rows.length === 0) break;
     }
 
-    await assertPostcondition(trx, groupId, companyIds, plan.rows);
+    await assertPostcondition(trx, groupId, companyIds, chart);
 
     return {
       counts: {
@@ -16470,11 +16469,6 @@ export async function voidCharge(
     charge.postingDate ?? charge.transactionDate,
     CHARGE_VOID_BEFORE_CUTOVER_ERROR
   );
-  const voidDate = voidPostingDate({
-    documentPostingDate: charge.postingDate ?? charge.transactionDate,
-    today,
-    postingStatus
-  });
 
   // Each original journal line → the void journal's line that negates it,
   // for the project ledger reversal rows.
@@ -16517,7 +16511,7 @@ export async function voidCharge(
     // period before the cutover.
     const period =
       postingStatus === "Posted"
-        ? await resolveAccountingPeriod(trx, companyId, voidDate, "current")
+        ? await resolveAccountingPeriod(trx, companyId, today, "current")
         : null;
     const reversal = await trx
       .insertInto("journal")
@@ -16529,7 +16523,7 @@ export async function voidCharge(
         ),
         accountingPeriodId: period?.id ?? null,
         description: `VOID Charge ${charge.chargeId}`,
-        postingDate: period?.postingDate ?? voidDate,
+        postingDate: period?.postingDate ?? today,
         companyId,
         sourceType: "Charge",
         status: postingStatus,
@@ -16598,7 +16592,7 @@ export async function voidCharge(
     companyId,
     documentType: "Charge",
     documentId: charge.id,
-    postingDate: voidDate,
+    postingDate: today,
     userId,
     reversalLineIds: reversalByOriginal
   });
@@ -17408,12 +17402,6 @@ export async function voidReimbursement(
     reimbursement.postingDate ?? reimbursement.reimbursementDate,
     REIMBURSEMENT_VOID_BEFORE_CUTOVER_ERROR
   );
-  const voidDate = voidPostingDate({
-    documentPostingDate:
-      reimbursement.postingDate ?? reimbursement.reimbursementDate,
-    today,
-    postingStatus
-  });
 
   // A paid-out reimbursement cannot be voided. Without this the void wrote a
   // second journal crediting the employee payable again, leaving that account
@@ -17482,7 +17470,7 @@ export async function voidReimbursement(
     // period before the cutover.
     const period =
       postingStatus === "Posted"
-        ? await resolveAccountingPeriod(trx, companyId, voidDate, "current")
+        ? await resolveAccountingPeriod(trx, companyId, today, "current")
         : null;
     const reversal = await trx
       .insertInto("journal")
@@ -17494,7 +17482,7 @@ export async function voidReimbursement(
         ),
         accountingPeriodId: period?.id ?? null,
         description: `VOID Reimbursement ${reimbursement.reimbursementId}`,
-        postingDate: period?.postingDate ?? voidDate,
+        postingDate: period?.postingDate ?? today,
         companyId,
         sourceType: "Reimbursement",
         status: postingStatus,
@@ -17563,7 +17551,7 @@ export async function voidReimbursement(
     companyId,
     documentType: "Reimbursement",
     documentId: reimbursement.id,
-    postingDate: voidDate,
+    postingDate: today,
     userId,
     reversalLineIds: reversalByOriginal
   });

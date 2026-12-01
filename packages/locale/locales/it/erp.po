@@ -869,9 +869,6 @@ msgstr "{acceptedQuantity} di {lotSize} accettati. Il resto resta bloccato finch
 msgid "{account} has posted history, so it cannot be removed."
 msgstr "{account} ha una cronologia registrata, quindi non può essere rimosso."
 
-msgid "{addedLabel} is not in your files, so Carbon adds it"
-msgstr "{addedLabel} non è nei tuoi file, quindi Carbon lo aggiunge"
-
 msgid "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 msgstr "{alreadyPlannedItemCount} componenti saltati — hanno già ordini di produzione aperti"
 
@@ -6862,9 +6859,6 @@ msgstr "Carbon Registrato"
 msgid "Carbon posts every document dated on or after this day. Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Carbon registra ogni documento datato su o dopo questo giorno. Scegli il primo giorno del periodo corrente o di uno dei 3 periodi precedenti."
 
-msgid "Carbon posts opening balances against it when you set up accounting. To use an account of yours, enter its number in the default accounts file."
-msgstr "Carbon registra i saldi di apertura in contropartita di questo conto quando configuri la contabilità. Per usare un tuo conto, inserisci il suo numero nel file dei conti predefiniti."
-
 msgid "Carbon posts the opening journal, posts every journal dated on or after the cutover date, and closes the periods before it."
 msgstr "Carbon registra la prima nota di apertura, registra ogni prima nota datata su o dopo la data di cutover, e chiude i periodi precedenti."
 
@@ -7211,8 +7205,8 @@ msgid "Chart line {0}: a new account needs a class."
 msgstr "Riga del piano dei conti {0}: un nuovo conto necessita una classe."
 
 #. placeholder {0}: error.line
-msgid "Chart line {0}: Migration Clearing must be an Equity account. Set the line's class to Equity, or take it out of both files and Carbon adds the account."
-msgstr "Riga del piano dei conti {0}: Migration Clearing deve essere un conto di Patrimonio netto. Imposta la classe della riga su Equity, oppure toglila da entrambi i file e Carbon aggiunge il conto."
+msgid "Chart line {0}: Migration Clearing must be an Equity account."
+msgstr "Riga del piano dei conti {0}: Migration Clearing deve essere un conto di Patrimonio netto."
 
 msgid "Chart line {line}: group \"{group}\" holds accounts of another class."
 msgstr "Riga del piano dei conti {line}: il gruppo « {group} » contiene conti di un'altra classe."

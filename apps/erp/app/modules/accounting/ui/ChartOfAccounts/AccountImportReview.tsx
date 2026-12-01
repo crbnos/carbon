@@ -6,6 +6,7 @@ import {
   type AccountImportCompany,
   type AccountImportError,
   type AccountImportPlan,
+  type ChartImportRow,
   defaultKeyLabel
 } from "@carbon/database/account-import";
 import {
@@ -22,13 +23,14 @@ import {
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
-import { LuInfo, LuTriangleAlert } from "react-icons/lu";
+import { LuTriangleAlert } from "react-icons/lu";
 import { SetupSection } from "~/components/Setup";
 
 export type AccountImportAccount = { number: string | null; name: string };
 
 type AccountImportReviewProps = {
   plan: AccountImportPlan;
+  rows: ChartImportRow[];
   accounts: Record<string, AccountImportAccount>;
   companies: AccountImportCompany[];
   /** While a new plan loads: a pick then would name a line of the old file. */
@@ -103,8 +105,6 @@ function PlanErrorMessage({
       return (
         <Trans>
           Chart line {error.line}: Migration Clearing must be an Equity account.
-          Set the line's class to Equity, or take it out of both files and
-          Carbon adds the account.
         </Trans>
       );
     case "unknown-default": {
@@ -185,23 +185,23 @@ function ActionTable({
 
 export default function AccountImportReview({
   plan,
+  rows,
   accounts,
   companies,
   isDisabled,
   onTarget
 }: AccountImportReviewProps) {
   const { t } = useLingui();
-  const rowByLine = new Map(plan.rows.map((r) => [r.line, r]));
+  const rowByLine = new Map(rows.map((r) => [r.line, r]));
   const rowLabel = (line: number) => {
     const row = rowByLine.get(line);
     return row ? `${row.number} ${row.name}` : String(line);
   };
   const companyName = new Map(companies.map((c) => [c.id, c.name]));
-  const addedLabel = plan.addedLine === null ? null : rowLabel(plan.addedLine);
-  // Migration Clearing takes no other account's records.
-  const rowOptions = plan.rows
-    .filter((r) => r.line !== plan.addedLine)
-    .map((r) => ({ label: `${r.number} ${r.name}`, value: String(r.line) }));
+  const rowOptions = rows.map((r) => ({
+    label: `${r.number} ${r.name}`,
+    value: String(r.line)
+  }));
 
   return (
     <>
@@ -223,22 +223,6 @@ export default function AccountImportReview({
                 </li>
               ))}
             </ul>
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {addedLabel && (
-        <Alert>
-          <LuInfo />
-          <AlertTitle>
-            <Trans>{addedLabel} is not in your files, so Carbon adds it</Trans>
-          </AlertTitle>
-          <AlertDescription>
-            <Trans>
-              Carbon posts opening balances against it when you set up
-              accounting. To use an account of yours, enter its number in the
-              default accounts file.
-            </Trans>
           </AlertDescription>
         </Alert>
       )}

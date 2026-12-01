@@ -45,7 +45,6 @@ import {
   journalReference
 } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
-import { isBeforeCutover } from "@carbon/database/accounting-cutover-dates";
 import type {
   KyselyDatabase as DB,
   Kysely,
@@ -205,13 +204,11 @@ import {
 } from "~/modules/sales/sales.service";
 import * as settingsService from "~/modules/settings/settings.service";
 import {
-  backdatedPostingDate,
   type AdjustmentItemCost,
   type AverageCostChange,
   allocateJournalLineIds,
   applyAverageCostChanges,
   assertCompanyRecords,
-  assertCutoverUnchanged,
   assertPostable,
   attributesContain,
   type BookAdjustmentArgs,
@@ -259,9 +256,7 @@ import {
   type UnitCostChild,
   updatePickMethodDefaultStorageUnitIfNeeded,
   updatePickMethodDefaultStorageUnits,
-  valueMovement,
-  voidAtCutover,
-  voidPostingDate
+  valueMovement
 } from "~/modules/shared/shared.service";
 import {
   assertBinCovers,
@@ -14996,140 +14991,6 @@ export async function lockPostedReceipt(
  * before it is stale, so two voids sent at once would both reverse the
  * shipment. The second waits here, then sees Voided and refuses.
  */
-/**
- * The dates an Outbound Transfer shipment posted with no posting date may
- * have: its post stamps the date now, an older one has none. It is read from
- * the transfer's outbound item ledger rows: the rows one post wrote share a
- * `createdAt`, and a group that moved exactly this shipment's lines (those
- * that name a line of its transfer, the ones its post moved) is a candidate.
- * Null when the shipment has its date, is not a transfer or moved nothing.
- */
-async function legacyTransferShipmentDates(
-  db: Kysely<KyselyDatabase>,
-  companyId: string,
-  shipment: {
-    postingDate: string | null;
-    sourceDocument: string | null;
-    sourceDocumentId: string | null;
-  },
-  lines: {
-    lineId: string | null;
-    itemId: string | null;
-    locationId: string | null;
-    storageUnitId: string | null;
-    shippedQuantity: number | null;
-  }[]
-): Promise<string[] | null> {
-  if (
-    shipment.postingDate ||
-    shipment.sourceDocument !== "Outbound Transfer" ||
-    !shipment.sourceDocumentId
-  ) {
-    return null;
-  }
-  const transferLines = await db
-    .selectFrom("warehouseTransferLine")
-    .select("id")
-    .where("transferId", "=", shipment.sourceDocumentId)
-    .where("companyId", "=", companyId)
-    .execute();
-  const transferLineIds = new Set(transferLines.map((line) => line.id));
-  const movement = (row: {
-    itemId: string | null;
-    locationId: string | null;
-    storageUnitId: string | null;
-    quantity: number;
-  }) =>
-    [
-      row.itemId,
-      row.locationId ?? "",
-      row.storageUnitId ?? "",
-      round(row.quantity)
-    ].join("|");
-  const shipped = lines
-    .filter(
-      (line) =>
-        !!line.lineId &&
-        transferLineIds.has(line.lineId) &&
-        !!Number(line.shippedQuantity ?? 0)
-    )
-    .map((line) =>
-      movement({ ...line, quantity: -Number(line.shippedQuantity) })
-    )
-    .sort()
-    .join(",");
-  if (!shipped) return null;
-  const rows = await db
-    .selectFrom("itemLedger")
-    .innerJoin("warehouseTransfer", (join) =>
-      join
-        .onRef("warehouseTransfer.transferId", "=", "itemLedger.documentId")
-        .onRef("warehouseTransfer.companyId", "=", "itemLedger.companyId")
-    )
-    .select([
-      "itemLedger.itemId",
-      "itemLedger.locationId",
-      "itemLedger.storageUnitId",
-      "itemLedger.quantity",
-      "itemLedger.postingDate",
-      sql<string>`"itemLedger"."createdAt"::text`.as("postedAt")
-    ])
-    .where("itemLedger.companyId", "=", companyId)
-    .where("itemLedger.documentType", "=", "Transfer Shipment")
-    .where("itemLedger.quantity", "<", 0)
-    .where("warehouseTransfer.id", "=", shipment.sourceDocumentId)
-    .execute();
-  const posts = new Map<string, { postingDate: string; movements: string[] }>();
-  for (const row of rows) {
-    const post = posts.get(row.postedAt) ?? {
-      postingDate: row.postingDate,
-      movements: []
-    };
-    post.movements.push(movement({ ...row, quantity: Number(row.quantity) }));
-    posts.set(row.postedAt, post);
-  }
-  return [
-    ...new Set(
-      [...posts.values()]
-        .filter((post) => post.movements.sort().join(",") === shipped)
-        .map((post) => post.postingDate)
-    )
-  ];
-}
-
-/**
- * The posting date a void takes for a shipment posted with no date, from the
- * dates its movements may have (`legacyTransferShipmentDates`) and the
- * cutover the void read. With none found the void cannot be placed on either
- * side of a cutover: refused. With several, the void is dated today when
- * every one is on or after the cutover; when they straddle it, or no cutover
- * is set (the void would take the exact date), refused.
- */
-export function legacyShipmentVoidDate(
-  candidates: string[],
-  cutoverDate: string | null
-): string {
-  const [earliest, ...rest] = [...candidates].sort();
-  if (!earliest) {
-    throw new InvalidInputError(
-      "This shipment has no posting date, and the stock it moved cannot be found. It cannot be voided."
-    );
-  }
-  if (rest.length === 0) return earliest;
-  const before = candidates.filter((date) =>
-    isBeforeCutover(date, cutoverDate)
-  );
-  if (
-    cutoverDate &&
-    (before.length === 0 || before.length === candidates.length)
-  ) {
-    return earliest;
-  }
-  throw new InvalidInputError(
-    "This shipment has no posting date, and another shipment of its transfer moved the same stock on another day. Contact support to set its posting date before you void it."
-  );
-}
-
 export async function lockPostedShipment(
   trx: VoidGuardDb,
   companyId: string,
@@ -15241,20 +15102,10 @@ export async function removeUnpickedPutAways(
     .execute();
 }
 
-/**
- * The ledger rows that put a void's rejected units back where they were
- * received. Before the cutover each reverses on its move's own date, so the
- * move and its reversal sit on the same side of any cutover chosen later.
- */
+/** The ledger rows that put a void's rejected units back where they were received. */
 async function rejectedMoveReversals(
   trx: VoidGuardDb,
-  args: {
-    companyId: string;
-    receiptId: string;
-    userId: string;
-    today: string;
-    postingStatus: AutomaticJournalStatus;
-  }
+  args: { companyId: string; receiptId: string; userId: string; today: string }
 ): Promise<Database["public"]["Tables"]["itemLedger"]["Insert"][]> {
   const moves = await trx
     .selectFrom("itemLedger")
@@ -15270,8 +15121,7 @@ async function rejectedMoveReversals(
       "itemLedger.trackedEntityId",
       "itemLedger.projectId",
       "itemLedger.documentId",
-      "itemLedger.quantity",
-      "itemLedger.postingDate"
+      "itemLedger.quantity"
     ])
     .where("itemLedger.companyId", "=", args.companyId)
     .where("itemLedger.documentType", "=", "Direct Transfer")
@@ -15279,13 +15129,9 @@ async function rejectedMoveReversals(
     .where("inspection.sourceDocument", "=", "Receipt")
     .where("inspection.sourceDocumentId", "=", args.receiptId)
     .execute();
-  return moves.map(({ postingDate, ...move }) => ({
+  return moves.map((move) => ({
     ...move,
-    postingDate: voidPostingDate({
-      documentPostingDate: postingDate,
-      today: args.today,
-      postingStatus: args.postingStatus
-    }),
+    postingDate: args.today,
     entryType: "Transfer" as const,
     documentType: "Direct Transfer" as const,
     quantity: -Number(move.quantity),
@@ -15543,11 +15389,6 @@ export async function postReceipt(
         receiptHeader.postingDate,
         INVENTORY_VOID_BEFORE_CUTOVER_ERROR
       );
-      const voidDate = voidPostingDate({
-        documentPostingDate: receiptHeader.postingDate,
-        today,
-        postingStatus
-      });
 
       if (receiptHeader.invoiced) {
         throw new InvalidInputError(
@@ -15617,7 +15458,7 @@ export async function postReceipt(
 
         const reversingItemLedger = (originalItemLedger.data ?? []).map(
           (entry) => ({
-            postingDate: voidDate,
+            postingDate: today,
             itemId: entry.itemId,
             quantity: -entry.quantity,
             locationId: entry.locationId,
@@ -15663,7 +15504,7 @@ export async function postReceipt(
         // A Provisional journal has no accounting period.
         const accountingPeriodId =
           postingStatus === "Posted" && reversingJournalLines.length > 0
-            ? await getCurrentAccountingPeriod(companyId, db, voidDate)
+            ? await getCurrentAccountingPeriod(companyId, db, today)
             : null;
 
         await refusingHeldStock(() =>
@@ -15729,7 +15570,7 @@ export async function postReceipt(
                   journalEntryId,
                   accountingPeriodId,
                   description: `VOID Sales Return Receipt ${receiptHeader.receiptId}`,
-                  postingDate: voidDate,
+                  postingDate: today,
                   companyId,
                   sourceType: "Sales Return Receipt",
                   status: postingStatus,
@@ -15894,7 +15735,7 @@ export async function postReceipt(
 
       const reversingItemLedger: Database["public"]["Tables"]["itemLedger"]["Insert"][] =
         originalItemLedger.data.map((entry) => ({
-          postingDate: voidDate,
+          postingDate: today,
           itemId: entry.itemId,
           quantity: -entry.quantity,
           locationId: entry.locationId,
@@ -16134,7 +15975,7 @@ export async function postReceipt(
       // A Provisional journal has no accounting period.
       const accountingPeriodId =
         postingStatus === "Posted"
-          ? await getCurrentAccountingPeriod(companyId, db, voidDate)
+          ? await getCurrentAccountingPeriod(companyId, db, today)
           : null;
 
       await refusingHeldStock(() =>
@@ -16166,8 +16007,7 @@ export async function postReceipt(
             companyId,
             receiptId,
             userId,
-            today,
-            postingStatus
+            today
           });
           await assertReceivedStockOnHand(trx, companyId, [
             ...reversingItemLedger.map(toReversingRow),
@@ -16263,7 +16103,7 @@ export async function postReceipt(
                   supplierId: layer.supplierId,
                   projectId: layer.projectId,
                   companyId,
-                  postingDate: voidDate
+                  postingDate: today
                 }))
               )
               .execute();
@@ -16323,7 +16163,7 @@ export async function postReceipt(
                 journalEntryId: voidJournalEntryId,
                 accountingPeriodId,
                 description: `VOID Purchase Receipt ${receiptHeader.receiptId}`,
-                postingDate: voidDate,
+                postingDate: today,
                 companyId,
                 sourceType: "Purchase Receipt",
                 status: postingStatus,
@@ -16377,7 +16217,7 @@ export async function postReceipt(
             companyId,
             documentType: "Purchase Receipt",
             documentId: receiptId,
-            postingDate: voidDate,
+            postingDate: today,
             userId,
             reversalLineIds: reversalByOriginal
           });
@@ -22057,7 +21897,6 @@ export async function postShipment(
                 .updateTable("shipment")
                 .set({
                   status: "Posted",
-                  postingDate: today,
                   postedBy: userId
                 })
                 .where("id", "=", shipmentId)
@@ -23288,26 +23127,12 @@ export async function postShipment(
             `Cannot void a shipment in ${shipmentHeader.status} status`
           );
         }
-        // One read of the cutover decides both: a shipment dated before it
-        // is refused (the enable reset the cost layers it relieved), and the
-        // reversal is Provisional on the shipment's date before it, Posted
-        // today after it. Each transaction below reads it again.
-        const legacyDates = await legacyTransferShipmentDates(
+        // The enable reset the cost layers this shipment relieved.
+        await refuseVoidBeforeCutover(
           db,
           companyId,
-          shipmentHeader,
-          shipmentLines.data
-        );
-        const { cutoverDate, postingStatus, voidDate } = await voidAtCutover(
-          db,
-          companyId,
-          {
-            documentPostingDate: legacyDates
-              ? (cutover) => legacyShipmentVoidDate(legacyDates, cutover)
-              : shipmentHeader.postingDate,
-            today,
-            message: INVENTORY_VOID_BEFORE_CUTOVER_ERROR
-          }
+          shipmentHeader.postingDate,
+          INVENTORY_VOID_BEFORE_CUTOVER_ERROR
         );
         switch (shipmentHeader.sourceDocument) {
           case "Sales Order": {
@@ -23334,6 +23159,12 @@ export async function postShipment(
               throw new Error("Failed to fetch sales order");
             if (salesOrderLines.error)
               throw new Error("Failed to fetch sales order lines");
+
+            // Every void posts its reversal: Provisional before the
+            // company's accounting cutover, Posted after it. Read here to
+            // decide whether to resolve a period, and again inside the
+            // transaction.
+            const postingStatus = await journalPostingStatus(db, companyId);
 
             const reversingJournalLines: Omit<
               Database["public"]["Tables"]["journalLine"]["Insert"],
@@ -23477,7 +23308,7 @@ export async function postShipment(
               if (itemTrackingType === "Inventory") {
                 // Create positive adjustment to restore inventory
                 itemLedgerInserts.push({
-                  postingDate: voidDate,
+                  postingDate: today,
                   itemId: shipmentLine.itemId,
                   quantity: round(shippedQuantity), // Positive to restore inventory
                   locationId: shipmentLine.locationId ?? locationId,
@@ -23499,7 +23330,7 @@ export async function postShipment(
                     )?.["Shipment Line"] === shipmentLine.id
                 )?.id;
                 itemLedgerInserts.push({
-                  postingDate: voidDate,
+                  postingDate: today,
                   itemId: shipmentLine.itemId,
                   quantity: round(shippedQuantity), // Positive to restore inventory
                   locationId: shipmentLine.locationId ?? locationId,
@@ -23527,7 +23358,7 @@ export async function postShipment(
 
                 lineTracking?.forEach((tracking) => {
                   itemLedgerInserts.push({
-                    postingDate: voidDate,
+                    postingDate: today,
                     itemId: shipmentLine.itemId,
                     quantity: 1, // Positive to restore inventory
                     locationId: shipmentLine.locationId ?? locationId,
@@ -23679,7 +23510,7 @@ export async function postShipment(
             // A Provisional journal has no accounting period.
             const accountingPeriodId =
               postingStatus === "Posted" && reversingJournalLines.length > 0
-                ? await getCurrentAccountingPeriod(companyId, db, voidDate)
+                ? await getCurrentAccountingPeriod(companyId, db, today)
                 : null;
 
             const shippedLinesRead = (salesOrderLines.data ?? []).filter(
@@ -23687,7 +23518,7 @@ export async function postShipment(
             );
             await db.transaction().execute(async (trx) => {
               await lockPostedShipment(trx, companyId, shipmentId);
-              await assertCutoverUnchanged(trx, companyId, cutoverDate);
+              await assertPostingStatusUnchanged(trx, companyId, postingStatus);
               await lockOrderLinesAsRead(
                 trx,
                 "salesOrderLine",
@@ -23861,7 +23692,7 @@ export async function postShipment(
                     journalEntryId: voidJournalEntryId,
                     accountingPeriodId,
                     description: `VOID: Sales Shipment ${shipmentHeader.shipmentId}`,
-                    postingDate: voidDate,
+                    postingDate: today,
                     companyId,
                     sourceType: "Sales Shipment",
                     status: postingStatus,
@@ -24176,7 +24007,7 @@ export async function postShipment(
               // Create item ledger entry to restore inventory at source
               if (shippedQuantity !== 0) {
                 itemLedgerInserts.push({
-                  postingDate: voidDate,
+                  postingDate: today,
                   itemId: shipmentLine.itemId,
                   quantity: round(shippedQuantity), // Positive to restore inventory
                   locationId: shipmentLine.locationId,
@@ -24226,7 +24057,6 @@ export async function postShipment(
 
             await db.transaction().execute(async (trx) => {
               await lockPostedShipment(trx, companyId, shipmentId);
-              await assertCutoverUnchanged(trx, companyId, cutoverDate);
               // Every line of the transfer: its status is set from them.
               await lockOrderLinesAsRead(
                 trx,
@@ -24287,6 +24117,12 @@ export async function postShipment(
             if (!shipmentHeader.sourceDocumentId)
               throw new Error("Shipment has no sourceDocumentId");
 
+            // Every void posts its reversal: Provisional before the
+            // company's accounting cutover, Posted after it. Read here to
+            // decide whether to resolve a period, and again inside the
+            // transaction.
+            const postingStatus = await journalPostingStatus(db, companyId);
+
             const [originalJournalLines, originalItemLedger, originalCostRows] =
               await inOrder([
                 () =>
@@ -24318,16 +24154,16 @@ export async function postShipment(
             // A Provisional journal has no accounting period.
             const accountingPeriodId =
               postingStatus === "Posted" && originalJournalLines.length > 0
-                ? await getCurrentAccountingPeriod(companyId, db, voidDate)
+                ? await getCurrentAccountingPeriod(companyId, db, today)
                 : null;
 
             await db.transaction().execute(async (trx) => {
               await setInspectionRelease(trx);
               await lockPostedShipment(trx, companyId, shipmentId);
-              await assertCutoverUnchanged(trx, companyId, cutoverDate);
+              await assertPostingStatusUnchanged(trx, companyId, postingStatus);
               const reversingItemLedger = (originalItemLedger.data ?? []).map(
                 (entry) => ({
-                  postingDate: voidDate,
+                  postingDate: today,
                   itemId: entry.itemId,
                   quantity: -entry.quantity,
                   locationId: entry.locationId,
@@ -24373,7 +24209,7 @@ export async function postShipment(
                   nominalCost: round(-Number(row.nominalCost)),
                   remainingQuantity: round(-Number(row.quantity)),
                   companyId,
-                  postingDate: voidDate
+                  postingDate: today
                 }));
               for (const rows of chunked(costLedgerRows)) {
                 await trx.insertInto("costLedger").values(rows).execute();
@@ -24416,7 +24252,7 @@ export async function postShipment(
                     journalEntryId,
                     accountingPeriodId,
                     description: `VOID Return Shipment ${shipmentHeader.shipmentId}`,
-                    postingDate: voidDate,
+                    postingDate: today,
                     companyId,
                     sourceType: "Sales Return Shipment",
                     status: postingStatus,
@@ -24621,6 +24457,12 @@ export async function postShipment(
               );
             }
 
+            // Every void posts its reversal: Provisional before the
+            // company's accounting cutover, Posted after it. Read here to
+            // decide whether to resolve a period, and again inside the
+            // transaction.
+            const postingStatus = await journalPostingStatus(db, companyId);
+
             const [originalJournalLines, originalItemLedger, originalCostRows] =
               await inOrder([
                 () =>
@@ -24677,7 +24519,7 @@ export async function postShipment(
             const accountingPeriodId =
               postingStatus === "Posted" &&
               (originalJournalLines.length > 0 || writeOffRestores.length > 0)
-                ? await getCurrentAccountingPeriod(companyId, db, voidDate)
+                ? await getCurrentAccountingPeriod(companyId, db, today)
                 : null;
 
             const rewriteOffAccounting =
@@ -24698,7 +24540,7 @@ export async function postShipment(
             await db.transaction().execute(async (trx) => {
               await setInspectionRelease(trx);
               await lockPostedShipment(trx, companyId, shipmentId);
-              await assertCutoverUnchanged(trx, companyId, cutoverDate);
+              await assertPostingStatusUnchanged(trx, companyId, postingStatus);
               // The order before its lines, as a post takes them; the
               // quantities come off the lines as they read under the lock.
               const returnLineById = await lockOrderLines(
@@ -24710,7 +24552,7 @@ export async function postShipment(
               const reversingItemLedger = (originalItemLedger.data ?? [])
                 .filter((entry) => !isWriteOffRestore(entry))
                 .map((entry) => ({
-                  postingDate: voidDate,
+                  postingDate: today,
                   itemId: entry.itemId,
                   quantity: -entry.quantity,
                   locationId: entry.locationId,
@@ -24736,7 +24578,7 @@ export async function postShipment(
                 const item = items.data.find((i) => i.id === entry.itemId);
                 await bookAdjustment(trx, {
                   ledger: {
-                    postingDate: voidDate,
+                    postingDate: today,
                     itemId: entry.itemId,
                     quantity: -Number(entry.quantity),
                     locationId: entry.locationId,
@@ -24788,7 +24630,7 @@ export async function postShipment(
                   nominalCost: round(-Number(row.nominalCost)),
                   remainingQuantity: round(-Number(row.quantity)),
                   companyId,
-                  postingDate: voidDate
+                  postingDate: today
                 }));
               for (const rows of chunked(costLedgerRows)) {
                 await trx.insertInto("costLedger").values(rows).execute();
@@ -24831,7 +24673,7 @@ export async function postShipment(
                     journalEntryId,
                     accountingPeriodId,
                     description: `VOID Purchase Return Shipment ${shipmentHeader.shipmentId}`,
-                    postingDate: voidDate,
+                    postingDate: today,
                     companyId,
                     sourceType: "Purchase Return Shipment",
                     status: postingStatus,
@@ -25299,8 +25141,7 @@ async function planInventoryAdjustment(
     comment,
     scrapReasonId,
     unscrapOfItemLedgerId,
-    projectId,
-    postingDate: requestedPostingDate
+    projectId
   } = input;
 
   const db = ctx.asSystem.pg;
@@ -25466,25 +25307,6 @@ async function planInventoryAdjustment(
   // the company's accounting cutover, Posted after it. Read here to decide
   // whether to resolve a period, and again inside the transaction.
   const postingStatus = await journalPostingStatus(db, companyId);
-  // Storage-unit transfer for a tracked entity: negative at the original
-  // unit, positive at the new one. Value does not move — no GL, no layers.
-  const isStorageUnitTransfer =
-    trackedEntityId &&
-    originalStorageUnitId &&
-    originalStorageUnitId !== storageUnitId;
-  const backdatedTo = backdatedPostingDate(ctx, {
-    requested: requestedPostingDate,
-    today,
-    postingStatus
-  });
-  if (
-    backdatedTo &&
-    (adjustmentType !== "Positive Adjmt." || isStorageUnitTransfer)
-  ) {
-    throw new InvalidInputError(
-      "Only a positive adjustment can take a posting date."
-    );
-  }
   const accountDefaults = await getDefaultPostingGroup(db, companyId);
   if (accountDefaults.error || !accountDefaults.data) {
     throw new Error("Error getting account defaults");
@@ -25587,7 +25409,7 @@ async function planInventoryAdjustment(
   const entityStripe = lotStripe(lotRows, requestedStripe);
 
   const ledgerBase = {
-    postingDate: backdatedTo ?? today,
+    postingDate: today,
     itemId,
     locationId,
     storageUnitId: storageUnitId ?? null,
@@ -25619,7 +25441,7 @@ async function planInventoryAdjustment(
       shelfLife.data?.mode === "Fixed Duration" &&
       shelfLife.data.days
     ) {
-      return parseDate(backdatedTo ?? today)
+      return parseDate(today)
         .add({ days: Number(shelfLife.data.days) })
         .toString();
     }
@@ -25675,6 +25497,13 @@ async function planInventoryAdjustment(
       .where("companyId", "=", companyId)
       .execute();
   };
+
+  // Storage-unit transfer for a tracked entity: negative at the original
+  // unit, positive at the new one. Value does not move — no GL, no layers.
+  const isStorageUnitTransfer =
+    trackedEntityId &&
+    originalStorageUnitId &&
+    originalStorageUnitId !== storageUnitId;
 
   // Scrap/Unscrap offset to the company's scrapAccount so cost of quality is
   // separable on the P&L; analysis slices by dimension (ScrapReason /

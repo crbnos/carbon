@@ -11,23 +11,6 @@ import {
 } from "./account-mapping";
 
 describe("collectAccountDefaultAccountIds", () => {
-  it("leaves out Migration Clearing, which only the opening journal posts to", () => {
-    expect(
-      collectAccountDefaultAccountIds({
-        companyId: "co1",
-        salesAccount: "a-sales",
-        migrationClearingAccount: "a-clearing"
-      })
-    ).toEqual(["a-sales"]);
-    // An account another default also uses stays.
-    expect(
-      collectAccountDefaultAccountIds({
-        retainedEarningsAccount: "a-equity",
-        migrationClearingAccount: "a-equity"
-      })
-    ).toEqual(["a-equity"]);
-  });
-
   it("collects ids from *Account and *AccountId columns only", () => {
     const ids = collectAccountDefaultAccountIds({
       companyId: "company-1",

@@ -353,12 +353,13 @@ tagged `@mcp` (all below except the two `*LinePostedAccount` reads) as `invoicin
 
 How they behave:
 
-- `postSalesInvoice`, `postPurchaseInvoice` and `postMemo` take an optional `postingDate`: a past
-  date, before the accounting cutover only (accounting AGENTS → Journals and the accounting
-  cutover). A backdated invoice keeps its stored `dateIssued` (the posting date when it is null or
-  later, `backdatedIssueDate`), which is its tax point, and its `dateDue`; a memo keeps its
-  `memoDate`. A memo already posted on another date is refused (409). Before the cutover a void
-  posts on the document's own posting date (`voidPostingDate`).
+- On a backdated `postSalesInvoice` or `postPurchaseInvoice`, `backdatedIssueDate` uses
+  the stored `dateIssued` as the tax point, falling back to `postingDate` if missing or
+  later. The invoice keeps its supplied due date. Backdated lines cannot move stock,
+  change fixed assets, bill an order line, lease, rental, service job, project or customer
+  contract, or defer revenue. A backdated `postMemo` keeps `memoDate` and cannot credit
+  a return order, rental or customer contract. Posting an already-posted memo on a
+  different date returns 409.
 - `postSalesInvoice` runs, in order: the party-contact gate, the sales-rule gate (blocked
   returns `{ violations, ruleNames }` as data, which the route returns to
   `useRuleViolations`), the Stripe customer preflight, the Draft→Pending claim, then

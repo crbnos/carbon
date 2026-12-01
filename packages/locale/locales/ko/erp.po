@@ -869,9 +869,6 @@ msgstr "{lotSize}개 중 {acceptedQuantity}개 수락. 나머지는 NCR이 종�
 msgid "{account} has posted history, so it cannot be removed."
 msgstr "{account}은(는) 전기된 이력이 있으므로 제거할 수 없습니다."
 
-msgid "{addedLabel} is not in your files, so Carbon adds it"
-msgstr "{addedLabel}이(가) 파일에 없으므로 Carbon이 추가합니다"
-
 msgid "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 msgstr "{alreadyPlannedItemCount}개 부품 건너뜀 — 이미 미결 작업 지시가 있음"
 
@@ -6862,9 +6859,6 @@ msgstr "Carbon 게시됨"
 msgid "Carbon posts every document dated on or after this day. Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Carbon는 이 날짜 이후의 모든 문서를 전기합니다. 현재 기간 또는 그 이전 3개 기간 중 하나의 첫 번째 날을 선택하세요."
 
-msgid "Carbon posts opening balances against it when you set up accounting. To use an account of yours, enter its number in the default accounts file."
-msgstr "회계를 설정할 때 Carbon은 기초 잔액을 이 계정을 상대로 전기합니다. 자신의 계정을 사용하려면 기본 계정과목 파일에 해당 번호를 입력하세요."
-
 msgid "Carbon posts the opening journal, posts every journal dated on or after the cutover date, and closes the periods before it."
 msgstr "Carbon는 개시 전표를 전기하고, 기준일 이후의 모든 전표를 전기하며, 그 이전 기간을 마감합니다."
 
@@ -7211,8 +7205,8 @@ msgid "Chart line {0}: a new account needs a class."
 msgstr "계정과목표 라인 {0}: 새 계정에 분류가 필요합니다."
 
 #. placeholder {0}: error.line
-msgid "Chart line {0}: Migration Clearing must be an Equity account. Set the line's class to Equity, or take it out of both files and Carbon adds the account."
-msgstr "계정과목표 라인 {0}: 마이그레이션 청산은 자본 계정이어야 합니다. 라인의 클래스를 Equity로 설정하거나 두 파일에서 모두 제거하면 Carbon이 계정을 추가합니다."
+msgid "Chart line {0}: Migration Clearing must be an Equity account."
+msgstr "계정과목표 라인 {0}: 마이그레이션 청산은 자본 계정이어야 합니다."
 
 msgid "Chart line {line}: group \"{group}\" holds accounts of another class."
 msgstr "계정과목표 라인 {line}: \"{group}\" 그룹에는 다른 분류의 계정이 포함되어 있습니다."

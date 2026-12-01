@@ -9,10 +9,7 @@
 import type { Kysely, Selectable, Transaction } from "kysely";
 import type { AccountClass } from "../accounting-cutover";
 import type { KyselyDatabase } from "../client";
-import {
-  hasDefaultFallback,
-  readAccountingCutoverDate
-} from "../journal-posting-status";
+import { readAccountingCutoverDate } from "../journal-posting-status";
 import { isAccountClass } from "../ledger";
 
 export type CutoverDb = Kysely<KyselyDatabase> | Transaction<KyselyDatabase>;
@@ -151,17 +148,9 @@ export const FEATURE_ACCOUNT_DEFAULTS = [
   "contractLossProvisionAccount"
 ] as const satisfies readonly AccountDefaultColumn[];
 
-/**
- * May `column` stay empty? One with a fallback (DEFAULT_FALLBACKS) may, since
- * every posting uses the fallback; so may a feature default. Readiness and
- * the chart import both ask this, so a file the import accepts never leaves a
- * default readiness then refuses.
- */
-export function isOptionalAccountDefault(column: string): boolean {
-  return (
-    hasDefaultFallback(column) ||
-    (FEATURE_ACCOUNT_DEFAULTS as readonly string[]).includes(column)
-  );
+/** May the readiness check leave `column` empty (a feature default)? */
+export function isFeatureAccountDefault(column: string): boolean {
+  return (FEATURE_ACCOUNT_DEFAULTS as readonly string[]).includes(column);
 }
 
 /** The `accountDefault` columns that are not accounts. */

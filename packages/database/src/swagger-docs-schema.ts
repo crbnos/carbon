@@ -169966,8 +169966,6 @@ export default {
           type: "string"
         },
         migrationClearingAccount: {
-          description:
-            "Note:\nThis is a Foreign Key to `account.id`.<fk table='account' column='id'/>",
           format: "text",
           type: "string"
         },

@@ -869,9 +869,6 @@ msgstr "{acceptedQuantity} von {lotSize} angenommen. Der Rest bleibt gesperrt, b
 msgid "{account} has posted history, so it cannot be removed."
 msgstr "{account} hat Buchungsverlauf, daher kann es nicht entfernt werden."
 
-msgid "{addedLabel} is not in your files, so Carbon adds it"
-msgstr "{addedLabel} ist nicht in Ihren Dateien, daher fügt Carbon es hinzu"
-
 msgid "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 msgstr "{alreadyPlannedItemCount} übersprungene Teile — sie haben bereits offene Fertigungsaufträge"
 
@@ -6862,9 +6859,6 @@ msgstr "Carbon gebucht"
 msgid "Carbon posts every document dated on or after this day. Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Carbon bucht jedes Dokument, das an diesem Tag oder später datiert ist. Wählen Sie den ersten Tag der aktuellen Periode oder einer der 3 Perioden davor."
 
-msgid "Carbon posts opening balances against it when you set up accounting. To use an account of yours, enter its number in the default accounts file."
-msgstr "Carbon bucht die Eröffnungssalden dagegen, wenn Sie die Buchhaltung einrichten. Um ein eigenes Konto zu verwenden, geben Sie dessen Nummer in der Datei der Standardkonten ein."
-
 msgid "Carbon posts the opening journal, posts every journal dated on or after the cutover date, and closes the periods before it."
 msgstr "Carbon bucht den Eröffnungsbuchungssatz, bucht jeden Buchungssatz, der an oder nach dem Migrationsdatum datiert ist, und schließt die Perioden davor ab."
 
@@ -7211,8 +7205,8 @@ msgid "Chart line {0}: a new account needs a class."
 msgstr "Kontenplan Zeile {0}: Ein neues Konto benötigt eine Klasse."
 
 #. placeholder {0}: error.line
-msgid "Chart line {0}: Migration Clearing must be an Equity account. Set the line's class to Equity, or take it out of both files and Carbon adds the account."
-msgstr "Kontenplan Zeile {0}: Migration Clearing muss ein Eigenkapitalkonto sein. Setzen Sie die Klasse der Zeile auf Equity, oder entfernen Sie sie aus beiden Dateien, dann fügt Carbon das Konto hinzu."
+msgid "Chart line {0}: Migration Clearing must be an Equity account."
+msgstr "Kontenplan Zeile {0}: Migration Clearing muss ein Eigenkapitalkonto sein."
 
 msgid "Chart line {line}: group \"{group}\" holds accounts of another class."
 msgstr "Kontenplan Zeile {line}: Gruppe „{group}\" enthält Konten einer anderen Klasse."

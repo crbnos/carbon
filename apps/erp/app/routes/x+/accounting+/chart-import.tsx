@@ -171,7 +171,7 @@ export async function action({ request }: ActionFunctionArgs) {
     }
     return {
       files,
-      review: { plan, accounts, companies: ctx.companies }
+      review: { plan, rows: chart.rows, accounts, companies: ctx.companies }
     };
   } catch (err) {
     return data(
@@ -342,6 +342,7 @@ export default function ChartOfAccountsImportRoute() {
         {review && (
           <AccountImportReview
             plan={review.plan}
+            rows={review.rows}
             accounts={review.accounts}
             companies={review.companies}
             isDisabled={planning}

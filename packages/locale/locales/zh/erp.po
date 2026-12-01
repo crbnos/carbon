@@ -869,9 +869,6 @@ msgstr "已接受 {lotSize} 中的 {acceptedQuantity}。其余部分保持冻结
 msgid "{account} has posted history, so it cannot be removed."
 msgstr "{account} 有已过账的历史记录，因此无法删除。"
 
-msgid "{addedLabel} is not in your files, so Carbon adds it"
-msgstr "您的文件中没有 {addedLabel}，因此 Carbon 会添加它"
-
 msgid "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 msgstr "{alreadyPlannedItemCount}个零件已跳过——它们已有未结的工单"
 
@@ -6862,9 +6859,6 @@ msgstr "Carbon已过账"
 msgid "Carbon posts every document dated on or after this day. Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Carbon过账所有日期在此日期或之后的文档。选择当前期间或其前3个期间之一的第一天。"
 
-msgid "Carbon posts opening balances against it when you set up accounting. To use an account of yours, enter its number in the default accounts file."
-msgstr "设置会计时，Carbon 会以该账户为对方账户过账期初余额。如需使用您自己的账户，请在默认账户文件中输入其编号。"
-
 msgid "Carbon posts the opening journal, posts every journal dated on or after the cutover date, and closes the periods before it."
 msgstr "Carbon过账开盘凭证，过账所有日期在过账日期或之后的凭证，并关闭其前的期间。"
 
@@ -7211,8 +7205,8 @@ msgid "Chart line {0}: a new account needs a class."
 msgstr "科目表第 {0} 行：新建账户需要账户类别。"
 
 #. placeholder {0}: error.line
-msgid "Chart line {0}: Migration Clearing must be an Equity account. Set the line's class to Equity, or take it out of both files and Carbon adds the account."
-msgstr "科目表第 {0} 行：迁移清除账户必须是所有者权益账户。请将该行的类别设置为 Equity，或从两个文件中删除该行，Carbon 会添加该账户。"
+msgid "Chart line {0}: Migration Clearing must be an Equity account."
+msgstr "科目表第 {0} 行：迁移清除账户必须是所有者权益账户。"
 
 msgid "Chart line {line}: group \"{group}\" holds accounts of another class."
 msgstr "科目表第 {line} 行：组 \"{group}\" 包含其他账户类别的账户。"

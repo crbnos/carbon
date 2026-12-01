@@ -869,9 +869,6 @@ msgstr "{acceptedQuantity} de {lotSize} aceitos. O restante fica retido até que
 msgid "{account} has posted history, so it cannot be removed."
 msgstr "{account} tem histórico contabilizado, portanto não pode ser removido."
 
-msgid "{addedLabel} is not in your files, so Carbon adds it"
-msgstr "{addedLabel} não está nos seus arquivos, então o Carbon a adiciona"
-
 msgid "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 msgstr "{alreadyPlannedItemCount} peças ignoradas — elas já têm ordens de produção abertas"
 
@@ -6862,9 +6859,6 @@ msgstr "Enviado para o Carbon"
 msgid "Carbon posts every document dated on or after this day. Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Carbon contabiliza cada documento datado em ou após este dia. Escolha o primeiro dia do período atual ou de um dos 3 períodos anteriores."
 
-msgid "Carbon posts opening balances against it when you set up accounting. To use an account of yours, enter its number in the default accounts file."
-msgstr "O Carbon contabiliza os saldos de abertura contra ela quando você configura a contabilidade. Para usar uma conta sua, insira o número dela no arquivo de contas padrão."
-
 msgid "Carbon posts the opening journal, posts every journal dated on or after the cutover date, and closes the periods before it."
 msgstr "Carbon contabiliza o diário de abertura, contabiliza cada diário datado em ou após a data de transição e fecha os períodos anteriores."
 
@@ -7211,8 +7205,8 @@ msgid "Chart line {0}: a new account needs a class."
 msgstr "Linha do plano {0}: uma nova conta precisa de uma classe."
 
 #. placeholder {0}: error.line
-msgid "Chart line {0}: Migration Clearing must be an Equity account. Set the line's class to Equity, or take it out of both files and Carbon adds the account."
-msgstr "Linha do plano {0}: Migration Clearing deve ser uma conta de Patrimônio líquido. Defina a classe da linha como Equity ou retire-a dos dois arquivos, e o Carbon adiciona a conta."
+msgid "Chart line {0}: Migration Clearing must be an Equity account."
+msgstr "Linha do plano {0}: Migration Clearing deve ser uma conta de Patrimônio líquido."
 
 msgid "Chart line {line}: group \"{group}\" holds accounts of another class."
 msgstr "Linha do gráfico {line}: grupo \"{group}\" contém contas de outra classe."

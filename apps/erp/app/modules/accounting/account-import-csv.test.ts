@@ -230,27 +230,6 @@ describe("defaultAccountsTemplate", () => {
     });
   });
 
-  it("requires only what the import cannot supply or leave empty", () => {
-    const optional = defaultAccountsTemplate(ctx)
-      .filter((row) => row.Required === "No")
-      .map((row) => row.Key)
-      .sort();
-    expect(optional).toEqual([
-      "contractLossProvisionAccount",
-      "costOfServiceAccount",
-      "employeeReimbursementsPayableAccount",
-      "intercompanyPayablesAccount",
-      "intercompanyReceivablesAccount",
-      "migrationClearingAccount",
-      "projectExpenseAccount",
-      "projectWorkInProgressAccount",
-      "salesReturnsAccount",
-      "scrapAccount",
-      "serviceRevenueAccount",
-      "warrantyExpenseAccount"
-    ]);
-  });
-
   it("lists each class name once, with the importing company's accounts", () => {
     const classRows = defaultAccountsTemplate(ctx).filter((row) =>
       row.Key.startsWith("asset-class:")

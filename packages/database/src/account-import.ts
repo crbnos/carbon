@@ -9,20 +9,16 @@
 // account it maps to, keeping its id and history; a Carbon account whose
 // number is in the chart is the same account; every other Carbon account is
 // deleted, or merged into the row the review picks while documents or
-// journals use it; every chart row nobody claimed is created. Migration
-// Clearing is Carbon's own account, so no other system's chart has it: left
-// blank, the planner adds its row to the chart. Only before
+// journals use it; every chart row nobody claimed is created. Only before
 // accounting is activated, so nothing has Posted history yet.
 // `planAccountImport` is pure, so the review page and the apply server
 // function compute the same plan. The reads live in ./account-import-reads.
 
 import { MIGRATION_CLEARING_ACCOUNT_CLASS } from "./accounting-cutover.ts";
 import type { AccountDefaultColumn } from "./accounting-cutover/shared.ts";
-import {
-  ACCOUNT_DEFAULT_COLUMNS,
-  isOptionalAccountDefault
-} from "./accounting-cutover/shared.ts";
+import { ACCOUNT_DEFAULT_COLUMNS } from "./accounting-cutover/shared.ts";
 import { Constants } from "./constants.ts";
+import { hasDefaultFallback } from "./journal-posting-status.ts";
 import type { AccountClass } from "./ledger.ts";
 
 export type { AccountDefaultColumn };
@@ -131,21 +127,9 @@ export const ROLE_NAMES = {
   realizedExchangeLossAccount: "Realized Exchange Loss"
 } as const satisfies Record<AccountDefaultColumn, string>;
 
-/** The roles activation readiness demands. */
+/** The roles activation readiness demands: every default with no fallback. */
 export function requiredRoles(): AccountDefaultColumn[] {
-  return ACCOUNT_DEFAULT_COLUMNS.filter(
-    (role) => !isOptionalAccountDefault(role)
-  );
-}
-
-const MIGRATION_CLEARING_ROLE = "migrationClearingAccount";
-/** The number a new company's Migration Clearing account has. */
-const MIGRATION_CLEARING_NUMBER = 3400;
-
-/** The roles the default accounts file must name: every required one but
- *  Migration Clearing, which the planner supplies. */
-export function requiredFileRoles(): AccountDefaultColumn[] {
-  return requiredRoles().filter((role) => role !== MIGRATION_CLEARING_ROLE);
+  return ACCOUNT_DEFAULT_COLUMNS.filter((role) => !hasDefaultFallback(role));
 }
 
 /**
@@ -434,11 +418,6 @@ type ChartChange = {
 };
 
 export type AccountImportPlan = {
-  /** The chart the import leaves: the file's rows, and the row at `addedLine`. */
-  rows: ChartImportRow[];
-  /** The Migration Clearing row the planner added, past the file's last line;
-   *  null when the files name the account. */
-  addedLine: number | null;
   /** The Carbon account each kept chart line is. */
   claims: { line: number; accountId: string }[];
   updates: (ChartChange & { accountId: string })[];
@@ -571,7 +550,7 @@ function resolveDefaults(
     targetByKey.set(k, line);
   }
   const required = [
-    ...requiredFileRoles(),
+    ...requiredRoles(),
     ...assetClassNames.flatMap((name) =>
       FIXED_ASSET_CLASS_COLUMNS.map((column) => assetClassKey(name, column))
     )
@@ -583,75 +562,6 @@ function resolveDefaults(
     }
   }
   return targetByKey;
-}
-
-/**
- * The chart line Migration Clearing takes when the defaults file leaves it
- * blank: the row that is the current account, unchanged; else the row with
- * its name. Null when the chart has neither. A number alone never decides:
- * the customer's 3400 may be any account.
- */
-function existingClearingLine(
-  ctx: AccountImportContext,
-  chartRows: ChartImportRow[]
-): number | null {
-  const currentId =
-    ctx.defaultsByCompany[ctx.importingCompanyId]?.[MIGRATION_CLEARING_ROLE];
-  const current = ctx.chart.find((a) => a.id === currentId);
-  const row =
-    chartRows.find(
-      (r) =>
-        current !== undefined &&
-        key(r.number) === key(current.number ?? "") &&
-        key(r.name) === key(current.name)
-    ) ??
-    chartRows.find(
-      (r) => key(r.name) === key(ROLE_NAMES[MIGRATION_CLEARING_ROLE])
-    );
-  return row?.line ?? null;
-}
-
-/** The number of an added Migration Clearing row: that of the Carbon account it
- *  keeps, else the first free one from the number a new company has. */
-function clearingNumber(
-  kept: string | null | undefined,
-  lineByNumber: Map<string, number>
-): string {
-  if (kept && !lineByNumber.has(key(kept))) return kept;
-  let number = MIGRATION_CLEARING_NUMBER;
-  while (lineByNumber.has(String(number))) number += 1;
-  return String(number);
-}
-
-/** The group of an added Migration Clearing row: an Equity group of the file,
- *  else of Carbon's chart, else a new one whose name no other class has. */
-function clearingGroup(
-  chartRows: ChartImportRow[],
-  classByLine: Map<number, AccountClass>,
-  groupByName: Map<string, ChartAccount>
-): string {
-  const classes = new Map<string, Set<AccountClass | null>>();
-  const add = (group: string, accountClass: AccountClass | null) => {
-    const seen = classes.get(key(group));
-    if (seen) seen.add(accountClass);
-    else classes.set(key(group), new Set([accountClass]));
-  };
-  for (const row of chartRows) {
-    add(row.group, classByLine.get(row.line) ?? null);
-  }
-  for (const group of groupByName.values()) add(group.name, group.class);
-  const holdsOnlyEquity = (group: string) =>
-    [...(classes.get(key(group)) ?? [])].every(
-      (c) => c === MIGRATION_CLEARING_ACCOUNT_CLASS
-    );
-  const known = [
-    ...chartRows.map((r) => r.group),
-    ...[...groupByName.values()].map((g) => g.name)
-  ].find(holdsOnlyEquity);
-  if (known !== undefined) return known;
-  return holdsOnlyEquity(MIGRATION_CLEARING_ACCOUNT_CLASS)
-    ? MIGRATION_CLEARING_ACCOUNT_CLASS
-    : ROLE_NAMES[MIGRATION_CLEARING_ROLE];
 }
 
 /**
@@ -712,8 +622,6 @@ export function planAccountImport(
   resolutions: AccountImportResolutions
 ): AccountImportPlan {
   const plan: AccountImportPlan = {
-    rows: chartRows,
-    addedLine: null,
     claims: [],
     updates: [],
     creates: [],
@@ -756,22 +664,6 @@ export function planAccountImport(
     lineByNumber,
     errors
   );
-  // Migration Clearing left blank takes a row of the chart, else a row added
-  // past its end (6). An added line is in neither `lineByNumber` nor
-  // `rowByLine`, so no account becomes it by number or merges into it.
-  const clearingIsBlank = !defaultRows.some(
-    (r) =>
-      r.number !== null &&
-      resolveDefaultKey(r.key, assetClassNames) === MIGRATION_CLEARING_ROLE
-  );
-  if (clearingIsBlank) {
-    let line = existingClearingLine(ctx, chartRows);
-    if (line === null) {
-      line = chartRows.reduce((last, r) => Math.max(last, r.line), 1) + 1;
-      plan.addedLine = line;
-    }
-    targetByKey.set(MIGRATION_CLEARING_ROLE, line);
-  }
   const { claimByLine, decided, merges } = claimLines(
     ctx,
     leafById,
@@ -836,25 +728,8 @@ export function planAccountImport(
     classByLine.set(row.line, rowClass);
   }
 
-  if (plan.addedLine !== null) {
-    const kept = accountById.get(claimByLine.get(plan.addedLine) ?? "");
-    plan.rows = [
-      ...chartRows,
-      {
-        line: plan.addedLine,
-        number: clearingNumber(kept?.number, lineByNumber),
-        name: ROLE_NAMES[MIGRATION_CLEARING_ROLE],
-        class: MIGRATION_CLEARING_ACCOUNT_CLASS,
-        accountType:
-          DEFAULT_ACCOUNT_TYPE_BY_CLASS[MIGRATION_CLEARING_ACCOUNT_CLASS],
-        group: clearingGroup(chartRows, classByLine, groupByName)
-      }
-    ];
-    classByLine.set(plan.addedLine, MIGRATION_CLEARING_ACCOUNT_CLASS);
-  }
-
   // 7. Kept rows update their account; the rest are created.
-  for (const row of plan.rows) {
+  for (const row of chartRows) {
     const rowClass = classByLine.get(row.line);
     if (!rowClass) continue;
     const accountId = claimByLine.get(row.line);
@@ -916,7 +791,7 @@ export function planAccountImport(
 
   // 9. Groups, by name: an existing group or a new one holds one class.
   const newGroupClass = new Map<string, AccountClass>();
-  for (const row of plan.rows) {
+  for (const row of chartRows) {
     const rowClass = classByLine.get(row.line);
     if (!rowClass) continue;
     const existing = groupByName.get(key(row.group));
