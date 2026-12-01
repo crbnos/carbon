@@ -118,3 +118,14 @@ pnpm exec turbo run typecheck --filter=mes
 - Module guide: `apps/erp/app/modules/service/AGENTS.md`
 - `.ai/specs/2026-10-22-service-jobs-and-returns.md`
 - `.ai/specs/2026-10-31-service-labor-rates-and-time-posting.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `apps/erp/app/routes/x+/service-job+/**`
+- `apps/erp/app/routes/x+/service-jobs+/**`
+- `apps/mes/app/routes/x+/service*`
+- `apps/mes/app/services/service.service.ts`
+- `apps/erp/app/modules/inventory/receipt-service-return.ts`
+- `apps/erp/app/modules/inventory/shipment-service-return.ts`

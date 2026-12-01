@@ -84,3 +84,12 @@ pnpm exec turbo run typecheck --filter=erp
 
 - Purchasing module: `apps/erp/app/modules/purchasing/AGENTS.md`
 - Number scales: `.claude/rules/numeric-precision.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `apps/erp/app/components/Form/ConversionFactor.tsx`
+- `apps/erp/app/modules/shared/shared.service.ts`
+- `packages/database/src/supplier-part-price.ts`
+- `packages/database/supabase/migrations/*conversion*.sql`

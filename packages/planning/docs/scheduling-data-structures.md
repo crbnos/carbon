@@ -136,3 +136,11 @@ pnpm exec turbo run typecheck --filter=erp
 - In-process engine: `.ai/specs/2026-08-19-schedule-in-process-node.md`
 - Batches: `.ai/specs/2026-08-21-job-operation-batching.md`
 - Quote lead time: `.ai/specs/2026-09-22-quote-lead-time-prediction.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `apps/erp/app/routes/x+/priority+/**`
+- `apps/mes/app/routes/x+/operations.tsx`
+- `packages/database/supabase/migrations/*schedul*.sql`

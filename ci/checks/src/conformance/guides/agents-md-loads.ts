@@ -5,9 +5,10 @@
 import { defineCheck, type Violation } from "../../check";
 import { loadGuides } from "../../sources/guides";
 
-// Claude Code reads CLAUDE.md, not AGENTS.md. A folder's guide reaches it only
-// through a CLAUDE.md beside it that imports the guide. The root CLAUDE.md is
-// loaded on its own and may say more.
+// Claude Code reads an AGENTS.md on its own only when no CLAUDE.md is in the
+// working directory or above it, and the repo root has one. So a folder's
+// guide reaches it only through a CLAUDE.md beside it that imports the guide.
+// The root CLAUDE.md is loaded on its own and may say more.
 export const agentsMdLoads = defineCheck({
   id: "agents-md-loads",
   description:
@@ -19,7 +20,7 @@ export const agentsMdLoads = defineCheck({
     guards: {
       rule: ".claude/rules/keep-sources-in-sync.md",
       reason:
-        "Claude Code never loads an AGENTS.md on its own, so a guide without its CLAUDE.md is written for nobody"
+        "With a CLAUDE.md at the repo root, Claude Code does not read an AGENTS.md on its own, so a guide without its CLAUDE.md is written for nobody"
     }
   },
   reads: { repo: loadGuides },
@@ -38,7 +39,7 @@ export const agentsMdLoads = defineCheck({
           file: contents === undefined ? file : claude,
           line: contents === undefined ? 0 : 1,
           snippet: claude,
-          message: `Claude Code never loads ${file}: make ${claude} hold the single line @AGENTS.md.`
+          message: `Claude Code does not load ${file} without a CLAUDE.md beside it: make ${claude} hold the single line @AGENTS.md.`
         });
       }
       return out;

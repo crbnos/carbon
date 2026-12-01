@@ -81,3 +81,10 @@ pnpm exec turbo run typecheck --filter=@carbon/kv
 
 - `packages/dev/docs/dev-shared-services.md` — the other shared containers
 - `packages/kv/AGENTS.md`, `packages/dev/AGENTS.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `packages/kv/**`
+- `packages/env/src/index.ts`

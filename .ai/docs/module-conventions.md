@@ -45,6 +45,14 @@ MES is lighter — flat structure:
 - Services: `apps/mes/app/services/{name}.service.ts`
 - Components: `apps/mes/app/components/`
 
+## Guides
+
+- `AGENTS.md` (with a `CLAUDE.md` holding `@AGENTS.md`) maps the module: domain terms, where to start reading, how it
+  connects.
+- One feature that needs more than a few lines gets `docs/<feature>.md` in the module folder, named in the module's
+  `AGENTS.md` under `## Feature guides`. It is read on demand.
+- Feature knowledge never goes in `.claude/rules/`: a rule is a convention for code anywhere.
+
 ## Service Functions
 
 An operation is a `defineServiceFn` const in `{module}.server.ts`

@@ -129,3 +129,15 @@ pnpm exec turbo run typecheck --filter=mes
 - `.ai/specs/2026-10-21-project-contracts.md` (shop labor, section 10.6)
 - `.ai/research/missing-time-report.md`
 - Projects: `apps/erp/app/modules/projects/docs/projects-system.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `packages/utils/src/timekeeping.ts`
+- `packages/utils/src/contract-funding.ts`
+- `packages/utils/src/rd-tax.ts`
+- `e2e/database/people/save-timesheet-entry.test.ts`
+- `e2e/database/people/submit-timesheet-week.test.ts`
+- `apps/mes/app/routes/x+/timesheet.tsx`
+- `apps/mes/app/components/Timesheet/**`

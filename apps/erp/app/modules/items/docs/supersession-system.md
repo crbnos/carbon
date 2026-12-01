@@ -108,3 +108,12 @@ pnpm exec turbo run typecheck --filter=erp
 - Items module: `apps/erp/app/modules/items/AGENTS.md`
 - MRP: `packages/planning/docs/mrp-system.md`
 - Picked material returns: `apps/erp/app/modules/inventory/docs/traceability-model.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `packages/database/src/supersession-pick.ts`
+- `apps/erp/app/modules/production/production.service.ts`
+- `packages/planning/src/mrp/**`
+- `apps/erp/app/modules/inventory/supersession-pick.ts`

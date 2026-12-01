@@ -91,3 +91,9 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 
 - Sync engine: `packages/ee/src/accounting/docs/accounting-sync-handlers.md`
 - The package: `packages/ee/AGENTS.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `apps/erp/app/routes/api+/webhook.xero.ts`

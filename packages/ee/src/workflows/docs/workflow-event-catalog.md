@@ -128,3 +128,11 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 - `.ai/specs/implemented/2026-07-30-workflows-event-catalog.md`
 - `.ai/specs/implemented/2026-07-30-workflows-catalogs.md`
 - Package guide: `packages/ee/src/workflows/AGENTS.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `packages/lib/src/workflows/**`
+- `scripts/generate-workflow-catalog.ts`
+- `scripts/check-workflow-catalog.ts`

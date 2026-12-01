@@ -137,3 +137,21 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 - `.ai/specs/implemented/2026-08-31-workflow-integration-outputs.md` and the
   `2026-09-01-*-workflow-piece.md` specs in the same folder
 - Actions: `packages/jobs/src/workflows/docs/workflow-actions.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `packages/ee/src/integrations/connections.ts`
+- `packages/ee/src/integrations/connect.ts`
+- `packages/ee/src/integrations/piece-integration.ts`
+- `packages/ee/src/integrations/pieces.ts`
+- `packages/ee/src/google-calendar/**`
+- `apps/erp/app/routes/api+/integrations.connections*`
+- `apps/erp/app/routes/api+/workflows.options.ts`
+- `apps/erp/app/modules/settings/settings.service.ts`
+- `apps/erp/app/modules/settings/ui/Integrations/ConnectionsTab.tsx`
+- `apps/erp/app/modules/workflows/workflows.service.ts`
+- `apps/erp/app/modules/workflows/ui/Builder/fields/OptionsField.tsx`
+- `apps/erp/app/modules/workflows/ui/Builder/config/forms/IntegrationNodeForm.tsx`
+- `packages/ee/src/workflows/runtime/integration.ts`

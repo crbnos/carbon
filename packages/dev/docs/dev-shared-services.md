@@ -98,3 +98,10 @@ pnpm exec turbo run typecheck --filter=@carbon/dev
 
 - `packages/dev/AGENTS.md` — commands, slots, hibernation, the heavy lock
 - `packages/dev/README.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `scripts/restore-database.sh`
+- `scripts/lib/generate-db-types.ts`

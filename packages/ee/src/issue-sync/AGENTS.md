@@ -104,3 +104,15 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 - `.ai/specs/2026-10-17-issue-tracker-sync.md`
 - Tracker clients and webhooks: `packages/ee/src/linear/AGENTS.md`,
   `packages/ee/src/jira/AGENTS.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `packages/jobs/src/inngest/functions/events/issue-sync.ts`
+- `packages/jobs/src/inngest/functions/integrations/linear.ts`
+- `packages/jobs/src/inngest/functions/integrations/jira.ts`
+- `apps/erp/app/routes/api+/integrations.linear.*.ts`
+- `apps/erp/app/routes/api+/integrations.jira.*.ts`
+- `apps/erp/app/components/ActionTasks/Linear/**`
+- `apps/erp/app/components/ActionTasks/Jira/**`

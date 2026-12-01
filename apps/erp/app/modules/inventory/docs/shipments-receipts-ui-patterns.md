@@ -104,3 +104,11 @@ pnpm exec turbo run typecheck --filter=erp
 - Rentals and contracts: `apps/erp/app/modules/sales/AGENTS.md`
 - Contract deliveries: `.ai/specs/2026-10-21-project-contracts.md`
 - Tracked units: `apps/erp/app/modules/inventory/docs/traceability-model.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `apps/erp/app/routes/x+/shipment+/**`
+- `apps/erp/app/routes/x+/receipt+/**`
+- `apps/erp/app/modules/shared/shared.service.ts`

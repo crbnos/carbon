@@ -118,3 +118,14 @@ pnpm exec turbo run typecheck --filter=erp
 - Scrap and unscrap: `.ai/specs/2026-08-06-scrap-unscrap-flow.md`
 - Return of picked material: `.ai/specs/2026-08-04-picked-material-return-timing.md`
 - Number scales: `.claude/rules/numeric-precision.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `packages/database/supabase/migrations/*tracked*.sql`
+- `packages/utils/src/{batch-split,batch-merge,entity-drain,pick-guards}.ts`
+- `apps/erp/app/routes/x+/traceability+/**`
+- `apps/mes/app/services/operations.service.ts`
+- `packages/lib/src/production/event-writes.ts`
+- `apps/erp/app/modules/projects/projects.service.ts`

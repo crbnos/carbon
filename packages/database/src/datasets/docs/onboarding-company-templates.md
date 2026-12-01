@@ -142,3 +142,13 @@ runs `pnpm db:check:datasets` (skip with `CARBON_SKIP_DATASET_CHECK=1`):
 - `packages/jobs/src/backups/AGENTS.md` (the restore wipe, `wipeAndLoad`)
 - `apps/erp/app/modules/service/docs/service-jobs.md`, `.claude/rules/workflow-database-migration.md`
 - Posted-document decisions: `.ai/specs/2026-09-22-demo-data-completeness.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `packages/jobs/src/inngest/functions/tasks/company-template.ts`
+- `packages/jobs/src/demo-planning.ts`
+- `packages/jobs/src/scripts/plan-company.ts`
+- `apps/erp/app/routes/onboarding+/industry.tsx`
+- `apps/erp/app/services/onboarding.server.ts`

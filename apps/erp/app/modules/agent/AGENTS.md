@@ -69,3 +69,11 @@ None. No conformance check or oxlint rule covers the SDK.
 ## See also
 
 - Agent history, persistence and docs tools: `.claude/rules/agent-knowledge-base.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `apps/erp/app/routes/api+/ai+/**`
+- `apps/erp/app/modules/quality/quality.service.ts`
+- `packages/utils/src/llm.ts`

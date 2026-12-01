@@ -127,3 +127,21 @@ pnpm exec turbo run typecheck --filter=erp
 - Baseline contract: `packages/jobs/manifests/README.md`
 - Module guides: `packages/jobs/AGENTS.md`, `apps/erp/app/modules/settings/AGENTS.md`
 - A migration's backup steps: `.claude/rules/workflow-database-migration.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `packages/jobs/src/inngest/functions/tasks/company-backup.ts`
+- `packages/jobs/src/inngest/functions/tasks/company-export.ts`
+- `packages/jobs/src/inngest/functions/tasks/company-import.ts`
+- `packages/jobs/src/inngest/functions/tasks/company-restore.ts`
+- `apps/erp/app/modules/settings/backups.service.ts`
+- `apps/erp/app/modules/settings/settings.service.ts`
+- `apps/erp/app/modules/settings/ui/Backups/**`
+- `apps/erp/app/routes/x+/settings+/backups.tsx`
+- `apps/erp/app/routes/api+/settings.backup-summary.ts`
+- `apps/erp/app/routes/api+/settings.backup-restore-status.$restoreRunId.ts`
+- `apps/erp/app/services/onboarding.server.ts`
+- `packages/jobs/src/scripts/check-backups.ts`
+- `packages/jobs/manifests/**`

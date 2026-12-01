@@ -73,3 +73,10 @@ pnpm exec turbo run typecheck --filter=erp
 ## Design records
 
 - The quality module: `apps/erp/app/modules/quality/AGENTS.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `apps/erp/app/routes/x+/quality+/risks*.tsx`
+- `packages/database/supabase/migrations/*risk*.sql`

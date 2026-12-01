@@ -119,3 +119,10 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 - `.ai/specs/implemented/2026-07-30-workflows-matcher.md`
 - `.ai/specs/implemented/2026-07-31-workflows-scheduling.md`
 - Package guide: `packages/ee/src/workflows/AGENTS.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `packages/jobs/src/inngest/functions/workflows/**`
+- `packages/ee/src/workflows/sync.ts`

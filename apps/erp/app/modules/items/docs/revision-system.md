@@ -83,3 +83,11 @@ pnpm exec turbo run typecheck --filter=erp
 
 - Items module: `apps/erp/app/modules/items/AGENTS.md`
 - Method line sourcing: `apps/erp/app/modules/items/docs/method-material-sourcing.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `apps/erp/app/routes/x+/items+/revisions.new.tsx`
+- `packages/database/supabase/migrations/*revisions*.sql`
+- `packages/database/supabase/migrations/*make-method-version*.sql`

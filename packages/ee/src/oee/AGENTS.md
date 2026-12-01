@@ -137,3 +137,13 @@ pnpm exec turbo run typecheck --filter=@carbon/jobs
 - Production: `apps/erp/app/modules/production/AGENTS.md`
 - Locks and the press order: `packages/database/AGENTS.md`
 - Gates: `packages/ee/AGENTS.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `packages/ee/src/sense/**`
+- `packages/jobs/src/inngest/functions/integrations/oee-*.ts`
+- `apps/erp/app/routes/api+/webhook.sense.$companyId.ts`
+- `packages/database/src/machine-time.ts`
+- `packages/lib/src/production/event-writes.ts`

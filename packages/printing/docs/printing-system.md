@@ -113,3 +113,10 @@ pnpm exec turbo run typecheck --filter=@carbon/jobs
 
 - The package: `packages/printing/AGENTS.md`, `packages/printing/printing-integration.md`
 - Kanban labels: `apps/erp/app/modules/inventory/docs/kanban-system.md` (Labels)
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `packages/documents/**`
+- `packages/jobs/src/inngest/functions/tasks/print-job/**`

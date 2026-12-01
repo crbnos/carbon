@@ -123,3 +123,16 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 - `.ai/specs/implemented/2026-10-09-project-billing.md`
 - `.ai/specs/2026-10-21-project-contracts.md` (Part CLINs, billing basis)
 - Projects: `apps/erp/app/modules/projects/docs/projects-system.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `apps/erp/app/modules/sales/sales.service.ts`
+- `apps/erp/app/modules/sales/contract-clin.ts`
+- `packages/ee/src/project-revenue/**`
+- `apps/erp/app/modules/accounting/project-revenue.ts`
+- `apps/erp/app/modules/accounting/ui/RevenueRecognition/ProjectRevenueProgress.ee.tsx`
+- `packages/utils/src/project-billing.ts`
+- `packages/jobs/src/invoicing/contract-funding.ts`
+- `apps/erp/app/modules/sales/ui/Contracts/ContractLineBilling*.tsx`

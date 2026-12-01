@@ -91,7 +91,7 @@ Rules, by area:
 - Server: conventions-services, module-files, concurrency, authentication-system, environment-configuration, audit-log-system,
   event-system, workflow-event-system, workflow-edge-function, numeric-precision, date-handling
 - UI: conventions-ui, conventions-forms, flash-system, i18n-lingui-system, table-infinite-scroll, table-csv-export, clientAction-patterns,
-  realtime-system, service-workers
+  realtime-system, service-workers, erp-routes
 - Platform: mcp-tools-reference, agent-knowledge-base, changelog-authoring, pdf-generation-patterns, email-design, csv-import-system,
   sst-deployment-infrastructure
 

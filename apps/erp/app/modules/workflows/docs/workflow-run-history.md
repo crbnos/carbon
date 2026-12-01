@@ -108,3 +108,10 @@ pnpm exec turbo run typecheck --filter=erp
 - `.ai/specs/implemented/2026-07-31-workflows-run-history.md`
 - Module guide: `apps/erp/app/modules/workflows/AGENTS.md`
 - Engine: `packages/jobs/src/workflows/docs/workflow-engine.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `packages/jobs/src/inngest/functions/scheduled/workflow-run-retention.ts`
+- `packages/jobs/src/workflows/retention.ts`

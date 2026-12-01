@@ -133,3 +133,9 @@ pnpm exec turbo run typecheck --filter=erp
 - Scrap and unscrap: `.ai/specs/2026-08-06-scrap-unscrap-flow.md`
 - Projects: `.ai/specs/2026-10-03-projects.md` (Project stock)
 - Inspection hold: `.ai/specs/2026-11-03-goods-in-inspection-hold.md`, `apps/erp/app/modules/quality/docs/inspection-system.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `packages/api/src/stock-stripes.ts`

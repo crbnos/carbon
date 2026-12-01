@@ -101,3 +101,12 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 - Cost objectives, unallowable cost, timekeeping: `apps/erp/app/modules/projects/docs/government-contracting.md`
 - Project ledger and Cost Plus billing: `apps/erp/app/modules/projects/docs/projects-system.md`, `apps/erp/app/modules/projects/docs/project-billing.md`
 - Module guides: `apps/erp/app/modules/projects/AGENTS.md`, `packages/ee/AGENTS.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `apps/erp/app/modules/projects/projects.service.ts`
+- `packages/jobs/src/inngest/functions/tasks/indirect-rates.ts`
+- `apps/erp/app/modules/accounting/ui/IndirectRates/**`
+- `apps/erp/app/routes/x+/accounting+/indirect-*.tsx`

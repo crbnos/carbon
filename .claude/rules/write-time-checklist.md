@@ -11,7 +11,7 @@ run this list.
 
 - Pick the sections the task touches, not only the file in front of you.
 - Skip a line marked **Only if** unless its condition holds.
-- A bracketed name is the rule in `.claude/rules/` with the detail. Each question stands alone.
+- A bracketed name is the rule in `.claude/rules/` with the detail; a bracketed path is the feature guide. Each question stands alone.
 
 ## Enforced by a check
 
@@ -41,7 +41,7 @@ The commit fails on these; do not re-answer them. If a check fires, fix the code
 - **Only if** the write takes untracked stock out (a negative `itemLedger` row): when no bin was chosen, does the bin
   come from stock (`planUntrackedDraw`; `planHeldUntrackedDraw` for nonconforming or returned stock;
   `shipmentSourceBinChooser` for a document line), never NULL or "the first row"? Does a serial or batch row use
-  the bin the unit holds stock in? Does a reversal book against the row it reverses? [inventory-system]
+  the bin the unit holds stock in? Does a reversal book against the row it reverses? [`apps/erp/app/modules/inventory/docs/inventory-system.md`]
 - **Only if** the batch emits an event: emit it once, after the batch.
 - **Only if** a scheduled job short-circuits on "no work": does the predicate include every table the run writes,
   stale output included?
@@ -93,7 +93,7 @@ The commit fails on these; do not re-answer them. If a check fires, fix the code
   loader's `locationToday` prop; SQL uses `location_today(location_id, company_id)`, never `CURRENT_DATE` in a
   location function. Memo and cache keys include today. [date-handling]
 - **Only if** a date fallback chain (`promisedDate → orderDate + leadTime`) on a document row: does a sibling engine
-  already have one? Extract one pure function and call it from both. [mrp-system]
+  already have one? Extract one pure function and call it from both. [`packages/planning/docs/mrp-system.md`]
 - **Only if** the logic reads a bounded window: an entity whose evidence lies outside the window gets no verdict.
   Test the last day in and the first day out.
 - **Only if** the logic compares or converts quantities: measure in the unit the action writes. Check the view
@@ -108,7 +108,7 @@ The commit fails on these; do not re-answer them. If a check fires, fix the code
 - A `CREATE OR REPLACE FUNCTION` says `-- Forked from <file>` and keeps every guard the newest definition had.
   [workflow-database-migration]
 - **Only if** a new table has a CHECK across nullable FK columns: add it to the dataset wipe and run
-  `pnpm db:check:datasets`. [onboarding-company-templates]
+  `pnpm db:check:datasets`. [`packages/database/src/datasets/docs/onboarding-company-templates.md`]
 
 ## UI
 

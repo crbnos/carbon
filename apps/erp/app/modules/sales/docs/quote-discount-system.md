@@ -119,3 +119,9 @@ pnpm exec turbo run typecheck --filter=erp
 
 - `apps/erp/app/modules/sales/AGENTS.md`
 - `.claude/rules/numeric-precision.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `packages/database/supabase/migrations/*pricing-rules*.sql`

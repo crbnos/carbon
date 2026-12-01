@@ -138,3 +138,15 @@ pnpm exec turbo run typecheck --filter=erp
 - Budget control, earned value, stop work: `packages/ee/src/project-control/AGENTS.md`
 - Burden: `packages/ee/src/indirect-rates/AGENTS.md`
 - Specs: `.ai/specs/2026-10-03-projects.md`, `.ai/specs/2026-10-21-project-contracts.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `e2e/database/projects/post-timesheet/**`
+- `e2e/database/projects/post-project-issue/**`
+- `e2e/database/projects/post-project-expense*`
+- `e2e/database/projects/post-project-stock-transfer*`
+- `packages/api/src/stock-stripes.ts`
+- `apps/erp/app/modules/inventory/grouped-receipt.ts`
+- `packages/ee/src/pegging/**`

@@ -123,3 +123,10 @@ pnpm exec turbo run typecheck --filter=erp
 - One document's edits: `.ai/specs/2026-11-04-per-document-edits.md`
 - Approval signatures: `.ai/specs/2026-10-28-approval-signatures.md`
 - The package: `packages/documents/AGENTS.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `apps/erp/app/routes/x+/templates+/**`
+- `apps/erp/app/components/DocumentTemplateEditor/**`

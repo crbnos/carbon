@@ -69,3 +69,10 @@ pnpm exec turbo run typecheck --filter=erp
 
 - Items module: `apps/erp/app/modules/items/AGENTS.md`
 - Method versions: `apps/erp/app/modules/items/docs/revision-system.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `apps/erp/app/routes/x+/items+/update.tsx`
+- `packages/database/supabase/migrations/**`

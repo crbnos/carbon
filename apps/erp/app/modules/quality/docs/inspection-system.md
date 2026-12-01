@@ -117,3 +117,16 @@ pnpm exec turbo run typecheck --filter=@carbon/database
 - PMI plans: `.ai/specs/2026-10-27-pmi-inspection-plans.md`
 - Grid entry: `.ai/specs/2026-11-05-inspection-entry-ergonomics.md`
 - Execution view: `.ai/specs/implemented/2026-07-21-inbound-inspection-execution.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `apps/erp/app/routes/x+/inspection+/**`
+- `apps/erp/app/routes/x+/inspection-document+/**`
+- `apps/erp/app/routes/x+/quality+/inspection-plans*.tsx`
+- `apps/mes/app/components/Inspection/**`
+- `apps/mes/app/routes/x+/inspection*.tsx`
+- `packages/database/src/quality.ts`
+- `packages/database/supabase/migrations/*inspection*.sql`
+- `apps/erp/app/modules/inventory/inventory.service.ts`

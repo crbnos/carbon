@@ -112,3 +112,17 @@ pnpm exec turbo run typecheck --filter=erp
 - Module guides: `apps/erp/app/modules/accounting/AGENTS.md`, `apps/erp/app/modules/purchasing/AGENTS.md`
 - Capital projects: `apps/erp/app/modules/projects/docs/projects-system.md`
 - A returned unit's cost layer: `apps/erp/app/modules/inventory/docs/inventory-system.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `apps/erp/app/routes/x+/fixed-asset+/**`
+- `apps/erp/app/routes/x+/depreciation-run+/**`
+- `apps/erp/app/routes/x+/accounting+/fleet.tsx`
+- `packages/database/supabase/migrations/*fixed-asset*`
+- `packages/database/supabase/migrations/*fleet-bridge*`
+- `packages/database/supabase/migrations/*job-to-asset*`
+- `packages/database/supabase/migrations/*rental-agreements*`
+- `packages/database/supabase/migrations/*lease-enum*`
+- `apps/erp/app/modules/projects/project-cip.ts`

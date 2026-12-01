@@ -133,3 +133,14 @@ pnpm exec turbo run typecheck --filter=@carbon/jobs
 - `.ai/specs/2026-08-19-licensing-entitlement-system.md`
 - `.claude/rules/commercial-licensing.md`
 - `packages/stripe/AGENTS.md`, `packages/ee/AGENTS.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `packages/ee/src/plan*.ts`
+- `packages/database/supabase/migrations/*billing*.sql`
+- `apps/erp/app/routes/api+/webhook.stripe.ts`
+- `packages/jobs/src/inngest/functions/scheduled/weekly.ts`
+- `packages/jobs/src/inngest/functions/scheduled/inactive-companies.ts`
+- `packages/jobs/src/inngest/functions/scheduled/purge-company.ts`

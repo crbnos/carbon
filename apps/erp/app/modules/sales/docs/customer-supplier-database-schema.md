@@ -103,3 +103,11 @@ pnpm exec turbo run typecheck --filter=erp
 
 - `apps/erp/app/modules/sales/AGENTS.md`, `apps/erp/app/modules/purchasing/AGENTS.md`
 - `.claude/rules/conventions-database.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `packages/database/supabase/migrations/*customer*`
+- `packages/database/supabase/migrations/*supplier*`
+- `apps/erp/app/modules/purchasing/**`

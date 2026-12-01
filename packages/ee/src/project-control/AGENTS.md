@@ -93,7 +93,7 @@ line here.
 
 - **projects** — the baseline `schedule` gives BCWS; the ledger gives ACWP
   (`apps/erp/app/modules/projects/docs/projects-system.md`). Stop work sits in `updateProjectStatus`.
-- **purchasing, production, inventory** — the routes in `paths:` call
+- **purchasing, production, inventory** — the routes under "Code outside this folder" call
   `checkProjectBudget`.
 - **accounting** — the close task "Close earned value for the period"
   (`earned-value-closed`) and the ACWP export of a Closed period.
@@ -111,3 +111,15 @@ pnpm exec turbo run typecheck --filter=erp
 
 - `.ai/specs/implemented/2026-10-09-government-contracting.md` (Phase 5c)
 - Commercial code: `packages/ee/AGENTS.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `apps/erp/app/routes/x+/purchase-order+/$orderId.new.tsx`
+- `apps/erp/app/routes/x+/purchase-order+/$orderId.$lineId.details.tsx`
+- `apps/erp/app/routes/x+/purchase-order+/$orderId.finalize.tsx`
+- `apps/erp/app/routes/x+/projects+/issue.tsx`
+- `apps/erp/app/routes/x+/job+/new.tsx`
+- `apps/erp/app/routes/x+/job+/$jobId.details.tsx`
+- `apps/erp/app/modules/projects/ui/Costs/ProjectEarnedValue.ee.tsx`

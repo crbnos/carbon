@@ -99,3 +99,13 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 - Research: `.ai/research/wbs-interop-and-contract-financing.md` (SF 1443 lines)
 - Projects, cost objectives, unallowable cost: `apps/erp/app/modules/projects/docs/government-contracting.md`
 - Contracts: `apps/erp/app/modules/sales/AGENTS.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `apps/erp/app/routes/x+/contract+/$id.financing*.tsx`
+- `apps/erp/app/modules/sales/ui/Contracts/ContractFinancing*.ee.tsx`
+- `apps/erp/app/routes/file+/contract+/financing.*`
+- `packages/database/src/deposit-scope.ts`
+- `packages/utils/src/payment-funding.ts`

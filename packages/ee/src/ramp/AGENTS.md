@@ -152,3 +152,14 @@ pnpm exec turbo run typecheck --filter=erp
 - Sync engine: `packages/ee/src/accounting/docs/accounting-sync-handlers.md`
 - Guides: `packages/ee/AGENTS.md`, `packages/jobs/AGENTS.md`,
   `apps/erp/app/modules/invoicing/AGENTS.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `packages/jobs/src/inngest/functions/integrations/ramp-sync*.ts`
+- `packages/jobs/src/inngest/functions/integrations/ramp-sweep.ts`
+- `apps/erp/app/modules/invoicing/ui/Charge/**`
+- `apps/erp/app/routes/x+/invoicing+/charges*.tsx`
+- `apps/erp/app/routes/api+/integrations.ramp.oauth.ts`
+- `apps/erp/app/routes/api+/webhook.ramp.$companyId.ts`

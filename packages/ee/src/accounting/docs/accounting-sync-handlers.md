@@ -149,3 +149,11 @@ pnpm exec turbo run typecheck --filter=@carbon/jobs
 - Documents: `.ai/specs/implemented/2026-08-05-accounting-document-representation.md`
 - Rules: `.claude/rules/event-system.md`
 - Guides: `packages/ee/AGENTS.md`, `packages/jobs/AGENTS.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `packages/jobs/src/inngest/functions/integrations/**`
+- `packages/jobs/src/inngest/functions/events/sync.ts`
+- `packages/jobs/src/inngest/functions/events/sync-tables.ts`

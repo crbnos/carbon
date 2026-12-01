@@ -100,3 +100,11 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 
 - `.ai/specs/2026-10-17-issue-tracker-sync.md`
 - Sibling: `packages/ee/src/linear/AGENTS.md`
+
+## Code outside this folder
+
+Nothing loads this guide for these files.
+
+- `packages/jobs/src/inngest/functions/integrations/jira.ts`
+- `apps/erp/app/routes/api+/integrations.jira.*.ts`
+- `apps/erp/app/components/ActionTasks/Jira/**`
