@@ -3,12 +3,16 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getRegistryId } from "@carbon/testing";
-import { defineRecord, row } from "@carbon/testing/helpers";
+import { defineRecord, type FormValues, row } from "@carbon/testing/helpers";
+import type {
+  jobCompleteValidator,
+  jobValidator
+} from "~/modules/production/production.models";
 
 export interface JobInput {
   /** A part made in house (`replenishmentSystem: "Make"`), by the ID the item picker lists. */
   part: { id: string; readableId: string };
-  quantity: number;
+  quantity: FormValues<typeof jobValidator>["quantity"];
 }
 
 export const job = defineRecord({
@@ -16,7 +20,10 @@ export const job = defineRecord({
 
   async create({ app, ui, db, company }, input: JobInput) {
     await app.open("/x/job/new");
-    await ui.fill({ itemId: input.part.readableId, quantity: input.quantity });
+    await ui.fill<typeof jobValidator>({
+      itemId: input.part.readableId,
+      quantity: input.quantity
+    });
     await ui.submit();
     // The test's part is new, so this is its only job.
     const made = await row(
@@ -41,7 +48,9 @@ export const job = defineRecord({
       await app.open(`/x/job/${job.id}/details`);
       await ui.action(getRegistryId("job.complete")).tap();
       const dialog = ui.dialog(getRegistryId("job.completeDialog"));
-      await dialog.fill({ quantityComplete: quantity });
+      await dialog.fill<typeof jobCompleteValidator>({
+        quantityComplete: quantity
+      });
       await dialog.submit();
     },
     async cancel() {

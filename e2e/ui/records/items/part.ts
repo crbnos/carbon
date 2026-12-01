@@ -5,35 +5,30 @@
 import {
   defineRecord,
   faker,
+  type FormValues,
   row,
   rows,
   unique
 } from "@carbon/testing/helpers";
-
-export interface PartInput {
-  /** The part ID people see; a new unique one when left out. */
-  readableId?: string;
-  name?: string;
-  replenishmentSystem?: "Buy" | "Make" | "Buy and Make";
-  unitCost?: number;
-  /** The unit of measure's name as the picker lists it: "Box". */
-  unitOfMeasure?: string;
-}
+import type {
+  itemCostValidator,
+  partValidator
+} from "~/modules/items/items.models";
 
 export const part = defineRecord({
   name: "part",
 
-  async create({ app, ui, db, company }, input: PartInput) {
-    const readableId = input.readableId ?? unique("T").replace(" ", "-");
+  async create(
+    { app, ui, db, company },
+    input: FormValues<typeof partValidator>
+  ) {
+    const readableId = input.id ?? unique("T").replace(" ", "-");
     await app.open("/x/part/new");
-    await ui.fill({
-      id: readableId,
-      name: input.name ?? faker.commerce.productName(),
-      replenishmentSystem: input.replenishmentSystem ?? "Buy",
-      ...(input.unitOfMeasure === undefined
-        ? {}
-        : { unitOfMeasureCode: input.unitOfMeasure }),
-      ...(input.unitCost === undefined ? {} : { unitCost: input.unitCost })
+    await ui.fill<typeof partValidator>({
+      name: faker.commerce.productName(),
+      replenishmentSystem: "Buy",
+      ...input,
+      id: readableId
     });
     await ui.submit();
     const item = await row(
@@ -49,17 +44,9 @@ export const part = defineRecord({
 
   actions: (part, { app, ui }) => ({
     /** Saves the part's costing form. */
-    async setCost(cost: {
-      unitCost: number;
-      costingMethod?: "Average" | "FIFO" | "LIFO";
-    }) {
+    async setCost(cost: FormValues<typeof itemCostValidator>) {
       await app.open(`/x/part/${part.id}/costing`);
-      await ui.fill({
-        ...(cost.costingMethod === undefined
-          ? {}
-          : { costingMethod: cost.costingMethod }),
-        unitCost: cost.unitCost
-      });
+      await ui.fill<typeof itemCostValidator>(cost);
       await ui.submit();
     }
   }),

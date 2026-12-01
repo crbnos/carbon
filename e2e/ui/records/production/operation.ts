@@ -4,6 +4,8 @@
 
 import { getRegistryId } from "@carbon/testing";
 import { defineRecord, row, rows } from "@carbon/testing/helpers";
+import type { nonScrapQuantityValidator } from "@mes/services/models";
+import type { jobOperationValidator } from "~/modules/production/production.models";
 
 export interface OperationInput {
   job: { id: string };
@@ -20,7 +22,7 @@ export const operation = defineRecord({
     // Opens an empty operation form in the page; nothing is sent yet.
     await ui.action(getRegistryId("job.addOperation")).tap();
     const form = ui.form(getRegistryId("job.operationForm"));
-    await form.fill({ processId: input.process });
+    await form.fill<typeof jobOperationValidator>({ processId: input.process });
     await form.submit();
     const made = await row(
       db
@@ -46,7 +48,7 @@ export const operation = defineRecord({
       await mes.open(`/x/operation/${operation.id}`);
       await ui.action(getRegistryId("operation.logCompleted")).tap();
       const dialog = ui.dialog(getRegistryId("operation.quantityDialog"));
-      await dialog.fill({ quantity });
+      await dialog.fill<typeof nonScrapQuantityValidator>({ quantity });
       await dialog.submit();
     }
   }),

@@ -5,7 +5,7 @@ The helpers Carbon's end-to-end tests are written with, and what the app shares 
 | Export | What it is | Who imports it |
 | --- | --- | --- |
 | `@carbon/testing` | `TestRegistry` and `getRegistryId(key)` for test ids, `getFieldProps(name, type)` and `getFieldId(name)` for form fields, `appStateAttributes`. No imports of its own. | the app and tests |
-| `@carbon/testing/helpers` | `test` and `expect` (e2e's, with `ui`, `mes`, `db` and `company` in every test), `faker`, `defineRecord`, `bindRecord`, `unique`, `row`, `rows` | tests and records |
+| `@carbon/testing/helpers` | `FormValues`, `test` and `expect` (e2e's, with `ui`, `mes`, `db` and `company` in every test), `faker`, `defineRecord`, `bindRecord`, `unique`, `row`, `rows` | tests and records |
 
 | Layer | File | What it does |
 | --- | --- | --- |
@@ -18,10 +18,10 @@ The helpers Carbon's end-to-end tests are written with, and what the app shares 
 ```ts
 export const part = defineRecord({
   name: "part",
-  async create({ app, ui, db, company }, input: { name: string }) {
+  async create({ app, ui, db, company }, input: FormValues<typeof partValidator>) {
     const readableId = unique("P").replace(" ", "-");
     await app.open("/x/part/new");
-    await ui.fill({ id: readableId, name: input.name });
+    await ui.fill<typeof partValidator>({ ...input, id: readableId });
     await ui.submit();
     return row(db.from("item").select("id, readableId").eq("readableId", readableId).eq("companyId", company.id));
   },
@@ -50,6 +50,7 @@ test("my-fork.part: a part keeps its name", { session: "user" }, async ({ carbon
 - **Filter every question by `company.id`** (and the record's own id). Some tables have no `companyId`; reach those through a row that has one.
 - **Keep one record for both apps.** `operation` is made in the ERP and worked in the MES. An action opens the page it works on (`app.open` or `mes.open`), so a test may go from one app to the other.
 - **Make up with `faker` what a test does not check**, in the record's `create`; write what it does check in the test. faker repeats itself, so wrap a value that must be new: `unique(faker.company.name())`.
+- **Take a form's fields and values from the app's validator**: `ui.fill<typeof partValidator>({ … })`, and `FormValues<typeof partValidator>` for what a record takes, imported with `import type`. Never write them again, or under other names: a field the form loses then stops the tests compiling.
 - **Put queries in a record**, not in a test. A test reads `await part.cost()`.
 - **Say whether a tap submits.** `tap({ waitForSubmission: true })` for a button that posts a form (saves, approves, receives); plain `tap()` for one that only opens a dialog or drawer in the page (Add Line Item, Finalize, Post). `ui` waits for that submission, not for any request: the page loads data on its own too. Waiting for a submission that never comes fails after 30 seconds.
 

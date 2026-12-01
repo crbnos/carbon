@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { magicLinkValidator } from "@carbon/auth";
 import { expect, test } from "@carbon/testing/helpers";
 
 // The email alone signs in: the app takes the local sign-in shortcut
@@ -11,7 +12,9 @@ test.setup(
   { sessions: ["user"] },
   async ({ app, browser, session, ui }) => {
     await app.open("/login");
-    await ui.fill({ email: process.env.CARBON_TEST_EMAIL ?? "" });
+    await ui.fill<typeof magicLinkValidator>({
+      email: process.env.CARBON_TEST_EMAIL ?? ""
+    });
     await ui.submit();
     await expect
       .poll(() => browser.evaluate(() => location.pathname), {

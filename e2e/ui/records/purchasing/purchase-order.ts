@@ -3,13 +3,25 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getRegistryId } from "@carbon/testing";
-import { defineRecord, row, rows } from "@carbon/testing/helpers";
+import {
+  defineRecord,
+  type FormValues,
+  row,
+  rows
+} from "@carbon/testing/helpers";
+import type {
+  purchaseOrderLineValidator,
+  purchaseOrderValidator
+} from "~/modules/purchasing/purchasing.models";
 
-export interface PurchaseOrderLineInput {
+type Line = FormValues<typeof purchaseOrderLineValidator>;
+
+export interface PurchaseOrderLineInput extends Pick<
+  Line,
+  "purchaseQuantity" | "supplierUnitPrice"
+> {
   /** The part ID as the item picker lists it. */
   part: { readableId: string };
-  quantity: number;
-  unitPrice: number;
 }
 
 export const purchaseOrder = defineRecord({
@@ -20,7 +32,9 @@ export const purchaseOrder = defineRecord({
     input: { supplier: { id: string; name: string } }
   ) {
     await app.open("/x/purchase-order/new");
-    await ui.fill({ supplierId: input.supplier.name });
+    await ui.fill<typeof purchaseOrderValidator>({
+      supplierId: input.supplier.name
+    });
     await ui.submit();
     // The test's supplier is new, so this is its only order.
     const order = await row(
@@ -34,15 +48,14 @@ export const purchaseOrder = defineRecord({
   },
 
   actions: (order, { app, ui, db, company }) => ({
-    async addLine(line: PurchaseOrderLineInput) {
+    async addLine({ part, ...line }: PurchaseOrderLineInput) {
       await app.open(`/x/purchase-order/${order.id}/details`);
       // Opens the line form in a drawer; nothing is sent yet.
       await ui.action(getRegistryId("purchaseOrder.addLine")).tap();
       const form = ui.form(getRegistryId("purchaseOrder.lineForm"));
-      await form.fill({
-        itemId: line.part.readableId,
-        purchaseQuantity: line.quantity,
-        supplierUnitPrice: line.unitPrice
+      await form.fill<typeof purchaseOrderLineValidator>({
+        itemId: part.readableId,
+        ...line
       });
       await form.submit();
     },

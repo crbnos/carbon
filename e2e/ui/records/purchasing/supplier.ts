@@ -3,15 +3,25 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getRegistryId } from "@carbon/testing";
-import { defineRecord, faker, row, unique } from "@carbon/testing/helpers";
+import {
+  defineRecord,
+  faker,
+  type FormValues,
+  row,
+  unique
+} from "@carbon/testing/helpers";
+import type { supplierValidator } from "~/modules/purchasing/purchasing.models";
 
 export const supplier = defineRecord({
   name: "supplier",
 
-  async create({ app, ui, db, company }, input: { name?: string }) {
+  async create(
+    { app, ui, db, company },
+    input: Pick<FormValues<typeof supplierValidator>, "name">
+  ) {
     const name = input.name ?? unique(faker.company.name());
     await app.open("/x/supplier/new");
-    await ui.fill({ name });
+    await ui.fill<typeof supplierValidator>({ name });
     await ui.submit();
     const made = await row(
       db

@@ -3,9 +3,30 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { expect, type Locator, type Screen } from "e2e";
+import type { z } from "zod";
 import { getFieldId, getRegistryId } from "./registry.ts";
 
 export type FieldValue = string | number | boolean;
+
+type Fields<Output> = Output extends unknown ? keyof Output : never;
+type Value<Output, Field> = Output extends unknown
+  ? Field extends keyof Output
+    ? Output[Field]
+    : never
+  : never;
+
+/**
+ * What a form takes, by field, from the validator the app gives it:
+ * `FormValues<typeof partValidator>`. A field the form loses, or a value it no
+ * longer takes, stops the tests compiling. A picker is filled with what it
+ * lists, such as a process's name, whatever id the form then posts.
+ */
+export type FormValues<Validator extends z.ZodType> = {
+  [Field in Fields<z.infer<Validator>>]?: Extract<
+    Value<z.infer<Validator>, Field>,
+    FieldValue
+  >;
+};
 
 /**
  * The app as a test sees it: actions, fields, forms and dialogs found by their
@@ -17,8 +38,12 @@ export interface Ui {
   action(id: string): Action;
   /** The form field whose validator key is `name`. */
   field(name: string): Field;
-  /** Fills each field by its validator key, in the order given. */
-  fill(values: Record<string, FieldValue>): Promise<void>;
+  /** Fills each field of the form with this validator, in the order given:
+   *  `ui.fill<typeof partValidator>({ name: "Bracket" })`. A field given as
+   *  undefined is left as it is. */
+  fill<Validator extends z.ZodType = never>(
+    values: [Validator] extends [never] ? never : FormValues<NoInfer<Validator>>
+  ): Promise<void>;
   /** Taps this scope's `action:submit` and waits for the app to answer. */
   submit(): Promise<void>;
   /** The same calls, inside the dialog with this `dialog:` id. */
@@ -219,7 +244,7 @@ export function createUi(
     field,
     async fill(values) {
       for (const [name, value] of Object.entries(values)) {
-        await field(name).fill(value);
+        if (value !== undefined) await field(name).fill(value as FieldValue);
       }
     },
     async submit() {
