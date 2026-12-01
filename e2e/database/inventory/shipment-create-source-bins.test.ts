@@ -371,6 +371,70 @@ describe("shipment create source bins", () => {
     return shipmentLineBins(shipment.id);
   };
 
+  /** Ships a sales order whole (`by: "order"`) or by its only line. */
+  const shipSalesOrder = async (
+    key: string,
+    lines: { itemId: string; quantity: number; storageUnitId?: string }[],
+    by: "order" | "line" = "order"
+  ) => {
+    const salesOrderId = `${f.prefix}-so-${key}`;
+    await seed(f, async (trx) => {
+      await trx
+        .insertInto("salesOrder")
+        .values({
+          id: salesOrderId,
+          salesOrderId: `SO-${key}`,
+          customerId: f.customerId,
+          currencyCode: "USD",
+          exchangeRate: 1,
+          locationId: f.locationId,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .insertInto("salesOrderShipment")
+        .values({ id: salesOrderId, companyId: f.companyId })
+        .execute();
+      await trx
+        .insertInto("salesOrderLine")
+        .values(
+          lines.map((line, i) => ({
+            id: `${salesOrderId}-line-${i}`,
+            salesOrderId,
+            salesOrderLineType: "Part" as const,
+            itemId: line.itemId,
+            saleQuantity: line.quantity,
+            unitPrice: 25,
+            methodType: "Pull from Inventory" as const,
+            unitOfMeasureCode: "EA",
+            locationId: f.locationId,
+            storageUnitId: line.storageUnitId ?? null,
+            companyId: f.companyId,
+            createdBy: USER
+          }))
+        )
+        .execute();
+    });
+    const shipment = unwrap(
+      await invokeCreate(
+        handlesOf(f.ctx),
+        by === "order"
+          ? {
+              type: "shipmentFromSalesOrder",
+              salesOrderId,
+              locationId: f.locationId
+            }
+          : {
+              type: "shipmentFromSalesOrderLine",
+              salesOrderLineId: `${salesOrderId}-line-0`,
+              locationId: f.locationId
+            }
+      )
+    );
+    return shipmentLineBins(shipment.id);
+  };
+
   test("a warehouse transfer line with no From bin ships from the bin that holds the stock", async () => {
     const item = await newItem("wt-no-bin");
     await stock(item, [
@@ -605,5 +669,71 @@ describe("shipment create source bins", () => {
     expect(
       await shipSalesReturn("empty", [{ itemId: item, quantityReceived: 2 }])
     ).toEqual([null]);
+  });
+
+  // The whole order and one line of it are shipped by two branches.
+  for (const by of ["order", "line"] as const) {
+    const shipped = by === "order" ? "sales order" : "sales order line";
+    test(`a ${shipped} with no bin ships from the bin that covers it, not a fuller quarantine unit`, async () => {
+      const item = await newItem(`so-no-bin-${by}`);
+      await stock(item, [
+        { storageUnitId: quarantine, quantity: 20 },
+        { storageUnitId: binA, quantity: 2 },
+        { storageUnitId: binB, quantity: 5 },
+        {
+          storageUnitId: otherBin,
+          quantity: 50,
+          locationId: f.otherLocationId
+        }
+      ]);
+      expect(
+        await shipSalesOrder(
+          `no-bin-${by}`,
+          [{ itemId: item, quantity: 4 }],
+          by
+        )
+      ).toEqual([binB]);
+    });
+
+    test(`a ${shipped} keeps the bin it names, even one that is short`, async () => {
+      const item = await newItem(`so-named-${by}`);
+      await stock(item, [
+        { storageUnitId: binA, quantity: 1 },
+        { storageUnitId: binB, quantity: 5 }
+      ]);
+      expect(
+        await shipSalesOrder(
+          `named-${by}`,
+          [{ itemId: item, quantity: 4, storageUnitId: binA }],
+          by
+        )
+      ).toEqual([binA]);
+    });
+
+    test(`a ${shipped} whose only stock is quarantined names no bin`, async () => {
+      const item = await newItem(`so-quarantined-${by}`);
+      await stock(item, [{ storageUnitId: quarantine, quantity: 20 }]);
+      expect(
+        await shipSalesOrder(
+          `quarantined-${by}`,
+          [{ itemId: item, quantity: 4 }],
+          by
+        )
+      ).toEqual([null]);
+    });
+  }
+
+  test("two sales order lines of one item do not count the same stock", async () => {
+    const item = await newItem("so-two");
+    await stock(item, [
+      { storageUnitId: binA, quantity: 3 },
+      { storageUnitId: binB, quantity: 3 }
+    ]);
+    const bins = await shipSalesOrder("two", [
+      { itemId: item, quantity: 3 },
+      { itemId: item, quantity: 3 }
+    ]);
+    // Either line may come first.
+    expect(bins.sort()).toEqual([binA, binB]);
   });
 });
