@@ -39,6 +39,25 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { limit, cursor, sorts, filters } =
     getGenericQueryFilters(searchParams);
 
+  // A page that cannot be read in full is an error, never a partial page: a
+  // record shown without its photos reads as "no photos were taken".
+  const failed = async (cause: unknown) => {
+    if (cursor) {
+      logger.error("Failed to load a later page of job step records", {
+        companyId,
+        error: cause
+      });
+      return listErrorPage("stepRecords");
+    }
+    throw redirect(
+      path.to.production,
+      await flash(
+        request,
+        error(cause, "Failed to fetch job operation step records")
+      )
+    );
+  };
+
   const stepRecords = await getJobOperationStepRecords(
     client,
     jobId,
@@ -51,23 +70,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       search
     }
   );
-
-  if (stepRecords.error) {
-    if (cursor) {
-      logger.error("Failed to load a later page of job step records", {
-        companyId,
-        error: stepRecords.error
-      });
-      return listErrorPage("stepRecords");
-    }
-    throw redirect(
-      path.to.production,
-      await flash(
-        request,
-        error(stepRecords.error, "Failed to fetch job operation step records")
-      )
-    );
-  }
+  if (stepRecords.error) return failed(stepRecords.error);
 
   const page = toPage(
     stepRecords.data ?? [],
@@ -83,12 +86,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       .map((record) => record.id),
     companyId
   );
-  if (files.error) {
-    logger.error("Failed to load step record photos", {
-      companyId,
-      error: files.error
-    });
-  }
+  if (files.error) return failed(files.error);
+
   const filesByRecord = Map.groupBy(
     files.data ?? [],
     (file) => file.stepRecordId

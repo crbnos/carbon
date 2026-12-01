@@ -39,7 +39,6 @@ import {
 } from "@carbon/api/stock-stripes";
 import type { Database, Json } from "@carbon/database";
 import {
-  fetchAllByIds,
   fetchAllFromTable,
   fetchAllRecords,
   getCompanyTimeZone,
@@ -10426,37 +10425,48 @@ export async function fetchJobStepRecords(
   companyId: string,
   operationId?: string
 ): Promise<StepRecord[]> {
-  const records = await fetchAllRecords<StepRecord>(() => {
-    const query = client
-      .rpc("get_job_operation_step_records", {
-        p_job_id: jobId,
-        p_company_id: companyId
-      })
-      .select(
-        "id, jobOperationStepId, index, type, name, value, numericValue, booleanValue, userValue, unitOfMeasureCode, minValue, maxValue, operationId, operationDescription, itemId, itemReadableId, createdAt, createdBy"
-      );
-    if (operationId) query.eq("operationId", operationId);
-    return query.order("jobOperationStepId").order("index").order("id");
-  });
+  // The records and their photos, read side by side. The photos are found
+  // through their record's step and operation, so the read does not wait for
+  // the record ids.
+  type StepFileRow = NonNullable<StepRecord["files"]>[number] & {
+    stepRecordId: string;
+  };
+  const [records, files] = await Promise.all([
+    fetchAllRecords<StepRecord>(() => {
+      const query = client
+        .rpc("get_job_operation_step_records", {
+          p_job_id: jobId,
+          p_company_id: companyId
+        })
+        .select(
+          "id, jobOperationStepId, index, type, name, value, numericValue, booleanValue, userValue, unitOfMeasureCode, minValue, maxValue, operationId, operationDescription, itemId, itemReadableId, createdAt, createdBy"
+        );
+      if (operationId) query.eq("operationId", operationId);
+      return query.order("jobOperationStepId").order("index").order("id");
+    }),
+    fetchAllRecords<StepFileRow>(() => {
+      const query = client
+        .from("jobOperationStepRecordFile")
+        .select(
+          "id, stepRecordId, path, label, sortOrder, jobOperationStepRecord!inner(jobOperationStep!inner(operationId, jobOperation!inner(jobId)))"
+        )
+        .eq("companyId", companyId)
+        .eq(
+          "jobOperationStepRecord.jobOperationStep.jobOperation.jobId",
+          jobId
+        );
+      if (operationId) {
+        query.eq(
+          "jobOperationStepRecord.jobOperationStep.operationId",
+          operationId
+        );
+      }
+      return query.order("id");
+    })
+  ]);
   if (records.error) throw new Error(records.error.message);
-  const rows = records.data ?? [];
-
-  // An Inspection record's photos live in their own rows.
-  const inspectionIds = rows
-    .filter((record) => record.type === "Inspection")
-    .map((record) => record.id);
-  if (inspectionIds.length === 0) return rows;
-  const files = await fetchAllByIds(inspectionIds, (batch) =>
-    client
-      .from("jobOperationStepRecordFile")
-      .select("id, stepRecordId, path, label, sortOrder")
-      .in("stepRecordId", batch)
-      .eq("companyId", companyId)
-      .order("stepRecordId")
-      .order("sortOrder")
-      .order("id")
-  );
   if (files.error) throw new Error(files.error.message);
+  const rows = records.data ?? [];
   const filesByRecord = Map.groupBy(
     files.data ?? [],
     (file) => file.stepRecordId
