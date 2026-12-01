@@ -9,7 +9,7 @@ files describe them (see `.claude/rules/keep-sources-in-sync.md`).
 | `ds-rules.md`, `docs/` | Design system rules, domain and system docs | The thing they describe exists |
 | `specs/` | Live designs. `implemented/` holds shipped designs, `archived/` superseded ones (see `specs/AGENTS.md`) | Always |
 | `research/` | Competitor and industry surveys | Always |
-| `playbooks/` | Two flows driven by hand that no test can run yet. Add none | No test covers it |
+| `playbooks/` | Old notes on flows that no test covers whole. Add none | No test replaces it yet |
 | `plans/` | Implementation plans | The work is not finished, the plan has *Execution notes*, or something names it |
 | `runs/` | Run logs. `runs/<id>/` holds harness run artifacts (`packages/harness/src/layout.ts`) | The run is recent, or something names it |
 | `reviews/` | Point-in-time reviews | Something names it |

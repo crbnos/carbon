@@ -44,7 +44,9 @@ regression guard.
 Driving the app with `/test` proves the change in front of you and nothing
 after it: that is scratch. How a feature behaves is written in its tests and
 their comments, which fail when it changes; a note beside them goes stale and
-nothing says so.
+nothing says so. `.ai/playbooks/` holds such notes, one for each flow no test
+covers whole yet: add none, never count one as proof, and delete one with the
+test that replaces it.
 
 `ci/checks` is the only place a test may read source or migration text.
 Anywhere else, a regex over a `.sql` or `.ts` file is a change detector: an
