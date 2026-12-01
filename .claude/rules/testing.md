@@ -4,6 +4,7 @@ paths:
   - "**/*.test.tsx"
   - "**/*.test.sql"
   - "**/*-test-fixture.ts"
+  - "e2e/ui/**/*.ts"
 ---
 
 # Writing tests
@@ -37,8 +38,13 @@ regression guard.
 | A decision, calculation, parser, plan | **Pure core** test next to the code (`foo.ts` → `foo.test.ts`) | every `pnpm test` |
 | Anything whose truth is in Postgres: posting, RLS, triggers, RPC results, ordering | **Database test**: `e2e/database/**` (vitest) or `e2e/database/sql/*.test.sql` | CI's Database tests job (`database-tests.yml`) and a local database |
 | A structural rule across many files ("every migration…", "no file imports…") | **Conformance check** in `packages/checks` | `pnpm test` (`@carbon/checks`) |
-| A user flow across pages | **Browser playbook** via `/test`, cached in `.ai/playbooks/` | by hand / agents |
+| A user flow across pages that must keep working | **Browser test**: `e2e/ui/<module>/*.e2e.ts` | by hand, `pnpm --filter @carbon/e2e ui`; CI does not run it yet |
 | "My change works" | **Scratch** | never committed |
+
+Driving the app with `/test` proves the change in front of you and nothing
+after it: that is scratch. What it leaves in `.ai/playbooks/` is a hint on how
+to reach a page. Nothing runs a playbook, so it is never proof and never a
+reason to leave a test out.
 
 `packages/checks` is the only place a test may read source or migration text.
 Anywhere else, a regex over a `.sql` or `.ts` file is a change detector: an
@@ -149,7 +155,7 @@ into the next file.
 Test a component's rule by pulling it into a function (`deriveRows`,
 `canSubmit`) and testing that. A test that replaces `React.useState`, mocks
 the form kit, or greps rendered HTML for a library's markup tests the mocks.
-Interaction belongs in a browser playbook.
+Interaction that must keep working belongs in a browser test (`e2e/ui`).
 
 ## Database tests
 

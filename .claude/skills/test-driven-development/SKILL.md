@@ -29,7 +29,7 @@ network / clock / filesystem).
 
 One behaviour, named as a sentence (`"rejects a receipt line with zero
 quantity"`). Decide the home first (rule → "Where a check lives"): pure core,
-database test, conformance check, browser playbook, or scratch.
+database test, conformance check, browser test, or scratch.
 
 ```bash
 pnpm --filter <pkg> exec vitest run <path/to/file.test.ts>
