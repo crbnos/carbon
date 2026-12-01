@@ -4,7 +4,6 @@
 
 import bwipjs from "@bwip-js/node";
 import type { Database } from "@carbon/database";
-import type { TrackedEntityAttributes } from "@carbon/utils/types";
 import { Image, Text, View } from "@react-pdf/renderer";
 import { generateQRCode } from "../../../qr/qr-code";
 import {
@@ -17,7 +16,7 @@ import { Cell, TextCell } from "../Cell";
 import { columnWidths } from "../columns";
 import { breakLongItemWord, itemTextOverflowStyle } from "../itemText";
 import { useTw } from "../tw";
-import type { PackingSlipData, PackingSlipTrackedEntity } from "./types";
+import type { PackingSlipData } from "./types";
 import {
   buildPackingSlipEntityVars,
   buildPackingSlipLineVars,
@@ -25,6 +24,8 @@ import {
 } from "./vars";
 
 type ShipmentLine = Database["public"]["Views"]["shipmentLines"]["Row"];
+
+const isShipped = (line: ShipmentLine) => (line.shippedQuantity ?? 0) > 0;
 
 async function generateBarcode(text: string): Promise<string> {
   const buffer = await bwipjs.toBuffer({
@@ -38,33 +39,6 @@ async function generateBarcode(text: string): Promise<string> {
   return `data:image/png;base64,${buffer.toString("base64")}`;
 }
 
-/** A line's entities, in the order they were assigned on the shipment. */
-function groupEntitiesByLine(entities: PackingSlipTrackedEntity[]) {
-  const byLine = new Map<string, PackingSlipTrackedEntity[]>();
-  for (const entity of entities) {
-    const lineId = (entity.attributes as TrackedEntityAttributes)?.[
-      "Shipment Line"
-    ];
-    if (!lineId) continue;
-    const list = byLine.get(lineId);
-    if (list) list.push(entity);
-    else byLine.set(lineId, [entity]);
-  }
-  const index = (entity: PackingSlipTrackedEntity) =>
-    (entity.attributes as TrackedEntityAttributes)?.["Shipment Line Index"] ??
-    Number.POSITIVE_INFINITY;
-  for (const list of byLine.values()) {
-    list.sort(
-      (a, b) =>
-        index(a) - index(b) ||
-        (a.readableId ?? a.id).localeCompare(b.readableId ?? b.id, undefined, {
-          numeric: true
-        })
-    );
-  }
-  return byLine;
-}
-
 export function LineItemsBlock({
   block,
   data
@@ -73,7 +47,9 @@ export function LineItemsBlock({
   data: PackingSlipData;
 }) {
   const tw = useTw();
-  const { shipmentLines, trackedEntities, thumbnails, theme } = data;
+  const { shipmentLines, trackedEntitiesByLine, thumbnails, theme } = data;
+  const entitiesOf = (line: ShipmentLine) =>
+    (line.id && trackedEntitiesByLine[line.id]) || [];
   const opts = { ...DEFAULT_LINE_ITEMS_OPTIONS, ...block.options };
   const overflow = itemTextOverflowStyle(opts);
   const t = makeText(packingSlipTexts.lineItems, block, data.vars);
@@ -159,14 +135,10 @@ export function LineItemsBlock({
     );
   }
 
-  const entitiesByLine = groupEntitiesByLine(trackedEntities);
-  const shippedLines = shipmentLines.filter(
-    (line) => (line?.shippedQuantity ?? 0) > 0
-  );
   // Without tracked entities the serial column is absent and the table is
   // 9/12 wide, as before.
-  const hasTrackedEntities = shippedLines.some(
-    (line) => line.id && entitiesByLine.has(line.id)
+  const hasTrackedEntities = shipmentLines.some(
+    (line) => isShipped(line) && entitiesOf(line).length > 0
   );
   const w = columnWidths(
     [
@@ -199,10 +171,9 @@ export function LineItemsBlock({
         </TextCell>
       </View>
 
-      {shippedLines.map((line: ShipmentLine) => {
+      {shipmentLines.filter(isShipped).map((line: ShipmentLine) => {
         const barcodeDataUrl = generateBarcode(line?.itemReadableId || "");
-        const trackedEntitiesForLine =
-          (line.id && entitiesByLine.get(line.id)) || [];
+        const trackedEntitiesForLine = entitiesOf(line);
         const isEven = rowIndex % 2 === 0;
         rowIndex++;
         const rowBg = !opts.zebra || isEven ? "bg-white" : "bg-gray-50";

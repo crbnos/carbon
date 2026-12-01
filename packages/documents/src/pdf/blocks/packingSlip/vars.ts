@@ -56,24 +56,10 @@ export function buildPackingSlipVars(
   };
 }
 
-/** An entity without a serial or batch number prints its id. */
-const serialBatchNumber = (entity: PackingSlipTrackedEntity) =>
-  entity.readableId || entity.id;
-
-/** One tracked entity's variables, for the serial cell printed once per entity. */
-export function buildPackingSlipEntityVars(
-  entity: PackingSlipTrackedEntity
-): Pick<
-  RowVars<"packingSlip", "line">,
-  "line.serialBatch" | "line.trackedEntityId"
-> {
-  return {
-    "line.serialBatch": serialBatchNumber(entity),
-    "line.trackedEntityId": entity.id
-  };
-}
-
-/** Elsewhere in the row, the entity variables list every entity of the line. */
+/**
+ * The serial cell prints once per tracked entity with that entity's variables
+ * (`buildPackingSlipEntityVars`); elsewhere in the row they list every entity.
+ */
 export function buildPackingSlipLineVars(
   line: PackingSlipData["shipmentLines"][number],
   entities: PackingSlipTrackedEntity[],
@@ -97,8 +83,20 @@ export function buildPackingSlipLineVars(
     "line.shippedQuantity": str(line.shippedQuantity),
     "line.orderQuantity": str(line.orderQuantity),
     "line.unit": str(line.unitOfMeasure),
-    "line.serialBatch": entities.map(serialBatchNumber).join(", "),
+    "line.serialBatch": entities.map((e) => e.serialBatch).join(", "),
     "line.trackedEntityId": entities.map((e) => e.id).join(", ")
+  };
+}
+
+export function buildPackingSlipEntityVars(
+  entity: PackingSlipTrackedEntity
+): Pick<
+  RowVars<"packingSlip", "line">,
+  "line.serialBatch" | "line.trackedEntityId"
+> {
+  return {
+    "line.serialBatch": entity.serialBatch,
+    "line.trackedEntityId": entity.id
   };
 }
 

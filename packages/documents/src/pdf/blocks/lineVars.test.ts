@@ -181,17 +181,17 @@ describe("sales line part numbers", () => {
 
   it("prints a packing slip line's serial numbers, not entity ids", () => {
     const entities = [
-      { id: "sUEpWL7sFEEf7Ya5ZIQ4A", readableId: "41013", attributes: {} },
-      { id: "legacyEntityId", readableId: null, attributes: {} }
+      { id: "sUEpWL7sFEEf7Ya5ZIQ4A", serialBatch: "41013" },
+      { id: "Hq2xK9vLmN3pR7sT1uW4Y", serialBatch: "41014" }
     ];
     const row = buildPackingSlipLineVars(
       { ...customerPart, partNumberDisplay: null } as never,
       entities,
       {}
     );
-    expect(row["line.serialBatch"]).toBe("41013, legacyEntityId");
+    expect(row["line.serialBatch"]).toBe("41013, 41014");
     expect(row["line.trackedEntityId"]).toBe(
-      "sUEpWL7sFEEf7Ya5ZIQ4A, legacyEntityId"
+      "sUEpWL7sFEEf7Ya5ZIQ4A, Hq2xK9vLmN3pR7sT1uW4Y"
     );
     expect(buildPackingSlipEntityVars(entities[0]!)).toEqual({
       "line.serialBatch": "41013",
