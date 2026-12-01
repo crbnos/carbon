@@ -104,13 +104,10 @@ the type-scoped `revisions` array.
   NOT copied: costs, `itemUnitSalePrice`, `requiresConfiguration` and the
   blocked flags, `minimumReserveQuantity`, supersession, pick method, shelf life,
   `itemPlanning.planningHorizonDays`, `itemPlanning.responsibleEmployee`.
-- **Deleting an item deletes its price breaks first.** `supplierPart.itemId`
-  cascades from `item`, but `supplierPartPrice → supplierPart` is
-  `ON DELETE RESTRICT`, and every revision of an item with price breaks now
-  carries them. `deleteItemsWithPriceBreaks(trx, { itemIds, companyId })` deletes
-  the price breaks and then the items, scoped to the company, inside the
-  caller's Kysely transaction — so an item delete Postgres refuses (ledger
-  history, tracked entities) leaves the price breaks in place. Two callers, both
+- **Deleting an item** cascades to its supplier parts and their price breaks.
+  `deleteItems(trx, { itemIds, companyId })` first deletes the inspection plans
+  made from its model, in the caller's Kysely transaction, so an item delete
+  Postgres refuses (ledger history, tracked entities) keeps them. Two callers, both
   gated by `assert_company_access(companyId, 'parts_delete')` (the `item` /
   `makeMethod` DELETE rule):
   - `deleteItem(client, db, id, companyId)` — the Item Master delete. A refusal
@@ -121,8 +118,6 @@ the type-scoped `revisions` array.
     stop on it, so the affected row / notice is never removed while its draft
     survives; `updateChangeNoticeAffectedItemChangeType` checks `parts_delete`
     before it creates the replacement draft, and reports a late failure.
-  Deleting a single **supplier part** that has price breaks
-  (`deleteSupplierPart`) is still refused by the same constraint.
 - UI form: `RevisionForm.tsx`; version switcher menus ("Versions" submenu) live in
   the type tables (`PartsTable.tsx`, etc.), shown only when `revisions.length > 1`,
   linking each sibling by its item id. Badge component: `ItemWithRevision.tsx`.

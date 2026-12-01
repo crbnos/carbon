@@ -7,7 +7,7 @@ import { importMethods } from "~/modules/shared/shared.service";
 import type { MethodRowsAdded } from "~/modules/shared/types";
 import { insertCompany, locationOf, newCompany, USER, seed } from "./company";
 import type { Db } from "./database";
-import { localServiceRoleClient } from "./supabase";
+import { getTestServiceRoleClient } from "./supabase";
 
 /**
  * A scratch company for the method import. Items, all revision 0:
@@ -22,7 +22,7 @@ import { localServiceRoleClient } from "./supabase";
  * (Inspection), work center `Mill`.
  */
 export async function createMethodImport(db: Db) {
-  const client = localServiceRoleClient();
+  const client = getTestServiceRoleClient();
   const company = newCompany();
   const { prefix, companyId, groupId } = company;
   const locationId = `${prefix}-plant`;

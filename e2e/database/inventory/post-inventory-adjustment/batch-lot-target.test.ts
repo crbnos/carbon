@@ -19,8 +19,8 @@ describe("adjustment of a named lot", () => {
   let binB: string;
   let binC: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     binA = `${f.prefix}-bin-a`;
     binB = `${f.prefix}-bin-b`;
     binC = `${f.prefix}-bin-c`;

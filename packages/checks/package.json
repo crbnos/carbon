@@ -14,6 +14,7 @@
     "invariants": "tsx src/scripts/run-invariants.ts",
     "license-headers": "tsx src/scripts/license-headers.ts",
     "lint": "oxlint --fix",
+    "migration-order": "tsx src/scripts/migration-order.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "workflow-events": "tsx src/scripts/check-workflow-events.ts"
@@ -23,6 +24,7 @@
     "@carbon/database": "workspace:*",
     "@carbon/ee": "workspace:*",
     "@carbon/env": "workspace:*",
+    "@carbon/testing": "workspace:*",
     "@types/node": "catalog:",
     "@types/pg": "8.15.6",
     "libpg-query": "18.1.5",

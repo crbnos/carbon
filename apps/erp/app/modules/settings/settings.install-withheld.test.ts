@@ -2,12 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+// @vitest-environment-options {"CARBON_EDITION":"cloud"}
+
 import type { Database } from "@carbon/database";
 import { createClient } from "@supabase/supabase-js";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 
 // Only Carbon Cloud withholds an install; `@carbon/env` reads it as it loads.
-vi.hoisted(() => vi.stubEnv("CARBON_EDITION", "cloud"));
 const { isIntegrationInstallWithheld } = await import("./settings.service");
 
 const withheld = (

@@ -2,7 +2,8 @@
   "name": "mes",
   "type": "module",
   "dependencies": {
-    "@carbon/serve": "workspace:*"
+    "@carbon/serve": "workspace:*",
+    "@carbon/testing": "workspace:*"
   },
   "devDependencies": {
     "@carbon/account": "workspace:*",

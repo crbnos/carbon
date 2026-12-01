@@ -17,10 +17,11 @@ import {
   type Connect,
   withRefusedWrites
 } from "@e2e/helpers/database";
-import { localApiKeyClient } from "@e2e/helpers/supabase";
+import { getTestApiKeyClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
+import { vi } from "vitest";
 import {
   updatePurchaseInvoiceField,
   updateSalesInvoiceField
@@ -179,7 +180,7 @@ async function salesInvoicesKey(f: InvoiceFixture) {
       createdBy: USER
     } as never)
     .execute();
-  return localApiKeyClient(rawKey);
+  return getTestApiKeyClient(rawKey);
 }
 
 /** Waits until a statement of another connection waits on a lock `holder`
@@ -189,17 +190,18 @@ async function blockedBy(holder: Kysely<KyselyDatabase>, done: () => boolean) {
   const { rows } = await sql<{
     pid: number;
   }>`SELECT pg_backend_pid() AS pid`.execute(holder);
-  for (let attempt = 0; attempt < 200; attempt++) {
-    if (done()) {
-      throw new Error("The operation finished without waiting for the lock");
-    }
-    const waiting = await sql<{ count: number }>`
+  await vi.waitUntil(
+    async () => {
+      if (done()) {
+        throw new Error("The operation finished without waiting for the lock");
+      }
+      const waiting = await sql<{ count: number }>`
       SELECT count(*)::int AS count FROM pg_stat_activity
       WHERE ${rows[0]!.pid}::int = ANY(pg_blocking_pids(pid))`.execute(holder);
-    if (waiting.rows[0]!.count > 0) return;
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  }
-  throw new Error("No connection waited for the lock");
+      return waiting.rows[0]!.count > 0;
+    },
+    { timeout: 15_000, interval: 25 }
+  );
 }
 
 /** A Draft purchase invoice of the fixture's supplier, and a second

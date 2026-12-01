@@ -20,9 +20,9 @@ let f: Company;
 let other: Company;
 let purchaseOrderId: string;
 
-test.beforeAll(async ({ fileDb }) => {
-  f = await createCompany(fileDb);
-  other = await createCompany(fileDb);
+test.beforeAll(async ({ db }) => {
+  f = await createCompany(db);
+  other = await createCompany(db);
   purchaseOrderId = `${f.prefix}-po-search`;
   await seed(f, async (trx) => {
     const interaction = await trx

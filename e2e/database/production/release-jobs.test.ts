@@ -665,7 +665,7 @@ describe("releaseBatches", () => {
       [foreign.batchId]: "Planned"
     });
     expect(
-      (await receivedEvents({ companyId: company.companyId }))
+      receivedEvents({ companyId: company.companyId })
         .filter(({ name }) => name === "carbon/schedule.inputs.changed")
         .map(({ data }) => data.entityId)
     ).toEqual([ready.workCenterId]);

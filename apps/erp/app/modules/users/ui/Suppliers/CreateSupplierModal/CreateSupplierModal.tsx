@@ -21,7 +21,7 @@ import {
   ModalTitle,
   VStack
 } from "@carbon/react";
-import { getFieldProps } from "@carbon/testing";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFetcher, useNavigate } from "react-router";
@@ -199,7 +199,7 @@ const SupplierContact = ({
   }, [value, supplierContactFetcher.data?.data]);
 
   return (
-    <FormControl {...getFieldProps(name, "combobox")} isInvalid={!!error}>
+    <FormControl data-testid={getTestId("field", name)} isInvalid={!!error}>
       <FormLabel htmlFor={name} isOptional={isSupplierContactOptional}>
         <LabelWithHelp termId="create-supplier-account-contact">
           <Trans>Supplier Contact</Trans>

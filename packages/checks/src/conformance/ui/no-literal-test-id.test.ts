@@ -22,10 +22,14 @@ describe("noLiteralTestId", () => {
     expect(scan("<div data-testid={`dialog:quote.send`} />")).toHaveLength(1);
   });
 
+  it("no-literal-test-id flags an id built somewhere else", () => {
+    expect(scan("<Checkbox data-testid={id} />")).toHaveLength(1);
+  });
+
   it("accepts an id from the list, a field id and a passed-through prop", () => {
     expect(
       scan(
-        `<Button data-testid={getRegistryId("quote.send")} />\n<FormControl {...getFieldProps(name, "text")} />\n<Button data-testid={testId} />`
+        `<Button data-testid={getTestId("action", "quote.send")} />\n<FormControl data-testid={getTestId("field", name)} />\n<Button data-testid={testId} />`
       )
     ).toEqual([]);
   });

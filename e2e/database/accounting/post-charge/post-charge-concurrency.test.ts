@@ -5,6 +5,7 @@
 import { createCharge } from "@e2e/helpers/charge";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
+import { vi } from "vitest";
 import { postChargeTransaction } from "~/modules/accounting/accounting.service";
 
 test("an edit started after posting's parent lock waits and then refuses", async ({
@@ -70,20 +71,17 @@ test("an edit started after posting's parent lock waits and then refuses", async
         (reason) => ({ status: "rejected" as const, reason })
       );
     // Observe the actual lock wait before allowing posting to read its lines.
-    let blocked = false;
-    for (let attempt = 0; attempt < 100; attempt++) {
-      const observed = await sql<{
-        blocked: boolean;
-      }>`SELECT ${posterPid} = ANY(pg_blocking_pids(${writerPid})) AS blocked`.execute(
-        db
-      );
-      if (observed.rows[0]?.blocked) {
-        blocked = true;
-        break;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    expect(blocked).toBeTruthy();
+    await vi.waitUntil(
+      async () => {
+        const observed = await sql<{
+          blocked: boolean;
+        }>`SELECT ${posterPid} = ANY(pg_blocking_pids(${writerPid})) AS blocked`.execute(
+          db
+        );
+        return observed.rows[0]?.blocked;
+      },
+      { timeout: 15_000, interval: 10 }
+    );
     resumePosting.resolve();
     const result = await posting;
     expect(result.status).toEqual("fulfilled");

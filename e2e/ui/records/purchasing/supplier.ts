@@ -2,17 +2,27 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { getRegistryId } from "@carbon/testing";
-import { defineRecord, unique, row } from "@carbon/testing/helpers";
+import {
+  defineRecord,
+  faker,
+  form,
+  row,
+  type TestFormInput,
+  unique
+} from "@carbon/testing/helpers";
+import type { supplierValidator } from "~/modules/purchasing/purchasing.models";
+
+type SupplierInput = TestFormInput<typeof supplierValidator>;
+
+const newSupplier = form<SupplierInput>("supplier");
 
 export const supplier = defineRecord({
   name: "supplier",
 
-  async create({ app, ui, db, company }, input: { name?: string }) {
-    const name = input.name ?? unique("Test supplier");
+  async create({ app, ui, db, company }, input: SupplierInput) {
+    const name = input.name ?? unique(faker.company.name());
     await app.open("/x/supplier/new");
-    await ui.fill({ name });
-    await ui.submit();
+    await ui.save(newSupplier, { ...input, name });
     const made = await row(
       db
         .from("supplier")
@@ -28,14 +38,14 @@ export const supplier = defineRecord({
     async requestApproval() {
       await app.open(`/x/supplier/${supplier.id}/details`);
       await ui
-        .action(getRegistryId("supplier.requestApproval"))
+        .action("supplier.requestApproval")
         .tap({ waitForSubmission: true });
     },
     /** Approves the pending request, as an approver. */
     async approve() {
       await app.open(`/x/supplier/${supplier.id}/details`);
-      await ui.action(getRegistryId("supplier.approve")).tap();
-      await ui.dialog(getRegistryId("approval.decideDialog")).submit();
+      await ui.action("supplier.approve").tap();
+      await ui.dialog("approval.decide").submit();
     }
   }),
 

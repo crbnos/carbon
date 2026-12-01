@@ -69,7 +69,7 @@ const operationOf = (company: Company, id: string) =>
     .executeTakeFirstOrThrow();
 
 const scheduleNotices = async (company: Company) =>
-  (await receivedEvents({ companyId: company.companyId })).filter(
+  receivedEvents({ companyId: company.companyId }).filter(
     ({ name }) => name === "carbon/schedule.inputs.changed"
   ).length;
 

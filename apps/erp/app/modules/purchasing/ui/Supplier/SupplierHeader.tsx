@@ -39,7 +39,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { getRegistryId } from "@carbon/testing";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback } from "react";
 import {
@@ -223,7 +223,10 @@ const SupplierHeader = () => {
                         requestApprovalFetcher.state !== "idle"
                       }
                       isLoading={requestApprovalFetcher.state !== "idle"}
-                      data-testid={getRegistryId("supplier.requestApproval")}
+                      data-testid={getTestId(
+                        "action",
+                        "supplier.requestApproval"
+                      )}
                       onClick={submitRequestApproval}
                     >
                       <Trans>Request Approval</Trans>
@@ -253,7 +256,7 @@ const SupplierHeader = () => {
                       isDisabled={
                         !canApprove || requestApprovalFetcher.state !== "idle"
                       }
-                      data-testid={getRegistryId("supplier.approve")}
+                      data-testid={getTestId("action", "supplier.approve")}
                       onClick={() => approval.open("Approved")}
                     >
                       <Trans>Approve</Trans>

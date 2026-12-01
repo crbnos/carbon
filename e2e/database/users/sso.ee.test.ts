@@ -2,6 +2,8 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+// @vitest-environment-options {"CARBON_EDITION":"enterprise","AUTH_PROVIDERS":"email,sso"}
+
 // Which connection answers
 // for an email domain, what proving or dropping a domain does to the sign-in
 // identities, and which accounts a refused sign-in may delete. Only DNS and
@@ -36,8 +38,6 @@ import { findOrphanedSsoProviders } from "@packages/ee/src/sso/provisioning.serv
 
 // `@carbon/env` reads these as it loads, so they are set before any import.
 const dns = vi.hoisted(() => {
-  vi.stubEnv("CARBON_EDITION", "enterprise");
-  vi.stubEnv("AUTH_PROVIDERS", "email,sso");
   return { txt: new Map<string, string>(), lookups: [] as string[] };
 });
 

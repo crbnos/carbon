@@ -9,7 +9,7 @@ import { createServiceContext } from "@carbon/api/service-fn.server";
 import { MissingAccountDefaultError } from "@carbon/database/journal-posting-status";
 import { type Company, seed, USER } from "@e2e/helpers/company";
 import { createReimbursement } from "@e2e/helpers/reimbursement";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { postReimbursementTransaction } from "~/modules/accounting/accounting.service";
 import {
@@ -19,7 +19,7 @@ import {
 } from "~/modules/invoicing/invoicing.server";
 import { sendPostedSalesInvoice } from "~/modules/invoicing/invoicing.service";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 /** The operation's context, as the system on behalf of the test user. */
 function contextOf(f: Pick<Company, "db" | "companyId" | "groupId">) {

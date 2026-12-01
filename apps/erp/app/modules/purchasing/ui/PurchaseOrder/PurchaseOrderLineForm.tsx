@@ -42,7 +42,7 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import { getRegistryId } from "@carbon/testing";
+import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT } from "@carbon/utils/format";
 import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import { taxPairFromPercent } from "@carbon/utils/tax";
@@ -588,7 +588,7 @@ const PurchaseOrderLineForm = ({
           >
             <ModalCardContent size="xxlarge">
               <ValidatedForm
-                data-testid={getRegistryId("purchaseOrder.lineForm")}
+                data-testid={getTestId("form", "purchaseOrder.line")}
                 defaultValues={initialValues}
                 validator={purchaseOrderLineValidator}
                 method="post"

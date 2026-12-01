@@ -16,7 +16,7 @@ import {
   seed,
   USER
 } from "@e2e/helpers/company";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import * as production from "~/modules/production/production.server";
@@ -25,16 +25,16 @@ import {
   upsertJobMethod
 } from "~/modules/production/production.service";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 const SYSTEM: Actor = { type: "system", onBehalfOf: USER };
 
 let f: Company;
 let job: Awaited<ReturnType<typeof createJob>>;
 
-test.beforeAll(async ({ fileDb }) => {
+test.beforeAll(async ({ db }) => {
   if (!client) return;
-  f = await createCompany(fileDb);
+  f = await createCompany(db);
   job = await createJob(f);
   await seed(f, async (trx) => {
     await trx

@@ -4,25 +4,27 @@ The helpers Carbon's end-to-end tests are written with, and what the app shares 
 
 | Export | What it is | Who imports it |
 | --- | --- | --- |
-| `@carbon/testing` | `TestRegistry` and `getRegistryId(key)` for test ids, `getFieldProps(name, type)` and `getFieldId(name)` for form fields, `appStateAttributes`. No imports of its own. | the app and tests |
-| `@carbon/testing/helpers` | `test` and `expect` (e2e's, with `ui`, `db` and `company` in every test), `defineRecord`, `bindRecord`, `unique`, `row`, `rows` | tests and records |
+| `@carbon/testing` | `getTestId(kind, name)` for test ids, over the names in `TestRegistry`, and `appStateAttributes`. No imports of its own. | the app and tests |
+| `@carbon/testing/helpers` | `form`, `TestFormInput`, `test` and `expect` (e2e's, with `ui`, `mes`, `db` and `company` in every test), `faker`, `defineRecord`, `bindRecord`, `unique`, `row`, `rows` | tests and records |
 
 | Layer | File | What it does |
 | --- | --- | --- |
 | `ui` | `src/ui.ts` | Finds actions, fields, forms and dialogs by test id; waits for the app to be idle before each step and for a submission's answer after a submit |
-| `defineRecord` | `src/record.ts` | Declares one record: how it is made (`create`), what a user can do to it (`actions`, through the app) and what is true about it (`questions`, read through `db`) |
-| `test` | `src/helpers.ts` | Opens `db` (Carbon's API) and finds the run's `company`; a suite extends it with its records as `erp` |
+| `defineRecord` | `src/record.ts` | Declares one record: how it is made (`create`), what a user can do to it (`actions`, through the ERP with `app` and the MES with `mes`) and what is true about it (`questions`, read through `db`) |
+| `test` | `src/helpers.ts` | Opens `db` (Carbon's API) and finds the run's `company`; a suite extends it with its records as `carbon` |
 
 ## How a record and a test read
 
 ```ts
+type PartInput = TestFormInput<typeof partValidator>;
+const newPart = form<PartInput>("part");
+
 export const part = defineRecord({
   name: "part",
-  async create({ app, ui, db, company }, input: { name: string }) {
+  async create({ app, ui, db, company }, input: PartInput) {
     const readableId = unique("P").replace(" ", "-");
     await app.open("/x/part/new");
-    await ui.fill({ id: readableId, name: input.name });
-    await ui.submit();
+    await ui.save(newPart, { ...input, id: readableId });
     return row(db.from("item").select("id, readableId").eq("readableId", readableId).eq("companyId", company.id));
   },
   actions: (part, { app, ui }) => ({ /* … */ }),
@@ -31,12 +33,12 @@ export const part = defineRecord({
   })
 });
 
-const test = base.extend<{ erp: { part: BoundKind<…> } }>({
-  erp: async ({ app, ui, db, company }, use) => use({ part: bindRecord(part, { app, ui, db, company }) })
+const test = base.extend<{ carbon: { part: BoundKind<…> } }>({
+  carbon: async ({ app, mes, ui, db, company }, use) => use({ part: bindRecord(part, { app, mes, ui, db, company }) })
 });
 
-test("my-fork.part: a part keeps its name", { session: "user" }, async ({ erp }) => {
-  const part = await erp.part.create({ name: "Graded part" });
+test("my-fork.part: a part keeps its name", { session: "user" }, async ({ carbon }) => {
+  const part = await carbon.part.create({ name: "Graded part" });
   expect((await part.item()).name).toBe("Graded part");
 });
 ```
@@ -44,10 +46,13 @@ test("my-fork.part: a part keeps its name", { session: "user" }, async ({ erp })
 ## Always
 
 - **Keep tests and records out of this package.** It holds what every suite shares; the tests and records are in `e2e/ui/`.
-- **Find app elements by test id**: `getRegistryId(key)` for actions, dialogs and forms, the field's validator key for a field. Record data (a name in a list) is found by its text inside an element that has an id.
-- **Add an id to `TestRegistry` when a test first needs it**, keyed `<record>.<name>`, then put it on the element: `data-testid={getRegistryId("purchaseOrder.finalize")}`. Write its text by the scheme in the header of `src/registry.ts`; `src/registry.test.ts` fails one that breaks it or repeats another. Add it in the same change as the test that uses it: an id does nothing on its own.
+- **Find app elements by test id**, by its name in `TestRegistry`: `ui.action("job.release")`, `ui.dialog("job.release")`. Each takes only the names of its own kind, at compile time. A field is found by its validator key. Record data (a name in a list) is found by its text inside an element that has an id.
+- **Add a name to `TestRegistry` when a test first needs it**, `<record>.<verb>` under its kind, then put it on the element: `data-testid={getTestId("action", "purchaseOrder.finalize")}`. Add it in the same change as the test that uses it: the `unused-test-id` check (`@carbon/checks`) fails a name no element has or no test uses.
 - **Drive through the app, check in the database.** Actions use `app` and `ui`; questions read `db`, Carbon's API signed in with the service role key. That key can write, so only questions use `db`, and they only read: every change goes through the app.
 - **Filter every question by `company.id`** (and the record's own id). Some tables have no `companyId`; reach those through a row that has one.
+- **Keep one record for both apps.** `operation` is made in the ERP and worked in the MES. An action opens the page it works on (`app.open` or `mes.open`), so a test may go from one app to the other.
+- **Make up with `faker` what a test does not check**, in the record's `create`; write what it does check in the test. faker repeats itself, so wrap a value that must be new: `unique(faker.company.name())`.
+- **Take a form's input from the app's validator**: `type PartInput = TestFormInput<typeof partValidator>` (import the validator with `import type`), then declare the form once by its name, `form<PartInput>("part")`. The id goes on the `ValidatedForm`, next to the validator: `data-testid={getTestId("form", "part")}`. `ui.save(newPart, { … })` fills and saves it, and a record takes `PartInput`. Never write its fields or enums again.
 - **Put queries in a record**, not in a test. A test reads `await part.cost()`.
 - **Say whether a tap submits.** `tap({ waitForSubmission: true })` for a button that posts a form (saves, approves, receives); plain `tap()` for one that only opens a dialog or drawer in the page (Add Line Item, Finalize, Post). `ui` waits for that submission, not for any request: the page loads data on its own too. Waiting for a submission that never comes fails after 30 seconds.
 
@@ -65,11 +70,11 @@ test("my-fork.part: a part keeps its name", { session: "user" }, async ({ erp })
 
 ## Where the tests are
 
-A test is an `e2e/ui/**/*.e2e.ts` file. It imports `test` and `expect` from `e2e/ui/test.ts`, which has every record as `erp`, and uses `{ session: "user" }`, the session `sign-in.setup.e2e.ts` saves. Nothing lists the files: the config finds them.
+A test is an `e2e/ui/**/*.e2e.ts` file. It imports `test` and `expect` from `e2e/ui/test.ts`, which has every record as `carbon`, and uses `{ session: "user" }`, the session `sign-in.setup.e2e.ts` saves. Nothing lists the files: the config finds them.
 
 ## What a test needs from where it runs
 
-`test` reads three settings: `CARBON_TEST_API_URL` and `CARBON_TEST_SERVICE_ROLE_KEY` (Carbon's API; tests never connect to Postgres, since a hosted instance exposes only the API) and `CARBON_TEST_EMAIL` (a user that signs in without a password and belongs to one company). The runner sets them, from the checkout's `.env.local` by default.
+`test` reads these settings: `CARBON_TEST_MES_URL`, `CARBON_TEST_SEED` (faker's), `CARBON_TEST_API_URL` and `CARBON_TEST_SERVICE_ROLE_KEY` (Carbon's API; tests never connect to Postgres, since a hosted instance exposes only the API) and `CARBON_TEST_EMAIL` (a user who belongs to one company; the run signs them in through the login page with the `DEV_BYPASS_EMAIL` shortcut). `e2e/ui/e2e.config.ts` sets them, from the checkout's `.env.local` by default, and starts the built ERP and MES in production mode for the run.
 
 A suite runs e2e from this package's own install: `test` registers with that copy of e2e, so a second copy would never see the tests.
 

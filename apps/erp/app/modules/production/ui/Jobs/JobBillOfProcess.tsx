@@ -65,7 +65,7 @@ import {
   VStack
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
-import { getRegistryId } from "@carbon/testing";
+import { getTestId } from "@carbon/testing";
 import { formatDate } from "@carbon/utils/date";
 import { formatDurationMilliseconds } from "@carbon/utils/duration";
 import { INPUT_FORMAT } from "@carbon/utils/format";
@@ -1097,7 +1097,7 @@ const JobBillOfProcess = ({
               </Button>
             )}
             <Button
-              data-testid={getRegistryId("job.addOperation")}
+              data-testid={getTestId("action", "job.addOperation")}
               ref={addOperationButtonRef}
               variant="secondary"
               isDisabled={
@@ -3056,7 +3056,7 @@ function OperationForm({
 
   return (
     <ValidatedForm
-      data-testid={getRegistryId("job.operationForm")}
+      data-testid={getTestId("form", "job.operation")}
       action={
         temporaryItems[item.id]
           ? path.to.newJobOperation(jobId)

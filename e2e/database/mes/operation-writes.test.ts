@@ -839,7 +839,7 @@ test("Finish posts the unposted timers, the running one it stops too, and return
       mode: "system"
     });
   }
-  expect(await receivedEvents({ companyId: f.companyId })).toMatchObject([
+  expect(receivedEvents({ companyId: f.companyId })).toMatchObject([
     {
       name: "carbon/workflow-moment.raised",
       data: {
@@ -872,7 +872,5 @@ test("Finish refuses another company's operation and does nothing", async ({
   expect(finished).toMatchObject({ status: 404 });
   expect(await operationStatus(scene)).toBe(before);
   expect(erp.sentFor(otherCompany.companyId)).toEqual([]);
-  expect(await receivedEvents({ companyId: otherCompany.companyId })).toEqual(
-    []
-  );
+  expect(receivedEvents({ companyId: otherCompany.companyId })).toEqual([]);
 });

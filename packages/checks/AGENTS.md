@@ -140,6 +140,7 @@ pnpm --filter @carbon/checks test             # every test, the gate included
 pnpm --filter @carbon/checks exec vitest run src/run.test.ts   # the gate alone
 pnpm exec turbo run typecheck --filter=@carbon/checks
 pnpm --filter @carbon/checks clobbers         # migration clobber risks
+pnpm --filter @carbon/checks migration-order [base]   # migrations dated before the base's newest
 pnpm --filter @carbon/checks invariants       # SQL invariants (needs a database)
 pnpm --filter @carbon/checks workflow-events  # workflow event ids (needs a database)
 pnpm --filter @carbon/checks license-headers  # write missing license headers
@@ -169,7 +170,7 @@ The gate runs in four places with the same command
 | `src/baseline.ts`, `src/conformance/baseline.json` | The grandfathered violations |
 | `src/provenance.ts` | The rule that a check replays its past fix, or shows it flags the rule it guards |
 | `src/invariants/` | SQL invariants, run against a live database |
-| `src/clobber.ts`, `src/guarded-code.ts`, `src/license-headers.ts` | The other tools, below |
+| `src/clobber.ts`, `src/guarded-code.ts`, `src/license-headers.ts`, `src/migration-order.ts` | The other tools, below |
 
 ## The other tools
 
@@ -179,6 +180,9 @@ The gate runs in four places with the same command
   reported.
 - **Clobber detection.** `findClobbers(branch, main)` finds a database object
   redefined on both sides since the merge base.
+- **Migration order.** `findOutOfOrder(base, branch)` finds a migration the
+  branch adds that is dated before the base's newest, or has another's time. A
+  gate: the Database tests job runs it before it builds the database.
 - **Guarded code** is a warning, not a gate. `guarded-code.json` maps
   race-protected code to the database tests that prove its fix: a top-level
   function of a file (or `Class.method`), or a `markers` string on the line

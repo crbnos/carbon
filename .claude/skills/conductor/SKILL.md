@@ -142,7 +142,7 @@ b. **Behavior gate — mandatory for ANY user-facing change.** Choose the
      stop early and mark it unverifiable.
 
 c. **Correctness (bug fixes)** — reproduce→fix→same-path: the test (or recorded
-   browser playbook) that failed on the bug must pass after the fix.
+   browser run) that failed on the bug must pass after the fix.
 
 Any gate fails → the checkpoint STAYS; record why in the ledger and fix forward
 on the next attempt. After ~3 failed attempts on the same task, park the

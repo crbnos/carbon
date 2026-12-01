@@ -15,6 +15,7 @@ import {
   TooltipTrigger,
   useShortcutKeys
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { AnimatePresence, motion } from "motion/react";
 import type { ComponentProps, MouseEvent, ReactNode } from "react";
@@ -419,6 +420,7 @@ export function StartStopButton({
         />
       ) : (
         <PlayButton
+          data-testid={getTestId("action", "operation.start")}
           ref={startStopRef}
           workType={workTypeLabel}
           disabled={startDisabled || fetcher.state !== "idle"}

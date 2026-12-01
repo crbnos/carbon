@@ -5,8 +5,8 @@
 import { expect, test } from "../test.ts";
 
 test.describe("purchasing.purchase-order", { session: "user" }, () => {
-  test("an approved supplier can be ordered from", async ({ erp }) => {
-    const supplier = await erp.supplier.create({});
+  test("an approved supplier can be ordered from", async ({ carbon }) => {
+    const supplier = await carbon.supplier.create({});
     expect(await supplier.status()).toBe("Pending");
 
     await supplier.requestApproval();
@@ -16,17 +16,17 @@ test.describe("purchasing.purchase-order", { session: "user" }, () => {
   });
 
   test("receiving a purchase order puts the parts in stock", async ({
-    erp
+    carbon
   }) => {
-    const supplier = await erp.supplier.create({});
+    const supplier = await carbon.supplier.create({});
     await supplier.requestApproval();
     await supplier.approve();
-    const part = await erp.part.create({ unitCost: 4.5 });
+    const part = await carbon.part.create({ unitCost: 4.5 });
 
-    const order = await erp.purchaseOrder.create({ supplier });
-    await order.addLine({ part, quantity: 10, unitPrice: 4.5 });
+    const order = await carbon.purchaseOrder.create({ supplier });
+    await order.addLine({ part, purchaseQuantity: 10, supplierUnitPrice: 4.5 });
     await order.finalize();
-    const receipt = erp.receipt.find(await order.receive());
+    const receipt = carbon.receipt.find(await order.receive());
     await receipt.post({ acknowledgeWarnings: true });
 
     expect(await receipt.status()).toBe("Posted");
@@ -40,16 +40,16 @@ test.describe("purchasing.purchase-order", { session: "user" }, () => {
     expect(await receipt.journal()).toEqual({ "1210": 45, "2125": 45 });
   });
 
-  test("a draft receipt changes no stock", async ({ erp }) => {
-    const supplier = await erp.supplier.create({});
+  test("a draft receipt changes no stock", async ({ carbon }) => {
+    const supplier = await carbon.supplier.create({});
     await supplier.requestApproval();
     await supplier.approve();
-    const part = await erp.part.create({ unitCost: 4.5 });
-    const order = await erp.purchaseOrder.create({ supplier });
-    await order.addLine({ part, quantity: 3, unitPrice: 4.5 });
+    const part = await carbon.part.create({ unitCost: 4.5 });
+    const order = await carbon.purchaseOrder.create({ supplier });
+    await order.addLine({ part, purchaseQuantity: 3, supplierUnitPrice: 4.5 });
     await order.finalize();
 
-    const receipt = erp.receipt.find(await order.receive());
+    const receipt = carbon.receipt.find(await order.receive());
 
     expect(await receipt.status()).toBe("Draft");
     expect(await part.stock()).toBe(0);

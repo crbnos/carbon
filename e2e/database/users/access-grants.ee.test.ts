@@ -2,7 +2,8 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-// @edition enterprise
+// @vitest-environment-options {"CARBON_EDITION":"enterprise"}
+
 // The one grant write (`writeAccessGrants`) and
 // the API key operations that reach it: what it refuses, and what a save
 // clears.
@@ -85,8 +86,8 @@ const keysNamed = (name: string) =>
     .where("name", "=", name)
     .execute();
 
-test.beforeAll(async ({ fileDb }) => {
-  db = fileDb;
+test.beforeAll(async ({ db: connection }) => {
+  db = connection;
   await db.transaction().execute(async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx

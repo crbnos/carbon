@@ -18,7 +18,7 @@ export const noLiteralTestId = defineCheck({
   provenance: {
     deprecates: 'data-testid="some-id" typed at the element',
     replacedBy:
-      'data-testid={getRegistryId("<record>.<name>")}, or {...getFieldProps(name, type)} on a form field\'s group (@carbon/testing)',
+      'data-testid={getTestId("action", "<record>.<verb>")}, or data-testid={getTestId("field", name)} on a form field\'s group (@carbon/testing)',
     since: "2026-11-24",
     guards: {
       rule: ".claude/rules/conventions-ui.md",
@@ -27,7 +27,8 @@ export const noLiteralTestId = defineCheck({
     }
   },
   rule() {
-    const literalTestId = /data-testid=(?:\{\s*)?["'`]/g;
+    // Anything but `getTestId(…)`, or the id a shared component was given.
+    const literalTestId = /data-testid=(?!\{\s*(?:getTestId\(|testId\s*\}))/g;
 
     return (file, contents) => {
       if (!file.endsWith(".tsx")) return [];
@@ -39,7 +40,7 @@ export const noLiteralTestId = defineCheck({
           line,
           snippet: lines[line - 1]?.trim() ?? "",
           message:
-            'Add the id to `TestRegistry` in packages/testing/src/registry.ts and pass `data-testid={getRegistryId("…")}`. See .claude/rules/conventions-ui.md, Test ids.'
+            'Add the name to `TestRegistry` in packages/testing/src/registry.ts and pass `data-testid={getTestId("action", "…")}`. See .claude/rules/conventions-ui.md, Test ids.'
         };
       });
     };

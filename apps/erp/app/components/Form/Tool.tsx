@@ -13,7 +13,7 @@ import {
   FormLabel,
   VStack
 } from "@carbon/react";
-import { getFieldProps } from "@carbon/testing";
+import { getTestId } from "@carbon/testing";
 import { useEffect, useMemo, useRef } from "react";
 import { useDrawerItem } from "~/hooks";
 import ToolForm from "~/modules/items/ui/Tools/ToolForm";
@@ -90,7 +90,7 @@ const Tool = ({ name, label, helperText, ...props }: ToolSelectProps) => {
   return (
     <>
       <FormControl
-        {...getFieldProps(name, "combobox")}
+        data-testid={getTestId("field", name)}
         isInvalid={!!error}
         className="w-full"
       >

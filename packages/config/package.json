@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "exports": {
+    "./environment": "./environment.ts",
     "./vitest": "./vitest.mts",
     "./tsconfig/base.json": "./tsconfig/base.json",
     "./tsconfig/react-library.json": "./tsconfig/react-library.json",

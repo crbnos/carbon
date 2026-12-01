@@ -13,7 +13,7 @@ import {
   type ServiceCompany,
   createServiceCompany
 } from "@e2e/helpers/service-job";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
@@ -24,7 +24,7 @@ import {
 } from "~/modules/service/service.server";
 import { isChargeCostLinkTaken } from "~/modules/service/service.service";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 function contextFor(f: ServiceCompany) {
   return createServiceContext({
