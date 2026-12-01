@@ -28584,9 +28584,6 @@ msgstr "已接收的序列号"
 msgid "Serial numbers to return"
 msgstr "要退货的序列号"
 
-msgid "Serial or Batch"
-msgstr "序列号或批次"
-
 msgid "Serial or Batch Tracking Required"
 msgstr "序列号或批次跟踪必需"
 

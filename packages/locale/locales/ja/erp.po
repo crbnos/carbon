@@ -28584,9 +28584,6 @@ msgstr "受け入れたシリアル番号"
 msgid "Serial numbers to return"
 msgstr "返品するシリアル番号"
 
-msgid "Serial or Batch"
-msgstr "シリアルまたはバッチ"
-
 msgid "Serial or Batch Tracking Required"
 msgstr "シリアルまたはバッチ追跡が必要です"
 

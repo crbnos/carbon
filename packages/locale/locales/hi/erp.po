@@ -28584,9 +28584,6 @@ msgstr "प्राप्त सीरियल नंबर"
 msgid "Serial numbers to return"
 msgstr "रिटर्न के लिए सीरियल नंबर"
 
-msgid "Serial or Batch"
-msgstr "सीरियल या बैच"
-
 msgid "Serial or Batch Tracking Required"
 msgstr "सीरियल या बैच ट्रैकिंग आवश्यक है"
 

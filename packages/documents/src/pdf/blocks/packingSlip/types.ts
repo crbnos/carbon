@@ -52,7 +52,8 @@ export interface PackingSlipData {
   paymentTerm: { id: string; name: string };
   shippingMethod: { id: string; name: string };
   terms: JSONContent;
-  trackedEntities: Database["public"]["Tables"]["trackedEntity"]["Row"][];
+  /** Each shipment line's serials or batches, in the order they were assigned. */
+  trackedEntitiesByLine: Record<string, PackingSlipTrackedEntity[]>;
   /** A rental shipment's units; when present they replace the shipment lines. */
   rentalUnits?: PackingSlipRentalUnit[];
   thumbnails?: Record<string, string | null>;
@@ -72,3 +73,11 @@ export type BlockRenderer = (args: {
   block: DocumentBlock;
   data: PackingSlipData;
 }) => JSX.Element | null;
+
+/** A serial or batch on a shipment line. */
+export interface PackingSlipTrackedEntity {
+  /** The tracked entity id, encoded in its QR code. */
+  id: string;
+  /** The serial or batch number printed for it. */
+  serialBatch: string;
+}

@@ -28584,9 +28584,6 @@ msgstr "입고된 시리얼 번호"
 msgid "Serial numbers to return"
 msgstr "반품할 시리얼 번호"
 
-msgid "Serial or Batch"
-msgstr "일련번호 또는 배치"
-
 msgid "Serial or Batch Tracking Required"
 msgstr "일련번호 또는 배치 추적 필요"
 
