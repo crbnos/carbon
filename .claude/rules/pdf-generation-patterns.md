@@ -2,7 +2,7 @@
 paths:
   - "packages/documents/src/pdf/**"
   - "packages/documents/src/qr/**"
-  - "apps/*/app/routes/file+/**/*[.]pdf.tsx"
+  - "apps/*/app/routes/file+/**"
 ---
 
 # PDF generation

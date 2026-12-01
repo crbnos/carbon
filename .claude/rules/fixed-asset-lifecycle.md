@@ -6,15 +6,10 @@ paths:
   - "apps/erp/app/routes/x+/accounting+/fleet.tsx"
   - "packages/database/supabase/migrations/*fixed-asset*"
   - "packages/database/supabase/migrations/*fleet-bridge*"
-  - "packages/database/supabase/migrations/*asset-transfer*"
   - "packages/database/supabase/migrations/*job-to-asset*"
   - "apps/erp/app/modules/accounting/accounting.service.ts"
-  - "apps/erp/app/modules/shared/shared.service.ts"
-  - "apps/erp/app/modules/sales/sales.service.ts"
-  - "apps/erp/app/modules/purchasing/purchasing.service.ts"
   - "packages/database/supabase/migrations/*rental-agreements*"
   - "packages/database/supabase/migrations/*lease-enum*"
-  - "packages/database/supabase/migrations/*lessor-schedule*"
   - "apps/erp/app/modules/projects/project-cip.ts"
 ---
 

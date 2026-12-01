@@ -1,7 +1,8 @@
 ---
 description: How environment variables are defined, validated, and consumed across Carbon apps and packages
 paths:
-  - "apps/**"
+  - "apps/*/app/root.tsx"
+  - "apps/*/app/entry.*.tsx"
   - "packages/env/**"
   - "packages/auth/**"
   - ".env*"

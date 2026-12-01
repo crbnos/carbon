@@ -1,6 +1,7 @@
 ---
 paths:
-  - "packages/database/supabase/migrations/**"
+  - "packages/database/supabase/migrations/*customer*"
+  - "packages/database/supabase/migrations/*supplier*"
   - "apps/erp/app/modules/sales/**"
   - "apps/erp/app/modules/purchasing/**"
 ---

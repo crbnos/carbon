@@ -2,7 +2,6 @@
 paths:
   - "apps/erp/app/modules/inventory/**"
   - "packages/api/src/stock-stripes.ts"
-  - "packages/database/supabase/migrations/**"
 ---
 
 # Inventory System
