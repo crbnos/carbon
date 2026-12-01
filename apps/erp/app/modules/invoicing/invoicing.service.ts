@@ -124,7 +124,7 @@ import {
   roundSalesPostingAmounts,
   type SalesPostingMetadata
 } from "@carbon/database/sales-posting-amounts";
-import { getNextSequence } from "@carbon/database/sequence";
+import { getNextSequence, getNextSequences } from "@carbon/database/sequence";
 import {
   type ComponentTax,
   chargedTaxPercent,
@@ -15121,16 +15121,7 @@ export function postPaymentTransaction(
       throw new Error(`Cannot ${type} payment in status ${payment.status}`);
     }
 
-    // A payment posts on its payment date; a void reverses it on the day it
-    // is voided, or before the cutover on the payment's own date.
-    const postingDate =
-      type === "post"
-        ? payment.paymentDate
-        : voidPostingDate({
-            documentPostingDate: payment.postingDate ?? payment.paymentDate,
-            today,
-            postingStatus
-          });
+    const postingDate = type === "post" ? payment.paymentDate : today;
     if (type === "post" && isBeforeCutover(postingDate, cutoverDate)) {
       throw new InvalidInputError(
         `The payment date ${postingDate} is before your accounting cutover on ${cutoverDate}. Change the payment date to ${cutoverDate} or later.`
@@ -15201,29 +15192,32 @@ export function postPaymentTransaction(
         );
       }
       let reversalId: string | null = null;
-      const insertVoidJournal = async () =>
-        (
-          await trx
-            .insertInto("journal")
-            .values({
-              journalEntryId: await getNextSequence(
-                trx,
-                "journalEntry",
-                companyId
-              ),
+      const insertVoidJournals = async (dates: string[]) => {
+        const entryIds = await getNextSequences(
+          trx,
+          "journalEntry",
+          companyId,
+          dates.length
+        );
+        return trx
+          .insertInto("journal")
+          .values(
+            dates.map((date, index) => ({
+              journalEntryId: entryIds[index]!,
               accountingPeriodId,
               description: `VOID Payment ${payment.paymentId}`,
-              postingDate,
+              postingDate: date,
               companyId,
-              sourceType: "Payment",
+              sourceType: "Payment" as const,
               status: postingStatus,
               postedAt: timestamp,
               postedBy: userId,
               createdBy: userId
-            })
-            .returning("id")
-            .executeTakeFirstOrThrow()
-        ).id;
+            }))
+          )
+          .returning(["id", "postingDate"])
+          .execute();
+      };
       // Before the cutover the payment's own journal is Superseded, and the
       // opening journal carries what the payment left open. The void builds
       // the payment's posting again and negates it, today, so it nets those
@@ -15239,7 +15233,8 @@ export function postPaymentTransaction(
           postingStatus
         );
         if (rebuilt.lines.length) {
-          reversalId = await insertVoidJournal();
+          const [journal] = await insertVoidJournals([today]);
+          reversalId = journal!.id;
           const lines = await trx
             .insertInto("journalLine")
             .values(
@@ -15282,6 +15277,13 @@ export function postPaymentTransaction(
               .onRef("journal.companyId", "=", "journalLine.companyId")
           )
           .selectAll("journalLine")
+          // Activation can supersede the payment and promote a later unapply.
+          // Pair each provisional reversal with its source date.
+          .select((eb) =>
+            postingStatus === "Provisional"
+              ? eb.ref("journal.postingDate").as("reversalDate")
+              : eb.val(today).as("reversalDate")
+          )
           // Every journal line of the payment: its posting, and any unapply
           // a force delete posted since (`unapplyForceDeleteSettlements`).
           .where("journalLine.documentType", "=", "Payment")
@@ -15291,13 +15293,22 @@ export function postPaymentTransaction(
           .orderBy("journalLine.id")
           .execute();
         if (original.length) {
-          const reversedId = await insertVoidJournal();
-          reversalId = reversedId;
+          const dates = [...new Set(original.map((line) => line.reversalDate))];
+          const journals = await insertVoidJournals(dates);
+          const journalByDate = new Map(
+            journals.map((row) => [row.postingDate, row.id])
+          );
+          const paymentLine = original.find(
+            (line) => line.journalId === payment.journalId
+          );
+          reversalId = journalByDate.get(
+            (paymentLine ?? original[0]!).reversalDate
+          )!;
           const lines = await trx
             .insertInto("journalLine")
             .values(
               original.map((line) => ({
-                journalId: reversedId,
+                journalId: journalByDate.get(line.reversalDate)!,
                 accountId: line.accountId,
                 amount: -Number(line.amount),
                 quantity: line.quantity,

@@ -161,8 +161,9 @@ exists, but no code reads it.
     deleted), and drops an unchanged one (`withoutSupersededEntries`,
     `resources.service.ts`). Both throw `TIME_ENTRY_BEFORE_CUTOVER_ERROR` ("…
     Record a journal entry to correct it instead.").
-  - Before accounting setup, voiding a standalone migration invoice, memo or payment
+  - Before accounting setup, voiding a standalone migration invoice or memo
     reverses it on the document's posting date (`voidPostingDate` in `shared.service.ts`).
+    A payment void reverses each journal on its own date, including a later unapply.
     A sales or purchase invoice with any stock or cost effect uses today for the entire
     reversal, including its financial lines.
 - **Loading open AR/AP before accounting setup.** The API and MCP operations

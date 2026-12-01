@@ -39,16 +39,20 @@ import { sql } from "kysely";
 import { activateAccounting } from "~/modules/accounting/accounting.service";
 import * as operations from "~/modules/invoicing/invoicing.server";
 import {
+  deleteForceDeleteDocument,
+  getForceDeleteDocument,
   getArAging,
   getApAging,
   postMemo,
   postPayment,
   postPurchaseInvoice,
-  postSalesInvoice
+  postSalesInvoice,
+  unapplyForceDeleteSettlements
 } from "~/modules/invoicing/invoicing.service";
 import {
   createLeaseInvoices,
-  postLeaseAction
+  postLeaseAction,
+  resolveForceDeleteReversalAccounting
 } from "~/modules/purchasing/purchasing.service";
 import { invokePosting } from "~/modules/shared/shared.service";
 
@@ -623,6 +627,86 @@ test("a payment before the cutover, voided and then opened at it, leaves its inv
     await glBalance(company, "bank"),
     await glBalance(company, "migration-clearing")
   ]).toEqual([100, 0, 0]);
+});
+
+test("voiding a payment unapplied after its posting date opens with zero receivables and write-off expense", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  const { companyId, beforeCutover } = company;
+  const writeOffExpense = "travel";
+  const invoiceId = await draftServiceInvoice(company);
+  unwrap(await postings.salesInvoice(company, invoiceId, beforeCutover));
+  const paymentId = await pay(
+    { ...company, today: beforeCutover },
+    { id: "pay-1", invoiceId, amount: 90 }
+  );
+  await db
+    .updateTable("accountDefault")
+    .set({ customerWriteOffAccount: company.account(writeOffExpense) })
+    .where("companyId", "=", companyId)
+    .execute();
+  await db
+    .updateTable("invoiceSettlement")
+    .set({ writeOffAmount: 5 })
+    .where("companyId", "=", companyId)
+    .where("paymentId", "=", paymentId)
+    .execute();
+  const payment = (type: "post" | "void") =>
+    invokePosting(
+      handlesOf(company.ctx),
+      "post-payment",
+      { type, paymentId },
+      postPayment
+    );
+  unwrap(await payment("post"));
+
+  const invoice = () =>
+    getForceDeleteDocument(db, {
+      companyId,
+      documentType: "salesInvoice",
+      documentId: invoiceId
+    });
+  const accounting = await resolveForceDeleteReversalAccounting(
+    db,
+    company.ctx
+  );
+  await unapplyForceDeleteSettlements(db, {
+    companyId,
+    userId: USER,
+    document: (await invoice())!,
+    accounting
+  });
+  unwrap(await voids.salesInvoice(company, invoiceId));
+  const document = (await invoice())!;
+  await db.transaction().execute((trx) =>
+    deleteForceDeleteDocument(trx, {
+      companyId,
+      userId: USER,
+      document,
+      reversal: null
+    })
+  );
+  unwrap(await payment("void"));
+
+  await enable(company, []);
+  expect([
+    await glBalance(company, "receivables"),
+    await glBalance(company, writeOffExpense)
+  ]).toEqual([0, 0]);
+  const paymentJournals = await db
+    .selectFrom("journal")
+    .select(["postingDate", "status"])
+    .where("companyId", "=", companyId)
+    .where("sourceType", "=", "Payment")
+    .orderBy("postingDate")
+    .execute();
+  expect(paymentJournals).toEqual([
+    { postingDate: beforeCutover, status: "Superseded" },
+    { postingDate: beforeCutover, status: "Superseded" },
+    { postingDate: company.today, status: "Posted" },
+    { postingDate: company.today, status: "Posted" }
+  ]);
 });
 
 test("a posting date that is not a calendar date is refused", async ({

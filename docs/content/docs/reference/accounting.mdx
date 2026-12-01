@@ -137,7 +137,7 @@ Setting up accounting opens your books in Carbon at a **cutover date**.
 - A backdated invoice keeps the issue date and due date you supplied. If the issue date is missing or later than the posting date, Carbon uses the posting date. A backdated memo keeps its memo date.
 - Use a Service line on a sales invoice, or a G/L Account or Service line on a purchase invoice. Backdated invoices cannot move stock, change a fixed asset, bill an order line, lease, rental, service job, project or customer contract, or defer revenue. A backdated memo cannot credit a return order, rental or customer contract.
 - For a partly paid invoice, post the original invoice and record each payment on its own payment date.
-- To correct a standalone migration invoice, memo or payment before accounting setup, void it and load a replacement. The void takes the document's posting date so the posting and reversal cancel in the opening balances. If any line on a sales or purchase invoice affects stock or costing, Carbon dates the entire reversal today.
+- To correct a standalone migration invoice, memo or payment before accounting setup, void it and load a replacement. The void takes the original posting date so the entries cancel in the opening balances. If a payment application was later removed, the void also reverses that change on its own date. If any line on a sales or purchase invoice affects stock or costing, Carbon dates the entire reversal today.
 
 Carbon takes the open items it already knows (for example invoices, unapplied payments, goods received but not invoiced, open jobs, stock and fixed assets) and your prior system's trial balance, and posts one opening journal from them. Open it from **Settings → Accounting** with **Set up accounting**.
 
