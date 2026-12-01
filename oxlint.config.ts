@@ -23,13 +23,16 @@ export default defineConfig({
     respectEslintDisableDirectives: false
   },
   // Lints only the apps' app/ and test/ and the packages' src/ TypeScript, the
-  // Deno edge functions and the contrib examples. Everything else is ignored, even when
+  // docs site, the Deno edge functions and the contrib examples. Everything else is ignored, even when
   // named on the command line.
   ignorePatterns: [
     "*",
     "!*/",
     "!apps/**/app/**/*.ts",
     "!apps/**/app/**/*.tsx",
+    "!docs/**/*.mjs",
+    "!docs/**/*.ts",
+    "!docs/**/*.tsx",
     "!e2e/**/*.ts",
     "!packages/**/src/**/*.ts",
     "!packages/**/src/**/*.tsx",
@@ -38,6 +41,8 @@ export default defineConfig({
     "!contrib/building/examples/**/*.mjs",
     "!contrib/building/examples/**/*.ts",
     "!contrib/building/examples/**/*.tsx",
+    "docs/lib/*.generated.ts",
+    "docs/.source/",
     "packages/database/src/types.ts",
     "packages/database/src/constants.ts",
     "packages/database/src/swagger-docs-schema.ts",
@@ -190,6 +195,10 @@ export default defineConfig({
           { patterns: ["@packages/**", "@mes/**"] }
         ]
       }
+    },
+    {
+      files: ["docs/scripts/**"],
+      rules: { "no-console": "off" }
     },
     {
       files: ["e2e/**"],

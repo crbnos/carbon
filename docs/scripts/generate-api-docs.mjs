@@ -16,19 +16,13 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import HTTPSnippet from "@httptoolkit/httpsnippet";
+import spec from "../../packages/database/src/swagger-docs-schema.ts";
 import { operationLabel, splitOperationName } from "../lib/operation-label.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const SCHEMA = resolve(__dirname, "../../packages/database/src/swagger-docs-schema.ts");
 const OUT = resolve(__dirname, "../lib/api-data.generated.ts");
 const BASE = "https://rest.carbon.ms";
 
-// ── load spec ────────────────────────────────────────────────────────────────
-const raw = readFileSync(SCHEMA, "utf8")
-  .replace(/^export default\s*/, "")
-  .replace(/;\s*$/, "");
-// trusted, build-time only: the file is our own generated object literal.
-const spec = (0, eval)(`(${raw})`);
 
 // ── module classification (heuristic; refine the keyword map as needed) ───────
 const MODULE_ORDER = [
