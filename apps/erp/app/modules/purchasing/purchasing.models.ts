@@ -55,7 +55,8 @@ import {
   incoterms,
   isForceDeleteConfirmed,
   itemType,
-  taxExemptionReasons
+  taxExemptionReasons,
+  unitPriceInput
 } from "../shared/shared.models";
 
 // Each KPI names the pages it reads, so the dashboard shows only what the person may see.
@@ -302,7 +303,7 @@ export const purchaseOrderLineValidator = z
     partNumberDisplay: zfd.text(z.enum(PART_NUMBER_DISPLAYS).optional()),
     supplierShippingCost: zfd.numeric(z.number().optional()),
     supplierTaxAmount: zfd.numeric(z.number().optional()),
-    supplierUnitPrice: zfd.numeric(z.number().optional()),
+    supplierUnitPrice: zfd.numeric(unitPriceInput.optional()),
     taxCodeId: zfd.text(z.string().optional()),
     taxPercent: zfd.numeric(z.number().min(0).max(1).optional().default(0))
   })

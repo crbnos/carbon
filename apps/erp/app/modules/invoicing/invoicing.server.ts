@@ -71,7 +71,9 @@ import {
   forceDeleteDocumentLabel,
   forceDeleteDocumentTypes,
   forceDeleteWithdrawRefusal,
-  isForceDeleteConfirmed
+  isForceDeleteConfirmed,
+  unitPriceInput,
+  unitPriceNote
 } from "~/modules/shared/shared.models";
 import { refuseUnlessOwned } from "~/modules/shared/shared.service";
 import { stripSpecialCharacters } from "~/utils/string";
@@ -2676,7 +2678,7 @@ export const createPurchaseInvoiceLine = defineServiceFn({
     purchaseUnitOfMeasureCode: z.string().optional(),
     inventoryUnitOfMeasureCode: z.string().optional(),
     conversionFactor: z.number().optional(),
-    supplierUnitPrice: z.number().optional(),
+    supplierUnitPrice: unitPriceInput.describe(unitPriceNote).optional(),
     supplierShippingCost: z
       .number()
       .default(0)
@@ -2803,7 +2805,7 @@ export const updatePurchaseInvoiceLine = defineServiceFn({
       purchaseUnitOfMeasureCode: z.string().optional(),
       inventoryUnitOfMeasureCode: z.string().optional(),
       conversionFactor: z.number().optional(),
-      supplierUnitPrice: z.number().optional(),
+      supplierUnitPrice: unitPriceInput.describe(unitPriceNote).optional(),
       supplierShippingCost: z
         .number()
         .describe(

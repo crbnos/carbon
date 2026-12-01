@@ -115,7 +115,9 @@ import {
   purchaseOrderExternalNotesNote,
   purchaseOrderLineDescriptionNote,
   rfqLineDescriptionNote,
-  supplierQuoteLineDescriptionNote
+  supplierQuoteLineDescriptionNote,
+  unitPriceInput,
+  unitPriceNote
 } from "~/modules/shared/shared.models";
 import {
   getLocationTimeZone,
@@ -7010,7 +7012,7 @@ export const createPurchaseOrderLine = defineServiceFn({
       .optional(),
     supplierShippingCost: z.number().optional(),
     supplierTaxAmount: z.number().optional(),
-    supplierUnitPrice: z.number().optional(),
+    supplierUnitPrice: unitPriceInput.describe(unitPriceNote).optional(),
     taxPercent: z
       .number()
       .min(0)
@@ -7134,7 +7136,7 @@ export const updatePurchaseOrderLine = defineServiceFn({
         .optional(),
       supplierShippingCost: z.number().optional(),
       supplierTaxAmount: z.number().optional(),
-      supplierUnitPrice: z.number().optional(),
+      supplierUnitPrice: unitPriceInput.describe(unitPriceNote).optional(),
       taxPercent: z
         .number()
         .min(0)

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Constants, type Database } from "@carbon/database";
+import { round, SCALE } from "@carbon/database/precision";
 import type {
   BuyPriceBreak,
   CurrencyRate,
@@ -763,6 +764,20 @@ export const itemNameNote =
   "Short description. Printed on returns to suppliers and copied onto new purchase order, RFQ and supplier quote lines, which suppliers see: keep internal notes out.";
 export const itemDescriptionNote =
   "Long description. Printed under the item on purchase orders sent to suppliers, including existing ones: keep internal notes out.";
+/**
+ * A unit price a person or an API client sends. One with more decimals than
+ * the price scale is refused, never rounded: at quantity a rounded price is a
+ * different total (0.189304 to 0.18930 on 10,000 units is 4 cents).
+ */
+export const unitPriceInput = z
+  .number()
+  .refine((price) => round(price) === price, {
+    error: `A unit price can have at most ${SCALE} decimal places`
+  });
+
+export const unitPriceNote =
+  "At most 5 decimal places. A price with more is refused, not rounded.";
+
 export const purchaseOrderLineDescriptionNote =
   "Printed on the purchase order the supplier receives: keep internal notes out.";
 export const purchaseOrderExternalNotesNote =

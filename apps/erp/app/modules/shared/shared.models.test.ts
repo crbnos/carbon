@@ -18,7 +18,8 @@ import {
   optionalTiptapDoc,
   requiredTiptapDoc,
   savedViewStateValidator,
-  toTiptapDoc
+  toTiptapDoc,
+  unitPriceInput
 } from "./shared.models";
 
 // Rich-text columns are `json` and must hold a tiptap document OBJECT. A JSON
@@ -422,4 +423,23 @@ describe("savedViewStateValidator", () => {
       name: true
     });
   });
+});
+
+// Prices are held to five decimals. A sixth is refused rather than rounded:
+// 0.189304 rounded to 0.18930 on 10,000 units is 1893.04 against 1893.00.
+describe("unitPriceInput", () => {
+  it.each([0, 100, 0.22323, 0.1893, 1234567.12345, -0.5])(
+    "accepts %s, which fits five decimals",
+    (price) => expect(unitPriceInput.parse(price)).toBe(price)
+  );
+
+  it.each([0.223229, 0.276378, 0.189304, 1e-7, 0.1 + 0.2])(
+    "refuses %s, which needs more than five",
+    (price) => {
+      const result = unitPriceInput.safeParse(price);
+      expect(result.error?.issues.map((issue) => issue.message)).toEqual([
+        "A unit price can have at most 5 decimal places"
+      ]);
+    }
+  );
 });

@@ -260,7 +260,8 @@ import {
   type PurchaseOrderForceDeleteReceipt,
   purchaseOrderFundsGate,
   restorePurchaseOrderReceived,
-  reverseReceiptsByAdjustment
+  reverseReceiptsByAdjustment,
+  settleSupplierAmounts
 } from "~/modules/purchasing/purchasing.service";
 import {
   deleteSalesInvoiceReleasingRentals,
@@ -1547,7 +1548,16 @@ export async function upsertPurchaseInvoiceDelivery(
   }
 ) {
   // The company scopes the row; it is never written to it.
-  const { companyId, ...delivery } = purchaseInvoiceDelivery;
+  const { companyId, ...sent } = purchaseInvoiceDelivery;
+  // The delivery shares its invoice's id.
+  const settled = await settleSupplierAmounts(
+    client,
+    "purchaseInvoice",
+    sent.id,
+    sent
+  );
+  if (settled.error) return settled;
+  const delivery = settled.data;
   return client
     .from("purchaseInvoiceDelivery")
     .update(sanitize(delivery))
@@ -1574,7 +1584,15 @@ export async function upsertPurchaseInvoiceLine(
   // Only `create-lease-invoices` links a line to a lease payment row, when
   // it bills the row; a caller cannot claim one (the row would stay Pending
   // and be billed again), and an edit keeps the stored link.
-  const { leasePaymentId: _leasePaymentId, ...line } = purchaseInvoiceLine;
+  const { leasePaymentId: _leasePaymentId, ...sent } = purchaseInvoiceLine;
+  const settled = await settleSupplierAmounts(
+    client,
+    "purchaseInvoice",
+    sent.invoiceId,
+    sent
+  );
+  if (settled.error) return settled;
+  const line = settled.data;
   if ("id" in line) {
     return client
       .from("purchaseInvoiceLine")

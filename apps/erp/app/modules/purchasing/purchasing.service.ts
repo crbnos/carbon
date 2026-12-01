@@ -3791,17 +3791,26 @@ export async function upsertPurchaseOrderDelivery(
         customFields?: Json;
       })
 ) {
-  if ("id" in purchaseOrderDelivery) {
+  // The delivery shares its order's id.
+  const settled = await settleSupplierAmounts(
+    client,
+    "purchaseOrder",
+    purchaseOrderDelivery.id,
+    purchaseOrderDelivery
+  );
+  if (settled.error) return settled;
+  const delivery = settled.data;
+  if ("id" in delivery) {
     return client
       .from("purchaseOrderDelivery")
-      .update(sanitize(purchaseOrderDelivery))
-      .eq("id", purchaseOrderDelivery.id)
+      .update(sanitize(delivery))
+      .eq("id", delivery.id)
       .select("id")
       .single();
   }
   return client
     .from("purchaseOrderDelivery")
-    .insert([purchaseOrderDelivery])
+    .insert([delivery])
     .select("id")
     .single();
 }
@@ -3954,7 +3963,14 @@ export async function upsertPurchaseOrderLine(
         customFields?: Json;
       })
 ) {
-  const normalized = normalizePurchaseOrderLineReferences(purchaseOrderLine);
+  const settled = await settleSupplierAmounts(
+    client,
+    "purchaseOrder",
+    purchaseOrderLine.purchaseOrderId,
+    normalizePurchaseOrderLineReferences(purchaseOrderLine)
+  );
+  if (settled.error) return settled;
+  const normalized = settled.data;
 
   // a manual line change forfeits the planning approval bypass
   const cleared = await clearPlanningOrigin(client, {
@@ -4480,6 +4496,81 @@ async function readPurchaseTaxLine(
       unitPrice: line.data.supplierUnitPrice,
       quantity: line.data.quantity,
       shippingCost: line.data.supplierShippingCost
+    },
+    error: null
+  };
+}
+
+const SETTLEMENT_AMOUNTS = [
+  "supplierTaxAmount",
+  "supplierShippingCost"
+] as const;
+
+/**
+ * A purchase order or purchase invoice row (a line, or the delivery) with the
+ * supplier tax and shipping it writes rounded to the document currency's
+ * decimal places, ties away from zero. Every writer of those columns passes
+ * its row through here: a settlement amount has no digits below the
+ * currency's minor unit. A whole amount is settled in every currency, so the
+ * currency is read only for a fractional one.
+ */
+export async function settleSupplierAmounts<
+  Row extends {
+    [Column in (typeof SETTLEMENT_AMOUNTS)[number]]?: number | null;
+  }
+>(
+  client: SupabaseClient<Database>,
+  document: "purchaseOrder" | "purchaseInvoice",
+  documentId: string,
+  row: Row
+): Promise<
+  | { data: Row; error: null }
+  | { data: null; error: PostgrestError | InvalidInputError }
+> {
+  const fractional = SETTLEMENT_AMOUNTS.filter(
+    (column) =>
+      typeof row[column] === "number" && !Number.isInteger(row[column])
+  );
+  if (fractional.length === 0) return { data: row, error: null };
+
+  const columns =
+    "currencyCode, company!inner(companyGroupId, baseCurrencyCode)";
+  const header = await (document === "purchaseOrder"
+    ? client.from("purchaseOrder").select(columns).eq("id", documentId).single()
+    : client
+        .from("purchaseInvoice")
+        .select(columns)
+        .eq("id", documentId)
+        .single());
+  if (header.error) return { data: null, error: header.error };
+  const { company } = header.data;
+  const currencyCode = header.data.currencyCode ?? company.baseCurrencyCode;
+  const currency = await client
+    .from("currency")
+    .select("decimalPlaces")
+    .eq("code", currencyCode)
+    // A company in no group has no currencies: nothing matches.
+    .eq("companyGroupId", company.companyGroupId ?? "")
+    .maybeSingle();
+  if (currency.error) return { data: null, error: currency.error };
+  if (!currency.data) {
+    return {
+      data: null,
+      error: new InvalidInputError(
+        `Currency ${currencyCode} is not set up for this company`
+      )
+    };
+  }
+  const { decimalPlaces } = currency.data;
+  return {
+    data: {
+      ...row,
+      ...Object.fromEntries(
+        fractional.map((column) => [
+          column,
+          round(Number(row[column]), decimalPlaces)
+        ])
+      )
     },
     error: null
   };
