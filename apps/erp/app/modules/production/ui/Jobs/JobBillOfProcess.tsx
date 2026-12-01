@@ -156,6 +156,10 @@ import {
   SortableListItemToggle
 } from "~/components/SortableList";
 import {
+  type StepFile,
+  StepFileThumbnails
+} from "~/components/StepFileThumbnails";
+import {
   EveryStepToolsNote,
   StepLinkEditor
 } from "~/components/StepLinkEditor";
@@ -247,7 +251,10 @@ type ItemWithData = Item & {
 
 type JobOperationStep = OperationStep & {
   jobOperationStepRecord?:
-    | Database["public"]["Tables"]["jobOperationStepRecord"]["Row"][]
+    | (Database["public"]["Tables"]["jobOperationStepRecord"]["Row"] & {
+        // An Inspection record's photos.
+        jobOperationStepRecordFile?: StepFile[];
+      })[]
     | null;
   jobOperationStepSlide?: OperationStepSlide[] | null;
 };
@@ -2599,19 +2606,10 @@ function PreviewStepRecord({
       )}
       {attribute.type === "Inspection" && (
         <div className="flex justify-end gap-2 items-center text-sm">
-          {record.value && (
-            <>
-              <LuPaperclip className="size-4 text-muted-foreground" />
-              <a
-                href={getPrivateUrl(record.value)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs"
-              >
-                View File
-              </a>
-            </>
-          )}
+          <StepFileThumbnails
+            files={record.jobOperationStepRecordFile ?? []}
+            compact
+          />
           <Checkbox
             checked={record.booleanValue ?? false}
             aria-label={attribute.name}

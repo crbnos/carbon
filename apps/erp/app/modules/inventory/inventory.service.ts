@@ -39,6 +39,7 @@ import {
 } from "@carbon/api/stock-stripes";
 import type { Database, Json } from "@carbon/database";
 import {
+  fetchAllByIds,
   fetchAllFromTable,
   fetchAllRecords,
   getCompanyTimeZone,
@@ -10438,7 +10439,32 @@ export async function fetchJobStepRecords(
     return query.order("jobOperationStepId").order("index").order("id");
   });
   if (records.error) throw new Error(records.error.message);
-  return records.data ?? [];
+  const rows = records.data ?? [];
+
+  // An Inspection record's photos live in their own rows.
+  const inspectionIds = rows
+    .filter((record) => record.type === "Inspection")
+    .map((record) => record.id);
+  if (inspectionIds.length === 0) return rows;
+  const files = await fetchAllByIds(inspectionIds, (batch) =>
+    client
+      .from("jobOperationStepRecordFile")
+      .select("id, stepRecordId, path, label, sortOrder")
+      .in("stepRecordId", batch)
+      .eq("companyId", companyId)
+      .order("stepRecordId")
+      .order("sortOrder")
+      .order("id")
+  );
+  if (files.error) throw new Error(files.error.message);
+  const filesByRecord = Map.groupBy(
+    files.data ?? [],
+    (file) => file.stepRecordId
+  );
+  return rows.map((record) => ({
+    ...record,
+    files: filesByRecord.get(record.id) ?? []
+  }));
 }
 
 export async function fetchActivityStepRecords(

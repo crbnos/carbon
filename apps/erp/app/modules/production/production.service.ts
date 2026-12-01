@@ -2485,7 +2485,7 @@ export async function getJobOperationsList(
 }
 
 const JOB_OPERATION_DETAIL_COLUMNS =
-  "*, jobOperationBatch(id, readableId, status, notes), jobOperationTool(*, jobOperationToolStep(jobOperationStepId)), jobOperationParameter(*), jobOperationStep(*, jobOperationStepRecord(*), jobOperationStepSlide(*))" as const;
+  "*, jobOperationBatch(id, readableId, status, notes), jobOperationTool(*, jobOperationToolStep(jobOperationStepId)), jobOperationParameter(*), jobOperationStep(*, jobOperationStepRecord(*, jobOperationStepRecordFile(id, path, label, sortOrder)), jobOperationStepSlide(*))" as const;
 
 /**
  * A make method's operations in order, each with its batch, tools,
@@ -2546,6 +2546,21 @@ export async function getJobOperationStepRecords(
   );
 
   return query;
+}
+
+/** The photos of a page of step records, for the views that list records. */
+export async function getStepRecordFiles(
+  client: SupabaseClient<Database>,
+  stepRecordIds: string[],
+  companyId: string
+) {
+  if (stepRecordIds.length === 0) return { data: [], error: null };
+  return client
+    .from("jobOperationStepRecordFile")
+    .select("id, stepRecordId, path, label, sortOrder")
+    .in("stepRecordId", stepRecordIds)
+    .eq("companyId", companyId)
+    .order("sortOrder");
 }
 
 type StepTimingStep = {

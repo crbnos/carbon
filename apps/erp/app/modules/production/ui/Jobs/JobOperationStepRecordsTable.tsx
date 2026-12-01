@@ -21,6 +21,10 @@ import { useParams } from "react-router";
 import { DateTime, EmployeeAvatar, Table } from "~/components";
 import { useUnitOfMeasure } from "~/components/Form/UnitOfMeasure";
 import { ProcedureStepTypeIcon } from "~/components/Icons";
+import {
+  type StepFile,
+  StepFileThumbnails
+} from "~/components/StepFileThumbnails";
 import { procedureStepType } from "~/modules/shared/shared.models";
 import { usePeople } from "~/stores";
 import { getPrivateUrl } from "~/utils/path";
@@ -48,6 +52,8 @@ type JobOperationStepRecord = {
   createdBy: string;
   updatedAt: string | null;
   updatedBy: string | null;
+  // An Inspection record's photos.
+  files: StepFile[];
 };
 
 type JobOperationStepRecordsTableProps = {
@@ -162,19 +168,7 @@ const JobOperationStepRecordsTable = memo(
               case "Inspection":
                 return (
                   <div className="flex gap-2 items-center text-sm">
-                    {record.value && (
-                      <>
-                        <LuPaperclip className="size-4 text-muted-foreground" />
-                        <a
-                          href={getPrivateUrl(record.value)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-xs"
-                        >
-                          View File
-                        </a>
-                      </>
-                    )}
+                    <StepFileThumbnails files={record.files} compact />
                     <Checkbox
                       checked={record.booleanValue ?? false}
                       aria-label={record.name}

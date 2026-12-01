@@ -13,6 +13,7 @@ import { useLoaderData } from "react-router";
 import { usePanels } from "~/components/Layout";
 import {
   getJobOperationStepRecords,
+  getStepRecordFiles,
   JOB_OPERATION_STEP_RECORDS_PAGING
 } from "~/modules/production/production.service";
 import { JobOperationStepRecordsTable } from "~/modules/production/ui/Jobs";
@@ -74,9 +75,31 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     JOB_OPERATION_STEP_RECORDS_PAGING
   );
 
+  // An Inspection record's photos live in their own rows: one read for the page.
+  const files = await getStepRecordFiles(
+    client,
+    page.rows
+      .filter((record) => record.type === "Inspection")
+      .map((record) => record.id),
+    companyId
+  );
+  if (files.error) {
+    logger.error("Failed to load step record photos", {
+      companyId,
+      error: files.error
+    });
+  }
+  const filesByRecord = Map.groupBy(
+    files.data ?? [],
+    (file) => file.stepRecordId
+  );
+
   return {
     count: stepRecords.count ?? 0,
-    stepRecords: page.rows,
+    stepRecords: page.rows.map((record) => ({
+      ...record,
+      files: filesByRecord.get(record.id) ?? []
+    })),
     nextCursor: page.nextCursor
   };
 }
