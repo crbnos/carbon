@@ -75,6 +75,9 @@ export const SAMPLE_SALES_INVOICE = {
       id: "line-1",
       invoiceLineType: "Part",
       itemReadableId: "WIDGET-100",
+      customerPartId: "C-100",
+      customerPartRevision: "3",
+      partNumberDisplay: "Ours First",
       description: "Precision Widget, anodized",
       quantity: 10,
       unitOfMeasureCode: "EA",
@@ -116,7 +119,15 @@ export const SAMPLE_SALES_INVOICE = {
     invoicePostalCode: "60601",
     invoiceCountryName: "United States",
     contactName: "Hank Scorpio",
-    contactEmail: "hank@globex.example"
+    contactEmail: "hank@globex.example",
+    // The shipment went to another address than the invoice's.
+    shipmentCustomerName: "Globex Corporation",
+    shipmentAddressLine1: "88 Harbor Road",
+    shipmentAddressLine2: "Dock 3",
+    shipmentCity: "Springfield",
+    shipmentStateProvince: "IL",
+    shipmentPostalCode: "62701",
+    shipmentCountryName: "United States"
   },
   salesInvoiceShipment: {
     shippingCost: 0,

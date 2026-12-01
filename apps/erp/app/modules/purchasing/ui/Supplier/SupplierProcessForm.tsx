@@ -17,7 +17,7 @@ import {
   toastError,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
@@ -72,8 +72,8 @@ const SupplierProcessForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.can("update", "purchasing")
-    : !permissions.can("create", "purchasing");
+    ? !permissions.has({ "purchasing.suppliers": "Edit" })
+    : !permissions.has({ "purchasing.suppliers": "Create" });
 
   return (
     <ModalDrawerProvider type={type}>

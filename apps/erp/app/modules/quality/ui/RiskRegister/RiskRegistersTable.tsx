@@ -8,7 +8,7 @@ import {
   MenuItem,
   useDisclosure
 } from "@carbon/react";
-import { getItemById, getItemReadableId } from "@carbon/utils";
+import { getItemById, getItemReadableId } from "@carbon/utils/items";
 import { useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo, useState } from "react";
@@ -271,7 +271,7 @@ const RiskRegistersTable = memo((props: RiskRegistersTableProps) => {
         <MenuItem
           shortcut={MENU_ITEM_SHORTCUTS.delete}
           destructive
-          disabled={!permissions.can("delete", "quality")}
+          disabled={!permissions.has({ "quality.risks": "Full" })}
           onClick={() => onDelete(row)}
         >
           <MenuIcon icon={<LuTrash />} />
@@ -291,7 +291,7 @@ const RiskRegistersTable = memo((props: RiskRegistersTableProps) => {
         columns={columns}
         count={count ?? 0}
         primaryAction={
-          permissions.can("create", "quality") && (
+          permissions.has({ "quality.risks": "Create" }) && (
             <New label={t`Risk`} to={`new?${params.toString()}`} />
           )
         }

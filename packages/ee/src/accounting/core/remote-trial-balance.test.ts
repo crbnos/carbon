@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { jsonResponse } from "../providers/provider-test-fixture";
 import { QboProvider } from "../providers/quickbooks-online";
 import { RilletProvider } from "../providers/rillet";
 import { XeroProvider } from "../providers/xero";
@@ -10,13 +11,6 @@ import { DEFAULT_SYNC_CONFIG } from "./models";
 import { fetchRemoteTrialBalance } from "./remote-trial-balance";
 import { isTrialBalanceProvider } from "./trial-balance";
 import { AccountingApiError } from "./utils";
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" }
-  });
-}
 
 const fetchMock = vi.fn<typeof fetch>();
 

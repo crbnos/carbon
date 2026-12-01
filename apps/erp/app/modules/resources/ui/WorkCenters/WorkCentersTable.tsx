@@ -49,12 +49,13 @@ import { Enumerable } from "~/components/Enumerable";
 import { EnumerableGroup } from "~/components/EnumerableGroup";
 import { useProcesses } from "~/components/Form/Process";
 import { Confirm } from "~/components/Modals";
+import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
 import {
-  useCurrencyFormatter,
   usePermissions,
   useUrlParams,
-  useUser
+  useUser,
+  useBaseCurrency
 } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
 import type { WorkCenter } from "~/modules/resources/types";
@@ -99,7 +100,7 @@ const WorkCentersTable = memo(
     const [selectedWorkCenter, setSelectedWorkCenter] =
       useState<WorkCenter | null>(null);
 
-    const formatter = useCurrencyFormatter();
+    const baseCurrency = useBaseCurrency();
     const processes = useProcesses();
 
     const onActivate = (data: WorkCenter) => {
@@ -244,7 +245,12 @@ const WorkCentersTable = memo(
           accessorKey: "laborRate",
           header: t`Labor Rate`,
           cell: ({ row }) => (
-            <span>{formatter.format(row.original.laborRate ?? 0)}</span>
+            <span>
+              <Money
+                value={row.original.laborRate ?? 0}
+                currency={baseCurrency}
+              />
+            </span>
           ),
           meta: {
             icon: <LuDollarSign />
@@ -254,7 +260,12 @@ const WorkCentersTable = memo(
           accessorKey: "machineRate",
           header: t`Machine Rate`,
           cell: ({ row }) => (
-            <span>{formatter.format(row.original.machineRate ?? 0)}</span>
+            <span>
+              <Money
+                value={row.original.machineRate ?? 0}
+                currency={baseCurrency}
+              />
+            </span>
           ),
           meta: {
             icon: <LuDollarSign />
@@ -264,7 +275,12 @@ const WorkCentersTable = memo(
           accessorKey: "overheadRate",
           header: t`Overhead Rate`,
           cell: ({ row }) => (
-            <span>{formatter.format(row.original.overheadRate ?? 0)}</span>
+            <span>
+              <Money
+                value={row.original.overheadRate ?? 0}
+                currency={baseCurrency}
+              />
+            </span>
           ),
           meta: {
             icon: <LuDollarSign />
@@ -314,12 +330,11 @@ const WorkCentersTable = memo(
       locations,
       departments,
       people,
-      formatter,
       customColumns,
-      t
+      t,
+      baseCurrency
     ]);
 
-    // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
     const renderContextMenu = useCallback<(row: WorkCenter) => JSX.Element>(
       (row) => (
         <>
@@ -334,7 +349,7 @@ const WorkCentersTable = memo(
           </MenuItem>
           {row.active ? (
             <MenuItem
-              disabled={!permissions.can("delete", "resources")}
+              disabled={!permissions.has({ "resources.workCenters": "Full" })}
               onClick={() => onDeactivate(row)}
             >
               <MenuIcon icon={<LuPower />} />
@@ -342,7 +357,7 @@ const WorkCentersTable = memo(
             </MenuItem>
           ) : (
             <MenuItem
-              disabled={!permissions.can("delete", "resources")}
+              disabled={!permissions.has({ "resources.workCenters": "Full" })}
               onClick={() => onActivate(row)}
             >
               <MenuIcon icon={<LuCheck />} />
@@ -352,7 +367,7 @@ const WorkCentersTable = memo(
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.can("delete", "resources")}
+            disabled={!permissions.has({ "resources.workCenters": "Full" })}
             onClick={() => {
               navigate(
                 `${path.to.deleteWorkCenter(row.id!)}?${params?.toString()}`
@@ -365,6 +380,7 @@ const WorkCentersTable = memo(
         </>
       ),
 
+      // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
       [navigate, params, permissions]
     );
 
@@ -383,7 +399,7 @@ const WorkCentersTable = memo(
             }
           ]}
           primaryAction={
-            permissions.can("update", "resources") && (
+            permissions.has({ "resources.workCenters": "Edit" }) && (
               <New label={t`Work Center`} to={`new?${params.toString()}`} />
             )
           }

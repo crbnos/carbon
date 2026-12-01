@@ -20,7 +20,7 @@ import {
   ModalTitle,
   useDisclosure
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useCallback, useEffect, useMemo, useRef } from "react";
@@ -30,6 +30,7 @@ import { Table } from "~/components";
 import { EditableList, EditableNumber } from "~/components/Editable";
 import { Submit } from "~/components/Form";
 import { ConfirmDelete } from "~/components/Modals";
+import Money from "~/components/Money";
 import {
   rowMenuColumn,
   setupGridHeight,
@@ -41,7 +42,6 @@ import {
   rentalAgreementLinesAddValidator,
   rentalRateUnits
 } from "../../sales.models";
-import RentalMoney from "./RentalMoney";
 import type {
   RentableFleetAsset,
   RentalAgreement,
@@ -82,7 +82,7 @@ const RentalUnitsGrid = ({
   const agreementId = rentalAgreement.id!;
   const currencyCode = rentalAgreement.currencyCode ?? "";
   const currencyDecimals = useCurrencyDecimals(currencyCode);
-  const canEdit = permissions.can("update", "sales");
+  const canEdit = permissions.has({ "sales.rentalAgreements": "Edit" });
 
   const addUnits = useDisclosure();
   const {
@@ -162,11 +162,7 @@ const RentalUnitsGrid = ({
         header: t`Rate`,
         cell: ({ row }) =>
           row.original.rate > 0 ? (
-            <RentalMoney
-              value={row.original.rate}
-              currencyCode={currencyCode}
-              rate
-            />
+            <Money value={row.original.rate} currency={currencyCode} rate />
           ) : (
             <span className="text-red-500">
               <Trans>No rate</Trans>
@@ -203,7 +199,7 @@ const RentalUnitsGrid = ({
         <MenuItem
           shortcut={MENU_ITEM_SHORTCUTS.delete}
           destructive
-          disabled={!permissions.can("delete", "sales")}
+          disabled={!permissions.has({ "sales.rentalAgreements": "Full" })}
           onClick={() => openDelete(line)}
         >
           <MenuIcon icon={<LuTrash />} />
@@ -219,7 +215,7 @@ const RentalUnitsGrid = ({
     [columns, renderRowMenu, t]
   );
 
-  const canAdd = permissions.can("create", "sales");
+  const canAdd = permissions.has({ "sales.rentalAgreements": "Create" });
 
   return (
     <div className="flex w-full flex-col gap-4">

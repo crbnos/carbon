@@ -12,7 +12,7 @@
   "devDependencies": {
     "@carbon/config": "workspace:*",
     "@types/negotiator": "0.6.5",
-    "@types/node": "20.19.39",
+    "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
@@ -22,7 +22,7 @@
   "private": true,
   "scripts": {
     "clean": "rimraf .turbo node_modules dist",
-    "lint": "biome lint --write ",
+    "lint": "oxlint --fix",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

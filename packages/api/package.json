@@ -18,7 +18,7 @@
   },
   "scripts": {
     "clean": "rimraf .turbo node_modules dist",
-    "lint": "biome lint --write ",
+    "lint": "oxlint --fix",
     "test": "vitest run --passWithNoTests",
     "typecheck": "tsc --noEmit"
   },
@@ -37,7 +37,6 @@
     "@orpc/openapi": "catalog:",
     "@orpc/openapi-client": "catalog:",
     "@supabase/supabase-js": "catalog:",
-    "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

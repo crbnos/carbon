@@ -27,7 +27,8 @@ import {
   useRouteData,
   useSidebar
 } from "@carbon/react";
-import { modeValidator, ROOT_ACTION_SAVE } from "@carbon/utils";
+import { ROOT_ACTION_SAVE } from "@carbon/utils/revalidate";
+import { modeValidator } from "@carbon/utils/types";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef } from "react";
 import {
@@ -42,12 +43,12 @@ import {
   LuUsers
 } from "react-icons/lu";
 import { useFetcher, useNavigation, useSubmit } from "react-router";
-import { useUser } from "~/hooks";
-import { useConsolePinAction } from "~/hooks/useConsolePinAction";
-import type { action } from "~/root";
-import type { Location } from "~/services/types";
-import type { PinnedInUser } from "~/types";
-import { path } from "~/utils/path";
+import { useUser } from "#/hooks";
+import { useConsolePinAction } from "#/hooks/useConsolePinAction";
+import type { action } from "#/root";
+import type { Location } from "#/services/types";
+import type { PinnedInUser } from "#/types";
+import { path } from "#/utils/path";
 
 type UserNavProps = {
   consoleEnabled?: boolean;
@@ -147,9 +148,9 @@ export function useUserNav({
   const sessionUserId = routeData?.user?.id;
   const isOperatorPinnedIn = Boolean(
     consoleMode &&
-      pinnedInUser &&
-      sessionUserId &&
-      pinnedInUser.userId !== sessionUserId
+    pinnedInUser &&
+    sessionUserId &&
+    pinnedInUser.userId !== sessionUserId
   );
   const showingOperator = isOperatorPinnedIn ? pinnedInUser : null;
   const displayName = showingOperator ? showingOperator.name : stationName;

@@ -3,21 +3,21 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { erpPosting } from "~/services/erp";
-import { issueTrackedEntityValidator } from "~/services/models";
-import { abilityBlockRefusal } from "~/services/operations.service";
-import { resolveWorkUnit } from "~/services/work-unit.server";
+import { erpPosting } from "#/services/erp";
+import { issueTrackedEntityValidator } from "#/services/models";
+import { abilityBlockRefusal } from "#/services/operations.service";
+import { resolveWorkUnit } from "#/services/work-unit.server";
 
 const log = getLogger("mes");
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { userId, companyId } = await requirePermissions(request, {});
+  const { userId, companyId } = await authorize(request, {});
 
   const payload = await request.json();
   const validation = issueTrackedEntityValidator.safeParse(payload);

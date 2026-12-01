@@ -6,7 +6,7 @@ import { useRevalidator } from "@carbon/query";
 import { cn, useInterval } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
-import type { DisplayStatus } from "~/utils/display";
+import type { DisplayStatus } from "#/utils/display";
 
 /**
  * The shell every work center display shares: a full-width header band carrying

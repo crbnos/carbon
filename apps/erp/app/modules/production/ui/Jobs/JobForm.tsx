@@ -3,7 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
-import { InputControlled, ValidatedForm } from "@carbon/form";
+import { scrapAllowance } from "@carbon/database/precision";
+import { InputControlled, useAutofillQuery, ValidatedForm } from "@carbon/form";
 import {
   Button,
   Card,
@@ -29,7 +30,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { scrapAllowance } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuDiamond, LuLayers } from "react-icons/lu";
@@ -277,80 +278,124 @@ const JobForm = ({
     });
   };
 
-  const onItemChange = async (itemId: string) => {
-    if (!itemId) return;
-    if (!carbon || !company.id) return;
-    const [item, manufacturing] = await Promise.all([
-      carbon
-        .from("item")
-        .select(
-          "name, readableIdWithRevision, defaultMethodType, type, unitOfMeasureCode, modelUploadId"
-        )
-        .eq("id", itemId)
-        .eq("companyId", company.id)
-        .single(),
-      carbon
-        .from("itemReplenishment")
-        .select("lotSize, leadTime, scrapPercentage, requiresConfiguration")
-        .eq("itemId", itemId)
-        .single()
-    ]);
+  // Picking an item fills its description, unit, model, lot size and scrap,
+  // and loads its configuration parameters when it needs configuring.
+  const itemAutofill = useAutofillQuery({
+    key: ["job", itemData.itemId],
+    // `Boolean` here is the form's checkbox component, not the global.
+    enabled: !!(itemData.itemId && company.id),
+    query: async () => {
+      const [item, manufacturing] = await Promise.all([
+        carbon
+          .from("item")
+          .select(
+            "name, readableIdWithRevision, defaultMethodType, type, unitOfMeasureCode, modelUploadId"
+          )
+          .eq("id", itemData.itemId)
+          .eq("companyId", company.id)
+          .single(),
+        carbon
+          .from("itemReplenishment")
+          .select("lotSize, leadTime, scrapPercentage, requiresConfiguration")
+          .eq("itemId", itemData.itemId)
+          .single()
+      ]);
+      if (item.error) throw item.error;
 
-    setItemData((current) => ({
-      itemId,
-      description: item.data?.name ?? "",
-      uom: item.data?.unitOfMeasureCode ?? "EA",
-      quantity:
-        (manufacturing?.data?.lotSize ?? 0) === 0
-          ? current.quantity
-          : (manufacturing?.data?.lotSize ?? 0),
-      quantityPerJob:
-        (manufacturing?.data?.lotSize ?? 0) === 0
-          ? current.quantityPerJob
-          : (manufacturing?.data?.lotSize ?? 0),
-      modelUploadId: item.data?.modelUploadId ?? null,
-      scrapPercentage: manufacturing?.data?.scrapPercentage ?? 0,
-      scrapQuantity: scrapAllowance(
-        manufacturing?.data?.lotSize ?? 0,
-        manufacturing?.data?.scrapPercentage ?? 0
-      )
-    }));
+      const requiresConfiguration =
+        manufacturing.data?.requiresConfiguration === true;
+      if (!requiresConfiguration) {
+        return {
+          item: item.data,
+          manufacturing: manufacturing.data,
+          requiresConfiguration,
+          configuration: null,
+          configurationError: null
+        };
+      }
 
-    if (item.data?.type) {
-      setType(item.data.type as MethodItemType);
-    }
-
-    if (manufacturing.data?.requiresConfiguration) {
-      setRequiresConfiguration(true);
       const [parameters, groups] = await Promise.all([
         carbon
           .from("configurationParameter")
           .select("*")
-          .eq("itemId", itemId)
+          .eq("itemId", itemData.itemId)
           .eq("companyId", company.id),
         carbon
           .from("configurationParameterGroup")
           .select("*")
-          .eq("itemId", itemId)
+          .eq("itemId", itemData.itemId)
           .eq("companyId", company.id)
       ]);
-
-      if (parameters.error || groups.error) {
+      const configurationError = parameters.error ?? groups.error;
+      return {
+        item: item.data,
+        manufacturing: manufacturing.data,
+        requiresConfiguration,
+        configuration: configurationError
+          ? null
+          : { parameters: parameters.data ?? [], groups: groups.data ?? [] },
+        configurationError
+      };
+    },
+    values: itemData,
+    fields: ({ item, manufacturing }): Partial<typeof itemData> => {
+      const lotSize = manufacturing?.lotSize ?? 0;
+      const scrapPercentage = manufacturing?.scrapPercentage ?? 0;
+      return {
+        description: item.name ?? "",
+        uom: item.unitOfMeasureCode ?? "EA",
+        // A lot size of 0 keeps the quantity the person has.
+        quantity: lotSize === 0 ? undefined : lotSize,
+        quantityPerJob: lotSize === 0 ? undefined : lotSize,
+        modelUploadId: item.modelUploadId ?? null,
+        scrapPercentage,
+        scrapQuantity: scrapAllowance(lotSize, scrapPercentage)
+      };
+    },
+    onFill: (patch, answer) => {
+      setItemData((d) => {
+        const next = { ...d, ...patch };
+        // Scrap quantity is quantity × scrap percentage. A new percentage
+        // derives it from the line's quantity, which may be one typed during
+        // the lookup. A scrap quantity typed by hand also changed the
+        // percentage, so the patch leaves both alone.
+        if (patch.scrapPercentage !== undefined) {
+          next.scrapQuantity = scrapAllowance(
+            next.quantity,
+            next.scrapPercentage
+          );
+        }
+        return next;
+      });
+      if (answer.item.type) setType(answer.item.type as MethodItemType);
+      setRequiresConfiguration(answer.requiresConfiguration);
+      if (answer.configurationError) {
         toastError(
           t`Failed to load configuration parameters`,
-          parameters.error ?? groups.error
+          answer.configurationError
         );
-        return;
+      } else {
+        setConfigurationParameters(answer.configuration);
       }
-
-      setConfigurationParameters({
-        parameters: parameters.data ?? [],
-        groups: groups.data ?? []
-      });
-    } else {
-      setRequiresConfiguration(false);
-      setConfigurationParameters(null);
+    },
+    fallback: {
+      values: {
+        description: "",
+        uom: "EA",
+        modelUploadId: null,
+        scrapPercentage: 0,
+        scrapQuantity: 0
+      },
+      onFill: (patch) => {
+        setItemData((d) => ({ ...d, ...patch }));
+        setRequiresConfiguration(false);
+        setConfigurationParameters(null);
+      }
     }
+  });
+
+  const onItemChange = (itemId: string) => {
+    if (itemId) setItemData((d) => ({ ...d, itemId }));
   };
 
   return (
@@ -378,6 +423,7 @@ const JobForm = ({
                     method="post"
                     action={isModal ? path.to.newJob : undefined}
                     fetcher={isModal ? fetcher : undefined}
+                    data-testid={getTestId("form", "job")}
                     validator={jobValidator}
                     defaultValues={formDefaults}
                     isDisabled={isEditing && isLocked}
@@ -447,6 +493,7 @@ const JobForm = ({
                             locationId={initialValues.locationId ?? undefined}
                             validItemTypes={validItemTypes}
                             replenishmentSystem="Make"
+                            isLoading={itemAutofill.isFetching}
                             onChange={(value) => {
                               onItemChange(value?.value as string);
                             }}
@@ -694,8 +741,8 @@ const JobForm = ({
                           (requiresConfiguration && !isConfigured) ||
                           isDisabled ||
                           (isEditing
-                            ? !permissions.can("update", "production")
-                            : !permissions.can("create", "production"))
+                            ? !permissions.has({ "production.jobs": "Edit" })
+                            : !permissions.has({ "production.jobs": "Create" }))
                         }
                       >
                         Save
@@ -751,6 +798,7 @@ const JobForm = ({
                           value={itemData.itemId}
                           locationId={initialValues.locationId ?? undefined}
                           validItemTypes={["Part", "Tool"]}
+                          isLoading={itemAutofill.isFetching}
                           onChange={(value) => {
                             onItemChange(value?.value as string);
                           }}
@@ -856,7 +904,7 @@ const JobForm = ({
                       isDisabled={
                         (requiresConfiguration && !isConfigured) ||
                         isDisabled ||
-                        !permissions.can("create", "production")
+                        !permissions.has({ "production.jobs": "Create" })
                       }
                       withBlocker={false}
                     >

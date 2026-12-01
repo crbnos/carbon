@@ -34,7 +34,7 @@ jobs:
         working-directory: scripts/pr-complexity
 
       - name: Score PR complexity
-        run: npx tsx index.ts
+        run: node index.ts
         working-directory: scripts/pr-complexity
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

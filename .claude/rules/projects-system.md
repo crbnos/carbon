@@ -1,10 +1,10 @@
 ---
 paths:
   - "apps/erp/app/modules/projects/**"
-  - "apps/erp/test/database/post-timesheet/**"
-  - "apps/erp/test/database/post-project-issue/**"
-  - "apps/erp/test/database/post-project-expense/**"
-  - "apps/erp/test/database/post-project-stock-transfer/**"
+  - "e2e/database/projects/post-timesheet/**"
+  - "e2e/database/projects/post-project-issue/**"
+  - "e2e/database/projects/post-project-expense*"
+  - "e2e/database/projects/post-project-stock-transfer*"
   - "packages/api/src/stock-stripes.ts"
   - "apps/erp/app/modules/inventory/grouped-receipt.ts"
   - "packages/ee/src/pegging/**"
@@ -340,8 +340,9 @@ matches. The CLIN reads its jobs by this column (`apps/erp/app/modules/sales/AGE
   Statistical project: `indirectCostAccount`, no ledger row) / Cr
   `employeeReimbursementsPayableAccount`, else `payablesAccount` (the same fallback a
   reimbursement has; a reversal credits what its original credited). A Capitalize
-  project is refused. The shared `postProjectJournal` (`projects/project-journal.ts`) posts
-  it.
+  treatment on the entry date is refused (`projectExpenseRefusal`, `project-posting.ts`,
+  on `resolveProjectTreatment`); a reversal is not. The shared `postProjectJournal`
+  (`projects/project-journal.ts`) posts it.
 - **Billable items.** `projectBillableItem` is what a charge will bill. A
   Contract project under a Time & Materials contract line writes them (`buildContractBillableItem`;
   project billing, below). `projectElement.fixedPrice` bills a node's whole subtree as
@@ -406,7 +407,7 @@ that nets to 0 writes nothing. The close takes the run's lock (`lockProjectReven
 Closed is final in the UI (`projectStatusTransitions`). Nothing reverses the close
 journal; the close relieves only unrelieved rows, so a cost that reaches the project after a
 close (only through a direct status change today) is relieved at the next close or by the
-run. Pinned by `apps/erp/test/database/lib/project-close.test.ts`.
+run. Pinned by `e2e/database/projects/project-close.test.ts`.
 
 ## Burden (Government Contracting Phase 5b)
 
@@ -897,6 +898,14 @@ checks the budget (source `purchase`: Block refuses, Warn flashes), then `addPro
 (`projects.service.ts`) inserts a `projectExpenseEntry` and posts it through
 `post-project-expense` (Dr the project account / Cr the employee payable, one Other Direct ledger row). An
 entry that does not post is deleted again, so a refusal leaves nothing behind.
+`getProjectElementPage` returns `chargeCostRefusal`: `projectExpenseRefusalOnEveryDate`
+on the posting's own context (`loadProjectPostingContexts`), set only when no entry date
+can post. While it is set, the ⋯ menu, the Actual tab's Charge menu and the plan cards'
+**Charge** button show Charge cost disabled with it as the tooltip. The modal's date is
+free. Only an element override has an effective date (`costTreatmentEffectiveFrom`; no
+ERP screen or operation writes it), so only then do some dates post and others not: the
+action stays enabled, the posting refuses a Capitalize date, and the modal shows the
+refusal.
 
 The Tree layout draws one box per parent. `layoutElementTree` (`graph/tree-layout.ts`,
 pure, tested) gives a box to each parent that has matching descendants. Dagre places the

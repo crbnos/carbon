@@ -11,11 +11,8 @@ import { TiptapText } from "@carbon/files/markdown";
 import { processImage } from "@carbon/files/media";
 import { initNodeImageCodecs } from "@carbon/files/media/node";
 import { getLogger } from "@carbon/logger";
-import {
-  getMaterialDescription,
-  getMaterialId,
-  openAiCategorizationModel
-} from "@carbon/utils";
+import { getMaterialDescription, getMaterialId } from "@carbon/utils/items";
+import { openAiCategorizationModel } from "@carbon/utils/llm";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateText, Output } from "ai";
 import { nanoid } from "nanoid";
@@ -2518,11 +2515,11 @@ export async function getOrCreatePart(
   const {
     companyId,
     component,
-    // biome-ignore lint/correctness/noUnusedVariables: suppressed due to migration
+    // oxlint-disable-next-line no-unused-vars -- suppressed due to migration
     defaultMethodType,
-    // biome-ignore lint/correctness/noUnusedVariables: suppressed due to migration
+    // oxlint-disable-next-line no-unused-vars -- suppressed due to migration
     defaultTrackingType,
-    // biome-ignore lint/correctness/noUnusedVariables: suppressed due to migration
+    // oxlint-disable-next-line no-unused-vars -- suppressed due to migration
     billOfProcessBlackList = []
   } = args;
 

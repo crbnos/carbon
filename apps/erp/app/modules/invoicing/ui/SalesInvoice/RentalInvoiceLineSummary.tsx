@@ -16,16 +16,16 @@ import {
   ModalCardTitle,
   VStack
 } from "@carbon/react";
-import { formatDate } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
 import { Trans } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { useEffect, useState } from "react";
 import { LuKeyRound } from "react-icons/lu";
 import { useParams } from "react-router";
 import { Hyperlink } from "~/components";
+import Money from "~/components/Money";
 import {
   useCurrencyDecimals,
-  useCurrencyFormatter,
   usePercentFormatter,
   useRouteData,
   useUser
@@ -64,10 +64,6 @@ export default function RentalInvoiceLineSummary({
   const currency =
     routeData?.salesInvoice?.currencyCode ?? company.baseCurrencyCode;
   const configuredDecimals = useCurrencyDecimals(currency);
-  const currencyFormatter = useCurrencyFormatter({
-    currency,
-    decimalPlaces: routeData?.currency?.decimalPlaces ?? configuredDecimals
-  });
   const percentFormatter = usePercentFormatter();
   const lineTypeLabel = useRentalLineTypeLabel();
 
@@ -162,7 +158,13 @@ export default function RentalInvoiceLineSummary({
                 </Label>
                 <HStack spacing={2}>
                   <span className="font-medium tabular-nums">
-                    {currencyFormatter.format(amount)}
+                    <Money
+                      value={amount}
+                      currency={currency}
+                      decimalPlaces={
+                        routeData?.currency?.decimalPlaces ?? configuredDecimals
+                      }
+                    />
                   </span>
                   {(line?.taxPercent ?? 0) > 0 ? (
                     <Badge variant="red">

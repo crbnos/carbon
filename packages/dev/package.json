@@ -12,7 +12,7 @@
   "scripts": {
     "smoke": "bash scripts/smoke.sh",
     "clean": "rimraf node_modules .turbo",
-    "lint": "biome lint --write",
+    "lint": "oxlint --fix",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
@@ -36,15 +36,15 @@
     "vite": "*"
   },
   "devDependencies": {
-    "@carbon/config": "*",
+    "@carbon/config": "workspace:*",
     "@lingui/conf": "catalog:",
     "@lingui/vite-plugin": "catalog:",
     "@react-aria/optimize-locales-plugin": "catalog:",
-    "@types/node": "20.19.39",
+    "@types/node": "catalog:",
     "@types/pg": "^8.11.6",
     "rimraf": "5.0.10",
-    "tsx": "4.21.0",
-    "typescript": "5.8.3",
+    "@oxc-node/cli": "catalog:",
+    "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
   },

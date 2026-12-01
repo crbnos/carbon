@@ -23,13 +23,9 @@ import {
 import { getPrintedTemplate } from "@carbon/lib/document-edit.server";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
-import {
-  flattenTree,
-  generateBomIds,
-  groupBy,
-  indexBy,
-  pluckUnique
-} from "@carbon/utils";
+import { indexBy, pluckUnique } from "@carbon/utils/arrays";
+import { flattenTree, generateBomIds } from "@carbon/utils/bom";
+import { groupBy } from "@carbon/utils/object";
 import {
   Document,
   Page,

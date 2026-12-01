@@ -152,7 +152,7 @@ it and sets Released (C16, FAR 52.242-15). The CHECK `project_stopWork_check`
 keeps `stopWorkDate` only on an On Hold project, and `updateProjectStatus`
 refuses any other status while it is set (`stopWorkStatusRefusal`), so the status
 menu and the MCP tool cannot bypass Resume. The header shows the order date, the
-90-day end (`stopWorkEnd`) and the days left (`stopWorkDaysLeft`).
+90-day end (`stopWorkEnd`) and the days left.
 
 On Hold refuses new time (`heldProjectRefusal`, `@carbon/utils` `timekeeping.ts`):
 the charge-number picker lists only Released projects; the `save-timesheet-entry`
@@ -164,7 +164,7 @@ refused (`chargeNumberError` has no status check).
 
 ## Known gaps
 
-- Browser-verified 2026-10-12 (playbook `government-contracting-phase-5c.md`). Not verified
+- Browser-verified 2026-10-12. Not verified
   in the browser: the snapshot freeze at period close and the Community upgrade overlay.
 - On an Issue project, a receipt Material row of an item that never goes through
   project stock is never recognized.

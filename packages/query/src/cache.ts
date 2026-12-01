@@ -43,6 +43,7 @@ export const setClientCompanyId = (
   } else if (clientCompanyId && companyId !== clientCompanyId) {
     cache?.removeQueries({ queryKey: [LOADER_QUERY_KEY, clientCompanyId] });
     cache?.removeQueries({ queryKey: [SELF_REFRESHED, clientCompanyId] });
+    cache?.removeQueries({ queryKey: [AUTOFILL, clientCompanyId] });
   }
   clientCompanyId = companyId;
   clientUserId = userId;
@@ -68,6 +69,15 @@ export const LOADER = LOADER_QUERY_KEY;
  * and it refreshes on its own `refetchInterval`.
  */
 export const SELF_REFRESHED = "self-refreshed";
+
+/** First segment of a form autofill read (`useAutofillQuery` in `@carbon/form`). */
+const AUTOFILL = "autofill";
+
+/** The cache key of a form autofill read: one entry per company and pick. */
+export const autofillQueryKey = (
+  key: readonly unknown[],
+  companyId = getCompanyId()
+) => [AUTOFILL, companyId ?? "null", ...key];
 
 // URL keys make one entry per distinct search string, so they cannot live forever.
 const LOADER_GC_TIME = 1000 * 60 * 30;

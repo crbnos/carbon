@@ -3,12 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Button, cn, Heading, IconButton, Subheading } from "@carbon/react";
-import {
-  distinctItemText,
-  formatDateTimeInZone,
-  formatDurationMilliseconds,
-  formatRelativeTime
-} from "@carbon/utils";
+import { formatDateTimeInZone, formatRelativeTime } from "@carbon/utils/date";
+import { formatDurationMilliseconds } from "@carbon/utils/duration";
+import { distinctItemText } from "@carbon/utils/items";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
@@ -111,6 +108,9 @@ export function TimelineDetail({
   const isUnschedulablePlaceholder =
     detail.kind === "reservation" && !!detail.unschedulable;
 
+  // An operation with no usable work center: nothing to place it on, and no time.
+  const hasNoWorkCenter = !!detail.noWorkCenter;
+
   const kindLabel: Record<TimelineNodeDetail["kind"], string> = {
     job: t`Job`,
     assembly: t`Assembly`,
@@ -172,15 +172,16 @@ export function TimelineDetail({
   };
 
   // Header status chip — mirrors the board legend so the panel reads at a glance.
-  const status: { tone: StatusTone; label: string } = isUnschedulablePlaceholder
-    ? { tone: "conflict", label: t`Unschedulable` }
-    : detail.conflictReason
-      ? { tone: "conflict", label: t`Conflict` }
-      : isUnscheduled
-        ? { tone: "conflict", label: t`Unscheduled` }
-        : detail.approximate
-          ? { tone: "estimated", label: t`Estimated` }
-          : { tone: "scheduled", label: t`Scheduled` };
+  const status: { tone: StatusTone; label: string } =
+    isUnschedulablePlaceholder || hasNoWorkCenter
+      ? { tone: "conflict", label: t`Unschedulable` }
+      : detail.conflictReason
+        ? { tone: "conflict", label: t`Conflict` }
+        : isUnscheduled
+          ? { tone: "conflict", label: t`Unscheduled` }
+          : detail.approximate
+            ? { tone: "estimated", label: t`Estimated` }
+            : { tone: "scheduled", label: t`Scheduled` };
 
   // A zone-agnostic "starts in 3 days / 2 days ago" for booked rows.
   const relative =
@@ -311,6 +312,16 @@ export function TimelineDetail({
               </Trans>
             </p>
           ))}
+
+        {hasNoWorkCenter && (
+          <p className="text-sm italic text-muted-foreground text-pretty">
+            <Trans>
+              No work center at this location can run this operation, so it
+              isn't on the schedule. Give it a work center that runs its
+              process, or add its process to a work center at this location.
+            </Trans>
+          </p>
+        )}
 
         {isUnschedulablePlaceholder && detail.qualifiedPeople && (
           <div className="space-y-1.5">

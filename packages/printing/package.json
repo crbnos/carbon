@@ -11,7 +11,7 @@
     "@carbon/config": "workspace:*",
     "@carbon/database": "workspace:*",
     "@supabase/supabase-js": "catalog:",
-    "@types/node": "20.19.39",
+    "@types/node": "catalog:",
     "@types/react": "catalog:",
     "typescript": "catalog:"
   },
@@ -29,8 +29,7 @@
   "private": true,
   "scripts": {
     "clean": "rimraf .turbo node_modules dist",
-    "dev": "tsup --watch",
-    "lint": "biome lint --write ",
+    "lint": "oxlint --fix",
     "typecheck": "tsc --noEmit"
   },
   "sideEffects": false,

@@ -124,7 +124,8 @@ Guide for the story. (Guide chapters were given 12 cross-flow links — interlin
    curl -sS -X GET http://localhost:3002/docs/<slug> | grep -o "your new heading"   # confirm it rendered
    ```
    A green `pnpm --filter docs build` (`✓ Generating static pages N/N`) is the gold standard — but only in a
-   clean checkout / when no dev server is running. `tsc` is noisy (a React 18/19 `@types` skew that
+   clean checkout / when no dev server is running. Pull requests do not build the docs: `gh workflow run
+   docs.yml --ref <branch>` builds a branch's, and a nightly run builds `main`'s. `tsc` is noisy (a React 18/19 `@types` skew that
    `next.config` ignores) — grep your own files out of the errors rather than expecting zero.
 
 ## Guides — the flow architecture

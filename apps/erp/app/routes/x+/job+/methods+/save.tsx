@@ -2,9 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { getJobMethodValidator } from "~/modules/production/production.models";
@@ -27,7 +27,7 @@ export async function action(args: ActionFunctionArgs) {
       workInstructions: parts.workInstructions
     }
   };
-  const production = (await carbon(args.request)).production;
+  const production = (await authorize(args.request)).api.production;
 
   if (type === "job") {
     return production.upsertMakeMethodFromJob(method);

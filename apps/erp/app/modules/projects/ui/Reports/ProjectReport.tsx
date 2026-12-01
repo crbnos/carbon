@@ -6,6 +6,7 @@ import {
   Button,
   cn,
   HStack,
+  MoneyText,
   Select,
   SelectContent,
   SelectItem,
@@ -13,7 +14,7 @@ import {
   SelectValue,
   VStack
 } from "@carbon/react";
-import { formatPeriodLabel } from "@carbon/utils";
+import { formatPeriodLabel } from "@carbon/utils/accounting";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -63,8 +64,14 @@ export function useReportFormat(options?: { wholeUnits?: boolean }) {
       date: (value: string | null) => (value ? formatDate(value) : ""),
       hours: (value: number | null) =>
         value === null ? "" : quantity(Number(value)),
-      money: (value: number | null) =>
-        value === null ? "" : currency.format(Number(value))
+      amount: (value: number | null) =>
+        value === null ? (
+          ""
+        ) : (
+          <MoneyText value={Number(value)} formatter={currency} />
+        ),
+      /** An amount inside a sentence, where JSX cannot go. */
+      money: (value: number) => currency.format(Number(value))
     }),
     [formatDate, quantity, currency]
   );

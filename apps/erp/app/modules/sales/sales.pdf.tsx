@@ -23,7 +23,7 @@ import {
 import { getPrintedTemplate } from "@carbon/lib/document-edit.server";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { renderToStream } from "@react-pdf/renderer";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -252,6 +252,7 @@ export async function renderQuotePdf(
       thumbnails={thumbnails}
       template={templateConfig}
       sections={sections}
+      partNumberDisplayDraft={edit?.partNumberDisplay}
       taxCodes={taxCodes?.data as TaxCodeSummaryRow[] | null | undefined}
       taxDate={taxDate}
     />
@@ -451,6 +452,7 @@ export async function renderSalesOrderPdf(
       thumbnails={thumbnails}
       template={templateConfig}
       sections={sections}
+      partNumberDisplayDraft={edit?.partNumberDisplay}
       taxCodes={taxCodes?.data as TaxCodeSummaryRow[] | null | undefined}
       taxDate={taxDate}
     />

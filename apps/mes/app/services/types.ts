@@ -4,7 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import type { FileObject } from "@supabase/storage-js";
-import type { StockShortage } from "~/utils/materialStock";
+import type { StockShortage } from "#/utils/materialStock";
 import type {
   getJob,
   getJobMakeMethod,
@@ -114,6 +114,7 @@ export type TrackedEntity = NonNullable<
 >[number] & {
   /** Set by `getTrackedEntitiesForOperation`; false = the operation applies to other units. */
   inOperationScope?: boolean;
+  completedOperationId?: string;
 };
 
 export type TrackedInput = NonNullable<

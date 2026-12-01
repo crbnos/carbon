@@ -23,7 +23,7 @@ For the detail this workflow deliberately does NOT repeat:
 | --- | --- | --- |
 | `pnpm db:migrate:new <name>` | `supabase migration new` | **Create** a new timestamped migration file. |
 | `pnpm db:migrate` | `crbn migrate` | **Apply** pending migrations to the local DB, then regenerate types + swagger. |
-| `pnpm db:types` | `tsx scripts/generate-db-types.ts` | Regenerate generated DB types only (after migrations). |
+| `pnpm db:types` | `oxnode scripts/generate-db-types.ts` | Regenerate generated DB types only (after migrations). |
 
 - **There is NO `db:build` script.** Older docs/cache told people to run
   `npm run db:build` to "test" a migration — that command does not exist (it was
@@ -54,6 +54,10 @@ Creates `packages/database/supabase/migrations/<timestamp>_<name>.sql`.
 > **Timestamp warning:** never use `000000` for the HHMMSS portion (e.g.
 > `…000000_foo.sql`). The timestamp is the migration's primary key; randomize
 > HHMMSS (e.g. `20260619142853_…`) to avoid cross-branch collisions.
+>
+> It must come after the newest migration on `main`. CI (Database tests) fails one
+> that does not; `git mv` it to a later time. Locally:
+> `git fetch origin main && pnpm --filter @carbon/checks migration-order`.
 
 ### 3. Write the SQL
 
@@ -79,6 +83,11 @@ newest migrations, e.g. `20260609143732_document-template.sql`):
     the parent via `EXISTS` (see `database-migration-patterns.md`).
 - **Never**: an `itemReadableId` column, or a precision spec on `NUMERIC`.
 - **Views** use `WITH(SECURITY_INVOKER=true)`.
+- **Safe to re-run.** A failed deploy re-runs the migration over what it already applied, so
+  every statement must succeed a second time: `IF [NOT] EXISTS`, `CREATE OR REPLACE`,
+  `DROP … IF EXISTS` before re-creating a policy, trigger or constraint, `CREATE TYPE` in a
+  DO block that checks `pg_type`, and `ON CONFLICT` or `WHERE NOT EXISTS` on an `INSERT`. The
+  `migration-replay-safe` check (`@carbon/checks`) fails a statement that would not.
 
 ### 3b. Renaming or dropping a table? Record it for backups
 

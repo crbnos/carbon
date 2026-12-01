@@ -15,7 +15,7 @@ import {
   VStack
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
-import { suggestCoverage } from "@carbon/utils";
+import { suggestCoverage } from "@carbon/utils/service-job";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import type { z } from "zod";
@@ -229,7 +229,7 @@ const ServiceJobForm = ({ initialValues, assets }: ServiceJobFormProps) => {
           </VStack>
         </CardContent>
         <CardFooter>
-          <Submit isDisabled={!permissions.can("create", "service")}>
+          <Submit isDisabled={!permissions.has({ "service.jobs": "Create" })}>
             <Trans>Save</Trans>
           </Submit>
         </CardFooter>

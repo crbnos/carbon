@@ -15,7 +15,7 @@ import {
   HStack,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { useParams } from "react-router";
@@ -100,8 +100,8 @@ const WarehouseTransferLineForm = ({
   const isDisabled =
     isLocked ||
     (isEditing
-      ? !permissions.can("update", "inventory")
-      : !permissions.can("create", "inventory"));
+      ? !permissions.has({ "inventory.warehouseTransfers": "Edit" })
+      : !permissions.has({ "inventory.warehouseTransfers": "Create" }));
 
   const action = initialValues.id
     ? path.to.warehouseTransferLine(transferId, initialValues.id)

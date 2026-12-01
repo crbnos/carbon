@@ -409,7 +409,7 @@ export abstract class QboEntitySyncer<
     return parseQboDate(remote.MetaData?.LastUpdatedTime);
   }
 
-  protected async linkEntities(
+  protected override async linkEntities(
     tx: KyselyTx,
     localId: string,
     remoteId: string,
@@ -453,7 +453,7 @@ export abstract class QboEntitySyncer<
    * JournalEntrySyncError returns its structured failure on
    * `SyncResult.error` instead of a flattened string.
    */
-  async pushToAccounting(entityId: string): Promise<SyncResult> {
+  override async pushToAccounting(entityId: string): Promise<SyncResult> {
     if (!this.config.enabled) {
       return {
         status: "skipped",
@@ -577,7 +577,9 @@ export abstract class QboEntitySyncer<
    * claim-sized batches, so a sequential loop costs nothing — and QBO has
    * no bulk endpoint to lose.
    */
-  async pushBatchToAccounting(entityIds: string[]): Promise<BatchSyncResult> {
+  override async pushBatchToAccounting(
+    entityIds: string[]
+  ): Promise<BatchSyncResult> {
     const results: SyncResult[] = [];
 
     for (const entityId of entityIds) {

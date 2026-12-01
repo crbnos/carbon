@@ -38,12 +38,14 @@ module sources, the app's `types`, `utils` and `services`, the generated DB
 types, the migrations (the id lookups read view SQL), `scripts/lib` and the
 package sources the modules' types reach (`@carbon/ee` included: published
 inputs use its validators).
-`apps/erp/test/mcp-manifest-cache-inputs.test.ts` fails when a models file or a
+`ci/checks/src/manifest-cache-inputs.test.ts` fails when a models file or a
 module's `<module>.server.ts` imports something those inputs do not cover.
 
 The committed record is `tool-manifest.digest.json`: one line per operation
-with its classification, permission, `paginates` and a hash of each schema, so
-a contract change is one visible line in review. `pnpm check:manifest`
+with its classification, permission (`<page>:action+action`, `all of
+<page>:<Level>+…` for a gate over several modules, `none` for `"employee"`),
+`paginates` and a hash of each schema, so a contract change is one visible
+line in review. `pnpm check:manifest`
 regenerates without the cache and fails when the digest is stale. Pre-commit
 (`scripts/git-hooks/pre-commit`) runs that check when a staged file falls under
 the same inputs; its path pattern mirrors the turbo list, so change both.
@@ -96,13 +98,13 @@ decides it after the entries are built:
   listed in one warning and skipped.
 
 A field it cannot place gets no lookup. Pinned by
-`packages/checks/src/id-lookups.test.ts`.
+`ci/checks/src/id-lookups.test.ts`.
 
 ## How the generator reads a service function
 
 `buildManifest()` (`scripts/lib/build-manifest.ts`) runs
 `buildServiceFnTools` (`scripts/lib/service-fn-metadata.ts`), which walks
-`apps/erp/app/modules/router.server.ts` with ts-morph. Each module is a namespace
+`apps/erp/app/modules/router.server.ts` with the TypeScript 7 API. Each module is a namespace
 import of its server file, and each exported `defineServiceFn` const is a leaf;
 any other value export in a server file fails generation.
 
@@ -115,16 +117,29 @@ any other value export in a server file fails generation.
   The description is the summary sentence, then `@remarks`, then `@returns`.
   `@param name - text` becomes that input field's `description`, and naming a
   field the input does not have fails generation.
-- **Permission**: read off the literal `permission` and published in the
-  manifest. One module → `{ module, actions }`; several modules, or `{}`
-  (company membership) → `{ module: null, actions: [] }`. The function's own
-  gate is the only check. `"system"` and a keyed permission (`{ by, rules }`)
-  cannot be published.
-- **Classification**: only `view` → READ; any `delete` → DESTRUCTIVE; else
-  WRITE. `@mcp read` forces READ, for a read gated on membership alone (`{}`);
-  on a permission that names `create`, `update` or `delete` it fails
-  generation, since a READ is offered as safe to run unasked. `@mcp destructive`
-  forces DESTRUCTIVE.
+- **Permission**: read off the literal `permission` (pages and levels,
+  `{ "inventory.receipts": "Edit" }`) and published in the manifest as the
+  pages' module and every action their levels hold (Edit → view, create,
+  update). Pages of one module → `{ module, actions }`, plus `page` when the
+  gate names one page (`describe_tool` prints `<page>_<action>`, the digest
+  `<page>:<actions>`). One gate over pages of several modules (every entry
+  needed) → `{ module: null, actions, allOf: [{ page, level }, …] }` in
+  registry order, `actions` those of its highest level; the digest writes
+  it `all of <page>:<Level>+…`. `"employee"` (any employee of the company),
+  or a keyed rule over several modules → `{ module: null, actions: [] }`.
+  A keyed permission (`{ by, rules }`) publishes every page its rules name. An `anyOf` or row rule (`rowRule`,
+  `itemRule`) is read off its TYPE, so a helper call publishes like a
+  literal: its pages also go out as `oneOf: { pages, level, by }` (`by` is
+  the row column that picks, `item.type`), which `describe_tool` prints as
+  "one of … at <Level>" and the digest appends to its permission. A page
+  the registry does not have, or a level that is not View, Create, Edit or
+  Full, fails generation. The
+  function's own gate is the only check. `"system"` cannot be published.
+- **Classification**: View alone → READ; Full → DESTRUCTIVE; else WRITE.
+  `@mcp read` forces READ, for a read gated on `"employee"`; on a gate whose
+  level holds create, update or delete it fails generation, since a READ is
+  offered as safe to run unasked.
+  `@mcp destructive` forces DESTRUCTIVE.
 - **Input schema**: the TYPE of `run`'s input parameter, through
   `typeToJsonSchema` (`scripts/lib/response-schema.ts`). A field whose type
   admits `undefined` is optional. Enum members are sorted, so the hash does not
@@ -139,9 +154,9 @@ any other value export in a server file fails generation.
   is published as its rows with `paginates: true`; rows that are not a list
   fail generation.
 
-Pinned by `apps/erp/test/mcp-service-fn-metadata.test.ts`. Permissions and
+Pinned by `apps/erp/app/routes/api+/mcp+/lib/service-fn-metadata.test.ts`. Permissions and
 classifications across the whole manifest are pinned by
-`apps/erp/test/mcp-tool-permissions.test.ts`. The workflow catalog names tools
+`apps/erp/app/routes/api+/mcp+/lib/tool-permissions.test.ts`. The workflow catalog names tools
 by these names; `scripts/check-workflow-catalog.ts` fails on a name that no
 longer exists.
 
@@ -168,6 +183,10 @@ The procedure (`api+/v1+/lib/router.server.ts`) is the same one HTTP serves:
    The context's client is `scopedToCompany`: every update and delete on a
    company table also filters by the caller's company, so an id from the
    user's other company matches nothing.
+   The HTTP and MCP routes set `AuthedContext.origin` from the request
+   (`originOf`), and `runServiceFn` puts it on the context as `ctx.origin`.
+   An operation that emails or audits where a request came from reads it,
+   never an argument.
 4. A refusal (`CarbonError`) becomes an `ORPCError` with the category's code and
    status, and `data.category`. The message is the function's own; a throw
    inside `run` arrives as `internal` with the cause logged, not returned.
@@ -216,13 +235,28 @@ instance advertises its own endpoint. Never hard-code `app.carbon.ms`.
 
 1. **OAuth bearer**: `Authorization: Bearer <token>` not prefixed `crbn_`.
    `findOAuthToken` (hash lookup + expiry), the per-user rate limit, then
-   `oauthContext` (membership, company group, claims, user client), in
+   `oauthContext` (company group, claims, user client), in
    `api+/v1+/lib/authenticate.server.ts`.
 2. **API key**: `Bearer crbn_…` is rewritten to the `carbon-key` header, or the
-   header is sent directly (`authenticateApiKey`).
+   header is sent directly (`apiKeyContext`, `authorizeApiKey`).
 3. **No auth** → 401 with `WWW-Authenticate: Bearer resource_metadata=…`.
 
 `companyId` / `userId` always come from the credential, never from arguments.
+
+**Rate limits.** An API key's calls are counted by `check_api_key_rate_limit`
+(Postgres, through `requirePermissions`):
+- each key has its own limit, `apiKey.rateLimit` per `rateLimitWindow`
+  (default 20 a minute);
+- on Carbon Cloud (a company with a `companyPlan` row) all the company's keys
+  together also stop at 60 a minute, or the row's `apiRateLimit`;
+- the key form saves a key's limit only on a single-tenant deployment
+  (`SINGLE_TENANT`), where there is no company limit; on Cloud, Carbon sets it.
+
+A call over a limit gets 429 with `Retry-After`. A bulk load over MCP on Cloud
+runs at 20 calls a minute on one key (10,000 calls take about 8 hours); for a
+faster load, Carbon staff raise the key's `rateLimit` and the company's
+`apiRateLimit`. An OAuth connector is limited per user to 60 a minute, in Redis
+(`OAUTH_RATE_LIMIT`, `_index.ts`).
 
 **Edition/plan gate.** MCP is a Business+ feature, locked inside the commercial
 engine: `serveMcpRequest` throws `EntitlementError`, which the route turns into
@@ -253,7 +287,9 @@ API keeps accepting and dropping such a field; an agent reads that success as
 "saved". The call is logged with its argument KEYS only (values are customer
 data). It was found when the refactor's strict inputs silently dropped the
 `workInstruction` and `assignee` that the old pass-through tools wrote
-(`.ai/runs/2026-10-19-api-refactor-lost-mcp-writes.md`).
+(`.ai/runs/2026-10-19-api-refactor-lost-mcp-writes.md`). A full-set list read
+(`paginates: false`) is the exception for `limit` and `offset`: `call_tool`
+pages its response with them, so they are never refused there.
 
 ### Catalog search (`packages/ee/src/mcp/catalog-search.ts`)
 
@@ -294,8 +330,9 @@ the manifest.
   above better ones, and the name already carries the module. A page short of
   the total names the next offset.
 - `describe_tool` (`formatToolDescription`) opens with `name [CLASS]`, the
-  description, and `Permission:` (the gate checks it for every caller, not only
-  API keys).
+  description, and `Permission:`, every scope the gate requires joined by "and"
+  (`production_create and projects_view`). The gate checks it for every caller,
+  not only API keys. A membership gate prints no line.
 - `describe_tool` prints input and response schemas as TypeScript types
   (`formatSchemaType`): the manifest's schemas use only type, enum, anyOf,
   properties, required, items and additionalProperties, so nothing is lost and
@@ -345,29 +382,6 @@ callers get the exact data.
     (`pageMcpListResult`). `describe_tool` says so and names a paginating
     sibling when one exists (`paginatingSibling`).
 
-## The read-tool sweep
-
-`pnpm sweep:tools` (`apps/erp/test/sweep/`) runs every READ tool for real
-through `callOperation` (`authKind: "oauth"`, the user's own scopes) against a
-seeded company on a running local stack. Arguments are sampled from the
-company's rows: `publishedParamFilters` (`scripts/lib/service-ast.ts`) reads each
-published leaf's `run`, and the building block it hands its input to
-(`service.getJob(client, input.id)`), for the column each input field is
-compared to, as a path into the tool's input; the few nothing can answer are in
-`read-tools.inputs.ts`. A `notFound` refusal counts as not-found, not a failure.
-It gates on `read-tools.baseline.json`, which stays empty unless a failure is
-knowingly accepted. Seed first (`pnpm db:seed:dev`). Not part of `pnpm test`.
-
-## The agent evaluation
-
-`apps/erp/test/mcp-eval/satellite.xml`: ten read-only, multi-hop questions in
-the mcp-builder skill's format, answered only through the meta-tools,
-each with one answer checked by string comparison. The answers come from the
-satellite demo dataset (no dates or sequence ids), so they hold for any company
-seeded with it; the file's header names the traps it sets on purpose. Run it
-with that skill's `scripts/evaluation.py` and a `crbn_` key holding the view
-scopes. Not part of `pnpm test`.
-
 ## The 16 modules
 
 `accounting` · `documents` · `inventory` · `invoicing` · `items` · `people` ·
@@ -404,7 +418,7 @@ bytes never pass through the model or the dispatch.
 signed into the `temp-staging` bucket, 2.5 GB) and `items_insertModelUpload`
 (`{ modelId, path, name, size, itemId?, jobId?, salesRfqLineId?, quoteLineId?,
 salesOrderLineId?, convert? }`). The `temp-staging` storage policies read the key's
-scopes (`parts_create` / `parts_update`), so an API key with those scopes can mint
+scopes (Create / Edit on any item page, `parts.parts_create` … `parts.services_update`), so an API key with those scopes can mint
 the URL and upload — unlike the document pair above, which signs into a company bucket.
 
 ## File downloads (a link, never the bytes)
@@ -439,7 +453,7 @@ of the model and the dispatch, as on upload.
   role, because an API key is not a storage user (see uploads). The app's own
   file route (`file+/preview+/$bucket.$.tsx`) streams to a session and has no
   link to expire; the hour copies the supplier quote share page (`signItemFile`).
-- Pinned by `apps/erp/test/document-download-links.test.ts` and
+- Pinned by `apps/erp/app/modules/documents/documents.download-links.test.ts` and
   `packages/auth/src/lib/download-token.server.test.ts`.
 
 ## Rich text is Markdown
@@ -468,11 +482,30 @@ Markdown markers.
   not a customer's saved workflow.
 - Publish a function only when it is safe with nothing but its input. The API
   runs the gate and `run`; nothing a route does around the call.
-- A function gated on several modules publishes `module: null` in the
-  manifest; its own gate decides, as for every function.
-- A write gated on `{}` admits an API key with any scope, even a read-only one.
+- A function gated on several modules publishes `module: null` and its pages
+  as `allOf` (or `oneOf`) in the manifest; its own gate decides, as for every
+  function.
+- A write gated on `"employee"` admits an API key with any grant, even a read-only one.
   It starts with `refuseKeyWithout(ctx, required)` (`shared.service.ts`), and its
   `@remarks` name what a key needs: the manifest shows no permission.
+- A write whose building blocks write under the caller's RLS can need more
+  than its gate. It calls `refuseKeyWithout(ctx, required)` first and names
+  what a key needs in `@remarks` (`users_inviteEmployee`: `users.accounts` at
+  Edit and `people.employees` at Create; `users_inviteCustomerContact` /
+  `inviteSupplierContact`: `sales.customers` / `purchasing.suppliers` at Edit).
+- **A write recorded against a person refuses API keys.** A key acts as its
+  creator, so a key would record the wrong person. Such a write runs only for
+  a user actor (the OAuth connector, a session) and takes the person from
+  `ctx.actor.userId`, never from an input: `run` starts with
+  `if (ctx.actor.type !== "user") return ctx.error("forbidden", …)`. The MES
+  timer Start and End (`production_startOperationTimer`,
+  `production_endOperationTimer`) are the precedent. A workflow runs as its
+  owner (a user actor), so a workflow step that called them would record time
+  against the owner; no workflow step can call them today, so refuse workflow
+  callers before adding one.
+- A write that runs as a job answers before its effect lands:
+  `users_deactivateUsers` and `users_resendInvites` queue a job for several
+  users (`queued: true`).
 - **A form validator's `.refine()` checks are invisible in the published
   schema**: the manifest says a field is optional, and the call refuses it
   anyway. Give the API input the base object and fill or keep what a caller
@@ -480,6 +513,6 @@ Markdown markers.
   `baseQuoteOperationValidator`, a create filled by `withOperationStandards`
   (`shared.service.ts`, as the bill of process form fills it), an update
   leaving out what it was not sent; only the inspection plan stays required
-  (`inspectionPlanRequired`). Pinned by `apps/erp/test/operation-api-input.test.ts`.
+  (`inspectionPlanRequired`). Pinned by `apps/erp/app/modules/production/production.operation-api-input.test.ts`.
 - "Shelf" was renamed to **storage unit** (`inventory_*StorageUnit*`). "Shelf
   life" (`*ShelfLife*`) is a different, current concept.

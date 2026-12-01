@@ -19,7 +19,7 @@ import {
   ModalTitle,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useState } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
@@ -405,6 +405,14 @@ function IssueMaterialBody({
             label={t`Storage Unit`}
             locationId={locationId}
             itemId={itemId ?? undefined}
+            stockedFirst
+            helperText={
+              storageUnitId
+                ? undefined
+                : direction === "Issue"
+                  ? t`Leave empty to take it from the storage units that hold it`
+                  : t`Leave empty to return it where it was issued from`
+            }
             isOptional
             allowCreate={false}
             onChange={(unit) => setStorageUnitId(unit?.id ?? null)}

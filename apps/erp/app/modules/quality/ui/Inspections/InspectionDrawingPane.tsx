@@ -2,20 +2,20 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { registerReactPdfWorker } from "@carbon/files/pdf/worker";
 import { IconButton } from "@carbon/react";
 import {
   BALLOON_CALLOUT_STROKE,
   BALLOON_H_NORM,
   BALLOON_W_NORM,
   clippedBalloonToAnchorLine
-} from "@carbon/utils";
+} from "@carbon/utils/balloons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LuChevronLeft, LuChevronRight } from "react-icons/lu";
 import { Circle, Group, Layer, Line, Stage, Text } from "react-konva";
-import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
-import { registerReactPdfWorker } from "@carbon/files/pdf/worker";
+import { Document, Page, pdfjs } from "react-pdf";
 
 // Registered here, not in the client entry: this module is lazy, so the PDF
 // engine stays out of every page that shows no PDF.

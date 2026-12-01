@@ -3,20 +3,20 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
-import { getJobOperationBatch } from "~/services/operations.service";
-import { path } from "~/utils/path";
+import { getJobOperationBatch } from "#/services/operations.service";
+import { path } from "#/utils/path";
 
 // The batch experience now lives inside the operation view: opening any member
 // operation runs the page in batch mode (shared timer + batch completion). This
 // route only redirects legacy links (the ERP board's "Open in MES", the MES
 // kanban batch card) to a member operation.
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "production"
+  const { client, companyId } = await authorize(request, {
+    "production.batches": "View"
   });
   const { batchId } = params;
   if (!batchId) throw new Error("Batch ID is required");

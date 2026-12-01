@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
+import { authorize } from "@carbon/auth/auth.server";
 import {
   Badge,
   Card,
@@ -23,6 +23,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData, useSearchParams } from "react-router";
 import { DateTime, Empty } from "~/components";
+import Money from "~/components/Money";
 import {
   type PaymentRequestStatus,
   paymentRequestStatusTypes
@@ -45,7 +46,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     .filter((s): s is PaymentRequestStatus =>
       (paymentRequestStatusTypes as readonly string[]).includes(s)
     );
-  const api = await carbon(request);
+  const { api } = await authorize(request, { "invoicing.payments": "View" });
   const result = await api.invoicing.getPaymentRequests({
     status,
     supplierId: url.searchParams.get("supplierId") ?? undefined,
@@ -179,12 +180,14 @@ export default function PaymentRequestsRoute() {
                       {r.description ?? ""}
                     </Td>
                     <Td className="text-right tabular-nums">
-                      {r.amount == null
-                        ? "—"
-                        : new Intl.NumberFormat(undefined, {
-                            style: "currency",
-                            currency: r.currencyCode
-                          }).format(Number(r.amount))}
+                      {r.amount == null ? (
+                        "—"
+                      ) : (
+                        <Money
+                          value={Number(r.amount)}
+                          currency={r.currencyCode}
+                        />
+                      )}
                     </Td>
                   </Tr>
                 ))}

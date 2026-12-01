@@ -8,7 +8,7 @@
  * Writes tool-metadata.json from the service functions the ERP router
  * publishes (`scripts/lib/service-fn-metadata.ts`).
  *
- * Usage: npx tsx scripts/generate-mcp.ts
+ * Usage: npx oxnode scripts/generate-mcp.ts
  */
 
 import * as fs from "fs";
@@ -21,7 +21,7 @@ import {
 } from "./lib/manifest-digest";
 import { buildManifest } from "./lib/build-manifest";
 
-const ROOT = path.resolve(__dirname, "..");
+const ROOT = path.resolve(import.meta.dirname, "..");
 const METADATA_FILE = path.join(
   ROOT,
   "apps/erp/app/routes/api+/mcp+/lib/tool-metadata.json"
@@ -67,7 +67,7 @@ export async function generateToolMetadata(): Promise<void> {
   console.log(`  Digest: ${path.relative(ROOT, DIGEST_FILE)} (committed)`);
 }
 
-if (require.main === module) {
+if (import.meta.main) {
   generateToolMetadata().catch((err) => {
     console.error(err);
     process.exit(1);

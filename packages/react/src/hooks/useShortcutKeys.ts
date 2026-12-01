@@ -259,7 +259,7 @@ export type ShortcutKeyMapEntry = {
  * canonicalized to the same form the library hands back to a handler, letting
  * one `useHotkeys` registration dispatch to many entries.
  */
-export function canonicalCombo(combo: string): string {
+function canonicalCombo(combo: string): string {
   const flags = { alt: 0, ctrl: 0, meta: 0, mod: 0, shift: 0 };
   const keys: string[] = [];
   for (const raw of combo.toLowerCase().split("+")) {

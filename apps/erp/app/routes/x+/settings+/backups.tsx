@@ -3,9 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // Settings → Backups (company export / in-place restore).
-
 import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { convertKbToString } from "@carbon/files";
@@ -13,7 +12,6 @@ import {
   Hidden,
   Input,
   Submit,
-  useControlField,
   ValidatedForm,
   validationError,
   validator
@@ -34,7 +32,8 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { getErrorMessage, redirect } from "@carbon/utils";
+import { getErrorMessage } from "@carbon/utils/errors";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -96,17 +95,21 @@ const exportValidator = z.object({
 const EXPORT_FORM_ID = "export-backup-form";
 
 /**
- * The Create-backup form's live values, read through the form store rather than
- * off the DOM. The skip-and-retry button lives outside that form (it is in the
- * failure banner) but must submit what the person currently has typed.
+ * The Create-backup form's current values, as the form would post them. The
+ * skip-and-retry button lives outside that form (it is in the failure banner)
+ * but must submit what the person currently has typed.
  */
-function useExportChoices(): { label: string; includeStorage: "none" | "all" } {
-  const [label] = useControlField<string>("label", EXPORT_FORM_ID);
-  const [includeStorage] = useControlField<"none" | "all">(
-    "includeStorage",
-    EXPORT_FORM_ID
-  );
-  return { label: label ?? "", includeStorage: includeStorage ?? "none" };
+function readExportChoices(): {
+  label: string;
+  includeStorage: "none" | "all";
+} {
+  const form = document.getElementById(EXPORT_FORM_ID);
+  const data =
+    form instanceof HTMLFormElement ? new FormData(form) : new FormData();
+  return {
+    label: String(data.get("label") ?? ""),
+    includeStorage: data.get("includeStorage") === "all" ? "all" : "none"
+  };
 }
 
 // The skip retry posts the Create form's CURRENT values (label + include) so the
@@ -144,12 +147,13 @@ async function clearStaleExportFailure(
 }
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, email } = await requirePermissions(request, {
-    update: "settings"
+  const { client, companyId, email } = await authorize(request, {
+    "settings.backups": "Edit"
   });
-  // Business/Enterprise feature, plus an internal/local-dev escape hatch.
+  // Business/Enterprise feature, plus an internal/local-dev escape hatch. Home,
+  // not Settings: Settings may open on this page and loop.
   if (!(await canManageBackups(client, companyId, email))) {
-    throw redirect(path.to.settings);
+    throw redirect(path.to.authenticatedRoot);
   }
 
   const [backupsList, restoreRuns, exportRun] = await Promise.all([
@@ -169,14 +173,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId, email } = await requirePermissions(
-    request,
-    {
-      update: "settings"
-    }
-  );
+  const { client, companyId, userId, email } = await authorize(request, {
+    "settings.backups": "Edit"
+  });
   if (!(await canManageBackups(client, companyId, email))) {
-    throw redirect(path.to.settings);
+    throw redirect(path.to.authenticatedRoot);
   }
 
   const formData = await request.formData();
@@ -552,7 +553,6 @@ export default function BackupsRoute() {
     (typeof visibleRestoreRuns)[number] | null
   >(null);
   const [purgeOpen, setPurgeOpen] = useState(false);
-  const exportChoices = useExportChoices();
   // A failed run's label and include setting seed the form, so "Skip corrupted
   // rows and retry" reuses what that run asked for and the person can see it.
   // `defaultValues` is only read on mount, hence the key.
@@ -837,8 +837,7 @@ export default function BackupsRoute() {
                             fetcher.submit(
                               {
                                 intent: "exportSkipCorrupted",
-                                label: exportChoices.label,
-                                includeStorage: exportChoices.includeStorage
+                                ...readExportChoices()
                               },
                               { method: "post" }
                             )

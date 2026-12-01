@@ -11,6 +11,7 @@ import {
   it,
   vi
 } from "vitest";
+import { testRedis } from "../../../kv/src/redis-test-fixture";
 import type { AuthSession } from "../types";
 import {
   completeMfaChallenge,
@@ -26,24 +27,7 @@ vi.hoisted(() => {
   vi.stubEnv("CARBON_EDITION", "");
   vi.stubEnv("AUTH_COOKIE_SUFFIX", "");
   vi.stubEnv("CONTROLLED_ENVIRONMENT", "");
-  vi.stubEnv("SESSION_SECRET", "test-session-secret");
-  vi.stubEnv("SUPABASE_URL", "http://supabase.test");
-  vi.stubEnv("SUPABASE_ANON_KEY", "anon-key");
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role-key");
 });
-
-// Redis as an in-memory map.
-const kv = vi.hoisted(() => new Map<string, string>());
-vi.mock("@carbon/kv", () => ({
-  redis: {
-    get: async (key: string) => kv.get(key) ?? null,
-    set: async (key: string, value: string) => {
-      kv.set(key, value);
-      return "OK";
-    },
-    del: async (key: string) => Number(kv.delete(key))
-  }
-}));
 
 // GoTrue takes only a UUID as a user id.
 const USER_ID = "8f7c1e5a-3b2d-4c6e-9a1f-0d2e4b6c8a10";
@@ -111,8 +95,8 @@ const fakeGoTrue = async (input: RequestInfo | URL, init?: RequestInit) => {
   }
 };
 
-beforeEach(() => {
-  kv.clear();
+beforeEach(async () => {
+  await testRedis.flushall();
   gotrue.factors = [];
   gotrue.paths = [];
   vi.stubGlobal("fetch", fakeGoTrue);

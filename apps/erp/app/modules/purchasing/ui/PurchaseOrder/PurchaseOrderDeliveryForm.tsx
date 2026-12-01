@@ -10,7 +10,7 @@ import {
   CardHeader,
   CardTitle
 } from "@carbon/react";
-import { INPUT_FORMAT } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import { useFetcher, useParams } from "react-router";
@@ -203,7 +203,11 @@ const PurchaseOrderDeliveryForm = forwardRef<
           </div>
         </CardContent>
         <CardFooter>
-          <Submit isDisabled={!permissions.can("update", "purchasing")}>
+          <Submit
+            isDisabled={
+              !permissions.has({ "purchasing.purchaseOrders": "Edit" })
+            }
+          >
             <Trans>Save</Trans>
           </Submit>
         </CardFooter>

@@ -117,24 +117,13 @@ describe("nextOccurrenceAfter", () => {
     expect(result.toISOString().startsWith("2028-02-29")).toBe(true);
   });
 
-  it("DST spring forward — does not throw and is strictly after input", () => {
-    // 2026-03-08 is spring forward day in America/New_York
-    // 02:30 doesn't exist but "compatible" means it becomes 03:30
-    const schedule: Schedule = {
-      freq: "Daily",
-      hour: 2,
-      minute: 30,
-      tz: "America/New_York"
-    };
-    const before = new Date("2026-03-07T07:00:00Z"); // 2:00 AM NY day before
-    const result = nextOccurrenceAfter(schedule, before);
-    expect(result.getTime()).toBeGreaterThan(before.getTime());
-    // Round-trip through Intl.DateTimeFormat should not throw
-    const fmt = new Intl.DateTimeFormat("en-US", {
-      timeZone: "America/New_York",
-      hour: "numeric"
-    });
-    expect(() => fmt.format(result)).not.toThrow();
+  it("DST spring forward — a time the clocks skip runs an hour later", () => {
+    // 02:30 New York does not exist on 2026-03-08: 02:00 EST is 03:00 EDT.
+    const result = nextOccurrenceAfter(
+      { freq: "Daily", hour: 2, minute: 30, tz: "America/New_York" },
+      new Date("2026-03-08T06:00:00Z")
+    );
+    expect(result.toISOString()).toBe("2026-03-08T07:30:00.000Z");
   });
 
   it("DST fall back — keeps wall time (09:00 NY is 13:00Z before fall, 14:00Z after)", () => {
@@ -156,16 +145,12 @@ describe("nextOccurrenceAfter", () => {
 });
 
 describe("scheduleOffsetSeconds", () => {
-  it("returns a value in [0, 300)", () => {
-    const offset = scheduleOffsetSeconds("wf_abc");
-    expect(offset).toBeGreaterThanOrEqual(0);
-    expect(offset).toBeLessThan(300);
-  });
-
-  it("is stable across calls", () => {
-    expect(scheduleOffsetSeconds("wf_abc")).toBe(
-      scheduleOffsetSeconds("wf_abc")
-    );
+  // A workflow keeps its own second of the window: a changed hash would move
+  // every schedule at once.
+  it("is the same seconds into the window for the same workflow", () => {
+    expect(
+      ["wf_abc", "wf_1", "wf_2"].map((id) => scheduleOffsetSeconds(id))
+    ).toEqual([189, 242, 139]);
   });
 
   it("spreads well across 100 workflow ids", () => {
@@ -173,6 +158,8 @@ describe("scheduleOffsetSeconds", () => {
       scheduleOffsetSeconds(`wf_${i}`)
     );
     expect(new Set(offsets).size).toBeGreaterThanOrEqual(95);
+    expect(Math.min(...offsets)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...offsets)).toBeLessThan(300);
   });
 });
 

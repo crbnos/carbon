@@ -12,14 +12,14 @@
 // sync — one of these assertions fails. Mirrors
 // `../storage/context.test.ts`.
 
+import type { FieldContext } from "@carbon/utils/field-registry";
 import {
   buildResolver,
-  type FieldContext,
   getFieldsForSalesRuleSurfaces,
   SALES_RULE_SURFACE_CONTEXT_AVAILABILITY,
   SALES_RULE_SURFACES,
   type SalesRuleSurface
-} from "@carbon/utils";
+} from "@carbon/utils/rules";
 import { describe, expect, it } from "vitest";
 import {
   buildSalesRuleLineContext,

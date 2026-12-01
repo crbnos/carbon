@@ -2,8 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { round } from "@carbon/database/precision";
 import { ValidatedForm } from "@carbon/form";
-import { INPUT_FORMAT, INPUT_STEP, round } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import type { z } from "zod";
@@ -29,6 +30,7 @@ import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
 import {
   isMemoLocked,
   memoDirection,
+  memoPage,
   memoValidator
 } from "~/modules/invoicing/invoicing.models";
 import {
@@ -104,9 +106,9 @@ const MemoForm = ({ initialValues, storedTax, type }: MemoFormProps) => {
   const permissions = usePermissions();
   const isEditing = Boolean(initialValues.id);
   const isLocked = isMemoLocked(initialValues.status);
-  const canMutate = permissions.can("update", "invoicing");
-
   const isVendor = type === "supplierCredit";
+  const page = memoPage(isVendor ? "supplier" : "customer");
+  const canMutate = permissions.has({ [page]: "Edit" });
 
   // `type` decides the PARTY (and therefore which list this memo appears in and
   // which selector is shown) — never the direction. All four party×direction
@@ -216,7 +218,7 @@ const MemoForm = ({ initialValues, storedTax, type }: MemoFormProps) => {
           isDisabled={
             isEditing
               ? isLocked || !canMutate
-              : !permissions.can("create", "invoicing")
+              : !permissions.has({ [page]: "Create" })
           }
         >
           <Trans>Save</Trans>

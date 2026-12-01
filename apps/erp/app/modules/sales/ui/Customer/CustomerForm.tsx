@@ -16,7 +16,7 @@ import {
   ModalCardTitle,
   toast
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
 import { Fragment, useEffect, useRef } from "react";
@@ -32,6 +32,7 @@ import {
   Hidden,
   Input,
   Number,
+  PartNumberDisplay,
   SequenceOrCustomId,
   Submit
 } from "~/components/Form";
@@ -112,8 +113,8 @@ const CustomerForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.can("update", "sales")
-    : !permissions.can("create", "sales");
+    ? !permissions.has({ "sales.customers": "Edit" })
+    : !permissions.has({ "sales.customers": "Create" });
 
   const Wrapper = type === "card" ? "div" : Fragment;
 
@@ -206,6 +207,13 @@ const CustomerForm = ({
                     </>
                   )}
                   <Currency name="currencyCode" label={t`Currency`} />
+                  <PartNumberDisplay
+                    party="customer"
+                    name="partNumberDisplay"
+                    label={t`Part Numbers on Documents`}
+                    isOptional
+                    placeholder={t`Company default`}
+                  />
 
                   {!hasTaxCodes && (
                     <Number

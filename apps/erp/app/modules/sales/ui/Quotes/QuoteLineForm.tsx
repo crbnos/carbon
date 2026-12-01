@@ -4,7 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import { useRuleViolations } from "@carbon/ee/rules";
-import { TextArea, ValidatedForm } from "@carbon/form";
+import { TextArea, useAutofillQuery, ValidatedForm } from "@carbon/form";
 import {
   Badge,
   Button,
@@ -29,12 +29,8 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import {
-  distinctItemText,
-  getItemReadableId,
-  INPUT_FORMAT,
-  INPUT_STEP
-} from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
+import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { BsThreeDotsVertical } from "react-icons/bs";
@@ -107,7 +103,7 @@ const QuoteLineForm = ({
   if (!quoteId) throw new Error("quoteId not found");
 
   // Sales-rule enforcement: submissions run through the violation hook's
-  // fetcher so a blocked response opens <rules.ViolationModal /> with an
+  // fetcher so a blocked response opens {rules.violationModal} with an
   // acknowledge-and-resubmit path for warns. Modal close happens on success
   // (not on submit) so violations can surface first.
   const rules = useRuleViolations<typeof action>({
@@ -212,139 +208,135 @@ const QuoteLineForm = ({
 
   const percentFormatter = usePercentFormatter();
 
-  const onCustomerPartChange = async (customerPartId: string) => {
-    if (!carbon || !routeData?.quote?.customerId) return;
+  const customerId = routeData?.quote?.customerId;
 
-    const customerPart = await carbon
-      .from("customerPartToItem")
-      .select("itemId")
-      .eq("customerPartId", customerPartId)
-      .eq("customerPartRevision", itemData.customerPartRevision ?? "")
-      .eq("customerId", routeData?.quote?.customerId!)
-      .maybeSingle();
+  // Picking an item fills its description, method, unit and customer part,
+  // and loads its configuration parameters when it needs configuring.
+  const itemAutofill = useAutofillQuery({
+    key: ["quote-line", itemData.itemId],
+    enabled: Boolean(itemData.itemId),
+    query: async () => {
+      const [item, customerPart, itemReplenishment] = await Promise.all([
+        carbon
+          .from("item")
+          .select(
+            "name, readableIdWithRevision, type, defaultMethodType, unitOfMeasureCode, modelUploadId, taxable"
+          )
+          .eq("id", itemData.itemId)
+          .eq("companyId", company.id)
+          .single(),
+        carbon
+          .from("customerPartToItem")
+          .select("customerPartId, customerPartRevision")
+          .eq("itemId", itemData.itemId)
+          .eq("customerId", customerId ?? "")
+          .maybeSingle(),
+        carbon
+          .from("itemReplenishment")
+          .select("requiresConfiguration")
+          .eq("itemId", itemData.itemId)
+          .maybeSingle()
+      ]);
+      if (item.error) throw item.error;
 
-    if (customerPart.error) {
-      toastError(t`Failed to load customer part details`, customerPart.error);
-      return;
-    }
+      const requiresConfiguration = Boolean(
+        itemReplenishment.data?.requiresConfiguration
+      );
+      if (!requiresConfiguration) {
+        return {
+          item: item.data,
+          customerPart: customerPart.data,
+          requiresConfiguration,
+          configuration: null,
+          configurationError: null
+        };
+      }
 
-    if (customerPart.data && customerPart.data.itemId && !itemData.itemId) {
-      onItemChange(customerPart.data.itemId);
-    }
-  };
-
-  const onCustomerPartRevisionChange = async (customerPartRevision: string) => {
-    if (!carbon || !routeData?.quote?.customerId || !itemData.customerPartId)
-      return;
-
-    const customerPart = await carbon
-      .from("customerPartToItem")
-      .select("itemId")
-      .eq("customerPartId", itemData.customerPartId)
-      .eq("customerPartRevision", customerPartRevision ?? "")
-      .eq("customerId", routeData?.quote?.customerId!)
-      .maybeSingle();
-
-    if (customerPart.error) {
-      toastError(t`Failed to load customer part details`, customerPart.error);
-      return;
-    }
-
-    if (customerPart.data && customerPart.data.itemId && !itemData.itemId) {
-      onItemChange(customerPart.data.itemId);
-    }
-  };
-
-  const onItemChange = async (itemId: string) => {
-    if (!carbon) return;
-
-    const [item, customerPart, itemReplenishment] = await Promise.all([
-      carbon
-        .from("item")
-        .select(
-          "name, readableIdWithRevision, type, defaultMethodType, unitOfMeasureCode, modelUploadId, taxable"
-        )
-        .eq("id", itemId)
-        .eq("companyId", company.id)
-        .single(),
-      carbon
-        .from("customerPartToItem")
-        .select("customerPartId, customerPartRevision")
-        .eq("itemId", itemId)
-        .eq("customerId", routeData?.quote?.customerId!)
-        .maybeSingle(),
-      carbon
-        .from("itemReplenishment")
-        .select("requiresConfiguration")
-        .eq("itemId", itemId)
-        .maybeSingle()
-    ]);
-
-    if (item.error) {
-      toastError(t`Failed to load item details`, item.error);
-      return;
-    }
-
-    if (item.data?.type) {
-      setLineType(item.data.type as ItemType);
-    }
-    // A non-taxable item takes no tax.
-    if (item.data?.taxable === false) {
-      setTaxCodeId("");
-      setTaxPercent(0);
-    }
-    const newItemData = {
-      ...itemData,
-      itemId,
-      description: item.data?.name ?? "",
-      methodType: item.data?.defaultMethodType ?? "",
-      // A service is always sold in "EA"
-      uom:
-        item.data?.type === "Service"
-          ? "EA"
-          : (item.data?.unitOfMeasureCode ?? ""),
-      modelUploadId: item.data?.modelUploadId ?? null
-    };
-
-    if (customerPart.data && !itemData.customerPartId) {
-      newItemData.customerPartId = customerPart.data.customerPartId;
-      newItemData.customerPartRevision =
-        customerPart.data.customerPartRevision ?? "";
-    }
-
-    setItemData(newItemData);
-    if (itemReplenishment.data?.requiresConfiguration) {
-      setItemRequiresConfiguration(true);
       const [parameters, groups] = await Promise.all([
         carbon
           .from("configurationParameter")
           .select("*")
-          .eq("itemId", itemId)
+          .eq("itemId", itemData.itemId)
           .eq("companyId", company.id),
         carbon
           .from("configurationParameterGroup")
           .select("*")
-          .eq("itemId", itemId)
+          .eq("itemId", itemData.itemId)
           .eq("companyId", company.id)
       ]);
-
-      if (parameters.error || groups.error) {
+      const configurationError = parameters.error ?? groups.error;
+      return {
+        item: item.data,
+        customerPart: customerPart.data,
+        requiresConfiguration,
+        configuration: configurationError
+          ? null
+          : { parameters: parameters.data ?? [], groups: groups.data ?? [] },
+        configurationError
+      };
+    },
+    values: itemData,
+    fields: ({ item, customerPart }) => ({
+      description: item.name ?? "",
+      methodType: item.defaultMethodType ?? "",
+      // A service is always sold in "EA"
+      uom: item.type === "Service" ? "EA" : (item.unitOfMeasureCode ?? ""),
+      modelUploadId: item.modelUploadId ?? null,
+      ...(customerPart && !itemData.customerPartId
+        ? {
+            customerPartId: customerPart.customerPartId,
+            customerPartRevision: customerPart.customerPartRevision ?? ""
+          }
+        : {})
+    }),
+    onFill: (patch, answer) => {
+      setItemData((d) => ({ ...d, ...patch }));
+      if (answer.item.type) setLineType(answer.item.type as ItemType);
+      // A non-taxable item takes no tax.
+      if (answer.item.taxable === false) {
+        setTaxCodeId("");
+        setTaxPercent(0);
+      }
+      setItemRequiresConfiguration(answer.requiresConfiguration);
+      if (answer.configurationError) {
         toastError(
           t`Failed to load configuration parameters`,
-          parameters.error ?? groups.error
+          answer.configurationError
         );
-        return;
+      } else {
+        setConfigurationParameters(answer.configuration);
       }
-
-      setConfigurationParameters({
-        parameters: parameters.data ?? [],
-        groups: groups.data ?? []
-      });
-    } else {
-      setItemRequiresConfiguration(false);
-      setConfigurationParameters(null);
     }
-  };
+  });
+
+  // A customer part number typed while no item is picked picks its item.
+  const [typedCustomerPart, setTypedCustomerPart] = useState({
+    id: "",
+    revision: ""
+  });
+  useAutofillQuery({
+    key: [
+      "quote-line-customer-part",
+      typedCustomerPart.id,
+      typedCustomerPart.revision
+    ],
+    enabled: Boolean(typedCustomerPart.id && customerId),
+    query: async () => {
+      const customerPart = await carbon
+        .from("customerPartToItem")
+        .select("itemId")
+        .eq("customerPartId", typedCustomerPart.id)
+        .eq("customerPartRevision", typedCustomerPart.revision)
+        .eq("customerId", customerId ?? "")
+        .maybeSingle();
+      if (customerPart.error) throw customerPart.error;
+      return customerPart.data;
+    },
+    values: itemData,
+    fields: (part): Partial<typeof itemData> =>
+      part?.itemId && !itemData.itemId ? { itemId: part.itemId } : {},
+    onFill: (patch) => setItemData((d) => ({ ...d, ...patch }))
+  });
 
   const deleteDisclosure = useDisclosure();
 
@@ -415,7 +407,7 @@ const QuoteLineForm = ({
                     )}
                   </ModalCardDescription>
                 </ModalCardHeader>
-                {isEditing && permissions.can("update", "sales") && (
+                {isEditing && permissions.has({ "sales.quotes": "Edit" }) && (
                   <CardAction className="pr-12">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -490,8 +482,12 @@ const QuoteLineForm = ({
                         value={itemData.itemId}
                         includeInactive
                         locationId={routeData?.quote?.locationId ?? undefined}
+                        isLoading={itemAutofill.isFetching}
                         onChange={(value) => {
-                          onItemChange(value?.value as string);
+                          setItemData((d) => ({
+                            ...d,
+                            itemId: (value?.value as string) ?? ""
+                          }));
                         }}
                         onTypeChange={onTypeChange}
                       />
@@ -500,6 +496,9 @@ const QuoteLineForm = ({
                         name="description"
                         label={t`Short Description`}
                         value={itemData.description}
+                        onChange={(description) =>
+                          setItemData((d) => ({ ...d, description }))
+                        }
                       />
 
                       <SelectControlled
@@ -552,7 +551,12 @@ const QuoteLineForm = ({
                             customerPartId: newValue
                           }));
                         }}
-                        onBlur={(e) => onCustomerPartChange(e.target.value)}
+                        onBlur={(e) =>
+                          setTypedCustomerPart({
+                            id: e.target.value,
+                            revision: itemData.customerPartRevision
+                          })
+                        }
                       />
                       <InputControlled
                         name="customerPartRevision"
@@ -566,7 +570,10 @@ const QuoteLineForm = ({
                           }));
                         }}
                         onBlur={(e) =>
-                          onCustomerPartRevisionChange(e.target.value)
+                          setTypedCustomerPart({
+                            id: itemData.customerPartId,
+                            revision: e.target.value
+                          })
                         }
                       />
                       <TaxCode
@@ -627,8 +634,8 @@ const QuoteLineForm = ({
                     isDisabled={
                       !isEditable ||
                       (isEditing
-                        ? !permissions.can("update", "sales")
-                        : !permissions.can("create", "sales"))
+                        ? !permissions.has({ "sales.quotes": "Edit" })
+                        : !permissions.has({ "sales.quotes": "Create" }))
                     }
                     onClick={() => {
                       configurationDisclosure.onOpen();
@@ -644,8 +651,8 @@ const QuoteLineForm = ({
                     (requiresConfiguration && !isConfigured) ||
                     !isEditable ||
                     (isEditing
-                      ? !permissions.can("update", "sales")
-                      : !permissions.can("create", "sales"))
+                      ? !permissions.has({ "sales.quotes": "Edit" })
+                      : !permissions.has({ "sales.quotes": "Create" }))
                   }
                 >
                   <Trans>Save</Trans>
@@ -655,7 +662,7 @@ const QuoteLineForm = ({
           </ModalCardContent>
         </ModalCard>
       </ModalCardProvider>
-      <rules.ViolationModal />
+      {rules.violationModal}
       {isEditing && (
         <DeleteQuoteLine
           isOpen={deleteDisclosure.isOpen}

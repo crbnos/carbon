@@ -2,7 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
+import { holdsGate } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { useAction, useRevalidator, useTopic } from "@carbon/query";
 import {
@@ -16,7 +17,7 @@ import {
   DrawerTitle,
   Input
 } from "@carbon/react";
-import { formatQuantity } from "@carbon/utils";
+import { formatQuantity } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ReactNode } from "react";
@@ -29,15 +30,15 @@ import {
 } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Link, useLoaderData, useSearchParams } from "react-router";
-import { DateTime } from "~/components";
-import ItemThumbnail from "~/components/ItemThumbnail";
-import { MesAppBar, MesQueueHeader } from "~/components/MesAppBar";
-import { MesEmptyState } from "~/components/MesEmptyState";
-import { ResolveMaterialRequestButton } from "~/components/ResolveMaterialRequestButton";
-import SearchFilter from "~/components/SearchFilter";
-import { userContext } from "~/context";
-import { useRealtimeRevalidator, useUser } from "~/hooks";
-import { getLineFeed } from "~/services/inventory.service";
+import { DateTime } from "#/components";
+import ItemThumbnail from "#/components/ItemThumbnail";
+import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
+import { MesEmptyState } from "#/components/MesEmptyState";
+import { ResolveMaterialRequestButton } from "#/components/ResolveMaterialRequestButton";
+import SearchFilter from "#/components/SearchFilter";
+import { userContext } from "#/context";
+import { useRealtimeRevalidator, useUser } from "#/hooks";
+import { getLineFeed } from "#/services/inventory.service";
 import type {
   FlowRow,
   Lane,
@@ -48,10 +49,10 @@ import type {
   LineFeedRow,
   RawBin,
   StockSource
-} from "~/services/line-feed";
-import type { Handle } from "~/utils/handle";
-import { pageMeta } from "~/utils/meta";
-import { path } from "~/utils/path";
+} from "#/services/line-feed";
+import type { Handle } from "#/utils/handle";
+import { pageMeta } from "#/utils/meta";
+import { path } from "#/utils/path";
 
 const logger = getLogger("mes", "line-feed");
 
@@ -96,14 +97,17 @@ const emptyLineFeed = {
 } satisfies Names & Record<string, unknown>;
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
-  const { client, companyId, permissions } = await requirePermissions(request, {
-    view: "inventory"
+  const { client, companyId, permissions } = await authorize(request, {
+    "inventory.pickingLists": "View"
   });
   const locationId = context.get(userContext)?.locationId;
   if (!locationId) return { ...emptyLineFeed, noLocation: true };
   // A hint for the Move buttons; the transfer action checks it again.
-  const canTransfer =
-    permissions.inventory?.create?.includes(companyId) ?? false;
+  const canTransfer = holdsGate(
+    permissions,
+    { "inventory.stockTransfers": "Create" },
+    companyId
+  );
 
   const lineFeed = await getLineFeed(client, { companyId, locationId });
   if (lineFeed.error || !lineFeed.data) {

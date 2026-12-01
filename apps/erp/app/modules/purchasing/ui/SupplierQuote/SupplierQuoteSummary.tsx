@@ -18,9 +18,10 @@ import {
   Tr,
   TruncatedTooltipText,
   useViewport,
-  VStack
+  VStack,
+  MoneyText
 } from "@carbon/react";
-import { distinctItemText, getItemReadableId } from "@carbon/utils";
+import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { AnimatePresence, motion } from "motion/react";
@@ -177,7 +178,7 @@ const LineItems = ({
           )}
 
           <VStack spacing={0} className="flex-1 min-w-0">
-            {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: pointer-only shortcut so a click anywhere on the header toggles; the chevron button is the keyboard/AT toggle */}
+            {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- pointer-only shortcut so a click anywhere on the header toggles; the chevron button is the keyboard/AT toggle */}
             <div
               className="flex flex-col cursor-pointer w-full"
               onClick={(e) => {
@@ -271,6 +272,7 @@ const LinePricingOptions = ({
   const { id } = useParams();
   if (!id) throw new Error("Could not find quote id");
   const unitOfMeasures = useUnitOfMeasure();
+  const rateFormatter = useCurrencyFormatter({ rate: true });
 
   return (
     <VStack spacing={4} className="w-full">
@@ -328,20 +330,38 @@ const LinePricingOptions = ({
                     </Td>
                     <Td>
                       <VStack spacing={0}>
-                        <span>{formatter.format(option.unitPrice ?? 0)}</span>
+                        <MoneyText
+                          value={option.unitPrice ?? 0}
+                          formatter={rateFormatter}
+                          rate
+                        />
                         {line.conversionFactor !== 1 && (
                           <span className="text-muted-foreground text-xs">
-                            {formatter.format(
-                              (option.unitPrice ?? 0) /
+                            <MoneyText
+                              value={
+                                (option.unitPrice ?? 0) /
                                 (line.conversionFactor ?? 1)
-                            )}
+                              }
+                              formatter={rateFormatter}
+                              rate
+                            />
                           </span>
                         )}
                       </VStack>
                     </Td>
 
-                    <Td>{formatter.format(option.shippingCost ?? 0)}</Td>
-                    <Td>{formatter.format(option.taxAmount ?? 0)}</Td>
+                    <Td>
+                      <MoneyText
+                        value={option.shippingCost ?? 0}
+                        formatter={formatter}
+                      />
+                    </Td>
+                    <Td>
+                      <MoneyText
+                        value={option.taxAmount ?? 0}
+                        formatter={formatter}
+                      />
+                    </Td>
 
                     <Td>
                       {new Intl.NumberFormat(locale, {
@@ -350,12 +370,17 @@ const LinePricingOptions = ({
                       }).format(option.leadTime)}
                     </Td>
 
+                    {/* All three in base: supplierTaxAmount is in the
+                        supplier's currency, taxAmount is its base value. */}
                     <Td className="text-right">
-                      {formatter.format(
-                        (option.unitPrice ?? 0) * option.quantity +
+                      <MoneyText
+                        value={
+                          (option.unitPrice ?? 0) * option.quantity +
                           (option.shippingCost ?? 0) +
-                          (option.supplierTaxAmount ?? 0)
-                      )}
+                          (option.taxAmount ?? 0)
+                        }
+                        formatter={formatter}
+                      />
                     </Td>
                   </Tr>
                 )

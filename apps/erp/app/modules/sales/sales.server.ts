@@ -11,10 +11,19 @@ import {
   unwrap
 } from "@carbon/api/service-tools.server";
 import type { Json } from "@carbon/database";
+import { suggestContractType } from "@carbon/database/contract-schedule";
+import { round } from "@carbon/database/precision";
 import { getQuoteDisplayId } from "@carbon/documents/pdf";
+import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
 import { insertAuditLogEntries } from "@carbon/ee/audit.server";
 import { defaultUpgradeMessage, resolveRequirement } from "@carbon/ee/plan";
 import { generateCostPlusItems } from "@carbon/ee/project-revenue.server";
+import {
+  deleteEnforcementRule,
+  assignSalesRule as eeAssignSalesRule,
+  unassignSalesRule as eeUnassignSalesRule,
+  upsertEnforcementRule
+} from "@carbon/ee/rules.server";
 import { safeStorageFileName, storage } from "@carbon/files";
 import { supportedModelTypes } from "@carbon/files/cad";
 import { TiptapText } from "@carbon/files/markdown";
@@ -25,17 +34,14 @@ import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
 import { getStripeConnectAccountId } from "@carbon/stripe/send-sales-invoice.server";
-import {
-  breakQuantities,
-  colorNames,
-  datetime,
-  getErrorMessage,
-  getSalesOrderStatus,
-  requireAffected,
-  round,
-  suggestContractType,
-  unchecked
-} from "@carbon/utils";
+import { colorNames } from "@carbon/utils/color";
+import { datetime } from "@carbon/utils/datetime";
+import { getErrorMessage } from "@carbon/utils/errors";
+import { unchecked } from "@carbon/utils/object";
+import { invoiceAutomationPosts } from "@carbon/utils/rental-invoice-plan";
+import { requireAffected } from "@carbon/utils/require-affected";
+import { breakQuantities } from "@carbon/utils/rules";
+import { getSalesOrderStatus } from "@carbon/utils/status";
 import { z } from "zod";
 import {
   getExchangeRate,
@@ -83,10 +89,15 @@ import {
   sendSalesOrderEmail,
   upsertExternalLink
 } from "~/modules/shared/shared.service";
-import { resolveBuyUnitCost } from "~/modules/shared/shared.utils";
+import {
+  quoteToSalesOrderPermission,
+  resolveBuyUnitCost,
+  salesRfqToQuotePermission
+} from "~/modules/shared/shared.utils";
 import { getUserDefaults } from "~/modules/users/users.service";
 import { stripSpecialCharacters } from "~/utils/string";
 import { sanitize } from "~/utils/supabase";
+import { inheritableInvoiceAutomations } from "../settings/settings.models";
 import {
   invokeCreate,
   invokePosting,
@@ -97,11 +108,15 @@ import {
   baseQuoteOperationValidator,
   contractAmendmentChangeValidator,
   contractDurationOf,
+  contractFromSalesOrderValidator,
   contractLaborRateValidator,
   contractLineBuildValidator,
+  contractLineFormValues,
   contractLineFundingValidator,
+  contractScheduleEditValidator,
   customerContractAmendmentValidator,
   customerContractFundingValidator,
+  customerContractLineValidator,
   customerContractTypes,
   customerContractValidator,
   deliveryDateCheckValidator,
@@ -110,6 +125,7 @@ import {
   isSalesOrderLocked,
   isSalesReturnOrderLocked,
   isSalesRfqLocked,
+  mergeContractLineChanges,
   projectContractTermDefaults,
   quoteLineValidator,
   quoteMaterialValidator,
@@ -119,6 +135,7 @@ import {
   rentalAgreementLineClassificationValidator,
   rentalAgreementValidator,
   salesOrderLineValidator,
+  salesOrderShipmentValidator,
   salesOrderStatusType,
   salesOrderValidator,
   salesReturnOrderFromAssetsValidator,
@@ -126,6 +143,8 @@ import {
   salesRFQStatusType,
   salesRfqDragValidator,
   salesRfqValidator,
+  salesRuleInputValidator,
+  salesRuleUpdateInputValidator,
   selectedLinesValidator
 } from "./sales.models";
 import { renderQuotePdf, renderSalesReturnOrderPdf } from "./sales.pdf";
@@ -138,7 +157,10 @@ import type {
 } from "./sales.service";
 import * as service from "./sales.service";
 import * as utils from "./sales.utils";
-import { reconcileQuantityBreaks } from "./sales.utils";
+import {
+  createContractFromSalesOrderPermission,
+  reconcileQuantityBreaks
+} from "./sales.utils";
 
 const logger = getLogger("erp", "sales-server");
 // ---------------------------------------------------------------------------
@@ -191,7 +213,7 @@ export const createSalesRfq = defineServiceFn({
       .default([]),
     documentPath: z.string().optional()
   }),
-  permission: { create: "sales" },
+  permission: { "sales.rfqs": "Create" },
 
   async run(ctx, { lines, documentPath, customFields, ...rfq }) {
     const client = ctx.asCaller.supabase;
@@ -318,7 +340,7 @@ export const createSalesRfq = defineServiceFn({
  */
 export const updateSalesRfqField = defineServiceFn({
   input: service.fieldUpdate(salesRfqFields),
-  permission: { update: "sales" },
+  permission: { "sales.rfqs": "Edit" },
 
   async run(ctx, { ids, field, value }) {
     const client = ctx.asCaller.supabase;
@@ -368,7 +390,7 @@ export const setSalesRfqStatus = defineServiceFn({
     status: z.enum(salesRFQStatusType),
     noQuoteReasonId: z.string().nullish()
   }),
-  permission: { update: "sales" },
+  permission: { "sales.rfqs": "Edit" },
 
   async run(ctx, { id, status, noQuoteReasonId }) {
     const client = ctx.asCaller.supabase;
@@ -421,7 +443,7 @@ export const setSalesRfqStatus = defineServiceFn({
  */
 export const convertSalesRfq = defineServiceFn({
   input: z.object({ id: z.string(), acknowledged: z.boolean().default(false) }),
-  permission: { create: "sales" },
+  permission: salesRfqToQuotePermission,
 
   async run(ctx, { id, acknowledged }) {
     const serviceRole = ctx.asSystem.supabase;
@@ -520,7 +542,7 @@ export const convertSalesRfq = defineServiceFn({
  */
 export const attachSalesRfqFile = defineServiceFn({
   input: salesRfqDragValidator,
-  permission: { create: "sales" },
+  permission: { "sales.rfqs": "Create" },
 
   async run(ctx, input) {
     const client = ctx.asCaller.supabase;
@@ -598,7 +620,7 @@ export const mapSalesRfqLines = defineServiceFn({
       })
     )
   }),
-  permission: { update: "sales" },
+  permission: { "sales.rfqs": "Edit" },
 
   async run(ctx, { rfqId, customerId, mappings }) {
     const serviceRole = ctx.asSystem.supabase;
@@ -793,17 +815,34 @@ const quoteFields = [
   "locationId",
   "salesPersonId"
 ] as const;
+/** The quote fields whose foreign key names the id alone. */
+const quoteFieldReferences: service.FieldReferences = {
+  customerContactId: "customerContact",
+  customerEngineeringContactId: "customerContact",
+  customerLocationId: "customerLocation",
+  locationId: "location",
+  salesPersonId: "employee",
+  estimatorId: "employee"
+};
 /**
  * Set one field on one or more quotes.
  *
  * @remarks
  * Refused when any of the quotes is locked. A new customer on a single quote
- * brings its currency. A new currency brings today's exchange rate. An empty
- * value clears the field.
+ * brings its currency. A new currency brings today's exchange rate. The
+ * customer cannot be cleared. An empty value clears any other field. A
+ * customer, contact, location or employee must be the company's. Refused when
+ * none of the quotes is the company's.
+ *
+ * @param ids - The quotes to change. See sales_getQuotes.
+ * @param field - The field to set.
+ * @param value - The new value: an id, text or a date (YYYY-MM-DD). Empty or null clears the field, except `customerId`, which is required.
+ *
+ * @mcp
  */
 export const updateQuoteField = defineServiceFn({
   input: service.fieldUpdate(quoteFields),
-  permission: { update: "sales" },
+  permission: { "sales.quotes": "Edit" },
 
   async run(ctx, { ids, field, value }) {
     const client = ctx.asCaller.supabase;
@@ -820,16 +859,27 @@ export const updateQuoteField = defineServiceFn({
       return ctx.error("rule", service.quoteLocked);
     }
 
+    const refused = await service.refuseForeignReference(
+      ctx,
+      quoteFieldReferences,
+      field,
+      value
+    );
+    if (refused) return refused;
+
     let changes: Record<string, string | number | null> = {
       [field]: value || null
     };
     if (field === "customerId") {
-      changes = { customerId: value ?? undefined } as typeof changes;
-      if (value && ids.length === 1) {
+      // The panel's customer field is required, as the column is.
+      if (!value) return ctx.error("validation", "Customer is required");
+      changes = { customerId: value };
+      if (ids.length === 1) {
         const customer = await client
           .from("customer")
           .select("currencyCode")
           .eq("id", value)
+          .eq("companyId", companyId)
           .single();
         if (customer.data?.currencyCode) {
           changes.currencyCode = customer.data.currencyCode;
@@ -857,11 +907,12 @@ export const updateQuoteField = defineServiceFn({
         })
       )
       .in("id", ids)
-      .eq("companyId", companyId);
-    if (update.error) {
-      return ctx.error("internal", "Failed to update the quotes", update.error);
-    }
-    return { ids };
+      .eq("companyId", companyId)
+      .select("id");
+    return service.updatedDocuments(ctx, update, {
+      field,
+      documents: "quotes"
+    });
   }
 });
 /**
@@ -891,7 +942,7 @@ export const createQuoteLine = defineServiceFn({
     customFields: customFieldValues.optional(),
     acknowledged: z.boolean().default(false)
   }),
-  permission: { create: "sales" },
+  permission: { "sales.quotes": "Create" },
 
   async run(ctx, { id: _id, acknowledged, customFields, ...line }) {
     const serviceRole = ctx.asSystem.supabase;
@@ -989,7 +1040,7 @@ export const updateQuoteLine = defineServiceFn({
     customFields: customFieldValues.optional(),
     acknowledged: z.boolean().default(false)
   }),
-  permission: { create: "sales" },
+  permission: { "sales.quotes": "Create" },
 
   async run(ctx, { id: lineId, acknowledged, customFields, ...line }) {
     const serviceRole = ctx.asSystem.supabase;
@@ -1140,7 +1191,9 @@ export const updateQuoteLine = defineServiceFn({
  * quote gets its share link; its PDF is filed on the opportunity; the quote
  * is set Sent and its lines Complete. With `notification` Email the PDF is
  * then emailed to `customerContact` (and `cc`); when that fails the quote is
- * still Sent and `warning` says so. `locale` formats the PDF.
+ * still Sent and `warning` says so. The `notification` sent is kept on the
+ * quote (`sendViaEmail`: Email true, None false; omitted leaves it), and the
+ * Won drawer starts the order's Send Via from it. `locale` formats the PDF.
  *
  * @mcp
  */
@@ -1152,7 +1205,7 @@ export const finalizeAndSendQuote = defineServiceFn({
     ...documentNotification,
     locale: z.string().default("en-US")
   }),
-  permission: { create: "sales" },
+  permission: { "sales.quotes": "Create" },
 
   async run(ctx, input) {
     const { quoteId, notification, customerContact, cc, locale } = input;
@@ -1247,7 +1300,10 @@ export const finalizeAndSendQuote = defineServiceFn({
       quoteId,
       userId,
       companyId,
-      { emailOrderOnAcceptance: input.emailOrderOnAcceptance }
+      {
+        emailOrderOnAcceptance: input.emailOrderOnAcceptance,
+        notification
+      }
     );
     if (finalized.error) {
       return ctx.error("internal", "Failed to finalize quote", finalized.error);
@@ -1308,7 +1364,7 @@ export const convertQuote = defineServiceFn({
     ...documentNotification,
     locale: z.string().default("en-US")
   }),
-  permission: { create: "sales" },
+  permission: quoteToSalesOrderPermission,
 
   async run(ctx, input) {
     const { quoteId, selectedLines, notification, customerContact } = input;
@@ -1426,6 +1482,14 @@ export const convertQuote = defineServiceFn({
  * Saves the configuration on the line, clears its prices, copies the item's
  * method for that configuration, then prices its Purchase to Order materials
  * from supplier price breaks (a typed cost is left alone).
+ *
+ * Not published: no page calls it, and it leaves the line unpriced by the
+ * pricing rules. The quote line form saves a configuration through
+ * `updateQuoteLine` (`sales_updateQuoteLine`), which prices only the
+ * quantity breaks it adds; a retained break keeps its old price. Repricing
+ * is a separate step: `repriceQuoteLineFromRules` for the configuration
+ * prices, `copyItemMethodToQuoteLine` for the configured method and its
+ * cost.
  */
 export const configureQuoteLine = defineServiceFn({
   input: z.object({
@@ -1433,7 +1497,7 @@ export const configureQuoteLine = defineServiceFn({
     lineId: z.string(),
     configuration: z.record(z.string(), z.unknown())
   }),
-  permission: { update: "production" },
+  permission: { "sales.quotes": "Edit" },
 
   async run(ctx, { quoteId, lineId, configuration }) {
     const client = ctx.asCaller.supabase;
@@ -1542,7 +1606,7 @@ export const attachQuoteFile = defineServiceFn({
     path: z.string(),
     lineId: z.string().optional()
   }),
-  permission: { create: "sales" },
+  permission: { "sales.quotes": "Create" },
 
   async run(
     ctx,
@@ -1593,8 +1657,9 @@ export const attachQuoteFile = defineServiceFn({
         // A failed link is logged; the model is still optimised.
         const [lineUpdate] = await Promise.all([
           client.from("quoteLine").update({ modelUploadId }).eq("id", lineId),
+          // The item pages own the item, created above with the service role.
           partId
-            ? client
+            ? serviceRole
                 .from("item")
                 .update({ modelUploadId })
                 .eq("id", partId)
@@ -1842,7 +1907,7 @@ const NON_ADVANCING_SALES_ORDER_STATUSES = new Set([
  */
 export const setQuoteStatus = defineServiceFn({
   input: z.object({ quoteId: z.string(), status: z.enum(quoteStatusType) }),
-  permission: { update: "sales" },
+  permission: { "sales.quotes": "Edit" },
 
   async run(ctx, { quoteId, status }) {
     const refused = await refuseUnlessOwned(ctx, "quote", { id: quoteId });
@@ -1887,7 +1952,7 @@ export const updateQuoteDetails = defineServiceFn({
     id: z.string(),
     customFields: customFieldValues.optional()
   }),
-  permission: { update: "sales" },
+  permission: { "sales.quotes": "Edit" },
 
   async run(ctx, { id, customFields, ...quote }) {
     const unlocked = await service.unlockedQuote(ctx, id);
@@ -1941,7 +2006,7 @@ export const setSalesOrderStatus = defineServiceFn({
     status: z.enum(salesOrderStatusType),
     cancelJobIds: z.array(z.string()).optional()
   }),
-  permission: { update: "sales" },
+  permission: { "sales.salesOrders": "Edit" },
 
   async run(ctx, { salesOrderId, status, cancelJobIds }) {
     const refused = await refuseUnlessOwned(ctx, "salesOrder", {
@@ -2001,19 +2066,37 @@ const salesOrderFields = [
   "receiptPromisedDate",
   "receiptRequestedDate"
 ] as const;
+/** The sales order fields whose foreign key names the id alone, or that
+ *  have none. */
+const salesOrderFieldReferences: service.FieldReferences = {
+  customerContactId: "customerContact",
+  customerEngineeringContactId: "customerContact",
+  customerLocationId: "customerLocation",
+  locationId: "location",
+  salesPersonId: "employee"
+};
 
 /**
  * Set one field on one or more sales orders.
  *
  * @remarks
- * Refused once any of the orders is confirmed. A new customer on a single
+ * Refused while any of the orders is To Ship and Invoice, To Ship, To
+ * Invoice, Completed, Cancelled or Closed. A new customer on a single
  * order brings its currency and today's exchange rate; so does a new
- * currency. The requested and promised dates are the shipment's. An empty
- * value clears the field.
+ * currency. The customer cannot be cleared. The requested and promised dates
+ * are the shipment's. An empty value clears any other field. A customer,
+ * contact, location or sales person must be the company's. Refused when none
+ * of the orders is the company's.
+ *
+ * @param ids - The sales orders to change. See sales_getSalesOrders.
+ * @param field - The field to set.
+ * @param value - The new value: an id, text, a number or a date (YYYY-MM-DD). Empty or null clears the field, except `customerId`, which is required.
+ *
+ * @mcp
  */
 export const updateSalesOrderField = defineServiceFn({
   input: service.fieldUpdate(salesOrderFields),
-  permission: { update: "sales" },
+  permission: { "sales.salesOrders": "Edit" },
 
   async run(ctx, { ids, field, value }) {
     const client = ctx.asCaller.supabase;
@@ -2041,15 +2124,26 @@ export const updateSalesOrderField = defineServiceFn({
         : { currencyCode, exchangeRate: rate.data };
     };
 
+    const refused = await service.refuseForeignReference(
+      ctx,
+      salesOrderFieldReferences,
+      field,
+      value
+    );
+    if (refused) return refused;
+
     let table: "salesOrder" | "salesOrderShipment" = "salesOrder";
     let changes: Record<string, unknown> = { [field]: value || null };
     if (field === "customerId") {
-      changes = { customerId: value ?? undefined };
-      if (value && ids.length === 1) {
+      // The panel's customer field is required, as the column is.
+      if (!value) return ctx.error("validation", "Customer is required");
+      changes = { customerId: value };
+      if (ids.length === 1) {
         const customer = await client
           .from("customer")
           .select("currencyCode")
           .eq("id", value)
+          .eq("companyId", companyId)
           .single();
         if (customer.data?.currencyCode) {
           const currency = await withRate(customer.data.currencyCode);
@@ -2072,11 +2166,80 @@ export const updateSalesOrderField = defineServiceFn({
       .from(table)
       .update(unchecked({ ...changes, ...audit }))
       .in("id", ids)
-      .eq("companyId", companyId);
-    if (update.error) {
-      return ctx.error("internal", "Failed to update the orders", update.error);
+      .eq("companyId", companyId)
+      .select("id");
+    return service.updatedDocuments(ctx, update, {
+      field,
+      documents: "orders"
+    });
+  }
+});
+
+/**
+ * Save a sales order's Shipping card: its shipment, and the order's ship-to
+ * unless it is a drop shipment. Refused while the order is locked.
+ */
+export const updateSalesOrderShipping = defineServiceFn({
+  input: z.object({
+    salesOrderId: z.string(),
+    shipping: salesOrderShipmentValidator,
+    customFields: z.record(z.string(), z.unknown()).optional()
+  }),
+  permission: { "sales.salesOrders": "Edit" },
+
+  async run(ctx, { salesOrderId, shipping, customFields }) {
+    const order = await ctx.asSystem.supabase
+      .from("salesOrder")
+      .select("status, customerId")
+      .eq("id", salesOrderId)
+      .eq("companyId", ctx.company.id)
+      .maybeSingle();
+    if (order.error) {
+      return ctx.error("internal", "Failed to load the order", order.error);
     }
-    return { ids };
+    if (!order.data) return ctx.error("notFound", "Sales order not found");
+    if (isSalesOrderLocked(order.data.status)) {
+      return ctx.error(
+        "rule",
+        "Cannot modify a locked sales order. Reopen it first."
+      );
+    }
+
+    // The write below bypasses RLS: every record it points at must be ours.
+    const { id: _id, shipToCustomerLocationId, ...shipment } = shipping;
+    const refusals = await Promise.all([
+      shipment.locationId &&
+        refuseUnlessOwned(ctx, "location", { id: shipment.locationId }),
+      shipment.shippingMethodId &&
+        refuseUnlessOwned(ctx, "shippingMethod", {
+          id: shipment.shippingMethodId
+        }),
+      shipment.customerId &&
+        refuseUnlessOwned(ctx, "customer", { id: shipment.customerId }),
+      shipment.customerLocationId &&
+        refuseUnlessOwned(ctx, "customerLocation", {
+          id: shipment.customerLocationId,
+          customerId: shipment.customerId ?? ""
+        }),
+      !shipment.dropShipment &&
+        shipToCustomerLocationId &&
+        refuseUnlessOwned(ctx, "customerLocation", {
+          id: shipToCustomerLocationId,
+          customerId: order.data.customerId
+        })
+    ]);
+    const refused = refusals.find((refusal) => refusal);
+    if (refused) return refused;
+
+    await service.updateSalesOrderShipping(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId,
+      salesOrderId,
+      shipping: shipment,
+      shipToCustomerLocationId,
+      customFields: customFields as Json | undefined
+    });
+    return { salesOrderId };
   }
 });
 
@@ -2101,7 +2264,7 @@ export const confirmSalesOrder = defineServiceFn({
     ...documentNotification,
     locale: z.string().default("en-US")
   }),
-  permission: { create: "sales" },
+  permission: { "sales.salesOrders": "Create" },
 
   async run(ctx, input) {
     const { salesOrderId, notification, customerContact } = input;
@@ -2261,7 +2424,7 @@ export const updateSalesOrderDetails = defineServiceFn({
     id: z.string(),
     customFields: customFieldValues.optional()
   }),
-  permission: { update: "sales" },
+  permission: { "sales.salesOrders": "Edit" },
 
   async run(ctx, { id, customFields, ...order }) {
     const locked = await service.unlockedSalesOrder(
@@ -2278,18 +2441,22 @@ export const updateSalesOrderDetails = defineServiceFn({
       );
       if (blocked) return blocked;
     }
-    const result = await service.updateSalesOrder(ctx.asCaller.supabase, {
-      id,
-      status: order.status,
-      currencyCode: order.currencyCode,
-      orderDate: order.orderDate,
-      customerId: order.customerId,
-      customerContactId: order.customerContactId || null,
-      customerLocationId: order.customerLocationId || null,
-      notes: order.notes,
-      customFields: customFields as Json | undefined,
-      updatedBy: ctx.auditUserId
-    });
+    const result = await service.updateSalesOrder(
+      ctx.asCaller.supabase,
+      {
+        id,
+        status: order.status,
+        currencyCode: order.currencyCode,
+        orderDate: order.orderDate,
+        customerId: order.customerId,
+        customerContactId: order.customerContactId || null,
+        customerLocationId: order.customerLocationId || null,
+        notes: order.notes,
+        customFields: customFields as Json | undefined,
+        updatedBy: ctx.auditUserId
+      },
+      ctx.asSystem.supabase
+    );
     if (result.error) {
       return ctx.error("internal", "Failed to update order", result.error);
     }
@@ -2315,7 +2482,7 @@ export const updateSalesOrderDetails = defineServiceFn({
  */
 export const checkSalesOrderLineDeliveryDate = defineServiceFn({
   input: deliveryDateCheckValidator.extend({ salesOrderId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.salesOrders": "View" },
 
   async run(ctx, input) {
     const refused = await refuseUnlessOwned(ctx, "salesOrder", {
@@ -2416,7 +2583,7 @@ export const createSalesOrderLine = defineServiceFn({
   input: salesOrderLineInput.safeExtend({
     taxCodeId: z.string().optional()
   }),
-  permission: { create: "sales" },
+  permission: { "sales.salesOrders": "Create" },
 
   async run(ctx, { id: _id, acknowledged, customFields, ...input }) {
     const companyId = ctx.company.id;
@@ -2517,7 +2684,7 @@ export const createSalesOrderLine = defineServiceFn({
  */
 export const updateSalesOrderLine = defineServiceFn({
   input: salesOrderLineInput.safeExtend({ id: z.string() }),
-  permission: { create: "sales" },
+  permission: { "sales.salesOrders": "Create" },
 
   async run(ctx, { id, acknowledged, customFields, ...input }) {
     const line = service.withLineTarget(input);
@@ -2615,7 +2782,7 @@ export const updateSalesOrderLine = defineServiceFn({
  */
 export const recalculateSalesOrderTaxes = defineServiceFn({
   input: z.object({ salesOrderId: z.string() }),
-  permission: { update: "sales" },
+  permission: { "sales.salesOrders": "Edit" },
 
   async run(ctx, { salesOrderId }) {
     const locked = await service.unlockedSalesOrder(
@@ -2655,7 +2822,7 @@ export const recalculateSalesOrderTaxes = defineServiceFn({
  */
 export const shipSalesOrderLine = defineServiceFn({
   input: z.object({ salesOrderLineId: z.string() }),
-  permission: { create: "inventory" },
+  permission: { "inventory.shipments": "Create" },
 
   async run(ctx, { salesOrderLineId }) {
     const companyId = ctx.company.id;
@@ -2712,6 +2879,14 @@ const salesReturnOrderFields = [
   "locationId",
   "orderDate"
 ] as const;
+/** The return order fields whose foreign key names the id alone. */
+const salesReturnOrderFieldReferences: service.FieldReferences = {
+  customerId: "customer",
+  salesOrderId: "salesOrder",
+  customerContactId: "customerContact",
+  customerLocationId: "customerLocation",
+  locationId: "location"
+};
 
 /**
  * Set one field on one or more sales return orders.
@@ -2719,12 +2894,14 @@ const salesReturnOrderFields = [
  * @remarks
  * Refused when any of them is completed or cancelled. A new customer on a
  * single return order brings its currency and today's exchange rate; so does
- * a new currency (a missing rate refuses rather than writing a stale one). An
- * empty value clears the field.
+ * a new currency (a missing rate refuses rather than writing a stale one). The
+ * customer cannot be cleared; an empty value clears any other field. A
+ * customer, sales order, contact or location must be the company's. Refused
+ * when none of the return orders is the company's.
  */
 export const updateSalesReturnOrderField = defineServiceFn({
   input: service.fieldUpdate(salesReturnOrderFields),
-  permission: { update: "sales" },
+  permission: { "sales.returns": "Edit" },
 
   async run(ctx, { ids, field, value }) {
     const client = ctx.asCaller.supabase;
@@ -2755,14 +2932,27 @@ export const updateSalesReturnOrderField = defineServiceFn({
         : { currencyCode, exchangeRate: rate.data };
     };
 
+    // The panel's customer field is required, as the column is.
+    if (field === "customerId" && !value) {
+      return ctx.error("validation", "Customer is required");
+    }
+    const refused = await service.refuseForeignReference(
+      ctx,
+      salesReturnOrderFieldReferences,
+      field,
+      value
+    );
+    if (refused) return refused;
+
     let changes: Record<string, unknown> = { [field]: value || null };
-    if (field === "customerId") {
-      changes = { customerId: value ?? undefined };
-      if (value && ids.length === 1) {
+    if (field === "customerId" && value) {
+      changes = { customerId: value };
+      if (ids.length === 1) {
         const customer = await client
           .from("customer")
           .select("currencyCode")
           .eq("id", value)
+          .eq("companyId", companyId)
           .single();
         if (customer.data?.currencyCode) {
           const currency = await withRate(customer.data.currencyCode);
@@ -2786,15 +2976,12 @@ export const updateSalesReturnOrderField = defineServiceFn({
         })
       )
       .in("id", ids)
-      .eq("companyId", companyId);
-    if (update.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update the return orders",
-        update.error
-      );
-    }
-    return { ids };
+      .eq("companyId", companyId)
+      .select("id");
+    return service.updatedDocuments(ctx, update, {
+      field,
+      documents: "return orders"
+    });
   }
 });
 
@@ -2815,7 +3002,7 @@ export const confirmReturnOrder = defineServiceFn({
     salesReturnOrderId: z.string(),
     locale: z.string().default("en-US")
   }),
-  permission: { update: "sales" },
+  permission: { "sales.returns": "Edit" },
 
   async run(ctx, { salesReturnOrderId: id, locale }) {
     const companyId = ctx.company.id;
@@ -2900,7 +3087,7 @@ export const createReturnOrderLine = defineServiceFn({
   input: salesReturnOrderLineValidator.extend({
     customFields: customFieldValues.optional()
   }),
-  permission: { create: "sales" },
+  permission: { "sales.returns": "Create" },
 
   async run(ctx, { id: _id, customFields, ...line }) {
     const client = ctx.asCaller.supabase;
@@ -2989,7 +3176,7 @@ export const escalateReturnOrderLine = defineServiceFn({
     lineId: z.string(),
     disposition: z.enum(["Scrap", "Rework"])
   }),
-  permission: { create: "quality", update: "sales" },
+  permission: { "sales.returns": "Edit", "quality.issues": "Create" },
 
   async run(ctx, { salesReturnOrderId: id, lineId, disposition }) {
     const client = ctx.asCaller.supabase;
@@ -3145,7 +3332,7 @@ export const escalateReturnOrderLine = defineServiceFn({
       disposition
     });
     if (linked) {
-      await deleteIssue(serviceRole, issueId);
+      await deleteIssue(ctx, issueId);
       return linked;
     }
 
@@ -3154,7 +3341,7 @@ export const escalateReturnOrderLine = defineServiceFn({
       { type: "nonConformanceTasks", id: issueId }
     );
     if (tasks.error) {
-      await deleteIssue(serviceRole, issueId);
+      await deleteIssue(ctx, issueId);
       return ctx.error("internal", "Failed to create Issue tasks", tasks.error);
     }
 
@@ -3189,7 +3376,7 @@ export const updateReturnOrderLine = defineServiceFn({
     id: z.string(),
     customFields: customFieldValues.optional()
   }),
-  permission: { update: "sales" },
+  permission: { "sales.returns": "Edit" },
 
   async run(ctx, { id: lineId, customFields, ...line }) {
     const client = ctx.asCaller.supabase;
@@ -3322,7 +3509,7 @@ export const createReturnOrderLinesFromAssets = defineServiceFn({
   input: salesReturnOrderFromAssetsValidator.extend({
     salesReturnOrderId: z.string().min(1)
   }),
-  permission: { create: "sales" },
+  permission: { "sales.returns": "Create" },
 
   async run(ctx, { salesReturnOrderId, customerAssetIds }) {
     const refused = await refuseUnlessOwned(ctx, "salesReturnOrder", {
@@ -3363,7 +3550,7 @@ const returnLineInput = z.object({
  */
 export const scrapReturnedUnit = defineServiceFn({
   input: returnLineInput,
-  permission: { update: "sales" },
+  permission: { "sales.returns": "Edit" },
 
   async run(ctx, { salesReturnOrderId, lineId }) {
     const refused = await refuseUnlessOwned(ctx, "salesReturnOrder", {
@@ -3396,7 +3583,7 @@ export const scrapReturnedUnit = defineServiceFn({
  */
 export const replaceReturnedUnit = defineServiceFn({
   input: returnLineInput,
-  permission: { create: "sales" },
+  permission: { "sales.returns": "Edit", "sales.salesOrders": "Create" },
 
   async run(ctx, { salesReturnOrderId, lineId }) {
     const refused = await refuseUnlessOwned(ctx, "salesReturnOrder", {
@@ -3489,7 +3676,7 @@ export const replaceReturnedUnit = defineServiceFn({
  */
 export const changeReturnLineToService = defineServiceFn({
   input: returnLineInput,
-  permission: { update: ["sales", "service"] },
+  permission: { "sales.returns": "Edit", "service.jobs": "Edit" },
 
   async run(ctx, { salesReturnOrderId, lineId }) {
     const refused = await refuseUnlessOwned(ctx, "salesReturnOrder", {
@@ -3558,7 +3745,7 @@ export const copyItemMethodToQuoteLine = defineServiceFn({
     parts: methodParts.default(methodParts.parse({})),
     configuration: z.record(z.string(), z.unknown()).optional()
   }),
-  permission: { update: "sales" },
+  permission: { "sales.quotes": "Edit" },
 
   async run(ctx, { quoteId, quoteLineId, itemId, parts, configuration }) {
     // The method is written with the service role.
@@ -3615,7 +3802,7 @@ export const copyQuoteLineMethod = defineServiceFn({
     targetId: z.string(),
     parts: methodParts.default(methodParts.parse({}))
   }),
-  permission: { update: "sales" },
+  permission: { "sales.quotes": "Edit" },
 
   async run(ctx, { sourceId, targetId, parts }) {
     const [quoteId, quoteLineId] = targetId.split(":");
@@ -3670,7 +3857,7 @@ export const copyItemMethodToQuoteMaterial = defineServiceFn({
     parts: methodParts.default(methodParts.parse({})),
     configuration: z.record(z.string(), z.unknown()).optional()
   }),
-  permission: { update: "sales" },
+  permission: { "sales.quotes": "Edit" },
 
   async run(ctx, { sourceId, targetId, parts, configuration }) {
     const method = await service.upsertQuoteMaterialMakeMethod(
@@ -3717,7 +3904,7 @@ const quoteMaterialInput = z.object({
  */
 export const createQuoteMaterial = defineServiceFn({
   input: quoteMaterialInput.extend({ id: z.string().min(1).optional() }),
-  permission: { create: "sales" },
+  permission: { "sales.quotes": "Create" },
 
   async run(ctx, { customFields, ...material }) {
     const serviceRole = ctx.asSystem.supabase;
@@ -3793,7 +3980,7 @@ export const createQuoteMaterial = defineServiceFn({
  */
 export const updateQuoteMaterial = defineServiceFn({
   input: quoteMaterialInput,
-  permission: { create: "sales" },
+  permission: { "sales.quotes": "Create" },
 
   async run(ctx, { customFields, ...material }) {
     const { quoteId, quoteLineId } = material;
@@ -3838,7 +4025,7 @@ export const deleteQuoteMaterialAndReprice = defineServiceFn({
     quoteLineId: z.string(),
     id: z.string()
   }),
-  permission: { delete: "sales" },
+  permission: { "sales.quotes": "Full" },
 
   async run(ctx, { quoteId, quoteLineId, id }) {
     const refused =
@@ -3879,7 +4066,7 @@ export const deleteQuoteMaterialsAndReprice = defineServiceFn({
     quoteLineId: z.string(),
     ids: z.array(z.string()).min(1)
   }),
-  permission: { delete: "sales" },
+  permission: { "sales.quotes": "Full" },
 
   async run(ctx, { quoteId, quoteLineId, ids }) {
     const refused = await refuseUnlessOwned(ctx, "quoteLine", {
@@ -3935,7 +4122,7 @@ const newQuoteOperationInput = quoteOperationFields
  */
 export const createQuoteOperation = defineServiceFn({
   input: newQuoteOperationInput,
-  permission: { create: "sales" },
+  permission: { "sales.quotes": "Create" },
 
   async run(ctx, { customFields, ...input }) {
     const operation = await withOperationStandards(ctx, input);
@@ -3972,7 +4159,7 @@ export const createQuoteOperation = defineServiceFn({
  */
 export const updateQuoteOperation = defineServiceFn({
   input: quoteOperationInput,
-  permission: { create: "sales" },
+  permission: { "sales.quotes": "Create" },
 
   async run(ctx, { customFields, ...operation }) {
     const { quoteId, quoteLineId } = operation;
@@ -4021,7 +4208,7 @@ export const updateQuoteOperation = defineServiceFn({
  */
 export const setQuoteOperationWorkInstruction = defineServiceFn({
   input: z.object({ id: z.string().min(1), text: z.string() }),
-  permission: { update: "sales" },
+  permission: { "sales.quotes": "Edit" },
 
   async run(ctx, { id, text }) {
     return setOperationWorkInstruction(ctx, "quoteOperation", id, text);
@@ -4035,7 +4222,7 @@ export const setQuoteOperationWorkInstruction = defineServiceFn({
  */
 export const deleteQuoteOperationAndReprice = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { delete: "sales" },
+  permission: { "sales.quotes": "Full" },
 
   async run(ctx, { id }) {
     const client = ctx.asCaller.supabase;
@@ -4077,7 +4264,7 @@ export const deleteQuoteOperationAndReprice = defineServiceFn({
  */
 export const deleteQuoteOperationsAndReprice = defineServiceFn({
   input: z.object({ ids: z.array(z.string()).min(1) }),
-  permission: { delete: "sales" },
+  permission: { "sales.quotes": "Full" },
 
   async run(ctx, { ids }) {
     const client = ctx.asCaller.supabase;
@@ -4140,7 +4327,7 @@ export const createContract = defineServiceFn({
   input: customerContractValidator.safeExtend({
     customFields: customFieldValues.optional()
   }),
-  permission: { create: "sales" },
+  permission: { "sales.serviceContracts": "Create" },
 
   async run(ctx, input) {
     const client = ctx.asCaller.supabase;
@@ -4243,6 +4430,36 @@ export const createContract = defineServiceFn({
 });
 
 /**
+ * Create a Draft contract from a sales order's Service lines.
+ *
+ * @remarks
+ * The order keeps the lines, marked invoiced, so the contract bills them
+ * instead. Needs Service Contracts Create as well as Sales Orders Edit.
+ */
+export const createContractFromSalesOrder = defineServiceFn({
+  input: contractFromSalesOrderValidator,
+  permission: createContractFromSalesOrderPermission,
+
+  async run(ctx, input) {
+    try {
+      const id = await service.createContractFromSalesOrder(ctx.asSystem.pg, {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        asOf: await service.companyToday(ctx),
+        input
+      });
+      return { id };
+    } catch (err) {
+      return ctx.error(
+        "rule",
+        getErrorMessage(err, "Failed to create contract"),
+        err
+      );
+    }
+  }
+});
+
+/**
  * Save a Draft contract's terms from its setup.
  *
  * @remarks
@@ -4258,7 +4475,7 @@ export const updateContractTerms = defineServiceFn({
     id: z.string(),
     customFields: customFieldValues.optional()
   }),
-  permission: { update: "sales" },
+  permission: { "sales.serviceContracts": "Edit" },
 
   async run(ctx, input) {
     const client = ctx.asCaller.supabase;
@@ -4364,7 +4581,7 @@ export const setContractTerm = defineServiceFn({
     field: z.enum(contractTermFields),
     value: z.string().nullish()
   }),
-  permission: { update: "sales" },
+  permission: { "sales.serviceContracts": "Edit" },
 
   async run(ctx, { id, field, value }) {
     const client = ctx.asCaller.supabase;
@@ -4549,7 +4766,7 @@ export const setContractType = defineServiceFn({
     id: z.string(),
     contractType: z.enum(customerContractTypes)
   }),
-  permission: { update: "sales" },
+  permission: { "sales.serviceContracts": "Edit" },
 
   async run(ctx, { id, contractType }) {
     const update = await service.updateContractType(ctx.asCaller.supabase, {
@@ -4583,9 +4800,9 @@ export const setContractType = defineServiceFn({
 export const setContractInvoiceAutomation = defineServiceFn({
   input: z.object({
     id: z.string(),
-    invoiceAutomation: z.enum(invoiceAutomations).nullable()
+    invoiceAutomation: z.enum(inheritableInvoiceAutomations).nullable()
   }),
-  permission: { update: "sales" },
+  permission: { "sales.serviceContracts": "Edit" },
 
   async run(ctx, { id, invoiceAutomation }) {
     const client = ctx.asCaller.supabase;
@@ -4609,7 +4826,10 @@ export const setContractInvoiceAutomation = defineServiceFn({
           (await getCompanySettings(client, companyId)).data?.invoiceAutomation;
         if (
           effective !== "Draft Only" &&
-          !ctx.can({ update: "sales", create: "invoicing" })
+          !ctx.can({
+            "sales.serviceContracts": "Edit",
+            "invoicing.salesInvoices": "Create"
+          })
         ) {
           return service.forbidden(ctx);
         }
@@ -4653,7 +4873,7 @@ export const confirmContract = defineServiceFn({
     stripeCustomerId: z.string().optional(),
     stripeContactEmail: z.string().email().optional()
   }),
-  permission: { update: "sales" },
+  permission: { "sales.serviceContracts": "Edit" },
 
   async run(ctx, { id, stripeCustomerAction, ...stripe }) {
     const client = ctx.asCaller.supabase;
@@ -4668,7 +4888,10 @@ export const confirmContract = defineServiceFn({
     const mode = contract.data.effectiveInvoiceAutomation;
     if (
       mode !== "Draft Only" &&
-      !ctx.can({ update: "sales", create: "invoicing" })
+      !ctx.can({
+        "sales.serviceContracts": "Edit",
+        "invoicing.salesInvoices": "Create"
+      })
     ) {
       return service.forbidden(ctx);
     }
@@ -4746,7 +4969,7 @@ const contractAmendment = customerContractAmendmentValidator.extend({
  */
 export const previewContractAmendment = defineServiceFn({
   input: contractAmendment.omit({ reason: true, contractType: true }),
-  permission: { update: "sales" },
+  permission: { "sales.serviceContracts": "Edit" },
 
   async run(ctx, { customerContractId, amendmentDate, effect, changes }) {
     const result = await service.postContract(ctx, {
@@ -4786,7 +5009,7 @@ export const previewContractAmendment = defineServiceFn({
  */
 export const amendContract = defineServiceFn({
   input: contractAmendment,
-  permission: { update: "sales" },
+  permission: { "sales.serviceContracts": "Edit" },
 
   async run(ctx, input) {
     const upgrade = await service.projectRevenueRefusal(
@@ -4829,7 +5052,7 @@ export const amendContract = defineServiceFn({
  */
 export const previewContractCancellation = defineServiceFn({
   input: z.object({ customerContractId: z.string(), endDate: z.string() }),
-  permission: { update: "sales" },
+  permission: { "sales.serviceContracts": "Edit" },
 
   async run(ctx, { customerContractId, endDate }) {
     const result = await service.postContract(ctx, {
@@ -4880,12 +5103,15 @@ export const cancelContract = defineServiceFn({
     reason: z.string().trim().min(1),
     creditUnusedTime: z.boolean().default(false)
   }),
-  permission: { update: "sales" },
+  permission: { "sales.serviceContracts": "Edit" },
 
   async run(ctx, input) {
     if (
       input.creditUnusedTime &&
-      !ctx.can({ update: "sales", create: "invoicing" })
+      !ctx.can({
+        "sales.serviceContracts": "Edit",
+        "invoicing.creditMemos": "Create"
+      })
     ) {
       return service.forbidden(ctx);
     }
@@ -4922,7 +5148,7 @@ export const cancelContract = defineServiceFn({
  */
 export const revertContractCancellation = defineServiceFn({
   input: z.object({ customerContractId: z.string() }),
-  permission: { update: "sales" },
+  permission: { "sales.serviceContracts": "Edit" },
 
   async run(ctx, { customerContractId }) {
     const memoRows = await ctx.asCaller.supabase
@@ -4934,7 +5160,10 @@ export const revertContractCancellation = defineServiceFn({
       .limit(1);
     if (
       (memoRows.error || memoRows.data.length > 0) &&
-      !ctx.can({ update: "sales", delete: "invoicing" })
+      !ctx.can({
+        "sales.serviceContracts": "Edit",
+        "invoicing.creditMemos": "Full"
+      })
     ) {
       return service.forbidden(ctx);
     }
@@ -4987,7 +5216,7 @@ export const createRentalAgreement = defineServiceFn({
     fixedAssetId: z.string().optional(),
     taxCodeId: z.string().optional()
   }),
-  permission: { create: "sales" },
+  permission: { "sales.rentalAgreements": "Create" },
 
   async run(ctx, input) {
     const client = ctx.asCaller.supabase;
@@ -5171,11 +5400,24 @@ const rentalBooleanTerms = new Set<string>([
   "purchaseOptionReasonablyCertain"
 ]);
 
+// Read when each invoice is drafted (the Rental Site is its ship-to), so
+// changing them on an Active agreement changes only the invoices not drafted
+// yet.
+const rentalActiveTerms = new Set<string>([
+  "paymentTermId",
+  "taxPercent",
+  "taxCodeId",
+  "customerLocationId"
+]);
+
 /**
- * Set one term of a Draft rental agreement.
+ * Set one term of a rental agreement.
  *
  * @remarks
- * The terms are checked as a whole (an end date after the start, a purchase
+ * A Draft agreement takes any term. An Active one takes only the payment
+ * terms, the tax code, the tax percent and the Rental Site: they apply to the
+ * invoices drafted from then on, and invoices already drafted keep theirs.
+ * The Rental Site must be a location of the agreement's customer. The terms are checked as a whole (an end date after the start, a purchase
  * option reasonably certain needs an end date), so the stored terms are
  * read, the one field is swapped in and the whole set is validated and
  * saved. A new customer clears the site and the contacts; a new currency
@@ -5192,17 +5434,21 @@ export const setRentalAgreementTerm = defineServiceFn({
     field: z.enum(rentalTermFields),
     value: z.string().nullish()
   }),
-  permission: { update: "sales" },
+  permission: { "sales.rentalAgreements": "Edit" },
 
   async run(ctx, { id, field, value }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
     const agreement = await service.ownRentalAgreement(ctx, id);
     if (agreement instanceof Error) return agreement;
-    if (agreement.status !== "Draft") {
+    const isActiveTerm =
+      agreement.status === "Active" && rentalActiveTerms.has(field);
+    if (agreement.status !== "Draft" && !isActiveTerm) {
       return ctx.error(
         "rule",
-        "Only a Draft rental agreement's terms can be edited"
+        agreement.status === "Active"
+          ? "Only the payment terms, tax and Rental Site of an Active rental agreement can be changed"
+          : "Only a Draft rental agreement's terms can be edited"
       );
     }
 
@@ -5316,15 +5562,33 @@ export const setRentalAgreementTerm = defineServiceFn({
       ...data
     } = validation.data;
 
-    const update = await service.updateRentalAgreement(client, {
-      ...data,
-      // Stated, so clearing the code (an empty value) writes null.
-      taxCodeId: (terms.taxCodeId as string | null) ?? null,
-      id,
-      companyId,
-      updatedBy: ctx.auditUserId,
-      customFields: agreement.customFields ?? undefined
-    });
+    // A tax code, its rate, the payment terms and the Rental Site are read
+    // when each invoice is drafted; an Active agreement writes only those.
+    const update = isActiveTerm
+      ? await service.updateRentalAgreementInvoiceTerms(client, {
+          id,
+          companyId,
+          updatedBy: ctx.auditUserId,
+          customerId: agreement.customerId ?? "",
+          terms:
+            field === "paymentTermId"
+              ? { paymentTermId: data.paymentTermId ?? null }
+              : field === "customerLocationId"
+                ? { customerLocationId: data.customerLocationId ?? null }
+                : {
+                    taxPercent: data.taxPercent,
+                    taxCodeId: (terms.taxCodeId as string | null) ?? null
+                  }
+        })
+      : await service.updateRentalAgreement(client, {
+          ...data,
+          // Stated, so clearing the code (an empty value) writes null.
+          taxCodeId: (terms.taxCodeId as string | null) ?? null,
+          id,
+          companyId,
+          updatedBy: ctx.auditUserId,
+          customFields: agreement.customFields ?? undefined
+        });
     if (update.error) {
       logger.error("rental agreement term update failed", {
         companyId,
@@ -5348,7 +5612,8 @@ export const setRentalAgreementTerm = defineServiceFn({
  * @remarks
  * Null is the company's setting. Stays editable while the agreement is
  * Active. Stripe needs Stripe connected; Post and Email needs a contact
- * email.
+ * email. Manual: the daily run creates no invoice for the agreement; bill it
+ * with invoiceRentalAgreementPeriods.
  *
  * @mcp
  */
@@ -5357,7 +5622,7 @@ export const setRentalInvoiceAutomation = defineServiceFn({
     id: z.string(),
     invoiceAutomation: z.enum(invoiceAutomations).nullable()
   }),
-  permission: { update: "sales" },
+  permission: { "sales.rentalAgreements": "Edit" },
 
   async run(ctx, { id, invoiceAutomation }) {
     if (
@@ -5407,7 +5672,7 @@ export const setRentalAgreementContacts = defineServiceFn({
     primaryId: z.string().nullable(),
     contacts: z.array(rentalAgreementContactRowValidator).max(100)
   }),
-  permission: { update: "sales" },
+  permission: { "sales.rentalAgreements": "Edit" },
 
   async run(ctx, input) {
     const saved = await service.saveRentalAgreementContacts(ctx.asSystem.pg, {
@@ -5433,7 +5698,7 @@ export const setRentalAgreementContacts = defineServiceFn({
  */
 export const activateRentalAgreement = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { update: "sales" },
+  permission: { "sales.rentalAgreements": "Edit" },
 
   async run(ctx, { id }) {
     const agreement = await service.ownRentalAgreement(ctx, id);
@@ -5482,7 +5747,7 @@ export const activateRentalAgreement = defineServiceFn({
  */
 export const setRentalAgreementStatus = defineServiceFn({
   input: z.object({ id: z.string(), intent: z.enum(["close", "cancel"]) }),
-  permission: { update: "sales" },
+  permission: { "sales.rentalAgreements": "Edit" },
 
   async run(ctx, { id, intent }) {
     const agreement = await service.ownRentalAgreement(ctx, id);
@@ -5529,7 +5794,7 @@ export const releaseRentalUnit = defineServiceFn({
     rentalAgreementLineId: z.string(),
     returnedAt: z.string().min(1)
   }),
-  permission: { update: "sales" },
+  permission: { "sales.rentalAgreements": "Edit" },
 
   async run(ctx, input) {
     const result = await invokePosting(
@@ -5566,7 +5831,10 @@ export const deliverRentalUnit = defineServiceFn({
     rentalAgreementId: z.string(),
     rentalAgreementLineId: z.string()
   }),
-  permission: { update: "sales", create: "inventory" },
+  permission: {
+    "sales.rentalAgreements": "Edit",
+    "inventory.shipments": "Create"
+  },
 
   async run(ctx, input) {
     const result = await invokeCreate(
@@ -5604,7 +5872,10 @@ export const deliverContractLine = defineServiceFn({
     customerContractId: z.string(),
     customerContractLineId: z.string()
   }),
-  permission: { update: "sales", create: "inventory" },
+  permission: {
+    "sales.serviceContracts": "Edit",
+    "inventory.shipments": "Create"
+  },
 
   async run(ctx, input) {
     const result = await invokeCreate(
@@ -5640,7 +5911,10 @@ export const returnRentalUnit = defineServiceFn({
     rentalAgreementId: z.string(),
     rentalAgreementLineId: z.string()
   }),
-  permission: { update: "sales", create: "inventory" },
+  permission: {
+    "sales.rentalAgreements": "Edit",
+    "inventory.receipts": "Create"
+  },
 
   async run(ctx, input) {
     const result = await invokeCreate(
@@ -5677,7 +5951,7 @@ export const classifyRentalUnit = defineServiceFn({
     rentalAgreementId: z.string(),
     rentalAgreementLineId: z.string()
   }),
-  permission: { update: "accounting" },
+  permission: { "accounting.revenueRecognition": "Edit" },
 
   async run(
     ctx,
@@ -5770,7 +6044,7 @@ export const classifyRentalUnit = defineServiceFn({
         }
       ]);
     } catch (err) {
-      logger.warning("audit write skipped for a classification override", {
+      logger.error("audit write skipped for a classification override", {
         error: err
       });
     }
@@ -5795,7 +6069,10 @@ export const sellRentalUnit = defineServiceFn({
     rentalAgreementId: z.string(),
     rentalAgreementLineId: z.string()
   }),
-  permission: { create: ["sales", "invoicing"], update: "sales" },
+  permission: {
+    "sales.rentalAgreements": "Edit",
+    "invoicing.salesInvoices": "Create"
+  },
 
   async run(ctx, { rentalAgreementId: id, rentalAgreementLineId: lineId }) {
     const client = ctx.asCaller.supabase;
@@ -5899,7 +6176,7 @@ export const sellRentalUnit = defineServiceFn({
     // Normally on a held charges invoice; anything automatable posts in the
     // background.
     const toAutomate = invoices.filter(
-      (invoice) => invoice.mode !== "Draft Only" && !invoice.holdReason
+      (invoice) => invoiceAutomationPosts(invoice.mode) && !invoice.holdReason
     );
     if (toAutomate.length > 0) {
       await batchTrigger(
@@ -5912,6 +6189,59 @@ export const sellRentalUnit = defineServiceFn({
     return { invoiceIds: invoices.map((invoice) => invoice.invoiceId) };
   }
 });
+
+/** What "Invoice the next N periods" would draft, rolled back. */
+export const previewRentalAgreementInvoice = defineServiceFn({
+  input: z.object({
+    rentalAgreementId: z.string(),
+    periods: z.number().int().min(0)
+  }),
+  permission: {
+    "sales.rentalAgreements": "Edit",
+    "invoicing.salesInvoices": "Create"
+  },
+
+  run: (ctx, input) =>
+    service.earlyRentalInvoice(ctx, input, service.previewEarlyRentalInvoice)
+});
+
+/**
+ * Invoice the next periods of a rental agreement
+ *
+ * @remarks
+ * One Draft invoice for the next N periods of each unit and the unbilled
+ * charges dated today or earlier. Never posted or sent on its own. A fixed
+ * term takes at most the periods left; an open-ended agreement at most 12.
+ * A unit treated as a sale is left out: its periods bill on their due dates.
+ * N = 0 bills the due charges alone, and only when no period is left.
+ * A due early-return credit is drafted on its own Draft credit memo, which
+ * needs permission to create credit memos too: without it the call is
+ * refused and writes nothing. Periods and charges alone do not need it.
+ *
+ * @param fromPeriodStart - Required when periods > 0: the first period you expect to bill (YYYY-MM-DD), the earliest periodStart of a Pending, non-adjustment billing period (sales_getRentalBillingPeriods) of a unit not treated as a sale. Omit it or send null for charges alone (periods = 0). When another period would be billed first (an earlier call billed it), the call is refused, so a retry never bills later periods.
+ *
+ * @mcp
+ */
+export const invoiceRentalAgreementPeriods = defineServiceFn({
+  input: z.object({
+    rentalAgreementId: z.string(),
+    periods: z.number().int().min(0),
+    fromPeriodStart: z.string().nullable().optional()
+  }),
+  permission: {
+    "sales.rentalAgreements": "Edit",
+    "invoicing.salesInvoices": "Create"
+  },
+
+  run: (ctx, input) =>
+    service.earlyRentalInvoice(ctx, input, (db, args) =>
+      service.draftEarlyRentalInvoice(db, {
+        ...args,
+        canDraftCreditMemo: ctx.can({ "invoicing.creditMemos": "Create" })
+      })
+    )
+});
+
 /**
  * Copy quote
  *
@@ -5919,7 +6249,7 @@ export const sellRentalUnit = defineServiceFn({
  */
 export const copyQuote = defineServiceFn({
   input: z.looseObject({ sourceId: z.string(), targetId: z.string() }),
-  permission: { create: "sales" },
+  permission: { "sales.quotes": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5966,7 +6296,7 @@ export const createPricingRule = defineServiceFn({
       )
       .optional()
   }),
-  permission: { create: "sales" },
+  permission: { "sales.pricingRules": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5987,7 +6317,7 @@ export const createPricingRule = defineServiceFn({
  */
 export const deleteCustomer = defineServiceFn({
   input: z.looseObject({ customerId: z.string() }),
-  permission: { delete: "sales" },
+  permission: { "sales.customers": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6006,7 +6336,7 @@ export const deleteCustomer = defineServiceFn({
  */
 export const deleteCustomerBankAccount = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { delete: "accounting" },
+  permission: { "accounting.bankAccounts": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6025,7 +6355,7 @@ export const deleteCustomerBankAccount = defineServiceFn({
  */
 export const getCustomerBankAccounts = defineServiceFn({
   input: z.looseObject({ customerId: z.string() }),
-  permission: { view: "accounting" },
+  permission: { "accounting.bankAccounts": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6064,7 +6394,7 @@ export const createCustomerBankAccount = defineServiceFn({
       .describe("Send to update that record; omit to create a new one.")
       .optional()
   }),
-  permission: { create: "accounting" },
+  permission: { "accounting.bankAccounts": "Create" },
   async run(ctx, input) {
     return await service.upsertCustomerBankAccount(
       ctx.asSystem.pg,
@@ -6102,7 +6432,7 @@ export const updateCustomerBankAccount = defineServiceFn({
         .optional()
     })
     .required({ id: true }),
-  permission: { update: "accounting" },
+  permission: { "accounting.bankAccounts": "Edit" },
   async run(ctx, input) {
     return await service.upsertCustomerBankAccount(
       ctx.asSystem.pg,
@@ -6121,7 +6451,7 @@ export const deleteCustomerContact = defineServiceFn({
     customerId: z.string(),
     customerContactId: z.string()
   }),
-  permission: { delete: "sales" },
+  permission: { "sales.customers": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6144,7 +6474,7 @@ export const deleteCustomerLocation = defineServiceFn({
     customerId: z.string(),
     customerLocationId: z.string()
   }),
-  permission: { delete: "sales" },
+  permission: { "sales.customers": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6164,7 +6494,7 @@ export const deleteCustomerLocation = defineServiceFn({
  */
 export const deleteCustomerStatus = defineServiceFn({
   input: z.looseObject({ customerStatusId: z.string() }),
-  permission: { delete: "sales" },
+  permission: { "sales.statuses": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6183,7 +6513,7 @@ export const deleteCustomerStatus = defineServiceFn({
  */
 export const deleteCustomerType = defineServiceFn({
   input: z.looseObject({ customerTypeId: z.string() }),
-  permission: { delete: "sales" },
+  permission: { "sales.types": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6202,7 +6532,7 @@ export const deleteCustomerType = defineServiceFn({
  */
 export const deleteNoQuoteReason = defineServiceFn({
   input: z.looseObject({ noQuoteReasonId: z.string() }),
-  permission: { delete: "sales" },
+  permission: { "sales.noQuoteReasons": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6221,7 +6551,7 @@ export const deleteNoQuoteReason = defineServiceFn({
  */
 export const deletePricingRule = defineServiceFn({
   input: z.looseObject({ pricingRuleId: z.string() }),
-  permission: { delete: "sales" },
+  permission: { "sales.pricingRules": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6240,7 +6570,7 @@ export const deletePricingRule = defineServiceFn({
  */
 export const deleteQuote = defineServiceFn({
   input: z.looseObject({ quoteId: z.string() }),
-  permission: { delete: "sales" },
+  permission: { "sales.quotes": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6256,7 +6586,7 @@ export const deleteQuote = defineServiceFn({
  */
 export const deleteQuoteLine = defineServiceFn({
   input: z.looseObject({ quoteLineId: z.string() }),
-  permission: { delete: "sales" },
+  permission: { "sales.quotes": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6275,7 +6605,7 @@ export const deleteQuoteLine = defineServiceFn({
  */
 export const deleteQuoteOperationStep = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { delete: "sales" },
+  permission: { "sales.quotes": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6294,7 +6624,7 @@ export const deleteQuoteOperationStep = defineServiceFn({
  */
 export const deleteQuoteOperationParameter = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { delete: "sales" },
+  permission: { "sales.quotes": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6313,7 +6643,7 @@ export const deleteQuoteOperationParameter = defineServiceFn({
  */
 export const deleteQuoteOperationTool = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { delete: "sales" },
+  permission: { "sales.quotes": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6332,7 +6662,7 @@ export const deleteQuoteOperationTool = defineServiceFn({
  */
 export const deleteSalesOrder = defineServiceFn({
   input: z.looseObject({ salesOrderId: z.string() }),
-  permission: { delete: "sales" },
+  permission: { "sales.salesOrders": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6351,7 +6681,7 @@ export const deleteSalesOrder = defineServiceFn({
  */
 export const deleteSalesOrderLine = defineServiceFn({
   input: z.looseObject({ salesOrderLineId: z.string() }),
-  permission: { delete: "sales" },
+  permission: { "sales.salesOrders": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6370,7 +6700,7 @@ export const deleteSalesOrderLine = defineServiceFn({
  */
 export const deleteSalesRFQ = defineServiceFn({
   input: z.looseObject({ salesRfqId: z.string() }),
-  permission: { delete: "sales" },
+  permission: { "sales.rfqs": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6389,7 +6719,7 @@ export const deleteSalesRFQ = defineServiceFn({
  */
 export const deleteSalesRFQLine = defineServiceFn({
   input: z.looseObject({ salesRFQLineId: z.string() }),
-  permission: { delete: "sales" },
+  permission: { "sales.rfqs": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6408,7 +6738,7 @@ export const deleteSalesRFQLine = defineServiceFn({
  */
 export const duplicatePricingRule = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { create: "sales" },
+  permission: { "sales.pricingRules": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6429,7 +6759,7 @@ export const duplicatePricingRule = defineServiceFn({
  */
 export const getConfigurationParametersByQuoteLineId = defineServiceFn({
   input: z.looseObject({ quoteLineId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.quotes": "View" },
   async run(ctx, input) {
     return await service.getConfigurationParametersByQuoteLineId(
       ctx.asCaller.supabase,
@@ -6446,7 +6776,7 @@ export const getConfigurationParametersByQuoteLineId = defineServiceFn({
  */
 export const getCustomer = defineServiceFn({
   input: z.looseObject({ customerId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.customers": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6466,7 +6796,7 @@ export const getCustomer = defineServiceFn({
  */
 export const getCustomerContact = defineServiceFn({
   input: z.looseObject({ customerContactId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.customers": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6486,7 +6816,7 @@ export const getCustomerContact = defineServiceFn({
  */
 export const getCustomerContacts = defineServiceFn({
   input: z.looseObject({ customerId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.customers": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6511,7 +6841,7 @@ export const getCustomerItemPriceOverride = defineServiceFn({
     quantity: z.number().optional(),
     date: z.string().optional()
   }),
-  permission: { view: "sales" },
+  permission: { "sales.priceLists": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6534,7 +6864,7 @@ export const getCustomerItemPriceOverride = defineServiceFn({
  */
 export const getCustomerLocation = defineServiceFn({
   input: z.looseObject({ customerLocationId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.customers": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6554,7 +6884,7 @@ export const getCustomerLocation = defineServiceFn({
  */
 export const getCustomerLocations = defineServiceFn({
   input: z.looseObject({ customerId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.customers": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6574,7 +6904,7 @@ export const getCustomerLocations = defineServiceFn({
  */
 export const getCustomerPayment = defineServiceFn({
   input: z.looseObject({ customerId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.customers": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6594,7 +6924,7 @@ export const getCustomerPayment = defineServiceFn({
  */
 export const getCustomerShipping = defineServiceFn({
   input: z.looseObject({ customerId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.customers": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6625,7 +6955,7 @@ export const assignCustomerTaxCode = defineServiceFn({
     ids: z.array(z.string()),
     taxCodeId: z.string().min(1, { message: "Select a tax code" })
   }),
-  permission: { update: "sales" },
+  permission: { "sales.customers": "Edit" },
 
   async run(ctx, { ids, taxCodeId: value }) {
     const client = ctx.asCaller.supabase;
@@ -6689,7 +7019,7 @@ export const assignCustomerTaxCode = defineServiceFn({
  */
 export const getCustomerTax = defineServiceFn({
   input: z.looseObject({ customerId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.customers": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6717,7 +7047,7 @@ export const getCustomers = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "sales" },
+  permission: { "sales.customers": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -6737,7 +7067,7 @@ export const getCustomers = defineServiceFn({
  */
 export const getCustomersList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "sales" },
+  permission: { "sales.customers": "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -6753,7 +7083,7 @@ export const getCustomersList = defineServiceFn({
  */
 export const getCustomerStatus = defineServiceFn({
   input: z.looseObject({ customerStatusId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.statuses": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6780,7 +7110,7 @@ export const getCustomerStatuses = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "sales" },
+  permission: "employee",
   async run(ctx, input) {
     return paged(
       ctx,
@@ -6800,7 +7130,7 @@ export const getCustomerStatuses = defineServiceFn({
  */
 export const getCustomerStatusesList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "sales" },
+  permission: "employee",
   async run(ctx) {
     return unwrap(
       ctx,
@@ -6819,7 +7149,7 @@ export const getCustomerStatusesList = defineServiceFn({
  */
 export const getCustomerType = defineServiceFn({
   input: z.looseObject({ customerTypeId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.types": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6846,7 +7176,7 @@ export const getCustomerTypes = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "sales" },
+  permission: "employee",
   async run(ctx, input) {
     return paged(
       ctx,
@@ -6866,7 +7196,7 @@ export const getCustomerTypes = defineServiceFn({
  */
 export const getCustomerTypesList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "sales" },
+  permission: { "sales.types": "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -6891,7 +7221,7 @@ export const getExternalSalesOrderLines = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "sales" },
+  permission: { "sales.salesOrders": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -6911,7 +7241,7 @@ export const getExternalSalesOrderLines = defineServiceFn({
  */
 export const getModelByQuoteLineId = defineServiceFn({
   input: z.looseObject({ quoteLineId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.quotes": "View" },
   async run(ctx, input) {
     return await service.getModelByQuoteLineId(
       ctx.asCaller.supabase,
@@ -6927,7 +7257,7 @@ export const getModelByQuoteLineId = defineServiceFn({
  */
 export const getNoQuoteReason = defineServiceFn({
   input: z.looseObject({ noQuoteReasonId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.noQuoteReasons": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6954,7 +7284,7 @@ export const getNoQuoteReasons = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "sales" },
+  permission: { "sales.noQuoteReasons": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -6974,7 +7304,7 @@ export const getNoQuoteReasons = defineServiceFn({
  */
 export const getOpportunity = defineServiceFn({
   input: z.looseObject({ opportunityId: z.string().nullable() }),
-  permission: { view: "sales" },
+  permission: { "sales.quotes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6993,7 +7323,10 @@ export const getOpportunity = defineServiceFn({
  */
 export const getOpportunityDocuments = defineServiceFn({
   input: z.looseObject({ opportunityId: z.string() }),
-  permission: { view: "sales" },
+  // Read for an invoice too: a cross-module reader.
+  permission: {
+    anyOf: [{ "sales.quotes": "View" }, { "invoicing.salesInvoices": "View" }]
+  },
   async run(ctx, input) {
     return await service.getOpportunityDocuments(
       ctx.asCaller.supabase,
@@ -7013,7 +7346,7 @@ export const getOpportunityLineDocuments = defineServiceFn({
     lineId: z.string(),
     itemId: z.string().nullable().optional()
   }),
-  permission: { view: "sales" },
+  permission: { "sales.quotes": "View" },
   async run(ctx, input) {
     return await service.getOpportunityLineDocuments(
       ctx.asCaller.supabase,
@@ -7031,7 +7364,7 @@ export const getOpportunityLineDocuments = defineServiceFn({
  */
 export const getPricingRule = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.pricingRules": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7055,7 +7388,7 @@ export const getPricingRules = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().optional()
   }),
-  permission: { view: "sales" },
+  permission: { "sales.pricingRules": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -7075,7 +7408,7 @@ export const getPricingRules = defineServiceFn({
  */
 export const getQuote = defineServiceFn({
   input: z.looseObject({ quoteId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.quotes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7099,7 +7432,7 @@ export const getQuotes = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "sales" },
+  permission: { "sales.quotes": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -7119,7 +7452,7 @@ export const getQuotes = defineServiceFn({
  */
 export const getQuotesList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "sales" },
+  permission: { "sales.quotes": "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -7135,7 +7468,7 @@ export const getQuotesList = defineServiceFn({
  */
 export const getQuoteCustomerDetails = defineServiceFn({
   input: z.looseObject({ quoteId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.quotes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7154,7 +7487,7 @@ export const getQuoteCustomerDetails = defineServiceFn({
  */
 export const getQuoteLine = defineServiceFn({
   input: z.looseObject({ quoteLineId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.quotes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7173,7 +7506,7 @@ export const getQuoteLine = defineServiceFn({
  */
 export const getQuoteLinesList = defineServiceFn({
   input: z.looseObject({ quoteId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.quotes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7192,7 +7525,7 @@ export const getQuoteLinesList = defineServiceFn({
  */
 export const getQuoteMakeMethod = defineServiceFn({
   input: z.looseObject({ quoteMakeMethodId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.quotes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7211,7 +7544,7 @@ export const getQuoteMakeMethod = defineServiceFn({
  */
 export const getRootQuoteMakeMethod = defineServiceFn({
   input: z.looseObject({ quoteLineId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.quotes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7230,7 +7563,7 @@ export const getRootQuoteMakeMethod = defineServiceFn({
  */
 export const getQuoteMethodTrees = defineServiceFn({
   input: z.looseObject({ quoteId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.quotes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7249,7 +7582,7 @@ export const getQuoteMethodTrees = defineServiceFn({
  */
 export const getQuoteLines = defineServiceFn({
   input: z.looseObject({ quoteId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.quotes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7265,7 +7598,7 @@ export const getQuoteLines = defineServiceFn({
  */
 export const getQuoteByExternalId = defineServiceFn({
   input: z.looseObject({ externalId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.quotes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7284,7 +7617,7 @@ export const getQuoteByExternalId = defineServiceFn({
  */
 export const getQuoteLinePrices = defineServiceFn({
   input: z.looseObject({ quoteLineId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.quotes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7303,7 +7636,7 @@ export const getQuoteLinePrices = defineServiceFn({
  */
 export const getQuoteLinePricesByQuoteId = defineServiceFn({
   input: z.looseObject({ quoteId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.quotes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7322,7 +7655,7 @@ export const getQuoteLinePricesByQuoteId = defineServiceFn({
  */
 export const getQuoteMaterialsByMethodId = defineServiceFn({
   input: z.looseObject({ quoteMakeMethodId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.quotes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7341,7 +7674,7 @@ export const getQuoteMaterialsByMethodId = defineServiceFn({
  */
 export const getQuoteOperationsByLine = defineServiceFn({
   input: z.looseObject({ quoteLineId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.quotes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7360,7 +7693,7 @@ export const getQuoteOperationsByLine = defineServiceFn({
  */
 export const getQuoteOperationsByMethodId = defineServiceFn({
   input: z.looseObject({ quoteMakeMethodId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.quotes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7379,7 +7712,7 @@ export const getQuoteOperationsByMethodId = defineServiceFn({
  */
 export const getQuotePayment = defineServiceFn({
   input: z.looseObject({ quoteId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.quotes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7398,7 +7731,7 @@ export const getQuotePayment = defineServiceFn({
  */
 export const getQuoteShipment = defineServiceFn({
   input: z.looseObject({ quoteId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.quotes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7417,7 +7750,7 @@ export const getQuoteShipment = defineServiceFn({
  */
 export const getRelatedPricesForQuoteLine = defineServiceFn({
   input: z.looseObject({ itemId: z.string(), quoteId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.quotes": "View" },
   async run(ctx, input) {
     return await service.getRelatedPricesForQuoteLine(
       ctx.asCaller.supabase,
@@ -7430,17 +7763,33 @@ export const getRelatedPricesForQuoteLine = defineServiceFn({
 /**
  * Get sales documents assigned to me
  *
+ * @remarks
+ * Only the document types the caller can view: sales orders, quotes and RFQs.
+ *
  * @mcp read
  */
 export const getSalesDocumentsAssignedToMe = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "sales" },
+  permission: {
+    anyOf: [
+      { "sales.salesOrders": "View" },
+      { "sales.quotes": "View" },
+      { "sales.rfqs": "View" }
+    ]
+  } as const,
   async run(ctx) {
-    return await service.getSalesDocumentsAssignedToMe(
+    const docs = await service.getSalesDocumentsAssignedToMe(
       ctx.asCaller.supabase,
       ctx.auditUserId,
       ctx.company.id
     );
+    // RLS reads the whole module, so each type checks its own page.
+    const can = {
+      salesOrder: ctx.can({ "sales.salesOrders": "View" }),
+      quote: ctx.can({ "sales.quotes": "View" }),
+      rfq: ctx.can({ "sales.rfqs": "View" })
+    };
+    return docs.filter((doc) => can[doc.type as keyof typeof can]);
   }
 });
 
@@ -7451,7 +7800,7 @@ export const getSalesDocumentsAssignedToMe = defineServiceFn({
  */
 export const getSalesOrder = defineServiceFn({
   input: z.looseObject({ salesOrderId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.salesOrders": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7470,7 +7819,7 @@ export const getSalesOrder = defineServiceFn({
  */
 export const getSalesOrderRelatedItems = defineServiceFn({
   input: z.looseObject({ salesOrderId: z.string(), opportunityId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.salesOrders": "View" },
   async run(ctx, input) {
     return await service.getSalesOrderRelatedItems(
       ctx.asCaller.supabase,
@@ -7497,7 +7846,7 @@ export const getSalesOrders = defineServiceFn({
     status: z.enum(salesOrderStatusType).nullable().optional(),
     customerId: z.string().nullable().optional()
   }),
-  permission: { view: "sales" },
+  permission: { "sales.salesOrders": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -7517,7 +7866,7 @@ export const getSalesOrders = defineServiceFn({
  */
 export const getSalesOrdersList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "sales" },
+  permission: { "sales.salesOrders": "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -7533,7 +7882,7 @@ export const getSalesOrdersList = defineServiceFn({
  */
 export const getSalesOrderPayment = defineServiceFn({
   input: z.looseObject({ salesOrderId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.salesOrders": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7552,7 +7901,7 @@ export const getSalesOrderPayment = defineServiceFn({
  */
 export const getSalesTerms = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "sales" },
+  permission: { "sales.quotes": "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -7568,7 +7917,7 @@ export const getSalesTerms = defineServiceFn({
  */
 export const getSalesOrderShipment = defineServiceFn({
   input: z.looseObject({ salesOrderId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.salesOrders": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7587,7 +7936,7 @@ export const getSalesOrderShipment = defineServiceFn({
  */
 export const getSalesOrderLines = defineServiceFn({
   input: z.looseObject({ salesOrderId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.salesOrders": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7606,7 +7955,7 @@ export const getSalesOrderLines = defineServiceFn({
  */
 export const getSalesOrderInvoiceLines = defineServiceFn({
   input: z.looseObject({ salesOrderId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.salesOrders": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7625,7 +7974,7 @@ export const getSalesOrderInvoiceLines = defineServiceFn({
  */
 export const getSalesOrderInvoicesByIds = defineServiceFn({
   input: z.looseObject({ invoiceIds: z.array(z.string()) }),
-  permission: { view: "sales" },
+  permission: { "sales.salesOrders": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7644,7 +7993,7 @@ export const getSalesOrderInvoicesByIds = defineServiceFn({
  */
 export const getSalesOrderInvoicePaymentsByIds = defineServiceFn({
   input: z.looseObject({ invoiceIds: z.array(z.string()) }),
-  permission: { view: "sales" },
+  permission: { "sales.salesOrders": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7665,7 +8014,7 @@ export const getSalesOrderInvoicePaymentsByIds = defineServiceFn({
  */
 export const getOpenSalesOrderLinesForItem = defineServiceFn({
   input: z.looseObject({ itemId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.salesOrders": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7685,7 +8034,7 @@ export const getOpenSalesOrderLinesForItem = defineServiceFn({
  */
 export const getSalesOrderLine = defineServiceFn({
   input: z.looseObject({ salesOrderLineId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.salesOrders": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7704,7 +8053,7 @@ export const getSalesOrderLine = defineServiceFn({
  */
 export const getSalesOrderLineShipments = defineServiceFn({
   input: z.looseObject({ salesOrderLineId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.salesOrders": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7723,7 +8072,7 @@ export const getSalesOrderLineShipments = defineServiceFn({
  */
 export const getSalesRFQ = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.rfqs": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7747,7 +8096,7 @@ export const getSalesRFQs = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "sales" },
+  permission: { "sales.rfqs": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -7767,7 +8116,7 @@ export const getSalesRFQs = defineServiceFn({
  */
 export const getSalesRFQLine = defineServiceFn({
   input: z.looseObject({ lineId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.rfqs": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7786,7 +8135,7 @@ export const getSalesRFQLine = defineServiceFn({
  */
 export const getSalesRFQLines = defineServiceFn({
   input: z.looseObject({ salesRfqId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.rfqs": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7827,7 +8176,7 @@ export const insertCustomerContact = defineServiceFn({
     customerLocationId: z.string().optional(),
     customFields: z.unknown().optional()
   }),
-  permission: { create: "sales" },
+  permission: { "sales.customers": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7858,7 +8207,7 @@ export const insertCustomerLocation = defineServiceFn({
     }),
     customFields: z.unknown().optional()
   }),
-  permission: { create: "sales" },
+  permission: { "sales.customers": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7886,7 +8235,7 @@ export const resolvePrice = defineServiceFn({
     existingBasePrice: z.number().optional(),
     configuration: z.record(z.string(), z.unknown()).nullable().optional()
   }),
-  permission: { update: "sales" },
+  permission: { "sales.salesOrders": "Edit" },
   async run(ctx, input) {
     return await service.resolvePrice(
       ctx.asCaller.supabase,
@@ -7918,7 +8267,7 @@ export const resolvePriceList = defineServiceFn({
     search: z.string().optional(),
     quantity: z.number().optional()
   }),
-  permission: { update: "sales" },
+  permission: { "sales.priceLists": "Edit" },
   async run(ctx, input) {
     const { error, ...result } = await service.resolvePriceList(
       ctx.asCaller.supabase,
@@ -7946,7 +8295,7 @@ export const getBaseCatalog = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().optional()
   }),
-  permission: { view: "sales" },
+  permission: { "sales.priceLists": "View" },
   async run(ctx, input) {
     const { error, ...result } = await service.getBaseCatalog(
       ctx.asCaller.supabase,
@@ -7978,13 +8327,20 @@ export const createCustomer = defineServiceFn({
     taxPercent: z.number().min(0).max(1),
     salesContactId: z.string().optional(),
     website: z.string().optional(),
+    partNumberDisplay: z
+      .enum(PART_NUMBER_DISPLAYS)
+      .describe(
+        "Which part numbers this customer's new quote, sales order, invoice and packing slip lines print. Null uses the company default."
+      )
+      .nullable()
+      .optional(),
     customFields: z.unknown().optional(),
     id: z
       .string()
       .describe("Send to update that record; omit to create a new one.")
       .optional()
   }),
-  permission: { create: "sales" },
+  permission: { "sales.customers": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8016,6 +8372,13 @@ export const updateCustomer = defineServiceFn({
       taxPercent: z.number().min(0).max(1),
       salesContactId: z.string().optional(),
       website: z.string().optional(),
+      partNumberDisplay: z
+        .enum(PART_NUMBER_DISPLAYS)
+        .describe(
+          "Which part numbers this customer's new quote, sales order, invoice and packing slip lines print. Null clears the customer's choice, so the company default applies."
+        )
+        .nullable()
+        .optional(),
       customFields: z.unknown().optional(),
       id: z
         .string()
@@ -8023,7 +8386,7 @@ export const updateCustomer = defineServiceFn({
         .optional()
     })
     .required({ id: true }),
-  permission: { update: "sales" },
+  permission: { "sales.customers": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8072,7 +8435,7 @@ export const upsertCustomerItemPriceOverride = defineServiceFn({
     validFrom: z.string().optional(),
     validTo: z.string().optional()
   }),
-  permission: { create: "sales", update: "sales" },
+  permission: { "sales.priceLists": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8093,7 +8456,7 @@ export const upsertCustomerItemPriceOverride = defineServiceFn({
  */
 export const deleteCustomerItemPriceOverride = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { delete: "sales" },
+  permission: { "sales.priceLists": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8113,7 +8476,7 @@ export const deleteCustomerItemPriceOverride = defineServiceFn({
  */
 export const getCustomerItemPriceOverrideById = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.priceLists": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8155,7 +8518,7 @@ export const updateCustomerContact = defineServiceFn({
     customerLocationId: z.string().optional(),
     customFields: z.unknown().optional()
   }),
-  permission: { update: "sales" },
+  permission: { "sales.customers": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8186,7 +8549,7 @@ export const updateCustomerLocation = defineServiceFn({
     }),
     customFields: z.unknown().optional()
   }),
-  permission: { update: "sales" },
+  permission: { "sales.customers": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8211,7 +8574,7 @@ export const updateCustomerPayment = defineServiceFn({
     invoiceCustomerContactId: z.string().optional(),
     paymentTermId: z.string().optional()
   }),
-  permission: { update: "sales" },
+  permission: { "sales.customers": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8252,7 +8615,7 @@ export const updateCustomerShipping = defineServiceFn({
       .optional(),
     incotermLocation: z.string().optional()
   }),
-  permission: { update: "sales" },
+  permission: { "sales.customers": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8294,7 +8657,7 @@ export const updateCustomerTax = defineServiceFn({
     taxExemptionCertificateNumber: z.string().optional(),
     taxExemptionCertificatePath: z.string().nullable().optional()
   }),
-  permission: { update: "sales" },
+  permission: { "sales.customers": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8343,7 +8706,7 @@ export const updatePricingRule = defineServiceFn({
         .optional()
     })
   }),
-  permission: { update: "sales" },
+  permission: { "sales.pricingRules": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8375,7 +8738,7 @@ export const createCustomerStatus = defineServiceFn({
       .describe("Send to update that record; omit to create a new one.")
       .optional()
   }),
-  permission: { create: "sales" },
+  permission: { "sales.statuses": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8407,7 +8770,7 @@ export const updateCustomerStatus = defineServiceFn({
         .optional()
     })
     .required({ id: true }),
-  permission: { update: "sales" },
+  permission: { "sales.statuses": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8436,7 +8799,7 @@ export const createCustomerType = defineServiceFn({
       .describe("Send to update that record; omit to create a new one.")
       .optional()
   }),
-  permission: { create: "sales" },
+  permission: { "sales.types": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8467,7 +8830,7 @@ export const updateCustomerType = defineServiceFn({
         .optional()
     })
     .required({ id: true }),
-  permission: { update: "sales" },
+  permission: { "sales.types": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8496,7 +8859,7 @@ export const createNoQuoteReason = defineServiceFn({
       .describe("Send to update that record; omit to create a new one.")
       .optional()
   }),
-  permission: { create: "sales" },
+  permission: { "sales.noQuoteReasons": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8527,7 +8890,7 @@ export const updateNoQuoteReason = defineServiceFn({
         .optional()
     })
     .required({ id: true }),
-  permission: { update: "sales" },
+  permission: { "sales.noQuoteReasons": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8546,7 +8909,7 @@ export const updateNoQuoteReason = defineServiceFn({
  */
 export const updateQuoteExchangeRate = defineServiceFn({
   input: z.looseObject({ id: z.string(), exchangeRate: z.number() }),
-  permission: { update: "sales" },
+  permission: { "sales.quotes": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8569,7 +8932,7 @@ export const updateQuoteLinePrecision = defineServiceFn({
     lineId: z.string(),
     precision: z.number()
   }),
-  permission: { update: "sales" },
+  permission: { "sales.quotes": "Edit" },
   async run(ctx, input) {
     return await service.updateQuoteLinePrecision(
       ctx.asSystem.pg,
@@ -8588,7 +8951,7 @@ export const updateQuoteLinePrecision = defineServiceFn({
  */
 export const updateSalesOrderExchangeRate = defineServiceFn({
   input: z.looseObject({ id: z.string(), exchangeRate: z.number() }),
-  permission: { update: "sales" },
+  permission: { "sales.salesOrders": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8609,7 +8972,7 @@ export const updateQuoteMaterialOrder = defineServiceFn({
   input: z.looseObject({
     updates: z.array(z.looseObject({ id: z.string(), order: z.number() }))
   }),
-  permission: { update: "sales" },
+  permission: { "sales.quotes": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8630,7 +8993,7 @@ export const updateQuoteOperationOrder = defineServiceFn({
   input: z.looseObject({
     updates: z.array(z.looseObject({ id: z.string(), order: z.number() }))
   }),
-  permission: { update: "sales" },
+  permission: { "sales.quotes": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8663,7 +9026,7 @@ export const upsertMakeMethodFromQuoteLine = defineServiceFn({
       })
       .optional()
   }),
-  permission: { create: "sales", update: "sales" },
+  permission: { "sales.quotes": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8696,7 +9059,7 @@ export const upsertMakeMethodFromQuoteMethod = defineServiceFn({
       })
       .optional()
   }),
-  permission: { create: "sales", update: "sales" },
+  permission: { "sales.quotes": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8746,7 +9109,7 @@ export const insertQuote = defineServiceFn({
     notes: z.string().optional(),
     customFields: z.unknown().optional()
   }),
-  permission: { create: "sales" },
+  permission: { "sales.quotes": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8768,7 +9131,7 @@ export const updateQuoteLineOrder = defineServiceFn({
     quoteId: z.string(),
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
   }),
-  permission: { update: "sales" },
+  permission: { "sales.quotes": "Edit" },
   async run(ctx, input) {
     return await service.updateQuoteLineOrder(
       ctx.asSystem.pg,
@@ -8792,7 +9155,7 @@ export const upsertQuoteLineAdditionalCharges = defineServiceFn({
       additionalCharges: z.record(z.string(), z.unknown())
     })
   }),
-  permission: { create: "sales", update: "sales" },
+  permission: { "sales.quotes": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8841,7 +9204,7 @@ export const upsertQuoteLinePrices = defineServiceFn({
       })
     )
   }),
-  permission: { create: "sales", update: "sales" },
+  permission: { "sales.quotes": "Edit" },
   async run(ctx, input) {
     return await service.upsertQuoteLinePrices(
       ctx.asSystem.pg,
@@ -8860,7 +9223,7 @@ export const upsertQuoteLinePrices = defineServiceFn({
  */
 export const getQuoteLinePriceTraces = defineServiceFn({
   input: z.looseObject({ quoteId: z.string(), quoteLineId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.quotes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8881,7 +9244,7 @@ export const getQuoteLinePriceTraces = defineServiceFn({
  */
 export const repriceQuoteLineFromRules = defineServiceFn({
   input: z.looseObject({ quoteId: z.string(), quoteLineId: z.string() }),
-  permission: { update: "sales" },
+  permission: { "sales.quotes": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8932,7 +9295,7 @@ export const createQuoteOperationStep = defineServiceFn({
       .optional(),
     updatedAt: z.string().optional()
   }),
-  permission: { create: "sales" },
+  permission: { "sales.quotes": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8981,7 +9344,7 @@ export const updateQuoteOperationStep = defineServiceFn({
       updatedAt: z.string().optional()
     })
     .required({ id: true }),
-  permission: { update: "sales" },
+  permission: { "sales.quotes": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9012,7 +9375,7 @@ export const createQuoteOperationParameter = defineServiceFn({
       .optional(),
     updatedAt: z.string().optional()
   }),
-  permission: { create: "sales" },
+  permission: { "sales.quotes": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9045,7 +9408,7 @@ export const updateQuoteOperationParameter = defineServiceFn({
       updatedAt: z.string().optional()
     })
     .required({ id: true }),
-  permission: { update: "sales" },
+  permission: { "sales.quotes": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9076,7 +9439,7 @@ export const createQuoteOperationTool = defineServiceFn({
       .optional(),
     updatedAt: z.string().optional()
   }),
-  permission: { create: "sales" },
+  permission: { "sales.quotes": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9109,7 +9472,7 @@ export const updateQuoteOperationTool = defineServiceFn({
       updatedAt: z.string().optional()
     })
     .required({ id: true }),
-  permission: { update: "sales" },
+  permission: { "sales.quotes": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9135,7 +9498,7 @@ export const upsertQuotePayment = defineServiceFn({
     paymentTermId: z.string().optional(),
     customFields: z.unknown().optional()
   }),
-  permission: { create: "sales", update: "sales" },
+  permission: { "sales.quotes": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9176,7 +9539,7 @@ export const upsertQuoteShipment = defineServiceFn({
       .optional(),
     incotermLocation: z.string().optional()
   }),
-  permission: { create: "sales", update: "sales" },
+  permission: { "sales.quotes": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9228,7 +9591,7 @@ export const insertSalesOrder = defineServiceFn({
     salesPersonId: z.string().optional(),
     customFields: z.unknown().optional()
   }),
-  permission: { create: "sales" },
+  permission: { "sales.salesOrders": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9279,7 +9642,7 @@ export const upsertSalesOrderShipment = defineServiceFn({
     incotermLocation: z.string().optional(),
     customFields: z.unknown().optional()
   }),
-  permission: { create: "sales", update: "sales" },
+  permission: { "sales.salesOrders": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9301,7 +9664,7 @@ export const updateSalesOrderLineOrder = defineServiceFn({
     salesOrderId: z.string(),
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
   }),
-  permission: { update: "sales" },
+  permission: { "sales.salesOrders": "Edit" },
   async run(ctx, input) {
     return await service.updateSalesOrderLineOrder(
       ctx.asSystem.pg,
@@ -9638,7 +10001,7 @@ export const upsertSalesOrderPayment = defineServiceFn({
       .optional(),
     customFields: z.unknown().optional()
   }),
-  permission: { create: "sales", update: "sales" },
+  permission: { "sales.salesOrders": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9679,7 +10042,7 @@ export const createSalesRFQ = defineServiceFn({
       .describe("Send to update that record; omit to create a new one.")
       .optional()
   }),
-  permission: { create: "sales" },
+  permission: { "sales.rfqs": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9724,13 +10087,15 @@ export const updateSalesRFQ = defineServiceFn({
         .optional()
     })
     .required({ id: true }),
-  permission: { update: "sales" },
+  permission: { "sales.rfqs": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.upsertSalesRFQ(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate() as never,
+        // Sales → Quotes owns the opportunity a customer change follows to.
+        ctx.asSystem.supabase
       )
     );
   }
@@ -9761,7 +10126,7 @@ export const createSalesRFQLine = defineServiceFn({
       .describe("Send to update that record; omit to create a new one.")
       .optional()
   }),
-  permission: { create: "sales" },
+  permission: { "sales.rfqs": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9800,7 +10165,7 @@ export const updateSalesRFQLine = defineServiceFn({
         .optional()
     })
     .required({ id: true }),
-  permission: { update: "sales" },
+  permission: { "sales.rfqs": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9822,7 +10187,7 @@ export const updateSalesRFQLineOrder = defineServiceFn({
     salesRfqId: z.string(),
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
   }),
-  permission: { update: "sales" },
+  permission: { "sales.rfqs": "Edit" },
   async run(ctx, input) {
     return await service.updateSalesRFQLineOrder(
       ctx.asSystem.pg,
@@ -9849,7 +10214,7 @@ export const getReturnReasons = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "sales" },
+  permission: { "sales.returnReasons": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -9869,7 +10234,7 @@ export const getReturnReasons = defineServiceFn({
  */
 export const getReturnReasonsList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "sales" },
+  permission: "employee",
   async run(ctx) {
     return unwrap(
       ctx,
@@ -9885,7 +10250,7 @@ export const getReturnReasonsList = defineServiceFn({
  */
 export const getReturnReason = defineServiceFn({
   input: z.looseObject({ returnReasonId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.returnReasons": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9915,7 +10280,7 @@ export const createReturnReason = defineServiceFn({
       .describe("Send to update that record; omit to create a new one.")
       .optional()
   }),
-  permission: { create: "sales" },
+  permission: { "sales.returnReasons": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9947,7 +10312,7 @@ export const updateReturnReason = defineServiceFn({
         .optional()
     })
     .required({ id: true }),
-  permission: { update: "sales" },
+  permission: { "sales.returnReasons": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9966,7 +10331,7 @@ export const updateReturnReason = defineServiceFn({
  */
 export const deleteReturnReason = defineServiceFn({
   input: z.looseObject({ returnReasonId: z.string() }),
-  permission: { delete: "sales" },
+  permission: { "sales.returnReasons": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9995,7 +10360,7 @@ export const getSalesReturnOrders = defineServiceFn({
     status: z.string().nullable().optional(),
     customerId: z.string().nullable().optional()
   }),
-  permission: { view: "sales" },
+  permission: { "sales.returns": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -10015,7 +10380,7 @@ export const getSalesReturnOrders = defineServiceFn({
  */
 export const getSalesReturnOrder = defineServiceFn({
   input: z.looseObject({ salesReturnOrderId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.returns": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10034,7 +10399,7 @@ export const getSalesReturnOrder = defineServiceFn({
  */
 export const getSalesReturnOrderLines = defineServiceFn({
   input: z.looseObject({ salesReturnOrderId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.returns": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10054,7 +10419,7 @@ export const getSalesReturnOrderLines = defineServiceFn({
  */
 export const getSalesReturnOrderLine = defineServiceFn({
   input: z.looseObject({ lineId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.returns": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10086,7 +10451,7 @@ export const insertSalesReturnOrder = defineServiceFn({
     assignee: z.string().optional(),
     customFields: z.unknown().optional()
   }),
-  permission: { create: "sales" },
+  permission: { "sales.returns": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10105,7 +10470,7 @@ export const insertSalesReturnOrder = defineServiceFn({
  */
 export const deleteSalesReturnOrder = defineServiceFn({
   input: z.looseObject({ salesReturnOrderId: z.string() }),
-  permission: { delete: "sales" },
+  permission: { "sales.returns": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10124,7 +10489,7 @@ export const deleteSalesReturnOrder = defineServiceFn({
  */
 export const deleteSalesReturnOrderLine = defineServiceFn({
   input: z.looseObject({ lineId: z.string() }),
-  permission: { delete: "sales" },
+  permission: { "sales.returns": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10143,7 +10508,7 @@ export const deleteSalesReturnOrderLine = defineServiceFn({
  */
 export const getSalesReturnOrderReceipts = defineServiceFn({
   input: z.looseObject({ salesReturnOrderId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.returns": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10163,7 +10528,7 @@ export const getSalesReturnOrderReceipts = defineServiceFn({
  */
 export const getSalesReturnOrderCredits = defineServiceFn({
   input: z.looseObject({ salesReturnOrderId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.returns": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10183,7 +10548,7 @@ export const getSalesReturnOrderCredits = defineServiceFn({
  */
 export const getSalesReturnOrderIssues = defineServiceFn({
   input: z.looseObject({ salesReturnOrderId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.returns": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10203,7 +10568,7 @@ export const getSalesReturnOrderIssues = defineServiceFn({
  */
 export const reopenSalesReturnOrder = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { update: "sales" },
+  permission: { "sales.returns": "Edit" },
   async run(ctx, input) {
     return await service.reopenSalesReturnOrder(
       ctx.asSystem.pg,
@@ -10219,7 +10584,7 @@ export const reopenSalesReturnOrder = defineServiceFn({
  */
 export const cancelSalesReturnOrder = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { update: "sales" },
+  permission: { "sales.returns": "Edit" },
   async run(ctx, input) {
     return await service.cancelSalesReturnOrder(
       ctx.asSystem.pg,
@@ -10239,7 +10604,7 @@ export const shortCloseSalesReturnOrderLine = defineServiceFn({
     salesReturnOrderId: z.string(),
     intent: z.enum(["close", "reopen"])
   }),
-  permission: { update: "sales" },
+  permission: { "sales.returns": "Edit" },
   async run(ctx, input) {
     return await service.shortCloseSalesReturnOrderLine(
       ctx.asSystem.pg,
@@ -10261,7 +10626,7 @@ export const getReturnableLinesForCustomer = defineServiceFn({
     limit: z.number().optional(),
     offset: z.number().optional()
   }),
-  permission: { view: "sales" },
+  permission: { "sales.returns": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10283,7 +10648,7 @@ export const getReturnableLinesForCustomer = defineServiceFn({
  */
 export const getShippedTrackedEntitiesForCustomer = defineServiceFn({
   input: z.looseObject({ customerId: z.string(), itemId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.returns": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10305,7 +10670,7 @@ export const getShippedTrackedEntitiesForCustomer = defineServiceFn({
  */
 export const getCreditableQuantities = defineServiceFn({
   input: z.looseObject({ salesReturnOrderId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.returns": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10334,7 +10699,7 @@ export const createSalesReturnOrderCredit = defineServiceFn({
       })
     )
   }),
-  permission: { create: "invoicing" },
+  permission: { "invoicing.creditMemos": "Create" },
   async run(ctx, input) {
     return await service.createSalesReturnOrderCredit(
       ctx.asCaller.supabase,
@@ -10357,13 +10722,14 @@ export const createSalesReturnOrderCredit = defineServiceFn({
  */
 export const createReplacementSalesOrder = defineServiceFn({
   input: z.looseObject({ salesReturnOrderId: z.string() }),
-  permission: { create: "sales" },
+  permission: { "sales.salesOrders": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.createReplacementSalesOrder(
         ctx.asCaller.supabase,
-        payload(ctx, input).withGroup().withUser().forUpsert() as never
+        payload(ctx, input).withGroup().withUser().forUpsert() as never,
+        ctx.asSystem.supabase
       )
     );
   }
@@ -10392,7 +10758,7 @@ export const setSalesReturnOrderLineDisposition = defineServiceFn({
       "Return to Customer"
     ])
   }),
-  permission: { update: "sales" },
+  permission: { "sales.returns": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10412,7 +10778,7 @@ export const setSalesReturnOrderLineDisposition = defineServiceFn({
  */
 export const createOpportunityDocumentUploadUrl = defineServiceFn({
   input: z.looseObject({ opportunityId: z.string(), name: z.string() }),
-  permission: { create: "sales" },
+  permission: { "sales.quotes": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10442,7 +10808,9 @@ export const getOpportunityDocumentDownloadUrl = defineServiceFn({
     opportunityId: z.string().min(1),
     name: z.string().min(1)
   }),
-  permission: { view: "sales" },
+  permission: {
+    anyOf: [{ "sales.quotes": "View" }, { "invoicing.salesInvoices": "View" }]
+  },
   async run(ctx, { opportunityId, name }) {
     return signRecordFileUrl(ctx, {
       folder: "opportunity",
@@ -10459,7 +10827,7 @@ export const getOpportunityDocumentDownloadUrl = defineServiceFn({
  */
 export const createOpportunityLineDocumentUploadUrl = defineServiceFn({
   input: z.looseObject({ lineId: z.string(), name: z.string() }),
-  permission: { create: "sales" },
+  permission: { "sales.quotes": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10486,7 +10854,7 @@ export const createOpportunityLineDocumentUploadUrl = defineServiceFn({
  */
 export const getOpportunityLineDocumentDownloadUrl = defineServiceFn({
   input: z.object({ lineId: z.string().min(1), name: z.string().min(1) }),
-  permission: { view: "sales" },
+  permission: { "sales.quotes": "View" },
   async run(ctx, { lineId, name }) {
     return signRecordFileUrl(ctx, {
       folder: "opportunity-line",
@@ -10511,7 +10879,7 @@ export const getRentalAgreements = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "sales" },
+  permission: { "sales.rentalAgreements": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -10531,7 +10899,7 @@ export const getRentalAgreements = defineServiceFn({
  */
 export const getRentalAgreement = defineServiceFn({
   input: z.looseObject({ rentalAgreementId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.rentalAgreements": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10551,7 +10919,7 @@ export const getRentalAgreement = defineServiceFn({
  */
 export const deleteRentalAgreement = defineServiceFn({
   input: z.looseObject({ rentalAgreementId: z.string() }),
-  permission: { delete: "sales" },
+  permission: { "sales.rentalAgreements": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10571,7 +10939,7 @@ export const deleteRentalAgreement = defineServiceFn({
  */
 export const getRentalAgreementLines = defineServiceFn({
   input: z.looseObject({ rentalAgreementId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.rentalAgreements": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10591,7 +10959,7 @@ export const getRentalAgreementLines = defineServiceFn({
  */
 export const getRentalAgreementLine = defineServiceFn({
   input: z.looseObject({ rentalAgreementLineId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.rentalAgreements": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10627,7 +10995,7 @@ export const createRentalAgreementLine = defineServiceFn({
       .describe("Send to update that record; omit to create a new one.")
       .optional()
   }),
-  permission: { create: "sales" },
+  permission: { "sales.rentalAgreements": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10664,7 +11032,7 @@ export const updateRentalAgreementLine = defineServiceFn({
         .optional()
     })
     .required({ id: true }),
-  permission: { update: "sales" },
+  permission: { "sales.rentalAgreements": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10683,7 +11051,7 @@ export const updateRentalAgreementLine = defineServiceFn({
  */
 export const deleteRentalAgreementLine = defineServiceFn({
   input: z.looseObject({ rentalAgreementLineId: z.string() }),
-  permission: { delete: "sales" },
+  permission: { "sales.rentalAgreements": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10703,7 +11071,7 @@ export const deleteRentalAgreementLine = defineServiceFn({
  */
 export const getRentalAgreementCharges = defineServiceFn({
   input: z.looseObject({ rentalAgreementId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.rentalAgreements": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10743,7 +11111,7 @@ export const createRentalAgreementCharge = defineServiceFn({
       .describe("Send to update that record; omit to create a new one.")
       .optional()
   }),
-  permission: { create: "sales" },
+  permission: { "sales.rentalAgreements": "Create" },
   async run(ctx, input) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -10811,7 +11179,7 @@ export const updateRentalAgreementCharge = defineServiceFn({
         .optional()
     })
     .required({ id: true }),
-  permission: { update: "sales" },
+  permission: { "sales.rentalAgreements": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10834,7 +11202,7 @@ export const updateRentalAgreementCharge = defineServiceFn({
  */
 export const deleteRentalAgreementCharge = defineServiceFn({
   input: z.looseObject({ rentalAgreementChargeId: z.string() }),
-  permission: { delete: "sales" },
+  permission: { "sales.rentalAgreements": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10854,7 +11222,7 @@ export const deleteRentalAgreementCharge = defineServiceFn({
  */
 export const getRentalBillingPeriods = defineServiceFn({
   input: z.looseObject({ rentalAgreementId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.rentalAgreements": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10874,7 +11242,7 @@ export const getRentalBillingPeriods = defineServiceFn({
  */
 export const getRentableFleetAssets = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "sales" },
+  permission: { "sales.rentalAgreements": "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -10893,7 +11261,7 @@ export const getRentableFleetAssets = defineServiceFn({
  */
 export const getItemRentalRate = defineServiceFn({
   input: z.looseObject({ itemId: z.string(), currencyCode: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.rentalAgreements": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10920,7 +11288,7 @@ export const upsertItemRentalRate = defineServiceFn({
     weekRate: z.number().min(0).optional(),
     monthRate: z.number().min(0).optional()
   }),
-  permission: { create: "sales", update: "sales" },
+  permission: { "sales.rentalAgreements": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10946,7 +11314,7 @@ export const getDefaultRentalRates = defineServiceFn({
     asOf: z.string(),
     itemIds: z.array(z.string())
   }),
-  permission: { view: "sales" },
+  permission: { "sales.rentalAgreements": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10965,7 +11333,7 @@ export const getDefaultRentalRates = defineServiceFn({
  */
 export const getCustomerItemRentalRates = defineServiceFn({
   input: z.looseObject({ itemId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.rentalAgreements": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10985,7 +11353,7 @@ export const getCustomerItemRentalRates = defineServiceFn({
  */
 export const getCustomerItemRentalRate = defineServiceFn({
   input: z.looseObject({ customerItemRentalRateId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.rentalAgreements": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11017,7 +11385,7 @@ export const upsertCustomerItemRentalRate = defineServiceFn({
     validTo: z.string().optional(),
     notes: z.string().optional()
   }),
-  permission: { create: "sales", update: "sales" },
+  permission: { "sales.rentalAgreements": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11036,7 +11404,7 @@ export const upsertCustomerItemRentalRate = defineServiceFn({
  */
 export const deleteCustomerItemRentalRate = defineServiceFn({
   input: z.looseObject({ customerItemRentalRateId: z.string() }),
-  permission: { delete: "sales" },
+  permission: { "sales.rentalAgreements": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11056,7 +11424,7 @@ export const deleteCustomerItemRentalRate = defineServiceFn({
  */
 export const getRentalAgreementDeposits = defineServiceFn({
   input: z.looseObject({ rentalAgreementId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.rentalAgreements": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11076,7 +11444,7 @@ export const getRentalAgreementDeposits = defineServiceFn({
  */
 export const getRentalAgreementRelatedDocuments = defineServiceFn({
   input: z.looseObject({ rentalAgreementId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.rentalAgreements": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11104,7 +11472,7 @@ export const getContracts = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "sales" },
+  permission: { "sales.serviceContracts": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -11124,7 +11492,7 @@ export const getContracts = defineServiceFn({
  */
 export const getContract = defineServiceFn({
   input: z.looseObject({ customerContractId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.serviceContracts": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11144,7 +11512,7 @@ export const getContract = defineServiceFn({
  */
 export const getContractLines = defineServiceFn({
   input: z.looseObject({ customerContractId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.serviceContracts": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11164,7 +11532,7 @@ export const getContractLines = defineServiceFn({
  */
 export const getContractLine = defineServiceFn({
   input: z.looseObject({ customerContractLineId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.serviceContracts": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11194,7 +11562,7 @@ export const buildContractLineJob = defineServiceFn({
     customerContractId: z.string(),
     customerContractLineId: z.string()
   }),
-  permission: { update: "sales", create: "production" },
+  permission: { "sales.serviceContracts": "Edit", "production.jobs": "Create" },
   async run(ctx, input) {
     const companyId = ctx.company.id;
     const [line, contract] = await Promise.all([
@@ -11245,20 +11613,118 @@ export const buildContractLineJob = defineServiceFn({
 /**
  * Gets a contract's persisted invoice schedule: planned invoices with their lines, and the cancellation credits that sit on a memo instead of an invoice
  *
+ * @remarks
+ * An unedited Draft stores no schedule: `planned` then holds the schedule
+ * the contract page shows, planned live from the lines. Each of its invoices
+ * and rows has a `ref`, which `sales_editContractSchedule` takes in place of
+ * an id. `planned` is null once a schedule is stored.
+ *
  * @mcp read
  */
 export const getContractInvoiceSchedule = defineServiceFn({
   input: z.looseObject({ customerContractId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.serviceContracts": "View" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.getContractInvoiceSchedule(
-        ctx.asCaller.supabase,
-        input.customerContractId as never,
-        ctx.company.id
-      )
+    const schedule = await service.getContractInvoiceSchedule(
+      ctx.asCaller.supabase,
+      input.customerContractId,
+      ctx.company.id
     );
+    if (schedule.error) {
+      return ctx.error(
+        "internal",
+        "Failed to load the invoice schedule",
+        schedule.error
+      );
+    }
+    const planned = await service.plannedContractSchedule(
+      ctx,
+      input.customerContractId,
+      schedule.data.invoices.length
+    );
+    if (planned.error) {
+      return ctx.error(
+        "internal",
+        "Failed to plan the schedule",
+        planned.error
+      );
+    }
+    return { ...schedule.data, planned: planned.data };
+  }
+});
+
+/**
+ * Edit a Draft contract's invoice schedule.
+ *
+ * @remarks
+ * One edit, as on the contract's invoice grid: `move` an invoice to another
+ * date, `split` a row into installments, `merge` one invoice into another,
+ * `moveLine` a row to another date, `setAmount` of one line on one invoice
+ * (0 removes it), `addInvoice`, or `delete` an invoice. Only Planned invoices
+ * change. The first edit stores the schedule. Money only moves: what a line
+ * no longer invoices is its residual, shown on the contract until it is
+ * placed again or the schedule is reset. An edit that would leave the
+ * schedule with no invoice is refused: reset it instead. An invoice or row
+ * of an unedited Draft is named by its `ref` from
+ * sales_getContractInvoiceSchedule.
+ *
+ * @param customerContractId - The Draft contract. See sales_getContracts.
+ * @param edit - The edit, by `intent`.
+ *
+ * @mcp
+ */
+export const editContractSchedule = defineServiceFn({
+  input: z.object({
+    customerContractId: z.string().min(1),
+    edit: contractScheduleEditValidator
+  }),
+  permission: { "sales.serviceContracts": "Edit" },
+  async run(ctx, { customerContractId, edit }) {
+    const result = await service.postContract(ctx, {
+      type: "edit-schedule",
+      customerContractId,
+      asOf: await service.companyToday(ctx),
+      edit
+    });
+    if (result.error) {
+      return serverFnRefusal(
+        ctx,
+        result.error,
+        "Failed to edit the invoice schedule"
+      );
+    }
+    return { customerContractId };
+  }
+});
+
+/**
+ * Reset a Draft contract's invoice schedule.
+ *
+ * @remarks
+ * Throws the schedule edits away: the schedule is planned from the lines
+ * again.
+ *
+ * @param customerContractId - The Draft contract. See sales_getContracts.
+ *
+ * @mcp
+ */
+export const resetContractSchedule = defineServiceFn({
+  input: z.object({ customerContractId: z.string().min(1) }),
+  permission: { "sales.serviceContracts": "Edit" },
+  async run(ctx, { customerContractId }) {
+    const result = await service.postContract(ctx, {
+      type: "reset-schedule",
+      customerContractId,
+      asOf: await service.companyToday(ctx)
+    });
+    if (result.error) {
+      return serverFnRefusal(
+        ctx,
+        result.error,
+        "Failed to reset the invoice schedule"
+      );
+    }
+    return { customerContractId };
   }
 });
 
@@ -11269,7 +11735,7 @@ export const getContractInvoiceSchedule = defineServiceFn({
  */
 export const getContractAmendments = defineServiceFn({
   input: z.looseObject({ customerContractId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.serviceContracts": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11289,7 +11755,7 @@ export const getContractAmendments = defineServiceFn({
  */
 export const getCustomerContractStatuses = defineServiceFn({
   input: z.looseObject({ customerId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.serviceContracts": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11306,7 +11772,8 @@ export const getCustomerContractStatuses = defineServiceFn({
  * Create a contract line
  *
  * @remarks
- * Adds or changes a line on a Draft contract; the item must be a Service item
+ * Adds a line to a Draft contract. On a service contract the item must be a
+ * Service item. To change a line, use sales_updateContractLine.
  *
  * @mcp
  */
@@ -11334,15 +11801,18 @@ export const createContractLine = defineServiceFn({
     revenueStartDate: z.string().optional(),
     revenueEndDate: z.string().optional(),
     projectId: z.string().optional(),
+    // The line form's default; left out, the insert failed.
     billingMethod: z
       .enum(["Fixed", "Time & Materials", "Cost Plus"])
-      .optional(),
+      .default("Fixed"),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe(
+        "Ignored: a new line gets its own id. Change a line with sales_updateContractLine."
+      )
       .optional()
   }),
-  permission: { create: "sales" },
+  permission: { "sales.serviceContracts": "Create" },
   async run(ctx, input) {
     // Cost Plus and Percent Complete need the project revenue feature.
     const upgrade = await service.projectRevenueRefusal(
@@ -11351,13 +11821,14 @@ export const createContractLine = defineServiceFn({
       [input]
     );
     if (upgrade) return ctx.error("entitlement", upgrade);
-    return unwrap(
-      ctx,
-      await service.upsertContractLine(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
-      )
+    const saved = await service.insertContractLine(
+      ctx.asCaller.supabase,
+      // Written under the contract's lock, so a Confirm cannot commit
+      // between the Draft check and the insert.
+      ctx.asSystem.pg,
+      payload(ctx, input).forCreate() as never
     );
+    return service.contractLineWriteResult(ctx, saved);
   }
 });
 
@@ -11365,7 +11836,17 @@ export const createContractLine = defineServiceFn({
  * Update a contract line
  *
  * @remarks
- * Adds or changes a line on a Draft contract; the item must be a Service item
+ * Changes a line on a Draft contract. A field left out keeps the line's
+ * value, as a setup grid cell edit does: the billing terms, CLIN number,
+ * funding and tax code included; a null or empty one is cleared. Switching to
+ * One-time drops the rate unit; a Recurring line with none takes the
+ * contract's billing frequency.
+ * The whole line is then checked as the line form checks it. On a service
+ * contract the item must be a Service item. Refused as a conflict when
+ * another save changed the line while this one ran; read it again and resend.
+ *
+ * @param id - The line to change. See sales_getContractLines.
+ * @param customerContractId - The line's Draft contract.
  *
  * @mcp
  */
@@ -11375,50 +11856,90 @@ export const updateContractLine = defineServiceFn({
       customerContractId: z.string().min(1),
       revenueType: z.enum(["One-time", "Recurring"]),
       itemId: z.string().min(1),
-      description: z.string().optional(),
+      // Null clears the field, as an emptied grid cell does.
+      description: z.string().nullish(),
       quantity: z.number().gt(0),
       rate: z.number().min(0),
-      rateUnit: z.enum(["Day", "Week", "Month", "Quarter", "Year"]).optional(),
+      rateUnit: z.enum(["Day", "Week", "Month", "Quarter", "Year"]).nullish(),
       discountPercent: z.number().min(0).max(100),
-      discountEndsOn: z.string().optional(),
+      discountEndsOn: z.string().nullish(),
       taxPercent: z.number().min(0).max(100),
       startDate: z.string().min(1),
-      endDate: z.string().optional(),
-      goLiveDate: z.string().optional(),
+      endDate: z.string().nullish(),
+      goLiveDate: z.string().nullish(),
       revenueMethod: z.enum([
         "Daily",
         "Even Period",
         "Right to Invoice",
         "Percent Complete"
       ]),
-      revenueStartDate: z.string().optional(),
-      revenueEndDate: z.string().optional(),
-      projectId: z.string().optional(),
+      revenueStartDate: z.string().nullish(),
+      revenueEndDate: z.string().nullish(),
+      projectId: z.string().nullish(),
       billingMethod: z
         .enum(["Fixed", "Time & Materials", "Cost Plus"])
         .optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string()
     })
-    .required({ id: true }),
-  permission: { update: "sales" },
-  async run(ctx, input) {
+    .partial()
+    .required({ id: true, customerContractId: true }),
+  permission: { "sales.serviceContracts": "Edit" },
+  async run(ctx, { id, customerContractId, ...changes }) {
+    const client = ctx.asCaller.supabase;
+    const [stored, contract] = await Promise.all([
+      service.getContractLine(client, id, ctx.company.id),
+      service.getContract(client, customerContractId, ctx.company.id)
+    ]);
+    if (stored.error || stored.data.customerContractId !== customerContractId) {
+      return ctx.error("notFound", "The line was not found", stored.error);
+    }
+    if (contract.error) {
+      return ctx.error(
+        "notFound",
+        "The contract was not found",
+        contract.error
+      );
+    }
+    const values = mergeContractLineChanges(
+      contractLineFormValues(stored.data),
+      changes,
+      contract.data.billingFrequency ?? "Month"
+    );
+    const merged = customerContractLineValidator.safeParse(values);
+    if (!merged.success) {
+      // The first issue, as the line form shows it beside its field.
+      const issue = merged.error.issues[0];
+      return ctx.error(
+        "validation",
+        issue
+          ? `${issue.path.join(".") || "line"}: ${issue.message}`
+          : "The line is not valid"
+      );
+    }
+    const { id: _id, ...line } = merged.data;
     // Cost Plus and Percent Complete need the project revenue feature.
     const upgrade = await service.projectRevenueRefusal(
-      ctx.asCaller.supabase,
+      client,
       ctx.company.id,
-      [input]
+      [line]
     );
     if (upgrade) return ctx.error("entitlement", upgrade);
-    return unwrap(
-      ctx,
-      await service.upsertContractLine(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
-      )
+    const saved = await service.updateContractLine(
+      client,
+      // Written under the contract's lock, so a Confirm cannot commit
+      // between the Draft check and the write.
+      ctx.asSystem.pg,
+      {
+        ...line,
+        taxCodeId: line.taxCodeId ?? null,
+        customerContractId,
+        id,
+        updatedBy: ctx.auditUserId,
+        // Every field left out was taken from `stored`.
+        expectedUpdatedAt: stored.data.updatedAt
+      }
     );
+    return service.contractLineWriteResult(ctx, saved);
   }
 });
 
@@ -11548,7 +12069,7 @@ export const updateContractResearchFlags = defineServiceFn({
     paymentContingentOnSuccess: z.boolean().optional(),
     contractorRetainsRights: z.boolean().optional()
   }),
-  permission: { update: "sales" },
+  permission: { "sales.serviceContracts": "Edit" },
 
   async run(ctx, input) {
     const update = await service.updateContractResearchFlags(
@@ -11582,7 +12103,7 @@ export const updateContractResearchFlags = defineServiceFn({
  */
 export const getContractFundingActions = defineServiceFn({
   input: z.object({ lineIds: z.array(z.string()) }),
-  permission: { view: "sales" },
+  permission: { "sales.serviceContracts": "View" },
 
   async run(ctx, { lineIds }) {
     return unwrap(
@@ -11606,7 +12127,7 @@ export const getContractFundingActions = defineServiceFn({
  */
 export const getContractLaborRates = defineServiceFn({
   input: z.object({ customerContractLineId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.serviceContracts": "View" },
 
   async run(ctx, { customerContractLineId }) {
     return unwrap(
@@ -11631,7 +12152,7 @@ export const getContractLaborRates = defineServiceFn({
  */
 export const upsertContractLaborRate = defineServiceFn({
   input: contractLaborRateValidator,
-  permission: { update: "sales" },
+  permission: { "sales.serviceContracts": "Edit" },
 
   async run(ctx, { id, ...rate }) {
     return unwrap(
@@ -11658,7 +12179,7 @@ export const upsertContractLaborRate = defineServiceFn({
  */
 export const deleteContractLaborRate = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { update: "sales" },
+  permission: { "sales.serviceContracts": "Edit" },
 
   async run(ctx, { id }) {
     const result = await service.deleteContractLaborRate(
@@ -11694,7 +12215,7 @@ export const getContractLineFunding = defineServiceFn({
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .optional()
   }),
-  permission: { view: "sales" },
+  permission: { "sales.serviceContracts": "View" },
 
   async run(ctx, { lineIds, asOf }) {
     return unwrap(
@@ -11720,7 +12241,7 @@ export const getContractLineFunding = defineServiceFn({
  */
 export const updateContractLineFunding = defineServiceFn({
   input: contractLineFundingValidator,
-  permission: { update: "sales" },
+  permission: { "sales.serviceContracts": "Edit" },
 
   async run(ctx, input) {
     return unwrap(
@@ -11740,27 +12261,36 @@ export const updateContractLineFunding = defineServiceFn({
  * @remarks
  * A contract modification, on a Draft or Active contract, then the line's
  * funded totals, in one transaction. Refuses a Fixed line.
+ *
+ * @param id - The funding action to change. Leave it out to add one. See sales_getContractFundingActions.
+ * @param customerContractLineId - The Time & Materials or Cost Plus line. See sales_getContractLines.
+ * @param modificationNumber - The contract modification that funds it.
+ * @param fundedDate - When it was funded (YYYY-MM-DD).
+ * @param acrn - The accounting classification reference number: 2 capital letters or digits.
+ * @param fundedCost - The cost it funds, in the contract currency.
+ * @param fundedFee - The fee it funds, in the contract currency.
+ * @param expiresOn - When the funds expire (YYYY-MM-DD).
+ *
+ * @mcp
  */
 export const upsertContractFunding = defineServiceFn({
   input: customerContractFundingValidator,
-  permission: { update: "sales" },
+  permission: { "sales.serviceContracts": "Edit" },
 
   async run(ctx, input) {
-    try {
-      return await service.upsertContractFunding(ctx.asSystem.pg, {
-        ...input,
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId
-      });
-    } catch (err) {
-      return ctx.error(
-        "rule",
-        err instanceof Error
-          ? err.message
-          : "Failed to save the funding action",
-        err
-      );
-    }
+    // A refusal the body throws is a `rule` (422); a database failure is
+    // `internal`, its text withheld.
+    return run(
+      ctx,
+      "upsert-contract-funding",
+      () =>
+        service.upsertContractFunding(ctx.asSystem.pg, {
+          ...input,
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId
+        }),
+      422
+    );
   }
 });
 
@@ -11770,27 +12300,27 @@ export const upsertContractFunding = defineServiceFn({
  * @remarks
  * On a Draft or Active contract, then the line's funded totals, in one
  * transaction. Refuses a Fixed line.
+ *
+ * @param id - The funding action. See sales_getContractFundingActions.
+ *
+ * @mcp destructive
  */
 export const deleteContractFunding = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { delete: "sales" },
+  permission: { "sales.serviceContracts": "Full" },
 
   async run(ctx, { id }) {
-    try {
-      return await service.deleteContractFunding(ctx.asSystem.pg, {
-        id,
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId
-      });
-    } catch (err) {
-      return ctx.error(
-        "rule",
-        err instanceof Error
-          ? err.message
-          : "Failed to delete the funding action",
-        err
-      );
-    }
+    return run(
+      ctx,
+      "delete-contract-funding",
+      () =>
+        service.deleteContractFunding(ctx.asSystem.pg, {
+          id,
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId
+        }),
+      422
+    );
   }
 });
 
@@ -11805,7 +12335,7 @@ export const deleteContractFunding = defineServiceFn({
  */
 export const getContractProjectBillingInvoices = defineServiceFn({
   input: z.object({ customerContractId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.serviceContracts": "View" },
 
   async run(ctx, { customerContractId }) {
     return unwrap(
@@ -11831,7 +12361,7 @@ export const getContractProjectBillingInvoices = defineServiceFn({
  */
 export const getProjectBillingBackup = defineServiceFn({
   input: z.object({ salesInvoiceId: z.string() }),
-  permission: { view: "sales" },
+  permission: { "sales.serviceContracts": "View" },
 
   async run(ctx, { salesInvoiceId }) {
     return unwrap(
@@ -11841,5 +12371,233 @@ export const getProjectBillingBackup = defineServiceFn({
         salesInvoiceId
       })
     );
+  }
+});
+
+// --- Sales rules (SALES_RULES, @carbon/ee) -----------------------------------
+
+/**
+ * Create a sales rule.
+ *
+ * @remarks
+ * Needs sales rules (the SALES_RULES feature). The rule is checked when an
+ * item is added to a line on each chosen surface: when the line does not meet
+ * its conditions, an `error` rule blocks the line and a `warn` rule asks the
+ * person to acknowledge it. With no item types
+ * and no item groups the rule covers every item; `sales_assignSalesRule`
+ * pins it to single items as well. A name another sales rule has is refused.
+ *
+ * @param name - The rule's name, unique among sales rules.
+ * @param description - What the rule is for.
+ * @param message - What the person sees when the rule fires. `{token}` puts a value in, for example `{customer.location.countryCode}`.
+ * @param severity - error blocks the line; warn asks for an acknowledgement.
+ * @param filteredItemTypes - The item types it covers (Part, Material, Tool, Consumable, Service). Left out with no item groups: every item.
+ * @param filteredItemGroupIds - The item groups it covers. See items_getItemPostingGroups.
+ * @param filteredItemMatchAll - true: an item must match both the types and the groups. Default false: either.
+ * @param active - Default true.
+ * @param surfaces - Where it is checked: quoteLine, salesOrderLine, salesInvoiceLine.
+ * @param conditionAst - What a line must meet; the rule fires when it does not. `kind` all, any or none of `conditions` must hold. Each condition is `{ field, op, value }`, for example `{ field: "customer.location.countryCode", op: "in", value: ["US"] }` for US ship-to only. Fields: item.type, item.replenishmentSystem, item.itemTrackingType, item.itemPostingGroupId, transaction.quantity, customer.customerTypeId, customer.customerStatusId, customer.location.countryCode (the ship-to country, ISO alpha-2), item.customFields.<key>, customer.customFields.<key>. Operators: eq, neq, in, notIn, isSet, isNotSet, and gt, lt for a number.
+ *
+ * @mcp
+ */
+export const createSalesRule = defineServiceFn({
+  input: salesRuleInputValidator,
+  permission: { "sales.salesRules": "Create" },
+
+  async run(ctx, input) {
+    try {
+      return unwrap(
+        ctx,
+        await upsertEnforcementRule(
+          ctx.asCaller.supabase,
+          "sales",
+          ctx.company.id,
+          { ...service.salesRuleRow(input), createdBy: ctx.auditUserId }
+        )
+      );
+    } catch (err) {
+      return service.salesRulesEntitlementRefusal(ctx, err);
+    }
+  }
+});
+
+/**
+ * Replace a sales rule.
+ *
+ * @remarks
+ * Needs sales rules (the SALES_RULES feature). Takes the whole rule, as the
+ * rule form sends it: a field left out takes its default (no description, no
+ * item filters, active).
+ *
+ * @param id - The sales rule. See shared_getEnforcementRules with family sales.
+ * @param name - The rule's name, unique among sales rules.
+ * @param description - What the rule is for.
+ * @param message - What the person sees when the rule fires. `{token}` puts a value in, for example `{customer.location.countryCode}`.
+ * @param severity - error blocks the line; warn asks for an acknowledgement.
+ * @param filteredItemTypes - The item types it covers (Part, Material, Tool, Consumable, Service). Left out with no item groups: every item.
+ * @param filteredItemGroupIds - The item groups it covers. See items_getItemPostingGroups.
+ * @param filteredItemMatchAll - true: an item must match both the types and the groups. Default false: either.
+ * @param active - Default true.
+ * @param surfaces - Where it is checked: quoteLine, salesOrderLine, salesInvoiceLine.
+ * @param conditionAst - What a line must meet, as for sales_createSalesRule.
+ *
+ * @mcp
+ */
+export const updateSalesRule = defineServiceFn({
+  input: salesRuleUpdateInputValidator,
+  permission: { "sales.salesRules": "Edit" },
+
+  async run(ctx, { id, ...input }) {
+    const refused = await refuseUnlessOwned(ctx, "enforcementRule", {
+      id,
+      family: "sales"
+    });
+    if (refused) return refused;
+    try {
+      return unwrap(
+        ctx,
+        await upsertEnforcementRule(
+          ctx.asCaller.supabase,
+          "sales",
+          ctx.company.id,
+          { ...service.salesRuleRow(input), id, updatedBy: ctx.auditUserId }
+        )
+      );
+    } catch (err) {
+      return service.salesRulesEntitlementRefusal(ctx, err);
+    }
+  }
+});
+
+/**
+ * Delete a sales rule.
+ *
+ * @remarks
+ * Needs sales rules (the SALES_RULES feature). Its item pins go with it; the
+ * acknowledgements already recorded stay.
+ *
+ * @param id - The sales rule. See shared_getEnforcementRules with family sales.
+ *
+ * @mcp destructive
+ */
+export const deleteSalesRule = defineServiceFn({
+  input: z.object({ id: z.string().min(1) }),
+  permission: { "sales.salesRules": "Full" },
+
+  async run(ctx, { id }) {
+    const refused = await refuseUnlessOwned(ctx, "enforcementRule", {
+      id,
+      family: "sales"
+    });
+    if (refused) return refused;
+    try {
+      const deleted = unwrap(
+        ctx,
+        await deleteEnforcementRule(
+          ctx.asCaller.supabase,
+          "sales",
+          id,
+          ctx.company.id
+        )
+      );
+      if (deleted instanceof CarbonError) return deleted;
+      return { id };
+    } catch (err) {
+      return service.salesRulesEntitlementRefusal(ctx, err);
+    }
+  }
+});
+
+/**
+ * Pin a sales rule to an item.
+ *
+ * @remarks
+ * Needs sales rules (the SALES_RULES feature). The rule then also covers the
+ * item, whatever its item filters say. A pin the item already has is refused.
+ *
+ * @param ruleId - The sales rule. See shared_getEnforcementRules with family sales.
+ * @param itemId - The item.
+ *
+ * @mcp
+ */
+export const assignSalesRule = defineServiceFn({
+  input: z.object({ ruleId: z.string().min(1), itemId: z.string().min(1) }),
+  permission: { "sales.salesRules": "Edit" },
+
+  async run(ctx, { ruleId, itemId }) {
+    const foreignRule = await refuseUnlessOwned(ctx, "enforcementRule", {
+      id: ruleId,
+      family: "sales"
+    });
+    if (foreignRule) return foreignRule;
+    const foreignItem = await refuseUnlessOwned(ctx, "item", { id: itemId });
+    if (foreignItem) return foreignItem;
+    try {
+      const pinned = unwrap(
+        ctx,
+        await eeAssignSalesRule(ctx.asCaller.supabase, {
+          itemId,
+          ruleId,
+          companyId: ctx.company.id,
+          createdBy: ctx.auditUserId
+        })
+      );
+      if (pinned instanceof CarbonError) return pinned;
+      return { ruleId, itemId };
+    } catch (err) {
+      return service.salesRulesEntitlementRefusal(ctx, err);
+    }
+  }
+});
+
+/**
+ * Remove a sales rule's pin from an item.
+ *
+ * @remarks
+ * Needs sales rules (the SALES_RULES feature). The rule still covers the item
+ * when its item filters do.
+ *
+ * @param ruleId - The sales rule. See shared_getEnforcementRules with family sales.
+ * @param itemId - The pinned item.
+ *
+ * @mcp
+ */
+export const unassignSalesRule = defineServiceFn({
+  input: z.object({ ruleId: z.string().min(1), itemId: z.string().min(1) }),
+  permission: { "sales.salesRules": "Edit" },
+
+  async run(ctx, { ruleId, itemId }) {
+    const refused = await refuseUnlessOwned(ctx, "enforcementRule", {
+      id: ruleId,
+      family: "sales"
+    });
+    if (refused) return refused;
+    const pin = await ctx.asCaller.supabase
+      .from("enforcementRuleItemAssignment")
+      .select("ruleId")
+      .eq("ruleId", ruleId)
+      .eq("itemId", itemId)
+      .eq("companyId", ctx.company.id)
+      .maybeSingle();
+    if (pin.error) {
+      return ctx.error("internal", "Failed to read the pin", pin.error);
+    }
+    if (!pin.data) {
+      return ctx.error("notFound", "The item is not pinned to this rule");
+    }
+    try {
+      const unpinned = unwrap(
+        ctx,
+        await eeUnassignSalesRule(ctx.asCaller.supabase, {
+          itemId,
+          ruleId,
+          companyId: ctx.company.id
+        })
+      );
+      if (unpinned instanceof CarbonError) return unpinned;
+      return { ruleId, itemId };
+    } catch (err) {
+      return service.salesRulesEntitlementRefusal(ctx, err);
+    }
   }
 });

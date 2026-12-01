@@ -21,21 +21,19 @@ import {
   Tr,
   TruncatedTooltipText,
   useViewport,
-  VStack
+  VStack,
+  MoneyText
 } from "@carbon/react";
-import { distinctItemText } from "@carbon/utils";
+import { distinctItemText } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { LuChevronRight, LuImage } from "react-icons/lu";
 import { Link, useParams } from "react-router";
-import {
-  CustomerAvatar,
-  DateTime,
-  MotionMoney,
-  RevisionSuffix
-} from "~/components";
+import { CustomerAvatar, DateTime, RevisionSuffix } from "~/components";
+import Money from "~/components/Money";
+import { SummaryHeaderTotal } from "~/components/SummaryHeaderTotal";
 import { SummaryLineList, SummaryLineRow } from "~/components/SummaryLineRow";
 import {
   useCurrencyDecimals,
@@ -87,13 +85,13 @@ const LineItems = ({
 
   const [openItems, setOpenItems] = useState<string[]>([]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   useEffect(() => {
     Object.entries(selectedLines).forEach(([lineId, line]) => {
       if (line.quantity === 0 && openItems.includes(lineId)) {
         setOpenItems((prev) => prev.filter((item) => item !== lineId));
       }
     });
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
   }, [selectedLines]);
 
   const pricingByLine = useMemo(
@@ -187,7 +185,7 @@ const LineItems = ({
             onClick={() => toggleOpen(line.id!)}
             title={line.itemReadableId}
             value={
-              <MotionMoney
+              <Money
                 value={lineTotal}
                 currency={currencyCode}
                 decimalPlaces={currencyDecimals}
@@ -210,7 +208,10 @@ const LineItems = ({
               selectedLine.quantity > 0 ? (
                 <>
                   {selectedLine.quantity} ×{" "}
-                  {formatter.format(selectedLine.convertedNetUnitPrice ?? 0)}{" "}
+                  <MoneyText
+                    value={selectedLine.convertedNetUnitPrice ?? 0}
+                    formatter={formatter}
+                  />{" "}
                   {line.unitOfMeasureCode}
                 </>
               ) : null
@@ -237,7 +238,7 @@ const LineItems = ({
           )}
 
           <VStack spacing={0} className="flex-1 min-w-0">
-            {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: pointer-only shortcut so a click anywhere on the header toggles; the chevron button is the keyboard/AT toggle */}
+            {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- pointer-only shortcut so a click anywhere on the header toggles; the chevron button is the keyboard/AT toggle */}
             <div
               className="flex flex-col cursor-pointer w-full"
               onClick={(e) => {
@@ -258,7 +259,7 @@ const LineItems = ({
                   </Button>
                 </HStack>
                 <HStack spacing={4}>
-                  <MotionMoney
+                  <Money
                     className="font-semibold text-xl whitespace-nowrap"
                     value={lineTotal}
                     currency={currencyCode}
@@ -476,7 +477,10 @@ const LinePricingOptions = ({
                       </Td>
                       <Td>{option.quantity}</Td>
                       <Td>
-                        {formatter.format(option.convertedUnitPrice ?? 0)}
+                        <MoneyText
+                          value={option.convertedUnitPrice ?? 0}
+                          formatter={formatter}
+                        />
                       </Td>
                       <Td>
                         {option.discountPercent > 0
@@ -485,24 +489,32 @@ const LinePricingOptions = ({
                       </Td>
                       {hasAnyShipping && (
                         <Td>
-                          {(option.convertedShippingCost ?? 0) > 0
-                            ? formatter.format(
-                                option.convertedShippingCost ?? 0
-                              )
-                            : "-"}
+                          {(option.convertedShippingCost ?? 0) > 0 ? (
+                            <MoneyText
+                              value={option.convertedShippingCost ?? 0}
+                              formatter={formatter}
+                            />
+                          ) : (
+                            "-"
+                          )}
                         </Td>
                       )}
                       {hasAnyFees && (
                         <Td>
                           {(convertedAdditionalChargesByQuantity[
                             option.quantity
-                          ] ?? 0) > 0
-                            ? formatter.format(
+                          ] ?? 0) > 0 ? (
+                            <MoneyText
+                              value={
                                 convertedAdditionalChargesByQuantity[
                                   option.quantity
                                 ]
-                              )
-                            : "-"}
+                              }
+                              formatter={formatter}
+                            />
+                          ) : (
+                            "-"
+                          )}
                         </Td>
                       )}
                       <Td>
@@ -512,14 +524,17 @@ const LinePricingOptions = ({
                         }).format(option.leadTime)}
                       </Td>
                       <Td>
-                        {formatter.format(
-                          (option.convertedNetUnitPrice ?? 0) *
-                            option.quantity +
+                        <MoneyText
+                          value={
+                            (option.convertedNetUnitPrice ?? 0) *
+                              option.quantity +
                             convertedAdditionalChargesByQuantity[
                               option.quantity
                             ] +
                             (option.convertedShippingCost ?? 0)
-                        )}
+                          }
+                          formatter={formatter}
+                        />
                       </Td>
                     </Tr>
                   )
@@ -538,7 +553,7 @@ const LinePricingOptions = ({
                   <Trans>Extended Price</Trans>
                 </Td>
                 <Td className="text-right">
-                  <MotionMoney
+                  <Money
                     value={
                       (selectedLine.convertedUnitPrice ?? 0) *
                       selectedLine.quantity
@@ -557,7 +572,7 @@ const LinePricingOptions = ({
                   </Td>
                   <Td className="text-right">
                     -
-                    <MotionMoney
+                    <Money
                       value={
                         (selectedLine.convertedUnitPrice ?? 0) *
                         selectedLine.quantity *
@@ -582,7 +597,7 @@ const LinePricingOptions = ({
                   >
                     <Td>{charge.name}</Td>
                     <Td className="text-right">
-                      <MotionMoney
+                      <Money
                         value={charge.amount}
                         currency={quoteCurrency}
                         decimalPlaces={currencyDecimals}
@@ -596,7 +611,7 @@ const LinePricingOptions = ({
                   <Trans>Subtotal</Trans>
                 </Td>
                 <Td className="text-right">
-                  <MotionMoney
+                  <Money
                     value={
                       (selectedLine.convertedNetUnitPrice ?? 0) *
                         selectedLine.quantity +
@@ -614,7 +629,7 @@ const LinePricingOptions = ({
                   Tax ({percentFormatter.format(selectedLine.taxPercent)})
                 </Td>
                 <Td className="text-right">
-                  <MotionMoney
+                  <Money
                     value={
                       ((selectedLine.convertedNetUnitPrice ?? 0) *
                         selectedLine.quantity +
@@ -633,7 +648,7 @@ const LinePricingOptions = ({
                   <Trans>Total</Trans>
                 </Td>
                 <Td className="text-right">
-                  <MotionMoney
+                  <Money
                     value={
                       (selectedLine.convertedNetUnitPrice ?? 0) *
                         selectedLine.quantity +
@@ -770,6 +785,15 @@ const QuoteSummary = ({
                 />
               </span>
             )}
+            <SummaryHeaderTotal
+              value={
+                <Money
+                  value={total}
+                  currency={routeData?.quote?.currencyCode ?? "USD"}
+                  decimalPlaces={currencyDecimals}
+                />
+              }
+            />
           </div>
         </HStack>
       </CardHeader>
@@ -785,7 +809,7 @@ const QuoteSummary = ({
         <VStack spacing={2} className="mt-8">
           <HStack className="justify-between text-sm text-muted-foreground w-full">
             <span>Subtotal:</span>
-            <MotionMoney
+            <Money
               value={subtotal + totalDiscount}
               currency={routeData?.quote?.currencyCode ?? "USD"}
               decimalPlaces={currencyDecimals}
@@ -796,7 +820,7 @@ const QuoteSummary = ({
               <span>Discount:</span>
               <span className="text-muted-foreground">
                 -
-                <MotionMoney
+                <Money
                   value={totalDiscount}
                   currency={routeData?.quote?.currencyCode ?? "USD"}
                   decimalPlaces={currencyDecimals}
@@ -806,7 +830,7 @@ const QuoteSummary = ({
           )}
           <HStack className="justify-between text-sm text-muted-foreground w-full">
             <span>Tax:</span>
-            <MotionMoney
+            <Money
               value={tax}
               currency={routeData?.quote?.currencyCode ?? "USD"}
               decimalPlaces={currencyDecimals}
@@ -826,7 +850,7 @@ const QuoteSummary = ({
                     <Trans>Edit Shipping</Trans>
                   </Button>
                 </VStack>
-                <MotionMoney
+                <Money
                   value={convertedShippingCost}
                   currency={routeData?.quote?.currencyCode ?? "USD"}
                   decimalPlaces={currencyDecimals}
@@ -845,7 +869,7 @@ const QuoteSummary = ({
           </HStack>
           <HStack className="justify-between text-xl font-semibold w-full">
             <span>Total:</span>
-            <MotionMoney
+            <Money
               value={total}
               currency={routeData?.quote?.currencyCode ?? "USD"}
               decimalPlaces={currencyDecimals}

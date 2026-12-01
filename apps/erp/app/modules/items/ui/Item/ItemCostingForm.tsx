@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { anyOf, ITEM_PAGES } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -12,7 +13,8 @@ import {
   CardTitle,
   useDisclosure
 } from "@carbon/react";
-import { INPUT_FORMAT } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { z } from "zod";
 import {
@@ -50,6 +52,7 @@ const ItemCostingForm = ({ initialValues }: ItemCostingFormProps) => {
     <Card>
       <ValidatedForm
         method="post"
+        data-testid={getTestId("form", "part.costing")}
         validator={itemCostValidator}
         defaultValues={initialValues}
         key={`${initialValues.itemId}-${initialValues.unitCost}`}
@@ -99,10 +102,10 @@ const ItemCostingForm = ({ initialValues }: ItemCostingFormProps) => {
           </div>
         </CardContent>
         <CardFooter>
-          <Submit isDisabled={!permissions.can("update", "parts")}>
+          <Submit isDisabled={!permissions.has(anyOf(ITEM_PAGES, "Edit"))}>
             <Trans>Save</Trans>
           </Submit>
-          {replenishmentSystem === "Make" && (
+          {replenishmentSystem !== "Buy" && (
             <Button variant="secondary" onClick={recalculateModal.onOpen}>
               <Trans>Recalculate</Trans>
             </Button>

@@ -17,13 +17,9 @@ import {
   type OptionalDefaultRole,
   resolveDefaultAccount
 } from "@carbon/database/journal-posting-status";
-import {
-  coverageAccountRole,
-  credit,
-  debit,
-  EPSILON,
-  round
-} from "@carbon/utils";
+import { EPSILON, round } from "@carbon/database/precision";
+import { credit, debit } from "@carbon/utils/accounting";
+import { coverageAccountRole } from "@carbon/utils/service-job";
 import type {
   LaborDimension,
   LaborGroup

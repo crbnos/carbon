@@ -29,7 +29,7 @@ import {
   PopoverTrigger,
   toast
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { parseDate } from "@internationalized/date";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
@@ -47,10 +47,10 @@ import {
   LuUser
 } from "react-icons/lu";
 import { EmployeeAvatar } from "~/components";
+import Money from "~/components/Money";
 import {
   useCompanyToday,
   useCurrencyDecimals,
-  useCurrencyFormatter,
   useDateFormatter,
   usePermissions,
   useQuantityFormatter,
@@ -562,7 +562,7 @@ export function useCreateProjectLabel() {
     onError: (data) =>
       toast.error(data.error?.message ?? t`Failed to create the label`)
   });
-  if (!permissions.can("create", "projects")) return null;
+  if (!permissions.has({ "projects.projects": "Create" })) return null;
   return (name: string, onCreated: (id: string) => void) => {
     onCreatedRef.current = onCreated;
     fetcher.submit(
@@ -934,7 +934,6 @@ export function NumberControl({
   const { company } = useUser();
   const currency = company.baseCurrencyCode;
   const decimals = useCurrencyDecimals(currency);
-  const formatMoney = useCurrencyFormatter();
   const formatQuantity = useQuantityFormatter();
 
   const isHours = field === "estimatedHours";
@@ -948,9 +947,11 @@ export function NumberControl({
           <Icon className="size-3 shrink-0" />
           {value !== null ? (
             <span className="whitespace-nowrap tabular-nums">
-              {isHours
-                ? t`${formatQuantity(value)} h`
-                : formatMoney.format(value)}
+              {isHours ? (
+                t`${formatQuantity(value)} h`
+              ) : (
+                <Money value={value} currency={currency} />
+              )}
             </span>
           ) : (
             isLabelled(variant) && <Placeholder>{label}</Placeholder>

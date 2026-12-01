@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import type { JSONContent } from "@carbon/react";
 import {
@@ -15,7 +15,7 @@ import {
   CardTitle,
   RecordOutlet
 } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
@@ -24,17 +24,10 @@ import { Link, useLoaderData, useParams } from "react-router";
 import { DateTime } from "~/components";
 import { DocumentPage, DocumentSidebar } from "~/components/DocumentPage";
 import { Enumerable } from "~/components/Enumerable";
+import Money from "~/components/Money";
 import { useSettings, useUser } from "~/hooks";
-import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
 import { CONSTRUCTION_IN_PROGRESS_ENABLED } from "~/modules/accounting/accounting.models";
-import {
-  getAssetDepreciationHistory,
-  getFixedAsset,
-  getFixedAssetCipCosts,
-  getFixedAssetDisposal,
-  getFixedAssetRelatedItems,
-  getFixedAssetTransfers
-} from "~/modules/accounting/accounting.service";
+import { getFixedAssetRelatedItems } from "~/modules/accounting/accounting.service";
 import {
   DepreciationRunStatus,
   FixedAssetCipCosts,
@@ -51,16 +44,15 @@ export const handle: Handle = {
   breadcrumb: detailBreadcrumb(
     { breadcrumb: msg`Fixed Assets`, to: path.to.fixedAssets },
     (data) => data?.asset?.fixedAssetId
-  ),
-  module: "accounting"
+  )
 };
 
 export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.asset?.fixedAssetId, "Fixed Asset");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "accounting"
+  const { client, companyId, api } = await authorize(request, {
+    "accounting.assets": "View"
   });
 
   const { fixedAssetId } = params;
@@ -68,11 +60,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const [asset, depreciationHistory, disposal, transfers, cipCosts] =
     await Promise.all([
-      getFixedAsset(client, fixedAssetId, companyId),
-      getAssetDepreciationHistory(client, fixedAssetId),
-      getFixedAssetDisposal(client, fixedAssetId),
-      getFixedAssetTransfers(client, fixedAssetId, companyId),
-      getFixedAssetCipCosts(client, fixedAssetId, companyId)
+      api.accounting.getFixedAsset({ id: fixedAssetId }),
+      api.accounting.getAssetDepreciationHistory({ fixedAssetId }),
+      api.accounting.getFixedAssetDisposal({ fixedAssetId }),
+      api.accounting.getFixedAssetTransfers({ fixedAssetId }),
+      api.accounting.getFixedAssetCipCosts({ fixedAssetId })
     ]);
 
   if (asset.error) {
@@ -168,10 +160,6 @@ export default function FixedAssetDetailRoute() {
   const taxDepreciationEnabled =
     (settings as any).assetTaxDepreciationEnabled ?? false;
   const { company } = useUser();
-  const currencyFormatter = useCurrencyFormatter({
-    currency: company.baseCurrencyCode
-  });
-
   if (!fixedAssetId) throw new Error("Could not find fixedAssetId");
 
   const acquisitionCost = Number(asset.acquisitionCost);
@@ -211,21 +199,27 @@ export default function FixedAssetDetailRoute() {
           under the book three rather than squeezing five figures in a row. */}
       <div className="grid grid-cols-1 gap-4 pt-2 @xl:grid-cols-3">
         <BookValue label={t`Acquisition Cost`}>
-          {currencyFormatter.format(acquisitionCost)}
+          <Money value={acquisitionCost} currency={company.baseCurrencyCode} />
         </BookValue>
         <BookValue label={t`Accum. Depreciation`}>
-          {currencyFormatter.format(accumulatedDepreciation)}
+          <Money
+            value={accumulatedDepreciation}
+            currency={company.baseCurrencyCode}
+          />
         </BookValue>
         <BookValue label={t`Net Book Value`}>
-          {currencyFormatter.format(nbv)}
+          <Money value={nbv} currency={company.baseCurrencyCode} />
         </BookValue>
         {taxDepreciationEnabled && (
           <>
             <BookValue label={t`Accum. Tax Depr.`}>
-              {currencyFormatter.format(accumulatedTaxDepreciation)}
+              <Money
+                value={accumulatedTaxDepreciation}
+                currency={company.baseCurrencyCode}
+              />
             </BookValue>
             <BookValue label={t`Tax Book Value`}>
-              {currencyFormatter.format(taxNbv)}
+              <Money value={taxNbv} currency={company.baseCurrencyCode} />
             </BookValue>
           </>
         )}
@@ -401,13 +395,17 @@ export default function FixedAssetDetailRoute() {
                             />
                           </td>
                           <td className="py-3 sm:py-2.5 text-right tabular-nums">
-                            {currencyFormatter.format(Number(item.amount))}
+                            <Money
+                              value={Number(item.amount)}
+                              currency={company.baseCurrencyCode}
+                            />
                           </td>
                           {taxDepreciationEnabled && (
                             <td className="py-3 sm:py-2.5 text-right tabular-nums">
-                              {currencyFormatter.format(
-                                Number((item as any).taxAmount ?? 0)
-                              )}
+                              <Money
+                                value={Number((item as any).taxAmount ?? 0)}
+                                currency={company.baseCurrencyCode}
+                              />
                             </td>
                           )}
                         </tr>
@@ -497,7 +495,10 @@ export default function FixedAssetDetailRoute() {
                         )}
                       </td>
                       <td className="py-3 sm:py-2.5 text-right tabular-nums">
-                        {currencyFormatter.format(Number(transfer.amount))}
+                        <Money
+                          value={Number(transfer.amount)}
+                          currency={company.baseCurrencyCode}
+                        />
                       </td>
                     </tr>
                   ))}
@@ -528,21 +529,28 @@ export default function FixedAssetDetailRoute() {
               </DetailRow>
               <DetailRow label={t`NBV at Disposal`}>
                 <span className="tabular-nums">
-                  {currencyFormatter.format(
-                    Number(disposal.netBookValueAtDisposal)
-                  )}
+                  <Money
+                    value={Number(disposal.netBookValueAtDisposal)}
+                    currency={company.baseCurrencyCode}
+                  />
                 </span>
               </DetailRow>
               <DetailRow label={t`Sale Proceeds`}>
                 <span className="tabular-nums">
-                  {currencyFormatter.format(Number(disposal.saleProceeds))}
+                  <Money
+                    value={Number(disposal.saleProceeds)}
+                    currency={company.baseCurrencyCode}
+                  />
                 </span>
               </DetailRow>
               <DetailRow label={t`Gain/Loss`}>
                 <Badge
                   variant={Number(disposal.gainLoss) >= 0 ? "green" : "red"}
                 >
-                  {currencyFormatter.format(Number(disposal.gainLoss))}
+                  <Money
+                    value={Number(disposal.gainLoss)}
+                    currency={company.baseCurrencyCode}
+                  />
                 </Badge>
               </DetailRow>
             </div>

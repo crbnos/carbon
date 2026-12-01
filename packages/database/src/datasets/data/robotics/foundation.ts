@@ -261,7 +261,8 @@ export const CUSTOMERS = [
     status: "Active",
     phone: "+1-313-555-0100",
     website: "https://lakeshoreauto.com",
-    taxCode: "PA – Allegheny"
+    taxCode: "PA – Allegheny",
+    partNumberDisplay: "Theirs First" as const
   },
   {
     name: "Cascade Integration Group",
@@ -341,7 +342,8 @@ export const SUPPLIERS = [
     stage: "Production" as const,
     type: "Motion Control",
     phone: "+1-847-555-0600",
-    website: "https://torqline.com"
+    website: "https://torqline.com",
+    partNumberDisplay: "Ours First" as const
   },
   {
     name: "Northgate Electronics",
@@ -829,6 +831,15 @@ export const MATERIAL_TAXONOMY: MaterialTaxonomySpec = {
 
 export const roboticsFoundation: FoundationData = {
   departments: DEPT_NAMES,
+  roles: [
+    {
+      name: "Buyer",
+      grants: [
+        { module: "Purchasing", level: "Edit" },
+        { module: "Inventory", level: "View" }
+      ]
+    }
+  ],
   abilities: ABILITIES,
   processes: PROCESSES,
   workCenters: WORK_CENTERS,

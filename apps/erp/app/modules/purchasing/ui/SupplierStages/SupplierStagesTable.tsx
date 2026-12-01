@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
-import { asColor } from "@carbon/utils";
+import { asColor } from "@carbon/utils/color";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo } from "react";
@@ -80,7 +80,9 @@ const SupplierStagesTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               destructive
-              disabled={!permissions.can("delete", "purchasing")}
+              disabled={
+                !permissions.has({ "purchasing.supplierStages": "Full" })
+              }
               onClick={() => {
                 navigate(
                   `${path.to.deleteSupplierStage(row.id)}?${params.toString()}`
@@ -103,7 +105,7 @@ const SupplierStagesTable = memo(
         count={count}
         infinite={infinite}
         primaryAction={
-          permissions.can("create", "purchasing") && (
+          permissions.has({ "purchasing.supplierStages": "Create" }) && (
             <New
               label={t`Supplier Stage`}
               to={`${path.to.newSupplierStage}?${params.toString()}`}

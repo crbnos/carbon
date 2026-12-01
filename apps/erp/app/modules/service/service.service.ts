@@ -18,6 +18,7 @@ import type {
 } from "@carbon/api/service-fn.server";
 import type { Database, Json } from "@carbon/database";
 import { getCompanyTimeZone, journalReference } from "@carbon/database";
+import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { DOCUMENT_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import {
@@ -27,24 +28,24 @@ import {
   readAccountingCutoverDate,
   resolveDefaultAccount
 } from "@carbon/database/journal-posting-status";
+import { EPSILON, round } from "@carbon/database/precision";
 import { inOrder, maybeSingle, rpcValue } from "@carbon/database/rows";
 import { getNextSequence } from "@carbon/database/sequence";
 import { ServiceJobEstimateEmail } from "@carbon/documents/email";
 import { storage } from "@carbon/files";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
+import { datetime } from "@carbon/utils/datetime";
 import {
   coverageAccountRole,
-  datetime,
-  documentHasImages,
-  EPSILON,
   isServiceJobLocked,
-  manualHoursForDay,
+  manualHoursForDay
+} from "@carbon/utils/service-job";
+import {
+  documentHasImages,
   richTextToPlainText,
-  round,
-  textToRichTextDoc,
-  toBaseAmount
-} from "@carbon/utils";
+  textToRichTextDoc
+} from "@carbon/utils/tiptap";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { sql, type Transaction } from "kysely";
 import { nanoid } from "nanoid";
@@ -75,6 +76,13 @@ import {
   TIME_ENTRY_BEFORE_CUTOVER_ERROR
 } from "../shared/shared.service";
 import { getUser } from "../users/users.service";
+import { planServiceJobInvoiceLines } from "./service-job-invoice-plan";
+import {
+  buildCoverageReclassLines,
+  buildServiceTimeCostGroups,
+  type ServiceJobJournalLine,
+  serviceCoverageAccount
+} from "./service-job-plan";
 import type {
   customerAssetPatchValidator,
   customerAssetValidator,
@@ -96,13 +104,6 @@ import {
   type serviceJobUpdateFields,
   serviceWorkSites
 } from "./service.models";
-import { planServiceJobInvoiceLines } from "./service-job-invoice-plan";
-import {
-  buildCoverageReclassLines,
-  buildServiceTimeCostGroups,
-  type ServiceJobJournalLine,
-  serviceCoverageAccount
-} from "./service-job-plan";
 
 type Client = SupabaseClient<Database>;
 
@@ -1968,7 +1969,7 @@ export async function deleteServiceJobAssignment(
 // --- Service jobs: postings ---------------------------------------------------
 
 export const postServiceJobPermission = {
-  update: "service"
+  "service.jobs": "Edit"
 } satisfies PermissionRule<z.output<typeof postServiceJobInput>>;
 
 /**
@@ -2866,8 +2867,8 @@ export type CreateServiceInvoiceResult = {
 };
 
 export const createServiceInvoicePermission = {
-  update: "service",
-  create: "invoicing"
+  "service.jobs": "Edit",
+  "invoicing.salesInvoices": "Create"
 } satisfies PermissionRule<z.output<typeof createServiceInvoiceInput>>;
 
 /**

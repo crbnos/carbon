@@ -5,7 +5,7 @@
 // Must load before any function module pulls in pdfjs (extract-document), whose
 // init runs `new DOMMatrix()` — undefined in the Node worker without this shim.
 import "@carbon/lib/shims";
-import { Edition } from "@carbon/utils";
+import { Edition } from "@carbon/utils/types";
 
 // Re-export the inngest client and helpers
 
@@ -22,10 +22,7 @@ export type {
 } from "../table-jobs/handlers.ts";
 export { setTableJobHandlers } from "../table-jobs/handlers.ts";
 export type { TableJobLock } from "../table-jobs/lock.ts";
-export {
-  releaseTableJobLock,
-  takeTableJobLock
-} from "../table-jobs/lock.ts";
+export { releaseTableJobLock, takeTableJobLock } from "../table-jobs/lock.ts";
 export { TABLE_JOB_PAGE_SIZE } from "../table-jobs/paging.ts";
 export {
   tableExportStorageKey,
@@ -41,7 +38,7 @@ export { setWorkflowDispatch } from "../workflows/actions/dispatcher.ts";
 export type { ManualRunResult } from "../workflows/engine/index.ts";
 export {
   executeManualWorkflowRun,
-  noAccess
+  ownerRefusal
 } from "../workflows/engine/index.ts";
 export { inngest } from "./client.ts";
 

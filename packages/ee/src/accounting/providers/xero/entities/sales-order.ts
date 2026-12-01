@@ -3,7 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { KyselyTx } from "@carbon/database/client";
-import { applyRate } from "@carbon/utils";
+import { applyRate } from "@carbon/database/precision";
 import {
   type Accounting,
   BaseEntitySyncer,
@@ -533,7 +533,7 @@ export class SalesOrderSyncer extends BaseEntitySyncer<
   // 9. SHOULD SYNC: Only sync orders past Draft/Needs Approval
   // =================================================================
 
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<XeroSalesOrder, Xero.Quote>
   ): boolean | string {
     if (context.direction === "push" && context.localEntity) {

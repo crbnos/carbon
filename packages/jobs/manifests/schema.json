@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261120052902",
+  "schemaVersion": "20261201175302",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-11-23T10:22:24.565Z",
+  "exportedAt": "2026-12-01T18:24:27.157Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -521,7 +521,11 @@
         "autoPickingListOnRelease",
         "deliveryDateControl",
         "receiptBatchNumbersFromPurchaseOrder",
-        "sequenceWeekNumbering"
+        "sequenceWeekNumbering",
+        "supplierPartNumberDisplay",
+        "customerPartNumberDisplay",
+        "holdUnitsWithOpenIssues",
+        "lastMrpRunStartedAt"
       ]
     },
     {
@@ -1817,6 +1821,25 @@
       ]
     },
     {
+      "name": "permission",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "employeeTypeId",
+        "userId",
+        "apiKeyId",
+        "module",
+        "page",
+        "level",
+        "convertedFrom",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
       "name": "pricingRule",
       "rows": 0,
       "columns": [
@@ -2629,6 +2652,20 @@
       "columns": ["userId", "companyId", "role"]
     },
     {
+      "name": "accountingCutoverItemCost",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "itemId",
+        "unitCost",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
       "name": "assemblyComponentMapping",
       "rows": 0,
       "columns": [
@@ -3393,7 +3430,8 @@
         "salesContactId",
         "defaultCc",
         "intercompanyCompanyId",
-        "readableId"
+        "readableId",
+        "partNumberDisplay"
       ]
     },
     {
@@ -3999,7 +4037,8 @@
         "responsibleEmployee",
         "planningHorizonDays",
         "allowCommonSupplyForProjects",
-        "deliveryDateControl"
+        "deliveryDateControl",
+        "planningTimeFenceDays"
       ]
     },
     {
@@ -4190,8 +4229,14 @@
         "requiresStaffing",
         "responsibleEmployee",
         "inspectionStorageUnitId",
-        "rejectedStorageUnitId"
+        "rejectedStorageUnitId",
+        "planningTimeFenceDays"
       ]
+    },
+    {
+      "name": "locationScheduleRun",
+      "rows": 0,
+      "columns": ["locationId", "companyId", "lastRunStartedAt"]
     },
     {
       "name": "nonConformance",
@@ -4449,7 +4494,8 @@
         "opportunityId",
         "completedDate",
         "customerEngineeringContactId",
-        "emailOrderOnAcceptance"
+        "emailOrderOnAcceptance",
+        "sendViaEmail"
       ]
     },
     {
@@ -4492,7 +4538,8 @@
         "pricingRuleId",
         "priceTrace",
         "sortOrder",
-        "taxCodeId"
+        "taxCodeId",
+        "partNumberDisplay"
       ]
     },
     {
@@ -5719,7 +5766,8 @@
         "workCenterId",
         "assignee",
         "storageUnitId",
-        "acceptedQuantity"
+        "acceptedQuantity",
+        "acceptedUnitIds"
       ]
     },
     {
@@ -7610,7 +7658,8 @@
         "projectId",
         "projectElementId",
         "planningGroupId",
-        "taxCodeId"
+        "taxCodeId",
+        "partNumberDisplay"
       ]
     },
     {
@@ -7627,6 +7676,36 @@
         "createdBy",
         "updatedAt",
         "updatedBy"
+      ]
+    },
+    {
+      "name": "plannedOrder",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "itemId",
+        "locationId",
+        "planningSegmentId",
+        "orderType",
+        "status",
+        "quantity",
+        "scrapQuantity",
+        "quantityTrace",
+        "dueDate",
+        "releaseDate",
+        "periodId",
+        "splitIndex",
+        "lowLevelCode",
+        "supplierId",
+        "firmedBy",
+        "firmedAt",
+        "jobId",
+        "purchaseOrderLineId",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
       ]
     },
     {
@@ -7662,7 +7741,8 @@
         "fromProjectId",
         "toProjectId",
         "projectStockTransferId",
-        "projectBorrowId"
+        "projectBorrowId",
+        "plannedOrderId"
       ]
     },
     {
@@ -8208,7 +8288,10 @@
         "deliveryDateCheckedAt",
         "deliveryDateOverriddenBy",
         "deliveryDateOverriddenAt",
-        "taxCodeId"
+        "taxCodeId",
+        "partNumberDisplay",
+        "customerPartId",
+        "customerPartRevision"
       ]
     },
     {
@@ -8261,7 +8344,8 @@
         "discountPercent",
         "serviceJobId",
         "taxCodeId",
-        "taxesShipping"
+        "taxesShipping",
+        "partNumberDisplay"
       ]
     },
     {
@@ -8492,7 +8576,8 @@
         "fulfillmentId",
         "serialNumber",
         "customerContractInvoiceLineId",
-        "previousInvoiceDate"
+        "previousInvoiceDate",
+        "partNumberDisplay"
       ]
     },
     {
@@ -8585,7 +8670,8 @@
         "supplierStatus",
         "intercompanyCompanyId",
         "readableId",
-        "supplierStageId"
+        "supplierStageId",
+        "partNumberDisplay"
       ]
     },
     {
@@ -8874,6 +8960,31 @@
         "customerContractId",
         "purchaseOrderId",
         "postError"
+      ]
+    },
+    {
+      "name": "paymentRequest",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "purchaseInvoiceId",
+        "purchaseOrderId",
+        "requestNumber",
+        "status",
+        "amount",
+        "currencyCode",
+        "dueDate",
+        "description",
+        "documentPath",
+        "isAutomatic",
+        "paymentId",
+        "idempotencyKey",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt",
+        "customFields"
       ]
     },
     {

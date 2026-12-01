@@ -303,18 +303,23 @@ export async function getCompanyTableCatalog(
     ORDER BY table_name, ordinal_position
   `.execute(db);
 
+  // Not information_schema's views: every company has tables of its own
+  // (searchIndex_<id>), and at 2,200 companies joining the views took 46 seconds.
   const primaryKeys = await sql<{
     table_name: string;
     column_name: string;
     ordinal_position: string | number;
   }>`
-    SELECT tc.table_name, kcu.column_name, kcu.ordinal_position
-    FROM information_schema.table_constraints tc
-    JOIN information_schema.key_column_usage kcu
-      ON kcu.constraint_name = tc.constraint_name
-      AND kcu.table_schema = tc.table_schema
-    WHERE tc.table_schema = 'public' AND tc.constraint_type = 'PRIMARY KEY'
-    ORDER BY tc.table_name, kcu.ordinal_position
+    SELECT t.relname AS table_name, a.attname AS column_name,
+           k.ord AS ordinal_position
+    FROM pg_constraint con
+    JOIN pg_class t ON t.oid = con.conrelid
+    JOIN pg_namespace nsp ON nsp.oid = t.relnamespace
+    CROSS JOIN LATERAL unnest(con.conkey)
+      WITH ORDINALITY AS k(attnum, ord)
+    JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = k.attnum
+    WHERE con.contype = 'p' AND nsp.nspname = 'public'
+    ORDER BY t.relname, k.ord
   `.execute(db);
 
   // Columns in ANY unique index (covers PKs, unique constraints, and bare

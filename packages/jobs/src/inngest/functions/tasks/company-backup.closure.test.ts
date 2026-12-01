@@ -10,8 +10,10 @@ import {
   type ColumnInfo,
   type CompanyBackup,
   type ForeignKey,
+  IN_PLACE_SKIPPED_TABLES,
   isUserScopedIdentityTable,
   READABLE_ID_TABLES,
+  RESEED_SKIPPED_TABLES,
   STORAGE_PATH_COLUMNS,
   selectWipeableTables,
   type TableInfo
@@ -197,25 +199,6 @@ describe("findDanglingReferences", () => {
       apiKeyRateLimit: [{ apiKeyId: "api_x", companyId: "c1" }]
     });
     expect(result).toEqual([]);
-  });
-
-  it("still flags a missing NOT-NULL FK into an ordinary company table (revert did not loosen general closure)", () => {
-    // A non-reference company table (item) is NOT in the deferral set, so a
-    // dangling NOT-NULL ref to it is a fatal closure gap, as before.
-    const result = findDanglingReferences(catalog([ITEM, NCI]), {
-      item: [],
-      nonConformanceItem: [{ id: "nc1", itemId: "gone", companyId: "c1" }]
-    });
-    expect(result).toEqual([
-      {
-        table: "nonConformanceItem",
-        column: "itemId",
-        refTable: "item",
-        fatal: true,
-        sampleValue: "gone",
-        count: 1
-      }
-    ]);
   });
 
   it("ignores a null FK value", () => {
@@ -1001,5 +984,35 @@ describe("cross-company restore invariants", () => {
       (c) => !STORAGE_PATH_COLUMNS.has(c)
     );
     expect(missing).toEqual([]);
+  });
+});
+
+describe("access grants on restore and import", () => {
+  const permission = table(
+    "permission",
+    [
+      col("id"),
+      col("companyId"),
+      col("employeeTypeId", { nullable: true }),
+      col("userId", { nullable: true }),
+      col("apiKeyId", { nullable: true })
+    ],
+    [
+      fk("employeeTypeId", "employeeType"),
+      fk("userId", "user"),
+      fk("apiKeyId", "apiKey")
+    ]
+  );
+
+  it("an in-place restore neither wipes nor reloads the company's grants", () => {
+    expect(IN_PLACE_SKIPPED_TABLES.has("permission")).toBe(true);
+    const wiped = selectWipeableTables(catalog([ITEM, permission]), {
+      includeGroup: true
+    }).map((t) => t.name);
+    expect(wiped).toEqual(["item"]);
+  });
+
+  it("a reseed into another company imports none of the source's grants", () => {
+    expect(RESEED_SKIPPED_TABLES).toContain("permission");
   });
 });

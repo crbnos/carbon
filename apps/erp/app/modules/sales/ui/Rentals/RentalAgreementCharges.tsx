@@ -27,15 +27,16 @@ import { useState } from "react";
 import { LuPlus, LuTrash } from "react-icons/lu";
 import { DateTime, Hyperlink } from "~/components";
 import { ConfirmDelete } from "~/components/Modals";
+import Money from "~/components/Money";
 import {
   useCompanyToday,
   useDrawerItem,
   usePercentFormatter,
-  usePermissions
+  usePermissions,
+  useBaseCurrency
 } from "~/hooks";
 import { path } from "~/utils/path";
 import RentalAgreementChargeForm from "./RentalAgreementChargeForm";
-import RentalMoney from "./RentalMoney";
 import type {
   RentalAgreement,
   RentalAgreementCharge,
@@ -60,6 +61,7 @@ const RentalAgreementCharges = ({
   invoiceLinks,
   lineId
 }: RentalAgreementChargesProps) => {
+  const baseCurrency = useBaseCurrency();
   const { t } = useLingui();
   const permissions = usePermissions();
   const percentFormatter = usePercentFormatter();
@@ -151,9 +153,11 @@ const RentalAgreementCharges = ({
                         </HStack>
                       </Td>
                       <Td className="text-right">
-                        <RentalMoney
+                        <Money
                           value={charge.amount}
-                          currencyCode={rentalAgreement.currencyCode}
+                          currency={
+                            rentalAgreement.currencyCode ?? baseCurrency
+                          }
                         />
                       </Td>
                       <Td className="text-right tabular-nums">
@@ -196,7 +200,11 @@ const RentalAgreementCharges = ({
                             icon={<LuTrash />}
                             variant="ghost"
                             size="sm"
-                            isDisabled={!permissions.can("delete", "sales")}
+                            isDisabled={
+                              !permissions.has({
+                                "sales.rentalAgreements": "Full"
+                              })
+                            }
                             onClick={() => openDelete(charge)}
                           />
                         )}
@@ -213,7 +221,10 @@ const RentalAgreementCharges = ({
             <Button
               variant="secondary"
               leftIcon={<LuPlus />}
-              isDisabled={!hasLines || !permissions.can("create", "sales")}
+              isDisabled={
+                !hasLines ||
+                !permissions.has({ "sales.rentalAgreements": "Create" })
+              }
               onClick={() => setAdding(true)}
             >
               <Trans>Add Charge</Trans>

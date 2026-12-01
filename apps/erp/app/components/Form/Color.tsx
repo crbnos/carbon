@@ -4,6 +4,7 @@
 
 import { useControlField, useField } from "@carbon/form";
 import { FormControl, FormErrorMessage, FormLabel } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { ColorPicker } from "~/components/ColorPicker";
 
 type ColorFieldProps = {
@@ -16,7 +17,7 @@ const Color = ({ name, label }: ColorFieldProps) => {
   const [value, setValue] = useControlField<string>(name);
 
   return (
-    <FormControl>
+    <FormControl data-testid={getTestId("field", name)}>
       <FormLabel isOptional={fieldIsOptional}>{label}</FormLabel>
       <input type="hidden" name={name} value={value ?? ""} />
       <ColorPicker value={value ?? "#000000"} onChange={setValue} />

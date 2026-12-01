@@ -7,6 +7,7 @@ import {
   findPaymentRequest,
   PAYMENT_REQUEST_ID_PREFIX
 } from "@carbon/database/payment-requests";
+import { round } from "@carbon/database/precision";
 import {
   codeSelections,
   confirmSyncs,
@@ -16,7 +17,6 @@ import {
 } from "@carbon/ee/ramp.server";
 import { storage } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
-import { round } from "@carbon/utils";
 import {
   isPostedRampBill,
   type RampBillLine,
@@ -227,6 +227,19 @@ export async function postRampInvoice(
     .eq("id", invoiceRowId)
     .eq("companyId", ctx.companyId)
     .maybeSingle();
+  return observedPost(readableId, observed, postError);
+}
+
+/** What a post came to, by the invoice read back after it: a lost response can
+ *  still have posted, and a clean one need not have. */
+export function observedPost(
+  readableId: string,
+  observed: {
+    data: { status: Parameters<typeof isPostedRampBill>[0] } | null;
+    error: { message: string } | null;
+  },
+  postError: string | undefined
+): { readableId: string } | { fail: string } {
   if (
     observed.error ||
     !observed.data ||

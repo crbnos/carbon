@@ -2,14 +2,14 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { round } from "@carbon/database/precision";
 import { Badge, BarProgress, cn } from "@carbon/react";
-import { round } from "@carbon/utils";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Handle, type NodeProps, Position } from "@xyflow/react";
 import { memo } from "react";
 import { Link, useLocation } from "react-router";
-import { withOrigin } from "~/utils/origin";
-import { path } from "~/utils/path";
+import { withOrigin } from "#/utils/origin";
+import { path } from "#/utils/path";
 
 type JobOperationNodeData = {
   id: string;

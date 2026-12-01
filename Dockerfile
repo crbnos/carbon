@@ -10,8 +10,11 @@ FROM node:24.22.1-slim AS deps
 WORKDIR /repo
 RUN corepack enable
 # Store on a cache mount, so a source-only commit relinks instead of refetching.
-ENV npm_config_store_dir=/pnpm/store
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc turbo.json lingui.config.js ./
+ENV pnpm_config_store_dir=/pnpm/store
+# The pull request checked the lockfile against minimumReleaseAge; here that
+# only re-reads the registry for every package.
+ENV pnpm_config_minimum_release_age=0
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json lingui.config.js ./
 # Only the apps this image can build — the rest would bust this layer for nothing.
 COPY apps/erp ./apps/erp
 COPY apps/mes ./apps/mes
@@ -21,14 +24,15 @@ COPY patches ./patches
 COPY scripts ./scripts
 # @carbon/content (glossary, the agent's doc corpus) lives with the docs it serves.
 COPY docs/content ./docs/content
-# Set before the install: its postinstall runs //#generate:mcp, which needs more
-# than node's default ~2 GB heap. Inherited by `build`.
+# The app builds need more than node's default ~2 GB heap. Inherited by `build`.
 ARG NODE_OPTIONS="--max-old-space-size=8024"
 ENV NODE_OPTIONS=${NODE_OPTIONS}
 # CI=1 as on any CI install: the postinstall leaves the MCP manifest to the task
 # that reads it. `build` makes it through turbo for erp; nothing else here does.
+# docs is here for docs/content alone: a project whose folder has no package.json
+# fails a frozen install unless it is left out.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store,sharing=locked \
-    CI=1 pnpm install --frozen-lockfile
+    CI=1 pnpm install --frozen-lockfile --filter '!docs'
 
 FROM deps AS build
 ARG APP
@@ -40,15 +44,18 @@ RUN rm -rf apps/${APP}/node_modules/.vite apps/${APP}/node_modules/.ignored_*
 
 # --- Bootstrap image (DB migrations + first-boot seed) ---------------------
 # Runs two commands, both in packages/database: `supabase migration up` and
-# `tsx src/seed.ts`. It installs that one package and nothing else, so it does
-# not build on `deps`. It keeps the supabase CLI and tsx/esbuild that `runner`
+# `pnpm run db:seed`. It installs that one package and nothing else, so it does
+# not build on `deps`. It keeps the supabase CLI and oxc-node that `runner`
 # strips for its CVE posture, so it is never exposed and is scanned
 # report-only. Kept BEFORE `runner` so `runner` stays the default build stage.
 FROM node:24.22.1-slim AS bootstrap-deps
 WORKDIR /repo
 RUN corepack enable
-ENV npm_config_store_dir=/pnpm/store
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+ENV pnpm_config_store_dir=/pnpm/store
+# The pull request checked the lockfile against minimumReleaseAge; here that
+# only re-reads the registry for every package.
+ENV pnpm_config_minimum_release_age=0
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches ./patches
 # @carbon/config is the package's one workspace dependency.
 COPY packages/config ./packages/config
@@ -64,10 +71,9 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store,sharing=locked \
 # go; a package missing from this list only costs size.
 RUN find node_modules/.pnpm -maxdepth 1 -type d \( \
         -name 'sst@*' -o -name 'sst-linux-*' -o -name 'sst-darwin-*' -o -name 'sst-win32-*' -o \
-        -name '@biomejs+*' -o \
+        -name 'oxlint@*' -o -name '@oxlint+*' -o \
         -name 'turbo@*' -o -name '@turbo+*' -o \
-        -name 'typescript@*' -o \
-        -name 'ts-morph@*' -o -name '@ts-morph+*' -o \
+        -name 'typescript@*' -o -name '@typescript+*' -o \
         -name 'vite@*' -o -name 'rolldown@*' -o -name '@rolldown+*' -o \
         -name 'vitest@*' -o -name '@vitest+*' -o \
         -name 'npm@*' -o \
@@ -121,13 +127,15 @@ RUN find node_modules -type f \( -name '*.d.ts' -o -name '*.d.mts' \
 FROM node:24.22.1-slim AS runner
 ARG APP
 WORKDIR /repo
-ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
+# Pre-seeded corepack cache: the start command is a pnpm script, and fetching
+# pnpm then would make a container's start wait on npmjs.
+COPY --from=deps /root/.cache/node/corepack /root/.cache/node/corepack
 ENV NODE_ENV=production
 ENV PORT=3000
 # Date derivation assumes UTC until company/location timezones are threaded everywhere
 ENV TZ=UTC
-COPY --from=deps /repo/package.json /repo/pnpm-lock.yaml /repo/pnpm-workspace.yaml /repo/.npmrc ./
+COPY --from=deps /repo/package.json /repo/pnpm-lock.yaml /repo/pnpm-workspace.yaml ./
 COPY --from=prod-deps /repo/node_modules ./node_modules
 COPY --from=prod-deps /repo/packages ./packages
 COPY --from=prod-deps /repo/apps/${APP} ./apps/${APP}

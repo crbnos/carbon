@@ -3,11 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
-import { ValidatedForm } from "@carbon/form";
-import { ChoiceCardGroup, toastError } from "@carbon/react";
+import { useAutofillQuery, ValidatedForm } from "@carbon/form";
+import { ChoiceCardGroup } from "@carbon/react";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { LuCalendarRange, LuInfinity } from "react-icons/lu";
 import type { z } from "zod";
 import {
@@ -78,7 +78,6 @@ const RentalAgreementDetailsForm = ({
   const isEditing = !!initialValues.id;
 
   const [customerId, setCustomerId] = useState(initialValues.customerId);
-  const latestCustomerId = useRef(initialValues.customerId);
   const [customerLocationId, setCustomerLocationId] = useState(
     initialValues.customerLocationId
   );
@@ -97,40 +96,44 @@ const RentalAgreementDetailsForm = ({
 
   // A new customer brings its own currency, sales contact and shipping
   // site; the old customer's would be wrong.
-  const onCustomerChange = async (
-    option: { value: string | undefined } | null
-  ) => {
-    const next = option?.value ?? "";
-    setCustomerId(next);
-    latestCustomerId.current = next;
+  const onCustomerChange = (option: { value: string | undefined } | null) => {
+    setCustomerId(option?.value ?? "");
     setCustomerLocationId(undefined);
     // Contacts belong to one customer.
     setContacts({ primaryId: undefined, contacts: [] });
-    if (!next || !carbon) return;
-
-    const { data, error } = await carbon
-      .from("customer")
-      .select(
-        "currencyCode, salesContactId, customerShipping!customerShipping_customerId_fkey(shippingCustomerLocationId)"
-      )
-      .eq("id", next)
-      .single();
-    // The customer was changed again while this read was in flight: its
-    // answer is for a customer no longer picked.
-    if (latestCustomerId.current !== next) return;
-    if (error) {
-      toastError(t`Error fetching customer data`, error);
-      return;
-    }
-    if (data.currencyCode) setCurrencyCode(data.currencyCode);
-    setContacts({
-      primaryId: data.salesContactId ?? undefined,
-      contacts: []
-    });
-    setCustomerLocationId(
-      data.customerShipping?.[0]?.shippingCustomerLocationId ?? undefined
-    );
   };
+  const customerAutofill = useAutofillQuery({
+    key: ["rental-agreement-customer", customerId],
+    enabled: Boolean(customerId),
+    query: async () => {
+      const { data, error } = await carbon
+        .from("customer")
+        .select(
+          "currencyCode, salesContactId, customerShipping!customerShipping_customerId_fkey(shippingCustomerLocationId)"
+        )
+        .eq("id", customerId)
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    values: { currencyCode, contacts, customerLocationId },
+    fields: (customer) => ({
+      currencyCode: customer.currencyCode || undefined,
+      contacts: {
+        primaryId: customer.salesContactId ?? undefined,
+        contacts: []
+      },
+      customerLocationId:
+        customer.customerShipping?.[0]?.shippingCustomerLocationId ?? undefined
+    }),
+    onFill: (patch) => {
+      if (patch.currencyCode) setCurrencyCode(patch.currencyCode);
+      if (patch.contacts) setContacts(patch.contacts);
+      if (patch.customerLocationId) {
+        setCustomerLocationId(patch.customerLocationId);
+      }
+    }
+  });
 
   return (
     <ValidatedForm
@@ -163,6 +166,7 @@ const RentalAgreementDetailsForm = ({
               autoFocus={!isEditing}
               name="customerId"
               label={t`Customer`}
+              isLoading={customerAutofill.isFetching}
               onChange={onCustomerChange}
             />
             <CustomerLocation
@@ -275,8 +279,8 @@ const RentalAgreementDetailsForm = ({
             isDisabled={
               isMissingEndDate ||
               (isEditing
-                ? !permissions.can("update", "sales")
-                : !permissions.can("create", "sales"))
+                ? !permissions.has({ "sales.rentalAgreements": "Edit" })
+                : !permissions.has({ "sales.rentalAgreements": "Create" }))
             }
           >
             <Trans>Next</Trans>

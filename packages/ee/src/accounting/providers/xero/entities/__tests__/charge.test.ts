@@ -2,8 +2,10 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fakeDatabase } from "../../../../core/fake-database-test-fixture";
 import { JournalEntrySyncError } from "../../../../core/posting";
+import { jsonResponse, xeroProvider } from "../../../provider-test-fixture";
 import {
   mapChargeToXeroBankTransaction,
   type XeroCardCharge,
@@ -19,25 +21,6 @@ import {
  * Type (SPEND for a Charge, RECEIVE for a Credit), transaction-currency
  * amounts with CurrencyRate pinned for foreign charges.
  */
-
-const { linked } = vi.hoisted(() => ({ linked: [] as unknown[] }));
-vi.mock("../../../../core/utils", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../../../core/utils")>()),
-  withTriggersDisabled: async (
-    _db: unknown,
-    cb: (tx: unknown) => Promise<unknown>
-  ) => {
-    const b = {
-      values: (row: unknown) => {
-        linked.push(row);
-        return b;
-      },
-      onConflict: () => b,
-      execute: async () => []
-    };
-    return cb({ insertInto: () => b });
-  }
-}));
 
 const charge = (overrides: Partial<XeroCardCharge> = {}): XeroCardCharge => ({
   id: "ct_1",
@@ -291,39 +274,72 @@ describe("mapChargeToXeroBankTransaction", () => {
   });
 });
 
-function makeSyncer(args: {
-  request?: (method: string, url: string, init?: RequestInit) => unknown;
-  mapping?: unknown;
-  local?: Partial<XeroCardCharge>;
-}) {
-  linked.length = 0;
-  const syncer = new XeroChargeSyncer({
-    database: {} as never,
+afterEach(() => vi.unstubAllGlobals());
+
+/** The syncer over stored mappings and a real XeroProvider; `answer` is what
+ *  Xero answers each request. */
+function makeSyncer(
+  args: {
+    answer?: (method: string) => Response;
+    mapping?: Record<string, unknown>;
+    local?: Partial<XeroCardCharge>;
+  } = {}
+) {
+  const own = {
+    entityType: "charge",
+    entityId: "ct_1",
+    integration: "xero",
     companyId: "company-1",
-    provider: { id: "xero", request: args.request ?? vi.fn() } as never,
+    metadata: null
+  };
+  const db = fakeDatabase({
+    externalIntegrationMapping: args.mapping
+      ? [{ ...own, ...args.mapping }]
+      : [
+          { ...own, companyId: "company-2", externalId: "elsewhere" },
+          { ...own, integration: "quickbooks", externalId: "elsewhere" }
+        ]
+  });
+  const requests: { method: string; url: string; body: unknown }[] = [];
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
+    const method = init.method ?? "GET";
+    requests.push({
+      method,
+      url: url.replace("https://api.xero.com/api.xro/2.0", ""),
+      body: init.body ? JSON.parse(String(init.body)) : null
+    });
+    return args.answer?.(method) ?? jsonResponse({}, 500);
+  });
+  const syncer = new XeroChargeSyncer({
+    database: db.database,
+    companyId: "company-1",
+    provider: xeroProvider(),
     config: { enabled: true, direction: "push-to-accounting", owner: "carbon" },
     entityType: "charge"
   });
   if (args.local) {
     vi.spyOn(syncer, "fetchLocal").mockResolvedValue(charge(args.local));
   }
-  (syncer as unknown as Record<string, unknown>).mappingService = {
-    getByEntity: async () => args.mapping ?? null
-  };
-  return syncer as unknown as XeroChargeSyncer & {
-    shouldSync(context: {
-      direction: "push" | "pull";
-      localEntity?: XeroCardCharge;
-      isFirstSync: boolean;
-      entityId: string;
-    }): boolean | string;
-    upsertRemote(data: unknown, localId: string): Promise<string>;
-  };
+  return Object.assign(
+    syncer as unknown as XeroChargeSyncer & {
+      shouldSync(context: {
+        direction: "push" | "pull";
+        localEntity?: XeroCardCharge;
+        isFirstSync: boolean;
+        entityId: string;
+      }): boolean | string;
+      upsertRemote(data: unknown, localId: string): Promise<string>;
+    },
+    { requests, mappings: () => db.rows("externalIntegrationMapping") }
+  );
 }
+
+const transactions = (...BankTransactions: Record<string, unknown>[]) =>
+  jsonResponse({ BankTransactions });
 
 describe("XeroChargeSyncer.shouldSync (mirrors isDocBackedCharge)", () => {
   const push = (local: XeroCardCharge) =>
-    makeSyncer({}).shouldSync({
+    makeSyncer().shouldSync({
       direction: "push",
       localEntity: local,
       isFirstSync: true,
@@ -354,7 +370,7 @@ describe("XeroChargeSyncer.shouldSync (mirrors isDocBackedCharge)", () => {
 
   it("refuses pulls", () => {
     expect(
-      makeSyncer({}).shouldSync({
+      makeSyncer().shouldSync({
         direction: "pull",
         isFirstSync: true,
         entityId: "bt-1"
@@ -364,70 +380,51 @@ describe("XeroChargeSyncer.shouldSync (mirrors isDocBackedCharge)", () => {
 });
 
 describe("XeroChargeSyncer transport", () => {
-  it("creates with PUT /BankTransactions (unit precision opted in)", async () => {
-    const requests: Array<{ method: string; url: string; body: unknown }> = [];
-    const syncer = makeSyncer({
-      request: async (method, url, init) => {
-        requests.push({
-          method,
-          url,
-          body: init?.body ? JSON.parse(String(init.body)) : null
-        });
-        if (method === "GET")
-          return { error: false, data: { BankTransactions: [] } };
-        return {
-          error: false,
-          data: { BankTransactions: [{ BankTransactionID: "bt-remote" }] }
-        };
-      }
-    });
-    const payload = mapChargeToXeroBankTransaction({
+  const payload = () =>
+    mapChargeToXeroBankTransaction({
       charge: charge(),
       costing: costing(),
       ...base
     });
 
-    await expect(syncer.upsertRemote(payload, "ct_1")).resolves.toBe(
+  it("creates with PUT /BankTransactions (unit precision opted in)", async () => {
+    const syncer = makeSyncer({
+      answer: (method) =>
+        method === "GET"
+          ? transactions()
+          : transactions({ BankTransactionID: "bt-remote" })
+    });
+
+    await expect(syncer.upsertRemote(payload(), "ct_1")).resolves.toBe(
       "bt-remote"
     );
-    expect(requests).toEqual([
+    expect(syncer.requests).toEqual([
       {
         method: "GET",
-        url: `/BankTransactions?where=${encodeURIComponent(`Reference==${JSON.stringify(payload.Reference)}`)}&page=1`,
+        url: `/BankTransactions?where=${encodeURIComponent(`Reference==${JSON.stringify(payload().Reference)}`)}&page=1`,
         body: null
       },
       {
         method: "PUT",
         url: "/BankTransactions?unitdp=4",
-        body: { BankTransactions: [JSON.parse(JSON.stringify(payload))] }
+        body: { BankTransactions: [JSON.parse(JSON.stringify(payload()))] }
       }
     ]);
   });
 
   it("deletes a mapped Voided charge with POST Status DELETED and tombstones the mapping", async () => {
-    const requests: Array<{ method: string; url: string; body: unknown }> = [];
+    const remote = {
+      BankTransactionID: "bt-remote",
+      Type: "SPEND",
+      BankAccount: { Code: "card" },
+      LineItems: []
+    };
     const syncer = makeSyncer({
-      request: async (method, url, init) => {
-        requests.push({
-          method,
-          url,
-          body: init?.body ? JSON.parse(String(init.body)) : null
-        });
-        return {
-          error: false,
-          data: {
-            BankTransactions: [
-              {
-                BankTransactionID: "bt-remote",
-                Type: "SPEND",
-                BankAccount: { Code: "card" },
-                LineItems: [],
-                Status: method === "GET" ? "AUTHORISED" : "DELETED"
-              }
-            ]
-          }
-        };
-      },
+      answer: (method) =>
+        transactions({
+          ...remote,
+          Status: method === "GET" ? "AUTHORISED" : "DELETED"
+        }),
       mapping: { externalId: "bt-remote", metadata: { retained: true } },
       local: { status: "Voided" }
     });
@@ -437,121 +434,91 @@ describe("XeroChargeSyncer transport", () => {
       action: "deleted",
       remoteId: "bt-remote"
     });
-    expect(requests).toEqual([
+    expect(syncer.requests).toEqual([
       { method: "GET", url: "/BankTransactions/bt-remote", body: null },
       {
         method: "POST",
         url: "/BankTransactions/bt-remote",
-        body: {
-          BankTransactions: [
-            {
-              BankTransactionID: "bt-remote",
-              Type: "SPEND",
-              BankAccount: { Code: "card" },
-              LineItems: [],
-              Status: "DELETED"
-            }
-          ]
-        }
+        body: { BankTransactions: [{ ...remote, Status: "DELETED" }] }
       }
     ]);
-    expect(linked[0]).toMatchObject({
-      entityId: "ct_1",
-      externalId: "bt-remote",
-      metadata: { retained: true, voided: true }
-    });
+    expect(syncer.mappings()).toMatchObject([
+      {
+        entityId: "ct_1",
+        externalId: "bt-remote",
+        metadata: { retained: true, voided: true }
+      }
+    ]);
   });
 
   it("never tombstones an unconfirmed Xero deletion", async () => {
     const syncer = makeSyncer({
       local: { status: "Voided" },
       mapping: { externalId: "bt-remote" },
-      request: async () => ({ error: false, data: { BankTransactions: [] } })
+      answer: () => transactions()
     });
     expect(await syncer.pushToAccounting("ct_1")).toMatchObject({
       status: "error"
     });
-    expect(linked).toHaveLength(0);
+    expect(syncer.mappings()).toMatchObject([
+      { externalId: "bt-remote", metadata: null }
+    ]);
   });
 
-  it("skips repeat deletes after the durable marker", async () => {
-    const request = vi.fn();
-    const syncer = makeSyncer({
-      request,
-      mapping: { externalId: "bt-remote", metadata: { voided: true } },
-      local: { status: "Voided" }
-    });
-
+  it("refuses to void a charge only another company or provider pushed", async () => {
+    const syncer = makeSyncer({ local: { status: "Voided" } });
     expect(await syncer.pushToAccounting("ct_1")).toMatchObject({
-      status: "success",
-      action: "deleted"
+      status: "error"
     });
-    expect(request).not.toHaveBeenCalled();
+    expect(syncer.requests).toEqual([]);
+  });
+
+  it.each<[string, Record<string, unknown>, XeroCardCharge["status"], object]>([
+    [
+      "deletes nothing again after the durable marker",
+      { metadata: { voided: true } },
+      "Voided",
+      { status: "success", action: "deleted" }
+    ],
+    [
+      "keeps a pushed Posted charge immutable",
+      {},
+      "Posted",
+      { status: "skipped", remoteId: "bt-remote" }
+    ]
+  ])("%s", async (_, mapping, status, result) => {
+    const syncer = makeSyncer({
+      mapping: { externalId: "bt-remote", ...mapping },
+      local: { status }
+    });
+    expect(await syncer.pushToAccounting("ct_1")).toMatchObject(result);
+    expect(syncer.requests).toEqual([]);
   });
 
   it("recovers an accepted create on retry without another PUT after the key expires", async () => {
-    const payload = mapChargeToXeroBankTransaction({
-      charge: charge(),
-      costing: costing(),
-      ...base
-    });
-    const request = vi.fn(async (_method: string) => ({
-      error: false,
-      data: {
-        BankTransactions: [
-          {
-            BankTransactionID: "remote-original",
-            Reference: payload.Reference,
-            Status: "AUTHORISED"
-          }
-        ]
-      }
-    }));
-    await expect(
-      makeSyncer({ request }).upsertRemote(payload, "ct_1")
-    ).resolves.toBe("remote-original");
-    expect(request).toHaveBeenCalledTimes(1);
-    expect(request.mock.calls[0]?.[0]).toBe("GET");
-  });
-
-  it("refuses to create when recovery finds multiple transactions or the lookup fails", async () => {
-    const payload = mapChargeToXeroBankTransaction({
-      charge: charge(),
-      costing: costing(),
-      ...base
-    });
-    for (const response of [
-      {
-        error: false,
-        data: {
-          BankTransactions: [
-            { BankTransactionID: "a" },
-            { BankTransactionID: "b" }
-          ]
-        }
-      },
-      { error: true, code: 503, message: "Unavailable", data: null }
-    ]) {
-      const request = vi.fn(async () => response);
-      await expect(
-        makeSyncer({ request }).upsertRemote(payload, "ct_1")
-      ).rejects.toThrow();
-      expect(request).toHaveBeenCalledTimes(1);
-    }
-  });
-
-  it("keeps a pushed Posted charge immutable (idempotent skip)", async () => {
-    const request = vi.fn();
     const syncer = makeSyncer({
-      request,
-      mapping: { externalId: "bt-remote" },
-      local: { status: "Posted" }
+      answer: () =>
+        transactions({
+          BankTransactionID: "remote-original",
+          Reference: payload().Reference,
+          Status: "AUTHORISED"
+        })
     });
+    await expect(syncer.upsertRemote(payload(), "ct_1")).resolves.toBe(
+      "remote-original"
+    );
+    expect(syncer.requests.map(({ method }) => method)).toEqual(["GET"]);
+  });
 
-    expect(await syncer.pushToAccounting("ct_1")).toMatchObject({
-      status: "skipped",
-      remoteId: "bt-remote"
-    });
-    expect(request).not.toHaveBeenCalled();
+  it.each([
+    [
+      "finds two transactions",
+      () => transactions({ BankTransactionID: "a" }, { BankTransactionID: "b" })
+    ],
+    ["fails", () => jsonResponse({ Message: "Unavailable" }, 503)]
+  ])("refuses to create when the recovery lookup %s", async (_, answer) => {
+    const syncer = makeSyncer({ answer });
+    await expect(syncer.upsertRemote(payload(), "ct_1")).rejects.toThrow();
+    expect(syncer.requests.map(({ method }) => method)).toEqual(["GET"]);
   });
 });

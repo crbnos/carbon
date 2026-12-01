@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
-import { formatDate, formatMoney } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
 import { useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -18,8 +18,8 @@ import {
   LuUser
 } from "react-icons/lu";
 import { EmployeeAvatar, Hyperlink, Table } from "~/components";
+import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
-import { useCurrencyDecimalsLookup } from "~/hooks";
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
 import { reimbursementStatus } from "../../invoicing.models";
@@ -37,11 +37,9 @@ const ReimbursementsTable = memo(
   ({ data, count, infinite }: ReimbursementsTableProps) => {
     const { t } = useLingui();
     const { locale } = useLocale();
-    // Each reimbursement carries its own currencyCode, so the amount is
-    // formatted per row from a decimals lookup rather than a single-currency
-    // hook — and there is no cross-currency total, which would sum unlike
+    // Each reimbursement carries its own currencyCode, so each row shows its
+    // own — and there is no cross-currency total, which would sum unlike
     // units into a meaningless number.
-    const currencyDecimals = useCurrencyDecimalsLookup();
     const [people] = usePeople();
 
     const columns = useMemo<ColumnDef<ReimbursementRow>[]>(
@@ -110,19 +108,12 @@ const ReimbursementsTable = memo(
         {
           accessorKey: "amount",
           header: t`Amount`,
-          cell: ({ row }) => {
-            const code = row.original.currencyCode || "USD";
-            return (
-              <span className="tabular-nums">
-                {formatMoney(
-                  row.original.amount,
-                  locale,
-                  code,
-                  currencyDecimals(code)
-                )}
-              </span>
-            );
-          },
+          cell: ({ row }) => (
+            <Money
+              value={row.original.amount}
+              currency={row.original.currencyCode || "USD"}
+            />
+          ),
           meta: { icon: <LuCoins />, mobile: "P2" }
         },
         {
@@ -132,7 +123,7 @@ const ReimbursementsTable = memo(
           meta: { icon: <LuCreditCard /> }
         }
       ],
-      [t, locale, currencyDecimals, people]
+      [t, locale, people]
     );
 
     return (

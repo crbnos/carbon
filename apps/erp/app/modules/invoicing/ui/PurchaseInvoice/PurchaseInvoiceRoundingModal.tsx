@@ -16,7 +16,7 @@ import {
   ModalTitle,
   toast
 } from "@carbon/react";
-import { INPUT_FORMAT } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Number, Submit } from "~/components/Form";
 import { useCurrencyDecimals, useCurrencyFormatter } from "~/hooks";

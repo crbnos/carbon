@@ -3,26 +3,36 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
-import { distinctItemText, EPSILON } from "@carbon/utils";
+import { EPSILON } from "@carbon/database/precision";
+import { distinctItemText } from "@carbon/utils/items";
+import { formatLinePartNumber, type PartNumberDisplay } from "./part-number";
 
 type SalesInvoiceLineRow =
   Database["public"]["Views"]["salesInvoiceLines"]["Row"];
 
 /**
- * A service job's labor or fixed price line: a Service line with no item,
- * named by its description. "Labor" is the type those lines had before
- * 2026-11-01.
+ * A line with no item, named by its description: a service job's labor or
+ * fixed price line ("Labor" is the type those lines had before 2026-11-01),
+ * or a rental agreement's rent or charge line.
  */
 function isItemlessServiceLine(line: SalesInvoiceLineRow) {
   return (
     (line?.invoiceLineType === "Service" ||
-      line?.invoiceLineType === "Labor") &&
+      line?.invoiceLineType === "Labor" ||
+      line?.invoiceLineType === "Rental") &&
     !line?.itemId
   );
 }
 
+/**
+ * A sales invoice line's title: the asset for a Fixed Asset line, the
+ * description for a Comment line or an itemless Service line, else the line's
+ * part numbers per its display choice. `draft` is the Edit document modal's
+ * unsaved pick.
+ */
 export function getLineDescription(
-  line: Database["public"]["Views"]["salesInvoiceLines"]["Row"]
+  line: Database["public"]["Views"]["salesInvoiceLines"]["Row"],
+  draft?: PartNumberDisplay
 ) {
   switch (line?.invoiceLineType) {
     case "Fixed Asset":
@@ -34,9 +44,17 @@ export function getLineDescription(
     case "Comment":
       return line?.description;
     default:
-      return isItemlessServiceLine(line)
-        ? line?.description
-        : line?.itemReadableId;
+      if (isItemlessServiceLine(line)) return line?.description;
+      return formatLinePartNumber(
+        "salesInvoice",
+        {
+          ours: line?.itemReadableId,
+          theirs: line?.customerPartId,
+          theirsRevision: line?.customerPartRevision
+        },
+        line?.partNumberDisplay,
+        draft
+      );
   }
 }
 

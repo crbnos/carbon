@@ -42,7 +42,7 @@ expands each
 entity's `write` map into one `<entity>.update` action: an input keyed by the
 entity name (the record, `required: true`), plus one optional input per writable
 column typed from the swagger schema. It sets `update: { entity }` and
-`permission: { module: entry.permission, action: "update" }`, and labels it
+`permission: gateOn(<the page(s) of the entity's table>, "Edit")` (a `Gate`), and labels it
 `Update a/an <entity>`. A hand-written id that collides with a generated one is a
 **build error**, not a silent overwrite.
 
@@ -227,7 +227,8 @@ and every read of a record by the run's company goes through it:
 
 The company filter is the only thing that keeps out a user of another company
 the owner also belongs to: `user` RLS shows every user who shares any company
-with the reader. Pinned by `company-scope.test.ts`.
+with the reader. Pinned by `e2e/database/workflows/entity-loader.test.ts`
+and `search.test.ts`.
 
 ## `notify`
 

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { round } from "@carbon/database/precision";
 import { MultiSelect, ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -17,7 +18,7 @@ import {
   ModalTitle,
   useDisclosure
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP, round } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useCallback, useEffect, useMemo, useRef } from "react";
@@ -32,6 +33,7 @@ import {
 } from "~/components/Editable";
 import { Submit } from "~/components/Form";
 import { ConfirmDelete } from "~/components/Modals";
+import Money from "~/components/Money";
 import {
   rowMenuColumn,
   setupGridHeight,
@@ -53,9 +55,8 @@ import {
   customerContractLinesAddValidator,
   isProjectBillingMethod
 } from "../../sales.models";
-import ContractLineForm from "./ContractLineForm";
-import ContractMoney from "./ContractMoney";
 import { contractLineFormValues, contractLineName } from "./contractGrid";
+import ContractLineForm from "./ContractLineForm";
 import type { Contract, ContractLine } from "./types";
 
 type ProductRow = {
@@ -68,6 +69,8 @@ type ProductRow = {
   rateUnit: ContractLine["rateUnit"];
   /** Percent points, as the cell edits them. */
   discountPercent: number;
+  /** Percent points, as the cell edits them. */
+  taxPercent: number;
   startDate: string;
   endDate: string | null;
   total: number;
@@ -99,7 +102,7 @@ const ContractProductsGrid = ({
   const { currencyCode } = contract;
   const contractEndDate = contract.endDate;
   const currencyDecimals = useCurrencyDecimals(currencyCode);
-  const canEdit = permissions.can("update", "sales");
+  const canEdit = permissions.has({ "sales.serviceContracts": "Edit" });
 
   const addProducts = useDisclosure();
   const editing = useDrawerItem<ContractLine>();
@@ -138,6 +141,7 @@ const ContractProductsGrid = ({
         rate: Number(line.rate),
         rateUnit: line.rateUnit,
         discountPercent: round(Number(line.discountPercent) * 100),
+        taxPercent: round(Number(line.taxPercent) * 100),
         startDate: line.startDate,
         endDate: line.endDate,
         total: lineTotals[line.id] ?? 0
@@ -189,11 +193,7 @@ const ContractProductsGrid = ({
         accessorKey: "rate",
         header: t`Rate`,
         cell: ({ row }) => (
-          <ContractMoney
-            value={row.original.rate}
-            currencyCode={currencyCode}
-            rate
-          />
+          <Money value={row.original.rate} currency={currencyCode} rate />
         )
       },
       {
@@ -213,6 +213,18 @@ const ContractProductsGrid = ({
           row.original.discountPercent > 0 ? (
             <span className="tabular-nums">
               {percent.format(row.original.discountPercent / 100)}
+            </span>
+          ) : (
+            <span className="text-muted-foreground">—</span>
+          )
+      },
+      {
+        accessorKey: "taxPercent",
+        header: t`Tax`,
+        cell: ({ row }) =>
+          row.original.taxPercent > 0 ? (
+            <span className="tabular-nums">
+              {percent.format(row.original.taxPercent / 100)}
             </span>
           ) : (
             <span className="text-muted-foreground">—</span>
@@ -252,10 +264,7 @@ const ContractProductsGrid = ({
         header: t`Total`,
         cell: ({ row }) => (
           <span className="font-medium">
-            <ContractMoney
-              value={row.original.total}
-              currencyCode={currencyCode}
-            />
+            <Money value={row.original.total} currency={currencyCode} />
           </span>
         )
       }
@@ -312,6 +321,12 @@ const ContractProductsGrid = ({
         step: INPUT_STEP.percent,
         formatOptions: INPUT_FORMAT.percentPoints
       }),
+      taxPercent: EditableNumber<ProductRow>(onCellEdit, {
+        minValue: 0,
+        maxValue: 100,
+        step: INPUT_STEP.percent,
+        formatOptions: INPUT_FORMAT.percentPoints
+      }),
       startDate: EditableDate<ProductRow>(onCellEdit, { label: t`Start` }),
       endDate: EditableDate<ProductRow>(onCellEdit, {
         label: t`End`,
@@ -354,7 +369,7 @@ const ContractProductsGrid = ({
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.can("delete", "sales")}
+            disabled={!permissions.has({ "sales.serviceContracts": "Full" })}
             onClick={() => openDelete(line)}
           >
             <MenuIcon icon={<LuTrash />} />
@@ -382,7 +397,9 @@ const ContractProductsGrid = ({
           </p>
           <Button
             leftIcon={<LuPlus />}
-            isDisabled={!permissions.can("create", "sales")}
+            isDisabled={
+              !permissions.has({ "sales.serviceContracts": "Create" })
+            }
             onClick={addProducts.onOpen}
           >
             <Trans>Add Services</Trans>
@@ -424,7 +441,9 @@ const ContractProductsGrid = ({
             <Button
               variant="secondary"
               leftIcon={<LuPlus />}
-              isDisabled={!permissions.can("create", "sales")}
+              isDisabled={
+                !permissions.has({ "sales.serviceContracts": "Create" })
+              }
               onClick={addProducts.onOpen}
             >
               <Trans>Add Services</Trans>

@@ -19,10 +19,10 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { LuGitBranchPlus, LuGitPullRequestCreateArrow } from "react-icons/lu";
 import { useFetcher } from "react-router";
-import type { action as endShiftAction } from "~/routes/x+/end-shift";
-import { inventoryAdjustmentValidator } from "~/services/inventory.service";
-import { useItems } from "~/stores";
-import { path } from "~/utils/path";
+import type { action as endShiftAction } from "#/routes/x+/end-shift";
+import { inventoryAdjustmentValidator } from "#/services/inventory.service";
+import { useItems } from "#/stores";
+import { path } from "#/utils/path";
 import { ToolSurface, useToolSurface } from "./MoreSheet";
 
 export function AdjustInventory({ add }: { add: boolean }) {
@@ -86,7 +86,6 @@ export function AdjustInventory({ add }: { add: boolean }) {
     fetchStorageUnitsByLocationId();
   });
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the result object so every completed submission toasts once, repeated failures included
   useEffect(() => {
     if (fetcher.data?.success === true) {
       surface.done();
@@ -98,6 +97,7 @@ export function AdjustInventory({ add }: { add: boolean }) {
         fetcher.data?.message ?? t`Failed to complete inventory adjustment`
       );
     }
+    // oxlint-disable-next-line react/exhaustive-deps -- keyed on the result object so every completed submission toasts once, repeated failures included
   }, [fetcher.data]);
 
   const itemOptions = useMemo(() => {

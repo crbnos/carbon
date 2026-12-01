@@ -13,8 +13,6 @@ import {
   CarbonError,
   type ServiceContext
 } from "@carbon/api/service-fn.server";
-import { hasPermission } from "@carbon/auth";
-import { getUserClaims } from "@carbon/auth/users.server";
 import type { Database, Json } from "@carbon/database";
 import {
   fetchAllByIds,
@@ -22,6 +20,7 @@ import {
   fetchAllRecords,
   getCompanyTimeZone
 } from "@carbon/database";
+import { type ExpandedClaims, holdsGate } from "@carbon/database/access";
 import { isBeforeCutover } from "@carbon/database/accounting-cutover-dates";
 import {
   type Kysely,
@@ -37,7 +36,14 @@ import {
 import { toJson } from "@carbon/database/json";
 import type { AccountClass } from "@carbon/database/ledger";
 import { debit, toStoredAmount } from "@carbon/database/ledger";
-import { assertBalanced, equals } from "@carbon/database/precision";
+import {
+  assertBalanced,
+  equals,
+  applyRate,
+  deriveRate,
+  EPSILON,
+  round
+} from "@carbon/database/precision";
 import { withInspectionRelease } from "@carbon/database/quality";
 import {
   gte,
@@ -56,6 +62,11 @@ import {
   convertUnitPrice,
   supplierPartCurrency
 } from "@carbon/database/supplier-part-price";
+import {
+  groupByTaxRate,
+  memoAmounts,
+  type TaxCodeInput
+} from "@carbon/database/tax-components";
 import { PurchaseOrderEmail } from "@carbon/documents/email";
 import {
   getPurchaseOrderDisplayId,
@@ -64,6 +75,7 @@ import {
 import {
   getApprovalRuleByAmount,
   getApproverUserIdsForRule,
+  getCompanyAdminIds,
   getDocumentApproval,
   isApprovalRequired,
   rejectRequest
@@ -81,25 +93,18 @@ import { isModelRawDownloadable } from "@carbon/files/cad";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
+import { async } from "@carbon/utils/async";
 import {
-  addDays,
-  addMonths,
-  applyRate,
-  async,
-  BILLABLE_LEASE_STATUSES,
-  buildJournalLineDimensionInserts,
-  buildLesseeSchedule,
-  datetime,
-  deriveRate,
   EMAIL_ATTACHMENT_URL_SECONDS,
-  EPSILON,
+  PO_EMAIL_ATTACHMENT_LIMIT_MB
+} from "@carbon/utils/const";
+import { datetime } from "@carbon/utils/datetime";
+import { buildJournalLineDimensionInserts } from "@carbon/utils/journal-dimensions";
+import {
+  addMonths,
+  BILLABLE_LEASE_STATUSES,
+  buildLesseeSchedule,
   escalatedLeasePayment,
-  escapeHTMLChars,
-  getCompletionAfterQuantityChange,
-  getPurchaseOrderStatus,
-  getPurchaseReturnOrderStatus,
-  groupBy,
-  groupByTaxRate,
   isBillableLeaseStatus,
   isPaidBeforeOpening,
   isTermWithinTwelveMonths,
@@ -117,19 +122,23 @@ import {
   lesseeScheduleSpan,
   lesseeTerminationLegs,
   measureLesseeAsset,
-  memoAmounts,
   normalizeLesseeLegs,
   openEndedLeaseHorizon,
-  PO_EMAIL_ATTACHMENT_LIMIT_MB,
   paymentMonthIndex,
-  remeasureLease,
-  requireAffected,
-  round,
-  SIGNATURES_BUCKET,
-  searchFilter,
-  type TaxCodeInput,
-  taxableBase
-} from "@carbon/utils";
+  remeasureLease
+} from "@carbon/utils/lease-math";
+import { groupBy } from "@carbon/utils/object";
+import { requireAffected } from "@carbon/utils/require-affected";
+import { addDays } from "@carbon/utils/revenue-schedule";
+import { getCompletionAfterQuantityChange } from "@carbon/utils/short-close";
+import { SIGNATURES_BUCKET } from "@carbon/utils/signature";
+import {
+  getPurchaseOrderStatus,
+  getPurchaseReturnOrderStatus
+} from "@carbon/utils/status";
+import { searchFilter } from "@carbon/utils/supabase";
+import { taxableBase } from "@carbon/utils/tax";
+import { escapeHTMLChars } from "@carbon/utils/tiptap";
 import { parseDate } from "@internationalized/date";
 import {
   PostgrestError,
@@ -258,8 +267,10 @@ import {
   type PurchaseOrderLineDateField,
   type PurchaseOrderLineIdentity,
   type PurchaseOrderLineReceivingIntent,
+  type PurchaseOrderSupplierParty,
   type PurchaseOrderVersion,
   planningLineCurrencyCode,
+  readDefaultPurchaseOrderSupplierParties,
   planningQuantityChange,
   planPurchaseOrderRestore,
   planReceiptReversal,
@@ -273,6 +284,7 @@ import {
   purchaseOrderLineDateOfOrderDate,
   purchaseOrderLineDateRefusal,
   purchaseOrderLineDeleteRefusal,
+  purchaseOrderPartNumberRefusal,
   purchaseOrderPromisedDateRefusal,
   purchaseOrderStatusAfterReversal,
   type ReceiptReceivedStock,
@@ -282,7 +294,8 @@ import {
   shortClosePurchaseOrderLineRefusal,
   splitRfqFileAttachments,
   taxPairForQuantity,
-  toPurchaseQuantity
+  toPurchaseQuantity,
+  withDefaultSupplierPrintFields
 } from "./purchasing.models";
 import { renderPurchaseOrderPdf } from "./purchasing.pdf";
 import type {
@@ -421,7 +434,7 @@ export async function duplicatePurchaseOrder(
     client
       .from("purchaseOrderLine")
       .select(
-        "purchaseOrderLineType, itemId, assetId, description, purchaseQuantity, supplierUnitPrice, inventoryUnitOfMeasureCode, purchaseUnitOfMeasureCode, locationId, storageUnitId, setupPrice, customFields, conversionFactor, tags, internalNotes, externalNotes, exchangeRate, supplierShippingCost, modelUploadId, supplierTaxAmount, taxCodeId, taxPercent, jobId, jobOperationId, promisedDate, requiredDate, accountId, costCenterId, ownerId, sortOrder, supplierPartId"
+        "purchaseOrderLineType, itemId, assetId, description, purchaseQuantity, supplierUnitPrice, inventoryUnitOfMeasureCode, purchaseUnitOfMeasureCode, locationId, storageUnitId, setupPrice, customFields, conversionFactor, tags, internalNotes, externalNotes, exchangeRate, supplierShippingCost, modelUploadId, supplierTaxAmount, taxCodeId, taxPercent, jobId, jobOperationId, promisedDate, requiredDate, accountId, costCenterId, ownerId, sortOrder, supplierPartId, partNumberDisplay"
       )
       .eq("purchaseOrderId", sourcePurchaseOrderId)
       .eq("companyId", companyId)
@@ -1389,6 +1402,126 @@ export async function getSupplierShipping(
     .select("*")
     .eq("supplierId", supplierId)
     .single();
+}
+
+// Every location of each supplier, paged: a dropped row would make a supplier look single-location.
+function supplierPartyReads(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  supplierIds: string[]
+) {
+  return {
+    suppliers: fetchAllByIds(supplierIds, (batch) =>
+      client
+        .from("supplier")
+        .select("id, purchasingContactId")
+        .eq("companyId", companyId)
+        .in("id", batch)
+        .order("id", { ascending: true })
+    ),
+    locations: fetchAllByIds(supplierIds, (batch) =>
+      client
+        .from("supplierLocation")
+        .select("id, supplierId")
+        .eq("companyId", companyId)
+        .in("supplierId", batch)
+        .order("id", { ascending: true })
+    )
+  };
+}
+
+/** Each supplier's default purchase order contact and location (`defaultPurchaseOrderSupplierParty`); none when the read fails. */
+export async function getDefaultPurchaseOrderSupplierParties(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  supplierIds: string[]
+): Promise<Map<string, PurchaseOrderSupplierParty>> {
+  const ids = [...new Set(supplierIds)];
+  if (ids.length === 0) return new Map();
+  return readDefaultPurchaseOrderSupplierParties(
+    {
+      ...supplierPartyReads(client, companyId, ids),
+      shippings: fetchAllByIds(ids, (batch) =>
+        client
+          .from("supplierShipping")
+          .select("supplierId, shippingSupplierLocationId")
+          .eq("companyId", companyId)
+          .in("supplierId", batch)
+          .order("supplierId", { ascending: true })
+      )
+    },
+    { companyId, supplierIds: ids }
+  );
+}
+
+// The PO PDF's supplier address and contact, else the supplier's defaults; display only.
+export async function withSupplierPartyFallback<
+  T extends Parameters<typeof withDefaultSupplierPrintFields>[0]
+>(
+  client: SupabaseClient<Database>,
+  {
+    companyId,
+    order,
+    locations
+  }: {
+    companyId: string;
+    order: {
+      supplierId: string | null;
+      supplierContactId: string | null;
+      supplierLocationId: string | null;
+    };
+    locations: T;
+  }
+): Promise<T> {
+  const { supplierId } = order;
+  if (!supplierId || (order.supplierContactId && order.supplierLocationId)) {
+    return locations;
+  }
+  const party = (
+    await getDefaultPurchaseOrderSupplierParties(client, companyId, [
+      supplierId
+    ])
+  ).get(supplierId);
+  const locationId = order.supplierLocationId
+    ? null
+    : party?.supplierLocationId;
+  const contactId = order.supplierContactId ? null : party?.supplierContactId;
+  if (!locationId && !contactId) return locations;
+
+  const [location, contact] = await Promise.all([
+    locationId ? getSupplierLocation(client, locationId) : null,
+    contactId ? getSupplierContact(client, contactId, companyId) : null
+  ]);
+  if (location?.error || contact?.error) {
+    logger.warning("Failed to load supplier default address for PO PDF", {
+      supplierId,
+      locationError: location?.error,
+      contactError: contact?.error
+    });
+  }
+  const address = location?.data?.address;
+  const person = contact?.data?.contact;
+  return withDefaultSupplierPrintFields(locations, order, {
+    address: address
+      ? {
+          addressLine1: address.addressLine1,
+          addressLine2: address.addressLine2,
+          city: address.city,
+          stateProvince: address.stateProvince,
+          postalCode: address.postalCode,
+          countryCode: address.country?.alpha2 ?? null,
+          countryName: address.country?.name ?? null
+        }
+      : null,
+    contact: person
+      ? {
+          fullName:
+            [person.firstName, person.lastName].filter(Boolean).join(" ") ||
+            null,
+          email: person.email
+        }
+      : null
+  });
 }
 
 // Batched report data for the Suppliers CSV export: the Purchasing/Invoice/Shipping
@@ -2723,6 +2856,8 @@ type AmendPurchaseOrderOptions = {
   /** False for an edit that cannot change the total. */
   settle?: boolean;
   restatesStatus?: boolean;
+  /** The edit sets a line's part number choice. */
+  setsPartNumberDisplay?: boolean;
 };
 
 /**
@@ -2762,7 +2897,8 @@ async function amendLockedPurchaseOrder<T>(
     currencyCode,
     line,
     settle = true,
-    restatesStatus = false
+    restatesStatus = false,
+    setsPartNumberDisplay = false
   }: AmendPurchaseOrderOptions = {}
 ): Promise<T | CarbonError> {
   const gate = await getPurchaseOrderEditRefusal(
@@ -2780,6 +2916,10 @@ async function amendLockedPurchaseOrder<T>(
   }
   if (!gate.data) return ctx.error("notFound", "Purchase order not found");
   if (gate.data.refusal) return ctx.error("rule", gate.data.refusal);
+  if (setsPartNumberDisplay) {
+    const refusal = purchaseOrderPartNumberRefusal(gate.data.status);
+    if (refusal) return ctx.error("rule", refusal);
+  }
   if (line) {
     const lineRefusal =
       (line.purchaseQuantity === null
@@ -2927,7 +3067,7 @@ export async function getPurchaseOrderLineForAmendment(
   return ctx.asCaller.supabase
     .from("purchaseOrderLine")
     .select(
-      "id, purchaseOrderId, quantityReceived, quantityInvoiced, receivedComplete, purchaseOrderLineType, itemId, assetId, purchaseUnitOfMeasureCode, conversionFactor, jobId, jobOperationId, requiredDate, promisedDate, receivedDate"
+      "id, purchaseOrderId, quantityReceived, quantityInvoiced, receivedComplete, purchaseOrderLineType, itemId, assetId, purchaseUnitOfMeasureCode, conversionFactor, jobId, jobOperationId, requiredDate, promisedDate, receivedDate, partNumberDisplay"
     )
     .eq("id", purchaseOrderLineId)
     .eq("companyId", ctx.company.id)
@@ -3375,6 +3515,9 @@ export async function upsertSupplierTaxCodes(
   );
 }
 
+// Left out takes the supplier's default; sent as null means "leave it empty".
+const isLeftOut = (value: unknown): value is undefined => value === undefined;
+
 export async function insertPurchaseOrder(
   client: SupabaseClient<Database>,
   input: {
@@ -3388,8 +3531,10 @@ export async function insertPurchaseOrder(
     status?: (typeof purchaseOrderStatusType)[number];
     currencyCode?: string;
     orderDate?: string;
-    supplierContactId?: string;
-    supplierLocationId?: string;
+    supplierContactId?: string | null;
+    supplierLocationId?: string | null;
+    /** Fill a contact or location left out (not sent as null) from the supplier's defaults. */
+    defaultSupplierParty?: boolean;
     supplierQuoteId?: string;
     receiptRequestedDate?: string;
     supplierReference?: string;
@@ -3437,20 +3582,50 @@ export async function insertPurchaseOrder(
     exchangeRateUpdatedAt = new Date().toISOString();
   }
 
-  const [supplierInteraction, supplierPayment, supplierShipping, purchaser] =
+  const needsParty =
+    input.defaultSupplierParty &&
+    (isLeftOut(input.supplierContactId) || isLeftOut(input.supplierLocationId));
+  const shippingRead = getSupplierShipping(client, input.supplierId);
+  const [supplierPayment, supplierShipping, purchaser, parties] =
     await Promise.all([
-      insertSupplierInteraction(client, input.companyId, input.supplierId),
       getSupplierPayment(client, input.supplierId),
-      getSupplierShipping(client, input.supplierId),
-      getEmployeeJob(client, input.createdBy, input.companyId)
+      shippingRead,
+      getEmployeeJob(client, input.createdBy, input.companyId),
+      needsParty
+        ? readDefaultPurchaseOrderSupplierParties(
+            {
+              ...supplierPartyReads(client, input.companyId, [
+                input.supplierId
+              ]),
+              shippings: shippingRead.then(({ data, error }) => ({
+                data: data ? [data] : null,
+                error
+              }))
+            },
+            { companyId: input.companyId, supplierId: input.supplierId }
+          )
+        : null
     ]);
 
-  if (supplierInteraction.error)
-    return { data: null, error: supplierInteraction.error };
   if (supplierPayment.error)
     return { data: null, error: supplierPayment.error };
   if (supplierShipping.error)
     return { data: null, error: supplierShipping.error };
+  const party = parties?.get(input.supplierId);
+  const orderDate =
+    input.orderDate ??
+    datetime
+      .today(await getCompanyTimeZone(client, input.companyId))
+      .toString();
+
+  // Inserted only after every read, so a failed read leaves no orphan row.
+  const supplierInteraction = await insertSupplierInteraction(
+    client,
+    input.companyId,
+    input.supplierId
+  );
+  if (supplierInteraction.error)
+    return { data: null, error: supplierInteraction.error };
 
   const {
     paymentTermId,
@@ -3470,15 +3645,15 @@ export async function insertPurchaseOrder(
       purchaseOrderId,
       purchaseOrderType: input.purchaseOrderType,
       supplierId: input.supplierId,
-      supplierContactId: input.supplierContactId,
-      supplierLocationId: input.supplierLocationId,
+      supplierContactId: isLeftOut(input.supplierContactId)
+        ? (party?.supplierContactId ?? undefined)
+        : input.supplierContactId,
+      supplierLocationId: isLeftOut(input.supplierLocationId)
+        ? (party?.supplierLocationId ?? undefined)
+        : input.supplierLocationId,
       supplierInteractionId: supplierInteraction.data?.id,
       status: input.status ?? "Draft",
-      orderDate:
-        input.orderDate ??
-        datetime
-          .today(await getCompanyTimeZone(client, input.companyId))
-          .toString(),
+      orderDate,
       currencyCode: input.currencyCode,
       exchangeRate,
       exchangeRateUpdatedAt,
@@ -3788,8 +3963,15 @@ export async function upsertPurchaseOrderLine(
   if (cleared.error) return { data: null, error: cleared.error };
 
   if ("id" in normalized) {
-    const { companyId, ...line } = normalized;
-    return updatePurchaseOrderLineRestatingCompletion(client, companyId, line);
+    // An edit never makes a line legacy again: one that leaves the part
+    // number choice out or empty keeps it, where `sanitize` would write null.
+    const { companyId, partNumberDisplay, ...line } = normalized;
+    const update = partNumberDisplay ? { ...line, partNumberDisplay } : line;
+    return updatePurchaseOrderLineRestatingCompletion(
+      client,
+      companyId,
+      update
+    );
   }
 
   const [existing, delivery] = await Promise.all([
@@ -4313,21 +4495,23 @@ async function settlementDecimals(
     currencyCode: string | null;
   }
 ): Promise<number | null> {
-  const currencyCode =
-    args.currencyCode ??
-    (
-      await client
-        .from("company")
-        .select("baseCurrencyCode")
-        .eq("id", args.companyId)
-        .single()
-    ).data?.baseCurrencyCode;
+  let currencyCode = args.currencyCode;
+  if (!currencyCode) {
+    const company = await client
+      .from("company")
+      .select("baseCurrencyCode")
+      .eq("id", args.companyId)
+      .single();
+    if (company.error) throw company.error;
+    currencyCode = company.data.baseCurrencyCode;
+  }
   if (!currencyCode) return null;
   const currency = await getCurrencyByCode(
     client,
     args.companyGroupId,
     currencyCode
   );
+  if (currency.error) throw currency.error;
   return currency.data?.decimalPlaces ?? null;
 }
 
@@ -4389,6 +4573,16 @@ export async function shortClosePurchaseOrderLine(
   | { found: true; refusal: null; status: PurchaseOrderStatus }
 > {
   return db.transaction().execute(async (trx) => {
+    // The order before the line, as every writer of the line's counters
+    // takes them (`lockOrderLines`); the join below would lock them in
+    // either order.
+    await trx
+      .selectFrom("purchaseOrder")
+      .select("id")
+      .where("id", "=", purchaseOrderId)
+      .where("companyId", "=", companyId)
+      .forUpdate()
+      .execute();
     const line = await trx
       .selectFrom("purchaseOrderLine")
       .innerJoin("purchaseOrder", (join) =>
@@ -7336,7 +7530,10 @@ export async function createReplacementPurchaseOrder(
     companyId: string;
     companyGroupId: string;
     userId: string;
-  }
+  },
+  // Purchasing → Returns owns the return order: pass the system client once
+  // the caller's purchase order permission has passed, so the link is written.
+  system: SupabaseClient<Database> = client
 ): Promise<{
   data: { id: string } | null;
   error: PostgrestError | null;
@@ -7419,6 +7616,7 @@ export async function createReplacementPurchaseOrder(
     locationId: order.data.locationId ?? undefined,
     supplierContactId: order.data.supplierContactId ?? undefined,
     supplierLocationId: order.data.supplierLocationId ?? undefined,
+    defaultSupplierParty: true,
     supplierReference: order.data.purchaseReturnOrderId
   });
   if (purchaseOrder.error || !purchaseOrder.data) {
@@ -7554,7 +7752,7 @@ export async function createReplacementPurchaseOrder(
   }
 
   const link = await requireAffected(
-    client
+    system
       .from("purchaseReturnOrder")
       .update({
         replacementPurchaseOrderId: purchaseOrderId,
@@ -8563,20 +8761,17 @@ export async function generateLeaseInvoicesNow(
  *  as `draftRentalAgreementSetupPath`. */
 export async function draftLeaseSetupPath(
   client: SupabaseClient<Database>,
-  args: { companyId: string; userId: string; id: string }
+  args: { companyId: string; permissions: ExpandedClaims; id: string }
 ): Promise<string | null> {
-  const { companyId, userId, id } = args;
-  const [lease, claims] = await Promise.all([
-    client
-      .from("lease")
-      .select("status")
-      .eq("id", id)
-      .eq("companyId", companyId)
-      .maybeSingle(),
-    getUserClaims(userId, companyId)
-  ]);
-  if (lease.data?.status !== "Draft") return null;
-  if (!hasPermission(claims?.permissions, "purchasing", "update", companyId)) {
+  const { companyId, permissions, id } = args;
+  const lease = await client
+    .from("lease")
+    .select("status")
+    .eq("id", id)
+    .eq("companyId", companyId)
+    .maybeSingle();
+  if (lease.error || lease.data?.status !== "Draft") return null;
+  if (!holdsGate(permissions, { "purchasing.leases": "Edit" }, companyId)) {
     return null;
   }
   return path.to.leaseSetup(id, "assets");
@@ -9106,7 +9301,7 @@ export async function postLease(
 /**
  * Write (or clear) a Draft lease asset's classification override, audit
  * logged. An accounting decision, so it runs as the system on the caller's
- * `update: accounting`: an accountant need not hold the purchasing write the
+ * Edit on Accounting Leases: an accountant need not hold the purchasing write the
  * lease's own policies ask for.
  */
 export async function writeClassificationOverride(
@@ -9209,7 +9404,7 @@ export async function writeClassificationOverride(
       }
     ]);
   } catch (err) {
-    logger.warning("audit write skipped for a lease classification override", {
+    logger.error("audit write skipped for a lease classification override", {
       error: err
     });
   }
@@ -9241,26 +9436,6 @@ export async function cancelPendingApprovals(
     .where("status", "=", "Pending")
     .returning("id")
     .execute();
-}
-
-/** The active Admins of the company (`isCompanyAdmin`, @carbon/ee), as user ids. */
-export async function getCompanyAdminIds(
-  db: Kysely<KyselyDatabase>,
-  companyId: string
-): Promise<string[]> {
-  const rows = await db
-    .selectFrom("employee")
-    .innerJoin("employeeType", (join) =>
-      join
-        .onRef("employeeType.id", "=", "employee.employeeTypeId")
-        .onRef("employeeType.companyId", "=", "employee.companyId")
-    )
-    .select("employee.id")
-    .where("employee.companyId", "=", companyId)
-    .where("employee.active", "=", true)
-    .where("employeeType.systemType", "=", "Admin")
-    .execute();
-  return rows.map((row) => row.id);
 }
 
 /**
@@ -9597,6 +9772,15 @@ export async function restorePurchaseOrderReceived(
   }
 ): Promise<void> {
   await withTransaction(db, async (trx) => {
+    // The order, then its lines in id order: the order every writer of the
+    // lines' counters takes them in (`lockOrderLines`).
+    await trx
+      .selectFrom("purchaseOrder")
+      .select("id")
+      .where("companyId", "=", companyId)
+      .where("id", "=", purchaseOrderId)
+      .forUpdate()
+      .execute();
     const [receiptLines, orderLines] = await Promise.all([
       trx
         .selectFrom("receiptLine")
@@ -9615,6 +9799,7 @@ export async function restorePurchaseOrderReceived(
         ])
         .where("companyId", "=", companyId)
         .where("purchaseOrderId", "=", purchaseOrderId)
+        .orderBy("id")
         .forUpdate()
         .execute()
     ]);
@@ -10170,7 +10355,7 @@ export async function notifyForceDelete(
   try {
     const userIds =
       event === "Requested"
-        ? (await getCompanyAdminIds(ctx.asSystem.pg, companyId)).filter(
+        ? (await getCompanyAdminIds(ctx.asSystem.supabase, companyId)).filter(
             (id) => id !== requestedBy
           )
         : requestedBy === ctx.auditUserId
@@ -10223,7 +10408,7 @@ export async function auditForceDelete(
       }
     ]);
   } catch (err) {
-    logger.warning("audit write skipped for a purchase order force delete", {
+    logger.error("audit write skipped for a purchase order force delete", {
       error: err
     });
   }
@@ -10540,7 +10725,7 @@ export const finalizeSupplierQuoteInput = z.object({
 });
 
 export const finalizeSupplierQuotePermission = {
-  create: "purchasing"
+  "purchasing.supplierQuotes": "Create"
 } satisfies PermissionRule<z.output<typeof finalizeSupplierQuoteInput>>;
 
 /**
@@ -10788,10 +10973,6 @@ export type FinalizedSupplierQuote = {
   externalLinkId: string;
 };
 
-export const finalizePurchasingRfqPermission = {
-  create: "purchasing"
-} satisfies PermissionRule<z.output<typeof finalizePurchasingRfqInput>>;
-
 /**
  * Sends a purchasing RFQ out: one Draft supplier quote per RFQ supplier, each
  * with its share link and a line per RFQ line that names an item, then the RFQ
@@ -11002,7 +11183,7 @@ const calculateLeadTimeInDays = (
 };
 
 export const updatePurchasedPricesPermission = {
-  update: "purchasing"
+  "purchasing.purchaseOrders": "Edit"
 } satisfies PermissionRule<z.output<typeof updatePurchasedPricesInput>>;
 
 export async function updatePurchasedPrices(
@@ -12994,20 +13175,18 @@ export async function modify(
         userId,
         postingDate: startDate,
         description: `Lease Modification ${lease.leaseId}`,
-        assets: remeasured.map(
-          (asset): AssetLines => ({
-            leaseLineId: asset.line.id,
-            locationId: asset.line.locationId ?? lease.locationId,
-            lines:
-              asset.result.adjustment === 0 && asset.result.gain === 0
-                ? []
-                : remeasurementLines({
-                    adjustment: asset.result.adjustment,
-                    gain: asset.result.gain,
-                    accounts: accounting.accounts
-                  })
-          })
-        ),
+        assets: remeasured.map((asset): AssetLines => ({
+          leaseLineId: asset.line.id,
+          locationId: asset.line.locationId ?? lease.locationId,
+          lines:
+            asset.result.adjustment === 0 && asset.result.gain === 0
+              ? []
+              : remeasurementLines({
+                  adjustment: asset.result.adjustment,
+                  gain: asset.result.gain,
+                  accounts: accounting.accounts
+                })
+        })),
         lease
       });
 
@@ -13018,31 +13197,29 @@ export async function modify(
       });
       await writeSchedules(trx, {
         leaseId: lease.id,
-        schedules: remeasured.map(
-          (asset): AssetSchedule => ({
-            // The months after the change are still the commencement's.
-            leaseLineId: asset.line.id,
-            commencementDate: lease.commencementDate,
-            fromMonth,
+        schedules: remeasured.map((asset): AssetSchedule => ({
+          // The months after the change are still the commencement's.
+          leaseLineId: asset.line.id,
+          commencementDate: lease.commencementDate,
+          fromMonth,
+          classification: asset.after,
+          lines: buildLesseeSchedule({
+            openingLiability: asset.result.liability,
+            openingRouAsset: asset.result.rouAsset,
+            payments: asset.points,
+            months: span.months,
+            annualRate: payload.discountRate,
+            timing: lease.paymentTiming,
             classification: asset.after,
-            lines: buildLesseeSchedule({
-              openingLiability: asset.result.liability,
-              openingRouAsset: asset.result.rouAsset,
-              payments: asset.points,
-              months: span.months,
-              annualRate: payload.discountRate,
-              timing: lease.paymentTiming,
-              classification: asset.after,
-              amortizationMonths: amortizationMonths(
-                asset.line,
-                span.months,
-                fromMonth
-              ),
-              periodDates: span.periodDates,
-              lastMonthShare: span.lastMonthShare
-            })
+            amortizationMonths: amortizationMonths(
+              asset.line,
+              span.months,
+              fromMonth
+            ),
+            periodDates: span.periodDates,
+            lastMonthShare: span.lastMonthShare
           })
-        ),
+        })),
         accounts: accounting.accounts,
         companyId,
         userId
@@ -14026,7 +14203,7 @@ export const postLeaseInput = payloadValidator;
 export type PostLeaseInput = LeasePayload;
 
 export const postLeaseActionPermission = {
-  update: "purchasing"
+  "purchasing.leases": "Edit"
 } satisfies PermissionRule<z.output<typeof postLeaseInput>>;
 
 export async function postLeaseAction(
@@ -14473,8 +14650,8 @@ export const createLeaseInvoicesInput = z.object({
 });
 
 export const createLeaseInvoicesPermission = {
-  update: "purchasing",
-  create: "invoicing"
+  "purchasing.leases": "Edit",
+  "invoicing.purchaseInvoices": "Create"
 } satisfies PermissionRule<z.output<typeof createLeaseInvoicesInput>>;
 
 /** Drafts the lease invoices due on or before `asOf` (see

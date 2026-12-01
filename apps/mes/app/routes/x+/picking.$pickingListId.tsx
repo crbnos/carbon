@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { PrintButton } from "@carbon/printing/ui";
 import type {
   TrackedEntityOption,
@@ -64,21 +64,21 @@ import {
 } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Await, useFetcher, useLoaderData } from "react-router";
-import { Enumerable } from "~/components/Enumerable";
-import ItemThumbnail from "~/components/ItemThumbnail";
-import { MesAppBar } from "~/components/MesAppBar";
-import { useMesBottomBar } from "~/components/MesBottomBar";
-import { PickingListStatus } from "~/components/PickingListStatus";
-import { ShortPickModal } from "~/components/ShortPickModal";
-import type { PickingListRecommendation } from "~/services/inventory.service";
-import { getPickingListRecommendations } from "~/services/inventory.service";
-import { isPickingListLocked } from "~/services/models";
-import type { UnresolvedPickingListLine } from "~/services/picking.service";
-import { getPickingListForExecution } from "~/services/picking.service";
-import { useItems } from "~/stores";
-import type { Handle } from "~/utils/handle";
-import { recordMeta } from "~/utils/meta";
-import { path } from "~/utils/path";
+import { Enumerable } from "#/components/Enumerable";
+import ItemThumbnail from "#/components/ItemThumbnail";
+import { MesAppBar } from "#/components/MesAppBar";
+import { useMesBottomBar } from "#/components/MesBottomBar";
+import { PickingListStatus } from "#/components/PickingListStatus";
+import { ShortPickModal } from "#/components/ShortPickModal";
+import type { PickingListRecommendation } from "#/services/inventory.service";
+import { getPickingListRecommendations } from "#/services/inventory.service";
+import { isPickingListLocked } from "#/services/models";
+import type { UnresolvedPickingListLine } from "#/services/picking.service";
+import { getPickingListForExecution } from "#/services/picking.service";
+import { useItems } from "#/stores";
+import type { Handle } from "#/utils/handle";
+import { recordMeta } from "#/utils/meta";
+import { path } from "#/utils/path";
 
 export const handle: Handle = {
   realtime: [
@@ -113,7 +113,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.pickingList?.pickingListId, "Picking List");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {});
+  const { client, companyId } = await authorize(request, {});
   const pickingListId = params.pickingListId!;
 
   const result = await getPickingListForExecution(

@@ -10,7 +10,7 @@ import {
   cn,
   Spinner
 } from "@carbon/react";
-import { formatDate } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { LuCalendarX } from "react-icons/lu";

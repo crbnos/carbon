@@ -2,17 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
-
-// vitest doesn't run the Lingui macro transform, so `msg` must be stubbed
-// before the module under test loads (same pattern as ui/Builder/ports.test.ts).
-vi.mock("@lingui/core/macro", () => ({
-  msg: (strings: TemplateStringsArray, ...values: unknown[]) =>
-    strings.reduce(
-      (acc, s, i) => acc + s + (i < values.length ? String(values[i]) : ""),
-      ""
-    )
-}));
+import { describe, expect, it } from "vitest";
 
 import { areaLabel, BACKUP_SUMMARY_GROUPS, tableArea } from "./backups.areas";
 
@@ -45,11 +35,13 @@ describe("tableArea", () => {
 });
 
 describe("areaLabel", () => {
-  it("has copy for every area a table can resolve to", () => {
-    for (const group of BACKUP_SUMMARY_GROUPS) {
-      expect(areaLabel(group.area)).toBeTruthy();
-    }
-    expect(areaLabel("other")).toBeTruthy();
+  it("names every area apart from the others", () => {
+    const areas = [
+      ...new Set([...BACKUP_SUMMARY_GROUPS.map(({ area }) => area), "other"])
+    ];
+    const labels = areas.map((area) => areaLabel(area as never));
+    expect(labels.every(Boolean)).toBe(true);
+    expect(new Set(labels).size).toBe(areas.length);
   });
 
   it("reads an unknown key as Other instead of crashing", () => {

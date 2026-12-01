@@ -18,7 +18,7 @@ import {
   Thead,
   Tr
 } from "@carbon/react";
-import { toDisplayCredit, toDisplayDebit } from "@carbon/utils";
+import { toDisplayCredit, toDisplayDebit } from "@carbon/utils/accounting";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useNavigate } from "react-router";
 import { InfiniteStatus } from "~/components/Table/components/InfiniteStatus";

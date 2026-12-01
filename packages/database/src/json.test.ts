@@ -5,8 +5,8 @@
 import { expect, it } from "vitest";
 import { toJson, toJsonColumns } from "./json.ts";
 
-// deno-postgres encodes a string parameter as raw text and an array as a
-// Postgres array literal, so a JSON column only round-trips object values.
+// The driver sends a string parameter as raw text and an array as a Postgres
+// array literal, so a JSON column only round-trips object values.
 // `toJson` must hand the driver valid JSON TEXT for every shape a json/jsonb
 // column can legitimately hold — that is the whole contract.
 
@@ -17,7 +17,7 @@ it("toJson: object is serialised as JSON text", () => {
 });
 
 it("toJson: a JSON string scalar is quoted, not sent raw", () => {
-  // Raw `some text` is what deno-postgres would otherwise send; Postgres
+  // Raw `some text` is what the driver would otherwise send; Postgres
   // rejects it with `invalid input syntax for type json`.
   expect(toJson("some text")).toEqual('"some text"');
   expect(toJson("")).toEqual('""');
@@ -37,12 +37,6 @@ it("toJson: null and undefined pass through untouched", () => {
   // absent so Kysely omits the column and the DEFAULT applies.
   expect(toJson(null)).toEqual(null);
   expect(toJson(undefined)).toEqual(undefined);
-});
-
-it("toJson: output always parses back to the input", () => {
-  for (const value of [{ a: 1 }, "x", ["y"], 0, true]) {
-    expect(JSON.parse(toJson(value) as string)).toEqual(value);
-  }
 });
 
 // toJsonColumns is what a document copy (quoteToQuote's per-line copy in

@@ -4,8 +4,5 @@
 
 import PaymentRequests from "./PaymentRequests";
 
-export type {
-  PaymentRequestRow,
-  PaymentRequestsData
-} from "./PaymentRequests";
+export type { PaymentRequestRow, PaymentRequestsData } from "./PaymentRequests";
 export { PaymentRequests };

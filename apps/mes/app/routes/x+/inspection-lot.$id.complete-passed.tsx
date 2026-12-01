@@ -3,27 +3,30 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
-import { inspectionCompletePassedValidator } from "~/services/models";
+import { inspectionCompletePassedValidator } from "#/services/models";
 import {
   abilityBlockRefusal,
   returnPickedRemainders
-} from "~/services/operations.service";
+} from "#/services/operations.service";
 import {
   checkRequiredScans,
   checkStrictBackflush,
   getInspectionOutcomeState,
-  getSerialCompletionCandidates,
   postBulkCompletion,
   postSerialCompletions
-} from "~/services/quality.server";
-import { readOrigin, withOrigin } from "~/utils/origin";
-import { path } from "~/utils/path";
+} from "#/services/quality.server";
+import {
+  canPostPassedSamples,
+  getPostableInspectionUnits
+} from "#/utils/inspectionOutcome";
+import { readOrigin, withOrigin } from "#/utils/origin";
+import { path } from "#/utils/path";
 
 // Completions posted here insert productionQuantity rows, whose SQL interceptor
 // can auto-flip the operation to 'Done' (and complete the job) inside the DB —
@@ -49,8 +52,8 @@ async function sweepIfOperationDone(
 // compensating transaction — un-posted verdicts stay editable.
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await requirePermissions(request, {
-    update: "quality"
+  const { client, companyId, userId } = await authorize(request, {
+    "quality.inspections": "Edit"
   });
   const { id } = params;
   if (!id) throw new Error("id is required");
@@ -100,17 +103,16 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (refusal) {
     return fail(null, refusal);
   }
-  if (["Passed", "Failed", "Partial"].includes(state.inspection.status)) {
+  if (
+    !canPostPassedSamples(state.inspection.status, state.requiresSerialTracking)
+  ) {
     return fail(null, "Inspection is closed — the disposition already ran");
   }
 
   if (state.requiresSerialTracking) {
-    const candidates = getSerialCompletionCandidates(state, {
-      includePending: false,
-      includeSampleless: false
-    });
+    const candidates = getPostableInspectionUnits(state, state.inspection);
     if (candidates.length === 0) {
-      return fail(null, "No passed units to complete");
+      return fail(null, "No eligible units to complete");
     }
     if (candidates.length > state.opRemaining) {
       return fail(

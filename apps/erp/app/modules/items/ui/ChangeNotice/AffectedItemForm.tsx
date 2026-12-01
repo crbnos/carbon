@@ -248,7 +248,7 @@ function AffectedItemFormBody({
             }
             value={nextId}
             onChange={onIdChange}
-            isDisabled={loading}
+            isReadOnly={loading}
             isUppercase={!allowLowercaseItemIds}
           />
           <Input name="name" label={t`Name`} characterLimit={40} />

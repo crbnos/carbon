@@ -3721,6 +3721,9 @@ export default {
             $ref: "#/parameters/rowFilter.quoteLine.taxCodeId"
           },
           {
+            $ref: "#/parameters/rowFilter.quoteLine.partNumberDisplay"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -3876,6 +3879,9 @@ export default {
             $ref: "#/parameters/rowFilter.quoteLine.taxCodeId"
           },
           {
+            $ref: "#/parameters/rowFilter.quoteLine.partNumberDisplay"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -3983,6 +3989,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.quoteLine.taxCodeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.quoteLine.partNumberDisplay"
           },
           {
             $ref: "#/parameters/body.quoteLine"
@@ -13225,6 +13234,131 @@ export default {
           }
         },
         tags: ["documentLabel"]
+      }
+    },
+    "/locationScheduleRun": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.locationScheduleRun.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.locationScheduleRun.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.locationScheduleRun.lastRunStartedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/locationScheduleRun"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        summary:
+          "Start of the last schedule run that saved each location (database clock). A run that started earlier skips its save. Written by the scheduler only.",
+        tags: ["locationScheduleRun"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.locationScheduleRun"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        summary:
+          "Start of the last schedule run that saved each location (database clock). A run that started earlier skips its save. Written by the scheduler only.",
+        tags: ["locationScheduleRun"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.locationScheduleRun.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.locationScheduleRun.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.locationScheduleRun.lastRunStartedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        summary:
+          "Start of the last schedule run that saved each location (database clock). A run that started earlier skips its save. Written by the scheduler only.",
+        tags: ["locationScheduleRun"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.locationScheduleRun.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.locationScheduleRun.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.locationScheduleRun.lastRunStartedAt"
+          },
+          {
+            $ref: "#/parameters/body.locationScheduleRun"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        summary:
+          "Start of the last schedule run that saved each location (database clock). A run that started earlier skips its save. Written by the scheduler only.",
+        tags: ["locationScheduleRun"]
       }
     },
     "/assemblyInstructionStepMaterial": {
@@ -24387,6 +24521,78 @@ export default {
         tags: ["inventoryCountLines"]
       }
     },
+    "/unitQualityHold": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.unitQualityHold.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.unitQualityHold.trackedEntityId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.unitQualityHold.issueId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.unitQualityHold.issueNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.unitQualityHold.name"
+          },
+          {
+            $ref: "#/parameters/rowFilter.unitQualityHold.description"
+          },
+          {
+            $ref: "#/parameters/rowFilter.unitQualityHold.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.unitQualityHold.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.unitQualityHold.issueType"
+          },
+          {
+            $ref: "#/parameters/rowFilter.unitQualityHold.disposition"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/unitQualityHold"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["unitQualityHold"]
+      }
+    },
     "/supplierPart": {
       get: {
         parameters: [
@@ -24637,6 +24843,213 @@ export default {
           }
         },
         tags: ["supplierPart"]
+      }
+    },
+    "/permission": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.permission.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.employeeTypeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.userId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.apiKeyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.module"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.page"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.level"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.convertedFrom"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/permission"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["permission"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.permission"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["permission"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.permission.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.employeeTypeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.userId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.apiKeyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.module"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.page"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.level"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.convertedFrom"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["permission"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.permission.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.employeeTypeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.userId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.apiKeyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.module"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.page"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.level"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.convertedFrom"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.permission"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["permission"]
       }
     },
     "/partner": {
@@ -30043,6 +30456,9 @@ export default {
             $ref: "#/parameters/rowFilter.customers.fax"
           },
           {
+            $ref: "#/parameters/rowFilter.customers.partNumberDisplay"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -32647,6 +33063,9 @@ export default {
             $ref: "#/parameters/rowFilter.location.rejectedStorageUnitId"
           },
           {
+            $ref: "#/parameters/rowFilter.location.planningTimeFenceDays"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -32775,6 +33194,9 @@ export default {
             $ref: "#/parameters/rowFilter.location.rejectedStorageUnitId"
           },
           {
+            $ref: "#/parameters/rowFilter.location.planningTimeFenceDays"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -32855,6 +33277,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.location.rejectedStorageUnitId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.location.planningTimeFenceDays"
           },
           {
             $ref: "#/parameters/body.location"
@@ -35815,6 +36240,312 @@ export default {
           }
         },
         tags: ["timeCardEntries"]
+      }
+    },
+    "/plannedOrder": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.planningSegmentId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.orderType"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.scrapQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.quantityTrace"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.dueDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.releaseDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.periodId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.splitIndex"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.lowLevelCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.supplierId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.firmedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.firmedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.purchaseOrderLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/plannedOrder"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["plannedOrder"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.plannedOrder"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["plannedOrder"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.planningSegmentId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.orderType"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.scrapQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.quantityTrace"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.dueDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.releaseDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.periodId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.splitIndex"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.lowLevelCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.supplierId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.firmedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.firmedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.purchaseOrderLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["plannedOrder"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.planningSegmentId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.orderType"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.scrapQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.quantityTrace"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.dueDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.releaseDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.periodId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.splitIndex"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.lowLevelCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.supplierId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.firmedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.firmedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.purchaseOrderLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.plannedOrder"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["plannedOrder"]
       }
     },
     "/supplierTax": {
@@ -39004,6 +39735,57 @@ export default {
           }
         },
         tags: ["jobMakeMethod"]
+      }
+    },
+    "/jobReceivedSerial": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.jobReceivedSerial.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReceivedSerial.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReceivedSerial.trackedEntityId"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/jobReceivedSerial"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["jobReceivedSerial"]
       }
     },
     "/salesRfqLine": {
@@ -52099,6 +52881,9 @@ export default {
             $ref: "#/parameters/rowFilter.purchaseOrderLine.taxCodeId"
           },
           {
+            $ref: "#/parameters/rowFilter.purchaseOrderLine.partNumberDisplay"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -52320,6 +53105,9 @@ export default {
             $ref: "#/parameters/rowFilter.purchaseOrderLine.taxCodeId"
           },
           {
+            $ref: "#/parameters/rowFilter.purchaseOrderLine.partNumberDisplay"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -52493,6 +53281,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.purchaseOrderLine.taxCodeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseOrderLine.partNumberDisplay"
           },
           {
             $ref: "#/parameters/body.purchaseOrderLine"
@@ -55852,6 +56643,9 @@ export default {
             $ref: "#/parameters/rowFilter.planningAction.projectBorrowId"
           },
           {
+            $ref: "#/parameters/rowFilter.planningAction.plannedOrderId"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -56001,6 +56795,9 @@ export default {
             $ref: "#/parameters/rowFilter.planningAction.projectBorrowId"
           },
           {
+            $ref: "#/parameters/rowFilter.planningAction.plannedOrderId"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -56102,6 +56899,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.planningAction.projectBorrowId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningAction.plannedOrderId"
           },
           {
             $ref: "#/parameters/body.planningAction"
@@ -60818,6 +61618,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.suppliers.stage"
+          },
+          {
+            $ref: "#/parameters/rowFilter.suppliers.partNumberDisplay"
           },
           {
             $ref: "#/parameters/select"
@@ -66088,6 +66891,9 @@ export default {
             $ref: "#/parameters/rowFilter.salesInvoiceLines.taxesShipping"
           },
           {
+            $ref: "#/parameters/rowFilter.salesInvoiceLines.partNumberDisplay"
+          },
+          {
             $ref: "#/parameters/rowFilter.salesInvoiceLines.itemReadableId"
           },
           {
@@ -66104,6 +66910,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.salesInvoiceLines.customerPartId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoiceLines.customerPartRevision"
           },
           {
             $ref: "#/parameters/rowFilter.salesInvoiceLines.assetReadableId"
@@ -78667,6 +79476,9 @@ export default {
             $ref: "#/parameters/rowFilter.customer.readableId"
           },
           {
+            $ref: "#/parameters/rowFilter.customer.partNumberDisplay"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -78798,6 +79610,9 @@ export default {
             $ref: "#/parameters/rowFilter.customer.readableId"
           },
           {
+            $ref: "#/parameters/rowFilter.customer.partNumberDisplay"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -78881,6 +79696,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.customer.readableId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customer.partNumberDisplay"
           },
           {
             $ref: "#/parameters/body.customer"
@@ -80032,6 +80850,15 @@ export default {
             $ref: "#/parameters/rowFilter.salesOrderLines.taxCodeId"
           },
           {
+            $ref: "#/parameters/rowFilter.salesOrderLines.partNumberDisplay"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderLines.customerPartId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderLines.customerPartRevision"
+          },
+          {
             $ref: "#/parameters/rowFilter.salesOrderLines.itemReadableId"
           },
           {
@@ -80056,10 +80883,10 @@ export default {
             $ref: "#/parameters/rowFilter.salesOrderLines.unitCost"
           },
           {
-            $ref: "#/parameters/rowFilter.salesOrderLines.customerPartId"
+            $ref: "#/parameters/rowFilter.salesOrderLines.customerPartIdFromCustomer"
           },
           {
-            $ref: "#/parameters/rowFilter.salesOrderLines.customerPartRevision"
+            $ref: "#/parameters/rowFilter.salesOrderLines.customerPartRevisionFromCustomer"
           },
           {
             $ref: "#/parameters/rowFilter.salesOrderLines.orderDate"
@@ -88717,6 +89544,9 @@ export default {
             $ref: "#/parameters/rowFilter.quoteLines.taxCodeId"
           },
           {
+            $ref: "#/parameters/rowFilter.quoteLines.partNumberDisplay"
+          },
+          {
             $ref: "#/parameters/rowFilter.quoteLines.itemReadableId"
           },
           {
@@ -92674,6 +93504,9 @@ export default {
             $ref: "#/parameters/rowFilter.inspection.acceptedQuantity"
           },
           {
+            $ref: "#/parameters/rowFilter.inspection.acceptedUnitIds"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -92832,6 +93665,9 @@ export default {
             $ref: "#/parameters/rowFilter.inspection.acceptedQuantity"
           },
           {
+            $ref: "#/parameters/rowFilter.inspection.acceptedUnitIds"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -92942,6 +93778,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.inspection.acceptedQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.inspection.acceptedUnitIds"
           },
           {
             $ref: "#/parameters/body.inspection"
@@ -93121,6 +93960,18 @@ export default {
             $ref: "#/parameters/rowFilter.shipmentLines.fulfillmentId"
           },
           {
+            $ref: "#/parameters/rowFilter.shipmentLines.serialNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLines.customerContractInvoiceLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLines.previousInvoiceDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLines.partNumberDisplay"
+          },
+          {
             $ref: "#/parameters/rowFilter.shipmentLines.itemReadableId"
           },
           {
@@ -93128,6 +93979,12 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.shipmentLines.description"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLines.customerPartId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLines.customerPartRevision"
           },
           {
             $ref: "#/parameters/select"
@@ -93391,6 +94248,9 @@ export default {
             $ref: "#/parameters/rowFilter.shipmentLine.previousInvoiceDate"
           },
           {
+            $ref: "#/parameters/rowFilter.shipmentLine.partNumberDisplay"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -93516,6 +94376,9 @@ export default {
             $ref: "#/parameters/rowFilter.shipmentLine.previousInvoiceDate"
           },
           {
+            $ref: "#/parameters/rowFilter.shipmentLine.partNumberDisplay"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -93593,6 +94456,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.shipmentLine.previousInvoiceDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLine.partNumberDisplay"
           },
           {
             $ref: "#/parameters/body.shipmentLine"
@@ -94234,6 +95100,15 @@ export default {
             $ref: "#/parameters/rowFilter.salesOrderLine.taxCodeId"
           },
           {
+            $ref: "#/parameters/rowFilter.salesOrderLine.partNumberDisplay"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderLine.customerPartId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderLine.customerPartRevision"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -94461,6 +95336,15 @@ export default {
             $ref: "#/parameters/rowFilter.salesOrderLine.taxCodeId"
           },
           {
+            $ref: "#/parameters/rowFilter.salesOrderLine.partNumberDisplay"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderLine.customerPartId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderLine.customerPartRevision"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -94640,6 +95524,15 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.salesOrderLine.taxCodeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderLine.partNumberDisplay"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderLine.customerPartId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderLine.customerPartRevision"
           },
           {
             $ref: "#/parameters/body.salesOrderLine"
@@ -95456,6 +96349,30 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.salesOrderLocations.paymentCountryName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderLocations.shipToCustomerName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderLocations.shipToAddressLine1"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderLocations.shipToAddressLine2"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderLocations.shipToCity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderLocations.shipToStateProvince"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderLocations.shipToPostalCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderLocations.shipToCountryCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderLocations.shipToCountryName"
           },
           {
             $ref: "#/parameters/select"
@@ -99535,6 +100452,9 @@ export default {
             $ref: "#/parameters/rowFilter.itemPlanning.deliveryDateControl"
           },
           {
+            $ref: "#/parameters/rowFilter.itemPlanning.planningTimeFenceDays"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -99669,6 +100589,9 @@ export default {
             $ref: "#/parameters/rowFilter.itemPlanning.deliveryDateControl"
           },
           {
+            $ref: "#/parameters/rowFilter.itemPlanning.planningTimeFenceDays"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -99755,6 +100678,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.itemPlanning.deliveryDateControl"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemPlanning.planningTimeFenceDays"
           },
           {
             $ref: "#/parameters/body.itemPlanning"
@@ -103403,6 +104329,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.purchaseOrderLines.taxCodeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseOrderLines.partNumberDisplay"
           },
           {
             $ref: "#/parameters/rowFilter.purchaseOrderLines.supplierPartIdFromSupplier"
@@ -109342,6 +110271,9 @@ export default {
             $ref: "#/parameters/rowFilter.supplier.supplierStageId"
           },
           {
+            $ref: "#/parameters/rowFilter.supplier.partNumberDisplay"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -109476,6 +110408,9 @@ export default {
             $ref: "#/parameters/rowFilter.supplier.supplierStageId"
           },
           {
+            $ref: "#/parameters/rowFilter.supplier.partNumberDisplay"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -109562,6 +110497,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.supplier.supplierStageId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.supplier.partNumberDisplay"
           },
           {
             $ref: "#/parameters/body.supplier"
@@ -119185,6 +120123,9 @@ export default {
             $ref: "#/parameters/rowFilter.quote.emailOrderOnAcceptance"
           },
           {
+            $ref: "#/parameters/rowFilter.quote.sendViaEmail"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -119349,6 +120290,9 @@ export default {
             $ref: "#/parameters/rowFilter.quote.emailOrderOnAcceptance"
           },
           {
+            $ref: "#/parameters/rowFilter.quote.sendViaEmail"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -119465,6 +120409,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.quote.emailOrderOnAcceptance"
+          },
+          {
+            $ref: "#/parameters/rowFilter.quote.sendViaEmail"
           },
           {
             $ref: "#/parameters/body.quote"
@@ -119645,6 +120592,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.salesInvoiceLine.taxesShipping"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoiceLine.partNumberDisplay"
           },
           {
             $ref: "#/parameters/select"
@@ -119868,6 +120818,9 @@ export default {
             $ref: "#/parameters/rowFilter.salesInvoiceLine.taxesShipping"
           },
           {
+            $ref: "#/parameters/rowFilter.salesInvoiceLine.partNumberDisplay"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -120041,6 +120994,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.salesInvoiceLine.taxesShipping"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoiceLine.partNumberDisplay"
           },
           {
             $ref: "#/parameters/body.salesInvoiceLine"
@@ -121228,6 +122184,18 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.sequenceWeekNumbering"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.supplierPartNumberDisplay"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.customerPartNumberDisplay"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.holdUnitsWithOpenIssues"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.lastMrpRunStartedAt"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -121587,6 +122555,18 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.sequenceWeekNumbering"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.supplierPartNumberDisplay"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.customerPartNumberDisplay"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.holdUnitsWithOpenIssues"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.lastMrpRunStartedAt"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -121898,6 +122878,18 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.sequenceWeekNumbering"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.supplierPartNumberDisplay"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.customerPartNumberDisplay"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.holdUnitsWithOpenIssues"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.lastMrpRunStartedAt"
           },
           {
             $ref: "#/parameters/body.companySettings"
@@ -124422,6 +125414,51 @@ export default {
         tags: ["(rpc) get_current_training_period"]
       }
     },
+    "/rpc/check_group_system_flags": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_new: {
+                  format: "jsonb"
+                },
+                p_old: {
+                  format: "jsonb"
+                },
+                p_operation: {
+                  format: "text",
+                  type: "string"
+                },
+                p_table: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_table", "p_operation", "p_new", "p_old"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) check_group_system_flags"]
+      }
+    },
     "/rpc/create_audit_log_table": {
       post: {
         parameters: [
@@ -126626,6 +127663,51 @@ export default {
         tags: ["(rpc) get_period_end_date"]
       }
     },
+    "/rpc/check_employee_type_system_type": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_new: {
+                  format: "jsonb"
+                },
+                p_old: {
+                  format: "jsonb"
+                },
+                p_operation: {
+                  format: "text",
+                  type: "string"
+                },
+                p_table: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_table", "p_operation", "p_new", "p_old"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) check_employee_type_system_type"]
+      }
+    },
     "/rpc/attach_audit_log_append_only": {
       post: {
         parameters: [
@@ -127444,63 +128526,6 @@ export default {
           }
         },
         tags: ["(rpc) get_ap_aging"]
-      }
-    },
-    "/rpc/has_any_company_permission": {
-      get: {
-        parameters: [
-          {
-            format: "text",
-            in: "query",
-            name: "claim",
-            required: true,
-            type: "string"
-          }
-        ],
-        produces: [
-          "application/json",
-          "application/vnd.pgrst.object+json;nulls=stripped",
-          "application/vnd.pgrst.object+json"
-        ],
-        responses: {
-          "200": {
-            description: "OK"
-          }
-        },
-        tags: ["(rpc) has_any_company_permission"]
-      },
-      post: {
-        parameters: [
-          {
-            in: "body",
-            name: "args",
-            required: true,
-            schema: {
-              properties: {
-                claim: {
-                  format: "text",
-                  type: "string"
-                }
-              },
-              required: ["claim"],
-              type: "object"
-            }
-          },
-          {
-            $ref: "#/parameters/preferParams"
-          }
-        ],
-        produces: [
-          "application/json",
-          "application/vnd.pgrst.object+json;nulls=stripped",
-          "application/vnd.pgrst.object+json"
-        ],
-        responses: {
-          "200": {
-            description: "OK"
-          }
-        },
-        tags: ["(rpc) has_any_company_permission"]
       }
     },
     "/rpc/is_claims_admin": {
@@ -128513,6 +129538,51 @@ export default {
           }
         },
         tags: ["(rpc) getIntercompanyBalance"]
+      }
+    },
+    "/rpc/check_employee_type_change": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_new: {
+                  format: "jsonb"
+                },
+                p_old: {
+                  format: "jsonb"
+                },
+                p_operation: {
+                  format: "text",
+                  type: "string"
+                },
+                p_table: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_table", "p_operation", "p_new", "p_old"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) check_employee_type_change"]
       }
     },
     "/rpc/complete_job_remaining_quantities": {
@@ -130328,41 +131398,6 @@ export default {
         tags: ["(rpc) get_warehouse_storage_unit_ids"]
       }
     },
-    "/rpc/get_my_permission": {
-      post: {
-        parameters: [
-          {
-            in: "body",
-            name: "args",
-            required: true,
-            schema: {
-              properties: {
-                claim: {
-                  format: "text",
-                  type: "string"
-                }
-              },
-              required: ["claim"],
-              type: "object"
-            }
-          },
-          {
-            $ref: "#/parameters/preferParams"
-          }
-        ],
-        produces: [
-          "application/json",
-          "application/vnd.pgrst.object+json;nulls=stripped",
-          "application/vnd.pgrst.object+json"
-        ],
-        responses: {
-          "200": {
-            description: "OK"
-          }
-        },
-        tags: ["(rpc) get_my_permission"]
-      }
-    },
     "/rpc/xid_decode": {
       post: {
         parameters: [
@@ -130945,6 +131980,63 @@ export default {
         tags: ["(rpc) accountTreeBalances"]
       }
     },
+    "/rpc/base_currency_change_blockers": {
+      get: {
+        parameters: [
+          {
+            format: "text",
+            in: "query",
+            name: "p_company_id",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) base_currency_change_blockers"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_company_id: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_company_id"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) base_currency_change_blockers"]
+      }
+    },
     "/rpc/nanoid_optimized": {
       post: {
         parameters: [
@@ -131224,6 +132316,49 @@ export default {
           }
         },
         tags: ["(rpc) searchQuotes"]
+      }
+    },
+    "/rpc/finish_mes_job_operation": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_company_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_job_operation_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_user_id: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_job_operation_id", "p_company_id", "p_user_id"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) finish_mes_job_operation"]
       }
     },
     "/rpc/populate_company_search_index": {
@@ -131930,6 +133065,80 @@ export default {
         tags: ["(rpc) get_action_tasks_by_item_and_process"]
       }
     },
+    "/rpc/get_companies_with_module_view": {
+      get: {
+        parameters: [
+          {
+            format: "text[]",
+            in: "query",
+            name: "modules",
+            required: true,
+            type: "string"
+          },
+          {
+            format: "text[]",
+            in: "query",
+            name: "permissions",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_companies_with_module_view"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                modules: {
+                  format: "text[]",
+                  items: {
+                    type: "string"
+                  },
+                  type: "array"
+                },
+                permissions: {
+                  format: "text[]",
+                  items: {
+                    type: "string"
+                  },
+                  type: "array"
+                }
+              },
+              required: ["modules", "permissions"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_companies_with_module_view"]
+      }
+    },
     "/rpc/xid_pid": {
       post: {
         parameters: [
@@ -132189,6 +133398,63 @@ export default {
           }
         },
         tags: ["(rpc) translateTrialBalance"]
+      }
+    },
+    "/rpc/base_currency_data_blockers": {
+      get: {
+        parameters: [
+          {
+            format: "text",
+            in: "query",
+            name: "p_company_id",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) base_currency_data_blockers"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_company_id: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_company_id"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) base_currency_data_blockers"]
       }
     },
     "/rpc/sync_update_sales_order_exchange_rate": {
@@ -133360,6 +134626,78 @@ export default {
         tags: ["(rpc) create_embedding_subscriptions_for_company"]
       }
     },
+    "/rpc/complete_job_from_receipt_preview": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_company_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_expected_preview: {
+                  format: "text",
+                  type: "string"
+                },
+                p_expected_unit_ids: {
+                  format: "text[]",
+                  items: {
+                    type: "string"
+                  },
+                  type: "array"
+                },
+                p_job_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_location_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_quantity_complete: {
+                  format: "numeric",
+                  type: "number"
+                },
+                p_storage_unit_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_user_id: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: [
+                "p_job_id",
+                "p_quantity_complete",
+                "p_company_id",
+                "p_user_id",
+                "p_expected_preview"
+              ],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) complete_job_from_receipt_preview"]
+      }
+    },
     "/rpc/get_period_start_date": {
       get: {
         parameters: [
@@ -133929,6 +135267,51 @@ export default {
         tags: ["(rpc) get_radan_v1"]
       }
     },
+    "/rpc/check_user_to_company_admin": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_new: {
+                  format: "jsonb"
+                },
+                p_old: {
+                  format: "jsonb"
+                },
+                p_operation: {
+                  format: "text",
+                  type: "string"
+                },
+                p_table: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_table", "p_operation", "p_new", "p_old"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) check_user_to_company_admin"]
+      }
+    },
     "/rpc/assert_company_access": {
       get: {
         parameters: [
@@ -134491,6 +135874,51 @@ export default {
         tags: ["(rpc) storage_unit_block_location_change_with_children"]
       }
     },
+    "/rpc/check_workflow_version_lock": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_new: {
+                  format: "jsonb"
+                },
+                p_old: {
+                  format: "jsonb"
+                },
+                p_operation: {
+                  format: "text",
+                  type: "string"
+                },
+                p_table: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_table", "p_operation", "p_new", "p_old"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) check_workflow_version_lock"]
+      }
+    },
     "/rpc/sync_propagate_item_readable_id_to_tracked_entity": {
       post: {
         parameters: [
@@ -134913,6 +136341,74 @@ export default {
           }
         },
         tags: ["(rpc) sync_verify_integration"]
+      }
+    },
+    "/rpc/complete_job_to_inventory_previewed": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_company_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_expected_unit_ids: {
+                  format: "text[]",
+                  items: {
+                    type: "string"
+                  },
+                  type: "array"
+                },
+                p_job_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_location_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_quantity_complete: {
+                  format: "numeric",
+                  type: "number"
+                },
+                p_storage_unit_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_user_id: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: [
+                "p_job_id",
+                "p_quantity_complete",
+                "p_company_id",
+                "p_user_id",
+                "p_expected_unit_ids"
+              ],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) complete_job_to_inventory_previewed"]
       }
     },
     "/rpc/sync_insert_job_make_method": {
@@ -136199,6 +137695,8 @@ export default {
             name: "args",
             required: true,
             schema: {
+              description:
+                "Deprecated. Splits eligible units for completion, keeping held and previously received units intact. Job receipt now splits units automatically.",
               properties: {
                 p_company_id: {
                   format: "text",
@@ -136240,6 +137738,8 @@ export default {
             description: "OK"
           }
         },
+        summary:
+          "Deprecated. Splits eligible units for completion, keeping held and previously received units intact. Job receipt now splits units automatically.",
         tags: ["(rpc) split_serial_units_for_completion"]
       }
     },
@@ -137740,6 +139240,66 @@ export default {
         tags: ["(rpc) get_lineside_credit"]
       }
     },
+    "/rpc/get_companies_with_any_employee_permission": {
+      get: {
+        parameters: [
+          {
+            format: "text[]",
+            in: "query",
+            name: "permissions",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_companies_with_any_employee_permission"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                permissions: {
+                  format: "text[]",
+                  items: {
+                    type: "string"
+                  },
+                  type: "array"
+                }
+              },
+              required: ["permissions"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_companies_with_any_employee_permission"]
+      }
+    },
     "/rpc/get_api_key_scopes": {
       post: {
         parameters: [
@@ -137981,6 +139541,51 @@ export default {
           }
         },
         tags: ["(rpc) sync_add_employee_to_type_group"]
+      }
+    },
+    "/rpc/check_membership_system_group": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_new: {
+                  format: "jsonb"
+                },
+                p_old: {
+                  format: "jsonb"
+                },
+                p_operation: {
+                  format: "text",
+                  type: "string"
+                },
+                p_table: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_table", "p_operation", "p_new", "p_old"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) check_membership_system_group"]
       }
     },
     "/rpc/generateEliminationEntries": {
@@ -138416,6 +140021,78 @@ export default {
           }
         },
         tags: ["(rpc) upsert_integration_secret"]
+      }
+    },
+    "/rpc/set_record_custom_fields": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_clear: {
+                  format: "text[]",
+                  items: {
+                    type: "string"
+                  },
+                  type: "array"
+                },
+                p_ids: {
+                  format: "text[]",
+                  items: {
+                    type: "string"
+                  },
+                  type: "array"
+                },
+                p_scope_column: {
+                  format: "text",
+                  type: "string"
+                },
+                p_scope_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_set: {
+                  format: "jsonb"
+                },
+                p_table: {
+                  format: "text",
+                  type: "string"
+                },
+                p_updated_by: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: [
+                "p_table",
+                "p_ids",
+                "p_scope_column",
+                "p_scope_id",
+                "p_set",
+                "p_clear",
+                "p_updated_by"
+              ],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) set_record_custom_fields"]
       }
     },
     "/rpc/get_training_assignment_summary": {
@@ -139540,6 +141217,74 @@ export default {
         tags: ["(rpc) sync_update_customer_type_group_name"]
       }
     },
+    "/rpc/get_item_type": {
+      get: {
+        parameters: [
+          {
+            format: "text",
+            in: "query",
+            name: "item_id",
+            required: true,
+            type: "string"
+          },
+          {
+            format: "text",
+            in: "query",
+            name: "company_id",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_item_type"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                company_id: {
+                  format: "text",
+                  type: "string"
+                },
+                item_id: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["item_id", "company_id"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_item_type"]
+      }
+    },
     "/rpc/sync_set_initial_dependency_status": {
       post: {
         parameters: [
@@ -139699,6 +141444,51 @@ export default {
           }
         },
         tags: ["(rpc) harden_pegs_for_supply"]
+      }
+    },
+    "/rpc/check_workflow_owner_change": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_new: {
+                  format: "jsonb"
+                },
+                p_old: {
+                  format: "jsonb"
+                },
+                p_operation: {
+                  format: "text",
+                  type: "string"
+                },
+                p_table: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_table", "p_operation", "p_new", "p_old"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) check_workflow_owner_change"]
       }
     },
     "/rpc/get_contract_line_subtree": {
@@ -140858,6 +142648,77 @@ export default {
         tags: ["(rpc) sync_storage_type_nettable"]
       }
     },
+    "/rpc/get_items_used_in": {
+      get: {
+        parameters: [
+          {
+            format: "text[]",
+            in: "query",
+            name: "item_ids",
+            required: true,
+            type: "string"
+          },
+          {
+            format: "text",
+            in: "query",
+            name: "company_id",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_items_used_in"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                company_id: {
+                  format: "text",
+                  type: "string"
+                },
+                item_ids: {
+                  format: "text[]",
+                  items: {
+                    type: "string"
+                  },
+                  type: "array"
+                }
+              },
+              required: ["item_ids", "company_id"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_items_used_in"]
+      }
+    },
     "/rpc/update_receipt_line_batch_tracking": {
       post: {
         parameters: [
@@ -141745,6 +143606,51 @@ export default {
           }
         },
         tags: ["(rpc) inspection_lot_holds"]
+      }
+    },
+    "/rpc/check_row_identity_change": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_new: {
+                  format: "jsonb"
+                },
+                p_old: {
+                  format: "jsonb"
+                },
+                p_operation: {
+                  format: "text",
+                  type: "string"
+                },
+                p_table: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_table", "p_operation", "p_new", "p_old"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) check_row_identity_change"]
       }
     },
     "/rpc/get_job_operation_step_records": {
@@ -144528,6 +146434,11 @@ export default {
         },
         taxCodeId: {
           format: "text",
+          type: "string"
+        },
+        partNumberDisplay: {
+          enum: ["Ours First", "Theirs First", "Theirs Only", "Ours Only"],
+          format: 'public."partNumberDisplay"',
           type: "string"
         }
       },
@@ -148706,6 +150617,30 @@ export default {
       },
       type: "object"
     },
+    locationScheduleRun: {
+      description:
+        "Start of the last schedule run that saved each location (database clock). A run that started earlier skips its save. Written by the scheduler only.",
+      required: ["locationId", "companyId", "lastRunStartedAt"],
+      properties: {
+        locationId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `location.id`.<fk table='location' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        lastRunStartedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     assemblyInstructionStepMaterial: {
       required: [
         "id",
@@ -151318,6 +153253,7 @@ export default {
         },
         invoiceAutomation: {
           enum: [
+            "Manual",
             "Draft Only",
             "Post",
             "Post and Email",
@@ -151352,6 +153288,7 @@ export default {
         },
         effectiveInvoiceAutomation: {
           enum: [
+            "Manual",
             "Draft Only",
             "Post",
             "Post and Email",
@@ -154073,6 +156010,67 @@ export default {
       },
       type: "object"
     },
+    unitQualityHold: {
+      properties: {
+        companyId: {
+          format: "text",
+          type: "string"
+        },
+        trackedEntityId: {
+          format: "text",
+          type: "string"
+        },
+        issueId: {
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        issueNumber: {
+          format: "text",
+          type: "string"
+        },
+        name: {
+          format: "text",
+          type: "string"
+        },
+        description: {
+          format: "text",
+          type: "string"
+        },
+        status: {
+          enum: ["Registered", "In Progress", "Closed"],
+          format: 'public."nonConformanceStatus"',
+          type: "string"
+        },
+        createdAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        issueType: {
+          format: "text",
+          type: "string"
+        },
+        disposition: {
+          enum: [
+            "Conditional Acceptance",
+            "Deviation Accepted",
+            "Hold",
+            "No Action Required",
+            "Pending",
+            "Quarantine",
+            "Repair",
+            "Return to Supplier",
+            "Rework",
+            "Scrap",
+            "Use As Is",
+            "Return to Customer"
+          ],
+          format: "public.disposition",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     supplierPart: {
       required: [
         "id",
@@ -154177,6 +156175,111 @@ export default {
           description:
             "Currency of supplierUnitPrice and of every supplierPartPrice row. NULL = the company base currency.\n\nNote:\nThis is a Foreign Key to `currencyCode.code`.<fk table='currencyCode' column='code'/>",
           format: "text",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
+    permission: {
+      required: [
+        "id",
+        "companyId",
+        "module",
+        "level",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('prm'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        employeeTypeId: {
+          description:
+            "Note:\nThis is a Foreign Key to `employeeType.id`.<fk table='employeeType' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        userId: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        apiKeyId: {
+          description:
+            "Note:\nThis is a Foreign Key to `apiKey.id`.<fk table='apiKey' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        module: {
+          enum: [
+            "Accounting",
+            "Documents",
+            "Invoicing",
+            "Inventory",
+            "Items",
+            "Messaging",
+            "Parts",
+            "People",
+            "Production",
+            "Purchasing",
+            "Resources",
+            "Sales",
+            "Settings",
+            "Users",
+            "Quality",
+            "Printing",
+            "Workflows",
+            "Projects",
+            "Service"
+          ],
+          format: "public.module",
+          type: "string"
+        },
+        page: {
+          format: "text",
+          type: "string"
+        },
+        level: {
+          enum: ["None", "View", "Create", "Edit", "Full"],
+          format: 'public."permissionLevel"',
+          type: "string"
+        },
+        convertedFrom: {
+          format: "text[]",
+          items: {
+            type: "string"
+          },
+          type: "array"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
           type: "string"
         }
       },
@@ -154436,6 +156539,7 @@ export default {
         },
         invoiceAutomation: {
           enum: [
+            "Manual",
             "Draft Only",
             "Post",
             "Post and Email",
@@ -156847,6 +158951,11 @@ export default {
         fax: {
           format: "text",
           type: "string"
+        },
+        partNumberDisplay: {
+          enum: ["Ours First", "Theirs First", "Theirs Only", "Ours Only"],
+          format: 'public."partNumberDisplay"',
+          type: "string"
         }
       },
       type: "object"
@@ -157810,7 +159919,8 @@ export default {
         "companyId",
         "createdBy",
         "createdAt",
-        "requiresStaffing"
+        "requiresStaffing",
+        "planningTimeFenceDays"
       ],
       properties: {
         id: {
@@ -157918,6 +160028,11 @@ export default {
             "Note:\nThis is a Foreign Key to `storageUnit.id`.<fk table='storageUnit' column='id'/>",
           format: "text",
           type: "string"
+        },
+        planningTimeFenceDays: {
+          default: 0,
+          format: "integer",
+          type: "integer"
         }
       },
       type: "object"
@@ -159439,6 +161554,154 @@ export default {
       },
       type: "object"
     },
+    plannedOrder: {
+      required: [
+        "id",
+        "companyId",
+        "itemId",
+        "locationId",
+        "planningSegmentId",
+        "orderType",
+        "status",
+        "quantity",
+        "scrapQuantity",
+        "dueDate",
+        "releaseDate",
+        "periodId",
+        "splitIndex",
+        "lowLevelCode",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('plo'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        itemId: {
+          description:
+            "Note:\nThis is a Foreign Key to `item.id`.<fk table='item' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        locationId: {
+          description:
+            "Note:\nThis is a Foreign Key to `location.id`.<fk table='location' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        planningSegmentId: {
+          default: "",
+          format: "text",
+          type: "string"
+        },
+        orderType: {
+          enum: ["Make", "Buy", "Transfer"],
+          format: 'public."plannedOrderType"',
+          type: "string"
+        },
+        status: {
+          default: "Planned",
+          enum: ["Planned", "Firm", "Converted"],
+          format: 'public."plannedOrderStatus"',
+          type: "string"
+        },
+        quantity: {
+          format: "numeric",
+          type: "number"
+        },
+        scrapQuantity: {
+          default: 0,
+          format: "numeric",
+          type: "number"
+        },
+        quantityTrace: {
+          format: "jsonb"
+        },
+        dueDate: {
+          format: "date",
+          type: "string"
+        },
+        releaseDate: {
+          format: "date",
+          type: "string"
+        },
+        periodId: {
+          description:
+            "Note:\nThis is a Foreign Key to `period.id`.<fk table='period' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        splitIndex: {
+          default: 0,
+          format: "integer",
+          type: "integer"
+        },
+        lowLevelCode: {
+          default: 0,
+          format: "integer",
+          type: "integer"
+        },
+        supplierId: {
+          description:
+            "Note:\nThis is a Foreign Key to `supplier.id`.<fk table='supplier' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        firmedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        firmedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        jobId: {
+          description:
+            "Note:\nThis is a Foreign Key to `job.id`.<fk table='job' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        purchaseOrderLineId: {
+          description:
+            "Note:\nThis is a Foreign Key to `purchaseOrderLine.id`.<fk table='purchaseOrderLine' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     supplierTax: {
       required: ["supplierId", "taxExempt", "companyId"],
       properties: {
@@ -160882,6 +163145,27 @@ export default {
             "Scrap percentage from itemReplenishment at time of job creation",
           format: "numeric",
           type: "number"
+        }
+      },
+      type: "object"
+    },
+    jobReceivedSerial: {
+      properties: {
+        jobId: {
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        trackedEntityId: {
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -166969,6 +169253,11 @@ export default {
         taxCodeId: {
           format: "text",
           type: "string"
+        },
+        partNumberDisplay: {
+          enum: ["Ours First", "Theirs First", "Theirs Only", "Ours Only"],
+          format: 'public."partNumberDisplay"',
+          type: "string"
         }
       },
       type: "object"
@@ -168889,6 +171178,10 @@ export default {
           type: "string"
         },
         projectBorrowId: {
+          format: "text",
+          type: "string"
+        },
+        plannedOrderId: {
           format: "text",
           type: "string"
         }
@@ -171295,6 +173588,11 @@ export default {
         },
         stage: {
           format: "text",
+          type: "string"
+        },
+        partNumberDisplay: {
+          enum: ["Ours First", "Theirs First", "Theirs Only", "Ours Only"],
+          format: 'public."partNumberDisplay"',
           type: "string"
         }
       },
@@ -173771,6 +176069,11 @@ export default {
           format: "boolean",
           type: "boolean"
         },
+        partNumberDisplay: {
+          enum: ["Ours First", "Theirs First", "Theirs Only", "Ours Only"],
+          format: 'public."partNumberDisplay"',
+          type: "string"
+        },
         itemReadableId: {
           format: "text",
           type: "string"
@@ -173792,6 +176095,10 @@ export default {
           type: "number"
         },
         customerPartId: {
+          format: "text",
+          type: "string"
+        },
+        customerPartRevision: {
           format: "text",
           type: "string"
         },
@@ -175553,6 +177860,7 @@ export default {
         },
         invoiceAutomation: {
           enum: [
+            "Manual",
             "Draft Only",
             "Post",
             "Post and Email",
@@ -179235,6 +181543,11 @@ export default {
           default: "",
           format: "text",
           type: "string"
+        },
+        partNumberDisplay: {
+          enum: ["Ours First", "Theirs First", "Theirs Only", "Ours Only"],
+          format: 'public."partNumberDisplay"',
+          type: "string"
         }
       },
       type: "object"
@@ -179923,6 +182236,19 @@ export default {
           format: "text",
           type: "string"
         },
+        partNumberDisplay: {
+          enum: ["Ours First", "Theirs First", "Theirs Only", "Ours Only"],
+          format: 'public."partNumberDisplay"',
+          type: "string"
+        },
+        customerPartId: {
+          format: "text",
+          type: "string"
+        },
+        customerPartRevision: {
+          format: "text",
+          type: "string"
+        },
         itemReadableId: {
           format: "text",
           type: "string"
@@ -179955,11 +182281,11 @@ export default {
           format: "numeric",
           type: "number"
         },
-        customerPartId: {
+        customerPartIdFromCustomer: {
           format: "text",
           type: "string"
         },
-        customerPartRevision: {
+        customerPartRevisionFromCustomer: {
           format: "text",
           type: "string"
         },
@@ -184196,6 +186522,11 @@ export default {
           format: "text",
           type: "string"
         },
+        partNumberDisplay: {
+          enum: ["Ours First", "Theirs First", "Theirs Only", "Ours Only"],
+          format: 'public."partNumberDisplay"',
+          type: "string"
+        },
         itemReadableId: {
           format: "text",
           type: "string"
@@ -186168,6 +188499,13 @@ export default {
         acceptedQuantity: {
           format: "numeric",
           type: "number"
+        },
+        acceptedUnitIds: {
+          format: "text[]",
+          items: {
+            type: "string"
+          },
+          type: "array"
         }
       },
       type: "object"
@@ -186376,6 +188714,23 @@ export default {
           format: "text",
           type: "string"
         },
+        serialNumber: {
+          format: "text",
+          type: "string"
+        },
+        customerContractInvoiceLineId: {
+          format: "text",
+          type: "string"
+        },
+        previousInvoiceDate: {
+          format: "date",
+          type: "string"
+        },
+        partNumberDisplay: {
+          enum: ["Ours First", "Theirs First", "Theirs Only", "Ours Only"],
+          format: 'public."partNumberDisplay"',
+          type: "string"
+        },
         itemReadableId: {
           format: "text",
           type: "string"
@@ -186385,6 +188740,14 @@ export default {
           type: "string"
         },
         description: {
+          format: "text",
+          type: "string"
+        },
+        customerPartId: {
+          format: "text",
+          type: "string"
+        },
+        customerPartRevision: {
           format: "text",
           type: "string"
         }
@@ -186563,6 +188926,11 @@ export default {
           description:
             "The date a contract delivery moved a whole billing row from; NULL when the delivery split the row.",
           format: "date",
+          type: "string"
+        },
+        partNumberDisplay: {
+          enum: ["Ours First", "Theirs First", "Theirs Only", "Ours Only"],
+          format: 'public."partNumberDisplay"',
           type: "string"
         }
       },
@@ -187158,6 +189526,19 @@ export default {
         taxCodeId: {
           format: "text",
           type: "string"
+        },
+        partNumberDisplay: {
+          enum: ["Ours First", "Theirs First", "Theirs Only", "Ours Only"],
+          format: 'public."partNumberDisplay"',
+          type: "string"
+        },
+        customerPartId: {
+          format: "text",
+          type: "string"
+        },
+        customerPartRevision: {
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -187526,6 +189907,40 @@ export default {
           type: "string"
         },
         paymentCountryName: {
+          format: "text",
+          type: "string"
+        },
+        shipToCustomerName: {
+          format: "text",
+          type: "string"
+        },
+        shipToAddressLine1: {
+          format: "text",
+          type: "string"
+        },
+        shipToAddressLine2: {
+          format: "text",
+          type: "string"
+        },
+        shipToCity: {
+          format: "text",
+          type: "string"
+        },
+        shipToStateProvince: {
+          format: "text",
+          type: "string"
+        },
+        shipToPostalCode: {
+          format: "text",
+          type: "string"
+        },
+        shipToCountryCode: {
+          description:
+            "Note:\nThis is a Foreign Key to `country.alpha2`.<fk table='country' column='alpha2'/>",
+          format: "text",
+          type: "string"
+        },
+        shipToCountryName: {
           format: "text",
           type: "string"
         }
@@ -189417,6 +191832,10 @@ export default {
           enum: ["None", "Lead Time", "Stock", "Capacity"],
           format: 'public."deliveryDateControl"',
           type: "string"
+        },
+        planningTimeFenceDays: {
+          format: "integer",
+          type: "integer"
         }
       },
       type: "object"
@@ -191289,6 +193708,11 @@ export default {
         },
         taxCodeId: {
           format: "text",
+          type: "string"
+        },
+        partNumberDisplay: {
+          enum: ["Ours First", "Theirs First", "Theirs Only", "Ours Only"],
+          format: 'public."partNumberDisplay"',
           type: "string"
         },
         supplierPartIdFromSupplier: {
@@ -194225,6 +196649,11 @@ export default {
         },
         supplierStageId: {
           format: "text",
+          type: "string"
+        },
+        partNumberDisplay: {
+          enum: ["Ours First", "Theirs First", "Theirs Only", "Ours Only"],
+          format: 'public."partNumberDisplay"',
           type: "string"
         }
       },
@@ -197629,6 +200058,7 @@ export default {
         },
         invoiceAutomation: {
           enum: [
+            "Manual",
             "Draft Only",
             "Post",
             "Post and Email",
@@ -197722,6 +200152,7 @@ export default {
         },
         effectiveInvoiceAutomation: {
           enum: [
+            "Manual",
             "Draft Only",
             "Post",
             "Post and Email",
@@ -199041,7 +201472,8 @@ export default {
         "companyId",
         "createdAt",
         "createdBy",
-        "emailOrderOnAcceptance"
+        "emailOrderOnAcceptance",
+        "sendViaEmail"
       ],
       properties: {
         id: {
@@ -199221,6 +201653,11 @@ export default {
           type: "string"
         },
         emailOrderOnAcceptance: {
+          default: true,
+          format: "boolean",
+          type: "boolean"
+        },
+        sendViaEmail: {
           default: true,
           format: "boolean",
           type: "boolean"
@@ -199521,6 +201958,11 @@ export default {
           default: false,
           format: "boolean",
           type: "boolean"
+        },
+        partNumberDisplay: {
+          enum: ["Ours First", "Theirs First", "Theirs Only", "Ours Only"],
+          format: 'public."partNumberDisplay"',
+          type: "string"
         }
       },
       type: "object"
@@ -199953,7 +202395,10 @@ export default {
         "autoPickingListOnRelease",
         "deliveryDateControl",
         "receiptBatchNumbersFromPurchaseOrder",
-        "sequenceWeekNumbering"
+        "sequenceWeekNumbering",
+        "supplierPartNumberDisplay",
+        "customerPartNumberDisplay",
+        "holdUnitsWithOpenIssues"
       ],
       properties: {
         id: {
@@ -200298,6 +202743,7 @@ export default {
         invoiceAutomation: {
           default: "Post and Email",
           enum: [
+            "Manual",
             "Draft Only",
             "Post",
             "Post and Email",
@@ -200485,6 +202931,29 @@ export default {
         sequenceWeekNumbering: {
           default: "iso",
           format: "text",
+          type: "string"
+        },
+        supplierPartNumberDisplay: {
+          default: "Theirs First",
+          enum: ["Ours First", "Theirs First", "Theirs Only", "Ours Only"],
+          format: 'public."partNumberDisplay"',
+          type: "string"
+        },
+        customerPartNumberDisplay: {
+          default: "Ours First",
+          enum: ["Ours First", "Theirs First", "Theirs Only", "Ours Only"],
+          format: 'public."partNumberDisplay"',
+          type: "string"
+        },
+        holdUnitsWithOpenIssues: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
+        },
+        lastMrpRunStartedAt: {
+          description:
+            "Start of the last MRP run that saved (database clock). An MRP run that started earlier skips its save.",
+          format: "timestamp with time zone",
           type: "string"
         }
       },
@@ -203584,6 +206053,12 @@ export default {
     },
     "rowFilter.quoteLine.taxCodeId": {
       name: "taxCodeId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.quoteLine.partNumberDisplay": {
+      name: "partNumberDisplay",
       required: false,
       in: "query",
       type: "string"
@@ -208260,6 +210735,33 @@ export default {
     },
     "rowFilter.documentLabel.companyId": {
       name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.locationScheduleRun": {
+      name: "locationScheduleRun",
+      description: "locationScheduleRun",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/locationScheduleRun"
+      }
+    },
+    "rowFilter.locationScheduleRun.locationId": {
+      name: "locationId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.locationScheduleRun.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.locationScheduleRun.lastRunStartedAt": {
+      name: "lastRunStartedAt",
       required: false,
       in: "query",
       type: "string"
@@ -214293,6 +216795,75 @@ export default {
       in: "query",
       type: "string"
     },
+    "body.unitQualityHold": {
+      name: "unitQualityHold",
+      description: "unitQualityHold",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/unitQualityHold"
+      }
+    },
+    "rowFilter.unitQualityHold.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.unitQualityHold.trackedEntityId": {
+      name: "trackedEntityId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.unitQualityHold.issueId": {
+      name: "issueId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.unitQualityHold.issueNumber": {
+      name: "issueNumber",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.unitQualityHold.name": {
+      name: "name",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.unitQualityHold.description": {
+      name: "description",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.unitQualityHold.status": {
+      name: "status",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.unitQualityHold.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.unitQualityHold.issueType": {
+      name: "issueType",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.unitQualityHold.disposition": {
+      name: "disposition",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.supplierPart": {
       name: "supplierPart",
       description: "supplierPart",
@@ -214410,6 +216981,93 @@ export default {
       name: "currencyCode",
       description:
         "Currency of supplierUnitPrice and of every supplierPartPrice row. NULL = the company base currency.",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.permission": {
+      name: "permission",
+      description: "permission",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/permission"
+      }
+    },
+    "rowFilter.permission.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.permission.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.permission.employeeTypeId": {
+      name: "employeeTypeId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.permission.userId": {
+      name: "userId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.permission.apiKeyId": {
+      name: "apiKeyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.permission.module": {
+      name: "module",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.permission.page": {
+      name: "page",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.permission.level": {
+      name: "level",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.permission.convertedFrom": {
+      name: "convertedFrom",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.permission.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.permission.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.permission.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.permission.updatedAt": {
+      name: "updatedAt",
       required: false,
       in: "query",
       type: "string"
@@ -217422,6 +220080,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.customers.partNumberDisplay": {
+      name: "partNumberDisplay",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.configurationParameter": {
       name: "configurationParameter",
       description: "configurationParameter",
@@ -218564,6 +221228,12 @@ export default {
     },
     "rowFilter.location.rejectedStorageUnitId": {
       name: "rejectedStorageUnitId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.location.planningTimeFenceDays": {
+      name: "planningTimeFenceDays",
       required: false,
       in: "query",
       type: "string"
@@ -220331,6 +223001,159 @@ export default {
       in: "query",
       type: "string"
     },
+    "body.plannedOrder": {
+      name: "plannedOrder",
+      description: "plannedOrder",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/plannedOrder"
+      }
+    },
+    "rowFilter.plannedOrder.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.itemId": {
+      name: "itemId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.locationId": {
+      name: "locationId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.planningSegmentId": {
+      name: "planningSegmentId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.orderType": {
+      name: "orderType",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.status": {
+      name: "status",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.quantity": {
+      name: "quantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.scrapQuantity": {
+      name: "scrapQuantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.quantityTrace": {
+      name: "quantityTrace",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.dueDate": {
+      name: "dueDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.releaseDate": {
+      name: "releaseDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.periodId": {
+      name: "periodId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.splitIndex": {
+      name: "splitIndex",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.lowLevelCode": {
+      name: "lowLevelCode",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.supplierId": {
+      name: "supplierId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.firmedBy": {
+      name: "firmedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.firmedAt": {
+      name: "firmedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.jobId": {
+      name: "jobId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.purchaseOrderLineId": {
+      name: "purchaseOrderLineId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.updatedAt": {
+      name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.supplierTax": {
       name: "supplierTax",
       description: "supplierTax",
@@ -221928,6 +224751,33 @@ export default {
       name: "itemScrapPercentage",
       description:
         "Scrap percentage from itemReplenishment at time of job creation",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.jobReceivedSerial": {
+      name: "jobReceivedSerial",
+      description: "jobReceivedSerial",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/jobReceivedSerial"
+      }
+    },
+    "rowFilter.jobReceivedSerial.jobId": {
+      name: "jobId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobReceivedSerial.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobReceivedSerial.trackedEntityId": {
+      name: "trackedEntityId",
       required: false,
       in: "query",
       type: "string"
@@ -228703,6 +231553,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.purchaseOrderLine.partNumberDisplay": {
+      name: "partNumberDisplay",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.stockTransferLines": {
       name: "stockTransferLines",
       description: "stockTransferLines",
@@ -230738,6 +233594,12 @@ export default {
     },
     "rowFilter.planningAction.projectBorrowId": {
       name: "projectBorrowId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningAction.plannedOrderId": {
+      name: "plannedOrderId",
       required: false,
       in: "query",
       type: "string"
@@ -233375,6 +236237,12 @@ export default {
     },
     "rowFilter.suppliers.stage": {
       name: "stage",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.suppliers.partNumberDisplay": {
+      name: "partNumberDisplay",
       required: false,
       in: "query",
       type: "string"
@@ -236190,6 +239058,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.salesInvoiceLines.partNumberDisplay": {
+      name: "partNumberDisplay",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "rowFilter.salesInvoiceLines.itemReadableId": {
       name: "itemReadableId",
       required: false,
@@ -236222,6 +239096,12 @@ export default {
     },
     "rowFilter.salesInvoiceLines.customerPartId": {
       name: "customerPartId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoiceLines.customerPartRevision": {
+      name: "customerPartRevision",
       required: false,
       in: "query",
       type: "string"
@@ -242275,6 +245155,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.customer.partNumberDisplay": {
+      name: "partNumberDisplay",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.purchaseOrder": {
       name: "purchaseOrder",
       description: "purchaseOrder",
@@ -243058,6 +245944,24 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.salesOrderLines.partNumberDisplay": {
+      name: "partNumberDisplay",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderLines.customerPartId": {
+      name: "customerPartId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderLines.customerPartRevision": {
+      name: "customerPartRevision",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "rowFilter.salesOrderLines.itemReadableId": {
       name: "itemReadableId",
       required: false,
@@ -243106,14 +246010,14 @@ export default {
       in: "query",
       type: "string"
     },
-    "rowFilter.salesOrderLines.customerPartId": {
-      name: "customerPartId",
+    "rowFilter.salesOrderLines.customerPartIdFromCustomer": {
+      name: "customerPartIdFromCustomer",
       required: false,
       in: "query",
       type: "string"
     },
-    "rowFilter.salesOrderLines.customerPartRevision": {
-      name: "customerPartRevision",
+    "rowFilter.salesOrderLines.customerPartRevisionFromCustomer": {
+      name: "customerPartRevisionFromCustomer",
       required: false,
       in: "query",
       type: "string"
@@ -247798,6 +250702,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.quoteLines.partNumberDisplay": {
+      name: "partNumberDisplay",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "rowFilter.quoteLines.itemReadableId": {
       name: "itemReadableId",
       required: false,
@@ -249942,6 +252852,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.inspection.acceptedUnitIds": {
+      name: "acceptedUnitIds",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.processes": {
       name: "processes",
       description: "processes",
@@ -250194,6 +253110,30 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.shipmentLines.serialNumber": {
+      name: "serialNumber",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentLines.customerContractInvoiceLineId": {
+      name: "customerContractInvoiceLineId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentLines.previousInvoiceDate": {
+      name: "previousInvoiceDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentLines.partNumberDisplay": {
+      name: "partNumberDisplay",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "rowFilter.shipmentLines.itemReadableId": {
       name: "itemReadableId",
       required: false,
@@ -250208,6 +253148,18 @@ export default {
     },
     "rowFilter.shipmentLines.description": {
       name: "description",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentLines.customerPartId": {
+      name: "customerPartId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentLines.customerPartRevision": {
+      name: "customerPartRevision",
       required: false,
       in: "query",
       type: "string"
@@ -250406,6 +253358,12 @@ export default {
       name: "previousInvoiceDate",
       description:
         "The date a contract delivery moved a whole billing row from; NULL when the delivery split the row.",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentLine.partNumberDisplay": {
+      name: "partNumberDisplay",
       required: false,
       in: "query",
       type: "string"
@@ -251078,6 +254036,24 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.salesOrderLine.partNumberDisplay": {
+      name: "partNumberDisplay",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderLine.customerPartId": {
+      name: "customerPartId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderLine.customerPartRevision": {
+      name: "customerPartRevision",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.purchaseOrderFavorite": {
       name: "purchaseOrderFavorite",
       description: "purchaseOrderFavorite",
@@ -251542,6 +254518,54 @@ export default {
     },
     "rowFilter.salesOrderLocations.paymentCountryName": {
       name: "paymentCountryName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderLocations.shipToCustomerName": {
+      name: "shipToCustomerName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderLocations.shipToAddressLine1": {
+      name: "shipToAddressLine1",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderLocations.shipToAddressLine2": {
+      name: "shipToAddressLine2",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderLocations.shipToCity": {
+      name: "shipToCity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderLocations.shipToStateProvince": {
+      name: "shipToStateProvince",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderLocations.shipToPostalCode": {
+      name: "shipToPostalCode",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderLocations.shipToCountryCode": {
+      name: "shipToCountryCode",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderLocations.shipToCountryName": {
+      name: "shipToCountryName",
       required: false,
       in: "query",
       type: "string"
@@ -253606,6 +256630,12 @@ export default {
     },
     "rowFilter.itemPlanning.deliveryDateControl": {
       name: "deliveryDateControl",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemPlanning.planningTimeFenceDays": {
+      name: "planningTimeFenceDays",
       required: false,
       in: "query",
       type: "string"
@@ -255766,6 +258796,12 @@ export default {
     },
     "rowFilter.purchaseOrderLines.taxCodeId": {
       name: "taxCodeId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.purchaseOrderLines.partNumberDisplay": {
+      name: "partNumberDisplay",
       required: false,
       in: "query",
       type: "string"
@@ -259031,6 +262067,12 @@ export default {
     },
     "rowFilter.supplier.supplierStageId": {
       name: "supplierStageId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.supplier.partNumberDisplay": {
+      name: "partNumberDisplay",
       required: false,
       in: "query",
       type: "string"
@@ -264601,6 +267643,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.quote.sendViaEmail": {
+      name: "sendViaEmail",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.salesInvoiceLine": {
       name: "salesInvoiceLine",
       description: "salesInvoiceLine",
@@ -264930,6 +267978,12 @@ export default {
     },
     "rowFilter.salesInvoiceLine.taxesShipping": {
       name: "taxesShipping",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoiceLine.partNumberDisplay": {
+      name: "partNumberDisplay",
       required: false,
       in: "query",
       type: "string"
@@ -265918,6 +268972,32 @@ export default {
     },
     "rowFilter.companySettings.sequenceWeekNumbering": {
       name: "sequenceWeekNumbering",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.supplierPartNumberDisplay": {
+      name: "supplierPartNumberDisplay",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.customerPartNumberDisplay": {
+      name: "customerPartNumberDisplay",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.holdUnitsWithOpenIssues": {
+      name: "holdUnitsWithOpenIssues",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.lastMrpRunStartedAt": {
+      name: "lastMrpRunStartedAt",
+      description:
+        "Start of the last MRP run that saved (database clock). An MRP run that started earlier skips its save.",
       required: false,
       in: "query",
       type: "string"

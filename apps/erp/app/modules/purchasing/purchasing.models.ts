@@ -3,25 +3,34 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import type { PageGate } from "@carbon/database/access";
 import {
-  addDays,
-  addMonths,
-  bicMatchesCountry,
-  colorNames,
   EPSILON,
   equals,
-  getBankFieldConfig,
-  getCompletionAfterQuantityChange,
-  getRemainingQuantityToInvoice,
-  groupBy,
-  isValidSwiftBic,
   RoundingMode,
-  round,
+  round
+} from "@carbon/database/precision";
+import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
+import { getLogger } from "@carbon/logger";
+import {
+  bicMatchesCountry,
+  getBankFieldConfig,
+  isValidSwiftBic
+} from "@carbon/utils/bank";
+import { colorNames } from "@carbon/utils/color";
+import { addMonths } from "@carbon/utils/lease-math";
+import { groupBy } from "@carbon/utils/object";
+import { addDays } from "@carbon/utils/revenue-schedule";
+import {
+  getCompletionAfterQuantityChange,
+  getRemainingQuantityToInvoice
+} from "@carbon/utils/short-close";
+import {
   type TaxPair,
   taxableBase,
   taxPairFromAmount,
   taxPairFromPercent
-} from "@carbon/utils";
+} from "@carbon/utils/tax";
 import {
   type CalendarDate,
   getLocalTimeZone,
@@ -49,26 +58,32 @@ import {
   taxExemptionReasons
 } from "../shared/shared.models";
 
+// Each KPI names the pages it reads, so the dashboard shows only what the person may see.
 export const KPIs = [
   {
     key: "supplierQuoteCount",
-    label: "Supplier Quotes"
+    label: "Supplier Quotes",
+    gate: { "purchasing.supplierQuotes": "View" }
   },
   {
     key: "purchaseOrderCount",
-    label: "Purchase Orders"
+    label: "Purchase Orders",
+    gate: { "purchasing.purchaseOrders": "View" }
   },
   {
     key: "purchaseInvoiceCount",
-    label: "Purchase Invoices"
+    label: "Purchase Invoices",
+    gate: { "invoicing.purchaseInvoices": "View" }
   },
   {
     key: "purchaseOrderAmount",
-    label: "Purchase Order Amount"
+    label: "Purchase Order Amount",
+    gate: { "purchasing.purchaseOrders": "View" }
   },
   {
     key: "purchaseInvoiceAmount",
-    label: "Purchase Invoice Amount"
+    label: "Purchase Invoice Amount",
+    gate: { "invoicing.purchaseInvoices": "View" }
   }
   // {
   //   key: "turnaroundTime",
@@ -153,6 +168,8 @@ export const plannedOrderValidator = z.object({
   supplierId: zfd.text(z.string().optional()),
   // The Order action this suggestion came from, which Order settles
   planningActionId: zfd.text(z.string().optional()),
+  // The planned order this suggestion stands for, which Order converts
+  plannedOrderId: zfd.text(z.string().optional()),
   itemReadableId: zfd.text(z.string().optional()),
   unitPrice: zfd.numeric(z.number().optional()),
   unitOfMeasureCode: zfd.text(z.string().optional()),
@@ -282,6 +299,7 @@ export const purchaseOrderLineValidator = z
     requiredDate: zfd.text(z.string().optional()),
     storageUnitId: zfd.text(z.string().optional()),
     supplierPartId: zfd.text(z.string().optional()),
+    partNumberDisplay: zfd.text(z.enum(PART_NUMBER_DISPLAYS).optional()),
     supplierShippingCost: zfd.numeric(z.number().optional()),
     supplierTaxAmount: zfd.numeric(z.number().optional()),
     supplierUnitPrice: zfd.numeric(z.number().optional()),
@@ -407,7 +425,9 @@ export const supplierValidator = z.object({
   accountManagerId: zfd.text(z.string().optional()),
   currencyCode: zfd.text(z.string().optional()),
   purchasingContactId: zfd.text(z.string().optional()),
-  website: zfd.text(z.string().optional())
+  website: zfd.text(z.string().optional()),
+  // Empty: the company default applies.
+  partNumberDisplay: zfd.text(z.enum(PART_NUMBER_DISPLAYS).optional())
   // defaultCc: z.array(z.string().email()).default([])
 });
 
@@ -423,7 +443,9 @@ export const supplierApprovalValidator = z.object({
   accountManagerId: zfd.text(z.string().optional()),
   currencyCode: zfd.text(z.string().optional()),
   purchasingContactId: zfd.text(z.string().optional()),
-  website: zfd.text(z.string().optional())
+  website: zfd.text(z.string().optional()),
+  // Empty: the company default applies.
+  partNumberDisplay: zfd.text(z.enum(PART_NUMBER_DISPLAYS).optional())
   // defaultCc: z.array(z.string().email()).default([])
 });
 
@@ -764,7 +786,7 @@ export type RequestQuoteLine = z.infer<
 >["lines"][number];
 
 /** Whole purchase units when the unit differs, as planning orders them; the
- * inner round strips float noise (1.1 / 0.1 = 11.000000000000002). */
+ * inner round strips float noise (0.07 / 0.01 = 7.000000000000001). */
 export function toPurchaseQuantity(inventoryQuantity: number, factor: number) {
   return factor === 1
     ? round(inventoryQuantity)
@@ -1015,6 +1037,24 @@ export function isPurchaseOrderEditLocked(
   status: string | null | undefined
 ): boolean {
   return PURCHASE_ORDER_EDIT_LOCKED_STATUSES.some((s) => s === status);
+}
+
+/**
+ * Why a purchase order's lines cannot change which part numbers they print,
+ * else null. A sent order keeps printing the numbers it was sent with, and an
+ * order waiting for approval is not edited. The line form and Edit document
+ * both follow it.
+ */
+export function purchaseOrderPartNumberRefusal(
+  status: string | null | undefined
+): string | null {
+  if (status === "Needs Approval") {
+    return "The part numbers of a purchase order cannot change while it waits for approval.";
+  }
+  if (isPurchaseOrderLocked(status)) {
+    return "The part numbers of a purchase order cannot change once it is sent.";
+  }
+  return null;
 }
 
 /**
@@ -1629,7 +1669,7 @@ export function planningQuantityChange(
   const conversionFactor = Number(line.conversionFactor) || 1;
   // MRP suggests a whole number of purchase units already
   // (`quantityAfterApply`, @carbon/planning); the inner round strips float
-  // noise (1.1 / 0.1 = 11.000000000000002) that would otherwise ceil it a
+  // noise (0.07 / 0.01 = 7.000000000000001) that would otherwise ceil it a
   // whole purchase unit up.
   const toReceive =
     conversionFactor > 0
@@ -1664,6 +1704,172 @@ export function planningPurchaseOrderWeek(
 ): string {
   const due = requiredDate ? parseDate(requiredDate) : asOf;
   return startOfWeek(due.compare(asOf) < 0 ? asOf : due, "en-US").toString();
+}
+
+export type PurchaseOrderSupplierParty = {
+  supplierContactId: string | null;
+  supplierLocationId: string | null;
+};
+
+/**
+ * The supplier contact and location a purchase order raised without a form
+ * (planning's Order, a job's outside processing, a kanban, an API call)
+ * starts with, so it prints the supplier's address and contact; the PO PDF
+ * falls back to it for an order that has none. The contact is the supplier's
+ * purchasing contact, as the PO form fills it. The location is the supplier's
+ * shipping location when it is one of the supplier's own (the shipping card
+ * may name another supplier), else the supplier's only location, else none.
+ */
+export function defaultPurchaseOrderSupplierParty(supplier: {
+  purchasingContactId: string | null;
+  shippingSupplierLocationId: string | null;
+  locationIds: string[];
+}): PurchaseOrderSupplierParty {
+  const { shippingSupplierLocationId, locationIds } = supplier;
+  const supplierLocationId =
+    shippingSupplierLocationId &&
+    locationIds.includes(shippingSupplierLocationId)
+      ? shippingSupplierLocationId
+      : locationIds.length === 1
+        ? locationIds[0]!
+        : null;
+  return {
+    supplierContactId: supplier.purchasingContactId,
+    supplierLocationId
+  };
+}
+
+/** `defaultPurchaseOrderSupplierParty` for each supplier read; a supplier not read gets no entry. */
+export function defaultPurchaseOrderSupplierParties({
+  suppliers,
+  shippings,
+  locations
+}: {
+  suppliers: { id: string; purchasingContactId: string | null }[];
+  shippings: {
+    supplierId: string;
+    shippingSupplierLocationId: string | null;
+  }[];
+  locations: { id: string; supplierId: string }[];
+}): Map<string, PurchaseOrderSupplierParty> {
+  const shippingLocationBySupplier = new Map(
+    shippings.map((row) => [row.supplierId, row.shippingSupplierLocationId])
+  );
+  const locationIdsBySupplier = new Map<string, string[]>();
+  for (const row of locations) {
+    const list = locationIdsBySupplier.get(row.supplierId) ?? [];
+    list.push(row.id);
+    locationIdsBySupplier.set(row.supplierId, list);
+  }
+  return new Map(
+    suppliers.map((supplier) => [
+      supplier.id,
+      defaultPurchaseOrderSupplierParty({
+        purchasingContactId: supplier.purchasingContactId,
+        shippingSupplierLocationId:
+          shippingLocationBySupplier.get(supplier.id) ?? null,
+        locationIds: locationIdsBySupplier.get(supplier.id) ?? []
+      })
+    ])
+  );
+}
+
+type SupplierPartyRead<T> = PromiseLike<{ data: T[] | null; error: unknown }>;
+
+const supplierPartyLogger = getLogger("erp", "purchasing");
+
+/** `defaultPurchaseOrderSupplierParties` from these reads; the defaults are best-effort, so a read that returns an error logs and gives none. */
+export async function readDefaultPurchaseOrderSupplierParties(
+  reads: {
+    suppliers: SupplierPartyRead<{
+      id: string;
+      purchasingContactId: string | null;
+    }>;
+    shippings: SupplierPartyRead<{
+      supplierId: string;
+      shippingSupplierLocationId: string | null;
+    }>;
+    locations: SupplierPartyRead<{ id: string; supplierId: string }>;
+  },
+  context: Record<string, unknown>
+): Promise<Map<string, PurchaseOrderSupplierParty>> {
+  const [suppliers, shippings, locations] = await Promise.all([
+    reads.suppliers,
+    reads.shippings,
+    reads.locations
+  ]);
+  const error = suppliers.error ?? shippings.error ?? locations.error;
+  if (error || !suppliers.data || !shippings.data || !locations.data) {
+    supplierPartyLogger.warning(
+      "Failed to read supplier default contact and location; continuing without them",
+      { ...context, error }
+    );
+    return new Map();
+  }
+  return defaultPurchaseOrderSupplierParties({
+    suppliers: suppliers.data,
+    shippings: shippings.data,
+    locations: locations.data
+  });
+}
+
+type PurchaseOrderSupplierPrintFields = {
+  supplierAddressLine1: string | null;
+  supplierAddressLine2: string | null;
+  supplierCity: string | null;
+  supplierStateProvince: string | null;
+  supplierPostalCode: string | null;
+  supplierCountryCode: string | null;
+  supplierCountryName: string | null;
+  supplierContactName: string | null;
+  supplierContactEmail: string | null;
+};
+
+/**
+ * The PO PDF's supplier address and contact, filled from the supplier's
+ * default location and contact for an order that has none of its own (an
+ * order raised before those defaults were stored). Display only: the order
+ * keeps its empty columns, and a column the order does set is never replaced.
+ */
+export function withDefaultSupplierPrintFields<
+  T extends Partial<PurchaseOrderSupplierPrintFields>
+>(
+  locations: T,
+  order: {
+    supplierContactId: string | null;
+    supplierLocationId: string | null;
+  },
+  defaults: {
+    address?: {
+      addressLine1: string | null;
+      addressLine2: string | null;
+      city: string | null;
+      stateProvince: string | null;
+      postalCode: string | null;
+      countryCode: string | null;
+      countryName: string | null;
+    } | null;
+    contact?: { fullName: string | null; email: string | null } | null;
+  }
+): T {
+  const address = order.supplierLocationId ? null : defaults.address;
+  const contact = order.supplierContactId ? null : defaults.contact;
+  return {
+    ...locations,
+    ...(address && {
+      supplierAddressLine1: address.addressLine1,
+      supplierAddressLine2: address.addressLine2,
+      supplierCity: address.city,
+      supplierStateProvince: address.stateProvince,
+      supplierPostalCode: address.postalCode,
+      supplierCountryCode: address.countryCode,
+      supplierCountryName: address.countryName
+    }),
+    ...(contact && {
+      supplierContactName: contact.fullName,
+      supplierContactEmail: contact.email
+    })
+  };
 }
 
 /**
@@ -2735,3 +2941,9 @@ export function purchaseOrderStatusAfterReversal(
   if (allReceived) return "To Invoice";
   return "To Receive and Invoice";
 }
+
+/** `purchasing.finalizePurchasingRfqAndNotify`: the posting writes the supplier quotes as the system. */
+export const finalizePurchasingRfqAndNotifyPermission = {
+  "purchasing.rfqs": "Edit",
+  "purchasing.supplierQuotes": "Create"
+} satisfies PageGate;

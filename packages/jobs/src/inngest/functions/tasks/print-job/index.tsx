@@ -19,7 +19,7 @@ import {
   updatePrintJobStatus
 } from "@carbon/printing";
 import { getCachedPrinterConfig } from "@carbon/printing/printing.server";
-import { DEFAULT_LABEL_DPI } from "@carbon/utils";
+import { DEFAULT_LABEL_DPI } from "@carbon/utils/labels";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NonRetriableError } from "inngest";
 import { inngest } from "../../../client";

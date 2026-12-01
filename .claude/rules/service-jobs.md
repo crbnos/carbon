@@ -195,8 +195,8 @@ Provisional before the company's accounting cutover, Posted after it
 |---|---|---|---|
 | RMA receipt, Return to Stock line | Inventory (original shipment cost) | COGS | `postReceipt`, unchanged |
 | RMA receipt, Service or Warranty line | none | none | `postReceipt` → `createServiceJobsForReturn` (`inventory/receipt-service-return.ts`) |
-| Part issued to a job | coverage account | Inventory | `issueServiceJobPart` → `issue` `serviceJobInventory` (non-tracked) / `serviceJobTrackedEntities` (serial or batch) |
-| Part returned from a job | Inventory | coverage account | `unissueServiceJobPart` → `issue` `serviceJobUnconsume` (returns everything still issued and deletes the line). A serial reverses its own cost rows (`returnableIssueRows`); anything else the job's average for the item |
+| Part issued to a job | coverage account | Inventory | `issueServiceJobPart` → `issue` `serviceJobInventory` (non-tracked: the bins that hold the stock, `planUntrackedDraw`; the line names the first bin) / `serviceJobTrackedEntities` (serial or batch) |
+| Part returned from a job | Inventory | coverage account | `unissueServiceJobPart` → `issue` `serviceJobUnconsume` (returns everything still issued and deletes the line; non-tracked stock goes back to the bins the line's issues drew from, newest first). A serial reverses its own cost rows (`returnableIssueRows`); anything else the job's average for the item |
 | Time entry closed, edited or deleted | coverage account | `laborAbsorptionAccount` | `postServiceJob` `post-time` → `reconcileServiceJobTime`: the difference per entry, hours × `unitCost` (see Time cost below) |
 | Coverage changed | new coverage account | old coverage account | `postServiceJob` `set-coverage` at the issued parts' net cost (Σ `costLedger` `'Service Job Consumption'` for the job; `buildCoverageReclassLines`). No journal when both coverages share an account. Then the time reconcile moves the posted time |
 | Revenue earned, not billed (month end) | `contractAssetAccount` | `serviceRevenueAccount` | `synthesizeServiceJobRevenue` in the Revenue Recognition run (see Revenue below) |
@@ -554,7 +554,7 @@ Service → Schedule: `x+/service-jobs+/schedule.tsx` (loader),
 `apps/erp/app/components/ScheduleMatrix/` (`@dnd-kit/core`) is the drag and
 drop for any people × days matrix: `ScheduleMatrixDnd`, `MatrixCell`,
 `MatrixChip`, `MatrixOutsideZone` and the pure `resolveMatrixDrop` (no move on
-a disabled cell or the same place; `apps/erp/test/schedule-matrix.test.ts`).
+a disabled cell or the same place; `apps/erp/app/components/ScheduleMatrix/schedule-matrix.test.ts`).
 Two users: the dispatch grid, and the production People matrix
 (`PeopleMatrix.tsx`, intent `move-cell` → `movePersonCell` →
 `movePeopleAssignmentCell`; see `apps/erp/app/modules/production/AGENTS.md`).

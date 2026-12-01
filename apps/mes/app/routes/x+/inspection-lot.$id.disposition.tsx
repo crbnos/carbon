@@ -3,35 +3,35 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { dispositionInspection } from "@carbon/database/quality";
 import { validationError, validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
-import { getDatabaseClient } from "~/services/database.server";
-import { erpPosting } from "~/services/erp";
+import { getDatabaseClient } from "#/services/database.server";
+import { erpPosting } from "#/services/erp";
 import {
   correctionIdOfTarget,
   inspectionDispositionValidator
-} from "~/services/models";
+} from "#/services/models";
 import {
   abilityBlockRefusal,
   finishJobOperation,
   insertScrapQuantity
-} from "~/services/operations.service";
+} from "#/services/operations.service";
 import {
   checkRequiredScans,
   checkStrictBackflush,
   createInspectionRejectionIssue,
   getInspectionOutcomeState,
-  getSerialCompletionCandidates,
   postBulkCompletion,
   postSerialCompletions
-} from "~/services/quality.server";
-import { readOrigin, withOrigin } from "~/utils/origin";
-import { path } from "~/utils/path";
+} from "#/services/quality.server";
+import { getSerialCompletionCandidates } from "#/utils/inspectionOutcome";
+import { readOrigin, withOrigin } from "#/utils/origin";
+import { path } from "#/utils/path";
 
 // One decision surface: the quality verdict carries its physical outcome.
 // Accept completes the remaining lot; Reject/Partial split the failed set
@@ -40,8 +40,8 @@ import { path } from "~/utils/path";
 // only. The disposition is one-shot (requireOpen): postings can never re-run.
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await requirePermissions(request, {
-    update: "quality"
+  const { client, companyId, userId } = await authorize(request, {
+    "quality.inspections": "Edit"
   });
   const { id } = params;
   if (!id) throw new Error("id is required");
@@ -149,6 +149,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     inspectionSampleId: string | null;
   }[] = [];
   let completionQuantity = 0;
+  let acceptedUnitIds: string[] | undefined;
   const scrapTotal = state.requiresSerialTracking
     ? scrapEntityIds.length
     : (validation.data.scrapQuantity ?? 0);
@@ -177,11 +178,18 @@ export async function action({ request, params }: ActionFunctionArgs) {
       }
     }
     if (decision === "Accept") {
-      completionCandidates = getSerialCompletionCandidates(state, {
-        includePending: true,
-        includeSampleless: true,
-        excludeEntityIds: failedEntityIds
-      });
+      const accepted = getSerialCompletionCandidates(
+        { ...state, entityEligible: (id) => state.entityEligible(id, true) },
+        {
+          includePending: true,
+          includeSampleless: true,
+          excludeEntityIds: failedEntityIds
+        }
+      );
+      acceptedUnitIds = accepted.map((unit) => unit.trackedEntityId);
+      completionCandidates = accepted.filter((unit) =>
+        state.entityEligible(unit.trackedEntityId)
+      );
     } else if (decision === "Partial") {
       completionCandidates = getSerialCompletionCandidates(state, {
         includePending: false,
@@ -257,6 +265,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
     decision,
     companyId,
     dispositionedBy: userId,
+    serialAcceptance: acceptedUnitIds
+      ? { acceptedUnitIds, failedUnitIds: [...failedEntityIds] }
+      : undefined,
+    requireSource: "Job Operation",
     requireOpen: true
   });
   if (dispositionResult.error) {

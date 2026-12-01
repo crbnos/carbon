@@ -12,6 +12,7 @@ import type {
   ResolvedSection
 } from "../../../template";
 import type { Company } from "../../../types";
+import type { PartNumberDisplay } from "../../../utils/part-number";
 
 /** One rental unit on a Delivery Ticket, or one delivered contract line on a
  *  Receiving Report. */
@@ -51,7 +52,8 @@ export interface PackingSlipData {
   paymentTerm: { id: string; name: string };
   shippingMethod: { id: string; name: string };
   terms: JSONContent;
-  trackedEntities: Database["public"]["Tables"]["trackedEntity"]["Row"][];
+  /** Each shipment line's serials or batches, in the order they were assigned. */
+  trackedEntitiesByLine: Record<string, PackingSlipTrackedEntity[]>;
   /** A rental shipment's units; when present they replace the shipment lines. */
   rentalUnits?: PackingSlipRentalUnit[];
   thumbnails?: Record<string, string | null>;
@@ -60,9 +62,22 @@ export interface PackingSlipData {
   vars: Record<string, string>;
   values: DocumentValues;
   headerOptions: HeaderOptions;
+  /**
+   * The Edit document modal's unsaved display choice for every line, on a
+   * preview or download. Absent: each line prints its own choice.
+   */
+  partNumberDisplayDraft?: PartNumberDisplay;
 }
 
 export type BlockRenderer = (args: {
   block: DocumentBlock;
   data: PackingSlipData;
 }) => JSX.Element | null;
+
+/** A serial or batch on a shipment line. */
+export interface PackingSlipTrackedEntity {
+  /** The tracked entity id, encoded in its QR code. */
+  id: string;
+  /** The serial or batch number printed for it. */
+  serialBatch: string;
+}

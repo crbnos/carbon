@@ -3,7 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { CarbonEdition, getUser } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
+import { requireCompanyOwner } from "@carbon/auth/company.server";
 import { getLogger } from "@carbon/logger";
 import {
   Button,
@@ -18,14 +19,14 @@ import {
   VStack
 } from "@carbon/react";
 import { getCheckoutUrl, hasUsedFreeTrial } from "@carbon/stripe/stripe.server";
-import { Edition, redirect, redirectExternal } from "@carbon/utils";
+import { redirect, redirectExternal } from "@carbon/utils/redirect";
+import { Edition } from "@carbon/utils/types";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useLocale } from "@react-aria/i18n";
-import { useMemo } from "react";
 import { LuMoveLeft, LuPhoneCall } from "react-icons/lu";
 import type { ActionFunctionArgs } from "react-router";
 import { Form, useFetcher, useLoaderData } from "react-router";
-import { getCompany, getPlans } from "~/modules/settings/settings.service";
+import Money from "~/components/Money";
+import { getCompany } from "~/modules/settings/settings.service";
 import { path } from "~/utils/path";
 
 const logger = getLogger("erp", "plan");
@@ -85,7 +86,7 @@ function usePlans() {
 }
 
 export async function loader({ request }: ActionFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {});
+  const { companyId, api } = await authorize(request);
   if (CarbonEdition !== Edition.Cloud) {
     throw redirect(path.to.authenticatedRoot);
   }
@@ -95,7 +96,7 @@ export async function loader({ request }: ActionFunctionArgs) {
   }
 
   const [plans, usedFreeTrial] = await Promise.all([
-    getPlans(client),
+    api.settings.getPlans({}),
     hasUsedFreeTrial(companyId)
   ]);
 
@@ -112,7 +113,8 @@ export async function loader({ request }: ActionFunctionArgs) {
 }
 
 export async function action({ request }: ActionFunctionArgs) {
-  const { client, companyId, userId } = await requirePermissions(request, {});
+  const { client, companyId, userId } = await authorize(request);
+  await requireCompanyOwner({ companyId, userId });
   const formData = await request.formData();
   const planId = String(formData.get("planId"));
 
@@ -152,17 +154,6 @@ export default function OnboardingPlan() {
   const { t } = useLingui();
   const PLANS = usePlans();
   const { plans, companyId } = useLoaderData<typeof loader>();
-  const { locale } = useLocale();
-  const formatter = useMemo(
-    () =>
-      new Intl.NumberFormat(locale, {
-        style: "currency",
-        currency: "USD",
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0
-      }),
-    [locale]
-  );
 
   logger.info("Showing the plans", { companyId });
   const fetcher = useFetcher<typeof action>();
@@ -234,7 +225,7 @@ export default function OnboardingPlan() {
                       ) : (
                         <>
                           <span className="text-5xl font-bold tracking-tighter">
-                            {formatter.format(price)}
+                            <Money value={price} currency="USD" wholeUnits />
                           </span>
                           <span className="ml-1 text-sm text-muted-foreground tracking-tighter">
                             <Trans>/month/user</Trans>

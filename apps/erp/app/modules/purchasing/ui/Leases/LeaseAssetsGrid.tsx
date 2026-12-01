@@ -18,7 +18,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useCallback, useEffect, useMemo, useRef } from "react";
@@ -76,9 +76,11 @@ const LeaseAssetsGrid = ({ lease, lines }: LeaseAssetsGridProps) => {
   const currencyCode = lease.currencyCode ?? "";
   const currencyDecimals = useCurrencyDecimals(currencyCode);
   const canEdit =
-    lease.status === "Draft" && permissions.can("update", "purchasing");
+    lease.status === "Draft" &&
+    permissions.has({ "purchasing.leases": "Edit" });
   const canAdd =
-    lease.status === "Draft" && permissions.can("create", "purchasing");
+    lease.status === "Draft" &&
+    permissions.has({ "purchasing.leases": "Create" });
 
   const addAsset = useDisclosure();
   const deleting = useDrawerItem<AssetRow>();
@@ -153,10 +155,7 @@ const LeaseAssetsGrid = ({ lease, lines }: LeaseAssetsGridProps) => {
         header: t`Payment`,
         cell: ({ row }) =>
           row.original.paymentAmount > 0 ? (
-            <Money
-              value={row.original.paymentAmount}
-              currencyCode={currencyCode}
-            />
+            <Money value={row.original.paymentAmount} currency={currencyCode} />
           ) : (
             <span className="text-red-500">
               <Trans>No payment</Trans>
@@ -191,7 +190,8 @@ const LeaseAssetsGrid = ({ lease, lines }: LeaseAssetsGridProps) => {
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         destructive
         disabled={
-          lease.status !== "Draft" || !permissions.can("delete", "purchasing")
+          lease.status !== "Draft" ||
+          !permissions.has({ "purchasing.leases": "Full" })
         }
         onClick={() => openDeleting(row)}
       >

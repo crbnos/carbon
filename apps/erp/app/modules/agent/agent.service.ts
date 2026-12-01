@@ -6,13 +6,13 @@ import type { Database } from "@carbon/database";
 import { getCompanyTimeZone } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { getLogger } from "@carbon/logger";
+import { datetime } from "@carbon/utils/datetime";
 import {
   agentChatModel,
   agentProvider,
-  agentTitleModel,
-  datetime,
-  requireAffected
-} from "@carbon/utils";
+  agentTitleModel
+} from "@carbon/utils/llm";
+import { requireAffected } from "@carbon/utils/require-affected";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   consumeStream,

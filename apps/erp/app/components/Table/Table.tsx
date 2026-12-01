@@ -28,7 +28,7 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
-import { clamp } from "@carbon/utils";
+import { clamp } from "@carbon/utils/math";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
 import type {
@@ -63,7 +63,8 @@ import type {
   EditableTableCellComponent,
   Position
 } from "~/components/Editable";
-import { useUrlParams } from "~/hooks";
+import Money from "~/components/Money";
+import { useCurrencyFormatter, useUrlParams } from "~/hooks";
 import { useSavedViews } from "~/hooks/useSavedViews";
 import type { fieldMappings } from "~/modules/shared/imports.models";
 import { path } from "~/utils/path";
@@ -293,9 +294,12 @@ function aggregateForCol<TData extends RowData>(
   aggregateFn: AggregateFunction = "sum"
 ): number {
   const rows = table.getFilteredRowModel().rows;
+  const totalValue = table.getColumn(columnId)?.columnDef.meta?.totalValue;
 
   const values = rows
-    .map((r) => numeric(r.getValue(columnId)))
+    .map((r) =>
+      numeric(totalValue ? totalValue(r.original) : r.getValue(columnId))
+    )
     .filter((v): v is number => v !== null);
 
   if (!values.length) return 0;
@@ -331,6 +335,7 @@ interface AggregateSelectorProps {
   formatter?: (
     val: number | bigint | `${number}` | "Infinity" | "-Infinity" | "+Infinity"
   ) => string;
+  currency?: string;
 }
 
 const AggregateSelector = ({
@@ -338,18 +343,24 @@ const AggregateSelector = ({
   columnLabel,
   aggregateFunction,
   onAggregateFunctionChange,
-  formatter
+  formatter,
+  currency
 }: AggregateSelectorProps) => {
   const { t } = useLingui();
   const numberFormatter = useNumberFormatter();
+  const currencyFormatter = useCurrencyFormatter({ currency });
   const currentFunction = aggregateFunctions.find(
     (fn) => fn.value === aggregateFunction
   );
 
-  const formattedValue =
-    aggregateFunction === "count" || !formatter
-      ? numberFormatter.format(value)
-      : formatter(value);
+  const isAmount = aggregateFunction !== "count";
+  const formattedValue = !isAmount
+    ? numberFormatter.format(value)
+    : currency
+      ? currencyFormatter.format(value)
+      : formatter
+        ? formatter(value)
+        : numberFormatter.format(value);
 
   const functionLabel = currentFunction?.label ?? "";
   // The trigger shows only an icon and a number: name the total by its
@@ -369,7 +380,13 @@ const AggregateSelector = ({
           <span aria-hidden="true" className="text-muted-foreground">
             {currentFunction?.icon}
           </span>
-          <span className="font-medium">{formattedValue}</span>
+          <span className="font-medium">
+            {currency && isAmount ? (
+              <Money value={value} currency={currency} />
+            ) : (
+              formattedValue
+            )}
+          </span>
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
@@ -640,7 +657,6 @@ const Table = <T extends object>({
 
   // Read only after hydration. The server and first client render use the
   // same defaults, then the browser's preference replaces them.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: defaults are caller literals and view is the saved-view identity
   useEffect(() => {
     let saved: RememberedTableState | null = null;
     if (storageKey) {
@@ -661,6 +677,7 @@ const Table = <T extends object>({
     setColumnOrder(columns.columnOrder);
     setColumnPinning(columns.columnPinning);
     setHydratedKey(storageKey);
+    // oxlint-disable-next-line react/exhaustive-deps -- defaults are caller literals and view is the saved-view identity
   }, [storageKey, view]);
 
   // A list's loader reads URL filters. Restore them by replacing the bare
@@ -892,11 +909,11 @@ const Table = <T extends object>({
     ? table.getSelectedRowModel().flatRows.map((row) => row.original)
     : [];
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   useEffect(() => {
     if (typeof onSelectedRowsChange === "function") {
       onSelectedRowsChange(selectedRows);
     }
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
   }, [rowSelection, onSelectedRowsChange]);
 
   const selectAllBar = (
@@ -936,7 +953,6 @@ const Table = <T extends object>({
     Record<string, AggregateFunction>
   >({});
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const focusOnSelectedCell = useCallback(() => {
     if (selectedCell == null) return;
     const cell = tableContainerRef.current?.querySelector(
@@ -1037,7 +1053,6 @@ const Table = <T extends object>({
   // keys are handled before the cell editor sees them (react-aria's
   // NumberField swallows Enter without propagation and steps the value on
   // ArrowUp/Down — capture lets the table own those keys while editing).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const onKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
       if (!selectedCell) return;
@@ -1193,9 +1208,9 @@ const Table = <T extends object>({
     ]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   useEffect(() => {
     if (selectedCell) setSelectedCell(null);
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
   }, [editMode]);
 
   const filters = useMemo(
@@ -1282,7 +1297,6 @@ const Table = <T extends object>({
 
   // Where each data row's group header, row and expanded row sit among the
   // drawn body rows, so every one of them gets its own `aria-rowindex`.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: isGroupCollapsed and isRowExpandable read only the listed values
   const bodyRows = useMemo(
     () =>
       bodyRowPositions(
@@ -1296,6 +1310,7 @@ const Table = <T extends object>({
           };
         })
       ),
+    // oxlint-disable-next-line react/exhaustive-deps -- isGroupCollapsed and isRowExpandable read only the listed values
     [
       rows,
       groupHeaders,
@@ -1314,7 +1329,6 @@ const Table = <T extends object>({
   const hasRows = rows.length > 0;
   const theadRef = useRef<HTMLTableSectionElement>(null);
   const [headerHeight, setHeaderHeight] = useState(ESTIMATED_HEADER_HEIGHT);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the header mounts with the first row
   useEffect(() => {
     const el = theadRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
@@ -1348,10 +1362,10 @@ const Table = <T extends object>({
     });
 
   // Keyboard moves in edit mode can leave the view: follow the selected row.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: follows the selected row only
   useEffect(() => {
     if (!editMode || selectedRowIndex === undefined || isPhoneList) return;
     rowVirtualizer.scrollToIndex(selectedRowIndex, { align: "auto" });
+    // oxlint-disable-next-line react/exhaustive-deps -- follows the selected row only
   }, [editMode, selectedRowIndex]);
 
   /* Infinite scroll (a sentinel after the rows), the scroll offset for Back,
@@ -1385,7 +1399,6 @@ const Table = <T extends object>({
   );
   const [columnSizeMap, setColumnSizeMap] = useState<ColumnSizeMap>(new Map());
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   useEffect(() => {
     const calculateColumnWidths = () => {
       const tableWrapperEl = getTableWrapperEl();
@@ -1477,7 +1490,6 @@ const Table = <T extends object>({
   // the body: `tableRef` is null on first mount (the table only renders once
   // there are rows), so the observer must be re-registered when the structure
   // changes, or the overflow is never detected.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-attach triggers
   useEffect(() => {
     const el = tableContainerRef.current;
     if (!el) return;
@@ -1664,7 +1676,8 @@ const Table = <T extends object>({
                 ? column.columnDef.header
                 : (column.columnDef.meta?.filterHeader ?? column.id),
             value: aggregateForCol(table, column.id, "sum"),
-            formatter: column.columnDef.meta?.formatter
+            formatter: column.columnDef.meta?.formatter,
+            currency: column.columnDef.meta?.totalCurrency
           }))}
       />
     );
@@ -2207,6 +2220,9 @@ const Table = <T extends object>({
                                   }}
                                   formatter={
                                     footer.column.columnDef.meta?.formatter
+                                  }
+                                  currency={
+                                    footer.column.columnDef.meta?.totalCurrency
                                   }
                                 />
                               ) : footer.column.columnDef.footer ? (

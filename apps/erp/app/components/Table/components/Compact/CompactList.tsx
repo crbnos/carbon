@@ -22,6 +22,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LuChevronDown } from "react-icons/lu";
 import { BottomBar } from "~/components/Layout/Mobile/ChromeSlots";
 import { useSetAppBarOverride } from "~/components/Layout/Mobile/useAppBarOverride";
+import Money from "~/components/Money";
 import { useUrlParams } from "~/hooks";
 import type { fieldMappings } from "~/modules/shared/imports.models";
 import type { InfiniteRows, ServerExportLinks } from "../../types";
@@ -113,6 +114,7 @@ export type CompactListProps<T> = {
     label: ReactNode;
     value: number;
     formatter?: (value: number) => string;
+    currency?: string;
   }[];
 };
 
@@ -169,7 +171,6 @@ export function CompactList<T>({
 
   // Only the columns desktop shows (a hidden column never fills a slot).
   const columnVisibility = table.getState().columnVisibility;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: visibility changes re-resolve the slots
   const slots = useMemo(
     () =>
       resolveSlots(
@@ -178,6 +179,7 @@ export function CompactList<T>({
           .filter((c) => c.getIsVisible() && !c.columnDef.meta?.exportOnly),
         tableName ?? title
       ),
+    // oxlint-disable-next-line react/exhaustive-deps -- visibility changes re-resolve the slots
     [table, tableName, title, columnVisibility]
   );
 
@@ -194,7 +196,6 @@ export function CompactList<T>({
     table.resetRowSelection();
     setSelecting(false);
   };
-  // biome-ignore lint/correctness/useExhaustiveDependencies: rebuilt when the selection or its count changes
   const override = useMemo(
     () =>
       selecting
@@ -208,6 +209,7 @@ export function CompactList<T>({
             )
           }
         : null,
+    // oxlint-disable-next-line react/exhaustive-deps -- rebuilt when the selection or its count changes
     [selecting, selectionLabel]
   );
   useSetAppBarOverride(override);
@@ -232,7 +234,6 @@ export function CompactList<T>({
   const [listOffset, setListOffset] = useState(0);
   // The scroll element is found again when the layout changes: a list that
   // grows past its drawer's edge starts to scroll with the drawer.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the list mounts with the first row
   useEffect(() => {
     const root = rootRef.current;
     if (!root || typeof ResizeObserver === "undefined") return;
@@ -251,6 +252,7 @@ export function CompactList<T>({
     const observer = new ResizeObserver(update);
     observer.observe(root);
     return () => observer.disconnect();
+    // oxlint-disable-next-line react/exhaustive-deps -- the list mounts with the first row
   }, [rows.length > 0]);
 
   // The group header above the first row in view stays rendered, so it can
@@ -509,7 +511,13 @@ function CompactTotals({
 }) {
   const [open, setOpen] = useState(false);
   const formatTotal = (total: (typeof totals)[number]) =>
-    total.formatter ? total.formatter(total.value) : format(total.value);
+    total.currency ? (
+      <Money value={total.value} currency={total.currency} />
+    ) : total.formatter ? (
+      total.formatter(total.value)
+    ) : (
+      format(total.value)
+    );
   const first = totals[0]!;
 
   return (

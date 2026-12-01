@@ -3,20 +3,20 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
-import { async } from "@carbon/utils";
+import { async } from "@carbon/utils/async";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { batchStepRecordsValidator } from "~/services/models";
+import { batchStepRecordsValidator } from "#/services/models";
 import {
   abilityBlockRefusal,
   backflushUntrackedMaterialsOnStepRecord,
   insertBatchStepRecords
-} from "~/services/operations.service";
+} from "#/services/operations.service";
 
 const log = getLogger("mes");
 
@@ -24,7 +24,7 @@ const log = getLogger("mes");
 // batch view's counterpart of x+/record, with the same per-step backflush.
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await requirePermissions(request, {});
+  const { companyId, userId } = await authorize(request, {});
   const { batchId } = params;
   if (!batchId) throw new Error("Batch ID is required");
 

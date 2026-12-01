@@ -55,7 +55,7 @@ binding path, read it; otherwise write one from the request to
 `.ai/runs/<id>/binding.loop.md` (gitignored runtime). Validate the shape:
 
 ```bash
-pnpm --filter @carbon/harness exec tsx -e "import {parseBinding} from '@carbon/harness'; import {readFileSync} from 'node:fs'; console.log(JSON.stringify(parseBinding(readFileSync('<path>','utf8'))))"
+pnpm --filter @carbon/harness exec oxnode -e "import {parseBinding} from '@carbon/harness'; import {readFileSync} from 'node:fs'; console.log(JSON.stringify(parseBinding(readFileSync('<path>','utf8'))))"
 ```
 
 **Each acceptance criterion is the definition of done** — you are not finished
@@ -106,7 +106,8 @@ a. **Floor gates** — format first, then the harness gate suite (lint +
    `@carbon/checks` conformance + clobber detection), then scoped typechecks:
 
    ```bash
-   pnpm exec biome check --write --no-errors-on-unmatched <changed paths>
+   pnpm exec oxlint --fix --no-error-on-unmatched-pattern <changed paths>
+   pnpm exec oxfmt --no-error-on-unmatched-pattern <changed paths>
    pnpm --filter @carbon/harness gates
    pnpm exec turbo run typecheck --filter=<pkg>   # per touched package, never whole-repo
    ```
@@ -141,7 +142,7 @@ b. **Behavior gate — mandatory for ANY user-facing change.** Choose the
      stop early and mark it unverifiable.
 
 c. **Correctness (bug fixes)** — reproduce→fix→same-path: the test (or recorded
-   browser playbook) that failed on the bug must pass after the fix.
+   browser run) that failed on the bug must pass after the fix.
 
 Any gate fails → the checkpoint STAYS; record why in the ledger and fix forward
 on the next attempt. After ~3 failed attempts on the same task, park the
@@ -184,7 +185,7 @@ absence of review, not rejection: conclude the task *flagged* for human review.
 Append one entry per iteration:
 
 ```bash
-pnpm --filter @carbon/harness exec tsx -e "import {appendLedger} from '@carbon/harness'; appendLedger('.ai/runs/<id>/ledger.jsonl', {iteration: <n>, change: '<summary>', gates: {<gate>: <bool>}, decision: '<keep|checkpoint|revert>', reason: '<why>', task: '<k/N: title>', at: new Date().toISOString()})"
+pnpm --filter @carbon/harness exec oxnode -e "import {appendLedger} from '@carbon/harness'; appendLedger('.ai/runs/<id>/ledger.jsonl', {iteration: <n>, change: '<summary>', gates: {<gate>: <bool>}, decision: '<keep|checkpoint|revert>', reason: '<why>', task: '<k/N: title>', at: new Date().toISOString()})"
 ```
 
 (The harness has no clock — you supply `at`.)
@@ -211,14 +212,17 @@ Before opening the PR:
 
 ## Step 5: Finish — land a gated PR
 
-1. Final pass: run `/check-and-commit` on the branch state (biome + gates), so
+1. Final pass: run `/check-and-commit` on the branch state (oxlint + gates), so
    the PR goes up clean.
-2. Open the PR with `gh pr create` — **never merge**. The body must include:
-   - the design rationale (precedent copied; research cited),
-   - per acceptance criterion: **which gate proves it and how** (test name,
-     before/after screenshots, or CLI output),
-   - a ledger summary (iterations, kept/reverted and why),
-   - **open questions** (disputed criteria, assumptions made instead of asking).
+2. Open the PR with `gh pr create` — **never merge**. Write the body with the
+   `pr` skill (`.claude/skills/pr/SKILL.md`): Summary, Evidence, Merge Danger.
+   The loop's own content goes inside those sections:
+   - **Summary:** the design rationale (precedent copied; research cited),
+   - **Evidence:** per acceptance criterion, **which gate proves it and how**
+     (test name, before/after screenshots, or CLI output), then a ledger
+     summary (iterations, kept/reverted and why),
+   - **Merge Danger:** **open questions** and the "Assumed decisions"
+     (disputed criteria, assumptions made instead of asking).
 3. **Ready-vs-draft is decided by the exit state** — create the PR as a draft only for unverified or partial runs, then promote shipped PRs to ready for review:
    - **All criteria proved, verification gate green (`state=shipped`):** mark
      the PR *ready for review* (`gh pr ready <url>`) and request a review from

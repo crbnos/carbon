@@ -62,19 +62,47 @@ describe("planCompany", () => {
   // needs 2, so 8 is true surplus. P-101 draws 8 and its remainder is 7.
   it("nets a project segment and draws the common true surplus", () => {
     const outputs = planCompany(loadFixture("plan-company.project.json"));
-    expect(outputs.commonSurplusDraws).toEqual([
-      {
-        itemId: "item_p",
-        locationId: "loc_plant",
-        periodId: "per_w2",
-        planningSegmentId: "prj_p101",
-        quantity: 8
-      }
-    ]);
+    const actual = {
+      companyId: "cmp_project",
+      createdBy: "system",
+      itemId: "item_p",
+      locationId: "loc_plant",
+      updatedBy: "system"
+    };
     expect({
       ...sorted(outputs),
       commonSurplusDraws: outputs.commonSurplusDraws
-    }).toMatchSnapshot();
+    }).toEqual({
+      commonSurplusDraws: [
+        {
+          itemId: "item_p",
+          locationId: "loc_plant",
+          periodId: "per_w2",
+          planningSegmentId: "prj_p101",
+          quantity: 8
+        }
+      ],
+      demandActualUpserts: [
+        {
+          ...actual,
+          periodId: "per_w2",
+          planningSegmentId: "prj_p101",
+          sourceType: "Project Material",
+          actualQuantity: 20
+        },
+        {
+          ...actual,
+          periodId: "per_w3",
+          sourceType: "Sales Order",
+          actualQuantity: 2
+        }
+      ],
+      demandForecastUpserts: [],
+      demandForecastSourceInserts: [],
+      supplyActualUpserts: [],
+      consumptionUpdates: [],
+      cycleItemIds: []
+    });
   });
 
   // Projects Phase 3: P-101 (stock 5, needs 20) and P-102 (needs 10) are
@@ -176,6 +204,63 @@ describe("planCompany", () => {
       ["prj_p102", 10]
     ]);
     expect(outputs.groupPegInputs).toEqual([]);
+  });
+
+  // A small common-segment company: two bought items, no stock, no other
+  // demand or supply. Each test states only what differs.
+  const base = (
+    overrides: Partial<PlanCompanyInputs> = {}
+  ): PlanCompanyInputs => ({
+    ...loadFixture("plan-company.project.json"),
+    salesOrderLines: [],
+    projectMaterialLines: [],
+    stockedProjectIds: [],
+    items: [
+      { id: "item_old", replenishmentSystem: "Buy" },
+      { id: "item_new", replenishmentSystem: "Buy" }
+    ],
+    replenishments: [
+      { itemId: "item_old", leadTime: 7 },
+      { itemId: "item_new", leadTime: 7 }
+    ],
+    onHand: [],
+    ...overrides
+  });
+  const actuals = (outputs: PlanCompanyOutputs) =>
+    outputs.demandActualUpserts.map((row) => [
+      row.itemId,
+      row.sourceType,
+      row.periodId,
+      Number(row.actualQuantity)
+    ]);
+
+  it("moves a common project material's actual to the Prefer New successor", () => {
+    const outputs = planCompany(
+      base({
+        supersessions: [
+          {
+            itemId: "item_old",
+            supersessionMode: "Prefer New",
+            successorItemId: "item_new",
+            successorEffectivityDate: "2026-10-01",
+            conversionFactor: 1
+          }
+        ],
+        projectMaterialLines: [
+          {
+            id: "pem_common",
+            itemId: "item_old",
+            locationId: "loc_plant",
+            planningSegmentId: "",
+            quantity: 10,
+            requiredDate: "2026-10-14"
+          }
+        ]
+      })
+    );
+    expect(actuals(outputs)).toEqual([
+      ["item_new", "Project Material", "per_w2", 10]
+    ]);
   });
 
   it("writes one actual row per segment for the same item, location and week", () => {

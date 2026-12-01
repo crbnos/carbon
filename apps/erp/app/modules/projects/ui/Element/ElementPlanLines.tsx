@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
-import { ValidatedForm } from "@carbon/form";
+import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
   Alert,
@@ -28,9 +28,10 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  VStack
+  VStack,
+  MoneyText
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   type ReactNode,
@@ -92,13 +93,6 @@ import {
 } from "../ChangeRequests/useActiveChangeRequest";
 import { useElementRoutes } from "../Elements/ElementRoutes";
 import {
-  CostCard,
-  CostToolbar,
-  FigureSeparator,
-  NoMatchingCosts,
-  useCostTypeLabels
-} from "./CostCards";
-import {
   type CostTypeFilter,
   costDescriptionKey,
   type EstimatedSort,
@@ -108,6 +102,13 @@ import {
   planProgress,
   sortPlanCards
 } from "./cost-cards";
+import {
+  CostCard,
+  CostToolbar,
+  FigureSeparator,
+  NoMatchingCosts,
+  useCostTypeLabels
+} from "./CostCards";
 import { orderPlanRows, type PlanLineType } from "./plan-rows";
 
 type PlanLines = ProjectElementPage["planLines"];
@@ -207,7 +208,8 @@ export function ElementPlanLines({
   addDisabledReason,
   onIssue,
   onLogTime,
-  onCharge
+  onCharge,
+  chargeDisabledReason
 }: {
   projectId: string;
   elementId: string;
@@ -228,6 +230,8 @@ export function ElementPlanLines({
   onLogTime?: (line: { laborCategoryId: string }) => void;
   /** Charge a cost against a cost line; absent when the user cannot. */
   onCharge?: (line: { description: string; amount: number }) => void;
+  /** Why Charge is off: the button shows disabled, with it as its tooltip. */
+  chargeDisabledReason?: string | null;
 }) {
   const { t } = useLingui();
   const formatMoney = useCurrencyFormatter();
@@ -237,8 +241,10 @@ export function ElementPlanLines({
   const methodLabels = useMethodTypeLabels();
   const [items] = useItems();
   const permissions = usePermissions();
-  const canCreateJob = permissions.can("create", "production");
-  const canCreatePurchaseOrderLine = permissions.can("create", "purchasing");
+  const canCreateJob = permissions.has({ "production.jobs": "Create" });
+  const canCreatePurchaseOrderLine = permissions.has({
+    "purchasing.purchaseOrders": "Create"
+  });
   const changeRequestId = useActiveChangeRequestId();
   const routes = useElementRoutes(projectId);
   const action = withChangeRequest(routes.plan(elementId), changeRequestId);
@@ -442,6 +448,23 @@ export function ElementPlanLines({
           </Button>
         );
       }
+      if (chargeDisabledReason) {
+        return (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              {/* A disabled button fires no pointer events: the span does. */}
+              <span tabIndex={0} className="inline-flex">
+                <Button variant="secondary" size="sm" isDisabled>
+                  <Trans>Charge</Trans>
+                </Button>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-72">
+              {chargeDisabledReason}
+            </TooltipContent>
+          </Tooltip>
+        );
+      }
       if (!onCharge) return null;
       return (
         <Button
@@ -458,7 +481,7 @@ export function ElementPlanLines({
         </Button>
       );
     },
-    [itemsById, onIssue, onLogTime, onCharge]
+    [itemsById, onIssue, onLogTime, onCharge, chargeDisabledReason]
   );
 
   const menu = (card: PlanCard) => {
@@ -545,9 +568,11 @@ export function ElementPlanLines({
     if (card.plannedAmount !== null || card.actualAmount !== 0) {
       parts.push(
         <span key="amount">
-          {card.plannedAmount === null
-            ? money(card.actualAmount)
-            : t`${money(card.actualAmount)} of ${money(card.plannedAmount)}`}
+          {card.plannedAmount === null ? (
+            <MoneyText value={card.actualAmount} formatter={formatMoney} />
+          ) : (
+            t`${money(card.actualAmount)} of ${money(card.plannedAmount)}`
+          )}
         </span>
       );
     }
@@ -807,24 +832,34 @@ function PlanLineBody({
   const [unitOfMeasureCode, setUnitOfMeasureCode] = useState(
     row.unitOfMeasureCode ?? ""
   );
-  const onItemChange = async (itemId: string | undefined) => {
-    if (!itemId) return;
-    setUnitOfMeasureCode(
-      items.find((item) => item.id === itemId)?.unitOfMeasureCode ?? ""
-    );
-    if (!carbon) return;
-    const cost = await carbon
-      .from("itemCost")
-      .select("unitCost")
-      .eq("itemId", itemId)
-      .eq("companyId", company.id)
-      .maybeSingle();
-    setUnitCost(
-      cost.error || cost.data?.unitCost == null
-        ? null
-        : Number(cost.data.unitCost)
-    );
-  };
+  const [itemId, setItemId] = useState<string>();
+  const costAutofill = useAutofillQuery({
+    key: ["project-element-material-cost", itemId],
+    enabled: !!itemId,
+    query: async () => {
+      const { data, error } = await carbon
+        .from("itemCost")
+        .select("unitCost")
+        .eq("itemId", itemId ?? "")
+        .eq("companyId", company.id)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+    values: { unitCost },
+    fields: (cost) => ({
+      unitCost: cost?.unitCost == null ? null : Number(cost.unitCost)
+    }),
+    onFill: (patch) => {
+      if (patch.unitCost !== undefined) setUnitCost(patch.unitCost);
+    },
+    fallback: {
+      values: { unitCost: null },
+      onFill: (patch) => {
+        if (patch.unitCost !== undefined) setUnitCost(patch.unitCost);
+      }
+    }
+  });
 
   const isNew = row.id === null;
   const title =
@@ -865,7 +900,16 @@ function PlanLineBody({
                   label: item.readableIdWithRevision,
                   helper: item.name
                 }))}
-                onChange={(option) => onItemChange(option?.value)}
+                isLoading={costAutofill.isFetching}
+                onChange={(option) => {
+                  const pickedId = option?.value;
+                  if (!pickedId) return;
+                  setUnitOfMeasureCode(
+                    items.find((item) => item.id === pickedId)
+                      ?.unitOfMeasureCode ?? ""
+                  );
+                  setItemId(pickedId);
+                }}
               />
               <Select
                 name="methodType"

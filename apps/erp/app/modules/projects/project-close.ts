@@ -13,7 +13,7 @@
 // neither the run nor a later close relieves it again. Server-only.
 
 import type { KyselyTx } from "@carbon/database/client";
-import { assertBalanced, round } from "@carbon/utils";
+import { assertBalanced, round } from "@carbon/database/precision";
 import { sql } from "kysely";
 import {
   loadProgressLines,

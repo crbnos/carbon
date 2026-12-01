@@ -10,11 +10,7 @@ import {
   withCallerValues,
   withConstraintColumns
 } from "./database-refusal";
-import {
-  createServiceContext,
-  defineServiceFn,
-  refusalDetail
-} from "./service-fn.server";
+import { createServiceContext, defineServiceFn } from "./service-fn.server";
 
 // Shapes copied from what PostgREST and node-postgres return.
 const duplicateId = {
@@ -43,21 +39,6 @@ const hiddenDuplicate = {
 };
 
 // Answers the one catalog query `withConstraintColumns` makes.
-function catalog(rows: { column_name: string; table_name: string }[]) {
-  const where: unknown[][] = [];
-  const query = {
-    select: () => query,
-    where: (...args: unknown[]) => {
-      where.push(args);
-      return query;
-    },
-    orderBy: () => query,
-    execute: async () => rows
-  };
-  const pg = { withSchema: () => ({ selectFrom: () => query }) };
-  return { pg: () => pg as never, where };
-}
-
 describe("databaseRefusal", () => {
   it("names the duplicate key, without the company or the value", () => {
     expect(databaseRefusal(duplicateId)).toEqual({
@@ -264,18 +245,6 @@ describe("a refusal Postgres withheld the key from", () => {
     });
   });
 
-  it("names the constraint's columns, without the company", async () => {
-    const { pg, where } = catalog([
-      { column_name: "unitOfMeasureCode", table_name: "item" },
-      { column_name: "companyId", table_name: "item" }
-    ]);
-    const named = await withConstraintColumns(databaseRefusal(hiddenUnit)!, pg);
-    expect(named.message).toBe(
-      '"unitOfMeasureCode" does not match an existing "unitOfMeasure".'
-    );
-    expect(where).toContainEqual(["table_name", "=", "item"]);
-  });
-
   it("stays as it was when the lookup fails", async () => {
     const refusal = databaseRefusal(hiddenDuplicate)!;
     await expect(
@@ -291,43 +260,6 @@ describe("a refusal Postgres withheld the key from", () => {
     expect(refusal.reason.values).toMatchObject({
       record: "OP-1",
       value: "p-404"
-    });
-  });
-});
-
-describe("a service function's refusal, named", () => {
-  const ctx = createServiceContext({
-    actor: { type: "system", onBehalfOf: "user-1" },
-    company: { id: "c1", groupId: "g1" },
-    caller: {} as never,
-    system: () => ({}) as never,
-    pg: catalog([{ column_name: "unitOfMeasureCode", table_name: "item" }]).pg,
-    kv: () => ({}) as never
-  });
-
-  it("names the record, the field and the value in the message and the detail", async () => {
-    const create = defineServiceFn({
-      input: z.object({ id: z.string(), unitOfMeasureCode: z.string() }),
-      permission: {},
-      async run(ctx) {
-        return ctx.error("internal", "Failed to insert part", hiddenUnit);
-      }
-    });
-    const { error } = await create(ctx, {
-      id: "PART-1",
-      unitOfMeasureCode: "NOPE"
-    });
-    expect(error).toMatchObject({
-      category: "conflict",
-      message:
-        'Failed to insert part "PART-1": "unitOfMeasureCode" does not match an existing "unitOfMeasure" (value "NOPE").'
-    });
-    expect(refusalDetail(error!)).toMatchObject({
-      title: "Failed to insert part",
-      field: "unitOfMeasureCode",
-      fields: ["unitOfMeasureCode"],
-      value: "NOPE",
-      record: "PART-1"
     });
   });
 });

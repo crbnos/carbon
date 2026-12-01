@@ -3,8 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { KyselyDatabase } from "@carbon/database/client";
+import { round } from "@carbon/database/precision";
 import { createMappingService } from "@carbon/ee/accounting";
-import { round } from "@carbon/utils";
 import { type Insertable, type Kysely, sql } from "kysely";
 import { buildRampBillPurchaseOrderLines } from "./ramp-sync-bill-po";
 

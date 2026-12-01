@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, success, useCarbon } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import type { Json } from "@carbon/database";
@@ -43,13 +43,11 @@ import {
   VStack
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
-import {
-  datetime,
-  formatQuantity,
-  isServiceJobLocked,
-  redirect,
-  stripSpecialCharacters
-} from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { formatQuantity } from "@carbon/utils/format";
+import { redirect } from "@carbon/utils/redirect";
+import { isServiceJobLocked } from "@carbon/utils/service-job";
+import { stripSpecialCharacters } from "@carbon/utils/string";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { nanoid } from "nanoid";
@@ -71,14 +69,14 @@ import {
 } from "react-icons/lu";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data, Link, useFetcher, useLoaderData } from "react-router";
-import { DateTime } from "~/components";
-import EmployeeAvatar from "~/components/EmployeeAvatar";
-import FileDropzone from "~/components/FileDropzone";
+import { DateTime } from "#/components";
+import EmployeeAvatar from "#/components/EmployeeAvatar";
+import FileDropzone from "#/components/FileDropzone";
 import {
   IconButtonWithTooltip,
   PauseButton,
   PlayButton
-} from "~/components/JobOperation/components/Controls";
+} from "#/components/JobOperation/components/Controls";
 import {
   CoverageBadge,
   ServiceJobAddPartModal,
@@ -86,7 +84,7 @@ import {
   ServicePriorityIcon,
   useWorkSiteLabels,
   WarrantyBadge
-} from "~/components/ServiceJob";
+} from "#/components/ServiceJob";
 import {
   WorkRecordChip,
   WorkRecordDock,
@@ -97,9 +95,9 @@ import {
   WorkRecordStats,
   WorkRecordTablePanel,
   WorkRecordTitle
-} from "~/components/WorkRecord";
-import { useImageUpload, useUser } from "~/hooks";
-import { erpPosting } from "~/services/erp";
+} from "#/components/WorkRecord";
+import { useImageUpload, useUser } from "#/hooks";
+import { erpPosting } from "#/services/erp";
 import {
   getRunningServiceClock,
   getServiceJob,
@@ -109,17 +107,19 @@ import {
   getServiceLaborRates,
   type ServiceJobTechnicianUpdate,
   updateServiceJobFields
-} from "~/services/service.service";
-import { useItems } from "~/stores";
-import type { Handle } from "~/utils/handle";
-import { getPrivateUrl, path } from "~/utils/path";
+} from "#/services/service.service";
+import { useItems } from "#/stores";
+import type { Handle } from "#/utils/handle";
+import { getPrivateUrl, path } from "#/utils/path";
 
 export const handle: Handle = {
+  erpLink: ({ params }) =>
+    params.jobId ? path.to.serviceJobDetail(params.jobId) : undefined,
   realtime: [{ table: "serviceJob", column: "id", param: "jobId" }]
 };
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await requirePermissions(request, {});
+  const { client, companyId, userId } = await authorize(request, {});
   const { jobId } = params;
   if (!jobId) throw new Error("Service job is required");
 
@@ -164,7 +164,7 @@ const TECHNICIAN_FIELDS = ["findings", "resolution", "repairable"] as const;
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await requirePermissions(request, {});
+  const { companyId, userId } = await authorize(request, {});
   const { jobId } = params;
   if (!jobId) {
     return data(

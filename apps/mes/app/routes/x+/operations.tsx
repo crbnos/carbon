@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getLocationTimeZone } from "@carbon/database";
 import { getLogger } from "@carbon/logger";
@@ -26,7 +26,8 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import { datetime, redirect } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { redirect } from "@carbon/utils/redirect";
 import {
   getLocalTimeZone,
   now,
@@ -38,16 +39,16 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { LuFactory, LuSettings2, LuX } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { data, useFetcher, useLoaderData } from "react-router";
-import type { ColumnFilter } from "~/components/Filter";
-import { ActiveFilters, Filter, useFilters } from "~/components/Filter";
-import type { Column, DisplaySettings, Item } from "~/components/Kanban";
-import { Kanban } from "~/components/Kanban";
-import { MesAppBar, MesQueueHeader } from "~/components/MesAppBar";
-import { MesEmptyState } from "~/components/MesEmptyState";
-import SearchFilter from "~/components/SearchFilter";
-import { userContext } from "~/context";
-import { useUrlParams, useUser } from "~/hooks";
-import { getFilters, setFilters } from "~/services/operation.server";
+import type { ColumnFilter } from "#/components/Filter";
+import { ActiveFilters, Filter, useFilters } from "#/components/Filter";
+import type { Column, DisplaySettings, Item } from "#/components/Kanban";
+import { Kanban } from "#/components/Kanban";
+import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
+import { MesEmptyState } from "#/components/MesEmptyState";
+import SearchFilter from "#/components/SearchFilter";
+import { userContext } from "#/context";
+import { useUrlParams, useUser } from "#/hooks";
+import { getFilters, setFilters } from "#/services/operation.server";
 import {
   getActiveJobOperationsByLocation,
   getCustomers,
@@ -56,13 +57,13 @@ import {
   getMyPeopleAssignment,
   getProcessesList,
   getWorkCentersByLocation
-} from "~/services/operations.service";
-import { getPeopleOverride } from "~/services/people.server";
-import { usePeople } from "~/stores";
-import { makeDurations } from "~/utils/durations";
-import type { Handle } from "~/utils/handle";
-import { pageMeta } from "~/utils/meta";
-import { path } from "~/utils/path";
+} from "#/services/operations.service";
+import { getPeopleOverride } from "#/services/people.server";
+import { usePeople } from "#/stores";
+import { makeDurations } from "#/utils/durations";
+import type { Handle } from "#/utils/handle";
+import { pageMeta } from "#/utils/meta";
+import { path } from "#/utils/path";
 
 export const handle: Handle = {
   realtime: ["job", "jobOperation"]
@@ -191,7 +192,7 @@ function collapseBatches(
 export const meta: MetaFunction = () => pageMeta("Schedule");
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
-  const { companyId } = await requirePermissions(request, {});
+  const { companyId } = await authorize(request, {});
   const serviceRole = getCarbonServiceRole();
 
   const url = new URL(request.url);
@@ -851,7 +852,7 @@ function useProgressByOperation(
   const {
     company: { id: companyId }
   } = useUser();
-  // biome-ignore lint/correctness/noUnusedVariables: suppressed due to migration
+  // oxlint-disable-next-line no-unused-vars -- suppressed due to migration
   const { carbon, accessToken } = useCarbon();
 
   const [productionEventsByOperation, setProductionEventsByOperation] =
@@ -951,12 +952,12 @@ function useProgressByOperation(
     setProgressByOperation(progress);
   }, 5000);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   useEffect(() => {
     if (Object.keys(productionEventsByOperation).length > 0) {
       const { progress } = getProgress();
       setProgressByOperation(progress);
     }
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
   }, [productionEventsByOperation]);
 
   useChangedRows<{ id: string; workCenterId: string; priority: number }>({

@@ -11,7 +11,7 @@ import {
   PrefetchLink,
   VStack
 } from "@carbon/react";
-import { distinctItemText } from "@carbon/utils";
+import { distinctItemText } from "@carbon/utils/items";
 import { useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo } from "react";
@@ -299,7 +299,7 @@ const StockMovementsTable = memo(
     const renderContextMenu = useCallback(
       (row: StockMovement) => (
         <MenuItem
-          disabled={!permissions.can("update", "inventory")}
+          disabled={!permissions.has({ "inventory.movements": "Edit" })}
           onClick={() => correction.open(row)}
         >
           <MenuIcon icon={<LuWrench />} />

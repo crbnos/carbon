@@ -12,7 +12,7 @@
 import { InvalidInputError } from "@carbon/api/errors";
 import type { KyselyTx } from "@carbon/database/client";
 import { equals, round } from "@carbon/database/precision";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { sql } from "kysely";
 import {
   deleteEmptyPlannedInvoices,

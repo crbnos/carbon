@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { TrialBalanceLine } from "@carbon/database/accounting-cutover";
+import { equals, round } from "@carbon/database/precision";
 import { useAction } from "@carbon/query";
 import {
   Alert,
@@ -27,7 +28,7 @@ import {
   TooltipTrigger,
   Tr
 } from "@carbon/react";
-import { equals, INPUT_FORMAT, INPUT_STEP, round } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useRef, useState } from "react";
 import {
@@ -37,12 +38,14 @@ import {
   LuSearch,
   LuTriangleAlert
 } from "react-icons/lu";
+import Money from "~/components/Money";
 import {
   useCurrencyDecimals,
-  useCurrencyFormatter,
   usePermissions,
-  useUser
+  useUser,
+  useBaseCurrency
 } from "~/hooks";
+import { accountingActivationGate } from "../../accounting.models";
 import type { TrialBalanceCsvError } from "../../trial-balance-csv";
 import type { AccountListItem } from "../../types";
 import { activationStepPath, useAccountsById } from "./ActivationSteps";
@@ -87,12 +90,12 @@ export default function TrialBalanceEditor({
 }) {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const formatter = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
   const { company } = useUser();
   const currencyDecimals = useCurrencyDecimals(company.baseCurrencyCode);
   const accountsById = useAccountsById();
   const action = activationStepPath("trial-balance", cutoverDate);
-  const canEdit = permissions.can("update", "accounting");
+  const canEdit = permissions.has(accountingActivationGate("Edit"));
 
   const [search, setSearch] = useState("");
   // Only what the user typed since the last save. The saved lines come from
@@ -310,7 +313,8 @@ export default function TrialBalanceEditor({
                 // Two computed provider lines can share a name and no code.
                 <li key={`${index}:${row.code ?? ""}:${row.name}`}>
                   {row.code ? `${row.code} ` : ""}
-                  {row.name}: {formatter.format(row.amount)}
+                  {row.name}:{" "}
+                  <Money value={row.amount} currency={baseCurrency} />
                   {row.ambiguous && (
                     <span className="text-muted-foreground">
                       {" "}
@@ -405,7 +409,7 @@ export default function TrialBalanceEditor({
                 !isBalanced && "text-destructive"
               )}
             >
-              {formatter.format(total)}
+              <Money value={total} currency={baseCurrency} />
             </Th>
           </Tr>
         </Tfoot>

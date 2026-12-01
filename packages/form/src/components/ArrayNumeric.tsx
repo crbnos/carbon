@@ -21,6 +21,7 @@ import {
   useFormControl,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { useLingui } from "@lingui/react/macro";
 import type { ComponentPropsWithoutRef } from "react";
 import { forwardRef, useId, useRef } from "react";
@@ -76,7 +77,11 @@ const ArrayNumeric = forwardRef<HTMLInputElement, FormArrayNumericProps>(
     };
 
     return (
-      <FormControl isInvalid={!!error} isRequired={isRequired}>
+      <FormControl
+        data-testid={getTestId("field", name)}
+        isInvalid={!!error}
+        isRequired={isRequired}
+      >
         {label && (
           <FormLabel
             id={labelId}
@@ -96,7 +101,7 @@ const ArrayNumeric = forwardRef<HTMLInputElement, FormArrayNumericProps>(
             <ArrayNumericInput
               key={item.key}
               id={`${name}.${index}`}
-              name={`${name}.${index}`}
+              name={`${name}[${index}]`}
               aria-label={`${itemLabel} ${index + 1}`}
               removeLabel={t`Remove ${itemLabel} ${index + 1}`}
               onRemove={() => {
@@ -165,7 +170,11 @@ const ArrayNumericInput = ({
   const { getInputProps, error } = useField(name);
 
   return (
-    <FormControl isInvalid={!!error} isRequired>
+    <FormControl
+      data-testid={getTestId("field", name)}
+      isInvalid={!!error}
+      isRequired
+    >
       <HStack className="w-full content-between">
         <NumberField
           // @ts-expect-error

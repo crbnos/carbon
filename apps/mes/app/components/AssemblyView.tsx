@@ -18,6 +18,7 @@ import {
   BottomSheetContent,
   Button,
   ClientOnly,
+  Count,
   cn,
   DropdownMenu,
   DropdownMenuContent,
@@ -49,11 +50,9 @@ import {
   useShortcutKeys,
   useViewport
 } from "@carbon/react";
-import {
-  distinctItemText,
-  documentHasImages,
-  formatDurationMilliseconds
-} from "@carbon/utils";
+import { formatDurationMilliseconds } from "@carbon/utils/duration";
+import { distinctItemText } from "@carbon/utils/items";
+import { documentHasImages } from "@carbon/utils/tiptap";
 import type { AssemblyStep, CameraPose, Fastener } from "@carbon/viewer";
 import {
   AssemblyPlayer,
@@ -98,50 +97,59 @@ import {
   LuX
 } from "react-icons/lu";
 import { useFetcher, useSearchParams } from "react-router";
-import { AbilityWarning } from "~/components/AbilityWarning";
-import { TrackingTypeIcon } from "~/components/Icons";
-import { OperationChat } from "~/components/JobOperation/components/Chat";
-import { IssueMaterialModal } from "~/components/JobOperation/components/IssueMaterialModal";
-import { MaintenanceDispatch } from "~/components/JobOperation/components/MaintenanceDispatch";
+import { AbilityWarning } from "#/components/AbilityWarning";
+import { TrackingTypeIcon } from "#/components/Icons";
+import {
+  OperationChat,
+  useOperationNotes
+} from "#/components/JobOperation/components/Chat";
+import { IssueMaterialModal } from "#/components/JobOperation/components/IssueMaterialModal";
+import { MaintenanceDispatch } from "#/components/JobOperation/components/MaintenanceDispatch";
 import {
   compareMaterialsByLocation,
   MaterialSource,
   ShortStockBadge
-} from "~/components/JobOperation/components/Materials";
-import { NeedMaterialModal } from "~/components/JobOperation/components/NeedMaterialModal";
-import { QualityIssueModal } from "~/components/JobOperation/components/QualityIssueModal";
-import { QuantityModal } from "~/components/JobOperation/components/QuantityModal";
-import { ReworkModal } from "~/components/JobOperation/components/ReworkModal";
-import { useScrapParts } from "~/components/JobOperation/components/ScrapPartsModal";
-import { SerialSelectorModal } from "~/components/JobOperation/components/SerialSelectorModal";
-import { RecordModal } from "~/components/JobOperation/components/Step";
-import { useTravelerScan } from "~/components/JobOperation/hooks/useTravelerScan";
-import { useWorkUnit } from "~/components/JobOperation/hooks/useWorkUnit";
-import { MesAppBar } from "~/components/MesAppBar";
-import { useMesBottomBar } from "~/components/MesBottomBar";
-import { ReworkBadge } from "~/components/ReworkBadge";
-import { useRealtime, useUser } from "~/hooks";
-import {
-  type AbilityShortfall,
-  isSerialEntityIncompleteForOperation
-} from "~/services/operations.service";
-import { ownsLooseMaterial } from "~/services/step-backflush";
+} from "#/components/JobOperation/components/Materials";
+import { NeedMaterialModal } from "#/components/JobOperation/components/NeedMaterialModal";
+import { QualityIssueModal } from "#/components/JobOperation/components/QualityIssueModal";
+import { QuantityModal } from "#/components/JobOperation/components/QuantityModal";
+import { ReworkModal } from "#/components/JobOperation/components/ReworkModal";
+import { useScrapParts } from "#/components/JobOperation/components/ScrapPartsModal";
+import { SerialSelectorModal } from "#/components/JobOperation/components/SerialSelectorModal";
+import { RecordModal } from "#/components/JobOperation/components/Step";
+import { useTravelerScan } from "#/components/JobOperation/hooks/useTravelerScan";
+import { useWorkUnit } from "#/components/JobOperation/hooks/useWorkUnit";
+import { MaintenanceBlockWarning } from "#/components/MaintenanceBlockWarning";
+import { MesAppBar } from "#/components/MesAppBar";
+import { useMesBottomBar } from "#/components/MesBottomBar";
+import { ReworkBadge } from "#/components/ReworkBadge";
+import { UnitHoldBanner } from "#/components/UnitHoldBanner";
+import { useRealtime, useUser } from "#/hooks";
+import { useEventTotals, useWorkTypeElapsed } from "#/hooks/useEventTotals";
+import type { AbilityShortfall } from "#/services/operations.service";
+import { ownsLooseMaterial } from "#/services/step-backflush";
 import type {
   JobMaterial,
   JobOperationStep,
   OperationWithDetails,
   ProductionEvent as ProductionEventType
-} from "~/services/types";
-import { parseItemCode } from "~/utils/itemScan";
+} from "#/services/types";
+import { clockedInEvent, formatClock, ownOpenEvent } from "#/utils/eventTime";
+import { parseItemCode } from "#/utils/itemScan";
 import {
   isKanbanCompleteScan,
   kanbanCompleteTarget,
   soleUnitId
-} from "~/utils/kanban";
-import { ORIGIN_PARAM, readOrigin, useOrigin } from "~/utils/origin";
-import { getPrivateUrl, path } from "~/utils/path";
-import { deriveUnits } from "~/utils/units";
-import { shownRecordIndex } from "~/utils/workUnit";
+} from "#/utils/kanban";
+import { ORIGIN_PARAM, readOrigin, useOrigin } from "#/utils/origin";
+import { getPrivateUrl, path } from "#/utils/path";
+import { holdingIssues, isUnitOnHold, type UnitHolds } from "#/utils/unitHold";
+import { deriveUnits } from "#/utils/units";
+import {
+  operationUnits,
+  shownRecordIndex,
+  isSerialEntityIncompleteForOperation
+} from "#/utils/workUnit";
 
 const log = getLogger("mes", "assembly-view");
 
@@ -340,6 +348,8 @@ type Props = {
     /** False when this rework or correction copy does not work the unit. */
     inOperationScope?: boolean;
   }[];
+  /** The units on hold for an open quality issue (`readUnitHolds`). */
+  unitHolds?: UnitHolds;
   trackedEntityId: string | null;
   materials: { materials?: any[]; trackedInputs?: any[] } | null;
   procedure: { attributes: Step[]; parameters: any[] };
@@ -404,30 +414,6 @@ function richTextToPlainText(doc: unknown): string {
   };
   walk(doc);
   return parts.join(" ").replace(/\s+/g, " ").trim();
-}
-
-function formatElapsed(s: number) {
-  const h = Math.floor(s / 3600)
-    .toString()
-    .padStart(2, "0");
-  const m = Math.floor((s % 3600) / 60)
-    .toString()
-    .padStart(2, "0");
-  const sec = (s % 60).toString().padStart(2, "0");
-  return `${h}:${m}:${sec}`;
-}
-
-// Live elapsed seconds from an open production event's startTime (survives reload).
-function useElapsed(openEvent: { startTime: string } | null) {
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    if (!openEvent) return;
-    const id = setInterval(() => setTick((t) => t + 1), 1000);
-    return () => clearInterval(id);
-  }, [openEvent]);
-  if (!openEvent) return 0;
-  const start = new Date(openEvent.startTime).getTime();
-  return Math.max(0, Math.floor((Date.now() - start) / 1000));
 }
 
 // Numbered pins overlaid on a reference image for the operator. Absolutely positioned by
@@ -550,6 +536,7 @@ export function AssemblyView({
   thumbnailPath,
   correctionName,
   trackedEntities,
+  unitHolds,
   trackedEntityId,
   materials,
   procedure,
@@ -584,6 +571,7 @@ export function AssemblyView({
   const { isPhone } = useViewport();
   // Which main panel is shown: the assembly details, the 3D model, or chat.
   const [tab, setTab] = useState<"details" | "model" | "chat">("details");
+  const notes = useOperationNotes(operation?.id);
 
   const issueModal = useDisclosure();
   const qualityModal = useDisclosure();
@@ -672,7 +660,7 @@ export function AssemblyView({
   // Labor event may not be in `events` yet (the realtime channel keeps the
   // `openEvent` prop fresher), so fall back to it for Labor.
   const openEventForWorkType = (type: "Setup" | "Labor" | "Machine") =>
-    events.find((e) => e.type === type && !e.endTime) ??
+    ownOpenEvent(events, type, user.id) ??
     (type === "Labor" ? openEvent : null);
 
   const isTracked = requiresSerialTracking || requiresBatchTracking;
@@ -695,7 +683,6 @@ export function AssemblyView({
   // against this item/process is materialized as a recordable Inspection step so the
   // operator signs off on the containment inline. Idempotent — actions that already have
   // a step are skipped; the fetcher POST revalidates the loader, so a second pass no-ops.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: mirrors the operation view
   useEffect(() => {
     function createInspectionStepsForNonConformanceActions() {
       // Skip while a prior POST is still in flight: procedure/nonConformanceActions
@@ -766,6 +753,7 @@ export function AssemblyView({
     }
 
     createInspectionStepsForNonConformanceActions();
+    // oxlint-disable-next-line react/exhaustive-deps -- mirrors the operation view
   }, [
     carbon,
     operationId,
@@ -881,14 +869,18 @@ export function AssemblyView({
   // A rework or correction copy works only the units sent into it: page through
   // those, but key step records by each unit's place in the full axis, as the
   // operation view and the ERP do. With no scope the two are the same.
-  const scopedAxis = axisEntities
-    .map((entity, axisIndex) => ({ entity, axisIndex }))
-    .filter(({ entity }) => entity.inOperationScope !== false);
-  const axisIndexOf = (position: number) =>
-    scopedAxis[position]?.axisIndex ?? position;
-  const units = deriveUnits(
+  const navigableEntities = operationUnits(
+    axisEntities,
     unitCount,
-    scopedAxis.map(({ entity }) => entity)
+    navigatesByEntity ? { operationId, holds: unitHolds } : undefined
+  );
+  const axisIndexOf = (position: number) => {
+    const entity = navigableEntities[position];
+    return entity ? axisEntities.indexOf(entity) : position;
+  };
+  const units = deriveUnits(
+    Math.max(unitCount, navigableEntities.length),
+    navigableEntities
   );
   // The tracked entities within the navigable set (for the serial picker; empty when
   // the parent is untracked).
@@ -906,12 +898,19 @@ export function AssemblyView({
   // The serial unit the operator works on, decided as on the operation view
   // (`useWorkUnit`). At a later operation the unit on screen is for viewing
   // until the operator picks or scans one: no write names it.
+  // A unit on hold for an open quality issue is not open here: no work names
+  // it and the screen moves past it, as the server does (`resolveWorkUnit`).
   const workUnit = useWorkUnit({
     serial: navigatesByEntity,
     isFirstOperation,
     units: unitEntities,
-    isOpen: (entity) => isUnitIncompleteForOperation(entity, operationId)
+    isOpen: (entity) => isUnitIncompleteForOperation(entity, operationId),
+    isOnHold: (entity) => isUnitOnHold(unitHolds, entity.id)
   });
+  // The open issues that hold the unit on screen.
+  const shownUnitHolds = navigatesByEntity
+    ? holdingIssues(unitHolds, workUnit.reviewUnitId)
+    : [];
 
   // Resolve the current unit. A serial part shows the unit `useWorkUnit` holds
   // (picked, or looked back at), so what the screen shows is what its writes
@@ -955,7 +954,6 @@ export function AssemblyView({
   const reviewEntity = navigatesByEntity ? workUnit.unit : currentEntity;
   // The Issue dialog opens on a finished unit too, for Unconsume only.
   const issueDialogBlocked = writesBlocked && !reviewEntity;
-  const canCompleteUnit = !workUnit.requiresPick || workUnit.unitIsOpen;
   const canPickUnit = workUnit.canPick;
   const askForUnit = () => {
     toast.info(t`Select a unit first`);
@@ -1303,7 +1301,6 @@ export function AssemblyView({
   // On step change, default the main panel to the animated step playback when this
   // step maps to an instruction step; otherwise the step's first slide, and only
   // fall back to the finished-assembly image when the step has neither.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed off the current step
   useEffect(() => {
     setSelected(
       playbackAvailable ? "playback" : stepSlides.length > 0 ? 0 : "finished"
@@ -1391,7 +1388,8 @@ export function AssemblyView({
   // next step and kick off the labor clock. Gated on the step index being
   // unchanged so navigating BACK to an already-done step never bounces forward.
   const laborFetcher = useFetcher();
-  const openLaborEvent = openByType("Labor");
+  // Only the operator's own Labor ends when every step is recorded.
+  const openLaborEvent = ownOpenEvent(events, "Labor", user.id);
   const currentStepDone = step ? isStepDone(step) : false;
   const currentStepRecord = step?.jobOperationStepRecord?.find(
     (r) => r.index === shownIndex
@@ -1400,8 +1398,12 @@ export function AssemblyView({
     step && currentStepRecord
       ? recordedStepValue(step, currentStepRecord)
       : null;
+  // The timer Start refuses a work center blocked for maintenance: no
+  // automatic start, and Start is disabled. Pausing still works.
+  const maintenanceBlock = workCenter?.isBlocked
+    ? { dispatchReadableId: workCenter.blockingDispatchReadableId }
+    : null;
   const stepDoneRef = useRef({ step: currentStep, done: currentStepDone });
-  // biome-ignore lint/correctness/useExhaustiveDependencies: transition-detect on the current step only
   useEffect(() => {
     const prev = stepDoneRef.current;
     stepDoneRef.current = { step: currentStep, done: currentStepDone };
@@ -1416,6 +1418,7 @@ export function AssemblyView({
       operation &&
       !openLaborEvent &&
       !allStepsRecorded &&
+      !maintenanceBlock &&
       laborFetcher.state === "idle"
     ) {
       const fd = new FormData();
@@ -1437,6 +1440,7 @@ export function AssemblyView({
     }
 
     if (!isLastStep) goToStep(currentStep + 1);
+    // oxlint-disable-next-line react/exhaustive-deps -- transition-detect on the current step only
   }, [currentStep, currentStepDone, isLastStep, allStepsRecorded]);
 
   // ── Keyboard shortcuts (Bluetooth clicker / pedal friendly) ────────────────
@@ -1533,7 +1537,6 @@ export function AssemblyView({
 
   // Stop the labor clock automatically once every step is recorded for this unit.
   const allDoneRef = useRef(allStepsRecorded);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: transition-detect on all-complete
   useEffect(() => {
     const wasAllDone = allDoneRef.current;
     allDoneRef.current = allStepsRecorded;
@@ -1554,6 +1557,7 @@ export function AssemblyView({
         action: path.to.productionEvent
       });
     }
+    // oxlint-disable-next-line react/exhaustive-deps -- transition-detect on all-complete
   }, [allStepsRecorded]);
 
   // ── Auto-complete one unit + roll to the next ────────────────────────────
@@ -1566,7 +1570,6 @@ export function AssemblyView({
   const isMultiQuantity = unitCount > 1;
   const unitsRemaining = unitCount - quantityComplete;
   const autoCompleteSubmittedRef = useRef(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: transition-detect on all-complete
   useEffect(() => {
     if (!isMultiQuantity || unitsRemaining <= 0 || writesBlocked) return;
     // Only auto-complete the unit currently being built. Guards against
@@ -1630,6 +1633,7 @@ export function AssemblyView({
         { replace: true, preventScrollReset: true }
       );
     }
+    // oxlint-disable-next-line react/exhaustive-deps -- transition-detect on all-complete
   }, [allStepsRecorded, isMultiQuantity, unitsRemaining]);
 
   // Re-arm auto-complete when a completion POST fails. complete.tsx returns
@@ -1667,12 +1671,12 @@ export function AssemblyView({
   // jump to that unit's first step still to record (step 1 for a fresh unit). This
   // is what returns the operator to the top after finishing a unit's last step.
   const lastUnitRef = useRef(currentUnitIndex);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: transition-detect on the unit index
   useEffect(() => {
     if (lastUnitRef.current === currentUnitIndex) return;
     lastUnitRef.current = currentUnitIndex;
     const firstIncomplete = steps.findIndex((s) => !isStepDone(s));
     goToStep(firstIncomplete >= 0 ? firstIncomplete : 0);
+    // oxlint-disable-next-line react/exhaustive-deps -- transition-detect on the unit index
   }, [currentUnitIndex]);
 
   // On first open (no explicit ?step in the URL), land on the first step that
@@ -1680,7 +1684,6 @@ export function AssemblyView({
   // where they left off. Resolves once, as soon as steps are available; an
   // explicit ?step (a shared/bookmarked link) is always respected.
   const initialStepResolvedRef = useRef(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: one-shot once steps load
   useEffect(() => {
     if (initialStepResolvedRef.current) return;
     if (searchParams.get("step") != null) {
@@ -1691,6 +1694,7 @@ export function AssemblyView({
     initialStepResolvedRef.current = true;
     const firstIncomplete = steps.findIndex((s) => !isStepDone(s));
     if (firstIncomplete > 0) goToStep(firstIncomplete);
+    // oxlint-disable-next-line react/exhaustive-deps -- one-shot once steps load
   }, [steps.length]);
 
   // Serial parents mint one serial at a time — the next unit's tracked entity is only
@@ -1873,7 +1877,7 @@ export function AssemblyView({
                 <Trans>No unit selected</Trans>
               ) : (
                 <>
-                  Unit {Math.min(currentUnitIndex + 1, unitCount)} / {unitCount}
+                  Unit {currentUnitIndex + 1} / {units.length}
                 </>
               )}
             </Badge>
@@ -1970,7 +1974,7 @@ export function AssemblyView({
       {operation ? (
         <button
           type="button"
-          disabled={abilityBlocked || !canCompleteUnit}
+          disabled={abilityBlocked || writesBlocked}
           onClick={completeModal.onOpen}
           className="flex h-full shrink-0 items-center gap-1 border-l border-border px-2 text-sm font-medium transition-colors hover:bg-accent active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 max-md:hidden md:gap-2 md:px-4"
         >
@@ -1994,11 +1998,12 @@ export function AssemblyView({
             <TimerControl
               key={wt}
               operation={operation}
+              events={events}
               openEvent={openEventForWorkType(wt)}
               workType={wt}
               trackedEntityId={isTracked ? workEntity?.id : undefined}
               unitIndex={activeIndex}
-              startDisabled={abilityBlocked}
+              startDisabled={abilityBlocked || !!maintenanceBlock}
             />
           ))
         : null}
@@ -2083,6 +2088,19 @@ export function AssemblyView({
       {abilityWarning && (
         <div className="shrink-0 px-4 pt-3">
           <AbilityWarning warning={abilityWarning} />
+        </div>
+      )}
+      {maintenanceBlock && (
+        <div className="shrink-0 px-4 pt-3">
+          <MaintenanceBlockWarning block={maintenanceBlock} />
+        </div>
+      )}
+      {shownUnitHolds.length > 0 && (
+        <div className="shrink-0 px-4 pt-3">
+          <UnitHoldBanner
+            serialNumber={workUnit.unit?.readableId}
+            issues={shownUnitHolds}
+          />
         </div>
       )}
 
@@ -2327,18 +2345,23 @@ export function AssemblyView({
               active={tab === "details"}
               onClick={() => setTab("details")}
             >
-              Details
+              <Trans>Details</Trans>
             </TabButton>
             {modelPath ? (
               <TabButton
                 active={tab === "model"}
                 onClick={() => setTab("model")}
               >
-                Model
+                <Trans>Model</Trans>
               </TabButton>
             ) : null}
             <TabButton active={tab === "chat"} onClick={() => setTab("chat")}>
-              Chat
+              <span className="flex items-center gap-1.5">
+                <Trans>Notes</Trans>
+                {notes.messages.length > 0 && (
+                  <Count count={notes.messages.length} />
+                )}
+              </span>
             </TabButton>
           </div>
 
@@ -2356,6 +2379,7 @@ export function AssemblyView({
             <div className="min-h-0 flex-1 overflow-hidden">
               <OperationChat
                 operation={operation as unknown as OperationWithDetails}
+                notes={notes}
               />
             </div>
           ) : (
@@ -2842,7 +2866,7 @@ export function AssemblyView({
             <Button
               size="lg"
               leftIcon={<LuCheck />}
-              isDisabled={abilityBlocked || !canCompleteUnit}
+              isDisabled={abilityBlocked || writesBlocked}
               onClick={completeModal.onOpen}
               className="h-12 flex-1"
             >
@@ -2874,6 +2898,7 @@ export function AssemblyView({
           ""
         }
         issueBlocked={writesBlocked}
+        parentOnHold={shownUnitHolds.length > 0}
         parentIdIsSerialized={requiresSerialTracking}
         // Stamp the current step + 1-based unit onto the consume so issued
         // quantities can be attributed per-unit even for a batch parent (where
@@ -2898,7 +2923,7 @@ export function AssemblyView({
         onClose={needMaterialModal.onClose}
       />
 
-      {operation && completeModal.openCount > 0 && (
+      {operation && !writesBlocked && completeModal.openCount > 0 && (
         <QuantityModal
           key={`complete-${completeModal.openCount}`}
           open={completeModal.isOpen}
@@ -2960,6 +2985,7 @@ export function AssemblyView({
           jobId={jobId}
           isOpen={reworkModal.isOpen}
           onClose={reworkModal.onClose}
+          unitHolds={unitHolds}
           trackedEntities={trackedEntities as never}
           parentIsSerial={requiresSerialTracking}
           parentIsBatch={requiresBatchTracking}
@@ -2977,6 +3003,8 @@ export function AssemblyView({
       <SerialSelectorModal
         open={workUnit.pickerOpen}
         availableEntities={workUnit.openUnits as never}
+        onHoldEntities={workUnit.onHoldUnits as never}
+        unitHolds={unitHolds}
         onClose={workUnit.closePicker}
         onCancel={workUnit.closePicker}
         onSelect={(entity) => workUnit.pick(entity.id)}
@@ -3054,7 +3082,7 @@ export function AssemblyView({
                 }}
               />
               {/* Manager-only override: record every remaining step for this unit at once.
-                  Shown only to users with the Production DELETE permission, and only when
+                  Shown only with Jobs at Full (the pinned operator's, on a console), and only when
                   there are unrecorded steps left. */}
               {canOverrideComplete &&
                 steps.length > 0 &&
@@ -3136,21 +3164,24 @@ export function AssemblyView({
 
       {/* Only auto-start when the operation actually has a timer to track (a configured
           Setup/Labor/Machine duration). With no work types there's nothing to time, so we
-          don't start a stray Labor event. */}
-      {operation &&
-        autoStartOperationTimer &&
-        !abilityBlocked &&
-        workTypes.length > 0 && (
-          <AutoTimer
-            operationId={operationId}
-            enabled={autoStartOperationTimer}
-            workType={headerWorkTypes[0]}
-            workCenterId={operation.workCenterId ?? undefined}
-            openEvent={openEventForWorkType(headerWorkTypes[0])}
-            trackedEntityId={isTracked ? workEntity?.id : undefined}
-            unitIndex={activeIndex}
-          />
-        )}
+          don't start a stray Labor event. Mounted whatever the blocks, so a block that
+          clears later never starts a timer. */}
+      {operation && workTypes.length > 0 && (
+        <AutoTimer
+          operationId={operationId}
+          enabled={
+            autoStartOperationTimer && !abilityBlocked && !maintenanceBlock
+          }
+          workType={headerWorkTypes[0]}
+          workCenterId={operation.workCenterId ?? undefined}
+          openEvent={
+            clockedInEvent(events, headerWorkTypes[0], user.id) ??
+            openEventForWorkType(headerWorkTypes[0])
+          }
+          trackedEntityId={isTracked ? workEntity?.id : undefined}
+          unitIndex={activeIndex}
+        />
+      )}
     </div>
   );
 }
@@ -3182,12 +3213,11 @@ function AutoTimer({
   const busy = fetcher.state !== "idle";
   const running = !!openEvent;
 
-  // Auto-start once when the view opens and nothing is running yet.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: one-shot on open
+  // Decided once, when the view opens: a later change of `enabled` never starts it.
   useEffect(() => {
-    if (!enabled || startedRef.current) return;
+    if (startedRef.current) return;
     startedRef.current = true;
-    if (running || busy) return;
+    if (!enabled || running || busy) return;
     const fd = new FormData();
     fd.set("jobOperationId", operationId);
     fd.set("type", workType);
@@ -3197,7 +3227,8 @@ function AutoTimer({
     if (trackedEntityId) fd.set("trackedEntityId", trackedEntityId);
     if (typeof unitIndex === "number") fd.set("unitIndex", String(unitIndex));
     fetcher.submit(fd, { method: "post", action: path.to.productionEvent });
-  }, [enabled]);
+    // oxlint-disable-next-line react/exhaustive-deps -- one-shot on open
+  }, []);
 
   return null;
 }
@@ -3228,6 +3259,7 @@ function ActionSheetButton({
 
 function TimerControl({
   operation,
+  events,
   openEvent,
   workType,
   trackedEntityId,
@@ -3235,6 +3267,7 @@ function TimerControl({
   startDisabled = false
 }: {
   operation: Operation;
+  events: ProductionEvent[];
   openEvent: { id: string; startTime: string } | null;
   workType: "Setup" | "Labor" | "Machine";
   trackedEntityId?: string;
@@ -3245,6 +3278,7 @@ function TimerControl({
 }) {
   const { t } = useLingui();
   const fetcher = useFetcher();
+  const user = useUser();
   const workTypeLabels = {
     Setup: t`Setup`,
     Labor: t`Labor`,
@@ -3277,9 +3311,14 @@ function TimerControl({
     }
   }, [isTimerBusy]);
 
-  // Freeze the clock while a stop is in flight; otherwise tick live.
-  const liveElapsed = useElapsed(pendingAction === "End" ? null : openEvent);
-  const elapsed = pendingAction === "End" ? 0 : liveElapsed;
+  // Freeze the clock while a stop is in flight; otherwise tick live. The button shows this operator's own time.
+  const elapsed = useWorkTypeElapsed({
+    events,
+    workType,
+    openEvent,
+    employeeId: user.id,
+    frozen: pendingAction === "End"
+  });
 
   return (
     // The entire time display is the start/stop trigger — a big, obvious tap
@@ -3333,8 +3372,8 @@ function TimerControl({
           <span id={elapsedId} className="text-sm font-medium tabular-nums">
             {/* The clock moves between the server render and hydration, so the
                 elapsed time is only rendered in the browser. */}
-            <ClientOnly fallback={formatElapsed(0)}>
-              {() => formatElapsed(elapsed)}
+            <ClientOnly fallback={formatClock(0)}>
+              {() => formatClock(elapsed)}
             </ClientOnly>
             {/* The running state, read with the elapsed time. */}
             <span className="sr-only">
@@ -3827,7 +3866,6 @@ function UnitNavigator({
   // currentUnitIndex is a real dep: the ref points at a different row after it
   // changes, so re-run the scroll even though the body only reads the ref.
   const currentRef = useRef<HTMLButtonElement>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll on unit change
   useEffect(() => {
     currentRef.current?.scrollIntoView({ block: "nearest" });
   }, [currentUnitIndex]);
@@ -4006,40 +4044,8 @@ function StatusRow({
 
 // ── Cumulative production event timer ───────────────────────────────────────
 
-function useCumulativeProgress(events: ProductionEvent[]) {
-  const [, setTick] = useState(0);
-
-  useEffect(() => {
-    const hasOpen = events.some((e) => !e.endTime);
-    if (!hasOpen) return;
-    const id = setInterval(() => setTick((t) => t + 1), 1000);
-    return () => clearInterval(id);
-  }, [events]);
-
-  const totals = { setup: 0, labor: 0, machine: 0 };
-  const now = Date.now();
-
-  for (const ev of events) {
-    const rawKey = (ev.type ?? "labor").toLowerCase();
-    const key = rawKey as keyof typeof totals;
-    if (!(key in totals)) continue;
-    if (ev.endTime) {
-      // Completed event — use stored duration (ms) if present, else calculate
-      totals[key] +=
-        ev.duration != null
-          ? ev.duration * 1000
-          : new Date(ev.endTime).getTime() - new Date(ev.startTime).getTime();
-    } else {
-      // Open event — live elapsed
-      totals[key] += Math.max(0, now - new Date(ev.startTime).getTime());
-    }
-  }
-
-  return totals;
-}
-
 // The Setup/Labor/Machine timer rows. Isolated into its own component so the
-// per-second `useCumulativeProgress` tick re-renders ONLY these rows — not the
+// per-second `useEventTotals` tick re-renders ONLY these rows — not the
 // entire AssemblyView. A whole-view re-render every second was resetting an open
 // RecordModal's react-aria number input back to its default while the operator
 // was mid-edit (the "measurement keeps going to 0" bug).
@@ -4054,7 +4060,7 @@ function TimeRows({
   laborDuration: number;
   machineDuration: number;
 }) {
-  const progress = useCumulativeProgress(events);
+  const progress = useEventTotals(events);
   // A work type is "running" when it has an open (un-ended) event. Control lives
   // in the header clock buttons now; these rows are a live read-out.
   const isRunning = (type: "Setup" | "Labor" | "Machine") =>

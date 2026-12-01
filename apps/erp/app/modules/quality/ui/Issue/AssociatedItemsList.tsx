@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { EPSILON } from "@carbon/database/precision";
 import {
   Hidden,
   Input,
@@ -38,7 +39,8 @@ import {
   NumberInput as NumberFieldInput,
   toast
 } from "@carbon/react";
-import { distinctItemText, EPSILON, INPUT_FORMAT } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
+import { distinctItemText } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -292,7 +294,7 @@ export function AssociatedItemsList({
     return null;
   }
 
-  const canEdit = permissions.can("update", "quality") && !isDisabled;
+  const canEdit = permissions.has({ "quality.issues": "Edit" }) && !isDisabled;
   // Tracked rows (with entity links) derive their quantity from the links, so
   // only link-less rows get the input; the update route enforces the same.
   const canEditQuantity = canEdit && !isQuantityReadOnly;

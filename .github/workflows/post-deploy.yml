@@ -27,6 +27,19 @@ jobs:
       (github.event.deployment_status.state == 'success' &&
       startsWith(github.event.deployment.environment, 'Production – carbon')))
     runs-on: ubuntu-latest
+    # A commit's ERP projects finish on Vercel seconds apart, and each sync
+    # covers every workspace: one runs, the newest waits and covers the rest.
+    # The conditions repeat the `if` so that an event it skips cannot replace
+    # the sync that waits. Any other event is alone in its group: cancelling
+    # deploy.yml's call would fail the run its release is created from.
+    concurrency:
+      group: >-
+        post-deploy-sync-${{
+        github.event_name == 'deployment_status' &&
+        github.event.deployment_status.state == 'success' &&
+        startsWith(github.event.deployment.environment, 'Production – carbon') &&
+        'vercel' || github.run_id }}
+      cancel-in-progress: false
 
     steps:
       - name: Checkout code
@@ -40,6 +53,9 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
+        env:
+          # The pull request checked this lockfile against it.
+          pnpm_config_minimum_release_age: 0
         run: pnpm install --frozen-lockfile
 
       - name: Sync Inngest functions and Auth emails

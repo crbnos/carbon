@@ -209,7 +209,7 @@ function refuseOverAllowance(
 ) {
   if (amount != null && money(amount) > allowance) {
     throw new PaymentRequestRefusal(
-      `The amount is more than the ${allowance.toFixed(CENTS)} ${currencyCode} this document still allows`
+      `The amount is more than the ${allowance} ${currencyCode} this document still allows`
     );
   }
 }

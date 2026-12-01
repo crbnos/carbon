@@ -15,8 +15,10 @@
 // client-safe cross-app QUERIES stay in `./sales/service.ts` / `./storage/service.ts`.
 
 import type { Database, Json } from "@carbon/database";
-import type { ConditionAst, Severity, TargetType } from "@carbon/utils";
-import { datetime, sanitize, unchecked } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { unchecked } from "@carbon/utils/object";
+import type { ConditionAst, Severity, TargetType } from "@carbon/utils/rules";
+import { sanitize } from "@carbon/utils/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireEntitlement } from "../entitlements.server";
 import type { Feature } from "../plan";

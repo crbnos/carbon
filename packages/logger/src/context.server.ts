@@ -206,11 +206,6 @@ export function oncePerRead<T>(key: string, compute: () => T): T {
   return oncePerRequest(key, compute);
 }
 
-/** Test seam: how many values the current request has memoized. */
-export function requestMemoSize(): number {
-  return storage.getStore()?.get(memoContext)?.size ?? 0;
-}
-
 /** Test seam: run `fn` inside a fresh request scope, as the middleware would. */
 export function runInRequestContext<T>(
   provider: RequestContext,

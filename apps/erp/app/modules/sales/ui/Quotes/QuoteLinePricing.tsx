@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { round } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
 import {
   Button,
@@ -38,7 +39,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, round } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { getLocalTimeZone, today } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -54,9 +55,9 @@ import {
 } from "react-icons/lu";
 import { useFetcher, useParams } from "react-router";
 import EditableNumberCell from "~/components/EditableNumberCell";
+import Money from "~/components/Money";
 import {
   useCurrencyDecimals,
-  useCurrencyFormatter,
   usePercentFormatter,
   usePermissions,
   useRouteData,
@@ -190,7 +191,7 @@ const QuoteLinePricing = ({
   }>(path.to.quote(quoteId));
   const isEmployee = permissions.is("employee");
   const isEditable =
-    permissions.can("update", "sales") &&
+    permissions.has({ "sales.quotes": "Edit" }) &&
     isEmployee &&
     ["Draft"].includes(routeData?.quote?.status ?? "");
 
@@ -206,21 +207,10 @@ const QuoteLinePricing = ({
   const baseCurrency = company?.baseCurrencyCode ?? "USD";
   const currencyDecimals = useCurrencyDecimals(baseCurrency);
 
-  const formatter = useCurrencyFormatter();
   const percentFormatter = usePercentFormatter();
   // Base currency: every value this formats (unit costs, category costs, net
   // unit prices) reads a base-currency column. The quote-currency figures live
   // in the converted rows below, behind the `currencyCode !== baseCurrency` gate.
-  const unitPriceFormatter = useCurrencyFormatter({
-    rate: true,
-    currency: baseCurrency,
-    decimalPlaces: unitPricePrecision
-  });
-  const presentationCurrencyFormatter = useCurrencyFormatter({
-    currency: routeData?.quote?.currencyCode ?? baseCurrency,
-    decimalPlaces: unitPricePrecision
-  });
-
   const additionalCharges = useMemo(() => {
     const parsedAdditionalCharges =
       quoteLineAdditionalChargesValidator.safeParse(
@@ -887,7 +877,7 @@ const QuoteLinePricing = ({
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  {/* biome-ignore lint/a11y/noStaticElementInteractions: stops clicks/keys in the custom-markup input from closing the dropdown menu; the inner NumberField and button are the controls */}
+                  {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- stops clicks/keys in the custom-markup input from closing the dropdown menu; the inner NumberField and button are the controls */}
                   <div
                     className="flex items-center gap-1 px-2 py-1.5 border-b border-border mb-1"
                     onClick={(e) => e.stopPropagation()}
@@ -995,13 +985,22 @@ const QuoteLinePricing = ({
                   label={<Trans>Lead Time</Trans>}
                   badge={
                     isEmployee && hasCalculatedCost ? (
-                      <IconButton
-                        aria-label={t`Predict lead time`}
-                        icon={<LuCalendarClock />}
-                        variant="ghost"
-                        size="sm"
-                        onClick={leadTimeModal.onOpen}
-                      />
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <IconButton
+                            aria-label={t`Predict lead time`}
+                            icon={<LuCalendarClock />}
+                            variant="ghost"
+                            size="sm"
+                            onClick={leadTimeModal.onOpen}
+                          />
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          <Trans>
+                            Predict lead time from the shop schedule
+                          </Trans>
+                        </TooltipContent>
+                      </Tooltip>
                     ) : undefined
                   }
                 />
@@ -1042,9 +1041,12 @@ const QuoteLinePricing = ({
                     <Td key={index} className="group-hover:bg-muted/50">
                       <VStack spacing={0}>
                         <span>
-                          {unitPriceFormatter.format(
-                            unitCostsByQuantity[index]
-                          )}
+                          <Money
+                            value={unitCostsByQuantity[index]}
+                            currency={baseCurrency}
+                            rate
+                            decimalPlaces={unitPricePrecision}
+                          />
                         </span>
                       </VStack>
                     </Td>
@@ -1172,7 +1174,12 @@ const QuoteLinePricing = ({
                                     }
                                   />
                                   <span className="text-xs text-muted-foreground">
-                                    {unitPriceFormatter.format(categoryCost)}
+                                    <Money
+                                      value={categoryCost}
+                                      currency={baseCurrency}
+                                      rate
+                                      decimalPlaces={unitPricePrecision}
+                                    />
                                   </span>
                                 </VStack>
                               ) : (
@@ -1262,7 +1269,14 @@ const QuoteLinePricing = ({
                 return (
                   <Td key={index} className="group-hover:bg-muted/50">
                     <VStack spacing={0}>
-                      <span>{unitPriceFormatter.format(price)}</span>
+                      <span>
+                        <Money
+                          value={price}
+                          currency={baseCurrency}
+                          rate
+                          decimalPlaces={unitPricePrecision}
+                        />
+                      </span>
                     </VStack>
                   </Td>
                 );
@@ -1321,7 +1335,7 @@ const QuoteLinePricing = ({
                           <span
                             className={cn(profit < -0.01 && "text-red-500")}
                           >
-                            {formatter.format(profit)}
+                            <Money value={profit} currency={baseCurrency} />
                           </span>
                         ) : (
                           <span>-</span>
@@ -1392,19 +1406,23 @@ const QuoteLinePricing = ({
                         />
                         <HStack spacing={1} className="items-center pr-1">
                           <Tooltip>
-                            <TooltipTrigger>
-                              <Switch
-                                variant="small"
-                                aria-label={t`Taxable for charge ${chargeNumber}`}
-                                checked={charge.taxable !== false}
-                                disabled={!isEditable}
-                                onCheckedChange={(checked) =>
-                                  onUpdateChargeTaxable(
-                                    chargeId,
-                                    checked === true
-                                  )
-                                }
-                              />
+                            {/* A span, not the switch: a disabled switch takes no hover, and a
+                                switch inside the trigger's own button would nest buttons. */}
+                            <TooltipTrigger asChild>
+                              <span className="inline-flex">
+                                <Switch
+                                  variant="small"
+                                  aria-label={t`Taxable for charge ${chargeNumber}`}
+                                  checked={charge.taxable !== false}
+                                  disabled={!isEditable}
+                                  onCheckedChange={(checked) =>
+                                    onUpdateChargeTaxable(
+                                      chargeId,
+                                      checked === true
+                                    )
+                                  }
+                                />
+                              </span>
                             </TooltipTrigger>
                             <TooltipContent>Taxable</TooltipContent>
                           </Tooltip>
@@ -1427,7 +1445,7 @@ const QuoteLinePricing = ({
                               size="sm"
                               variant="secondary"
                               isDisabled={
-                                !permissions.can("update", "sales") ||
+                                !permissions.has({ "sales.quotes": "Edit" }) ||
                                 isDeleting
                               }
                               isLoading={isDeleting}
@@ -1513,7 +1531,9 @@ const QuoteLinePricing = ({
                 return (
                   <Td key={index} className="group-hover:bg-muted/50">
                     <VStack spacing={0}>
-                      <span>{formatter.format(price)}</span>
+                      <span>
+                        <Money value={price} currency={baseCurrency} />
+                      </span>
                     </VStack>
                   </Td>
                 );
@@ -1564,7 +1584,9 @@ const QuoteLinePricing = ({
                 return (
                   <Td key={index} className="group-hover:bg-muted/50">
                     <VStack spacing={0}>
-                      <span>{formatter.format(price)}</span>
+                      <span>
+                        <Money value={price} currency={baseCurrency} />
+                      </span>
                     </VStack>
                   </Td>
                 );
@@ -1612,9 +1634,13 @@ const QuoteLinePricing = ({
                       <Td key={index} className="group-hover:bg-muted/50">
                         <VStack spacing={0}>
                           <span>
-                            {presentationCurrencyFormatter.format(
-                              convertedPrice
-                            )}
+                            <Money
+                              value={convertedPrice}
+                              currency={
+                                routeData?.quote?.currencyCode ?? baseCurrency
+                              }
+                              decimalPlaces={unitPricePrecision}
+                            />
                           </span>
                         </VStack>
                       </Td>

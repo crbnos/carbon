@@ -27,12 +27,11 @@ The partition key *is the table name* — there is **no `companyId` column**. Co
 - `operation` TEXT CHECK IN (`INSERT`,`UPDATE`,`DELETE`)
 - `actorId` TEXT | null — user who made the change; null = system/service-role. Captured via `auth.uid()` in `dispatch_event_batch`, which is NULL on a direct Kysely connection (no `request.jwt.claims` GUC). The handler therefore falls back to the row's own audit columns — `record.actorId ?? new.updatedBy ?? new.createdBy ?? old.updatedBy ?? old.createdBy` (`packages/jobs/src/inngest/functions/events/audit.ts`) — so a Kysely write is still attributed, provided it stamps `updatedBy`/`createdBy`. A write that stamps neither logs as "System"
 - `diff` JSONB | null — `{ field: { old, new, snapshot? } }`
-- `metadata` JSONB | null — `ipAddress`, `userAgent`, `origin`, `requestId`
+- `metadata` JSONB | null — `ipAddress`, `userAgent`, `origin`, `requestId`. A service function that writes its own entries (`insertAuditLogEntries`, the invite revocation in `users.server.ts`) takes `ipAddress` and `userAgent` from `ctx.origin`, which the entry point reads from the request's headers (`originOf`, `@carbon/api/service-fn.server`), never from its input. The IP is the entry our proxy wrote; the user agent, and the city off Vercel, are what the caller sent
 - `createdAt` TIMESTAMPTZ — original event time (handler passes `event.timestamp`; falls back to `clock_timestamp()` per row)
 
 Indexes on `(entityType,entityId)`, `tableName`, `recordId`, `actorId`, `createdAt DESC`.
-RLS is permissive (`USING true WITH CHECK true`) — isolation is the table name; auth is enforced
-at the app layer (`requirePermissions`). A separate `auditLogArchive` table tracks archive metadata
+A separate `auditLogArchive` table tracks archive metadata
 (`archivePath`, `startDate`, `endDate`, `rowCount`, `sizeBytes`).
 
 ## Append-only (NIST 800-171 3.3.8 / AU-9)
@@ -49,27 +48,38 @@ forked to attach the trigger to every new (and pre-existing) table via the idemp
 
 ## Access (migration `20260924171942_audit-log-company-scope.sql`)
 
-Each `auditLog_{companyId}` table has ONE policy, `"SELECT"`, true only for callers holding
-`settings_view` in that company. INSERT/UPDATE/DELETE/TRUNCATE are revoked from `anon`/`authenticated`.
-`secure_audit_log_table(companyId)` applies both, and `create_audit_log_table` calls it on every table it
-creates or touches, because the default privileges on `public` re-grant ALL to the API roles on each new
-table. (Before this, the policy was `audit_log_access` FOR ALL USING (true), and any holder of the anon
-key could read or append to any company's log.)
+Row level security is on and a new table has NO policy, so the API roles read nothing directly:
+every read goes through the RPCs below. A table made before `20261129070301` keeps its one
+policy, `"SELECT"`, true only for callers holding View on Audit Logs (`settings.auditLogs_view`)
+in that company; any other policy is dropped on the next write. INSERT/UPDATE/DELETE/TRUNCATE are
+revoked from `anon`/`authenticated` by `secure_audit_log_table(companyId)`, because the default
+privileges on `public` re-grant ALL to the API roles on each new table.
+
+**The first write of a company creates its table, in a user's request, so it runs no CREATE
+POLICY, DROP POLICY or DROP TRIGGER, not even `IF EXISTS`.** Supabase's hook (supautils) answers
+each by locking 23 of its own tables exclusively (`auth.users`, `auth.sessions`, `storage.objects`,
+`realtime.messages`, …) until the transaction ends: beside other traffic that deadlocked, which
+killed users' transactions and lost the entry. `CREATE TABLE`, indexes, `ENABLE ROW LEVEL SECURITY`,
+`REVOKE` and `CREATE [OR REPLACE] TRIGGER` take none of those locks. Two first writes at once wait
+on an advisory lock, then read `pg_class` (never `to_regclass`, which answers from its cache).
+Pinned by `e2e/database/platform/audit-log-writes.test.ts`.
 
 The RPCs are all SECURITY DEFINER, so each one begins with
 `assert_audit_log_access(p_company_id, <permission>)`:
 
 | Permission | Functions |
 |---|---|
-| `settings_view` | `get_entity_audit_log`, `get_audit_log`, `get_audit_log_count` |
-| `settings_update` | `create_audit_log_table` |
+| `settings.auditLogs_view` | `get_entity_audit_log`, `get_audit_log`, `get_audit_log_count` |
+| `settings.auditLogs_update` | `create_audit_log_table` |
 | `NULL` (service role only) | `insert_audit_log_batch`, `get_audit_logs_for_archive`, `delete_old_audit_logs`, `drop_audit_log_table` |
 
 The guard only applies when `current_setting('role')` is `anon` or `authenticated`, so the service role
 and direct Postgres connections pass. **Never swap it for `REVOKE EXECUTE`**: on supabase/postgres
 15.14.1.112, calling any function the caller lacks EXECUTE on, as `anon`/`authenticated`, segfaults the
 backend (see `.ai/lessons.md`). The controlled-environment auto-enable in the `settings+/audit-logs.tsx`
-loader therefore runs as the service role, because that loader only requires `settings_view`.
+loader therefore runs as the service role, because that loader only requires View on Audit Logs.
+`20261111050003_audit-log-page-policy.sql` rewrote every table's policy from the module key to the
+page key; `create_audit_log_table` drops one that does not name `settings.auditLogs_view`.
 
 ## On-by-default in controlled environments (3.3.1)
 
@@ -132,6 +142,13 @@ records and emits `carbon/event-audit`. `auditFunction` in
 (`applyFkSnapshots`: FK topology from `get_foreign_key_map` cached per process, display columns from
 `fkDisplayRegistry`, override precedence in `events/fk-snapshots.ts` → `resolveSnapshotSpec`, one batched
 lookup per target table), and writes via `client.rpc("insert_audit_log_batch", { p_company_id, p_entries })`.
+
+**An entry is skipped only for what its record says** (audit off, no meaningful diff, no parent).
+A failed read or insert throws out of `writeCompanyAudit`, so Inngest runs the step again; a step
+that returns is done. `writeAuditEvent` runs a step per company, so one company's failure does not
+stop the next one's, and the run fails naming those not written. A service function that writes its
+own entries goes through `insertAuditLogEntries`, which tries three times while the error says
+nothing was written; the caller logs an error when it still fails.
 
 ## Query / management functions
 

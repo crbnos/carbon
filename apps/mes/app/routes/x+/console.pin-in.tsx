@@ -3,16 +3,16 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost } from "@carbon/auth";
-import { logAuthEvent, requirePermissions } from "@carbon/auth/auth.server";
+import { authorize, logAuthEvent } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { setConsolePinIn } from "@carbon/auth/console-pin.server";
 import { verifyEmployeePin } from "@carbon/ee/console.server";
 import { AccountLockout, Ratelimit, redis } from "@carbon/kv";
-import { getClientIp } from "@carbon/utils";
+import { getClientIp } from "@carbon/utils/headers";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { userContext } from "~/context";
-import { getDatabaseClient } from "~/services/database.server";
+import { userContext } from "#/context";
+import { getDatabaseClient } from "#/services/database.server";
 
 // A PIN is four digits — 10,000 values — so the verifier, not the PIN, is what
 // stops a guess-every-code attack. Two layers, both in Redis (fail-open, like
@@ -46,7 +46,7 @@ const LOCKED_PIN_ERROR =
 
 export async function action({ request, context }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, sessionUserId, consoleMode } = await requirePermissions(
+  const { companyId, sessionUserId, consoleMode } = await authorize(
     request,
     {}
   );

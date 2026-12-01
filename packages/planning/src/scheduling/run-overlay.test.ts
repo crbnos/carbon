@@ -7,9 +7,25 @@ import type { CrossJobOperation } from "./master-data-provider.ts";
 import {
   dependencyEdgesEqual,
   mergeCrossJobOperations,
+  startedOperationHolds,
+  startedOperationsToHold,
   visibleReservations
 } from "./run-overlay.ts";
-import type { PlannedReservation } from "./types.ts";
+import {
+  HOUR,
+  makeContext,
+  makeOp,
+  NOW as FIXTURE_NOW,
+  OPEN,
+  openCenters,
+  place
+} from "./selector-test-fixture.ts";
+import type { ReservationInterval } from "./slot-allocator.ts";
+import type {
+  BaseOperation,
+  PlannedReservation,
+  ScheduledOperation
+} from "./types.ts";
 
 const NOW = 1_000;
 
@@ -143,5 +159,231 @@ describe("mergeCrossJobOperations", () => {
         ["wc1"]
       )
     ).toEqual([]);
+  });
+});
+
+describe("startedOperationHolds", () => {
+  const start = FIXTURE_NOW;
+  const windows = new Map([["wc1", OPEN]]);
+
+  // One job's run on wc1, seeing the given reservations, as buildFiniteContext
+  // would hand them to the selector.
+  const placeOnWc1 = (
+    op: Partial<ScheduledOperation>,
+    reservations: ReservationInterval[]
+  ) =>
+    place(
+      [makeOp({ id: "op", workCenterId: "wc1", ...op })],
+      makeContext({
+        capacityByWorkCenter: new Map([
+          ["wc1", { workCenter: { id: "wc1" }, windows: OPEN, reservations }]
+        ])
+      })
+    ).selections.get("op");
+
+  it("keeps a running op on its machine ahead of a higher-priority job's unstarted op", () => {
+    // job-1 runs first (higher priority): an unstarted 2h op on wc1.
+    // job-2 runs second: its 3h op on wc1 is already In Progress.
+    const holds = startedOperationHolds({
+      operations: [
+        { jobId: "job-2", readableJobId: "J2", workCenterId: "wc1", hours: 3 }
+      ],
+      windowsByWorkCenter: windows,
+      reservations: [],
+      now: start,
+      horizonEnd: start + 30 * 24 * HOUR,
+      timeZone: "UTC"
+    });
+    expect(holds).toEqual([
+      {
+        resourceKind: "WorkCenter",
+        resourceId: "wc1",
+        startAt: start,
+        endAt: start + 3 * HOUR,
+        jobId: "job-2",
+        readableJobId: "J2",
+        jobOperationBatchId: null
+      }
+    ]);
+
+    // job-1 sees job-2's hold and waits for it.
+    const job1 = placeOnWc1({ laborTime: 2, status: "Ready" }, [...holds]);
+    expect([job1?.placedStart, job1?.placedEnd]).toEqual([
+      "2026-01-05T03:00:00.000Z",
+      "2026-01-05T05:00:00.000Z"
+    ]);
+
+    // job-2's own run sees job-1's placement, not its own hold: it runs now.
+    const job2 = placeOnWc1({ laborTime: 3, status: "In Progress" }, [
+      { startAt: start + 3 * HOUR, endAt: start + 5 * HOUR }
+    ]);
+    expect([job2?.placedStart, job2?.placedEnd]).toEqual([
+      "2026-01-05T00:00:00.000Z",
+      "2026-01-05T03:00:00.000Z"
+    ]);
+  });
+
+  it("holds the operator working a started gated op, so an earlier job's gated op waits for them", () => {
+    // job-2's started op on wc1: 3h left, all hands-on, emp-1 clocked on it.
+    const holds = startedOperationHolds({
+      operations: [
+        {
+          jobId: "job-2",
+          readableJobId: "J2",
+          workCenterId: "wc1",
+          hours: 3,
+          attendedHours: 3,
+          employeeIds: ["emp-1"]
+        }
+      ],
+      windowsByWorkCenter: windows,
+      reservations: [],
+      now: start,
+      horizonEnd: start + 30 * 24 * HOUR,
+      timeZone: "UTC"
+    });
+
+    // job-1 runs first: a 2h gated op on a free machine (wc2) whose only
+    // qualified operator is emp-1. It sees job-2's holds, as
+    // buildFiniteContext hands Employee rows to the selector.
+    const job1 = place(
+      [makeOp({ id: "op-1", workCenterId: "wc2", laborTime: 2 })],
+      makeContext({
+        capacityByWorkCenter: openCenters("wc2"),
+        requirementByProcess: new Map([
+          ["proc-1", { abilityId: "ab1", abilityName: "Welding" }]
+        ]),
+        employeesByAbility: new Map([
+          ["ab1", [{ employeeId: "emp-1", expiresAt: null, windows: OPEN }]]
+        ]),
+        reservationsByEmployee: new Map([
+          [
+            "emp-1",
+            holds
+              .filter((h) => h.resourceKind === "Employee")
+              .map((h) => ({ startAt: h.startAt, endAt: h.endAt }))
+          ]
+        ]),
+        windowsByEmployee: new Map([["emp-1", OPEN]])
+      })
+    ).selections.get("op-1");
+    expect([job1?.placedStart, job1?.placedEnd]).toEqual([
+      "2026-01-05T03:00:00.000Z",
+      "2026-01-05T05:00:00.000Z"
+    ]);
+  });
+
+  it("holds the operator only while the machine is open, not through its closed gap", () => {
+    // wc1 opens 08:00-09:00 and 11:00-13:00; a 2h op, all hands-on.
+    const holds = startedOperationHolds({
+      operations: [
+        {
+          jobId: "job-2",
+          readableJobId: "J2",
+          workCenterId: "wc1",
+          hours: 2,
+          attendedHours: 2,
+          employeeIds: ["emp-1"]
+        }
+      ],
+      windowsByWorkCenter: new Map([
+        [
+          "wc1",
+          [
+            { start: start + 8 * HOUR, end: start + 9 * HOUR },
+            { start: start + 11 * HOUR, end: start + 13 * HOUR }
+          ]
+        ]
+      ]),
+      reservations: [],
+      now: start,
+      horizonEnd: start + 30 * 24 * HOUR,
+      timeZone: "UTC"
+    });
+    expect(
+      holds.map((h) => [h.resourceKind, h.startAt - start, h.endAt - start])
+    ).toEqual([
+      ["WorkCenter", 8 * HOUR, 12 * HOUR],
+      ["Employee", 8 * HOUR, 9 * HOUR],
+      ["Employee", 11 * HOUR, 12 * HOUR]
+    ]);
+  });
+
+  it("queues two running ops on one machine in the order given", () => {
+    const holds = startedOperationHolds({
+      operations: [
+        { jobId: "job-a", readableJobId: "JA", workCenterId: "wc1", hours: 1 },
+        { jobId: "job-b", readableJobId: "JB", workCenterId: "wc1", hours: 2 }
+      ],
+      windowsByWorkCenter: windows,
+      reservations: [
+        {
+          resourceKind: "WorkCenter",
+          resourceId: "wc1",
+          startAt: start,
+          endAt: start + HOUR,
+          jobId: "job-x",
+          readableJobId: "JX",
+          jobOperationBatchId: null
+        }
+      ],
+      now: start,
+      horizonEnd: start + 30 * 24 * HOUR,
+      timeZone: "UTC"
+    });
+    expect(
+      holds.map((h) => [h.jobId, h.startAt - start, h.endAt - start])
+    ).toEqual([
+      ["job-a", HOUR, 2 * HOUR],
+      ["job-b", 2 * HOUR, 4 * HOUR]
+    ]);
+  });
+});
+
+describe("startedOperationsToHold", () => {
+  const started = (overrides: Partial<BaseOperation>): BaseOperation => ({
+    id: "op",
+    jobId: "job",
+    processId: "proc",
+    workCenterId: "wc1",
+    status: "In Progress",
+    operationType: "Process",
+    setupTime: 0,
+    laborTime: 2,
+    laborUnit: "Total Hours",
+    machineTime: 0,
+    operationQuantity: 1,
+    quantityComplete: 0,
+    ...overrides
+  });
+  const holdIds = (
+    operations: BaseOperation[],
+    validWorkCenterIds = new Set(["wc1"])
+  ) =>
+    startedOperationsToHold({
+      jobs: [{ jobId: "job", readableJobId: "J", status: "Ready", operations }],
+      skipOperationIds: new Set(),
+      operationsWithEvents: new Set(),
+      validWorkCenterIds
+    }).map((h) => h.operationId);
+
+  it("holds a started op on the work center the selector keeps it on", () => {
+    expect(holdIds([started({ id: "op-run" })])).toEqual(["op-run"]);
+  });
+
+  // The selector gives an op with no process no candidate, so it never runs
+  // on its stored machine this run: holding that machine idles it.
+  it("does not hold a started op that has no process", () => {
+    expect(holdIds([started({ id: "op-noproc", processId: null })])).toEqual(
+      []
+    );
+  });
+
+  // The selector does not keep it there either: holding it books a plant job
+  // on another location's machine.
+  it("does not hold a started op on a work center that is not active at the location", () => {
+    expect(holdIds([started({ id: "op-moved" })], new Set(["wc2"]))).toEqual(
+      []
+    );
   });
 });

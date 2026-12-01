@@ -15,7 +15,7 @@
 
 import { InvalidInputError } from "@carbon/api/errors";
 import type { Database } from "@carbon/database";
-import { EPSILON, round } from "@carbon/utils";
+import { EPSILON, round } from "@carbon/database/precision";
 
 type ServiceBillingMethod = Database["public"]["Enums"]["serviceBillingMethod"];
 

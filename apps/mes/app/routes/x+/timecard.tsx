@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCompanyTimeZone } from "@carbon/database";
 import { useAction } from "@carbon/query";
 import {
@@ -37,13 +37,13 @@ import {
   useViewport
 } from "@carbon/react";
 import {
-  datetime,
   formatDate,
   formatDateTime,
   fromLocalDateTime,
-  requireAffected,
   toLocalDateTime
-} from "@carbon/utils";
+} from "@carbon/utils/date";
+import { datetime } from "@carbon/utils/datetime";
+import { requireAffected } from "@carbon/utils/require-affected";
 import type { CalendarDateTime } from "@internationalized/date";
 import { toCalendarDateTime } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -63,17 +63,17 @@ import type {
   MetaFunction
 } from "react-router";
 import { Link, useLoaderData } from "react-router";
-import { DateTime } from "~/components";
-import { MesAppBar } from "~/components/MesAppBar";
-import { useMesBottomBar } from "~/components/MesBottomBar";
+import { DateTime } from "#/components";
+import { MesAppBar } from "#/components/MesAppBar";
+import { useMesBottomBar } from "#/components/MesBottomBar";
 import {
   clockIn,
   clockOut,
   getOpenClockEntry,
   updateTimeCardEntry
-} from "~/services/people.service";
-import { pageMeta } from "~/utils/meta";
-import { path } from "~/utils/path";
+} from "#/services/people.service";
+import { pageMeta } from "#/utils/meta";
+import { path } from "#/utils/path";
 
 function formatDuration(clockInStr: string, clockOutStr: string | null) {
   const end = clockOutStr ? new Date(clockOutStr).getTime() : Date.now();
@@ -109,7 +109,7 @@ function formatDay(dateStr: string, locale: string) {
 export const meta: MetaFunction = () => pageMeta("My Hours");
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await requirePermissions(request, {});
+  const { client, companyId, userId } = await authorize(request, {});
 
   const url = new URL(request.url);
   const weekOffset = parseInt(url.searchParams.get("week") ?? "0", 10);
@@ -144,7 +144,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export async function action({ request }: ActionFunctionArgs) {
-  const { client, companyId, userId } = await requirePermissions(request, {});
+  const { client, companyId, userId } = await authorize(request, {});
 
   const formData = await request.formData();
   const intent = formData.get("intent");

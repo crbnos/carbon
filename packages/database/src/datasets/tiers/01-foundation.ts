@@ -64,6 +64,33 @@ export async function runTier1(ctx: Ctx): Promise<void> {
     }
   );
 
+  // ── Roles ────────────────────────────────────────────────────────────────
+  // A non-admin role with grants, so the access screens show one. Both tables
+  // survive the wipe: a re-apply adopts the role by name and keeps any grant
+  // the company changed.
+  ctx.log("roles");
+  for (const role of data.roles) {
+    const existing = await maybeOne<{ id: string }>(
+      client,
+      `SELECT id FROM "employeeType" WHERE "companyId" = $1 AND name = $2`,
+      [companyId, role.name]
+    );
+    const employeeTypeId =
+      existing?.id ??
+      (await insertId(ctx, "employeeType", {
+        name: role.name,
+        protected: false
+      }));
+    for (const grant of role.grants) {
+      await insertMaybe(ctx, "permission", {
+        employeeTypeId,
+        module: grant.module,
+        page: null,
+        level: grant.level
+      });
+    }
+  }
+
   // ── Departments ──────────────────────────────────────────────────────────
   ctx.log("departments");
   for (const name of data.departments) {
@@ -412,7 +439,8 @@ export async function runTier1(ctx: Ctx): Promise<void> {
       customerStatusId: statusId,
       phone: c.phone,
       website: c.website,
-      currencyCode: c.currencyCode ?? "USD"
+      currencyCode: c.currencyCode ?? "USD",
+      partNumberDisplay: c.partNumberDisplay ?? null
     });
     ctx.refs.customers[c.name] = custId;
 
@@ -487,7 +515,8 @@ export async function runTier1(ctx: Ctx): Promise<void> {
       phone: s.phone,
       website: s.website,
       currencyCode: s.currencyCode ?? "USD",
-      supplierStatus: s.status ?? "Active"
+      supplierStatus: s.status ?? "Active",
+      partNumberDisplay: s.partNumberDisplay ?? null
     });
     ctx.refs.suppliers[s.name] = supId;
 

@@ -3,6 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import type { Gate } from "@carbon/database/access";
+import { EPSILON, equals, round } from "@carbon/database/precision";
 import {
   isPlanLayerField,
   PLAN_LAYER_FIELDS,
@@ -17,26 +19,27 @@ import {
   toPlanSnapshot
 } from "@carbon/database/project-plan";
 import { stripCsvFormulaPrefix } from "@carbon/files/csv";
+import { formatPercent, formatQuantity } from "@carbon/utils/format";
+import { estimateAtCompletion } from "@carbon/utils/project-billing";
+import {
+  type QualifiedHours,
+  type Section6765Input,
+  wageQres,
+  workCountryClass
+} from "@carbon/utils/rd-tax";
 import {
   computeWbsCodes,
-  EPSILON,
-  equals,
-  estimateAtCompletion,
-  formatPercent,
-  formatQuantity,
   isValidWbsCode,
-  type QualifiedHours,
-  round,
-  type Section6765Input,
-  type WbsNode,
+  type WbsNode
+} from "@carbon/utils/wbs";
+import {
   type WbsTemplateRow,
-  wageQres,
-  wbsTemplateParentCode,
-  workCountryClass
-} from "@carbon/utils";
+  wbsTemplateParentCode
+} from "@carbon/utils/wbs-templates";
 import { getDayOfWeek, parseDate, startOfWeek } from "@internationalized/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
+import { withContractRead } from "~/modules/sales/sales.models";
 import { type DiffEntry, diffFields, diffRows } from "../shared/diff";
 import {
   methodType,
@@ -957,6 +960,12 @@ export function assertCanApprove(args: {
   }
 }
 
+/** Issue to Project moves stock to a project: its route and its sidebar entry. */
+export const PROJECT_ISSUE_GATE = {
+  "inventory.quantities": "Edit",
+  "projects.projects": "Edit"
+} as const satisfies Gate;
+
 export const projectIssueDirections = ["Issue", "Return"] as const;
 
 export const projectIssueValidator = z.object({
@@ -1256,7 +1265,7 @@ export function planElementDrop<
     e.parentId && byId.has(e.parentId) ? e.parentId : null;
 
   // The target may not sit in the dragged element's subtree.
-  for (let id: string | null = targetId; id; ) {
+  for (let id: string | null = targetId; id;) {
     if (id === elementId) return null;
     const current = byId.get(id);
     id = current ? parentOf(current) : null;
@@ -1732,7 +1741,7 @@ export type ProjectCostFigures = {
 
 // The estimate at completion lives in `@carbon/utils` so the Costs tab and
 // the contract funding notice compute it the same way.
-export { estimateAtCompletion } from "@carbon/utils";
+export { estimateAtCompletion } from "@carbon/utils/project-billing";
 
 /**
  * The Costs tab figures for each element (its subtree) and for the project.
@@ -2209,8 +2218,9 @@ export function evaluateFormula(
           case "/":
             if (right === 0) return fail("Division by zero");
             return left / right;
+          default:
+            return fail("Unknown operator");
         }
-        return fail("Unknown operator");
       }
       case "call": {
         const values = node.args.map(evaluate);
@@ -4118,21 +4128,28 @@ export function isProjectReportKey(value: string): value is ProjectReportKey {
 }
 
 /**
- * The modules a user must be able to view to run each report. The report
- * page, its CSV and the Reports list all read this one map.
+ * The page gate a user must pass to run each report. The report page, its
+ * CSV and the Reports list all read this one map.
  */
-export const projectReportPermissions: Record<
-  ProjectReportKey,
-  { view: string[] }
-> = {
-  "late-entries": { view: ["projects"] },
-  "missing-time": { view: ["projects"] },
-  "labor-transfers": { view: ["projects"] },
-  "timesheet-audit": { view: ["projects"] },
-  "labor-distribution": { view: ["projects", "people"] },
-  "cost-by-clin": { view: ["sales"] },
-  "rd-section-174a": { view: ["projects", "accounting"] },
-  "rd-form-6765-g": { view: ["projects", "accounting"] }
+export const projectReportPermissions: Record<ProjectReportKey, Gate> = {
+  "late-entries": { "projects.reports": "View" },
+  "missing-time": { "projects.reports": "View" },
+  "labor-transfers": { "projects.reports": "View" },
+  "timesheet-audit": { "projects.reports": "View" },
+  "labor-distribution": {
+    "projects.reports": "View",
+    "people.employees": "View"
+  },
+  // Either contracts list opens the contracts the report rolls up.
+  "cost-by-clin": withContractRead({ "projects.reports": "View" }),
+  "rd-section-174a": {
+    "projects.reports": "View",
+    "accounting.reporting": "View"
+  },
+  "rd-form-6765-g": {
+    "projects.reports": "View",
+    "accounting.reporting": "View"
+  }
 };
 
 /**
@@ -5174,7 +5191,7 @@ export type MspdiInput = {
 };
 
 /** Control characters XML 1.0 forbids even escaped: one makes the file unreadable. */
-// biome-ignore lint/suspicious/noControlCharactersInRegex: matching them is the point
+// oxlint-disable-next-line no-control-regex -- matching them is the point
 const XML_INVALID_CHARACTERS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g;
 
 const xmlEscape = (value: string) =>

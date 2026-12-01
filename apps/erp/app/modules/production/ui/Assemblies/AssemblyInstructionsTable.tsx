@@ -14,7 +14,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { getItemById, getItemReadableId } from "@carbon/utils";
+import { getItemById, getItemReadableId } from "@carbon/utils/items";
 import { useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo, useState } from "react";
@@ -260,7 +260,7 @@ const AssemblyInstructionsTable = memo(
           <>
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.edit}
-              disabled={!permissions.can("update", "production")}
+              disabled={!permissions.has({ "production.assemblies": "Edit" })}
               onClick={() => {
                 navigate(path.to.assemblyInstruction(row.id!));
               }}
@@ -271,7 +271,7 @@ const AssemblyInstructionsTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               destructive
-              disabled={!permissions.can("delete", "production")}
+              disabled={!permissions.has({ "production.assemblies": "Full" })}
               onClick={() => {
                 flushSync(() => {
                   setSelectedInstruction(row);
@@ -296,7 +296,7 @@ const AssemblyInstructionsTable = memo(
           count={count}
           infinite={infinite}
           primaryAction={
-            permissions.can("create", "production") && (
+            permissions.has({ "production.assemblies": "Create" }) && (
               <New
                 label={t`Assembly Instruction`}
                 to={path.to.newAssemblyInstruction}

@@ -68,7 +68,7 @@ full-screen execution UI at `/x/inspection/{id}` (`InspectionView` +
   not Consumed / Rejected / Scrapped), a manual lot's own. Called on every load
   by the ERP `x+/inspection+/$id.tsx` and MES `inspection.$operationId.tsx`
   loaders (idempotent); a lot sampling a subset is left to the scanner. Pinned by
-  `apps/erp/test/database/inspection-prefill.test.ts`.
+  `e2e/database/quality/inspection-prefill.test.ts`.
 
 (The pre-unification "fallback" samples table and the scanner's `mode="record"`
 pass/fail path were removed 2026-07-25; scanning is always identify.)
@@ -192,12 +192,12 @@ ON DELETE SET NULL) and no PDF; each feature names its PMI item
   `inspectionDocument_part_model_key`. A re-optimise never rewrites an edited
   plan; a new model on the item makes a new plan and leaves the old one (and its
   assignments) alone. No plan is made when no characteristic results.
-- **Item delete** (`deleteItemsWithPriceBreaks`) first calls
+- **Item delete** (`deleteItems`) first calls
   `deleteUnusedPmiInspectionPlans` (`@carbon/database/quality`), which deletes
   the items' PMI plans no `inspection` used, so an automatic plan never trips
   `partId`'s RESTRICT; a used one still refuses the delete. Pinned, with
-  `createPmiInspectionPlan`, by `packages/database/src/pmi-inspection-plan.test.ts`;
-  the trigger by `supabase/tests/pmi-inspection-plans.test.sql`; the mapping
+  `createPmiInspectionPlan`, by `e2e/database/quality/pmi-inspection-plan.test.ts`;
+  the trigger by `e2e/database/sql/pmi-inspection-plans.test.sql`; the mapping
   against `valuateMeasurement` by `packages/jobs/.../pmi-inspection-plan.test.ts`.
 - **Screens.** `InspectionView` (ERP and MES) shows `ModelUploadPreview`
   (`@carbon/viewer/model-upload-preview`, shared — not an app copy) in the
@@ -248,8 +248,9 @@ references).
   `create: quality`, route `x+/inspection-document+/$id.version.tsx`). It locks
   the root, numbers the copy one past the group's highest `version`, and copies
   the plan row (drawing `storagePath` and `modelUploadId` are shared, not
-  duplicated), its characteristics (new ids), balloons (remapped to the new
-  characteristics) and parameters. The copy is a Draft.
+  duplicated), its characteristics (new ids, in the editor's order
+  `compareInspectionFeatures`, each a microsecond after the one before), balloons
+  (remapped to the new characteristics) and parameters. The copy is a Draft.
 - **Publish** — `activateInspectionDocumentVersion` (operation of the same name,
   `update: quality`, route `$id.activate.tsx`). One transaction locks the group,
   archives the Active version, activates this one, and moves
@@ -286,7 +287,7 @@ references).
   with `version`, `status` and `versions`. The plan picker shows each version
   with its status. New plans (by hand and by the PMI job) start Draft; the
   datasets seed their plans Active. Pinned by
-  `apps/erp/test/database/inspection-plan-versions.test.ts`.
+  `e2e/database/quality/inspection-plan-versions.test.ts`.
 
 ## Plan parameters (`20261109200337_inspection-plan-parameters.sql`)
 
@@ -306,7 +307,7 @@ parameters live, as it reads the characteristics.
   `replaceInspectionDocumentParameters` (`quality.service.ts`, Kysely): it locks
   the plan, deletes the rows not sent and upserts the rest by id; an id that is
   another plan's row throws and rolls the save back. Pinned by
-  `apps/erp/test/database/inspection-plan-parameters.test.ts`.
+  `e2e/database/quality/inspection-plan-parameters.test.ts`.
 - **Editor** — `Characteristics | Parameters` tabs sit in the header after the
   title's ⋮ menu (no counts), with the matching Add Characteristic / Add Parameter
   button in the header's actions; the bottom pane shows the chosen `Grid` (the
@@ -351,7 +352,7 @@ upload, the same `generateHTML` read-only render.
   `optionalTiptapDoc`). It is refused on an Active or Archived version
   (`inspectionDocumentLockRefusal`); a locked version renders the HTML.
   `copyInspectionDocumentAsVersion` copies it (pinned by
-  `apps/erp/test/database/inspection-plan-versions.test.ts`).
+  `e2e/database/quality/inspection-plan-versions.test.ts`).
 - **Execution** — `getInspectionDocument` (`mapInspectionDocument`'s
   `workInstruction`) for the ERP `$id` loader, MES
   `getInspectionDocumentWithBalloons` for both MES views. The ERP grid and the
@@ -724,7 +725,7 @@ upload, the same `generateHTML` read-only render.
   only those units. `closeIssue` refreshes its receipts again after the
   restore posts: the status flip ran the roll-up before the tagged restore
   rows existed. Pinned by
-  `apps/erp/test/database/inspection-hold-use-as-is.test.ts`.
+  `e2e/database/quality/inspection-hold-use-as-is.test.ts`.
 - **Put Away.** `createReceiptPutAway` runs the `stockTransfer` storage rules,
   then `insertReceiptPutAway` locks the receipt, reads `getReceiptPutAwayLines`
   and inserts one stock transfer (`stockTransfer.receiptId`, line
@@ -741,7 +742,8 @@ upload, the same `generateHTML` read-only render.
   line (`receiptLineId` set, untracked) beyond the untracked on-hand left at
   its source unit is refused inside the pick's transaction
   (`putAwayPickShortfall`, single pick and Pick All); an ordinary transfer
-  pick is not checked. A Put Away with a line that has no To storage unit is
+  pick is refused when its From unit holds less than it picks
+  (`untrackedPickShortfall`, `inventory-system.md` → Live bins). A Put Away with a line that has no To storage unit is
   created Draft (one transfer per line location), so stores can set it and release the transfer (a Put Away
   line's item, From unit and quantity stay fixed, and Release refuses a blank To);
   `assertPutAwayHasToUnit` refuses picking such a line, and Pick All leaves it
@@ -775,8 +777,8 @@ upload, the same `generateHTML` read-only render.
 - **Put Away acknowledgement.** The receipt's Put Away button submits through
   `useRuleViolations`, so a warn-severity storage rule asks to be
   acknowledged and the route passes `acknowledged` to `createReceiptPutAway`.
-- Pinned by `supabase/tests/inspection-hold.test.sql` and
-  `apps/erp/test/database/inspection-hold.test.ts`,
+- Pinned by `e2e/database/sql/inspection-hold.test.sql` and
+  `e2e/database/quality/inspection-hold.test.ts`,
   `inspection-hold-worst-cases.test.ts`, `inspection-hold-concurrency.test.ts`,
   `inspection-hold-partial-short.test.ts`,
   `inspection-hold-project.test.ts`, `inspection-hold-edges.test.ts` and
@@ -848,7 +850,7 @@ inspection link is written with the disposition row under the issue lock).
 | **Accept** | Completes the open remainder (serial: per-entity `issue` `jobOperationSerialComplete`, Pending-sampled and un-sampled units included, failed-sample units EXCLUDED; non-serial: one bulk posting of the op-column remaining via `jobOperationBatchComplete` or `insertProductionQuantity`+backflush) |
 | **Reject** | The operator allocates the open remainder in `DispositionModal`: serial per-unit Scrap/Rework toggles, non-serial scrap+rework quantity fields; the rest is record-only. Scrap subset → one `insertScrapQuantity` (+reason, + backflush) and the serial subset flips → `Rejected`. Rework subset → ONE `trigger-rework` invoke (targets from `rework-targets`; the routing clone includes the inspection op → fresh lot → automatic re-inspection) + `recalculate jobRequirements`; reworked entities are NOT flipped. |
 | **Partial** | Terminal mixed close, gated `inspected >= lotSize && passes > 0 && fails > 0`. Passed units complete; the failed set is allocated exactly like Reject (allocation restricted to failed units). |
-| **Complete (n passed)** header chip | Progressive completion of passed-but-unposted units any time the lot is open (`$id.complete-passed.tsx`) — explicit button, not auto-on-pass, so verdict typos need no compensating transaction. |
+| **Complete (n passed)** header chip | Progressive completion of eligible passed-but-unposted units while the lot is open. On a Passed or Partial serial lot, a passed sample that clears a quality hold can still be posted once (`$id.complete-passed.tsx`) — explicit button, not auto-on-pass, so verdict typos need no compensating transaction. |
 
 Mechanics (in order, per POST):
 1. Buckets recomputed server-side and validated (allocation ids must be open
@@ -920,7 +922,7 @@ stock to its shelf either).
   for a manual lot with the lot's own entities and no supplier or receipt line.
 - **ERP** — `InspectionView`'s `hasErpDisposition` (Receipt or Manual) shows
   Accept / Reject; the list has a New button, a Manual source filter and Work
-  Center / Assignee columns. Pinned by `apps/erp/test/database/manual-inspection.test.ts`.
+  Center / Assignee columns. Pinned by `e2e/database/quality/manual-inspection.test.ts`.
 - **Cancel and delete** (`20261109201803_manual-inspection-cancel.sql`) — manual
   lots only. `inspectionTrackedEntity.previousStatus` records each entity's
   status at create. `cancelManualInspection` (`@carbon/database/quality`;
@@ -1206,10 +1208,15 @@ GL/cost posting and `.ai/plans/2026-07-25-inspection-disposition-gl-posting.md`.
   send `tempId` / `tempBalloonAnchorId` and read the `featureIdMap` / `balloonAnchorIdMap`
   back. A PDF upload goes through the same save. The route skips revalidation after a
   save (the response carries the rows).
-- **Features saved together share one `createdAt`** (the RPC is one transaction, `NOW()`
-  is fixed), so `ORDER BY "createdAt"` alone returns them in heap order, and an UPDATE
-  moves a row to the end. Anything listing features must break the tie — the editor sorts
-  by `createdAt`, then label (natural), then id, on load only.
+- **Features are listed by `createdAt`, which can tie.** `save_inspection_document_atomic`
+  stamps each characteristic it creates `NOW()` plus its position in the sent list, in
+  microseconds, inside its own transaction
+  (`20261124081455_inspection-plan-save-keeps-sent-order.sql`), and a New Version copies
+  them a microsecond apart, so their order holds. Rows saved before that migration share
+  their save's `NOW()`, and `ORDER BY "createdAt"` alone returns them in heap order.
+  Anything listing features must break the tie: the editor sorts by `createdAt`, then
+  label (natural), then id, on load only (`compareInspectionFeatures`,
+  `quality.utils.ts`).
 - **Sample status is derived on document-driven lots** — do not add manual sample
   pass/fail UI there; deviations resolve at disposition via MRB/NCR (spec decision).
 - **Per-cell measurement saves are quiet** (plain `fetch`, no revalidation) — the grid and
@@ -1221,7 +1228,8 @@ GL/cost posting and `.ai/plans/2026-07-25-inspection-disposition-gl-posting.md`.
   lot, and a repeated Reject on a Failed lot writes off nothing new.
 - **A crash between the one-shot close and the postings** leaves a closed lot
   with missing postings (by design — close-first is what makes rework
-  un-repeatable). Recovery is manual: post the missing rows from the ERP
+  un-repeatable). The MES Complete passed action can retry an eligible, unposted
+  passed serial sample on an accepted or partially accepted lot. Other missing rows are posted from the ERP
   (`productionQuantity` links make completed-vs-not arithmetic self-healing);
   deleting a linked Production row makes that sample's unit completable again.
 - **ERP inspection views of Job Operation lots are verdict-only.** The

@@ -4,6 +4,7 @@
 
 import {
   IconButton,
+  MoneyText,
   Select,
   SelectContent,
   SelectItem,
@@ -11,7 +12,7 @@ import {
   SelectValue,
   VStack
 } from "@carbon/react";
-import { getItemReadableId } from "@carbon/utils";
+import { getItemReadableId } from "@carbon/utils/items";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useMemo } from "react";
@@ -236,7 +237,9 @@ export function PlanDiffGroups({
       return laborCategoryNames[String(value)] ?? t`Unknown labor category`;
     }
     if (LINKED_FIELDS.has(field)) return t`Linked`;
-    if (MONEY_FIELDS.has(field)) return formatMoney.format(Number(value));
+    if (MONEY_FIELDS.has(field)) {
+      return <MoneyText value={Number(value)} formatter={formatMoney} />;
+    }
     if (QUANTITY_FIELDS.has(field)) return formatQuantity(Number(value));
     if (PERCENT_FIELDS.has(field)) return formatPercent.format(Number(value));
     if (DATE_FIELDS.has(field)) return formatDate(String(value));

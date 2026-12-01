@@ -3,9 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
-import { requireAffected } from "@carbon/utils";
+import { requireAffected } from "@carbon/utils/require-affected";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { erpPosting } from "~/services/erp";
+import { erpPosting } from "#/services/erp";
 
 export async function getActiveMaintenanceDispatchesByLocation(
   client: SupabaseClient<Database>,
@@ -40,19 +40,6 @@ export async function getBlockedWorkCenters(
     )
     .eq("locationId", locationId)
     .eq("isBlocked", true);
-}
-
-export async function getWorkCenterWithBlockingStatus(
-  client: SupabaseClient<Database>,
-  workCenterId: string
-) {
-  return client
-    .from("workCentersWithBlockingStatus")
-    .select(
-      "id, name, isBlocked, blockingDispatchId, blockingDispatchReadableId"
-    )
-    .eq("id", workCenterId)
-    .single();
 }
 
 export async function getMaintenanceDispatch(

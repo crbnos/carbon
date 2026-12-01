@@ -16,7 +16,7 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
-import { distinctItemText } from "@carbon/utils";
+import { distinctItemText } from "@carbon/utils/items";
 import { getLocalTimeZone, parseDate } from "@internationalized/date";
 import { useLingui } from "@lingui/react/macro";
 import { useDateFormatter, useNumberFormatter } from "@react-aria/i18n";
@@ -162,7 +162,9 @@ const DemandProjectionsTable = memo(
           id: "actions",
           header: "",
           cell: ({ row }) => {
-            const canDelete = permissions.can("delete", "production");
+            const canDelete = permissions.has({
+              "production.demandForecasts": "Full"
+            });
             if (!canDelete) return null;
 
             return (
@@ -244,7 +246,7 @@ const DemandProjectionsTable = memo(
                   window.location.href = getLocationPath(selected);
                 }}
               />
-              {permissions.can("create", "production") && (
+              {permissions.has({ "production.demandForecasts": "Create" }) && (
                 <New label={t`Part`} to={`new?${params.toString()}`} />
               )}
             </div>

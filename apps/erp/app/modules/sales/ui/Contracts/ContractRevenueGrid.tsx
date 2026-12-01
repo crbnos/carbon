@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { equals, round } from "@carbon/database/precision";
 import {
   Badge,
   Button,
@@ -11,14 +12,8 @@ import {
   MenuItem,
   useDisclosure
 } from "@carbon/react";
-import {
-  equals,
-  INPUT_FORMAT,
-  INPUT_STEP,
-  lineRevenueDates,
-  nextMonth,
-  round
-} from "@carbon/utils";
+import { lineRevenueDates, nextMonth } from "@carbon/utils/contract-revenue";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useCallback, useMemo } from "react";
@@ -31,6 +26,7 @@ import {
   EditableNumber
 } from "~/components/Editable";
 import { ConfirmDelete } from "~/components/Modals";
+import Money from "~/components/Money";
 import {
   rowMenuColumn,
   setupGridHeight,
@@ -46,9 +42,8 @@ import {
 import { path } from "~/utils/path";
 import { contractScheduleRevenueMethods } from "../../sales.models";
 import ContractAmountsModal from "./ContractAmountsModal";
-import { Remaining } from "./ContractInvoiceGrid";
-import ContractMoney from "./ContractMoney";
 import { contractLineName, lineColumnKey } from "./contractGrid";
+import { Remaining } from "./ContractInvoiceGrid";
 import type { ContractLine, ContractRouteData } from "./types";
 
 type ContractRevenueGridProps = Pick<
@@ -107,7 +102,7 @@ const ContractRevenueGrid = ({
   const contractId = contract.id!;
   const { currencyCode } = contract;
   const decimals = useCurrencyDecimals(currencyCode);
-  const canEdit = permissions.can("update", "sales");
+  const canEdit = permissions.has({ "sales.serviceContracts": "Edit" });
   const action = path.to.contractRevenue(contractId);
   const monthLabel = useCallback(
     (date: string) => formatDate(date, { month: "short", year: "numeric" }),
@@ -191,7 +186,7 @@ const ContractRevenueGrid = ({
         cell: ({ row }) => {
           const value = row.original[lineColumnKey(index)];
           return typeof value === "number" ? (
-            <ContractMoney value={value} currencyCode={currencyCode} />
+            <Money value={value} currency={currencyCode} />
           ) : (
             <span className="text-muted-foreground">—</span>
           );
@@ -208,10 +203,7 @@ const ContractRevenueGrid = ({
         header: t`Total`,
         cell: ({ row }) => (
           <span className="font-medium">
-            <ContractMoney
-              value={row.original.total}
-              currencyCode={currencyCode}
-            />
+            <Money value={row.original.total} currency={currencyCode} />
           </span>
         ),
         footer: () => (
@@ -402,7 +394,7 @@ export const ContractRecognitionGrid = ({
   const { formatDate } = useDateFormatter();
 
   const contractId = contract.id!;
-  const canEdit = permissions.can("update", "sales");
+  const canEdit = permissions.has({ "sales.serviceContracts": "Edit" });
   const methodLabels = useMemo<Record<ContractLine["revenueMethod"], string>>(
     () => ({
       Daily: t`Daily`,

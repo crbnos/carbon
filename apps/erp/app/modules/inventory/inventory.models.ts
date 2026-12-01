@@ -2,17 +2,19 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { GateLevel } from "@carbon/database/access";
+import { equals, round } from "@carbon/database/precision";
+import { getFieldDef } from "@carbon/utils/field-registry";
 import {
-  conditionAstFormField,
-  equals,
-  getFieldDef,
   isFieldAvailableOnSurfaces,
-  RULE_SEVERITIES,
-  round,
   SURFACES_BY_TARGET_TYPE,
   TARGET_TYPES,
   TRANSACTION_SURFACES
-} from "@carbon/utils";
+} from "@carbon/utils/rules";
+import {
+  conditionAstFormField,
+  RULE_SEVERITIES
+} from "@carbon/utils/rules-schema";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { batchPropertyDataTypes } from "../items/items.models";
@@ -1067,3 +1069,10 @@ export const storageRuleValidator = z
       }
     });
   });
+
+/**
+ * Storage Types, which Parts opened before storageType moved here: its page or
+ * the writer it keeps (`alsoWrittenBy`). A literal, so the MCP manifest can read it.
+ */
+export const storageTypesGate = <L extends GateLevel>(level: L) =>
+  [{ "inventory.storageTypes": level }, { "parts.parts": level }] as const;

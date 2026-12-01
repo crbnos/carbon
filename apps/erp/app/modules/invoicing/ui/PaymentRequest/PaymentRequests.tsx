@@ -34,10 +34,10 @@ import {
   Tr,
   toast
 } from "@carbon/react";
-import { INPUT_FORMAT } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { nanoid } from "nanoid";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { LuEllipsisVertical, LuPlus } from "react-icons/lu";
 import { DateTime, Empty } from "~/components";
 import {
@@ -48,6 +48,7 @@ import {
   Submit,
   TextArea
 } from "~/components/Form";
+import Money from "~/components/Money";
 import { useCurrencyFormatter, usePermissions } from "~/hooks";
 import {
   canTransitionPaymentRequest,
@@ -103,9 +104,8 @@ export default function PaymentRequests({
 }) {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const canUpdate = permissions.can("update", "invoicing");
-  const canCreate = permissions.can("create", "invoicing");
-  const formatter = useCurrencyFormatter({ currency: currencyCode });
+  const canUpdate = permissions.has({ "invoicing.payments": "Edit" });
+  const canCreate = permissions.has({ "invoicing.payments": "Create" });
   const [editing, setEditing] = useState<PaymentRequestRow | "new" | null>(
     null
   );
@@ -167,12 +167,15 @@ export default function PaymentRequests({
             label={
               variant === "order" ? t`Unpaid order total` : t`Open balance`
             }
-            value={formatter.format(data.openBalance)}
+            value={<Money value={data.openBalance} currency={currencyCode} />}
           />
-          <Figure label={t`Planned`} value={formatter.format(data.planned)} />
+          <Figure
+            label={t`Planned`}
+            value={<Money value={data.planned} currency={currencyCode} />}
+          />
           <Figure
             label={t`Still to request`}
-            value={formatter.format(data.allowance)}
+            value={<Money value={data.allowance} currency={currencyCode} />}
           />
         </HStack>
         {data.requests.length === 0 ? (
@@ -227,9 +230,14 @@ export default function PaymentRequests({
                       {r.description ?? ""}
                     </Td>
                     <Td className="text-right tabular-nums">
-                      {r.amount == null
-                        ? "—"
-                        : formatter.format(Number(r.amount))}
+                      {r.amount == null ? (
+                        "—"
+                      ) : (
+                        <Money
+                          value={Number(r.amount)}
+                          currency={currencyCode}
+                        />
+                      )}
                     </Td>
                     <Td className="text-right">
                       {canUpdate && r.status !== "Paid" && (
@@ -307,7 +315,7 @@ export default function PaymentRequests({
   );
 }
 
-function Figure({ label, value }: { label: string; value: string }) {
+function Figure({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex flex-col">
       <span className="text-muted-foreground text-xs">{label}</span>

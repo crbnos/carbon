@@ -4,6 +4,7 @@
 
 import { assemblerCallbackToken } from "@carbon/api/internal-call";
 import type { Database, Json } from "@carbon/database";
+import { round } from "@carbon/database/precision";
 import { findStorageObjectBuckets } from "@carbon/database/storage-objects";
 import {
   ASSEMBLER_JOB_CONCURRENCY,
@@ -21,7 +22,6 @@ import {
   isUnsafeStoragePath,
   TEMP_STAGING_BUCKET
 } from "@carbon/files";
-import { round } from "@carbon/utils";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NonRetriableError, RetryAfterError } from "inngest";
 import { getJobDatabaseClient } from "../../../db";

@@ -162,15 +162,22 @@ Migration `20260924192316_api-function-guards-not-revokes.sql` converted the six
 REVOKE; `20260925121735_rpc-function-guards.sql` closed the other 98. Test a new guard in a
 throwaway container (`docker run --rm supabase/postgres:<tag>`), never a shared database — and call
 the function as `anon`, don't just check `has_function_privilege`: the segfault only shows on the
-call. `packages/database/supabase/tests/rpc-privileges.test.sql` is the tenant-isolation test.
+call. `e2e/database/sql/rpc-privileges.test.sql` is the tenant-isolation test.
 
 ## Enums
 
 ```sql
-CREATE TYPE "warehouseTransferStatus" AS ENUM ('Draft', 'To Ship', 'To Receive', 'Completed');
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'warehouseTransferStatus') THEN
+    CREATE TYPE "warehouseTransferStatus" AS ENUM ('Draft', 'To Ship', 'To Receive', 'Completed');
+  END IF;
+END $$;
 ```
 
-Add new values with `ALTER TYPE "<enum>" ADD VALUE '<v>'` in a later migration (cannot run
+`CREATE TYPE` has no `IF NOT EXISTS`, and a migration must be safe to re-run
+(`migration-replay-safe`), so it goes in a guarded DO block. Add new values with
+`ALTER TYPE "<enum>" ADD VALUE IF NOT EXISTS '<v>'` in a later migration (cannot run
 inside a transaction block with other statements that use the value).
 
 ## Gotchas

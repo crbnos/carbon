@@ -22,11 +22,13 @@ import {
   useInlineTriggerLabel,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { useNumberFormatter } from "@react-aria/i18n";
 import type { ReactNode } from "react";
 import { forwardRef, useEffect, useRef, useState } from "react";
 import { LuChevronDown, LuChevronUp } from "react-icons/lu";
-import { useControlField, useField } from "../hooks";
+import { useField } from "../hooks";
+import { useControlFieldWithValue } from "../internal/controlledValue";
 import { useFormStateContext } from "../internal/formStateContext";
 import { useInlineField } from "../internal/inlineField";
 
@@ -76,16 +78,16 @@ const Number = forwardRef<HTMLInputElement, FormNumberProps>(
       error,
       isOptional: fieldIsOptional
     } = useField(name);
-    const [controlValue, setControlValue] = useControlField<number>(name);
+    const [controlValue, setControlValue] = useControlFieldWithValue<number>(
+      name,
+      value,
+      { includeEmpty: true }
+    );
     const [inlineMode, setInlineMode] = useState(inline);
     // The inline preview reads the value with the digits it is edited with
     // ($10,000.00, 8.25%) — a raw number would show 10000 or 0.0825.
     const formatter = useNumberFormatter(rest.formatOptions ?? {});
     const inputRef = useRef<HTMLInputElement>(null);
-
-    useEffect(() => {
-      setControlValue(value);
-    }, [setControlValue, value]);
 
     useEffect(() => {
       if (inline && !inlineMode) {
@@ -137,6 +139,7 @@ const Number = forwardRef<HTMLInputElement, FormNumberProps>(
       </VStack>
     ) : (
       <FormControl
+        data-testid={getTestId("field", name)}
         isInvalid={!!error}
         isRequired={isRequired}
         isDisabled={isDisabled}

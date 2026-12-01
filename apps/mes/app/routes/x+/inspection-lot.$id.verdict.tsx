@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import {
@@ -12,13 +12,13 @@ import {
 } from "@carbon/database/quality";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
-import { getDatabaseClient } from "~/services/database.server";
-import { erpPosting } from "~/services/erp";
-import { inspectionVerdictValidator } from "~/services/models";
-import { readOrigin, withOrigin } from "~/utils/origin";
-import { path } from "~/utils/path";
+import { getDatabaseClient } from "#/services/database.server";
+import { erpPosting } from "#/services/erp";
+import { inspectionVerdictValidator } from "#/services/models";
+import { readOrigin, withOrigin } from "#/utils/origin";
+import { path } from "#/utils/path";
 
 const logger = getLogger("mes", "inspection-verdict");
 
@@ -29,8 +29,8 @@ const logger = getLogger("mes", "inspection-verdict");
 // ERP code. Neither carries a production posting.
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await requirePermissions(request, {
-    update: "quality"
+  const { client, companyId, userId } = await authorize(request, {
+    "quality.inspections": "Edit"
   });
   const { id } = params;
   if (!id) throw new Error("id is required");

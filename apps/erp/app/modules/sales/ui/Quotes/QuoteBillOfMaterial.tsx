@@ -5,7 +5,7 @@
 "use client";
 import { useCarbon } from "@carbon/auth";
 import type { Database } from "@carbon/database";
-import { ValidatedForm } from "@carbon/form";
+import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
   Badge,
@@ -25,15 +25,11 @@ import {
   IconButton,
   Label,
   toast,
-  toastError,
   useDebounce,
   useDisclosure
 } from "@carbon/react";
-import {
-  distinctItemText,
-  getItemReadableId,
-  INPUT_FORMAT
-} from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
+import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { motion } from "motion/react";
 import { nanoid } from "nanoid";
@@ -297,10 +293,10 @@ const QuoteBillOfMaterial = ({
 
   const quoteData = useRouteData<{ quote: Quotation }>(path.to.quote(quoteId));
   const isDisabled = quoteData?.quote?.status !== "Draft";
-  const isReadOnly = isDisabled || !permissions.can("update", "sales");
+  const isReadOnly = isDisabled || !permissions.has({ "sales.quotes": "Edit" });
 
   const onToggleItem = (id: string) => {
-    if (!permissions.can("update", "sales") || isDisabled) return;
+    if (!permissions.has({ "sales.quotes": "Edit" }) || isDisabled) return;
     setCheckedState((prev) => ({
       ...prev,
       [id]: !prev[id]
@@ -308,7 +304,7 @@ const QuoteBillOfMaterial = ({
   };
 
   const onAddItem = () => {
-    if (!permissions.can("update", "sales") || isDisabled) return;
+    if (!permissions.has({ "sales.quotes": "Edit" }) || isDisabled) return;
     const materialId = nanoid();
     setSelectedItemId(materialId);
     setSearchParams({ materialId: materialId });
@@ -339,7 +335,7 @@ const QuoteBillOfMaterial = ({
   // One request for every saved row, so "Delete Selected" removes the checked
   // rows together rather than racing one fetcher submit per row.
   const onRemoveItems = (ids: string[]) => {
-    if (!permissions.can("update", "sales") || isDisabled) return;
+    if (!permissions.has({ "sales.quotes": "Edit" }) || isDisabled) return;
 
     const without = <T,>(state: Record<string, T>) =>
       Object.fromEntries(
@@ -382,7 +378,7 @@ const QuoteBillOfMaterial = ({
   );
 
   const onReorder = (items: ItemWithData[]) => {
-    if (!permissions.can("update", "sales") || isDisabled) return;
+    if (!permissions.has({ "sales.quotes": "Edit" }) || isDisabled) return;
 
     // Create new order state
     const newOrderState = items.reduce<OrderState>((acc, item, index) => {
@@ -509,7 +505,9 @@ const QuoteBillOfMaterial = ({
             <Button
               ref={addItemButtonRef}
               variant="secondary"
-              isDisabled={isDisabled || !permissions.can("update", "sales")}
+              isDisabled={
+                isDisabled || !permissions.has({ "sales.quotes": "Edit" })
+              }
               onClick={onAddItem}
             >
               <Trans>Add Item</Trans>
@@ -645,58 +643,56 @@ function MaterialForm({
     [carbon]
   );
 
-  const onItemChange = async (itemId: string) => {
-    if (!carbon) return;
-    if (itemId === params.itemId) {
-      toast.error(t`An item cannot be added to itself.`);
-      return;
-    }
+  // Picking an item fills its description, unit, method, tracking and cost,
+  // priced from the supplier for a bought part.
+  const itemAutofill = useAutofillQuery({
+    key: ["quote-bom-material", itemData.itemId],
+    enabled: Boolean(itemData.itemId),
+    query: async () => {
+      const [picked, itemCost] = await Promise.all([
+        carbon
+          .from("item")
+          .select(
+            "name, readableIdWithRevision, type, unitOfMeasureCode, defaultMethodType, itemTrackingType, replenishmentSystem"
+          )
+          .eq("id", itemData.itemId)
+          .eq("companyId", company.id)
+          .single(),
+        carbon
+          .from("itemCost")
+          .select("unitCost")
+          .eq("itemId", itemData.itemId)
+          .single()
+      ]);
+      if (picked.error) throw picked.error;
 
-    const [item, itemCost] = await Promise.all([
-      carbon
-        .from("item")
-        .select(
-          "name, readableIdWithRevision, type, unitOfMeasureCode, defaultMethodType, itemTrackingType, replenishmentSystem"
-        )
-        .eq("id", itemId)
-        .eq("companyId", company.id)
-        .single(),
-      carbon.from("itemCost").select("unitCost").eq("itemId", itemId).single()
-    ]);
-
-    if (item.error) {
-      toastError(t`Failed to load item details`, item.error);
-      return;
-    }
-
-    let unitCost = itemCost.data?.unitCost ?? 0;
-    const isBuyPart = item.data?.defaultMethodType === "Purchase to Order";
-
-    if (isBuyPart) {
-      unitCost = await lookupBuyPriceFn(
-        itemId,
-        itemData.quantity ?? 1,
-        unitCost
-      );
-    }
-
-    setItemData((d) => ({
-      ...d,
-      itemId,
-      description: item.data?.name ?? "",
+      const baseCost = itemCost.data?.unitCost ?? 0;
+      const unitCost =
+        picked.data?.defaultMethodType === "Purchase to Order"
+          ? await lookupBuyPriceFn(
+              itemData.itemId,
+              itemData.quantity ?? 1,
+              baseCost
+            )
+          : baseCost;
+      return { item: picked.data, unitCost };
+    },
+    values: itemData,
+    fields: ({ item: picked, unitCost }): Partial<typeof itemData> => ({
+      description: picked.name ?? "",
       unitCost,
       unitCostSource: "system",
-      unitOfMeasureCode: item.data?.unitOfMeasureCode ?? "EA",
-      methodType: item.data?.defaultMethodType ?? "Pull from Inventory",
-      requiresBatchTracking: item.data?.itemTrackingType === "Batch",
-      requiresSerialTracking: item.data?.itemTrackingType === "Serial",
-      itemReplenishmentSystem: item.data?.replenishmentSystem ?? "Buy"
-    }));
-
-    if (item.data?.type) {
-      setItemType(item.data.type as MethodItemType);
+      unitOfMeasureCode: picked.unitOfMeasureCode ?? "EA",
+      methodType: picked.defaultMethodType ?? "Pull from Inventory",
+      requiresBatchTracking: picked.itemTrackingType === "Batch",
+      requiresSerialTracking: picked.itemTrackingType === "Serial",
+      itemReplenishmentSystem: picked.replenishmentSystem ?? "Buy"
+    }),
+    onFill: (patch, { item: picked }) => {
+      setItemData((d) => ({ ...d, ...patch }));
+      if (picked.type) setItemType(picked.type as MethodItemType);
     }
-  };
+  });
 
   const onQuantityChange = useCallback(
     async (newQty: number) => {
@@ -778,8 +774,14 @@ function MaterialForm({
           locationId={locationId}
           validItemTypes={["Consumable", "Material", "Part"]}
           type={itemType}
+          isLoading={itemAutofill.isFetching}
           onChange={(value) => {
-            onItemChange(value?.value as string);
+            const itemId = value?.value as string;
+            if (itemId && itemId === params.itemId) {
+              toast.error(t`An item cannot be added to itself.`);
+              return;
+            }
+            setItemData((d) => ({ ...d, itemId: itemId ?? "" }));
           }}
           onTypeChange={onTypeChange}
         />

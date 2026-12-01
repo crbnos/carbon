@@ -90,7 +90,7 @@ Fumadocs/Next versions to current stable at scaffold time.
     "build": "next build",
     "start": "next start -p 3002",
     "postinstall": "fumadocs-mdx",       // generates the .source types
-    "lint": "biome lint --write",
+    "lint": "oxlint --fix --no-error-on-unmatched-pattern",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -109,7 +109,7 @@ Fumadocs/Next versions to current stable at scaffold time.
     "@tailwindcss/postcss": "^4",          // Next uses the PostCSS plugin, NOT @tailwindcss/vite
     "@tailwindcss/typography": "catalog:", // theme.css @plugins these four — must be installed
     "@types/mdx": "^2",                    // REQUIRED — mdx-components.tsx imports `mdx/types`
-    "@types/node": "^22",
+    "@types/node": "catalog:",
     "@types/react": "^19",                 // React 19 types — NOT catalog (catalog is 18)
     "@types/react-dom": "^19",
     "tailwindcss": "catalog:",
@@ -190,7 +190,7 @@ export default withMDX(config);
   Run `pnpm install` from the root so workspace links resolve.
 - **Turbo:** nothing to add — the generic `dev` and `build` tasks run the app's scripts, and `.next/**`
   is already an output. Confirm with `pnpm --filter docs dev`.
-- **Biome:** inherits the root `biome.jsonc`. Don't add a local linter config.
+- **oxlint:** inherits the root `oxlint.config.ts`. Don't add a local linter config.
 - **Optional root script:** add `"dev:docs": "turbo run dev --filter=docs"` to the root `package.json`
   to match the `dev:erp` / `dev:academy` ergonomics.
 

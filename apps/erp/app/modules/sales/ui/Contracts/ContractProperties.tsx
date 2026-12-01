@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Json } from "@carbon/database";
+import { round } from "@carbon/database/precision";
 import { TiptapText } from "@carbon/files/markdown";
 import {
   DatePicker,
@@ -19,7 +20,7 @@ import {
   TooltipTrigger,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP, round } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useState } from "react";
@@ -38,6 +39,7 @@ import {
 import CustomFormInlineFields from "~/components/Form/CustomFormInlineFields";
 import { TermForm } from "~/components/Setup";
 import { usePermissions, useRouteData, useSettings } from "~/hooks";
+import { inheritableInvoiceAutomations } from "~/modules/settings/settings.models";
 import { path } from "~/utils/path";
 import { copyToClipboard } from "~/utils/string";
 import {
@@ -49,9 +51,9 @@ import {
   contractDurations,
   contractRenewals,
   type customerContractResearchFields,
-  customerContractTypes,
-  invoiceAutomations
+  customerContractTypes
 } from "../../sales.models";
+import { useInvoiceAutomationHint } from "../useInvoiceAutomationHint";
 import ContractProject from "./ContractProject";
 import type { Contract, ContractRouteData } from "./types";
 import { useContractLabels } from "./useContractLabels";
@@ -121,6 +123,7 @@ const ContractProperties = () => {
   );
   const permissions = usePermissions();
   const companySettings = useSettings();
+  const invoiceAutomationHint = useInvoiceAutomationHint();
   const labels = useContractLabels();
 
   const storedDuration = contract
@@ -142,7 +145,6 @@ const ContractProperties = () => {
     }
   }, [fetcher.data]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: fetcher identity is stable
   const submit = useCallback(
     (fields: Record<string, string>) => {
       const formData = new FormData();
@@ -155,6 +157,7 @@ const ContractProperties = () => {
         action: path.to.contractUpdate
       });
     },
+    // oxlint-disable-next-line react/exhaustive-deps -- fetcher identity is stable
     [id]
   );
 
@@ -174,7 +177,6 @@ const ContractProperties = () => {
     [contract, submit]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: fetcher identity is stable
   const onUpdateCustomFields = useCallback(
     (value: string) => {
       const formData = new FormData();
@@ -186,6 +188,7 @@ const ContractProperties = () => {
         action: path.to.customFields
       });
     },
+    // oxlint-disable-next-line react/exhaustive-deps -- fetcher identity is stable
     [id]
   );
 
@@ -193,7 +196,7 @@ const ContractProperties = () => {
 
   const companyLabel =
     labels.invoiceAutomation[companySettings.invoiceAutomation];
-  const canUpdate = permissions.can("update", "sales");
+  const canUpdate = permissions.has({ "sales.serviceContracts": "Edit" });
   const isDisabled = contract.status !== "Draft" || !canUpdate;
   const isEnded = contract.status === "Ended";
   const billTo = contract.invoiceCustomerId ?? contract.customerId ?? "";
@@ -641,17 +644,20 @@ const ContractProperties = () => {
                 {value === COMPANY_DEFAULT
                   ? t`Company default (${companyLabel})`
                   : (labels.invoiceAutomation[
-                      value as (typeof invoiceAutomations)[number]
+                      value as (typeof inheritableInvoiceAutomations)[number]
                     ] ?? value)}
               </span>
             )}
             isReadOnly={isEnded || !canUpdate}
+            labelHelp={invoiceAutomationHint(
+              contract.invoiceAutomation ?? companySettings.invoiceAutomation
+            )}
             options={[
               {
                 value: COMPANY_DEFAULT,
                 label: t`Company default (${companyLabel})`
               },
-              ...invoiceAutomations.map((mode) => ({
+              ...inheritableInvoiceAutomations.map((mode) => ({
                 value: mode,
                 label: labels.invoiceAutomation[mode]
               }))

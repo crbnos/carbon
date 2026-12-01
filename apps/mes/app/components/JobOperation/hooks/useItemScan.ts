@@ -4,12 +4,12 @@
 
 import { useAction } from "@carbon/query";
 import { toast, useKeyboardWedge } from "@carbon/react";
-import { formatQuantity } from "@carbon/utils";
+import { formatQuantity } from "@carbon/utils/format";
 import { useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { useEffect, useRef } from "react";
-import type { action } from "~/routes/x+/issue-scan";
-import { parseItemCode } from "~/utils/itemScan";
+import type { action } from "#/routes/x+/issue-scan";
+import { parseItemCode } from "#/utils/itemScan";
 import {
   afterItemScanRefusal,
   canChooseInDialog,
@@ -17,8 +17,8 @@ import {
   keepScansForUnit,
   type QueuedItemScan,
   queuedPieces
-} from "~/utils/itemScanQueue";
-import { path } from "~/utils/path";
+} from "#/utils/itemScanQueue";
+import { path } from "#/utils/path";
 
 /** One toast for the scans still on their way, updated in place. */
 const PROGRESS_TOAST = "item-scan-progress";
@@ -30,7 +30,7 @@ const PROGRESS_TOAST = "item-scan-progress";
  * material and `onChoose` opens the Issue dialog on it.
  *
  * One scan of a part is one piece, so no scan may be lost. A scan made while
- * an issue is in flight waits in a queue (`~/utils/itemScanQueue`): scans of
+ * an issue is in flight waits in a queue (`#/utils/itemScanQueue`): scans of
  * one item are sent together as a count, and a toast shows how many wait, so
  * the operator sees each scan land without scanning again. The wedge callback
  * returns no promise, and takes scans while another is pending, for the same
@@ -176,7 +176,6 @@ export function useItemScan({
   });
 
   // Another unit is held: scans waiting for the old one are not issued.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: on a change of unit only
   useEffect(() => {
     const kept = keepScansForUnit(queue.current, heldUnitId);
     const lost = kept.dropped;
@@ -184,11 +183,11 @@ export function useItemScan({
     queue.current = kept.queue;
     showProgress();
     toast.error(t`${lost} scanned pieces were not issued. Scan them again.`);
+    // oxlint-disable-next-line react/exhaustive-deps -- on a change of unit only
   }, [heldUnitId]);
 
   // Leaving the screen (the operation finished, another unit was opened) ends
   // the queue: say what was scanned and never sent.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: on unmount only
   useEffect(
     () => () => {
       toast.dismiss(PROGRESS_TOAST);
@@ -200,6 +199,7 @@ export function useItemScan({
         );
       }
     },
+    // oxlint-disable-next-line react/exhaustive-deps -- on unmount only
     []
   );
 }
