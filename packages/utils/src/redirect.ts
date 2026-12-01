@@ -66,17 +66,25 @@ export function safePath(to: RedirectTarget, fallback: string = HOME): string {
   return isOwnPath(to) ? to : fallback;
 }
 
-// `_routes` is React Router's single-fetch transport param: which loaders one
-// data request runs. Loaders never see it, but middleware does, so a redirect
-// that forwards `request.url`'s query would put it in the page URL — and a later
-// reload of that page (a company switch) then runs only those loaders and fails
-// with "No result found for routeId". Every other target comes back as it was.
-function withoutRoutesParam(path: string): string {
-  const url = new URL(path, BASE);
-  if (!url.searchParams.has("_routes")) return path;
-  url.searchParams.delete("_routes");
-  // The path stays as written: the parser's own could read as `//host`.
-  return `${path.slice(0, path.indexOf("?"))}${url.search}${url.hash}`;
+/**
+ * `path` without `_routes`, React Router's single-fetch transport param: which
+ * loaders one data request runs. Loaders never see it, but middleware does, so a
+ * target that forwards `request.url`'s query would put it in the page URL — and a
+ * later reload of that page (a company switch) then runs only those loaders and
+ * fails with "No result found for routeId". Cut from the text, so the rest comes
+ * back exactly as written.
+ */
+export function withoutRoutesParam(path: string): string {
+  const beforeHash = path.split("#", 1)[0] ?? "";
+  const start = beforeHash.indexOf("?");
+  if (start === -1) return path;
+  const params = beforeHash.slice(start + 1).split("&");
+  const kept = params.filter(
+    (param) => !new URLSearchParams(param).has("_routes")
+  );
+  if (kept.length === params.length) return path;
+  const query = kept.length > 0 ? `?${kept.join("&")}` : "";
+  return `${path.slice(0, start)}${query}${path.slice(beforeHash.length)}`;
 }
 
 function redirectResponse(url: string, init: number | ResponseInit = 302) {

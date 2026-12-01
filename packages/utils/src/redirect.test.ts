@@ -3,7 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { redirect, redirectExternal, safePath } from "./redirect";
+import {
+  redirect,
+  redirectExternal,
+  safePath,
+  withoutRoutesParam
+} from "./redirect";
 
 const location = (response: Response) => response.headers.get("Location");
 
@@ -37,6 +42,12 @@ describe("redirect", () => {
   it.each([
     ["alone", "/x/a?_routes=root%2Croutes%2Fx", "/x/a"],
     ["among others", "/x/a?tab=b&_routes=root&c=d#e", "/x/a?tab=b&c=d#e"],
+    ["repeated, and encoded", "/x/a?_routes=r&b=c&%5Froutes=s", "/x/a?b=c"],
+    [
+      "leaving the rest as written",
+      "/x/a?index&filter=a:b%20c&q=%E0%A4&_routes=r",
+      "/x/a?index&filter=a:b%20c&q=%E0%A4"
+    ],
     [
       "on a path that parses to //host",
       "/.//evil.com?_routes=x",
@@ -89,5 +100,15 @@ describe("safePath", () => {
 
   it.each(OFF_ORIGIN)("falls back for %s", (_label, to) => {
     expect(safePath(to, "/x")).toBe("/x");
+  });
+});
+
+describe("withoutRoutesParam", () => {
+  it.each([
+    ["no query", "/x/a"],
+    ["_routes only in the hash", "/x/a#b?_routes=r"],
+    ["a longer name", "/x/a?my_routes=r&_routes2=s"]
+  ])("leaves a path with %s alone", (_label, path) => {
+    expect(withoutRoutesParam(path)).toBe(path);
   });
 });
