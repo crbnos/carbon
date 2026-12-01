@@ -1127,6 +1127,9 @@ msgstr "Dauer"
 msgid "Each job's output is its own lot — keep each job's parts apart."
 msgstr "Die Ausgabe jedes Fertigungsauftrags ist seine eigene Charge – halten Sie die Teile jedes Fertigungsauftrags getrennt."
 
+msgid "Earlier photos"
+msgstr ""
+
 msgid "Edit"
 msgstr "Bearbeiten"
 
@@ -2323,6 +2326,10 @@ msgstr "Artikelbild öffnen"
 msgid "Open Jobs"
 msgstr "Offene Fertigungsaufträge"
 
+#. placeholder {0}: file.label
+msgid "Open photo: {0}"
+msgstr ""
+
 msgid "Open photo: {label}"
 msgstr "Foto öffnen: {label}"
 
@@ -2362,6 +2369,9 @@ msgstr "Von Werker durchgeführt"
 
 msgid "Optional"
 msgstr "Optional"
+
+msgid "optional, not taken"
+msgstr ""
 
 msgid "Options"
 msgstr "Optionen"
@@ -2475,8 +2485,8 @@ msgstr "Telefon"
 msgid "Photo"
 msgstr "Foto"
 
-msgid "Photo {tileNumber}: {tileLabel}"
-msgstr "Foto {tileNumber}: {tileLabel}"
+msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
+msgstr ""
 
 msgid "Photo uploaded successfully"
 msgstr "Foto erfolgreich hochgeladen"
@@ -2856,6 +2866,9 @@ msgstr "Einen 6-stelligen Code aus einer Authentifizierungs-App bei der Anmeldun
 
 msgid "Required"
 msgstr "Erforderlich"
+
+msgid "required, not taken"
+msgstr ""
 
 msgid "Required: {quantityToPick}{unitSuffix}"
 msgstr "Erforderlich: {quantityToPick}{unitSuffix}"
@@ -3483,6 +3496,9 @@ msgstr "Foto aufnehmen für: {missingPhotoLabels}"
 msgid "Take photo"
 msgstr "Foto aufnehmen"
 
+msgid "taken"
+msgstr ""
+
 msgid "Takes the work center offline"
 msgstr "Nimmt den Arbeitsplatz offline"
 
@@ -3554,6 +3570,9 @@ msgstr "Die Werte verstoßen gegen eine Regel für diesen Datensatz."
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "Die Werte verstoßen gegen die Regel \"{constraint}\"."
+
+msgid "Their views were removed from this step. They stay with the record."
+msgstr ""
 
 msgid "Theme"
 msgstr "Design"

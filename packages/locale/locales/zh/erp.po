@@ -2567,6 +2567,9 @@ msgstr "签名对于审批是可选的"
 msgid "A signature is required to approve"
 msgstr "签名对于审批是必需的"
 
+msgid "A step can have at most {MAX_PHOTO_CAPTURES} photos"
+msgstr ""
+
 msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
 msgstr "一个步骤最多可包含 {MAX_PHOTO_CAPTURES} 张照片。"
 
@@ -11932,6 +11935,12 @@ msgstr "每个周期在其最后一天开具发票，在单位使用之后。"
 
 msgid "Each period is one month, for the month rate."
 msgstr "每个周期为一个月,按月费率计算。"
+
+msgid "Each photo needs a different id"
+msgstr ""
+
+msgid "Each photo needs a different label"
+msgstr ""
 
 msgid "Each physical unit gets its own tracked entity and unique number — one entity, one unit."
 msgstr "每个物理件获得其自己的追踪实体和唯一编号——一个实体，一个件。"

@@ -2567,6 +2567,9 @@ msgstr "Подпись необязательна для утверждения"
 msgid "A signature is required to approve"
 msgstr "Подпись необходима для утверждения"
 
+msgid "A step can have at most {MAX_PHOTO_CAPTURES} photos"
+msgstr ""
+
 msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
 msgstr "Шаг может содержать до {MAX_PHOTO_CAPTURES} фото."
 
@@ -11932,6 +11935,12 @@ msgstr "На каждый период выставляется счет в ег
 
 msgid "Each period is one month, for the month rate."
 msgstr "Каждый период — один месяц, по месячной ставке."
+
+msgid "Each photo needs a different id"
+msgstr ""
+
+msgid "Each photo needs a different label"
+msgstr ""
 
 msgid "Each physical unit gets its own tracked entity and unique number — one entity, one unit."
 msgstr "Каждая физическая единица получает свой отслеживаемый объект и уникальный номер — один объект, одна единица."

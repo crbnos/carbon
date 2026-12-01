@@ -1127,6 +1127,9 @@ msgstr "अवधि"
 msgid "Each job's output is its own lot — keep each job's parts apart."
 msgstr "प्रत्येक जॉब का आउटपुट इसका अपना लॉट है — प्रत्येक जॉब के पार्ट्स को अलग रखें।"
 
+msgid "Earlier photos"
+msgstr ""
+
 msgid "Edit"
 msgstr "संपादित करें"
 
@@ -2323,6 +2326,10 @@ msgstr "आइटम की छवि खोलें"
 msgid "Open Jobs"
 msgstr "खुले जॉब"
 
+#. placeholder {0}: file.label
+msgid "Open photo: {0}"
+msgstr ""
+
 msgid "Open photo: {label}"
 msgstr "फ़ोटो खोलें: {label}"
 
@@ -2362,6 +2369,9 @@ msgstr "ऑपरेटर द्वारा निष्पादित"
 
 msgid "Optional"
 msgstr "वैकल्पिक"
+
+msgid "optional, not taken"
+msgstr ""
 
 msgid "Options"
 msgstr "विकल्प"
@@ -2475,8 +2485,8 @@ msgstr "फोन"
 msgid "Photo"
 msgstr "फ़ोटो"
 
-msgid "Photo {tileNumber}: {tileLabel}"
-msgstr "फ़ोटो {tileNumber}: {tileLabel}"
+msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
+msgstr ""
 
 msgid "Photo uploaded successfully"
 msgstr "फोटो सफलतापूर्वक अपलोड हुई"
@@ -2856,6 +2866,9 @@ msgstr "साइन इन करते समय प्रमाणकर्�
 
 msgid "Required"
 msgstr "आवश्यक"
+
+msgid "required, not taken"
+msgstr ""
 
 msgid "Required: {quantityToPick}{unitSuffix}"
 msgstr "आवश्यक: {quantityToPick}{unitSuffix}"
@@ -3483,6 +3496,9 @@ msgstr "इसके लिए फ़ोटो लें: {missingPhotoLabels}"
 msgid "Take photo"
 msgstr "फ़ोटो लें"
 
+msgid "taken"
+msgstr ""
+
 msgid "Takes the work center offline"
 msgstr "वर्क सेंटर को ऑफ़लाइन ले जाता है"
 
@@ -3554,6 +3570,9 @@ msgstr "मान इस रिकॉर्ड पर एक नियम को
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "मान नियम «{constraint}» को तोड़ते हैं।"
+
+msgid "Their views were removed from this step. They stay with the record."
+msgstr ""
 
 msgid "Theme"
 msgstr "थीम"

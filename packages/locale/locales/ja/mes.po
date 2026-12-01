@@ -1127,6 +1127,9 @@ msgstr "時間"
 msgid "Each job's output is its own lot — keep each job's parts apart."
 msgstr "各製造指図の出力はそれぞれのロット — 各製造指図の部品は分けておく"
 
+msgid "Earlier photos"
+msgstr ""
+
 msgid "Edit"
 msgstr "編集"
 
@@ -2323,6 +2326,10 @@ msgstr "品目の画像を開く"
 msgid "Open Jobs"
 msgstr "オープン製造指図"
 
+#. placeholder {0}: file.label
+msgid "Open photo: {0}"
+msgstr ""
+
 msgid "Open photo: {label}"
 msgstr "写真を開く：{label}"
 
@@ -2362,6 +2369,9 @@ msgstr "作業者が実施"
 
 msgid "Optional"
 msgstr "オプション"
+
+msgid "optional, not taken"
+msgstr ""
 
 msgid "Options"
 msgstr "オプション"
@@ -2475,8 +2485,8 @@ msgstr "電話"
 msgid "Photo"
 msgstr "写真"
 
-msgid "Photo {tileNumber}: {tileLabel}"
-msgstr "写真{tileNumber}：{tileLabel}"
+msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
+msgstr ""
 
 msgid "Photo uploaded successfully"
 msgstr "写真がアップロードされました"
@@ -2856,6 +2866,9 @@ msgstr "サインイン時に認証器アプリからの6桁コードが必要�
 
 msgid "Required"
 msgstr "必須"
+
+msgid "required, not taken"
+msgstr ""
 
 msgid "Required: {quantityToPick}{unitSuffix}"
 msgstr "必要数: {quantityToPick}{unitSuffix}"
@@ -3483,6 +3496,9 @@ msgstr "次の写真を撮影してください：{missingPhotoLabels}"
 msgid "Take photo"
 msgstr "写真を撮影"
 
+msgid "taken"
+msgstr ""
+
 msgid "Takes the work center offline"
 msgstr "作業区をオフラインにする"
 
@@ -3554,6 +3570,9 @@ msgstr "値はこのレコードのルールを破っています。"
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "値はルール「{constraint}」を破っています。"
+
+msgid "Their views were removed from this step. They stay with the record."
+msgstr ""
 
 msgid "Theme"
 msgstr "テーマ"

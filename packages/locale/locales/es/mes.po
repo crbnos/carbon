@@ -1127,6 +1127,9 @@ msgstr "Duración"
 msgid "Each job's output is its own lot — keep each job's parts apart."
 msgstr "La salida de cada orden de trabajo es su propio lote: mantén las piezas de cada orden de trabajo separadas."
 
+msgid "Earlier photos"
+msgstr ""
+
 msgid "Edit"
 msgstr "Editar"
 
@@ -2323,6 +2326,10 @@ msgstr "Abrir imagen del artículo"
 msgid "Open Jobs"
 msgstr "Órdenes de trabajo abiertas"
 
+#. placeholder {0}: file.label
+msgid "Open photo: {0}"
+msgstr ""
+
 msgid "Open photo: {label}"
 msgstr "Abrir foto: {label}"
 
@@ -2362,6 +2369,9 @@ msgstr "Realizado por operador"
 
 msgid "Optional"
 msgstr "Opcional"
+
+msgid "optional, not taken"
+msgstr ""
 
 msgid "Options"
 msgstr "Opciones"
@@ -2475,8 +2485,8 @@ msgstr "Teléfono"
 msgid "Photo"
 msgstr "Foto"
 
-msgid "Photo {tileNumber}: {tileLabel}"
-msgstr "Foto {tileNumber}: {tileLabel}"
+msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
+msgstr ""
 
 msgid "Photo uploaded successfully"
 msgstr "Foto cargada con éxito"
@@ -2856,6 +2866,9 @@ msgstr "Requiere un código de 6 dígitos de una aplicación autenticadora al in
 
 msgid "Required"
 msgstr "Requerido"
+
+msgid "required, not taken"
+msgstr ""
 
 msgid "Required: {quantityToPick}{unitSuffix}"
 msgstr "Requerido: {quantityToPick}{unitSuffix}"
@@ -3483,6 +3496,9 @@ msgstr "Tome una foto para: {missingPhotoLabels}"
 msgid "Take photo"
 msgstr "Tomar foto"
 
+msgid "taken"
+msgstr ""
+
 msgid "Takes the work center offline"
 msgstr "Pone el centro de trabajo fuera de línea"
 
@@ -3554,6 +3570,9 @@ msgstr "Los valores rompen una regla en este registro."
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "Los valores rompen la regla «{constraint}»."
+
+msgid "Their views were removed from this step. They stay with the record."
+msgstr ""
 
 msgid "Theme"
 msgstr "Tema"

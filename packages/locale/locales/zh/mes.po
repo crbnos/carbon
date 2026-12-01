@@ -1127,6 +1127,9 @@ msgstr "时长"
 msgid "Each job's output is its own lot — keep each job's parts apart."
 msgstr "每个工单的产出是其自己的批次 — 保持每个工单的零件分开。"
 
+msgid "Earlier photos"
+msgstr ""
+
 msgid "Edit"
 msgstr "编辑"
 
@@ -2323,6 +2326,10 @@ msgstr "打开物料图片"
 msgid "Open Jobs"
 msgstr "未结工单"
 
+#. placeholder {0}: file.label
+msgid "Open photo: {0}"
+msgstr ""
+
 msgid "Open photo: {label}"
 msgstr "打开照片：{label}"
 
@@ -2362,6 +2369,9 @@ msgstr "操作员执行"
 
 msgid "Optional"
 msgstr "可选"
+
+msgid "optional, not taken"
+msgstr ""
 
 msgid "Options"
 msgstr "选项"
@@ -2475,8 +2485,8 @@ msgstr "电话"
 msgid "Photo"
 msgstr "照片"
 
-msgid "Photo {tileNumber}: {tileLabel}"
-msgstr "照片 {tileNumber}：{tileLabel}"
+msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
+msgstr ""
 
 msgid "Photo uploaded successfully"
 msgstr "照片上传成功"
@@ -2856,6 +2866,9 @@ msgstr "登录时需要输入身份验证应用中的6位数代码。"
 
 msgid "Required"
 msgstr "必填"
+
+msgid "required, not taken"
+msgstr ""
 
 msgid "Required: {quantityToPick}{unitSuffix}"
 msgstr "需求：{quantityToPick}{unitSuffix}"
@@ -3483,6 +3496,9 @@ msgstr "请拍摄照片：{missingPhotoLabels}"
 msgid "Take photo"
 msgstr "拍照"
 
+msgid "taken"
+msgstr ""
+
 msgid "Takes the work center offline"
 msgstr "使工作中心离线"
 
@@ -3554,6 +3570,9 @@ msgstr "这些值违反了此记录上的规则。"
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "这些值违反了规则「{constraint}」。"
+
+msgid "Their views were removed from this step. They stay with the record."
+msgstr ""
 
 msgid "Theme"
 msgstr "主题"

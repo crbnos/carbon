@@ -20,6 +20,7 @@ import {
 import type { PhotoCapture } from "@carbon/utils/photo-captures";
 import {
   MAX_PHOTO_CAPTURES,
+  PHOTO_CAPTURES_ERRORS,
   parsePhotoCaptures
 } from "@carbon/utils/photo-captures";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -71,6 +72,18 @@ export function PhotoCaptures({
     (key) => key.startsWith(`${name}.`) || key.startsWith(`${name}[`)
   );
   const listError = fieldErrors[`${name}.items`];
+  const listErrorText = (message: string) => {
+    switch (message) {
+      case PHOTO_CAPTURES_ERRORS.tooMany:
+        return t`A step can have at most ${MAX_PHOTO_CAPTURES} photos`;
+      case PHOTO_CAPTURES_ERRORS.duplicateLabel:
+        return t`Each photo needs a different label`;
+      case PHOTO_CAPTURES_ERRORS.duplicateId:
+        return t`Each photo needs a different id`;
+      default:
+        return message;
+    }
+  };
   const labelError = (index: number) =>
     fieldErrors[`${name}.items[${index}].label`];
 
@@ -184,6 +197,8 @@ export function PhotoCaptures({
                   error={labelError(index)}
                   isDisabled={isDisabled}
                   isUploading={uploadingId === item.id}
+                  // One upload at a time: a second would race the first.
+                  isUploadBlocked={uploadingId !== null}
                   dragControls={dragControls}
                   onChange={(patch) => updateItem(item.id, patch)}
                   onChooseImage={() => onChooseImage(item.id)}
@@ -198,7 +213,9 @@ export function PhotoCaptures({
         </Reorder.Group>
       )}
 
-      {listError && <p className="text-xs text-destructive">{listError}</p>}
+      {listError && (
+        <p className="text-xs text-destructive">{listErrorText(listError)}</p>
+      )}
 
       <div className="flex w-full flex-wrap items-center gap-2">
         <Button
@@ -278,6 +295,7 @@ function PhotoCaptureRow({
   error,
   isDisabled,
   isUploading,
+  isUploadBlocked,
   dragControls,
   onChange,
   onChooseImage,
@@ -289,6 +307,7 @@ function PhotoCaptureRow({
   error?: string;
   isDisabled: boolean;
   isUploading: boolean;
+  isUploadBlocked: boolean;
   dragControls: DragControls;
   onChange: (patch: Partial<PhotoCapture>) => void;
   onChooseImage: () => void;
@@ -385,7 +404,7 @@ function PhotoCaptureRow({
               variant="secondary"
               size="sm"
               isLoading={isUploading}
-              isDisabled={isDisabled || isUploading}
+              isDisabled={isDisabled || isUploadBlocked}
               onClick={onChooseImage}
             />
           )}

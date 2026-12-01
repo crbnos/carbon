@@ -1127,6 +1127,9 @@ msgstr "기간"
 msgid "Each job's output is its own lot — keep each job's parts apart."
 msgstr "각 작업 지시의 산출물은 각자의 로트입니다 — 각 작업 지시의 부품을 분리하여 보관하세요."
 
+msgid "Earlier photos"
+msgstr ""
+
 msgid "Edit"
 msgstr "편집"
 
@@ -2323,6 +2326,10 @@ msgstr "품목 이미지 열기"
 msgid "Open Jobs"
 msgstr "미결 작업 지시"
 
+#. placeholder {0}: file.label
+msgid "Open photo: {0}"
+msgstr ""
+
 msgid "Open photo: {label}"
 msgstr "사진 열기: {label}"
 
@@ -2362,6 +2369,9 @@ msgstr "작업자 수행"
 
 msgid "Optional"
 msgstr "선택 사항"
+
+msgid "optional, not taken"
+msgstr ""
 
 msgid "Options"
 msgstr "옵션"
@@ -2475,8 +2485,8 @@ msgstr "전화"
 msgid "Photo"
 msgstr "사진"
 
-msgid "Photo {tileNumber}: {tileLabel}"
-msgstr "사진 {tileNumber}: {tileLabel}"
+msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
+msgstr ""
 
 msgid "Photo uploaded successfully"
 msgstr "사진이 성공적으로 업로드됨"
@@ -2856,6 +2866,9 @@ msgstr "로그인할 때 인증 앱에서 6자리 코드를 요구합니다."
 
 msgid "Required"
 msgstr "필수"
+
+msgid "required, not taken"
+msgstr ""
 
 msgid "Required: {quantityToPick}{unitSuffix}"
 msgstr "필요: {quantityToPick}{unitSuffix}"
@@ -3483,6 +3496,9 @@ msgstr "다음 사진을 촬영하세요: {missingPhotoLabels}"
 msgid "Take photo"
 msgstr "사진 촬영"
 
+msgid "taken"
+msgstr ""
+
 msgid "Takes the work center offline"
 msgstr "작업장을 오프라인 상태로 변경"
 
@@ -3554,6 +3570,9 @@ msgstr "값이 이 기록의 규칙을 위반합니다."
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "값이 규칙 «{constraint}»을(를) 위반합니다."
+
+msgid "Their views were removed from this step. They stay with the record."
+msgstr ""
 
 msgid "Theme"
 msgstr "테마"

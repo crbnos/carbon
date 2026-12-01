@@ -1127,6 +1127,9 @@ msgstr "Duration"
 msgid "Each job's output is its own lot — keep each job's parts apart."
 msgstr "Each job's output is its own lot — keep each job's parts apart."
 
+msgid "Earlier photos"
+msgstr "Earlier photos"
+
 msgid "Edit"
 msgstr "Edit"
 
@@ -2323,6 +2326,10 @@ msgstr "Open item image"
 msgid "Open Jobs"
 msgstr "Open Jobs"
 
+#. placeholder {0}: file.label
+msgid "Open photo: {0}"
+msgstr "Open photo: {0}"
+
 msgid "Open photo: {label}"
 msgstr "Open photo: {label}"
 
@@ -2362,6 +2369,9 @@ msgstr "Operator Performed"
 
 msgid "Optional"
 msgstr "Optional"
+
+msgid "optional, not taken"
+msgstr "optional, not taken"
 
 msgid "Options"
 msgstr "Options"
@@ -2475,8 +2485,8 @@ msgstr "Phone"
 msgid "Photo"
 msgstr "Photo"
 
-msgid "Photo {tileNumber}: {tileLabel}"
-msgstr "Photo {tileNumber}: {tileLabel}"
+msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
+msgstr "Photo {tileNumber}: {tileLabel}, {tileState}"
 
 msgid "Photo uploaded successfully"
 msgstr "Photo uploaded successfully"
@@ -2856,6 +2866,9 @@ msgstr "Require a 6-digit code from an authenticator app when signing in."
 
 msgid "Required"
 msgstr "Required"
+
+msgid "required, not taken"
+msgstr "required, not taken"
 
 msgid "Required: {quantityToPick}{unitSuffix}"
 msgstr "Required: {quantityToPick}{unitSuffix}"
@@ -3483,6 +3496,9 @@ msgstr "Take a photo for: {missingPhotoLabels}"
 msgid "Take photo"
 msgstr "Take photo"
 
+msgid "taken"
+msgstr "taken"
+
 msgid "Takes the work center offline"
 msgstr "Takes the work center offline"
 
@@ -3554,6 +3570,9 @@ msgstr "The values break a rule on this record."
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "The values break the rule \"{constraint}\"."
+
+msgid "Their views were removed from this step. They stay with the record."
+msgstr "Their views were removed from this step. They stay with the record."
 
 msgid "Theme"
 msgstr "Theme"

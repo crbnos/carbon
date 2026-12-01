@@ -1127,6 +1127,9 @@ msgstr "Süre"
 msgid "Each job's output is its own lot — keep each job's parts apart."
 msgstr "Her iş emrinin çıktısı kendi Lotu — her iş emrinin parçalarını ayrı tutun."
 
+msgid "Earlier photos"
+msgstr ""
+
 msgid "Edit"
 msgstr "Düzenle"
 
@@ -2323,6 +2326,10 @@ msgstr "Stok kartı görselini aç"
 msgid "Open Jobs"
 msgstr "Açık İş emirleri"
 
+#. placeholder {0}: file.label
+msgid "Open photo: {0}"
+msgstr ""
+
 msgid "Open photo: {label}"
 msgstr "Fotoğrafı aç: {label}"
 
@@ -2362,6 +2369,9 @@ msgstr "Operatör Tarafından Yapıldı"
 
 msgid "Optional"
 msgstr "İsteğe bağlı"
+
+msgid "optional, not taken"
+msgstr ""
 
 msgid "Options"
 msgstr "Seçenekler"
@@ -2475,8 +2485,8 @@ msgstr "Telefon"
 msgid "Photo"
 msgstr "Fotoğraf"
 
-msgid "Photo {tileNumber}: {tileLabel}"
-msgstr "Fotoğraf {tileNumber}: {tileLabel}"
+msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
+msgstr ""
 
 msgid "Photo uploaded successfully"
 msgstr "Fotoğraf başarıyla yüklendi"
@@ -2856,6 +2866,9 @@ msgstr "Oturum açarken bir kimlik doğrulayıcı uygulamadan 6 haneli bir kod i
 
 msgid "Required"
 msgstr "Gerekli"
+
+msgid "required, not taken"
+msgstr ""
 
 msgid "Required: {quantityToPick}{unitSuffix}"
 msgstr "Gerekli: {quantityToPick}{unitSuffix}"
@@ -3483,6 +3496,9 @@ msgstr "Şunun için fotoğraf çekin: {missingPhotoLabels}"
 msgid "Take photo"
 msgstr "Fotoğraf çek"
 
+msgid "taken"
+msgstr ""
+
 msgid "Takes the work center offline"
 msgstr "İş merkezini çevrimdışı alır"
 
@@ -3554,6 +3570,9 @@ msgstr "Değerler bu kayıt üzerinde bir kuralı ihlal ediyor."
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "Değerler \"{constraint}\" kuralını ihlal ediyor."
+
+msgid "Their views were removed from this step. They stay with the record."
+msgstr ""
 
 msgid "Theme"
 msgstr "Tema"
