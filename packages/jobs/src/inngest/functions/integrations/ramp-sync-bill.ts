@@ -635,6 +635,8 @@ export async function syncRampBillPayments(
               normalizeVerifiedMinorAmount(ctx, value, currencyCode, label),
             getExchangeRate: (currencyCode) =>
               getRampExchangeRate(ctx, currencyCode),
+            getCurrencyDecimals: (currencyCode) =>
+              getRampCurrencyDecimals(ctx, currencyCode),
             invoiceDeepLinkUrl
           },
           bill,

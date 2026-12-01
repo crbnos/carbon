@@ -139,6 +139,11 @@ export type PostingContract = {
     input: { type?: "post" | "void"; chargeId: string };
     output: unknown;
   };
+  "adjust-purchase-invoice-rounding": {
+    /** `targetTotal` is the invoice total to reach, in its own currency. */
+    input: { invoiceId: string; targetTotal: number };
+    output: unknown;
+  };
   "update-purchased-prices": {
     input:
       | {

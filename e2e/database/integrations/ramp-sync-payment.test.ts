@@ -5,15 +5,19 @@
 // Staging a Ramp bill payment, and the card transactions a card-paid bill
 // claims.
 
-import { USER } from "@e2e/helpers/company";
+import type { Database } from "@carbon/database";
+import { seed, USER, unwrap } from "@e2e/helpers/company";
 import { type Db } from "@e2e/helpers/database";
-import { createRampCompany } from "@e2e/helpers/ramp";
+import { createRamp, createRampCompany, rampApi } from "@e2e/helpers/ramp";
 import { expect, test } from "@e2e/helpers/test";
+import { syncRampBillPayments } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-bill";
 import {
   CARD_BILL_PAYMENT_ENTITY,
   stageRampPaymentDraft
 } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-payment";
-import { describe } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { afterEach, beforeEach, describe, vi } from "vitest";
+import { postings } from "~/modules/postings.server";
 
 async function createPayable(db: Db) {
   const f = await createRampCompany(db);
@@ -363,5 +367,157 @@ describe("Ramp payment staging (Postgres)", () => {
         }
       ]);
     });
+  });
+});
+
+describe("a paid Ramp bill a few cents off its invoice (Postgres)", () => {
+  let api: ReturnType<typeof rampApi>;
+  beforeEach(() => {
+    api = rampApi();
+    vi.spyOn(globalThis, "fetch").mockImplementation(api.fetch);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  /** A posted invoice of 93.46 USD (13 x 5.81 + 5.29 tax + 12.64 freight),
+   *  the bill Ramp paid by ACH for `paidMinorUnits`. */
+  async function paidBill(
+    db: Db,
+    client: SupabaseClient<Database>,
+    paidMinorUnits: number
+  ) {
+    const f = await createRamp(db, client);
+    const { companyId } = f;
+    const token = `RAMP-BILL-TEST-${crypto.randomUUID()}`;
+    const invoiceId = `${f.prefix}-invoice`;
+    await seed(f, async (trx) => {
+      const interaction = await trx
+        .insertInto("supplierInteraction")
+        .values({ supplierId: f.supplierId, companyId })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto("purchaseInvoice")
+        .values({
+          id: invoiceId,
+          invoiceId: `PI-${token.slice(-8)}`,
+          supplierId: f.supplierId,
+          supplierInteractionId: interaction.id,
+          currencyCode: "USD",
+          exchangeRate: 1,
+          status: "Draft",
+          companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .insertInto("purchaseInvoiceDelivery")
+        .values({ id: invoiceId, companyId, supplierShippingCost: 12.64 })
+        .execute();
+      await trx
+        .insertInto("purchaseInvoiceLine")
+        .values({
+          invoiceId,
+          invoiceLineType: "G/L Account",
+          accountId: f.expenseAccountId,
+          quantity: 13,
+          supplierUnitPrice: 5.81,
+          supplierTaxAmount: 5.29,
+          exchangeRate: 1,
+          companyId,
+          createdBy: USER
+        })
+        .execute();
+    });
+    await f.mapping.link("bill", invoiceId, "ramp", token, { createdBy: USER });
+    unwrap(
+      await postings["post-purchase-invoice"](
+        { db: f.db, companyId, userId: USER },
+        { invoiceId }
+      )
+    );
+    api.bills = [
+      {
+        id: token,
+        status: "PAID",
+        currency_code: "USD",
+        payment: {
+          id: `${token}:payment`,
+          payment_method: "ACH",
+          payment_date: "2026-09-12",
+          amount: { amount: paidMinorUnits, currency_code: "USD" }
+        }
+      }
+    ];
+    const ctx = f.contextOn(f.db);
+    ctx.metadata = {
+      ...ctx.metadata,
+      statementBankAccountId: f.account("bank")
+    };
+    return {
+      sync: () => syncRampBillPayments(ctx, f.ramp, undefined),
+      failures: () => api.confirmations().flatMap((c) => c.failed_syncs ?? []),
+      invoice: () =>
+        f.db
+          .selectFrom("purchaseInvoices")
+          .select(["status", "balance"])
+          .where("id", "=", invoiceId)
+          .executeTakeFirstOrThrow(),
+      // The fixture's rounding account default is its filler account.
+      rounding: async () =>
+        (
+          await f.db
+            .selectFrom("purchaseInvoiceLine")
+            .select("supplierUnitPrice")
+            .where("invoiceId", "=", invoiceId)
+            .where("companyId", "=", companyId)
+            .where("accountId", "=", f.account("filler"))
+            .execute()
+        ).map((line) => line.supplierUnitPrice),
+      payments: () =>
+        f.db
+          .selectFrom("payment")
+          .select(["status", "totalAmount"])
+          .where("companyId", "=", companyId)
+          .execute()
+    };
+  }
+
+  test.for([
+    ["a cent over", 9347, 0.01],
+    ["a cent under", 9345, -0.01]
+  ] as const)(
+    "settles the invoice in full when the supplier charged %s",
+    async ([, paidMinorUnits, rounding], { db, client }) => {
+      const bill = await paidBill(db, client, paidMinorUnits);
+
+      expect(await bill.sync()).toMatchObject({ created: 1, failed: 0 });
+      expect(await bill.rounding()).toEqual([rounding]);
+      expect(await bill.payments()).toEqual([
+        { status: "Posted", totalAmount: paidMinorUnits / 100 }
+      ]);
+      expect(await bill.invoice()).toEqual({ status: "Paid", balance: 0 });
+
+      // A second run finds the payment mapped and changes nothing.
+      await bill.sync();
+      expect(await bill.rounding()).toEqual([rounding]);
+      expect(await bill.payments()).toHaveLength(1);
+    }
+  );
+
+  test("still refuses a gap too large to be rounding", async ({
+    db,
+    client
+  }) => {
+    const bill = await paidBill(db, client, 9352);
+
+    expect(await bill.sync()).toMatchObject({ created: 0, failed: 1 });
+    expect(await bill.failures()).toEqual([
+      {
+        id: expect.any(String),
+        error: { message: expect.stringContaining("still open on the invoice") }
+      }
+    ]);
+    expect(await bill.rounding()).toEqual([]);
+    expect(await bill.invoice()).toMatchObject({ balance: 93.46 });
   });
 });

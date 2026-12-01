@@ -4575,11 +4575,8 @@ export const changePurchaseInvoiceLineAccount = defineServiceFn({
  * @mcp
  */
 export const adjustPurchaseInvoiceRounding = defineServiceFn({
-  input: z.object({
-    invoiceId: z.string().min(1),
-    targetTotal: z.number().finite()
-  }),
-  permission: { "invoicing.purchaseInvoices": "Edit" },
+  input: service.adjustPurchaseInvoiceRoundingInput,
+  permission: service.adjustPurchaseInvoiceRoundingPermission,
   async run(ctx, input) {
     return run(ctx, "adjust-purchase-invoice-rounding", () =>
       service.adjustPurchaseInvoiceRounding(ctx, input)

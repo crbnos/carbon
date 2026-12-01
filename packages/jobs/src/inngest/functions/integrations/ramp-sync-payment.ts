@@ -4,9 +4,12 @@
 
 import { posting } from "@carbon/api/postings.server";
 import type { Database } from "@carbon/database";
+import { toDocumentAmount } from "@carbon/database/accounting-currency";
 import type { KyselyDatabase } from "@carbon/database/client";
+import { round } from "@carbon/database/precision";
 import {
   type NormalizedPayment,
+  openDocumentAmount,
   upsertLocalPaymentDraft
 } from "@carbon/ee/accounting";
 import type { RampBill, RampBillPayment } from "@carbon/ee/ramp.server";
@@ -44,6 +47,7 @@ export type RampBillPaymentDependencies = {
     label: string
   ) => Promise<NormalizedAmount>;
   getExchangeRate: (currencyCode: string) => Promise<number>;
+  getCurrencyDecimals: (currencyCode: string) => Promise<number>;
   invoiceDeepLinkUrl: (invoiceRowId: string) => string;
 };
 
@@ -353,6 +357,75 @@ export function rampPaymentDate(
     : paidDate;
 }
 
+/** A paid bill this many minor units off its invoice differs by rounding, not
+ *  by intent. Anything larger is left for a person to explain. */
+export const RAMP_ROUNDING_GAP_MINOR_UNITS = 5;
+
+/**
+ * The total a paid bill's invoice must have for `paid` to settle exactly what
+ * is `open` on it, or null when it already does, nothing is open, or the gap
+ * is too large to be rounding. Amounts are in the invoice's currency.
+ */
+export function rampBillRoundingTarget(args: {
+  total: number;
+  open: number;
+  paid: number;
+  decimals: number;
+}): number | null {
+  const { total, open, paid, decimals } = args;
+  if (open <= 0) return null;
+  const gap = round(paid - open, decimals);
+  const max = round(RAMP_ROUNDING_GAP_MINOR_UNITS / 10 ** decimals, decimals);
+  if (gap === 0 || Math.abs(gap) > max) return null;
+  return round(total + gap, decimals);
+}
+
+/**
+ * Brings the invoice of a paid Ramp bill to the amount that was actually paid
+ * when the two differ only by rounding. A supplier's own arithmetic routinely
+ * lands a cent off Carbon's, and the card or bank moved the supplier's amount;
+ * left alone, a cent over is refused as an overpayment and a cent under leaves
+ * the invoice open forever. Setting a total is idempotent, so a retry that
+ * finds the invoice already adjusted does nothing.
+ *
+ * Returns the refusal that blocks the payment, if there is one.
+ */
+async function absorbRoundingGap(
+  deps: RampBillPaymentDependencies,
+  args: {
+    invoiceId: string;
+    totalAmount: number;
+    balance: number;
+    exchangeRate: number;
+    currencyCode: string;
+    paid: number;
+  }
+): Promise<string | null> {
+  const decimals = await deps.getCurrencyDecimals(args.currencyCode);
+  const open = openDocumentAmount(args, decimals);
+  const targetTotal = rampBillRoundingTarget({
+    total: toDocumentAmount(args.totalAmount, args.exchangeRate, decimals),
+    open,
+    paid: args.paid,
+    decimals
+  });
+  if (targetTotal === null) return null;
+
+  const adjusted = await posting(
+    "adjust-purchase-invoice-rounding",
+    {
+      client: deps.client,
+      db: deps.db,
+      companyId: deps.companyId,
+      userId: "system"
+    },
+    { invoiceId: args.invoiceId, targetTotal }
+  );
+  // Only an overpayment needs the adjustment to post at all. An underpayment
+  // still posts without it and leaves the difference open, as before.
+  return adjusted.error && args.paid > open ? adjusted.error.message : null;
+}
+
 /** Sync one Ramp bill payment through the resumable payment stager. */
 export async function syncRampBillPayment(
   deps: RampBillPaymentDependencies,
@@ -415,8 +488,8 @@ export async function syncRampBillPayment(
   }
 
   const invoice = await deps.client
-    .from("purchaseInvoice")
-    .select("id, currencyCode, exchangeRate, postingDate")
+    .from("purchaseInvoices")
+    .select("id, currencyCode, exchangeRate, postingDate, totalAmount, balance")
     .eq("id", invoiceId)
     .eq("companyId", deps.companyId)
     .maybeSingle();
@@ -464,7 +537,18 @@ export async function syncRampBillPayment(
     };
   }
 
+  const amount = Math.abs(normalizedAmount.value);
   try {
+    const refusal = await absorbRoundingGap(deps, {
+      invoiceId,
+      totalAmount: invoice.data.totalAmount ?? 0,
+      balance: invoice.data.balance ?? 0,
+      exchangeRate: invoice.data.exchangeRate,
+      currencyCode,
+      paid: amount
+    });
+    if (refusal) return { fail: { id: paymentRampId, message: refusal } };
+
     const paymentExchangeRate = await deps.getExchangeRate(currencyCode);
     const outcome = await createOrResumeRampPayment(deps.db, deps.client, {
       companyId: deps.companyId,
@@ -477,7 +561,7 @@ export async function syncRampBillPayment(
         family: "ap",
         documentRemoteId: bill.id,
         paymentRemoteId: paymentRampId,
-        amount: Math.abs(normalizedAmount.value),
+        amount,
         currencyCode,
         exchangeRate: paymentExchangeRate,
         paidDate: paymentDate,

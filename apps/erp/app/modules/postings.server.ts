@@ -51,6 +51,8 @@ export const postingPermissions = {
   "post-shipment": inventory.postShipmentPermission,
   "post-payment": invoicing.postPaymentPermission,
   "post-charge": accounting.postChargePermission,
+  "adjust-purchase-invoice-rounding":
+    invoicing.adjustPurchaseInvoiceRoundingPermission,
   "update-purchased-prices": purchasing.updatePurchasedPricesPermission,
   "kanban-replenish": inventory.replenishKanbanPermission,
   "create-rental-invoices": sales.createRentalInvoicesPermission,
@@ -123,6 +125,17 @@ export const postings: Postings = {
       as: postingPermissions["post-charge"],
       schema: accounting.postChargeInput
     }),
+  "adjust-purchase-invoice-rounding": (handles, input) =>
+    invokePosting(
+      handles,
+      "adjust-purchase-invoice-rounding",
+      input,
+      invoicing.adjustPurchaseInvoiceRounding,
+      {
+        as: postingPermissions["adjust-purchase-invoice-rounding"],
+        schema: invoicing.adjustPurchaseInvoiceRoundingInput
+      }
+    ),
   "update-purchased-prices": (handles, input) =>
     invokePosting(
       handles,

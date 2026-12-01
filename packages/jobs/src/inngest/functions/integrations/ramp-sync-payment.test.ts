@@ -8,6 +8,7 @@ import {
   ensureRampPaymentPosted,
   preserveStagedPaymentExchangeRate,
   type RampBillPaymentDependencies,
+  rampBillRoundingTarget,
   rampPaymentDate,
   syncRampBillPayment
 } from "./ramp-sync-payment";
@@ -147,6 +148,38 @@ describe("card-paid Ramp bills", () => {
         message: "Set the Ramp statement bank account to sync bank-paid bills"
       }
     });
+  });
+});
+
+describe("rampBillRoundingTarget", () => {
+  const usd = (total: number, open: number, paid: number) =>
+    rampBillRoundingTarget({ total, open, paid, decimals: 2 });
+
+  it("moves the invoice to what the card was charged, a cent either way", () => {
+    // 13 x 5.81 + 5.29 tax + 12.64 freight; the supplier charged 93.47.
+    expect(usd(93.46, 93.46, 93.47)).toBe(93.47);
+    expect(usd(93.46, 93.46, 93.45)).toBe(93.45);
+  });
+
+  it("moves only the open part of a partly settled invoice", () => {
+    expect(usd(100, 40, 40.01)).toBe(100.01);
+  });
+
+  it("leaves an exact payment and a larger gap alone", () => {
+    expect(usd(93.46, 93.46, 93.46)).toBeNull();
+    expect(usd(93.46, 93.46, 93.52)).toBeNull();
+    expect(usd(93.46, 93.46, 46.73)).toBeNull();
+  });
+
+  it("never adjusts an invoice with nothing open", () => {
+    expect(usd(93.46, 0, 0.03)).toBeNull();
+  });
+
+  it("counts the gap in the currency's own minor units", () => {
+    const jpy = (paid: number) =>
+      rampBillRoundingTarget({ total: 1000, open: 1000, paid, decimals: 0 });
+    expect(jpy(1005)).toBe(1005);
+    expect(jpy(1006)).toBeNull();
   });
 });
 

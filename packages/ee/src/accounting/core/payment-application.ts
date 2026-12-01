@@ -157,6 +157,19 @@ export type PaymentDraftPlan =
       }[];
     };
 
+/** What a payment can still settle on a document, in the document's currency.
+ *  `totalAmount` and `balance` are the invoice views' base amounts. */
+export function openDocumentAmount(
+  document: { totalAmount: number; balance: number; exchangeRate: number },
+  decimalPlaces: number
+): number {
+  return toDocumentAmount(
+    Math.min(document.totalAmount, document.balance),
+    document.exchangeRate,
+    decimalPlaces
+  );
+}
+
 /** The provider documents a payment settles (default: the single one). */
 function linkedDocumentsOf(normalized: NormalizedPayment) {
   return normalized.linkedDocuments && normalized.linkedDocuments.length > 0
@@ -296,11 +309,7 @@ export function planPaymentDraft(
   for (const doc of resolved) {
     if (toDocumentAmount(doc.amount, 1, decimalPlaces) !== doc.amount)
       throw new Error("Payment principal exceeds document precision");
-    const open = toDocumentAmount(
-      Math.min(doc.totalAmount, doc.balance),
-      doc.exchangeRate,
-      decimalPlaces
-    );
+    const open = openDocumentAmount(doc, decimalPlaces);
     if (doc.amount > open)
       // A card charged a cent more than the bill is the usual cause: the
       // accountant's fix is on the invoice, so say which one.

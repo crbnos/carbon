@@ -23370,6 +23370,10 @@ export const adjustPurchaseInvoiceRoundingInput = z.object({
   targetTotal: z.number().finite()
 });
 
+export const adjustPurchaseInvoiceRoundingPermission = {
+  "invoicing.purchaseInvoices": "Edit"
+} satisfies PermissionRule<z.output<typeof adjustPurchaseInvoiceRoundingInput>>;
+
 export const ROUNDING_BEFORE_CUTOVER_ERROR =
   "This invoice is from before your accounting cutover. Record a journal entry to correct it instead.";
 
