@@ -4,7 +4,6 @@
 > Author: Brad Barbin + Claude
 > Date: 2026-08-12 (implementation landed 2026-08-13)
 > Plan: [../../plans/implemented/2026-08-12-forecast-first-finite-scheduling.md](../../plans/implemented/2026-08-12-forecast-first-finite-scheduling.md)
-> Playbook: [../../playbooks/forecast-first-scheduling.md](../../playbooks/forecast-first-scheduling.md)
 
 This is the single, as-built specification for the capacity-planning feature. It absorbs the
 earlier iteration specs (finite dual-resource scheduling, attended-window labor, the daily
