@@ -108,7 +108,7 @@ jobs:
             run: pnpm audit --audit-level=critical
       - name: Catalog
         if: ${{ !cancelled() }}
-        run: pnpm exec tsx scripts/check-workflow-catalog.ts
+        run: pnpm exec oxnode scripts/check-workflow-catalog.ts
 
   typecheck:
     name: Typecheck

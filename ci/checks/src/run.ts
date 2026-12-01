@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { createRequire } from "node:module";
 import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
@@ -26,9 +25,8 @@ export function runChecks(checks: Check[], repo: Repo): Finding[] {
 const MAX_WORKERS = 4;
 
 const WORKER = fileURLToPath(new URL("./run.worker.ts", import.meta.url));
-// The package runs its TypeScript source directly. tsx's ESM hooks do not reach
-// a worker thread on Node 22 (`--import tsx` fails there), its require hook does.
-const TSX = createRequire(import.meta.url).resolve("tsx/cjs");
+// The package runs its TypeScript source directly, in a worker thread too.
+const OXC_NODE = import.meta.resolve("@oxc-node/core/register");
 
 type FromWorker =
   | { ready: true }
@@ -101,7 +99,7 @@ export function findOnWorkers(
     for (let i = 0; i < Math.min(workers, checkIds.length); i++) {
       const worker = new Worker(WORKER, {
         workerData: { root },
-        execArgv: ["--require", TSX]
+        execArgv: ["--import", OXC_NODE]
       });
       started.push(worker);
       worker.on("message", (message: FromWorker) => {

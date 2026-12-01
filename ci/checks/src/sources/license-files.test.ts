@@ -19,7 +19,7 @@ import { listLicenseCandidates } from "./license-files";
 
 const PACKAGE_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const SCRIPT = join(PACKAGE_DIR, "src/scripts/license-headers.ts");
-const TSX = join(PACKAGE_DIR, "node_modules/.bin/tsx");
+const OXNODE = join(PACKAGE_DIR, "node_modules/.bin/oxnode");
 
 let root: string;
 
@@ -55,7 +55,7 @@ afterEach(() => {
 });
 
 const run = (...args: string[]) =>
-  spawnSync(TSX, [SCRIPT, "--root", root, ...args], {
+  spawnSync(OXNODE, [SCRIPT, "--root", root, ...args], {
     encoding: "utf8",
     env: { ...process.env, INIT_CWD: root }
   });

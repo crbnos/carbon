@@ -15,7 +15,7 @@ import { buildServiceFnTools, routerLeaves } from "./service-fn-metadata";
  */
 export async function buildManifest(): Promise<ManifestEntry[]> {
   const project = new Project({
-    tsConfigFilePath: path.resolve(__dirname, "../../apps/erp/tsconfig.json"),
+    tsConfigFilePath: path.resolve(import.meta.dirname, "../../apps/erp/tsconfig.json"),
     skipAddingFilesFromTsConfig: true
   });
   const leaves = routerLeaves(project);

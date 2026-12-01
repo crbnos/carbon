@@ -35,7 +35,6 @@ workspaceConcurrency: 4
 
 # Whose install scripts run. Any other package with one fails the install.
 allowBuilds:
-  "@swc/core": true
   "@tailwindcss/oxide": true
   core-js: true
   esbuild: true
@@ -58,10 +57,11 @@ minimumReleaseAgeExclude:
   - cross-spawn@6.0.7 || 7.1.0
 
 overrides:
-  # Optional peers some importers have and others do not, or at another major:
-  # each made a second copy of vite, vitest and what loads them.
+  # Optional peers nothing here uses, or that importers have at another major:
+  # each was installed for nothing, or made a second copy of vite and vitest.
   "supports-color:peer": "-"
   "cac:peer": "-"
+  "tsx:peer": "-"
   "vite>jiti:peer": ^2.0.0
   # Only the docs use Next, at 16. Each lists it as an optional peer, and that
   # installed 15 beside it.
@@ -105,7 +105,6 @@ overrides:
   "form-data@3": 3.0.5
   "form-data@4": 4.0.6
   hono: 4.13.11
-  ip-address: 10.7.1
   js-cookie: 3.0.7
   js-yaml: 4.3.2
   jsondiffpatch: 0.7.6
@@ -120,7 +119,6 @@ overrides:
   protobufjs: 7.6.5
   qs: 6.16.1
   sharp: 0.35.5
-  shell-quote: 1.11.0
   "socket.io-parser": 4.2.7
   source-map-js: 1.2.2
   tar: 7.5.21
@@ -159,6 +157,8 @@ catalog:
   '@openfeature/core': 1.12.0
   '@openfeature/flagd-core': 5.0.0
   '@openfeature/server-sdk': 1.23.0
+  '@oxc-node/cli': 1.0.3
+  '@oxc-node/core': 1.0.3
   '@opentelemetry/api': 1.9.0
   '@opentelemetry/exporter-trace-otlp-proto': 0.223.0
   '@opentelemetry/instrumentation': 0.223.0
@@ -245,7 +245,6 @@ catalog:
   tailwindcss: 4.3.0
   tailwindcss-animate: 1.0.7
   tinyglobby: 0.2.17
-  tsx: 4.21.0
   typescript: 7.1.0-beta
   vite: 8.3.3
   vitest: 5.1.1

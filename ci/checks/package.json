@@ -7,17 +7,17 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "baseline": "tsx src/scripts/generate-baseline.ts",
+    "baseline": "oxnode src/scripts/generate-baseline.ts",
     "clean": "rimraf .turbo node_modules dist",
-    "clobbers": "tsx src/scripts/check-clobbers.ts",
-    "guarded-code": "tsx src/scripts/guarded-code.ts",
-    "invariants": "tsx src/scripts/run-invariants.ts",
-    "license-headers": "tsx src/scripts/license-headers.ts",
+    "clobbers": "oxnode src/scripts/check-clobbers.ts",
+    "guarded-code": "oxnode src/scripts/guarded-code.ts",
+    "invariants": "oxnode src/scripts/run-invariants.ts",
+    "license-headers": "oxnode src/scripts/license-headers.ts",
     "lint": "oxlint --fix",
-    "migration-order": "tsx src/scripts/migration-order.ts",
+    "migration-order": "oxnode src/scripts/migration-order.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "workflow-events": "tsx src/scripts/check-workflow-events.ts"
+    "workflow-events": "oxnode src/scripts/check-workflow-events.ts"
   },
   "devDependencies": {
     "@carbon/api": "workspace:*",
@@ -33,7 +33,8 @@
     "tinyglobby": "catalog:",
     "pg": "8.20.0",
     "rimraf": "catalog:",
-    "tsx": "catalog:",
+    "@oxc-node/cli": "catalog:",
+    "@oxc-node/core": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

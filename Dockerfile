@@ -45,8 +45,8 @@ RUN rm -rf apps/${APP}/node_modules/.vite apps/${APP}/node_modules/.ignored_*
 
 # --- Bootstrap image (DB migrations + first-boot seed) ---------------------
 # Runs two commands, both in packages/database: `supabase migration up` and
-# `tsx src/seed.ts`. It installs that one package and nothing else, so it does
-# not build on `deps`. It keeps the supabase CLI and tsx/esbuild that `runner`
+# `pnpm run db:seed`. It installs that one package and nothing else, so it does
+# not build on `deps`. It keeps the supabase CLI and oxc-node that `runner`
 # strips for its CVE posture, so it is never exposed and is scanned
 # report-only. Kept BEFORE `runner` so `runner` stays the default build stage.
 FROM node:24.22.1-slim AS bootstrap-deps

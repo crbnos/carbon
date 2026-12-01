@@ -38,7 +38,7 @@ import { type QueriedRelations, queriedRelations, runOf } from "./service-ast";
 import type { ServiceFnLeaf } from "./service-fn-metadata";
 
 const MIGRATIONS = path.resolve(
-  __dirname,
+  import.meta.dirname,
   "../../packages/database/supabase/migrations"
 );
 

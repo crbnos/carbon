@@ -47,7 +47,7 @@ import {
 import { appliesGenericFilters, inputFieldDescriptions } from "./input-docs";
 
 const ROUTER_FILE = path.resolve(
-  __dirname,
+  import.meta.dirname,
   "../../apps/erp/app/modules/router.server.ts"
 );
 
