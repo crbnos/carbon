@@ -11,6 +11,7 @@ import {
   fetchAllRecords,
   getCompanyTimeZone
 } from "@carbon/database";
+import { setCutoverItemCost as saveCutoverItemCost } from "@carbon/database/accounting-cutover-reads";
 import { round } from "@carbon/database/precision";
 import type { RunType } from "@carbon/database/run-type";
 import { EntitlementError } from "@carbon/ee/entitlements.server";
@@ -2226,6 +2227,34 @@ export const enableAccountingCutover = defineServiceFn({
     return { cutoverDate: input.cutoverDate };
   }
 });
+
+/**
+ * Set the opening unit cost of a FIFO or LIFO item.
+ *
+ * @remarks
+ * Wizard state for the enable: the item opens at this cost instead of the
+ * value of its cost layers. A null unit cost clears it. Refused after the
+ * cutover, and for an item that is not FIFO or LIFO. Never changes the item's
+ * own unit cost. Not published: the activation wizard is its only caller.
+ */
+export const setCutoverItemCost = defineServiceFn({
+  input: z.object({
+    itemId: z.string(),
+    unitCost: z.number().min(0).nullable()
+  }),
+  permission: { anyOf: accountingActivationGate("Edit") },
+  async run(ctx, input) {
+    const refusal = await saveCutoverItemCost(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId,
+      itemId: input.itemId,
+      unitCost: input.unitCost
+    });
+    if (refusal) return ctx.error("rule", refusal);
+    return { itemId: input.itemId };
+  }
+});
+
 /**
  * Get account ledger
  *

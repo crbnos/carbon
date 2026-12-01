@@ -126,7 +126,7 @@ Route `/x/accounting/activation`, linked from Settings → Accounting and from t
    | Costing method | Unit cost at D | Editable on this page |
    |---|---|---|
    | Average | `itemCost.unitCost` | Yes, with the `update: "parts"` permission. The edit writes `itemCost`. |
-   | FIFO, LIFO | The value of the layers dated before D that the stock at D sits in (`unitCostAtCutover`) | No |
+   | FIFO, LIFO | The cost typed on this page (`accountingCutoverItemCost`), else the value of the layers dated before D that the stock at D sits in (`unitCostAtCutover`) | Yes, with Edit on accounting setup. The edit never writes `itemCost`. See `.ai/specs/2026-12-01-cutover-inventory-cost-edit.md`. |
    | Standard | `itemCost.standardCost` | No |
 
    The server computes the value per inventory account and the total (`getCutoverInventoryValuation`). The opening journal uses the same values. A difference from the prior system goes on a non-control row of the trial balance.
@@ -514,3 +514,4 @@ Each ticked criterion names the test that proves it. Each open criterion says wh
 - 2026-10-09: The spec follows HEAD. Section 5 gets step 10a. Sections 3, 4, 5a, 6, 7, the APIs, the UI and the Risks follow the code. Each ticked Acceptance Criterion names the test that proves it.
 - 2026-10-09: The legacy-jobs check blocks only an open job that took cost before L (an item ledger row, production event or production quantity created before L), not every open job created before L. A Draft or Planned job blocked the cutover with nothing missing from its WIP.
 - 2026-10-12: §7 reversed by `.ai/specs/2026-10-12-chart-of-accounts-import.md`. `seed-company` no longer sets a new company's cutover; a new company stays Provisional until the activation wizard, which now starts with a Chart of Accounts step.
+- 2026-12-01: The inventory step also edits the unit cost of a FIFO or LIFO item, kept in `accountingCutoverItemCost`. This reverses the 2026-10-09 decision against a stored override: a company whose layers carry no cost could not tie its opening inventory. See `.ai/specs/2026-12-01-cutover-inventory-cost-edit.md`.

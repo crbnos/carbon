@@ -1898,6 +1898,9 @@ msgstr "Um terceirizado é um contato de fornecedor com habilidades particulares
 msgid "A correction that moves posted time to another charge number. In DCAA mode it always waits for approval, and the person who asked for it cannot approve it."
 msgstr "Uma correção que move tempo contabilizado para outro número de cobrança. No modo DCAA, sempre aguarda aprovação e a pessoa que a solicitou não pode aprová-la."
 
+msgid "A cost entered for the cutover. Changing it needs permission to update accounting setup."
+msgstr "Um custo informado para a virada. Alterá-lo exige permissão para configurar a contabilidade."
+
 msgid "A credit memo of <0/> for the early return is drafted too."
 msgstr "Uma nota de crédito de <0/> para a devolução antecipada também é gerada como rascunho."
 
@@ -6548,6 +6551,9 @@ msgstr "Modelo CAD"
 
 msgid "Calculate from BOM"
 msgstr "Calcular a partir da BOM"
+
+msgid "Calculated <0/>"
+msgstr ""
 
 msgid "Calculated finished-good expiry"
 msgstr "Validade calculada de produto acabado"
@@ -28590,9 +28596,6 @@ msgstr "Números de série recebidos"
 msgid "Serial numbers to return"
 msgstr "Números de série para devolver"
 
-msgid "Serial or Batch"
-msgstr "Série ou Lote"
-
 msgid "Serial or Batch Tracking Required"
 msgstr "Rastreamento Serial ou em Lote Obrigatório"
 
@@ -31794,8 +31797,8 @@ msgstr "O método de qualidade das oito disciplinas, modelado com as tarefas do 
 msgid "The employee accountable for this cost center — when purchase order approvals are on, they're the approver for spend posted against it."
 msgstr "O funcionário responsável por este centro de custo — quando as aprovações de pedidos de compra estão ativadas, é o aprovador para despesas registradas contra ele."
 
-msgid "The enable resets each item's stock to its on-hand quantity at the cutover date, at the unit cost below. Review the cost of every Average item."
-msgstr "A ativação redefine o estoque de cada item para sua quantidade disponível na data de transição, pelo custo unitário abaixo. Revise o custo de cada item de Média ponderada."
+msgid "The enable resets each item's stock to its on-hand quantity at the cutover date, at the unit cost below. Review the cost of every item: a FIFO or LIFO item opens at the value of its cost layers unless you enter another cost."
+msgstr "A ativação redefine o estoque de cada item para a quantidade em estoque na data da virada, pelo custo unitário abaixo. Revise o custo de cada item: um item FIFO ou LIFO começa com o valor de suas camadas de custo, a menos que você informe outro custo."
 
 msgid "The end date of the lease"
 msgstr "A data final do arrendamento"
@@ -32843,8 +32846,8 @@ msgstr "O nome de usuário do bot"
 msgid "The users in this group; group-scoped permissions and notifications apply to each member, and users may belong to multiple groups (effective permissions are the union)."
 msgstr "Os usuários neste grupo; permissões e notificações com escopo de grupo se aplicam a cada membro, e usuários podem pertencer a vários grupos (permissões efetivas são a união)."
 
-msgid "The value of the cost layers dated before the cutover."
-msgstr "O valor das camadas de custo datadas antes da transição."
+msgid "The value of the cost layers dated before the cutover: <0/>"
+msgstr "O valor das camadas de custo com data anterior à virada: <0/>"
 
 msgid "The values break a rule on this record."
 msgstr "Os valores violam uma regra neste registro."
@@ -35033,6 +35036,10 @@ msgstr "Usar Sub-Montagem"
 
 msgid "Use the Bill of Materials"
 msgstr "Usar a Lista de Materiais"
+
+#. placeholder {0}: item.readableId
+msgid "Use the calculated cost for {0}"
+msgstr ""
 
 msgid "Use the record's value"
 msgstr "Usar o valor do registro"
