@@ -4,7 +4,7 @@
 
 import { useField } from "@carbon/form";
 import { FormControl, FormHelperText, FormLabel } from "@carbon/react";
-import { getFieldId } from "@carbon/testing";
+import { getTestId } from "@carbon/testing";
 import { useLingui } from "@lingui/react/macro";
 
 import { Select } from "~/components";
@@ -49,7 +49,10 @@ const UnitHint = ({
     v === "Fixed" ? t`Fixed` : t`Per Unit`;
 
   return (
-    <FormControl data-testid={getFieldId(name)} className={props.className}>
+    <FormControl
+      data-testid={getTestId("field", name)}
+      className={props.className}
+    >
       {label && (
         <FormLabel
           htmlFor={name}

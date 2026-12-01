@@ -30,7 +30,7 @@ import {
   TooltipTrigger,
   useDisclosure
 } from "@carbon/react";
-import { getFieldId } from "@carbon/testing";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LuFilter, LuTriangleAlert } from "react-icons/lu";
@@ -305,7 +305,7 @@ const Item = ({
   return (
     <>
       <FormControl
-        data-testid={getFieldId(name)}
+        data-testid={getTestId("field", name)}
         isInvalid={!!error}
         className="w-full"
       >

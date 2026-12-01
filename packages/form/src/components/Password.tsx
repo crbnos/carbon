@@ -14,7 +14,7 @@ import {
   InputRightElement,
   LabelWithHelp
 } from "@carbon/react";
-import { getFieldId } from "@carbon/testing";
+import { getTestId } from "@carbon/testing";
 import { forwardRef, useState } from "react";
 import { BiHide, BiShowAlt } from "react-icons/bi";
 import { useField } from "../hooks";
@@ -42,7 +42,7 @@ const Password = forwardRef<HTMLInputElement, FormPasswordProps>(
 
     return (
       <FormControl
-        data-testid={getFieldId(name)}
+        data-testid={getTestId("field", name)}
         isInvalid={!!error}
         isRequired={isRequired}
       >

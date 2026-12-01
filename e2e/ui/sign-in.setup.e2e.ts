@@ -10,7 +10,7 @@ import {
   type TestFormInput
 } from "@carbon/testing/helpers";
 
-const signIn = form<TestFormInput<typeof magicLinkValidator>>("login.form");
+const signIn = form<TestFormInput<typeof magicLinkValidator>>("login");
 
 // The email alone signs in: the app takes the local sign-in shortcut
 // (DEV_BYPASS_EMAIL). The session is the MES's too.

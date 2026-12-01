@@ -18,7 +18,6 @@ export {
   type RecordContext,
   unique
 } from "./record.ts";
-export { getRegistryId, TestRegistry } from "./registry.ts";
 export type { MesApp } from "./mes.ts";
 export { form, type TestFormInput } from "./form.ts";
 export type { Ui } from "./ui.ts";

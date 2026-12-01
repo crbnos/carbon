@@ -13,9 +13,9 @@ import type {
   jobValidator
 } from "~/modules/production/production.models";
 
-const newJob = form<TestFormInput<typeof jobValidator>>("job.form");
+const newJob = form<TestFormInput<typeof jobValidator>>("job");
 const completion =
-  form<TestFormInput<typeof jobCompleteValidator>>("job.completeDialog");
+  form<TestFormInput<typeof jobCompleteValidator>>("job.complete");
 
 export interface JobInput {
   /** A part made in house (`replenishmentSystem: "Make"`), by the ID the item picker lists. */
@@ -48,7 +48,7 @@ export const job = defineRecord({
     async release() {
       await app.open(`/x/job/${job.id}/details`);
       await ui.action("job.release").tap();
-      await ui.within("job.releaseDialog").submit();
+      await ui.dialog("job.release").submit();
     },
     /** Completes the job, putting `quantity` of the part in stock. */
     async complete(quantity: number) {
@@ -59,7 +59,7 @@ export const job = defineRecord({
     async cancel() {
       await app.open(`/x/job/${job.id}/details`);
       await ui.action("job.cancel").tap();
-      await ui.within("job.cancelDialog").submit();
+      await ui.dialog("job.cancel").submit();
     }
   }),
 

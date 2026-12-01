@@ -11,7 +11,7 @@ import {
   InputOTPGroup,
   InputOTPSlot
 } from "@carbon/react";
-import { getFieldId } from "@carbon/testing";
+import { getTestId } from "@carbon/testing";
 import type { ReactNode } from "react";
 import { forwardRef, useEffect } from "react";
 import { useControlField, useField } from "../hooks";
@@ -65,7 +65,7 @@ const InputOTP = forwardRef<HTMLInputElement, FormInputOTPProps>(
 
     return (
       <FormControl
-        data-testid={getFieldId(name)}
+        data-testid={getTestId("field", name)}
         isInvalid={!!error}
         isRequired={isRequired}
       >

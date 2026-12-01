@@ -14,7 +14,7 @@ import type { supplierValidator } from "~/modules/purchasing/purchasing.models";
 
 type SupplierInput = TestFormInput<typeof supplierValidator>;
 
-const newSupplier = form<SupplierInput>("supplier.form");
+const newSupplier = form<SupplierInput>("supplier");
 
 export const supplier = defineRecord({
   name: "supplier",
@@ -45,7 +45,7 @@ export const supplier = defineRecord({
     async approve() {
       await app.open(`/x/supplier/${supplier.id}/details`);
       await ui.action("supplier.approve").tap();
-      await ui.within("approval.decideDialog").submit();
+      await ui.dialog("approval.decide").submit();
     }
   }),
 

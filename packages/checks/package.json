@@ -24,6 +24,7 @@
     "@carbon/database": "workspace:*",
     "@carbon/ee": "workspace:*",
     "@carbon/env": "workspace:*",
+    "@carbon/testing": "workspace:*",
     "@types/node": "catalog:",
     "@types/pg": "8.15.6",
     "libpg-query": "18.1.5",

@@ -72,6 +72,7 @@ import { noNoopOpenChange } from "./conformance/ui/no-noop-open-change";
 import { noRawRevalidator } from "./conformance/ui/no-raw-revalidator";
 import { noUnguardedSubmit } from "./conformance/ui/no-unguarded-submit";
 import { noUnmountingDialog } from "./conformance/ui/no-unmounting-dialog";
+import { unusedTestId } from "./conformance/ui/unused-test-id";
 
 /** Every conformance check, by subject. A new check is one import and one line here. */
 export const CHECKS: Check[] = [
@@ -143,5 +144,6 @@ export const CHECKS: Check[] = [
   linguiMacroMisuse,
   noInlineSensorOptions,
   listSelectCoversColumns,
-  noLiteralTestId
+  noLiteralTestId,
+  unusedTestId
 ];

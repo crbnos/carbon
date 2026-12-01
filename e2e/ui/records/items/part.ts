@@ -19,8 +19,8 @@ import type {
 export type PartInput = TestFormInput<typeof partValidator>;
 export type CostInput = TestFormInput<typeof itemCostValidator>;
 
-export const newPart = form<PartInput>("part.form");
-const costing = form<CostInput>("part.costingForm");
+export const newPart = form<PartInput>("part");
+const costing = form<CostInput>("part.costing");
 
 export const part = defineRecord({
   name: "part",

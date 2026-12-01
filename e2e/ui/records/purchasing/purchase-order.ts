@@ -17,8 +17,8 @@ import type {
 type LineInput = TestFormInput<typeof purchaseOrderLineValidator>;
 
 const newOrder =
-  form<TestFormInput<typeof purchaseOrderValidator>>("purchaseOrder.form");
-const newLine = form<LineInput>("purchaseOrder.lineForm");
+  form<TestFormInput<typeof purchaseOrderValidator>>("purchaseOrder");
+const newLine = form<LineInput>("purchaseOrder.line");
 
 /** A line of `part`, which the item picker lists by its part ID. */
 export type PurchaseOrderLineInput = Omit<LineInput, "itemId"> & {
@@ -57,7 +57,7 @@ export const purchaseOrder = defineRecord({
     async finalize() {
       await app.open(`/x/purchase-order/${order.id}/details`);
       await ui.action("purchaseOrder.finalize").tap();
-      await ui.within("purchaseOrder.finalizeDialog").submit();
+      await ui.dialog("purchaseOrder.finalize").submit();
     },
 
     /** Starts a receipt for everything outstanding. It stays a draft until posted. */

@@ -23,11 +23,11 @@ export const receipt = defineRecord({
     async post(options: { acknowledgeWarnings?: boolean } = {}) {
       await app.open(`/x/receipt/${receipt.id}/details`);
       await ui.action("receipt.post").tap();
-      const confirm = ui.within("receipt.postDialog");
+      const confirm = ui.dialog("receipt.post");
       await confirm.submit();
       // The post answers first; the rule question opens a render later. Wait
       // for one of the two ends: the question, or the dialog closing on success.
-      const warnings = ui.within("ruleViolation.dialog");
+      const warnings = ui.dialog("ruleViolation");
       const asked = warnings.action("submit").locator;
       const stillOpen = confirm.action("submit").locator;
       await expect

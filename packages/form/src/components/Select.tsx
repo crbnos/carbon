@@ -20,7 +20,7 @@ import {
   SelectValue,
   Spinner
 } from "@carbon/react";
-import { getFieldId } from "@carbon/testing";
+import { getTestId } from "@carbon/testing";
 import { useLingui } from "@lingui/react/macro";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import { forwardRef } from "react";
@@ -101,7 +101,7 @@ const Select = ({
 
   return (
     <FormControl
-      data-testid={getFieldId(name)}
+      data-testid={getTestId("field", name)}
       isInvalid={!!error}
       isRequired={isRequired}
       className={props.className}

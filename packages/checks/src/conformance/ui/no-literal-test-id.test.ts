@@ -25,7 +25,7 @@ describe("noLiteralTestId", () => {
   it("accepts an id from the list, a field id and a passed-through prop", () => {
     expect(
       scan(
-        `<Button data-testid={getRegistryId("quote.send")} />\n<FormControl data-testid={getFieldId(name)} />\n<Button data-testid={testId} />`
+        `<Button data-testid={getTestId("action", "quote.send")} />\n<FormControl data-testid={getTestId("field", name)} />\n<Button data-testid={testId} />`
       )
     ).toEqual([]);
   });

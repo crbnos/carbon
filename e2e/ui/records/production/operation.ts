@@ -13,10 +13,9 @@ import type { nonScrapQuantityValidator } from "@mes/services/models";
 import type { jobOperationValidator } from "~/modules/production/production.models";
 
 const newOperation =
-  form<TestFormInput<typeof jobOperationValidator>>("job.operationForm");
-const completed = form<TestFormInput<typeof nonScrapQuantityValidator>>(
-  "operation.quantityDialog"
-);
+  form<TestFormInput<typeof jobOperationValidator>>("job.operation");
+const completed =
+  form<TestFormInput<typeof nonScrapQuantityValidator>>("operation.quantity");
 
 export interface OperationInput {
   job: { id: string };

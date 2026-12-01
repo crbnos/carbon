@@ -13,7 +13,7 @@ import {
   PopoverTrigger,
   useMode
 } from "@carbon/react";
-import { getFieldId } from "@carbon/testing";
+import { getTestId } from "@carbon/testing";
 import { lazy, Suspense, useState } from "react";
 import { LuSmilePlus, LuTrash } from "react-icons/lu";
 
@@ -55,7 +55,7 @@ const EmojiPicker = ({ name }: EmojiPickerProps) => {
   };
 
   return (
-    <FormControl data-testid={getFieldId(name)}>
+    <FormControl data-testid={getTestId("field", name)}>
       <input type="hidden" name={name} value={value ?? ""} />
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>

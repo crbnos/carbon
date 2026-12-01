@@ -4,12 +4,7 @@
 
 import { expect, type Locator, type Screen } from "e2e";
 import type { FieldValue, FieldValues, Form } from "./form.ts";
-import {
-  type ActionKey,
-  getFieldId,
-  getRegistryId,
-  type ScopeKey
-} from "./registry.ts";
+import { getTestId, type TestIdName } from "./registry.ts";
 
 /**
  * The app as a test sees it: actions, fields, forms and dialogs found by their
@@ -18,7 +13,9 @@ import {
  */
 export interface Ui {
   /** A button or menu item. */
-  action(key: ActionKey): Action;
+  action(name: TestIdName<"action">): Action;
+  /** The same calls, inside a dialog. */
+  dialog(name: TestIdName<"dialog">): Ui;
   /** Fills the form's fields, in the order given, and saves it. A field given
    *  as undefined is left as it is. */
   save<Input extends FieldValues>(
@@ -27,8 +24,6 @@ export interface Ui {
   ): Promise<void>;
   /** Taps this scope's submit button and waits for the app to answer. */
   submit(): Promise<void>;
-  /** The same calls, inside a dialog or a form. */
-  within(key: ScopeKey): Ui;
   /** Waits until the page is hydrated and no navigation or request runs. */
   idle(): Promise<void>;
 }
@@ -36,7 +31,6 @@ export interface Ui {
 /** Where `save` fills: no test calls `fill`, whose names no form checks. */
 interface Scope extends Ui {
   fill(name: string, value: FieldValue): Promise<void>;
-  within(key: ScopeKey): Scope;
 }
 
 export interface Action {
@@ -190,11 +184,10 @@ export function createUi(
     await idle(ANSWER_TIMEOUT);
   };
 
-  const within = (key: ScopeKey) =>
-    createUi(screen, page, scope.getByTestId(getRegistryId(key)));
+  const within = (id: string) => createUi(screen, page, scope.getByTestId(id));
 
-  const action = (key: ActionKey): Action => {
-    const id = getRegistryId(key);
+  const action = (name: TestIdName<"action">): Action => {
+    const id = getTestId("action", name);
     const locator = scope.getByTestId(id);
     return {
       locator,
@@ -214,17 +207,17 @@ export function createUi(
 
   const fill = async (name: string, value: FieldValue) => {
     await idle();
-    const id = getFieldId(name);
+    const id = getTestId("field", name);
     await fillField(page, scope.getByTestId(id), value, id);
   };
 
   return {
     action,
-    within,
+    dialog: (name) => within(getTestId("dialog", name)),
     fill,
     submit,
-    async save({ key }, input) {
-      const scope = within(key);
+    async save({ name: form }, input) {
+      const scope = within(getTestId("form", form));
       for (const [name, value] of Object.entries(input)) {
         if (value !== undefined) await scope.fill(name, value);
       }

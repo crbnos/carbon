@@ -15,7 +15,7 @@ import {
   SHORTCUTS,
   useReportUnsavedChanges
 } from "@carbon/react";
-import { getRegistryId } from "@carbon/testing";
+import { getTestId } from "@carbon/testing";
 import { Trans } from "@lingui/react/macro";
 import type { FormScope } from "@rvf/react";
 import {
@@ -196,7 +196,7 @@ const SubmitButton = forwardRef<
           isDisabled={isDisabled || isSubmitting || !isIdle}
           shortcut={shortcut === false ? undefined : shortcut}
           shortcutGuard={shortcutGuard}
-          data-testid={getRegistryId("submit")}
+          data-testid={getTestId("action", "submit")}
           {...props}
         >
           {children}

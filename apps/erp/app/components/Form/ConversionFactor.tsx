@@ -27,7 +27,7 @@ import {
   NumberInputStepper,
   VStack
 } from "@carbon/react";
-import { getFieldId } from "@carbon/testing";
+import { getTestId } from "@carbon/testing";
 import { SCALE_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ElementRef } from "react";
@@ -215,7 +215,7 @@ const ConversionFactor = forwardRef<
 
     return (
       <FormControl
-        data-testid={getFieldId(name)}
+        data-testid={getTestId("field", name)}
         isInvalid={!!error}
         isRequired={isRequired}
       >

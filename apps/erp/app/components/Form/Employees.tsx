@@ -9,7 +9,7 @@ import {
   FormHelperText,
   FormLabel
 } from "@carbon/react";
-import { getFieldId } from "@carbon/testing";
+import { getTestId } from "@carbon/testing";
 import { useState } from "react";
 import { UserSelect } from "../Selectors";
 import type {
@@ -38,7 +38,7 @@ const Employees = ({ name, label, helperText, ...props }: EmployeesProps) => {
   };
 
   return (
-    <FormControl data-testid={getFieldId(name)} isInvalid={!!error}>
+    <FormControl data-testid={getTestId("field", name)} isInvalid={!!error}>
       {label && (
         <FormLabel htmlFor={name} isOptional={fieldIsOptional}>
           {label}

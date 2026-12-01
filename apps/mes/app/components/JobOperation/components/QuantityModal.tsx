@@ -24,7 +24,7 @@ import {
   ModalTitle,
   VStack
 } from "@carbon/react";
-import { getRegistryId } from "@carbon/testing";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
 import { type RefObject, useRef, useState } from "react";
@@ -204,7 +204,6 @@ export function QuantityModal({
       }}
     >
       <ModalContent
-        data-testid={getRegistryId("operation.quantityDialog")}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           const target =
@@ -215,6 +214,7 @@ export function QuantityModal({
         }}
       >
         <ValidatedForm
+          data-testid={getTestId("form", "operation.quantity")}
           action={actionMap[type]}
           method="post"
           validator={validatorMap[type]}
@@ -441,7 +441,7 @@ export function QuantityModal({
                   : "primary"
               }
               type="submit"
-              data-testid={getRegistryId("submit")}
+              data-testid={getTestId("action", "submit")}
               isLoading={isSubmitting}
               disabled={
                 isSubmitting ||

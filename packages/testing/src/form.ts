@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { z } from "zod";
-import type { ScopeKey } from "./registry.ts";
+import type { TestIdName } from "./registry.ts";
 
 /** What a test can put in a field. A picker takes what it lists, such as a
  *  process's name, whatever id the form then posts. */
@@ -49,17 +49,14 @@ export type TestFormInput<Validator extends z.ZodType> = FillableFields<
   z.output<Validator>
 >;
 
-/** A form of the app: where it is, and what it takes. */
+/** A form of the app: its name in the list of test ids, and what it takes. */
 export interface Form<Input extends FieldValues> {
-  /** The form itself, or the dialog that holds it. */
-  readonly key: ScopeKey;
+  readonly name: TestIdName<"form">;
   /** For the type checker alone. */
   readonly input?: Input;
 }
 
-/** A form, declared once: `form<PartInput>("part.form")`. */
+/** A form, declared once: `form<PartInput>("part")`. */
 export const form = <Input extends FieldValues>(
-  key: ScopeKey
-): Form<Input> => ({
-  key
-});
+  name: TestIdName<"form">
+): Form<Input> => ({ name });

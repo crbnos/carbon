@@ -72,7 +72,7 @@ describe("TestFormInput", () => {
 
 /** Never run: what must not compile. The typecheck fails a line that does. */
 export async function refused(ui: Ui) {
-  const newPart = form<TestFormInput<typeof part>>("part.form");
+  const newPart = form<TestFormInput<typeof part>>("part");
   await ui.save(newPart, { name: "Bracket", replenishmentSystem: "Make" });
   // @ts-expect-error a field the form does not have
   await ui.save(newPart, { nmae: "Bracket" });
@@ -82,12 +82,12 @@ export async function refused(ui: Ui) {
   await ui.save(newPart, { unitCost: "4" });
   // @ts-expect-error a list, which no field is filled with
   await ui.save(newPart, { tags: ["a"] });
-  // @ts-expect-error a dialog is not an action
-  ui.action("job.completeDialog");
-  // @ts-expect-error an action holds nothing
-  ui.within("job.complete");
+  // @ts-expect-error a form is not an action
+  ui.action("part");
+  // @ts-expect-error an action is not a dialog
+  ui.dialog("operation.start");
   // @ts-expect-error a form says which it is
   form<Part>();
-  // @ts-expect-error a form is a form or a dialog, not an action
-  form<Part>("job.complete");
+  // @ts-expect-error a dialog is not a form
+  form<Part>("job.release");
 }

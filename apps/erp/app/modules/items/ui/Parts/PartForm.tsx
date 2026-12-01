@@ -22,7 +22,7 @@ import {
   toastError,
   VStack
 } from "@carbon/react";
-import { getRegistryId } from "@carbon/testing";
+import { getTestId } from "@carbon/testing";
 import { getFileSizeLimit } from "@carbon/utils/const";
 import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -246,7 +246,7 @@ const PartForm = ({
           <ValidatedForm
             action={isEditing ? undefined : path.to.newPart}
             method="post"
-            data-testid={getRegistryId("part.form")}
+            data-testid={getTestId("form", "part")}
             validator={partValidator}
             defaultValues={initialValues}
             fetcher={fetcher}

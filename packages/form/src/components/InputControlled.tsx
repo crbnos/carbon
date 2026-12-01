@@ -22,7 +22,7 @@ import {
   useInlineTriggerLabel,
   VStack
 } from "@carbon/react";
-import { getFieldId } from "@carbon/testing";
+import { getTestId } from "@carbon/testing";
 import type { ChangeEvent, ReactNode } from "react";
 import { forwardRef, useEffect, useRef, useState } from "react";
 import { useField } from "../hooks";
@@ -153,7 +153,7 @@ const InputControlled = forwardRef<HTMLInputElement, FormInputControlledProps>(
       </VStack>
     ) : (
       <FormControl
-        data-testid={getFieldId(name)}
+        data-testid={getTestId("field", name)}
         isInvalid={!!error}
         isRequired={isRequired}
         isDisabled={isDisabled}

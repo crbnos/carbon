@@ -23,7 +23,7 @@ import {
   PopoverTrigger,
   useMount
 } from "@carbon/react";
-import { getFieldId } from "@carbon/testing";
+import { getTestId } from "@carbon/testing";
 import { useLingui } from "@lingui/react/macro";
 import {
   type KeyboardEvent,
@@ -288,7 +288,7 @@ export default function EmailRecipients({
   };
 
   return (
-    <FormControl data-testid={getFieldId(name)} isInvalid={!!error}>
+    <FormControl data-testid={getTestId("field", name)} isInvalid={!!error}>
       {label && (
         <FormLabel htmlFor={name} isOptional={fieldIsOptional}>
           {label}
