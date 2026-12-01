@@ -3,15 +3,16 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { holdsGate } from "@carbon/database/access";
 import { fetchAll } from "@carbon/database/fetch-all";
 import { EPSILON } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
+import { chunkArray } from "@carbon/utils/arrays";
 import { datetime } from "@carbon/utils/datetime";
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData, useParams } from "react-router";
 import { usePermissions, useRouteData } from "~/hooks";
-import { sumInBase } from "~/modules/projects/contract-card";
 import {
   buildProjectCostFigures,
   contractLinesBillingProject,
@@ -22,6 +23,7 @@ import {
   getProjectContracts,
   getProjectJobs
 } from "~/modules/projects/projects.service";
+import { sumInBase } from "~/modules/projects/projects.utils";
 import type { Project } from "~/modules/projects/types";
 import ProjectMembers from "~/modules/projects/ui/Project/ProjectMembers";
 import ProjectOverview from "~/modules/projects/ui/Project/ProjectOverview";
@@ -38,6 +40,9 @@ const logger = getLogger("erp", "project-overview");
 /** The rows the Coming up and Recent activity cards show. */
 const COMING_UP_LIMIT = 6;
 const ACTIVITY_LIMIT = 6;
+
+/** Ids per `.in()` request, so the URL stays short. */
+const INVOICE_ID_BATCH_SIZE = 100;
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { api, client, companyId, permissions } = await authorize(request, {
@@ -167,6 +172,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     }))
   );
   const confirmedLineIds = confirmedLines.map((line) => line.id);
+  // The card is gated on the contracts (`canViewSales` above), but what the
+  // ledger posted is Accounting's and an invoice's rate is Invoicing's, so the
+  // reader's own client would leave both out. Only totals leave the server.
+  const trusted = getCarbonServiceRole();
   const billingLineIds = confirmedLines
     .filter((line) => line.billingMethod !== "Fixed")
     .map((line) => line.id);
@@ -197,7 +206,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           // What the recognition runs posted, already in base at the rates
           // they booked (the period end's, or the deferral's carried rate).
           fetchAll<{ amount: number }>(() =>
-            client
+            trusted
               .from("revenueRecognitionSchedule")
               .select("amount")
               .eq("companyId", companyId)
@@ -218,20 +227,23 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       )
     )
   ];
-  const invoiceRates =
-    salesInvoiceIds.length > 0
-      ? await client
-          .from("salesInvoice")
-          .select("id, exchangeRate")
-          .eq("companyId", companyId)
-          .in("id", salesInvoiceIds)
-      : null;
+  const invoiceRates = await Promise.all(
+    chunkArray(salesInvoiceIds, INVOICE_ID_BATCH_SIZE).map((ids) =>
+      trusted
+        .from("salesInvoice")
+        .select("id, exchangeRate")
+        .eq("companyId", companyId)
+        .in("id", ids)
+    )
+  );
+  const invoiceRatesError =
+    invoiceRates.find((result) => result.error)?.error ?? null;
   for (const [what, result] of [
     ["contract funding", funding],
     ["contract revenue", revenue],
     ["fixed price billing", fixedBilled],
     ["posted contract revenue", postedRevenue],
-    ["contract invoice rates", invoiceRates]
+    ["contract invoice rates", { error: invoiceRatesError }]
   ] as const) {
     if (result?.error) {
       logger.error("Failed to load a part of the project overview", {
@@ -243,7 +255,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     }
   }
   const rateOfInvoice = new Map(
-    (invoiceRates?.data ?? []).map((row) => [row.id, row.exchangeRate])
+    invoiceRates.flatMap((result) =>
+      (result.data ?? []).map((row) => [row.id, row.exchangeRate] as const)
+    )
   );
   const fixedBilledInBase = sumInBase(
     (fixedBilled?.data ?? []).map((row) => ({
@@ -251,9 +265,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       exchangeRate:
         (row.invoice.salesInvoiceId
           ? rateOfInvoice.get(row.invoice.salesInvoiceId)
-          : undefined) ??
-        rateOfLine.get(row.customerContractLineId) ??
-        null
+          : rateOfLine.get(row.customerContractLineId)) ?? null
     }))
   );
   const externalRevenue = sumInBase(
@@ -284,13 +296,19 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           ).id,
           funded: funded.total,
           incurred: sum(fundingRows.map((row) => Number(row.incurred))),
+          // A total missing one of its reads would read as a smaller amount.
           billed:
-            sum(fundingRows.map((row) => Number(row.billed))) +
-            fixedBilledInBase.total,
+            funding?.error || fixedBilled?.error || invoiceRatesError
+              ? null
+              : sum(fundingRows.map((row) => Number(row.billed))) +
+                fixedBilledInBase.total,
           unbilled: sum(fundingRows.map((row) => Number(row.unbilled))),
           revenue:
-            sum((postedRevenue?.data ?? []).map((row) => Number(row.amount))) +
-            externalRevenue.total
+            postedRevenue?.error || revenue?.error
+              ? null
+              : sum(
+                  (postedRevenue?.data ?? []).map((row) => Number(row.amount))
+                ) + externalRevenue.total
         }
       : null;
   const draftContract = contracts.find(

@@ -92,9 +92,11 @@ type ProjectOverviewProps = {
     id: string;
     funded: number;
     incurred: number;
-    billed: number;
+    /** Null when it could not be read. */
+    billed: number | null;
     unbilled: number;
-    revenue: number;
+    /** Null when it could not be read. */
+    revenue: number | null;
   } | null;
   /** The project contract rows of Needs attention; null without
    *  `view: sales`. */
@@ -559,7 +561,7 @@ function ContractCard({
             currency (P5). */}
         <FundingBar
           position={{
-            billed: contract.billed,
+            billed: contract.billed ?? 0,
             unbilled: contract.unbilled,
             incurred: contract.incurred
           }}

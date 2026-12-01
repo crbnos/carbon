@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { sumInBase } from "./contract-card";
+import { sumInBase } from "./projects.utils";
 
 describe("sumInBase", () => {
   it("converts each amount at its own document's rate before adding", () => {
