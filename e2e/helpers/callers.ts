@@ -18,7 +18,10 @@ type Handles = Omit<
 
 /** The caller's client is the service role: the operation's own filters are
  *  what keeps another company's rows out. */
-export function callersOf(f: Company, client: SupabaseClient<Database>) {
+export function callersOf(
+  f: Pick<Company, "companyId" | "groupId" | "db">,
+  client: SupabaseClient<Database>
+) {
   const company = { id: f.companyId, groupId: f.groupId };
   const context = (actor: Actor, handles: Handles = {}) =>
     testContext({

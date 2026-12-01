@@ -204,6 +204,9 @@ export const manifest = {
     delete: false
   }),
   accountingCutoverIgnoredInvoice: company(),
+  // Read and written only through Kysely: `setCutoverItemCost` (gated by
+  // accounting setup Edit) and the cutover inventory reads.
+  accountingCutoverItemCost: serviceOnly(),
   accountingPeriod: company(),
   accountingPeriodBalance: company({
     delete: "update"
