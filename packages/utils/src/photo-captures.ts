@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import { z } from "zod";
+
+/**
+ * The named photos an Inspection step asks for, stored as JSON on the step.
+ * The ERP validates the setup with `photoCapturesSchema`; the MES record paths
+ * decide what to store with `checkStepFiles`, so both apply the same rules.
+ */
+export type PhotoCapture = {
+  id: string;
+  label: string;
+  required: boolean;
+  referenceImagePath: string | null;
+};
+
+export type PhotoCaptures = {
+  items: PhotoCapture[];
+  keepFullResolution: boolean;
+};
+
+// Keeps the numbered strip on one row of a tablet.
+export const MAX_PHOTO_CAPTURES = 10;
+export const PHOTO_MAX_DIMENSION = 3000;
+
+export const photoCaptureSchema = z.object({
+  id: z.string().refine((id) => id.trim() !== ""),
+  label: z.string().trim().min(1),
+  required: z.boolean(),
+  referenceImagePath: z.string().nullable().default(null)
+});
+
+export const photoCapturesSchema = z
+  .object({
+    items: z.array(photoCaptureSchema),
+    keepFullResolution: z.boolean().default(false)
+  })
+  .superRefine(({ items }, ctx) => {
+    if (items.length > MAX_PHOTO_CAPTURES) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["items"],
+        message: `A step can have at most ${MAX_PHOTO_CAPTURES} photos`
+      });
+    }
+    const labels = items.map((item) => item.label.trim().toLowerCase());
+    if (new Set(labels).size !== labels.length) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["items"],
+        message: "Each photo needs a different label"
+      });
+    }
+    const ids = items.map((item) => item.id);
+    if (new Set(ids).size !== ids.length) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["items"],
+        message: "Each photo needs a different id"
+      });
+    }
+  });
+
+const NO_PHOTO_CAPTURES: PhotoCaptures = {
+  items: [],
+  keepFullResolution: false
+};
+
+/** Reads the stored JSON. A bad item is dropped rather than hiding the rest. */
+export function parsePhotoCaptures(value: unknown): PhotoCaptures {
+  if (typeof value !== "object" || value === null) return NO_PHOTO_CAPTURES;
+  const { items, keepFullResolution } = value as Record<string, unknown>;
+  if (!Array.isArray(items)) return NO_PHOTO_CAPTURES;
+  return {
+    items: items.flatMap((item) => {
+      const parsed = photoCaptureSchema.safeParse(item);
+      return parsed.success ? [parsed.data] : [];
+    }),
+    keepFullResolution: keepFullResolution === true
+  };
+}
+
+export function hasRequiredPhoto(value: unknown): boolean {
+  return parsePhotoCaptures(value).items.some((item) => item.required);
+}
+
+export type StepFileInput = {
+  path: string;
+  fileName: string;
+  contentType?: string | null;
+  photoCaptureId?: string | null;
+};
+
+export type StepFileToStore = StepFileInput & {
+  photoCaptureId: string | null;
+  label: string;
+  sortOrder: number;
+};
+
+const NOT_PART_OF_STEP = "A photo is not part of this step";
+
+function isUnderPrefix(path: string, pathPrefix: string): boolean {
+  // `..` would climb out of the prefix while still starting with it.
+  return (
+    path.startsWith(pathPrefix) &&
+    !path.split("/").some((segment) => segment === "..")
+  );
+}
+
+/**
+ * Which files a step record stores, or why it is refused. The caller checks
+ * the files' storage paths are its own with `pathPrefix`
+ * (`${companyId}/job/${operationId}/${stepId}/`).
+ */
+export function checkStepFiles(args: {
+  stepType: string;
+  photoCaptures: unknown;
+  files: StepFileInput[];
+  legacyValue?: string | null;
+  pathPrefix: string;
+}): { ok: true; files: StepFileToStore[] } | { ok: false; refusal: string } {
+  const { stepType, photoCaptures, legacyValue, pathPrefix } = args;
+
+  if (stepType !== "Inspection") {
+    if (args.files.length > 0) {
+      return { ok: false, refusal: "This step takes no photos" };
+    }
+    return { ok: true, files: [] };
+  }
+
+  // Older clients send the one photo's path as the record's value.
+  let files = args.files;
+  if (files.length === 0 && legacyValue && legacyValue.trim() !== "") {
+    files = [
+      {
+        path: legacyValue,
+        fileName: legacyValue.split("/").pop() ?? legacyValue,
+        photoCaptureId: null
+      }
+    ];
+  }
+
+  if (files.some((file) => !isUnderPrefix(file.path, pathPrefix))) {
+    return { ok: false, refusal: NOT_PART_OF_STEP };
+  }
+
+  const { items } = parsePhotoCaptures(photoCaptures);
+
+  if (items.length === 0) {
+    if (files.length > 1) {
+      return { ok: false, refusal: "This step takes one photo" };
+    }
+    if (files.some((file) => file.photoCaptureId)) {
+      return { ok: false, refusal: NOT_PART_OF_STEP };
+    }
+    return {
+      ok: true,
+      files: files.map((file) => ({
+        ...file,
+        photoCaptureId: null,
+        label: "Photo",
+        sortOrder: 0
+      }))
+    };
+  }
+
+  const ids = new Set(items.map((item) => item.id));
+  const taken = new Set<string>();
+  for (const file of files) {
+    if (!file.photoCaptureId || !ids.has(file.photoCaptureId)) {
+      return { ok: false, refusal: NOT_PART_OF_STEP };
+    }
+    if (taken.has(file.photoCaptureId)) {
+      return { ok: false, refusal: "Take one photo for each view" };
+    }
+    taken.add(file.photoCaptureId);
+  }
+
+  const missing = items
+    .filter((item) => item.required && !taken.has(item.id))
+    .map((item) => item.label);
+  if (missing.length > 0) {
+    return { ok: false, refusal: `Take a photo for: ${missing.join(", ")}` };
+  }
+
+  const fileById = new Map(files.map((file) => [file.photoCaptureId, file]));
+  return {
+    ok: true,
+    files: items
+      .flatMap((item) => {
+        const file = fileById.get(item.id);
+        return file
+          ? [{ ...file, photoCaptureId: item.id, label: item.label }]
+          : [];
+      })
+      .map((file, sortOrder) => ({ ...file, sortOrder }))
+  };
+}
