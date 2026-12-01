@@ -2737,6 +2737,9 @@ msgstr "一部を記録"
 msgid "Record sections"
 msgstr "レコードのセクション"
 
+msgid "Record this step from each job"
+msgstr ""
+
 msgid "Recorded"
 msgstr "記録済"
 

@@ -2737,6 +2737,9 @@ msgstr "Zapisz częściowo"
 msgid "Record sections"
 msgstr "Sekcje rekordu"
 
+msgid "Record this step from each job"
+msgstr ""
+
 msgid "Recorded"
 msgstr "Zaraportowano"
 

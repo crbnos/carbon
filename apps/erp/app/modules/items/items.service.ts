@@ -5684,6 +5684,7 @@ export async function duplicateMethodOperationStep(
       minValue: src.minValue,
       maxValue: src.maxValue,
       listValues: src.listValues,
+      photoCaptures: src.photoCaptures,
       sortOrder: nextSortOrder,
       companyId: args.companyId,
       createdBy: args.createdBy

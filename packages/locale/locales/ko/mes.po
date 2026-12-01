@@ -2737,6 +2737,9 @@ msgstr "부분 기록"
 msgid "Record sections"
 msgstr "레코드 구간"
 
+msgid "Record this step from each job"
+msgstr ""
+
 msgid "Recorded"
 msgstr "기록됨"
 

@@ -2737,6 +2737,9 @@ msgstr "Kısmi Kaydı"
 msgid "Record sections"
 msgstr "Kayıt bölümleri"
 
+msgid "Record this step from each job"
+msgstr ""
+
 msgid "Recorded"
 msgstr "Kaydedildi"
 

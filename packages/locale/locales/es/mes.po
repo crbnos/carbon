@@ -2737,6 +2737,9 @@ msgstr "Registrar Parcial"
 msgid "Record sections"
 msgstr "Secciones del registro"
 
+msgid "Record this step from each job"
+msgstr ""
+
 msgid "Recorded"
 msgstr "Registrado"
 

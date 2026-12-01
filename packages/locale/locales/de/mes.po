@@ -2737,6 +2737,9 @@ msgstr "Teilweise aufzeichnen"
 msgid "Record sections"
 msgstr "Abschnitte des Datensatzes"
 
+msgid "Record this step from each job"
+msgstr ""
+
 msgid "Recorded"
 msgstr "Aufgezeichnet"
 

@@ -5478,6 +5478,7 @@ export async function duplicateJobOperationStep(
       minValue: src.minValue,
       maxValue: src.maxValue,
       listValues: src.listValues,
+      photoCaptures: src.photoCaptures,
       sortOrder: nextSortOrder,
       companyId: args.companyId,
       createdBy: args.createdBy
@@ -11472,6 +11473,7 @@ export async function syncAssemblyInstructionToOperation(
         "minValue",
         "maxValue",
         "listValues",
+        "photoCaptures",
         "fileTypes",
         "sortOrder"
       ])
@@ -11661,6 +11663,7 @@ export async function syncAssemblyInstructionToOperation(
         minValue: source.minValue,
         maxValue: source.maxValue,
         listValues: source.listValues,
+        photoCaptures: source.photoCaptures,
         fileTypes: source.fileTypes,
         sortOrder: firstSortOrder + index
       };
@@ -16898,6 +16901,7 @@ const CORRECTION_STEP_COLUMNS = [
   "minValue",
   "maxValue",
   "listValues",
+  "photoCaptures",
   "unitOfMeasureCode",
   "fileTypes",
   "description"
@@ -21556,6 +21560,7 @@ export async function getMethod(
                       minValue: step.minValue,
                       maxValue: step.maxValue,
                       listValues: step.listValues,
+                      photoCaptures: step.photoCaptures,
                       fileTypes: step.fileTypes,
                       assemblyInstructionStepId: step.assemblyInstructionStepId,
                       companyId,
@@ -21904,6 +21909,7 @@ export async function getMethod(
                       minValue: step.minValue,
                       maxValue: step.maxValue,
                       listValues: step.listValues,
+                      photoCaptures: step.photoCaptures,
                       fileTypes: step.fileTypes,
                       assemblyInstructionStepId: step.assemblyInstructionStepId,
                       companyId,
@@ -22568,6 +22574,7 @@ export async function getMethod(
                       minValue: step.minValue,
                       maxValue: step.maxValue,
                       listValues: step.listValues,
+                      photoCaptures: step.photoCaptures,
                       fileTypes: step.fileTypes,
                       assemblyInstructionStepId: step.assemblyInstructionStepId,
                       companyId,
@@ -23100,6 +23107,7 @@ export async function getMethod(
                 description: matchingProcedureStep.description,
                 minValue: matchingProcedureStep.minValue,
                 maxValue: matchingProcedureStep.maxValue,
+                photoCaptures: matchingProcedureStep.photoCaptures,
                 updatedAt: datetime.timestamp(),
                 updatedBy: userId
               })
@@ -23142,6 +23150,7 @@ export async function getMethod(
                 description: toTiptapDoc(attr.description),
                 minValue: attr.minValue,
                 maxValue: attr.maxValue,
+                photoCaptures: attr.photoCaptures,
                 companyId,
                 createdBy: userId,
                 updatedBy: userId
@@ -26502,6 +26511,7 @@ async function insertAssemblyDataForJobOperation(
         minValue: source.minValue,
         maxValue: source.maxValue,
         listValues: source.listValues,
+        photoCaptures: source.photoCaptures,
         fileTypes: source.fileTypes,
         sortOrder: firstSortOrder + index,
         assemblyInstructionStepId: source.id,

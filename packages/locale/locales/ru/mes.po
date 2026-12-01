@@ -2737,6 +2737,9 @@ msgstr "Записать частичный результат"
 msgid "Record sections"
 msgstr "Разделы записи"
 
+msgid "Record this step from each job"
+msgstr ""
+
 msgid "Recorded"
 msgstr "Записано"
 

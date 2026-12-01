@@ -2737,6 +2737,9 @@ msgstr "आंशिक रिकॉर्ड करें"
 msgid "Record sections"
 msgstr "रिकॉर्ड खंड"
 
+msgid "Record this step from each job"
+msgstr ""
+
 msgid "Recorded"
 msgstr "रिकॉर्ड किया गया"
 

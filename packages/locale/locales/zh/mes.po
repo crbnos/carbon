@@ -2737,6 +2737,9 @@ msgstr "记录部分"
 msgid "Record sections"
 msgstr "记录分区"
 
+msgid "Record this step from each job"
+msgstr ""
+
 msgid "Recorded"
 msgstr "已记录"
 
