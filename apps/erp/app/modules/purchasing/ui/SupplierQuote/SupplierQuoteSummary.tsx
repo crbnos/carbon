@@ -272,6 +272,7 @@ const LinePricingOptions = ({
   const { id } = useParams();
   if (!id) throw new Error("Could not find quote id");
   const unitOfMeasures = useUnitOfMeasure();
+  const rateFormatter = useCurrencyFormatter({ rate: true });
 
   return (
     <VStack spacing={4} className="w-full">
@@ -331,7 +332,7 @@ const LinePricingOptions = ({
                       <VStack spacing={0}>
                         <MoneyText
                           value={option.unitPrice ?? 0}
-                          formatter={formatter}
+                          formatter={rateFormatter}
                           rate
                         />
                         {line.conversionFactor !== 1 && (
@@ -341,7 +342,7 @@ const LinePricingOptions = ({
                                 (option.unitPrice ?? 0) /
                                 (line.conversionFactor ?? 1)
                               }
-                              formatter={formatter}
+                              formatter={rateFormatter}
                               rate
                             />
                           </span>
