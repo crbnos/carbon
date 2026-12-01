@@ -323,16 +323,17 @@ const InvoicedProgress = ({
   total: number;
   currencyCode?: string | null;
 }) => {
-  const formatter = useCurrencyFormatter({
-    currency: currencyCode ?? undefined
-  });
+  const baseCurrency = useBaseCurrency();
+  const currency = currencyCode ?? baseCurrency;
+  const formatter = useCurrencyFormatter({ currency });
   if (total <= 0) return <span>—</span>;
   return (
     <BarProgress
       className="min-w-32"
       progress={invoiced}
       max={total}
-      value={formatter.format(invoiced)}
+      value={<Money value={invoiced} currency={currency} />}
+      valueText={formatter.format(invoiced)}
     />
   );
 };

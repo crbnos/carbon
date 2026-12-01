@@ -10,7 +10,7 @@ import {
   HStack,
   VStack
 } from "@carbon/react";
-import type { ReactNode } from "react";
+import { isValidElement, type ReactNode } from "react";
 import { LuChevronRight } from "react-icons/lu";
 import type { DiffStatus } from "~/modules/shared/diff";
 import { DiffBadge } from "./diff-ui";
@@ -40,6 +40,13 @@ export function formatValue(field: string, value: unknown): string {
   if (field === "workInstruction" || typeof value === "object") return "Set";
   if (typeof value === "boolean") return value ? "Yes" : "No";
   return String(value);
+}
+
+// What a pill shows: a caller's own element (an amount) as it is, else the text.
+function pillContent(field: string, value: unknown) {
+  if (isValidElement(value)) return { children: value };
+  const text = formatValue(field, value);
+  return { children: text, title: text };
 }
 
 // The audit-log red/green pill (mirrors AuditLogDrawer's ChangePill).
@@ -90,20 +97,14 @@ export function FieldRow({
   after: unknown;
   labels: Record<string, string>;
 }) {
-  const beforeText = formatValue(field, before);
-  const afterText = formatValue(field, after);
   return (
     <div className="flex min-w-0 items-center gap-2 text-xs">
       <span className="min-w-[6rem] shrink-0 text-muted-foreground">
         {humanizeField(field, labels)}
       </span>
-      <Pill variant="old" title={beforeText}>
-        {beforeText}
-      </Pill>
+      <Pill variant="old" {...pillContent(field, before)} />
       <span className="shrink-0 text-muted-foreground">→</span>
-      <Pill variant="new" title={afterText}>
-        {afterText}
-      </Pill>
+      <Pill variant="new" {...pillContent(field, after)} />
     </div>
   );
 }
@@ -120,15 +121,12 @@ export function ValueRow({
   variant: "old" | "new";
   labels: Record<string, string>;
 }) {
-  const text = formatValue(field, value);
   return (
     <div className="flex min-w-0 items-center gap-2 text-xs">
       <span className="min-w-[6rem] shrink-0 text-muted-foreground">
         {humanizeField(field, labels)}
       </span>
-      <Pill variant={variant} title={text}>
-        {text}
-      </Pill>
+      <Pill variant={variant} {...pillContent(field, value)} />
     </div>
   );
 }

@@ -484,6 +484,7 @@ function BudgetCard({ figures }: { figures: ProjectOverviewProps["figures"] }) {
   const hasBudget = budget !== null && budget > 0;
   const isOverBudget = hasBudget && figures.actual > budget;
   const actualText = money.format(figures.actual);
+  const baseCurrency = useBaseCurrency();
   const budgetText = hasBudget ? money.format(budget) : "";
   const committedText = money.format(figures.committed);
 
@@ -507,7 +508,7 @@ function BudgetCard({ figures }: { figures: ProjectOverviewProps["figures"] }) {
         <div className="flex flex-col gap-3">
           <span className="text-sm tabular-nums">
             <span className={cn(isOverBudget && "text-red-500")}>
-              {actualText}
+              <Money value={figures.actual} currency={baseCurrency} />
             </span>{" "}
             <span className="text-muted-foreground">
               <Trans>of {budgetText}</Trans>
