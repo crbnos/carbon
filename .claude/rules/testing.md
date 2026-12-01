@@ -287,7 +287,8 @@ Reproduce the bug first, red then green. Then ask the three questions. A bug
 in a decision gets a committed test at that decision's seam. A wiring bug (a
 wrong argument passed between two of our modules, a missing `await`) usually
 has no honest committed test: typecheck or the database test covers it.
-Record the proof in the run log and say so in the commit message.
+Put the proof (the failing run, then the passing one) in the commit message or
+the PR body's Evidence section: a run log is local and no reviewer can open it.
 
 ## When a test breaks on a refactor
 

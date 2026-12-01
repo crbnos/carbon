@@ -213,7 +213,7 @@ IMPORTANT: Before any research or coding, match the task to this table. A single
 
 - Enter plan mode for any non-trivial task (3+ steps or architectural decisions).
 - If something goes wrong, stop and re-plan immediately.
-- Write implementation plans to `.ai/plans/{date}-{slug}.md` with checkable progress items (run logs go in `.ai/runs/`). Both are local working files and are gitignored: never commit one. Write the plan in the worktree that will execute it, since an untracked file does not reach another worktree. What a reviewer needs goes in the PR body.
+- Write implementation plans to `.ai/plans/{date}-{slug}.md` with checkable progress items (run logs go in `.ai/runs/{date}-{slug}.md`). Both are local working files and are gitignored: never commit one (a harness run folder, `.ai/runs/<id>/`, is not a run log and follows `.ai/docs/loop-system.md`). Open them by path: search tools skip gitignored files. Write the plan in the worktree that will execute it, since an untracked file does not reach another worktree. What a reviewer needs goes in the PR body.
 
 ### Subagent Strategy
 
@@ -229,7 +229,7 @@ IMPORTANT: Before any research or coding, match the task to this table. A single
 
 ### Self-Improvement Loop
 
-- After a correction, make the mistake impossible to repeat: a check in `@carbon/checks`, a test, or a comment beside the code that explains why. Do not write it down in `.ai/lessons.md`: a note does not fail when it goes stale.
+- After a correction, make the mistake impossible to repeat: a check in `@carbon/checks`, a test, or a comment beside the code that explains why. Knowledge that is not a mistake and that no check can see (a domain rule, how two modules connect) goes in the module `AGENTS.md` or the matching `.claude/rules/` file. Do not write it down in `.ai/lessons.md`: a note does not fail when it goes stale.
 
 ## Architecture Quick Reference
 

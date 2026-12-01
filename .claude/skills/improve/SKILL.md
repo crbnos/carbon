@@ -98,7 +98,7 @@ Then ask which findings to turn into plans (default suggestion: the top 3–5 pl
 
 ### Phase 4 — Write the plans
 
-For each selected finding, write one plan file using the template in [references/plan-template.md](references/plan-template.md) — **read it before writing the first plan**. Plans go in:
+For each selected finding, write one plan file using the template in [references/plan-template.md](references/plan-template.md) — **read it before writing the first plan**. Plans go in the folder below. It is gitignored, so the plans and their index exist only in the checkout that wrote them: run a later `/improve` from that same checkout, or it starts with no record of earlier findings.
 
 ```
 .ai/plans/improve/

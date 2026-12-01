@@ -21,7 +21,7 @@ bug."
 ## Step 0: Load context
 
 1. The bug report — full description, repro steps, linked threads/issues.
-2. `.ai/lessons.md` — known pitfalls in the affected area.
+2. `.ai/lessons.md` — search it for the affected area (too large to read whole).
 3. Root `AGENTS.md` Task Router → the matching `.claude/rules/` guides.
 4. The affected module/package `AGENTS.md`.
 

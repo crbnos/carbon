@@ -200,7 +200,8 @@ added — fix it.
 
 ## Output
 
-Write `.ai/runs/{YYYY-MM-DD}-repeated-mistakes-{slug}.md` in STE-80:
+Write `.ai/runs/{YYYY-MM-DD}-repeated-mistakes-{slug}.md` in STE-80. The file is
+local and gitignored, so put the same record in the PR body of the guards:
 
 ````markdown
 # Repeated mistakes: {cause family}, {window}
