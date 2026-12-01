@@ -17,10 +17,10 @@
   "devDependencies": {
     "@carbon/config": "workspace:*",
     "@carbon/utils": "workspace:*",
-    "@e2e-dev/web": "0.16.1",
+    "@e2e-dev/web": "0.17.0",
     "@faker-js/faker": "10.6.0",
     "@types/node": "catalog:",
-    "e2e": "0.24.0",
+    "e2e": "0.25.0",
     "typescript": "catalog:",
     "vitest": "catalog:",
     "zod": "catalog:",
