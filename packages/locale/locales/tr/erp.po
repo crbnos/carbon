@@ -1895,6 +1895,9 @@ msgstr "Taşeron, belirli yetkinliklere ve kullanılabilir saatlere sahip bir te
 msgid "A correction that moves posted time to another charge number. In DCAA mode it always waits for approval, and the person who asked for it cannot approve it."
 msgstr "Muhasebeleştirildi zamanı başka bir masraf numarasına taşıyan bir düzeltme. DCAA modunda her zaman onay bekler ve bunu talep eden kişi onaylayamaz."
 
+msgid "A cost entered for the cutover. Changing it needs permission to update accounting setup."
+msgstr "Devir için girilen bir maliyet. Bunu değiştirmek için muhasebe kurulumunu güncelleme iznine ihtiyaç vardır."
+
 msgid "A credit memo of <0/> for the early return is drafted too."
 msgstr "Erken iade için <0/> tutarında bir alacak dekontu da taslak olarak hazırlanır."
 
@@ -6545,6 +6548,9 @@ msgstr "CAD Modeli"
 
 msgid "Calculate from BOM"
 msgstr "BOM'dan Hesapla"
+
+msgid "Calculated <0/>"
+msgstr ""
 
 msgid "Calculated finished-good expiry"
 msgstr "Hesaplanan bitmiş ürün son kullanma tarihi"
@@ -31788,8 +31794,8 @@ msgstr "Sekiz disiplin kalite yöntemi, uygunsuzluk iş akışının görevleriy
 msgid "The employee accountable for this cost center — when purchase order approvals are on, they're the approver for spend posted against it."
 msgstr "Bu maliyet merkezi için sorumlu çalışan — satın alma siparişi onayları açık olduğunda, ona karşı kaydedilen harcamaların onaylayanı olur."
 
-msgid "The enable resets each item's stock to its on-hand quantity at the cutover date, at the unit cost below. Review the cost of every Average item."
-msgstr "Muhasebe etkinleştirmesi, her stok kartının stoğunu kesinti tarihindeki eldeki miktarına aşağıdaki birim maliyetle sıfırlar. Ortalama maliyetli stok kartılarının maliyetini gözden geçirin."
+msgid "The enable resets each item's stock to its on-hand quantity at the cutover date, at the unit cost below. Review the cost of every item: a FIFO or LIFO item opens at the value of its cost layers unless you enter another cost."
+msgstr "Etkinleştirme, her stok kartının stoğunu devir tarihindeki elde bulunan miktara ve aşağıdaki birim maliyete sıfırlar. Her stok kartının maliyetini gözden geçirin: başka bir maliyet girmediğiniz sürece FIFO veya LIFO stok kartı, maliyet katmanlarının değeriyle açılır."
 
 msgid "The end date of the lease"
 msgstr "Kiralamanın bitiş tarihi"
@@ -32837,8 +32843,8 @@ msgstr "Botun kullanıcı adı"
 msgid "The users in this group; group-scoped permissions and notifications apply to each member, and users may belong to multiple groups (effective permissions are the union)."
 msgstr "Bu gruptaki kullanıcılar; grup kapsamlı izinler ve bildirimler her üyeye uygulanır ve kullanıcılar birden çok gruba ait olabilir (etkili izinler birleşimdir)."
 
-msgid "The value of the cost layers dated before the cutover."
-msgstr "Kesinti tarihinden öncesine ait maliyet katmanlarının değeri."
+msgid "The value of the cost layers dated before the cutover: <0/>"
+msgstr "Devirden önce tarihli maliyet katmanlarının değeri: <0/>"
 
 msgid "The values break a rule on this record."
 msgstr "Değerler bu kayıt üzerinde bir kuralı ihlal ediyor."
@@ -35027,6 +35033,10 @@ msgstr "Alt Montajı Kullan"
 
 msgid "Use the Bill of Materials"
 msgstr "Ürün Ağacını Kullan"
+
+#. placeholder {0}: item.readableId
+msgid "Use the calculated cost for {0}"
+msgstr ""
 
 msgid "Use the record's value"
 msgstr "Kaydın değerini kullan"
