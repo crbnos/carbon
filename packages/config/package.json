@@ -15,9 +15,6 @@
     "clean": "rimraf .turbo node_modules dist"
   },
   "dependencies": {
-    "cookie": "catalog:",
-    "dompurify": "catalog:",
-    "nanoid": "catalog:",
     "vitest": "catalog:"
   },
   "peerDependencies": {

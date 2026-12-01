@@ -63,6 +63,13 @@ overrides:
   "supports-color:peer": "-"
   "cac:peer": "-"
   "vite>jiti:peer": ^2.0.0
+  # Only the docs use Next, at 16. Each lists it as an optional peer, and that
+  # installed 15 beside it.
+  "@vercel/analytics>next:peer": "-"
+  "botid>next:peer": "-"
+  "inngest>next:peer": "-"
+  # It lists its own build tool as a dependency.
+  "@inngest/ai>typescript": "-"
   # It asks for ^11; the app has always given it this.
   "motion-number>framer-motion:peer": 13.4.4
   react: 18.3.1
@@ -107,7 +114,6 @@ overrides:
   markdown-it: 14.3.3
   "nanoid@3": 3.3.18
   "nanoid@5": 5.1.16
-  "next@15": 15.5.28
   "next@16": 16.4.2
   postcss: 8.5.29
   "postcss-selector-parser@6": 6.1.5
@@ -170,15 +176,14 @@ catalog:
   '@medicomind/rolldown-compression': 2.5.3
   '@react-router/dev': 7.18.4
   '@react-router/remix-routes-option-adapter': 7.18.4
-  '@shikijs/langs': 4.2.0
-  '@shikijs/themes': 4.2.0
-  '@shikijs/types': 4.2.0
-  '@slack/web-api': 7.10.0
+  '@shikijs/langs': 4.4.3
+  '@shikijs/themes': 4.4.3
+  '@shikijs/types': 4.4.3
+  '@slack/web-api': 7.15.0
   '@supabase/functions-js': 2.117.2
   '@supabase/postgrest-js': 2.117.2
   '@supabase/storage-js': 2.117.2
   '@supabase/supabase-js': 2.117.2
-  '@tailwindcss/container-queries': 0.2.2
   '@tailwindcss/typography': 0.5.19
   '@tailwindcss/vite': 4.3.0
   '@tanstack/react-query': 5.104.0
@@ -211,7 +216,6 @@ catalog:
   cookie: 1.1.1
   cross-env: 7.0.3
   dompurify: 3.4.17
-  fast-xml-parser: 5.3.1
   fastify: 5.12.6
   intl-parse-accept-language: 1.0.0
   isbot: '5'
@@ -222,7 +226,6 @@ catalog:
   nanoid: 5.1.16
   nodemon: 3.1.14
   non.geist: 1.0.4
-  npm-run-all: 4.1.5
   posthog-js: 1.438.9
   react: 18.3.1
   react-dom: 18.3.1
@@ -246,7 +249,6 @@ catalog:
   typescript: 7.1.0-beta
   vite: 8.3.3
   vitest: 5.1.1
-  wait-on: 7.2.0
   zbsearch: 4.0.0
   zod: 4.6.6
   zod-form-data: 3.0.3

@@ -43,7 +43,6 @@
     "pg": "8.20.0",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "react-pdf": "catalog:",
     "sst": "catalog:",
     "supabase": "catalog:",
     "tsx": "catalog:",
