@@ -204,3 +204,35 @@ test("deleting an Inspection record deletes its step files", async ({
   expect(deleted.error).toBeNull();
   expect(await step.rows()).toEqual({ records: [], files: [] });
 });
+
+test("a photo of a view the engineer later removed stays with the record on a re-record", async ({
+  client,
+  company
+}) => {
+  const step = await inspectionStep(client, company);
+  await step.record([step.file("front", "a"), step.file("side", "b")]);
+
+  // The engineer drops "Side" from the step after the unit was recorded.
+  await seed(company, async (trx) => {
+    await trx
+      .updateTable("jobOperationStep")
+      .set({
+        photoCaptures: { ...PHOTO_CAPTURES, items: [PHOTO_CAPTURES.items[0]!] }
+      })
+      .where("id", "=", step.stepId)
+      .where("companyId", "=", company.companyId)
+      .execute();
+  });
+  await step.record([step.file("front", "c")]);
+
+  const { files } = await step.rows();
+  expect(
+    files.map((f) => [f.photoCaptureId, f.label, f.path.split("/").pop()])
+  ).toEqual(
+    expect.arrayContaining([
+      ["front", "Front", "c.jpg"],
+      ["side", "Side", "b.jpg"]
+    ])
+  );
+  expect(files).toHaveLength(2);
+});

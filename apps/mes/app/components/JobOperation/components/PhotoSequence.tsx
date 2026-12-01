@@ -107,6 +107,8 @@ type Props = {
   /** Stores the file and returns its path, or null when it failed. */
   uploadFile: (file: File) => Promise<{ path: string } | null>;
   onUploadingChange?: (uploading: boolean) => void;
+  /** Locks the photos, for example while the record saves. */
+  isDisabled?: boolean;
 };
 
 export function PhotoSequence({
@@ -114,7 +116,8 @@ export function PhotoSequence({
   value,
   onChange,
   uploadFile,
-  onUploadingChange
+  onUploadingChange,
+  isDisabled = false
 }: Props) {
   const { t } = useLingui();
   const { carbon } = useCarbon();
@@ -154,7 +157,7 @@ export function PhotoSequence({
   };
 
   const addPhoto = async (picked: File | undefined) => {
-    if (!picked || uploading || !slot) return;
+    if (!picked || uploading || isDisabled || !slot) return;
     const target = slot;
     const targetIndex = index;
     setUploadingState(true);
@@ -194,14 +197,19 @@ export function PhotoSequence({
       ].sort((a, b) => order(a) - order(b));
       onChange(next);
 
-      // Suggest the next photo still to take, after this one in list order.
-      for (let step = 1; step < slots.length; step++) {
-        const candidate = (targetIndex + step) % slots.length;
-        const candidateSlot = slots[candidate];
-        if (candidateSlot && !fileFor(candidateSlot, next)) {
-          setPosition(candidate);
-          break;
-        }
+      // Suggest the next photo still to take, after this one in list order,
+      // unless the operator moved to another photo while this one uploaded.
+      const candidate = Array.from(
+        { length: slots.length - 1 },
+        (_, step) => (targetIndex + step + 1) % slots.length
+      ).find((i) => {
+        const candidateSlot = slots[i];
+        return candidateSlot && !fileFor(candidateSlot, next);
+      });
+      if (candidate !== undefined) {
+        setPosition((current) =>
+          current === targetIndex ? candidate : current
+        );
       }
     } finally {
       setUploadingState(false);
@@ -220,7 +228,7 @@ export function PhotoSequence({
     multiple: false,
     noClick: true,
     noKeyboard: true,
-    disabled: uploading
+    disabled: uploading || isDisabled
   });
 
   if (!slot) return null;
@@ -318,7 +326,10 @@ export function PhotoSequence({
             )}
           >
             {uploading ? (
-              <div className="flex flex-col items-center gap-2 text-sm text-muted-foreground">
+              <div
+                role="status"
+                className="flex flex-col items-center gap-2 text-sm text-muted-foreground"
+              >
                 <Spinner size={24} aria-hidden />
                 <Trans>Uploading photo</Trans>
               </div>
@@ -344,6 +355,7 @@ export function PhotoSequence({
                     size="lg"
                     leftIcon={<LuRefreshCw />}
                     onClick={() => takeInputRef.current?.click()}
+                    isDisabled={isDisabled}
                   >
                     <Trans>Retake</Trans>
                   </Button>
@@ -352,6 +364,7 @@ export function PhotoSequence({
                     size="lg"
                     leftIcon={<LuTrash />}
                     onClick={removePhoto}
+                    isDisabled={isDisabled}
                   >
                     <Trans>Remove</Trans>
                   </Button>
@@ -364,6 +377,7 @@ export function PhotoSequence({
                     size="lg"
                     leftIcon={<LuCamera />}
                     onClick={() => takeInputRef.current?.click()}
+                    isDisabled={isDisabled}
                   >
                     <Trans>Take photo</Trans>
                   </Button>
@@ -372,6 +386,7 @@ export function PhotoSequence({
                     size="lg"
                     leftIcon={<LuImage />}
                     onClick={() => chooseInputRef.current?.click()}
+                    isDisabled={isDisabled}
                   >
                     <Trans>Choose file</Trans>
                   </Button>
@@ -397,11 +412,17 @@ export function PhotoSequence({
               const tileFile = fileFor(s);
               const tileNumber = i + 1;
               const tileLabel = s.label;
+              // The red outline alone is colour: say the state too.
+              const tileState = tileFile
+                ? t`taken`
+                : s.required
+                  ? t`required, not taken`
+                  : t`optional, not taken`;
               return (
                 <button
                   key={s.id ?? i}
                   type="button"
-                  aria-label={t`Photo ${tileNumber}: ${tileLabel}`}
+                  aria-label={t`Photo ${tileNumber}: ${tileLabel}, ${tileState}`}
                   aria-current={i === index ? "step" : undefined}
                   onClick={() => setPosition(i)}
                   className={cn(
@@ -452,6 +473,64 @@ export function PhotoSequence({
         src={zoom?.src ?? null}
         caption={zoom?.caption}
         alt={zoom?.caption}
+        onClose={() => setZoom(null)}
+      />
+    </div>
+  );
+}
+
+/**
+ * Photos of views the engineer removed after they were taken. They stay with
+ * the record as history: shown here read-only, never replaced by a re-record.
+ */
+export function EarlierPhotos({
+  files
+}: {
+  files: { id: string; path: string; label: string }[];
+}) {
+  const { t } = useLingui();
+  const [zoom, setZoom] = useState<{ src: string; caption: string } | null>(
+    null
+  );
+  if (files.length === 0) return null;
+  return (
+    <div className="flex w-full flex-col gap-2">
+      <p className="text-sm font-medium">
+        <Trans>Earlier photos</Trans>
+      </p>
+      <p className="text-xs text-muted-foreground">
+        <Trans>
+          Their views were removed from this step. They stay with the record.
+        </Trans>
+      </p>
+      <ul className="flex flex-wrap gap-2">
+        {files.map((file) => (
+          <li key={file.id} className="flex w-16 flex-col items-center gap-1">
+            <button
+              type="button"
+              aria-label={t`Open photo: ${file.label}`}
+              onClick={() =>
+                setZoom({ src: getPrivateUrl(file.path), caption: file.label })
+              }
+              className="size-16 overflow-hidden rounded-md border bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <img
+                src={getPrivateUrl(file.path)}
+                alt=""
+                loading="lazy"
+                className="size-full object-cover"
+              />
+            </button>
+            <span className="w-full truncate text-center text-xs text-muted-foreground">
+              {file.label}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <ImageZoomViewer
+        open={zoom !== null}
+        src={zoom?.src ?? null}
+        caption={zoom?.caption}
         onClose={() => setZoom(null)}
       />
     </div>

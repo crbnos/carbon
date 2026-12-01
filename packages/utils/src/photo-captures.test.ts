@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   checkStepFiles,
+  isCurrentStepFile,
   type PhotoCapture,
   photoCapturesSchema,
   stepPhotoCaptures
@@ -273,5 +274,24 @@ describe("stepPhotoCaptures", () => {
   it("keeps full resolution on a step with no photo captures", () => {
     const value = { items: [], keepFullResolution: true };
     expect(stepPhotoCaptures("Inspection", value)).toBe(value);
+  });
+});
+
+describe("isCurrentStepFile", () => {
+  it("is current while the step still lists its view", () => {
+    expect(isCurrentStepFile(cop4, "pc_3")).toBe(true);
+  });
+
+  it("is history once the engineer removed its view", () => {
+    expect(isCurrentStepFile(cop4, "pc_removed")).toBe(false);
+  });
+
+  it("treats the single optional photo as history once the step lists views", () => {
+    expect(isCurrentStepFile(cop4, null)).toBe(false);
+    expect(isCurrentStepFile(null, null)).toBe(true);
+  });
+
+  it("treats a view's photo as history once the step lists no views", () => {
+    expect(isCurrentStepFile(null, "pc_1")).toBe(false);
   });
 });

@@ -23,6 +23,7 @@ import { datetime } from "@carbon/utils/datetime";
 import {
   checkStepFiles,
   hasRequiredPhoto,
+  isCurrentStepFile,
   type StepFileToStore
 } from "@carbon/utils/photo-captures";
 import { requireAffected } from "@carbon/utils/require-affected";
@@ -799,12 +800,18 @@ export async function removeStepFileObjects(
   }
 }
 
-type StepRecordFiles = { stepRecordId: string; files: StepFileToStore[] };
+type StepRecordFiles = {
+  stepRecordId: string;
+  files: StepFileToStore[];
+  // The step's current list: a file for a view it no longer has is history.
+  photoCaptures: unknown;
+};
 
 /**
  * Makes each record's step files the list given. A file kept with the same
  * path and photo capture keeps its row, so its createdBy and createdAt stand;
- * the rest are deleted and the new ones inserted. Returns the paths no record
+ * the rest are deleted and the new ones inserted. A file for a view the step
+ * no longer lists is history and is left alone. Returns the paths no record
  * uses any more, for the caller to remove from storage after the commit.
  * Call it after the records' upsert in the same transaction: the upsert holds
  * each record's row lock, so a second record of the same step waits.
@@ -827,6 +834,16 @@ async function writeStepFiles(
     )
     .where("companyId", "=", args.companyId)
     .execute();
+  const photoCapturesByRecord = new Map(
+    args.records.map((record) => [record.stepRecordId, record.photoCaptures])
+  );
+  // Only the files of the step's current views are this record's to change.
+  const managed = existing.filter((file) =>
+    isCurrentStepFile(
+      photoCapturesByRecord.get(file.stepRecordId),
+      file.photoCaptureId
+    )
+  );
 
   const wanted = new Map(
     args.records.flatMap((record) =>
@@ -850,11 +867,11 @@ async function writeStepFiles(
     )
   );
 
-  const removed = existing.filter(
+  const removed = managed.filter(
     (file) =>
       !wanted.has(key(file.stepRecordId, file.path, file.photoCaptureId))
   );
-  const renumbered = existing.flatMap((file) => {
+  const renumbered = managed.flatMap((file) => {
     const next = wanted.get(
       key(file.stepRecordId, file.path, file.photoCaptureId)
     );
@@ -3001,6 +3018,7 @@ export async function insertAttributeRecord(
     ...record,
     value: step.data.type === "Inspection" ? null : record.value
   };
+  const { photoCaptures } = step.data;
   try {
     const removedPaths = await db.transaction().execute(async (trx) => {
       const written = await trx
@@ -3022,7 +3040,13 @@ export async function insertAttributeRecord(
       return writeStepFiles(trx, {
         companyId: data.companyId,
         userId: data.createdBy,
-        records: [{ stepRecordId: written.id, files: checked.files }]
+        records: [
+          {
+            stepRecordId: written.id,
+            files: checked.files,
+            photoCaptures
+          }
+        ]
       });
     });
     return { error: null, refusal: null, removedPaths };
@@ -3084,6 +3108,7 @@ export async function insertBatchStepRecords(
   const checked: {
     values: Database["public"]["Tables"]["jobOperationStepRecord"]["Insert"];
     files: StepFileToStore[];
+    photoCaptures: unknown;
   }[] = [];
   for (const { files, ...record } of args.records) {
     const step = stepById.get(record.jobOperationStepId);
@@ -3116,7 +3141,8 @@ export async function insertBatchStepRecords(
         companyId: args.companyId,
         createdBy: args.createdBy
       },
-      files: check.files
+      files: check.files,
+      photoCaptures: step.photoCaptures
     });
   }
 
@@ -3148,7 +3174,15 @@ export async function insertBatchStepRecords(
           const stepRecordId = recordIdByStep.get(
             record.values.jobOperationStepId
           );
-          return stepRecordId ? [{ stepRecordId, files: record.files }] : [];
+          return stepRecordId
+            ? [
+                {
+                  stepRecordId,
+                  files: record.files,
+                  photoCaptures: record.photoCaptures
+                }
+              ]
+            : [];
         })
       });
     });

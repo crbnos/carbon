@@ -32,6 +32,13 @@ export const photoCaptureSchema = z.object({
   referenceImagePath: z.string().nullable().default(null)
 });
 
+/** The schema's messages, so a form can show each one translated. */
+export const PHOTO_CAPTURES_ERRORS = {
+  tooMany: `A step can have at most ${MAX_PHOTO_CAPTURES} photos`,
+  duplicateLabel: "Each photo needs a different label",
+  duplicateId: "Each photo needs a different id"
+} as const;
+
 export const photoCapturesSchema = z
   .object({
     items: z.array(photoCaptureSchema),
@@ -42,7 +49,7 @@ export const photoCapturesSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["items"],
-        message: `A step can have at most ${MAX_PHOTO_CAPTURES} photos`
+        message: PHOTO_CAPTURES_ERRORS.tooMany
       });
     }
     const labels = items.map((item) => item.label.trim().toLowerCase());
@@ -50,7 +57,7 @@ export const photoCapturesSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["items"],
-        message: "Each photo needs a different label"
+        message: PHOTO_CAPTURES_ERRORS.duplicateLabel
       });
     }
     const ids = items.map((item) => item.id);
@@ -58,7 +65,7 @@ export const photoCapturesSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["items"],
-        message: "Each photo needs a different id"
+        message: PHOTO_CAPTURES_ERRORS.duplicateId
       });
     }
   });
@@ -106,6 +113,21 @@ export function photoCapturesColumn(
 ): { photoCaptures?: PhotoCaptures | null } {
   const photoCaptures = stepPhotoCaptures(type, value);
   return photoCaptures === undefined ? {} : { photoCaptures };
+}
+
+/**
+ * Whether a step file answers one of the step's current photo captures, or is
+ * the single photo of a step with none. A file whose view the engineer has
+ * since removed is history: a re-record keeps it, and only undo deletes it.
+ */
+export function isCurrentStepFile(
+  photoCaptures: unknown,
+  photoCaptureId: string | null
+): boolean {
+  const { items } = parsePhotoCaptures(photoCaptures);
+  return items.length === 0
+    ? photoCaptureId === null
+    : items.some((item) => item.id === photoCaptureId);
 }
 
 export function hasRequiredPhoto(value: unknown): boolean {

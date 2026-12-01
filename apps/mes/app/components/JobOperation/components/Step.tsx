@@ -45,7 +45,10 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { parsePhotoCaptures } from "@carbon/utils/photo-captures";
+import {
+  isCurrentStepFile,
+  parsePhotoCaptures
+} from "@carbon/utils/photo-captures";
 import { stripSpecialCharacters } from "@carbon/utils/string";
 import {
   documentHasImages,
@@ -82,6 +85,7 @@ import FileDropzone from "../../FileDropzone";
 import { CorrectionPrompt } from "./CorrectionPrompt";
 import type { PhotoSequenceFile } from "./PhotoSequence";
 import {
+  EarlierPhotos,
   missingRequiredPhotos,
   PhotoSequence,
   photoSequenceFiles,
@@ -724,12 +728,18 @@ function RecordBody({
   carbonRef.current = carbon;
   const companyId = company.id;
 
+  // The paths of a record on its way to the server. If the window closes
+  // before the answer, they may be saved: keep them. A failed save then leaves
+  // an unused object, never a record without its photo.
+  const submittedPathsRef = useRef<Set<string> | null>(null);
+
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      const kept = submittedPathsRef.current;
       const orphans = uploadedPathsRef.current.filter(
-        (p) => !savedPathsRef.current.has(p)
+        (p) => !savedPathsRef.current.has(p) && !kept?.has(p)
       );
       uploadedPathsRef.current = [];
       removeStoredPhotos(carbonRef.current, companyId, orphans);
@@ -778,8 +788,10 @@ function RecordBody({
     correction?: CorrectionSuggestion | null;
   }>({
     onSuccess: (data) => {
+      const submitted = submittedPathsRef.current;
+      submittedPathsRef.current = null;
       if (!data?.success) return;
-      savedPathsRef.current = new Set(photoFilesRef.current.map((f) => f.path));
+      savedPathsRef.current = submitted ?? new Set();
       if (data.correction && onSuggestCorrection) {
         onSuggestCorrection(data.correction);
       } else {
@@ -787,6 +799,15 @@ function RecordBody({
       }
     }
   });
+
+  // The photos are locked while the record saves, so this is what was sent.
+  useEffect(() => {
+    if (fetcher.state === "submitting") {
+      submittedPathsRef.current = new Set(
+        photoFilesRef.current.map((f) => f.path)
+      );
+    }
+  }, [fetcher.state]);
 
   const removeFile = () => {
     uploadIdRef.current += 1;
@@ -995,12 +1016,22 @@ function RecordBody({
             ))}
           {attribute.type === "Inspection" && (
             <>
+              <EarlierPhotos
+                files={(record?.jobOperationStepRecordFile ?? []).filter(
+                  (file) =>
+                    !isCurrentStepFile(
+                      attribute.photoCaptures,
+                      file.photoCaptureId
+                    )
+                )}
+              />
               <PhotoSequence
                 photoCaptures={attribute.photoCaptures}
                 value={photoFiles}
                 onChange={setPhotoFiles}
                 uploadFile={uploadPhoto}
                 onUploadingChange={setPhotoUploading}
+                isDisabled={fetcher.state !== "idle"}
               />
               <div className="flex items-center justify-between py-4 w-full">
                 <span className="text-sm font-medium">
@@ -1014,6 +1045,13 @@ function RecordBody({
                 />
               </div>
             </>
+          )}
+          {/* A tablet has no hover: the reason Record waits is shown, not
+              only put in its tooltip. */}
+          {recordBlockedReason && (
+            <p className="w-full text-sm text-muted-foreground">
+              {recordBlockedReason}
+            </p>
           )}
         </VStack>
       </ModalBody>
