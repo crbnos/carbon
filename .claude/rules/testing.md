@@ -254,12 +254,12 @@ Interaction that must keep working belongs in a browser test (`e2e/ui`).
   (`forceRerunTriggers` in `e2e/vitest.config.ts`). A manual run and the
   nightly run on main run the whole suite. The log says which, and why. With
   none affected, the job passes and says so without building a database.
-  Otherwise `crbn migrate --for-tests` builds an empty database: Postgres, Redis,
-  PostgREST and the gateway, with the auth, storage and realtime schemas loaded
-  from a file and the broadcast and search-index triggers off
-  (`packages/dev/src/services/test-database.ts`). The nightly run adds
-  `--all-triggers`: GoTrue, Storage and Realtime too, with their triggers on.
-  The database tests get the stack's real Redis, so CI boots it.
+  Otherwise `crbn e2e` (`packages/dev/src/commands/e2e.ts`) builds an empty
+  database: Postgres, Redis (it keeps nothing), PostgREST and the gateway, with
+  the auth, storage and realtime schemas loaded from a file and the broadcast
+  and search-index triggers off (`packages/dev/src/services/test-database.ts`).
+  The nightly run adds `--all-triggers`, which leaves those triggers on. It runs
+  in any checkout with no stack of its own, beside the others' stacks.
 - A file lives in the folder of the ERP module it tests (`e2e/database/inventory`),
   or in `mes`, `planning` (MRP), `integrations` or `platform` (auth, service
   functions, backups, events). One that touches no database is a unit test and

@@ -13,10 +13,10 @@ name: Database tests
 # e2e/vitest.config.ts). A manual run and the nightly run on main run the
 # whole suite.
 #
-# Only Postgres, PostgREST behind the gateway, and Redis run: the tests reach
-# nothing else. The schemas GoTrue, Storage and Realtime would build are loaded
-# from packages/dev/docker/service-schemas.sql, which Service schemas checks.
-# The nightly run boots those services and leaves their triggers on.
+# Only Postgres, PostgREST behind the gateway, and Redis run (`crbn e2e`): the
+# tests reach nothing else. The schemas GoTrue, Storage and Realtime would build
+# are loaded from packages/dev/docker/service-schemas.sql, which Service schemas
+# checks. The nightly run leaves on the triggers no test reads.
 #
 # The same database says whether the committed types and swagger schema match
 # the migrations, so `crbn up` does not have to regenerate them on every boot. The
@@ -64,11 +64,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      CARBON_DEV_YES: "1"
-      # The stack's name; otherwise taken from the checkout directory.
-      CARBON_WORKTREE: ci-db
-      # localhost URLs: portless asks for sudo to bind its proxy.
-      CARBON_PORTLESS: "0"
       # What the migrations and the generators below write.
       GENERATED: packages/database/src/types.ts packages/database/src/constants.ts packages/database/src/swagger-docs-schema.ts
       # The base the pull request merges into; other runs take every file.
@@ -83,18 +78,10 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      # In the background while the workspace installs: pulling and booting them
-      # was over half of building the database. crbn waits for what has not
-      # arrived, and pulls again what failed here.
+      # In the background while the workspace installs. crbn waits for what has
+      # not arrived, and pulls again what failed here.
       - name: Pull the database's images
-        working-directory: packages/dev/docker
-        env:
-          # Only `extra_hosts` reads these, and compose wants them non-empty.
-          DOMAIN: localhost
-          INNGEST_TLS_HOST: localhost
-        run: |
-          nohup docker compose -f docker-compose.shared.yml pull postgres redis > /dev/null 2>&1 &
-          nohup docker compose -f docker-compose.dev.yml pull postgrest api-gw > /dev/null 2>&1 &
+        run: nohup docker compose -f packages/dev/docker/docker-compose.e2e.yml pull > /dev/null 2>&1 &
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -139,11 +126,11 @@ jobs:
           echo "TEST_FILES=$(wc -l < "$RUNNER_TEMP/test-files")" >> "$GITHUB_ENV"
 
       # An empty database with every migration, PostgREST on it, and the triggers
-      # no test reads turned off. The nightly run also boots GoTrue, Storage and
-      # Realtime and leaves their triggers on. Hands SUPABASE_DB_URL to the tests.
+      # no test reads turned off, but for the nightly run. Hands SUPABASE_DB_URL
+      # to the next steps.
       - name: Build the test database
         if: env.TEST_FILES != '0' || env.CHECK_GENERATED
-        run: packages/dev/bin/crbn migrate --for-tests ${{ github.event_name == 'schedule' && '--all-triggers' || '' }}
+        run: packages/dev/bin/crbn e2e ${{ github.event_name == 'schedule' && '--all-triggers' || '' }}
 
       # Before the tests, which add tables of their own to the schema.
       - name: Committed types and swagger match the migrations
