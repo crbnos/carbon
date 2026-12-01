@@ -45,7 +45,7 @@ Run all of these before designing anything:
 
 ```bash
 ls .ai/specs/ .ai/specs/implemented/ .ai/specs/archived/ | grep -i {keyword}   # prior art — never duplicate a spec; archived = superseded, cite the replacement
-cat .ai/lessons.md                                          # known pitfalls
+grep -n -i -A8 '{keyword}' .ai/lessons.md                   # known pitfalls for this area (too large to cat)
 cat .ai/docs/module-conventions.md                          # module layout rules
 cat apps/erp/app/modules/{module}/AGENTS.md                 # for every module touched
 ```

@@ -46,10 +46,9 @@ with the code, the **code wins** — fix the doc, don't trust the stale text.
 
 ### `.ai/` Knowledge Base
 
-- **`lessons.md`** — when you hit a new pitfall or learn something that would
-  prevent a future mistake, add it using the `Context → Problem → Rule →
-  Applies to` format. Review whether existing lessons are still accurate
-  when you work in their area.
+- **`lessons.md`** — add nothing. A new pitfall becomes a check, a test, or a
+  comment beside the code. Delete a lesson that is wrong or that a check now
+  enforces when you work in its area.
 - **`specs/`** — update the spec when implementation diverges from the design.
   Move to `specs/implemented/` when done.
 - **`ds-rules.md`** — update when the component library adds, removes, or

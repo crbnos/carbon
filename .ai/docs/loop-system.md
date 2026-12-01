@@ -61,7 +61,7 @@ checkpoint; a crashed process loses at most one uncommitted edit.
 
 ## Runtime Layout
 
-Loop runtime state lives under `.ai/runs/<id>/` (`RUNS_DIR` in `layout.ts`). Per-run **directories** are gitignored (`.ai/runs/*/`); the committed markdown run logs from the plan/execute skills (`.ai/runs/*.md`) share the same root and stay tracked. Run dirs don't exist in a fresh checkout — `run-loop.ts` creates them when a loop executes.
+Loop runtime state lives under `.ai/runs/<id>/` (`RUNS_DIR` in `layout.ts`). Per-run **directories** are gitignored (`.ai/runs/*/`); the markdown run logs from the plan/execute skills (`.ai/runs/*.md`) share the same root and are gitignored too (the ones committed before that rule stay until removed). Run dirs don't exist in a fresh checkout — `run-loop.ts` creates them when a loop executes.
 
 ```
 .ai/runs/<id>/               # one loop run's ephemeral artifacts — GITIGNORED

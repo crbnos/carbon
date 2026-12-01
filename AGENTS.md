@@ -7,7 +7,7 @@ Carbon is a manufacturing ERP/MES/QMS. It contains apps for ERP, MES, academy, a
 - Check the Task Router below before research or coding; a single task may match multiple rows — read all relevant guides.
 - Use the closest package/module `AGENTS.md` for local architecture, imports, and validation commands.
 - Follow `.claude/rules/` for subsystem-specific conventions (auto-loaded via `paths:` frontmatter).
-- Read `.ai/lessons.md` before non-trivial changes to avoid known pitfalls.
+- Search `.ai/lessons.md` for the area you touch before a non-trivial change (the file is too large to read whole). Add nothing to it.
 - Answer `.claude/rules/write-time-checklist.md` before writing each file and again over the diff before committing. `/execute`, `/fix` and `/self-review` run it.
 - Preserve behavior unless the user or a spec explicitly asks for a behavior change.
 - Keep changes minimal, focused, and integrated through real call sites.
@@ -213,7 +213,7 @@ IMPORTANT: Before any research or coding, match the task to this table. A single
 
 - Enter plan mode for any non-trivial task (3+ steps or architectural decisions).
 - If something goes wrong, stop and re-plan immediately.
-- Write implementation plans to `.ai/plans/{date}-{slug}.md` with checkable progress items (run logs go in `.ai/runs/`).
+- Write implementation plans to `.ai/plans/{date}-{slug}.md` with checkable progress items (run logs go in `.ai/runs/`). Both are local working files and are gitignored: never commit one. Write the plan in the worktree that will execute it, since an untracked file does not reach another worktree. What a reviewer needs goes in the PR body.
 
 ### Subagent Strategy
 
@@ -229,8 +229,7 @@ IMPORTANT: Before any research or coding, match the task to this table. A single
 
 ### Self-Improvement Loop
 
-- After corrections, update `.ai/lessons.md` with the `Context → Problem → Rule → Applies to` format.
-- Review lessons at the start of each session when relevant to the task.
+- After a correction, make the mistake impossible to repeat: a check in `@carbon/checks`, a test, or a comment beside the code that explains why. Do not write it down in `.ai/lessons.md`: a note does not fail when it goes stale.
 
 ## Architecture Quick Reference
 
