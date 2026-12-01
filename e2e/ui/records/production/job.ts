@@ -64,12 +64,12 @@ export const job = defineRecord({
           await app.open(page);
           const { itemId, quantity, deadlineType, dueDate } = job.entered;
           await ui
-            .in("region", "Properties")
+            .properties()
             .sees(itemId, String(quantity), deadlineType, dueDate);
         },
         async hasStatus(status: string) {
           await app.open(page);
-          await ui.in("group", "Status").sees(status);
+          await ui.status().sees(status);
         }
       }
     };

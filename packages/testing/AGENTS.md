@@ -59,9 +59,9 @@ test("my-fork.part: a part keeps its name", { session: "user" }, async ({ carbon
 
 - **Keep tests and records out of this package.** It holds what every suite shares; the tests and records are in `e2e/ui/`.
 - **Operate the app by test id**, by its name in `TestRegistry`: `ui.action("job.release")`, `ui.dialog("job.release")`, `ui.form("part")`. Each takes only the names of its own kind, at compile time. A field is found by its validator key.
-- **Read the app as a person does**, with no test id: `ui.sees("Posted")` for a text on the page, `ui.in("group", "Status").sees("Posted")` inside a part of the page by its role and name, `ui.in("listitem", { holding: name })` for the line that holds a text. When a page has no name for the part a check needs, give it one a screen reader would use too (`role="group"` with an `aria-label`), never an id.
+- **Read the app as a person does**, with no test id: `ui.sees("Posted")` for a text on the page, `ui.status().sees("Posted")` inside a part of the page by its role and name, `ui.in("listitem", { holding: name })` for the line that holds a text. When a page has no name for the part a check needs, give it one a screen reader would use too (`role="group"` with an `aria-label`), never an id. `ui.status()`, `ui.properties()` and `ui.line(text)` are the parts every record page has; `ui.in(role, name)` reaches any other.
 - **Add a name to `TestRegistry` when a test first needs it**, `<record>.<verb>` under its kind, then put it on the element: `data-testid={getTestId("action", "purchaseOrder.finalize")}`. Add it in the same change as the test that uses it: the `unused-test-id` check (`@carbon/checks`) fails a name no element has or no test uses.
-- **Do and check what a person would.** A test opens a page, clicks, types and reads what the page shows: `ui.form("supplier").shows(entered)`, `ui.in("group", "Status").sees("Posted")`. There is no database here: what no page shows is tested in `e2e/database`.
+- **Do and check what a person would.** A test opens a page, clicks, types and reads what the page shows: `ui.form("supplier").shows(entered)`, `ui.status().sees("Posted")`. There is no database here: what no page shows is tested in `e2e/database`.
 - **Let a picker choose for itself** where the test does not care: `supplierTypeId: any`. `ui.save` returns what it entered, with what was picked.
 - **Fill the whole form**, as a user would. A record's `create` makes up with `faker` what the test does not say, and returns it as `entered`; a test proves the app kept it: `await part.assert.matches(part.entered)`. Leave at the form's default what decides what happens next (currency, tracking, storage, tax): a test that needs another says so. Quantities and prices a test checks are written in the test. faker repeats itself, so wrap a value that must be new: `unique(faker.company.name())`. Emails and websites are on `example.com`, so nothing is sent to anyone.
 - **Take a form's input from the app's validator**: `type PartInput = TestFormInput<typeof partValidator>` (import the validator with `import type`), then declare the form once by its name, `form<PartInput>("part")`. The id goes on the `ValidatedForm`, next to the validator: `data-testid={getTestId("form", "part")}`. `ui.save(newPart, { … })` fills and saves it, and a record takes `PartInput`. Never write its fields or enums again.
@@ -76,7 +76,7 @@ test("my-fork.part: a part keeps its name", { session: "user" }, async ({ carbon
 
 - Type a test id as a string at the element. The `no-literal-test-id` check (`@carbon/checks`) fails it.
 - Give an element a test id so a test can read it. An id is for what a test operates: an action, a form, a field, a dialog.
-- Find an element by CSS.
+- Find an element by CSS. If a check cannot be written with text, role or name, add `ui.css(selector)` with that check, as the last resort; it is not there until one needs it.
 - Sleep or wait for a fixed time. Wait for `ui.idle()`, a submission's answer, or a locator.
 - Import `@carbon/testing/helpers` from app code: it loads e2e.
 

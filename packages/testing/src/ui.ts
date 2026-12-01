@@ -27,6 +27,13 @@ export interface Ui {
    * `in("listitem", { holding: "Deburr" })`.
    */
   in(role: Role, name?: string | { holding: string }): Ui;
+  /** The record's status, beside its title: `status().sees("Posted")`. */
+  status(): Ui;
+  /** The record's properties panel. */
+  properties(): Ui;
+  /** The line of a list that holds a text starting with `text`: a journal
+   *  line by its account number, an operation by its description. */
+  line(text: string): Ui;
   /** Passes once each `text` is on the page here, exactly. A date is given as
    *  YYYY-MM-DD and read as the app writes it; undefined is skipped. */
   sees(...texts: (string | RegExp | undefined)[]): Promise<void>;
@@ -275,6 +282,18 @@ export function createUi(
             : scope
                 .getByRole(role)
                 .filter({ has: screen.getByText(startsWith(name.holding)) })
+      ),
+    status: () => createUi(screen, page, scope.getByRole("group", "Status")),
+    properties: () =>
+      createUi(screen, page, scope.getByRole("region", "Properties")),
+    line: (text) =>
+      createUi(
+        screen,
+        page,
+        scope
+          .getByRole("listitem")
+          .or(scope.getByRole("group"))
+          .filter({ has: screen.getByText(startsWith(text)) })
       ),
     async sees(...texts) {
       await idle();

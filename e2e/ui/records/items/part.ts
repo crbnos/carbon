@@ -77,9 +77,7 @@ export const part = defineRecord({
           postingGroupId,
           unitOfMeasureCode
         ];
-        await ui
-          .in("region", "Properties")
-          .sees(...details.flatMap((value) => value ?? []));
+        await ui.properties().sees(...details.flatMap((value) => value ?? []));
         await app.open(`/x/part/${part.id}/costing`);
         await ui.form("part.costing").shows({ unitCost, costingMethod });
         await app.open(`/x/part/${part.id}/inventory`);

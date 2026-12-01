@@ -102,7 +102,7 @@ export const purchaseOrder = defineRecord({
           await app.open(page);
           const { entered } = order;
           await ui
-            .in("region", "Properties")
+            .properties()
             .sees(
               entered.supplierId,
               entered.supplierReference,
@@ -126,7 +126,7 @@ export const purchaseOrder = defineRecord({
 
         async hasStatus(status: string) {
           await app.open(page);
-          await ui.in("group", "Status").sees(status);
+          await ui.status().sees(status);
         }
       }
     };

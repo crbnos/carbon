@@ -48,7 +48,7 @@ export const operation = defineRecord({
     const openInMes = async () => {
       await app.open(jobPage);
       await ui
-        .in("listitem", { holding: operation.entered.description ?? "" })
+        .line(operation.entered.description ?? "")
         .action("operation.openInMes")
         .tap({ waitForPage: true });
     };

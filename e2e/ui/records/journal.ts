@@ -17,6 +17,6 @@ export async function expectJournal(
   await app.open(`/x/accounting/journals?search=${document}`);
   await ui.named("JE-").tap();
   for (const [account, amounts] of Object.entries(accounts)) {
-    await ui.in("group", { holding: account }).shows(amounts);
+    await ui.line(account).shows(amounts);
   }
 }
