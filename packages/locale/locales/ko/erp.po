@@ -2568,7 +2568,7 @@ msgid "A signature is required to approve"
 msgstr "승인하려면 서명이 필수입니다"
 
 msgid "A step can have at most {MAX_PHOTO_CAPTURES} photos"
-msgstr ""
+msgstr "단계당 사진은 최대 {MAX_PHOTO_CAPTURES}장까지 가능합니다"
 
 msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
 msgstr "한 단계에는 사진을 최대 {MAX_PHOTO_CAPTURES}장까지 추가할 수 있습니다."
@@ -11937,10 +11937,10 @@ msgid "Each period is one month, for the month rate."
 msgstr "각 기간은 1개월이며, 월별 요금으로 청구됩니다."
 
 msgid "Each photo needs a different id"
-msgstr ""
+msgstr "각 사진에는 서로 다른 ID가 필요합니다"
 
 msgid "Each photo needs a different label"
-msgstr ""
+msgstr "각 사진에는 서로 다른 레이블이 필요합니다"
 
 msgid "Each physical unit gets its own tracked entity and unique number — one entity, one unit."
 msgstr "각 물리적 개는 자신의 추적 대상과 고유 번호를 받습니다 — 하나의 추적 대상, 하나의 개."

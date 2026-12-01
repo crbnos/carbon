@@ -1128,7 +1128,7 @@ msgid "Each job's output is its own lot — keep each job's parts apart."
 msgstr "各製造指図の出力はそれぞれのロット — 各製造指図の部品は分けておく"
 
 msgid "Earlier photos"
-msgstr ""
+msgstr "以前の写真"
 
 msgid "Edit"
 msgstr "編集"
@@ -2328,7 +2328,7 @@ msgstr "オープン製造指図"
 
 #. placeholder {0}: file.label
 msgid "Open photo: {0}"
-msgstr ""
+msgstr "写真を開く: {0}"
 
 msgid "Open photo: {label}"
 msgstr "写真を開く：{label}"
@@ -2371,7 +2371,7 @@ msgid "Optional"
 msgstr "オプション"
 
 msgid "optional, not taken"
-msgstr ""
+msgstr "任意、未撮影"
 
 msgid "Options"
 msgstr "オプション"
@@ -2486,7 +2486,7 @@ msgid "Photo"
 msgstr "写真"
 
 msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
-msgstr ""
+msgstr "写真 {tileNumber}: {tileLabel}、{tileState}"
 
 msgid "Photo uploaded successfully"
 msgstr "写真がアップロードされました"
@@ -2868,7 +2868,7 @@ msgid "Required"
 msgstr "必須"
 
 msgid "required, not taken"
-msgstr ""
+msgstr "必須、未撮影"
 
 msgid "Required: {quantityToPick}{unitSuffix}"
 msgstr "必要数: {quantityToPick}{unitSuffix}"
@@ -3497,7 +3497,7 @@ msgid "Take photo"
 msgstr "写真を撮影"
 
 msgid "taken"
-msgstr ""
+msgstr "撮影済み"
 
 msgid "Takes the work center offline"
 msgstr "作業区をオフラインにする"
@@ -3572,7 +3572,7 @@ msgid "The values break the rule \"{constraint}\"."
 msgstr "値はルール「{constraint}」を破っています。"
 
 msgid "Their views were removed from this step. They stay with the record."
-msgstr ""
+msgstr "これらのビューはこのステップから削除されました。写真はレコードに残ります。"
 
 msgid "Theme"
 msgstr "テーマ"

@@ -1128,7 +1128,7 @@ msgid "Each job's output is its own lot — keep each job's parts apart."
 msgstr "每个工单的产出是其自己的批次 — 保持每个工单的零件分开。"
 
 msgid "Earlier photos"
-msgstr ""
+msgstr "早期照片"
 
 msgid "Edit"
 msgstr "编辑"
@@ -2328,7 +2328,7 @@ msgstr "未结工单"
 
 #. placeholder {0}: file.label
 msgid "Open photo: {0}"
-msgstr ""
+msgstr "打开照片：{0}"
 
 msgid "Open photo: {label}"
 msgstr "打开照片：{label}"
@@ -2371,7 +2371,7 @@ msgid "Optional"
 msgstr "可选"
 
 msgid "optional, not taken"
-msgstr ""
+msgstr "可选，未拍摄"
 
 msgid "Options"
 msgstr "选项"
@@ -2486,7 +2486,7 @@ msgid "Photo"
 msgstr "照片"
 
 msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
-msgstr ""
+msgstr "照片 {tileNumber}：{tileLabel}，{tileState}"
 
 msgid "Photo uploaded successfully"
 msgstr "照片上传成功"
@@ -2868,7 +2868,7 @@ msgid "Required"
 msgstr "必填"
 
 msgid "required, not taken"
-msgstr ""
+msgstr "必需，未拍摄"
 
 msgid "Required: {quantityToPick}{unitSuffix}"
 msgstr "需求：{quantityToPick}{unitSuffix}"
@@ -3497,7 +3497,7 @@ msgid "Take photo"
 msgstr "拍照"
 
 msgid "taken"
-msgstr ""
+msgstr "已拍摄"
 
 msgid "Takes the work center offline"
 msgstr "使工作中心离线"
@@ -3572,7 +3572,7 @@ msgid "The values break the rule \"{constraint}\"."
 msgstr "这些值违反了规则「{constraint}」。"
 
 msgid "Their views were removed from this step. They stay with the record."
-msgstr ""
+msgstr "这些照片的视图已从此步骤中移除。照片仍保留在记录中。"
 
 msgid "Theme"
 msgstr "主题"

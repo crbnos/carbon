@@ -2568,7 +2568,7 @@ msgid "A signature is required to approve"
 msgstr "Uma assinatura é necessária para aprovar"
 
 msgid "A step can have at most {MAX_PHOTO_CAPTURES} photos"
-msgstr ""
+msgstr "Uma etapa pode ter no máximo {MAX_PHOTO_CAPTURES} fotos"
 
 msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
 msgstr "Uma etapa pode ter até {MAX_PHOTO_CAPTURES} fotos."
@@ -11937,10 +11937,10 @@ msgid "Each period is one month, for the month rate."
 msgstr "Cada período dura um mês, com taxa mensal."
 
 msgid "Each photo needs a different id"
-msgstr ""
+msgstr "Cada foto precisa de um ID diferente"
 
 msgid "Each photo needs a different label"
-msgstr ""
+msgstr "Cada foto precisa de um rótulo diferente"
 
 msgid "Each physical unit gets its own tracked entity and unique number — one entity, one unit."
 msgstr "Cada unidade física obtém sua própria entidade rastreada e número único — uma entidade, uma unidade."

@@ -1128,7 +1128,7 @@ msgid "Each job's output is its own lot — keep each job's parts apart."
 msgstr "Her iş emrinin çıktısı kendi Lotu — her iş emrinin parçalarını ayrı tutun."
 
 msgid "Earlier photos"
-msgstr ""
+msgstr "Önceki fotoğraflar"
 
 msgid "Edit"
 msgstr "Düzenle"
@@ -2328,7 +2328,7 @@ msgstr "Açık İş emirleri"
 
 #. placeholder {0}: file.label
 msgid "Open photo: {0}"
-msgstr ""
+msgstr "Fotoğrafı aç: {0}"
 
 msgid "Open photo: {label}"
 msgstr "Fotoğrafı aç: {label}"
@@ -2371,7 +2371,7 @@ msgid "Optional"
 msgstr "İsteğe bağlı"
 
 msgid "optional, not taken"
-msgstr ""
+msgstr "isteğe bağlı, çekilmedi"
 
 msgid "Options"
 msgstr "Seçenekler"
@@ -2486,7 +2486,7 @@ msgid "Photo"
 msgstr "Fotoğraf"
 
 msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
-msgstr ""
+msgstr "Fotoğraf {tileNumber}: {tileLabel}, {tileState}"
 
 msgid "Photo uploaded successfully"
 msgstr "Fotoğraf başarıyla yüklendi"
@@ -2868,7 +2868,7 @@ msgid "Required"
 msgstr "Gerekli"
 
 msgid "required, not taken"
-msgstr ""
+msgstr "zorunlu, çekilmedi"
 
 msgid "Required: {quantityToPick}{unitSuffix}"
 msgstr "Gerekli: {quantityToPick}{unitSuffix}"
@@ -3497,7 +3497,7 @@ msgid "Take photo"
 msgstr "Fotoğraf çek"
 
 msgid "taken"
-msgstr ""
+msgstr "çekildi"
 
 msgid "Takes the work center offline"
 msgstr "İş merkezini çevrimdışı alır"
@@ -3572,7 +3572,7 @@ msgid "The values break the rule \"{constraint}\"."
 msgstr "Değerler \"{constraint}\" kuralını ihlal ediyor."
 
 msgid "Their views were removed from this step. They stay with the record."
-msgstr ""
+msgstr "Bu fotoğrafların görünümleri bu adımdan kaldırıldı. Kayıtta kalmaya devam ederler."
 
 msgid "Theme"
 msgstr "Tema"

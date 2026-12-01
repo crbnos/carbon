@@ -1128,7 +1128,7 @@ msgid "Each job's output is its own lot — keep each job's parts apart."
 msgstr "L'output di ogni ordine di produzione è un suo lotto — tieni i componenti di ogni ordine di produzione separati."
 
 msgid "Earlier photos"
-msgstr ""
+msgstr "Foto precedenti"
 
 msgid "Edit"
 msgstr "Modifica"
@@ -2328,7 +2328,7 @@ msgstr "Ordini Aperti"
 
 #. placeholder {0}: file.label
 msgid "Open photo: {0}"
-msgstr ""
+msgstr "Apri foto: {0}"
 
 msgid "Open photo: {label}"
 msgstr "Apri foto: {label}"
@@ -2371,7 +2371,7 @@ msgid "Optional"
 msgstr "Facoltativo"
 
 msgid "optional, not taken"
-msgstr ""
+msgstr "facoltativa, non scattata"
 
 msgid "Options"
 msgstr "Opzioni"
@@ -2486,7 +2486,7 @@ msgid "Photo"
 msgstr "Foto"
 
 msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
-msgstr ""
+msgstr "Foto {tileNumber}: {tileLabel}, {tileState}"
 
 msgid "Photo uploaded successfully"
 msgstr "Foto caricata con successo"
@@ -2868,7 +2868,7 @@ msgid "Required"
 msgstr "Obbligatorio"
 
 msgid "required, not taken"
-msgstr ""
+msgstr "obbligatoria, non scattata"
 
 msgid "Required: {quantityToPick}{unitSuffix}"
 msgstr "Richiesto: {quantityToPick}{unitSuffix}"
@@ -3497,7 +3497,7 @@ msgid "Take photo"
 msgstr "Scatta foto"
 
 msgid "taken"
-msgstr ""
+msgstr "scattata"
 
 msgid "Takes the work center offline"
 msgstr "Porta il centro di lavoro offline"
@@ -3572,7 +3572,7 @@ msgid "The values break the rule \"{constraint}\"."
 msgstr "I valori violano la regola «{constraint}»."
 
 msgid "Their views were removed from this step. They stay with the record."
-msgstr ""
+msgstr "Le loro viste sono state rimosse da questo passo. Restano associate al record."
 
 msgid "Theme"
 msgstr "Tema"

@@ -1128,7 +1128,7 @@ msgid "Each job's output is its own lot — keep each job's parts apart."
 msgstr "Выход каждого производственного заказа — это собственная партия — держите детали каждого производственного заказа отдельно."
 
 msgid "Earlier photos"
-msgstr ""
+msgstr "Предыдущие фото"
 
 msgid "Edit"
 msgstr "Изменить"
@@ -2328,7 +2328,7 @@ msgstr "Открытые производственные заказы"
 
 #. placeholder {0}: file.label
 msgid "Open photo: {0}"
-msgstr ""
+msgstr "Открыть фото: {0}"
 
 msgid "Open photo: {label}"
 msgstr "Открыть фото: {label}"
@@ -2371,7 +2371,7 @@ msgid "Optional"
 msgstr "Опционально"
 
 msgid "optional, not taken"
-msgstr ""
+msgstr "необязательно, не снято"
 
 msgid "Options"
 msgstr "Параметры"
@@ -2486,7 +2486,7 @@ msgid "Photo"
 msgstr "Фото"
 
 msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
-msgstr ""
+msgstr "Фото {tileNumber}: {tileLabel}, {tileState}"
 
 msgid "Photo uploaded successfully"
 msgstr "Фото успешно загружено"
@@ -2868,7 +2868,7 @@ msgid "Required"
 msgstr "Требуется"
 
 msgid "required, not taken"
-msgstr ""
+msgstr "обязательно, не снято"
 
 msgid "Required: {quantityToPick}{unitSuffix}"
 msgstr "Требуется: {quantityToPick}{unitSuffix}"
@@ -3497,7 +3497,7 @@ msgid "Take photo"
 msgstr "Сделать фото"
 
 msgid "taken"
-msgstr ""
+msgstr "снято"
 
 msgid "Takes the work center offline"
 msgstr "Переводит рабочий центр в режим offline"
@@ -3572,7 +3572,7 @@ msgid "The values break the rule \"{constraint}\"."
 msgstr "Значения нарушают правило «{constraint}»."
 
 msgid "Their views were removed from this step. They stay with the record."
-msgstr ""
+msgstr "Их ракурсы удалены из этого шага. Фото остаются в записи."
 
 msgid "Theme"
 msgstr "Тема"

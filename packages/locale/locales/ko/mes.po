@@ -1128,7 +1128,7 @@ msgid "Each job's output is its own lot — keep each job's parts apart."
 msgstr "각 작업 지시의 산출물은 각자의 로트입니다 — 각 작업 지시의 부품을 분리하여 보관하세요."
 
 msgid "Earlier photos"
-msgstr ""
+msgstr "이전 사진"
 
 msgid "Edit"
 msgstr "편집"
@@ -2328,7 +2328,7 @@ msgstr "미결 작업 지시"
 
 #. placeholder {0}: file.label
 msgid "Open photo: {0}"
-msgstr ""
+msgstr "사진 열기: {0}"
 
 msgid "Open photo: {label}"
 msgstr "사진 열기: {label}"
@@ -2371,7 +2371,7 @@ msgid "Optional"
 msgstr "선택 사항"
 
 msgid "optional, not taken"
-msgstr ""
+msgstr "선택, 미촬영"
 
 msgid "Options"
 msgstr "옵션"
@@ -2486,7 +2486,7 @@ msgid "Photo"
 msgstr "사진"
 
 msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
-msgstr ""
+msgstr "사진 {tileNumber}: {tileLabel}, {tileState}"
 
 msgid "Photo uploaded successfully"
 msgstr "사진이 성공적으로 업로드됨"
@@ -2868,7 +2868,7 @@ msgid "Required"
 msgstr "필수"
 
 msgid "required, not taken"
-msgstr ""
+msgstr "필수, 미촬영"
 
 msgid "Required: {quantityToPick}{unitSuffix}"
 msgstr "필요: {quantityToPick}{unitSuffix}"
@@ -3497,7 +3497,7 @@ msgid "Take photo"
 msgstr "사진 촬영"
 
 msgid "taken"
-msgstr ""
+msgstr "촬영됨"
 
 msgid "Takes the work center offline"
 msgstr "작업장을 오프라인 상태로 변경"
@@ -3572,7 +3572,7 @@ msgid "The values break the rule \"{constraint}\"."
 msgstr "값이 규칙 «{constraint}»을(를) 위반합니다."
 
 msgid "Their views were removed from this step. They stay with the record."
-msgstr ""
+msgstr "해당 뷰가 이 단계에서 제거되었습니다. 사진은 레코드에 그대로 남습니다."
 
 msgid "Theme"
 msgstr "테마"

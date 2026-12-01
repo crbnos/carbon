@@ -91,6 +91,8 @@ Each view has a reference photo that shows the correct shot. A flow station can 
 | 15 | If `keepFullResolution` is false, the MES makes each photo at most 3000 px on its long edge, as JPEG, before the upload. If it is true, the MES uploads the original. HEIC always becomes JPEG. |
 | 16 | When the operator records a step again, Carbon keeps each unchanged step file with its original `createdBy` and `createdAt`. It deletes only the removed files and inserts only the new files. |
 | 17 | A step file stores the photo capture label at the time of the photo. A later rename of the photo capture does not change it. |
+| 18 | If an engineer removes a view after a unit was recorded, that view's photo stays with the record as history. A re-record leaves it alone. The MES record window shows it read-only under **Earlier photos**, and the ERP views show it with the label it was taken with. Only an undo deletes it. |
+| 19 | The MES resizes a photo in the browser (`createImageBitmap` and a canvas), so the EXIF orientation of a phone photo is applied to the stored pixels. |
 
 ### Design Decisions
 
@@ -121,7 +123,7 @@ Each view has a reference photo that shows the correct shot. A flow station can 
 | MES layout | A guided photo sequence, one photo capture at a time | User decision. It fits a phone screen and a list of 8 views. A numbered strip lets the operator go back to any view. |
 | Photo captures for each step | At most 10 | Keeps the numbered strip on one row of a tablet. The C-OP4 slide has 6 views and a flow station needs 8. Only the zod schema holds the limit. |
 | Photo resolution | A **Keep full resolution** switch on the step, off by default. Off: the MES resizes to 3000 px on the long edge, JPEG quality 85. | User decision. A phone photo is 3 MB to 12 MB, and 8 views are close to 100 MB for each unit on shop Wi-Fi. 3000 px is about 0.5 MB to 1.5 MB. An engineer turns the switch on when FA needs full detail. |
-| Resize code | Add a `maxDimension` option to `shapeImage` in `@carbon/files` (`image-pipeline.ts`). It uses the existing jSquash decode, resize and encode. | No new dependency. The pipeline already runs in the browser for HEIC conversion. |
+| Resize code | `downscalePhoto` in `@carbon/files/media` decodes with the browser's `createImageBitmap(file, { imageOrientation: "from-image" })`, then scales and encodes on a canvas. `fitWithin` computes the size and has a unit test. | The jSquash decoder ignores the EXIF orientation, so a portrait phone photo was stored sideways (self-review). The browser decoder also needs far less memory than a 50-megapixel WebAssembly buffer. |
 | Native camera | `<input type="file" accept="image/*" capture="environment">` behind **Take photo** | Follows ION, MasterControl Mx and Tulip. No new dependency. |
 | Record and step files in one write | A Kysely transaction through `getDatabaseClient()` in the MES | Root `AGENTS.md`: a chain of Supabase-client writes is not a transaction. MES routes already use `getDatabaseClient()`. |
 | Where the server checks required photos | `insertAttributeRecord` and `insertBatchStepRecords` | Both write paths check. An old tablet page cannot skip the rule. Follows ION and 1factory. |
@@ -222,7 +224,7 @@ ALTER TABLE "jobOperationStepRecordFile" ENABLE ROW LEVEL SECURITY;
 
 ### Moving existing Inspection photos
 
-The same migration moves each existing Inspection photo into a step file, then clears `value`:
+The same migration defines `move_inspection_values_to_step_files()` and calls it once. The function moves each existing Inspection photo into a step file, then clears `value`. It moves a `value` only when it is a path under the company's folder: other text stays where it is. Execute is revoked from `anon` and `authenticated`. `e2e/database/production/inspection-photo-move.test.ts` calls it on seeded rows. The body is:
 
 ```sql
 INSERT INTO "jobOperationStepRecordFile"
@@ -233,7 +235,7 @@ SELECT r."companyId", r."id", NULL, 'Photo', r."value",
 FROM "jobOperationStepRecord" r
 JOIN "jobOperationStep" s ON s."id" = r."jobOperationStepId"
 WHERE s."type" = 'Inspection'
-  AND r."value" IS NOT NULL AND r."value" <> ''
+  AND r."value" LIKE r."companyId" || '/%'
 ON CONFLICT DO NOTHING;
 
 UPDATE "jobOperationStepRecord" r
@@ -482,7 +484,7 @@ Deviations from the siblings:
 | An upload with no record leaves an object in storage (a closed tab, a lost connection) | Low | The window removes its unused uploads when it closes. A cleanup job stays out of scope. |
 | A tablet with an old page sends `value` and no `files` | Low | The server turns `value` into one step file. A step with a required photo refuses. |
 | `capture="environment"` does nothing on a desktop browser | Low | **Take photo** then opens the file picker. **Choose file** and drag-and-drop still work. |
-| A cross-company restore does not rewrite `referenceImagePath`, because it sits inside JSONB | Low | The restored step shows no reference image until an engineer uploads it again. The step files restore correctly. |
+| A re-record that commits at the same moment as an undo can leave storage objects with no row | Low | No row ever points at a missing object. A cleanup job stays out of scope. |
 | `procedureToOperation` already drops `listValues`, `fileTypes` and `required` | Low | This change adds `photoCaptures` only. The old gap needs a separate fix. |
 
 ## Out of scope
@@ -520,4 +522,5 @@ Deviations from the siblings:
 - 2026-12-01: Created. All 10 open questions resolved with the user before writing.
 - 2026-12-01: Added the reference image for each photo capture and the guided photo sequence in the MES, from the customer's C-OP4 example. Stated the limit of 10 photo captures.
 - 2026-12-01: While planning: changed `photoCaptures` from a bare array to an object, so the Kysely spread copies keep working. Moved the shared schema and the required-photo check to `@carbon/utils/photo-captures`. Added `updatedBy`, `updatedAt` and a `createdBy` index to the step file table.
+- 2026-12-01: Self-review. Resize moved to the browser decoder (EXIF orientation). Photos of removed views are kept as history (rule 18, user decision). The record window keeps the photos of a record that is still saving. The photo move became a tested function and moves only path values. The restore rewrites `referenceImagePath`. Database tests cover the assembly sync and the photo move.
 - 2026-12-01: Staff-level review. Step files are now the only place an Inspection photo lives, and a migration moves the existing photos. Added the `label` column and the keep-unchanged rule for re-records. Added **Keep full resolution** and the resize. The batch view uploads once and copies. Removed the `qualityDocumentStep` column, the reference image path check and the AI tool inputs. Added a database test for the copy paths. Split the work into 2 PRs.
