@@ -112,7 +112,17 @@ function main() {
   }
 
   const diff = parseDiff(
-    git(root, ["diff", "-U0", "--no-color", from, "HEAD", "--", ...files])
+    // A developer's own diff tool (`diff.external`) prints no hunks to parse.
+    git(root, [
+      "diff",
+      "-U0",
+      "--no-color",
+      "--no-ext-diff",
+      from,
+      "HEAD",
+      "--",
+      ...files
+    ])
   );
   // Several entries share a file, and these files run to 30 000 lines.
   const sources = new Map<string, [string | null, string | null]>();
