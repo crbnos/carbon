@@ -36,8 +36,6 @@ import { getPrivateUrl } from "#/utils/path";
 
 export type PhotoSequenceFile = {
   path: string;
-  fileName: string;
-  contentType: string | null;
   photoCaptureId: string | null;
 };
 
@@ -49,18 +47,12 @@ type Slot = Pick<PhotoCapture, "label" | "required" | "referenceImagePath"> & {
 
 /**
  * The files a record already holds that still fit the step's photo captures,
- * in photo capture order. A file that no longer fits is left out, so the next
- * record drops it.
+ * in photo capture order. A file whose view was removed is left out: it is
+ * history (`EarlierPhotos`), and a re-record leaves it alone.
  */
 export function photoSequenceFiles(
   photoCaptures: unknown,
-  files: {
-    path: string;
-    fileName: string;
-    contentType: string | null;
-    photoCaptureId: string | null;
-    sortOrder: number;
-  }[]
+  files: { path: string; photoCaptureId: string | null; sortOrder: number }[]
 ): PhotoSequenceFile[] {
   const { items } = parsePhotoCaptures(photoCaptures);
   const sorted = [...files].sort((a, b) => a.sortOrder - b.sortOrder);
@@ -71,12 +63,7 @@ export function photoSequenceFiles(
           const file = sorted.find((f) => f.photoCaptureId === item.id);
           return file ? [file] : [];
         });
-  return kept.map(({ path, fileName, contentType, photoCaptureId }) => ({
-    path,
-    fileName,
-    contentType,
-    photoCaptureId
-  }));
+  return kept.map(({ path, photoCaptureId }) => ({ path, photoCaptureId }));
 }
 
 /** The labels of the required photos that have no file yet. */
@@ -185,8 +172,6 @@ export function PhotoSequence({
 
       const added: PhotoSequenceFile = {
         path: uploaded.path,
-        fileName: file.name || uploaded.path.split("/").pop() || "photo.jpg",
-        contentType: file.type || null,
         photoCaptureId: target.id
       };
       const order = (f: PhotoSequenceFile) =>

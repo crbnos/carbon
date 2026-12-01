@@ -8,7 +8,9 @@ import {
   isCurrentStepFile,
   type PhotoCapture,
   photoCapturesSchema,
-  stepPhotoCaptures
+  type StepFileInput,
+  stepPhotoCaptures,
+  submittedStepFiles
 } from "./photo-captures";
 
 const prefix = "co_1/job/op_1/step_1/";
@@ -35,18 +37,29 @@ const cop4 = {
 const fileFor = (
   photoCaptureId: string | null,
   name = `${photoCaptureId}.jpg`
-) => ({ path: `${prefix}${name}`, fileName: name, photoCaptureId });
+) => ({ path: `${prefix}${name}`, photoCaptureId });
+
+// Storage holds every submitted path as a JPEG unless a case says otherwise.
+const check = (args: {
+  stepType?: string;
+  photoCaptures: unknown;
+  files: StepFileInput[];
+  stored?: Map<string, string | null>;
+}) =>
+  checkStepFiles({
+    stepType: "Inspection",
+    pathPrefix: prefix,
+    stored: new Map(args.files.map((file) => [file.path, "image/jpeg"])),
+    ...args
+  });
 
 describe("checkStepFiles", () => {
   it("stores the C-OP4 photos in list order with their labels", () => {
-    const files = ["pc_6", "pc_5", "pc_4", "pc_3", "pc_2", "pc_1"].map((id) =>
-      fileFor(id)
-    );
-    const result = checkStepFiles({
-      stepType: "Inspection",
+    const result = check({
       photoCaptures: cop4,
-      files,
-      pathPrefix: prefix
+      files: ["pc_6", "pc_5", "pc_4", "pc_3", "pc_2", "pc_1"].map((id) =>
+        fileFor(id)
+      )
     });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -63,160 +76,122 @@ describe("checkStepFiles", () => {
   });
 
   it("names every missing required photo, in list order", () => {
-    const result = checkStepFiles({
-      stepType: "Inspection",
-      photoCaptures: cop4,
-      files: ["pc_1", "pc_2", "pc_3", "pc_4"].map((id) => fileFor(id)),
-      pathPrefix: prefix
-    });
-    expect(result).toEqual({
-      ok: false,
-      refusal: "Take a photo for: Top View, Down View"
-    });
+    expect(
+      check({
+        photoCaptures: cop4,
+        files: ["pc_1", "pc_2", "pc_3", "pc_4"].map((id) => fileFor(id))
+      })
+    ).toEqual({ ok: false, refusal: "Take a photo for: Top View, Down View" });
   });
 
-  it("lets an optional photo go untaken", () => {
-    const result = checkStepFiles({
-      stepType: "Inspection",
-      photoCaptures: {
-        items: [capture("a", "Front"), capture("b", "Back", false)],
-        keepFullResolution: false
-      },
-      files: [fileFor("a")],
-      pathPrefix: prefix
-    });
-    expect(result).toEqual({
-      ok: true,
-      files: [{ ...fileFor("a"), label: "Front", sortOrder: 0 }]
-    });
-  });
-
-  it("takes one photo labelled Photo on a step with no photo captures", () => {
-    const one = checkStepFiles({
-      stepType: "Inspection",
-      photoCaptures: null,
-      files: [fileFor(null, "a.jpg")],
-      pathPrefix: prefix
-    });
-    expect(one).toEqual({
-      ok: true,
-      files: [{ ...fileFor(null, "a.jpg"), label: "Photo", sortOrder: 0 }]
-    });
-
-    const two = checkStepFiles({
-      stepType: "Inspection",
-      photoCaptures: null,
-      files: [fileFor(null, "a.jpg"), fileFor(null, "b.jpg")],
-      pathPrefix: prefix
-    });
-    expect(two).toEqual({ ok: false, refusal: "This step takes one photo" });
-  });
-
-  it("reads an older client's photo from the record value", () => {
-    const result = checkStepFiles({
-      stepType: "Inspection",
-      photoCaptures: null,
-      files: [],
-      legacyValue: `${prefix}old-photo.png`,
-      pathPrefix: prefix
-    });
-    expect(result).toEqual({
+  it("lets an optional photo go untaken, and takes the file's name and type from storage", () => {
+    expect(
+      check({
+        photoCaptures: {
+          items: [capture("a", "Front"), capture("b", "Back", false)],
+          keepFullResolution: false
+        },
+        files: [fileFor("a", "shot 1.png")],
+        stored: new Map([[`${prefix}shot 1.png`, "image/png"]])
+      })
+    ).toEqual({
       ok: true,
       files: [
         {
-          path: `${prefix}old-photo.png`,
-          fileName: "old-photo.png",
-          photoCaptureId: null,
-          label: "Photo",
+          path: `${prefix}shot 1.png`,
+          photoCaptureId: "a",
+          label: "Front",
+          fileName: "shot 1.png",
+          contentType: "image/png",
           sortOrder: 0
         }
       ]
     });
   });
 
+  it("refuses a photo that was never uploaded", () => {
+    expect(
+      check({
+        photoCaptures: null,
+        files: [fileFor(null, "a.jpg")],
+        stored: new Map()
+      })
+    ).toEqual({ ok: false, refusal: "A photo was not uploaded" });
+  });
+
+  it("refuses an upload that is not an image", () => {
+    expect(
+      check({
+        photoCaptures: null,
+        files: [fileFor(null, "a.pdf")],
+        stored: new Map([[`${prefix}a.pdf`, "application/pdf"]])
+      })
+    ).toEqual({ ok: false, refusal: "A photo is not an image" });
+  });
+
+  it("takes one photo labelled Photo on a step with no photo captures", () => {
+    const one = check({ photoCaptures: null, files: [fileFor(null, "a.jpg")] });
+    expect(one.ok && one.files.map((f) => [f.label, f.photoCaptureId])).toEqual(
+      [["Photo", null]]
+    );
+    expect(
+      check({
+        photoCaptures: null,
+        files: [fileFor(null, "a.jpg"), fileFor(null, "b.jpg")]
+      })
+    ).toEqual({ ok: false, refusal: "This step takes one photo" });
+  });
+
+  it("reads an older client's photo from the record value", () => {
+    expect(submittedStepFiles([], `${prefix}old-photo.png`)).toEqual([
+      { path: `${prefix}old-photo.png`, photoCaptureId: null }
+    ]);
+    expect(submittedStepFiles([fileFor("a")], `${prefix}old.png`)).toEqual([
+      fileFor("a")
+    ]);
+    expect(submittedStepFiles([], "")).toEqual([]);
+  });
+
   it("refuses a record value in place of required photos", () => {
-    const result = checkStepFiles({
-      stepType: "Inspection",
-      photoCaptures: cop4,
-      files: [],
-      legacyValue: `${prefix}old-photo.png`,
-      pathPrefix: prefix
-    });
-    expect(result).toEqual({
-      ok: false,
-      refusal: "A photo is not part of this step"
-    });
+    expect(
+      check({
+        photoCaptures: cop4,
+        files: submittedStepFiles([], `${prefix}old-photo.png`)
+      })
+    ).toEqual({ ok: false, refusal: "A photo is not part of this step" });
   });
 
-  it("refuses a file from another company's folder", () => {
-    const result = checkStepFiles({
-      stepType: "Inspection",
-      photoCaptures: null,
-      files: [
-        {
-          path: "co_other/job/op_1/step_1/a.jpg",
-          fileName: "a.jpg",
-          photoCaptureId: null
-        }
-      ],
-      pathPrefix: prefix
-    });
-    expect(result).toEqual({
-      ok: false,
-      refusal: "A photo is not part of this step"
-    });
-  });
-
-  it("refuses a path that climbs out of the step's folder", () => {
-    const result = checkStepFiles({
-      stepType: "Inspection",
-      photoCaptures: null,
-      files: [
-        {
-          path: `${prefix}../../../co_other/a.jpg`,
-          fileName: "a.jpg",
-          photoCaptureId: null
-        }
-      ],
-      pathPrefix: prefix
-    });
-    expect(result).toEqual({
-      ok: false,
-      refusal: "A photo is not part of this step"
-    });
+  it("refuses a file outside the step's folder", () => {
+    for (const path of [
+      "co_other/job/op_1/step_1/a.jpg",
+      `${prefix}../../../co_other/a.jpg`
+    ]) {
+      expect(
+        check({ photoCaptures: null, files: [{ path, photoCaptureId: null }] })
+      ).toEqual({ ok: false, refusal: "A photo is not part of this step" });
+    }
   });
 
   it("takes no photos on a step that is not an Inspection", () => {
     expect(
-      checkStepFiles({
+      check({
         stepType: "Checkbox",
         photoCaptures: null,
-        files: [fileFor(null, "a.jpg")],
-        pathPrefix: prefix
+        files: [fileFor(null, "a.jpg")]
       })
     ).toEqual({ ok: false, refusal: "This step takes no photos" });
-
     expect(
-      checkStepFiles({
-        stepType: "Checkbox",
-        photoCaptures: null,
-        files: [],
-        pathPrefix: prefix
-      })
+      check({ stepType: "Checkbox", photoCaptures: null, files: [] })
     ).toEqual({ ok: true, files: [] });
   });
 
   it("refuses two photos for one view", () => {
-    const result = checkStepFiles({
-      stepType: "Inspection",
-      photoCaptures: cop4,
-      files: [fileFor("pc_1", "a.jpg"), fileFor("pc_1", "b.jpg")],
-      pathPrefix: prefix
-    });
-    expect(result).toEqual({
-      ok: false,
-      refusal: "Take one photo for each view"
-    });
+    expect(
+      check({
+        photoCaptures: cop4,
+        files: [fileFor("pc_1", "a.jpg"), fileFor("pc_1", "b.jpg")]
+      })
+    ).toEqual({ ok: false, refusal: "Take one photo for each view" });
   });
 });
 

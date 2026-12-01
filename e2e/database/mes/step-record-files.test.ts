@@ -7,14 +7,13 @@
 // undo takes the photos with it.
 
 import { getSessionFlash } from "@carbon/auth/session.server";
+import { findUnusedInspectionPhotos } from "@carbon/database/storage-objects";
 import { type Company, seed, USER } from "@e2e/helpers/company";
 import { mesFloor } from "@e2e/helpers/mes-floor";
 import { expect, test } from "@e2e/helpers/test";
-import {
-  deleteAttributeRecord,
-  insertAttributeRecord
-} from "@mes/services/operations.service";
+import { deleteAttributeRecord } from "@mes/services/operations.service";
 import { recordStep } from "@mes/services/step-record.server";
+import { sql } from "kysely";
 
 type Client = Parameters<typeof recordStep>[0]["client"];
 
@@ -46,15 +45,40 @@ async function inspectionStep(client: Client, company: Company) {
   const folder = `${company.companyId}/job/${floor.operationId}/${stepId}`;
   const file = (photoCaptureId: string, name: string) => ({
     path: `${folder}/${name}/${name}.jpg`,
-    fileName: `${name}.jpg`,
-    contentType: "image/jpeg",
     photoCaptureId
   });
 
-  const record = (files: ReturnType<typeof file>[]) => {
+  /** What the browser's upload leaves in the company's bucket. */
+  const upload = async (
+    paths: string[],
+    { type = "image/jpeg", ageHours = 0 } = {}
+  ) => {
+    await sql`
+      INSERT INTO storage.buckets (id, name)
+      VALUES (${company.companyId}, ${company.companyId})
+      ON CONFLICT DO NOTHING
+    `.execute(company.db);
+    for (const path of paths) {
+      await sql`
+        INSERT INTO storage.objects (bucket_id, name, metadata, created_at)
+        VALUES (
+          ${company.companyId}, ${path}, ${JSON.stringify({ mimetype: type })}::jsonb,
+          now() - make_interval(hours => ${ageHours})
+        )
+        ON CONFLICT DO NOTHING
+      `.execute(company.db);
+    }
+  };
+
+  /** Records the step as the MES does. The photos are uploaded first unless told otherwise. */
+  const record = async (
+    files: ReturnType<typeof file>[],
+    { uploaded = true, index = 0 } = {}
+  ) => {
+    if (uploaded) await upload(files.map((f) => f.path));
     const body = new FormData();
     body.set("jobOperationStepId", stepId);
-    body.set("index", "0");
+    body.set("index", String(index));
     body.set("booleanValue", "true");
     files.forEach((f, i) => {
       for (const [key, value] of Object.entries(f)) {
@@ -95,7 +119,7 @@ async function inspectionStep(client: Client, company: Company) {
     return { records, files };
   };
 
-  return { stepId, file, record, rows };
+  return { stepId, file, upload, record, rows };
 }
 
 /** The toast a response's flash cookie carries. */
@@ -156,7 +180,7 @@ test("an Inspection record with every photo stores them as step files, not as it
   ]);
 });
 
-test("a re-record keeps the unchanged photo's row and returns the replaced photo's path", async ({
+test("a re-record keeps the unchanged photo's row and replaces only the retaken one", async ({
   client,
   company
 }) => {
@@ -164,26 +188,82 @@ test("a re-record keeps the unchanged photo's row and returns the replaced photo
   await step.record([step.file("front", "a"), step.file("side", "b")]);
   const before = await step.rows();
 
-  const answer = await insertAttributeRecord(client, company.db, {
-    jobOperationStepId: step.stepId,
-    index: 0,
-    booleanValue: true,
-    files: [step.file("front", "a"), step.file("side", "c")],
-    companyId: company.companyId,
-    createdBy: USER
-  });
+  await step.record([step.file("front", "a"), step.file("side", "c")]);
 
-  expect(answer).toEqual({
-    error: null,
-    refusal: null,
-    removedPaths: [step.file("side", "b").path]
-  });
   const after = await step.rows();
   expect(after.records).toEqual(before.records);
   expect(after.files[0]).toEqual(before.files[0]);
   expect(after.files.map((f) => f.path)).toEqual([
     step.file("front", "a").path,
     step.file("side", "c").path
+  ]);
+});
+
+test("a photo the client names but never uploaded does not count", async ({
+  client,
+  company
+}) => {
+  const step = await inspectionStep(client, company);
+  const answer = await step.record(
+    [step.file("front", "a"), step.file("side", "b")],
+    { uploaded: false }
+  );
+  expect(await toast(answer)).toBe("A photo was not uploaded");
+  expect(await step.rows()).toEqual({ records: [], files: [] });
+});
+
+test("an upload that is not an image does not count", async ({
+  client,
+  company
+}) => {
+  const step = await inspectionStep(client, company);
+  const files = [step.file("front", "a"), step.file("side", "b")];
+  await step.upload([files[0]!.path]);
+  await step.upload([files[1]!.path], { type: "application/pdf" });
+  const answer = await step.record(files, { uploaded: false });
+  expect(await toast(answer)).toBe("A photo is not an image");
+  expect(await step.rows()).toEqual({ records: [], files: [] });
+});
+
+test("one unit's record cannot take another unit's photo", async ({
+  client,
+  company
+}) => {
+  const step = await inspectionStep(client, company);
+  const first = [step.file("front", "a"), step.file("side", "b")];
+  await step.record(first);
+
+  // Unit 2 names unit 1's photos: undoing unit 2 would otherwise remove them.
+  const answer = await step.record(first, { index: 1 });
+
+  expect(await toast(answer)).toBe("A photo is not part of this step");
+  const { records, files } = await step.rows();
+  expect(records).toHaveLength(1);
+  expect(files).toHaveLength(2);
+});
+
+test("the cleanup finds only old photos that no record uses", async ({
+  client,
+  company
+}) => {
+  const step = await inspectionStep(client, company);
+  const used = [step.file("front", "a"), step.file("side", "b")];
+  const retaken = step.file("side", "old");
+  const stillOpen = step.file("side", "fresh");
+  await step.upload(
+    [...used, retaken].map((f) => f.path),
+    { ageHours: 48 }
+  );
+  await step.upload([stillOpen.path]);
+  await step.record(used, { uploaded: false });
+
+  const unused = await findUnusedInspectionPhotos(company.db, {
+    minAgeHours: 24,
+    limit: 1000
+  });
+
+  expect(unused.filter((o) => o.bucket === company.companyId)).toEqual([
+    { bucket: company.companyId, name: retaken.path }
   ]);
 });
 

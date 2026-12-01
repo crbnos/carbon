@@ -122,13 +122,12 @@ export const convertEntityValidator = z.object({
 export const inspectionFailedResult = "Failed";
 
 // The photos of an Inspection step, already uploaded under the step's folder.
-// Which ones a record needs is `checkStepFiles`'s decision, on the server.
+// Whether each one exists, is an image and is enough is the server's decision
+// (`checkStepFiles`); its name and type are read from storage.
 const stepFiles = z
   .array(
     z.object({
       path: z.string().min(1),
-      fileName: z.string().min(1),
-      contentType: zfd.text(z.string().optional()),
       photoCaptureId: zfd.text(z.string().optional())
     })
   )

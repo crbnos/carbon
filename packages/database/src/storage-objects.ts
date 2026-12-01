@@ -62,3 +62,61 @@ export async function listStorageObjects(
     size: row.size === null ? null : Number(row.size)
   }));
 }
+
+/**
+ * The content type storage holds for each of `names` in `bucket`. A name
+ * storage does not hold is absent from the map; null means the object has no
+ * recorded type. What a server trusts about an upload a client only names.
+ */
+export async function findStoredContentTypes(
+  db: Kysely<KyselyDatabase>,
+  { bucket, names }: { bucket: string; names: string[] }
+): Promise<Map<string, string | null>> {
+  if (names.length === 0) return new Map();
+  const { rows } = await sql<{ name: string; type: string | null }>`
+    SELECT name, metadata->>'mimetype' AS type
+    FROM storage.objects
+    WHERE bucket_id = ${bucket}
+      AND name = ANY(${names}::text[])
+  `.execute(db);
+  return new Map(rows.map((row) => [row.name, row.type]));
+}
+
+/**
+ * Objects in an Inspection step's upload folder
+ * (`{companyId}/job/{operationId}/{stepId}/…`) that no step file names: a photo
+ * that was retaken or removed, whose record was undone, or that was uploaded
+ * and never recorded. `minAgeHours` leaves a photo an operator is still about
+ * to record. Reading current state makes the cleanup safe to run again.
+ *
+ * Only a folder whose step still exists as an Inspection step is looked at,
+ * and a path a record's `value` still names is kept: a step that was a File
+ * step keeps its file.
+ */
+export async function findUnusedInspectionPhotos(
+  db: Kysely<KyselyDatabase>,
+  { minAgeHours, limit }: { minAgeHours: number; limit: number }
+): Promise<{ bucket: string; name: string }[]> {
+  const { rows } = await sql<{ bucket: string; name: string }>`
+    SELECT o.bucket_id AS bucket, o.name
+    FROM storage.objects o
+    JOIN "jobOperationStep" s
+      ON s."id" = split_part(o.name, '/', 4)
+     AND s."companyId" = o.bucket_id
+     AND s."type" = 'Inspection'
+    WHERE split_part(o.name, '/', 1) = o.bucket_id
+      AND split_part(o.name, '/', 2) = 'job'
+      AND split_part(o.name, '/', 3) = s."operationId"
+      AND o.created_at < now() - make_interval(hours => ${minAgeHours})
+      AND NOT EXISTS (
+        SELECT 1 FROM "jobOperationStepRecordFile" f
+        WHERE f."companyId" = o.bucket_id AND f."path" = o.name
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM "jobOperationStepRecord" r
+        WHERE r."jobOperationStepId" = s."id" AND r."value" = o.name
+      )
+    LIMIT ${limit}
+  `.execute(db);
+  return rows;
+}

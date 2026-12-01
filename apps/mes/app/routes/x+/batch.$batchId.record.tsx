@@ -16,8 +16,7 @@ import { batchStepRecordsValidator } from "#/services/models";
 import {
   abilityBlockRefusal,
   backflushUntrackedMaterialsOnStepRecord,
-  insertBatchStepRecords,
-  removeStepFileObjects
+  insertBatchStepRecords
 } from "#/services/operations.service";
 
 const log = getLogger("mes");
@@ -78,7 +77,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
       await flash(request, error(inserted.error, "Failed to record step"))
     );
   }
-  await removeStepFileObjects(serviceRole, companyId, inserted.removedPaths);
 
   // One backflush per recorded step, as if each job had recorded its own.
   // Each backflush is its own transaction on the shared pool: bound them.

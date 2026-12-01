@@ -134,18 +134,31 @@ export function hasRequiredPhoto(value: unknown): boolean {
   return parsePhotoCaptures(value).items.some((item) => item.required);
 }
 
-export type StepFileInput = {
-  path: string;
-  fileName: string;
-  contentType?: string | null;
-  photoCaptureId?: string | null;
-};
+/** A photo the client says it uploaded. Everything else is the server's. */
+export type StepFileInput = { path: string; photoCaptureId?: string | null };
 
-export type StepFileToStore = StepFileInput & {
+export type StepFileToStore = {
+  path: string;
   photoCaptureId: string | null;
   label: string;
+  fileName: string;
+  contentType: string;
   sortOrder: number;
 };
+
+/**
+ * The photos a record request names. An older client sends the one photo's
+ * path as the record's value.
+ */
+export function submittedStepFiles(
+  files: StepFileInput[],
+  legacyValue?: string | null
+): StepFileInput[] {
+  if (files.length > 0 || !legacyValue || legacyValue.trim() === "") {
+    return files;
+  }
+  return [{ path: legacyValue, photoCaptureId: null }];
+}
 
 const NOT_PART_OF_STEP = "A photo is not part of this step";
 
@@ -158,89 +171,79 @@ function isUnderPrefix(path: string, pathPrefix: string): boolean {
 }
 
 /**
- * Which files a step record stores, or why it is refused. The caller checks
- * the files' storage paths are its own with `pathPrefix`
+ * Which files a step record stores, or why it is refused. `stored` is what
+ * storage holds for the submitted paths (path to content type): a photo counts
+ * only if its object exists and is an image, whatever the client claims.
+ * `pathPrefix` is the step's own folder
  * (`${companyId}/job/${operationId}/${stepId}/`).
  */
 export function checkStepFiles(args: {
   stepType: string;
   photoCaptures: unknown;
   files: StepFileInput[];
-  legacyValue?: string | null;
+  stored: ReadonlyMap<string, string | null>;
   pathPrefix: string;
 }): { ok: true; files: StepFileToStore[] } | { ok: false; refusal: string } {
-  const { stepType, photoCaptures, legacyValue, pathPrefix } = args;
+  const { stepType, photoCaptures, files, stored, pathPrefix } = args;
+  const refuse = (refusal: string) => ({ ok: false as const, refusal });
 
   if (stepType !== "Inspection") {
-    if (args.files.length > 0) {
-      return { ok: false, refusal: "This step takes no photos" };
-    }
-    return { ok: true, files: [] };
-  }
-
-  // Older clients send the one photo's path as the record's value.
-  let files = args.files;
-  if (files.length === 0 && legacyValue && legacyValue.trim() !== "") {
-    files = [
-      {
-        path: legacyValue,
-        fileName: legacyValue.split("/").pop() ?? legacyValue,
-        photoCaptureId: null
-      }
-    ];
-  }
-
-  if (files.some((file) => !isUnderPrefix(file.path, pathPrefix))) {
-    return { ok: false, refusal: NOT_PART_OF_STEP };
+    return files.length > 0
+      ? refuse("This step takes no photos")
+      : { ok: true, files: [] };
   }
 
   const { items } = parsePhotoCaptures(photoCaptures);
+  // A step with no photo captures has one optional, unnamed photo.
+  const slots: { id: string | null; label: string; required: boolean }[] =
+    items.length > 0 ? items : [{ id: null, label: "Photo", required: false }];
 
-  if (items.length === 0) {
-    if (files.length > 1) {
-      return { ok: false, refusal: "This step takes one photo" };
-    }
-    if (files.some((file) => file.photoCaptureId)) {
-      return { ok: false, refusal: NOT_PART_OF_STEP };
-    }
-    return {
-      ok: true,
-      files: files.map((file) => ({
-        ...file,
-        photoCaptureId: null,
-        label: "Photo",
-        sortOrder: 0
-      }))
-    };
-  }
-
-  const ids = new Set(items.map((item) => item.id));
-  const taken = new Set<string>();
+  const bySlot = new Map<string | null, StepFileInput>();
   for (const file of files) {
-    if (!file.photoCaptureId || !ids.has(file.photoCaptureId)) {
-      return { ok: false, refusal: NOT_PART_OF_STEP };
+    const id = file.photoCaptureId || null;
+    if (
+      !isUnderPrefix(file.path, pathPrefix) ||
+      !slots.some((slot) => slot.id === id)
+    ) {
+      return refuse(NOT_PART_OF_STEP);
     }
-    if (taken.has(file.photoCaptureId)) {
-      return { ok: false, refusal: "Take one photo for each view" };
+    if (bySlot.has(id)) {
+      return refuse(
+        items.length > 0
+          ? "Take one photo for each view"
+          : "This step takes one photo"
+      );
     }
-    taken.add(file.photoCaptureId);
+    const contentType = stored.get(file.path);
+    if (contentType === undefined) return refuse("A photo was not uploaded");
+    if (!contentType?.startsWith("image/")) {
+      return refuse("A photo is not an image");
+    }
+    bySlot.set(id, file);
   }
 
-  const missing = items
-    .filter((item) => item.required && !taken.has(item.id))
-    .map((item) => item.label);
+  const missing = slots
+    .filter((slot) => slot.required && !bySlot.has(slot.id))
+    .map((slot) => slot.label);
   if (missing.length > 0) {
-    return { ok: false, refusal: `Take a photo for: ${missing.join(", ")}` };
+    return refuse(`Take a photo for: ${missing.join(", ")}`);
   }
 
-  const fileById = new Map(files.map((file) => [file.photoCaptureId, file]));
   return {
     ok: true,
-    files: items
-      .flatMap((item) => {
-        const file = fileById.get(item.id);
+    files: slots
+      .flatMap((slot) => {
+        const file = bySlot.get(slot.id);
         return file
-          ? [{ ...file, photoCaptureId: item.id, label: item.label }]
+          ? [
+              {
+                path: file.path,
+                photoCaptureId: slot.id,
+                label: slot.label,
+                fileName: file.path.split("/").pop() ?? file.path,
+                contentType: stored.get(file.path) ?? ""
+              }
+            ]
           : [];
       })
       .map((file, sortOrder) => ({ ...file, sortOrder }))

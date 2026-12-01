@@ -15,7 +15,6 @@ import {
   Submit,
   ValidatedForm
 } from "@carbon/form";
-import { getLogger } from "@carbon/logger";
 import { useAction } from "@carbon/query";
 import type { JSONContent } from "@carbon/react";
 import {
@@ -58,7 +57,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
 import { nanoid } from "nanoid";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
 import {
   LuCamera,
   LuChevronDown,
@@ -91,8 +90,6 @@ import {
   photoSequenceFiles,
   usePhotoCountLabel
 } from "./PhotoSequence";
-
-const logger = getLogger("mes", "step-record");
 
 // Reference-image annotation pins (mirrors ImageZoomViewer's Annotation shape). The
 // slide row stores these as JSON, so we cast when passing them to the viewer.
@@ -654,26 +651,6 @@ export function RecordModal({
   );
 }
 
-// Photos the window uploaded that no record uses. A failure only leaves an
-// unused file behind, so it is logged, not shown.
-function removeStoredPhotos(
-  carbon: ReturnType<typeof useCarbon>["carbon"],
-  companyId: string,
-  paths: string[]
-) {
-  if (!carbon || paths.length === 0) return;
-  void storage(carbon)
-    .company(companyId)
-    .remove(paths)
-    .then(({ error }) => {
-      if (error)
-        logger.warning("Failed to remove unused step photos", { error });
-    })
-    .catch((error) => {
-      logger.warning("Failed to remove unused step photos", { error });
-    });
-}
-
 function RecordBody({
   attribute,
   activeStep,
@@ -708,43 +685,15 @@ function RecordBody({
     (r) => r.index === activeStep
   );
 
-  // Inspection photos. The window uploads each one as it is taken; on close
-  // it removes the ones the saved record does not use.
+  // Inspection photos. The window uploads each one as it is taken. A photo no
+  // record ends up using is removed by the nightly cleanup, not from here.
   const [photoFiles, setPhotoFiles] = useState<PhotoSequenceFile[]>(() =>
     photoSequenceFiles(
       attribute.photoCaptures,
       record?.jobOperationStepRecordFile ?? []
     )
   );
-  const photoFilesRef = useRef(photoFiles);
-  photoFilesRef.current = photoFiles;
   const [photoUploading, setPhotoUploading] = useState(false);
-  const uploadedPathsRef = useRef<string[]>([]);
-  const savedPathsRef = useRef(
-    new Set((record?.jobOperationStepRecordFile ?? []).map((f) => f.path))
-  );
-  const mountedRef = useRef(false);
-  const carbonRef = useRef(carbon);
-  carbonRef.current = carbon;
-  const companyId = company.id;
-
-  // The paths of a record on its way to the server. If the window closes
-  // before the answer, they may be saved: keep them. A failed save then leaves
-  // an unused object, never a record without its photo.
-  const submittedPathsRef = useRef<Set<string> | null>(null);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      const kept = submittedPathsRef.current;
-      const orphans = uploadedPathsRef.current.filter(
-        (p) => !savedPathsRef.current.has(p) && !kept?.has(p)
-      );
-      uploadedPathsRef.current = [];
-      removeStoredPhotos(carbonRef.current, companyId, orphans);
-    };
-  }, [companyId]);
 
   const uploadPhoto = async (photo: File) => {
     if (!carbon) return null;
@@ -760,12 +709,6 @@ function RecordBody({
       toastError(t`Failed to upload file: ${photo.name}`, upload.error);
       return null;
     }
-    // Closed while it uploaded: nothing will use it.
-    if (!mountedRef.current) {
-      removeStoredPhotos(carbon, company.id, [upload.data.path]);
-      return null;
-    }
-    uploadedPathsRef.current.push(upload.data.path);
     return { path: upload.data.path };
   };
 
@@ -788,10 +731,7 @@ function RecordBody({
     correction?: CorrectionSuggestion | null;
   }>({
     onSuccess: (data) => {
-      const submitted = submittedPathsRef.current;
-      submittedPathsRef.current = null;
       if (!data?.success) return;
-      savedPathsRef.current = submitted ?? new Set();
       if (data.correction && onSuggestCorrection) {
         onSuggestCorrection(data.correction);
       } else {
@@ -799,15 +739,6 @@ function RecordBody({
       }
     }
   });
-
-  // The photos are locked while the record saves, so this is what was sent.
-  useEffect(() => {
-    if (fetcher.state === "submitting") {
-      submittedPathsRef.current = new Set(
-        photoFilesRef.current.map((f) => f.path)
-      );
-    }
-  }, [fetcher.state]);
 
   const removeFile = () => {
     uploadIdRef.current += 1;
@@ -914,16 +845,6 @@ function RecordBody({
                   type="hidden"
                   name={`files[${i}].path`}
                   value={photo.path}
-                />
-                <input
-                  type="hidden"
-                  name={`files[${i}].fileName`}
-                  value={photo.fileName}
-                />
-                <input
-                  type="hidden"
-                  name={`files[${i}].contentType`}
-                  value={photo.contentType ?? ""}
                 />
                 <input
                   type="hidden"

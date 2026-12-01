@@ -20,8 +20,7 @@ import {
   backflushUntrackedMaterialsOnStepRecord,
   completeAllStepsForUnit,
   getCorrectionSuggestion,
-  insertAttributeRecord,
-  removeStepFileObjects
+  insertAttributeRecord
 } from "#/services/operations.service";
 import { resolveWorkUnit } from "#/services/work-unit.server";
 
@@ -84,7 +83,7 @@ export async function recordStep(
     return data({}, await flash(request, error(null, refusal)));
   }
 
-  const attributeRecord = await insertAttributeRecord(serviceRole, deps.db(), {
+  const attributeRecord = await insertAttributeRecord(deps.db(), {
     ...record,
     index,
     companyId,
@@ -104,13 +103,6 @@ export async function recordStep(
       )
     );
   }
-
-  // After the commit, so a rolled-back record never loses its photos.
-  await removeStepFileObjects(
-    serviceRole,
-    companyId,
-    attributeRecord.removedPaths
-  );
 
   // Recording a step auto-issues one unit's worth of the untracked materials that
   // step owns — a step-assigned part when its step is recorded, or a loose part
