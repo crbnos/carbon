@@ -6,7 +6,11 @@ import { formatDate } from "@carbon/utils/date";
 import type { MergeToken, RowVars } from "../../../template";
 import { formatLinePartNumber } from "../../../utils/part-number";
 import { addressVars, companyVars, linePartNumberVars, str } from "../textVars";
-import type { PackingSlipData, PackingSlipRentalUnit } from "./types";
+import type {
+  PackingSlipData,
+  PackingSlipRentalUnit,
+  PackingSlipTrackedEntity
+} from "./types";
 
 /** Merge-field variable map for a Packing Slip. */
 export function buildPackingSlipVars(
@@ -52,14 +56,27 @@ export function buildPackingSlipVars(
   };
 }
 
-/**
- * The serial cell prints once per tracked
- * entity, and the table passes each id as `line.serialBatch`; elsewhere in the
- * row `{line.serialBatch}` lists them all.
- */
+/** An entity created before serial numbers were stored prints its id. */
+const serialBatchNumber = (entity: PackingSlipTrackedEntity) =>
+  entity.readableId || entity.id;
+
+/** One tracked entity's variables, for the serial cell printed once per entity. */
+export function buildPackingSlipEntityVars(
+  entity: PackingSlipTrackedEntity
+): Pick<
+  RowVars<"packingSlip", "line">,
+  "line.serialBatch" | "line.trackedEntityId"
+> {
+  return {
+    "line.serialBatch": serialBatchNumber(entity),
+    "line.trackedEntityId": entity.id
+  };
+}
+
+/** Elsewhere in the row, the entity variables list every entity of the line. */
 export function buildPackingSlipLineVars(
   line: PackingSlipData["shipmentLines"][number],
-  serialBatch: string[],
+  entities: PackingSlipTrackedEntity[],
   data: Pick<PackingSlipData, "partNumberDisplayDraft">
 ): RowVars<"packingSlip", "line"> {
   const parts = {
@@ -80,7 +97,8 @@ export function buildPackingSlipLineVars(
     "line.shippedQuantity": str(line.shippedQuantity),
     "line.orderQuantity": str(line.orderQuantity),
     "line.unit": str(line.unitOfMeasure),
-    "line.serialBatch": serialBatch.join(", ")
+    "line.serialBatch": entities.map(serialBatchNumber).join(", "),
+    "line.trackedEntityId": entities.map((e) => e.id).join(", ")
   };
 }
 

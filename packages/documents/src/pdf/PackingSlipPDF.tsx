@@ -19,7 +19,8 @@ import { DocumentPage } from "./blocks/DocumentPage";
 import type {
   PackingSlipData,
   PackingSlipDocumentType,
-  PackingSlipRentalUnit
+  PackingSlipRentalUnit,
+  PackingSlipTrackedEntity
 } from "./blocks/packingSlip";
 import {
   buildPackingSlipVars,
@@ -40,7 +41,7 @@ interface PackingSlipProps extends PDF {
   paymentTerm: { id: string; name: string };
   shippingMethod: { id: string; name: string };
   terms: JSONContent;
-  trackedEntities: Database["public"]["Tables"]["trackedEntity"]["Row"][];
+  trackedEntities: PackingSlipTrackedEntity[];
   rentalUnits?: PackingSlipRentalUnit[];
   thumbnails?: Record<string, string | null>;
   template?: DocumentTemplate | null;

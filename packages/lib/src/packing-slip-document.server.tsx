@@ -247,7 +247,7 @@ function getShipmentTracking(
 ) {
   return client
     .from("trackedEntity")
-    .select("*")
+    .select("id, readableId, attributes")
     .eq("attributes ->> Shipment", shipmentId)
     .eq("companyId", companyId);
 }

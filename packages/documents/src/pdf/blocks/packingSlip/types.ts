@@ -52,7 +52,7 @@ export interface PackingSlipData {
   paymentTerm: { id: string; name: string };
   shippingMethod: { id: string; name: string };
   terms: JSONContent;
-  trackedEntities: Database["public"]["Tables"]["trackedEntity"]["Row"][];
+  trackedEntities: PackingSlipTrackedEntity[];
   /** A rental shipment's units; when present they replace the shipment lines. */
   rentalUnits?: PackingSlipRentalUnit[];
   thumbnails?: Record<string, string | null>;
@@ -72,3 +72,9 @@ export type BlockRenderer = (args: {
   block: DocumentBlock;
   data: PackingSlipData;
 }) => JSX.Element | null;
+
+/** The columns of a tracked entity the packing slip prints. */
+export type PackingSlipTrackedEntity = Pick<
+  Database["public"]["Tables"]["trackedEntity"]["Row"],
+  "id" | "readableId" | "attributes"
+>;

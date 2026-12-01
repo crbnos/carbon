@@ -3,7 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { buildPackingSlipLineVars } from "./packingSlip/vars";
+import {
+  buildPackingSlipEntityVars,
+  buildPackingSlipLineVars
+} from "./packingSlip/vars";
 import { buildPurchaseOrderLineVars } from "./purchaseOrder/vars";
 import { buildSalesOrderLineVars } from "./salesOrder/vars";
 import { buildStockTransferLineVars } from "./stockTransfer/vars";
@@ -174,6 +177,26 @@ describe("sales line part numbers", () => {
       {}
     );
     expect(row["line.item"]).toBe("P000123.B");
+  });
+
+  it("prints a packing slip line's serial numbers, not entity ids", () => {
+    const entities = [
+      { id: "sUEpWL7sFEEf7Ya5ZIQ4A", readableId: "41013", attributes: {} },
+      { id: "legacyEntityId", readableId: null, attributes: {} }
+    ];
+    const row = buildPackingSlipLineVars(
+      { ...customerPart, partNumberDisplay: null } as never,
+      entities,
+      {}
+    );
+    expect(row["line.serialBatch"]).toBe("41013, legacyEntityId");
+    expect(row["line.trackedEntityId"]).toBe(
+      "sUEpWL7sFEEf7Ya5ZIQ4A, legacyEntityId"
+    );
+    expect(buildPackingSlipEntityVars(entities[0]!)).toEqual({
+      "line.serialBatch": "41013",
+      "line.trackedEntityId": "sUEpWL7sFEEf7Ya5ZIQ4A"
+    });
   });
 });
 

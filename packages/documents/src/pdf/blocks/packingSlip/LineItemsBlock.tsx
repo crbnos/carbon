@@ -17,8 +17,9 @@ import { Cell, TextCell } from "../Cell";
 import { columnWidths } from "../columns";
 import { breakLongItemWord, itemTextOverflowStyle } from "../itemText";
 import { useTw } from "../tw";
-import type { PackingSlipData } from "./types";
+import type { PackingSlipData, PackingSlipTrackedEntity } from "./types";
 import {
+  buildPackingSlipEntityVars,
   buildPackingSlipLineVars,
   buildPackingSlipRentalUnitVars
 } from "./vars";
@@ -49,6 +50,16 @@ export function LineItemsBlock({
   const opts = { ...DEFAULT_LINE_ITEMS_OPTIONS, ...block.options };
   const overflow = itemTextOverflowStyle(opts);
   const hasTrackedEntities = trackedEntities.length > 0;
+  const entitiesByLine = new Map<string, PackingSlipTrackedEntity[]>();
+  for (const entity of trackedEntities) {
+    const lineId = (entity.attributes as TrackedEntityAttributes)?.[
+      "Shipment Line"
+    ];
+    if (!lineId) continue;
+    const list = entitiesByLine.get(lineId);
+    if (list) list.push(entity);
+    else entitiesByLine.set(lineId, [entity]);
+  }
   const t = makeText(packingSlipTexts.lineItems, block, data.vars);
   let rowIndex = 0;
 
@@ -169,23 +180,15 @@ export function LineItemsBlock({
         .filter((line) => (line?.shippedQuantity ?? 0) > 0)
         .map((line: ShipmentLine) => {
           const barcodeDataUrl = generateBarcode(line?.itemReadableId || "");
-          const trackedEntitiesForLine = trackedEntities.filter(
-            (entity) =>
-              (entity.attributes as TrackedEntityAttributes)?.[
-                "Shipment Line"
-              ] === line.id
-          );
+          const trackedEntitiesForLine =
+            (line.id && entitiesByLine.get(line.id)) || [];
           const isEven = rowIndex % 2 === 0;
           rowIndex++;
           const rowBg = !opts.zebra || isEven ? "bg-white" : "bg-gray-50";
           const row = data.values.row(
             "line",
             line.id,
-            buildPackingSlipLineVars(
-              line,
-              trackedEntitiesForLine.map((entity) => entity.id),
-              data
-            )
+            buildPackingSlipLineVars(line, trackedEntitiesForLine, data)
           );
 
           return (
@@ -244,7 +247,7 @@ export function LineItemsBlock({
                       <Text style={tw("text-[8px] text-gray-600")}>
                         {t("serialBatchCell", {
                           ...row,
-                          "line.serialBatch": entity.id
+                          ...buildPackingSlipEntityVars(entity)
                         })}
                       </Text>
                       <Image
