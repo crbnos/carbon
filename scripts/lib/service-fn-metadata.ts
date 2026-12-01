@@ -11,7 +11,6 @@
  * TYPE, through the same reflection the legacy tools use.
  */
 
-import * as path from "path";
 import type {
   Classification,
   ManifestEntry,
@@ -32,24 +31,52 @@ import {
 } from "../../packages/database/src/access";
 import {
   type CallExpression,
-  Node,
+  formatSyntaxKind,
+  getTextOfJSDocComment,
+  isArrayLiteralExpression,
+  isAsExpression,
+  isCallExpression,
+  isIdentifier,
+  isInterfaceDeclaration,
+  isJSDoc,
+  isJSDocParameterTag,
+  isNoSubstitutionTemplateLiteral,
+  isObjectLiteralExpression,
+  isPropertyAccessExpression,
+  isPropertyAssignment,
+  isSatisfiesExpression,
+  isShorthandPropertyAssignment,
+  isSourceFile,
+  isStringLiteral,
+  isTypeAliasDeclaration,
+  isVariableDeclaration,
+  type Node,
   type ObjectLiteralExpression,
-  type Project,
+  type VariableDeclaration
+} from "typescript/ast";
+import {
+  type Checker,
+  type Program,
   type Symbol as TsSymbol,
   type Type,
-  type VariableDeclaration
-} from "ts-morph";
+  TypeFlags
+} from "typescript/sync";
+import { appliesGenericFilters, inputFieldDescriptions } from "./input-docs";
+import { canonicalJson } from "./manifest-digest";
+import {
+  checkerOf,
+  declarationOf,
+  definitionOf,
+  propertyOf,
+  ROUTER_FILE,
+  unaliased,
+  valueOf
+} from "./program";
 import {
   type JsonSchema,
   typeToJsonSchema,
   unwrapResponseType
 } from "./response-schema";
-import { appliesGenericFilters, inputFieldDescriptions } from "./input-docs";
-
-const ROUTER_FILE = path.resolve(
-  import.meta.dirname,
-  "../../apps/erp/app/modules/router.server.ts"
-);
 
 const GATE_LEVELS: readonly string[] = LEVELS.filter(
   (level) => level !== "None"
@@ -57,11 +84,9 @@ const GATE_LEVELS: readonly string[] = LEVELS.filter(
 
 /** A property's name as written: `"inventory.receipts"` or `documents`. */
 function literalName(entry: Node): string | undefined {
-  if (!Node.isPropertyAssignment(entry)) return undefined;
-  const name = entry.getNameNode();
-  if (Node.isStringLiteral(name)) return name.getLiteralValue();
-  if (Node.isIdentifier(name)) return name.getText();
-  return undefined;
+  if (!isPropertyAssignment(entry)) return undefined;
+  const { name } = entry;
+  return isStringLiteral(name) || isIdentifier(name) ? name.text : undefined;
 }
 
 /** `GenericQueryFilters.filters` (`apps/erp/app/utils/query.ts`). */
@@ -114,85 +139,81 @@ export interface ServiceFnLeaf {
   call: CallExpression;
 }
 
-function variableOf(symbol: TsSymbol | undefined): VariableDeclaration | null {
-  const target = symbol?.isAlias() ? symbol.getAliasedSymbol() : symbol;
-  return target?.getDeclarations().find(Node.isVariableDeclaration) ?? null;
-}
-
 function defineCall(declaration: VariableDeclaration): CallExpression | null {
-  const init = declaration.getInitializer();
+  const init = declaration.initializer;
   return init &&
-    Node.isCallExpression(init) &&
-    init.getExpression().getText() === "defineServiceFn"
+    isCallExpression(init) &&
+    init.expression.getText() === "defineServiceFn"
     ? init
     : null;
 }
 
 /** Every `defineServiceFn` leaf of the router, with its path. */
 export function routerLeaves(
-  project: Project,
+  program: Program,
   routerFile = ROUTER_FILE
 ): ServiceFnLeaf[] {
-  const file =
-    project.getSourceFile(routerFile) ??
-    project.addSourceFileAtPath(routerFile);
-  project.resolveSourceFileDependencies();
-
-  const root = file.getVariableDeclarationOrThrow("router").getInitializer();
-  if (!root || !Node.isObjectLiteralExpression(root)) {
+  const checker = checkerOf(program);
+  const file = program.getSourceFile(routerFile);
+  const module = file && checker.getSymbolAtLocation(file);
+  const router =
+    module &&
+    checker.getExportsOfModule(module).find((symbol) => symbol.name === "router");
+  const root = declarationOf(router, isVariableDeclaration)?.initializer;
+  if (!root || !isObjectLiteralExpression(root)) {
     throw new Error(`${routerFile}: \`router\` must be an object literal`);
   }
 
   const leaves: ServiceFnLeaf[] = [];
   const walk = (node: ObjectLiteralExpression, at: string[]) => {
-    for (const property of node.getProperties()) {
-      let key: string;
+    for (const property of node.properties) {
       let symbol: TsSymbol | undefined;
       let value: Node | undefined;
-      if (Node.isShorthandPropertyAssignment(property)) {
-        key = property.getName();
+      if (isShorthandPropertyAssignment(property)) {
         // The name's own symbol is the property; the value is what it names.
-        symbol = property.getValueSymbol();
-      } else if (Node.isPropertyAssignment(property)) {
-        key = property.getName();
-        value = property.getInitializerOrThrow();
-        if (Node.isIdentifier(value)) symbol = value.getSymbol();
+        symbol = checker.getShorthandAssignmentValueSymbol(property);
+      } else if (isPropertyAssignment(property)) {
+        value = property.initializer;
+        if (isIdentifier(value)) symbol = checker.getSymbolAtLocation(value);
       } else {
         throw new Error(
-          `${property.getSourceFile().getFilePath()}: a router entry must be a property, not ${property.getKindName()}`
+          `${property.getSourceFile().fileName}: a router entry must be a property, not ${formatSyntaxKind(property.kind)}`
         );
       }
 
-      const path = [...at, key];
-      if (value && Node.isObjectLiteralExpression(value)) {
+      const path = [...at, property.name.getText()];
+      if (value && isObjectLiteralExpression(value)) {
         walk(value, path);
         continue;
       }
       // `import * as sales from "./sales/sales.server"`: the module's API is
       // every service function the file exports, under its own name.
-      const aliased = symbol?.isAlias() ? symbol.getAliasedSymbol() : symbol;
-      const moduleFile = aliased?.getDeclarations().find(Node.isSourceFile);
-      if (moduleFile) {
-        for (const [name, declarations] of moduleFile.getExportedDeclarations()) {
-          const declaration = declarations.find(Node.isVariableDeclaration);
-          if (!declaration) {
-            if (declarations.some((d) => Node.isTypeAliasDeclaration(d) || Node.isInterfaceDeclaration(d))) continue;
-            throw new Error(
-              `${moduleFile.getFilePath()}: export ${name} is not a defineServiceFn (a server file exports only service functions)`
-            );
+      const named = unaliased(program, symbol);
+      const moduleFile = declarationOf(named, isSourceFile);
+      if (named && moduleFile) {
+        for (const exported of checker.getExportsOfModule(named)) {
+          const { name } = exported;
+          const target = unaliased(program, exported);
+          const declaration = declarationOf(target, isVariableDeclaration);
+          if (
+            !declaration &&
+            (declarationOf(target, isTypeAliasDeclaration) ||
+              declarationOf(target, isInterfaceDeclaration))
+          ) {
+            continue;
           }
-          const call = defineCall(declaration);
+          const call = declaration && defineCall(declaration);
           if (!call) {
             throw new Error(
-              `${moduleFile.getFilePath()}: export ${name} is not a defineServiceFn (a server file exports only service functions)`
+              `${moduleFile.fileName}: export ${name} is not a defineServiceFn (a server file exports only service functions)`
             );
           }
           leaves.push({ path: [...path, name], declaration, call });
         }
         continue;
       }
-      const declaration = variableOf(symbol);
-      const init = declaration?.getInitializer();
+      const declaration = declarationOf(named, isVariableDeclaration);
+      const init = declaration?.initializer;
       if (!declaration || !init) {
         throw new Error(
           `router.${path.join(".")}: cannot find the declaration it names`
@@ -201,7 +222,7 @@ export function routerLeaves(
       const call = defineCall(declaration);
       if (call) {
         leaves.push({ path, declaration, call });
-      } else if (Node.isObjectLiteralExpression(init)) {
+      } else if (isObjectLiteralExpression(init)) {
         walk(init, path);
       } else {
         throw new Error(
@@ -228,36 +249,30 @@ export interface LeafDocs {
 /** The leaf's TSDoc: the summary, `@remarks`, and `@mcp [destructive]`. */
 export function leafDocs(leaf: ServiceFnLeaf): LeafDocs {
   const where = `router.${leaf.path.join(".")}`;
-  const doc = leaf.declaration.getVariableStatement()?.getJsDocs().at(-1);
-  const summary = doc?.getDescription().trim().split(/\n\s*\n/)[0] ?? "";
+  const doc = leaf.declaration.parent.parent.jsDoc?.filter(isJSDoc).at(-1);
+  const summary =
+    getTextOfJSDocComment(doc?.comment)?.trim().split(/\n\s*\n/)[0] ?? "";
   const title = summary.replace(/\s+/g, " ").replace(/\.$/, "");
-  const tags = doc?.getTags() ?? [];
-  const text = (name: string) =>
-    tags
-      .find((tag) => tag.getTagName() === name)
-      ?.getCommentText()
-      ?.trim();
+  const tags = doc?.tags ?? [];
+  const text = (name: string) => {
+    const tag = tags.find((candidate) => candidate.tagName.text === name);
+    return getTextOfJSDocComment(tag?.comment)?.trim();
+  };
   const remarks = text("remarks");
   const returns = text("returns");
   const params: Record<string, string> = {};
   for (const tag of tags) {
-    if (tag.getTagName() !== "param") continue;
-    // `@param name - text`; ts-morph keeps the name in the comment for a
-    // const, so it is read from the text either way.
-    const raw = (tag.getText().replace(/^@param\s+/, "").replace(/\*\/\s*$/, ""))
-      .replace(/\n\s*\*\s?/g, " ")
-      .trim();
-    const match = raw.match(/^([A-Za-z_$][\w$]*)\s*(?:-\s*)?([\s\S]*)$/);
-    if (!match?.[2]) throw new Error(`${where}: @param needs a name and a text`);
-    // A tag's text runs to the next tag, so it may end on the doc's `*`.
-    params[match[1]!] = match[2]
+    if (!isJSDocParameterTag(tag)) continue;
+    const description = getTextOfJSDocComment(tag.comment)
+      ?.replace(/^\s*-\s*/, "")
       .replace(/\s+/g, " ")
-      .replace(/(\s\*)+\s*$/, "")
       .trim();
+    if (!description) throw new Error(`${where}: @param needs a name and a text`);
+    params[tag.name.getText()] = description;
   }
-  const mcp = tags.filter((tag) => tag.getTagName() === "mcp");
+  const mcp = tags.filter((tag) => tag.tagName.text === "mcp");
   if (mcp.length > 1) throw new Error(`${where}: more than one @mcp tag`);
-  const modifier = mcp[0]?.getCommentText()?.trim() ?? "";
+  const modifier = getTextOfJSDocComment(mcp[0]?.comment)?.trim() ?? "";
   if (modifier !== "" && modifier !== "destructive" && modifier !== "read") {
     throw new Error(
       `${where}: @mcp takes nothing, "read" or "destructive", not "${modifier}"`
@@ -288,10 +303,10 @@ export function leafDocs(leaf: ServiceFnLeaf): LeafDocs {
 
 function stringsOf(node: Node | undefined): string[] | null {
   if (!node) return null;
-  if (Node.isStringLiteral(node) || Node.isNoSubstitutionTemplateLiteral(node))
-    return [node.getLiteralValue()];
-  if (Node.isArrayLiteralExpression(node)) {
-    const values = node.getElements().map((element) => stringsOf(element));
+  if (isStringLiteral(node) || isNoSubstitutionTemplateLiteral(node))
+    return [node.text];
+  if (isArrayLiteralExpression(node)) {
+    const values = node.elements.map((element) => stringsOf(element));
     return values.every((v) => v?.length === 1)
       ? values.map((v) => v![0]!)
       : null;
@@ -304,19 +319,23 @@ function stringsOf(node: Node | undefined): string[] | null {
  * (`service.closeJobPermission`, the one a ported posting body shares with
  * its callers), through `satisfies` / `as const`.
  */
-function permissionLiteral(node: Node | undefined): Node | undefined {
+function permissionLiteral(
+  program: Program,
+  node: Node | undefined
+): Node | undefined {
   let current = node;
   for (let hops = 0; current && hops < 4; hops++) {
-    if (Node.isSatisfiesExpression(current) || Node.isAsExpression(current)) {
-      current = current.getExpression();
+    if (isSatisfiesExpression(current) || isAsExpression(current)) {
+      current = current.expression;
       continue;
     }
-    if (Node.isIdentifier(current) || Node.isPropertyAccessExpression(current)) {
-      const name = Node.isIdentifier(current) ? current : current.getNameNode();
-      const declaration = name.getDefinitionNodes()[0];
-      current = Node.isVariableDeclaration(declaration)
-        ? declaration.getInitializer()
-        : undefined;
+    if (isIdentifier(current) || isPropertyAccessExpression(current)) {
+      const name: Node = isIdentifier(current) ? current : current.name;
+      const declaration = definitionOf(program, name);
+      current =
+        declaration && isVariableDeclaration(declaration)
+          ? declaration.initializer
+          : undefined;
       continue;
     }
     return current;
@@ -325,22 +344,28 @@ function permissionLiteral(node: Node | undefined): Node | undefined {
 }
 
 /** A union's members, or the type itself. */
-function membersOf(type: Type): Type[] {
-  return type.isUnion() ? type.getUnionTypes() : [type];
+function membersOf(type: Type): readonly Type[] {
+  return type.isUnionType() ? type.getTypes() : [type];
 }
 
 /** The page gates a type lists: one object per gate, each `{ page: level }`. */
-function gatesOfType(type: Type, at: Node): [string, string][][] {
+function gatesOfType(
+  checker: Checker,
+  type: Type,
+  at: Node
+): [string, string][][] {
   return membersOf(type).map((gate) =>
     gate.getProperties().flatMap((property) => {
-      const level = property.getTypeAtLocation(at).getNonNullableType();
+      const level = checker
+        .getTypeOfSymbolAtLocation(property, at)
+        .getNonNullableType();
       // An array literal's union gives each member the others' keys as `?: undefined`.
-      if (level.isNever() || level.isUndefined()) return [];
+      if (level.flags & (TypeFlags.Never | TypeFlags.Undefined)) return [];
       return [
-        [
-          property.getName(),
-          level.isStringLiteral() ? String(level.getLiteralValue()) : ""
-        ] as [string, string]
+        [property.name, level.isStringLiteralType() ? level.value : ""] as [
+          string,
+          string
+        ]
       ];
     })
   );
@@ -352,25 +377,26 @@ function gatesOfType(type: Type, at: Node): [string, string][][] {
  * The gates are each branch's `then` (a row rule) or entry (`anyOf`).
  */
 function choiceGates(
+  checker: Checker,
   node: Node
 ): { kind: "anyOf" | "row"; gates: [string, string][][] } | null {
-  const type = node.getType();
-  const anyOf = type.getProperty("anyOf");
+  const propertyType = (type: Type | undefined, name: string) => {
+    const property = type?.getProperty(name);
+    return property && checker.getTypeOfSymbolAtLocation(property, node);
+  };
+  const type = checker.getTypeAtLocation(node);
+  const anyOf = propertyType(type, "anyOf");
   if (anyOf) {
-    const entry = anyOf.getTypeAtLocation(node).getNumberIndexType();
-    return { kind: "anyOf", gates: entry ? gatesOfType(entry, node) : [] };
+    const entry = anyOf.getNumberIndexType();
+    return { kind: "anyOf", gates: entry ? gatesOfType(checker, entry, node) : [] };
   }
-  const row = type.getProperty("row");
+  const row = propertyType(type, "row");
   if (!row) return null;
-  const rowCase = row
-    .getTypeAtLocation(node)
-    .getProperty("cases")
-    ?.getTypeAtLocation(node)
-    .getNumberIndexType();
+  const rowCase = propertyType(row, "cases")?.getNumberIndexType();
   const gates = rowCase
     ? membersOf(rowCase).flatMap((member) => {
-        const then = member.getProperty("then");
-        return then ? gatesOfType(then.getTypeAtLocation(node), node) : [];
+        const then = propertyType(member, "then");
+        return then ? gatesOfType(checker, then, node) : [];
       })
     : [];
   return { kind: "row", gates };
@@ -441,30 +467,30 @@ function publishChoice(
  * page its rules name; an `anyOf` or row rule also publishes them as `oneOf`.
  * `"system"` is refused.
  */
-export function leafPermission(leaf: ServiceFnLeaf): {
+export function leafPermission(
+  program: Program,
+  leaf: ServiceFnLeaf
+): {
   permission: ToolPermission;
   actions: PermissionAction[];
 } {
   const where = `router.${leaf.path.join(".")}`;
-  const definition = leaf.call.getArguments()[0];
-  const property =
-    definition && Node.isObjectLiteralExpression(definition)
-      ? definition.getProperty("permission")
-      : undefined;
+  const definition = leaf.call.arguments[0];
   const value = permissionLiteral(
-    property && Node.isPropertyAssignment(property)
-      ? property.getInitializer()
+    program,
+    definition && isObjectLiteralExpression(definition)
+      ? valueOf(definition, "permission")
       : undefined
   );
   if (!value) throw new Error(`${where}: no literal \`permission\``);
 
   // `"employee"`: any employee of the company, or a key holding some grant
   // there (`admits`). No page to publish.
-  if (Node.isStringLiteral(value) && value.getLiteralValue() === "employee") {
+  if (isStringLiteral(value) && value.text === "employee") {
     return { permission: { module: null, actions: [] }, actions: [] };
   }
 
-  const choice = choiceGates(value);
+  const choice = choiceGates(checkerOf(program), value);
   if (choice)
     return publishChoice(
       where,
@@ -478,7 +504,7 @@ export function leafPermission(leaf: ServiceFnLeaf): {
         : choice
     );
 
-  if (!Node.isObjectLiteralExpression(value)) {
+  if (!isObjectLiteralExpression(value)) {
     throw new Error(
       `${where}: a published service function names its permission ({ "<page>": "<Level>" }), not ${value.getText()}`
     );
@@ -486,25 +512,19 @@ export function leafPermission(leaf: ServiceFnLeaf): {
   // A keyed rule publishes every page its rules name: the gate picks one
   // rule by the input, the manifest describes them all.
   let gates = [value];
-  if (value.getProperty("by")) {
-    const rules = value.getProperty("rules");
-    const literal =
-      rules && Node.isPropertyAssignment(rules)
-        ? permissionLiteral(rules.getInitializer())
-        : undefined;
+  if (propertyOf(value, "by")) {
+    const literal = permissionLiteral(program, valueOf(value, "rules"));
     const values =
-      literal && Node.isObjectLiteralExpression(literal)
-        ? literal
-            .getProperties()
-            .map((rule) =>
-              Node.isPropertyAssignment(rule)
-                ? permissionLiteral(rule.getInitializer())
-                : undefined
-            )
+      literal && isObjectLiteralExpression(literal)
+        ? literal.properties.map((rule) =>
+            isPropertyAssignment(rule)
+              ? permissionLiteral(program, rule.initializer)
+              : undefined
+          )
         : [];
     if (
       !values.length ||
-      !values.every((v) => v !== undefined && Node.isObjectLiteralExpression(v))
+      !values.every((v) => v !== undefined && isObjectLiteralExpression(v))
     ) {
       throw new Error(
         `${where}: a published keyed permission names a literal page gate for every value, not ${value.getText()}`
@@ -518,7 +538,7 @@ export function leafPermission(leaf: ServiceFnLeaf): {
   const entries = gates.map((gate) => entriesOf(where, gate));
   const asRule = entries.map(asGate);
   const read = readGate(
-    gates.length === 1 && !value.getProperty("by")
+    gates.length === 1 && !propertyOf(value, "by")
       ? asRule[0]!
       : {
           by: "value",
@@ -579,10 +599,10 @@ function entriesOf(
   where: string,
   gate: ObjectLiteralExpression
 ): [string, string][] {
-  return gate.getProperties().map((entry) => {
+  return gate.properties.map((entry) => {
     const page = literalName(entry);
-    const level = Node.isPropertyAssignment(entry)
-      ? stringsOf(entry.getInitializer())
+    const level = isPropertyAssignment(entry)
+      ? stringsOf(entry.initializer)
       : null;
     return checkedEntry(where, [
       page ?? entry.getText(),
@@ -633,53 +653,68 @@ function classify(
 }
 
 /**
- * The checker orders a union's members by its own type ids, which move when
- * the program's files change, so an unrelated edit reordered an enum and
- * changed the schema's digest. JSON Schema gives `enum` no order: sort it.
+ * The compiler orders a union's members by where their types are declared, so
+ * moving a file could reorder one and change the schema's digest. JSON Schema
+ * gives `enum` and `anyOf` no order: sort both, with null last in `anyOf`.
  */
-function sortEnums(schema: JsonSchema): JsonSchema {
+function sortUnions(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sortUnions);
+  if (!value || typeof value !== "object") return value;
   const out: JsonSchema = {};
-  for (const [key, value] of Object.entries(schema)) {
-    if (key === "enum" && Array.isArray(value)) {
-      out[key] = [...value].sort();
-    } else if (Array.isArray(value)) {
-      out[key] = value.map((item) =>
-        item && typeof item === "object" ? sortEnums(item as JsonSchema) : item
-      );
-    } else if (value && typeof value === "object") {
-      out[key] = sortEnums(value as JsonSchema);
-    } else {
-      out[key] = value;
-    }
+  for (const [key, child] of Object.entries(value)) {
+    const sorted = sortUnions(child);
+    out[key] =
+      key === "enum" && Array.isArray(sorted)
+        ? sorted.sort()
+        : key === "anyOf" && Array.isArray(sorted)
+          ? sortMembers(sorted)
+          : sorted;
   }
   return out;
 }
 
-function schemasOf(leaf: ServiceFnLeaf): {
+function sortMembers(members: JsonSchema[]): JsonSchema[] {
+  const key = (member: JsonSchema) =>
+    (member.type === "null" ? "1" : "0") + canonicalJson(member);
+  return members
+    .map((member) => ({ member, key: key(member) }))
+    .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+    .map(({ member }) => member);
+}
+
+function schemasOf(
+  program: Program,
+  leaf: ServiceFnLeaf
+): {
   input: JsonSchema;
   response?: JsonSchema;
 } {
+  const checker = checkerOf(program);
   const at = leaf.declaration;
-  const signature = at.getType().getCallSignatures()[0];
+  const reader = { checker, at };
+  const signature = checker.getTypeAtLocation(at).getCallSignatures()[0];
   const parameter = signature?.getParameters()[1];
   if (!signature || !parameter) {
     throw new Error(`router.${leaf.path.join(".")}: not a callable service function`);
   }
   const input = typeToJsonSchema(
-    parameter.getTypeAtLocation(at),
-    at,
+    checker.getTypeOfSymbolAtLocation(parameter, at),
+    reader,
     0,
     new Set(),
     true
   );
   const response = typeToJsonSchema(
-    unwrapResponseType(signature.getReturnType(), at),
-    at
+    unwrapResponseType(signature.getReturnType(), reader),
+    reader
   );
   return {
-    input: Object.keys(input).length > 0 ? sortEnums(input) : { type: "object" },
+    input:
+      Object.keys(input).length > 0
+        ? (sortUnions(input) as JsonSchema)
+        : { type: "object" },
     ...(Object.keys(response).length > 0
-      ? { response: sortEnums(response) }
+      ? { response: sortUnions(response) as JsonSchema }
       : {})
   };
 }
@@ -700,9 +735,9 @@ function pagedRows(response: JsonSchema | undefined): JsonSchema | undefined {
 
 /** The published leaves as manifest entries. */
 export function buildServiceFnTools(
-  project: Project,
+  program: Program,
   routerFile = ROUTER_FILE,
-  leaves = routerLeaves(project, routerFile)
+  leaves = routerLeaves(program, routerFile)
 ): ManifestEntry[] {
   return leaves.flatMap((leaf) => {
     const docs = leafDocs(leaf);
@@ -711,7 +746,7 @@ export function buildServiceFnTools(
     if (leaf.path.length < 2) {
       throw new Error(`${where}: a published leaf needs a module namespace`);
     }
-    const { permission, actions } = leafPermission(leaf);
+    const { permission, actions } = leafPermission(program, leaf);
     const writes = actions.filter((action) => action !== "view");
     if (docs.read && writes.length > 0) {
       // A READ tool is offered as safe to run unasked; a permission that
@@ -720,7 +755,7 @@ export function buildServiceFnTools(
         `${where}: @mcp read on a function whose permission names ${writes.join(", ")}; drop "read" or gate it on view`
       );
     }
-    const { input, response: returned } = schemasOf(leaf);
+    const { input, response: returned } = schemasOf(program, leaf);
     const rows = pagedRows(returned);
     if (rows && ![rows.type].flat().includes("array")) {
       throw new Error(
@@ -730,7 +765,7 @@ export function buildServiceFnTools(
     const response = rows ?? returned;
     const properties = (input as { properties?: Record<string, JsonSchema> })
       .properties;
-    for (const [name, text] of inputFieldDescriptions(leaf.call)) {
+    for (const [name, text] of inputFieldDescriptions(program, leaf.call)) {
       const property = properties?.[name];
       if (property && !property.description) property.description = text;
     }

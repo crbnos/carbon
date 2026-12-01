@@ -104,7 +104,7 @@ A field it cannot place gets no lookup. Pinned by
 
 `buildManifest()` (`scripts/lib/build-manifest.ts`) runs
 `buildServiceFnTools` (`scripts/lib/service-fn-metadata.ts`), which walks
-`apps/erp/app/modules/router.server.ts` with ts-morph. Each module is a namespace
+`apps/erp/app/modules/router.server.ts` with the TypeScript 7 API. Each module is a namespace
 import of its server file, and each exported `defineServiceFn` const is a leaf;
 any other value export in a server file fails generation.
 

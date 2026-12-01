@@ -41,13 +41,19 @@ export interface ManifestDigest {
 }
 
 /**
- * Hash with sorted keys so an incidental reordering of object properties — which
+ * JSON with sorted keys, so an incidental reordering of object properties — which
  * JSON.stringify preserves but which means nothing semantically — does not read as
  * a schema change.
  */
+export function canonicalJson(value: unknown): string {
+  return JSON.stringify(sortKeys(value));
+}
+
 function stableHash(value: unknown): string {
-  const canonical = JSON.stringify(sortKeys(value));
-  return createHash("sha256").update(canonical).digest("hex").slice(0, 12);
+  return createHash("sha256")
+    .update(canonicalJson(value))
+    .digest("hex")
+    .slice(0, 12);
 }
 
 function sortKeys(value: unknown): unknown {

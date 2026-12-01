@@ -4,14 +4,14 @@
 
 // `scripts/lib/id-lookups`: which operation lists the ids an input field takes.
 import type { ManifestEntry } from "@carbon/api";
-import { Project } from "ts-morph";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import {
   lookupSentence,
   resolveIdLookups,
   type ViewBase,
   viewBaseTables
 } from "../../../scripts/lib/id-lookups";
+import { openInMemoryProgram } from "../../../scripts/lib/program";
 import { routerLeaves } from "../../../scripts/lib/service-fn-metadata";
 
 const TABLES = new Set([
@@ -105,10 +105,9 @@ describe("viewBaseTables", () => {
 });
 
 describe("resolveIdLookups", () => {
-  const project = new Project({ useInMemoryFileSystem: true });
-  project.createSourceFile(
-    "/apps/erp/app.service.ts",
-    `export function getIssueTypesList(client: any) { Array.from("ab"); return client.from("nonConformanceType").select("id, name"); }
+  const open = openInMemoryProgram(
+    {
+      "/apps/erp/app.service.ts": `export function getIssueTypesList(client: any) { Array.from("ab"); return client.from("nonConformanceType").select("id, name"); }
      export function getTypesList(client: any, table: string) { client.from(table).select("id"); return client.from("nonConformanceType").select("id"); }
      export function getIssueTypes(client: any) { return client.from("nonConformanceType").select("*"); }
      export function insertIssue(client: any, data: any) { return writeIssue(client, data); }
@@ -122,11 +121,8 @@ describe("resolveIdLookups", () => {
      export async function getJobCosts(client: any) {
        await client.from("job").select("id");
        return client.rpc("job_costs");
-     }`
-  );
-  project.createSourceFile(
-    "/apps/erp/router.ts",
-    `import * as service from "./app.service";
+     }`,
+      "/apps/erp/router.ts": `import * as service from "./app.service";
      import { getMaterials as materials } from "./app.service";
      declare function defineServiceFn(definition: any): any;
      const createIssue = defineServiceFn({ run: (ctx: any, input: any) => service.insertIssue(ctx.client, input) });
@@ -146,8 +142,12 @@ describe("resolveIdLookups", () => {
        users: { getEmployees, getInvitable },
        production: { getUnbatchedOperations, getJobOperations, getJobCosts }
      };`
+    },
+    "/apps/erp/router.ts"
   );
-  const leaves = routerLeaves(project, "/apps/erp/router.ts");
+  const { program } = open;
+  afterAll(() => open[Symbol.dispose]());
+  const leaves = routerLeaves(program, "/apps/erp/router.ts");
 
   const rows = {
     type: "array",
@@ -202,6 +202,7 @@ describe("resolveIdLookups", () => {
   ];
 
   const resolved = resolveIdLookups({
+    program,
     tools,
     leaves,
     tables: TABLES,

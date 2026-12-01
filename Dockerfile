@@ -24,8 +24,7 @@ COPY patches ./patches
 COPY scripts ./scripts
 # @carbon/content (glossary, the agent's doc corpus) lives with the docs it serves.
 COPY docs/content ./docs/content
-# Set before the install: its postinstall runs //#generate:mcp, which needs more
-# than node's default ~2 GB heap. Inherited by `build`.
+# The app builds need more than node's default ~2 GB heap. Inherited by `build`.
 ARG NODE_OPTIONS="--max-old-space-size=8024"
 ENV NODE_OPTIONS=${NODE_OPTIONS}
 # CI=1 as on any CI install: the postinstall leaves the MCP manifest to the task
@@ -74,8 +73,7 @@ RUN find node_modules/.pnpm -maxdepth 1 -type d \( \
         -name 'sst@*' -o -name 'sst-linux-*' -o -name 'sst-darwin-*' -o -name 'sst-win32-*' -o \
         -name 'oxlint@*' -o -name '@oxlint+*' -o \
         -name 'turbo@*' -o -name '@turbo+*' -o \
-        -name 'typescript@*' -o \
-        -name 'ts-morph@*' -o -name '@ts-morph+*' -o \
+        -name 'typescript@*' -o -name '@typescript+*' -o \
         -name 'vite@*' -o -name 'rolldown@*' -o -name '@rolldown+*' -o \
         -name 'vitest@*' -o -name '@vitest+*' -o \
         -name 'npm@*' -o \
