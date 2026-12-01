@@ -26,6 +26,8 @@ export type ImageShapeOptions = {
   contained?: boolean;
   /** Format normalization only (HEIC→JPEG etc.), dimensions untouched. */
   convert?: boolean;
+  /** Shrink so the long edge is at most this. Never enlarges. */
+  maxDimension?: number;
   // none of the above → center square crop to 300×300 (avatars)
 };
 
@@ -274,6 +276,16 @@ export async function shapeImage(
       RoundingMode.HalfUp
     );
     return resizeImage(image, Math.max(1, width), options.height);
+  }
+  if (options.maxDimension) {
+    const longEdge = Math.max(image.width, image.height);
+    if (longEdge <= options.maxDimension) return image;
+    const scale = options.maxDimension / longEdge;
+    return resizeImage(
+      image,
+      Math.max(1, round(image.width * scale, 0, RoundingMode.HalfUp)),
+      Math.max(1, round(image.height * scale, 0, RoundingMode.HalfUp))
+    );
   }
   if (options.contained) {
     const inner = THUMBNAIL_SIZE / THUMBNAIL_PADDING;

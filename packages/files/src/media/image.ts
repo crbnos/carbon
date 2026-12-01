@@ -7,10 +7,14 @@ import { nanoid } from "nanoid";
 import { imageTransformErrorMessage, isUnsafeStoragePath } from "../storage";
 import type { ImageShapeOptions, ProcessedImage } from "./image-pipeline";
 import {
+  decodeImage,
+  encodeImage,
   ImageTooLargeError,
   outputFormatFor,
   processImage,
   processRawImage,
+  readImageDimensions,
+  shapeImage,
   UnsupportedImageFormatError
 } from "./image-pipeline";
 import { getFileExtension, isHeic } from "./media";
@@ -186,6 +190,43 @@ export async function prepareImageUpload(
     return new File([blob], replaceExtension(file.name, jpeg ? "jpg" : "png"), {
       type: blob.type || (jpeg ? "image/jpeg" : "image/png")
     });
+  }
+}
+
+/**
+ * Shrink a photo so its long edge is at most `maxDimension`, as JPEG. A JPEG
+ * that already fits is returned as is, so it is not re-encoded. On any failure
+ * the original file is returned: a full-size photo beats a lost one.
+ */
+export async function downscalePhoto(
+  file: File,
+  maxDimension: number,
+  maxPixels = 50_000_000
+): Promise<File> {
+  try {
+    const extension = getFileExtension(file.name);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const isJpeg = extension === "jpg" || extension === "jpeg";
+    if (isJpeg) {
+      // The header gives the size without decoding the pixels.
+      const dims = readImageDimensions(bytes, extension);
+      if (dims && Math.max(dims.width, dims.height) <= maxDimension) {
+        return file;
+      }
+    }
+    const image = await decodeImage(bytes, extension, maxPixels);
+    if (isJpeg && Math.max(image.width, image.height) <= maxDimension) {
+      return file;
+    }
+    const shaped = await shapeImage(image, { maxDimension });
+    const data = await encodeImage(shaped, "jpeg");
+    return new File(
+      [data as BufferSource],
+      replaceExtension(file.name, "jpg"),
+      { type: "image/jpeg" }
+    );
+  } catch {
+    return file;
   }
 }
 

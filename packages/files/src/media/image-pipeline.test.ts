@@ -10,6 +10,7 @@ import {
   ImageTooLargeError,
   processImage,
   readImageDimensions,
+  shapeImage,
   UnsupportedImageFormatError
 } from "./image";
 import { initNodeImageCodecs } from "./node";
@@ -64,6 +65,32 @@ describe("image pipeline", () => {
     const image = await decodeImage(out.data, "jpg");
     expect(image.height).toBe(24);
     expect(image.width).toBe(32);
+  });
+
+  it("shrinks the long edge to maxDimension keeping aspect (photos)", async () => {
+    const image = await shapeImage(
+      {
+        data: new Uint8ClampedArray(4000 * 3000 * 4),
+        width: 4000,
+        height: 3000
+      },
+      { maxDimension: 3000 }
+    );
+    expect(image.width).toBe(3000);
+    expect(image.height).toBe(2250);
+  });
+
+  it("keeps an image that already fits maxDimension", async () => {
+    const image = await shapeImage(
+      {
+        data: new Uint8ClampedArray(2000 * 1500 * 4),
+        width: 2000,
+        height: 1500
+      },
+      { maxDimension: 3000 }
+    );
+    expect(image.width).toBe(2000);
+    expect(image.height).toBe(1500);
   });
 
   it("refuses formats it cannot decode", async () => {
