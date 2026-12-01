@@ -7,8 +7,10 @@
 
 import type { callersOf } from "@e2e/helpers/callers";
 import { type Company, seed, unwrap, USER } from "@e2e/helpers/company";
+import { backendPid, waitUntilBlocked } from "@e2e/helpers/row-lock-race";
 import { expect, test } from "@e2e/helpers/test";
 import * as items from "~/modules/items/items.server";
+import { createChangeNoticeDraftMethod } from "~/modules/items/items.service";
 
 type Callers = ReturnType<typeof callersOf>;
 
@@ -270,4 +272,75 @@ test("a new part removed from its change notice can be added again", async ({
   });
 
   expect(result.error).toBeNull();
+});
+
+test("a switch is refused when the item has another draft of the type it read", async ({
+  as,
+  client,
+  company,
+  connect
+}) => {
+  const { id, assembly, left } = await noticeWithNewPart(
+    company,
+    as,
+    "Revision"
+  );
+  // What switches away and back would leave: a Revision with another draft.
+  const created = await createChangeNoticeDraftMethod(client, company.db, {
+    changeNoticeId: id,
+    itemId: company.assemblyId,
+    changeType: "Revision",
+    companyId: company.companyId,
+    userId: USER
+  });
+  expect(created.error).toBeNull();
+  const current = created.data!;
+  const [holder, switcher] = await Promise.all([connect(), connect()]);
+  const [holderPid, switcherPid] = await Promise.all(
+    [holder, switcher].map(backendPid)
+  );
+  const before = await left();
+
+  let finished = false;
+  const stale = await holder.transaction().execute(async (trx) => {
+    await trx
+      .updateTable("changeOrderAffectedItem")
+      .set({
+        newItemId: current.newItemId,
+        draftMakeMethodId: current.draftMakeMethodId
+      })
+      .where("id", "=", assembly.id)
+      .execute();
+    const switching = items
+      .updateChangeNoticeAffectedItemChangeType(as.system({ pg: switcher }), {
+        id: assembly.id,
+        changeType: "Version"
+      })
+      .finally(() => {
+        finished = true;
+      });
+    await waitUntilBlocked(
+      company.db,
+      holderPid!,
+      switcherPid!,
+      () => finished
+    );
+    return { switching };
+  });
+  const result = await stale.switching;
+
+  expect(result.error?.category).toBe("conflict");
+  expect(
+    await company.db
+      .selectFrom("changeOrderAffectedItem")
+      .select(["changeType", "newItemId", "draftMakeMethodId"])
+      .where("id", "=", assembly.id)
+      .executeTakeFirstOrThrow()
+  ).toEqual({
+    changeType: "Revision",
+    newItemId: current.newItemId,
+    draftMakeMethodId: current.draftMakeMethodId
+  });
+  // Neither the draft it read nor the current one, and not its own.
+  expect(await left()).toEqual(before);
 });

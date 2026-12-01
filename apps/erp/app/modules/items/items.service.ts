@@ -8460,6 +8460,13 @@ export async function updateChangeNoticeAffectedItemChangeType(
         .where("id", "=", id)
         .where("companyId", "=", companyId)
         .where("changeType", "=", previous.changeType)
+        // The type alone may have been switched away and back since the read.
+        .where(
+          "draftMakeMethodId",
+          "is not distinct from",
+          previous.draftMakeMethodId
+        )
+        .where("newItemId", "is not distinct from", previous.newItemId)
         .returning("id")
         .execute();
       if (swapped.length === 0) {
