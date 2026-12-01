@@ -299,11 +299,10 @@ export function calendarAdapters(
   workingDayTest: (workCenterId: string | null, isoDate: string) => boolean;
 } {
   type CalendarProfile = {
-    minutesByDate: Map<string, number>;
     hoursPerDay: number;
     /**
      * Which weekdays (0=Sun..6=Sat) this calendar is open on, derived from the
-     * median minutes per weekday across the covered span. The WEEKLY PATTERN
+     * days the windows open. The WEEKLY PATTERN
      * — not literal window presence — is what the working-day walk tests:
      * windows only cover [now, horizon], but backward targets can land at or
      * before today, and a literal per-date test reads every past day as
@@ -340,46 +339,31 @@ export function calendarAdapters(
       }
     }
 
-    // Median minutes per weekday across the covered span, then the mean of the
-    // weekdays that are open at all = this calendar's working-day length. The
-    // median is the usual day: one short day (the run starts mid-shift, a
-    // holiday, a DST change) in an average makes 8h read 7.97h, and an 8h
-    // operation then costs two days.
-    let hoursPerDay = MIN_HOURS_PER_DAY;
-    const openWeekdays = new Array<boolean>(7).fill(false);
-    const dates = [...minutesByDate.keys()].sort();
-    const first = dates[0];
-    const last = dates[dates.length - 1];
-    if (first && last) {
-      const minutesByWeekday: number[][] = Array.from({ length: 7 }, () => []);
-      let cursor = parseDate(first);
-      const end = parseDate(last);
-      let guard = 0;
-      while (cursor.compare(end) <= 0 && guard++ < 10_000) {
-        const isoDate = cursor.toString();
-        minutesByWeekday[utcWeekday(isoDate)]!.push(
-          minutesByDate.get(isoDate) ?? 0
-        );
-        cursor = cursor.add({ days: 1 });
-      }
-      const openWeekdayMinutes: number[] = [];
-      minutesByWeekday.forEach((minutes, weekday) => {
-        const median =
-          minutes.sort((a, b) => a - b)[Math.floor(minutes.length / 2)] ?? 0;
-        if (median > 0) {
-          openWeekdayMinutes.push(median);
-          openWeekdays[weekday] = true;
-        }
-      });
-      if (openWeekdayMinutes.length > 0) {
-        const meanMinutes =
-          openWeekdayMinutes.reduce((a, b) => a + b, 0) /
-          openWeekdayMinutes.length;
-        hoursPerDay = Math.max(meanMinutes / 60, MIN_HOURS_PER_DAY);
-      }
+    // Median minutes of each weekday's OPEN days, then the mean of the weekdays
+    // that are open at all = this calendar's working-day length. The median is
+    // the usual day: one short day (the run starts mid-shift, a DST change) in
+    // an average makes 8h read 7.99h, and an 8h operation then costs two days.
+    // A closed day (a holiday) says nothing about how long an open one is.
+    const minutesByWeekday: number[][] = Array.from({ length: 7 }, () => []);
+    for (const [date, minutes] of minutesByDate) {
+      minutesByWeekday[utcWeekday(date)]!.push(minutes);
     }
+    const openWeekdays = minutesByWeekday.map((minutes) => minutes.length > 0);
+    const weekdayMedians = minutesByWeekday.flatMap((minutes) => {
+      minutes.sort((a, b) => a - b);
+      return minutes[Math.floor(minutes.length / 2)] ?? [];
+    });
+    const hoursPerDay =
+      weekdayMedians.length > 0
+        ? Math.max(
+            weekdayMedians.reduce((a, b) => a + b, 0) /
+              weekdayMedians.length /
+              60,
+            MIN_HOURS_PER_DAY
+          )
+        : MIN_HOURS_PER_DAY;
 
-    return { minutesByDate, hoursPerDay, openWeekdays };
+    return { hoursPerDay, openWeekdays };
   };
 
   const profiles = new Map<string, CalendarProfile>();

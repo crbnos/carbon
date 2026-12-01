@@ -540,3 +540,24 @@ it.each<[string, CalendarWindow[], string, number]>([
     expect(calendarHoursPerDay(null)).toBe(hours);
   }
 );
+
+it("a plant closed most weeks of the year keeps the week it works", () => {
+  // Open two weeks in January and two in December, a holiday every day between.
+  const windows = stockYear(RANGE_START).filter(
+    (w) =>
+      w.start < utc("2026-01-19T00:00:00Z") ||
+      w.start >= utc("2026-12-28T00:00:00Z")
+  );
+  const { calendarHoursPerDay, workingDayTest } = calendarAdapters(
+    { workCenterCalendars: new Map(), locationDefaultWindows: windows },
+    "UTC"
+  );
+
+  expect(calendarHoursPerDay(null)).toBe(8);
+  // Mon 2026-01-05 to Sun 2026-01-11
+  expect(
+    ["05", "06", "07", "08", "09", "10", "11"].map((day) =>
+      workingDayTest(null, `2026-01-${day}`)
+    )
+  ).toEqual([true, true, true, true, true, false, false]);
+});
