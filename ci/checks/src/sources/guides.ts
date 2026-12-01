@@ -5,6 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { globSync } from "tinyglobby";
 import type { SourceFile } from "../check";
 
 export type Guides = {
@@ -23,14 +24,7 @@ export type Guides = {
  * A generated file counts when the root `.gitignore` names it.
  */
 export function loadGuides(root: string): Guides {
-  const tracked = execFileSync("git", ["ls-files", "--cached", "-z"], {
-    cwd: root,
-    encoding: "utf8",
-    maxBuffer: 256 * 1024 * 1024
-  })
-    .split("\0")
-    .filter((path) => path.length > 0 && existsSync(join(root, path)))
-    .sort();
+  const tracked = trackedFiles(root);
   const guides = tracked
     .filter(
       (path) =>
@@ -49,4 +43,81 @@ export function loadGuides(root: string): Guides {
     .map((line) => line.trim().replace(/^\//, "").replace(/\/$/, ""))
     .filter((line) => line && !/^[#!]|[*?[\]]/.test(line));
   return { guides, tracked, generated };
+}
+
+/** One glob of a rule's `paths:` frontmatter. */
+export type RuleGlob = {
+  /** The rule file, repo-relative. */
+  file: string;
+  /** The 1-based line the glob is on. */
+  line: number;
+  glob: string;
+  /** How many tracked files the glob matches. */
+  matched: number;
+};
+
+/**
+ * Every glob in the `paths:` frontmatter of `.claude/rules/*.md`, block list
+ * or inline `[...]` list, with how many tracked files it matches. tinyglobby
+ * globs the disk; an untracked or gitignored file it finds does not count.
+ */
+export function loadRuleGlobs(root: string): RuleGlob[] {
+  const tracked = trackedFiles(root);
+  const isTracked = new Set(tracked);
+  return tracked
+    .filter((path) => /^\.claude\/rules\/[^/]+\.md$/.test(path))
+    .flatMap((file) =>
+      frontmatterPaths(readFileSync(join(root, file), "utf8")).map(
+        ({ glob, line }) => ({
+          file,
+          line,
+          glob,
+          matched: globSync(glob, {
+            cwd: root,
+            dot: true,
+            ignore: ["**/node_modules/**", "**/.git/**"]
+          }).filter((path) => isTracked.has(path)).length
+        })
+      )
+    );
+}
+
+/** Each glob of a markdown file's `paths:` frontmatter, with its 1-based line. */
+export function frontmatterPaths(
+  contents: string
+): { glob: string; line: number }[] {
+  const unquote = (value: string) =>
+    value.trim().replace(/^(["'])(.*)\1$/, "$2");
+  const lines = contents.split("\n");
+  if (lines[0]?.trim() !== "---") return [];
+  const out: { glob: string; line: number }[] = [];
+  for (let i = 1; i < lines.length && lines[i]?.trim() !== "---"; i++) {
+    const paths = /^paths:\s*(.*)$/.exec(lines[i] ?? "");
+    if (!paths) continue;
+    const inline = /^\[(.*)\]\s*$/.exec(paths[1] ?? "");
+    if (inline) {
+      for (const item of (inline[1] ?? "").split(",")) {
+        if (item.trim()) out.push({ glob: unquote(item), line: i + 1 });
+      }
+      continue;
+    }
+    for (let j = i + 1; j < lines.length; j++) {
+      const item = /^\s*-\s+(.+)$/.exec(lines[j] ?? "");
+      if (!item) break;
+      out.push({ glob: unquote(item[1] ?? ""), line: j + 1 });
+    }
+  }
+  return out;
+}
+
+/** Every git-tracked file that is in the working tree, repo-relative and sorted. */
+function trackedFiles(root: string): string[] {
+  return execFileSync("git", ["ls-files", "--cached", "-z"], {
+    cwd: root,
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024
+  })
+    .split("\0")
+    .filter((path) => path.length > 0 && existsSync(join(root, path)))
+    .sort();
 }

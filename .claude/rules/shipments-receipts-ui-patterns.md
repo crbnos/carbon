@@ -1,7 +1,8 @@
 ---
 paths:
   - apps/erp/app/modules/inventory/ui/{Shipments,Receipts}/**
-  - apps/erp/app/routes/x+/{shipment,receipt}+/**
+  - apps/erp/app/routes/x+/shipment+/**
+  - apps/erp/app/routes/x+/receipt+/**
   - apps/erp/app/modules/shared/shared.service.ts
   - apps/erp/app/modules/inventory/inventory.{server,service}.ts
 ---
