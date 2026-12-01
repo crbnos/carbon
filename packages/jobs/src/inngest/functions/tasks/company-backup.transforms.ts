@@ -426,7 +426,12 @@ export function buildRowTransforms(
     }
     if (col.name === "companyId") return () => ctx.companyId;
     if (col.name === "companyGroupId") return () => ctx.targetGroupId;
-    if (STORAGE_PATH_COLUMNS.has(col.name)) {
+    // A step photo's `path` is matched by table: STORAGE_PATH_COLUMNS is keyed
+    // by column name, and "path" there would rewrite every table's `path`.
+    if (
+      STORAGE_PATH_COLUMNS.has(col.name) ||
+      (table.name === "jobOperationStepRecordFile" && col.name === "path")
+    ) {
       const { sourceCompanyId, companyId, idRewrite, templateIndustryId } = ctx;
       return (v) => {
         if (typeof v !== "string") return v;
