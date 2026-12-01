@@ -7,10 +7,10 @@ import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   decodeImage,
+  fitWithin,
   ImageTooLargeError,
   processImage,
   readImageDimensions,
-  shapeImage,
   UnsupportedImageFormatError
 } from "./image";
 import { initNodeImageCodecs } from "./node";
@@ -65,32 +65,6 @@ describe("image pipeline", () => {
     const image = await decodeImage(out.data, "jpg");
     expect(image.height).toBe(24);
     expect(image.width).toBe(32);
-  });
-
-  it("shrinks the long edge to maxDimension keeping aspect (photos)", async () => {
-    const image = await shapeImage(
-      {
-        data: new Uint8ClampedArray(4000 * 3000 * 4),
-        width: 4000,
-        height: 3000
-      },
-      { maxDimension: 3000 }
-    );
-    expect(image.width).toBe(3000);
-    expect(image.height).toBe(2250);
-  });
-
-  it("keeps an image that already fits maxDimension", async () => {
-    const image = await shapeImage(
-      {
-        data: new Uint8ClampedArray(2000 * 1500 * 4),
-        width: 2000,
-        height: 1500
-      },
-      { maxDimension: 3000 }
-    );
-    expect(image.width).toBe(2000);
-    expect(image.height).toBe(1500);
   });
 
   it("refuses formats it cannot decode", async () => {
@@ -160,5 +134,21 @@ describe("image pipeline", () => {
     await expect(decodeImage(bomb, "png", 25_000_000)).rejects.toBeInstanceOf(
       ImageTooLargeError
     );
+  });
+});
+
+describe("fitWithin (photo downscale size)", () => {
+  it("shrinks the long edge to the limit, keeping the aspect", () => {
+    expect(fitWithin(4032, 3024, 3000)).toEqual({ width: 3000, height: 2250 });
+  });
+
+  it("measures a portrait photo after its EXIF rotation", () => {
+    // A 4032x3024 sensor image shot in portrait is 3024x4032 once rotated.
+    expect(fitWithin(3024, 4032, 3000)).toEqual({ width: 2250, height: 3000 });
+  });
+
+  it("never enlarges a photo that already fits", () => {
+    expect(fitWithin(2000, 1500, 3000)).toBeNull();
+    expect(fitWithin(3000, 3000, 3000)).toBeNull();
   });
 });

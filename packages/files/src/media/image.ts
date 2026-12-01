@@ -2,19 +2,16 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { RoundingMode, round } from "@carbon/database/precision";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { nanoid } from "nanoid";
 import { imageTransformErrorMessage, isUnsafeStoragePath } from "../storage";
 import type { ImageShapeOptions, ProcessedImage } from "./image-pipeline";
 import {
-  decodeImage,
-  encodeImage,
   ImageTooLargeError,
   outputFormatFor,
   processImage,
   processRawImage,
-  readImageDimensions,
-  shapeImage,
   UnsupportedImageFormatError
 } from "./image-pipeline";
 import { getFileExtension, isHeic } from "./media";
@@ -194,37 +191,69 @@ export async function prepareImageUpload(
 }
 
 /**
- * Shrink a photo so its long edge is at most `maxDimension`, as JPEG. A JPEG
- * that already fits is returned as is, so it is not re-encoded. On any failure
- * the original file is returned: a full-size photo beats a lost one.
+ * The size that fits `width` x `height` inside `maxDimension` on its long edge,
+ * keeping the aspect. Null when it already fits: a photo is never enlarged.
+ */
+export function fitWithin(
+  width: number,
+  height: number,
+  maxDimension: number
+): { width: number; height: number } | null {
+  const longEdge = Math.max(width, height);
+  if (longEdge <= maxDimension) return null;
+  const scale = maxDimension / longEdge;
+  return {
+    width: Math.max(1, round(width * scale, 0, RoundingMode.HalfUp)),
+    height: Math.max(1, round(height * scale, 0, RoundingMode.HalfUp))
+  };
+}
+
+/**
+ * Shrink a photo in the browser so its long edge is at most `maxDimension`,
+ * as JPEG. The browser decodes it, so the EXIF orientation of a phone photo is
+ * applied to the pixels (the jSquash decoder ignores it, which stored portrait
+ * photos sideways). A JPEG that already fits keeps its bytes. On any failure,
+ * or outside a browser, the original file is returned: a full-size photo beats
+ * a lost one.
  */
 export async function downscalePhoto(
   file: File,
-  maxDimension: number,
-  maxPixels = 50_000_000
+  maxDimension: number
 ): Promise<File> {
+  if (
+    typeof createImageBitmap !== "function" ||
+    typeof document === "undefined"
+  ) {
+    return file;
+  }
   try {
-    const extension = getFileExtension(file.name);
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const isJpeg = extension === "jpg" || extension === "jpeg";
-    if (isJpeg) {
-      // The header gives the size without decoding the pixels.
-      const dims = readImageDimensions(bytes, extension);
-      if (dims && Math.max(dims.width, dims.height) <= maxDimension) {
-        return file;
-      }
+    const bitmap = await createImageBitmap(file, {
+      imageOrientation: "from-image"
+    });
+    try {
+      const size = fitWithin(bitmap.width, bitmap.height, maxDimension);
+      if (!size && file.type === "image/jpeg") return file;
+      const target = size ?? { width: bitmap.width, height: bitmap.height };
+      const canvas = document.createElement("canvas");
+      canvas.width = target.width;
+      canvas.height = target.height;
+      const context = canvas.getContext("2d");
+      if (!context) return file;
+      // JPEG has no alpha: flatten onto white, as the upload pipeline does.
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, target.width, target.height);
+      context.imageSmoothingQuality = "high";
+      context.drawImage(bitmap, 0, 0, target.width, target.height);
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/jpeg", 0.85)
+      );
+      if (!blob) return file;
+      return new File([blob], replaceExtension(file.name, "jpg"), {
+        type: "image/jpeg"
+      });
+    } finally {
+      bitmap.close();
     }
-    const image = await decodeImage(bytes, extension, maxPixels);
-    if (isJpeg && Math.max(image.width, image.height) <= maxDimension) {
-      return file;
-    }
-    const shaped = await shapeImage(image, { maxDimension });
-    const data = await encodeImage(shaped, "jpeg");
-    return new File(
-      [data as BufferSource],
-      replaceExtension(file.name, "jpg"),
-      { type: "image/jpeg" }
-    );
   } catch {
     return file;
   }
