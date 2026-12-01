@@ -18,6 +18,7 @@ export const TestRegistry = {
     "job.complete",
     "job.release",
     "operation.logCompleted",
+    "operation.openInMes",
     "operation.showLabor",
     "operation.start",
     "payment.post",
@@ -47,7 +48,6 @@ export const TestRegistry = {
     "purchaseInvoice.post",
     "purchaseOrder.finalize",
     "receipt.post",
-    "ruleViolation",
     "salesInvoice.post",
     "salesOrder.confirm",
     "shipment.post"
@@ -72,6 +72,19 @@ export const TestRegistry = {
     "supplier",
     "supplier.contact",
     "supplier.location"
+  ],
+  /** One line of a list: the test says which by what it reads. */
+  row: ["journalEntry.line"],
+  /** Something a page tells the user. */
+  text: [
+    "customer.locations",
+    "item.quantityOnHand",
+    "operation.completed",
+    "operation.timer",
+    "record.properties",
+    "record.status",
+    "record.title",
+    "supplier.locations"
   ]
 } as const;
 

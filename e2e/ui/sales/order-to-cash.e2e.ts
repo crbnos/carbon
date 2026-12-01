@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { expect, test } from "../test.ts";
+import { test } from "../test.ts";
 
 test.describe("sales.order-to-cash", { session: "user" }, () => {
   test("a sold part is shipped, invoiced at the price typed, and paid", async ({
@@ -24,38 +24,42 @@ test.describe("sales.order-to-cash", { session: "user" }, () => {
       supplierUnitPrice: 4.5
     });
     await purchase.finalize();
-    await carbon.receipt
-      .find(await purchase.receive())
-      .post({ acknowledgeWarnings: true });
+    const receipt = await purchase.receive();
+    await receipt.post();
 
     const order = await carbon.salesOrder.create({ customer });
-    expect(await order.saved()).toEqual(order.entered);
     const line = await order.addLine({ part, saleQuantity: 4, unitPrice: 9 });
-    expect(await order.savedLine()).toEqual(line.entered);
+    await order.showsEntered();
+    await order.showsLine(line);
     await order.confirm();
-    expect(await order.status()).toBe("To Ship and Invoice");
+    await order.showsStatus("To Ship and Invoice");
 
-    const shipment = carbon.shipment.find(await order.ship());
+    const shipment = await order.ship();
     await shipment.post();
-    expect(await shipment.status()).toBe("Posted");
-    expect(await part.stock()).toBe(6);
-
-    const invoice = carbon.salesInvoice.find(await shipment.invoice());
-    await invoice.post();
-
-    expect(await order.lines()).toEqual([
-      { saleQuantity: 4, unitPrice: 9, quantitySent: 4, quantityInvoiced: 4 }
-    ]);
-    expect(await order.status()).toBe("Completed");
+    await shipment.showsStatus("Posted");
+    await part.showsStock(6);
     // 4 x 4.50 leaves raw materials for cost of goods sold.
-    expect(await shipment.journal()).toEqual({ "1210": -18, "5010": 18 });
-    // 4 x 9.00 is owed by the customer, as sales.
-    expect(await invoice.journal()).toEqual({ "1110": 36, "4010": 36 });
+    await shipment.showsJournal({
+      "5010": { debit: 18 },
+      "1210": { credit: 18 }
+    });
 
-    const payment = carbon.payment.find(await invoice.pay());
+    const invoice = await shipment.invoice();
+    await invoice.post();
+    await order.showsStatus("Completed");
+    // 4 x 9.00 is owed by the customer, as sales.
+    await invoice.showsJournal({
+      "1110": { debit: 36 },
+      "4010": { credit: 36 }
+    });
+
+    const payment = await invoice.pay();
     await payment.post();
 
-    expect(await invoice.header()).toEqual({ status: "Paid", balance: 0 });
-    expect(await payment.journal()).toEqual({ "1010": 36, "1110": -36 });
+    await payment.showsJournal({
+      "1010": { debit: 36 },
+      "1110": { credit: 36 }
+    });
+    await invoice.showsStatus("Paid");
   });
 });

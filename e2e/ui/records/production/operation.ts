@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  any,
   defineRecord,
   faker,
   form,
@@ -10,7 +11,6 @@ import {
 } from "@carbon/testing/helpers";
 import type { nonScrapQuantityValidator } from "@mes/services/models";
 import type { jobOperationValidator } from "~/modules/production/production.models";
-import { oneOf } from "../made-up.ts";
 
 const newOperation =
   form<TestFormInput<typeof jobOperationValidator>>("job.operation");
@@ -27,90 +27,52 @@ export interface OperationInput {
 export const operation = defineRecord({
   name: "operation",
 
-  async create({ app, ui, db, company }, input: OperationInput) {
+  async create({ app, ui }, input: OperationInput) {
     await app.open(`/x/job/${input.job.id}/details`);
     // Opens an empty operation form in the page; nothing is sent yet.
     await ui.action("job.addOperation").tap();
     await ui.action("operation.showLabor").tap();
-    const entered = {
+    const entered = await ui.save(newOperation, {
       processId: input.process,
-      workCenterId: await oneOf(
-        db
-          .selectFrom("workCenter")
-          .innerJoin(
-            "workCenterProcess as does",
-            "does.workCenterId",
-            "workCenter.id"
-          )
-          .innerJoin("process", "process.id", "does.processId")
-          .where("process.name", "=", input.process)
-          .where("workCenter.active", "=", true)
-          .where("workCenter.companyId", "=", company.id)
-          .select("workCenter.name")
-      ),
+      workCenterId: any,
       description: faker.commerce.productDescription(),
       laborTime: faker.number.int({ min: 1, max: 60 })
-    };
-    await ui.save(newOperation, entered);
-    // The test's job is new, so this is its only operation of the process.
-    const made = await db
-      .selectFrom("jobOperation")
-      .innerJoin("process", "process.id", "jobOperation.processId")
-      .where("jobOperation.jobId", "=", input.job.id)
-      .where("process.name", "=", input.process)
-      .where("jobOperation.companyId", "=", company.id)
-      .select("jobOperation.id")
-      .executeTakeFirstOrThrow();
-    return { id: made.id, entered };
+    });
+    return { job: input.job, entered };
   },
 
-  actions: (operation, { mes, ui }) => ({
-    /** Starts its timer, as the operator who is signed in. */
-    async start() {
-      await mes.open(`/x/operation/${operation.id}`);
-      await ui.action("operation.start").tap({ waitForSubmission: true });
-    },
-    /** Logs `quantity` good parts. */
-    async logCompleted(quantity: number) {
-      await mes.open(`/x/operation/${operation.id}`);
-      await ui.action("operation.logCompleted").tap();
-      await ui.save(completed, { quantity });
-    }
-  }),
-
-  questions: (operation, { db, company }) => ({
-    /** What the operation holds of what was `entered`. */
-    saved: () =>
-      db
-        .selectFrom("jobOperation")
-        .innerJoin("process", "process.id", "jobOperation.processId")
-        .innerJoin("workCenter", "workCenter.id", "jobOperation.workCenterId")
-        .where("jobOperation.id", "=", operation.id)
-        .where("jobOperation.companyId", "=", company.id)
-        .select([
-          "process.name as processId",
-          "workCenter.name as workCenterId",
-          "jobOperation.description",
-          "jobOperation.laborTime"
-        ])
-        .executeTakeFirstOrThrow(),
-    /** Its status and how many good parts are logged on it. */
-    progress: () =>
-      db
-        .selectFrom("jobOperation")
-        .where("id", "=", operation.id)
-        .where("companyId", "=", company.id)
-        .select(["status", "quantityComplete"])
-        .executeTakeFirstOrThrow(),
-    /** Its timers: what each one times, and whether it still runs. */
-    timers: async () =>
-      (
-        await db
-          .selectFrom("productionEvent")
-          .where("jobOperationId", "=", operation.id)
-          .where("companyId", "=", company.id)
-          .select(["type", "endTime"])
-          .execute()
-      ).map(({ type, endTime }) => ({ type, running: endTime === null }))
-  })
+  actions: (operation, { app, ui }) => {
+    const jobPage = `/x/job/${operation.job.id}/details`;
+    /** The MES's page of it, from the link on its job. */
+    const openInMes = async () => {
+      await app.open(jobPage);
+      await ui.action("operation.openInMes").tap();
+    };
+    return {
+      /** Starts its timer, as the operator who is signed in. */
+      async start() {
+        await openInMes();
+        await ui.action("operation.start").tap({ waitForSubmission: true });
+      },
+      /** Logs `quantity` good parts. */
+      async logCompleted(quantity: number) {
+        await openInMes();
+        await ui.action("operation.logCompleted").tap();
+        await ui.save(completed, { quantity });
+      },
+      /** Its form on the job shows what was `entered`. */
+      async showsEntered() {
+        await app.open(jobPage);
+        await ui.named(operation.entered.description ?? "").tap();
+        await ui.action("operation.showLabor").tap();
+        await ui.form("job.operation").shows(operation.entered);
+      },
+      /** What its MES page says of its timer and the good parts logged. */
+      async showsInMes(progress: { timer: RegExp; completed: string }) {
+        await openInMes();
+        await ui.text("operation.timer").shows(progress.timer);
+        await ui.text("operation.completed").shows(progress.completed);
+      }
+    };
+  }
 });

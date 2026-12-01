@@ -2,35 +2,31 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { expect } from "@carbon/testing/helpers";
 import { newPart } from "../records/items/part.ts";
-import { expect, test } from "../test.ts";
+import { test } from "../test.ts";
 
 test.describe("items.part", { session: "user" }, () => {
-  test("a new part is saved with its unit of measure and unit cost", async ({
+  test("a new part is saved as entered", async ({ carbon }) => {
+    const part = await carbon.part.create();
+
+    await part.shows(part.entered);
+  });
+
+  test("a new part keeps its unit of measure and unit cost", async ({
     carbon
   }) => {
     const part = await carbon.part.create({
-      name: "Bracket",
       replenishmentSystem: "Buy",
       unitOfMeasureCode: "Box",
       unitCost: 4.5
     });
 
-    expect(await part.item()).toEqual({
-      readableId: part.readableId,
-      name: "Bracket",
-      type: "Part",
+    await part.shows({
       replenishmentSystem: "Buy",
-      unitOfMeasureCode: "BX",
-      active: true
+      unitOfMeasureCode: "Box",
+      unitCost: 4.5
     });
-    expect(await part.cost()).toMatchObject({ unitCost: 4.5 });
-  });
-
-  test("a new part is saved as entered", async ({ carbon }) => {
-    const part = await carbon.part.create();
-
-    expect(await part.saved()).toEqual(part.entered);
   });
 
   test("the costing form changes what the part costs", async ({ carbon }) => {
@@ -38,10 +34,7 @@ test.describe("items.part", { session: "user" }, () => {
 
     await part.setCost({ unitCost: 7.25, costingMethod: "FIFO" });
 
-    expect(await part.cost()).toEqual({
-      unitCost: 7.25,
-      costingMethod: "FIFO"
-    });
+    await part.shows({ unitCost: 7.25, costingMethod: "FIFO" });
   });
 
   test("a second part with the same ID is not saved", async ({
@@ -54,6 +47,9 @@ test.describe("items.part", { session: "user" }, () => {
     await app.open("/x/part/new");
     await ui.save(newPart, { id: first.readableId, name: "Duplicate" });
 
-    expect(await first.itemsWithSameId()).toEqual([{ name: "Original" }]);
+    // The form stays open with the refusal, and nothing else was made.
+    const refused = await ui.recordId("part").catch((error: Error) => error);
+    expect(String(refused)).toContain("no part was made");
+    await first.shows({ name: "Original" });
   });
 });

@@ -10,6 +10,7 @@ import {
   cn,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuMoveDown, LuMoveUp } from "react-icons/lu";
@@ -109,7 +110,10 @@ const InventoryDetails = ({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <h3 className={valueClassName}>
+            <h3
+              data-testid={getTestId("text", "item.quantityOnHand")}
+              className={valueClassName}
+            >
               {formatQuantity(quantities?.quantityOnHand ?? 0)}
             </h3>
           </CardContent>

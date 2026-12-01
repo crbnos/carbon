@@ -1,12 +1,12 @@
 # Browser tests
 
-These drive the built ERP and the built MES in a browser, in production mode, and check what they saved in its database. One run starts both, and a test uses either or both: one sign-in is good in the two. The dev server is never tested: it compiles pages as they are asked for, and the same tests took five times as long on it. They are written with `@carbon/testing` (`packages/testing`): the test ids the app renders, `ui` and `defineRecord`.
+These drive the built ERP and the built MES in a browser, in production mode, and check what they show, as someone clicking through them would. One run starts both, and a test uses either or both: one sign-in is good in the two. The dev server is never tested: it compiles pages as they are asked for, and the same tests took five times as long on it. They are written with `@carbon/testing` (`packages/testing`): the test ids the app renders, `ui` and `defineRecord`.
 
 | File | What it holds |
 | --- | --- |
 | `<module>/*.e2e.ts` | The tests, by module; one can cross from the ERP to the MES |
-| `records/<module>/*.ts` | What a test can make, do and ask: a part, a job, a purchase order |
-| `records/made-up.ts` | What records fill forms with: an address, a person, a later date, one of the company's own types |
+| `records/<module>/*.ts` | What a test can make, do and see: a part, a job, a purchase order |
+| `records/made-up.ts` | What records fill forms with: an address, a person, a later date |
 | `test.ts` | `test` with every record as `carbon`; a new record gets one line here |
 | `sign-in.setup.e2e.ts` | Signs in once, through the login page, and saves the session the tests use in both apps |
 | `e2e.config.ts` | What a run starts and where: free ports, this checkout's stack (`.env.local`: its API and the user) |
@@ -28,14 +28,14 @@ The login page signs the test user in by email alone (the `DEV_BYPASS_EMAIL` sho
 
 A record fills its whole form: what the test does not say, it makes up with faker (`records/made-up.ts`). A run prints its seed; `CARBON_TEST_SEED=<seed>` makes up the same values again.
 
-To test another instance, where nothing is built or started and whose login takes the shortcut (a dev server), set `CARBON_TEST_ERP_URL`, `CARBON_TEST_MES_URL`, `CARBON_TEST_DATABASE_URL` and `CARBON_TEST_EMAIL`. Each run makes new records in that user's company and leaves them there.
+To test another instance, where nothing is built or started and whose login takes the shortcut (a dev server), set `CARBON_TEST_ERP_URL`, `CARBON_TEST_MES_URL`, and `CARBON_TEST_EMAIL`. Each run makes new records in that user's company and leaves them there.
 
 ```ts
-import { expect, test } from "../test.ts";
+import { test } from "../test.ts";
 
 test("a new part keeps its name", { session: "user" }, async ({ carbon }) => {
   const part = await carbon.part.create({ name: "Bracket" });
-  expect((await part.item()).name).toBe("Bracket");
+  await part.shows({ name: "Bracket" });
 });
 ```
 

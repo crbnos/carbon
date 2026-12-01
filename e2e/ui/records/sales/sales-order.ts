@@ -3,6 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  any,
+  bindRecord,
   defineRecord,
   form,
   type TestFormInput,
@@ -12,8 +14,8 @@ import type {
   salesOrderLineValidator,
   salesOrderValidator
 } from "~/modules/sales/sales.models";
-import { employee, laterDate, listedLocation } from "../made-up.ts";
-import { acknowledgeRules } from "../rule-violation.ts";
+import { shipment } from "../inventory/shipment.ts";
+import { laterDate } from "../made-up.ts";
 
 type LineInput = TestFormInput<typeof salesOrderLineValidator>;
 
@@ -22,7 +24,6 @@ const newLine = form<LineInput>("salesOrder.line");
 
 /** A customer, with what the pickers list of its location and contact. */
 interface Customer {
-  id: string;
   name: string;
   location: string;
   contact: string;
@@ -36,9 +37,9 @@ export type SalesOrderLineInput = Omit<LineInput, "itemId"> & {
 export const salesOrder = defineRecord({
   name: "salesOrder",
 
-  async create(context, { customer }: { customer: Customer }) {
-    const { app, ui, db, company } = context;
-    const entered = {
+  async create({ app, ui }, { customer }: { customer: Customer }) {
+    await app.open("/x/sales-order/new");
+    const entered = await ui.save(newOrder, {
       customerId: customer.name,
       customerReference: unique("PO").replace(" ", "-"),
       customerContactId: customer.contact,
@@ -46,174 +47,80 @@ export const salesOrder = defineRecord({
       customerLocationId: customer.location,
       requestedDate: laterDate(),
       promisedDate: laterDate(),
-      salesPersonId: await employee(context)
-    };
-    await app.open("/x/sales-order/new");
-    await ui.save(newOrder, entered);
-    // The test's customer is new, so this is its only order.
-    const order = await db
-      .selectFrom("salesOrder")
-      .where("customerId", "=", customer.id)
-      .where("companyId", "=", company.id)
-      .select("id")
-      .executeTakeFirstOrThrow();
-    return { id: order.id, entered };
+      salesPersonId: any
+    });
+    return { id: await ui.recordId("sales-order"), entered };
   },
 
-  actions: (order, { app, ui, db, company }) => {
-    const status = async () =>
-      (
-        await db
-          .selectFrom("salesOrder")
-          .where("id", "=", order.id)
-          .where("companyId", "=", company.id)
-          .select("status")
-          .executeTakeFirstOrThrow()
-      ).status;
-    const lineCount = async () =>
-      (
-        await db
-          .selectFrom("salesOrderLine")
-          .where("salesOrderId", "=", order.id)
-          .where("companyId", "=", company.id)
-          .select("id")
-          .execute()
-      ).length;
+  actions: (order, context) => {
+    const { app, ui } = context;
+    const page = `/x/sales-order/${order.id}/details`;
     return {
-      async addLine(
-        { part, ...line }: SalesOrderLineInput,
-        options: { acknowledgeWarnings?: boolean } = {}
-      ) {
-        await app.open(`/x/sales-order/${order.id}/details`);
-        const before = await lineCount();
+      async addLine({ part, ...line }: SalesOrderLineInput) {
+        await app.open(page);
         // Opens the line form in a drawer; nothing is sent yet.
         await ui.action("salesOrder.addLine").tap();
-        const entered = {
+        const entered = await ui.save(newLine, {
+          itemId: part.readableId,
           requestedDate: laterDate(),
           promisedDate: laterDate(),
           ...line
-        };
-        await ui.save(newLine, { itemId: part.readableId, ...entered });
-        await acknowledgeRules(
-          ui,
-          async () => (await lineCount()) > before,
-          options
-        );
-        return { entered };
+        });
+        return { part, entered };
       },
 
       /** Agrees the order with the customer: it can then be shipped. */
-      async confirm(options: { acknowledgeWarnings?: boolean } = {}) {
-        await app.open(`/x/sales-order/${order.id}/details`);
+      async confirm() {
+        await app.open(page);
         await ui.action("salesOrder.confirm").tap();
         await ui.dialog("salesOrder.confirm").submit();
-        await acknowledgeRules(
-          ui,
-          async () => (await status()) !== "Draft",
-          options
-        );
       },
 
       /** Starts a shipment of everything outstanding. It stays a draft until posted. */
       async ship() {
-        await app.open(`/x/sales-order/${order.id}/details`);
+        await app.open(page);
         await ui.action("salesOrder.ship").tap({ waitForSubmission: true });
-        return db
-          .selectFrom("shipment")
-          .where("sourceDocumentId", "=", order.id)
-          .where("companyId", "=", company.id)
-          .select("id")
-          .executeTakeFirstOrThrow();
+        const id = await ui.recordId("shipment");
+        return bindRecord(shipment, { id }, context);
+      },
+
+      /** The order's page shows what was `entered`. */
+      async showsEntered() {
+        await app.open(page);
+        const { entered } = order;
+        await ui
+          .text("record.properties")
+          .shows(
+            entered.customerId,
+            entered.customerReference,
+            entered.customerContactId,
+            entered.customerEngineeringContactId,
+            entered.requestedDate,
+            entered.promisedDate,
+            entered.salesPersonId
+          );
+        await ui.shows({
+          shipToCustomerLocationId: entered.customerLocationId
+        });
+      },
+
+      /** The line's form shows what was `entered` on it. */
+      async showsLine(line: {
+        part: { readableId: string };
+        entered: LineInput;
+      }) {
+        await app.open(page);
+        await ui.named(line.part.readableId).tap();
+        // An existing line's dates are set beside its form, each on its own.
+        const { requestedDate, promisedDate, ...entered } = line.entered;
+        await ui.form("salesOrder.line").shows(entered);
+        await ui.shows({ requestedDate, promisedDate });
+      },
+
+      async showsStatus(status: string) {
+        await app.open(page);
+        await ui.text("record.status").shows(status);
       }
     };
-  },
-
-  questions: (order, { db, company }) => ({
-    async status() {
-      const found = await db
-        .selectFrom("salesOrder")
-        .where("id", "=", order.id)
-        .where("companyId", "=", company.id)
-        .select("status")
-        .executeTakeFirstOrThrow();
-      return found.status;
-    },
-    /** What the order holds of what was `entered`. */
-    async saved() {
-      const {
-        name,
-        addressLine1,
-        addressLine2,
-        city,
-        stateProvince,
-        ...found
-      } = await db
-        .selectFrom("salesOrder")
-        .innerJoin("customer", "customer.id", "salesOrder.customerId")
-        .innerJoin(
-          "customerLocation as location",
-          "location.id",
-          "salesOrder.customerLocationId"
-        )
-        .innerJoin("address", "address.id", "location.addressId")
-        .innerJoin(
-          "customerContact as buys",
-          "buys.id",
-          "salesOrder.customerContactId"
-        )
-        .innerJoin("contact as buyer", "buyer.id", "buys.contactId")
-        .innerJoin(
-          "customerContact as designs",
-          "designs.id",
-          "salesOrder.customerEngineeringContactId"
-        )
-        .innerJoin("contact as engineer", "engineer.id", "designs.contactId")
-        .innerJoin("user as seller", "seller.id", "salesOrder.salesPersonId")
-        .innerJoin(
-          "salesOrderShipment as shipment",
-          "shipment.id",
-          "salesOrder.id"
-        )
-        .where("salesOrder.id", "=", order.id)
-        .where("salesOrder.companyId", "=", company.id)
-        .select([
-          "customer.name as customerId",
-          "salesOrder.customerReference",
-          "buyer.fullName as customerContactId",
-          "engineer.fullName as customerEngineeringContactId",
-          "shipment.receiptRequestedDate as requestedDate",
-          "shipment.receiptPromisedDate as promisedDate",
-          "seller.fullName as salesPersonId",
-          "location.name",
-          "address.addressLine1",
-          "address.addressLine2",
-          "address.city",
-          "address.stateProvince"
-        ])
-        .executeTakeFirstOrThrow();
-      const address = { addressLine1, addressLine2, city, stateProvince };
-      return { ...found, customerLocationId: listedLocation(name, address) };
-    },
-    /** What the order's one line holds of what was `entered`. */
-    savedLine: () =>
-      db
-        .selectFrom("salesOrderLine")
-        .where("salesOrderId", "=", order.id)
-        .where("companyId", "=", company.id)
-        .select(["requestedDate", "promisedDate", "saleQuantity", "unitPrice"])
-        .executeTakeFirstOrThrow(),
-    /** Each line's ordered quantity, price, and what was shipped and invoiced of it. */
-    lines: () =>
-      db
-        .selectFrom("salesOrderLine")
-        .where("salesOrderId", "=", order.id)
-        .where("companyId", "=", company.id)
-        .select([
-          "saleQuantity",
-          "unitPrice",
-          "quantitySent",
-          "quantityInvoiced"
-        ])
-        .execute()
-  })
+  }
 });

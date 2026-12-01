@@ -1568,7 +1568,12 @@ export const JobOperation = ({
                       </CardHeader>
 
                       <CardContent>
-                        <Heading as="p" size="h1" className="font-sans">
+                        <Heading
+                          data-testid={getTestId("text", "operation.completed")}
+                          as="p"
+                          size="h1"
+                          className="font-sans"
+                        >
                           <Trans>
                             {operation.quantityComplete} of{" "}
                             {operation.targetQuantity}
@@ -2882,7 +2887,11 @@ export const JobOperation = ({
                     caption below is hidden on tablets and in the collapsed
                     dock, and the button already says what it will do. */}
                 {runningType && (
-                  <span role="timer" className="sr-only">
+                  <span
+                    data-testid={getTestId("text", "operation.timer")}
+                    role="timer"
+                    className="sr-only"
+                  >
                     {t`${workTypeLabels[runningType]} running: ${formatDurationMilliseconds(
                       progress[runningType],
                       { style: "short" }

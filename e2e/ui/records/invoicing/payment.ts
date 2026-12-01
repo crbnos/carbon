@@ -10,7 +10,7 @@ import {
   unique
 } from "@carbon/testing/helpers";
 import type { paymentValidator } from "~/modules/invoicing/invoicing.models";
-import { journalOf } from "../journal.ts";
+import { showsJournal } from "../journal.ts";
 
 type PaymentInput = TestFormInput<typeof paymentValidator>;
 
@@ -24,30 +24,28 @@ export const paymentInput = (): PaymentInput => ({
   memo: faker.lorem.sentence()
 });
 
-/** A payment is started from its invoice (`salesInvoice.pay()`), not made on its own. */
+/** Started from its invoice: `salesInvoice.pay()`. */
 export const payment = defineRecord({
   name: "payment",
 
-  async create(): Promise<{ id: string }> {
-    throw new Error("start a payment from its invoice: salesInvoice.pay()");
-  },
-
-  actions: (payment, { app, ui }) => ({
-    async post() {
-      await app.open(`/x/payments/${payment.id}`);
-      await ui.action("payment.post").tap({ waitForSubmission: true });
-    }
-  }),
-
-  questions: (payment, context) => ({
-    header: () =>
-      context.db
-        .selectFrom("payment")
-        .where("id", "=", payment.id)
-        .where("companyId", "=", context.company.id)
-        .select(["status", "paymentType", "totalAmount"])
-        .executeTakeFirstOrThrow(),
-    /** What the payment put in the general ledger: account number to amount. */
-    journal: () => journalOf(payment.id, context)
-  })
+  actions: (payment: { id: string; entered: PaymentInput }, context) => {
+    const { app, ui } = context;
+    return {
+      async post() {
+        await app.open(`/x/payments/${payment.id}`);
+        await ui.action("payment.post").tap({ waitForSubmission: true });
+      },
+      async showsEntered() {
+        await app.open(`/x/payments/${payment.id}`);
+        await ui.form("payment").shows(payment.entered);
+      },
+      /** What it put in the general ledger, by account number. */
+      showsJournal: (accounts: Parameters<typeof showsJournal>[2]) =>
+        showsJournal(context, `/x/payments/${payment.id}`, accounts),
+      async showsStatus(status: string) {
+        await app.open(`/x/payments/${payment.id}`);
+        await ui.text("record.status").shows(status);
+      }
+    };
+  }
 });

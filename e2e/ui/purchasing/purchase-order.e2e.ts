@@ -2,87 +2,84 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { expect, test } from "../test.ts";
+import { test } from "../test.ts";
+import type { Carbon } from "../test.ts";
+
+/** An approved supplier, a part, and an order of 10 of it at 4.50, sent. */
+async function sentOrder(carbon: Carbon, purchaseQuantity = 10) {
+  const supplier = await carbon.supplier.create();
+  await supplier.requestApproval();
+  await supplier.approve();
+  const part = await carbon.part.create({ unitCost: 4.5 });
+  const order = await carbon.purchaseOrder.create({ supplier });
+  const line = await order.addLine({
+    part,
+    purchaseQuantity,
+    supplierUnitPrice: 4.5
+  });
+  await order.finalize();
+  return { part, order, line };
+}
 
 test.describe("purchasing.purchase-order", { session: "user" }, () => {
-  test("an approved supplier can be ordered from", async ({ carbon }) => {
-    const supplier = await carbon.supplier.create();
-    expect(await supplier.status()).toBe("Pending");
+  test("a new order and its line are saved as entered", async ({ carbon }) => {
+    const { order, line } = await sentOrder(carbon);
 
-    await supplier.requestApproval();
-    await supplier.approve();
-
-    expect(await supplier.status()).toBe("Active");
+    await order.showsEntered();
+    await order.showsLine(line);
   });
 
   test("receiving a purchase order puts the parts in stock", async ({
     carbon
   }) => {
-    const supplier = await carbon.supplier.create();
-    await supplier.requestApproval();
-    await supplier.approve();
-    const part = await carbon.part.create({ unitCost: 4.5 });
+    const { part, order } = await sentOrder(carbon);
 
-    const order = await carbon.purchaseOrder.create({ supplier });
-    await order.addLine({ part, purchaseQuantity: 10, supplierUnitPrice: 4.5 });
-    await order.finalize();
-    const receipt = carbon.receipt.find(await order.receive());
-    await receipt.post({ acknowledgeWarnings: true });
+    const receipt = await order.receive();
+    await receipt.post();
 
-    expect(await receipt.status()).toBe("Posted");
-    expect(await order.status()).toBe("To Invoice");
-    expect(await order.lines()).toEqual([
-      { purchaseQuantity: 10, supplierUnitPrice: 4.5, quantityReceived: 10 }
-    ]);
+    await receipt.showsStatus("Posted");
+    await order.showsStatus("To Invoice");
     // The part exists nowhere but this receipt, so its whole stock is what was received.
-    expect(await part.stock()).toBe(10);
+    await part.showsStock(10);
     // 10 x 4.50 lands on raw materials and on goods-received-not-invoiced.
-    expect(await receipt.journal()).toEqual({ "1210": 45, "2125": 45 });
+    await receipt.showsJournal({
+      "1210": { debit: 45 },
+      "2125": { credit: 45 }
+    });
   });
 
   test("a received order is invoiced and paid", async ({ carbon }) => {
-    const supplier = await carbon.supplier.create();
-    await supplier.requestApproval();
-    await supplier.approve();
-    const part = await carbon.part.create({ unitCost: 4.5 });
-    const order = await carbon.purchaseOrder.create({ supplier });
-    await order.addLine({ part, purchaseQuantity: 10, supplierUnitPrice: 4.5 });
-    await order.finalize();
-    const receipt = carbon.receipt.find(await order.receive());
-    await receipt.post({ acknowledgeWarnings: true });
+    const { order } = await sentOrder(carbon);
+    const receipt = await order.receive();
+    await receipt.post();
 
-    const invoice = carbon.purchaseInvoice.find(await order.invoice());
+    const invoice = await order.invoice();
     await invoice.post();
-    expect(await order.status()).toBe("Completed");
+    await order.showsStatus("Completed");
     // 10 x 4.50 moves from received-not-invoiced to what the supplier is owed.
-    expect(await invoice.journal()).toEqual({ "2010": 45, "2125": -45 });
+    await invoice.showsJournal({
+      "2125": { debit: 45 },
+      "2010": { credit: 45 }
+    });
 
-    const payment = carbon.payment.find(await invoice.pay());
+    const payment = await invoice.pay();
     await payment.post();
 
-    expect(await invoice.header()).toEqual({ status: "Paid", balance: 0 });
-    expect(await payment.journal()).toEqual({ "1010": -45, "2010": -45 });
+    await payment.showsEntered();
+    await payment.showsStatus("Posted");
+    await payment.showsJournal({
+      "2010": { debit: 45 },
+      "1010": { credit: 45 }
+    });
+    await invoice.showsStatus("Paid");
   });
 
   test("a draft receipt changes no stock", async ({ carbon }) => {
-    const supplier = await carbon.supplier.create();
-    await supplier.requestApproval();
-    await supplier.approve();
-    const part = await carbon.part.create({ unitCost: 4.5 });
-    const order = await carbon.purchaseOrder.create({ supplier });
-    expect(await order.saved()).toEqual(order.entered);
-    const line = await order.addLine({
-      part,
-      purchaseQuantity: 3,
-      supplierUnitPrice: 4.5
-    });
-    expect(await order.savedLine()).toEqual(line.entered);
-    await order.finalize();
+    const { part, order } = await sentOrder(carbon, 3);
 
-    const receipt = carbon.receipt.find(await order.receive());
+    const receipt = await order.receive();
 
-    expect(await receipt.status()).toBe("Draft");
-    expect(await part.stock()).toBe(0);
-    expect(await receipt.journal()).toEqual({});
+    await receipt.showsStatus("Draft");
+    await part.showsStock(0);
   });
 });

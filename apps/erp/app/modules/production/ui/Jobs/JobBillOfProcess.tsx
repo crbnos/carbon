@@ -404,6 +404,7 @@ function makeItem(
                 className="max-md:hidden"
               >
                 <a
+                  data-testid={getTestId("action", "operation.openInMes")}
                   href={path.to.external.mesJobOperation(operation.id!)}
                   aria-label={t(msg`Open in MES`)}
                 >

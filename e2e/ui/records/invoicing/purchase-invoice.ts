@@ -2,51 +2,39 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { defineRecord } from "@carbon/testing/helpers";
-import { journalOf } from "../journal.ts";
-import { newPayment, paymentInput } from "./payment.ts";
+import { bindRecord, defineRecord } from "@carbon/testing/helpers";
+import { showsJournal } from "../journal.ts";
+import { newPayment, payment, paymentInput } from "./payment.ts";
 
-/** An invoice is made from its purchase order (`purchaseOrder.invoice()`), not on its own. */
+/** Made from its purchase order: `purchaseOrder.invoice()`. */
 export const purchaseInvoice = defineRecord({
   name: "purchaseInvoice",
 
-  async create(): Promise<{ id: string; supplierId: string }> {
-    throw new Error(
-      "make an invoice from its purchase order: purchaseOrder.invoice()"
-    );
-  },
+  actions: (invoice: { id: string }, context) => {
+    const { app, ui } = context;
+    return {
+      async post() {
+        await app.open(`/x/purchase-invoice/${invoice.id}/details`);
+        await ui.action("purchaseInvoice.post").tap();
+        await ui.dialog("purchaseInvoice.post").submit();
+      },
 
-  actions: (invoice, { app, ui, db, company }) => ({
-    async post() {
-      await app.open(`/x/purchase-invoice/${invoice.id}/details`);
-      await ui.action("purchaseInvoice.post").tap();
-      await ui.dialog("purchaseInvoice.post").submit();
-    },
+      /** Starts a payment of what is owed. It stays a draft until posted. */
+      async pay() {
+        await app.open(`/x/purchase-invoice/${invoice.id}/details`);
+        await ui.action("purchaseInvoice.pay").tap();
+        const entered = await ui.save(newPayment, paymentInput());
+        const id = await ui.recordId("payments");
+        return bindRecord(payment, { id, entered }, context);
+      },
 
-    /** Starts a payment of what is owed. It stays a draft until posted. */
-    async pay() {
-      await app.open(`/x/purchase-invoice/${invoice.id}/details`);
-      await ui.action("purchaseInvoice.pay").tap();
-      await ui.save(newPayment, paymentInput());
-      // The test's supplier is new, so this is its only payment.
-      return db
-        .selectFrom("payment")
-        .where("supplierId", "=", invoice.supplierId)
-        .where("companyId", "=", company.id)
-        .select("id")
-        .executeTakeFirstOrThrow();
-    }
-  }),
-
-  questions: (invoice, context) => ({
-    header: () =>
-      context.db
-        .selectFrom("purchaseInvoices")
-        .where("id", "=", invoice.id)
-        .where("companyId", "=", context.company.id)
-        .select(["status", "balance"])
-        .executeTakeFirstOrThrow(),
-    /** What the invoice put in the general ledger: account number to amount. */
-    journal: () => journalOf(invoice.id, context)
-  })
+      /** What it put in the general ledger, by account number. */
+      showsJournal: (accounts: Parameters<typeof showsJournal>[2]) =>
+        showsJournal(context, `/x/purchase-invoice/${invoice.id}`, accounts),
+      async showsStatus(status: string) {
+        await app.open(`/x/purchase-invoice/${invoice.id}`);
+        await ui.text("record.status").shows(status);
+      }
+    };
+  }
 });

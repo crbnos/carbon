@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  bindRecord,
   defineRecord,
   faker,
   form,
@@ -13,7 +14,9 @@ import type {
   purchaseOrderLineValidator,
   purchaseOrderValidator
 } from "~/modules/purchasing/purchasing.models";
-import { laterDate, listedLocation } from "../made-up.ts";
+import { receipt } from "../inventory/receipt.ts";
+import { purchaseInvoice } from "../invoicing/purchase-invoice.ts";
+import { laterDate } from "../made-up.ts";
 
 type LineInput = TestFormInput<typeof purchaseOrderLineValidator>;
 
@@ -23,7 +26,6 @@ const newLine = form<LineInput>("purchaseOrder.line");
 
 /** A supplier, with what the pickers list of its location and contact. */
 interface Supplier {
-  id: string;
   name: string;
   location: string;
   contact: string;
@@ -37,145 +39,93 @@ export type PurchaseOrderLineInput = Omit<LineInput, "itemId"> & {
 export const purchaseOrder = defineRecord({
   name: "purchaseOrder",
 
-  async create({ app, ui, db, company }, { supplier }: { supplier: Supplier }) {
-    const entered = {
+  async create({ app, ui }, { supplier }: { supplier: Supplier }) {
+    await app.open("/x/purchase-order/new");
+    const entered = await ui.save(newOrder, {
       supplierId: supplier.name,
       supplierReference: unique("Q").replace(" ", "-"),
       supplierLocationId: supplier.location,
       supplierContactId: supplier.contact
-    };
-    await app.open("/x/purchase-order/new");
-    await ui.save(newOrder, entered);
-    // The test's supplier is new, so this is its only order.
-    const order = await db
-      .selectFrom("purchaseOrder")
-      .where("supplierId", "=", supplier.id)
-      .where("companyId", "=", company.id)
-      .select("id")
-      .executeTakeFirstOrThrow();
-    return { id: order.id, supplierId: supplier.id, entered };
+    });
+    return { id: await ui.recordId("purchase-order"), entered };
   },
 
-  actions: (order, { app, ui, db, company }) => ({
-    async addLine({ part, ...line }: PurchaseOrderLineInput) {
-      await app.open(`/x/purchase-order/${order.id}/details`);
-      // Opens the line form in a drawer; nothing is sent yet.
-      await ui.action("purchaseOrder.addLine").tap();
-      const entered = {
-        description: faker.commerce.productDescription(),
-        requiredDate: laterDate(),
-        promisedDate: laterDate(),
-        ...line
-      };
-      await ui.save(newLine, { itemId: part.readableId, ...entered });
-      return { entered };
-    },
+  actions: (order, context) => {
+    const { app, ui } = context;
+    const page = `/x/purchase-order/${order.id}/details`;
+    return {
+      async addLine({ part, ...line }: PurchaseOrderLineInput) {
+        await app.open(page);
+        // Opens the line form in a drawer; nothing is sent yet.
+        await ui.action("purchaseOrder.addLine").tap();
+        const entered = await ui.save(newLine, {
+          itemId: part.readableId,
+          description: faker.commerce.productDescription(),
+          requiredDate: laterDate(),
+          promisedDate: laterDate(),
+          ...line
+        });
+        return { part, entered };
+      },
 
-    /** Sends the order to the supplier: it can then be received. */
-    async finalize() {
-      await app.open(`/x/purchase-order/${order.id}/details`);
-      await ui.action("purchaseOrder.finalize").tap();
-      await ui.dialog("purchaseOrder.finalize").submit();
-    },
+      /** Sends the order to the supplier: it can then be received. */
+      async finalize() {
+        await app.open(page);
+        await ui.action("purchaseOrder.finalize").tap();
+        await ui.dialog("purchaseOrder.finalize").submit();
+      },
 
-    /** Starts a receipt for everything outstanding. It stays a draft until posted. */
-    async receive() {
-      await app.open(`/x/purchase-order/${order.id}/details`);
-      await ui.action("purchaseOrder.receive").tap({ waitForSubmission: true });
-      const receipt = await db
-        .selectFrom("receipt")
-        .where("sourceDocumentId", "=", order.id)
-        .where("companyId", "=", company.id)
-        .select("id")
-        .executeTakeFirstOrThrow();
-      return { id: receipt.id };
-    },
+      /** Starts a receipt for everything outstanding. It stays a draft until posted. */
+      async receive() {
+        await app.open(page);
+        await ui
+          .action("purchaseOrder.receive")
+          .tap({ waitForSubmission: true });
+        const id = await ui.recordId("receipt");
+        return bindRecord(receipt, { id }, context);
+      },
 
-    /** Makes a draft invoice of what was received. */
-    async invoice() {
-      await app.open(`/x/purchase-order/${order.id}/details`);
-      await ui.action("purchaseOrder.invoice").tap({ waitForSubmission: true });
-      const line = await db
-        .selectFrom("purchaseInvoiceLine")
-        .where("purchaseOrderId", "=", order.id)
-        .where("companyId", "=", company.id)
-        .select("invoiceId")
-        .executeTakeFirstOrThrow();
-      return { id: line.invoiceId, supplierId: order.supplierId };
-    }
-  }),
+      /** Makes a draft invoice of what was received. */
+      async invoice() {
+        await app.open(page);
+        await ui
+          .action("purchaseOrder.invoice")
+          .tap({ waitForSubmission: true });
+        const id = await ui.recordId("purchase-invoice");
+        return bindRecord(purchaseInvoice, { id }, context);
+      },
 
-  questions: (order, { db, company }) => ({
-    async status() {
-      const found = await db
-        .selectFrom("purchaseOrder")
-        .where("id", "=", order.id)
-        .where("companyId", "=", company.id)
-        .select("status")
-        .executeTakeFirstOrThrow();
-      return found.status;
-    },
-    /** What the order holds of what was `entered`. */
-    async saved() {
-      const {
-        name,
-        addressLine1,
-        addressLine2,
-        city,
-        stateProvince,
-        ...found
-      } = await db
-        .selectFrom("purchaseOrder")
-        .innerJoin("supplier", "supplier.id", "purchaseOrder.supplierId")
-        .innerJoin(
-          "supplierLocation as location",
-          "location.id",
-          "purchaseOrder.supplierLocationId"
-        )
-        .innerJoin("address", "address.id", "location.addressId")
-        .innerJoin(
-          "supplierContact as sells",
-          "sells.id",
-          "purchaseOrder.supplierContactId"
-        )
-        .innerJoin("contact as seller", "seller.id", "sells.contactId")
-        .where("purchaseOrder.id", "=", order.id)
-        .where("purchaseOrder.companyId", "=", company.id)
-        .select([
-          "supplier.name as supplierId",
-          "purchaseOrder.supplierReference",
-          "seller.fullName as supplierContactId",
-          "location.name",
-          "address.addressLine1",
-          "address.addressLine2",
-          "address.city",
-          "address.stateProvince"
-        ])
-        .executeTakeFirstOrThrow();
-      const address = { addressLine1, addressLine2, city, stateProvince };
-      return { ...found, supplierLocationId: listedLocation(name, address) };
-    },
-    /** What the order's one line holds of what was `entered`. */
-    savedLine: () =>
-      db
-        .selectFrom("purchaseOrderLine")
-        .where("purchaseOrderId", "=", order.id)
-        .where("companyId", "=", company.id)
-        .select([
-          "description",
-          "requiredDate",
-          "promisedDate",
-          "purchaseQuantity",
-          "supplierUnitPrice"
-        ])
-        .executeTakeFirstOrThrow(),
-    /** Each line's ordered quantity, price and received quantity. */
-    lines: () =>
-      db
-        .selectFrom("purchaseOrderLine")
-        .where("purchaseOrderId", "=", order.id)
-        .where("companyId", "=", company.id)
-        .select(["purchaseQuantity", "supplierUnitPrice", "quantityReceived"])
-        .execute()
-  })
+      /** The order's page shows what was `entered`. */
+      async showsEntered() {
+        await app.open(page);
+        const { entered } = order;
+        await ui
+          .text("record.properties")
+          .shows(
+            entered.supplierId,
+            entered.supplierReference,
+            entered.supplierLocationId,
+            entered.supplierContactId
+          );
+      },
+
+      /** The line's form shows what was `entered` on it. */
+      async showsLine(line: {
+        part: { readableId: string };
+        entered: LineInput;
+      }) {
+        await app.open(page);
+        await ui.named(line.part.readableId).tap();
+        // An existing line's dates are set beside its form, each on its own.
+        const { requiredDate, promisedDate, ...entered } = line.entered;
+        await ui.form("purchaseOrder.line").shows(entered);
+        await ui.shows({ requiredDate, promisedDate });
+      },
+
+      async showsStatus(status: string) {
+        await app.open(page);
+        await ui.text("record.status").shows(status);
+      }
+    };
+  }
 });

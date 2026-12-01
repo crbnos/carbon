@@ -4,23 +4,19 @@
 
 import type { RecordContext } from "@carbon/testing/helpers";
 
-/** What a document put in the general ledger: account number to amount. */
-export async function journalOf(
-  documentId: string,
-  { db, company }: RecordContext
+type Amounts = { debit: number } | { credit: number };
+
+/** The ledger entry of the document at `page`, by account number. */
+export async function showsJournal(
+  { app, ui }: RecordContext,
+  page: string,
+  accounts: Record<string, Amounts>
 ) {
-  const lines = await db
-    .selectFrom("journalLine")
-    .innerJoin("account", "account.id", "journalLine.accountId")
-    .where("journalLine.documentId", "=", documentId)
-    .where("journalLine.companyId", "=", company.id)
-    .groupBy("account.number")
-    .select(({ fn }) => [
-      "account.number",
-      fn.sum<number>("journalLine.amount").as("amount")
-    ])
-    .execute();
-  return Object.fromEntries(
-    lines.map(({ number, amount }) => [number, amount])
-  );
+  await app.open(page);
+  const document = await ui.text("record.title").read();
+  await app.open(`/x/accounting/journals?search=${document}`);
+  await ui.named("JE-").tap();
+  for (const [account, amounts] of Object.entries(accounts)) {
+    await ui.row("journalEntry.line", account).shows(amounts);
+  }
 }

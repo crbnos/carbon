@@ -2,8 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { formatDate } from "@carbon/utils/date";
+import { faker } from "@faker-js/faker/locale/en";
 import { expect, type Locator, type Screen } from "e2e";
-import type { FieldValue, FieldValues, Form } from "./form.ts";
+import { any, type FieldValue, type FieldValues, type Form } from "./form.ts";
 import { getTestId, type TestIdName } from "./registry.ts";
 
 /**
@@ -16,21 +18,47 @@ export interface Ui {
   action(name: TestIdName<"action">): Action;
   /** The same calls, inside a dialog. */
   dialog(name: TestIdName<"dialog">): Ui;
-  /** Fills the form's fields, in the order given, and saves it. A field given
-   *  as undefined is left as it is. */
+  /** The same calls, inside a form. */
+  form(name: TestIdName<"form">): Ui;
+  /** The same calls, inside the line of a list that reads `text`. */
+  row(name: TestIdName<"row">, text: string): Ui;
+  /** Something a page tells the user: a status, a quantity. */
+  text(name: TestIdName<"text">): Text;
+  /** A link or button that names a record, by what it starts with: "T-100" for
+   *  "T-100 Bracket", "JE-" for the one journal a search found. */
+  named(record: string): Locator;
+  /** Fills the form's fields, in the order given, saves it, and returns what
+   *  it entered. A field given as undefined is left as it is. */
   save<Input extends FieldValues>(
     form: Form<Input>,
-    input: NoInfer<Input>
-  ): Promise<void>;
+    input: Filling<NoInfer<Input>>
+  ): Promise<Input>;
+  /** Passes once the fields here show these values. */
+  shows(values: FieldValues): Promise<void>;
   /** Taps this scope's submit button and waits for the app to answer. */
   submit(): Promise<void>;
+  /** The id of the record a save made and opened, from the page's address:
+   *  `recordId("customer")` on `/x/customer/<id>/details`. */
+  recordId(page: string): Promise<string>;
   /** Waits until the page is hydrated and no navigation or request runs. */
   idle(): Promise<void>;
 }
 
+/** What a form is filled with: any field may be one of those its picker lists. */
+type Filling<Input extends FieldValues> = {
+  [Key in keyof Input]: Input[Key] | typeof any;
+};
+
 /** Where `save` fills: no test calls `fill`, whose names no form checks. */
 interface Scope extends Ui {
-  fill(name: string, value: FieldValue): Promise<void>;
+  fill(name: string, value: FieldValue | typeof any): Promise<FieldValue>;
+}
+
+export interface Text {
+  read(): Promise<string>;
+  /** Passes once it, or something in it, reads exactly each `text`. A date is
+   *  given as YYYY-MM-DD and read as the app writes it; undefined is skipped. */
+  shows(...text: (string | RegExp | undefined)[]): Promise<void>;
 }
 
 export interface Action {
@@ -45,12 +73,14 @@ export interface Action {
 }
 
 /**
- * What `ui` needs from e2e's `browser`: an element found by a CSS selector,
- * and a function run in the page.
+ * What `ui` needs from e2e's `browser`: an element found by a CSS selector, a
+ * function run in the page, and the page's address.
  */
 export interface Page {
   locator(selector: string): Locator;
   evaluate(fn: () => boolean): Promise<boolean>;
+  evaluate(fn: (arg: string) => string, arg: string): Promise<string>;
+  url(): Promise<string>;
 }
 
 /**
@@ -205,23 +235,82 @@ export function createUi(
 
   const submit = () => action("submit").tap({ waitForSubmission: true });
 
-  const fill = async (name: string, value: FieldValue) => {
+  const field = (name: string) => scope.getByTestId(getTestId("field", name));
+
+  const fill = async (name: string, value: FieldValue | typeof any) => {
     await idle();
-    const id = getTestId("field", name);
-    await fillField(page, scope.getByTestId(id), value, id);
+    return fillField(page, field(name), value, getTestId("field", name));
   };
 
   return {
     action,
     dialog: (name) => within(getTestId("dialog", name)),
+    form: (name) => within(getTestId("form", name)),
+    row: (name, text) =>
+      createUi(
+        screen,
+        page,
+        scope
+          .getByTestId(getTestId("row", name))
+          .filter({ hasText: new RegExp(escaped(text)) })
+      ),
+    text: (name) => ({
+      async read() {
+        await idle();
+        const element = scope.getByTestId(getTestId("text", name));
+        return (await element.textContent()) ?? "";
+      },
+      async shows(...texts) {
+        await idle();
+        const element = scope.getByTestId(getTestId("text", name));
+        for (const text of texts) {
+          if (text === undefined) continue;
+          const read = typeof text === "string" ? written(text) : text;
+          await expect(
+            element.getByText(read).first(),
+            `${name} does not show ${text}`
+          ).toBeVisible();
+        }
+      }
+    }),
+    named: (record) =>
+      scope
+        .getByRole("link", startsWith(record))
+        .or(scope.getByRole("button", startsWith(record)))
+        .first(),
     fill,
     submit,
-    async save({ name: form }, input) {
+    async save<Input extends FieldValues>(
+      { name: form }: Form<Input>,
+      input: Filling<NoInfer<Input>>
+    ) {
       const scope = within(getTestId("form", form));
+      const entered: FieldValues = {};
       for (const [name, value] of Object.entries(input)) {
-        if (value !== undefined) await scope.fill(name, value);
+        if (value !== undefined) entered[name] = await scope.fill(name, value);
       }
       await scope.submit();
+      return entered as Input;
+    },
+    async shows(values) {
+      await idle();
+      for (const [name, value] of Object.entries(values)) {
+        if (value === undefined) continue;
+        await expect
+          .poll(() => readField(field(name), value), {
+            message: `${getTestId("field", name)} shows something else`
+          })
+          .toEqual(value);
+      }
+    },
+    async recordId(name) {
+      await idle();
+      const { pathname } = new URL(await page.url());
+      const [, , opened, id] = pathname.split("/");
+      if (opened !== name || !id || id === "new") {
+        throw new Error(`no ${name} was made: the page is ${pathname}`);
+      }
+      return id;
     },
     idle: () => idle()
   };
@@ -230,18 +319,24 @@ export function createUi(
 /** The roles a field is filled through: what the person using it finds. */
 const FILLABLE = ["switch", "combobox", "textbox", "spinbutton"] as const;
 
-/** Fills a field by the role of what is in its group. */
-async function fillField(
-  page: Page,
-  group: Locator,
-  value: FieldValue,
-  label: string
-) {
-  await expect(group, `${label} is not on the page`).toBeVisible();
+/** The roles in a field's group it is filled, and read, through. */
+async function rolesIn(group: Locator) {
   const found: (typeof FILLABLE)[number][] = [];
   for (const role of FILLABLE) {
     if ((await group.getByRole(role).count()) > 0) found.push(role);
   }
+  return found;
+}
+
+/** Fills a field by the role of what is in its group; returns what it entered. */
+async function fillField(
+  page: Page,
+  group: Locator,
+  value: FieldValue | typeof any,
+  label: string
+): Promise<FieldValue> {
+  await expect(group, `${label} is not on the page`).toBeVisible();
+  const found = await rolesIn(group);
   const [role] = found;
   if (!role || found.length > 1) {
     throw new Error(
@@ -249,26 +344,46 @@ async function fillField(
     );
   }
   const control = group.getByRole(role);
+  // An address is typed, with suggestions below it; a picker is opened.
+  const isPicker =
+    role === "combobox" &&
+    (await control.getAttribute("aria-autocomplete")) !== "list";
+  if (isPicker) return pick(page, control, value, label);
+  if (value === any) throw new Error(`${label} is not a picker`);
   switch (role) {
-    case "textbox":
+    case "switch":
+      if ((await control.isChecked()) !== value) await control.tap();
+      break;
+    case "spinbutton":
+      await fillDate(group, String(value), label);
+      break;
+    default:
       await control.fill(String(value));
       // A number field formats and keeps its value when it loses focus.
       await control.press("Tab");
-      return;
-    case "switch":
-      if ((await control.isChecked()) !== value) await control.tap();
-      return;
-    case "spinbutton":
-      return fillDate(group, String(value), label);
-    case "combobox":
-      // An address is typed, with suggestions below it; a picker is opened.
-      if ((await control.getAttribute("aria-autocomplete")) === "list") {
-        await control.fill(String(value));
-        await control.press("Tab");
-        return;
-      }
-      return pick(page, control, String(value), label);
   }
+  return value;
+}
+
+/** What a field shows, as a value like `like`: a formatted number as the number. */
+async function readField(group: Locator, like: FieldValue) {
+  const [role] = await rolesIn(group);
+  if (role === "switch") return group.getByRole(role).isChecked();
+  if (role === "spinbutton") {
+    const part = async (name: string) =>
+      (
+        await group.getByRole(role, new RegExp(`^${name}`)).textContent()
+      )?.padStart(2, "0");
+    return `${await part("year")}-${await part("month")}-${await part("day")}`;
+  }
+  const text =
+    role === "textbox"
+      ? await group.getByRole(role).inputValue()
+      : ((await (role ? group.getByRole(role) : group).textContent()) ?? "");
+  if (typeof like === "number") return Number(text.replace(/[^\d.-]/g, ""));
+  // Beside its label or an avatar; a date as the app writes it.
+  if (typeof like === "string" && text.includes(written(like))) return like;
+  return text;
 }
 
 /** Types a date, given as YYYY-MM-DD, into its year, month and day. */
@@ -283,11 +398,12 @@ async function fillDate(group: Locator, date: string, label: string) {
   }
 }
 
-/** Picks the option a picker lists as `value`, searching where it can be. */
+/** Picks the option a picker lists as `value`, searching where it can be;
+ *  returns what the field then shows. */
 async function pick(
   page: Page,
   trigger: Locator,
-  value: string,
+  value: FieldValue | typeof any,
   label: string
 ) {
   // The list opens in a popover outside the field; the trigger names it.
@@ -299,18 +415,18 @@ async function pick(
   const search = popover.getByRole("combobox");
   const options = popover.getByRole("option");
   await expect
-    .poll(async () => (await search.count()) + (await options.count()), {
-      message: `${label} opened no list`
-    })
+    .poll(() => options.count(), { message: `${label} lists nothing` })
     .toBeGreaterThan(0);
-  if ((await search.count()) > 0) {
+  if (value === any) {
+    await faker.helpers.arrayElement(await pickable(options)).tap();
+  } else if ((await search.count()) > 0) {
     // A searchable list names an option by more than its key ("P-100 Bracket"),
     // so after the search, pick the option that starts with what was typed.
-    await search.fill(value);
-    await popover.getByRole("option", startsWith(value)).tap();
+    await search.fill(String(value));
+    await popover.getByRole("option", startsWith(String(value))).tap();
   } else {
     // By its text: an icon beside it (a deadline's priority) is in its name.
-    await options.filter({ hasText: exactly(value) }).tap();
+    await options.filter({ hasText: exactly(String(value)) }).tap();
   }
   // A pick can look up data that fills other fields (an item's price).
   // The trigger is busy until that answer lands.
@@ -320,7 +436,37 @@ async function pick(
       timeout: ANSWER_TIMEOUT
     })
     .toBeNull();
+  return page.evaluate(labelOf, popoverId);
 }
+
+/** The options a person could pick: a picker that can create one lists a
+ *  "Create …" row too, the one with no checked state. */
+async function pickable(options: Locator) {
+  const all = await options.all();
+  const checkable: Locator[] = [];
+  for (const option of all) {
+    if ((await option.getAttribute("aria-checked")) !== null)
+      checkable.push(option);
+  }
+  return checkable.length > 0 ? checkable : all;
+}
+
+/** Runs in the page. What a picker's trigger reads, without the pictures beside
+ *  it: an avatar's initials, an icon. */
+function labelOf(popoverId: string): string {
+  const trigger = document.querySelector(`[aria-controls="${popoverId}"]`);
+  const label = trigger?.cloneNode(true);
+  if (!(label instanceof Element)) return "";
+  for (const picture of label.querySelectorAll(
+    '[aria-hidden="true"], [role="presentation"]'
+  ))
+    picture.remove();
+  return label.textContent.trim();
+}
+
+/** How the app writes what a test has: a date of a form, as a reader sees it. */
+const written = (text: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(text) ? formatDate(text) : text;
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -329,5 +475,5 @@ const exactly = (text: string) => new RegExp(`^${escaped(text)}$`);
 
 /** Matches a name that is `text`, or `text` followed by a space and more. */
 function startsWith(text: string) {
-  return new RegExp(`^${escaped(text)}(\\s|$)`);
+  return new RegExp(`^${escaped(text)}(${/\w$/.test(text) ? "\\s|$" : ""})`);
 }

@@ -16,6 +16,7 @@ import {
   TooltipTrigger,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback } from "react";
 import { LuCopy, LuKeySquare, LuLink, LuRefreshCcw } from "react-icons/lu";
@@ -118,6 +119,7 @@ const SalesOrderProperties = () => {
 
   return (
     <VStack
+      data-testid={getTestId("text", "record.properties")}
       spacing={4}
       className="w-96 bg-background/30 h-full overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent border-l border-border px-4 py-2 text-sm"
     >

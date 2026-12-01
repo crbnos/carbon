@@ -26,7 +26,6 @@ const local = existsSync(envFile)
 const localApi = local.PORT_API
   ? `http://localhost:${local.PORT_API}`
   : local.SUPABASE_URL;
-process.env.CARBON_TEST_DATABASE_URL ??= local.SUPABASE_DB_URL;
 process.env.CARBON_TEST_EMAIL ??= local.DEV_BYPASS_EMAIL;
 
 const elsewhere = process.env.CARBON_TEST_ERP_URL;

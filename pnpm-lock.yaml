@@ -3803,27 +3803,21 @@ importers:
       '@carbon/config':
         specifier: workspace:*
         version: link:../config
-      '@carbon/database':
+      '@carbon/utils':
         specifier: workspace:*
-        version: link:../database
+        version: link:../utils
       '@e2e-dev/web':
         specifier: 0.16.1
         version: 0.16.1(@e2e-dev/core@0.24.0)(e2e@0.24.0)
       '@faker-js/faker':
         specifier: 10.6.0
         version: 10.6.0
-      '@types/pg':
-        specifier: 8.15.6
-        version: 8.15.6
+      '@types/node':
+        specifier: '24'
+        version: 24.12.2
       e2e:
         specifier: 0.24.0
         version: 0.24.0(@ai-sdk/anthropic@4.0.65)(@ai-sdk/openai@4.0.78)(ai@7.0.116)
-      kysely:
-        specifier: 'catalog:'
-        version: 0.28.17
-      pg:
-        specifier: 8.20.0
-        version: 8.20.0
       typescript:
         specifier: 'catalog:'
         version: 7.1.0-beta
