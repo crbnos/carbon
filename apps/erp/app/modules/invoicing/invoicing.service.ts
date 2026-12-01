@@ -217,7 +217,7 @@ import {
 import { searchFilter } from "@carbon/utils/supabase";
 import { endOfMonth, parseDate } from "@internationalized/date";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
-import type { Insertable, Selectable, Transaction } from "kysely";
+import type { Insertable, Selectable, Transaction, Updateable } from "kysely";
 import { sql } from "kysely";
 import { nanoid } from "nanoid";
 import { render } from "react-email";
@@ -1600,6 +1600,147 @@ export async function upsertPurchaseInvoiceLine(
     .insert([{ ...line, sortOrder: maxSortOrder + 1 }])
     .select("id")
     .single();
+}
+
+/** The refusal of a line write on a purchase invoice that is no longer a
+ *  Draft; the line routes say the same before they call. */
+export const POSTED_PURCHASE_INVOICE_LINES_ERROR =
+  "Cannot modify a confirmed purchase invoice.";
+
+type PurchaseInvoiceLineTable = KyselyDatabase["purchaseInvoiceLine"];
+
+export type DraftPurchaseInvoiceLineInsert =
+  Insertable<PurchaseInvoiceLineTable> & {
+    invoiceId: string;
+    companyId: string;
+  };
+
+export type DraftPurchaseInvoiceLineUpdate =
+  Updateable<PurchaseInvoiceLineTable> & {
+    id: string;
+    invoiceId: string;
+    companyId: string;
+  };
+
+/**
+ * Runs `write` in one transaction that holds the purchase invoice's row FOR
+ * SHARE, and only while the invoice is a Draft. A post claims the invoice
+ * (Draft to Pending) with an UPDATE, which waits for this lock, and reads the
+ * lines after its claim: a line written here is in the post, or the write
+ * reads the claim and is refused. A status read outside the write's
+ * transaction lets a line land after the post has read them, and the journal
+ * never books it. FOR SHARE, not FOR KEY SHARE, which an UPDATE of the status
+ * does not wait on; two line writes do not wait on each other.
+ */
+async function writeDraftPurchaseInvoiceLines<T>(
+  db: Kysely<KyselyDatabase>,
+  invoice: { companyId: string; invoiceId: string },
+  write: (trx: Transaction<KyselyDatabase>) => Promise<T>
+): Promise<T> {
+  return withTransaction(db, async (trx) => {
+    const row = await trx
+      .selectFrom("purchaseInvoice")
+      .select("status")
+      .where("id", "=", invoice.invoiceId)
+      .where("companyId", "=", invoice.companyId)
+      .forShare()
+      .executeTakeFirst();
+    if (!row) throw new NotFoundError("Purchase invoice not found");
+    if (isPurchaseInvoiceLocked(row.status)) {
+      throw new ServerFnError(POSTED_PURCHASE_INVOICE_LINES_ERROR, 422);
+    }
+    return write(trx);
+  });
+}
+
+/** Adds a line to a Draft purchase invoice, after its last line. Only
+ *  `create-lease-invoices` links a line to a lease payment row, when it bills
+ *  the row: a caller cannot claim one, which would stay Pending and be billed
+ *  again. */
+export function insertDraftPurchaseInvoiceLine(
+  db: Kysely<KyselyDatabase>,
+  { leasePaymentId: _leasePaymentId, ...line }: DraftPurchaseInvoiceLineInsert
+) {
+  return writeDraftPurchaseInvoiceLines(db, line, (trx) =>
+    trx
+      .insertInto("purchaseInvoiceLine")
+      .values((eb) => ({
+        ...line,
+        sortOrder: eb
+          .selectFrom("purchaseInvoiceLine")
+          .select(sql<number>`coalesce(max("sortOrder"), 0) + 1`.as("next"))
+          .where("invoiceId", "=", line.invoiceId)
+          .where("companyId", "=", line.companyId)
+      }))
+      .returning("id")
+      .executeTakeFirstOrThrow()
+  );
+}
+
+/** Updates a line of a Draft purchase invoice. The line must be on the
+ *  invoice named: the write is conditional on it, so the invoice it locks is
+ *  the line's own. A field sent as undefined is cleared; an edit keeps the
+ *  stored lease payment link. */
+export function updateDraftPurchaseInvoiceLine(
+  db: Kysely<KyselyDatabase>,
+  {
+    id,
+    invoiceId,
+    companyId,
+    leasePaymentId: _leasePaymentId,
+    ...fields
+  }: DraftPurchaseInvoiceLineUpdate
+) {
+  return writeDraftPurchaseInvoiceLines(
+    db,
+    { companyId, invoiceId },
+    async (trx) => {
+      const updated = await trx
+        .updateTable("purchaseInvoiceLine")
+        .set({ ...sanitize(fields), updatedAt: datetime.timestamp() })
+        .where("id", "=", id)
+        .where("invoiceId", "=", invoiceId)
+        .where("companyId", "=", companyId)
+        .returning("id")
+        .executeTakeFirst();
+      if (!updated) throw new NotFoundError("Purchase invoice line not found");
+      return updated;
+    }
+  );
+}
+
+/** Gives Comment lines of a Draft purchase invoice their item, as Part
+ *  lines: one statement per item. */
+export function mapDraftPurchaseInvoiceLines(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    invoiceId: string;
+    userId: string;
+    itemByLine: Map<string, string>;
+  }
+) {
+  const linesByItem = Map.groupBy(args.itemByLine, ([, itemId]) => itemId);
+  return writeDraftPurchaseInvoiceLines(db, args, async (trx) => {
+    for (const [itemId, lines] of linesByItem) {
+      await trx
+        .updateTable("purchaseInvoiceLine")
+        .set({
+          itemId,
+          invoiceLineType: "Part",
+          updatedBy: args.userId,
+          updatedAt: datetime.timestamp()
+        })
+        .where("companyId", "=", args.companyId)
+        .where("invoiceId", "=", args.invoiceId)
+        .where(
+          "id",
+          "in",
+          lines.map(([lineId]) => lineId)
+        )
+        .execute();
+    }
+  });
 }
 
 export async function updatePurchaseInvoiceLineOrder(

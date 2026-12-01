@@ -4,18 +4,22 @@
 
 // A posted purchase invoice's lines are what its journal booked. The line
 // operations refuse to change them, whoever calls: the API and MCP call the
-// operation, not the route that also checks.
+// operation, not the route that also checks. The refusal is decided under the
+// invoice's row lock, in the write's transaction, so a write cannot land
+// between a post's claim and its read of the lines.
 
 import { type Company, seed, USER } from "@e2e/helpers/company";
+import { backendPid, waitUntilBlocked } from "@e2e/helpers/row-lock-race";
 import { expect, test } from "@e2e/helpers/test";
 import * as invoicing from "~/modules/invoicing/invoicing.server";
 
 const INVOICING = { invoicing: "all" } as const;
 
-/** A Draft invoice and a posted (Open) one, each with a Part line of 2 at 100
- *  and the posted one with a Comment line as extraction leaves it. */
+/** A Draft invoice and a posted (Open) one. Each has a Part line of 2 at 100
+ *  (sort order 1) and a Comment line as extraction leaves it (sort order 2). */
 async function invoices(company: Company) {
   const id = (key: string) => `${company.prefix}-${key}`;
+  const keys = ["draft", "posted"] as const;
   await seed(company, async (trx) => {
     await trx
       .insertInto("supplierInteraction")
@@ -28,7 +32,7 @@ async function invoices(company: Company) {
     await trx
       .insertInto("purchaseInvoice")
       .values(
-        (["draft", "posted"] as const).map((key) => ({
+        keys.map((key) => ({
           id: id(key),
           invoiceId: key.toUpperCase(),
           supplierId: company.supplierId,
@@ -46,27 +50,31 @@ async function invoices(company: Company) {
       .execute();
     await trx
       .insertInto("purchaseInvoiceLine")
-      .values([
-        ...(["draft", "posted"] as const).map((key) => ({
-          id: id(`${key}-line`),
-          invoiceId: id(key),
-          invoiceLineType: "Part" as const,
-          itemId: company.partId,
-          quantity: 2,
-          supplierUnitPrice: 100,
-          locationId: company.locationId,
-          companyId: company.companyId,
-          createdBy: USER
-        })),
-        {
-          id: id("posted-comment"),
-          invoiceId: id("posted"),
-          invoiceLineType: "Comment" as const,
-          description: "Bracket",
-          companyId: company.companyId,
-          createdBy: USER
-        }
-      ])
+      .values(
+        keys.flatMap((key) => [
+          {
+            id: id(`${key}-line`),
+            invoiceId: id(key),
+            invoiceLineType: "Part" as const,
+            itemId: company.partId,
+            quantity: 2,
+            supplierUnitPrice: 100,
+            locationId: company.locationId,
+            sortOrder: 1,
+            companyId: company.companyId,
+            createdBy: USER
+          },
+          {
+            id: id(`${key}-comment`),
+            invoiceId: id(key),
+            invoiceLineType: "Comment" as const,
+            description: "Bracket",
+            sortOrder: 2,
+            companyId: company.companyId,
+            createdBy: USER
+          }
+        ])
+      )
       .execute();
   });
   return id;
@@ -77,14 +85,78 @@ const linesOf = (company: Company) =>
     .selectFrom("purchaseInvoiceLine")
     .select([
       "id",
+      "invoiceId",
       "invoiceLineType",
       "itemId",
       "quantity",
-      "supplierUnitPrice"
+      "supplierUnitPrice",
+      "sortOrder"
     ])
     .where("companyId", "=", company.companyId)
-    .orderBy("id")
+    .orderBy("invoiceId")
+    .orderBy("sortOrder")
     .execute();
+
+const partLine = (company: Company, invoiceId: string) => ({
+  invoiceId,
+  invoiceLineType: "Part" as const,
+  itemId: company.partId,
+  quantity: 2,
+  supplierUnitPrice: 300,
+  locationId: company.locationId
+});
+
+test("adds, reprices and maps a Draft invoice's lines", async ({
+  as,
+  company
+}) => {
+  const id = await invoices(company);
+  const caller = as.employee(INVOICING);
+
+  const created = await invoicing.createPurchaseInvoiceLine(
+    caller,
+    partLine(company, id("draft"))
+  );
+  const updated = await invoicing.updatePurchaseInvoiceLine(caller, {
+    ...partLine(company, id("draft")),
+    id: id("draft-line"),
+    supplierUnitPrice: 150
+  });
+  const mapped = await invoicing.mapPurchaseInvoiceLines(caller, {
+    invoiceId: id("draft"),
+    mappings: [
+      { lineId: id("draft-comment"), action: "map", itemId: company.partId }
+    ]
+  });
+
+  expect([created.error, updated.error, mapped.error]).toEqual([
+    null,
+    null,
+    null
+  ]);
+  const draft = (await linesOf(company)).filter(
+    (line) => line.invoiceId === id("draft")
+  );
+  expect(draft).toEqual([
+    expect.objectContaining({
+      id: id("draft-line"),
+      supplierUnitPrice: 150,
+      sortOrder: 1
+    }),
+    expect.objectContaining({
+      id: id("draft-comment"),
+      invoiceLineType: "Part",
+      itemId: company.partId,
+      sortOrder: 2
+    }),
+    // A new line goes after the last.
+    expect.objectContaining({
+      id: created.data!.id,
+      supplierUnitPrice: 300,
+      sortOrder: 3
+    })
+  ]);
+});
 
 test("refuses adding, repricing or mapping a posted invoice's lines, and writes nothing", async ({
   as,
@@ -93,19 +165,14 @@ test("refuses adding, repricing or mapping a posted invoice's lines, and writes 
   const id = await invoices(company);
   const before = await linesOf(company);
   const caller = as.employee(INVOICING);
-  const part = {
-    invoiceId: id("posted"),
-    invoiceLineType: "Part" as const,
-    itemId: company.partId,
-    quantity: 2,
-    supplierUnitPrice: 300,
-    locationId: company.locationId
-  };
 
   const results = [
-    await invoicing.createPurchaseInvoiceLine(caller, part),
+    await invoicing.createPurchaseInvoiceLine(
+      caller,
+      partLine(company, id("posted"))
+    ),
     await invoicing.updatePurchaseInvoiceLine(caller, {
-      ...part,
+      ...partLine(company, id("posted")),
       id: id("posted-line")
     }),
     await invoicing.mapPurchaseInvoiceLines(caller, {
@@ -133,14 +200,51 @@ test("refuses an update that names a Draft invoice for a posted invoice's line",
 
   const result = await invoicing.updatePurchaseInvoiceLine(
     as.employee(INVOICING),
-    {
-      id: id("posted-line"),
-      invoiceId: id("draft"),
-      invoiceLineType: "Part",
-      supplierUnitPrice: 300
-    }
+    { ...partLine(company, id("draft")), id: id("posted-line") }
   );
 
   expect(result.error?.category).toBe("notFound");
+  expect(await linesOf(company)).toEqual(before);
+});
+
+// A post claims the invoice (Draft to Pending), then reads its lines. Here the
+// claim is held open on its own connection while a line write starts: the
+// write must wait for it and then refuse. A status check outside the write's
+// transaction reads the Draft the claim has not committed, and writes.
+test("waits for a post's claim in flight, then refuses the line write", async ({
+  as,
+  company,
+  connect
+}) => {
+  const id = await invoices(company);
+  const before = await linesOf(company);
+  const [claimer, writer] = await Promise.all([connect(), connect()]);
+  const [claimerPid, writerPid] = await Promise.all([
+    backendPid(claimer),
+    backendPid(writer)
+  ]);
+
+  let finished = false;
+  let write!: ReturnType<typeof invoicing.updatePurchaseInvoiceLine>;
+  await claimer.transaction().execute(async (trx) => {
+    await trx
+      .updateTable("purchaseInvoice")
+      .set({ status: "Pending" })
+      .where("companyId", "=", company.companyId)
+      .where("id", "=", id("draft"))
+      .where("status", "=", "Draft")
+      .execute();
+    write = invoicing
+      .updatePurchaseInvoiceLine(as.employee(INVOICING, { pg: writer }), {
+        ...partLine(company, id("draft")),
+        id: id("draft-line")
+      })
+      .finally(() => {
+        finished = true;
+      });
+    await waitUntilBlocked(company.db, claimerPid, writerPid, () => finished);
+  });
+
+  expect((await write).error?.category).toBe("rule");
   expect(await linesOf(company)).toEqual(before);
 });

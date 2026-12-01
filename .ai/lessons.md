@@ -5490,6 +5490,6 @@ A new stock-out path names which rule it follows in its code comment and has a d
 
 **Problem:** A caller repriced the lines of posted invoices through the API. The invoice list read the new prices, but no journal was written, so the subledger and the GL disagreed and payments were refused for want of a payable. Invoices posted before the accounting cutover could not even be voided to start again.
 
-**Rule:** Put a status lock in the service function every caller runs (`unlockedPurchaseInvoice`, as the sales line operations already did), and check the record named by id is on the parent named (`refuseUnlessOwned` with both keys). A route check is the page's early answer only. When a route guards a write, grep its operation for the same guard.
+**Rule:** Put a status lock in the service function every caller runs, and decide it in the write's own transaction: lock the parent row `FOR SHARE` (not `FOR KEY SHARE`, which a status UPDATE does not wait on), check the status, then write (`writeDraftPurchaseInvoiceLines`). A status read before a PostgREST write is not a lock: a post can claim the document and read its lines in between. Make the child write conditional on the parent named (`invoiceId` in the WHERE). A route check is the page's early answer only. When a route guards a write, grep its operation for the same guard, and test it with the claim held open on another connection, not with `Promise.all`.
 
 **Applies to:** every `defineServiceFn` that writes a document's lines; `apps/erp/app/modules/invoicing/invoicing.server.ts`.

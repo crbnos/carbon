@@ -4,7 +4,7 @@
 
 import { InvalidInputError, raisedMessage } from "@carbon/api/errors";
 import { anyOfRule, rowRule } from "@carbon/api/permissions";
-import { defineServiceFn } from "@carbon/api/service-fn.server";
+import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { assertPostingStatusUnchanged } from "@carbon/database/journal-posting-status";
@@ -92,11 +92,6 @@ import type { SalesRuleCheck, StripeSendContext } from "./invoicing.service";
 import * as service from "./invoicing.service";
 
 const logger = getLogger("erp", "invoicing");
-
-/** The refusal for a line write on a posted purchase invoice; the line
- *  routes say the same before they call. */
-const POSTED_PURCHASE_INVOICE_LINES_ERROR =
-  "Cannot modify a confirmed purchase invoice.";
 
 // --- Shared -------------------------------------------------------------------
 
@@ -1373,11 +1368,12 @@ export const mapPurchaseInvoiceLines = defineServiceFn({
 
   async run(ctx, { invoiceId, mappings }) {
     // A mapped Comment line gains an item and a price, which a posted
-    // invoice's journal never booked.
+    // invoice's journal never booked. Read here so a posted invoice creates
+    // no parts; the write below decides under the invoice's lock.
     const locked = await service.unlockedPurchaseInvoice(
       ctx,
       invoiceId,
-      POSTED_PURCHASE_INVOICE_LINES_ERROR
+      service.POSTED_PURCHASE_INVOICE_LINES_ERROR
     );
     if (locked) return locked;
 
@@ -1455,6 +1451,7 @@ export const mapPurchaseInvoiceLines = defineServiceFn({
     );
 
     let failed = 0;
+    const itemByLine = new Map<string, string>();
     for (const map of active) {
       let itemId = map.itemId;
 
@@ -1495,24 +1492,20 @@ export const mapPurchaseInvoiceLines = defineServiceFn({
           }
         }
       }
-      if (!itemId) continue;
+      if (itemId) itemByLine.set(map.lineId, itemId);
+    }
 
-      // Set the line's item and promote it from a Comment to a Part line.
-      const mapped = await ctx.asCaller.supabase
-        .from("purchaseInvoiceLine")
-        .update({ itemId, invoiceLineType: "Part", updatedBy: userId })
-        .eq("id", map.lineId)
-        .eq("companyId", companyId);
-      if (mapped.error) {
-        failed++;
-        logger.error("Failed to map invoice line to item", {
+    // Each line's item, and Comment lines promoted to Part lines, at once.
+    if (itemByLine.size > 0) {
+      const mapped = await run(ctx, "map-purchase-invoice-lines", () =>
+        service.mapDraftPurchaseInvoiceLines(ctx.asSystem.pg, {
           companyId,
           invoiceId,
-          lineId: map.lineId,
-          itemId,
-          error: mapped.error
-        });
-      }
+          userId,
+          itemByLine
+        })
+      );
+      if (mapped instanceof CarbonError) return mapped;
     }
 
     return { failed };
@@ -2729,8 +2722,6 @@ export const createPurchaseInvoiceLine = defineServiceFn({
   }),
   permission: { "invoicing.purchaseInvoices": "Create" },
   async run(ctx, input) {
-    // A posted invoice's lines are what its journal booked: a line added or
-    // repriced afterwards would change the invoice with no journal.
     if (input.id) {
       const refused = await refuseUnlessOwned(ctx, "purchaseInvoiceLine", {
         id: input.id,
@@ -2738,12 +2729,6 @@ export const createPurchaseInvoiceLine = defineServiceFn({
       });
       if (refused) return refused;
     }
-    const locked = await service.unlockedPurchaseInvoice(
-      ctx,
-      input.invoiceId,
-      POSTED_PURCHASE_INVOICE_LINES_ERROR
-    );
-    if (locked) return locked;
 
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -2775,16 +2760,20 @@ export const createPurchaseInvoiceLine = defineServiceFn({
       }
     });
     if (tax.error !== null) return ctx.error("validation", tax.error);
-    return unwrap(
-      ctx,
-      await service.upsertPurchaseInvoiceLine(
-        client,
-        payload(ctx, {
-          ...input,
-          supplierTaxAmount: input.supplierTaxAmount ?? 0,
-          ...tax.data
-        }).forCreate() as never
-      )
+    // A posted invoice's lines are what its journal booked: the write is
+    // refused once the invoice is not a Draft (see the service).
+    const line = payload(ctx, {
+      ...input,
+      supplierTaxAmount: input.supplierTaxAmount ?? 0,
+      ...tax.data
+    }).forCreate() as unknown as service.DraftPurchaseInvoiceLineInsert;
+    return run(ctx, "create-purchase-invoice-line", () =>
+      input.id
+        ? service.updateDraftPurchaseInvoiceLine(ctx.asSystem.pg, {
+            ...line,
+            id: input.id
+          })
+        : service.insertDraftPurchaseInvoiceLine(ctx.asSystem.pg, line)
     );
   }
 });
@@ -2868,19 +2857,13 @@ export const updatePurchaseInvoiceLine = defineServiceFn({
     .required({ id: true }),
   permission: { "invoicing.purchaseInvoices": "Edit" },
   async run(ctx, input) {
-    // The line must be on the invoice named, so the lock below is the line's
-    // own invoice's.
+    // The line must be on the invoice named, so the invoice the write locks
+    // is the line's own.
     const refusedLine = await refuseUnlessOwned(ctx, "purchaseInvoiceLine", {
       id: input.id,
       invoiceId: input.invoiceId
     });
     if (refusedLine) return refusedLine;
-    const locked = await service.unlockedPurchaseInvoice(
-      ctx,
-      input.invoiceId,
-      POSTED_PURCHASE_INVOICE_LINES_ERROR
-    );
-    if (locked) return locked;
 
     const client = ctx.asCaller.supabase;
     // The charge number: the company's project, and an element of it.
@@ -2935,12 +2918,13 @@ export const updatePurchaseInvoiceLine = defineServiceFn({
       }
     });
     if (tax.error !== null) return ctx.error("validation", tax.error);
-    return unwrap(
-      ctx,
-      await service.upsertPurchaseInvoiceLine(
-        client,
-        payload(ctx, { ...input, ...tax.data }).forUpdate() as never
-      )
+    // Refused once the invoice is not a Draft (see the service).
+    const line = payload(ctx, {
+      ...input,
+      ...tax.data
+    }).forUpdate() as unknown as service.DraftPurchaseInvoiceLineUpdate;
+    return run(ctx, "update-purchase-invoice-line", () =>
+      service.updateDraftPurchaseInvoiceLine(ctx.asSystem.pg, line)
     );
   }
 });
