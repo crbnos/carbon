@@ -300,31 +300,6 @@ const QuoteLineCosting = ({
                     );
                   })}
                 </Tr>
-                {/* <Tr>
-                  <Td className={cn(costRowLabelCellClass, "pl-10")}>
-<CostRowLabel badge={<Badge variant="secondary"><MethodItemTypeIcon type="Service" /></Badge>} label={<Trans>Service Cost</Trans>} />
-</Td>
-                  {quantityCosts.map(({ quantity, costs }) => {
-                    return (
-                      <Td key={quantity.toString()}>
-                        <VStack spacing={0}>
-                          <span>
-                            {costs.serviceCost
-                              ? formatter.format(costs.serviceCost)
-                              : formatter.format(0)}
-                          </span>
-                          <span className="text-muted-foreground text-xs">
-                            {costs.serviceCost && quantity > 0
-                              ? unitCostFormatter.format(
-                                  costs.serviceCost / quantity
-                                )
-                              : unitCostFormatter.format(0)}
-                          </span>
-                        </VStack>
-                      </Td>
-                    );
-                  })}
-                </Tr> */}
               </>
             )}
             <Tr>
