@@ -27,6 +27,12 @@ test.describe("items.part", { session: "user" }, () => {
     expect(await part.cost()).toMatchObject({ unitCost: 4.5 });
   });
 
+  test("a new part is saved as entered", async ({ carbon }) => {
+    const part = await carbon.part.create();
+
+    expect(await part.saved()).toEqual(part.entered);
+  });
+
   test("the costing form changes what the part costs", async ({ carbon }) => {
     const part = await carbon.part.create({ unitCost: 4.5 });
 

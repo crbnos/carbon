@@ -10,27 +10,77 @@ import {
   type TestFormInput,
   unique
 } from "@carbon/testing/helpers";
-import type { supplierValidator } from "~/modules/purchasing/purchasing.models";
+import type {
+  supplierContactValidator,
+  supplierLocationValidator,
+  supplierValidator
+} from "~/modules/purchasing/purchasing.models";
+import { address, listedLocation, oneOf, person, website } from "../made-up.ts";
 
 type SupplierInput = TestFormInput<typeof supplierValidator>;
 
 const newSupplier = form<SupplierInput>("supplier");
+const newLocation =
+  form<TestFormInput<typeof supplierLocationValidator>>("supplier.location");
+const newContact =
+  form<TestFormInput<typeof supplierContactValidator>>("supplier.contact");
 
 export const supplier = defineRecord({
   name: "supplier",
 
-  async create({ app, ui, db, company }, input: SupplierInput) {
-    const name = input.name ?? unique(faker.company.name());
+  /** With one location, and one contact there. */
+  async create({ app, ui, db, company }, input: SupplierInput = {}) {
+    const supplier = {
+      name: unique(faker.company.name()),
+      supplierStageId: await oneOf(
+        db.from("supplierStage").select("name").eq("companyId", company.id)
+      ),
+      supplierTypeId: await oneOf(
+        db.from("supplierType").select("name").eq("companyId", company.id)
+      ),
+      accountManagerId: await oneOf(
+        db
+          .from("employees")
+          .select("name")
+          .eq("active", true)
+          .eq("companyId", company.id)
+      ),
+      website: website(),
+      ...input
+    };
     await app.open("/x/supplier/new");
-    await ui.save(newSupplier, { ...input, name });
+    await ui.save(newSupplier, supplier);
     const made = await row(
       db
         .from("supplier")
         .select("id")
-        .eq("name", name)
+        .eq("name", supplier.name)
         .eq("companyId", company.id)
     );
-    return { id: made.id, name };
+
+    const location = { name: faker.location.city(), ...address() };
+    await app.open(`/x/supplier/${made.id}/locations/new`);
+    await ui.save(newLocation, location);
+
+    const contact = person();
+    await app.open(`/x/supplier/${made.id}/contacts/new`);
+    await ui.save(newContact, {
+      ...contact,
+      supplierLocationId: listedLocation(location.name, location)
+    });
+
+    return {
+      id: made.id,
+      name: supplier.name,
+      /** As the pickers list them. */
+      location: listedLocation(location.name, location),
+      contact: `${contact.firstName} ${contact.lastName}`,
+      entered: {
+        supplier,
+        location,
+        contact: { ...contact, location: location.name }
+      }
+    };
   },
 
   actions: (supplier, { app, ui }) => ({
@@ -60,6 +110,53 @@ export const supplier = defineRecord({
           .eq("companyId", company.id)
       );
       return found.supplierStatus;
+    },
+    /** What the supplier, its location and its contact hold of what was `entered`. */
+    async saved() {
+      const { name, stage, type, manager, website } = await row(
+        db
+          .from("supplier")
+          .select(
+            "name, website, stage:supplierStage(name), type:supplierType(name), manager:user!supplier_accountManagerId_fkey(fullName)"
+          )
+          .eq("id", supplier.id)
+          .eq("companyId", company.id)
+      );
+      const location = await row(
+        db
+          .from("supplierLocation")
+          .select(
+            "name, address!inner(addressLine1, addressLine2, city, stateProvince, postalCode, country(name))"
+          )
+          .eq("supplierId", supplier.id)
+      );
+      const contact = await row(
+        db
+          .from("supplierContact")
+          .select(
+            "location:supplierLocation(name), contact(email, firstName, lastName, title, mobilePhone, homePhone, workPhone, notes)"
+          )
+          .eq("supplierId", supplier.id)
+      );
+      return {
+        supplier: {
+          name,
+          supplierStageId: stage?.name,
+          supplierTypeId: type?.name,
+          accountManagerId: manager?.fullName?.trim(),
+          website
+        },
+        location: {
+          name: location.name,
+          addressLine1: location.address.addressLine1,
+          addressLine2: location.address.addressLine2,
+          city: location.address.city,
+          stateProvince: location.address.stateProvince,
+          postalCode: location.address.postalCode,
+          countryCode: location.address.country?.name
+        },
+        contact: { ...contact.contact, location: contact.location?.name }
+      };
     }
   })
 });

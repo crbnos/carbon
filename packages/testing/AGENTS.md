@@ -21,11 +21,17 @@ const newPart = form<PartInput>("part");
 
 export const part = defineRecord({
   name: "part",
-  async create({ app, ui, db, company }, input: PartInput) {
-    const readableId = unique("P").replace(" ", "-");
+  async create({ app, ui, db, company }, input: PartInput = {}) {
+    const entered = {
+      id: unique("P").replace(" ", "-"),
+      name: faker.commerce.productName(),
+      description: faker.commerce.productDescription(),
+      ...input
+    };
     await app.open("/x/part/new");
-    await ui.save(newPart, { ...input, id: readableId });
-    return row(db.from("item").select("id, readableId").eq("readableId", readableId).eq("companyId", company.id));
+    await ui.save(newPart, entered);
+    const made = await row(db.from("item").select("id").eq("readableId", entered.id).eq("companyId", company.id));
+    return { id: made.id, entered };
   },
   actions: (part, { app, ui }) => ({ /* … */ }),
   questions: (part, { db, company }) => ({
@@ -51,7 +57,7 @@ test("my-fork.part: a part keeps its name", { session: "user" }, async ({ carbon
 - **Drive through the app, check in the database.** Actions use `app` and `ui`; questions read `db`, Carbon's API signed in with the service role key. That key can write, so only questions use `db`, and they only read: every change goes through the app.
 - **Filter every question by `company.id`** (and the record's own id). Some tables have no `companyId`; reach those through a row that has one.
 - **Keep one record for both apps.** `operation` is made in the ERP and worked in the MES. An action opens the page it works on (`app.open` or `mes.open`), so a test may go from one app to the other.
-- **Make up with `faker` what a test does not check**, in the record's `create`; write what it does check in the test. faker repeats itself, so wrap a value that must be new: `unique(faker.company.name())`.
+- **Fill the whole form**, as a user would. A record's `create` makes up with `faker` what the test does not say, and returns it as `entered`; a test proves it was saved with `expect(await part.saved()).toEqual(part.entered)`. Leave at the form's default what decides what happens next (currency, tracking, storage, tax): a test that needs another says so. Quantities and prices a test checks are written in the test. faker repeats itself, so wrap a value that must be new: `unique(faker.company.name())`. Emails and websites are on `example.com`, so nothing is sent to anyone.
 - **Take a form's input from the app's validator**: `type PartInput = TestFormInput<typeof partValidator>` (import the validator with `import type`), then declare the form once by its name, `form<PartInput>("part")`. The id goes on the `ValidatedForm`, next to the validator: `data-testid={getTestId("form", "part")}`. `ui.save(newPart, { … })` fills and saves it, and a record takes `PartInput`. Never write its fields or enums again.
 - **Put queries in a record**, not in a test. A test reads `await part.cost()`.
 - **Say whether a tap submits.** `tap({ waitForSubmission: true })` for a button that posts a form (saves, approves, receives); plain `tap()` for one that only opens a dialog or drawer in the page (Add Line Item, Finalize, Post). `ui` waits for that submission, not for any request: the page loads data on its own too. Waiting for a submission that never comes fails after 30 seconds.

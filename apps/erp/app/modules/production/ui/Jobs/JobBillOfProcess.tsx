@@ -3318,6 +3318,7 @@ function OperationForm({
                   </Badge>
                 )}
                 <IconButton
+                  data-testid={getTestId("action", "operation.showLabor")}
                   aria-expanded={laborDisclosure.isOpen}
                   icon={<LuChevronRight />}
                   aria-label={

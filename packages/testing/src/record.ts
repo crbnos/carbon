@@ -24,15 +24,16 @@ export interface RecordContext {
 type Functions = Record<string, (...args: never[]) => Promise<unknown>>;
 
 export interface RecordDefinition<
-  Input,
+  Input extends unknown[],
   Made extends { id: string },
   Actions extends Functions,
   Questions extends Functions
 > {
   /** The record's name in failures: "part.setCost: …". */
   name: string;
-  /** Makes one through the app and returns what identifies it. */
-  create(context: RecordContext, input: Input): Promise<Made>;
+  /** Makes one through the app and returns what identifies it. `input` is what
+   *  the test says about it: the rest of the form is made up. */
+  create(context: RecordContext, ...input: Input): Promise<Made>;
   /** What a user can do to one, through the app. */
   actions(record: Made, context: RecordContext): Actions;
   /** What is true about one, read from the database. */
@@ -49,7 +50,7 @@ export function unique(prefix: string) {
 
 /** Declares one kind of record, in its own file: `export const part = defineRecord({ … })`. */
 export function defineRecord<
-  Input,
+  Input extends unknown[],
   Made extends { id: string },
   Actions extends Functions,
   Questions extends Functions
@@ -62,18 +63,18 @@ export type Bound<Made, Actions, Questions> = Made & Actions & Questions;
 
 /** A record kind in a test: `carbon.part.create(…)` and `carbon.part.find(…)`. */
 export interface BoundKind<
-  Input,
+  Input extends unknown[],
   Made extends { id: string },
   Actions,
   Questions
 > {
-  create(input: Input): Promise<Bound<Made, Actions, Questions>>;
+  create(...input: Input): Promise<Bound<Made, Actions, Questions>>;
   /** Wraps a record made earlier, such as in another test's setup. */
   find(made: Made): Bound<Made, Actions, Questions>;
 }
 
 export function bindRecord<
-  Input,
+  Input extends unknown[],
   Made extends { id: string },
   Actions extends Functions,
   Questions extends Functions
@@ -87,9 +88,9 @@ export function bindRecord<
     ...named(definition.name, definition.questions(made, context))
   });
   return {
-    async create(input) {
+    async create(...input) {
       const made = await named(definition.name, {
-        create: () => definition.create(context, input)
+        create: () => definition.create(context, ...input)
       }).create();
       return find(made);
     },

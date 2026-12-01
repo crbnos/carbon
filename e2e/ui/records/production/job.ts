@@ -12,6 +12,7 @@ import type {
   jobCompleteValidator,
   jobValidator
 } from "~/modules/production/production.models";
+import { laterDate } from "../made-up.ts";
 
 const newJob = form<TestFormInput<typeof jobValidator>>("job");
 const completion =
@@ -28,10 +29,13 @@ export const job = defineRecord({
 
   async create({ app, ui, db, company }, input: JobInput) {
     await app.open("/x/job/new");
-    await ui.save(newJob, {
+    const entered = {
       itemId: input.part.readableId,
-      quantity: input.quantity
-    });
+      quantity: input.quantity,
+      deadlineType: "Soft Deadline" as const,
+      dueDate: laterDate()
+    };
+    await ui.save(newJob, entered);
     // The test's part is new, so this is its only job.
     const made = await row(
       db
@@ -40,7 +44,7 @@ export const job = defineRecord({
         .eq("itemId", input.part.id)
         .eq("companyId", company.id)
     );
-    return { id: made.id, jobId: made.jobId };
+    return { id: made.id, jobId: made.jobId, entered };
   },
 
   actions: (job, { app, ui }) => ({
@@ -64,6 +68,24 @@ export const job = defineRecord({
   }),
 
   questions: (job, { db, company }) => ({
+    /** What the job holds of what was `entered`. */
+    async saved() {
+      const found = await row(
+        db
+          .from("job")
+          .select(
+            "quantity, deadlineType, dueDate, item!job_itemId_fkey(readableId)"
+          )
+          .eq("id", job.id)
+          .eq("companyId", company.id)
+      );
+      return {
+        itemId: found.item?.readableId,
+        quantity: found.quantity,
+        deadlineType: found.deadlineType,
+        dueDate: found.dueDate
+      };
+    },
     /** The job's status and how much of it is done. */
     progress: () =>
       row(

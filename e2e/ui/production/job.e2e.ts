@@ -20,6 +20,20 @@ test.describe("production.job", { session: "user" }, () => {
     expect((await job.progress()).status).toBe("Ready");
   });
 
+  test("a new job and its operation are saved as entered", async ({
+    carbon
+  }) => {
+    const part = await carbon.part.create({ replenishmentSystem: "Make" });
+    const job = await carbon.job.create({ part, quantity: 5 });
+    const operation = await carbon.operation.create({
+      job,
+      process: "Machining"
+    });
+
+    expect(await job.saved()).toEqual(job.entered);
+    expect(await operation.saved()).toEqual(operation.entered);
+  });
+
   test("completing a job puts what was made in stock", async ({ carbon }) => {
     const part = await carbon.part.create({ replenishmentSystem: "Make" });
     const job = await carbon.job.create({ part, quantity: 5 });

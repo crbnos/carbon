@@ -6,6 +6,7 @@ These drive the built ERP and the built MES in a browser, in production mode, an
 | --- | --- |
 | `<module>/*.e2e.ts` | The tests, by module; one can cross from the ERP to the MES |
 | `records/<module>/*.ts` | What a test can make, do and ask: a part, a job, a purchase order |
+| `records/made-up.ts` | What records fill forms with: an address, a person, a later date, one of the company's own types |
 | `test.ts` | `test` with every record as `carbon`; a new record gets one line here |
 | `sign-in.setup.e2e.ts` | Signs in once, through the login page, and saves the session the tests use in both apps |
 | `e2e.config.ts` | What a run starts and where: free ports, this checkout's stack (`.env.local`: its API and the user) |
@@ -25,7 +26,7 @@ Run it through that script: it turns off the runner's usage telemetry, which is 
 
 The login page signs the test user in by email alone (the `DEV_BYPASS_EMAIL` shortcut). In a production build that needs `CARBON_TEST_SIGN_IN=1`, which the run sets, and works only where the apps and the database API are all on this machine.
 
-What a test does not check, the records make up with faker. A run prints its seed; `CARBON_TEST_SEED=<seed>` makes up the same values again.
+A record fills its whole form: what the test does not say, it makes up with faker (`records/made-up.ts`). A run prints its seed; `CARBON_TEST_SEED=<seed>` makes up the same values again.
 
 To test another instance, where nothing is built or started and whose login takes the shortcut (a dev server), set `CARBON_TEST_ERP_URL`, `CARBON_TEST_MES_URL`, `CARBON_TEST_API_URL`, `CARBON_TEST_SERVICE_ROLE_KEY` and `CARBON_TEST_EMAIL`. Each run makes new records in that user's company and leaves them there.
 

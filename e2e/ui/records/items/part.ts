@@ -15,6 +15,7 @@ import type {
   itemCostValidator,
   partValidator
 } from "~/modules/items/items.models";
+import { oneOf } from "../made-up.ts";
 
 export type PartInput = TestFormInput<typeof partValidator>;
 export type CostInput = TestFormInput<typeof itemCostValidator>;
@@ -25,15 +26,25 @@ const costing = form<CostInput>("part.costing");
 export const part = defineRecord({
   name: "part",
 
-  async create({ app, ui, db, company }, input: PartInput) {
+  async create({ app, ui, db, company }, input: PartInput = {}) {
     const readableId = input.id ?? unique("T").replace(" ", "-");
-    await app.open("/x/part/new");
-    await ui.save(newPart, {
+    const replenishmentSystem = input.replenishmentSystem ?? "Buy";
+    const entered = {
+      id: readableId,
       name: faker.commerce.productName(),
-      replenishmentSystem: "Buy",
-      ...input,
-      id: readableId
-    });
+      replenishmentSystem,
+      postingGroupId: await oneOf(
+        db.from("itemPostingGroup").select("name").eq("companyId", company.id)
+      ),
+      // A made part's cost comes from its method, and only it has a lot size.
+      ...(replenishmentSystem === "Buy"
+        ? { unitCost: Number(faker.commerce.price()) }
+        : { lotSize: faker.number.int({ min: 1, max: 50 }) }),
+      description: faker.commerce.productDescription(),
+      ...input
+    };
+    await app.open("/x/part/new");
+    await ui.save(newPart, entered);
     const item = await row(
       db
         .from("item")
@@ -42,7 +53,7 @@ export const part = defineRecord({
         .eq("type", "Part")
         .eq("companyId", company.id)
     );
-    return { id: item.id, readableId };
+    return { id: item.id, readableId, entered };
   },
 
   actions: (part, { app, ui }) => ({
@@ -65,6 +76,27 @@ export const part = defineRecord({
           .eq("id", part.id)
           .eq("companyId", company.id)
       ),
+    /** What the part holds of what was `entered`. */
+    async saved() {
+      const item = await row(
+        db
+          .from("item")
+          .select(
+            "readableId, name, description, replenishmentSystem, cost:itemCost!itemCost_itemId_fkey(unitCost, group:itemPostingGroup(name))"
+          )
+          .eq("id", part.id)
+          .eq("companyId", company.id)
+      );
+      const cost = item.cost[0];
+      return {
+        id: item.readableId,
+        name: item.name,
+        replenishmentSystem: item.replenishmentSystem,
+        postingGroupId: cost?.group?.name,
+        unitCost: cost?.unitCost,
+        description: item.description
+      };
+    },
     /** What the part costs, as costing and inventory valuation read it. */
     cost: () =>
       row(

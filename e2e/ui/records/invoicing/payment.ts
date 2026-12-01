@@ -4,16 +4,26 @@
 
 import {
   defineRecord,
+  faker,
   form,
   row,
-  type TestFormInput
+  type TestFormInput,
+  unique
 } from "@carbon/testing/helpers";
 import type { paymentValidator } from "~/modules/invoicing/invoicing.models";
 import { journalOf } from "../journal.ts";
 
-/** Filled in from the invoice it is started from. */
-export const newPayment =
-  form<TestFormInput<typeof paymentValidator>>("payment");
+type PaymentInput = TestFormInput<typeof paymentValidator>;
+
+/** Who, how much and from which account are filled in from the invoice it is
+ *  started from. */
+export const newPayment = form<PaymentInput>("payment");
+
+/** The rest of it. */
+export const paymentInput = (): PaymentInput => ({
+  reference: unique("CHK").replace(" ", "-"),
+  memo: faker.lorem.sentence()
+});
 
 /** A payment is started from its invoice (`salesInvoice.pay()`), not made on its own. */
 export const payment = defineRecord({

@@ -228,7 +228,7 @@ export function createUi(
 }
 
 /** The roles a field is filled through: what the person using it finds. */
-const FILLABLE = ["switch", "combobox", "textbox"] as const;
+const FILLABLE = ["switch", "combobox", "textbox", "spinbutton"] as const;
 
 /** Fills a field by the role of what is in its group. */
 async function fillField(
@@ -258,8 +258,28 @@ async function fillField(
     case "switch":
       if ((await control.isChecked()) !== value) await control.tap();
       return;
+    case "spinbutton":
+      return fillDate(group, String(value), label);
     case "combobox":
+      // An address is typed, with suggestions below it; a picker is opened.
+      if ((await control.getAttribute("aria-autocomplete")) === "list") {
+        await control.fill(String(value));
+        await control.press("Tab");
+        return;
+      }
       return pick(page, control, String(value), label);
+  }
+}
+
+/** Types a date, given as YYYY-MM-DD, into its year, month and day. */
+async function fillDate(group: Locator, date: string, label: string) {
+  const [year, month, day] = date.split("-");
+  if (!year || !month || !day)
+    throw new Error(`${label} takes a YYYY-MM-DD date, not "${date}"`);
+  for (const [part, value] of Object.entries({ month, day, year })) {
+    await group
+      .getByRole("spinbutton", new RegExp(`^${part}`))
+      .pressSequentially(value);
   }
 }
 
@@ -289,7 +309,8 @@ async function pick(
     await search.fill(value);
     await popover.getByRole("option", startsWith(value)).tap();
   } else {
-    await popover.getByRole("option", value).tap();
+    // By its text: an icon beside it (a deadline's priority) is in its name.
+    await options.filter({ hasText: exactly(value) }).tap();
   }
   // A pick can look up data that fills other fields (an item's price).
   // The trigger is busy until that answer lands.
@@ -301,8 +322,12 @@ async function pick(
     .toBeNull();
 }
 
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Matches `text` and nothing more. */
+const exactly = (text: string) => new RegExp(`^${escaped(text)}$`);
+
 /** Matches a name that is `text`, or `text` followed by a space and more. */
 function startsWith(text: string) {
-  const escaped = text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`^${escaped}(\\s|$)`);
+  return new RegExp(`^${escaped(text)}(\\s|$)`);
 }

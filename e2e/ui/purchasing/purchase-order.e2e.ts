@@ -6,7 +6,7 @@ import { expect, test } from "../test.ts";
 
 test.describe("purchasing.purchase-order", { session: "user" }, () => {
   test("an approved supplier can be ordered from", async ({ carbon }) => {
-    const supplier = await carbon.supplier.create({});
+    const supplier = await carbon.supplier.create();
     expect(await supplier.status()).toBe("Pending");
 
     await supplier.requestApproval();
@@ -18,7 +18,7 @@ test.describe("purchasing.purchase-order", { session: "user" }, () => {
   test("receiving a purchase order puts the parts in stock", async ({
     carbon
   }) => {
-    const supplier = await carbon.supplier.create({});
+    const supplier = await carbon.supplier.create();
     await supplier.requestApproval();
     await supplier.approve();
     const part = await carbon.part.create({ unitCost: 4.5 });
@@ -41,7 +41,7 @@ test.describe("purchasing.purchase-order", { session: "user" }, () => {
   });
 
   test("a received order is invoiced and paid", async ({ carbon }) => {
-    const supplier = await carbon.supplier.create({});
+    const supplier = await carbon.supplier.create();
     await supplier.requestApproval();
     await supplier.approve();
     const part = await carbon.part.create({ unitCost: 4.5 });
@@ -65,12 +65,18 @@ test.describe("purchasing.purchase-order", { session: "user" }, () => {
   });
 
   test("a draft receipt changes no stock", async ({ carbon }) => {
-    const supplier = await carbon.supplier.create({});
+    const supplier = await carbon.supplier.create();
     await supplier.requestApproval();
     await supplier.approve();
     const part = await carbon.part.create({ unitCost: 4.5 });
     const order = await carbon.purchaseOrder.create({ supplier });
-    await order.addLine({ part, purchaseQuantity: 3, supplierUnitPrice: 4.5 });
+    expect(await order.saved()).toEqual(order.entered);
+    const line = await order.addLine({
+      part,
+      purchaseQuantity: 3,
+      supplierUnitPrice: 4.5
+    });
+    expect(await order.savedLine()).toEqual(line.entered);
     await order.finalize();
 
     const receipt = carbon.receipt.find(await order.receive());

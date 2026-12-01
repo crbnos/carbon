@@ -8,9 +8,11 @@ test.describe("sales.order-to-cash", { session: "user" }, () => {
   test("a sold part is shipped, invoiced at the price typed, and paid", async ({
     carbon
   }) => {
-    const customer = await carbon.customer.create({});
-    const location = await customer.addLocation("Main");
-    const supplier = await carbon.supplier.create({});
+    // The demo company's rules ask for a sign-off on a research customer's order.
+    const customer = await carbon.customer.create({
+      customerTypeId: "Commercial"
+    });
+    const supplier = await carbon.supplier.create();
     await supplier.requestApproval();
     await supplier.approve();
     const part = await carbon.part.create({ unitCost: 4.5 });
@@ -26,17 +28,15 @@ test.describe("sales.order-to-cash", { session: "user" }, () => {
       .find(await purchase.receive())
       .post({ acknowledgeWarnings: true });
 
-    const order = await carbon.salesOrder.create({ customer, location });
-    // The demo company's rules warn about a customer that is not Research.
-    await order.addLine(
-      { part, saleQuantity: 4, unitPrice: 9 },
-      { acknowledgeWarnings: true }
-    );
-    await order.confirm({ acknowledgeWarnings: true });
+    const order = await carbon.salesOrder.create({ customer });
+    expect(await order.saved()).toEqual(order.entered);
+    const line = await order.addLine({ part, saleQuantity: 4, unitPrice: 9 });
+    expect(await order.savedLine()).toEqual(line.entered);
+    await order.confirm();
     expect(await order.status()).toBe("To Ship and Invoice");
 
     const shipment = carbon.shipment.find(await order.ship());
-    await shipment.post({ acknowledgeWarnings: true });
+    await shipment.post();
     expect(await shipment.status()).toBe("Posted");
     expect(await part.stock()).toBe(6);
 

@@ -4,6 +4,7 @@
 
 import {
   defineRecord,
+  faker,
   form,
   row,
   rows,
@@ -11,6 +12,7 @@ import {
 } from "@carbon/testing/helpers";
 import type { nonScrapQuantityValidator } from "@mes/services/models";
 import type { jobOperationValidator } from "~/modules/production/production.models";
+import { oneOf } from "../made-up.ts";
 
 const newOperation =
   form<TestFormInput<typeof jobOperationValidator>>("job.operation");
@@ -31,7 +33,21 @@ export const operation = defineRecord({
     await app.open(`/x/job/${input.job.id}/details`);
     // Opens an empty operation form in the page; nothing is sent yet.
     await ui.action("job.addOperation").tap();
-    await ui.save(newOperation, { processId: input.process });
+    await ui.action("operation.showLabor").tap();
+    const entered = {
+      processId: input.process,
+      workCenterId: await oneOf(
+        db
+          .from("workCenter")
+          .select("name, workCenterProcess!inner(process!inner(name))")
+          .eq("workCenterProcess.process.name", input.process)
+          .eq("active", true)
+          .eq("companyId", company.id)
+      ),
+      description: faker.commerce.productDescription(),
+      laborTime: faker.number.int({ min: 1, max: 60 })
+    };
+    await ui.save(newOperation, entered);
     const made = await row(
       db
         .from("jobOperation")
@@ -40,7 +56,7 @@ export const operation = defineRecord({
         .eq("process.name", input.process)
         .eq("companyId", company.id)
     );
-    return { id: made.id };
+    return { id: made.id, entered };
   },
 
   actions: (operation, { mes, ui }) => ({
@@ -58,6 +74,24 @@ export const operation = defineRecord({
   }),
 
   questions: (operation, { db, company }) => ({
+    /** What the operation holds of what was `entered`. */
+    async saved() {
+      const found = await row(
+        db
+          .from("jobOperation")
+          .select(
+            "description, laborTime, process!inner(name), workCenter!jobOperation_workCenterId_fkey(name)"
+          )
+          .eq("id", operation.id)
+          .eq("companyId", company.id)
+      );
+      return {
+        processId: found.process.name,
+        workCenterId: found.workCenter?.name,
+        description: found.description,
+        laborTime: found.laborTime
+      };
+    },
     /** Its status and how many good parts are logged on it. */
     progress: () =>
       row(

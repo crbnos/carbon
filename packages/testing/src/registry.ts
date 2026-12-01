@@ -18,6 +18,7 @@ export const TestRegistry = {
     "job.complete",
     "job.release",
     "operation.logCompleted",
+    "operation.showLabor",
     "operation.start",
     "payment.post",
     "purchaseInvoice.pay",
@@ -54,6 +55,7 @@ export const TestRegistry = {
   /** A `ValidatedForm`. */
   form: [
     "customer",
+    "customer.contact",
     "customer.location",
     "job",
     "job.complete",
@@ -67,7 +69,9 @@ export const TestRegistry = {
     "purchaseOrder.line",
     "salesOrder",
     "salesOrder.line",
-    "supplier"
+    "supplier",
+    "supplier.contact",
+    "supplier.location"
   ]
 } as const;
 

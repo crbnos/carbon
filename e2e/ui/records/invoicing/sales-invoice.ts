@@ -4,7 +4,7 @@
 
 import { defineRecord, row } from "@carbon/testing/helpers";
 import { journalOf } from "../journal.ts";
-import { newPayment } from "./payment.ts";
+import { newPayment, paymentInput } from "./payment.ts";
 
 /** An invoice is made from a shipment (`shipment.invoice()`), not on its own. */
 export const salesInvoice = defineRecord({
@@ -25,7 +25,7 @@ export const salesInvoice = defineRecord({
     async pay() {
       await app.open(`/x/sales-invoice/${invoice.id}/details`);
       await ui.action("salesInvoice.pay").tap();
-      await ui.save(newPayment, {});
+      await ui.save(newPayment, paymentInput());
       // The test's customer is new, so this is its only payment.
       return row(
         db
