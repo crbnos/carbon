@@ -565,11 +565,13 @@ function LineItems({
                           )}
                         </Badge>
                         <Badge variant="green">
-                          <MoneyText
-                            value={line.unitPrice ?? 0}
-                            formatter={formatter}
-                          />{" "}
-                          {line.unitOfMeasureCode}
+                          <span>
+                            <MoneyText
+                              value={line.unitPrice ?? 0}
+                              formatter={formatter}
+                            />{" "}
+                            {line.unitOfMeasureCode}
+                          </span>
                         </Badge>
                         {(line.taxPercent ?? 0) > 0 ? (
                           <Badge variant="red">

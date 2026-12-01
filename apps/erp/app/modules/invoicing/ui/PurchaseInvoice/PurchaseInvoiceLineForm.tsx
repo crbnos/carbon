@@ -616,16 +616,18 @@ const PurchaseInvoiceLineForm = ({
                             {initialValues?.quantity}
                           </Badge>
                           <Badge variant="green">
-                            <Money
-                              value={
-                                (initialValues?.supplierUnitPrice ?? 0) +
-                                (initialValues?.supplierShippingCost ?? 0)
-                              }
-                              currency={invoiceCurrency}
-                              rate
-                              decimalPlaces={currencyDecimals}
-                            />{" "}
-                            {initialValues?.purchaseUnitOfMeasureCode}
+                            <span>
+                              <Money
+                                value={
+                                  (initialValues?.supplierUnitPrice ?? 0) +
+                                  (initialValues?.supplierShippingCost ?? 0)
+                                }
+                                currency={invoiceCurrency}
+                                rate
+                                decimalPlaces={currencyDecimals}
+                              />{" "}
+                              {initialValues?.purchaseUnitOfMeasureCode}
+                            </span>
                           </Badge>
                           {(initialValues?.taxPercent ?? 0) > 0 ? (
                             <Badge variant="red">

@@ -546,9 +546,10 @@ const LineItems = ({
                     toggleOpen(line.id!);
                   }}
                 >
-                  <div className="flex items-center gap-x-4 justify-between flex-grow min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 justify-between flex-grow min-w-0">
                     {/* min-w-0 so a long item id wraps inside the card
-                        instead of shoving the price out of it. */}
+                        instead of shoving the price out of it; a price too
+                        wide to share the row wraps below the id. */}
                     <div className="flex min-w-0 items-center gap-2">
                       <Heading className="min-w-0">{line.partNumber}</Heading>
                       {selectedLines[line.id!]?.quantity === 0 &&

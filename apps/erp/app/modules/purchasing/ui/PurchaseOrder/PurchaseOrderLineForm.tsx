@@ -643,16 +643,18 @@ const PurchaseOrderLineForm = ({
                               {initialValues?.purchaseQuantity}
                             </Badge>
                             <Badge variant="green">
-                              <Money
-                                value={
-                                  (initialValues?.supplierUnitPrice ?? 0) +
-                                  (initialValues?.supplierShippingCost ?? 0)
-                                }
-                                currency={orderCurrency}
-                                rate
-                                decimalPlaces={currencyDecimals}
-                              />{" "}
-                              {initialValues?.purchaseUnitOfMeasureCode}
+                              <span>
+                                <Money
+                                  value={
+                                    (initialValues?.supplierUnitPrice ?? 0) +
+                                    (initialValues?.supplierShippingCost ?? 0)
+                                  }
+                                  currency={orderCurrency}
+                                  rate
+                                  decimalPlaces={currencyDecimals}
+                                />{" "}
+                                {initialValues?.purchaseUnitOfMeasureCode}
+                              </span>
                             </Badge>
                             {collapsedTaxPercent > 0 ? (
                               <Badge variant="red">

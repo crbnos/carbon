@@ -231,15 +231,17 @@ const LineItems = ({
                         )}
                     </Badge>
                     <Badge variant="green">
-                      <MoneyText
-                        value={line.unitPrice ?? 0}
-                        formatter={formatter}
-                      />{" "}
-                      {
-                        unitOfMeasures.find(
-                          (uom) => uom.value === line.unitOfMeasureCode
-                        )?.label
-                      }
+                      <span>
+                        <MoneyText
+                          value={line.unitPrice ?? 0}
+                          formatter={formatter}
+                        />{" "}
+                        {
+                          unitOfMeasures.find(
+                            (uom) => uom.value === line.unitOfMeasureCode
+                          )?.label
+                        }
+                      </span>
                     </Badge>
                     {discountPercent > 0 ? (
                       <Badge variant="secondary">

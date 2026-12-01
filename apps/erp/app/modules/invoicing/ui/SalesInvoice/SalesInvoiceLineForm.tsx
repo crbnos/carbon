@@ -563,16 +563,18 @@ const SalesInvoiceItemLineForm = ({
                             )}
                           </Badge>
                           <Badge variant="green">
-                            <Money
-                              value={initialValues?.unitPrice ?? 0}
-                              currency={
-                                routeData?.salesInvoice?.currencyCode ??
-                                company.baseCurrencyCode
-                              }
-                              rate
-                              decimalPlaces={currencyDecimals}
-                            />{" "}
-                            {initialValues?.unitOfMeasureCode}
+                            <span>
+                              <Money
+                                value={initialValues?.unitPrice ?? 0}
+                                currency={
+                                  routeData?.salesInvoice?.currencyCode ??
+                                  company.baseCurrencyCode
+                                }
+                                rate
+                                decimalPlaces={currencyDecimals}
+                              />{" "}
+                              {initialValues?.unitOfMeasureCode}
+                            </span>
                           </Badge>
                           {(initialValues?.taxPercent ?? 0) > 0 ? (
                             <Badge variant="red">

@@ -607,11 +607,13 @@ const SalesOrderLineForm = ({
                               )}
                             </Badge>
                             <Badge variant="green">
-                              <Money
-                                value={initialValues?.unitPrice ?? 0}
-                                currency={baseCurrency}
-                              />{" "}
-                              {initialValues?.unitOfMeasureCode}
+                              <span>
+                                <Money
+                                  value={initialValues?.unitPrice ?? 0}
+                                  currency={baseCurrency}
+                                />{" "}
+                                {initialValues?.unitOfMeasureCode}
+                              </span>
                             </Badge>
                             {initialValues?.taxPercent > 0 ? (
                               <Badge variant="red">

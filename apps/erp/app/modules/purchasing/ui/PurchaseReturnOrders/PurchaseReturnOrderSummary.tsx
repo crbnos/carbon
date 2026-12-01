@@ -159,11 +159,13 @@ const PurchaseReturnOrderSummary = () => {
                             {line.quantityShipped ?? 0} / {line.quantity ?? 0}
                           </Badge>
                           <Badge variant="green">
-                            <Money
-                              value={line.unitPrice ?? 0}
-                              currency={currencyCode}
-                            />{" "}
-                            {line.unitOfMeasureCode}
+                            <span>
+                              <Money
+                                value={line.unitPrice ?? 0}
+                                currency={currencyCode}
+                              />{" "}
+                              {line.unitOfMeasureCode}
+                            </span>
                           </Badge>
                           {(line.restockFeePercent ?? 0) > 0 && (
                             <Badge variant="red">
