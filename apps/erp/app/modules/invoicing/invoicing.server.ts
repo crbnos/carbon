@@ -4648,7 +4648,7 @@ export const adjustPurchaseInvoiceRounding = defineServiceFn({
  */
 export const previewPurchaseInvoiceLedgerPosting = defineServiceFn({
   input: service.purchaseInvoiceLedgerPostingInput,
-  permission: { view: "invoicing" },
+  permission: { "invoicing.purchaseInvoices": "View" },
   async run(ctx, input) {
     return run(ctx, "preview-purchase-invoice-ledger-posting", () =>
       service.previewPurchaseInvoiceLedgerPosting(ctx, input)
@@ -4671,7 +4671,7 @@ export const previewPurchaseInvoiceLedgerPosting = defineServiceFn({
  * opening balance already holds to the offset account. It credits Accounts
  * Payable keyed to the invoice. The invoice itself does not change.
  *
- * Needs accounting update permission. Refused for an invoice with a payment
+ * Needs Edit on Journal Entries. Refused for an invoice with a payment
  * applied, one after the cutover, one the cutover recorded as settled, one
  * whose payable is already in the GL, and for lines it does not handle: a
  * tax code, a lease, a project charge, outside processing, a line with no
@@ -4685,7 +4685,7 @@ export const previewPurchaseInvoiceLedgerPosting = defineServiceFn({
  */
 export const postPurchaseInvoiceToLedger = defineServiceFn({
   input: service.purchaseInvoiceLedgerPostingInput,
-  permission: { update: "invoicing" },
+  permission: { "invoicing.purchaseInvoices": "Edit" },
   async run(ctx, input) {
     return run(ctx, "post-purchase-invoice-to-ledger", () =>
       service.postPurchaseInvoiceToLedger(ctx, input)

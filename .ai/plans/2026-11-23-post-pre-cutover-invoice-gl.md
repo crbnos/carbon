@@ -166,7 +166,7 @@ stop and report it rather than break it. The sales side is already guarded
 (:261, :360). It is the model and needs no change.
 
 ## Tests
-- **`apps/erp/test/database/purchase-invoice-post-to-ledger.test.ts`:** built
+- **`e2e/database/accounting/activate-accounting/post-invoice-to-ledger.test.ts`:** built
   on `activationFixture` and `moveBeforeCutover` (`fixtures/activation.ts`)
   and the `purchase-invoice-rounding.test.ts` layout. It covers these cases:
   1. **The motivating case.** A PO is received before the cutover at $0 and its
@@ -196,7 +196,7 @@ stop and report it rather than break it. The sales side is already guarded
      - no `update:accounting` permission;
      - each v1 out-of-scope line type.
   7. **Preview = post.** The preview lines equal the journal lines written.
-- **`apps/erp/test/purchase-line-tax-operations.test.ts`:** create and update
+- **`e2e/database/invoicing/purchase-invoice-line-lock.test.ts`:** create and update
   on a non-Draft invoice return a `rule` error and write nothing. The same for
   `mapPurchaseInvoiceLines`.
 

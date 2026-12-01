@@ -140,8 +140,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       documentId: invoiceId
     }),
     // Post to GL: an Open invoice from before the cutover whose amount
-    // never reached the GL. A failed read only hides the action.
-    purchaseInvoice.data?.status === "Open"
+    // never reached the GL. The stored status: the view's says Overdue for
+    // an Open invoice past due. A failed read only hides the action.
+    purchaseInvoice.data?.baseStatus === "Open"
       ? purchaseInvoiceLedgerGap(getDatabaseClient(), companyId, invoiceId)
           .then((gap) =>
             gap.eligible

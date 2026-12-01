@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { ValidatedForm } from "@carbon/form";
-import { useAction } from "@carbon/query";
+import { useAction, useLoaderQuery } from "@carbon/query";
 import {
   Alert,
   AlertDescription,
@@ -28,15 +28,13 @@ import {
 } from "@carbon/react";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useEffect, useState } from "react";
-import { useFetcher } from "react-router";
+import { useState } from "react";
 import { Account, DatePicker, Submit } from "~/components/Form";
-import { useCurrencyFormatter, useUser } from "~/hooks";
+import Money from "~/components/Money";
+import { useBaseCurrency } from "~/hooks/useCurrencyFormatter";
 import { purchaseInvoicePostToLedgerValidator } from "~/modules/invoicing/invoicing.models";
-import type {
-  action as postToLedgerAction,
-  loader as previewLoader
-} from "~/routes/x+/purchase-invoice+/$invoiceId.post-to-ledger";
+import type { PurchaseInvoiceLedgerPreview } from "~/modules/invoicing/invoicing.service";
+import type { action as postToLedgerAction } from "~/routes/x+/purchase-invoice+/$invoiceId.post-to-ledger";
 import { path } from "~/utils/path";
 
 /** Posts a purchase invoice from before the accounting cutover, whose amount
@@ -62,23 +60,25 @@ export default function PurchaseInvoicePostToLedgerModal({
   onClose: () => void;
 }) {
   const { t } = useLingui();
-  const { company } = useUser();
-  const formatter = useCurrencyFormatter({
-    currency: company.baseCurrencyCode
-  });
+  const baseCurrency = useBaseCurrency();
   const [postingDate, setPostingDate] = useState(defaultPostingDate);
   const [offsetAccountId, setOffsetAccountId] = useState<string | undefined>(
     defaultOffsetAccountId ?? undefined
   );
 
-  const preview = useFetcher<typeof previewLoader>();
-  const { load } = preview;
-  useEffect(() => {
-    if (!open || !postingDate) return;
-    const search = new URLSearchParams({ postingDate });
-    if (offsetAccountId) search.set("openingOffsetAccountId", offsetAccountId);
-    load(`${path.to.purchaseInvoicePostToLedger(invoiceId)}?${search}`);
-  }, [open, load, invoiceId, postingDate, offsetAccountId]);
+  // Read again for each date and offset; the last answer stays on screen
+  // while the next loads.
+  const search = new URLSearchParams({ postingDate });
+  if (offsetAccountId) search.set("openingOffsetAccountId", offsetAccountId);
+  const preview = useLoaderQuery<{
+    data: PurchaseInvoiceLedgerPreview | null;
+    error: { message: string } | null;
+  }>(
+    open && postingDate
+      ? `${path.to.api.purchaseInvoiceLedgerPreview(invoiceId)}?${search}`
+      : null,
+    { keepPreviousData: true, refetchOnMount: "always" }
+  );
 
   const fetcher = useAction<typeof postToLedgerAction>({
     onSuccess: () => {
@@ -89,8 +89,10 @@ export default function PurchaseInvoicePostToLedgerModal({
 
   const result = preview.data;
   const lines = result?.data?.lines ?? [];
-  const refusal = result?.error?.message ?? null;
-  const loading = preview.state !== "idle";
+  const refusal =
+    result?.error?.message ??
+    (preview.isError ? t`The preview could not be loaded.` : null);
+  const loading = preview.isFetching;
   const totalDebit = lines.reduce((sum, line) => sum + line.debit, 0);
   const totalCredit = lines.reduce((sum, line) => sum + line.credit, 0);
 
@@ -181,11 +183,15 @@ export default function PurchaseInvoicePostToLedgerModal({
                           </div>
                         )}
                       </Td>
-                      <Td className="text-right tabular-nums">
-                        {line.debit ? formatter.format(line.debit) : ""}
+                      <Td className="text-right">
+                        {line.debit ? (
+                          <Money value={line.debit} currency={baseCurrency} />
+                        ) : null}
                       </Td>
-                      <Td className="text-right tabular-nums">
-                        {line.credit ? formatter.format(line.credit) : ""}
+                      <Td className="text-right">
+                        {line.credit ? (
+                          <Money value={line.credit} currency={baseCurrency} />
+                        ) : null}
                       </Td>
                     </Tr>
                   ))}
@@ -195,11 +201,11 @@ export default function PurchaseInvoicePostToLedgerModal({
                     <Td className="font-medium">
                       <Trans>Total</Trans>
                     </Td>
-                    <Td className="text-right font-medium tabular-nums">
-                      {formatter.format(totalDebit)}
+                    <Td className="text-right font-medium">
+                      <Money value={totalDebit} currency={baseCurrency} />
                     </Td>
-                    <Td className="text-right font-medium tabular-nums">
-                      {formatter.format(totalCredit)}
+                    <Td className="text-right font-medium">
+                      <Money value={totalCredit} currency={baseCurrency} />
                     </Td>
                   </Tr>
                 </Tfoot>

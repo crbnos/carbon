@@ -10,38 +10,34 @@
 
 import { saveOpeningTrialBalance } from "@carbon/database/accounting-cutover-reads";
 import { GL_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
+import {
+  type AccountName,
+  createUnbookedCompany,
+  glBalance,
+  moveBeforeCutover,
+  shipFiveParts,
+  type UnbookedCompany
+} from "@e2e/helpers/accounting-activation";
+import { seed, USER, unwrap } from "@e2e/helpers/company";
+import { handlesOf } from "@e2e/helpers/handles";
+import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
-import { describe, expect } from "vitest";
-import { activateAccounting } from "../../../app/modules/accounting/accounting.service";
-import { postReceipt } from "../../../app/modules/inventory/inventory.service";
+import { activateAccounting } from "~/modules/accounting/accounting.service";
+import { postReceipt } from "~/modules/inventory/inventory.service";
 import {
   postPayment,
   postPurchaseInvoiceToLedger,
   previewPurchaseInvoiceLedgerPosting,
   purchaseInvoiceLedgerGap
-} from "../../../app/modules/invoicing/invoicing.service";
-import {
-  invokeCreate,
-  invokePosting
-} from "../../../app/modules/shared/shared.service";
-import {
-  type AccountName,
-  activationFixture,
-  type Fixture,
-  glBalance,
-  moveBeforeCutover,
-  shipFiveParts,
-  USER,
-  unwrap
-} from "../fixtures/activation";
-import { handlesOf } from "../fixtures/handles";
-import { databaseTest } from "../fixtures/local-database";
+} from "~/modules/invoicing/invoicing.service";
+import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
+
+type Fixture = UnbookedCompany;
 
 /** A purchase order for `quantity` parts at `unitPrice`. */
 async function orderParts(f: Fixture, quantity: number, unitPrice: number) {
   const purchaseOrderId = `${f.prefix}-po`;
-  const line = await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  const line = await seed(f, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: f.supplierId, companyId: f.companyId })
@@ -63,7 +59,11 @@ async function orderParts(f: Fixture, quantity: number, unitPrice: number) {
       .execute();
     await trx
       .insertInto("purchaseOrderDelivery")
-      .values({ id: purchaseOrderId, locationId: f.locationId, companyId: f.companyId })
+      .values({
+        id: purchaseOrderId,
+        locationId: f.locationId,
+        companyId: f.companyId
+      })
       .execute();
     return trx
       .insertInto("purchaseOrderLine")
@@ -111,8 +111,7 @@ async function receive(f: Fixture, order: Order) {
  *  an Open invoice with a posting date, and the PO line invoiced. */
 async function invoiceAtNoPrice(f: Fixture, order: Order) {
   const invoiceId = `${f.prefix}-purchase-invoice`;
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed(f, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: f.supplierId, companyId: f.companyId })
@@ -175,11 +174,16 @@ async function enable(
   lines: { account: AccountName; debit: number; credit: number }[]
 ) {
   await moveBeforeCutover(f);
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed(f, async (trx) => {
     await trx
       .updateTable("purchaseInvoice")
-      .set({ postingDate: f.beforeCutover, dateIssued: f.beforeCutover })
+      // Due before today: the list shows it Overdue, as such old invoices
+      // are, and it is still eligible.
+      .set({
+        postingDate: f.beforeCutover,
+        dateIssued: f.beforeCutover,
+        dateDue: f.beforeCutover
+      })
       .where("companyId", "=", f.companyId)
       .where("id", "=", invoiceId)
       .execute();
@@ -211,9 +215,12 @@ async function enable(
 
 /** The price entered on the posted invoice's line after the cutover, as the
  *  unguarded line update wrote it: no journal. */
-async function priceAfterCutover(f: Fixture, invoiceId: string, unitPrice: number) {
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+async function priceAfterCutover(
+  f: Fixture,
+  invoiceId: string,
+  unitPrice: number
+) {
+  await seed(f, async (trx) => {
     await trx
       .updateTable("purchaseInvoiceLine")
       .set({ supplierUnitPrice: unitPrice })
@@ -247,7 +254,10 @@ async function journalAmounts(f: Fixture, journalId: string) {
     .groupBy("accountId")
     .execute();
   return Object.fromEntries(
-    rows.map((row) => [row.accountId, Math.round(Number(row.amount) * 100) / 100])
+    rows.map((row) => [
+      row.accountId,
+      Math.round(Number(row.amount) * 100) / 100
+    ])
   );
 }
 
@@ -284,8 +294,7 @@ async function purchaseVarianceAccount(f: Fixture) {
 /** A supplier payment of `amount` applied to the invoice, posted. */
 async function paySupplier(f: Fixture, invoiceId: string, amount: number) {
   const paymentId = `${f.prefix}-supplier-payment`;
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL "app.sync_in_progress" = 'true'`.execute(trx);
+  await seed(f, async (trx) => {
     await trx
       .insertInto("payment")
       .values({
@@ -327,241 +336,218 @@ async function paySupplier(f: Fixture, invoiceId: string, amount: number) {
   );
 }
 
-describe("postPurchaseInvoiceToLedger", () => {
-  databaseTest(
-    "writes up the opening layer for the units on hand, sends the used units to PPV, and lets a payment post",
-    async () => {
-      const f = await activationFixture();
-      try {
-        // Before the cutover: 10 parts received and invoiced at no price.
-        const order = await orderParts(f, 10, 0);
-        await receive(f, order);
-        const invoiceId = await invoiceAtNoPrice(f, order);
-        await enable(f, invoiceId, []);
-        // After it: 5 parts shipped, then the price (3) entered.
-        await shipFiveParts(f);
-        await priceAfterCutover(f, invoiceId, 3);
+test("writes up the opening layer for the units on hand, sends the used units to PPV, and lets a payment post", async ({
+  db
+}) => {
+  const f = await createUnbookedCompany(db);
+  // Before the cutover: 10 parts received and invoiced at no price.
+  const order = await orderParts(f, 10, 0);
+  await receive(f, order);
+  const invoiceId = await invoiceAtNoPrice(f, order);
+  await enable(f, invoiceId, []);
+  // After it: 5 parts shipped, then the price (3) entered.
+  await shipFiveParts(f);
+  await priceAfterCutover(f, invoiceId, 3);
 
-        // The gap the payment refuses on.
-        expect((await paySupplier(f, invoiceId, 30)).error?.message).toMatch(
-          /missing its original control account/
-        );
-        await f.db
-          .deleteFrom("invoiceSettlement")
-          .where("companyId", "=", f.companyId)
-          .execute();
-        await f.db.deleteFrom("payment").where("companyId", "=", f.companyId).execute();
-
-        // A date before the cutover is refused.
-        expect((await postToLedger(f, invoiceId, f.beforeCutover)).error?.message).toMatch(
-          /on or after the accounting cutover/
-        );
-
-        const preview = unwrap(
-          await invokePosting(
-            handlesOf(f.ctx),
-            "preview-purchase-invoice-ledger-posting",
-            { invoiceId, postingDate: f.cutoverDate },
-            previewPurchaseInvoiceLedgerPosting
-          )
-        );
-        const posted = unwrap(await postToLedger(f, invoiceId));
-
-        // 10 x 3 = 30 payable: the 5 on hand write up inventory (15), the 5
-        // shipped are purchase variance (15). The receipt credited GR/IR
-        // nothing, and the clearing line says so, as the invoice posting's.
-        const ppv = await purchaseVarianceAccount(f);
-        expect(await journalAmounts(f, posted.journalId)).toEqual({
-          [f.account("grni")]: 0,
-          [f.account("payables")]: 30,
-          [f.account("inventory")]: 15,
-          [ppv!]: 15
-        });
-        // The preview showed exactly what was posted.
-        expect(
-          preview.lines
-            .map((line) => [line.accountId, line.debit, line.credit])
-            .sort()
-        ).toEqual(
-          [
-            [f.account("payables"), 0, 30],
-            [f.account("inventory"), 15, 0],
-            [ppv, 15, 0]
-          ].sort()
-        );
-        expect(preview.hasOpeningValue).toBe(false);
-
-        // The inventory ledger moved with the GL.
-        expect(await inventoryLedgerValue(f)).toBe(
-          Math.round((await glBalance(f, "inventory")) * 100) / 100
-        );
-
-        // Posted once: the invoice now has its payable, and a payment posts.
-        expect(await purchaseInvoiceLedgerGap(f.db, f.companyId, invoiceId)).toEqual({
-          eligible: false,
-          reason: "The invoice's payable is already in the GL."
-        });
-        expect((await postToLedger(f, invoiceId)).error).not.toBeNull();
-        expect((await paySupplier(f, invoiceId, 30)).error).toBeNull();
-        expect(await glBalance(f, "payables")).toBeCloseTo(0, 6);
-      } finally {
-        await f.cleanup();
-      }
-    }
+  // The gap the payment refuses on.
+  expect((await paySupplier(f, invoiceId, 30)).error?.message).toMatch(
+    /missing its original control account/
   );
+  await f.db
+    .deleteFrom("invoiceSettlement")
+    .where("companyId", "=", f.companyId)
+    .execute();
+  await f.db
+    .deleteFrom("payment")
+    .where("companyId", "=", f.companyId)
+    .execute();
 
-  databaseTest(
-    "writes the price onto the layer of a receipt after the cutover at no cost",
-    async () => {
-      const f = await activationFixture();
-      try {
-        // Before the cutover: 5 parts ordered at 8, invoiced at no price.
-        const order = await orderParts(f, 5, 8);
-        const invoiceId = await invoiceAtNoPrice(f, order);
-        await enable(f, invoiceId, []);
-        // After it: the parts arrive, costed at the invoice's accrual (0),
-        // and the price (10) is entered.
-        await receive(f, order);
-        await priceAfterCutover(f, invoiceId, 10);
-        expect(await inventoryLedgerValue(f)).toBe(0);
+  // A date before the cutover is refused.
+  expect(
+    (await postToLedger(f, invoiceId, f.beforeCutover)).error?.message
+  ).toMatch(/on or after the accounting cutover/);
 
-        unwrap(await postToLedger(f, invoiceId));
-
-        // GR/IR stays clear, and payables hold the 50 the supplier billed.
-        expect(await glBalance(f, "grni")).toBeCloseTo(0, 6);
-        expect(await glBalance(f, "payables")).toBeCloseTo(50, 6);
-        // All 5 are on hand, so inventory carries the whole 50.
-        expect(await glBalance(f, "inventory")).toBeCloseTo(50, 6);
-        expect(await inventoryLedgerValue(f)).toBe(50);
-      } finally {
-        await f.cleanup();
-      }
-    }
+  const preview = unwrap(
+    await invokePosting(
+      handlesOf(f.ctx),
+      "preview-purchase-invoice-ledger-posting",
+      { invoiceId, postingDate: f.cutoverDate },
+      previewPurchaseInvoiceLedgerPosting
+    )
   );
+  const posted = unwrap(await postToLedger(f, invoiceId));
 
-  databaseTest(
-    "clears the value the opening balance holds against Migration Clearing",
-    async () => {
-      const f = await activationFixture();
-      try {
-        // Before the cutover: 5 parts received at 8 (40), invoiced at no
-        // price. The prior books hold the stock against equity.
-        const order = await orderParts(f, 5, 8);
-        await receive(f, order);
-        const invoiceId = await invoiceAtNoPrice(f, order);
-        await enable(f, invoiceId, [
-          { account: "inventory", debit: 40, credit: 0 },
-          { account: "retained-earnings", debit: 0, credit: 40 }
-        ]);
-        await priceAfterCutover(f, invoiceId, 9);
-
-        const preview = unwrap(
-          await invokePosting(
-            handlesOf(f.ctx),
-            "preview-purchase-invoice-ledger-posting",
-            { invoiceId, postingDate: f.cutoverDate },
-            previewPurchaseInvoiceLedgerPosting
-          )
-        );
-        expect(preview.hasOpeningValue).toBe(true);
-        const posted = unwrap(await postToLedger(f, invoiceId));
-
-        // 45 payable: 40 was already in the opening inventory, so it debits
-        // Migration Clearing; the other 5 write up the 5 parts on hand.
-        expect(await journalAmounts(f, posted.journalId)).toEqual({
-          [f.account("payables")]: 45,
-          [f.account("migration-clearing")]: -40,
-          [f.account("inventory")]: 5
-        });
-        expect(await inventoryLedgerValue(f)).toBe(45);
-        expect(await glBalance(f, "inventory")).toBeCloseTo(45, 6);
-      } finally {
-        await f.cleanup();
-      }
-    }
-  );
-
-  databaseTest(
-    "defaults to the first Open period after a Closed cutover month, and previews its refusal",
-    async () => {
-      const f = await activationFixture();
-      try {
-        const order = await orderParts(f, 5, 0);
-        await receive(f, order);
-        const invoiceId = await invoiceAtNoPrice(f, order);
-        await enable(f, invoiceId, []);
-        await priceAfterCutover(f, invoiceId, 2);
-        // The cutover's month is Closed; the next month is Open.
-        const next = await f.db
-          .selectFrom("accountingPeriod")
-          .select(sql<string>`("endDate" + 1)::text`.as("start"))
-          .where("companyId", "=", f.companyId)
-          .where("startDate", "<=", f.cutoverDate)
-          .where("endDate", ">=", f.cutoverDate)
-          .executeTakeFirstOrThrow();
-        await f.db
-          .updateTable("accountingPeriod")
-          .set({ closeStatus: "Closed" })
-          .where("companyId", "=", f.companyId)
-          .where("startDate", "<=", f.cutoverDate)
-          .where("endDate", ">=", f.cutoverDate)
-          .execute();
-        await f.db
-          .insertInto("accountingPeriod")
-          .values({
-            companyId: f.companyId,
-            startDate: next.start,
-            endDate: sql<string>`(date_trunc('month', ${next.start}::date) + interval '1 month - 1 day')::date`,
-            closeStatus: "Open",
-            createdBy: USER
-          })
-          .execute();
-
-        expect(
-          await purchaseInvoiceLedgerGap(f.db, f.companyId, invoiceId)
-        ).toMatchObject({ eligible: true, defaultPostingDate: next.start });
-        expect(
-          (
-            await invokePosting(
-              handlesOf(f.ctx),
-              "preview-purchase-invoice-ledger-posting",
-              { invoiceId, postingDate: f.cutoverDate },
-              previewPurchaseInvoiceLedgerPosting
-            )
-          ).error?.message
-        ).toMatch(/is closed/);
-        expect((await postToLedger(f, invoiceId, next.start)).error).toBeNull();
-      } finally {
-        await f.cleanup();
-      }
-    }
-  );
-
-  databaseTest("refuses an invoice posted on or after the cutover", async () => {
-    const f = await activationFixture();
-    try {
-      const order = await orderParts(f, 5, 8);
-      await enable(f, `${f.prefix}-none`, []);
-      await receive(f, order);
-      const invoiceId = await invoiceAtNoPrice(f, order);
-      await priceAfterCutover(f, invoiceId, 9);
-
-      expect(await purchaseInvoiceLedgerGap(f.db, f.companyId, invoiceId)).toEqual({
-        eligible: false,
-        reason: expect.stringMatching(/before the accounting cutover/)
-      });
-      expect((await postToLedger(f, invoiceId)).error).not.toBeNull();
-      // Nothing was written.
-      const journals = await f.db
-        .selectFrom("journal")
-        .select("id")
-        .where("companyId", "=", f.companyId)
-        .where("description", "like", "%(posted after cutover)")
-        .where("status", "in", [...GL_JOURNAL_STATUSES])
-        .execute();
-      expect(journals).toEqual([]);
-    } finally {
-      await f.cleanup();
-    }
+  // 10 x 3 = 30 payable: the 5 on hand write up inventory (15), the 5
+  // shipped are purchase variance (15). The receipt credited GR/IR
+  // nothing, and the clearing line says so, as the invoice posting's.
+  const ppv = await purchaseVarianceAccount(f);
+  expect(await journalAmounts(f, posted.journalId)).toEqual({
+    [f.account("grni")]: 0,
+    [f.account("payables")]: 30,
+    [f.account("inventory")]: 15,
+    [ppv!]: 15
   });
+  // The preview showed exactly what was posted.
+  expect(
+    preview.lines
+      .map((line) => [line.accountId, line.debit, line.credit])
+      .sort()
+  ).toEqual(
+    [
+      [f.account("payables"), 0, 30],
+      [f.account("inventory"), 15, 0],
+      [ppv, 15, 0]
+    ].sort()
+  );
+  expect(preview.hasOpeningValue).toBe(false);
+
+  // The inventory ledger moved with the GL.
+  expect(await inventoryLedgerValue(f)).toBe(
+    Math.round((await glBalance(f, "inventory")) * 100) / 100
+  );
+
+  // Posted once: the invoice now has its payable, and a payment posts.
+  expect(await purchaseInvoiceLedgerGap(f.db, f.companyId, invoiceId)).toEqual({
+    eligible: false,
+    reason: "The invoice's payable is already in the GL."
+  });
+  expect((await postToLedger(f, invoiceId)).error).not.toBeNull();
+  expect((await paySupplier(f, invoiceId, 30)).error).toBeNull();
+  expect(await glBalance(f, "payables")).toBeCloseTo(0, 6);
+});
+
+test("writes the price onto the layer of a receipt after the cutover at no cost", async ({
+  db
+}) => {
+  const f = await createUnbookedCompany(db);
+  // Before the cutover: 5 parts ordered at 8, invoiced at no price.
+  const order = await orderParts(f, 5, 8);
+  const invoiceId = await invoiceAtNoPrice(f, order);
+  await enable(f, invoiceId, []);
+  // After it: the parts arrive, costed at the invoice's accrual (0),
+  // and the price (10) is entered.
+  await receive(f, order);
+  await priceAfterCutover(f, invoiceId, 10);
+  expect(await inventoryLedgerValue(f)).toBe(0);
+
+  unwrap(await postToLedger(f, invoiceId));
+
+  // GR/IR stays clear, and payables hold the 50 the supplier billed.
+  expect(await glBalance(f, "grni")).toBeCloseTo(0, 6);
+  expect(await glBalance(f, "payables")).toBeCloseTo(50, 6);
+  // All 5 are on hand, so inventory carries the whole 50.
+  expect(await glBalance(f, "inventory")).toBeCloseTo(50, 6);
+  expect(await inventoryLedgerValue(f)).toBe(50);
+});
+
+test("clears the value the opening balance holds against Migration Clearing", async ({
+  db
+}) => {
+  const f = await createUnbookedCompany(db);
+  // Before the cutover: 5 parts received at 8 (40), invoiced at no
+  // price. The prior books hold the stock against equity.
+  const order = await orderParts(f, 5, 8);
+  await receive(f, order);
+  const invoiceId = await invoiceAtNoPrice(f, order);
+  await enable(f, invoiceId, [
+    { account: "inventory", debit: 40, credit: 0 },
+    { account: "retained-earnings", debit: 0, credit: 40 }
+  ]);
+  await priceAfterCutover(f, invoiceId, 9);
+
+  const preview = unwrap(
+    await invokePosting(
+      handlesOf(f.ctx),
+      "preview-purchase-invoice-ledger-posting",
+      { invoiceId, postingDate: f.cutoverDate },
+      previewPurchaseInvoiceLedgerPosting
+    )
+  );
+  expect(preview.hasOpeningValue).toBe(true);
+  const posted = unwrap(await postToLedger(f, invoiceId));
+
+  // 45 payable: 40 was already in the opening inventory, so it debits
+  // Migration Clearing; the other 5 write up the 5 parts on hand.
+  expect(await journalAmounts(f, posted.journalId)).toEqual({
+    [f.account("payables")]: 45,
+    [f.account("migration-clearing")]: -40,
+    [f.account("inventory")]: 5
+  });
+  expect(await inventoryLedgerValue(f)).toBe(45);
+  expect(await glBalance(f, "inventory")).toBeCloseTo(45, 6);
+});
+
+test("defaults to the first Open period after a Closed cutover month, and previews its refusal", async ({
+  db
+}) => {
+  const f = await createUnbookedCompany(db);
+  const order = await orderParts(f, 5, 0);
+  await receive(f, order);
+  const invoiceId = await invoiceAtNoPrice(f, order);
+  await enable(f, invoiceId, []);
+  await priceAfterCutover(f, invoiceId, 2);
+  // The cutover's month is Closed; the next month is Open.
+  const next = await f.db
+    .selectFrom("accountingPeriod")
+    .select(sql<string>`("endDate" + 1)::text`.as("start"))
+    .where("companyId", "=", f.companyId)
+    .where("startDate", "<=", f.cutoverDate)
+    .where("endDate", ">=", f.cutoverDate)
+    .executeTakeFirstOrThrow();
+  await f.db
+    .updateTable("accountingPeriod")
+    .set({ closeStatus: "Closed" })
+    .where("companyId", "=", f.companyId)
+    .where("startDate", "<=", f.cutoverDate)
+    .where("endDate", ">=", f.cutoverDate)
+    .execute();
+  await f.db
+    .insertInto("accountingPeriod")
+    .values({
+      companyId: f.companyId,
+      startDate: next.start,
+      endDate: sql<string>`(date_trunc('month', ${next.start}::date) + interval '1 month - 1 day')::date`,
+      closeStatus: "Open",
+      createdBy: USER
+    })
+    .execute();
+
+  expect(
+    await purchaseInvoiceLedgerGap(f.db, f.companyId, invoiceId)
+  ).toMatchObject({ eligible: true, defaultPostingDate: next.start });
+  expect(
+    (
+      await invokePosting(
+        handlesOf(f.ctx),
+        "preview-purchase-invoice-ledger-posting",
+        { invoiceId, postingDate: f.cutoverDate },
+        previewPurchaseInvoiceLedgerPosting
+      )
+    ).error?.message
+  ).toMatch(/is closed/);
+  expect((await postToLedger(f, invoiceId, next.start)).error).toBeNull();
+});
+
+test("refuses an invoice posted on or after the cutover", async ({ db }) => {
+  const f = await createUnbookedCompany(db);
+  const order = await orderParts(f, 5, 8);
+  await enable(f, `${f.prefix}-none`, []);
+  await receive(f, order);
+  const invoiceId = await invoiceAtNoPrice(f, order);
+  await priceAfterCutover(f, invoiceId, 9);
+
+  expect(await purchaseInvoiceLedgerGap(f.db, f.companyId, invoiceId)).toEqual({
+    eligible: false,
+    reason: expect.stringMatching(/before the accounting cutover/)
+  });
+  expect((await postToLedger(f, invoiceId)).error).not.toBeNull();
+  // Nothing was written.
+  const journals = await f.db
+    .selectFrom("journal")
+    .select("id")
+    .where("companyId", "=", f.companyId)
+    .where("description", "like", "%(posted after cutover)")
+    .where("status", "in", [...GL_JOURNAL_STATUSES])
+    .execute();
+  expect(journals).toEqual([]);
 });

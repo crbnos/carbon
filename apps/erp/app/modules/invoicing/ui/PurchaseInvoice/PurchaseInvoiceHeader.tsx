@@ -239,8 +239,8 @@ const PurchaseInvoiceHeader = () => {
           <DropdownMenuSeparator />
           <DropdownMenuItem
             disabled={
-              !permissions.can("update", "invoicing") ||
-              !permissions.can("update", "accounting")
+              !permissions.has({ "invoicing.purchaseInvoices": "Edit" }) ||
+              !permissions.has({ "accounting.journalEntries": "Edit" })
             }
             onClick={postToLedgerModal.onOpen}
           >
