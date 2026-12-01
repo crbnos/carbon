@@ -59,8 +59,8 @@ jobs:
       - &install
         run: pnpm install --frozen-lockfile
 
-      # One after another: together they need more memory than the runner has
-      # (the manifest alone takes 5 GB), and they share its 4 cores anyway.
+      # One after another: they share the runner's 4 cores, so together they
+      # finish no sooner.
       - run: pnpm exec oxlint
       - run: pnpm exec oxfmt --check
       - name: Conformance checks
