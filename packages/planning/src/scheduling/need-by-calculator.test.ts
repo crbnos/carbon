@@ -8,11 +8,12 @@ import {
   parseDate
 } from "@internationalized/date";
 import { expect, it } from "vitest";
-import { expandCalendar } from "./calendar-utils.ts";
+import { type CalendarWindow, expandCalendar } from "./calendar-utils.ts";
 import { DependencyGraphImpl } from "./dependency-manager.ts";
 import { loadAvailabilityWindows } from "./finite-context.ts";
 import { resolveWorkCenterWindows } from "./machine-availability.ts";
 import { calendarAdapters, computeNeedByDates } from "./need-by-calculator.ts";
+import { subtractDates } from "./people-utils.ts";
 import type { ScheduledOperation } from "./types.ts";
 
 // ---------------------------------------------------------------------------
@@ -502,5 +503,40 @@ it.each([RANGE_START, utc("2026-01-05T09:00:00Z")])(
         .get("wc")
         ?.filter((w) => w.end > downFrom)
     ).toEqual([]);
+  }
+);
+
+// A year of hours, as a regen loads it. Each case has a day that is not a full
+// one: the day the run starts mid-shift, a holiday, a 23 or 25 hour DST day.
+const YEAR_END = utc("2027-01-12T00:00:00Z");
+const stockYear = (from: number) =>
+  expandCalendar(
+    weekdayShifts("08:00", "16:00", [1, 2, 3, 4, 5]),
+    from,
+    YEAR_END
+  );
+
+it.each<[string, CalendarWindow[], string, number]>([
+  ["run mid-shift", stockYear(utc("2026-01-05T10:00:00Z")), "UTC", 8],
+  [
+    "a holiday",
+    subtractDates(stockYear(RANGE_START), new Set(["2026-05-25"]), "UTC"),
+    "UTC",
+    8
+  ],
+  [
+    "lights-out",
+    [{ start: RANGE_START, end: YEAR_END }],
+    "America/New_York",
+    24
+  ]
+])(
+  "a short day does not change the working-day length: %s",
+  (_, windows, timezone, hours) => {
+    const { calendarHoursPerDay } = calendarAdapters(
+      { workCenterCalendars: new Map(), locationDefaultWindows: windows },
+      timezone
+    );
+    expect(calendarHoursPerDay(null)).toBe(hours);
   }
 );

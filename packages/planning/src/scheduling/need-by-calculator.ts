@@ -274,7 +274,7 @@ export function computeNeedByDates(args: {
  * all, and the walk runs a year back per operation.
  *
  * - `calendarHoursPerDay`: hours in one WORKING day for that work center's
- *   calendar — per-weekday average window minutes across the horizon, then
+ *   calendar — per-weekday median window minutes across the horizon, then
  *   the mean over weekdays that have any minutes, floored at 1h to avoid
  *   division by zero. (A 16h two-shift center halves the day count of an 8h
  *   center for the same work content.)
@@ -303,7 +303,7 @@ export function calendarAdapters(
     hoursPerDay: number;
     /**
      * Which weekdays (0=Sun..6=Sat) this calendar is open on, derived from the
-     * average minutes per weekday across the covered span. The WEEKLY PATTERN
+     * median minutes per weekday across the covered span. The WEEKLY PATTERN
      * — not literal window presence — is what the working-day walk tests:
      * windows only cover [now, horizon], but backward targets can land at or
      * before today, and a literal per-date test reads every past day as
@@ -340,39 +340,41 @@ export function calendarAdapters(
       }
     }
 
-    // Average minutes per weekday across the covered span, then the mean of
-    // the weekdays that are open at all = this calendar's working-day length.
+    // Median minutes per weekday across the covered span, then the mean of the
+    // weekdays that are open at all = this calendar's working-day length. The
+    // median is the usual day: one short day (the run starts mid-shift, a
+    // holiday, a DST change) in an average makes 8h read 7.97h, and an 8h
+    // operation then costs two days.
     let hoursPerDay = MIN_HOURS_PER_DAY;
     const openWeekdays = new Array<boolean>(7).fill(false);
     const dates = [...minutesByDate.keys()].sort();
     const first = dates[0];
     const last = dates[dates.length - 1];
     if (first && last) {
-      const weekdayMinutes = new Array<number>(7).fill(0);
-      const weekdayCounts = new Array<number>(7).fill(0);
+      const minutesByWeekday: number[][] = Array.from({ length: 7 }, () => []);
       let cursor = parseDate(first);
       const end = parseDate(last);
       let guard = 0;
       while (cursor.compare(end) <= 0 && guard++ < 10_000) {
         const isoDate = cursor.toString();
-        const weekday = utcWeekday(isoDate);
-        weekdayCounts[weekday]!++;
-        weekdayMinutes[weekday]! += minutesByDate.get(isoDate) ?? 0;
+        minutesByWeekday[utcWeekday(isoDate)]!.push(
+          minutesByDate.get(isoDate) ?? 0
+        );
         cursor = cursor.add({ days: 1 });
       }
-      const openWeekdayAverages: number[] = [];
-      for (let weekday = 0; weekday < 7; weekday++) {
-        if (weekdayCounts[weekday]! === 0) continue;
-        const average = weekdayMinutes[weekday]! / weekdayCounts[weekday]!;
-        if (average > 0) {
-          openWeekdayAverages.push(average);
+      const openWeekdayMinutes: number[] = [];
+      minutesByWeekday.forEach((minutes, weekday) => {
+        const median =
+          minutes.sort((a, b) => a - b)[Math.floor(minutes.length / 2)] ?? 0;
+        if (median > 0) {
+          openWeekdayMinutes.push(median);
           openWeekdays[weekday] = true;
         }
-      }
-      if (openWeekdayAverages.length > 0) {
+      });
+      if (openWeekdayMinutes.length > 0) {
         const meanMinutes =
-          openWeekdayAverages.reduce((a, b) => a + b, 0) /
-          openWeekdayAverages.length;
+          openWeekdayMinutes.reduce((a, b) => a + b, 0) /
+          openWeekdayMinutes.length;
         hoursPerDay = Math.max(meanMinutes / 60, MIN_HOURS_PER_DAY);
       }
     }

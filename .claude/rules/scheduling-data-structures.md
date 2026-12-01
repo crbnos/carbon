@@ -375,7 +375,8 @@ only; its output is read by nothing in the placement path (spec
   `workCenterCalendars` — the same `loadAvailabilityWindows()` fetch placement uses,
   before downtime is subtracted (`workCenterAvailability`), so a machine that is down
   does not move a target:
-  `calendarHoursPerDay(wc)` sizes duration-in-days, `workingDayTest` skips that
+  `calendarHoursPerDay(wc)` (each weekday's median open hours, so a holiday or a run that
+  starts mid-shift does not shorten the day) sizes duration-in-days, `workingDayTest` skips that
   calendar's zero-hour days. HARD RULE: targets are outputs, never placement
   constraints — placement never floors/delays on `op.dueDate` (comments at the
   floor sites in `work-center-selector.ts`; `determinism.test.ts` pins placement
