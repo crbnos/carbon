@@ -10,132 +10,87 @@ paths:
 
 # Purchasing Conversion Factors
 
-Lets an item be **purchased in one unit of measure and stocked in another**. The
-`conversionFactor` is the number of **inventory units per one purchase unit**:
+How an item bought in one unit and stocked in another is counted and costed, and how a supplier part's price
+reaches a document.
 
-```
-inventoryQuantity = purchaseQuantity * conversionFactor
-inventoryUnitCost = purchaseUnitPrice  / conversionFactor
-```
+This file holds only what the code and the tests cannot say. How the subsystem behaves is in its tests; why a
+function does what it does is in its doc comment. If this file and the code disagree, the code is right: fix
+this file.
 
-When purchase UoM == inventory UoM the factor is `1` (the UI disables the input).
+## The rules are the test titles
 
-## Where the factor is stored (schema)
-
-The physical column is named `conversionFactor` on every table below (the column
-is **not** abbreviated; the planning views use a separate `ln` alias internally,
-not the base column). Verify against the newest migration before relying on a default.
-
-| Table | Column | Type / default | Migration |
-|---|---|---|---|
-| `purchaseOrderLine` | `conversionFactor` | bare `NUMERIC DEFAULT 1` | widened by `20260811123616_widen-purchasing-scale.sql` (was `NUMERIC(10,2)`) |
-| `purchaseInvoiceLine` | `conversionFactor` | bare `NUMERIC DEFAULT 1` | widened by `20260811123616_widen-purchasing-scale.sql` (was `NUMERIC(10,2)`) |
-| `receiptLine` | `conversionFactor` | bare `NUMERIC DEFAULT 1` | widened by `20260811123616_widen-purchasing-scale.sql` (was `NUMERIC(10,2)`) |
-| `supplierQuoteLine` | `conversionFactor` | `NUMERIC(10,5) DEFAULT 1`, NOT NULL | `20241202192419_supplier-quotes.sql` |
-| `supplierPart` (was `buyMethod`) | `conversionFactor` | `NUMERIC(15,5) DEFAULT 1`, NOT NULL | `20230330024716_parts.sql` |
-
-`supplierPart` is the **source default** (`buyMethod` was renamed in
-`20241202145357_rename-buyMethod-to-supplierPart.sql`). It also has
-`supplierUnitOfMeasureCode` — it does **not** split into purchase/inventory UoM
-columns. The line tables (`purchaseOrderLine`, `supplierQuoteLine`, etc.) carry
-both `inventoryUnitOfMeasureCode` and `purchaseUnitOfMeasureCode` (FKs to
-`unitOfMeasure`). `receiptLine` stores only a denormalized `unitOfMeasure` text.
-
-Quote/sales-order lines (`quoteLine`, `salesOrderLine`) have **no**
-`conversionFactor` — they only have a single `unitOfMeasureCode`.
-
-## Where it's applied
-
-**Auto-load on item select.** Forms hydrate `conversionFactor` from the supplier
-part, with a fallback chain:
-- `apps/erp/app/modules/purchasing/ui/PurchaseOrder/PurchaseOrderLineForm.tsx`:
-  `supplierPart?.data?.conversionFactor ?? itemReplenishment?.conversionFactor ?? 1`
-- `SupplierQuoteLineForm.tsx`: `supplierPart.data?.conversionFactor ?? 1`
-
-**Validators** (`apps/erp/app/modules/purchasing/purchasing.models.ts`,
-`apps/erp/app/modules/items/items.models.ts`): the field is
-`conversionFactor: zfd.numeric(z.number().optional())` on the purchasing line
-validators, and `zfd.numeric(z.number().min(0))` on `supplierPartValidator`.
-(`>0` is not enforced in zod; `supplierPart` allows `0`.)
-
-**Receipt / inventory posting — the real conversion happens here.** When a PO is
-received, the `create` posting converts purchase quantities to inventory
-quantities and unit cost to inventory unit cost
-(`createDocument`, `apps/erp/app/modules/shared/shared.service.ts`):
-
-```ts
-orderQuantity:    d.purchaseQuantity * (d.conversionFactor ?? 1),
-receivedQuantity: outstandingQuantity * (d.conversionFactor ?? 1),
-unitPrice:        unitPrice / (d.conversionFactor ?? 1) + shippingAndTaxUnitCost,
-unitOfMeasure:    d.inventoryUnitOfMeasureCode ?? "EA",
+```bash
+# Purchase units from inventory needs, and the drawer's suggestions
+cd apps/erp && pnpm exec vitest list app/modules/purchasing app/modules/production/ui/Planning
+# A supplier part price onto an order
+cd apps/erp && pnpm exec vitest list app/modules/shared/supplier-price
+# Price conversion, price maps, receipt unit cost
+cd packages/database && pnpm exec vitest list src/supplier-part-price src/tax-components
+# Writers that learn a price, and a received line's factor
+cd e2e && pnpm exec vitest list database/purchasing
 ```
 
-`shippingAndTaxUnitCost` is also spread over inventory units
-(`(taxAmount + shippingCost) / (purchaseQuantity * conversionFactor)`).
-The `convert` (quote→PO) and `update-purchased-prices` functions carry the factor
-forward likewise (`update-purchased-prices` uses the planning `ln` alias).
+The freight and tax spread of a purchase invoice over inventory units is in
+`apps/erp/app/modules/invoicing/invoicing.purchase-posting-amounts.test.ts`.
 
-**Reverse direction (planning → purchase qty).** MRP/planning has an inventory
-requirement and computes the purchase quantity, rounding up:
-`round(round(inventoryQuantity / conversionFactor), 0, RoundingMode.Up)` (when
-factor > 0); the inner round strips float noise (0.07 / 0.01 is
-7.000000000000001, which a bare ceil turns into 8). The drawer side is one pure
-function, `purchaseUnitsFor` (`production/ui/Planning/planned-orders-from-actions.ts`),
-used by `plannedOrdersFromActions` for the suggested orders and by
-`PurchasingPlanningOrderDrawer.tsx` for an order the planner adds (`onAddOrder`)
-and an Open Orders row's suggested quantity (`openOrderRows`). Apply writes the
-same rounding (`toPurchaseQuantity`, `purchasing.models.ts`; `quantityAfterApply`,
-`@carbon/planning`).
+Write a title as the rule ("rounds up to whole purchase units"), never as the mechanism.
 
-**Display-only conversions** multiply purchase qty by the factor to show derived
-inventory qty (e.g. `PurchaseOrderSummary.tsx`, `SupplierQuoteSummary.tsx`) and
-divide price by it for inventory unit price (`SupplierQuoteLinePricing.tsx`).
+## Rules no test proves yet
 
-## Gotchas
+The code states these. Add the test before you rely on one, then delete its line here.
 
-- The generated price columns (`unitPrice`, `extendedPrice`, etc.) on
-  `purchaseOrderLine` / `supplierQuoteLinePrice` are `GENERATED ALWAYS` and only
-  divide by **`exchangeRate`** — they do **NOT** divide by `conversionFactor`
-  (`20250807094441_fix-purchasing-conversion-factor.sql`). The conversion-factor
-  division is applied in **app/posting code**, not in those DB columns.
-- Exchange-rate direction: `supplierUnitPrice / exchangeRate` (supplier→base
-  currency), guarded against divide-by-zero.
-- The line tables used to clamp the factor to 2 dp, so `10.764` silently became
-  `10.76` once it landed on a PO/invoice/receipt line. `20260811123616_widen-purchasing-scale.sql`
-  retyped them to bare `NUMERIC` (along with `supplierPart.unitPrice`, which was
-  clamped to 2 dp and rounded distributor prices like `0.164` on entry), so the
-  factor is now stored exactly as entered. See `.claude/rules/numeric-precision.md`.
+- A receipt made from a purchase order line counts in inventory units: the purchase quantity times the factor,
+  in the line's inventory unit (`createDocument`, the receipt create path).
+- A purchase order or supplier quote line form takes the factor from the supplier part, then the item's
+  replenishment row, then 1 (`PurchaseOrderLineForm`, `SupplierQuoteLineForm`).
 
-## Supplier part prices: per purchase unit, in the part's currency
+## Where to start reading
 
-`supplierPart.supplierUnitPrice` and `supplierPartPrice.supplierUnitPrice` (renamed
-from `unitPrice` in `20261009181437_supplier-part-currency.sql`) hold the price as
-the supplier quoted it: per PURCHASE unit, in `supplierPart.currencyCode` (NULL =
-the company base currency; the migration backfilled base). Break quantities are
-purchase quantities. Nothing stores a converted copy — every reader converts at
-the CURRENT rate through `@carbon/database/supplier-part-price`:
+- Inventory units to purchase units: `toPurchaseQuantity`, `purchaseUnitsFor`, `quantityAfterApply`.
+- A received unit's cost: `receiptUnitCost`.
+- A supplier part price onto a document: `resolveSupplierPrice`, then `convertUnitPrice`.
+- Supplier prices for quote costing: `buildSupplierPriceMap`.
+- A writer that records a learned price on a part: `getSupplierPartPriceConverter`.
+- The input: `ConversionFactor` (`apps/erp/app/components/Form/ConversionFactor.tsx`).
 
-- **Onto a purchase document** (PO/invoice line forms, planning orders, kanban,
-  replacement PO, return lines): `convertUnitPrice(price, partCurrency,
-  documentCurrency)` — identity when the codes match, else through base at the
-  part currency's `get_exchange_rate` and the document's stamped rate. ERP forms
-  load `getSupplierPartPricing` and call `resolveSupplierPrice`.
-- **Into quote costing** (base per INVENTORY unit): `buildSupplierPriceMap`, used
-  by `getSupplierPriceBreaksForItems` (ERP) and its `methods.ts` mirror; a part
-  whose currency has no rate is left out, never costed at par.
-- **Writers that learn a price** (`finalize-supplier-quote`, `convert`
-  supplierQuoteToPurchaseOrder, `update-purchased-prices`) record the document's
-  `supplierUnitPrice` per purchase unit. A part they create takes the document's
-  currency; an existing part keeps its own and the price is converted into it
-  (`getSupplierPartPriceConverter`, `shared.service.ts`).
+## Domain terms
 
-Before this, convert and finalize stored base per INVENTORY unit while every
-reader assumed per purchase unit; the migration repaired those rows.
+- **Conversion factor** — inventory units in one purchase unit. Inventory quantity = purchase quantity × factor;
+  inventory unit cost = purchase unit price ÷ factor. It is 1 when the two units match.
+- **Where it lives** — `conversionFactor` on `purchaseOrderLine`, `purchaseInvoiceLine`, `receiptLine`,
+  `supplierQuoteLine` and `supplierPart`. The supplier part is the default for new lines. Quote and sales order
+  lines have one unit and no factor.
+- **Purchase quantity from a need** — round the division first, then round up, so float noise
+  (0.07 ÷ 0.01) does not add a whole purchase unit.
+- **Supplier part price** — `supplierUnitPrice` on `supplierPart` and `supplierPartPrice` is per purchase unit,
+  in `supplierPart.currencyCode` (NULL is the base currency). Break quantities are purchase quantities. No
+  converted copy is stored: every reader converts at the current rate.
+- **Learned price** — a part a writer creates takes the document's currency; an existing part keeps its own
+  currency and the price is converted into it.
 
-## UI component
+## Never
 
-`apps/erp/app/components/Form/ConversionFactor.tsx` — modal input showing both
-directions ("There are N {inventory} in one {purchase}" and the inverse
-`1 / conversionFactor`). Disabled when `inventoryCode === purchasingCode`.
-Props: `name`, `label?`, `inventoryCode`, `purchasingCode`, `value`, `onChange`,
-`isReadOnly`, `isRequired`. Used by `SupplierPartForm`, PO and supplier-quote line forms.
+- Divide by the factor in SQL generated columns. They divide only by `exchangeRate`; the factor is applied in
+  app and posting code.
+- Cost a supplier part whose currency has no rate at par. Leave it out.
+- Store a supplier price per inventory unit or in base when the part has its own currency.
+- Ceil a raw `inventoryQuantity / conversionFactor`. Use `toPurchaseQuantity` or `purchaseUnitsFor`.
+
+## How it connects
+
+- **inventory** — a receipt line carries the factor and posts inventory units and inventory unit cost.
+- **invoicing** — a purchase invoice spreads freight, tax and exchange over inventory units.
+- **production and planning** — MRP plans in inventory units; the drawer and apply convert to purchase units.
+- **items** — supplier parts and their price breaks; see the items guide.
+- **sales** — quote costing reads `getSupplierPriceBreaksForItems`, base per inventory unit.
+
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=erp
+```
+
+## Design records
+
+- Purchasing module: `apps/erp/app/modules/purchasing/AGENTS.md`
+- Number scales: `.claude/rules/numeric-precision.md`

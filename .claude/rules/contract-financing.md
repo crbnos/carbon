@@ -10,81 +10,102 @@ paths:
 
 # Contract financing (progress payments and PBP)
 
-Customary progress payments (FAR 32.5, SF 1443) and performance-based payments
-(FAR 32.10) on a customer contract. Spec
-`.ai/specs/2026-10-12-wbs-interop-and-contract-financing.md` (Phase B); plan
-`.ai/plans/2026-10-12-wbs-interop-and-contract-financing.md` (Tasks 10–17 and
-their *Execution notes*); research `.ai/research/wbs-interop-and-contract-financing.md`.
+Customary progress payments (FAR 32.5, SF 1443) and performance-based payments (FAR 32.10) on a customer
+contract, and how the government's payment is held and liquidated.
 
-## Commercial, and where the code lives
+This file holds only what the code and the tests cannot say. How the subsystem behaves is in its tests; why a
+function does what it does is in its doc comment. If this file and the code disagree, the code is right: fix
+this file.
 
-Feature `GOVERNMENT_CONTRACTING`. The engine is ee code:
+## The rules are the test titles
 
-| Module | What it holds |
-|---|---|
-| `@carbon/ee/contract-financing` (`index.ts`) | Client-safe: the pure engine (`compute.ts`: `computeSf1443`, `lossRatio`, `rateOn`, `expectedLiquidation`, `unliquidatedBalance`, `buildPbpRequest`), validators and labels (`models.ts`), row types (`types.ts`, from `@carbon/database` only) |
-| `@carbon/ee/contract-financing.server` (`server.ts`, re-exports `service.server.ts`) | Authoring (each calls `requireEntitlement` first), the readers `getContractFinancing`, `getFinancingRequest`, `loadSf1443Inputs`, and the degrading `getExpectedLiquidation` |
+Each test title states one rule. List them before you change anything:
 
-Refusals are `FinancingError`; the routes flash its message. The UI is
-`ContractFinancing.ee.tsx` (terms, rates, events, requests) and
-`ContractFinancingRequest.ee.tsx` (the request drawer). A gated company sees
-`UpgradeOverlaySection`. The contract header shows the **Financing** tab when
-`useGovernmentContracting()` is true.
+```bash
+# The pure engine: SF 1443 lines, loss ratio, rates, liquidation, PBP requests
+cd packages/ee && pnpm exec vitest list src/contract-financing
+# Which invoices a contract deposit may pay
+cd packages/utils && pnpm exec vitest list src/payment-funding.test.ts
+```
 
-## Tables
+- No database test covers the request lifecycle, the payment link or the contract deposit scope.
+  `e2e/database/invoicing/post-payment/post-payment-deposit-scope.test.ts` proves the rental agreement scope
+  only.
 
-`customerContractFinancing` (1 per contract: method, price, award date,
-small business, maximum PBP share, `nextRequestNumber`),
-`customerContractFinancingRate` (rate history, unique per effective date),
-`contractFinancingRequest`, `performanceBasedPaymentEvent`,
-`contractFinancingRequestEvent`. RLS `company("sales", { read: "sales_view" })`.
-Migration `20261021012500_contract-financing.sql`.
+Write a title as the rule ("bills a Cumulative event only after every earlier event"), never as the mechanism.
 
-## The request
+## Rules no test proves yet
 
-- Draft → Submitted → Approved → Paid, or Withdrawn from Submitted. A Draft
-  has no number (CHECK ties a null number to Draft), so withdrawing a Draft
-  deletes it. **Submit** takes `nextRequestNumber`; a Withdrawn request keeps its
-  number, so the series has no gap.
-- `lines` holds the COMPUTED SF 1443 lines (plus `6A`, `6B`, `lossRatio`,
-  `hasSection3`); `overrides` holds `{ value, reason, by, at }` per line;
-  `requestedAmount` is line 26 with the overrides applied. Overrides are
-  allowed on 12b, 14a, 14b, 14d, 20a, 21a, 21d, 23 and 26, Draft only.
-- Line 11 = allowable `projectLedger` cost (burden included) of the contract's
-  project and its Fixed lines' projects, through the costs-through date; 12a
-  adds the unallowable rows. 20a defaults to `11 × 21a ÷ 5`. 21d is 0.
-- A PBP request bills complete events no live request billed; a Cumulative
-  event waits for every earlier event. It never reads the ledger for its
-  amount: value 2 (incurred cost) is information only.
+The code states these. Add the test before you rely on one, then delete its line here.
 
-## Payment and liquidation (community code)
+- A contract has at most one Draft request (`createFinancingRequest`).
+- Submit takes the contract's next number; a Withdrawn request keeps its number; withdrawing a Draft deletes it
+  (`submitFinancingRequest`, `withdrawFinancingRequest`).
+- An override is allowed on a Draft only, on the lines in `SF1443_OVERRIDABLE_LINES` (`overrideRequestLine`).
+- Posting a payment marks the Approved requests it receives as Paid (`markFinancingRequestsPaid`).
+- A delivery invoice of the contract's own sales order bills the contract (`loadSalesInvoiceDocumentIds`).
+- A new contract deposit needs a Draft or Active contract of the payment's customer (`checkDepositDocument`).
 
-The government's payment is a customer deposit held against the contract:
-`payment.customerContractId`, the third deposit scope beside the sales order
-and the rental agreement (`payment_deposit_document_check` allows one). It
-posts to `accountDefault.prepaymentAccount` like any deposit
-(`isDeposit` in `paymentKind`, `invoicing.service.ts`).
+## Where to start reading
 
-A contract's invoices are those with the contract on the header, on a line,
-or on a line of the contract's own sales order (`customerContract.salesOrderId`).
-`loadSalesInvoiceDocumentIds` (deposit scope), the ERP's open-invoice reader and
-`loadContractInvoiceIds` (financing) all use that one definition.
-`checkDepositDocument` checks the contract's customer and status.
+- The SF 1443 and PBP arithmetic: `computeSf1443`, `buildPbpRequest` (`packages/ee/src/contract-financing/compute.ts`).
+- What a request is computed from: `loadSf1443Inputs`.
+- The request lifecycle: `createFinancingRequest` to `withdrawFinancingRequest` in
+  `packages/ee/src/contract-financing/service.server.ts`.
+- Which invoices belong to a contract: `loadContractInvoiceIds` (`packages/database/src/deposit-scope.ts`).
+- The payment side: `linkFinancingPayment` and `markFinancingRequestsPaid` calls in
+  `apps/erp/app/modules/invoicing/invoicing.server.ts`.
+- The invoice page's expected liquidation: `getExpectedLiquidation`.
 
-**Record Payment** redirects to New Payment with `customerContractId`,
-`financingRequestId` and the approved amount; the create action links the
-payment (`linkFinancingPayment`) and the post action marks the request Paid
-(`markFinancingRequestsPaid`, no entitlement: it records a fact).
+## Domain terms
 
-Liquidation is the deposit applied to a delivery invoice. The expected
-liquidation of a posted unpaid invoice is the lesser of rate × subtotal and
-the unliquidated balance less the expected liquidation of the earlier unpaid
-invoices (`expectedLiquidation`). The invoice stays gross (DFAS); the invoice
-page shows the expected amount.
+- **Feature** — `GOVERNMENT_CONTRACTING`. Authoring calls `requireEntitlement`; the readers do not;
+  `getExpectedLiquidation` degrades to null. A gated company sees `UpgradeOverlaySection`. The contract shows
+  the Financing tab when `useGovernmentContracting()` is true.
+- **Client-safe split** — `@carbon/ee/contract-financing` holds the pure engine, validators and row types;
+  `@carbon/ee/contract-financing.server` holds the authoring and the readers.
+- **Request** — Draft → Submitted → Approved → Paid, or Withdrawn from Submitted. A Draft has no number.
+- **Computed and overridden lines** — `lines` holds the computed SF 1443 lines; `overrides` holds the value,
+  reason, user and time per line; `requestedAmount` is line 26 with the overrides applied.
+- **Line 11** — allowable project ledger cost, burden included, of the contract's projects through the
+  costs-through date. Line 12a adds the unallowable cost.
+- **PBP request** — bills complete events no live request billed. Its amount never comes from the ledger;
+  incurred cost is information only.
+- **Contract deposit** — the government's payment is a customer deposit with `payment.customerContractId`, the
+  third deposit scope beside the sales order and the rental agreement. It posts to the prepayment account like
+  any deposit.
+- **Liquidation** — the deposit applied to a delivery invoice. The invoice stays gross; the invoice page shows
+  the expected liquidation.
 
-## Known gaps
+## Never
 
-- The sales invoice PDF does not print the expected liquidation (template engine).
-- The payment form does not prefill the deposit credit with the expected liquidation.
-- No EDI 810P / WAWF export: print only.
-- The demo datasets seed no financing.
+- Import `@carbon/ee/contract-financing.server` from a client module, or derive the client-safe types from it.
+- Change which invoices belong to a contract (the header, a line, or a line of the contract's own sales order)
+  in one place only. `packages/database/src/deposit-scope.ts` has it, and `getOpenInvoicesForParty`
+  (`invoicing.service.ts`) holds its own copy: change both, or funding and the payment picker disagree.
+- Put a number on a Draft request. A null number means Draft.
+
+## How it connects
+
+- **sales** — the contract and its sales order own the financing; the UI is in `ContractFinancing.ee.tsx`
+  and `ContractFinancingRequest.ee.tsx`.
+- **invoicing** — Record Payment opens a new payment with the contract and the request; the payment's
+  post marks the request Paid.
+- **projects** — line 11 reads the project ledger of the contract's projects, burden included.
+- **documents** — `ContractFinancingRequestPDF` prints the request. There is no EDI export.
+
+Open gaps: the sales invoice PDF does not print the expected liquidation, the payment form does not prefill the
+deposit credit with it, and the demo datasets seed no financing.
+
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=@carbon/ee
+```
+
+## Design records
+
+- Spec: `.ai/specs/2026-10-12-wbs-interop-and-contract-financing.md` (Phase B)
+- Research: `.ai/research/wbs-interop-and-contract-financing.md` (SF 1443 lines)
+- Projects, cost objectives, unallowable cost: `.claude/rules/government-contracting.md`
+- Contracts: `apps/erp/app/modules/sales/AGENTS.md`

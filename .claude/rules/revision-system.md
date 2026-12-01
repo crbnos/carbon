@@ -8,156 +8,86 @@ paths:
 
 # Revision System
 
-Carbon lets multiple **revisions** of the same item (Part, Material, Tool,
-Consumable, Service) coexist. A revision is just another `item` row sharing the
-same `readableId` + `companyId` + `type`, distinguished by its `revision` string.
-Introduced in `20250519122022_revisions.sql`; ordering/filtering refined through
-`20260515120000_fix-item-details-revisions-filter-by-type.sql` (read the newest).
+Item revisions (sibling `item` rows of one part number) and make method versions (recipes of one item).
 
-## Data model (verified)
+This file holds only what the code and the tests cannot say. How the subsystem behaves is in its tests; why a
+function does what it does is in its doc comment. If this file and the code disagree, the code is right: fix
+this file.
 
-- A revision **is** a full `item` row. There is no separate revision table. The
-  type tables (`part`/`material`/`tool`/`consumable`/`service`) hold properties
-  shared across revisions; the `item` row holds per-revision data.
-- **Item linkage is positional**, not a FK: `part.id` (and `material.id`,
-  `tool.id`, …) equals the item's **`readableId`**. The old `*.itemId` FK columns
-  were dropped in `20250519122022`. Join via `item.readableId = <typeTable>.id AND item.companyId = <typeTable>.companyId`. So one type row ↔ many item revisions.
-- `item.revision` TEXT DEFAULT `'0'` (the initial/unnamed revision). Named
-  revisions are arbitrary strings (`A`, `B`, …).
-- `item.readableIdWithRevision` is a **STORED generated column**:
-  `readableId` when `revision` is `'0'`/empty, else `readableId || '.' || revision`
-  (e.g. `P000123` → `P000123.A`). TS mirror: `getReadableIdWithRevision(readableId, revision?)`
-  in `apps/erp/app/utils/string.ts`.
-- Uniqueness: `item_unique UNIQUE ("readableId", "revision", "companyId", "type")`.
-  The `type` in the key means a Part and a Consumable **can legally share a
-  `readableId`** — which is why the detail RPCs must filter revisions by type
-  (see Gotchas).
+## The rules are the test titles
 
-## Which revision is shown
+```bash
+# Method versions: copy, activation, concurrency
+cd e2e && pnpm exec vitest list database/items/make-method-version
+# A material writes one revision per size
+cd e2e && pnpm exec vitest list database/items/item-write-transactions -t "creating a material"
+```
 
-There is **no `activeRevision` flag** on items. The list views (`parts`,
-`materials`, `tools`, `consumables`, `services`) give **one row per row of
-the type table** (`part`, `material`, …), picking its latest item through a
-`LATERAL (… ORDER BY … LIMIT 1)` on `(readableId, companyId)`
-(`20261104063844_item-list-views-lateral.sql`). The ordering is **active
-first**, then **named revisions over the `'0'`/empty initial revision**, then
-`createdAt DESC`, then `id` as the final tiebreaker — so the most-recent active
-*named* revision is the default surfaced. Each view row also carries a
-`revisions` JSON array (all siblings, a second `LATERAL`) for the version
-switcher. Do not go back to a `DISTINCT ON` CTE over all items: under RLS it
-cannot be inlined and the revisions join turns quadratic in the company's
-item count.
+Write a title as the rule ("two activations at once leave one version Active"), never as the mechanism.
 
-Detail pages route by the specific item **`id` (UUID)**, so the URL pins the exact
-revision. The `get_<type>_details(item_id)` RPCs return that revision's data plus
-the type-scoped `revisions` array.
+## Rules no test proves yet
 
-## Creating a revision
+The code states these. Add the test before you rely on one, then delete its line here.
 
-- Validator: `revisionValidator` in `apps/erp/app/modules/items/items.models.ts`
-  — `{ id?, type, copyFromId?, revision }`; requires `id` **or** `copyFromId`.
-- Route: `apps/erp/app/routes/x+/items+/revisions.new.tsx` (action). For a **new**
-  revision it requires `copyFromId`, loads that item via `getItem`, then calls
-  `createRevision(getCarbonServiceRole(), getDatabaseClient(), { item, revision, createdBy })`.
-  Redirects to the new revision's detail page by type. URL: `path.to.newRevision`.
-- Service: `createRevision(client, db, args)` (`items.service.ts`). In ONE Kysely
-  transaction it inserts a new `item` row copying the source's core fields (same
-  `readableId`, new `revision`, `active: true`) and copies the source's planning
-  and purchasing setup onto it (next bullet), so a revision with default planning
-  and no suppliers is never visible and a failure leaves no row holding the
-  revision label. After the commit, if `replenishmentSystem !== "Buy"`, it calls
-  `getMethod` (`production.service.ts`, ported from the `get-method` server function) (`~/modules/production/production.service`,
-  `type: "itemToItem"`) to copy the method/BOM from source to the new revision.
-  That call runs after the commit, in its own transaction: a failure is
-  logged and the revision stands (the method can be copied again). get-method
-  would now join a transaction it is handed (`withTransaction`), so the copy
-  could move inside; it has not been. Three callers, one behaviour: the New Revision
-  route, material sizes (`upsertMaterial`), and a change notice's Revision draft
-  (`createChangeNoticeDraftMethod`, `active: false`).
-- **Authorization.** Kysely bypasses RLS, so before the transaction
-  `createRevision` calls `assert_company_access(companyId, 'parts_create')`
-  through the caller's `client` (`requireCompanyPermission`, shared with the
-  delete paths below) — the same predicate as the `item` INSERT policy
-  (`inCompany("companyId", "parts_create")`), and a no-op for a service-role
-  client. It matters: two change-notice routes (`$id.affected`,
-  `…change-type`) only require `parts_update`, so without the gate a user who
-  cannot create parts could mint a revision there. A refused caller gets the
-  function's error and nothing is written. A taken revision label comes back as
-  `{ code: "23505" }`.
-- **What a revision inherits** (`copyItemPlanningAndPurchasing(trx, …)`, inside
-  that transaction, every statement scoped to the company on both sides). The
-  item interceptor runs with the insert, so the new item's `itemReplenishment` /
-  `itemPlanning` / `itemCost` rows already exist with defaults and are updated
-  in place:
-  - `itemReplenishment`: `lotSize` (Batch Size), `scrapPercentage`, `leadTime`,
-    `preferredSupplierId`, and with it `purchasingUnitOfMeasureCode` +
-    `conversionFactor` (both derived from the preferred supplier's supplier part).
-  - `itemPlanning`, per location: `reorderingPolicy` and its sizing parameters
-    (accumulation period, safety stock, reorder point and quantity, maximum
-    inventory, min/max order quantity, order multiple). A policy without its
-    parameters is invalid, so they travel together. The two other fields on the
-    planning form, `planningHorizonDays` and `responsibleEmployee`, are NOT
-    copied (`copyItemPlanningAndPurchasing`, `items.service.ts`).
-  - `itemCost.itemPostingGroupId` (the item group).
-  - `supplierPart` rows and their `supplierPartPrice` price breaks, paired by
-    `supplierId` (unique per item).
-  NOT copied: costs, `itemUnitSalePrice`, `requiresConfiguration` and the
-  blocked flags, `minimumReserveQuantity`, supersession, pick method, shelf life,
-  `itemPlanning.planningHorizonDays`, `itemPlanning.responsibleEmployee`.
-- **Deleting an item** cascades to its supplier parts and their price breaks.
-  `deleteItems(trx, { itemIds, companyId })` first deletes the inspection plans
-  made from its model, in the caller's Kysely transaction, so an item delete
-  Postgres refuses (ledger history, tracked entities) keeps them. Two callers, both
-  gated by `assert_company_access(companyId, 'parts_delete')` (the `item` /
-  `makeMethod` DELETE rule):
-  - `deleteItem(client, db, id, companyId)` — the Item Master delete. A refusal
-    keeps its SQLSTATE (`23503`), which the route maps to its message.
-  - `discardChangeNoticeDrafts(client, db, drafts, companyId)` — every draft of
-    the call (draft items, and Version draft methods) in ONE transaction, and it
-    returns the error. `removeChangeNoticeAffectedItem` and `deleteChangeNotice`
-    stop on it, so the affected row / notice is never removed while its draft
-    survives; `updateChangeNoticeAffectedItemChangeType` checks `parts_delete`
-    before it creates the replacement draft, and reports a late failure.
-- UI form: `RevisionForm.tsx`; version switcher menus ("Versions" submenu) live in
-  the type tables (`PartsTable.tsx`, etc.), shown only when `revisions.length > 1`,
-  linking each sibling by its item id. Badge component: `ItemWithRevision.tsx`.
+- A new revision and what it inherits commit together, or nothing is written (`createRevision`).
+- A new revision inherits replenishment, each location's reorder policy with its parameters, the item group,
+  and the supplier parts with their price breaks (`copyItemPlanningAndPurchasing`).
+- A new revision of an item that is not Buy gets the source's method copied after the commit; a failed copy is
+  logged and the revision stays (`createRevision`).
+- A caller without Create on the item type's page gets no revision (`requireCompanyPermission`).
+- A refused item delete keeps the inspection plans made from its model (`deleteItems`).
+- A change notice's drafts are discarded in one transaction, so a failure leaves every draft
+  (`discardChangeNoticeDrafts`).
 
-## Make methods vs. revisions (distinct concepts)
+## Where to start reading
 
-A **make method** is the manufacturing recipe for a Part/Tool item; a `makeMethod`
-row is auto-created per item via the `create_make_method_related_records` AFTER
-INSERT trigger (so **each revision gets its own makeMethod**).
+- A new revision: `createRevision` (`items.service.ts`), called by `revisions.new.tsx`, `updateMaterial` (sizes)
+  and `createChangeNoticeDraftMethod` (an inactive Revision draft).
+- What a revision inherits: `copyItemPlanningAndPurchasing`.
+- Activating a version: `activateMethodVersion`, then `lockItemMakeMethods` (`shared.service.ts`).
+- The display id: `getReadableIdWithRevision` (`packages/utils/src/items.ts`).
+- May a row of a released revision change: `checkRevisionLock`.
 
-Make methods are independently **versioned** (`20250603011801_make-method-version.sql`):
-- `makeMethod.version` NUMERIC DEFAULT 1, `makeMethod.status` enum `makeMethodStatus`
-  = `Draft | Active | Archived`. Unique `(itemId, version)`.
-- View `activeMakeMethods` ranks per `itemId`, preferring `status='Active'` then
-  `version DESC` (excludes `Archived`) — picks the one current method per item.
-- `activateMethodVersion` (`items.service.ts`) calls `convertDocument` (`shared.service.ts`, ported from the `convert` server function)
-  (`type: "methodVersionToActive"`). Route: `x+/items+/methods+/versions.activate.$id.tsx`.
-  Inside its transaction it locks every version of the item in id order
-  (`lockItemMakeMethods`, `shared.service.ts`) and archives the versions
-  still Active under that lock, so two activations at once leave one Active.
-  Every writer that reads a version's status to decide (the method import,
-  the Onshape sync, a new version that sets its source Active) takes the same
-  lock in the same order (`make-method-version-concurrency.test.ts`).
-  No unique index enforces one Active version per item.
-- `jobMakeMethod.version` / `quoteMakeMethod.version` denormalize the method version
-  at job/quote creation. Don't conflate method `version` (per-item recipe) with item
-  `revision` (a sibling item row).
+## Domain terms
 
-## Gotchas
+- **Revision** — a full `item` row with the same `readableId`, `companyId` and `type`, told apart by
+  `revision`. There is no revision table. Unique on (readableId, revision, companyId, type), so a Part and a
+  Consumable may share a readable id.
+- **Initial revision** — `revision` of `'0'`, empty or NULL. Every reader treats the three alike.
+- **Type row** — `part`, `material`, `tool`, `consumable`, `service`. Its `id` is the item's `readableId`, so one
+  type row serves every revision. Join on `readableId` and `companyId`.
+- **Shown revision** — no flag marks it. A list view row is one type row; it shows the latest item by: active
+  first, a named revision over the initial one, newest `createdAt`, then `id`. A detail page routes by item id.
+- **Make method version** — `makeMethod.version` with status Draft, Active or Archived. Each revision has its
+  own make method. `activeMakeMethods` picks Active first, then the highest version, never Archived. No index
+  enforces one Active version; the activation lock does.
+- **Version on a job or quote** — `jobMakeMethod.version` and `quoteMakeMethod.version` copy the method version
+  at creation.
 
-- **Detail-RPC revisions are type-scoped.** `get_part_details` /
-  `get_tool_details` / `get_material_details` / `get_consumable_details` filter the
-  `item_revisions` CTE by `i."type" = '<Type>'`
-  (`20260515120000_fix-item-details-revisions-filter-by-type.sql`). A pre-fix RPC
-  leaked a Consumable into a Part's revisions list because they shared a `readableId`.
-  Keep the type filter when editing these functions.
-- **`'0'`/`''`/NULL are all the initial revision.** The view ordering and the
-  generated column all special-case them together — handle all three.
-- **No `itemId` FK on type tables**; join on `readableId` + `companyId`. Adding an
-  `itemReadableId` column is explicitly disallowed by the DB conventions.
-- The detail RPCs no longer select `i."requiresInspection"` — that column was dropped
-  2026-07-26 and the RPCs recreated without it (older RPC bodies in migrations between
-  `20260419094132` and the drop still select it; newest wins).
+## Never
+
+- Add an `itemId` column to a type table. The link is the readable id.
+- Drop the `type` filter from the revisions list of `get_part_details` and its siblings; a same-id item of
+  another type leaks in.
+- Go back to a `DISTINCT ON` over all items in a list view. Under RLS it is not inlined and the revisions join
+  grows with the square of the item count.
+- Change a version's status, or write into a version because of its status, without `lockItemMakeMethods`.
+- Confuse a revision (another item) with a version (another method of one item).
+
+## How it connects
+
+- **items** — change notices make revisions and versions; see the items guide.
+- **production and sales** — a job or quote copies the active method and records its version.
+- **purchasing** — a revision's supplier parts are copies; a purchase line names one revision's item id.
+- **ee (Onshape)** — a released model maps onto the item of that number and revision.
+
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=erp
+```
+
+## Design records
+
+- Items module: `apps/erp/app/modules/items/AGENTS.md`
+- Method line sourcing: `.claude/rules/method-material-sourcing.md`

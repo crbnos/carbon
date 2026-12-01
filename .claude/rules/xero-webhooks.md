@@ -8,112 +8,94 @@ paths:
 
 # Xero Webhooks
 
-Inbound webhook from Xero notifying Carbon of Contact/Invoice changes. The single
-handler is the **route** `apps/erp/app/routes/api+/webhook.xero.ts` (flat-route →
-URL `/api/webhook/xero`, same pattern as `webhookStripe` in `path.ts`). It is a
-React Router `action` only — there is no separate provider method. The stale claim
-that `XeroProvider` has stubbed `verifyWebhook()`/`processWebhook()` to implement is
-wrong: no such methods exist, and verification + processing are fully implemented
-inline in the route.
+The inbound Xero webhook: how a delivery is verified, which company it belongs
+to, and how its events queue the accounting sync.
 
-The route runs on the **Node runtime** (`export const config = { runtime: "nodejs" }`)
-because it uses `crypto` for HMAC.
+This file holds only what the code and the tests cannot say. How the subsystem
+behaves is in its tests; why a function does what it does is in its doc comment.
+If this file and the code disagree, the code is right: fix this file.
 
-## Receive → verify → process flow
+## The rules are the test titles
 
-1. `const payloadText = await request.text()` — read the **raw** body first; signature
-   verification must hash the raw bytes, not re-serialized JSON.
-2. **Fail closed when unconfigured**: if `XERO_WEBHOOK_SECRET` is unset, log an error
-   and return `401` `{ success: false, error: "Webhook secret not configured" }` before
-   anything else — without the key a Xero delivery cannot be told from anyone else's,
-   and every event queues a sync job.
-3. **Intent-to-receive short-circuit**: if the body is empty / `"{}"`, return `200`
-   with an empty body.
-4. **Signature check**: read the `x-xero-signature` header. Missing → `401`
-   `{ success: false, error: "Missing signature" }`. Mismatch → `401`
-   `{ success: false, error: "Invalid signature" }` (see `verifySignature` below).
-5. `JSON.parse` the body (parse failure → `401`), then validate with `WebhookSchema`
-   (zod). Invalid shape → `401`.
-6. Group events by `tenantId`. Per tenant: `getAccountingIntegration(serviceRole,
-   tenantId, ProviderID.XERO)` to resolve the `companyId`; missing → record an error and
-   `continue`. **Tenant binding**: the resolved row is trusted only when its OWN stored
-   tenant (`getStoredTenantId` → `parseStoredCredentials(...).providerMetadata.tenantId`)
-   equals the event's `tenantId` — `getAccountingIntegration` also matches on
-   `companyId`, so an event naming a company id instead of a tenant would otherwise
-   resolve that company. A mismatch records the same "Tenant ID not found in
-   integrations" error and `continue`s. Then `getProviderIntegration(...)` builds a
-   live `XeroProvider`.
-7. For each event, **fetch the entity from Xero** to refine its type, build
-   `AccountingEntity[]`, and if non-empty fire one background job per tenant via
-   `trigger("sync-external-accounting", payload)`.
-8. Return a plain object summary `{ success, jobsTriggered, jobs, errors?, timestamp }`
-   (HTTP 200). `success` is `errors.length === 0`.
+Each test title states one rule. List them before you change anything:
 
-## Signature verification (`verifySignature`)
-
-- `verifySignature(payload, header, secret)` returns a boolean: HMAC **SHA-256** of the
-  raw `payloadText` keyed by `XERO_WEBHOOK_SECRET`, digest **base64**, compared to the
-  header via `crypto.timingSafeEqual` (unequal lengths are a mismatch, not a throw).
-- **Fail-closed when unconfigured**: the action returns `401` before verification when
-  `XERO_WEBHOOK_SECRET` is unset (step 2). The env var is still declared optional
-  (`getEnv("XERO_WEBHOOK_SECRET", { isRequired: false, isSecret: true })` in
-  `packages/env/src/index.ts`) so an instance without Xero boots; it just cannot
-  receive Xero webhooks.
-
-## Event payload (`WebhookSchema`)
-
-```jsonc
-{
-  "events": [{
-    "tenantId": "...",
-    "eventCategory": "CONTACT" | "INVOICE" | …, // others are logged and skipped
-    "eventType": "CREATE" | "UPDATE" | "DELETE",
-    "resourceId": "...",                       // Xero entity UUID
-    "eventDateUtc": "..."
-  }],
-  "firstEventSequence": 0,
-  "lastEventSequence": 0,
-  "entropy": "..."   // optional
-}
+```bash
+# Database tests: run on every pull request (the Xero block of the file)
+cd e2e && pnpm exec vitest list database/integrations/webhooks
+# Unit test beside the route
+cd apps/erp && pnpm exec vitest list app/routes/api+/webhook.xero
 ```
 
-## Entity-type resolution (extra Xero API calls)
+Write a title as the rule ("refuses a tenant id that is only a company's id"),
+never as the mechanism.
 
-The webhook only carries `CONTACT`/`INVOICE`; the route calls back to Xero via
-`provider.request("GET", ...)` to map to Carbon entity types before queuing:
+## Rules no test proves yet
 
-- **CONTACT** → `fetchContactType` GETs `/Contacts/{id}`, reads `IsCustomer`/`IsSupplier`.
-  `customer` → pushes a `customer` entity; `supplier` → `vendor`; **both flags** → pushes
-  *two* entities (`customer` + `vendor`). Neither flag → skipped.
-- **INVOICE** → `fetchInvoiceType` GETs `/Invoices/{id}`, reads `Type`:
-  `ACCREC` (receivable) → `invoice`, `ACCPAY` (payable) → `bill`.
-- `eventType` is lowercased into `AccountingEntity.operation` (`create|update|delete`).
+The code states these. Add the test before you rely on one, then delete its
+line here.
 
-These syncronous fetches mean the handler is **not** a fast ack-only endpoint; a slow
-Xero API will slow the response.
+- An empty body or `{}` is Xero's intent-to-receive check and answers 200 with
+  an empty body.
+- A bad signature, bad JSON or a bad shape all answer 401, not 400.
+- A Contact flagged both customer and supplier queues two entities, `customer`
+  and `vendor`. A Contact with neither flag is skipped.
+- An event category other than `CONTACT` or `INVOICE` is logged and skipped,
+  and the delivery still succeeds.
+- A tenant whose accounting sync is turned off is skipped before any Xero call
+  (`isAccountingSyncEnabled`).
 
-## Queuing the sync (Inngest, not Trigger.dev)
+## Where to start reading
 
-`trigger(...)` from `@carbon/jobs` is an **Inngest** event send, despite a stale
-"Trigger.dev" comment in the route. `trigger("sync-external-accounting", payload)` maps to
-Inngest event `carbon/sync-external-accounting` (`packages/lib/src/trigger.ts`), handled by
-`packages/jobs/src/inngest/functions/integrations/sync-external-accounting.ts`. Payload is
-`AccountingSyncPayload`: `{ companyId, provider: ProviderID.XERO, syncType: "webhook",
-syncDirection: "pull-from-accounting", entities, metadata: { tenantId, raw } }`. For the
-downstream syncer architecture see `accounting-sync-handlers.md`.
+- The route: `action` in `apps/erp/app/routes/api+/webhook.xero.ts`.
+- The signature: `verifySignature` in the same file.
+- Which company a tenant is: `getAccountingIntegration`, then
+  `getStoredTenantId`.
+- The job it queues: `packages/jobs/src/inngest/functions/integrations/sync-external-accounting.ts`.
 
-## Gotchas
+## Domain terms
 
-- Verification is **fail-closed**: no `XERO_WEBHOOK_SECRET` = every delivery is `401`.
-- Validation/parse failures return **401** (not 400) — only the intent handshake and the
-  fully-processed case return 200.
-- The route fans out extra synchronous Xero GETs per event before responding.
-- `getAccountingIntegration` resolves by `companyId` first, then by the stored tenant
-  (`metadata->credentials->>tenantId` or `metadata->credentials->providerMetadata->>tenantId`,
-  each a separate parameterised `.eq()`; more than one company on one tenant resolves
-  to nothing). Because a company-id match also succeeds, the route re-checks the
-  resolved row's own tenant against the event (step 6).
-- Only `CONTACT` and `INVOICE` events are processed. Any other category (Xero also
-  offers credit notes, payments, prepayments, overpayments) or event type is logged
-  ("Ignoring Xero event Carbon does not read") and skipped, so ticking an extra topic
-  in the Xero app never fails the delivery.
+- **Signature** — `x-xero-signature` is the base64 HMAC-SHA256 of the raw body,
+  keyed by `XERO_WEBHOOK_SECRET`. Hash the raw text, never re-serialized JSON.
+- **Fail closed** — with `XERO_WEBHOOK_SECRET` unset every delivery is 401.
+  The variable stays optional so an instance without Xero still boots.
+- **Tenant binding** — `getAccountingIntegration` matches a company id OR a
+  stored tenant id. The route trusts the row only when its own stored tenant
+  equals the event's `tenantId`.
+- **Thin events** — an event carries only a category, a type and a
+  `resourceId`. The route calls Xero back (`GET /Contacts/{id}`,
+  `GET /Invoices/{id}`) to learn the Carbon entity type, so a slow Xero slows
+  the answer.
+- **`ACCREC` and `ACCPAY`** — an `ACCREC` invoice is a sales `invoice`; an
+  `ACCPAY` invoice is a purchase `bill`.
+- **No payment webhook** — Xero sends none. Paying an invoice fires an Invoice
+  update, so the route also queues one `payment` pull per payment on the
+  invoice. The accounting pull sweep stays the guarantee.
+- **`trigger`** — an Inngest event send (`carbon/sync-external-accounting`),
+  one per tenant, with `syncType: "webhook"`.
+
+## Never
+
+- Read the body as JSON before verifying the signature.
+- Trust the integration row `getAccountingIntegration` returns without the
+  tenant re-check.
+- Answer non-2xx for an event category Carbon does not read. Xero would count it
+  as a failed delivery.
+
+## How it connects
+
+- **Accounting sync** — the queued job runs the syncers; see
+  `.claude/rules/accounting-sync-handlers.md`.
+- **Contacts** — what a Contact pull writes: `.claude/rules/xero-api-contact-structure.md`.
+- **env** — `XERO_WEBHOOK_SECRET` is declared in `packages/env/src/schema.ts`.
+
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=erp
+pnpm exec turbo run typecheck --filter=@carbon/ee
+```
+
+## Design records
+
+- Sync engine: `.claude/rules/accounting-sync-handlers.md`
+- The package: `packages/ee/AGENTS.md`

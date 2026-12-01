@@ -12,143 +12,107 @@ paths:
 
 # Issue sync (Linear and Jira)
 
-Two-way sync between a Carbon **synced record** and one Linear or Jira **issue**.
-Spec: `.ai/specs/2026-10-17-issue-tracker-sync.md`. The tracker clients and their
-webhooks are in `linear-integration.md` and `jira-integration.md`; this rule is the
-engine both trackers share.
+The engine that keeps a Carbon **synced record** and one Linear or Jira issue in
+step, both ways. The tracker clients and webhooks have their own rules (see
+Design records).
 
-## Synced records
+This file holds only what the code and the tests cannot say. How the subsystem
+behaves is in its tests; why a function does what it does is in its doc comment.
+If this file and the code disagree, the code is right: fix this file.
 
-`syncedEntities` (`packages/ee/src/issue-sync/entities.ts`, `@carbon/ee/issue-sync`)
-names each table that can link to an issue, and the columns the sync reads:
+## The rules are the test titles
 
-| Table | Parent | Text column | Fields | Permission |
-|---|---|---|---|---|
-| `nonConformanceActionTask` | `nonConformanceId` | `notes` | status, assignee, dueDate, description | `update: quality` |
-| `changeOrderActionTask` | `changeOrderId` | `notes` | status, assignee, dueDate, description | `update: parts` |
-| `projectElement` (every type) | `projectId` | `description` | title (`name`), description, status (state group), assignee (`ownerId`), priority, dueDate (`targetDate`) | `update: projects` |
+Each test title states one rule of the engine. List them before you change
+anything:
 
-It replaced `@carbon/ee/action-task-entity` (`actionTaskEntities`); the routes and
-`getActionTaskWithParent` (`shared.service.ts`) read it. `detailPath(parentId, id)`
-is the Carbon back-link on the issue.
+```bash
+# Unit tests beside the engine
+cd packages/ee && pnpm exec vitest list src/issue-sync
+# The subscriptions and the signed webhooks, against a real database
+cd e2e && pnpm exec vitest list database/integrations/issue-sync-subscriptions database/integrations/webhooks
+```
 
-## The link and its sync snapshot
+- The state group and completion helpers the engine calls are tested in
+  `packages/database/src/project-plan-states.test.ts`.
 
-A link is one `externalIntegrationMapping` row: `entityType`, `entityId`,
-`integration` (`linear` / `jira`), `externalId` (the issue id), `metadata`.
-`metadata` is the issue as the dialogs show it (`LinearIssue` / `JiraIssueMapping`)
-plus a `sync` key (`LinkSyncSchema`, `types.ts`):
+Write a title as the rule ("never bounces a write back to the side it came
+from"), never as the mechanism.
 
-- `sync.values[field] = { carbon, remote }` — what the last sync agreed on. `carbon`
-  is `carbonValues(row)`, `remote` is `linearValues` / `jiraValues` of the issue
-  (`canonical.ts`). A description is an FNV-1a hash (`hashText`), not the text.
-- `sync.refused = { at, fields, reason }` — the last inbound change a lock refused.
+## Rules no test proves yet
 
-The two values are the **echo guard**. Outbound pushes a field only when the row
-differs from `carbon` (`changedOutbound`); inbound applies a field only when the issue
-differs from `remote` (`changedInbound`). Each side writes both values after it acts,
-so the event its own write raises finds nothing to do. Pinned by `echo.test.ts`.
-`hashText` sorts object keys first (a JSONB column returns them re-ordered), and a
-rich text with no text in it is `null` on both sides.
+The code states these. Add the test before you rely on one, then delete its
+line here.
 
-A **first sync** — a new link, or a link with no `sync` (made before the engine) —
-has nothing to compare with. Outbound it pushes only what Carbon has
-(`firstSyncOutbound`); inbound it takes the issue's values but no empty one, and never
-over a description Carbon has (`firstSyncInbound`). An empty value never overwrites a
-real one.
+- A push skips the links of a tracker that is not installed and active
+  (`pushRecords`).
+- One issue drives one record: linking an issue already linked to another
+  record is refused (`issueLinkedElsewhere`).
+- A deleted issue deletes its link and keeps the record (`unlinkDeletedIssue`).
+- A deleted record deletes its links and never deletes an issue (`deleteLinks`).
+- When Jira refuses a combined update, the push sends each field alone
+  (`pushToJira`).
+- A dataset apply or a restore pushes nothing: `dispatch_event_batch` skips
+  `ISSUE_SYNC` while `app.sync_in_progress` is set.
+- A link on a Closed project is refused (`projectElementLinkRefusal`).
 
-`writeLinks` upserts on `(entityType, entityId, integration, companyId)` with the
-service role (the table has no UPDATE policy). Never delete-and-reinsert a link: that
-drops the snapshot.
+## Where to start reading
 
-## Outbound: an event subscription, not route calls
+- What can sync, and which fields: `syncedEntities`
+  (`packages/ee/src/issue-sync/entities.ts`).
+- Outbound: `pushRecords`; the jobs that call it: `issueSyncPushFunction`.
+- Inbound: `applyIssue`, then `lockedFields`.
+- Linking: `linkExistingIssue`, `linkNewIssue`.
+- The listener on each synced table: `ensureIssueSyncSubscriptions`.
 
-1. Every write to a synced table raises an `ISSUE_SYNC` event
-   (`ensureIssueSyncSubscriptions`, subscription `${tracker}-issue-sync`, UPDATE and
-   DELETE). The Linear and Jira install, settings-save and uninstall hooks
-   (`hooks.server.ts`) converge it; the link routes and the inbound jobs converge it
-   too, so an old install heals on first use.
-2. The queue sends `carbon/event-issue-sync`. `issueSyncFunction`
-   (`jobs/.../events/issue-sync.ts`) fans the batch out per company.
-3. `issueSyncPushFunction` (`carbon/issue-sync.push`) runs `pushRecords` for UPDATEs
-   and `deleteLinks` for DELETEs.
-4. `pushRecords` skips links of a tracker that is not active, reads the CURRENT
-   rows (the event is a hint), pushes the changed
-   fields (`trackers/linear.server.ts`, `trackers/jira.server.ts`), reads the issue
-   back, and stores what the tracker really holds as `remote`.
+## Domain terms
 
-So any writer reaches the tracker: routes, MCP, the API, workflows, postings
-and the supplier portal. `dispatch_event_batch` skips `ISSUE_SYNC` while
-`app.sync_in_progress` is set, so a dataset apply or a restore pushes nothing.
+- **Link** — one `externalIntegrationMapping` row: the issue id as
+  `externalId`, the issue as the dialogs show it as `metadata`, plus a `sync`
+  key (`LinkSyncSchema`).
+- **Snapshot** — the `values` key of `sync`: per field, the Carbon value and the
+  tracker value the last sync agreed on. A description is stored as a hash.
+- **Echo guard** — each side acts only on a field that differs from its half of
+  the snapshot, then writes both halves. So the event its own write raises does
+  nothing.
+- **First sync** — a link with no snapshot. An empty value never overwrites a
+  real one.
+- **Refusal** — the `refused` key of `sync`: the last inbound change a lock
+  refused. Carbon keeps its value and does not push it back; the dialog shows
+  "Not applied".
+- **Element status** — a project element syncs its state's group, never the
+  company's own state.
 
-The push and the inbound jobs share `ISSUE_SYNC_CONCURRENCY`
-(`"issue-sync-" + companyId`, `scope: "env"`): a push and a pull of one company never
-interleave.
+## Never
 
-There is no route-level Linear or Jira push any more: `LinearNotificationService`,
-`JiraNotificationService`, `notifyTaskNotesChanged` and the `sync-notes` routes are
-gone. `notifyTaskStatusChanged` / `notifyTaskAssigned` remain for Slack only.
+- Delete and re-insert a link. It drops the snapshot. `writeLinks` upserts.
+- Push to a tracker from a route. Every write reaches the tracker through the
+  `ISSUE_SYNC` event; a link route sends `issue-sync-push` so the push runs
+  under the company's `ISSUE_SYNC_CONCURRENCY` key.
+- Write a link with the user's client. The table has no UPDATE or DELETE
+  policy; use the service role.
+- Trust a webhook payload's fields. Read the issue from the tracker.
 
-## Inbound
+## How it connects
 
-The webhook jobs call `applyIssue(client, { companyId, tracker, issueId })`
-(`engine.server.ts`):
+- **event system** — the `ISSUE_SYNC` handler type and the
+  `${tracker}-issue-sync` subscriptions; see `.claude/rules/event-system.md`.
+- **jobs** — `issueSyncFunction` fans a batch out per company; the Linear and
+  Jira webhook jobs call `applyIssue` or `unlinkDeletedIssue`.
+- **quality, items** — action tasks of an NCR and of a change notice. A task
+  on a Done or Cancelled change notice refuses inbound changes.
+- **projects** — elements. A locked plan refuses an inbound title and
+  description; a Closed project refuses every field.
+- **shared module** — the link operations and `getRecordIssueLinks`
+  (`apps/erp/app/modules/shared/shared.service.ts`).
 
-1. Read the link by `(integration, externalId, companyId)` and the issue from the
-   tracker.
-2. `changedInbound` picks the fields that moved.
-3. `lockedFields(type, ctx)` (`locks.ts`) removes the fields a lock protects: every
-   field of a task on a Done or Cancelled change notice; every field of an element on
-   a Closed project; an element's title and description while the plan is locked
-   (`isProjectPlanLocked`, `@carbon/database/project-plan` — they are plan-layer
-   fields). Progress fields of a locked plan still sync.
-4. Write the allowed fields; store the snapshot and the refusal.
+## Typecheck
 
-An assignee goes through `resolveInboundAssignee`: an unassigned issue clears the
-Carbon assignee; an assignee who matches no employee (or whose Jira email is hidden)
-leaves it unchanged. Carbon never pushes back over a refused tracker edit; the dialog
-shows "Not applied: <reason>" and a warning icon on its trigger.
+```bash
+pnpm exec turbo run typecheck --filter=@carbon/ee
+```
 
-A deleted issue (Linear `remove`, Jira `issue_deleted`) deletes the link
-(`unlinkDeletedIssue`) and keeps the Carbon record. A deleted Carbon record deletes
-its links (`deleteLinks`) and removes the back-link, best-effort; it never deletes an
-issue.
+## Design records
 
-## Linking
-
-- **Link existing** → `linkExistingIssue`: pull first (`applyIssue` with `initial`),
-  except a description the record already has. The route then sends
-  `carbon/issue-sync.push` (trigger `issue-sync-push`), which pushes that description.
-- **Create new** → `linkNewIssue` writes the link; the route sends
-  `carbon/issue-sync.push` with `initial: true`.
-- The routes never push inline: the push runs under the per-company key, so the
-  webhook it raises cannot overtake the snapshot it writes.
-- Both refuse an issue already linked to another record: the inbound job finds a
-  link by the issue id, so one issue drives one record.
-
-## Project elements
-
-- An element's `status` value is its state's **group**
-  (`carbonValues(..., { stateGroupById })`); the tracker knows no company-specific
-  state. Outbound: `groupToLinearType` → the team's first state of that type, or
-  `groupToJiraCategory` → a transition. Inbound: `linearTypeToGroup` /
-  `jiraCategoryToGroup` (`new` keeps Backlog, `done` keeps Cancelled), then
-  `pickStateForGroup` keeps the element's own state when it is in the group, else the
-  group's default; `completedAtForGroup` sets `completedAt` as
-  `updateProjectElementField` does. Both helpers are in `@carbon/database/project-plan`.
-- Priority: `priorityToLinear` / `linearToPriority` (0 None … 4 Low);
-  `priorityToJira` / `jiraToPriority` by name (Lowest → Low), and the push sends a
-  Jira name only when `listPriorities` has it.
-- Jira: a status push to the category the issue is already in sends no transition
-  (Backlog → Unstarted, Completed → Cancelled). When Jira refuses a combined update (a
-  field not on the edit screen), the push retries each field alone.
-- The Linear and Jira dialogs sit beside "Add line" in the element's Plan section
-  (`ElementPlanLines` `toolbarExtras`, from `ElementView.tsx`); a Parameter, which has
-  no Plan section, shows them in the header. The project element page reads the links with
-  `getRecordIssueLinks` (`shared.service.ts`).
-- Link Existing opens with the 10 most recently updated issues (`listRecentIssues`;
-  Jira: `searchIssues` with no text) and searches as the user types. Create New starts
-  from the record's title and description (`getNewIssueDefaults`, Markdown). `projectElementLinkRefusal`
-  (`shared.service.ts`) refuses a link on a Closed project.
-- Start date, labels, milestone and the parent link do not sync.
-
+- `.ai/specs/2026-10-17-issue-tracker-sync.md`
+- Tracker clients and webhooks: `.claude/rules/linear-integration.md`,
+  `.claude/rules/jira-integration.md`

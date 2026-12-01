@@ -9,66 +9,72 @@ paths:
 
 # AI SDK Usage in Carbon
 
-Carbon uses the [Vercel AI SDK](https://ai-sdk.dev/) **v7**. Versions live in the pnpm
-catalog (`pnpm-workspace.yaml`): `ai`, `@ai-sdk/openai`, `@ai-sdk/anthropic` and
-`@ai-sdk/react` must move together, because each provider release pins one
-`@ai-sdk/provider-utils` and `@ai-sdk/react` pins an exact `ai`. `erp`, `ee` and `jobs`
-all take `ai` from `catalog:`. v7 is ESM-only and needs Node ≥ 22.
+Applies whenever code calls the Vercel AI SDK (`ai` and the `@ai-sdk` packages): a structured
+extraction, the in-app agent's stream, or its browser hook.
 
-`ai@4` still appears in the lockfile through `linguito` (the translation CLI, dev only).
-That is expected and nothing imports it.
+## Do
 
-## v7 idioms (the deprecated v5/v6 names still compile; don't use them)
+- Take `ai`, `@ai-sdk/openai`, `@ai-sdk/anthropic` and `@ai-sdk/react` from the
+  pnpm catalog (`pnpm-workspace.yaml`) as `catalog:`.
+- Move those four versions together. Each provider release pins one
+  `@ai-sdk/provider-utils`, and `@ai-sdk/react` pins an exact `ai`.
+- Write the v7 names. The v5 and v6 names still compile; do not use them:
+  - `instructions`, not "system".
+  - `isStepCount(n)`, not "stepCountIs".
+  - `onEnd` (on `streamText` and on a UI stream), not "onFinish".
+  - `event.usage` for all steps, not "totalUsage".
+  - `usage.inputTokenDetails.cacheReadTokens`, not "cachedInputTokens".
+  - `await convertToModelMessages(...)`: it is async.
+  - `createUIMessageStreamResponse` with the standalone `toUIMessageStream`, not
+    "result.toUIMessageStreamResponse".
+  - `generateText` with `output: Output.object({ schema })`, then read
+    `output`. Not `generateObject`, "schemaName" or "schemaDescription".
+- Make every property of an `Output.object` schema required. `@ai-sdk/openai`
+  sends the schema in OpenAI's strict mode, which refuses optional keys with
+  "invalid_json_schema". Use `.nullable()` for "may be absent".
+- Design the schema for the answer the model gives, not by reusing a data
+  validator. A `.partial()` or `.optional()` validator fails in strict mode.
+- Pass `consumeSseStream: consumeStream` to `createUIMessageStreamResponse`, so
+  `onEnd` still runs after the browser disconnects.
+- Record a model error in `streamText`'s `onError`, not from the UI stream's
+  outcome.
+- Choose the agent's provider and models in `packages/utils/src/llm.ts`
+  (`agentProvider`, `agentChatModel`, `agentTitleModel`).
 
-| Use | Not |
-|---|---|
-| `instructions` | `system` |
-| `isStepCount(n)` | `stepCountIs(n)` |
-| `onEnd` (on `streamText` and on UI streams) | `onFinish` |
-| `event.usage` (all steps) | `totalUsage` |
-| `usage.inputTokenDetails.cacheReadTokens` | `cachedInputTokens` |
-| `await convertToModelMessages(...)` | the sync call (it is async now) |
-| `createUIMessageStreamResponse({ stream: toUIMessageStream({ stream: result.stream, … }) })` | `result.toUIMessageStreamResponse(…)` |
-| `generateText({ output: Output.object({ schema, name?, description? }) })`, read `output` | `generateObject` / `schemaName` / `schemaDescription` |
+## Never
 
-## Structured extraction (`generateText` + `Output.object`)
+- Import `@ai-sdk/anthropic` outside the provider registry,
+  `apps/erp/app/modules/agent/agent.provider.ts`.
+- Import `ai` in code that must run on Node below 22. v7 is ESM-only.
+- Remove ai 4 from the lockfile. It comes from `linguito`, the dev-only
+  translation CLI, and nothing imports it.
 
-| File | Model | Purpose |
-|---|---|---|
-| `apps/erp/app/routes/api+/ai+/csv+/$table.columns.tsx` | `gpt-4o` | Map CSV import columns → DB fields |
-| `apps/erp/app/routes/x+/quote+/$quoteId.drag.tsx` | `gpt-4o-mini` | Parse 3D model filename → part id + revision |
-| `apps/erp/app/modules/quality/quality.service.ts` (`runInspectionBalloonRegionVisionAnalysis`) | `gpt-4o` | Vision: dimension callouts from drawing crops |
-| `packages/ee/src/accounting/core/account-mapping-ai.ts` | `openAiCategorizationModel` | Map GL accounts to a provider's chart |
-| `packages/ee/src/paperless-parts/lib/lib.ts` (2) | `openAiCategorizationModel` | Substance / material properties |
-| `packages/jobs/src/inngest/functions/tasks/onboard.ts` | `gpt-4o` | Lead quality (Warm/Cold) |
+## Enforced by a check
 
-```ts
-const { output } = await generateText({
-  model: openai("gpt-4o"),
-  output: Output.object({ schema }),
-  prompt
-});
-```
+None. No conformance check or oxlint rule covers the SDK.
 
-`@ai-sdk/openai` 4 sends `Output.object` schemas in OpenAI's **strict** mode (v5 did not),
-which refuses optional keys: every property must be required, with `.nullable()` for "may be
-absent". A `.partial()` / `.optional()` schema fails with `invalid_json_schema` — and the CSV
-column route used to swallow that and return no mappings. Design the schema for the ANSWER the
-model gives (the CSV route asks for column names, so each field is a `z.string()`), not by
-reusing a data validator.
+## Copy from
 
-## The in-app agent (streaming)
+- Structured extraction with a strict schema:
+  `apps/erp/app/routes/api+/ai+/csv+/$table.columns.tsx` (the action).
+- Vision extraction: `runInspectionBalloonRegionVisionAnalysis`
+  (`apps/erp/app/modules/quality/quality.service.ts`).
+- Part number and revision from a file name: `createQuoteLineForFile`
+  (`apps/erp/app/modules/sales/sales.service.ts`).
+- The streaming, tool-using agent: `streamChat`
+  (`apps/erp/app/modules/agent/agent.service.ts`).
+- The browser side: `useChat` with `DefaultChatTransport`
+  (`apps/erp/app/modules/agent/hooks/useAgentThread.ts`).
 
-`apps/erp/app/modules/agent/` is the only streaming, multi-turn, tool-using use.
-`streamChat` (`agent.service.ts`) runs `streamText`, converts its `stream` with the
-standalone `toUIMessageStream` (`generateMessageId` mints the stored row's id; `onEnd`
-persists the answer) and returns it with `createUIMessageStreamResponse`, where
-`consumeSseStream: consumeStream` keeps `onEnd` running after a browser disconnect.
-A model error is recorded by `streamText`'s `onError`, not by the UI stream's outcome.
-The browser side is `useChat` + `DefaultChatTransport` from `@ai-sdk/react`
-(`hooks/useAgentThread.ts`). History, persistence and the docs tools are covered in
-`agent-knowledge-base.md`.
+## Terms
 
-The provider registry (`agent.provider.ts`) is the only importer of `@ai-sdk/anthropic`.
-The runtime provider is `agentProvider` (`openai`) in `packages/utils/src/llm.ts`, with
-`agentChatModel` (`gpt-4.1-mini`) and `agentTitleModel` (`gpt-4o-mini`).
+- **The in-app agent** — `apps/erp/app/modules/agent/`. The only streaming,
+  multi-turn, tool-using use of the SDK.
+- **Structured extraction** — a one-shot `generateText` that returns typed
+  data: CSV column mapping, part numbers from a file name, drawing callouts,
+  GL account mapping, Paperless Parts material properties, onboarding lead
+  quality.
+
+## See also
+
+- Agent history, persistence and docs tools: `.claude/rules/agent-knowledge-base.md`
