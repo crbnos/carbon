@@ -37,17 +37,7 @@ import type { PurchaseInvoiceLedgerPreview } from "~/modules/invoicing/invoicing
 import type { action as postToLedgerAction } from "~/routes/x+/purchase-invoice+/$invoiceId.post-to-ledger";
 import { path } from "~/utils/path";
 
-/** Posts a purchase invoice from before the accounting cutover, whose amount
- *  never reached the GL, as the invoice posting would post it today. Shows
- *  the journal first; the server builds both from the same plan. */
-export default function PurchaseInvoicePostToLedgerModal({
-  invoiceId,
-  cutoverDate,
-  defaultPostingDate,
-  defaultOffsetAccountId,
-  open,
-  onClose
-}: {
+type PostToLedgerProps = {
   invoiceId: string;
   /** The earliest date the journal can take. */
   cutoverDate: string;
@@ -56,9 +46,39 @@ export default function PurchaseInvoicePostToLedgerModal({
   /** The company's Migration Clearing account, the offset unless another
    *  is chosen. */
   defaultOffsetAccountId: string | null;
-  open: boolean;
   onClose: () => void;
-}) {
+};
+
+/** Posts a purchase invoice from before the accounting cutover, whose amount
+ *  never reached the GL, as the invoice posting would post it today. Shows
+ *  the journal first; the server builds both from the same plan. */
+export default function PurchaseInvoicePostToLedgerModal({
+  open,
+  ...props
+}: PostToLedgerProps & { open: boolean }) {
+  return (
+    <Modal
+      open={open}
+      onOpenChange={(isOpen) => {
+        if (!isOpen) props.onClose();
+      }}
+    >
+      <ModalContent size="large">
+        <PostToLedgerBody {...props} />
+      </ModalContent>
+    </Modal>
+  );
+}
+
+/** The dialog's content: Radix unmounts it on close, so the date, the offset
+ *  and the preview start again from the defaults on each open. */
+function PostToLedgerBody({
+  invoiceId,
+  cutoverDate,
+  defaultPostingDate,
+  defaultOffsetAccountId,
+  onClose
+}: PostToLedgerProps) {
   const { t } = useLingui();
   const baseCurrency = useBaseCurrency();
   const [postingDate, setPostingDate] = useState(defaultPostingDate);
@@ -66,18 +86,20 @@ export default function PurchaseInvoicePostToLedgerModal({
     defaultOffsetAccountId ?? undefined
   );
 
-  // Read again for each date and offset; the last answer stays on screen
-  // while the next loads.
+  // Read for each date and offset, and on each open; the last answer stays
+  // on screen while the next loads. Not invalidated by saves: the post itself
+  // is one, and a re-read after it is refused (the payable is in the GL)
+  // while the dialog closes.
   const search = new URLSearchParams({ postingDate });
   if (offsetAccountId) search.set("openingOffsetAccountId", offsetAccountId);
   const preview = useLoaderQuery<{
     data: PurchaseInvoiceLedgerPreview | null;
     error: { message: string } | null;
   }>(
-    open && postingDate
+    postingDate
       ? `${path.to.api.purchaseInvoiceLedgerPreview(invoiceId)}?${search}`
       : null,
-    { keepPreviousData: true, refetchOnMount: "always" }
+    { keepPreviousData: true, refetchOnMount: "always", invalidate: false }
   );
 
   const fetcher = useAction<typeof postToLedgerAction>({
@@ -97,136 +119,126 @@ export default function PurchaseInvoicePostToLedgerModal({
   const totalCredit = lines.reduce((sum, line) => sum + line.credit, 0);
 
   return (
-    <Modal
-      open={open}
-      onOpenChange={(isOpen) => {
-        if (!isOpen) onClose();
+    <ValidatedForm
+      method="post"
+      action={path.to.purchaseInvoicePostToLedger(invoiceId)}
+      validator={purchaseInvoicePostToLedgerValidator}
+      defaultValues={{
+        postingDate: defaultPostingDate,
+        openingOffsetAccountId: defaultOffsetAccountId ?? undefined
       }}
+      fetcher={fetcher}
     >
-      <ModalContent size="large">
-        <ValidatedForm
-          method="post"
-          action={path.to.purchaseInvoicePostToLedger(invoiceId)}
-          validator={purchaseInvoicePostToLedgerValidator}
-          defaultValues={{
-            postingDate: defaultPostingDate,
-            openingOffsetAccountId: defaultOffsetAccountId ?? undefined
-          }}
-          fetcher={fetcher}
-        >
-          <ModalHeader>
-            <ModalTitle>
-              <Trans>Post to GL</Trans>
-            </ModalTitle>
-            <ModalDescription>
-              <Trans>
-                This invoice was posted before the accounting cutover, and its
-                amount never reached the GL, so payments cannot be applied to
-                it. Posting books what each line would book today: received
-                goods clear GR/IR, goods still in stock add to their inventory
-                cost, used goods go to purchase price variance, and Accounts
-                Payable is credited for the invoice. The invoice itself does not
-                change.
-              </Trans>
-            </ModalDescription>
-          </ModalHeader>
-          <ModalBody className="flex flex-col gap-4">
-            <DatePicker
-              name="postingDate"
-              label={t`Posting Date`}
-              minValue={parseDate(cutoverDate)}
-              onChange={(date) => setPostingDate(date ?? "")}
-            />
-            {result?.data?.hasOpeningValue && (
-              <Account
-                name="openingOffsetAccountId"
-                label={t`Offset for value in the opening balance`}
-                helperText={t`Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory.`}
-                onChange={(account) => setOffsetAccountId(account?.value)}
-              />
-            )}
-            {refusal ? (
-              <Alert variant="destructive">
-                <AlertDescription>{refusal}</AlertDescription>
-              </Alert>
-            ) : loading && lines.length === 0 ? (
-              <div className="flex justify-center py-6">
-                <Spinner />
-              </div>
-            ) : (
-              <Table>
-                <Thead>
-                  <Tr>
-                    <Th>
-                      <Trans>Account</Trans>
-                    </Th>
-                    <Th className="text-right">
-                      <Trans>Debit</Trans>
-                    </Th>
-                    <Th className="text-right">
-                      <Trans>Credit</Trans>
-                    </Th>
-                  </Tr>
-                </Thead>
-                <Tbody>
-                  {lines.map((line) => (
-                    <Tr key={`${line.accountId}-${line.description}`}>
-                      <Td>
-                        <div>
-                          {line.accountNumber
-                            ? `${line.accountNumber} ${line.accountName}`
-                            : line.accountName}
-                        </div>
-                        {line.description !== line.accountName && (
-                          <div className="text-xs text-muted-foreground">
-                            {line.description}
-                          </div>
-                        )}
-                      </Td>
-                      <Td className="text-right">
-                        {line.debit ? (
-                          <Money value={line.debit} currency={baseCurrency} />
-                        ) : null}
-                      </Td>
-                      <Td className="text-right">
-                        {line.credit ? (
-                          <Money value={line.credit} currency={baseCurrency} />
-                        ) : null}
-                      </Td>
-                    </Tr>
-                  ))}
-                </Tbody>
-                <Tfoot>
-                  <Tr>
-                    <Td className="font-medium">
-                      <Trans>Total</Trans>
-                    </Td>
-                    <Td className="text-right font-medium">
-                      <Money value={totalDebit} currency={baseCurrency} />
-                    </Td>
-                    <Td className="text-right font-medium">
-                      <Money value={totalCredit} currency={baseCurrency} />
-                    </Td>
-                  </Tr>
-                </Tfoot>
-              </Table>
-            )}
-          </ModalBody>
-          <ModalFooter>
-            <HStack>
-              <Button type="button" variant="secondary" onClick={onClose}>
-                <Trans>Cancel</Trans>
-              </Button>
-              <Submit
-                withBlocker={false}
-                isDisabled={!!refusal || loading || lines.length === 0}
-              >
-                <Trans>Post</Trans>
-              </Submit>
-            </HStack>
-          </ModalFooter>
-        </ValidatedForm>
-      </ModalContent>
-    </Modal>
+      <ModalHeader>
+        <ModalTitle>
+          <Trans>Post to GL</Trans>
+        </ModalTitle>
+        <ModalDescription>
+          <Trans>
+            This invoice was posted before the accounting cutover, and its
+            amount never reached the GL, so payments cannot be applied to it.
+            Posting books what each line would book today: received goods clear
+            GR/IR, goods still in stock add to their inventory cost, used goods
+            go to purchase price variance, and Accounts Payable is credited for
+            the invoice. The invoice itself does not change.
+          </Trans>
+        </ModalDescription>
+      </ModalHeader>
+      <ModalBody className="flex flex-col gap-4">
+        <DatePicker
+          name="postingDate"
+          label={t`Posting Date`}
+          minValue={parseDate(cutoverDate)}
+          onChange={(date) => setPostingDate(date ?? "")}
+        />
+        {result?.data?.hasOpeningValue && (
+          <Account
+            name="openingOffsetAccountId"
+            label={t`Offset for value in the opening balance`}
+            helperText={t`Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory.`}
+            onChange={(account) => setOffsetAccountId(account?.value)}
+          />
+        )}
+        {refusal ? (
+          <Alert variant="destructive">
+            <AlertDescription>{refusal}</AlertDescription>
+          </Alert>
+        ) : loading && lines.length === 0 ? (
+          <div className="flex justify-center py-6">
+            <Spinner />
+          </div>
+        ) : (
+          <Table>
+            <Thead>
+              <Tr>
+                <Th>
+                  <Trans>Account</Trans>
+                </Th>
+                <Th className="text-right">
+                  <Trans>Debit</Trans>
+                </Th>
+                <Th className="text-right">
+                  <Trans>Credit</Trans>
+                </Th>
+              </Tr>
+            </Thead>
+            <Tbody>
+              {lines.map((line) => (
+                <Tr key={`${line.accountId}-${line.description}`}>
+                  <Td>
+                    <div>
+                      {line.accountNumber
+                        ? `${line.accountNumber} ${line.accountName}`
+                        : line.accountName}
+                    </div>
+                    {line.description !== line.accountName && (
+                      <div className="text-xs text-muted-foreground">
+                        {line.description}
+                      </div>
+                    )}
+                  </Td>
+                  <Td className="text-right">
+                    {line.debit ? (
+                      <Money value={line.debit} currency={baseCurrency} />
+                    ) : null}
+                  </Td>
+                  <Td className="text-right">
+                    {line.credit ? (
+                      <Money value={line.credit} currency={baseCurrency} />
+                    ) : null}
+                  </Td>
+                </Tr>
+              ))}
+            </Tbody>
+            <Tfoot>
+              <Tr>
+                <Td className="font-medium">
+                  <Trans>Total</Trans>
+                </Td>
+                <Td className="text-right font-medium">
+                  <Money value={totalDebit} currency={baseCurrency} />
+                </Td>
+                <Td className="text-right font-medium">
+                  <Money value={totalCredit} currency={baseCurrency} />
+                </Td>
+              </Tr>
+            </Tfoot>
+          </Table>
+        )}
+      </ModalBody>
+      <ModalFooter>
+        <HStack>
+          <Button type="button" variant="secondary" onClick={onClose}>
+            <Trans>Cancel</Trans>
+          </Button>
+          <Submit
+            withBlocker={false}
+            isDisabled={!!refusal || loading || lines.length === 0}
+          >
+            <Trans>Post</Trans>
+          </Submit>
+        </HStack>
+      </ModalFooter>
+    </ValidatedForm>
   );
 }

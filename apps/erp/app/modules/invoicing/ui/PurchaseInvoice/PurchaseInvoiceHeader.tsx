@@ -60,6 +60,13 @@ import PurchaseInvoicePostToLedgerModal from "./PurchaseInvoicePostToLedgerModal
 import PurchaseInvoiceRoundingModal from "./PurchaseInvoiceRoundingModal";
 import PurchaseInvoiceVoidModal from "./PurchaseInvoiceVoidModal";
 
+/** Set when the invoice can be posted to the GL after the cutover. */
+type LedgerPosting = {
+  cutoverDate: string;
+  defaultPostingDate: string;
+  defaultOffsetAccountId: string | null;
+};
+
 const PurchaseInvoiceHeader = () => {
   const { t } = useLingui();
   const permissions = usePermissions();
@@ -70,6 +77,13 @@ const PurchaseInvoiceHeader = () => {
   const voidModal = useDisclosure();
   const roundingModal = useDisclosure();
   const postToLedgerModal = useDisclosure();
+  // The Post to GL dialog's facts as of its last opening, kept after it
+  // closes. The post makes the invoice ineligible, and the page's
+  // revalidation must not take the dialog away before its submission
+  // settles, which is when it says it posted.
+  const [ledgerPosting, setLedgerPosting] = useState<LedgerPosting | null>(
+    null
+  );
   const deleteModal = useDisclosure();
   const forceDeleteModal = useDisclosure();
   const { trigger: auditLogTrigger, drawer: auditLogDrawer } = useAuditLog({
@@ -99,12 +113,7 @@ const PurchaseInvoiceHeader = () => {
       purchaseInvoice: PurchaseInvoice;
       purchaseInvoiceLines: PurchaseInvoiceLine[];
       orgHasCredits: boolean;
-      /** Set when the invoice can be posted to the GL after the cutover. */
-      ledgerPosting: {
-        cutoverDate: string;
-        defaultPostingDate: string;
-        defaultOffsetAccountId: string | null;
-      } | null;
+      ledgerPosting: LedgerPosting | null;
       rampMapping: {
         id: string;
         externalId: string | null;
@@ -242,7 +251,10 @@ const PurchaseInvoiceHeader = () => {
               !permissions.has({ "invoicing.purchaseInvoices": "Edit" }) ||
               !permissions.has({ "accounting.journalEntries": "Edit" })
             }
-            onClick={postToLedgerModal.onOpen}
+            onClick={() => {
+              setLedgerPosting(routeData.ledgerPosting);
+              postToLedgerModal.onOpen();
+            }}
           >
             <DropdownMenuIcon icon={<LuBookCheck />} />
             <Trans>Post to GL</Trans>
@@ -450,15 +462,13 @@ const PurchaseInvoiceHeader = () => {
         open={voidModal.isOpen}
         onClose={voidModal.onClose}
       />
-      {routeData?.ledgerPosting && (
+      {ledgerPosting && (
         <PurchaseInvoicePostToLedgerModal
           open={postToLedgerModal.isOpen}
           invoiceId={invoiceId}
-          cutoverDate={routeData.ledgerPosting.cutoverDate}
-          defaultPostingDate={routeData.ledgerPosting.defaultPostingDate}
-          defaultOffsetAccountId={
-            routeData.ledgerPosting.defaultOffsetAccountId
-          }
+          cutoverDate={ledgerPosting.cutoverDate}
+          defaultPostingDate={ledgerPosting.defaultPostingDate}
+          defaultOffsetAccountId={ledgerPosting.defaultOffsetAccountId}
           onClose={postToLedgerModal.onClose}
         />
       )}
