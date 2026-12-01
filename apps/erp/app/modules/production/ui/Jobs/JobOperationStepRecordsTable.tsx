@@ -167,12 +167,13 @@ const JobOperationStepRecordsTable = memo(
                 return null;
               case "Inspection":
                 return (
+                  // Pass/fail first: a narrow column clips the photos, never it.
                   <div className="flex gap-2 items-center text-sm">
-                    <StepFileThumbnails files={record.files} compact />
                     <Checkbox
                       checked={record.booleanValue ?? false}
                       aria-label={record.name}
                     />
+                    <StepFileThumbnails files={record.files} compact />
                   </div>
                 );
               default:

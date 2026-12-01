@@ -327,6 +327,19 @@ function PhotoCaptureRow({
             onChange={(e) => onChange({ label: e.target.value })}
           />
         </div>
+        <IconButton
+          aria-label={t`Remove photo ${number}`}
+          icon={<LuX />}
+          variant="ghost"
+          size="sm"
+          isDisabled={isDisabled}
+          className="shrink-0"
+          onClick={onRemove}
+        />
+      </div>
+      {/* Its own line: the step form's column is narrow, and on one line the
+          label input lost all its width. */}
+      <div className="flex w-full items-center justify-between gap-2 pl-14">
         <div className="flex shrink-0 items-center gap-1.5">
           <Switch
             id={requiredId}
@@ -377,15 +390,6 @@ function PhotoCaptureRow({
             />
           )}
         </div>
-        <IconButton
-          aria-label={t`Remove photo ${number}`}
-          icon={<LuX />}
-          variant="ghost"
-          size="sm"
-          isDisabled={isDisabled}
-          className="shrink-0"
-          onClick={onRemove}
-        />
       </div>
       {error && (
         <p className="pl-14 text-xs text-destructive">{t`Enter a label`}</p>
