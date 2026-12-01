@@ -116,3 +116,4 @@ pnpm exec turbo run typecheck --filter=erp
 Read the one for the feature you change. Each sits beside its code.
 
 - `apps/erp/app/modules/purchasing/docs/purchasing-conversion-factors.md`: Purchasing Conversion Factors
+- `apps/erp/app/modules/sales/docs/customer-supplier-database-schema.md`: the supplier tables

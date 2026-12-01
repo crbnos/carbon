@@ -103,8 +103,4 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `packages/jobs/src/inngest/functions/integrations/jira.ts`
-- `apps/erp/app/routes/api+/integrations.jira.*.ts`
-- `apps/erp/app/components/ActionTasks/Jira/**`
+Listed in the `paths:` of `.claude/rules/feature-guides/jira-integration.md`, which loads for those files and points here.

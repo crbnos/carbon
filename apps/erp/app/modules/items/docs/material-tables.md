@@ -87,6 +87,4 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `packages/database/supabase/migrations/*material*.sql`
+Listed in the `paths:` of `.claude/rules/feature-guides/material-tables.md`, which loads for those files and points here.

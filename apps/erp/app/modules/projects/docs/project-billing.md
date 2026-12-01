@@ -126,13 +126,4 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `apps/erp/app/modules/sales/sales.service.ts`
-- `apps/erp/app/modules/sales/contract-clin.ts`
-- `packages/ee/src/project-revenue/**`
-- `apps/erp/app/modules/accounting/project-revenue.ts`
-- `apps/erp/app/modules/accounting/ui/RevenueRecognition/ProjectRevenueProgress.ee.tsx`
-- `packages/utils/src/project-billing.ts`
-- `packages/jobs/src/invoicing/contract-funding.ts`
-- `apps/erp/app/modules/sales/ui/Contracts/ContractLineBilling*.tsx`
+Listed in the `paths:` of `.claude/rules/feature-guides/project-billing.md`, which loads for those files and points here.

@@ -111,9 +111,4 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `packages/database/src/supersession-pick.ts`
-- `apps/erp/app/modules/production/production.service.ts`
-- `packages/planning/src/mrp/**`
-- `apps/erp/app/modules/inventory/supersession-pick.ts`
+Listed in the `paths:` of `.claude/rules/feature-guides/supersession-system.md`, which loads for those files and points here.

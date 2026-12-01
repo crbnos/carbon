@@ -141,12 +141,4 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `e2e/database/projects/post-timesheet/**`
-- `e2e/database/projects/post-project-issue/**`
-- `e2e/database/projects/post-project-expense*`
-- `e2e/database/projects/post-project-stock-transfer*`
-- `packages/api/src/stock-stripes.ts`
-- `apps/erp/app/modules/inventory/grouped-receipt.ts`
-- `packages/ee/src/pegging/**`
+Listed in the `paths:` of `.claude/rules/feature-guides/projects-system.md`, which loads for those files and points here.

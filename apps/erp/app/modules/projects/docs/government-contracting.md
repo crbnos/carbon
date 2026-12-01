@@ -132,12 +132,4 @@ pnpm exec turbo run typecheck --filter=mes
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `packages/utils/src/timekeeping.ts`
-- `packages/utils/src/contract-funding.ts`
-- `packages/utils/src/rd-tax.ts`
-- `e2e/database/people/save-timesheet-entry.test.ts`
-- `e2e/database/people/submit-timesheet-week.test.ts`
-- `apps/mes/app/routes/x+/timesheet.tsx`
-- `apps/mes/app/components/Timesheet/**`
+Listed in the `paths:` of `.claude/rules/feature-guides/government-contracting.md`, which loads for those files and points here.

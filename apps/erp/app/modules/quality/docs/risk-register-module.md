@@ -76,7 +76,4 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `apps/erp/app/routes/x+/quality+/risks*.tsx`
-- `packages/database/supabase/migrations/*risk*.sql`
+Listed in the `paths:` of `.claude/rules/feature-guides/risk-register-module.md`, which loads for those files and points here.

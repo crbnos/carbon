@@ -120,13 +120,4 @@ pnpm exec turbo run typecheck --filter=@carbon/database
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `apps/erp/app/routes/x+/inspection+/**`
-- `apps/erp/app/routes/x+/inspection-document+/**`
-- `apps/erp/app/routes/x+/quality+/inspection-plans*.tsx`
-- `apps/mes/app/components/Inspection/**`
-- `apps/mes/app/routes/x+/inspection*.tsx`
-- `packages/database/src/quality.ts`
-- `packages/database/supabase/migrations/*inspection*.sql`
-- `apps/erp/app/modules/inventory/inventory.service.ts`
+Listed in the `paths:` of `.claude/rules/feature-guides/inspection-system.md`, which loads for those files and points here.

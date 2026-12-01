@@ -25,6 +25,9 @@ describe("guide-size-budget", () => {
     expect(found(".claude/rules/concurrency.md", 12_001)).toEqual([
       ".claude/rules/concurrency.md 12001 bytes"
     ]);
+    expect(
+      found(".claude/rules/feature-guides/kanban-system.md", 12_001)
+    ).toEqual([".claude/rules/feature-guides/kanban-system.md 12001 bytes"]);
   });
 
   it("guide-size-budget flags a feature doc over the limit of a rule", () => {

@@ -10,8 +10,9 @@ import type { SourceFile } from "../check";
 
 export type Guides = {
   /**
-   * Every tracked `AGENTS.md`, `CLAUDE.md`, `.claude/rules/*.md` and feature
-   * doc (see `isFeatureDoc`), with its text.
+   * Every tracked `AGENTS.md`, `CLAUDE.md`, rule (see `isRule`) and feature
+   * doc (see `isFeatureDoc`), with its text. A `CLAUDE.md` is loaded so
+   * `no-claude-md` can see it.
    */
   guides: SourceFile[];
   /** Every tracked file, repo-relative and sorted. */
@@ -19,6 +20,16 @@ export type Guides = {
   /** The paths the root `.gitignore` names literally: files a build generates. */
   generated: string[];
 };
+
+/**
+ * A rule: any `.md` under `.claude/rules/`, at any depth. A top-level rule
+ * (`.claude/rules/<name>.md`) is a convention for code anywhere; one in a
+ * subfolder, such as `.claude/rules/feature-guides/<name>.md`, is a pointer:
+ * `paths:` frontmatter and a sentence naming the guide to read.
+ */
+export function isRule(path: string): boolean {
+  return /^\.claude\/rules\/.+\.md$/.test(path);
+}
 
 /**
  * A feature doc: `<folder>/docs/<name>.md` under `apps/`, `packages/`,
@@ -44,7 +55,7 @@ export function loadGuides(root: string): Guides {
     .filter(
       (path) =>
         /(?:^|\/)(?:AGENTS|CLAUDE)\.md$/.test(path) ||
-        /^\.claude\/rules\/[^/]+\.md$/.test(path) ||
+        isRule(path) ||
         isFeatureDoc(path)
     )
     .map((path) => ({
@@ -73,29 +84,27 @@ export type RuleGlob = {
 };
 
 /**
- * Every glob in the `paths:` frontmatter of `.claude/rules/*.md`, block list
+ * Every glob in the `paths:` frontmatter of a rule (see `isRule`), block list
  * or inline `[...]` list, with how many tracked files it matches. tinyglobby
  * globs the disk; an untracked or gitignored file it finds does not count.
  */
 export function loadRuleGlobs(root: string): RuleGlob[] {
   const tracked = trackedFiles(root);
   const isTracked = new Set(tracked);
-  return tracked
-    .filter((path) => /^\.claude\/rules\/[^/]+\.md$/.test(path))
-    .flatMap((file) =>
-      frontmatterPaths(readFileSync(join(root, file), "utf8")).map(
-        ({ glob, line }) => ({
-          file,
-          line,
-          glob,
-          matched: globSync(glob, {
-            cwd: root,
-            dot: true,
-            ignore: ["**/node_modules/**", "**/.git/**"]
-          }).filter((path) => isTracked.has(path)).length
-        })
-      )
-    );
+  return tracked.filter(isRule).flatMap((file) =>
+    frontmatterPaths(readFileSync(join(root, file), "utf8")).map(
+      ({ glob, line }) => ({
+        file,
+        line,
+        glob,
+        matched: globSync(glob, {
+          cwd: root,
+          dot: true,
+          ignore: ["**/node_modules/**", "**/.git/**"]
+        }).filter((path) => isTracked.has(path)).length
+      })
+    )
+  );
 }
 
 /** Each glob of a markdown file's `paths:` frontmatter, with its 1-based line. */

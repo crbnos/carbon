@@ -107,12 +107,4 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `packages/jobs/src/inngest/functions/events/issue-sync.ts`
-- `packages/jobs/src/inngest/functions/integrations/linear.ts`
-- `packages/jobs/src/inngest/functions/integrations/jira.ts`
-- `apps/erp/app/routes/api+/integrations.linear.*.ts`
-- `apps/erp/app/routes/api+/integrations.jira.*.ts`
-- `apps/erp/app/components/ActionTasks/Linear/**`
-- `apps/erp/app/components/ActionTasks/Jira/**`
+Listed in the `paths:` of `.claude/rules/feature-guides/issue-sync.md`, which loads for those files and points here.

@@ -55,10 +55,14 @@ line here.
 - Parsed SQL: the header of `src/sources/sql.ts`. Parsed TypeScript:
   `parseTypescript` in `src/sources/syntax.ts`.
 - Proof a check must give: `src/provenance.ts`.
-- The agent guide checks (`src/conformance/guides/`): rules, `AGENTS.md`
-  files and feature docs, all read by `loadGuides` in `src/sources/guides.ts`.
-  `feature-doc-linked` fails a feature doc its nearest `AGENTS.md` does not
-  name.
+- The agent guide checks (`src/conformance/guides/`): rules (any `.md` under
+  `.claude/rules/`, subfolders included), `AGENTS.md` files and feature docs,
+  all read by `loadGuides` in `src/sources/guides.ts`. `guide-path-exists`,
+  `guide-size-budget`, `rule-glob-matches`, `feature-doc-linked` (a feature
+  doc its nearest `AGENTS.md` names), `no-claude-md` (no tracked `CLAUDE.md`),
+  `rule-in-task-router` (top-level rules and the root Task Router list agree)
+  and `rule-covers-one-feature` (a top-level rule whose globs all sit in one
+  feature's folder moves there).
 
 ## Domain terms
 

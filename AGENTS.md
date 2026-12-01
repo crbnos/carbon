@@ -8,6 +8,7 @@ Carbon is a manufacturing ERP/MES/QMS. Apps: `erp`, `mes`, `academy`, `starter`,
 - A guide or rule holds only what code and tests cannot say, and points at the code for the rest.
 - How a feature behaves is in its test titles. List them with `vitest list` before you change it.
 - If a guide and the code disagree, the code is right: fix the guide.
+- Claude Code 2.1.277+ reads each `AGENTS.md` itself. Never add a `CLAUDE.md` or `CLAUDE.local.md`: one turns that off below it.
 
 ## Always
 
@@ -80,6 +81,7 @@ pnpm db:check:backups        # would customer backups still restore
 - A guide (`AGENTS.md` beside the code) maps one module, package or feature folder: `apps/erp/app/modules/<module>/AGENTS.md`,
   `packages/<name>/AGENTS.md`, `packages/ee/src/<feature>/AGENTS.md`.
 - A feature guide (`docs/<feature>.md` beside the code) holds one feature. The nearest `AGENTS.md` lists it; read it on demand.
+- A pointer rule (`.claude/rules/feature-guides/<feature>.md`) loads for a feature's files elsewhere and names its guide.
 - Knowledge about one feature never goes in a rule. Specs: `.ai/specs/`. New module: `.ai/docs/module-conventions.md`.
   Also `ci/checks/AGENTS.md`, `docs/content/AGENTS.md`, `e2e/ui/README.md`.
 
@@ -91,7 +93,7 @@ Rules, by area:
 - Server: conventions-services, module-files, concurrency, authentication-system, environment-configuration, audit-log-system,
   event-system, workflow-event-system, workflow-edge-function, numeric-precision, date-handling
 - UI: conventions-ui, conventions-forms, flash-system, i18n-lingui-system, table-infinite-scroll, table-csv-export, clientAction-patterns,
-  realtime-system, service-workers, erp-routes
+  realtime-system, service-workers
 - Platform: mcp-tools-reference, agent-knowledge-base, changelog-authoring, pdf-generation-patterns, email-design, csv-import-system,
   sst-deployment-infrastructure
 

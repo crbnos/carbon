@@ -152,8 +152,4 @@ pnpm exec turbo run typecheck --filter=@carbon/jobs
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `packages/jobs/src/inngest/functions/integrations/**`
-- `packages/jobs/src/inngest/functions/events/sync.ts`
-- `packages/jobs/src/inngest/functions/events/sync-tables.ts`
+Listed in the `paths:` of `.claude/rules/feature-guides/accounting-sync-handlers.md`, which loads for those files and points here.

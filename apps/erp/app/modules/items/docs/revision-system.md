@@ -86,8 +86,4 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `apps/erp/app/routes/x+/items+/revisions.new.tsx`
-- `packages/database/supabase/migrations/*revisions*.sql`
-- `packages/database/supabase/migrations/*make-method-version*.sql`
+Listed in the `paths:` of `.claude/rules/feature-guides/revision-system.md`, which loads for those files and points here.

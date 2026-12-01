@@ -104,9 +104,4 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `apps/erp/app/modules/projects/projects.service.ts`
-- `packages/jobs/src/inngest/functions/tasks/indirect-rates.ts`
-- `apps/erp/app/modules/accounting/ui/IndirectRates/**`
-- `apps/erp/app/routes/x+/accounting+/indirect-*.tsx`
+Listed in the `paths:` of `.claude/rules/feature-guides/indirect-rates.md`, which loads for those files and points here.

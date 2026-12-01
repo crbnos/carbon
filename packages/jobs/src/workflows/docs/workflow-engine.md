@@ -116,6 +116,4 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `packages/ee/src/workflows/runtime/**`
+Listed in the `paths:` of `.claude/rules/feature-guides/workflow-engine.md`, which loads for those files and points here.

@@ -122,7 +122,4 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `packages/jobs/src/inngest/functions/workflows/**`
-- `packages/ee/src/workflows/sync.ts`
+Listed in the `paths:` of `.claude/rules/feature-guides/workflow-matcher.md`, which loads for those files and points here.

@@ -131,8 +131,4 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `packages/lib/src/workflows/**`
-- `scripts/generate-workflow-catalog.ts`
-- `scripts/check-workflow-catalog.ts`
+Listed in the `paths:` of `.claude/rules/feature-guides/workflow-event-catalog.md`, which loads for those files and points here.

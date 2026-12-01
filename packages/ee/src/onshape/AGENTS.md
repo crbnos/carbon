@@ -145,13 +145,4 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `apps/erp/app/routes/onshape+/**`
-- `apps/erp/app/routes/api+/integrations.onshape.panel.*`
-- `apps/erp/app/routes/api+/integrations.onshape-v2.*`
-- `apps/erp/app/routes/api+/integrations.onshape.detach.ts`
-- `apps/erp/app/modules/settings/settings.service.ts`
-- `apps/erp/app/modules/settings/settings.server.ts`
-- `apps/erp/app/components/ExternalSource.tsx`
-- `packages/jobs/src/inngest/functions/integrations/onshape-*`
+Listed in the `paths:` of `.claude/rules/feature-guides/onshape-panel.md`, which loads for those files and points here.

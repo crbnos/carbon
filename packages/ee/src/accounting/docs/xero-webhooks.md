@@ -94,6 +94,4 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `apps/erp/app/routes/api+/webhook.xero.ts`
+Listed in the `paths:` of `.claude/rules/feature-guides/xero-webhooks.md`, which loads for those files and points here.

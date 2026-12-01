@@ -122,7 +122,4 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `packages/ee/src/workflows/catalog/actions.ts`
-- `packages/ee/src/workflows/catalog/operations.ts`
+Listed in the `paths:` of `.claude/rules/feature-guides/workflow-actions.md`, which loads for those files and points here.

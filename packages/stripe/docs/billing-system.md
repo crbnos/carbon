@@ -136,11 +136,4 @@ pnpm exec turbo run typecheck --filter=@carbon/jobs
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `packages/ee/src/plan*.ts`
-- `packages/database/supabase/migrations/*billing*.sql`
-- `apps/erp/app/routes/api+/webhook.stripe.ts`
-- `packages/jobs/src/inngest/functions/scheduled/weekly.ts`
-- `packages/jobs/src/inngest/functions/scheduled/inactive-companies.ts`
-- `packages/jobs/src/inngest/functions/scheduled/purge-company.ts`
+Listed in the `paths:` of `.claude/rules/feature-guides/billing-system.md`, which loads for those files and points here.

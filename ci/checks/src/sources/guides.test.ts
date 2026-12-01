@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { frontmatterPaths, isFeatureDoc } from "./guides";
+import { frontmatterPaths, isFeatureDoc, isRule } from "./guides";
 
 describe("frontmatterPaths", () => {
   it("reads a block list, quoted or not, with each glob's line", () => {
@@ -51,5 +51,18 @@ describe("isFeatureDoc", () => {
     expect(isFeatureDoc("packages/dev/docs/sub/x.md")).toBe(false);
     expect(isFeatureDoc("packages/dev/docs/x.mdx")).toBe(false);
     expect(isFeatureDoc("packages/dev/AGENTS.md")).toBe(false);
+  });
+});
+
+describe("isRule", () => {
+  it("is any .md under .claude/rules, a subfolder's pointer rules included", () => {
+    expect(isRule(".claude/rules/concurrency.md")).toBe(true);
+    expect(isRule(".claude/rules/feature-guides/kanban-system.md")).toBe(true);
+  });
+
+  it("is not a file outside .claude/rules or a non-Markdown file", () => {
+    expect(isRule(".claude/skills/plan/SKILL.md")).toBe(false);
+    expect(isRule(".claude/rules/notes.txt")).toBe(false);
+    expect(isRule("AGENTS.md")).toBe(false);
   });
 });

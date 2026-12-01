@@ -107,8 +107,4 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `apps/erp/app/routes/x+/shipment+/**`
-- `apps/erp/app/routes/x+/receipt+/**`
-- `apps/erp/app/modules/shared/shared.service.ts`
+Listed in the `paths:` of `.claude/rules/feature-guides/shipments-receipts-ui-patterns.md`, which loads for those files and points here.

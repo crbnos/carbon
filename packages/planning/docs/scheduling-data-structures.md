@@ -139,8 +139,4 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `apps/erp/app/routes/x+/priority+/**`
-- `apps/mes/app/routes/x+/operations.tsx`
-- `packages/database/supabase/migrations/*schedul*.sql`
+Listed in the `paths:` of `.claude/rules/feature-guides/scheduling-data-structures.md`, which loads for those files and points here.

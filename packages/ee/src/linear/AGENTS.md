@@ -99,7 +99,4 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `packages/jobs/src/inngest/functions/integrations/linear.ts`
-- `apps/erp/app/routes/api+/integrations.linear.*.ts`
+Listed in the `paths:` of `.claude/rules/feature-guides/linear-integration.md`, which loads for those files and points here.

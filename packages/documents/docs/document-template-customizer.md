@@ -126,7 +126,4 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `apps/erp/app/routes/x+/templates+/**`
-- `apps/erp/app/components/DocumentTemplateEditor/**`
+Listed in the `paths:` of `.claude/rules/feature-guides/document-template-customizer.md`, which loads for those files and points here.

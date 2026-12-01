@@ -48,7 +48,7 @@ describe("feature-doc-linked", () => {
         guide("AGENTS.md", "- `packages/dev/docs/dev-shared-redis.md`\n")
       ])
     ).toEqual([
-      "No AGENTS.md is at or above packages/dev: create packages/dev/AGENTS.md (with a CLAUDE.md of @AGENTS.md beside it) that names packages/dev/docs/dev-shared-redis.md."
+      "No AGENTS.md is at or above packages/dev: create packages/dev/AGENTS.md that names packages/dev/docs/dev-shared-redis.md."
     ]);
   });
 });

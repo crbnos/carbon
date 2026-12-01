@@ -35,7 +35,7 @@ This is the Carbon-adapted variant. Carbon is a pnpm + turbo monorepo (`apps/erp
 Map the territory before judging it. **In Carbon, recon means reading the `.claude/rules/` knowledge base first** — it is faster and higher-signal than reading source, and `AGENTS.md` mandates it.
 
 - **Read the agent knowledge base** (these are Carbon's intent/design/ADR docs — treat decided tradeoffs here as by-design, not findings):
-  - `AGENTS.md` / `CLAUDE.md` — core principles, tool rules, task-management rules.
+  - `AGENTS.md` — core principles, tool rules, task-management rules.
   - `.claude/rules/*.md` — domain knowledge per subsystem (auth, MRP, traceability, event-system, inventory, scheduling, printing, etc.). These auto-load for matching code and can be read directly — lean on the grounded rules instead of re-deriving from source. `mcp-tools-reference.md` is a normal, concise rule.
   - `.claude/rules/conventions-*.md` — forms, services, ui, database conventions. Plans must tell the executor to **match** these.
   - The module and package `AGENTS.md` files and the rules that load for the area — settled decisions. **A finding that contradicts one is by-design — do not report it.**

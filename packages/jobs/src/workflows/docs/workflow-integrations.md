@@ -140,18 +140,4 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `packages/ee/src/integrations/connections.ts`
-- `packages/ee/src/integrations/connect.ts`
-- `packages/ee/src/integrations/piece-integration.ts`
-- `packages/ee/src/integrations/pieces.ts`
-- `packages/ee/src/google-calendar/**`
-- `apps/erp/app/routes/api+/integrations.connections*`
-- `apps/erp/app/routes/api+/workflows.options.ts`
-- `apps/erp/app/modules/settings/settings.service.ts`
-- `apps/erp/app/modules/settings/ui/Integrations/ConnectionsTab.tsx`
-- `apps/erp/app/modules/workflows/workflows.service.ts`
-- `apps/erp/app/modules/workflows/ui/Builder/fields/OptionsField.tsx`
-- `apps/erp/app/modules/workflows/ui/Builder/config/forms/IntegrationNodeForm.tsx`
-- `packages/ee/src/workflows/runtime/integration.ts`
+Listed in the `paths:` of `.claude/rules/feature-guides/workflow-integrations.md`, which loads for those files and points here.

@@ -106,8 +106,4 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `packages/database/supabase/migrations/*customer*`
-- `packages/database/supabase/migrations/*supplier*`
-- `apps/erp/app/modules/purchasing/**`
+Listed in the `paths:` of `.claude/rules/feature-guides/customer-supplier-database-schema.md`, which loads for those files and points here.

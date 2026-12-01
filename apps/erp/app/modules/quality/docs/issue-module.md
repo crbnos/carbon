@@ -102,7 +102,4 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `apps/erp/app/routes/x+/issue+/**`
-- `packages/database/supabase/migrations/*ncr*.sql`
+Listed in the `paths:` of `.claude/rules/feature-guides/issue-module.md`, which loads for those files and points here.

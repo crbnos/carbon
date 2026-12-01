@@ -140,10 +140,4 @@ pnpm exec turbo run typecheck --filter=@carbon/jobs
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `packages/ee/src/sense/**`
-- `packages/jobs/src/inngest/functions/integrations/oee-*.ts`
-- `apps/erp/app/routes/api+/webhook.sense.$companyId.ts`
-- `packages/database/src/machine-time.ts`
-- `packages/lib/src/production/event-writes.ts`
+Listed in the `paths:` of `.claude/rules/feature-guides/oee-provider.md`, which loads for those files and points here.

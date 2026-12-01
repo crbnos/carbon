@@ -72,8 +72,4 @@ None. No conformance check or oxlint rule covers the SDK.
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `apps/erp/app/routes/api+/ai+/**`
-- `apps/erp/app/modules/quality/quality.service.ts`
-- `packages/utils/src/llm.ts`
+Listed in the `paths:` of `.claude/rules/feature-guides/chat-ai-sdk-info.md`, which loads for those files and points here.

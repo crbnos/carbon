@@ -84,7 +84,4 @@ pnpm exec turbo run typecheck --filter=@carbon/kv
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `packages/kv/**`
-- `packages/env/src/index.ts`
+Listed in the `paths:` of `.claude/rules/feature-guides/dev-shared-redis.md`, which loads for those files and points here.

@@ -122,6 +122,4 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `packages/database/supabase/migrations/*pricing-rules*.sql`
+Listed in the `paths:` of `.claude/rules/feature-guides/quote-discount-system.md`, which loads for those files and points here.

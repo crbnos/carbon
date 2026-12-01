@@ -115,14 +115,4 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `apps/erp/app/routes/x+/fixed-asset+/**`
-- `apps/erp/app/routes/x+/depreciation-run+/**`
-- `apps/erp/app/routes/x+/accounting+/fleet.tsx`
-- `packages/database/supabase/migrations/*fixed-asset*`
-- `packages/database/supabase/migrations/*fleet-bridge*`
-- `packages/database/supabase/migrations/*job-to-asset*`
-- `packages/database/supabase/migrations/*rental-agreements*`
-- `packages/database/supabase/migrations/*lease-enum*`
-- `apps/erp/app/modules/projects/project-cip.ts`
+Listed in the `paths:` of `.claude/rules/feature-guides/fixed-asset-lifecycle.md`, which loads for those files and points here.

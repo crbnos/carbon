@@ -116,7 +116,4 @@ pnpm exec turbo run typecheck --filter=@carbon/jobs
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `packages/documents/**`
-- `packages/jobs/src/inngest/functions/tasks/print-job/**`
+Listed in the `paths:` of `.claude/rules/feature-guides/printing-system.md`, which loads for those files and points here.

@@ -136,6 +136,4 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `packages/api/src/stock-stripes.ts`
+Listed in the `paths:` of `.claude/rules/feature-guides/inventory-system.md`, which loads for those files and points here.

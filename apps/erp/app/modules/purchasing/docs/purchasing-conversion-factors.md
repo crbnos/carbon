@@ -87,9 +87,4 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `apps/erp/app/components/Form/ConversionFactor.tsx`
-- `apps/erp/app/modules/shared/shared.service.ts`
-- `packages/database/src/supplier-part-price.ts`
-- `packages/database/supabase/migrations/*conversion*.sql`
+Listed in the `paths:` of `.claude/rules/feature-guides/purchasing-conversion-factors.md`, which loads for those files and points here.

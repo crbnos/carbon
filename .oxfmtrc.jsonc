@@ -53,10 +53,9 @@
     "!contrib/building/examples/**/*.tsx",
     "!contrib/building/examples/**/*.css",
     "!contrib/building/examples/**/*.webmanifest",
-    // Agent guides: every AGENTS.md and CLAUDE.md, the rules, the skills and .ai's docs.
+    // Agent guides: every AGENTS.md, the rules, the skills and .ai's docs.
     "!**/AGENTS.md",
-    "!**/CLAUDE.md",
-    "!.claude/rules/*.md",
+    "!.claude/rules/**/*.md",
     "!apps/**/docs/*.md",
     "!packages/**/docs/*.md",
     "!.claude/skills/**/*.md",

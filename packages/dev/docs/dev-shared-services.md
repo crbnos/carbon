@@ -101,7 +101,4 @@ pnpm exec turbo run typecheck --filter=@carbon/dev
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `scripts/restore-database.sh`
-- `scripts/lib/generate-db-types.ts`
+Listed in the `paths:` of `.claude/rules/feature-guides/dev-shared-services.md`, which loads for those files and points here.

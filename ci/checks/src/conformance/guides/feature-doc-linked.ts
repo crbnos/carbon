@@ -51,7 +51,7 @@ export const featureDocLinked = defineCheck({
           snippet: file,
           message: guide
             ? `No guide sends an agent to ${file}: name it by this full path in ${guide}.`
-            : `No AGENTS.md is at or above ${folder}: create ${folder}/AGENTS.md (with a CLAUDE.md of @AGENTS.md beside it) that names ${file}.`
+            : `No AGENTS.md is at or above ${folder}: create ${folder}/AGENTS.md that names ${file}.`
         });
       }
       return out;

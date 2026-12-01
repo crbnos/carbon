@@ -111,7 +111,4 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Code outside this folder
 
-Nothing loads this guide for these files.
-
-- `packages/jobs/src/inngest/functions/scheduled/workflow-run-retention.ts`
-- `packages/jobs/src/workflows/retention.ts`
+Listed in the `paths:` of `.claude/rules/feature-guides/workflow-run-history.md`, which loads for those files and points here.
