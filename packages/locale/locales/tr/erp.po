@@ -2568,7 +2568,7 @@ msgid "A signature is required to approve"
 msgstr "Onay için imza gereklidir"
 
 msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
-msgstr ""
+msgstr "Bir adımda en fazla {MAX_PHOTO_CAPTURES} fotoğraf olabilir."
 
 msgid "A step needs a name."
 msgstr "Bir adım bir ada ihtiyaç duyuyor."
@@ -3489,7 +3489,7 @@ msgid "Add Permissions"
 msgstr "İzin Ekle"
 
 msgid "Add photo"
-msgstr ""
+msgstr "Fotoğraf ekle"
 
 msgid "Add Predecessor"
 msgstr "Öncülü Ekle"
@@ -3519,7 +3519,7 @@ msgid "Add Receipt"
 msgstr "Makbuz Ekle"
 
 msgid "Add reference image"
-msgstr ""
+msgstr "Referans görsel ekle"
 
 msgid "Add Requirement"
 msgstr "Gereklilik Ekle"
@@ -6559,7 +6559,7 @@ msgid "Calculate from BOM"
 msgstr "BOM'dan Hesapla"
 
 msgid "Calculated <0/>"
-msgstr ""
+msgstr "Hesaplanan <0/>"
 
 msgid "Calculated finished-good expiry"
 msgstr "Hesaplanan bitmiş ürün son kullanma tarihi"
@@ -12802,7 +12802,7 @@ msgid "Enter a batch number before setting the expiration date"
 msgstr "Son kullanma tarihini ayarlamadan önce bir parti numarası girin"
 
 msgid "Enter a label"
-msgstr ""
+msgstr "Bir etiket girin"
 
 msgid "Enter a quantity"
 msgstr "Bir miktar girin"
@@ -17099,7 +17099,7 @@ msgid "Keep existing pricing, only add new items"
 msgstr "Mevcut fiyatlandırmayı koru, yalnızca yeni öğeler ekle"
 
 msgid "Keep full resolution"
-msgstr ""
+msgstr "Tam çözünürlüğü koru"
 
 msgid "Keep Job"
 msgstr "İş Emrini Tut"
@@ -21698,7 +21698,7 @@ msgid "Off — released revisions stay editable"
 msgstr "Kapalı — yayınlanan revizyonlar düzenlenebilir kalır"
 
 msgid "Off: photos are resized to 3000 px to upload faster."
-msgstr ""
+msgstr "Kapalı: fotoğraflar daha hızlı yüklenmesi için 3000 px boyutuna küçültülür."
 
 msgid "Officer"
 msgstr "Memur"
@@ -22211,7 +22211,7 @@ msgstr "Açık Kişi"
 
 #. placeholder {0}: file.label
 msgid "Open photo: {0}"
-msgstr ""
+msgstr "Fotoğrafı aç: {0}"
 
 msgid "Open Project"
 msgstr "Açık Proje"
@@ -22431,7 +22431,7 @@ msgid "Operators can use shared workstations with PIN authentication."
 msgstr "Operatörler, PIN kimlik doğrulaması ile ortak iş istasyonlarını kullanabilir."
 
 msgid "Operators must take each required photo before they can record the step."
-msgstr ""
+msgstr "Operatörler adımı kaydedebilmek için her zorunlu fotoğrafı çekmelidir."
 
 msgid "Operators see a warning about unissued serial and batch parts and can still complete."
 msgstr "Operatörler, çıkışı yapılmamış seri numaralı ve partili parçalar hakkında uyarı görür ve yine de tamamlayabilir."
@@ -23341,13 +23341,13 @@ msgid "Phone Number"
 msgstr "Telefon Numarası"
 
 msgid "Photo {number} label"
-msgstr ""
+msgstr "Fotoğraf {number} etiketi"
 
 msgid "Photo uploaded successfully"
 msgstr "Fotoğraf başarıyla yüklendi"
 
 msgid "Photos"
-msgstr ""
+msgstr "Fotoğraflar"
 
 msgid "Physical printers available for assignment."
 msgstr "Atama için kullanılabilecek fiziksel yazıcılar."
@@ -26034,10 +26034,10 @@ msgid "Remove PDF"
 msgstr "PDF'yi Kaldır"
 
 msgid "Remove photo {number}"
-msgstr ""
+msgstr "Fotoğraf {number} kaldır"
 
 msgid "Remove reference image"
-msgstr ""
+msgstr "Referans görseli kaldır"
 
 msgid "Remove row"
 msgstr "Satırı kaldır"
@@ -35067,7 +35067,7 @@ msgstr "Ürün Ağacını Kullan"
 
 #. placeholder {0}: item.readableId
 msgid "Use the calculated cost for {0}"
-msgstr ""
+msgstr "{0} için hesaplanan maliyeti kullan"
 
 msgid "Use the record's value"
 msgstr "Kaydın değerini kullan"
@@ -35530,7 +35530,7 @@ msgid "View Receivables"
 msgstr "Alacakları Görüntüle"
 
 msgid "View reference image"
-msgstr ""
+msgstr "Referans görseli görüntüle"
 
 msgid "View replacement purchase order"
 msgstr "Yedek Satın Alma Siparişini Görüntüle"
@@ -36452,7 +36452,7 @@ msgid "With {week} and no {month} or {day}, the year is the year the week belong
 msgstr "{week} seçiliyken ve {month} ya da {day} yoksa yıl, haftanın ait olduğu yıldır: 1 Ocak 2027, 2026'nın 53. haftasındadır."
 
 msgid "With no photos listed, the operator can attach one optional photo."
-msgstr ""
+msgstr "Listede fotoğraf yoksa operatör isteğe bağlı bir fotoğraf ekleyebilir."
 
 msgid "With Previous"
 msgstr "Öncekiyle birlikte"

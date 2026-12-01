@@ -2568,7 +2568,7 @@ msgid "A signature is required to approve"
 msgstr "Подпись необходима для утверждения"
 
 msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
-msgstr ""
+msgstr "Шаг может содержать до {MAX_PHOTO_CAPTURES} фото."
 
 msgid "A step needs a name."
 msgstr "Шаг должен иметь имя."
@@ -3489,7 +3489,7 @@ msgid "Add Permissions"
 msgstr "Добавить права доступа"
 
 msgid "Add photo"
-msgstr ""
+msgstr "Добавить фото"
 
 msgid "Add Predecessor"
 msgstr "Добавить предшественника"
@@ -3519,7 +3519,7 @@ msgid "Add Receipt"
 msgstr "Добавить приходную накладную"
 
 msgid "Add reference image"
-msgstr ""
+msgstr "Добавить эталонное изображение"
 
 msgid "Add Requirement"
 msgstr "Добавить требование"
@@ -6559,7 +6559,7 @@ msgid "Calculate from BOM"
 msgstr "Рассчитать из BOM"
 
 msgid "Calculated <0/>"
-msgstr ""
+msgstr "Расчётная <0/>"
 
 msgid "Calculated finished-good expiry"
 msgstr "Рассчитанный срок годности готовой продукции"
@@ -12802,7 +12802,7 @@ msgid "Enter a batch number before setting the expiration date"
 msgstr "Введите номер серии перед установкой даты истечения срока"
 
 msgid "Enter a label"
-msgstr ""
+msgstr "Введите подпись"
 
 msgid "Enter a quantity"
 msgstr "Введите количество"
@@ -17099,7 +17099,7 @@ msgid "Keep existing pricing, only add new items"
 msgstr "Сохранить существующее ценообразование, добавить только новую номенклатуру"
 
 msgid "Keep full resolution"
-msgstr ""
+msgstr "Сохранять полное разрешение"
 
 msgid "Keep Job"
 msgstr "Сохранить производственный заказ"
@@ -21698,7 +21698,7 @@ msgid "Off — released revisions stay editable"
 msgstr "Отключено — выпущенные ревизии остаются редактируемыми"
 
 msgid "Off: photos are resized to 3000 px to upload faster."
-msgstr ""
+msgstr "Выкл.: фото уменьшаются до 3000 px для более быстрой загрузки."
 
 msgid "Officer"
 msgstr "Офицер"
@@ -22211,7 +22211,7 @@ msgstr "Открытое физическое лицо"
 
 #. placeholder {0}: file.label
 msgid "Open photo: {0}"
-msgstr ""
+msgstr "Открыть фото: {0}"
 
 msgid "Open Project"
 msgstr "Открытый проект"
@@ -22431,7 +22431,7 @@ msgid "Operators can use shared workstations with PIN authentication."
 msgstr "Операторы могут использовать общие рабочие станции с аутентификацией по PIN."
 
 msgid "Operators must take each required photo before they can record the step."
-msgstr ""
+msgstr "Операторы должны сделать каждое обязательное фото, прежде чем смогут зафиксировать шаг."
 
 msgid "Operators see a warning about unissued serial and batch parts and can still complete."
 msgstr "Операторы видят предупреждение о невыданных деталях с серийными номерами и сериями, но всё равно могут завершить."
@@ -23341,13 +23341,13 @@ msgid "Phone Number"
 msgstr "Номер телефона"
 
 msgid "Photo {number} label"
-msgstr ""
+msgstr "Подпись фото {number}"
 
 msgid "Photo uploaded successfully"
 msgstr "Фото успешно загружено"
 
 msgid "Photos"
-msgstr ""
+msgstr "Фото"
 
 msgid "Physical printers available for assignment."
 msgstr "Физические принтеры, доступные для назначения."
@@ -26034,10 +26034,10 @@ msgid "Remove PDF"
 msgstr "Убрать PDF"
 
 msgid "Remove photo {number}"
-msgstr ""
+msgstr "Убрать фото {number}"
 
 msgid "Remove reference image"
-msgstr ""
+msgstr "Убрать эталонное изображение"
 
 msgid "Remove row"
 msgstr "Убрать строку"
@@ -35067,7 +35067,7 @@ msgstr "Использовать спецификацию"
 
 #. placeholder {0}: item.readableId
 msgid "Use the calculated cost for {0}"
-msgstr ""
+msgstr "Использовать расчётную себестоимость для {0}"
 
 msgid "Use the record's value"
 msgstr "Использовать значение из записи"
@@ -35530,7 +35530,7 @@ msgid "View Receivables"
 msgstr "Просмотр дебиторской задолженности"
 
 msgid "View reference image"
-msgstr ""
+msgstr "Просмотр эталонного изображения"
 
 msgid "View replacement purchase order"
 msgstr "Просмотр замещающего заказа поставщику"
@@ -36452,7 +36452,7 @@ msgid "With {week} and no {month} or {day}, the year is the year the week belong
 msgstr "Если в формате есть {week}, но нет {month} и {day}, год — это год, к которому относится неделя: 1 января 2027 года входит в 53-ю неделю 2026 года."
 
 msgid "With no photos listed, the operator can attach one optional photo."
-msgstr ""
+msgstr "Если фото не указаны, оператор может прикрепить одно необязательное фото."
 
 msgid "With Previous"
 msgstr "С предыдущим"

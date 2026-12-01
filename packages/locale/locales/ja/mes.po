@@ -183,7 +183,7 @@ msgid "{completions} passed unit(s) will be completed."
 msgstr "{completions}個の合格ユニットが完了します。"
 
 msgid "{count, plural, one {# photo} other {# photos}}"
-msgstr ""
+msgstr "{count, plural, one {#枚の写真} other {#枚の写真}}"
 
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, other {目標より#日遅れ}}"
@@ -235,7 +235,7 @@ msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} ほか {moreParts} 件"
 
 msgid "{number} of {total} · {label}"
-msgstr ""
+msgstr "{number} / {total} · {label}"
 
 msgid "{numerator} of {denominator}"
 msgstr "{numerator} / {denominator}"
@@ -260,7 +260,7 @@ msgid "{recorded}/{0} jobs"
 msgstr "{recorded}/{0}件の製造指図"
 
 msgid "{requiredDone} of {requiredTotal} required photos"
-msgstr ""
+msgstr "必須写真 {requiredDone} / {requiredTotal}"
 
 msgid "{scrapped} scrapped"
 msgstr "{scrapped} 件廃棄"
@@ -732,7 +732,7 @@ msgid "Choose avatar"
 msgstr "アバターを選択"
 
 msgid "Choose file"
-msgstr ""
+msgstr "ファイルを選択"
 
 msgid "Choose how Carbon reaches you."
 msgstr "Carbon があなたに連絡する方法を選択します。"
@@ -1091,7 +1091,7 @@ msgid "Drop an image of your signature"
 msgstr "署名の画像をドロップ"
 
 msgid "Drop one image file"
-msgstr ""
+msgstr "画像ファイルを1つドロップしてください"
 
 msgid "Due"
 msgstr "期日"
@@ -2324,7 +2324,7 @@ msgid "Open Jobs"
 msgstr "オープン製造指図"
 
 msgid "Open photo: {label}"
-msgstr ""
+msgstr "写真を開く：{label}"
 
 #. placeholder {0}: subAssemblyNumber(item.headerId)
 #. placeholder {1}: subAssemblyTitle(item.headerId)
@@ -2370,7 +2370,7 @@ msgid "or"
 msgstr "または"
 
 msgid "or drop a photo here"
-msgstr ""
+msgstr "またはここに写真をドロップ"
 
 msgid "Or enter this secret manually:"
 msgstr "またはこのシークレットを手動で入力してください："
@@ -2473,10 +2473,10 @@ msgid "Phone"
 msgstr "電話"
 
 msgid "Photo"
-msgstr ""
+msgstr "写真"
 
 msgid "Photo {tileNumber}: {tileLabel}"
-msgstr ""
+msgstr "写真{tileNumber}：{tileLabel}"
 
 msgid "Photo uploaded successfully"
 msgstr "写真がアップロードされました"
@@ -2595,7 +2595,7 @@ msgid "Preventive"
 msgstr "予防保全"
 
 msgid "Previous"
-msgstr ""
+msgstr "前へ"
 
 msgid "Previous step"
 msgstr "前のステップ"
@@ -2769,7 +2769,7 @@ msgid "Record sections"
 msgstr "レコードのセクション"
 
 msgid "Record this step from each job"
-msgstr ""
+msgstr "各製造指図からこのステップを記録"
 
 msgid "Recorded"
 msgstr "記録済"
@@ -2778,16 +2778,16 @@ msgid "Reduced"
 msgstr "ゆるい検査"
 
 msgid "Reference"
-msgstr ""
+msgstr "参照"
 
 msgid "Reference image"
 msgstr "参照画像"
 
 msgid "Reference image: {label}"
-msgstr ""
+msgstr "参照画像：{label}"
 
 msgid "Reference: {label}"
-msgstr ""
+msgstr "参照：{label}"
 
 msgid "Registration failed"
 msgstr "登録に失敗しました"
@@ -2879,7 +2879,7 @@ msgid "Results recorded: {done}. Values skipped: {skipped}."
 msgstr "記録した結果: {done}。スキップした値: {skipped}。"
 
 msgid "Retake"
-msgstr ""
+msgstr "撮り直す"
 
 msgid "Retry Completion"
 msgstr "完了を再試行"
@@ -3478,10 +3478,10 @@ msgid "Tag"
 msgstr "タグ"
 
 msgid "Take a photo for: {missingPhotoLabels}"
-msgstr ""
+msgstr "次の写真を撮影してください：{missingPhotoLabels}"
 
 msgid "Take photo"
-msgstr ""
+msgstr "写真を撮影"
 
 msgid "Takes the work center offline"
 msgstr "作業区をオフラインにする"
@@ -3889,7 +3889,7 @@ msgid "Uploading {0}"
 msgstr "{0} をアップロード中"
 
 msgid "Uploading photo"
-msgstr ""
+msgstr "写真をアップロード中"
 
 msgid "Use a different account"
 msgstr "別のアカウントを使用"
@@ -3929,7 +3929,7 @@ msgid "View Traceability"
 msgstr "トレーサビリティを表示"
 
 msgid "Wait for the photo to upload"
-msgstr ""
+msgstr "写真のアップロードが完了するまでお待ちください"
 
 msgid "Waiting"
 msgstr "待機中"
@@ -4013,7 +4013,7 @@ msgid "Your organization requires an authenticator app. Set it up in Carbon, the
 msgstr "あなたの組織は認証器アプリが必要です。Carbonで設定してから、ここに戻ってください。"
 
 msgid "Your photo"
-msgstr ""
+msgstr "撮影した写真"
 
 msgid "Your profile could not be loaded."
 msgstr "プロフィールを読み込めませんでした。"

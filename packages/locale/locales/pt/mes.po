@@ -183,7 +183,7 @@ msgid "{completions} passed unit(s) will be completed."
 msgstr "{completions} unidade(s) aprovada(s) será(ão) concluída(s)."
 
 msgid "{count, plural, one {# photo} other {# photos}}"
-msgstr ""
+msgstr "{count, plural, one {# foto} other {# fotos}}"
 
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, one {Atraso de # dia} other {Atraso de # dias}}"
@@ -235,7 +235,7 @@ msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} e mais {moreParts}"
 
 msgid "{number} of {total} · {label}"
-msgstr ""
+msgstr "{number} de {total} · {label}"
 
 msgid "{numerator} of {denominator}"
 msgstr "{numerator} de {denominator}"
@@ -260,7 +260,7 @@ msgid "{recorded}/{0} jobs"
 msgstr "{recorded}/{0} ordens de produção"
 
 msgid "{requiredDone} of {requiredTotal} required photos"
-msgstr ""
+msgstr "{requiredDone} de {requiredTotal} fotos obrigatórias"
 
 msgid "{scrapped} scrapped"
 msgstr "{scrapped} sucateado(s)"
@@ -732,7 +732,7 @@ msgid "Choose avatar"
 msgstr "Escolher avatar"
 
 msgid "Choose file"
-msgstr ""
+msgstr "Escolher arquivo"
 
 msgid "Choose how Carbon reaches you."
 msgstr "Escolha como o Carbon se comunica com você."
@@ -1091,7 +1091,7 @@ msgid "Drop an image of your signature"
 msgstr "Solte uma imagem de sua assinatura"
 
 msgid "Drop one image file"
-msgstr ""
+msgstr "Solte um arquivo de imagem"
 
 msgid "Due"
 msgstr "Prazo"
@@ -2324,7 +2324,7 @@ msgid "Open Jobs"
 msgstr "Ordens de Produção Abertas"
 
 msgid "Open photo: {label}"
-msgstr ""
+msgstr "Abrir foto: {label}"
 
 #. placeholder {0}: subAssemblyNumber(item.headerId)
 #. placeholder {1}: subAssemblyTitle(item.headerId)
@@ -2370,7 +2370,7 @@ msgid "or"
 msgstr "ou"
 
 msgid "or drop a photo here"
-msgstr ""
+msgstr "ou solte uma foto aqui"
 
 msgid "Or enter this secret manually:"
 msgstr "Ou digite este segredo manualmente:"
@@ -2473,10 +2473,10 @@ msgid "Phone"
 msgstr "Telefone"
 
 msgid "Photo"
-msgstr ""
+msgstr "Foto"
 
 msgid "Photo {tileNumber}: {tileLabel}"
-msgstr ""
+msgstr "Foto {tileNumber}: {tileLabel}"
 
 msgid "Photo uploaded successfully"
 msgstr "Foto enviada com sucesso"
@@ -2595,7 +2595,7 @@ msgid "Preventive"
 msgstr "Preventiva"
 
 msgid "Previous"
-msgstr ""
+msgstr "Anterior"
 
 msgid "Previous step"
 msgstr "Etapa anterior"
@@ -2769,7 +2769,7 @@ msgid "Record sections"
 msgstr "Seções do registro"
 
 msgid "Record this step from each job"
-msgstr ""
+msgstr "Registrar esta etapa a partir de cada ordem de produção"
 
 msgid "Recorded"
 msgstr "Registrado"
@@ -2778,16 +2778,16 @@ msgid "Reduced"
 msgstr "Atenuada"
 
 msgid "Reference"
-msgstr ""
+msgstr "Referência"
 
 msgid "Reference image"
 msgstr "Imagem de referência"
 
 msgid "Reference image: {label}"
-msgstr ""
+msgstr "Imagem de referência: {label}"
 
 msgid "Reference: {label}"
-msgstr ""
+msgstr "Referência: {label}"
 
 msgid "Registration failed"
 msgstr "Falha no registro"
@@ -2879,7 +2879,7 @@ msgid "Results recorded: {done}. Values skipped: {skipped}."
 msgstr "Resultados registrados: {done}. Valores ignorados: {skipped}."
 
 msgid "Retake"
-msgstr ""
+msgstr "Tirar novamente"
 
 msgid "Retry Completion"
 msgstr "Tentar Conclusão Novamente"
@@ -3478,10 +3478,10 @@ msgid "Tag"
 msgstr "Etiqueta"
 
 msgid "Take a photo for: {missingPhotoLabels}"
-msgstr ""
+msgstr "Tire uma foto para: {missingPhotoLabels}"
 
 msgid "Take photo"
-msgstr ""
+msgstr "Tirar foto"
 
 msgid "Takes the work center offline"
 msgstr "Coloca o centro de trabalho offline"
@@ -3889,7 +3889,7 @@ msgid "Uploading {0}"
 msgstr "Enviando {0}"
 
 msgid "Uploading photo"
-msgstr ""
+msgstr "Enviando foto"
 
 msgid "Use a different account"
 msgstr "Usar uma conta diferente"
@@ -3929,7 +3929,7 @@ msgid "View Traceability"
 msgstr "Visualizar rastreabilidade"
 
 msgid "Wait for the photo to upload"
-msgstr ""
+msgstr "Aguarde o envio da foto"
 
 msgid "Waiting"
 msgstr "Aguardando"
@@ -4013,7 +4013,7 @@ msgid "Your organization requires an authenticator app. Set it up in Carbon, the
 msgstr "Sua organização requer um aplicativo autenticador. Configure-o no Carbon e retorne aqui."
 
 msgid "Your photo"
-msgstr ""
+msgstr "Sua foto"
 
 msgid "Your profile could not be loaded."
 msgstr "Seu perfil não pôde ser carregado."

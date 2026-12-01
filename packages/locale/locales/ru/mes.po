@@ -183,7 +183,7 @@ msgid "{completions} passed unit(s) will be completed."
 msgstr "{completions} пройденных единиц будут завершены."
 
 msgid "{count, plural, one {# photo} other {# photos}}"
-msgstr ""
+msgstr "{count, plural, one {# фото} other {# фото}}"
 
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, one {Отставание на # день} few {Отставание на # дня} many {Отставание на # дней} other {Отставание на # дня}}"
@@ -235,7 +235,7 @@ msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} и еще {moreParts}"
 
 msgid "{number} of {total} · {label}"
-msgstr ""
+msgstr "{number} из {total} · {label}"
 
 msgid "{numerator} of {denominator}"
 msgstr "{numerator} из {denominator}"
@@ -260,7 +260,7 @@ msgid "{recorded}/{0} jobs"
 msgstr "{recorded}/{0} производственных заказов"
 
 msgid "{requiredDone} of {requiredTotal} required photos"
-msgstr ""
+msgstr "{requiredDone} из {requiredTotal} обязательных фото"
 
 msgid "{scrapped} scrapped"
 msgstr "{scrapped} в брак"
@@ -732,7 +732,7 @@ msgid "Choose avatar"
 msgstr "Выбрать аватар"
 
 msgid "Choose file"
-msgstr ""
+msgstr "Выбрать файл"
 
 msgid "Choose how Carbon reaches you."
 msgstr "Выберите, как Carbon будет вас уведомлять."
@@ -1091,7 +1091,7 @@ msgid "Drop an image of your signature"
 msgstr "Перетащите изображение вашей подписи"
 
 msgid "Drop one image file"
-msgstr ""
+msgstr "Перетащите один файл изображения"
 
 msgid "Due"
 msgstr "Срок"
@@ -2324,7 +2324,7 @@ msgid "Open Jobs"
 msgstr "Открытые производственные заказы"
 
 msgid "Open photo: {label}"
-msgstr ""
+msgstr "Открыть фото: {label}"
 
 #. placeholder {0}: subAssemblyNumber(item.headerId)
 #. placeholder {1}: subAssemblyTitle(item.headerId)
@@ -2370,7 +2370,7 @@ msgid "or"
 msgstr "или"
 
 msgid "or drop a photo here"
-msgstr ""
+msgstr "или перетащите фото сюда"
 
 msgid "Or enter this secret manually:"
 msgstr "Или введите этот секрет вручную:"
@@ -2473,10 +2473,10 @@ msgid "Phone"
 msgstr "Телефон"
 
 msgid "Photo"
-msgstr ""
+msgstr "Фото"
 
 msgid "Photo {tileNumber}: {tileLabel}"
-msgstr ""
+msgstr "Фото {tileNumber}: {tileLabel}"
 
 msgid "Photo uploaded successfully"
 msgstr "Фото успешно загружено"
@@ -2595,7 +2595,7 @@ msgid "Preventive"
 msgstr "Предупреждающее"
 
 msgid "Previous"
-msgstr ""
+msgstr "Назад"
 
 msgid "Previous step"
 msgstr "Предыдущий шаг"
@@ -2769,7 +2769,7 @@ msgid "Record sections"
 msgstr "Разделы записи"
 
 msgid "Record this step from each job"
-msgstr ""
+msgstr "Фиксировать этот шаг из каждого производственного заказа"
 
 msgid "Recorded"
 msgstr "Записано"
@@ -2778,16 +2778,16 @@ msgid "Reduced"
 msgstr "Ослабленный"
 
 msgid "Reference"
-msgstr ""
+msgstr "Эталон"
 
 msgid "Reference image"
 msgstr "Справочное изображение"
 
 msgid "Reference image: {label}"
-msgstr ""
+msgstr "Эталонное изображение: {label}"
 
 msgid "Reference: {label}"
-msgstr ""
+msgstr "Эталон: {label}"
 
 msgid "Registration failed"
 msgstr "Регистрация не удалась"
@@ -2879,7 +2879,7 @@ msgid "Results recorded: {done}. Values skipped: {skipped}."
 msgstr "Записано результатов: {done}. Пропущено значений: {skipped}."
 
 msgid "Retake"
-msgstr ""
+msgstr "Переснять"
 
 msgid "Retry Completion"
 msgstr "Повторить выполнение"
@@ -3478,10 +3478,10 @@ msgid "Tag"
 msgstr "Тег"
 
 msgid "Take a photo for: {missingPhotoLabels}"
-msgstr ""
+msgstr "Сделайте фото для: {missingPhotoLabels}"
 
 msgid "Take photo"
-msgstr ""
+msgstr "Сделать фото"
 
 msgid "Takes the work center offline"
 msgstr "Переводит рабочий центр в режим offline"
@@ -3889,7 +3889,7 @@ msgid "Uploading {0}"
 msgstr "Загрузка {0}"
 
 msgid "Uploading photo"
-msgstr ""
+msgstr "Загрузка фото"
 
 msgid "Use a different account"
 msgstr "Использовать другой аккаунт"
@@ -3929,7 +3929,7 @@ msgid "View Traceability"
 msgstr "Посмотреть прослеживаемость"
 
 msgid "Wait for the photo to upload"
-msgstr ""
+msgstr "Дождитесь загрузки фото"
 
 msgid "Waiting"
 msgstr "Ожидание"
@@ -4013,7 +4013,7 @@ msgid "Your organization requires an authenticator app. Set it up in Carbon, the
 msgstr "Ваша организация требует приложения аутентификатора. Настройте его в Carbon, а затем вернитесь сюда."
 
 msgid "Your photo"
-msgstr ""
+msgstr "Ваше фото"
 
 msgid "Your profile could not be loaded."
 msgstr "Не удалось загрузить ваш профиль."

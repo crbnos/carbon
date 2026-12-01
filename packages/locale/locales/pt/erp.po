@@ -2568,7 +2568,7 @@ msgid "A signature is required to approve"
 msgstr "Uma assinatura é necessária para aprovar"
 
 msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
-msgstr ""
+msgstr "Uma etapa pode ter até {MAX_PHOTO_CAPTURES} fotos."
 
 msgid "A step needs a name."
 msgstr "Uma etapa precisa de um nome."
@@ -3489,7 +3489,7 @@ msgid "Add Permissions"
 msgstr "Adicionar Permissões"
 
 msgid "Add photo"
-msgstr ""
+msgstr "Adicionar foto"
 
 msgid "Add Predecessor"
 msgstr "Adicionar Antecessor"
@@ -3519,7 +3519,7 @@ msgid "Add Receipt"
 msgstr "Adicionar Recebimento"
 
 msgid "Add reference image"
-msgstr ""
+msgstr "Adicionar imagem de referência"
 
 msgid "Add Requirement"
 msgstr "Adicionar Requisito"
@@ -6559,7 +6559,7 @@ msgid "Calculate from BOM"
 msgstr "Calcular a partir da BOM"
 
 msgid "Calculated <0/>"
-msgstr ""
+msgstr "Calculado <0/>"
 
 msgid "Calculated finished-good expiry"
 msgstr "Validade calculada de produto acabado"
@@ -12802,7 +12802,7 @@ msgid "Enter a batch number before setting the expiration date"
 msgstr "Insira um número de lote antes de definir a data de validade"
 
 msgid "Enter a label"
-msgstr ""
+msgstr "Insira um rótulo"
 
 msgid "Enter a quantity"
 msgstr "Insira uma quantidade"
@@ -17099,7 +17099,7 @@ msgid "Keep existing pricing, only add new items"
 msgstr "Manter precificação existente, apenas adicionar itens novos"
 
 msgid "Keep full resolution"
-msgstr ""
+msgstr "Manter resolução completa"
 
 msgid "Keep Job"
 msgstr "Manter Ordem de produção"
@@ -21698,7 +21698,7 @@ msgid "Off — released revisions stay editable"
 msgstr "Desativado — revisões lançadas permanecem editáveis"
 
 msgid "Off: photos are resized to 3000 px to upload faster."
-msgstr ""
+msgstr "Desativado: as fotos são redimensionadas para 3000 px para serem enviadas mais rapidamente."
 
 msgid "Officer"
 msgstr "Oficial"
@@ -22211,7 +22211,7 @@ msgstr "Abrir Pessoa"
 
 #. placeholder {0}: file.label
 msgid "Open photo: {0}"
-msgstr ""
+msgstr "Abrir foto: {0}"
 
 msgid "Open Project"
 msgstr "Projeto Aberto"
@@ -22431,7 +22431,7 @@ msgid "Operators can use shared workstations with PIN authentication."
 msgstr "Os operadores podem usar estações de trabalho compartilhadas com autenticação PIN."
 
 msgid "Operators must take each required photo before they can record the step."
-msgstr ""
+msgstr "Os operadores devem tirar cada foto obrigatória antes de poderem registrar a etapa."
 
 msgid "Operators see a warning about unissued serial and batch parts and can still complete."
 msgstr "Os operadores veem um aviso sobre peças com número de série e de lote não requisitadas, e ainda podem concluir."
@@ -23341,13 +23341,13 @@ msgid "Phone Number"
 msgstr "Número de Telefone"
 
 msgid "Photo {number} label"
-msgstr ""
+msgstr "Rótulo da foto {number}"
 
 msgid "Photo uploaded successfully"
 msgstr "Foto enviada com sucesso"
 
 msgid "Photos"
-msgstr ""
+msgstr "Fotos"
 
 msgid "Physical printers available for assignment."
 msgstr "Impressoras físicas disponíveis para atribuição."
@@ -26034,10 +26034,10 @@ msgid "Remove PDF"
 msgstr "Remover PDF"
 
 msgid "Remove photo {number}"
-msgstr ""
+msgstr "Remover foto {number}"
 
 msgid "Remove reference image"
-msgstr ""
+msgstr "Remover imagem de referência"
 
 msgid "Remove row"
 msgstr "Remover linha"
@@ -35067,7 +35067,7 @@ msgstr "Usar a Lista de Materiais"
 
 #. placeholder {0}: item.readableId
 msgid "Use the calculated cost for {0}"
-msgstr ""
+msgstr "Usar o custo calculado para {0}"
 
 msgid "Use the record's value"
 msgstr "Usar o valor do registro"
@@ -35530,7 +35530,7 @@ msgid "View Receivables"
 msgstr "Ver Contas a Receber"
 
 msgid "View reference image"
-msgstr ""
+msgstr "Visualizar imagem de referência"
 
 msgid "View replacement purchase order"
 msgstr "Visualizar pedido de compra de reposição"
@@ -36452,7 +36452,7 @@ msgid "With {week} and no {month} or {day}, the year is the year the week belong
 msgstr "Com {week} e sem {month} ou {day}, o ano é aquele ao qual a semana pertence: 1º de janeiro de 2027 está na semana 53 de 2026."
 
 msgid "With no photos listed, the operator can attach one optional photo."
-msgstr ""
+msgstr "Sem fotos listadas, o operador pode anexar uma foto opcional."
 
 msgid "With Previous"
 msgstr "Com a anterior"

@@ -2568,7 +2568,7 @@ msgid "A signature is required to approve"
 msgstr "अनुमोदित करने के लिए एक हस्ताक्षर आवश्यक है"
 
 msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
-msgstr ""
+msgstr "एक चरण में अधिकतम {MAX_PHOTO_CAPTURES} फ़ोटो हो सकती हैं।"
 
 msgid "A step needs a name."
 msgstr "एक चरण को एक नाम की आवश्यकता है।"
@@ -3489,7 +3489,7 @@ msgid "Add Permissions"
 msgstr "अनुमतियां जोड़ें"
 
 msgid "Add photo"
-msgstr ""
+msgstr "फ़ोटो जोड़ें"
 
 msgid "Add Predecessor"
 msgstr "पूर्ववर्ती जोड़ें"
@@ -3519,7 +3519,7 @@ msgid "Add Receipt"
 msgstr "रसीद जोड़ें"
 
 msgid "Add reference image"
-msgstr ""
+msgstr "संदर्भ छवि जोड़ें"
 
 msgid "Add Requirement"
 msgstr "आवश्यकता जोड़ें"
@@ -6559,7 +6559,7 @@ msgid "Calculate from BOM"
 msgstr "BOM से गणना करें"
 
 msgid "Calculated <0/>"
-msgstr ""
+msgstr "परिकलित <0/>"
 
 msgid "Calculated finished-good expiry"
 msgstr "गणना की गई तैयार-माल की समाप्ति"
@@ -12802,7 +12802,7 @@ msgid "Enter a batch number before setting the expiration date"
 msgstr "समाप्ति तिथि सेट करने से पहले बैच संख्या दर्ज करें"
 
 msgid "Enter a label"
-msgstr ""
+msgstr "लेबल दर्ज करें"
 
 msgid "Enter a quantity"
 msgstr "मात्रा दर्ज करें"
@@ -17099,7 +17099,7 @@ msgid "Keep existing pricing, only add new items"
 msgstr "मौजूदा मूल्य निर्धारण रखें, केवल नई वस्तुएं जोड़ें"
 
 msgid "Keep full resolution"
-msgstr ""
+msgstr "पूर्ण रिज़ॉल्यूशन रखें"
 
 msgid "Keep Job"
 msgstr "जॉब रखें"
@@ -21698,7 +21698,7 @@ msgid "Off — released revisions stay editable"
 msgstr "बंद — जारी किए गए रिवीजन संपादन योग्य रहते हैं"
 
 msgid "Off: photos are resized to 3000 px to upload faster."
-msgstr ""
+msgstr "बंद: तेज़ी से अपलोड करने के लिए फ़ोटो का आकार 3000 px कर दिया जाता है।"
 
 msgid "Officer"
 msgstr "अधिकारी"
@@ -22211,7 +22211,7 @@ msgstr "खुला व्यक्ति"
 
 #. placeholder {0}: file.label
 msgid "Open photo: {0}"
-msgstr ""
+msgstr "फ़ोटो खोलें: {0}"
 
 msgid "Open Project"
 msgstr "खुली परियोजना"
@@ -22431,7 +22431,7 @@ msgid "Operators can use shared workstations with PIN authentication."
 msgstr "ऑपरेटर PIN प्रमाणीकरण के साथ साझा वर्कस्टेशन का उपयोग कर सकते हैं।"
 
 msgid "Operators must take each required photo before they can record the step."
-msgstr ""
+msgstr "चरण दर्ज करने से पहले ऑपरेटर को हर आवश्यक फ़ोटो लेनी होगी।"
 
 msgid "Operators see a warning about unissued serial and batch parts and can still complete."
 msgstr "ऑपरेटर को बिना जारी किए गए सीरियल और बैच पार्ट्स की चेतावनी दिखती है, और वे फिर भी पूर्ण कर सकते हैं।"
@@ -23341,13 +23341,13 @@ msgid "Phone Number"
 msgstr "फोन नंबर"
 
 msgid "Photo {number} label"
-msgstr ""
+msgstr "फ़ोटो {number} का लेबल"
 
 msgid "Photo uploaded successfully"
 msgstr "फ़ोटो सफलतापूर्वक अपलोड हो गई"
 
 msgid "Photos"
-msgstr ""
+msgstr "फ़ोटो"
 
 msgid "Physical printers available for assignment."
 msgstr "असाइनमेंट के लिए उपलब्ध भौतिक प्रिंटर।"
@@ -26034,10 +26034,10 @@ msgid "Remove PDF"
 msgstr "PDF निकालें"
 
 msgid "Remove photo {number}"
-msgstr ""
+msgstr "फ़ोटो {number} निकालें"
 
 msgid "Remove reference image"
-msgstr ""
+msgstr "संदर्भ छवि निकालें"
 
 msgid "Remove row"
 msgstr "पंक्ति निकालें"
@@ -35067,7 +35067,7 @@ msgstr "सामग्री सूची का उपयोग करें"
 
 #. placeholder {0}: item.readableId
 msgid "Use the calculated cost for {0}"
-msgstr ""
+msgstr "{0} के लिए परिकलित लागत का उपयोग करें"
 
 msgid "Use the record's value"
 msgstr "रिकॉर्ड का मान उपयोग करें"
@@ -35530,7 +35530,7 @@ msgid "View Receivables"
 msgstr "प्राप्य राशि देखें"
 
 msgid "View reference image"
-msgstr ""
+msgstr "संदर्भ छवि देखें"
 
 msgid "View replacement purchase order"
 msgstr "प्रतिस्थापन क्रय आदेश देखें"
@@ -36452,7 +36452,7 @@ msgid "With {week} and no {month} or {day}, the year is the year the week belong
 msgstr "{week} के साथ, और {month} या {day} के बिना, वर्ष वही होता है जिसमें वह सप्ताह आता है: 1 जनवरी 2027 वर्ष 2026 के सप्ताह 53 में आता है।"
 
 msgid "With no photos listed, the operator can attach one optional photo."
-msgstr ""
+msgstr "कोई फ़ोटो सूचीबद्ध न होने पर, ऑपरेटर एक वैकल्पिक फ़ोटो संलग्न कर सकता है।"
 
 msgid "With Previous"
 msgstr "पिछले के साथ"
