@@ -81,7 +81,7 @@ Each view has a reference photo that shows the correct shot. A flow station can 
 | 5 | If an Inspection step has no photo captures, the record window shows one optional photo, labelled "Photo". This is the same as today's single optional file. |
 | 6 | Pass/fail stays in `booleanValue`. A photo never sets it. |
 | 7 | Step files are the only place an Inspection photo lives. Carbon writes `value = null` on an Inspection record. |
-| 8 | When the operator deletes (undoes) a step record, Carbon deletes its step files and their storage objects. |
+| 8 | When the operator deletes (undoes) a step record, Carbon deletes its step files. The nightly cleanup then deletes their storage objects (rule 20). |
 | 9 | **Complete all steps** skips each Inspection step that has a required photo. |
 | 10 | In the batch view, the operator takes each photo once. Each job gets its own copy of each photo. |
 | 11 | The File step type does not change. |
@@ -92,6 +92,9 @@ Each view has a reference photo that shows the correct shot. A flow station can 
 | 16 | When the operator records a step again, Carbon keeps each unchanged step file with its original `createdBy` and `createdAt`. It deletes only the removed files and inserts only the new files. |
 | 17 | A step file stores the photo capture label at the time of the photo. A later rename of the photo capture does not change it. |
 | 18 | If an engineer removes a view after a unit was recorded, that view's photo stays with the record as history. A re-record leaves it alone. The MES record window shows it read-only under **Earlier photos**, and the ERP views show it with the label it was taken with. Only an undo deletes it. |
+| 20 | The nightly cleanup job deletes each object in an Inspection step's folder that no step file names and that is older than 24 hours. Nothing else deletes a photo's object: not the record route, not the undo, not the browser. |
+| 21 | A photo counts only if storage holds its object as an image. The server reads the object's content type and file name from storage, never from the request. |
+| 22 | One storage object belongs to one step file. A record cannot name another record's photo. |
 | 19 | The MES resizes a photo in the browser (`createImageBitmap` and a canvas), so the EXIF orientation of a phone photo is applied to the stored pixels. |
 
 ### Design Decisions
@@ -127,7 +130,9 @@ Each view has a reference photo that shows the correct shot. A flow station can 
 | Native camera | `<input type="file" accept="image/*" capture="environment">` behind **Take photo** | Follows ION, MasterControl Mx and Tulip. No new dependency. |
 | Record and step files in one write | A Kysely transaction through `getDatabaseClient()` in the MES | Root `AGENTS.md`: a chain of Supabase-client writes is not a transaction. MES routes already use `getDatabaseClient()`. |
 | Where the server checks required photos | `insertAttributeRecord` and `insertBatchStepRecords` | Both write paths check. An old tablet page cannot skip the rule. Follows ION and 1factory. |
-| Step file path check | Each path must start with `{companyId}/job/{operationId}/{stepId}/` | An undo deletes the storage objects that the step files name. Without the check, a request could name another file in the same company's bucket, and an undo would delete it. |
+| Step file path check | Each path must start with `{companyId}/job/{operationId}/{stepId}/`, its object must exist in storage as an image, and `("companyId", "path")` is unique | The API is the source of truth: a made-up path does not satisfy a required photo, and one record cannot take another record's photo. |
+| Storage deletes | Only the nightly `cleanup` job deletes photo objects (`findUnusedInspectionPhotos`) | A delete in the request was one attempt with no retry. The job reads current state, so it is safe to run again, and the browser needs no cleanup code. |
+| One write path | `writeStepRecords` serves the single record and the batch record | One transaction locks the steps, reads the stored objects once, checks every record, then writes records and step files. |
 | Realtime | No broadcast on the new table | The record route writes the step files in the same transaction as the record and sets `updatedAt` on the record. The existing `jobOperationStepRecord` broadcast refreshes the MES. |
 | Cross-company restore | Add `jobOperationStepRecordFile.path` to `STORAGE_PATH_COLUMNS` | The restore then rewrites the photo paths to the new company. |
 | Copy path proof | A database test in `e2e/database/production/` | A text search proves that a word exists, not that a copy works. Precedent: `e2e/database/production/job-get-method-guard.test.ts`. |
@@ -149,8 +154,6 @@ Add one nullable column to `procedureStep`, `methodOperationStep`, `quoteOperati
 
 ```sql
 ALTER TABLE "procedureStep" ADD COLUMN IF NOT EXISTS "photoCaptures" JSONB;
-ALTER TABLE "procedureStep" ADD CONSTRAINT "procedureStep_photoCaptures_check"
-  CHECK ("photoCaptures" IS NULL OR jsonb_typeof("photoCaptures") = 'object');
 -- repeat for the other 4 step tables
 ```
 
@@ -208,10 +211,8 @@ CREATE TABLE IF NOT EXISTS "jobOperationStepRecordFile" (
 
 CREATE UNIQUE INDEX IF NOT EXISTS "jobOperationStepRecordFile_stepRecordId_photoCaptureId_key"
   ON "jobOperationStepRecordFile" ("stepRecordId", COALESCE("photoCaptureId", ''));
-CREATE INDEX IF NOT EXISTS "jobOperationStepRecordFile_companyId_idx"
-  ON "jobOperationStepRecordFile" ("companyId");
-CREATE INDEX IF NOT EXISTS "jobOperationStepRecordFile_createdBy_idx"
-  ON "jobOperationStepRecordFile" ("createdBy");
+CREATE UNIQUE INDEX IF NOT EXISTS "jobOperationStepRecordFile_companyId_path_key"
+  ON "jobOperationStepRecordFile" ("companyId", "path");
 
 ALTER TABLE "jobOperationStepRecordFile" ENABLE ROW LEVEL SECURITY;
 ```
@@ -224,7 +225,7 @@ ALTER TABLE "jobOperationStepRecordFile" ENABLE ROW LEVEL SECURITY;
 
 ### Moving existing Inspection photos
 
-The same migration defines `move_inspection_values_to_step_files()` and calls it once. The function moves each existing Inspection photo into a step file, then clears `value`. It moves a `value` only when it is a path under the company's folder: other text stays where it is. Execute is revoked from `anon` and `authenticated`. `e2e/database/production/inspection-photo-move.test.ts` calls it on seeded rows. The body is:
+The same migration moves each existing Inspection photo into a step file with 2 plain statements, then clears `value`. It moves a `value` only when it is a path under the company's folder: other text stays where it is. The schema keeps no function and no CHECK constraint for this feature.
 
 ```sql
 INSERT INTO "jobOperationStepRecordFile"
@@ -243,9 +244,9 @@ SET "value" = NULL
 FROM "jobOperationStep" s
 WHERE s."id" = r."jobOperationStepId"
   AND s."type" = 'Inspection'
-  AND r."value" IS NOT NULL
   AND EXISTS (
-    SELECT 1 FROM "jobOperationStepRecordFile" f WHERE f."stepRecordId" = r."id"
+    SELECT 1 FROM "jobOperationStepRecordFile" f
+    WHERE f."stepRecordId" = r."id" AND f."path" = r."value"
   );
 ```
 
@@ -321,22 +322,18 @@ A database test makes an item method with an Inspection step that has photo capt
 
 ### MES record
 
-- `apps/mes/app/services/models.ts`: add `files` to `stepRecordValidator`. Each item has `path`, `fileName`, `contentType` and an optional `photoCaptureId`.
-- `insertAttributeRecord` (`operations.service.ts`):
-  1. Read the step with `type`, `operationId` and `photoCaptures`.
-  2. Call `checkStepFiles`. Pass the request's `value` as `legacyValue`. If it refuses, return the refusal.
-  3. In one Kysely transaction:
-     1. Upsert the record. For an Inspection step, write `value = null`. Set `updatedAt` and `updatedBy`.
-     2. Read the record's step files.
-     3. Delete the step files whose path is not in the new list.
-     4. Insert the files whose path is not in the old list.
-     5. Update `sortOrder` on the kept files.
-  4. Return the paths of the deleted step files.
-- `recordStep` (`step-record.server.ts`): after the write, remove the returned paths from storage. If the storage call fails, `recordStep` logs the error. The record still succeeds.
+- `apps/mes/app/services/models.ts`: add `files` to `stepRecordValidator`. Each item has `path` and an optional `photoCaptureId`.
+- `writeStepRecords` (`operations.service.ts`) is the one write path. `insertAttributeRecord` and `insertBatchStepRecords` call it. In one Kysely transaction it does these steps:
+  1. Read the steps with `type`, `operationId` and `photoCaptures`, under a share lock.
+  2. Read the stored objects for every submitted path in one query (`findStoredContentTypes`). An older client's `value` counts as one submitted path.
+  3. Call `checkStepFiles` for each record. If one refuses, write nothing and return the refusal.
+  4. Upsert the records. For an Inspection step, write `value = null`. Set `updatedAt` and `updatedBy`.
+  5. For each record, delete the current-view step files that the new list does not hold, insert the new ones, and update `sortOrder` on the kept ones.
+- `recordStep` (`step-record.server.ts`) deletes nothing from storage. A replaced photo's object is left for the nightly cleanup.
 
 ### MES delete
 
-- `deleteAttributeRecord`: read the step file paths before the delete. After the delete, remove those paths from storage. The FK cascade deletes the rows.
+- `deleteAttributeRecord`: one delete. The FK cascade deletes the step files, and the nightly cleanup removes their objects.
 
 ### MES batch record
 
@@ -422,7 +419,7 @@ Deviations from the siblings:
 - A line above the strip counts the required photos: "4 of 6 required photos".
 - **Record** stays disabled while a required photo is missing or an upload runs. The button tooltip names the missing photos.
 - **Update** opens the window with the recorded photos in the sequence, at photo capture 1.
-- If the operator closes the window without a record, the window removes from storage the photos it uploaded that no record uses.
+- If the operator closes the window without a record, the uploaded photos stay in storage until the nightly cleanup removes them (rule 20).
 - If the step has no photo captures, `PhotoSequence` shows one optional "Photo" pane with no header, strip or reference image.
 - The **Passed Inspection** switch does not change.
 
@@ -481,10 +478,10 @@ Deviations from the siblings:
 | The migration that moves photos misses a record or clears a `value` with no step file | Medium | The update clears `value` only where a step file exists. The plan checks the counts before and after on the local database. |
 | A 48-megapixel photo is too large for the phone's memory during the resize | Medium | `downscalePhoto` passes a pixel limit to `decodeImage`. If decoding fails, it uploads the original file. |
 | Phone photos at full resolution are slow on shop Wi-Fi | Medium | **Keep full resolution** is off by default. Each photo uploads as soon as the operator takes it. |
-| An upload with no record leaves an object in storage (a closed tab, a lost connection) | Low | The window removes its unused uploads when it closes. A cleanup job stays out of scope. |
+| An upload with no record leaves an object in storage (a closed tab, a lost connection, a retake, an undo) | Low | The nightly cleanup removes it after 24 hours (rule 20). It leaves the folder of a step that no longer exists. |
 | A tablet with an old page sends `value` and no `files` | Low | The server turns `value` into one step file. A step with a required photo refuses. |
 | `capture="environment"` does nothing on a desktop browser | Low | **Take photo** then opens the file picker. **Choose file** and drag-and-drop still work. |
-| A re-record that commits at the same moment as an undo can leave storage objects with no row | Low | No row ever points at a missing object. A cleanup job stays out of scope. |
+| A re-record that commits at the same moment as an undo can leave storage objects with no row | Low | No row ever points at a missing object. The nightly cleanup removes the objects. |
 | `procedureToOperation` already drops `listValues`, `fileTypes` and `required` | Low | This change adds `photoCaptures` only. The old gap needs a separate fix. |
 
 ## Out of scope
@@ -522,5 +519,6 @@ Deviations from the siblings:
 - 2026-12-01: Created. All 10 open questions resolved with the user before writing.
 - 2026-12-01: Added the reference image for each photo capture and the guided photo sequence in the MES, from the customer's C-OP4 example. Stated the limit of 10 photo captures.
 - 2026-12-01: While planning: changed `photoCaptures` from a bare array to an object, so the Kysely spread copies keep working. Moved the shared schema and the required-photo check to `@carbon/utils/photo-captures`. Added `updatedBy`, `updatedAt` and a `createdBy` index to the step file table.
+- 2026-12-01: Code review against the owner's conventions. The server checks each photo against storage (rule 21). A unique `("companyId", "path")` index (rule 22). Storage deletes moved to the nightly cleanup job (rule 20), which removed the request-time deletes and the browser cleanup. One transactional write path, `writeStepRecords`. The migration keeps no function, CHECK constraint or audit index; the photo-move test went with the function. The Steps page fails on a failed photo read. Traceability reads photos in one query.
 - 2026-12-01: Self-review. Resize moved to the browser decoder (EXIF orientation). Photos of removed views are kept as history (rule 18, user decision). The record window keeps the photos of a record that is still saving. The photo move became a tested function and moves only path values. The restore rewrites `referenceImagePath`. Database tests cover the assembly sync and the photo move.
 - 2026-12-01: Staff-level review. Step files are now the only place an Inspection photo lives, and a migration moves the existing photos. Added the `label` column and the keep-unchanged rule for re-records. Added **Keep full resolution** and the resize. The batch view uploads once and copies. Removed the `qualityDocumentStep` column, the reference image path check and the AI tool inputs. Added a database test for the copy paths. Split the work into 2 PRs.
