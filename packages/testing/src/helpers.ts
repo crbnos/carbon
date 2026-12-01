@@ -20,7 +20,8 @@ export {
 } from "./record.ts";
 export { getRegistryId, TestRegistry } from "./registry.ts";
 export type { MesApp } from "./mes.ts";
-export type { FormValues, Ui } from "./ui.ts";
+export { form, type FormValues } from "./form.ts";
+export type { Ui } from "./ui.ts";
 
 /** What the suite needs from the place it runs: the database and the user it signs in as. */
 function setting(name: string): string {

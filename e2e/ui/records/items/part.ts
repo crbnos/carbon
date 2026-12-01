@@ -5,6 +5,7 @@
 import {
   defineRecord,
   faker,
+  form,
   type FormValues,
   row,
   rows,
@@ -15,22 +16,21 @@ import type {
   partValidator
 } from "~/modules/items/items.models";
 
+export const newPart = form<typeof partValidator>();
+const costing = form<typeof itemCostValidator>();
+
 export const part = defineRecord({
   name: "part",
 
-  async create(
-    { app, ui, db, company },
-    input: FormValues<typeof partValidator>
-  ) {
+  async create({ app, ui, db, company }, input: FormValues<typeof newPart>) {
     const readableId = input.id ?? unique("T").replace(" ", "-");
     await app.open("/x/part/new");
-    await ui.fill<typeof partValidator>({
+    await ui.save(newPart, {
       name: faker.commerce.productName(),
       replenishmentSystem: "Buy",
       ...input,
       id: readableId
     });
-    await ui.submit();
     const item = await row(
       db
         .from("item")
@@ -44,10 +44,9 @@ export const part = defineRecord({
 
   actions: (part, { app, ui }) => ({
     /** Saves the part's costing form. */
-    async setCost(cost: FormValues<typeof itemCostValidator>) {
+    async setCost(cost: FormValues<typeof costing>) {
       await app.open(`/x/part/${part.id}/costing`);
-      await ui.fill<typeof itemCostValidator>(cost);
-      await ui.submit();
+      await ui.save(costing, cost);
     }
   }),
 

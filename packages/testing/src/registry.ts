@@ -43,10 +43,25 @@ export const TestRegistry = {
   "ruleViolation.dialog": "dialog:rule-violation",
   "supplier.approve": "action:supplier.approve",
   "supplier.requestApproval": "action:supplier.request-approval"
-} as const;
+} as const satisfies Record<
+  string,
+  `${"action" | "dialog" | "form"}:${string}`
+>;
+
+type Registry = typeof TestRegistry;
 
 /** A key of the registry: `"job.release"`, `"submit"`, … */
-export type RegistryKey = keyof typeof TestRegistry;
+export type RegistryKey = keyof Registry;
+
+/** The keys whose id starts with this kind. */
+type KeyOf<Kind extends string> = {
+  [Key in RegistryKey]: Registry[Key] extends `${Kind}:${string}` ? Key : never;
+}[RegistryKey];
+
+/** A button or menu item that starts an action: `"job.release"`. */
+export type ActionKey = KeyOf<"action">;
+/** A dialog or a form, which other elements are found in: `"job.releaseDialog"`. */
+export type ScopeKey = KeyOf<"dialog" | "form">;
 
 /** The test id an element carries: `data-testid={getRegistryId("job.release")}`. */
 export function getRegistryId<Key extends RegistryKey>(

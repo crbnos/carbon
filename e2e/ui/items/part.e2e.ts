@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { partValidator } from "~/modules/items/items.models";
+import { newPart } from "../records/items/part.ts";
 import { expect, test } from "../test.ts";
 
 test.describe("items.part", { session: "user" }, () => {
@@ -46,11 +46,7 @@ test.describe("items.part", { session: "user" }, () => {
     const first = await carbon.part.create({ name: "Original" });
 
     await app.open("/x/part/new");
-    await ui.fill<typeof partValidator>({
-      id: first.readableId,
-      name: "Duplicate"
-    });
-    await ui.submit();
+    await ui.save(newPart, { id: first.readableId, name: "Duplicate" });
 
     expect(await first.itemsWithSameId()).toEqual([{ name: "Original" }]);
   });

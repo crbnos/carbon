@@ -2,10 +2,14 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { getRegistryId } from "@carbon/testing";
-import { defineRecord, row, rows } from "@carbon/testing/helpers";
+import { defineRecord, form, row, rows } from "@carbon/testing/helpers";
 import type { nonScrapQuantityValidator } from "@mes/services/models";
 import type { jobOperationValidator } from "~/modules/production/production.models";
+
+const newOperation = form<typeof jobOperationValidator>("job.operationForm");
+const completed = form<typeof nonScrapQuantityValidator>(
+  "operation.quantityDialog"
+);
 
 export interface OperationInput {
   job: { id: string };
@@ -20,10 +24,8 @@ export const operation = defineRecord({
   async create({ app, ui, db, company }, input: OperationInput) {
     await app.open(`/x/job/${input.job.id}/details`);
     // Opens an empty operation form in the page; nothing is sent yet.
-    await ui.action(getRegistryId("job.addOperation")).tap();
-    const form = ui.form(getRegistryId("job.operationForm"));
-    await form.fill<typeof jobOperationValidator>({ processId: input.process });
-    await form.submit();
+    await ui.action("job.addOperation").tap();
+    await ui.save(newOperation, { processId: input.process });
     const made = await row(
       db
         .from("jobOperation")
@@ -39,17 +41,13 @@ export const operation = defineRecord({
     /** Starts its timer, as the operator who is signed in. */
     async start() {
       await mes.open(`/x/operation/${operation.id}`);
-      await ui
-        .action(getRegistryId("operation.start"))
-        .tap({ waitForSubmission: true });
+      await ui.action("operation.start").tap({ waitForSubmission: true });
     },
     /** Logs `quantity` good parts. */
     async logCompleted(quantity: number) {
       await mes.open(`/x/operation/${operation.id}`);
-      await ui.action(getRegistryId("operation.logCompleted")).tap();
-      const dialog = ui.dialog(getRegistryId("operation.quantityDialog"));
-      await dialog.fill<typeof nonScrapQuantityValidator>({ quantity });
-      await dialog.submit();
+      await ui.action("operation.logCompleted").tap();
+      await ui.save(completed, { quantity });
     }
   }),
 

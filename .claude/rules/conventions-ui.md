@@ -215,8 +215,8 @@ list does not compile. There are five kinds:
 <Button data-testid={getRegistryId("purchaseOrder.finalize")} onClick={open}>
 
 // A test (through `ui` from `@carbon/testing/helpers`)
-await ui.action(getRegistryId("purchaseOrder.finalize")).tap()
-await ui.dialog(getRegistryId("purchaseOrder.finalizeDialog")).submit()
+await ui.action("purchaseOrder.finalize").tap()
+await ui.within("purchaseOrder.finalizeDialog").submit()
 ```
 
 - `<record>` is the record's name in kebab case, singular (`purchase-order`,

@@ -2,9 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { getRegistryId } from "@carbon/testing";
 import {
   defineRecord,
+  form,
   type FormValues,
   row,
   rows
@@ -14,15 +14,16 @@ import type {
   purchaseOrderValidator
 } from "~/modules/purchasing/purchasing.models";
 
-type Line = FormValues<typeof purchaseOrderLineValidator>;
+const newOrder = form<typeof purchaseOrderValidator>();
+const newLine = form<typeof purchaseOrderLineValidator>(
+  "purchaseOrder.lineForm"
+);
 
-export interface PurchaseOrderLineInput extends Pick<
-  Line,
-  "purchaseQuantity" | "supplierUnitPrice"
-> {
-  /** The part ID as the item picker lists it. */
-  part: { readableId: string };
-}
+/** A line of `part`, which the item picker lists by its part ID. */
+export type PurchaseOrderLineInput = { part: { readableId: string } } & Omit<
+  FormValues<typeof newLine>,
+  "itemId"
+>;
 
 export const purchaseOrder = defineRecord({
   name: "purchaseOrder",
@@ -32,10 +33,7 @@ export const purchaseOrder = defineRecord({
     input: { supplier: { id: string; name: string } }
   ) {
     await app.open("/x/purchase-order/new");
-    await ui.fill<typeof purchaseOrderValidator>({
-      supplierId: input.supplier.name
-    });
-    await ui.submit();
+    await ui.save(newOrder, { supplierId: input.supplier.name });
     // The test's supplier is new, so this is its only order.
     const order = await row(
       db
@@ -51,28 +49,21 @@ export const purchaseOrder = defineRecord({
     async addLine({ part, ...line }: PurchaseOrderLineInput) {
       await app.open(`/x/purchase-order/${order.id}/details`);
       // Opens the line form in a drawer; nothing is sent yet.
-      await ui.action(getRegistryId("purchaseOrder.addLine")).tap();
-      const form = ui.form(getRegistryId("purchaseOrder.lineForm"));
-      await form.fill<typeof purchaseOrderLineValidator>({
-        itemId: part.readableId,
-        ...line
-      });
-      await form.submit();
+      await ui.action("purchaseOrder.addLine").tap();
+      await ui.save(newLine, { itemId: part.readableId, ...line });
     },
 
     /** Sends the order to the supplier: it can then be received. */
     async finalize() {
       await app.open(`/x/purchase-order/${order.id}/details`);
-      await ui.action(getRegistryId("purchaseOrder.finalize")).tap();
-      await ui.dialog(getRegistryId("purchaseOrder.finalizeDialog")).submit();
+      await ui.action("purchaseOrder.finalize").tap();
+      await ui.within("purchaseOrder.finalizeDialog").submit();
     },
 
     /** Starts a receipt for everything outstanding. It stays a draft until posted. */
     async receive() {
       await app.open(`/x/purchase-order/${order.id}/details`);
-      await ui
-        .action(getRegistryId("purchaseOrder.receive"))
-        .tap({ waitForSubmission: true });
+      await ui.action("purchaseOrder.receive").tap({ waitForSubmission: true });
       const receipt = await row(
         db
           .from("receipt")

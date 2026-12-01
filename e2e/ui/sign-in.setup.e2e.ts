@@ -3,7 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { magicLinkValidator } from "@carbon/auth";
-import { expect, test } from "@carbon/testing/helpers";
+import { expect, form, test } from "@carbon/testing/helpers";
+
+const signIn = form<typeof magicLinkValidator>();
 
 // The email alone signs in: the app takes the local sign-in shortcut
 // (DEV_BYPASS_EMAIL). The session is the MES's too.
@@ -12,10 +14,7 @@ test.setup(
   { sessions: ["user"] },
   async ({ app, browser, session, ui }) => {
     await app.open("/login");
-    await ui.fill<typeof magicLinkValidator>({
-      email: process.env.CARBON_TEST_EMAIL ?? ""
-    });
-    await ui.submit();
+    await ui.save(signIn, { email: process.env.CARBON_TEST_EMAIL ?? "" });
     await expect
       .poll(() => browser.evaluate(() => location.pathname), {
         message: "the app did not sign the user in",

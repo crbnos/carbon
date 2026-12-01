@@ -3,30 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { expect, type Locator, type Screen } from "e2e";
-import type { z } from "zod";
-import { getFieldId, getRegistryId } from "./registry.ts";
-
-export type FieldValue = string | number | boolean;
-
-type Fields<Output> = Output extends unknown ? keyof Output : never;
-type Value<Output, Field> = Output extends unknown
-  ? Field extends keyof Output
-    ? Output[Field]
-    : never
-  : never;
-
-/**
- * What a form takes, by field, from the validator the app gives it:
- * `FormValues<typeof partValidator>`. A field the form loses, or a value it no
- * longer takes, stops the tests compiling. A picker is filled with what it
- * lists, such as a process's name, whatever id the form then posts.
- */
-export type FormValues<Validator extends z.ZodType> = {
-  [Field in Fields<z.infer<Validator>>]?: Extract<
-    Value<z.infer<Validator>, Field>,
-    FieldValue
-  >;
-};
+import type { FieldValue, Filled, Form } from "./form.ts";
+import {
+  type ActionKey,
+  getFieldId,
+  getRegistryId,
+  type ScopeKey
+} from "./registry.ts";
 
 /**
  * The app as a test sees it: actions, fields, forms and dialogs found by their
@@ -34,22 +17,18 @@ export type FormValues<Validator extends z.ZodType> = {
  * never sleeps and never types into a page that is not live yet.
  */
 export interface Ui {
-  /** The button or menu item with this `action:` id. */
-  action(id: string): Action;
-  /** The form field whose validator key is `name`. */
-  field(name: string): Field;
-  /** Fills each field of the form with this validator, in the order given:
-   *  `ui.fill<typeof partValidator>({ name: "Bracket" })`. A field given as
-   *  undefined is left as it is. */
-  fill<Validator extends z.ZodType = never>(
-    values: [Validator] extends [never] ? never : FormValues<NoInfer<Validator>>
+  /** A button or menu item. */
+  action(key: ActionKey): Action;
+  /** Fills the form's fields, in the order given, and saves it. A field given
+   *  as undefined is left as it is. */
+  save<Values extends Filled>(
+    form: Form<Values>,
+    values: NoInfer<Values>
   ): Promise<void>;
-  /** Taps this scope's `action:submit` and waits for the app to answer. */
+  /** Taps this scope's submit button and waits for the app to answer. */
   submit(): Promise<void>;
-  /** The same calls, inside the dialog with this `dialog:` id. */
-  dialog(id: string): Ui;
-  /** The same calls, inside the form with this `form:` id. */
-  form(id: string): Ui;
+  /** The same calls, inside a dialog or a form. */
+  within(key: ScopeKey): Ui;
   /** Waits until the page is hydrated and no navigation or request runs. */
   idle(): Promise<void>;
 }
@@ -63,11 +42,6 @@ export interface Action {
    * action or on its form.
    */
   tap(options?: { waitForSubmission?: boolean }): Promise<void>;
-}
-
-export interface Field {
-  locator: Locator;
-  fill(value: FieldValue): Promise<void>;
 }
 
 /**
@@ -210,7 +184,11 @@ export function createUi(
     await idle(ANSWER_TIMEOUT);
   };
 
-  const action = (id: string): Action => {
+  const within = (key: ScopeKey) =>
+    createUi(screen, page, scope.getByTestId(getRegistryId(key)));
+
+  const action = (key: ActionKey): Action => {
+    const id = getRegistryId(key);
     const locator = scope.getByTestId(id);
     return {
       locator,
@@ -226,32 +204,27 @@ export function createUi(
     };
   };
 
-  const field = (name: string): Field => {
+  const submit = () => action("submit").tap({ waitForSubmission: true });
+
+  const fill = async (name: string, value: FieldValue) => {
+    await idle();
     const id = getFieldId(name);
-    const locator = scope.getByTestId(id);
-    return {
-      locator,
-      async fill(value) {
-        await idle();
-        const type = await locator.getAttribute("data-field-type");
-        await fillField(page, locator, type, String(value), `${id} (${type})`);
-      }
-    };
+    const group = scope.getByTestId(id);
+    const type = await group.getAttribute("data-field-type");
+    await fillField(page, group, type, String(value), `${id} (${type})`);
   };
 
   return {
     action,
-    field,
-    async fill(values) {
+    within,
+    submit,
+    async save({ within: key, ...form }, values) {
+      if (key) return within(key).save(form, values);
       for (const [name, value] of Object.entries(values)) {
-        if (value !== undefined) await field(name).fill(value as FieldValue);
+        if (value !== undefined) await fill(name, value);
       }
+      await submit();
     },
-    async submit() {
-      await action(getRegistryId("submit")).tap({ waitForSubmission: true });
-    },
-    dialog: (id) => createUi(screen, page, scope.getByTestId(id)),
-    form: (id) => createUi(screen, page, scope.getByTestId(id)),
     idle: () => idle()
   };
 }

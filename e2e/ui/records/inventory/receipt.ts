@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { getRegistryId } from "@carbon/testing";
 import { defineRecord, expect, row, rows } from "@carbon/testing/helpers";
 
 /** A receipt is started from its source document (`purchaseOrder.receive()`), not made on its own. */
@@ -23,14 +22,14 @@ export const receipt = defineRecord({
      */
     async post(options: { acknowledgeWarnings?: boolean } = {}) {
       await app.open(`/x/receipt/${receipt.id}/details`);
-      await ui.action(getRegistryId("receipt.post")).tap();
-      const confirm = ui.dialog(getRegistryId("receipt.postDialog"));
+      await ui.action("receipt.post").tap();
+      const confirm = ui.within("receipt.postDialog");
       await confirm.submit();
       // The post answers first; the rule question opens a render later. Wait
       // for one of the two ends: the question, or the dialog closing on success.
-      const warnings = ui.dialog(getRegistryId("ruleViolation.dialog"));
-      const asked = warnings.action(getRegistryId("submit")).locator;
-      const stillOpen = confirm.action(getRegistryId("submit")).locator;
+      const warnings = ui.within("ruleViolation.dialog");
+      const asked = warnings.action("submit").locator;
+      const stillOpen = confirm.action("submit").locator;
       await expect
         .poll(
           async () =>
