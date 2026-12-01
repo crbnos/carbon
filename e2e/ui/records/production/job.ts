@@ -8,6 +8,7 @@ import {
   type TestFormInput
 } from "@carbon/testing/helpers";
 import type {
+  bulkJobValidator,
   jobMaterialValidator,
   jobCompleteValidator,
   jobValidator
@@ -94,4 +95,45 @@ export const job = defineRecord({
       }
     };
   }
+});
+
+const newJobs = form<TestFormInput<typeof bulkJobValidator>>("job.bulk");
+
+/** Several jobs for one part, made at once. */
+export const bulkJobs = defineRecord({
+  name: "bulkJobs",
+
+  async create(
+    { app, ui },
+    {
+      part,
+      ...input
+    }: {
+      part: { id: string; readableId: string };
+      totalQuantity: number;
+      quantityPerJob: number;
+      dueDateOfFirstJob: string;
+      dueDateOfLastJob: string;
+    }
+  ) {
+    await app.open("/x/job/new");
+    await ui.press("Many Jobs");
+    await ui.save(newJobs, {
+      itemId: part.readableId,
+      // A job with no deadline has no due date to give.
+      deadlineType: "Soft Deadline",
+      ...input
+    });
+    return { part };
+  },
+
+  actions: (jobs, { app, ui }) => ({
+    assert: {
+      /** The list shows one job due on each date for the part. */
+      async areDue(dates: string[]) {
+        await app.open(`/x/production/jobs?filter=itemId:eq:${jobs.part.id}`);
+        await ui.sees(...dates);
+      }
+    }
+  })
 });

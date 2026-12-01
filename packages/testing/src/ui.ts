@@ -41,14 +41,15 @@ export interface Ui {
   title(): Promise<string>;
   /** A link or button that names a record, by what it starts with: "T-100" for
    *  "T-100 Bracket", "JE-" for the one journal a search found. */
-  named(record: string): Locator;
+  named(record: string | RegExp): Locator;
   /**
    * Taps the button, link, choice or menu item that reads `name`. With `saves`, also
    * waits for the save it starts. An open dialog hides the page behind it, so
    * this is then the dialog's own.
    */
   press(name: string, options?: { saves?: boolean }): Promise<void>;
-  /** Types into the box labelled so, for one that is in no form of its own. */
+  /** Types into the box labelled so, for one that is in no form of its own. A
+   *  date is given as YYYY-MM-DD. */
   type(label: string, value: string | number): Promise<void>;
   /** Picks `value` from the list labelled so, for one that is in no form of
    *  its own or that saves when it is picked. */
@@ -188,8 +189,8 @@ function saveEnded(): boolean {
 }
 
 /**
- * Runs in the page. True once the page is hydrated and React Router has no
- * navigation, reload or fetcher in flight. The framework puts its router on
+ * Runs in the page. True once the page is hydrated, React Router has no
+ * navigation, reload or fetcher in flight, and no part of the page says it is busy. The framework puts its router on
  * `window.__reactRouterDataRouter`. A held revalidation (`useRevalidator` in
  * @carbon/react) starts in a microtask, so this never reads the gap before it.
  */
@@ -203,7 +204,8 @@ function isAppIdle(): boolean {
   for (const fetcher of fetchers.values()) {
     if (fetcher.state !== "idle") return false;
   }
-  return true;
+  // A part that saves without the router says so itself.
+  return document.querySelector('[aria-busy="true"]') === null;
 }
 
 /**
@@ -327,16 +329,12 @@ export function createUi(
     },
     async type(label, value) {
       await idle();
+      if (isDate(String(value)))
+        return fillDate(scope.getByRole("group", label), String(value), label);
       const box = scope.getByRole("textbox", label);
       await box.fill(String(value));
       await box.press("Tab");
-      // A box that saves as it is left is busy until the answer lands.
-      await expect
-        .poll(() => isBusy(box), {
-          message: `${label} never finished saving`,
-          timeout: ANSWER_TIMEOUT
-        })
-        .toBe(false);
+      // One that saves as it is left is busy until the answer lands.
       await idle();
     },
     async choose(label, value) {
@@ -367,6 +365,12 @@ export function createUi(
         .getByRole("row")
         .filter({ has: screen.getByText(startsWith(row)) })
         .getByRole("gridcell")
+        .or(
+          scope
+            .getByRole("row")
+            .filter({ has: screen.getByText(startsWith(row)) })
+            .getByRole("cell")
+        )
         .nth(await at());
       await cell.tap();
       const box = cell.getByRole("textbox");
@@ -389,10 +393,10 @@ export function createUi(
       await idle();
       return (await scope.getByRole("heading").first().textContent()) ?? "";
     },
-    named: (record) =>
-      scope
-        .getByRole("link", startsWith(record))
-        .or(scope.getByRole("button", startsWith(record))),
+    named(record) {
+      const name = typeof record === "string" ? startsWith(record) : record;
+      return scope.getByRole("link", name).or(scope.getByRole("button", name));
+    },
     fill,
     submit,
     async save<Input extends FieldValues>(
@@ -423,8 +427,9 @@ export function createUi(
     async recordId(name) {
       await idle();
       const { pathname } = new URL(await page.url());
-      const [, , opened, id] = pathname.split("/");
-      if (opened !== name || !id || id === "new") {
+      const opened = `/x/${name}/`;
+      const [id] = pathname.slice(opened.length).split("/");
+      if (!pathname.startsWith(opened) || !id || id === "new") {
         throw new Error(`no ${name} was made: the page is ${pathname}`);
       }
       return id;
@@ -518,12 +523,6 @@ function fieldError(formId: string): string {
     `[data-testid="${formId}"] [role="group"][data-invalid]`
   );
   return invalid?.textContent ?? "";
-}
-
-/** A box that is text until it is tapped is gone once it is left. */
-async function isBusy(box: Locator) {
-  if ((await box.count()) === 0) return false;
-  return (await box.getAttribute("aria-busy")) === "true";
 }
 
 /** Types a date, given as YYYY-MM-DD, into its year, month and day. */
@@ -634,9 +633,11 @@ function labelOf(popoverId: string): string {
   return label.textContent.trim();
 }
 
+/** A date as a form posts it. */
+const isDate = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text);
+
 /** How the app writes what a test has: a date of a form, as a reader sees it. */
-const written = (text: string) =>
-  /^\d{4}-\d{2}-\d{2}$/.test(text) ? formatDate(text) : text;
+const written = (text: string) => (isDate(text) ? formatDate(text) : text);
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 

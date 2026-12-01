@@ -7,13 +7,20 @@ import {
   type RecordContext,
   test as base
 } from "@carbon/testing/helpers";
+import { fixedAsset } from "./records/accounting/fixed-asset.ts";
+import {
+  depreciationRun,
+  revenueRun
+} from "./records/accounting/period-run.ts";
 import { pickingList } from "./records/inventory/picking-list.ts";
 import { warehouseTransfer } from "./records/inventory/warehouse-transfer.ts";
 import { memo } from "./records/invoicing/memo.ts";
 import { purchaseInvoice } from "./records/invoicing/purchase-invoice.ts";
 import { part } from "./records/items/part.ts";
-import { job } from "./records/production/job.ts";
+import { bulkJobs, job } from "./records/production/job.ts";
+import { operationBatch } from "./records/production/operation-batch.ts";
 import { operation } from "./records/production/operation.ts";
+import { lease } from "./records/purchasing/lease.ts";
 import { purchaseOrder } from "./records/purchasing/purchase-order.ts";
 import { supplierQuote } from "./records/purchasing/supplier-quote.ts";
 import { supplier } from "./records/purchasing/supplier.ts";
@@ -28,17 +35,23 @@ export { expect } from "@carbon/testing/helpers";
 /** Every record a test can start from: `carbon.part.create(…)`. One line each. */
 function bindRecords(context: RecordContext) {
   return {
+    bulkJobs: bindCreate(bulkJobs, context),
     contract: bindCreate(contract, context),
     customer: bindCreate(customer, context),
+    depreciationRun: bindCreate(depreciationRun, context),
+    fixedAsset: bindCreate(fixedAsset, context),
     job: bindCreate(job, context),
+    lease: bindCreate(lease, context),
     memo: bindCreate(memo, context),
     operation: bindCreate(operation, context),
+    operationBatch: bindCreate(operationBatch, context),
     part: bindCreate(part, context),
     pickingList: bindCreate(pickingList, context),
     purchaseInvoice: bindCreate(purchaseInvoice, context),
     purchaseOrder: bindCreate(purchaseOrder, context),
     quote: bindCreate(quote, context),
     rentalAgreement: bindCreate(rentalAgreement, context),
+    revenueRun: bindCreate(revenueRun, context),
     salesOrder: bindCreate(salesOrder, context),
     supplier: bindCreate(supplier, context),
     supplierQuote: bindCreate(supplierQuote, context),

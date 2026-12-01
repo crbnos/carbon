@@ -87,7 +87,9 @@ export default {
   // One ERP serves them all: on 14 cores, 7 (the default) was slower than 4
   // and timed out.
   workers: 4,
-  timeout: 120_000
+  timeout: 120_000,
+  // A list can take seconds to load while other tests post.
+  assertionTimeout: 15_000
 } satisfies E2EConfig;
 
 function freePort(): Promise<number> {

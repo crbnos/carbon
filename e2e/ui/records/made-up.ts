@@ -8,7 +8,12 @@ import {
   formatAddressLines,
   formatCityStatePostalCode
 } from "@carbon/utils/address";
-import { getLocalTimeZone, today } from "@internationalized/date";
+import {
+  DateFormatter,
+  getLocalTimeZone,
+  parseDate,
+  today
+} from "@internationalized/date";
 
 /** A date in the coming months. */
 export const laterDate = () => inDays(faker.number.int({ min: 7, max: 90 }));
@@ -72,3 +77,9 @@ export const usd = (amount: number) =>
     style: "currency",
     currency: "USD"
   }).format(amount);
+
+/** The month a date is in, as the app writes it: "Dec 2026". */
+export const monthOf = (date: string) =>
+  new DateFormatter("en-US", { month: "short", year: "numeric" }).format(
+    parseDate(date).toDate(getLocalTimeZone())
+  );

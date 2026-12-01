@@ -43,6 +43,33 @@ test.describe("production.job", { session: "user" }, () => {
     await part.assert.hasStock(5);
   });
 
+  test("completing a job takes what it was made of out of stock", async ({
+    carbon
+  }) => {
+    const supplier = await carbon.supplier.create();
+    await supplier.requestApproval();
+    await supplier.approve();
+    const material = await carbon.part.create({ unitCost: 4.5 });
+    const invoice = await carbon.purchaseInvoice.create({ supplier });
+    await invoice.addLine({
+      part: material,
+      quantity: 20,
+      supplierUnitPrice: 4.5
+    });
+    await invoice.post();
+    const part = await carbon.part.create({ replenishmentSystem: "Make" });
+    const job = await carbon.job.create({ part, quantity: 5 });
+    await carbon.operation.create({ job, process: "Machining" });
+    await job.addMaterial({ part: material, quantity: 2 });
+    await job.release();
+
+    await job.complete(5);
+
+    await part.assert.hasStock(5);
+    // 5 x 2 of the 20.
+    await material.assert.hasStock(10);
+  });
+
   test("a cancelled job puts nothing in stock", async ({ carbon }) => {
     const part = await carbon.part.create({ replenishmentSystem: "Make" });
     const job = await carbon.job.create({ part, quantity: 5 });

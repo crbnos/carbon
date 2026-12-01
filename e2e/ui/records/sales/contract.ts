@@ -4,6 +4,7 @@
 
 import {
   any,
+  bindRecord,
   defineRecord,
   faker,
   form,
@@ -11,7 +12,8 @@ import {
   unique
 } from "@carbon/testing/helpers";
 import type { customerContractValidator } from "~/modules/sales/sales.models";
-import { usd } from "../made-up.ts";
+import { salesInvoice } from "../invoicing/sales-invoice.ts";
+import { monthOf, usd } from "../made-up.ts";
 
 const details =
   form<TestFormInput<typeof customerContractValidator>>("contract");
@@ -32,7 +34,8 @@ export const contract = defineRecord({
     return { id: await ui.recordId("contract"), entered };
   },
 
-  actions: (contract, { app, ui }) => {
+  actions: (contract, context) => {
+    const { app, ui } = context;
     const setup = `/x/contract/${contract.id}/setup`;
     return {
       /** Adds a service, at `rate` a month. */
@@ -50,6 +53,9 @@ export const contract = defineRecord({
       async confirm() {
         await app.open(`${setup}/products`);
         await ui.press("Next");
+        // Its invoices are posted by hand, not by the jobs server.
+        await ui.press("Advanced");
+        await ui.choose("Invoicing", "Draft only");
         await ui.press("Next");
         await ui.press("Next");
         await ui.sees(
@@ -57,6 +63,17 @@ export const contract = defineRecord({
         );
         await ui.press("Confirm");
         await ui.press("Confirm", { saves: true });
+      },
+
+      /** Drafts an invoice of what is due, and opens it. */
+      async invoice() {
+        await app.open(`/x/contract/${contract.id}/details`);
+        await ui.press("Invoice");
+        await ui.press("Invoice", { saves: true });
+        await app.open(`/x/contract/${contract.id}/details`);
+        await ui.named(/^AR\d/).tap();
+        const id = await ui.recordId("sales-invoice");
+        return bindRecord(salesInvoice, { id }, context);
       },
 
       /** What its pages must show. */
@@ -70,6 +87,11 @@ export const contract = defineRecord({
         async hasValue(value: number) {
           await app.open(`/x/contract/${contract.id}/details`);
           await ui.sees("Contract value", usd(value));
+        },
+        /** Whether a run has recognized the month `date` is in, or it is planned. */
+        async hasMonth(date: string, status: "Planned" | "Recognized") {
+          await app.open(`/x/contract/${contract.id}/details`);
+          await ui.in("row", { holding: monthOf(date) }).sees(status);
         },
         async hasStatus(status: string) {
           await app.open(`/x/contract/${contract.id}/details`);

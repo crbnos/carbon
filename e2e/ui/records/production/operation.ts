@@ -64,6 +64,16 @@ export const operation = defineRecord({
         await ui.action("operation.logCompleted").tap();
         await ui.save(completed, { quantity });
       },
+      /** Completes the batch it is in, with what each job made. */
+      async completeBatch(
+        made: { job: { readableId: string }; quantity: number }[]
+      ) {
+        await openInMes();
+        await ui.press("Complete batch");
+        for (const { job, quantity } of made)
+          await ui.enter(job.readableId, "Quantity", quantity);
+        await ui.press("Complete Batch", { saves: true });
+      },
       /** What its pages must show. */
       assert: {
         /** Its form on the job shows what was `entered`. */
