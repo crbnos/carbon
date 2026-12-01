@@ -2564,6 +2564,9 @@ msgstr "Подпись необязательна для утверждения"
 msgid "A signature is required to approve"
 msgstr "Подпись необходима для утверждения"
 
+msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
+msgstr ""
+
 msgid "A step needs a name."
 msgstr "Шаг должен иметь имя."
 
@@ -3482,6 +3485,9 @@ msgstr "Добавить платеж"
 msgid "Add Permissions"
 msgstr "Добавить права доступа"
 
+msgid "Add photo"
+msgstr ""
+
 msgid "Add Predecessor"
 msgstr "Добавить предшественника"
 
@@ -3508,6 +3514,9 @@ msgstr "Добавить ставку"
 
 msgid "Add Receipt"
 msgstr "Добавить приходную накладную"
+
+msgid "Add reference image"
+msgstr ""
 
 msgid "Add Requirement"
 msgstr "Добавить требование"
@@ -12786,6 +12795,9 @@ msgstr "Зарегистрировать"
 msgid "Enter a batch number before setting the expiration date"
 msgstr "Введите номер серии перед установкой даты истечения срока"
 
+msgid "Enter a label"
+msgstr ""
+
 msgid "Enter a quantity"
 msgstr "Введите количество"
 
@@ -16136,9 +16148,6 @@ msgstr "Контроль не пройден"
 msgid "Inspection Failed"
 msgstr "Контроль не пройден"
 
-msgid "Inspection file"
-msgstr "Файл контроля"
-
 msgid "Inspection In Progress"
 msgstr "Контроль в работе"
 
@@ -17082,6 +17091,9 @@ msgstr "Продолжить редактирование"
 
 msgid "Keep existing pricing, only add new items"
 msgstr "Сохранить существующее ценообразование, добавить только новую номенклатуру"
+
+msgid "Keep full resolution"
+msgstr ""
 
 msgid "Keep Job"
 msgstr "Сохранить производственный заказ"
@@ -21679,6 +21691,9 @@ msgstr "Отключено — обработано вне синхрониза�
 msgid "Off — released revisions stay editable"
 msgstr "Отключено — выпущенные ревизии остаются редактируемыми"
 
+msgid "Off: photos are resized to 3000 px to upload faster."
+msgstr ""
+
 msgid "Officer"
 msgstr "Офицер"
 
@@ -22188,6 +22203,10 @@ msgstr "Открытая кредиторская задолженность п�
 msgid "Open Person"
 msgstr "Открытое физическое лицо"
 
+#. placeholder {0}: file.label
+msgid "Open photo: {0}"
+msgstr ""
+
 msgid "Open Project"
 msgstr "Открытый проект"
 
@@ -22404,6 +22423,9 @@ msgstr "Операторы"
 
 msgid "Operators can use shared workstations with PIN authentication."
 msgstr "Операторы могут использовать общие рабочие станции с аутентификацией по PIN."
+
+msgid "Operators must take each required photo before they can record the step."
+msgstr ""
 
 msgid "Operators see a warning about unissued serial and batch parts and can still complete."
 msgstr "Операторы видят предупреждение о невыданных деталях с серийными номерами и сериями, но всё равно могут завершить."
@@ -23312,8 +23334,14 @@ msgstr "Телефон"
 msgid "Phone Number"
 msgstr "Номер телефона"
 
+msgid "Photo {number} label"
+msgstr ""
+
 msgid "Photo uploaded successfully"
 msgstr "Фото успешно загружено"
+
+msgid "Photos"
+msgstr ""
 
 msgid "Physical printers available for assignment."
 msgstr "Физические принтеры, доступные для назначения."
@@ -25998,6 +26026,12 @@ msgstr "Убрать путь"
 
 msgid "Remove PDF"
 msgstr "Убрать PDF"
+
+msgid "Remove photo {number}"
+msgstr ""
+
+msgid "Remove reference image"
+msgstr ""
 
 msgid "Remove row"
 msgstr "Убрать строку"
@@ -35488,6 +35522,9 @@ msgstr "Просмотр квитанции"
 msgid "View Receivables"
 msgstr "Просмотр дебиторской задолженности"
 
+msgid "View reference image"
+msgstr ""
+
 msgid "View replacement purchase order"
 msgstr "Просмотр замещающего заказа поставщику"
 
@@ -36406,6 +36443,9 @@ msgstr "с {0} резервом"
 
 msgid "With {week} and no {month} or {day}, the year is the year the week belongs to: 1 January 2027 is in week 53 of 2026."
 msgstr "Если в формате есть {week}, но нет {month} и {day}, год — это год, к которому относится неделя: 1 января 2027 года входит в 53-ю неделю 2026 года."
+
+msgid "With no photos listed, the operator can attach one optional photo."
+msgstr ""
 
 msgid "With Previous"
 msgstr "С предыдущим"

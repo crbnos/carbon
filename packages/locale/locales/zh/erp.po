@@ -2564,6 +2564,9 @@ msgstr "签名对于审批是可选的"
 msgid "A signature is required to approve"
 msgstr "签名对于审批是必需的"
 
+msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
+msgstr ""
+
 msgid "A step needs a name."
 msgstr "步骤需要一个名称。"
 
@@ -3482,6 +3485,9 @@ msgstr "添加付款"
 msgid "Add Permissions"
 msgstr "添加权限"
 
+msgid "Add photo"
+msgstr ""
+
 msgid "Add Predecessor"
 msgstr "添加前驱物料"
 
@@ -3508,6 +3514,9 @@ msgstr "添加费率"
 
 msgid "Add Receipt"
 msgstr "添加收据"
+
+msgid "Add reference image"
+msgstr ""
 
 msgid "Add Requirement"
 msgstr "添加要求"
@@ -12786,6 +12795,9 @@ msgstr "注册"
 msgid "Enter a batch number before setting the expiration date"
 msgstr "在设置到期日期前输入生产批次号"
 
+msgid "Enter a label"
+msgstr ""
+
 msgid "Enter a quantity"
 msgstr "输入数量"
 
@@ -16136,9 +16148,6 @@ msgstr "检验不合格"
 msgid "Inspection Failed"
 msgstr "检验不合格"
 
-msgid "Inspection file"
-msgstr "检验文件"
-
 msgid "Inspection In Progress"
 msgstr "检验进行中"
 
@@ -17082,6 +17091,9 @@ msgstr "继续编辑"
 
 msgid "Keep existing pricing, only add new items"
 msgstr "保留现有定价，仅添加新物料"
+
+msgid "Keep full resolution"
+msgstr ""
 
 msgid "Keep Job"
 msgstr "保留工单"
@@ -21679,6 +21691,9 @@ msgstr "关闭 — 在同步外处理"
 msgid "Off — released revisions stay editable"
 msgstr "关闭 — 已下达修订版保持可编辑"
 
+msgid "Off: photos are resized to 3000 px to upload faster."
+msgstr ""
+
 msgid "Officer"
 msgstr "主管"
 
@@ -22188,6 +22203,10 @@ msgstr "按供应商和期限打开应付款项"
 msgid "Open Person"
 msgstr "打开个人"
 
+#. placeholder {0}: file.label
+msgid "Open photo: {0}"
+msgstr ""
+
 msgid "Open Project"
 msgstr "未结项目"
 
@@ -22404,6 +22423,9 @@ msgstr "操作员"
 
 msgid "Operators can use shared workstations with PIN authentication."
 msgstr "操作员可以使用带有PIN身份验证的共享工作站。"
+
+msgid "Operators must take each required photo before they can record the step."
+msgstr ""
 
 msgid "Operators see a warning about unissued serial and batch parts and can still complete."
 msgstr "操作员会看到未发料的序列号和批次零件的警告，但仍可完成。"
@@ -23312,8 +23334,14 @@ msgstr "电话"
 msgid "Phone Number"
 msgstr "电话号码"
 
+msgid "Photo {number} label"
+msgstr ""
+
 msgid "Photo uploaded successfully"
 msgstr "照片上传成功"
+
+msgid "Photos"
+msgstr ""
 
 msgid "Physical printers available for assignment."
 msgstr "可用于分配的物理打印机。"
@@ -25998,6 +26026,12 @@ msgstr "移除路径"
 
 msgid "Remove PDF"
 msgstr "移除 PDF"
+
+msgid "Remove photo {number}"
+msgstr ""
+
+msgid "Remove reference image"
+msgstr ""
 
 msgid "Remove row"
 msgstr "移除行"
@@ -35488,6 +35522,9 @@ msgstr "查看收据"
 msgid "View Receivables"
 msgstr "查看应收款项"
 
+msgid "View reference image"
+msgstr ""
+
 msgid "View replacement purchase order"
 msgstr "查看替换采购订单"
 
@@ -36406,6 +36443,9 @@ msgstr "含{0}应急储备"
 
 msgid "With {week} and no {month} or {day}, the year is the year the week belongs to: 1 January 2027 is in week 53 of 2026."
 msgstr "使用 {week} 且不含 {month} 或 {day} 时，年份为该周所属的年份：2027年1月1日属于2026年第53周。"
+
+msgid "With no photos listed, the operator can attach one optional photo."
+msgstr ""
 
 msgid "With Previous"
 msgstr "同上一个"

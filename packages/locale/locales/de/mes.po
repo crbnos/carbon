@@ -182,6 +182,9 @@ msgstr "{completed} von {quantity}"
 msgid "{completions} passed unit(s) will be completed."
 msgstr "{completions} bestandene Einheit(en) werden abgeschlossen."
 
+msgid "{count, plural, one {# photo} other {# photos}}"
+msgstr ""
+
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, one {Hinter dem Ziel um # Tag} other {Hinter dem Ziel um # Tage}}"
 
@@ -231,6 +234,9 @@ msgstr "{name}: {value}"
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} und {moreParts} weitere"
 
+msgid "{number} of {total} · {label}"
+msgstr ""
+
 msgid "{numerator} of {denominator}"
 msgstr "{numerator} von {denominator}"
 
@@ -252,6 +258,9 @@ msgstr "{quantity} in diesem Arbeitsgang verbraucht"
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
 msgstr "{recorded}/{0} Fertigungsaufträge"
+
+msgid "{requiredDone} of {requiredTotal} required photos"
+msgstr ""
 
 msgid "{scrapped} scrapped"
 msgstr "{scrapped} verschrottet"
@@ -722,6 +731,9 @@ msgstr "Wähle eine Option"
 msgid "Choose avatar"
 msgstr "Avatar auswählen"
 
+msgid "Choose file"
+msgstr ""
+
 msgid "Choose how Carbon reaches you."
 msgstr "Wählen Sie, wie Carbon Sie erreicht."
 
@@ -1078,6 +1090,9 @@ msgstr "Zeichnen Sie es, oder laden Sie ein Bild davon hoch."
 msgid "Drop an image of your signature"
 msgstr "Legen Sie ein Bild Ihrer Signatur ab"
 
+msgid "Drop one image file"
+msgstr ""
+
 msgid "Due"
 msgstr "Fällig"
 
@@ -1262,6 +1277,7 @@ msgstr "Fehler beim Hochladen von {0}"
 
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: photo.name
 msgid "Failed to upload file: {0}"
 msgstr "Fehler beim Hochladen der Datei: {0}"
 
@@ -2307,6 +2323,9 @@ msgstr "Artikelbild öffnen"
 msgid "Open Jobs"
 msgstr "Offene Fertigungsaufträge"
 
+msgid "Open photo: {label}"
+msgstr ""
+
 #. placeholder {0}: subAssemblyNumber(item.headerId)
 #. placeholder {1}: subAssemblyTitle(item.headerId)
 msgid "Open sub-assembly {0}: {1}"
@@ -2349,6 +2368,9 @@ msgstr "Optionen"
 
 msgid "or"
 msgstr "oder"
+
+msgid "or drop a photo here"
+msgstr ""
 
 msgid "Or enter this secret manually:"
 msgstr "Oder geben Sie dieses Geheimnis manuell ein:"
@@ -2449,6 +2471,12 @@ msgstr "Prozentual"
 
 msgid "Phone"
 msgstr "Telefon"
+
+msgid "Photo"
+msgstr ""
+
+msgid "Photo {tileNumber}: {tileLabel}"
+msgstr ""
 
 msgid "Photo uploaded successfully"
 msgstr "Foto erfolgreich hochgeladen"
@@ -2565,6 +2593,9 @@ msgstr "Zurück"
 
 msgid "Preventive"
 msgstr "Vorbeugend"
+
+msgid "Previous"
+msgstr ""
 
 msgid "Previous step"
 msgstr "Vorheriger Schritt"
@@ -2746,8 +2777,17 @@ msgstr "Aufgezeichnet"
 msgid "Reduced"
 msgstr "Reduziert"
 
+msgid "Reference"
+msgstr ""
+
 msgid "Reference image"
 msgstr "Referenzbild"
+
+msgid "Reference image: {label}"
+msgstr ""
+
+msgid "Reference: {label}"
+msgstr ""
 
 msgid "Registration failed"
 msgstr "Registrierung fehlgeschlagen"
@@ -2837,6 +2877,9 @@ msgstr "Erfasste Ergebnisse: {done}"
 
 msgid "Results recorded: {done}. Values skipped: {skipped}."
 msgstr "Erfasste Ergebnisse: {done}. Übersprungene Werte: {skipped}."
+
+msgid "Retake"
+msgstr ""
 
 msgid "Retry Completion"
 msgstr "Fertigstellung wiederholen"
@@ -3434,6 +3477,12 @@ msgstr "System"
 msgid "Tag"
 msgstr "Tag"
 
+msgid "Take a photo for: {missingPhotoLabels}"
+msgstr ""
+
+msgid "Take photo"
+msgstr ""
+
 msgid "Takes the work center offline"
 msgstr "Nimmt den Arbeitsplatz offline"
 
@@ -3839,6 +3888,9 @@ msgstr "Hochgeladen: {0}"
 msgid "Uploading {0}"
 msgstr "{0} wird hochgeladen"
 
+msgid "Uploading photo"
+msgstr ""
+
 msgid "Use a different account"
 msgstr "Verwenden Sie ein anderes Konto"
 
@@ -3875,6 +3927,9 @@ msgstr "Anzeigen oder Öffnen"
 
 msgid "View Traceability"
 msgstr "Rückverfolgbarkeit anzeigen"
+
+msgid "Wait for the photo to upload"
+msgstr ""
 
 msgid "Waiting"
 msgstr "Wartend"
@@ -3956,6 +4011,9 @@ msgstr "Ihr Konto ist noch nicht Teil eines Unternehmens. Schließen Sie das Onb
 
 msgid "Your organization requires an authenticator app. Set it up in Carbon, then come back here."
 msgstr "Ihre Organisation erfordert eine Authentifizierungs-App. Richten Sie sie in Carbon ein und kommen Sie dann hierher zurück."
+
+msgid "Your photo"
+msgstr ""
 
 msgid "Your profile could not be loaded."
 msgstr "Ihr Profil konnte nicht geladen werden."

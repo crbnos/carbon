@@ -182,6 +182,9 @@ msgstr "{completed} / {quantity}"
 msgid "{completions} passed unit(s) will be completed."
 msgstr "{completions} geçti birim(ler) tamamlanacak."
 
+msgid "{count, plural, one {# photo} other {# photos}}"
+msgstr ""
+
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, one {Hedeften # gün geride} other {Hedeften # gün geride}}"
 
@@ -231,6 +234,9 @@ msgstr "{name}: {value}"
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} ve {moreParts} daha"
 
+msgid "{number} of {total} · {label}"
+msgstr ""
+
 msgid "{numerator} of {denominator}"
 msgstr "{denominator} içinde {numerator}"
 
@@ -252,6 +258,9 @@ msgstr "Bu operasyonda {quantity} kullanıldı"
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
 msgstr "{recorded}/{0} iş emirleri"
+
+msgid "{requiredDone} of {requiredTotal} required photos"
+msgstr ""
 
 msgid "{scrapped} scrapped"
 msgstr "{scrapped} hurda"
@@ -722,6 +731,9 @@ msgstr "Bir seçenek seçin"
 msgid "Choose avatar"
 msgstr "Avatar seç"
 
+msgid "Choose file"
+msgstr ""
+
 msgid "Choose how Carbon reaches you."
 msgstr "Carbon'un sizi nasıl ulaştığını seçin."
 
@@ -1078,6 +1090,9 @@ msgstr "Çizin veya bir görüntüsünü yükleyin."
 msgid "Drop an image of your signature"
 msgstr "İmzanızın bir görüntüsünü bırakın"
 
+msgid "Drop one image file"
+msgstr ""
+
 msgid "Due"
 msgstr "Vade"
 
@@ -1262,6 +1277,7 @@ msgstr "{0} yüklenemedi"
 
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: photo.name
 msgid "Failed to upload file: {0}"
 msgstr "Dosyayı yüklemede başarısız oldu: {0}"
 
@@ -2307,6 +2323,9 @@ msgstr "Stok kartı görselini aç"
 msgid "Open Jobs"
 msgstr "Açık İş emirleri"
 
+msgid "Open photo: {label}"
+msgstr ""
+
 #. placeholder {0}: subAssemblyNumber(item.headerId)
 #. placeholder {1}: subAssemblyTitle(item.headerId)
 msgid "Open sub-assembly {0}: {1}"
@@ -2349,6 +2368,9 @@ msgstr "Seçenekler"
 
 msgid "or"
 msgstr "veya"
+
+msgid "or drop a photo here"
+msgstr ""
 
 msgid "Or enter this secret manually:"
 msgstr "Ya da bu sırrı manuel olarak girin:"
@@ -2449,6 +2471,12 @@ msgstr "Yüzde"
 
 msgid "Phone"
 msgstr "Telefon"
+
+msgid "Photo"
+msgstr ""
+
+msgid "Photo {tileNumber}: {tileLabel}"
+msgstr ""
 
 msgid "Photo uploaded successfully"
 msgstr "Fotoğraf başarıyla yüklendi"
@@ -2565,6 +2593,9 @@ msgstr "Önceki"
 
 msgid "Preventive"
 msgstr "Önleyici"
+
+msgid "Previous"
+msgstr ""
 
 msgid "Previous step"
 msgstr "Önceki adım"
@@ -2746,8 +2777,17 @@ msgstr "Kaydedildi"
 msgid "Reduced"
 msgstr "Gevşetilmiş"
 
+msgid "Reference"
+msgstr ""
+
 msgid "Reference image"
 msgstr "Referans görseli"
+
+msgid "Reference image: {label}"
+msgstr ""
+
+msgid "Reference: {label}"
+msgstr ""
 
 msgid "Registration failed"
 msgstr "Kayıt başarısız"
@@ -2837,6 +2877,9 @@ msgstr "Kaydedilen sonuçlar: {done}"
 
 msgid "Results recorded: {done}. Values skipped: {skipped}."
 msgstr "Kaydedilen sonuçlar: {done}. Atlanan değerler: {skipped}."
+
+msgid "Retake"
+msgstr ""
 
 msgid "Retry Completion"
 msgstr "Tamamlanmayı Yeniden Dene"
@@ -3434,6 +3477,12 @@ msgstr "Sistem"
 msgid "Tag"
 msgstr "Etiket"
 
+msgid "Take a photo for: {missingPhotoLabels}"
+msgstr ""
+
+msgid "Take photo"
+msgstr ""
+
 msgid "Takes the work center offline"
 msgstr "İş merkezini çevrimdışı alır"
 
@@ -3839,6 +3888,9 @@ msgstr "Yüklendi: {0}"
 msgid "Uploading {0}"
 msgstr "Yükleniyor {0}"
 
+msgid "Uploading photo"
+msgstr ""
+
 msgid "Use a different account"
 msgstr "Farklı bir hesap kullan"
 
@@ -3875,6 +3927,9 @@ msgstr "Görüntüle veya aç"
 
 msgid "View Traceability"
 msgstr "İzlenebilirliği görüntüle"
+
+msgid "Wait for the photo to upload"
+msgstr ""
 
 msgid "Waiting"
 msgstr "Bekliyor"
@@ -3956,6 +4011,9 @@ msgstr "Hesabınız henüz bir şirkete ait değildir. Devam etmek için Carbon 
 
 msgid "Your organization requires an authenticator app. Set it up in Carbon, then come back here."
 msgstr "Kuruluşunuz bir kimlik doğrulama uygulaması gerektirir. Bunu Carbon'da ayarlayın, ardından buraya geri dönün."
+
+msgid "Your photo"
+msgstr ""
 
 msgid "Your profile could not be loaded."
 msgstr "Profiliniz yüklenemedi."

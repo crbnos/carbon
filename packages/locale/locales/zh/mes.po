@@ -182,6 +182,9 @@ msgstr "{completed} 的 {quantity}"
 msgid "{completions} passed unit(s) will be completed."
 msgstr "{completions} 个已通过的件将被完成。"
 
+msgid "{count, plural, one {# photo} other {# photos}}"
+msgstr ""
+
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, other {落后于目标 # 天}}"
 
@@ -231,6 +234,9 @@ msgstr "{name}: {value}"
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} 及其他 {moreParts} 项"
 
+msgid "{number} of {total} · {label}"
+msgstr ""
+
 msgid "{numerator} of {denominator}"
 msgstr "{numerator}/{denominator}"
 
@@ -252,6 +258,9 @@ msgstr "本工序已用 {quantity}"
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
 msgstr "{recorded}/{0} 个工单"
+
+msgid "{requiredDone} of {requiredTotal} required photos"
+msgstr ""
 
 msgid "{scrapped} scrapped"
 msgstr "{scrapped} 已报废"
@@ -722,6 +731,9 @@ msgstr "选择一个选项"
 msgid "Choose avatar"
 msgstr "选择头像"
 
+msgid "Choose file"
+msgstr ""
+
 msgid "Choose how Carbon reaches you."
 msgstr "选择 Carbon 如何与您联系。"
 
@@ -1078,6 +1090,9 @@ msgstr "绘制它，或上传它的图像。"
 msgid "Drop an image of your signature"
 msgstr "放下您签名的图像"
 
+msgid "Drop one image file"
+msgstr ""
+
 msgid "Due"
 msgstr "应交期"
 
@@ -1262,6 +1277,7 @@ msgstr "上传 {0} 失败"
 
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: photo.name
 msgid "Failed to upload file: {0}"
 msgstr "文件上传失败：{0}"
 
@@ -2307,6 +2323,9 @@ msgstr "打开物料图片"
 msgid "Open Jobs"
 msgstr "未结工单"
 
+msgid "Open photo: {label}"
+msgstr ""
+
 #. placeholder {0}: subAssemblyNumber(item.headerId)
 #. placeholder {1}: subAssemblyTitle(item.headerId)
 msgid "Open sub-assembly {0}: {1}"
@@ -2349,6 +2368,9 @@ msgstr "选项"
 
 msgid "or"
 msgstr "或"
+
+msgid "or drop a photo here"
+msgstr ""
 
 msgid "Or enter this secret manually:"
 msgstr "或手动输入此密钥:"
@@ -2449,6 +2471,12 @@ msgstr "百分比"
 
 msgid "Phone"
 msgstr "电话"
+
+msgid "Photo"
+msgstr ""
+
+msgid "Photo {tileNumber}: {tileLabel}"
+msgstr ""
 
 msgid "Photo uploaded successfully"
 msgstr "照片上传成功"
@@ -2565,6 +2593,9 @@ msgstr "上一个"
 
 msgid "Preventive"
 msgstr "预防性"
+
+msgid "Previous"
+msgstr ""
 
 msgid "Previous step"
 msgstr "上一步骤"
@@ -2746,8 +2777,17 @@ msgstr "已记录"
 msgid "Reduced"
 msgstr "放宽检验"
 
+msgid "Reference"
+msgstr ""
+
 msgid "Reference image"
 msgstr "参考图像"
+
+msgid "Reference image: {label}"
+msgstr ""
+
+msgid "Reference: {label}"
+msgstr ""
 
 msgid "Registration failed"
 msgstr "注册失败"
@@ -2837,6 +2877,9 @@ msgstr "已记录结果: {done}"
 
 msgid "Results recorded: {done}. Values skipped: {skipped}."
 msgstr "已记录结果: {done}。已跳过的值: {skipped}。"
+
+msgid "Retake"
+msgstr ""
 
 msgid "Retry Completion"
 msgstr "重试完成"
@@ -3434,6 +3477,12 @@ msgstr "系统"
 msgid "Tag"
 msgstr "标签"
 
+msgid "Take a photo for: {missingPhotoLabels}"
+msgstr ""
+
+msgid "Take photo"
+msgstr ""
+
 msgid "Takes the work center offline"
 msgstr "使工作中心离线"
 
@@ -3839,6 +3888,9 @@ msgstr "已上传：{0}"
 msgid "Uploading {0}"
 msgstr "正在上传 {0}"
 
+msgid "Uploading photo"
+msgstr ""
+
 msgid "Use a different account"
 msgstr "使用不同的帐户"
 
@@ -3875,6 +3927,9 @@ msgstr "查看或打开"
 
 msgid "View Traceability"
 msgstr "查看可追溯性"
+
+msgid "Wait for the photo to upload"
+msgstr ""
 
 msgid "Waiting"
 msgstr "等待中"
@@ -3956,6 +4011,9 @@ msgstr "您的账户尚未属于任何公司。完成 Carbon ERP 入职流程以
 
 msgid "Your organization requires an authenticator app. Set it up in Carbon, then come back here."
 msgstr "您的组织需要身份验证器应用。在 Carbon 中设置，然后返回此处。"
+
+msgid "Your photo"
+msgstr ""
 
 msgid "Your profile could not be loaded."
 msgstr "无法加载您的资料。"

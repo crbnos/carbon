@@ -182,6 +182,9 @@ msgstr "{quantity} में से {completed}"
 msgid "{completions} passed unit(s) will be completed."
 msgstr "{completions} उत्तीर्ण इकाई(यों) को पूर्ण किया जाएगा।"
 
+msgid "{count, plural, one {# photo} other {# photos}}"
+msgstr ""
+
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, one {लक्ष्य से # दिन पीछे} other {लक्ष्य से # दिन पीछे}}"
 
@@ -231,6 +234,9 @@ msgstr "{name}: {value}"
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} और {moreParts} अन्य"
 
+msgid "{number} of {total} · {label}"
+msgstr ""
+
 msgid "{numerator} of {denominator}"
 msgstr "{denominator} में से {numerator}"
 
@@ -252,6 +258,9 @@ msgstr "इस ऑपरेशन में {quantity} उपयोग हुआ
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
 msgstr "{recorded}/{0} जॉब्स"
+
+msgid "{requiredDone} of {requiredTotal} required photos"
+msgstr ""
 
 msgid "{scrapped} scrapped"
 msgstr "{scrapped} स्क्रैप किए गए"
@@ -722,6 +731,9 @@ msgstr "एक विकल्प चुनें"
 msgid "Choose avatar"
 msgstr "अवतार चुनें"
 
+msgid "Choose file"
+msgstr ""
+
 msgid "Choose how Carbon reaches you."
 msgstr "चुनें कि Carbon आपको कैसे पहुंचता है।"
 
@@ -1078,6 +1090,9 @@ msgstr "इसे ड्रॉ करें, या इसकी एक छव�
 msgid "Drop an image of your signature"
 msgstr "अपने हस्ताक्षर की एक छवि ड्रॉप करें"
 
+msgid "Drop one image file"
+msgstr ""
+
 msgid "Due"
 msgstr "अंतिम तारीख"
 
@@ -1262,6 +1277,7 @@ msgstr "{0} अपलोड करने में विफल"
 
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: photo.name
 msgid "Failed to upload file: {0}"
 msgstr "फाइल अपलोड करने में विफल: {0}"
 
@@ -2307,6 +2323,9 @@ msgstr "आइटम की छवि खोलें"
 msgid "Open Jobs"
 msgstr "खुले जॉब"
 
+msgid "Open photo: {label}"
+msgstr ""
+
 #. placeholder {0}: subAssemblyNumber(item.headerId)
 #. placeholder {1}: subAssemblyTitle(item.headerId)
 msgid "Open sub-assembly {0}: {1}"
@@ -2349,6 +2368,9 @@ msgstr "विकल्प"
 
 msgid "or"
 msgstr "या"
+
+msgid "or drop a photo here"
+msgstr ""
 
 msgid "Or enter this secret manually:"
 msgstr "या इस गुप्त को मैन्युअल रूप से दर्ज करें:"
@@ -2449,6 +2471,12 @@ msgstr "प्रतिशत"
 
 msgid "Phone"
 msgstr "फोन"
+
+msgid "Photo"
+msgstr ""
+
+msgid "Photo {tileNumber}: {tileLabel}"
+msgstr ""
 
 msgid "Photo uploaded successfully"
 msgstr "फोटो सफलतापूर्वक अपलोड हुई"
@@ -2565,6 +2593,9 @@ msgstr "पिछला"
 
 msgid "Preventive"
 msgstr "निवारक"
+
+msgid "Previous"
+msgstr ""
 
 msgid "Previous step"
 msgstr "पिछला चरण"
@@ -2746,8 +2777,17 @@ msgstr "रिकॉर्ड किया गया"
 msgid "Reduced"
 msgstr "शिथिल"
 
+msgid "Reference"
+msgstr ""
+
 msgid "Reference image"
 msgstr "संदर्भ छवि"
+
+msgid "Reference image: {label}"
+msgstr ""
+
+msgid "Reference: {label}"
+msgstr ""
 
 msgid "Registration failed"
 msgstr "पंजीकरण विफल"
@@ -2837,6 +2877,9 @@ msgstr "दर्ज परिणाम: {done}"
 
 msgid "Results recorded: {done}. Values skipped: {skipped}."
 msgstr "दर्ज परिणाम: {done}। छोड़े गए मान: {skipped}।"
+
+msgid "Retake"
+msgstr ""
 
 msgid "Retry Completion"
 msgstr "समापन पुनः प्रयास करें"
@@ -3434,6 +3477,12 @@ msgstr "सिस्टम"
 msgid "Tag"
 msgstr "टैग"
 
+msgid "Take a photo for: {missingPhotoLabels}"
+msgstr ""
+
+msgid "Take photo"
+msgstr ""
+
 msgid "Takes the work center offline"
 msgstr "वर्क सेंटर को ऑफ़लाइन ले जाता है"
 
@@ -3839,6 +3888,9 @@ msgstr "अपलोड किया गया: {0}"
 msgid "Uploading {0}"
 msgstr "अपलोड किया जा रहा है {0}"
 
+msgid "Uploading photo"
+msgstr ""
+
 msgid "Use a different account"
 msgstr "एक अलग खाता उपयोग करें"
 
@@ -3875,6 +3927,9 @@ msgstr "देखें या खोलें"
 
 msgid "View Traceability"
 msgstr "ट्रेसेबिलिटी देखें"
+
+msgid "Wait for the photo to upload"
+msgstr ""
 
 msgid "Waiting"
 msgstr "प्रतीक्षा में"
@@ -3956,6 +4011,9 @@ msgstr "आपका खाता अभी तक किसी कंपनी 
 
 msgid "Your organization requires an authenticator app. Set it up in Carbon, then come back here."
 msgstr "आपके संगठन को एक ऑथेंटिकेटर ऐप की आवश्यकता है। इसे Carbon में सेट अप करें, फिर यहाँ वापस आएं।"
+
+msgid "Your photo"
+msgstr ""
 
 msgid "Your profile could not be loaded."
 msgstr "आपकी प्रोफाइल को लोड नहीं किया जा सका।"

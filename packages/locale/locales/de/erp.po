@@ -2564,6 +2564,9 @@ msgstr "Eine Unterschrift ist optional zum Genehmigen"
 msgid "A signature is required to approve"
 msgstr "Eine Unterschrift ist erforderlich zum Genehmigen"
 
+msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
+msgstr ""
+
 msgid "A step needs a name."
 msgstr "Ein Schritt benötigt einen Namen."
 
@@ -3482,6 +3485,9 @@ msgstr "Zahlung hinzufügen"
 msgid "Add Permissions"
 msgstr "Berechtigungen hinzufügen"
 
+msgid "Add photo"
+msgstr ""
+
 msgid "Add Predecessor"
 msgstr "Vorgänger hinzufügen"
 
@@ -3508,6 +3514,9 @@ msgstr "Satz hinzufügen"
 
 msgid "Add Receipt"
 msgstr "Beleg hinzufügen"
+
+msgid "Add reference image"
+msgstr ""
 
 msgid "Add Requirement"
 msgstr "Anforderung hinzufügen"
@@ -12786,6 +12795,9 @@ msgstr "Registrieren"
 msgid "Enter a batch number before setting the expiration date"
 msgstr "Geben Sie eine Losnummer ein, bevor Sie das Verfallsdatum festlegen"
 
+msgid "Enter a label"
+msgstr ""
+
 msgid "Enter a quantity"
 msgstr "Menge eingeben"
 
@@ -16136,9 +16148,6 @@ msgstr "Prüfung fehlgeschlagen"
 msgid "Inspection Failed"
 msgstr "Prüfung fehlgeschlagen"
 
-msgid "Inspection file"
-msgstr "Prüfdatei"
-
 msgid "Inspection In Progress"
 msgstr "Prüfung in Bearbeitung"
 
@@ -17082,6 +17091,9 @@ msgstr "Weiter bearbeiten"
 
 msgid "Keep existing pricing, only add new items"
 msgstr "Behalte bestehende Preise, nur neue Artikel hinzufügen"
+
+msgid "Keep full resolution"
+msgstr ""
 
 msgid "Keep Job"
 msgstr "Fertigungsauftrag beibehalten"
@@ -21679,6 +21691,9 @@ msgstr "Aus — außerhalb der Synchronisierung behandelt"
 msgid "Off — released revisions stay editable"
 msgstr "Aus — ausgegebene Revisionen bleiben bearbeitbar"
 
+msgid "Off: photos are resized to 3000 px to upload faster."
+msgstr ""
+
 msgid "Officer"
 msgstr "Beamter"
 
@@ -22188,6 +22203,10 @@ msgstr "Offene Verbindlichkeiten nach Lieferant und Fälligkeitsdauer"
 msgid "Open Person"
 msgstr "Person öffnen"
 
+#. placeholder {0}: file.label
+msgid "Open photo: {0}"
+msgstr ""
+
 msgid "Open Project"
 msgstr "Offenes Projekt"
 
@@ -22404,6 +22423,9 @@ msgstr "Werker"
 
 msgid "Operators can use shared workstations with PIN authentication."
 msgstr "Werker können gemeinsame Arbeitsplätze mit PIN-Authentifizierung verwenden."
+
+msgid "Operators must take each required photo before they can record the step."
+msgstr ""
 
 msgid "Operators see a warning about unissued serial and batch parts and can still complete."
 msgstr "Werker sehen eine Warnung zu nicht ausgegebenen Teilen mit Seriennummer und Los und können trotzdem abschließen."
@@ -23312,8 +23334,14 @@ msgstr "Telefon"
 msgid "Phone Number"
 msgstr "Telefonnummer"
 
+msgid "Photo {number} label"
+msgstr ""
+
 msgid "Photo uploaded successfully"
 msgstr "Foto erfolgreich hochgeladen"
+
+msgid "Photos"
+msgstr ""
 
 msgid "Physical printers available for assignment."
 msgstr "Physische Drucker verfügbar zur Zuweisung."
@@ -25998,6 +26026,12 @@ msgstr "Pfad entfernen"
 
 msgid "Remove PDF"
 msgstr "PDF entfernen"
+
+msgid "Remove photo {number}"
+msgstr ""
+
+msgid "Remove reference image"
+msgstr ""
 
 msgid "Remove row"
 msgstr "Zeile entfernen"
@@ -35488,6 +35522,9 @@ msgstr "Beleg anzeigen"
 msgid "View Receivables"
 msgstr "Forderungen anzeigen"
 
+msgid "View reference image"
+msgstr ""
+
 msgid "View replacement purchase order"
 msgstr "Ersatz-Bestellung anzeigen"
 
@@ -36406,6 +36443,9 @@ msgstr "mit {0} Rückstellung"
 
 msgid "With {week} and no {month} or {day}, the year is the year the week belongs to: 1 January 2027 is in week 53 of 2026."
 msgstr "Mit {week} und ohne {month} oder {day} ist das Jahr das Jahr, zu dem die Woche gehört: 1. Januar 2027 liegt in Woche 53 des Jahres 2026."
+
+msgid "With no photos listed, the operator can attach one optional photo."
+msgstr ""
 
 msgid "With Previous"
 msgstr "Mit Vorgänger"

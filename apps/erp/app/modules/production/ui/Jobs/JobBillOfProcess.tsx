@@ -137,6 +137,7 @@ import {
 } from "~/components/Form";
 import AssemblyInstruction from "~/components/Form/AssemblyInstruction";
 import InspectionDocument from "~/components/Form/InspectionDocument";
+import { PhotoCaptures } from "~/components/Form/PhotoCaptures";
 import Procedure from "~/components/Form/Procedure";
 import { getUnitHint } from "~/components/Form/UnitHint";
 import UnitOfMeasure, {
@@ -1660,6 +1661,14 @@ function StepsForm({
                 isRequired
               />
             )}
+            {type === "Inspection" && (
+              <PhotoCaptures
+                name="photoCaptures"
+                defaultValue={null}
+                companyId={companyId}
+                isDisabled={isDisabled}
+              />
+            )}
 
             <SlidesEditor
               slides={draftSlides.map((slide) => ({
@@ -2165,6 +2174,7 @@ function StepsListItem({
   });
   const duplicateStepFetcher = useFetcher();
   const { t } = useLingui();
+  const { company } = useUser();
   const [description, setDescription] = useState<JSONContent>(() => {
     if (!attribute.description) return {};
     // Handle both object and string formats
@@ -2307,6 +2317,14 @@ function StepsListItem({
                 name="listValues"
                 label={t`List Options`}
                 isRequired
+              />
+            )}
+            {type === "Inspection" && (
+              <PhotoCaptures
+                name="photoCaptures"
+                defaultValue={attribute.photoCaptures}
+                companyId={company.id}
+                isDisabled={isDisabled}
               />
             )}
             <JobStepSlides step={attribute} isDisabled={isDisabled} />
