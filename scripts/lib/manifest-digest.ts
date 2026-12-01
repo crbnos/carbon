@@ -19,7 +19,7 @@
  */
 
 import { createHash } from "crypto";
-import type { ManifestEntry } from "@carbon/api";
+import type { ManifestEntry } from "../../packages/api/src/manifest-types";
 
 /** One line per operation: enough to spot a regression, not enough to churn. */
 export interface DigestEntry {

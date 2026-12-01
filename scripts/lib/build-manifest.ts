@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import * as path from "path";
-import type { ManifestEntry } from "@carbon/api";
+import type { ManifestEntry } from "../../packages/api/src/manifest-types";
 import { Project } from "ts-morph";
 import { linkIdLookups } from "./id-lookups";
 import { buildServiceFnTools, routerLeaves } from "./service-fn-metadata";

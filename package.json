@@ -3,8 +3,6 @@
   "devDependencies": {
     "oxfmt": "0.79.0",
     "oxlint": "1.94.0",
-    "@carbon/api": "workspace:*",
-    "@carbon/testing": "workspace:*",
     "@lingui/cli": "catalog:",
     "@opentelemetry/semantic-conventions": "1.40.0",
     "@react-router/dev": "catalog:",

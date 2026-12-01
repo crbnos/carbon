@@ -20,6 +20,7 @@
     "workflow-events": "tsx src/scripts/check-workflow-events.ts"
   },
   "devDependencies": {
+    "@carbon/api": "workspace:*",
     "@carbon/config": "workspace:*",
     "@carbon/database": "workspace:*",
     "@carbon/ee": "workspace:*",

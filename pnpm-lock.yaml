@@ -427,12 +427,6 @@ importers:
 
   .:
     devDependencies:
-      '@carbon/api':
-        specifier: workspace:*
-        version: link:packages/api
-      '@carbon/testing':
-        specifier: workspace:*
-        version: link:packages/testing
       '@lingui/cli':
         specifier: 'catalog:'
         version: 6.9.0(babel-plugin-macros@3.1.0)(esbuild@0.28.2)(rolldown@1.2.12)
@@ -2300,6 +2294,9 @@ importers:
 
   packages/checks:
     devDependencies:
+      '@carbon/api':
+        specifier: workspace:*
+        version: link:../api
       '@carbon/config':
         specifier: workspace:*
         version: link:../config

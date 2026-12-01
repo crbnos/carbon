@@ -27,7 +27,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import * as path from "node:path";
-import type { ManifestEntry } from "@carbon/api";
+import type { ManifestEntry } from "../../packages/api/src/manifest-types";
 import { parse } from "libpg-query";
 import {
   getDbForeignKeys,

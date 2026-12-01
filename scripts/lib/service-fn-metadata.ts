@@ -17,7 +17,7 @@ import type {
   ManifestEntry,
   PermissionAction,
   ToolPermission
-} from "@carbon/api";
+} from "../../packages/api/src/manifest-types";
 import { readGate } from "../../packages/api/src/permissions";
 import {
   ACTIONS,
