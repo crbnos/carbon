@@ -5,7 +5,7 @@
 -- never takes from a non-nettable unit, and a real shortfall stays on the
 -- named bin, else the first bin drawn.
 -- Isolated fixture company; no existing business data is read or edited. Always rolls back.
--- Run: pnpm exec tsx scripts/run-local-accounting-check.ts psql -X -f e2e/database/sql/backflush-split-across-bins.test.sql
+-- Run: pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -f e2e/database/sql/backflush-split-across-bins.test.sql
 \set ON_ERROR_STOP on
 BEGIN;
 SET LOCAL statement_timeout = '60s';

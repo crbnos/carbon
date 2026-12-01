@@ -429,4 +429,4 @@ re-derives it when the stored value is NULL — which a NOT NULL column never is
 - `jobBuildDate` falls back to **UTC today** when a job has neither start nor due
   date — which is the default creation path (`No Deadline` renders no due-date
   field). MRP uses the company timezone; this is where the shared-map guarantee
-  breaks. Baselined in `packages/checks/src/conformance/baseline.json`.
+  breaks. Baselined in `ci/checks/src/conformance/baseline.json`.

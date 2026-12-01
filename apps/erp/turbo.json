@@ -14,7 +14,8 @@
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/e2e/**/*.ts",
         "$TURBO_ROOT$/e2e/package.json"
-      ]
+      ],
+      "outputs": [".react-router/types/**", ".cache/typecheck.tsbuildinfo"]
     }
   }
 }

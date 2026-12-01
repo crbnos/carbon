@@ -22,8 +22,8 @@ export default defineConfig({
     // Suppress with oxlint-disable comments; eslint-disable ones are not read.
     respectEslintDisableDirectives: false
   },
-  // Lints only the apps' app/ and test/ and the packages' src/ TypeScript, the
-  // docs site, the Deno edge functions and the contrib examples. Everything else is ignored, even when
+  // Lints only the apps' app/ and test/ and ci/checks' and the packages' src/
+  // TypeScript, the docs site, the Deno edge functions and the contrib examples. Everything else is ignored, even when
   // named on the command line.
   ignorePatterns: [
     "*",
@@ -34,6 +34,7 @@ export default defineConfig({
     "!docs/**/*.ts",
     "!docs/**/*.tsx",
     "!e2e/**/*.ts",
+    "!ci/checks/src/**/*.ts",
     "!packages/**/src/**/*.ts",
     "!packages/**/src/**/*.tsx",
     "!packages/database/supabase/functions/**/*.ts",
@@ -172,12 +173,12 @@ export default defineConfig({
   },
   overrides: [
     {
-      // route-action-shape (packages/checks/oxlint-plugins). It warns, so the
+      // route-action-shape (ci/checks/oxlint-plugins). It warns, so the
       // editor shows it and oxlint still passes; @carbon/checks reads the same
       // diagnostics and fails on any that its baseline does not grandfather.
       files: ["**/erp/app/routes/**"],
       excludeFiles: ["**/*.test.ts", "**/*.test.tsx"],
-      jsPlugins: ["./packages/checks/oxlint-plugins/carbon.mjs"],
+      jsPlugins: ["./ci/checks/oxlint-plugins/carbon.mjs"],
       rules: { "carbon/route-action-shape": "warn" }
     },
     {
