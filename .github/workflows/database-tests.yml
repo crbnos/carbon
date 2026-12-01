@@ -15,8 +15,13 @@ name: Database tests
 #
 # Only Postgres, PostgREST behind the gateway, and Redis run: the tests reach
 # nothing else. The schemas GoTrue, Storage and Realtime would build are loaded
-# from packages/dev/docker/service-schemas.sql, which Database types checks.
+# from packages/dev/docker/service-schemas.sql, which Service schemas checks.
 # The nightly run boots those services and leaves their triggers on.
+#
+# The same database says whether the committed types and swagger schema match
+# the migrations, so `crbn up` does not have to regenerate them on every boot. The
+# Catalog and Lingui checks (check.yml) hold the workflow catalog and its labels
+# to the committed swagger schema.
 on:
   pull_request:
     branches: [main]
@@ -32,6 +37,10 @@ on:
       - "patches/**"
       - ".nvmrc"
       - "lingui.config.js"
+      - "scripts/generate-db-types.ts"
+      - "scripts/generate-swagger-docs.ts"
+      - "scripts/lib/generate-db-types.ts"
+      - "scripts/lib/swagger-schema.ts"
       - ".github/workflows/database-tests.yml"
       - "!**/*.md"
   workflow_dispatch:
@@ -59,6 +68,8 @@ jobs:
       CARBON_WORKTREE: ci-db
       # localhost URLs: portless asks for sudo to bind its proxy.
       CARBON_PORTLESS: "0"
+      # What the migrations and the generators below write.
+      GENERATED: packages/database/src/types.ts packages/database/src/constants.ts packages/database/src/swagger-docs-schema.ts
       # The base the pull request merges into; other runs take every file.
       CHANGED: ${{ github.event_name == 'pull_request' && '--changed=HEAD^1' || '' }}
     steps:
@@ -101,6 +112,22 @@ jobs:
             node-modules-
       - run: pnpm install --frozen-lockfile
 
+      # A deploy applies a migration dated before main's newest after it, and a
+      # new database before it, so the two can differ.
+      - name: Migrations come after main's
+        if: github.event_name == 'pull_request'
+        run: pnpm --silent --filter @carbon/checks migration-order HEAD^1
+
+      # A pull request that changes no migration, and nothing that writes or
+      # reads the files, cannot change them.
+      - name: Choose whether the generated files are checked
+        run: |
+          if [ -z "$CHANGED" ] || ! git diff --quiet HEAD^1 -- \
+            packages/database/supabase/migrations packages/dev pnpm-lock.yaml \
+            $GENERATED scripts/generate-db-types.ts scripts/generate-swagger-docs.ts \
+            scripts/lib .github/workflows/database-tests.yml
+          then echo "CHECK_GENERATED=1" >> "$GITHUB_ENV"; fi
+
       # A change that affects no test file does not build the database. The list
       # goes to a file, not a pipe, so a vitest that fails fails the step.
       - name: Choose the test files
@@ -114,8 +141,21 @@ jobs:
       # no test reads turned off. The nightly run also boots GoTrue, Storage and
       # Realtime and leaves their triggers on. Hands SUPABASE_DB_URL to the tests.
       - name: Build the test database
-        if: env.TEST_FILES != '0'
+        if: env.TEST_FILES != '0' || env.CHECK_GENERATED
         run: packages/dev/bin/crbn migrate --for-tests ${{ github.event_name == 'schedule' && '--all-triggers' || '' }}
+
+      # Before the tests, which add tables of their own to the schema.
+      - name: Committed types and swagger match the migrations
+        if: env.CHECK_GENERATED
+        run: |
+          pnpm run generate:types
+          pnpm run generate:swagger
+          if ! git diff --quiet -- $GENERATED || [ -n "$(git ls-files --others -- $GENERATED)" ]; then
+            git --no-pager diff --stat -- $GENERATED
+            git --no-pager diff -- $GENERATED | head -200
+            echo "::error::The committed database types or swagger schema do not match the migrations. Against a migrated database with the stack up (crbn up), run pnpm generate:types, pnpm generate:swagger, pnpm generate:workflow-catalog, then pnpm run lingui:extract && pnpm run lingui:clean, and commit what changed." >&2
+            exit 1
+          fi
 
       - name: Database tests
         if: env.TEST_FILES != '0'

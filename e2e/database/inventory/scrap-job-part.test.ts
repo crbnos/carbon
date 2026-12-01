@@ -27,8 +27,8 @@ describe("scrap job part", () => {
   let shelfId: string;
   let reasonId: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     kitItemId = `${f.prefix}-kit`;
     shelfId = `${f.prefix}-shelf`;
     const rackId = `${f.prefix}-rack`;

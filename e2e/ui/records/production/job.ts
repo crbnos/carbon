@@ -30,15 +30,6 @@ export const job = defineRecord({
   },
 
   actions: (job, { app, ui }) => ({
-    /** Adds an operation done by `process` (its name, as the process picker lists it). */
-    async addOperation(operation: { process: string }) {
-      await app.open(`/x/job/${job.id}/details`);
-      // Opens an empty operation form in the page; nothing is sent yet.
-      await ui.action(getRegistryId("job.addOperation")).tap();
-      const form = ui.form(getRegistryId("job.operationForm"));
-      await form.fill({ processId: operation.process });
-      await form.submit();
-    },
     /** Releases the job to the shop floor. A job needs an operation first. */
     async release() {
       await app.open(`/x/job/${job.id}/details`);

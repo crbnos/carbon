@@ -64,9 +64,9 @@ const ctx = () =>
     }
   });
 
-test.beforeAll(async ({ fileDb }) => {
+test.beforeAll(async ({ db }) => {
   if (!client) return;
-  f = await createCompany(fileDb);
+  f = await createCompany(db);
   ids = idsOf(f.prefix);
 
   // A posted purchase order receipt (10 parts) and a posted sales order

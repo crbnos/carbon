@@ -2,7 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// @edition enterprise
+// @vitest-environment-options {"CARBON_EDITION":"enterprise"}
+
 // Inviting, revoking, deactivating and grouping people, each in one company:
 // the users are global rows, read and written with the service role.
 import { createServiceContext } from "@carbon/api/service-fn.server";
@@ -265,13 +266,13 @@ async function createPeople(db: Db) {
     as,
     /** The `user-admin` and `update-permissions` events sent for our company. */
     queued: async () =>
-      (await receivedEvents({ companyId: ours }))
+      receivedEvents({ companyId: ours })
         .filter(({ name }) =>
           ["carbon/user-admin", "carbon/update-permissions"].includes(name)
         )
         .map(({ data }) => data),
     emails: async () =>
-      (await receivedEvents({ companyId: ours }))
+      receivedEvents({ companyId: ours })
         .filter(({ name }) => name === "carbon/send-email")
         .map(({ data }) => data),
     auditedInvites: async () => {

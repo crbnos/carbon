@@ -4,15 +4,18 @@
 
 import type { WebApp } from "@e2e-dev/web";
 import type { Company, Db } from "./db.ts";
+import type { MesApp } from "./mes.ts";
 import type { Ui } from "./ui.ts";
 
 /**
- * What a record's functions get. Actions and `create` drive the app through
- * `app` and `ui`; questions read `db`. Only `create` reads `db` to learn the id
+ * What a record's functions get. Actions and `create` drive the ERP through
+ * `app`, the MES through `mes`, and whichever is open through `ui`; questions
+ * read `db`. Only `create` reads `db` to learn the id
  * of what it made.
  */
 export interface RecordContext {
   app: WebApp;
+  mes: MesApp;
   ui: Ui;
   db: Db;
   company: Company;
@@ -36,7 +39,10 @@ export interface RecordDefinition<
   questions(record: Made, context: RecordContext): Questions;
 }
 
-/** A name no other run uses, for a record a test makes: `unique("Supplier")`. */
+/**
+ * A name no other test or run uses, for a record a test makes:
+ * `unique(faker.company.name())`. faker's own values repeat.
+ */
 export function unique(prefix: string) {
   return `${prefix} ${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
 }
@@ -54,7 +60,7 @@ export function defineRecord<
 /** A record in a test: what identifies it, plus its actions and questions. */
 export type Bound<Made, Actions, Questions> = Made & Actions & Questions;
 
-/** A record kind in a test: `erp.part.create(…)` and `erp.part.find(…)`. */
+/** A record kind in a test: `carbon.part.create(…)` and `carbon.part.find(…)`. */
 export interface BoundKind<
   Input,
   Made extends { id: string },

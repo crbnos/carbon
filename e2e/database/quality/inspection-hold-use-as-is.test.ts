@@ -48,8 +48,8 @@ describe("Use As Is goes to Put Away", () => {
     "again"
   ];
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     rejectedUnit = `${f.prefix}-mrb`;
     shelf = `${f.prefix}-shelf`;
     await seed(f, async (trx) => {

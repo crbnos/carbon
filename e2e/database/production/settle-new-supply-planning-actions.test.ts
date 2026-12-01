@@ -81,8 +81,8 @@ function settle(
 }
 
 describe("settleNewSupplyPlanningActions", () => {
-  test.beforeEach(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeEach(async ({ db }) => {
+    f = await createCompany(db);
     const seeded = await seedPlanningWeeks(f, 2, "2293-01-01");
     [week1, week2] = seeded.map((week) => week.id);
   });

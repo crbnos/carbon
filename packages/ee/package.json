@@ -137,7 +137,6 @@
     "react-pdf": "catalog:",
     "sst": "catalog:",
     "supabase": "catalog:",
-    "tinyglobby": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

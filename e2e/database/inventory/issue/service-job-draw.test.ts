@@ -31,8 +31,8 @@ describe("a service job's lot draw", () => {
   let binB: string;
   let otherBin: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createServiceCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createServiceCompany(db);
     ({ itemId, locationId } = await f.addStockedItem("spare", {
       quantity: 0,
       unitCost: 10
@@ -167,7 +167,9 @@ describe("a service job's lot draw", () => {
 
   // Two jobs, so the job lock does not order the draws. Read before the other
   // wrote, both split the same 10 and the lot booked -12.
-  test("lets one of two concurrent draws of a lot take its quantity", async () => {
+  test("lets one of two concurrent draws of a lot take its quantity", async ({
+    connect
+  }) => {
     const { id: lotId, readableId } = await lot([
       { locationId, storageUnitId: binA, quantity: 10 }
     ]);
@@ -177,6 +179,7 @@ describe("a service job's lot draw", () => {
     ];
 
     const results = await raceBehindRowLock(
+      connect,
       { table: "trackedEntity", id: lotId },
       [first!, second!].map(
         (job) => (db: ServiceCompany["db"]) =>

@@ -9,28 +9,26 @@
 // test files that import what a change touches, and the run's teardown
 // (`setup.ts`) removes every row at once.
 
+import { Client } from "pg";
 import { test as base } from "vitest";
 import { callersOf, type TwoCompanies } from "./callers";
 import { createCompany } from "./company";
-import { connectLocalTestDatabase, type Db, openTransaction } from "./database";
+import {
+  connectLocalTestDatabase,
+  databaseOver,
+  type Db,
+  workerDatabase
+} from "./database";
+import { localDatabaseUrl } from "./database-url";
 import { localServiceRoleClient } from "./supabase";
 
 export { expect } from "vitest";
 
 export const test = base
-  /** The test's connection: one, so requests in the real seam share it as they
-   *  share one transaction's connection in production. */
-  .extend("db", async ({}, { onCleanup }) => {
-    const db = await connectLocalTestDatabase();
-    onCleanup(() => db.destroy());
-    return db;
-  })
-  /** The file's connection, for what its tests share (`test.beforeAll`). */
-  .extend("fileDb", { scope: "file" }, async ({}, { onCleanup }) => {
-    const db = await connectLocalTestDatabase();
-    onCleanup(() => db.destroy());
-    return db;
-  })
+  /** The worker's connection, which its tests use one after the other: one, so
+   *  requests in the real seam share it as they share one transaction's
+   *  connection in production. The environment opens and closes it. */
+  .extend("db", { scope: "worker" }, () => workerDatabase())
   /** Opens one more connection, for a test that holds a lock on one while it
    *  waits on another. */
   .extend("connect", ({}, { onCleanup }) => {
@@ -44,14 +42,24 @@ export const test = base
       return db;
     };
   })
+  /** A `pg` client on a connection of its own, for code that takes one. */
+  .extend("pg", async ({}, { onCleanup }) => {
+    const client = new Client({ connectionString: localDatabaseUrl() });
+    await client.connect();
+    onCleanup(() => client.end());
+    return client;
+  })
   /** One transaction for the whole test, rolled back when it ends: for rows, or
    *  DDL on a table of the test's own, that must never reach another test. A
    *  lock it takes is held to the end, so it must not write to a row or a table
-   *  another test uses. */
-  .extend("transaction", async ({}, { onCleanup }) => {
-    const { db, client, rollback } = await openTransaction();
-    onCleanup(rollback);
-    return { db, client };
+   *  another test uses. Code that opens a transaction of its own cannot run in
+   *  it. */
+  .extend("transaction", async ({ pg }, { onCleanup }) => {
+    const db = await databaseOver(pg).startTransaction().execute();
+    onCleanup(async () => {
+      await db.rollback().execute();
+    });
+    return { db, client: pg };
   })
   /** The local PostgREST as the service role. */
   .extend("client", () => localServiceRoleClient())

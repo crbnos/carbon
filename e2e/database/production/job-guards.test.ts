@@ -86,9 +86,9 @@ function contextFor(
   });
 }
 
-test.beforeAll(async ({ fileDb }) => {
+test.beforeAll(async ({ db }) => {
   if (!client) return;
-  f = await createCompany(fileDb);
+  f = await createCompany(db);
   job = await createJob(f);
   heldItemId = `${f.prefix}-held`;
   await seed(f, async (trx) => {

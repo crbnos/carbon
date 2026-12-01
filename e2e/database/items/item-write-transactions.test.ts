@@ -15,7 +15,7 @@ import { localServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
-import { describe } from "vitest";
+import { describe, vi } from "vitest";
 import * as items from "~/modules/items/items.server";
 import * as itemsService from "~/modules/items/items.service";
 
@@ -82,9 +82,9 @@ function holdingMaterialsReads(until: Promise<unknown>) {
   );
 }
 
-test.beforeAll(async ({ fileDb }) => {
+test.beforeAll(async ({ db: connection }) => {
   if (!client) return;
-  db = fileDb;
+  db = connection;
   const createdBy = "system";
   await seed({ db }, async (trx) => {
     for (const [companyId, groupId] of [
@@ -373,15 +373,15 @@ async function waitForBlockedConnection(
   monitor: Kysely<KyselyDatabase>,
   waitingPid: number
 ) {
-  const deadline = performance.now() + 15_000;
-  while (performance.now() < deadline) {
-    const { rows } = await sql<{ blocked: boolean }>`
+  await vi.waitUntil(
+    async () => {
+      const { rows } = await sql<{ blocked: boolean }>`
       SELECT cardinality(pg_blocking_pids(${waitingPid})) > 0 AS blocked
     `.execute(monitor);
-    if (rows[0]?.blocked) return;
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
-  throw new Error("Expected database connection to wait for the held lock");
+      return rows[0]?.blocked;
+    },
+    { timeout: 15_000, interval: 20 }
+  );
 }
 
 describe("creating a material", () => {

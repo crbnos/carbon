@@ -26,8 +26,8 @@ describe("an adjustment during a draw", () => {
   let otherBin: string;
   let scrapReasonId: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     bin = `${f.prefix}-bin`;
     otherBin = `${f.prefix}-other-bin`;
     await seed(f, (trx) =>

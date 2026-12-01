@@ -55,9 +55,9 @@ const draftReceipt = (
   createdAt
 });
 
-test.beforeAll(async ({ fileDb }) => {
+test.beforeAll(async ({ db }) => {
   if (!client) return;
-  f = await createCompany(fileDb);
+  f = await createCompany(db);
   ids = idsOf(f.prefix);
   await seed(f, async (trx) => {
     const interaction = await trx

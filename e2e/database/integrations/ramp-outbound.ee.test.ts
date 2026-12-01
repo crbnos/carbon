@@ -11,7 +11,7 @@ import {
   RampPurchaseOrderSyncer
 } from "@carbon/ee/ramp/entities";
 import { sql } from "kysely";
-import { describe, vi } from "vitest";
+import { afterAll, describe, vi } from "vitest";
 // Not in the package's exports.
 import { createCompany, type Company, USER, seed } from "@e2e/helpers/company";
 import { type Db } from "@e2e/helpers/database";
@@ -130,6 +130,7 @@ vi.stubGlobal(
     );
   }
 );
+afterAll(() => vi.unstubAllGlobals());
 
 async function rampFixture(db: Db) {
   const f = await createCompany(db);

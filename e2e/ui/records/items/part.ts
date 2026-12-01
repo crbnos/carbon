@@ -2,7 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { defineRecord, unique, row, rows } from "@carbon/testing/helpers";
+import {
+  defineRecord,
+  faker,
+  row,
+  rows,
+  unique
+} from "@carbon/testing/helpers";
 
 export interface PartInput {
   /** The part ID people see; a new unique one when left out. */
@@ -22,7 +28,7 @@ export const part = defineRecord({
     await app.open("/x/part/new");
     await ui.fill({
       id: readableId,
-      name: input.name ?? `Test part ${readableId}`,
+      name: input.name ?? faker.commerce.productName(),
       replenishmentSystem: input.replenishmentSystem ?? "Buy",
       ...(input.unitOfMeasure === undefined
         ? {}

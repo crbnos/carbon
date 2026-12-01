@@ -31,8 +31,8 @@ describe("shipment create source bins", () => {
   // An empty bin at the From location, for a line that names its bin.
   let otherEmptyBin: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     binA = `${f.prefix}-a`;
     binB = `${f.prefix}-b`;
     quarantine = `${f.prefix}-q`;

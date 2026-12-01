@@ -10,7 +10,7 @@ import { type DbTarget, dbUrl } from "../stack.js";
 import { SHARED_CONTAINERS } from "../topology.js";
 
 /** The schemas GoTrue, Storage and Realtime build when they boot, as they are
- *  before Carbon's migrations. Database types (CI) writes it again and fails
+ *  before Carbon's migrations. Service schemas (CI) writes it again and fails
  *  when it differs, so it follows the service images. */
 export const SERVICE_SCHEMAS_FILE = "packages/dev/docker/service-schemas.sql";
 

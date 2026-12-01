@@ -155,8 +155,8 @@ async function read(id: string, fixture: Company = f) {
 }
 
 describe("convertPlannedOrdersForActions", () => {
-  test.beforeEach(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeEach(async ({ db }) => {
+    f = await createCompany(db);
     const seeded = await seedPlanningWeeks(f, 2, "2299-01-01");
     [week1, week2] = seeded;
   });

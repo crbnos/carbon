@@ -109,8 +109,8 @@ async function actionStatus(id: string, fixture: Company = f) {
 }
 
 describe("planned order firm, edit and apply", () => {
-  test.beforeEach(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeEach(async ({ db }) => {
+    f = await createCompany(db);
     service = systemServiceOf(
       { db: f.db, companyId: f.companyId, userId: USER },
       f.service.company.groupId
@@ -542,8 +542,8 @@ describe("planned order firm, edit and apply", () => {
 const client = localServiceRoleClient();
 
 describe("a planned order change re-plans", () => {
-  test.beforeEach(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeEach(async ({ db }) => {
+    f = await createCompany(db);
   });
 
   // A planner holding every page of the module. The re-plan runs as the
