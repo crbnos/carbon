@@ -267,7 +267,7 @@ jobs:
           # The erp/mes inputs of .github/scripts/build-images.sh, plus the
           # docs the ERP bundles: a lockfile-only push rebuilds the images too.
           changed Dockerfile .dockerignore package.json pnpm-lock.yaml \
-              pnpm-workspace.yaml .npmrc turbo.json lingui.config.js apps/erp \
+              pnpm-workspace.yaml turbo.json lingui.config.js apps/erp \
               apps/mes packages patches scripts docs/content &&
             echo "deploy=true" >> "$GITHUB_OUTPUT" || echo "deploy=false" >> "$GITHUB_OUTPUT"
           # The assembler inputs of the same script.

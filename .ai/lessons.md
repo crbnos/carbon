@@ -1126,7 +1126,7 @@ canvas hosting Radix popovers/selects.
 
 **Rule:** When authoring a conformance check, verify the checker actually loads every file class the rule applies to (run it, count the files, grep one known-bad file into the scan). Ban the bug class, not just the instances you found — then run the widened pattern over the full source set and fix or baseline everything it surfaces before landing. For React Router route modules, path-level globs are the wrong granularity: mask OUT the client regions by declaration shape (`maskClientCode` blanks default export / `clientLoader` / `clientAction` / PascalCase and `use*` declarations) so server helpers stay covered; masking IN named exports under-covers. And when masking by line shape, the region CLOSER is as bug-prone as the opener: a `)` closer that also matches a multi-line signature's `) {` line ends the region before the body and un-masks client code (only statement-terminating `)`/`);` lines close a region), while an expression-bodied one-liner (`const X = () => null;`) must never OPEN a region at all — pin both shapes as regression tests.
 
-**Applies to:** `packages/checks/src/sources/server-files.ts` + `conformance/no-local-timezone.ts`; any new `SERVER_CHECKS` rule; any lint/conformance gate keyed on file paths over `apps/*/app/routes`.
+**Applies to:** `ci/checks/src/sources/server-files.ts` + `conformance/no-local-timezone.ts`; any new `SERVER_CHECKS` rule; any lint/conformance gate keyed on file paths over `apps/*/app/routes`.
 
 ## A per-request memo keyed on the `Request` object never hits — React Router doesn't share one across loaders
 
@@ -1186,7 +1186,7 @@ canvas hosting Radix popovers/selects.
 
 **Rule:** Inngest `concurrency.limit` must be `>= 1`; to mean "unlimited", omit the `concurrency` block entirely. With a `key`, `limit: 1` is the usual intent — serialize per record/company. Enforced by the `no-zero-concurrency` conformance check in `@carbon/checks`. More generally: a handler with zero subscriptions is dead code whose config is never exercised, so any bug in it surfaces only when something makes it live — when wiring an existing-but-unused handler, fire it end-to-end rather than trusting that it worked before.
 
-**Applies to:** `packages/jobs/src/inngest/**` `createFunction` options; `packages/checks/src/conformance/no-zero-concurrency.ts`.
+**Applies to:** `packages/jobs/src/inngest/**` `createFunction` options; `ci/checks/src/conformance/no-zero-concurrency.ts`.
 
 ## Generated DB types must come from a migration-built database, never a restored snapshot
 
@@ -2807,7 +2807,7 @@ default search path). When a conformance check fires, confirm the two sides real
 do name the same object before rebasing; a vague key like `function:public` is
 evidence about the check, not about the migrations.
 
-**Applies to:** `packages/checks/src/clobber.ts` and any future `OBJECT_PATTERNS` row.
+**Applies to:** `ci/checks/src/clobber.ts` and any future `OBJECT_PATTERNS` row.
 
 ---
 
@@ -3074,7 +3074,7 @@ purpose, and pin that list with a test against the task's real imports. If the t
 cannot be named, leave the task uncached.
 
 **Applies to:** `//#generate:mcp` in `turbo.json` (pinned by
-`packages/checks/src/manifest-cache-inputs.test.ts`), and any task given `inputs`.
+`ci/checks/src/manifest-cache-inputs.test.ts`), and any task given `inputs`.
 
 ## A key looked up "anywhere in the payload" finds the wrong one
 
@@ -3981,7 +3981,7 @@ The write was then removed (nothing reads it), so the rail always starts collaps
 
 **Rule:** Stage a new source file (`git add`) before you run the license-header fixer, then stage it again after the fixer writes the header.
 
-**Applies to:** every new source file, and `packages/checks/src/sources/license-files.ts`.
+**Applies to:** every new source file, and `ci/checks/src/sources/license-files.ts`.
 
 ## A pick moves a job material's storage unit to lineside, so the line no longer names its Pull From
 
@@ -4426,7 +4426,7 @@ The write was then removed (nothing reads it), so the rail always starts collaps
 
 **Problem:** A worker saves the file only when it installs, and it reinstalls only when `service-worker.js` itself changes. Editing `offline.html` alone leaves every browser that already has the worker on the old copy, and the self-heal only fills a missing entry, it never replaces one.
 
-**Rule:** Every change to `offline.html` bumps the offline cache in both workers (ERP `OFFLINE_CACHE`, MES `SHELL_CACHE`). The `offline-page-cache-bumped` check in `packages/checks` pins the page's hash to both cache names, so a change that skips the bump fails.
+**Rule:** Every change to `offline.html` bumps the offline cache in both workers (ERP `OFFLINE_CACHE`, MES `SHELL_CACHE`). The `offline-page-cache-bumped` check in `ci/checks` pins the page's hash to both cache names, so a change that skips the bump fails.
 
 **Applies to:** `apps/{erp,mes}/public/offline.html` and `service-worker.js`.
 

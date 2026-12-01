@@ -5,7 +5,7 @@
 -- released job that is not finished uses the item. Batch takes any stock.
 -- Otherwise the Draft and Planned jobs that copied the old type take the new one.
 -- Isolated fixture company; no existing business data is read or edited. Always rolls back.
--- Run: pnpm exec tsx scripts/run-local-accounting-check.ts psql -X -f e2e/database/sql/item-tracking-type-change.test.sql
+-- Run: pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -f e2e/database/sql/item-tracking-type-change.test.sql
 \set ON_ERROR_STOP on
 BEGIN;
 SET LOCAL statement_timeout = '60s';

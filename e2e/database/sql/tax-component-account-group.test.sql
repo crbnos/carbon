@@ -1,7 +1,7 @@
 -- A tax code component's accounts must belong to its company's group
 -- (20261119231550_tax-component-account-group.sql).
 -- Run from the repository root against an existing migrated local database:
--- pnpm exec tsx scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 \
+-- pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 \
 --   -f e2e/database/sql/tax-component-account-group.test.sql
 -- All data fixtures and mutations are rolled back.
 \set ON_ERROR_STOP on

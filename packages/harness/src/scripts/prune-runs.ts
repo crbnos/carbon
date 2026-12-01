@@ -5,7 +5,7 @@
 import { resolve } from "node:path";
 import { pruneRuns } from "../runs";
 
-// Usage: tsx src/scripts/prune-runs.ts [--cwd <dir>] [--keep-last <n>] [--max-age-days <n>]
+// Usage: oxnode src/scripts/prune-runs.ts [--cwd <dir>] [--keep-last <n>] [--max-age-days <n>]
 //
 // GC finished loop runs under .ai/runs/. Unfinished runs (no outcome.json)
 // are never touched. The OpenClaw janitor calls this each heartbeat to keep the

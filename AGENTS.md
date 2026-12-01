@@ -62,7 +62,7 @@ pnpm db:check:backups        # Would existing customer backups still restore? (p
 
 The pre-commit hook (`scripts/git-hooks/pre-commit`) also runs the `@carbon/checks`
 conformance suite (`pnpm --filter @carbon/checks exec vitest run src/run.test.ts`, ~5 s)
-whenever a staged file is a `.ts`/`.tsx`/`.sql` under `apps/` or `packages/`. It is
+whenever a staged file is a `.ts`/`.tsx`/`.sql` under `apps/`, `packages/` or `ci/checks/`. It is
 the same gate CI runs; a violation beyond the committed baseline blocks the commit.
 Fix the code, never the baseline. `CARBON_SKIP_CONFORMANCE_CHECK=1` skips it.
 
@@ -71,7 +71,7 @@ only when its own files, a workspace dependency's files, or the lockfile changed
 (`--force` re-runs regardless). That is only correct while a task reads nothing
 outside that set. A package whose task reads other paths declares them in its own
 `turbo.json` — as `inputs`, or `"cache": false` when it scans the repo
-(`packages/checks`, `docs/content`) — and a package that needs a generated root
+(`ci/checks`, `docs/content`) — and a package that needs a generated root
 artifact depends on the task that makes it (`apps/erp/turbo.json`).
 
 Both `db:check:*` commands read your live local schema. They run from
@@ -239,7 +239,7 @@ IMPORTANT: Before any research or coding, match the task to this table. A single
 - **Database**: Supabase (Postgres) with RLS, typed via `@carbon/database` + Kysely
 - **Background jobs**: Inngest (NOT Trigger.dev), via `@carbon/jobs`
 - **Apps**: `erp` (main), `mes` (shop floor), `academy` (training), `starter` (example)
-- **Packages**: 31 under `packages/` — account, auth, database, lib, react, query, form, documents, jobs, notifications, config, env, checks, harness, dev, stripe, ee, tiptap, locale, utils, files, kv, printing, onboarding, logger, serve, planning, api, viewer, workflows-core, testing — plus `@carbon/content` at `docs/content` (docs MDX + glossary)
+- **Packages**: 30 under `packages/` — account, auth, database, lib, react, query, form, documents, jobs, notifications, config, env, harness, dev, stripe, ee, tiptap, locale, utils, files, kv, printing, onboarding, logger, serve, planning, api, viewer, workflows-core, testing — plus `@carbon/content` at `docs/content` (docs MDX + glossary) and `@carbon/checks` at `ci/checks`
 - **Multi-tenancy**: every table has `companyId` + composite PK `("id", "companyId")`
 - **IDs**: `id('prefix')` default in SQL
 - **Imports**: `~/*` → app code (`#/*` in MES, whose code the ERP's database tests import); `@carbon/*` → workspace packages

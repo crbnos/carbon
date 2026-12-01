@@ -42,7 +42,7 @@ const localStackEnv = (): Record<string, string> => {
     readFileSync(file, "utf8")
   );
   if (!PORT_API || !SUPABASE_SERVICE_ROLE_KEY) return {};
-  const url = `http://localhost:${PORT_API}`;
+  const url = `http://127.0.0.1:${PORT_API}`;
   return {
     SUPABASE_URL: url,
     SUPABASE_INTERNAL_URL: url,
@@ -93,7 +93,6 @@ const filesEveryTestDependsOn = [
   // Which versions of the dependencies install, and how.
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
-  ".npmrc",
   "patches/**",
   // The Node that runs the tests, in CI.
   ".nvmrc",
