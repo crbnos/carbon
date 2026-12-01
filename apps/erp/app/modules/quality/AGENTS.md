@@ -79,7 +79,7 @@ line here.
 - **Job Operation lot** — the ERP records its verdict only. The MES decides
   what happens to the parts (complete, scrap, rework).
 - **Goods-in hold** — a receipt lot holds its stock in its storage unit until
-  the lot is decided. See `.claude/rules/inspection-system.md`.
+  the lot is decided. See `apps/erp/app/modules/quality/docs/inspection-system.md`.
 - **Partial** — part of a receipt lot is accepted. The rest stays held until
   the lot's NCR closes.
 - **Sampling** — resolved per characteristic: its own rule, else the plan's
@@ -125,8 +125,16 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- Issues: `.claude/rules/issue-module.md`
-- Inspections and the goods-in hold: `.claude/rules/inspection-system.md`,
+- Issues: `apps/erp/app/modules/quality/docs/issue-module.md`
+- Inspections and the goods-in hold: `apps/erp/app/modules/quality/docs/inspection-system.md`,
   `.ai/specs/2026-11-03-goods-in-inspection-hold.md`
 - PMI plans: `.ai/specs/2026-10-27-pmi-inspection-plans.md`
-- Risk register: `.claude/rules/risk-register-module.md`
+- Risk register: `apps/erp/app/modules/quality/docs/risk-register-module.md`
+
+## Feature guides
+
+Read the one for the feature you change. Each sits beside its code.
+
+- `apps/erp/app/modules/quality/docs/inspection-system.md`: Inspection System
+- `apps/erp/app/modules/quality/docs/issue-module.md`: Issues (non-conformance)
+- `apps/erp/app/modules/quality/docs/risk-register-module.md`: Risk Register

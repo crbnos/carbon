@@ -108,7 +108,7 @@ TV displays. **Never in this app:** ERP screens.
 material backflush (`issue`), cost posting (`post-production-event`),
 tracked-entity genealogy, returning picked leftovers (`post-picking`), workflow
 moments (`raiseMoment`), the floor gate in `start` (checked before the timer
-reopens, per `.claude/rules/mes-job-operation-ui.md`), and the picking-list
+reopens, per `apps/mes/app/components/JobOperation/AGENTS.md`), and the picking-list
 policies (`incompletePickingListPolicy`, enforced server-side per
 `2026-07-24-mes-material-picking-behavior.md` D7). A client writing tables
 would skip all of it. Calling edge functions from the device doesn't work

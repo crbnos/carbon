@@ -130,15 +130,23 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 ## Design records
 
 - Gates and licensing: `.claude/rules/commercial-licensing.md`,
-  `.claude/rules/billing-system.md`
-- Accounting sync: `.claude/rules/accounting-sync-handlers.md`
-- Ramp: `.claude/rules/ramp-integration.md`
+  `packages/stripe/docs/billing-system.md`
+- Accounting sync: `packages/ee/src/accounting/docs/accounting-sync-handlers.md`
+- Ramp: `packages/ee/src/ramp/AGENTS.md`
 - SSO: `.claude/rules/authentication-system.md`,
   `.ai/specs/2026-08-29-saml-sso-account-linking.md`
-- Machine monitoring: `.claude/rules/oee-provider.md`
-- Jira and Linear: `.claude/rules/issue-sync.md`
-- Onshape panel: `.claude/rules/onshape-panel.md`
-- Government contracting: `.claude/rules/indirect-rates.md`,
-  `.claude/rules/project-control.md`, `.claude/rules/contract-financing.md`
-- Project revenue: `.claude/rules/project-billing.md`
-- Workflow pieces: `.claude/rules/workflow-integrations.md`
+- Machine monitoring: `packages/ee/src/oee/AGENTS.md`
+- Jira and Linear: `packages/ee/src/issue-sync/AGENTS.md`
+- Onshape panel: `packages/ee/src/onshape/AGENTS.md`
+- Government contracting: `packages/ee/src/indirect-rates/AGENTS.md`,
+  `packages/ee/src/project-control/AGENTS.md`, `packages/ee/src/contract-financing/AGENTS.md`
+- Project revenue: `apps/erp/app/modules/projects/docs/project-billing.md`
+- Workflow pieces: `packages/jobs/src/workflows/docs/workflow-integrations.md`
+
+## Feature guides
+
+Read the one for the feature you change. Each sits beside its code.
+
+- `packages/ee/src/accounting/docs/accounting-sync-handlers.md`: Accounting sync
+- `packages/ee/src/accounting/docs/xero-api-contact-structure.md`: Xero Contacts
+- `packages/ee/src/accounting/docs/xero-webhooks.md`: Xero Webhooks

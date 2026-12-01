@@ -78,7 +78,7 @@ line here.
   lines (0.10 is 10%). Forms that show percent points divide by 100 first.
 - **Price override** — a price agreed for one customer, one customer type, or
   all customers. The customer's wins, then its type's, then all customers',
-  then the base price. See `.claude/rules/quote-discount-system.md`.
+  then the base price. See `apps/erp/app/modules/sales/docs/quote-discount-system.md`.
 - **Sales rule** — an `enforcementRule` row with `family` `sales`. Storage
   rules share the table. An error blocks; a warning passes once acknowledged.
 - **RMA** — a `salesReturnOrder`. Each line has a return type. A Return for
@@ -122,9 +122,9 @@ line here.
 - **accounting** — the lease run posts rental rows; the revenue recognition
   run recognizes contract months (`proposeRevenueRecognitionRun`).
 - **service** — the receipt of a Service or Warranty RMA line opens a service
-  job. See `.claude/rules/service-jobs.md`.
+  job. See `apps/erp/app/modules/service/docs/service-jobs.md`.
 - **projects** — a project contract bills a project's billing elements. See
-  `.claude/rules/project-billing.md`.
+  `apps/erp/app/modules/projects/docs/project-billing.md`.
 
 ## Typecheck
 
@@ -134,12 +134,19 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- Pricing: `.claude/rules/quote-discount-system.md`
+- Pricing: `apps/erp/app/modules/sales/docs/quote-discount-system.md`
 - RMAs: `.ai/specs/2026-08-07-rma-module.md`
 - Rentals and service contracts:
   `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md`
 - Rental delivery and return:
   `.ai/specs/2026-10-07-rental-shipments-and-receipts.md`
 - Project contracts: `.ai/specs/2026-10-21-project-contracts.md`
-- Contract financing: `.claude/rules/contract-financing.md`
+- Contract financing: `packages/ee/src/contract-financing/AGENTS.md`
 - Delivery date check: `.ai/specs/2026-11-10-sales-order-delivery-date-check.md`
+
+## Feature guides
+
+Read the one for the feature you change. Each sits beside its code.
+
+- `apps/erp/app/modules/sales/docs/customer-supplier-database-schema.md`: Customer & Supplier Database Schema
+- `apps/erp/app/modules/sales/docs/quote-discount-system.md`: Quote Discount & Pricing System

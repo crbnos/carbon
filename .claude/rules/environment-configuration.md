@@ -65,7 +65,7 @@ The package itself (`getEnv`, validation, flags) is described in `packages/env/A
   GoTrue through Compose substitution (`GOTRUE_SAML_*`); `crbn up` and `crbn reload` preload the files first
   (`loadEnvFiles`).
 - Never give the self-host stack a production `.env` with secrets. It uses Swarm secrets; see
-  `.claude/rules/contrib-deploying-swarm.md`.
+  `contrib/deploying/AGENTS.md`.
 
 ## Enforced by a check
 

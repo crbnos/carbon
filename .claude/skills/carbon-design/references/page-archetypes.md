@@ -270,7 +270,7 @@ Exemplars: `routes/x+/rental-agreement+/{new,$id,$id.setup*}.tsx` +
 | A flat lookup/config row (≤ ~5 fields, no children) | **right drawer** over the list via nested route; form written with `ModalDrawer` | CustomerTypeForm |
 | The same row created from inside a picker | same form, `type="modal"` (ModalDrawer switches to Modal) | `components/Form/Customer.tsx` |
 | A child line of an open document | **modal** from the Explorer "Add Line Item"; then edited as a Card in the content pane (`ModalCard`) | SalesReturnOrderLineForm |
-| A downstream document derived from another (receipt from PO) | **no form**: action-only route creates it, redirects to it | `.claude/rules/shipments-receipts-ui-patterns.md` |
+| A downstream document derived from another (receipt from PO) | **no form**: action-only route creates it, redirects to it | `apps/erp/app/modules/inventory/docs/shipments-receipts-ui-patterns.md` |
 | Delete | `ConfirmDelete` modal, often its own `delete.$id` route |  |
 
 Top-level creates have two entry points by design: the list's "Add X" and the global ✎ Create

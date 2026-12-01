@@ -126,5 +126,11 @@ pnpm exec turbo run typecheck --filter=@carbon/database
 ## Design records
 
 - Onboarding, the two wipes, posted-document conventions, adding an industry,
-  walkthrough datasets: `.claude/rules/onboarding-company-templates.md`
+  walkthrough datasets: `packages/database/src/datasets/docs/onboarding-company-templates.md`
 - Art credits: `assets/ATTRIBUTION.md`
+
+## Feature guides
+
+Read the one for the feature you change. Each sits beside its code.
+
+- `packages/database/src/datasets/docs/onboarding-company-templates.md`: Onboarding Company Templates

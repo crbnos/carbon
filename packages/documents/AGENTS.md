@@ -112,6 +112,12 @@ pnpm exec turbo run typecheck --filter=@carbon/documents
 
 - Writing a PDF: `.claude/rules/pdf-generation-patterns.md`
 - The template engine and editable texts:
-  `.claude/rules/document-template-customizer.md`
+  `packages/documents/docs/document-template-customizer.md`
 - The card every email follows: `.claude/rules/email-design.md`
-- The print queue: `.claude/rules/printing-system.md`
+- The print queue: `packages/printing/docs/printing-system.md`
+
+## Feature guides
+
+Read the one for the feature you change. Each sits beside its code.
+
+- `packages/documents/docs/document-template-customizer.md`: Document template customizer

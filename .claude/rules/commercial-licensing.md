@@ -108,5 +108,5 @@ commercial code.
 
 ## See also
 
-- Plans, editions and the gates' cache: `.claude/rules/billing-system.md`
+- Plans, editions and the gates' cache: `packages/stripe/docs/billing-system.md`
 - `packages/ee/AGENTS.md`

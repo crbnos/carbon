@@ -60,7 +60,7 @@ line here.
 - **Shared mode** — the default. Postgres, Redis, Storage and mail run once per
   machine in the compose project `crbn-shared`. Each worktree has its own
   database, `wt_<slug>`. `crbn up --isolated` gives a worktree a private stack.
-  See `.claude/rules/dev-shared-services.md`.
+  See `packages/dev/docs/dev-shared-services.md`.
 - **Service schemas** — migrations write into tables that Storage, GoTrue and
   Realtime build on first boot. A migrate waits for all three, not for Postgres
   only. A bump of one of those images means regenerating
@@ -123,6 +123,13 @@ pnpm exec turbo run typecheck --filter=@carbon/dev
 
 ## Design records
 
-- Shared containers: `.claude/rules/dev-shared-services.md`
-- Shared Redis: `.claude/rules/dev-shared-redis.md`
+- Shared containers: `packages/dev/docs/dev-shared-services.md`
+- Shared Redis: `packages/dev/docs/dev-shared-redis.md`
 - Environment keys: `.claude/rules/environment-configuration.md`
+
+## Feature guides
+
+Read the one for the feature you change. Each sits beside its code.
+
+- `packages/dev/docs/dev-shared-redis.md`: Dev shared Redis
+- `packages/dev/docs/dev-shared-services.md`: Dev shared services

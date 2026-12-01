@@ -55,6 +55,10 @@ line here.
 - Parsed SQL: the header of `src/sources/sql.ts`. Parsed TypeScript:
   `parseTypescript` in `src/sources/syntax.ts`.
 - Proof a check must give: `src/provenance.ts`.
+- The agent guide checks (`src/conformance/guides/`): rules, `AGENTS.md`
+  files and feature docs, all read by `loadGuides` in `src/sources/guides.ts`.
+  `feature-doc-linked` fails a feature doc its nearest `AGENTS.md` does not
+  name.
 
 ## Domain terms
 

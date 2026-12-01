@@ -27,6 +27,17 @@ describe("guide-size-budget", () => {
     ]);
   });
 
+  it("guide-size-budget flags a feature doc over the limit of a rule", () => {
+    expect(
+      found("apps/erp/app/modules/inventory/docs/kanban-system.md", 12_001)
+    ).toEqual([
+      "apps/erp/app/modules/inventory/docs/kanban-system.md 12001 bytes"
+    ]);
+    expect(
+      found("apps/erp/app/modules/inventory/docs/kanban-system.md", 12_000)
+    ).toEqual([]);
+  });
+
   it("accepts each at its limit, and a CLAUDE.md of any size", () => {
     expect(found("AGENTS.md", 10_000)).toEqual([]);
     expect(found("packages/kv/AGENTS.md", 8_000)).toEqual([]);

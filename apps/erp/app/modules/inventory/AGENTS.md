@@ -144,9 +144,18 @@ pnpm exec turbo run typecheck --filter=erp
 ## Design records
 
 - Code map, RPCs, project stock, non-nettable storage:
-  `.claude/rules/inventory-system.md`
-- Inspection hold: `.claude/rules/inspection-system.md`
-- Lineage graph: `.claude/rules/traceability-model.md`
-- Kanbans: `.claude/rules/kanban-system.md`
+  `apps/erp/app/modules/inventory/docs/inventory-system.md`
+- Inspection hold: `apps/erp/app/modules/quality/docs/inspection-system.md`
+- Lineage graph: `apps/erp/app/modules/inventory/docs/traceability-model.md`
+- Kanbans: `apps/erp/app/modules/inventory/docs/kanban-system.md`
 - Counting tracked units:
   `.ai/specs/2026-10-30-inventory-count-tracked-units.md`
+
+## Feature guides
+
+Read the one for the feature you change. Each sits beside its code.
+
+- `apps/erp/app/modules/inventory/docs/inventory-system.md`: Inventory System
+- `apps/erp/app/modules/inventory/docs/kanban-system.md`: Kanban System
+- `apps/erp/app/modules/inventory/docs/shipments-receipts-ui-patterns.md`: Shipments and Receipts
+- `apps/erp/app/modules/inventory/docs/traceability-model.md`: Traceability Model

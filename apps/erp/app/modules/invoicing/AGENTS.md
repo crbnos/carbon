@@ -150,5 +150,5 @@ pnpm exec turbo run typecheck --filter=erp
 
 - Posted line account change: `.ai/specs/2026-11-14-invoice-line-gl-reclass.md`
 - Amounts and currencies: `.claude/rules/numeric-precision.md`
-- Provider sync: `.claude/rules/accounting-sync-handlers.md`
-- Charges and reimbursements: `.claude/rules/ramp-integration.md`
+- Provider sync: `packages/ee/src/accounting/docs/accounting-sync-handlers.md`
+- Charges and reimbursements: `packages/ee/src/ramp/AGENTS.md`

@@ -104,4 +104,4 @@ pnpm exec turbo run typecheck --filter=erp
 ## Design records
 
 - The package: `docs/content/AGENTS.md`
-- The chat SDK: `.claude/rules/chat-ai-sdk-info.md`
+- The chat SDK: `apps/erp/app/modules/agent/AGENTS.md`

@@ -77,7 +77,7 @@ line here.
   fields from the caller, whatever the input holds. `userId` is set only on
   request, because some inputs name another user with it.
 - **Stock stripe** — a project's stock, or common stock (null). See
-  `.claude/rules/inventory-system.md` (Project stock).
+  `apps/erp/app/modules/inventory/docs/inventory-system.md` (Project stock).
 
 ## Never
 

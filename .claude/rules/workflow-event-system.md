@@ -104,4 +104,4 @@ subscription, or add a new handler type. How the system works is in
 
 - `event-system.md` — the design, the handler types, the wake path
 - `authz-manifest.md` — Event triggers and event-system functions
-- `workflow-database-migration.md`, `workflow-matcher.md`
+- `workflow-database-migration.md`, `packages/jobs/src/workflows/docs/workflow-matcher.md`

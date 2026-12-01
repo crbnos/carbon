@@ -18,7 +18,7 @@ type EnvName = Parameters<typeof getEnv>[0];
  * app and how to read back which account authorized are fields on the row below, not
  * branches in shared code. A new vendor still needs its own `defineIntegration` card
  * and its three env vars registered in `@carbon/env` — see the checklist in
- * `.claude/rules/workflow-integrations.md`.
+ * `packages/jobs/src/workflows/docs/workflow-integrations.md`.
  *
  * **Only OAuth2 pieces are supported.** A piece whose auth is `SECRET_TEXT`,
  * `BASIC_AUTH` or `CUSTOM_AUTH` is refused by `getPieceOAuth2Auth` with an

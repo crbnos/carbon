@@ -4,7 +4,7 @@ Last tested: 2026-11-16
 Routes: /x/purchase-order/<id>/details → Receipts → New Receipt,
 /x/receipt/<id>/details, /x/inspection/<lotId>, /x/issue/<id>/details,
 /x/stock-transfer/<id>
-Rule: `.claude/rules/inspection-system.md` → "Use As Is → Put Away"
+Rule: `apps/erp/app/modules/quality/docs/inspection-system.md` → "Use As Is → Put Away"
 
 ## Prerequisites
 - Seeded satellite company. Manufacturing Plant has Inspection unit

@@ -136,11 +136,20 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- Materials: `.claude/rules/material-tables.md`
-- Method line sourcing: `.claude/rules/method-material-sourcing.md`
-- Revisions and method versions: `.claude/rules/revision-system.md`
-- Supersession: `.claude/rules/supersession-system.md`
-- Onshape sync: `.claude/rules/onshape-panel.md`
+- Materials: `apps/erp/app/modules/items/docs/material-tables.md`
+- Method line sourcing: `apps/erp/app/modules/items/docs/method-material-sourcing.md`
+- Revisions and method versions: `apps/erp/app/modules/items/docs/revision-system.md`
+- Supersession: `apps/erp/app/modules/items/docs/supersession-system.md`
+- Onshape sync: `packages/ee/src/onshape/AGENTS.md`
 - Change notices:
   `.ai/specs/2026-07-19-change-order-new-part-and-consolidation.md`,
   `.ai/specs/2026-10-08-change-notice-history-download-and-approvals.md`
+
+## Feature guides
+
+Read the one for the feature you change. Each sits beside its code.
+
+- `apps/erp/app/modules/items/docs/material-tables.md`: Material Tables
+- `apps/erp/app/modules/items/docs/method-material-sourcing.md`: Method Material Sourcing
+- `apps/erp/app/modules/items/docs/revision-system.md`: Revision System
+- `apps/erp/app/modules/items/docs/supersession-system.md`: Item Supersession

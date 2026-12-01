@@ -41,7 +41,7 @@ order. Table conventions are in `conventions-database.md`; SQL patterns (enums, 
   or drops a table or column, or changes a status enum or CHECK. A table or feature a user can see gets
   realistic rows in all four datasets and a floor in
   `packages/database/src/datasets/coverage.ts`; a new enum value a user can
-  reach appears in the data. Then run `pnpm db:check:datasets` (see `onboarding-company-templates.md`).
+  reach appears in the data. Then run `pnpm db:check:datasets` (see `packages/database/src/datasets/docs/onboarding-company-templates.md`).
 - Run `pnpm db:check:backups` when in doubt about step 3b or 3c; it fails on the tables that need an entry.
   Run `pnpm db:migrate` first: both `db:check:*` commands read the live local schema.
 
@@ -80,6 +80,6 @@ order. Table conventions are in `conventions-database.md`; SQL patterns (enums, 
 - `.claude/rules/conventions-database.md` — the table template
 - `.claude/rules/database-migration-patterns.md` — SQL patterns
 - `.claude/rules/authz-manifest.md` — policies
-- `.claude/rules/company-backup-restore.md` — why backups need the maps
-- `.claude/rules/onboarding-company-templates.md` — demo datasets
+- `packages/jobs/src/backups/AGENTS.md` — why backups need the maps
+- `packages/database/src/datasets/docs/onboarding-company-templates.md` — demo datasets
 - `packages/database/AGENTS.md`

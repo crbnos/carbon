@@ -137,10 +137,18 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- The whole subsystem: `.claude/rules/projects-system.md`
-- Billing and revenue: `.claude/rules/project-billing.md`
-- DCAA timekeeping, unallowable cost, R&D tax: `.claude/rules/government-contracting.md`
-- Budget control and stop work: `.claude/rules/project-control.md`
-- Burden: `.claude/rules/indirect-rates.md`
+- The whole subsystem: `apps/erp/app/modules/projects/docs/projects-system.md`
+- Billing and revenue: `apps/erp/app/modules/projects/docs/project-billing.md`
+- DCAA timekeeping, unallowable cost, R&D tax: `apps/erp/app/modules/projects/docs/government-contracting.md`
+- Budget control and stop work: `packages/ee/src/project-control/AGENTS.md`
+- Burden: `packages/ee/src/indirect-rates/AGENTS.md`
 - Specs: `.ai/specs/2026-10-03-projects.md`,
   `.ai/specs/implemented/2026-10-09-project-billing.md`
+
+## Feature guides
+
+Read the one for the feature you change. Each sits beside its code.
+
+- `apps/erp/app/modules/projects/docs/government-contracting.md`: Government Contracting
+- `apps/erp/app/modules/projects/docs/project-billing.md`: Project Billing
+- `apps/erp/app/modules/projects/docs/projects-system.md`: Projects

@@ -3,14 +3,14 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { defineCheck, type Violation } from "../../check";
-import { loadGuides } from "../../sources/guides";
+import { isFeatureDoc, loadGuides } from "../../sources/guides";
 
 // Every guide and rule is read into an agent's context whole, each time it
 // loads. A guide is a map; detail that grows it belongs next to the code.
 export const guideSizeBudget = defineCheck({
   id: "guide-size-budget",
   description:
-    "The root AGENTS.md is at most 10,000 bytes, any other AGENTS.md 8,000, and a .claude/rules file 12,000.",
+    "The root AGENTS.md is at most 10,000 bytes, any other AGENTS.md 8,000, and a .claude/rules file or a feature doc (<folder>/docs/<name>.md) 12,000.",
   provenance: {
     deprecates: "a guide or rule that grows into a manual",
     replacedBy: "a short map, with detail in doc comments and tests",
@@ -26,7 +26,9 @@ export const guideSizeBudget = defineCheck({
     const limitOf = (file: string): number | undefined => {
       if (file === "AGENTS.md") return 10_000;
       if (file.endsWith("/AGENTS.md")) return 8_000;
-      if (file.startsWith(".claude/rules/")) return 12_000;
+      if (file.startsWith(".claude/rules/") || isFeatureDoc(file)) {
+        return 12_000;
+      }
       return undefined;
     };
 

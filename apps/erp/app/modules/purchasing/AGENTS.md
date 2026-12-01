@@ -66,7 +66,7 @@ line here.
 - **Supplier interaction** — the container a supplier quote, its RFQs, POs and
   files live under.
 - **Conversion factor** — inventory units per purchase unit, on each line. See
-  `.claude/rules/purchasing-conversion-factors.md`.
+  `apps/erp/app/modules/purchasing/docs/purchasing-conversion-factors.md`.
 - **Supplier stage** — an onboarding label. It gates nothing; `supplierStatus`
   drives approvals.
 - **Purchase return order** — goods sent back to a supplier. Its credit is a
@@ -109,4 +109,10 @@ pnpm exec turbo run typecheck --filter=erp
 ## Design records
 
 - Leases: `.ai/specs/2026-10-11-lessee-leases.md`
-- Planned orders: `.claude/rules/mrp-system.md` (Planned orders)
+- Planned orders: `packages/planning/docs/mrp-system.md` (Planned orders)
+
+## Feature guides
+
+Read the one for the feature you change. Each sits beside its code.
+
+- `apps/erp/app/modules/purchasing/docs/purchasing-conversion-factors.md`: Purchasing Conversion Factors

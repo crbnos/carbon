@@ -146,7 +146,7 @@ tests stay and must still pass — they are the reason the file exists.
 **Docs.** Three files describe the signing and are corrected in the same change,
 per `keep-sources-in-sync.md`:
 
-- `.claude/rules/workflow-actions.md` — the "The webhook action" section (scheme,
+- `packages/jobs/src/workflows/docs/workflow-actions.md` — the "The webhook action" section (scheme,
   column, RLS caveat) and the three-webhook comparison table row that calls the
   workflow action "outbound, per-workflow HMAC".
 - `packages/jobs/AGENTS.md` line 113 — the `webhook.ts` row describing the
@@ -475,7 +475,7 @@ saved layouts cleanly.
    `Authorization` header would be the only auth present.
 4. A webhook action pointed at `http://…`, at `127.0.0.1`, or at an address that
    returns a 3xx is still refused with its existing message.
-5. `.claude/rules/workflow-actions.md`, `packages/jobs/AGENTS.md` and
+5. `packages/jobs/src/workflows/docs/workflow-actions.md`, `packages/jobs/AGENTS.md` and
    `apps/erp/app/modules/workflows/AGENTS.md` no longer describe signing, a
    secret column, or an RLS caveat for it.
 6. `webhook.test.ts` still covers the SSRF guard, the https-only rule, the

@@ -12,7 +12,7 @@
 > ("a provider document reproduces its Carbon posting journal").
 > Builds on: `.ai/specs/implemented/memo-refactor-plan.md` (the `memo` table, four
 > party x direction combos).
-> Related rules: `.claude/rules/accounting-sync-handlers.md`.
+> Related rules: `packages/ee/src/accounting/docs/accounting-sync-handlers.md`.
 > Sibling specs (separate, planned): first-class **Reimbursements**; credit **Allocation UX**.
 
 ## TLDR

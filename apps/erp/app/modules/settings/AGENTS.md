@@ -124,8 +124,8 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- Templates and sections: `.claude/rules/document-template-customizer.md`
-- Backups: `.claude/rules/company-backup-restore.md`
-- Printing: `.claude/rules/printing-system.md`
+- Templates and sections: `packages/documents/docs/document-template-customizer.md`
+- Backups: `packages/jobs/src/backups/AGENTS.md`
+- Printing: `packages/printing/docs/printing-system.md`
 - Audit log: `.claude/rules/audit-log-system.md`
 - Base currency: `.ai/specs/2026-11-21-base-currency-change.md`

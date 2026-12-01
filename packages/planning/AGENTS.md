@@ -115,7 +115,14 @@ pnpm exec turbo run typecheck --filter=@carbon/planning
 
 ## Design records
 
-- MRP run, planned orders, segments, pegging: `.claude/rules/mrp-system.md`
-- Scheduling data model: `.claude/rules/scheduling-data-structures.md`
-- Supersession in MRP: `.claude/rules/supersession-system.md`
+- MRP run, planned orders, segments, pegging: `packages/planning/docs/mrp-system.md`
+- Scheduling data model: `packages/planning/docs/scheduling-data-structures.md`
+- Supersession in MRP: `apps/erp/app/modules/items/docs/supersession-system.md`
 - Delivery date check: `.ai/specs/2026-11-10-sales-order-delivery-date-check.md`
+
+## Feature guides
+
+Read the one for the feature you change. Each sits beside its code.
+
+- `packages/planning/docs/mrp-system.md`: MRP (Material Requirements Planning)
+- `packages/planning/docs/scheduling-data-structures.md`: Production scheduling

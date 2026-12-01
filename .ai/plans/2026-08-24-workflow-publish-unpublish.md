@@ -576,8 +576,8 @@ STOP and report — do not update the baselines.
 **Files:**
 - Modify: `apps/erp/app/modules/workflows/AGENTS.md` — the Vocabulary entry (line ~9), the Publish entry (line ~13), the validation-command comment (line ~42), the file-tree comment (line ~51), the server-function bullet (line ~72)
 - Modify: `packages/workflows/AGENTS.md` — the if-and-only-if rule (~line 302)
-- Modify: `.claude/rules/workflow-matcher.md` — the `syncWorkflowTriggers` bullet ("Call it on promote, on trigger edit, and on activate/deactivate") and the surrounding `active`/pointer wording
-- Modify: `.claude/rules/workflow-engine.md` — the skipped-run reason string, if it quotes it
+- Modify: `packages/jobs/src/workflows/docs/workflow-matcher.md` — the `syncWorkflowTriggers` bullet ("Call it on promote, on trigger edit, and on activate/deactivate") and the surrounding `active`/pointer wording
+- Modify: `packages/jobs/src/workflows/docs/workflow-engine.md` — the skipped-run reason string, if it quotes it
 - Modify: `docs/content/docs/reference/workflows.mdx` — lines ~113–117 and ~129
 
 **Steps:**
@@ -592,9 +592,9 @@ STOP and report — do not update the baselines.
 2. `packages/workflows/AGENTS.md` ~line 302: a `workflowTriggerEvent` row exists if and only if
    the workflow HAS A PUBLISHED VERSION and that version's trigger node lists the event; the
    third rewrite trigger becomes "unpublishing" instead of "toggling `active`".
-3. `.claude/rules/workflow-matcher.md`: "Call it on publish, on trigger edit, and on
+3. `packages/jobs/src/workflows/docs/workflow-matcher.md`: "Call it on publish, on trigger edit, and on
    unpublish." Fix the `active`/`activeVersionId` wording in the same section.
-4. `.claude/rules/workflow-engine.md`: update the skipped reason string if quoted.
+4. `packages/jobs/src/workflows/docs/workflow-engine.md`: update the skipped reason string if quoted.
 5. `docs/content/docs/reference/workflows.mdx`:
    - **Delete** the entire `<Callout type="warn" title="“Published” and “Active” are different switches">` block (lines ~113–115). It documents a distinction that no longer exists.
    - Rewrite the publishing paragraph: publishing a version makes it the one that runs;
@@ -606,7 +606,7 @@ STOP and report — do not update the baselines.
 
 **Verify:**
 ```bash
-grep -rn -i "active switch\|activeVersionId\|are different switches" docs/content/docs/reference/workflows.mdx apps/erp/app/modules/workflows/AGENTS.md packages/workflows/AGENTS.md .claude/rules/workflow-matcher.md
+grep -rn -i "active switch\|activeVersionId\|are different switches" docs/content/docs/reference/workflows.mdx apps/erp/app/modules/workflows/AGENTS.md packages/workflows/AGENTS.md packages/jobs/src/workflows/docs/workflow-matcher.md
 # Expected: no output
 pnpm --filter docs build
 # Expected: build succeeds (MDX must still parse after the callout removal)

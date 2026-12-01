@@ -121,6 +121,12 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- Statuses, postings, RMA flow, MES, the grid: `.claude/rules/service-jobs.md`
+- Statuses, postings, RMA flow, MES, the grid: `apps/erp/app/modules/service/docs/service-jobs.md`
 - `.ai/specs/2026-10-22-service-jobs-and-returns.md`
 - `.ai/specs/2026-10-31-service-labor-rates-and-time-posting.md`
+
+## Feature guides
+
+Read the one for the feature you change. Each sits beside its code.
+
+- `apps/erp/app/modules/service/docs/service-jobs.md`: Service Jobs and Customer Returns

@@ -243,7 +243,7 @@ pnpm exec turbo run typecheck --filter=mes
 
 **Depends on:** 4–10
 **Steps:**
-1. Add a "Strict backflush" section to `.claude/rules/inventory-system.md`. Name the setting, the three gates, and the files.
+1. Add a "Strict backflush" section to `apps/erp/app/modules/inventory/docs/inventory-system.md`. Name the setting, the three gates, and the files.
 2. Run `pnpm run generate:mcp`.
 3. Run `pnpm run lingui:extract`.
 4. Run `pnpm --filter @carbon/checks license-headers`.

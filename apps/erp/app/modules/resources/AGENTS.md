@@ -71,7 +71,7 @@ line here.
   expiry day itself counts as expired. There is no other flag.
 - **Operating hours** — a work center runs always (`alwaysOn`), else on its
   `workCenterShift` shifts, else on every shift of its location. See
-  `.claude/rules/scheduling-data-structures.md`.
+  `packages/planning/docs/scheduling-data-structures.md`.
 - **Offline** — an open dispatch with `takesWorkCenterOffline` removes its
   window from the work center's schedule until it closes.
 - **Batchable** — a process several jobs can run at once. `batchRules` holds
@@ -118,7 +118,7 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- Scheduling inputs: `.claude/rules/scheduling-data-structures.md`
+- Scheduling inputs: `packages/planning/docs/scheduling-data-structures.md`
 - Ability enforcement: `.ai/specs/2026-10-22-mes-ability-enforcement.md`
 - Maintenance downtime:
   `.ai/specs/2026-08-17-scheduled-maintenance-duration-downtime.md`

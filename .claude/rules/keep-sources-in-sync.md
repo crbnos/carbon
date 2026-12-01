@@ -13,12 +13,14 @@ paths:
 Applies whenever you change code or schema that a rule, an `AGENTS.md`, a product doc or a file in `.ai/` describes.
 
 The sources of truth, highest first: the code and database schema; the product docs in `docs/`; the rules in
-`.claude/rules/`; the `AGENTS.md` guides (root, package, module); `.ai/`. A lower tier describes a higher one,
+`.claude/rules/`; the `AGENTS.md` guides and the feature guides (`docs/<feature>.md`) beside the code; `.ai/`. A lower tier describes a higher one,
 never the reverse. When a doc disagrees with the code, the code wins: fix the doc.
 
 ## Do
 
 - When you change a subsystem's tables, functions, flows or file layout, update the rule whose `paths:` covers it.
+- A rule is a convention for code anywhere. What one feature does goes in a feature guide, `docs/<feature>.md` beside its
+  code, named in the nearest `AGENTS.md` (`feature-doc-linked`). A folder with one feature takes an `AGENTS.md` instead.
 - Document committed code only, never staged or uncommitted work. Mark a fact you cannot verify against the code
   `<!-- UNVERIFIED: ... -->`.
 - When you add, rename or remove a service function, table, export or import path that an `AGENTS.md` names,

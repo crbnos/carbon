@@ -145,5 +145,11 @@ pnpm exec turbo run typecheck --filter=erp
 - Chart import: `.ai/specs/2026-10-12-chart-of-accounts-import.md`
 - Tax: `.ai/specs/2026-10-16-multi-jurisdiction-tax.md`
 - Eliminations: `.ai/specs/2026-08-17-intercompany-elimination-engine.md`
-- Fixed assets: `.claude/rules/fixed-asset-lifecycle.md`
-- Provider sync: `.claude/rules/accounting-sync-handlers.md`
+- Fixed assets: `apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md`
+- Provider sync: `packages/ee/src/accounting/docs/accounting-sync-handlers.md`
+
+## Feature guides
+
+Read the one for the feature you change. Each sits beside its code.
+
+- `apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md`: Fixed asset lifecycle

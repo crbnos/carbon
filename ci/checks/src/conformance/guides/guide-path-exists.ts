@@ -15,7 +15,7 @@ import { loadGuides } from "../../sources/guides";
 export const guidePathExists = defineCheck({
   id: "guide-path-exists",
   description:
-    "Every repo path an AGENTS.md, CLAUDE.md or .claude/rules file names in backticks is a tracked file or a folder that holds one.",
+    "Every repo path an AGENTS.md, CLAUDE.md, .claude/rules file or feature doc names in backticks is a tracked file or a folder that holds one.",
   provenance: {
     deprecates: "a guide that names a file or folder that was moved or deleted",
     replacedBy: "updating the guide in the change that moves the file",

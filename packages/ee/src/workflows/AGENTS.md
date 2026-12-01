@@ -123,9 +123,15 @@ so a new recursive type can fail an unrelated ERP file; typecheck `erp` too.
   `.ai/specs/implemented/2026-07-30-workflows-foundation.md`
 - Actions and operations:
   `.ai/specs/implemented/2026-07-30-workflows-catalogs.md`
-- Catalog: `.claude/rules/workflow-event-catalog.md`
-- Matcher and trigger rows: `.claude/rules/workflow-matcher.md`
-- Engine: `.claude/rules/workflow-engine.md`
-- Action implementations: `.claude/rules/workflow-actions.md`
-- Integration steps: `.claude/rules/workflow-integrations.md`
+- Catalog: `packages/ee/src/workflows/docs/workflow-event-catalog.md`
+- Matcher and trigger rows: `packages/jobs/src/workflows/docs/workflow-matcher.md`
+- Engine: `packages/jobs/src/workflows/docs/workflow-engine.md`
+- Action implementations: `packages/jobs/src/workflows/docs/workflow-actions.md`
+- Integration steps: `packages/jobs/src/workflows/docs/workflow-integrations.md`
 - The lock: `.claude/rules/commercial-licensing.md`
+
+## Feature guides
+
+Read the one for the feature you change. Each sits beside its code.
+
+- `packages/ee/src/workflows/docs/workflow-event-catalog.md`: Workflow Event Catalog

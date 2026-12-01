@@ -90,4 +90,4 @@ pnpm exec turbo run typecheck --filter=@carbon/kv
 ## Design records
 
 - `packages/kv/README.md`
-- `.claude/rules/dev-shared-redis.md` — Redis in local development.
+- `packages/dev/docs/dev-shared-redis.md` — Redis in local development.

@@ -15,7 +15,7 @@ a PDF. PDFs are `@react-pdf/renderer` trees styled with `react-pdf-tailwind`.
 
 - Make a customizable document block-driven: a thin driver that resolves the
   document's template and renders its ordered blocks. Add one through the
-  template engine (`document-template-customizer.md`).
+  template engine (`packages/documents/docs/document-template-customizer.md`).
 - Register every block-driven document in `DOCUMENT_PDFS`
   (`packages/documents/src/pdf/preview-documents.tsx`) with a sample, or the
   template preview cannot show it.
@@ -58,7 +58,7 @@ a PDF. PDFs are `@react-pdf/renderer` trees styled with `react-pdf-tailwind`.
   `@fontsource/*` packages; woff2 decoding corrupts shared state across many fonts.
 - Fetch a font over the network at render time.
 - Commit `packages/documents/src/pdf/fonts.data.ts`: the build generates it.
-- Add a block type without reading `document-template-customizer.md` first.
+- Add a block type without reading `packages/documents/docs/document-template-customizer.md` first.
 - Put `wrap={false}` on a node that may be taller than a page: react-pdf draws it past the bottom and the text is
   lost. Decide it in a pure function like `keepListItemTogether`.
 
@@ -89,5 +89,5 @@ a PDF. PDFs are `@react-pdf/renderer` trees styled with `react-pdf-tailwind`.
 ## See also
 
 - `packages/documents/AGENTS.md` — the package map.
-- `.claude/rules/document-template-customizer.md` — templates, blocks, texts.
-- `.claude/rules/printing-system.md` — the print queue and ZPL.
+- `packages/documents/docs/document-template-customizer.md` — templates, blocks, texts.
+- `packages/printing/docs/printing-system.md` — the print queue and ZPL.

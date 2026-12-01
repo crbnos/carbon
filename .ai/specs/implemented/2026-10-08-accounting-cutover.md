@@ -409,7 +409,7 @@ Update `seed-data.ts` (Migration Clearing account and default), `seed-company` (
 - `SalesInvoiceHeader`, `PurchaseInvoiceHeader`: Mark Paid and Mark Unpaid go.
 - Journal list: `getJournalEntries` hides Superseded journals unless a status filter is set. The table's status filter lists Superseded with the label "Before cutover". A document panel that links its one journal (`getSettlementRelatedItems`, the reimbursement and charge panels) shows the journal's status badge. `JournalEntryStatus` and `status-colors.ts` get labels and colors for Provisional and Superseded.
 - `AccountingBetaGate` and the other gates read the cutover instead of the flag.
-- Docs: rewrite `docs/content/docs/reference/accounting.mdx` for the cutover. Update `apps/erp/app/modules/accounting/AGENTS.md` and `.claude/rules/accounting-sync-handlers.md`.
+- Docs: rewrite `docs/content/docs/reference/accounting.mdx` for the cutover. Update `apps/erp/app/modules/accounting/AGENTS.md` and `packages/ee/src/accounting/docs/accounting-sync-handlers.md`.
 
 ## Acceptance Criteria
 

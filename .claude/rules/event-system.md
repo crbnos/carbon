@@ -71,8 +71,8 @@ line here.
   queues nothing. Unique on `(companyId, name, table)`.
 - **Handler type** — WEBHOOK, WORKFLOW, SYNC, SEARCH, AUDIT, EMBEDDING,
   ISSUE_SYNC. SYNC pushes accounting records to the provider
-  (`accounting-sync-handlers.md`); WORKFLOW feeds the matcher
-  (`workflow-matcher.md`); AUDIT writes the audit log (`audit-log-system.md`).
+  (`packages/ee/src/accounting/docs/accounting-sync-handlers.md`); WORKFLOW feeds the matcher
+  (`packages/jobs/src/workflows/docs/workflow-matcher.md`); AUDIT writes the audit log (`audit-log-system.md`).
 - **Interceptor** — a function run inline by the BEFORE ROW or AFTER ROW
   dispatcher, for data integrity. Subscriptions are async (seconds; a minute if a
   wake is lost), so never use one where the write itself must be right.

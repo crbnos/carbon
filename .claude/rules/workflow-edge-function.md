@@ -31,7 +31,7 @@ edge runtime itself, such as its built-in model API.
 - Call it with `client.functions.invoke("<name>", { body })`.
 - Work on a function with `crbn up --full`: the worktree's own edge runtime live-mounts this checkout's
   functions, and its gateway prefers it. Plain `crbn up` serves the shared runtime's copy
-  (`dev-shared-services.md`). Exercise it through the app or job path that calls it.
+  (`packages/dev/docs/dev-shared-services.md`). Exercise it through the app or job path that calls it.
 
 ## Never
 
@@ -62,5 +62,5 @@ edge runtime itself, such as its built-in model API.
 
 ## See also
 
-- `.claude/rules/dev-shared-services.md` — the shared edge runtime
+- `packages/dev/docs/dev-shared-services.md` — the shared edge runtime
 - `.claude/rules/event-system.md`, `.claude/rules/module-files.md`

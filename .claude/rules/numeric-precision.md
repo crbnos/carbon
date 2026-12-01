@@ -119,4 +119,4 @@ comparing it to an ISO string. float8 columns still arrive as strings. Pinned by
 
 - `.claude/rules/date-handling.md` — dates, and the DATE parser above
 - `.claude/rules/conventions-database.md` — column types
-- `.claude/rules/traceability-model.md` — tracked quantities
+- `apps/erp/app/modules/inventory/docs/traceability-model.md` — tracked quantities

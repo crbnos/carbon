@@ -116,5 +116,11 @@ pnpm exec turbo run typecheck --filter=@carbon/stripe
 ## Design records
 
 - Billing architecture and who may manage billing:
-  `.claude/rules/billing-system.md`
+  `packages/stripe/docs/billing-system.md`
 - The Connect payment recorder: `packages/ee/src/stripe-connect/AGENTS.md`
+
+## Feature guides
+
+Read the one for the feature you change. Each sits beside its code.
+
+- `packages/stripe/docs/billing-system.md`: Billing System

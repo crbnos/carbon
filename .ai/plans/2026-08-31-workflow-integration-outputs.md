@@ -618,7 +618,7 @@ change `properties.ts` — the input side is unaffected.
 
 **Files:**
 - Modify: `packages/jobs/src/workflows/integrations/catalog.ts` — typed outputs, `count`, refuse a schema-less action
-- Modify: `.claude/rules/workflow-integrations.md` — update the "Adding a piece" checklist and the outputs non-goal
+- Modify: `packages/jobs/src/workflows/docs/workflow-integrations.md` — update the "Adding a piece" checklist and the outputs non-goal
 
 **Steps:**
 
@@ -648,7 +648,7 @@ change `properties.ts` — the input side is unaffected.
    `google_calendar_get_events` nor `create_google_calendar_event` declares a `count`
    or `result` field, so this is a guard, not an expected case.)
 
-3. Update `.claude/rules/workflow-integrations.md`:
+3. Update `packages/jobs/src/workflows/docs/workflow-integrations.md`:
    - The "Non-goals (v1)" line currently reads that mapping a piece's output schema is
      a non-goal and `outputs` is `{ result: t.string }`. Replace it with a short
      statement of the new behaviour: outputs are derived from the piece's own
@@ -1222,7 +1222,7 @@ input guard), so they need no record handling.
    or the user's own browser — ask the user before starting the app, and report which
    criteria are verified by tests versus by hand.
 
-4. Update `.claude/rules/workflow-integrations.md` for anything that drifted during
+4. Update `packages/jobs/src/workflows/docs/workflow-integrations.md` for anything that drifted during
    implementation, per `.claude/rules/keep-sources-in-sync.md`.
 
 5. Report what was done, what passed, and anything deferred. **Do not commit** — the

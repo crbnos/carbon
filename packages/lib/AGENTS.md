@@ -109,6 +109,6 @@ pnpm exec turbo run typecheck --filter=@carbon/lib
 ## Design records
 
 - Events and jobs: `.claude/rules/event-system.md`
-- Workflow moments: `.claude/rules/workflow-matcher.md`
+- Workflow moments: `packages/jobs/src/workflows/docs/workflow-matcher.md`
 - Telemetry coverage and the check after a deploy:
   `src/telemetry/README.md`, `src/telemetry/VERIFICATION.md`

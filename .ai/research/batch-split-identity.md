@@ -2,7 +2,7 @@
 
 > Desk research (model knowledge, no live browsing), 2026-08-04. Grounding: Carbon's
 > tracked-entity model read directly from source the same day (`post-picking`, `issue`,
-> `post-stock-transfer`, `post-shipment` edge functions; `.claude/rules/traceability-model.md`).
+> `post-stock-transfer`, `post-shipment` edge functions; `apps/erp/app/modules/inventory/docs/traceability-model.md`).
 > Purpose: inform `.ai/specs/2026-08-04-batch-split-identity-flip.md`.
 
 ## The question

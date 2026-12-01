@@ -115,9 +115,15 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- Engine, matcher and catalog: `.claude/rules/workflow-engine.md`,
-  `.claude/rules/workflow-matcher.md`, `.claude/rules/workflow-event-catalog.md`
-- Run history: `.claude/rules/workflow-run-history.md`
+- Engine, matcher and catalog: `packages/jobs/src/workflows/docs/workflow-engine.md`,
+  `packages/jobs/src/workflows/docs/workflow-matcher.md`, `packages/ee/src/workflows/docs/workflow-event-catalog.md`
+- Run history: `apps/erp/app/modules/workflows/docs/workflow-run-history.md`
 - Publish and unpublish: `.ai/specs/2026-08-24-workflow-publish-unpublish.md`
 - Builder canvas:
   `.ai/specs/implemented/2026-07-31-workflows-builder-canvas.md`
+
+## Feature guides
+
+Read the one for the feature you change. Each sits beside its code.
+
+- `apps/erp/app/modules/workflows/docs/workflow-run-history.md`: Workflow Run History

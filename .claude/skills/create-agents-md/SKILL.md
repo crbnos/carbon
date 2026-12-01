@@ -50,6 +50,10 @@ Find the `.claude/rules/` files that govern this area (via the root `AGENTS.md`
 Task Router) and reference them in the Rules References section — only files
 that actually exist.
 
+A feature that needs more than a few lines gets its own file, `docs/<feature>.md`
+beside the code, named in this `AGENTS.md` under `## Feature guides`. It never
+goes in `.claude/rules/`: a rule is a convention for code anywhere.
+
 ## Step 5: Write it
 
 ### Module template

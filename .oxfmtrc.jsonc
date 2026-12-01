@@ -57,6 +57,8 @@
     "!**/AGENTS.md",
     "!**/CLAUDE.md",
     "!.claude/rules/*.md",
+    "!apps/**/docs/*.md",
+    "!packages/**/docs/*.md",
     "!.claude/skills/**/*.md",
     "!.ai/README.md",
     "!.ai/docs/**/*.md",

@@ -135,12 +135,21 @@ pnpm exec turbo run typecheck --filter=@carbon/jobs
 ## Design records
 
 - Queue and drain: `.claude/rules/event-system.md`
-- Accounting sync: `.claude/rules/accounting-sync-handlers.md`
-- Ramp: `.claude/rules/ramp-integration.md`
-- Workflows: `.claude/rules/workflow-engine.md`,
-  `.claude/rules/workflow-actions.md`, `.claude/rules/workflow-matcher.md`,
-  `.claude/rules/workflow-integrations.md`
-- OEE and Onshape: `.claude/rules/oee-provider.md`,
-  `.claude/rules/onshape-panel.md`
-- Backups: `.claude/rules/company-backup-restore.md`
+- Accounting sync: `packages/ee/src/accounting/docs/accounting-sync-handlers.md`
+- Ramp: `packages/ee/src/ramp/AGENTS.md`
+- Workflows: `packages/jobs/src/workflows/docs/workflow-engine.md`,
+  `packages/jobs/src/workflows/docs/workflow-actions.md`, `packages/jobs/src/workflows/docs/workflow-matcher.md`,
+  `packages/jobs/src/workflows/docs/workflow-integrations.md`
+- OEE and Onshape: `packages/ee/src/oee/AGENTS.md`,
+  `packages/ee/src/onshape/AGENTS.md`
+- Backups: `packages/jobs/src/backups/AGENTS.md`
 - Table jobs: `.claude/rules/table-csv-export.md`
+
+## Feature guides
+
+Read the one for the feature you change. Each sits beside its code.
+
+- `packages/jobs/src/workflows/docs/workflow-actions.md`: Workflow Actions and Operations
+- `packages/jobs/src/workflows/docs/workflow-engine.md`: Workflow Engine
+- `packages/jobs/src/workflows/docs/workflow-integrations.md`: Workflow Integrations (Activepieces pieces)
+- `packages/jobs/src/workflows/docs/workflow-matcher.md`: Workflow Matcher

@@ -9,7 +9,10 @@ import { globSync } from "tinyglobby";
 import type { SourceFile } from "../check";
 
 export type Guides = {
-  /** Every tracked `AGENTS.md`, `CLAUDE.md` and `.claude/rules/*.md`, with its text. */
+  /**
+   * Every tracked `AGENTS.md`, `CLAUDE.md`, `.claude/rules/*.md` and feature
+   * doc (see `isFeatureDoc`), with its text.
+   */
   guides: SourceFile[];
   /** Every tracked file, repo-relative and sorted. */
   tracked: string[];
@@ -18,7 +21,19 @@ export type Guides = {
 };
 
 /**
- * The agent guides and rules, and every git-tracked file they may name. One
+ * A feature doc: `<folder>/docs/<name>.md` under `apps/`, `packages/`,
+ * `contrib/` or `crates/`. It holds what one feature needs, beside its code,
+ * and is read on demand: the nearest `AGENTS.md` at or above `<folder>` names
+ * it. The top-level `docs/` site and `.ai/docs/` are not feature docs.
+ */
+export function isFeatureDoc(path: string): boolean {
+  return /^(?:apps|packages|contrib|crates)\/(?:.+\/)?docs\/[^/]+\.md$/.test(
+    path
+  );
+}
+
+/**
+ * The agent guides, rules and feature docs, and every git-tracked file they may name. One
  * `git ls-files` lists both. Tracked only, so a local plan never counts as a
  * file that exists; a tracked file deleted from the working tree is skipped.
  * A generated file counts when the root `.gitignore` names it.
@@ -29,7 +44,8 @@ export function loadGuides(root: string): Guides {
     .filter(
       (path) =>
         /(?:^|\/)(?:AGENTS|CLAUDE)\.md$/.test(path) ||
-        /^\.claude\/rules\/[^/]+\.md$/.test(path)
+        /^\.claude\/rules\/[^/]+\.md$/.test(path) ||
+        isFeatureDoc(path)
     )
     .map((path) => ({
       file: path,

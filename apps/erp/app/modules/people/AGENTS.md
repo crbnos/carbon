@@ -106,4 +106,4 @@ pnpm exec turbo run typecheck --filter=erp
 ## Design records
 
 - `.claude/rules/user-employee-job-relationships.md`
-- Scheduling inputs: `.claude/rules/scheduling-data-structures.md`
+- Scheduling inputs: `packages/planning/docs/scheduling-data-structures.md`

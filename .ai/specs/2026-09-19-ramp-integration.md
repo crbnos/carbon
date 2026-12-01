@@ -3,8 +3,8 @@
 > Status: implemented
 > Author: Brad Barbin + Claude / Codex
 > Date: 2026-09-19
-> Rule (source of truth): `.claude/rules/ramp-integration.md`,
-> `.claude/rules/accounting-sync-handlers.md`
+> Rule (source of truth): `packages/ee/src/ramp/AGENTS.md`,
+> `packages/ee/src/accounting/docs/accounting-sync-handlers.md`
 > Research: `.ai/research/ramp-transaction-sync.md`,
 > `.ai/research/ramp-api-doc-verification.md`,
 > `.ai/research/accounting-projects.md`,
@@ -71,7 +71,7 @@ providers, which own the data and mirror it out.
 
 Ramp is a spend source, **not** an accounting `ProviderID`. Its Carbon journals and documents
 still flow onward through the accounting synchronization engine. See
-`.claude/rules/accounting-sync-handlers.md`.
+`packages/ee/src/accounting/docs/accounting-sync-handlers.md`.
 
 ## Package layout
 
@@ -449,7 +449,7 @@ precedent); Payment/Cashback/Repayment stay journal entries on every provider. T
 row, never a blanket flip. Rillet reimbursements route to the native `POST /reimbursements`
 object (employee-supplier invoices; `payable_account_code` from the posted AP control line);
 Xero/QBO reimbursements stay bills (their native shape). Full rules:
-`.claude/rules/accounting-sync-handlers.md` → "Card charges as provider objects".
+`packages/ee/src/accounting/docs/accounting-sync-handlers.md` → "Card charges as provider objects".
 
 ### Merchant modeling (the "Card Merchant" catch-all)
 

@@ -1,7 +1,7 @@
 # Shop floor (MES) — same language, different ergonomics
 
 Read this for anything in `apps/mes/` or any screen an operator uses at a machine, terminal,
-wall display, or on a tablet. Also read `.claude/rules/mes-job-operation-ui.md` for the
+wall display, or on a tablet. Also read `apps/mes/app/components/JobOperation/AGENTS.md` for the
 operation screen's structure.
 
 ## Who and why

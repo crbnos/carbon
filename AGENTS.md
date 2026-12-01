@@ -13,7 +13,7 @@ Carbon is a manufacturing ERP/MES/QMS. Apps: `erp`, `mes`, `academy`, `starter`,
 
 - Before research or coding, read the guides of every Task Router area you touch.
 - Use the closest package or module `AGENTS.md` for local architecture, imports and validation commands.
-- Follow `.claude/rules/`; each rule loads by its `paths:` frontmatter.
+- Follow `.claude/rules/`; each rule loads by its `paths:` frontmatter. Read the feature guides the closest `AGENTS.md` lists.
 - Answer `write-time-checklist` before writing each file and again over the diff before committing.
 - Preserve behavior unless the user or a spec asks for a change.
 - Keep changes minimal, focused, and wired through real call sites. Fix the root cause; no temporary fixes.
@@ -30,7 +30,7 @@ Carbon is a manufacturing ERP/MES/QMS. Apps: `erp`, `mes`, `academy`, `starter`,
 - Write every PR body with the `pr` skill, loaded before `gh pr create` or `gh pr edit --body`.
 - Never claim work is done before running the verification and reading its output.
 - After a correction, make the mistake impossible: a check in `@carbon/checks`, a test, or a comment saying why.
-- Knowledge no check can see goes in the module `AGENTS.md` or matching rule.
+- Knowledge no check can see goes beside the code: the `AGENTS.md` or a feature guide. A convention for all code is a rule.
 - With the user's permission, verify fixes in the browser with the `auth` and `test` skills.
 
 ## Ask First
@@ -76,27 +76,24 @@ pnpm db:check:backups        # would customer backups still restore
 
 ## Task Router
 
-Rules: `.claude/rules/<name>.md`. Guides: `apps/erp/app/modules/<module>/AGENTS.md`, `packages/<name>/AGENTS.md`.
-Specs: `.ai/specs/`. New module: `.ai/docs/module-conventions.md`. Also `ci/checks/AGENTS.md`, `docs/content/AGENTS.md`,
-`e2e/ui/README.md`.
+- A rule (`.claude/rules/<name>.md`) is a convention for code anywhere. It loads by its `paths:` frontmatter.
+- A guide (`AGENTS.md` beside the code) maps one module, package or feature folder: `apps/erp/app/modules/<module>/AGENTS.md`,
+  `packages/<name>/AGENTS.md`, `packages/ee/src/<feature>/AGENTS.md`.
+- A feature guide (`docs/<feature>.md` beside the code) holds one feature. The nearest `AGENTS.md` lists it; read it on demand.
+- Knowledge about one feature never goes in a rule. Specs: `.ai/specs/`. New module: `.ai/docs/module-conventions.md`.
+  Also `ci/checks/AGENTS.md`, `docs/content/AGENTS.md`, `e2e/ui/README.md`.
+
+Rules, by area:
 
 - Code and docs: coding-conventions, write-time-checklist, testing, keep-sources-in-sync, writing-ste, commercial-licensing
 - Database: conventions-database, database-patterns, database-migration-patterns, workflow-database-migration, authz-manifest,
-  customer-supplier-database-schema, user-employee-job-relationships, company-backup-restore, onboarding-company-templates
+  user-employee-job-relationships
 - Server: conventions-services, module-files, concurrency, authentication-system, environment-configuration, audit-log-system,
   event-system, workflow-event-system, workflow-edge-function, numeric-precision, date-handling
 - UI: conventions-ui, conventions-forms, flash-system, i18n-lingui-system, table-infinite-scroll, table-csv-export, clientAction-patterns,
-  realtime-system, service-workers, shipments-receipts-ui-patterns, document-template-customizer
-- Items and production: material-tables, method-material-sourcing, revision-system, supersession-system, scheduling-data-structures,
-  mes-job-operation-ui, mrp-system, kanban-system, oee-provider
-- Inventory, purchasing, quality: inventory-system, traceability-model, purchasing-conversion-factors, inspection-system, issue-module,
-  risk-register-module
-- Sales, projects, accounting: quote-discount-system, service-jobs, projects-system, project-billing, project-control,
-  indirect-rates, government-contracting, contract-financing, accounting-sync-handlers, fixed-asset-lifecycle
-- Customer workflows: workflow-event-catalog, workflow-matcher, workflow-engine, workflow-actions, workflow-run-history, workflow-integrations
-- Integrations: ramp-integration, jira-integration, linear-integration, issue-sync, xero-api-contact-structure, xero-webhooks, onshape-panel
-- Platform: billing-system, chat-ai-sdk-info, mcp-tools-reference, agent-knowledge-base, changelog-authoring, pdf-generation-patterns,
-  email-design, printing-system, csv-import-system, sst-deployment-infrastructure, contrib-deploying-swarm, dev-shared-services, dev-shared-redis
+  realtime-system, service-workers
+- Platform: mcp-tools-reference, agent-knowledge-base, changelog-authoring, pdf-generation-patterns, email-design, csv-import-system,
+  sst-deployment-infrastructure
 
 Skills: `.claude/skills/<name>/SKILL.md`, index `.claude/skills/README.md`.
 

@@ -95,5 +95,5 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 
 ## Design records
 
-- Plan and edition gating: `.claude/rules/billing-system.md`
+- Plan and edition gating: `packages/stripe/docs/billing-system.md`
 - The mapping service: `packages/ee/AGENTS.md`

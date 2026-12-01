@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { frontmatterPaths } from "./guides";
+import { frontmatterPaths, isFeatureDoc } from "./guides";
 
 describe("frontmatterPaths", () => {
   it("reads a block list, quoted or not, with each glob's line", () => {
@@ -33,5 +33,23 @@ describe("frontmatterPaths", () => {
     expect(
       frontmatterPaths("---\ndescription: x\n---\n\npaths:\n  - nowhere/**\n")
     ).toEqual([]);
+  });
+});
+
+describe("isFeatureDoc", () => {
+  it("is a docs/<name>.md under apps, packages, contrib or crates", () => {
+    expect(
+      isFeatureDoc("apps/erp/app/modules/inventory/docs/kanban-system.md")
+    ).toBe(true);
+    expect(isFeatureDoc("packages/dev/docs/dev-shared-redis.md")).toBe(true);
+    expect(isFeatureDoc("crates/optimize/docs/x.md")).toBe(true);
+  });
+
+  it("is not the docs site, .ai/docs, a nested file or a non-Markdown file", () => {
+    expect(isFeatureDoc("docs/content/guide.md")).toBe(false);
+    expect(isFeatureDoc(".ai/docs/module-conventions.md")).toBe(false);
+    expect(isFeatureDoc("packages/dev/docs/sub/x.md")).toBe(false);
+    expect(isFeatureDoc("packages/dev/docs/x.mdx")).toBe(false);
+    expect(isFeatureDoc("packages/dev/AGENTS.md")).toBe(false);
   });
 });

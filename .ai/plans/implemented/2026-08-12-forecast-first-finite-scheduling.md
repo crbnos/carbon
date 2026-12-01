@@ -543,7 +543,7 @@ grep -n "JobsProjectedLate" packages/jobs/src/inngest/functions/scheduled/schedu
 
 **Depends on:** Tasks 1–12, 17, 18
 **Files:**
-- Modify: `.claude/rules/scheduling-data-structures.md`
+- Modify: `packages/planning/docs/scheduling-data-structures.md`
 - Modify: `apps/erp/app/modules/production/AGENTS.md`
 - Modify: `apps/erp/app/modules/resources/AGENTS.md`
 - Modify: `.ai/specs/2026-08-12-forecast-first-finite-scheduling.md` — changelog entry
@@ -556,7 +556,7 @@ grep -n "JobsProjectedLate" packages/jobs/src/inngest/functions/scheduled/schedu
 
 **Verify:**
 ```bash
-grep -rn "triggerJobSchedule\|schedulingPolicy\|dispatch rule" .claude/rules/scheduling-data-structures.md apps/erp/app/modules/production/AGENTS.md apps/erp/app/modules/resources/AGENTS.md
+grep -rn "triggerJobSchedule\|schedulingPolicy\|dispatch rule" packages/planning/docs/scheduling-data-structures.md apps/erp/app/modules/production/AGENTS.md apps/erp/app/modules/resources/AGENTS.md
 # Expected: no output (except historical changelog lines, which should not exist in these files)
 ```
 

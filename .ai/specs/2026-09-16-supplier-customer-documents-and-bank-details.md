@@ -139,7 +139,7 @@ CREATE UNIQUE INDEX "supplierBankAccount_primary_idx"
 
 Notes on the shape:
 
-- `countryCode` is `CHAR(2)` referencing `country("alpha2")`. Verified against the live DB — `country`'s primary key is `alpha2`, not an integer id. (`.claude/rules/customer-supplier-database-schema.md` describes `address.countryCode` as INTEGER; that is stale. The live schema wins.)
+- `countryCode` is `CHAR(2)` referencing `country("alpha2")`. Verified against the live DB — `country`'s primary key is `alpha2`, not an integer id. (`apps/erp/app/modules/sales/docs/customer-supplier-database-schema.md` describes `address.countryCode` as INTEGER; that is stale. The live schema wins.)
 - `id('sba')` / `id('cba')` prefixed ids, composite PK with `companyId`, per `conventions-database.md`.
 - All number columns are nullable because which ones apply is country-dependent: a US account uses `accountNumber` + `routingNumber`; a SEPA account uses `iban` + `swiftBic`. Validation is conditional on `countryCode` (D7).
 - `active` gives soft-archive. Bank accounts are never hard-deleted once payments may reference them — matching Odoo's `active` flag (research §2).

@@ -116,7 +116,7 @@ others"), never as the mechanism.
   (`methodImportLock`, `lockItemMakeMethods`).
 - **accounting** — journal imports respect cutover, closed periods and the
   newest closing snapshot; `externalIntegrationMapping` is shared with the
-  accounting sync (`accounting-sync-handlers.md`).
+  accounting sync (`packages/ee/src/accounting/docs/accounting-sync-handlers.md`).
 - **storage** — the file sits in the company bucket; a path outside the
   company's prefix is refused by `storage(client).company(companyId)`.
 
@@ -130,4 +130,4 @@ pnpm exec turbo run typecheck --filter=erp
 
 - Journal entry import: `.ai/specs/2026-11-14-journal-entry-import.md`
 - Quote import: `.ai/specs/2026-07-28-quote-bulk-import.md`
-- Payroll totals: `.claude/rules/government-contracting.md`
+- Payroll totals: `apps/erp/app/modules/projects/docs/government-contracting.md`

@@ -14,7 +14,7 @@ paths:
 # SST / AWS ECS deployment (managed path)
 
 Applies when you change how the managed deployment builds images, deploys the apps to AWS ECS, or
-syncs Inngest after a deploy. The self-hosted alternative is `.claude/rules/contrib-deploying-swarm.md`;
+syncs Inngest after a deploy. The self-hosted alternative is `contrib/deploying/AGENTS.md`;
 both build from the root `Dockerfile`.
 
 ## Do
@@ -92,5 +92,5 @@ both build from the root `Dockerfile`.
 ## See also
 
 - `.claude/rules/environment-configuration.md` — adding a variable
-- `.claude/rules/contrib-deploying-swarm.md` — self-host
+- `contrib/deploying/AGENTS.md` — self-host
 - `.claude/rules/event-system.md` — Inngest

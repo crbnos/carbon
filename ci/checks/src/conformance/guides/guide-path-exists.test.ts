@@ -31,6 +31,17 @@ describe("guide-path-exists", () => {
     ]);
   });
 
+  it("guide-path-exists flags a dead path in a feature doc", () => {
+    expect(
+      found(
+        "packages/jobs/src/workflows/docs/workflow-engine.md",
+        "# Engine\n\n- The client: `packages/jobs/src/inngest/clients.ts`.\n- `packages/jobs/src/inngest/client.ts`\n"
+      )
+    ).toEqual([
+      "packages/jobs/src/workflows/docs/workflow-engine.md:3 packages/jobs/src/inngest/clients.ts"
+    ]);
+  });
+
   it("accepts a tracked file, a folder, a generated file and a path from the guide's folder", () => {
     expect(
       found(

@@ -138,12 +138,12 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- Scheduling: `.claude/rules/scheduling-data-structures.md`
-- MRP and planned orders: `.claude/rules/mrp-system.md`,
+- Scheduling: `packages/planning/docs/scheduling-data-structures.md`
+- MRP and planned orders: `packages/planning/docs/mrp-system.md`,
   `.ai/specs/2026-08-22-mrp-v2-planned-order-generation.md`
-- Material sourcing: `.claude/rules/method-material-sourcing.md`
+- Material sourcing: `apps/erp/app/modules/items/docs/method-material-sourcing.md`
 - Batches: `.ai/specs/2026-08-21-job-operation-batching.md`
 - Strict backflush: `.ai/specs/2026-10-14-strict-backflush.md`
-- Machine time: `.claude/rules/oee-provider.md`
-- Make to Asset: `.claude/rules/fixed-asset-lifecycle.md`
-- Shop floor: `.claude/rules/mes-job-operation-ui.md`
+- Machine time: `packages/ee/src/oee/AGENTS.md`
+- Make to Asset: `apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md`
+- Shop floor: `apps/mes/app/components/JobOperation/AGENTS.md`

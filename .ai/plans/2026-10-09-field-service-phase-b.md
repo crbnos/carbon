@@ -15,7 +15,7 @@ A customer returns a unit for repair. The company repairs it and ships the same 
 
 ## Rules for the executor
 
-- Read `.ai/lessons.md`, `.claude/rules/field-service.md` (from Phase A), `.claude/rules/inventory-system.md`, `.claude/rules/traceability-model.md`, `.claude/rules/shipments-receipts-ui-patterns.md` and `apps/erp/app/modules/sales/AGENTS.md` before Task 1.
+- Read `.ai/lessons.md`, `.claude/rules/field-service.md` (from Phase A), `apps/erp/app/modules/inventory/docs/inventory-system.md`, `apps/erp/app/modules/inventory/docs/traceability-model.md`, `apps/erp/app/modules/inventory/docs/shipments-receipts-ui-patterns.md` and `apps/erp/app/modules/sales/AGENTS.md` before Task 1.
 - 🛑 Branch only on `disposition = 'Repair'`. Every other RMA line must post exactly as today. The risk table rates this change High.
 - The DB enum `disposition` already has `Repair` (`20251114222648_supplier_id.sql:3-15`). Do not add it again.
 - Use the `carbon-design` skill for every UI task.
@@ -374,7 +374,7 @@ pnpm db:check:datasets
 
 **Depends on:** 1–11
 **Files:**
-- Modify: `.claude/rules/field-service.md`, `.claude/rules/inventory-system.md`, `.claude/rules/traceability-model.md`
+- Modify: `.claude/rules/field-service.md`, `apps/erp/app/modules/inventory/docs/inventory-system.md`, `apps/erp/app/modules/inventory/docs/traceability-model.md`
 - Modify: `apps/erp/app/modules/sales/AGENTS.md` — the `Repair` disposition, and the RMA status list. It says "Draft → Confirmed → Partially Received → Received". The code has Draft, To Receive, Completed and Cancelled.
 - Modify: `docs/content/docs/reference/service-orders.mdx`, and the RMA reference page
 - Modify: `.ai/specs/implemented/2026-10-08-field-service.md`
