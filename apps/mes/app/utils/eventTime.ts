@@ -52,7 +52,7 @@ export function ownOpenEvent<E extends TimedEvent>(
   );
 }
 
-// What already clocks the operator in, so an automatic Start skips: their own Setup or Labor (the exclusive Start would end it), or the open event of the type it starts.
+// What already clocks the operator in, so an automatic Start skips: any open event of theirs (the exclusive Start would end it), or the open event of the type it starts (a colleague's or the sensor's Machine).
 export function clockedInEvent<E extends TimedEvent>(
   events: E[],
   type: "Setup" | "Labor" | "Machine",
@@ -60,8 +60,7 @@ export function clockedInEvent<E extends TimedEvent>(
 ): E | undefined {
   return (
     ownOpenEvent(events, type, employeeId) ??
-    ownOpenEvent(events, "Setup", employeeId) ??
-    ownOpenEvent(events, "Labor", employeeId)
+    events.find((e) => !e.endTime && e.employeeId === employeeId)
   );
 }
 

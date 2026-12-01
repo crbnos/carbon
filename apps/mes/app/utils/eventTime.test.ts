@@ -155,6 +155,20 @@ describe("clockedInEvent", () => {
     expect(clockedInEvent(events, "Labor", "a")?.id).toBe("a-setup");
   });
 
+  it("skips an automatic Labor Start while the operator's own Machine runs", () => {
+    const events = [
+      open("sensor", "Machine", null),
+      open("a-machine", "Machine", "a")
+    ];
+    expect(clockedInEvent(events, "Labor", "a")?.id).toBe("a-machine");
+  });
+
+  it("lets an automatic Labor Start run while only the sensor's Machine runs", () => {
+    expect(
+      clockedInEvent([open("sensor", "Machine", null)], "Labor", "a")
+    ).toBeUndefined();
+  });
+
   it("skips an automatic Machine Start while the machine runs", () => {
     expect(
       clockedInEvent([open("sensor", "Machine", null)], "Machine", "a")?.id

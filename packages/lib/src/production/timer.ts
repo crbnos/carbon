@@ -100,7 +100,7 @@ export async function startOperationTimer(
   deps: TimerDeps,
   input: StartTimerInput
 ) {
-  const { client, serviceRole } = deps;
+  const { serviceRole } = deps;
   const { companyId, employeeId, jobOperationId, type } = input;
 
   const operation = await serviceRole
@@ -194,10 +194,11 @@ export async function startOperationTimer(
   // Single-phase (assembly) clocking: end any other open work type for this
   // operator on this operation before starting, so Setup and Labor can never
   // run simultaneously. One statement; each ended event is posted so its cost
-  // still books.
+  // still books. The service role writes it: ending an event needs Edit, and
+  // a caller with only Create would end nothing and run two timers.
   let endedOthers = false;
   if (input.exclusive) {
-    const ended = await client
+    const ended = await serviceRole
       .from("productionEvent")
       .update({ endTime: datetime.timestamp(), updatedBy: employeeId })
       .eq("jobOperationId", jobOperationId)

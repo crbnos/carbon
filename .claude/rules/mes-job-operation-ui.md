@@ -170,9 +170,9 @@ own, or one whose `workCenterProcess` runs the operation's process, so an API
 caller cannot press another machine and end its time), the maintenance block
 (`maintenanceBlock`), the ability block. Then `resolveWorkUnit` (`optional`);
 a Start on a unit needs `production.jobs` Create too, because its write skips
-RLS. Then `exclusive`: ONE update ends the caller's other open types on the
-operation (scoped by operation, employee, company, `endTime IS NULL`) and
-posts them; it is not in the Start's transaction, because a Start with no unit
+RLS. Then `exclusive`: ONE update, as the service role (ending an event needs Edit),
+ends the caller's other open types on the operation (scoped by operation,
+employee, company, `endTime IS NULL`) and posts them; it is not in the Start's transaction, because a Start with no unit
 inserts through the caller's PostgREST client. Then the write: a Start on a
 unit inserts the event, its `trackedActivity` and the output in ONE Kysely
 transaction (`deps.db`, as the Machine press does), so a failed activity
@@ -205,9 +205,9 @@ the assembly view's Labor start on the first recorded step). Pausing a
 running timer stays enabled. `AutoTimer` stays mounted whatever the blocks and
 decides once, when the view opens (the views are keyed by operation id): a
 block that clears later never starts a timer. It also skips while the
-operator is already clocked in (`clockedInEvent`, `#/utils/eventTime`: their
-own open Setup or Labor, or the open event of the type it starts); a
-colleague's clock does not stop it. The assembly view's auto-end on the last
+operator is already clocked in (`clockedInEvent`, `#/utils/eventTime`: any
+open event of their own, Machine included, or the open event of the type it
+starts); a colleague's clock does not stop it. The assembly view's auto-end on the last
 recorded step ends only the operator's own Labor (`ownOpenEvent`). The inspection loader reads
 `maintenanceBlock` for the operation's work center; the operation and
 assembly loaders read the work center once (`getWorkCenter`, the same view)

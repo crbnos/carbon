@@ -1157,7 +1157,7 @@
     {"name":"purchasing_getSupplierTypes","classification":"READ","schema":"cd40ae40fad5","response":"56f854b805f3","permission":"none","paginates":true},
     {"name":"purchasing_getSupplierTypesList","classification":"READ","schema":"31b84d65b2ac","response":"ce08332e0ce6","permission":"purchasing:view one of purchasing.suppliers|purchasing.purchaseOrders|purchasing.returns|purchasing.leases|purchasing.materialPlanning|purchasing.rfqs|purchasing.supplierQuotes|purchasing.supplierStages|purchasing.types","paginates":false},
     {"name":"purchasing_insertLease","classification":"WRITE","schema":"836437181321","response":"f6631a819d19","permission":"purchasing.leases:create+view","paginates":false},
-    {"name":"purchasing_insertPurchaseOrder","classification":"WRITE","schema":"d496a7fa0f31","response":"73785d310369","permission":"purchasing.purchaseOrders:create+view","paginates":false},
+    {"name":"purchasing_insertPurchaseOrder","classification":"WRITE","schema":"30f0b03400b4","response":"73785d310369","permission":"purchasing.purchaseOrders:create+view","paginates":false},
     {"name":"purchasing_insertPurchaseReturnOrder","classification":"WRITE","schema":"e2c89a6aa2c8","response":"d53d13c89312","permission":"purchasing.returns:create+view","paginates":false},
     {"name":"purchasing_insertSupplierContact","classification":"WRITE","schema":"25bb9ebc9d6d","response":"3797626bd17e","permission":"purchasing.suppliers:create+view","paginates":false},
     {"name":"purchasing_insertSupplierLocation","classification":"WRITE","schema":"dde466fccc73","response":"3797626bd17e","permission":"purchasing.suppliers:create+view","paginates":false},

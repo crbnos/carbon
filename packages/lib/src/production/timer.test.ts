@@ -267,16 +267,20 @@ describe("startOperationTimer", () => {
       employeeId,
       endTime: null
     });
-    const fake = floor({
-      extra: {
-        productionEvent: [
-          open("own_setup", "Setup", "operator"),
-          open("own_machine", "Machine", "operator"),
-          open("colleague_setup", "Setup", "colleague")
-        ]
-      }
-    });
-    const { deps, posted } = depsOf(fake);
+    const withEvents = () =>
+      floor({
+        extra: {
+          productionEvent: [
+            open("own_setup", "Setup", "operator"),
+            open("own_machine", "Machine", "operator"),
+            open("colleague_setup", "Setup", "colleague")
+          ]
+        }
+      });
+    // A caller with Create but not Edit would end no row through RLS.
+    const caller = withEvents();
+    const fake = withEvents();
+    const { deps, posted } = depsOf(caller, { serviceRole: fake });
     const started = await startOperationTimer(deps, {
       companyId: "co",
       employeeId: "operator",
@@ -299,6 +303,7 @@ describe("startOperationTimer", () => {
         values: { endTime: expect.any(String), updatedBy: "operator" }
       }
     ]);
+    expect(eventWrites(caller).filter((w) => w.op === "update")).toEqual([]);
     expect(posted).toEqual([["own_setup", "own_machine"]]);
   });
 

@@ -6810,7 +6810,7 @@ export const assignSupplierTaxCode = defineServiceFn({
  *
  * @remarks
  * Create a new purchase order with all business logic - generates sequence, creates supplier interaction, resolves payment/shipping defaults from supplier. LLM can create a PO with just supplierId.
- * A supplier contact or location that is not sent is filled from the supplier's defaults: its purchasing contact, and its shipping location when that is one of the supplier's own, else its only location.
+ * A supplier contact or location that is not sent is filled from the supplier's defaults (send null to leave it empty): its purchasing contact, and its shipping location when that is one of the supplier's own, else its only location.
  * The order starts as Draft (or Planned): finalize it to release it, through approval when a rule applies.
  *
  * @mcp
@@ -6827,8 +6827,8 @@ export const insertPurchaseOrder = defineServiceFn({
     status: z.enum(["Draft", "Planned"]).optional(),
     currencyCode: z.string().optional(),
     orderDate: z.string().optional(),
-    supplierContactId: z.string().optional(),
-    supplierLocationId: z.string().optional(),
+    supplierContactId: z.string().nullable().optional(),
+    supplierLocationId: z.string().nullable().optional(),
     supplierQuoteId: z.string().optional(),
     receiptRequestedDate: z.string().optional(),
     supplierReference: z.string().optional(),
