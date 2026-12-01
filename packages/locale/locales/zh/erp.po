@@ -1895,6 +1895,9 @@ msgstr "外协人员是具有特定技能和可用工时的供应商联系人。
 msgid "A correction that moves posted time to another charge number. In DCAA mode it always waits for approval, and the person who asked for it cannot approve it."
 msgstr "将已过账的工时移至另一个计费号的更正。在 DCAA 模式中，它总是需要审批，并且提出请求的人无法批准。"
 
+msgid "A cost entered for the cutover. Changing it needs permission to update accounting setup."
+msgstr "切换时录入的成本。修改该成本需要具备更新会计设置的权限。"
+
 msgid "A credit memo of <0/> for the early return is drafted too."
 msgstr "提前退货对应的 <0/> 贷项凭证也会生成草稿。"
 
@@ -6554,6 +6557,9 @@ msgstr "CAD 模型"
 
 msgid "Calculate from BOM"
 msgstr "从BOM计算"
+
+msgid "Calculated <0/>"
+msgstr ""
 
 msgid "Calculated finished-good expiry"
 msgstr "计算成品有效期"
@@ -28618,9 +28624,6 @@ msgstr "已接收的序列号"
 msgid "Serial numbers to return"
 msgstr "要退货的序列号"
 
-msgid "Serial or Batch"
-msgstr "序列号或批次"
-
 msgid "Serial or Batch Tracking Required"
 msgstr "序列号或批次跟踪必需"
 
@@ -31822,8 +31825,8 @@ msgstr "八大纪律质量方法，通过不合格工作流的任务建模，而
 msgid "The employee accountable for this cost center — when purchase order approvals are on, they're the approver for spend posted against it."
 msgstr "对此成本中心负责的员工 — 当启用采购订单审批时，他们是针对其发生的支出的批准人。"
 
-msgid "The enable resets each item's stock to its on-hand quantity at the cutover date, at the unit cost below. Review the cost of every Average item."
-msgstr "启用将重置每个物料的库存为启用日期的现有数量，使用以下单位成本。评审每个平均成本物料的成本。"
+msgid "The enable resets each item's stock to its on-hand quantity at the cutover date, at the unit cost below. Review the cost of every item: a FIFO or LIFO item opens at the value of its cost layers unless you enter another cost."
+msgstr "启用后，每个物料的库存将按切换日期的现有数量重置，并采用下方的单位成本。请检查每个物料的成本：除非您另行录入成本，否则先进先出（FIFO）或后进先出（LIFO）的物料将以其成本层的价值开始。"
 
 msgid "The end date of the lease"
 msgstr "租赁的终止日期"
@@ -32871,8 +32874,8 @@ msgstr "机器人的用户名"
 msgid "The users in this group; group-scoped permissions and notifications apply to each member, and users may belong to multiple groups (effective permissions are the union)."
 msgstr "此组中的用户；组范围的权限和通知适用于每个成员，用户可以属于多个组（有效权限是并集）。"
 
-msgid "The value of the cost layers dated before the cutover."
-msgstr "启用前的成本层的价值。"
+msgid "The value of the cost layers dated before the cutover: <0/>"
+msgstr "切换日期之前的成本层价值：<0/>"
 
 msgid "The values break a rule on this record."
 msgstr "这些值违反了此记录上的规则。"
@@ -35061,6 +35064,10 @@ msgstr "使用子装配体"
 
 msgid "Use the Bill of Materials"
 msgstr "使用物料清单"
+
+#. placeholder {0}: item.readableId
+msgid "Use the calculated cost for {0}"
+msgstr ""
 
 msgid "Use the record's value"
 msgstr "使用记录的值"

@@ -1242,6 +1242,13 @@ export const cutoverIgnoredInvoiceValidator = z.object({
   ignored: z.enum(["true", "false"]).transform((value) => value === "true")
 });
 
+/** The Inventory step's opening cost of a FIFO or LIFO item; an empty unit
+ *  cost clears it. */
+export const cutoverItemCostValidator = z.object({
+  itemId: z.string().min(1, { message: "Item is required" }),
+  unitCost: zfd.numeric(z.number().min(0).optional())
+});
+
 /** A trial balance step action that needs only the cutover date: apply
  *  Carbon's totals, or pull the provider's trial balance. */
 export const cutoverStepValidator = z.object({
