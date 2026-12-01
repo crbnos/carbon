@@ -349,7 +349,8 @@ const LINE = {
   reason: value("line.reason", "Return Reason", "Line"),
   shippedQuantity: figure("line.shippedQuantity", "Shipped Quantity", "Line"),
   orderQuantity: figure("line.orderQuantity", "Ordered Quantity", "Line"),
-  serialBatch: locked("line.serialBatch", "Serial or Batch", "Line"),
+  serialBatch: locked("line.serialBatch", "Serial / Batch Number", "Line"),
+  trackedEntityId: locked("line.trackedEntityId", "Tracked Entity ID", "Line"),
   // A summary row per tax component (`taxComponent`).
   taxName: locked("tax.name", "Tax Component", "Tax"),
   taxRate: locked("tax.rate", "Tax Component Rate", "Tax"),
@@ -507,6 +508,7 @@ export const LINE_MERGE_FIELDS = {
     LINE.orderQuantity,
     LINE.unit,
     LINE.serialBatch,
+    LINE.trackedEntityId,
     value("unit.name", "Rental Unit Name", "Rental Unit"),
     value("unit.assetId", "Rental Asset ID", "Rental Unit"),
     figure("unit.quantity", "Rental Quantity", "Rental Unit"),

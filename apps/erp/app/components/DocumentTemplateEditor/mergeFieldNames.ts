@@ -182,7 +182,6 @@ export const MERGE_FIELD_NAMES: Record<string, MessageDescriptor> = {
   "Seller Tax ID": msg`Seller Tax ID`,
   Sequence: msg`Sequence`,
   "Serial / Batch Number": msg`Serial / Batch Number`,
-  "Serial or Batch": msg`Serial or Batch`,
   "Setup Time": msg`Setup Time`,
   "Ship From": msg`Ship From`,
   "Ship From Address": msg`Ship From Address`,

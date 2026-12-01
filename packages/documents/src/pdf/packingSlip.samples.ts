@@ -71,9 +71,9 @@ export const SAMPLE_PACKING_SLIP = {
     ]
   },
   // One serial on the first line, so the Serial/Batch column prints.
-  trackedEntities: [
-    { id: "SN-WIDGET-0001", attributes: { "Shipment Line": "line-1" } }
-  ],
+  trackedEntitiesByLine: {
+    "line-1": [{ id: "te_widget_0001", serialBatch: "SN-WIDGET-0001" }]
+  },
   thumbnails: {},
   locale: "en-US"
 } as any;

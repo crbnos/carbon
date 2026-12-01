@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261201062512",
+  "schemaVersion": "20261201174204",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-01T06:30:28.742Z",
+  "exportedAt": "2026-12-01T17:45:46.015Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -2650,6 +2650,20 @@
       "name": "userToCompany",
       "rows": 0,
       "columns": ["userId", "companyId", "role"]
+    },
+    {
+      "name": "accountingCutoverItemCost",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "itemId",
+        "unitCost",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
     },
     {
       "name": "assemblyComponentMapping",
