@@ -869,6 +869,9 @@ msgstr "{lotSize} में से {acceptedQuantity} स्वीकृत। �
 msgid "{account} has posted history, so it cannot be removed."
 msgstr "{account} का पोस्ट किया गया इतिहास है, इसलिए इसे हटाया नहीं जा सकता।"
 
+msgid "{addedLabel} is not in your files, so Carbon adds it"
+msgstr "{addedLabel} आपकी फ़ाइलों में नहीं है, इसलिए Carbon इसे जोड़ता है"
+
 msgid "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 msgstr "{alreadyPlannedItemCount} पार्ट्स छोड़ा गया — उनके पास पहले से खुला जॉब हैं"
 
@@ -6853,6 +6856,9 @@ msgstr "Carbon पोस्ट किया गया"
 msgid "Carbon posts every document dated on or after this day. Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Carbon इस दिन पर या उसके बाद की तारीख वाले प्रत्येक दस्तावेज़ को पोस्ट करता है। वर्तमान अवधि के पहले दिन या इससे पहले की 3 अवधियों में से एक को चुनें।"
 
+msgid "Carbon posts opening balances against it when you set up accounting. To use an account of yours, enter its number in the default accounts file."
+msgstr "जब आप लेखांकन स्थापित करते हैं, तो Carbon आरंभिक शेष राशि इसके विरुद्ध पोस्ट करता है। अपना कोई खाता उपयोग करने के लिए, डिफ़ॉल्ट खातों की फ़ाइल में उसकी संख्या दर्ज करें।"
+
 msgid "Carbon posts the opening journal, posts every journal dated on or after the cutover date, and closes the periods before it."
 msgstr "Carbon खुली जर्नल पोस्ट करता है, कटओवर तारीख पर या उसके बाद की तारीख वाली प्रत्येक जर्नल पोस्ट करता है, और इससे पहले की अवधि को बंद करता है।"
 
@@ -7199,8 +7205,8 @@ msgid "Chart line {0}: a new account needs a class."
 msgstr "चार्ट पंक्ति {0}: एक नए खाते को एक वर्ग की आवश्यकता है।"
 
 #. placeholder {0}: error.line
-msgid "Chart line {0}: Migration Clearing must be an Equity account."
-msgstr "चार्ट पंक्ति {0}: Migration Clearing एक इक्विटी खाता होना चाहिए।"
+msgid "Chart line {0}: Migration Clearing must be an Equity account. Set the line's class to Equity, or take it out of both files and Carbon adds the account."
+msgstr "चार्ट पंक्ति {0}: Migration Clearing एक इक्विटी खाता होना चाहिए। पंक्ति की श्रेणी Equity पर सेट करें, या इसे दोनों फ़ाइलों से हटा दें और Carbon खाता जोड़ देगा।"
 
 msgid "Chart line {line}: group \"{group}\" holds accounts of another class."
 msgstr "चार्ट पंक्ति {line}: समूह \"{group}\" दूसरे वर्ग के खाते रखता है।"

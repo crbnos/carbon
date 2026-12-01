@@ -130,6 +130,8 @@ type _accountDefaultColumnsAllMatchCollectorPattern =
  * ending in "Account" (or "AccountId" for the deferred-tax pair), and since
  * the chart-of-accounts reset every one of them stores an account.id FK.
  * Collects the distinct non-empty ids; robust to future column additions.
+ * Migration Clearing is left out: only the opening journal posts to it, and
+ * that journal never syncs, so it needs no provider account.
  */
 export function collectAccountDefaultAccountIds(
   row: Record<string, unknown> | null | undefined
@@ -139,6 +141,7 @@ export function collectAccountDefaultAccountIds(
   const ids = new Set<string>();
   for (const [column, value] of Object.entries(row)) {
     if (!/Account(Id)?$/.test(column)) continue;
+    if (column === "migrationClearingAccount") continue;
     if (typeof value === "string" && value.length > 0) ids.add(value);
   }
 

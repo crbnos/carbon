@@ -869,6 +869,9 @@ msgstr "Принято {acceptedQuantity} из {lotSize}. Остальное з�
 msgid "{account} has posted history, so it cannot be removed."
 msgstr "{account} имеет проведенную историю, поэтому его нельзя удалить."
 
+msgid "{addedLabel} is not in your files, so Carbon adds it"
+msgstr "{addedLabel} нет в ваших файлах, поэтому Carbon добавит этот счет"
+
 msgid "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 msgstr "{alreadyPlannedItemCount} деталей пропущено — у них уже есть открытые производственные заказы"
 
@@ -6853,6 +6856,9 @@ msgstr "Carbon проведен"
 msgid "Carbon posts every document dated on or after this day. Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Carbon проводит каждый документ, датированный в этот день или позже. Выберите первый день текущего периода или одного из 3 периодов перед ним."
 
+msgid "Carbon posts opening balances against it when you set up accounting. To use an account of yours, enter its number in the default accounts file."
+msgstr "Carbon проводит начальные остатки в корреспонденции с этим счетом, когда вы настраиваете бухгалтерию. Чтобы использовать собственный счет, введите его номер в файле стандартных счетов."
+
 msgid "Carbon posts the opening journal, posts every journal dated on or after the cutover date, and closes the periods before it."
 msgstr "Carbon проводит начальную операцию, проводит каждую операцию, датированную в дату переключения или позже, и закрывает периоды перед ней."
 
@@ -7199,8 +7205,8 @@ msgid "Chart line {0}: a new account needs a class."
 msgstr "Строка плана {0}: новый счет требует класса."
 
 #. placeholder {0}: error.line
-msgid "Chart line {0}: Migration Clearing must be an Equity account."
-msgstr "Строка плана {0}: счет перехода должен быть счетом собственного капитала."
+msgid "Chart line {0}: Migration Clearing must be an Equity account. Set the line's class to Equity, or take it out of both files and Carbon adds the account."
+msgstr "Строка плана {0}: счет перехода должен быть счетом собственного капитала. Укажите для строки класс Equity или удалите ее из обоих файлов, и Carbon добавит счет."
 
 msgid "Chart line {line}: group \"{group}\" holds accounts of another class."
 msgstr "Строка плана {line}: группа «{group}» содержит счета другого класса."

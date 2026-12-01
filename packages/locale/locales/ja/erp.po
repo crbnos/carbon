@@ -869,6 +869,9 @@ msgstr "{lotSize} 中 {acceptedQuantity} を承諾。残りは NCR がクロー�
 msgid "{account} has posted history, so it cannot be removed."
 msgstr "{account} は転記済の履歴があるため、削除できません。"
 
+msgid "{addedLabel} is not in your files, so Carbon adds it"
+msgstr "{addedLabel} はファイルにないため、Carbon が追加します"
+
 msgid "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 msgstr "{alreadyPlannedItemCount}個の部品はスキップ済 — 既に進行中の製造指図があります"
 
@@ -6853,6 +6856,9 @@ msgstr "カーボン転記済み"
 msgid "Carbon posts every document dated on or after this day. Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Carbonはこの日付以降のすべての文書を転記します。現在の期間または前の3つの期間のいずれかの最初の日を選択してください。"
 
+msgid "Carbon posts opening balances against it when you set up accounting. To use an account of yours, enter its number in the default accounts file."
+msgstr "会計を設定するとき、Carbon は開始残高をこの勘定を相手に転記します。自社の勘定を使用するには、デフォルト勘定ファイルにその番号を入力してください。"
+
 msgid "Carbon posts the opening journal, posts every journal dated on or after the cutover date, and closes the periods before it."
 msgstr "Carbonは開始仕訳を転記し、カットオーバー日以降のすべての仕訳を転記し、その前の期間をクローズします。"
 
@@ -7199,8 +7205,8 @@ msgid "Chart line {0}: a new account needs a class."
 msgstr "勘定科目表の行 {0}: 新規勘定にはクラスが必要です。"
 
 #. placeholder {0}: error.line
-msgid "Chart line {0}: Migration Clearing must be an Equity account."
-msgstr "勘定科目表の行 {0}: Migration Clearing は純資産勘定である必要があります。"
+msgid "Chart line {0}: Migration Clearing must be an Equity account. Set the line's class to Equity, or take it out of both files and Carbon adds the account."
+msgstr "勘定科目表の行 {0}: Migration Clearing は純資産勘定である必要があります。行のクラスを Equity に設定するか、両方のファイルから削除すると、Carbon が勘定を追加します。"
 
 msgid "Chart line {line}: group \"{group}\" holds accounts of another class."
 msgstr "チャート明細 {line}: グループ「{group}」は別のクラスの勘定科目を保有しています。"

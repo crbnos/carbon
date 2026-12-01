@@ -869,6 +869,9 @@ msgstr "Przyjęto {acceptedQuantity} z {lotSize}. Reszta pozostaje wstrzymana do
 msgid "{account} has posted history, so it cannot be removed."
 msgstr "{account} ma zaksięgowaną historię, dlatego nie można go usunąć."
 
+msgid "{addedLabel} is not in your files, so Carbon adds it"
+msgstr "W plikach nie ma konta {addedLabel}, więc Carbon je dodaje"
+
 msgid "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 msgstr "{alreadyPlannedItemCount} części pominięto — już mają otwarte zlecenia produkcyjne"
 
@@ -6853,6 +6856,9 @@ msgstr "Carbon Zaksięgowano"
 msgid "Carbon posts every document dated on or after this day. Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Carbon zaksięgowuje każdy dokument datowany na ten dzień lub później. Wybierz pierwszy dzień bieżącego okresu lub jeden z 3 okresów przed nim."
 
+msgid "Carbon posts opening balances against it when you set up accounting. To use an account of yours, enter its number in the default accounts file."
+msgstr "Carbon księguje na nim salda otwarcia, gdy konfigurujesz Księgowość. Aby użyć własnego konta, wpisz jego numer w pliku kont domyślnych."
+
 msgid "Carbon posts the opening journal, posts every journal dated on or after the cutover date, and closes the periods before it."
 msgstr "Carbon zaksięgowuje otwarciowy dowód księgowy, zaksięgowuje każdy dowód księgowy datowany na datę przełączenia lub później, i zamyka okresy przed nią."
 
@@ -7199,8 +7205,8 @@ msgid "Chart line {0}: a new account needs a class."
 msgstr "Pozycja planu {0}: nowe konto wymaga klasy."
 
 #. placeholder {0}: error.line
-msgid "Chart line {0}: Migration Clearing must be an Equity account."
-msgstr "Pozycja planu {0}: Migration Clearing musi być kontem Kapitał własny."
+msgid "Chart line {0}: Migration Clearing must be an Equity account. Set the line's class to Equity, or take it out of both files and Carbon adds the account."
+msgstr "Pozycja planu {0}: Migration Clearing musi być kontem Kapitał własny. Ustaw klasę pozycji na Equity albo usuń ją z obu plików, a Carbon doda konto."
 
 msgid "Chart line {line}: group \"{group}\" holds accounts of another class."
 msgstr "Pozycja planu {line}: grupa „{group}\" zawiera konta innej klasy."

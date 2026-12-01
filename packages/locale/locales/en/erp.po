@@ -869,6 +869,9 @@ msgstr "{acceptedQuantity} of {lotSize} accepted. The rest stays held until its 
 msgid "{account} has posted history, so it cannot be removed."
 msgstr "{account} has posted history, so it cannot be removed."
 
+msgid "{addedLabel} is not in your files, so Carbon adds it"
+msgstr "{addedLabel} is not in your files, so Carbon adds it"
+
 msgid "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 msgstr "{alreadyPlannedItemCount} parts skipped — they already have open jobs"
 
@@ -6853,6 +6856,9 @@ msgstr "Carbon Posted"
 msgid "Carbon posts every document dated on or after this day. Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Carbon posts every document dated on or after this day. Choose the first day of the current period or of one of the 3 periods before it."
 
+msgid "Carbon posts opening balances against it when you set up accounting. To use an account of yours, enter its number in the default accounts file."
+msgstr "Carbon posts opening balances against it when you set up accounting. To use an account of yours, enter its number in the default accounts file."
+
 msgid "Carbon posts the opening journal, posts every journal dated on or after the cutover date, and closes the periods before it."
 msgstr "Carbon posts the opening journal, posts every journal dated on or after the cutover date, and closes the periods before it."
 
@@ -7199,8 +7205,8 @@ msgid "Chart line {0}: a new account needs a class."
 msgstr "Chart line {0}: a new account needs a class."
 
 #. placeholder {0}: error.line
-msgid "Chart line {0}: Migration Clearing must be an Equity account."
-msgstr "Chart line {0}: Migration Clearing must be an Equity account."
+msgid "Chart line {0}: Migration Clearing must be an Equity account. Set the line's class to Equity, or take it out of both files and Carbon adds the account."
+msgstr "Chart line {0}: Migration Clearing must be an Equity account. Set the line's class to Equity, or take it out of both files and Carbon adds the account."
 
 msgid "Chart line {line}: group \"{group}\" holds accounts of another class."
 msgstr "Chart line {line}: group \"{group}\" holds accounts of another class."
