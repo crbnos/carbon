@@ -1,13 +1,13 @@
 ---
 name: test
-description: Agentically test a specific feature end-to-end in the running Carbon dev server — analyze the branch diff (or a given feature/issue), build a test plan, drive the app with agent-browser, and cache successful playbooks to .ai/playbooks/ for reuse. Use to verify a feature or fix actually works in the browser ("test this", "verify in the browser", after /execute or /fix for user-facing changes). Builds on /auth and /error. For a broad does-everything-load sweep use /smoke-test.
+description: Agentically test a specific feature end-to-end in the running Carbon dev server — analyze the branch diff (or a given feature/issue), build a test plan, drive the app with agent-browser, and say which flows need a browser test in e2e/ui. Use to verify a feature or fix actually works in the browser ("test this", "verify in the browser", after /execute or /fix for user-facing changes). Builds on /auth and /error. For a broad does-everything-load sweep use /smoke-test.
 ---
 
 # test — feature test through the real browser
 
 Drive the running app through the changed flows like a user would, verify
-results, and cache what worked as a playbook. A user-facing change that hasn't
-passed this (or an equivalent unit-test proof) is not done.
+results, and turn a flow that must keep working into a browser test. A
+user-facing change that hasn't passed this (or an equivalent test) is not done.
 
 **Announce at start:** "Using the test skill — browser-testing {feature/flows}."
 
@@ -17,15 +17,18 @@ passed this (or an equivalent unit-test proof) is not done.
 - GitHub issue: `/test #1234`
 - Nothing: infer targets from the branch diff
 
-## Step 1: Check for a cached playbook FIRST
+## Step 1: See what is already known
 
 ```bash
-ls .ai/playbooks/
+ls e2e/ui/*/*.e2e.ts e2e/ui/records/*/*.ts   # what a test already does
+ls .ai/playbooks/                            # hints on reaching a page
 ```
 
-If a playbook matches the feature (e.g. `create-purchase-order.md`), read it and
-use its steps, selector notes, and field values directly — skip to Step 4. Only
-build a plan from scratch when no playbook fits.
+- A **browser test** covers the flow → run it (`pnpm --filter @carbon/e2e ui
+  <module>`). Drive by hand only what it does not check.
+- A **playbook** matches (e.g. `create-sales-order.md`) → use its route, setup
+  and selector notes. It is old: believe the page, not the playbook, and never
+  report a step as passed because a playbook says so.
 
 ## Step 2: Decide what to test
 
@@ -121,36 +124,20 @@ the remaining tests.
 **PASS** (submitted, expected result verified) · **FAIL** (error/unexpected) ·
 **SKIP** (prerequisite missing — e.g. no suppliers seeded; say what's missing).
 
-## Step 6: Cache the playbook (after every PASS)
+## Step 6: Keep what is worth keeping (after every PASS)
 
-Write/update `.ai/playbooks/<feature-slug>.md` (kebab-case). This is what makes
-future runs fast — do not skip it.
+1. **The flow must keep working** and answers the three questions in
+   `.claude/rules/testing.md` → write a browser test in `e2e/ui`
+   (`packages/testing/AGENTS.md`), run it, and delete the playbook it replaces.
+   What Postgres alone decides is a database test instead. If the request did
+   not ask for tests, name the flow in the report and ask.
+2. **Anything worth knowing about the page** (the data it needs, a field that
+   behaves oddly, why a step is there) → a comment in that test or its record,
+   where a change to the page makes it fail.
+3. **Nothing else is kept.** Never write or update a playbook: the folder is
+   being emptied. The evidence of this run goes in the run log and the PR.
 
-```markdown
-# <Feature Name>
-
-Last tested: <YYYY-MM-DD>
-Route: /x/<route>
-
-## Prerequisites
-- <required data, e.g. "at least one supplier exists">
-
-## Steps
-### 1. Navigate — URL, expected form fields
-### 2. Fill — Field "<label>" (<hint: "first combobox">): "<value>"
-### 3. Submit — requestSubmit the form whose button reads "<label>" (NOT a click)
-### 4. Verify — expected redirect/toast
-
-## Selector Notes
-- <how to find tricky fields: by label, position, role>
-
-## Common Failures
-- <validation errors hit on the way to PASS and their causes>
-```
-
-Rules: describe selectors by label/position/role, never cached refs like `@e5`
-(they change per session); only cache PASSes; update existing playbooks instead
-of duplicating; record prerequisite-data observations.
+A bug you meet is fixed or filed, never written down as a known failure.
 
 ## Step 7: Report, then cleanup
 
