@@ -4,7 +4,7 @@ The helpers Carbon's end-to-end tests are written with, and what the app shares 
 
 | Export | What it is | Who imports it |
 | --- | --- | --- |
-| `@carbon/testing` | `TestRegistry` and `getRegistryId(key)` for test ids, `getFieldProps(name, type)` and `getFieldId(name)` for form fields, `appStateAttributes`. No imports of its own. | the app and tests |
+| `@carbon/testing` | `TestRegistry` and `getRegistryId(key)` for test ids, `getFieldId(name)` for form fields, `appStateAttributes`. No imports of its own. | the app and tests |
 | `@carbon/testing/helpers` | `form`, `TestFormInput`, `test` and `expect` (e2e's, with `ui`, `mes`, `db` and `company` in every test), `faker`, `defineRecord`, `bindRecord`, `unique`, `row`, `rows` | tests and records |
 
 | Layer | File | What it does |
@@ -17,7 +17,7 @@ The helpers Carbon's end-to-end tests are written with, and what the app shares 
 
 ```ts
 type PartInput = TestFormInput<typeof partValidator>;
-const newPart = form<PartInput>();
+const newPart = form<PartInput>("part.form");
 
 export const part = defineRecord({
   name: "part",
@@ -52,7 +52,7 @@ test("my-fork.part: a part keeps its name", { session: "user" }, async ({ carbon
 - **Filter every question by `company.id`** (and the record's own id). Some tables have no `companyId`; reach those through a row that has one.
 - **Keep one record for both apps.** `operation` is made in the ERP and worked in the MES. An action opens the page it works on (`app.open` or `mes.open`), so a test may go from one app to the other.
 - **Make up with `faker` what a test does not check**, in the record's `create`; write what it does check in the test. faker repeats itself, so wrap a value that must be new: `unique(faker.company.name())`.
-- **Take a form's input from the app's validator**: `type PartInput = TestFormInput<typeof partValidator>` (import the validator with `import type`), then declare the form once, `form<PartInput>()`, or `form<CompletionInput>("job.completeDialog")` for one in a dialog. `ui.save(newPart, { … })` fills and saves it, and a record takes `PartInput`. Never write its fields or enums again.
+- **Take a form's input from the app's validator**: `type PartInput = TestFormInput<typeof partValidator>` (import the validator with `import type`), then declare the form once with its id, `form<PartInput>("part.form")`, or its dialog's, `form<CompletionInput>("job.completeDialog")`. The id goes on the `ValidatedForm`, next to the validator. `ui.save(newPart, { … })` fills and saves it, and a record takes `PartInput`. Never write its fields or enums again.
 - **Put queries in a record**, not in a test. A test reads `await part.cost()`.
 - **Say whether a tap submits.** `tap({ waitForSubmission: true })` for a button that posts a form (saves, approves, receives); plain `tap()` for one that only opens a dialog or drawer in the page (Add Line Item, Finalize, Post). `ui` waits for that submission, not for any request: the page loads data on its own too. Waiting for a submission that never comes fails after 30 seconds.
 

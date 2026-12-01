@@ -12,7 +12,7 @@ import {
   LabelWithHelp,
   Textarea as TextAreaBase
 } from "@carbon/react";
-import { getFieldProps } from "@carbon/testing";
+import { getFieldId } from "@carbon/testing";
 import type { ChangeEvent } from "react";
 import { forwardRef } from "react";
 import { useField } from "../hooks";
@@ -81,7 +81,7 @@ const TextAreaControlled = forwardRef<
 
     return (
       <FormControl
-        {...getFieldProps(name, "text")}
+        data-testid={getFieldId(name)}
         isInvalid={!!error}
         isRequired={isRequired}
         className={className}

@@ -10,7 +10,7 @@
  *
  * An id's text says what it is on:
  *
- *   field:<name>              a form field's group (see `getFieldProps`)
+ *   field:<name>              a form field's group (see `getFieldId`)
  *   action:<record>.<verb>    the button or menu item that starts an action
  *   action:submit             the button that goes ahead in a form or dialog
  *   dialog:<record>.<verb>    a modal's or drawer's content
@@ -26,22 +26,28 @@ export const TestRegistry = {
   "job.cancelDialog": "dialog:job.cancel",
   "job.complete": "action:job.complete",
   "job.completeDialog": "dialog:job.complete",
+  "job.form": "form:job",
   "job.operationForm": "form:job-operation",
   "job.release": "action:job.release",
   "job.releaseDialog": "dialog:job.release",
+  "login.form": "form:login",
   "operation.logCompleted": "action:operation.log-completed",
   "operation.pause": "action:operation.pause",
   "operation.quantityDialog": "dialog:operation.quantity",
   "operation.start": "action:operation.start",
+  "part.costingForm": "form:part-costing",
+  "part.form": "form:part",
   "purchaseOrder.addLine": "action:purchase-order.add-line",
   "purchaseOrder.finalize": "action:purchase-order.finalize",
   "purchaseOrder.finalizeDialog": "dialog:purchase-order.finalize",
+  "purchaseOrder.form": "form:purchase-order",
   "purchaseOrder.lineForm": "form:purchase-order-line",
   "purchaseOrder.receive": "action:purchase-order.receive",
   "receipt.post": "action:receipt.post",
   "receipt.postDialog": "dialog:receipt.post",
   "ruleViolation.dialog": "dialog:rule-violation",
   "supplier.approve": "action:supplier.approve",
+  "supplier.form": "form:supplier",
   "supplier.requestApproval": "action:supplier.request-approval"
 } as const satisfies Record<
   string,
@@ -76,40 +82,6 @@ export function getRegistryId<Key extends RegistryKey>(
  */
 export function getFieldId(name: string) {
   return `field:${name}` as const;
-}
-
-/** The widget a form field is filled with, so a test fills it without guessing. */
-export type FieldType =
-  | "address"
-  | "boolean"
-  | "choice"
-  | "choice-select"
-  | "color"
-  | "combobox"
-  | "conversion-factor"
-  | "date"
-  | "datetime"
-  | "drill-select"
-  | "email-list"
-  | "emoji"
-  | "hidden"
-  | "list"
-  | "multiselect"
-  | "number"
-  | "otp"
-  | "radio"
-  | "richtext"
-  | "select"
-  | "text"
-  | "time"
-  | "user";
-
-/**
- * What a form field's group carries: its test id and its widget.
- * `<FormControl {...getFieldProps(name, "combobox")}>`
- */
-export function getFieldProps(name: string, type: FieldType) {
-  return { "data-testid": getFieldId(name), "data-field-type": type };
 }
 
 /**

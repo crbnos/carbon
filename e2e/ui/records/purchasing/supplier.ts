@@ -14,7 +14,7 @@ import type { supplierValidator } from "~/modules/purchasing/purchasing.models";
 
 type SupplierInput = TestFormInput<typeof supplierValidator>;
 
-const newSupplier = form<SupplierInput>();
+const newSupplier = form<SupplierInput>("supplier.form");
 
 export const supplier = defineRecord({
   name: "supplier",

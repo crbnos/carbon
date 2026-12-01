@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expectTypeOf, it } from "vitest";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { form, type TestFormInput } from "./form.ts";
@@ -70,16 +70,9 @@ describe("TestFormInput", () => {
   });
 });
 
-describe("form", () => {
-  it("is found in the dialog it names, and a page's only form in the page", () => {
-    expect(form<Part>("job.completeDialog").within).toBe("job.completeDialog");
-    expect(form<Part>().within).toBeUndefined();
-  });
-});
-
 /** Never run: what must not compile. The typecheck fails a line that does. */
 export async function refused(ui: Ui) {
-  const newPart = form<TestFormInput<typeof part>>();
+  const newPart = form<TestFormInput<typeof part>>("part.form");
   await ui.save(newPart, { name: "Bracket", replenishmentSystem: "Make" });
   // @ts-expect-error a field the form does not have
   await ui.save(newPart, { nmae: "Bracket" });
@@ -93,6 +86,8 @@ export async function refused(ui: Ui) {
   ui.action("job.completeDialog");
   // @ts-expect-error an action holds nothing
   ui.within("job.complete");
-  // @ts-expect-error a form is found in a dialog or a form
+  // @ts-expect-error a form says which it is
+  form<Part>();
+  // @ts-expect-error a form is a form or a dialog, not an action
   form<Part>("job.complete");
 }

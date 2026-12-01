@@ -33,6 +33,12 @@ export interface Ui {
   idle(): Promise<void>;
 }
 
+/** Where `save` fills: no test calls `fill`, whose names no form checks. */
+interface Scope extends Ui {
+  fill(name: string, value: FieldValue): Promise<void>;
+  within(key: ScopeKey): Scope;
+}
+
 export interface Action {
   locator: Locator;
   /**
@@ -159,7 +165,7 @@ export function createUi(
   screen: Screen,
   page: Page,
   scope: Screen | Locator = screen
-): Ui {
+): Scope {
   const idle = async (timeout?: number) => {
     await expect
       .poll(() => page.evaluate(isAppIdle), {
@@ -209,78 +215,97 @@ export function createUi(
   const fill = async (name: string, value: FieldValue) => {
     await idle();
     const id = getFieldId(name);
-    const group = scope.getByTestId(id);
-    const type = await group.getAttribute("data-field-type");
-    await fillField(page, group, type, String(value), `${id} (${type})`);
+    await fillField(page, scope.getByTestId(id), value, id);
   };
 
   return {
     action,
     within,
+    fill,
     submit,
-    async save({ within: key, ...form }, input) {
-      if (key) return within(key).save(form, input);
+    async save({ key }, input) {
+      const scope = within(key);
       for (const [name, value] of Object.entries(input)) {
-        if (value !== undefined) await fill(name, value);
+        if (value !== undefined) await scope.fill(name, value);
       }
-      await submit();
+      await scope.submit();
     },
     idle: () => idle()
   };
 }
 
-/** Fills one field group by the widget its `data-field-type` names. */
+/** The roles a field is filled through: what the person using it finds. */
+const FILLABLE = ["switch", "combobox", "textbox"] as const;
+
+/** Fills a field by the role of what is in its group. */
 async function fillField(
   page: Page,
   group: Locator,
-  type: string | null,
+  value: FieldValue,
+  label: string
+) {
+  await expect(group, `${label} is not on the page`).toBeVisible();
+  const found: (typeof FILLABLE)[number][] = [];
+  for (const role of FILLABLE) {
+    if ((await group.getByRole(role).count()) > 0) found.push(role);
+  }
+  const [role] = found;
+  if (!role || found.length > 1) {
+    throw new Error(
+      `${label} must hold one of ${FILLABLE.join(", ")} to be filled; it holds ${found.join(" and ") || "none"}`
+    );
+  }
+  const control = group.getByRole(role);
+  switch (role) {
+    case "textbox":
+      await control.fill(String(value));
+      // A number field formats and keeps its value when it loses focus.
+      await control.press("Tab");
+      return;
+    case "switch":
+      if ((await control.isChecked()) !== value) await control.tap();
+      return;
+    case "combobox":
+      return pick(page, control, String(value), label);
+  }
+}
+
+/** Picks the option a picker lists as `value`, searching where it can be. */
+async function pick(
+  page: Page,
+  trigger: Locator,
   value: string,
   label: string
 ) {
-  switch (type) {
-    case "text":
-    case "number": {
-      const input = group.getByRole("textbox");
-      await input.fill(value);
-      // A number field formats and keeps its value when it loses focus.
-      await input.press("Tab");
-      return;
-    }
-    case "boolean": {
-      const toggle = group.getByRole("switch");
-      if ((await toggle.isChecked()) !== (value === "true")) await toggle.tap();
-      return;
-    }
-    case "select":
-    case "combobox": {
-      // The list opens in a popover outside the field; the trigger names it.
-      // Read the name first: an open popover hides the rest of the page.
-      const trigger = group.getByRole("combobox");
-      const popoverId = await trigger.getAttribute("aria-controls");
-      if (!popoverId) throw new Error(`${label}: its trigger names no popover`);
-      await trigger.tap();
-      const popover = page.locator(`[id="${popoverId}"]`);
-      if (type === "select") {
-        await popover.getByRole("option", value).tap();
-      } else {
-        // A searchable list names an option by more than its key ("P-100 Bracket"),
-        // so after the search, pick the option that starts with what was typed.
-        await popover.getByRole("combobox").fill(value);
-        await popover.getByRole("option", startsWith(value)).tap();
-      }
-      // A pick can look up data that fills other fields (an item's price).
-      // The trigger is busy until that answer lands.
-      await expect
-        .poll(() => trigger.getAttribute("aria-busy"), {
-          message: `${label} never finished looking up its data`,
-          timeout: ANSWER_TIMEOUT
-        })
-        .toBeNull();
-      return;
-    }
-    default:
-      throw new Error(`${label}: filling this kind of field is not built yet`);
+  // The list opens in a popover outside the field; the trigger names it.
+  // Read the name first: an open popover hides the rest of the page.
+  const popoverId = await trigger.getAttribute("aria-controls");
+  if (!popoverId) throw new Error(`${label}: its trigger names no popover`);
+  await trigger.tap();
+  const popover = page.locator(`[id="${popoverId}"]`);
+  const search = popover.getByRole("combobox");
+  const options = popover.getByRole("option");
+  await expect
+    .poll(async () => (await search.count()) + (await options.count()), {
+      message: `${label} opened no list`
+    })
+    .toBeGreaterThan(0);
+  if ((await search.count()) > 0) {
+    // A searchable list names an option by more than its key ("P-100 Bracket"),
+    // so after the search, pick the option that starts with what was typed.
+    await search.fill(value);
+    await popover.getByRole("option", startsWith(value)).tap();
+  } else {
+    await popover.getByRole("option", value).tap();
   }
+  // A pick can look up data that fills other fields (an item's price).
+  // The trigger is busy until that answer lands.
+  await expect
+    .poll(() => trigger.getAttribute("aria-busy"), {
+      message: `${label} never finished looking up its data`,
+      timeout: ANSWER_TIMEOUT
+    })
+    .toBeNull();
 }
 
 /** Matches a name that is `text`, or `text` followed by a space and more. */

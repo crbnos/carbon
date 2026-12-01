@@ -16,7 +16,8 @@ import type {
 
 type LineInput = TestFormInput<typeof purchaseOrderLineValidator>;
 
-const newOrder = form<TestFormInput<typeof purchaseOrderValidator>>();
+const newOrder =
+  form<TestFormInput<typeof purchaseOrderValidator>>("purchaseOrder.form");
 const newLine = form<LineInput>("purchaseOrder.lineForm");
 
 /** A line of `part`, which the item picker lists by its part ID. */

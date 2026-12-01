@@ -30,7 +30,7 @@ import {
   TooltipTrigger,
   useDisclosure
 } from "@carbon/react";
-import { getFieldProps } from "@carbon/testing";
+import { getFieldId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LuFilter, LuTriangleAlert } from "react-icons/lu";
@@ -305,7 +305,7 @@ const Item = ({
   return (
     <>
       <FormControl
-        {...getFieldProps(name, "combobox")}
+        data-testid={getFieldId(name)}
         isInvalid={!!error}
         className="w-full"
       >

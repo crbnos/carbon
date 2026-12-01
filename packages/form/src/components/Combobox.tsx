@@ -12,7 +12,7 @@ import {
   FormLabel,
   LabelWithHelp
 } from "@carbon/react";
-import { getFieldProps } from "@carbon/testing";
+import { getFieldId } from "@carbon/testing";
 import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useField } from "../hooks";
@@ -92,7 +92,7 @@ const Combobox = ({
 
   return (
     <FormControl
-      {...getFieldProps(name, "combobox")}
+      data-testid={getFieldId(name)}
       isInvalid={!!error}
       isRequired={isRequired}
     >

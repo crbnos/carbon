@@ -10,7 +10,7 @@ import {
   FormLabel,
   LabelWithHelp
 } from "@carbon/react";
-import { getFieldProps } from "@carbon/testing";
+import { getFieldId } from "@carbon/testing";
 
 import { useField } from "../hooks";
 import { useControlFieldWithValue } from "../internal/controlledValue";
@@ -68,7 +68,7 @@ const SelectControlled = ({
   };
 
   return (
-    <FormControl {...getFieldProps(name, "select")} isInvalid={!!error}>
+    <FormControl data-testid={getFieldId(name)} isInvalid={!!error}>
       {label && inlineField.showLabel && (
         <FormLabel
           htmlFor={name}

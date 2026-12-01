@@ -18,7 +18,7 @@ export const noLiteralTestId = defineCheck({
   provenance: {
     deprecates: 'data-testid="some-id" typed at the element',
     replacedBy:
-      'data-testid={getRegistryId("<record>.<name>")}, or {...getFieldProps(name, type)} on a form field\'s group (@carbon/testing)',
+      'data-testid={getRegistryId("<record>.<name>")}, or data-testid={getFieldId(name)} on a form field\'s group (@carbon/testing)',
     since: "2026-11-24",
     guards: {
       rule: ".claude/rules/conventions-ui.md",

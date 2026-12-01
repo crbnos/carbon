@@ -49,15 +49,17 @@ export type TestFormInput<Validator extends z.ZodType> = FillableFields<
   z.output<Validator>
 >;
 
-/** A form of the app: what it takes, and what it is found in. */
+/** A form of the app: where it is, and what it takes. */
 export interface Form<Input extends FieldValues> {
-  /** The dialog or form that holds it; a page's only form needs none. */
-  readonly within?: ScopeKey;
+  /** The form itself, or the dialog that holds it. */
+  readonly key: ScopeKey;
   /** For the type checker alone. */
   readonly input?: Input;
 }
 
-/** A form, declared once: `form<CompletionInput>("job.completeDialog")`. */
+/** A form, declared once: `form<PartInput>("part.form")`. */
 export const form = <Input extends FieldValues>(
-  within?: ScopeKey
-): Form<Input> => ({ within });
+  key: ScopeKey
+): Form<Input> => ({
+  key
+});

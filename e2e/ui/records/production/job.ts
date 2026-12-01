@@ -13,7 +13,7 @@ import type {
   jobValidator
 } from "~/modules/production/production.models";
 
-const newJob = form<TestFormInput<typeof jobValidator>>();
+const newJob = form<TestFormInput<typeof jobValidator>>("job.form");
 const completion =
   form<TestFormInput<typeof jobCompleteValidator>>("job.completeDialog");
 

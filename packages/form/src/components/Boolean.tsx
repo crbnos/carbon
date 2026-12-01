@@ -15,7 +15,7 @@ import {
   Switch,
   VStack
 } from "@carbon/react";
-import { getFieldProps } from "@carbon/testing";
+import { getFieldId } from "@carbon/testing";
 import { forwardRef } from "react";
 import { useField } from "../hooks";
 import { useControlFieldWithValue } from "../internal/controlledValue";
@@ -74,7 +74,7 @@ const Boolean = forwardRef<HTMLInputElement, FormBooleanProps>(
     if (bordered) {
       return (
         <FormControl
-          {...getFieldProps(name, "boolean")}
+          data-testid={getFieldId(name)}
           isInvalid={!!error}
           className={className}
         >
@@ -117,7 +117,7 @@ const Boolean = forwardRef<HTMLInputElement, FormBooleanProps>(
 
     return (
       <FormControl
-        {...getFieldProps(name, "boolean")}
+        data-testid={getFieldId(name)}
         isInvalid={!!error}
         className={cn("pt-2", className)}
       >

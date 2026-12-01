@@ -13,7 +13,7 @@ import {
   LabelWithHelp,
   optionLabelText
 } from "@carbon/react";
-import { getFieldProps } from "@carbon/testing";
+import { getFieldId } from "@carbon/testing";
 import type { ReactNode } from "react";
 import { forwardRef, useMemo } from "react";
 
@@ -93,7 +93,7 @@ const CreatableMultiSelect = forwardRef<
     }, [options, value]);
 
     return (
-      <FormControl {...getFieldProps(name, "multiselect")} isInvalid={!!error}>
+      <FormControl data-testid={getFieldId(name)} isInvalid={!!error}>
         {label && inlineField.showLabel && (
           <FormLabel htmlFor={name} isOptional={resolvedIsOptional}>
             <LabelWithHelp termId={termId}>{label}</LabelWithHelp>

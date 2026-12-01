@@ -10,7 +10,7 @@ import {
   LabelWithHelp,
   TimePicker as TimePickerBase
 } from "@carbon/react";
-import { getFieldProps } from "@carbon/testing";
+import { getFieldId } from "@carbon/testing";
 import type {
   CalendarDateTime,
   Time,
@@ -51,7 +51,7 @@ const TimePicker = ({ name, label, termId, onChange }: TimePickerProps) => {
   };
 
   return (
-    <FormControl {...getFieldProps(name, "time")} isInvalid={!!error}>
+    <FormControl data-testid={getFieldId(name)} isInvalid={!!error}>
       {label && (
         <FormLabel htmlFor={name} isOptional={fieldIsOptional ?? false}>
           <LabelWithHelp termId={termId}>{label}</LabelWithHelp>

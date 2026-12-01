@@ -11,7 +11,7 @@ import {
   RadioGroup,
   RadioGroupItem
 } from "@carbon/react";
-import { getFieldProps } from "@carbon/testing";
+import { getFieldId } from "@carbon/testing";
 import { useId } from "react";
 import { useField } from "../hooks";
 import { useFormStateContext } from "../internal/formStateContext";
@@ -37,7 +37,7 @@ const Radios = ({
   const id = useId();
 
   return (
-    <FormControl {...getFieldProps(name, "radio")} isInvalid={!!error}>
+    <FormControl data-testid={getFieldId(name)} isInvalid={!!error}>
       {label && (
         <FormLabel
           id={`${id}-label`}

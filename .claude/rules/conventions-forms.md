@@ -334,20 +334,22 @@ The whole scheme (actions, dialogs, forms) is in `conventions-ui.md`, Test ids.
 The shared `Submit` carries `getRegistryId("submit")` (`action:submit`).
 
 Every field's group (its `FormControl`) carries `data-testid="field:<name>"`,
-where `<name>` is the field's key in the validator, and `data-field-type`, the
-widget that fills it (`text`, `number`, `select`, `combobox`, …). A test fills
-the field through `@carbon/testing`, which reads both:
+where `<name>` is the field's key in the validator. A test fills it through
+`@carbon/testing`, by the role of what the group holds: a `textbox`, a `switch`
+or a `combobox`. A field with none of those cannot be filled, by a test or with a
+screen reader.
 
 ```ts
-await ui.fill({ supplierId: "Acme", quantity: 10 });
+type PartInput = TestFormInput<typeof partValidator>;
+const newPart = form<PartInput>("part.form"); // on its ValidatedForm
+await ui.save(newPart, { name: "Bracket", unitCost: 4.5 });
 ```
 
 - A test never finds a field by its label or placeholder: both change with
   the copy and with the language.
-- A field component that renders its own `FormControl` spreads
-  `{...getFieldProps(name, "<type>")}` (`getFieldProps` and its `FieldType`
-  list from `@carbon/testing`). Never write the id as a string: the helper
-  is the one place that names it.
+- A field component that renders its own `FormControl` gives it
+  `data-testid={getFieldId(name)}` (`@carbon/testing`). Never write the id as a
+  string: the helper is the one place that names it.
 - A `FormControl` that only wraps another field (a label over a `Process`
   select) gets no id; the inner field has its own.
 - An item of `Array` / `ArrayNumeric` is `field:<name>[<index>]` /

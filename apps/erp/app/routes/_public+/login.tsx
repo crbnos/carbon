@@ -69,6 +69,7 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
+import { getRegistryId } from "@carbon/testing";
 import { getClientIp } from "@carbon/utils/headers";
 import { redirect } from "@carbon/utils/redirect";
 import { Edition } from "@carbon/utils/types";
@@ -650,6 +651,7 @@ export default function LoginRoute() {
         ) : (
           <ValidatedForm
             fetcher={fetcher}
+            data-testid={getRegistryId("login.form")}
             validator={magicLinkValidator}
             defaultValues={{ redirectTo, email: emailParam }}
             method="post"

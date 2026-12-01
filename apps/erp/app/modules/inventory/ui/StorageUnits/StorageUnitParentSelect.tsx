@@ -24,7 +24,7 @@ import {
   PopoverContent,
   PopoverTrigger
 } from "@carbon/react";
-import { getFieldProps } from "@carbon/testing";
+import { getFieldId } from "@carbon/testing";
 import { useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { LuChevronDown, LuChevronRight, LuMapPin, LuX } from "react-icons/lu";
@@ -367,7 +367,7 @@ export function StorageUnitParentSelect({
   const [value, setValue] = useControlField<string | undefined>(name);
 
   return (
-    <FormControl {...getFieldProps(name, "drill-select")} isInvalid={!!error}>
+    <FormControl data-testid={getFieldId(name)} isInvalid={!!error}>
       {label && (
         <FormLabel htmlFor={name} isOptional={isOptional ?? fieldIsOptional}>
           <LabelWithHelp termId={termId}>{label}</LabelWithHelp>

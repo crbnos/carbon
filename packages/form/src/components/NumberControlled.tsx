@@ -22,7 +22,7 @@ import {
   useInlineTriggerLabel,
   VStack
 } from "@carbon/react";
-import { getFieldProps } from "@carbon/testing";
+import { getFieldId } from "@carbon/testing";
 import { useNumberFormatter } from "@react-aria/i18n";
 import type { ReactNode } from "react";
 import { forwardRef, useEffect, useRef, useState } from "react";
@@ -139,7 +139,7 @@ const Number = forwardRef<HTMLInputElement, FormNumberProps>(
       </VStack>
     ) : (
       <FormControl
-        {...getFieldProps(name, "number")}
+        data-testid={getFieldId(name)}
         isInvalid={!!error}
         isRequired={isRequired}
         isDisabled={isDisabled}

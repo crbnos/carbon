@@ -12,7 +12,7 @@ import {
   FormLabel,
   LabelWithHelp
 } from "@carbon/react";
-import { getFieldProps } from "@carbon/testing";
+import { getFieldId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo } from "react";
 import { LuCalendarArrowDown, LuCalendarArrowUp } from "react-icons/lu";
@@ -99,7 +99,7 @@ export const ShelfLifeStartTiming = ({
   const current: Timing = timing ?? "After";
 
   return (
-    <FormControl {...getFieldProps(timingName, "choice")}>
+    <FormControl data-testid={getFieldId(timingName)}>
       <FormLabel>
         <LabelWithHelp termId={termId}>{label}</LabelWithHelp>
       </FormLabel>
