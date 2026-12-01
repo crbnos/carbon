@@ -87,6 +87,25 @@ export function withoutRoutesParam(path: string): string {
   return `${path.slice(0, start)}${query}${path.slice(beforeHash.length)}`;
 }
 
+function dropRoutesParamFromPageUrl(): void {
+  const { origin, pathname, search, hash } = window.location;
+  const here = `${pathname}${search}${hash}`;
+  const clean = withoutRoutesParam(here);
+  if (clean === here) return;
+  window.history.replaceState(window.history.state, "", `${origin}${clean}`);
+}
+
+/**
+ * Cleans page URLs that already carry `_routes` from an older redirect: the one
+ * the page loads on (a bookmark, a reload) and any history entry Back or Forward
+ * returns to. Called before hydration, so this listener runs before the router's
+ * and the router never sees the param.
+ */
+export function keepRoutesParamOutOfPageUrl(): void {
+  dropRoutesParamFromPageUrl();
+  window.addEventListener("popstate", dropRoutesParamFromPageUrl);
+}
+
 /** What a browser reads `url` as, in the characters a header can hold: it drops
  *  tabs and newlines and percent-encodes the rest. Only those change, so the
  *  path stays as written — the parser's own could read as `//host`. */

@@ -4,6 +4,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  keepRoutesParamOutOfPageUrl,
   redirect,
   redirectExternal,
   safePath,
@@ -120,5 +121,44 @@ describe("withoutRoutesParam", () => {
     ["a longer name", "/x/a?my_routes=r&_routes2=s"]
   ])("leaves a path with %s alone", (_label, path) => {
     expect(withoutRoutesParam(path)).toBe(path);
+  });
+});
+
+describe("keepRoutesParamOutOfPageUrl", () => {
+  const at = (path: string) => {
+    const { origin, pathname, search, hash } = new URL(path, "https://erp");
+    return { origin, pathname, search, hash };
+  };
+  const page = (path: string) => {
+    const replaceState = vi.fn();
+    const addEventListener = vi.fn();
+    const state = { key: "k", idx: 2 };
+    const fake = {
+      location: at(path),
+      history: { state, replaceState },
+      addEventListener
+    };
+    vi.stubGlobal("window", fake);
+    keepRoutesParamOutOfPageUrl();
+    return { fake, state, replaceState, addEventListener };
+  };
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("cleans the URL the page loads on, keeping the router's history state", () => {
+    const { state, replaceState } = page("/x/a?tab=b&_routes=root#c");
+    expect(replaceState.mock.calls).toEqual([
+      [state, "", "https://erp/x/a?tab=b#c"]
+    ]);
+  });
+
+  it("cleans an entry that Back returns to", () => {
+    const { fake, state, replaceState, addEventListener } = page("/x/a");
+    expect(replaceState).not.toHaveBeenCalled();
+    fake.location = at("/x/b?_routes=root");
+    const [event, listener] = addEventListener.mock.calls[0]!;
+    expect(event).toBe("popstate");
+    listener();
+    expect(replaceState.mock.calls).toEqual([[state, "", "https://erp/x/b"]]);
   });
 });
