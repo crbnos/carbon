@@ -348,7 +348,7 @@ If the module is in the chunk of a page outside `/api`, STOP and report.
 **Result (2026-12-01, branch `docs/tune-next`):**
 - The build took 24.0 s. The output is 1.3 GB. The HTML of one operation page is 198,305 bytes, and its sidebar equals production.
 - JavaScript on an API page fell from 497 KB to 226 KB (gzip). `api-surface-nav.tsx` imported 2 helpers from `tools-data.ts`, and that put the 3.2 MB catalog into the client. The helpers are now in `docs/lib/operation-label.ts`, and the trees in `docs/lib/nav-data.ts`.
-- The parity run compared 2,686 URLs and found 6 differences. All 6 come from the local machine. One is the `/api-reference` slash that Vercel adds. Five are `people_getTimecardEntries` and `people_getTimeCardEntries`, which share one file on macOS.
+- The parity run compared 2,686 URLs and found 6 differences. All 6 come from the local machine. One is the `/api-reference` slash that Vercel adds. Five are one operation whose name differs from another only by case: `people_getTimecardEntries` or `sales_createSalesRFQ`. Such a pair shares one file on macOS.
 - `next build` still ends with exit code 1 locally, until Task 3.
 
 **Out of scope:** the sidebar's look, its open state, the `Configurator`.
