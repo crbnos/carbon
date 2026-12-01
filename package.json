@@ -86,13 +86,6 @@
     "typecheck": "turbo run typecheck --filter='*'",
     "typegen": "turbo run typegen"
   },
-  "workspaces": [
-    "apps/*",
-    "ci",
-    "docs",
-    "contrib/building/examples/*",
-    "packages/*"
-  ],
   "packageManager": "pnpm@12.24.0",
   "engines": {
     "node": ">=24.22.1"

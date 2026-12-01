@@ -73,42 +73,45 @@ jobs:
       - &install
         run: pnpm install --frozen-lockfile
 
-      # Every check runs and reports, whichever fails: none writes a file
-      # another reads. Manifest digest is the longest.
-      - parallel:
-          - run: pnpm exec oxlint
-          - run: pnpm exec oxfmt --check
-          - name: Conformance checks
-            run: pnpm --filter @carbon/checks exec vitest run src/run.test.ts
-          # A warning, never a failure: when the pull request changes a
-          # race-protected function (ci/checks/guarded-code.json), it names
-          # the database tests that prove its fix.
-          - name: Guarded code
-            continue-on-error: true
-            run: pnpm --filter @carbon/checks guarded-code HEAD^1
-          - name: Lingui
-            run: pnpm run lingui:check
-          # Built here, not restored from Turborepo's cache: an input missing
-          # from the task's list (turbo.json) would hide a stale digest.
-          # Catalog reads the manifest this writes, so it is built once.
-          - name: Manifest digest
-            run: |
-              digest=apps/erp/app/routes/api+/mcp+/lib/tool-manifest.digest.json
-              if ! git cat-file -e "HEAD:$digest"; then
-                echo "::error::The API manifest digest must be committed. Run pnpm generate:mcp and commit $digest." >&2
-                exit 1
-              fi
-              pnpm run generate:mcp
-              if ! git diff --quiet HEAD -- "$digest"; then
-                git --no-pager diff HEAD -- "$digest" | head -200
-                echo "::error::The committed API manifest digest is stale. Run pnpm generate:mcp and commit $digest." >&2
-                exit 1
-              fi
-          - name: Audit
-            run: pnpm audit --audit-level=critical
+      # One after another: together they need more memory than the runner has
+      # (the manifest alone takes 5 GB), and they share its 4 cores anyway.
+      - run: pnpm exec oxlint
+      - run: pnpm exec oxfmt --check
+      - name: Conformance checks
+        run: pnpm --filter @carbon/checks exec vitest run src/run.test.ts
+      # A warning, never a failure: when the pull request changes a
+      # race-protected function (ci/checks/guarded-code.json), it names
+      # the database tests that prove its fix.
+      - name: Guarded code
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: pnpm --filter @carbon/checks guarded-code HEAD^1
+      - name: Lingui
+        if: ${{ !cancelled() }}
+        run: pnpm run lingui:check
+      # Built here, not restored from Turborepo's cache: an input missing
+      # from the task's list (turbo.json) would hide a stale digest.
+      # Catalog reads the manifest this writes, so it is built once.
+      - name: Manifest digest
+        if: ${{ !cancelled() }}
+        run: |
+          digest=apps/erp/app/routes/api+/mcp+/lib/tool-manifest.digest.json
+          if ! git cat-file -e "HEAD:$digest"; then
+            echo "::error::The API manifest digest must be committed. Run pnpm generate:mcp and commit $digest." >&2
+            exit 1
+          fi
+          pnpm run generate:mcp
+          if ! git diff --quiet HEAD -- "$digest"; then
+            git --no-pager diff HEAD -- "$digest" | head -200
+            echo "::error::The committed API manifest digest is stale. Run pnpm generate:mcp and commit $digest." >&2
+            exit 1
+          fi
       - name: Catalog
         if: ${{ !cancelled() }}
         run: pnpm exec oxnode scripts/check-workflow-catalog.ts
+      - name: Audit
+        if: ${{ !cancelled() }}
+        run: pnpm audit --audit-level=critical
 
   typecheck:
     name: Typecheck
