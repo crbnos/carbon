@@ -16469,6 +16469,9 @@ msgstr "Fatura Numarası"
 msgid "Invoice posted and sent via Stripe"
 msgstr "Fatura muhasebeleştirildi ve Stripe aracılığıyla gönderildi"
 
+msgid "Invoice posted to the GL"
+msgstr "Fatura büyük deftere muhasebeleştirildi"
+
 msgid "Invoice Rate"
 msgstr "Fatura döviz kuru"
 
@@ -21691,6 +21694,9 @@ msgstr "Emilen Genel Üretim Giderlerini Dengeleme"
 msgid "Offset Account"
 msgstr "Karşı Hesap"
 
+msgid "Offset for value in the opening balance"
+msgstr "Açılış bakiyesindeki değer için karşılık"
+
 msgid "ok"
 msgstr "tamam"
 
@@ -22912,6 +22918,9 @@ msgstr "Belgelerde parça numaraları"
 msgid "Part numbers on documents updated"
 msgstr "Belgelerdeki parça numaraları güncellendi"
 
+msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
+msgstr "Bu faturanın bir kısmı zaten açılış stoğunda bulunuyor. Bu kısım stok yerine bu hesapta muhasebeleştirilir."
+
 msgid "Part Supersession"
 msgstr "Parça İkamesi"
 
@@ -23776,6 +23785,9 @@ msgstr "Makbuzu Kaydet"
 
 msgid "Post Shipment"
 msgstr "Sevkiyatı Kaydet"
+
+msgid "Post to GL"
+msgstr "Büyük deftere muhasebeleştir"
 
 msgid "Postal code"
 msgstr "Posta kodu"
@@ -32382,6 +32394,9 @@ msgstr "Bu sorun türüne uygulanan Görev ve Onay gereksinimlerinin önceden ay
 msgid "The preview could not be drawn. It shows the last one that was."
 msgstr "Önizleme çizilemedi. Son çizilen önizleme gösteriliyor."
 
+msgid "The preview could not be loaded."
+msgstr "Önizleme yüklenemedi."
+
 msgid "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
 msgstr "Bir Zaman ve Malzeme satırında bir saatin fiyatı: satır için çalışanın oranı, yoksa işçilik kategorisinin oranı, yoksa işçilik kategorisinin varsayılan Faturalandırma Oranı, o gün geçerli."
 
@@ -33161,6 +33176,9 @@ msgstr "Bu faturanın kullanılabilir bir son tarihi yok — Stripe için birini
 
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "Bu fatura {currencyCode} için 1 kur kullanıyor, ancak bugünkü kur ise {currentRate}"
+
+msgid "This invoice was posted before the accounting cutover, and its amount never reached the GL, so payments cannot be applied to it. Posting books what each line would book today: received goods clear GR/IR, goods still in stock add to their inventory cost, used goods go to purchase price variance, and Accounts Payable is credited for the invoice. The invoice itself does not change."
+msgstr "Bu fatura muhasebe geçişinden önce muhasebeleştirildi ve tutarı hiçbir zaman büyük deftere ulaşmadı; bu nedenle faturaya ödeme uygulanamaz. Muhasebeleştirme, her satırın bugün kaydedeceği tutarı kaydeder: teslim alınan mallar GR/IR hesabını kapatır, hâlâ stokta olan mallar stok maliyetine eklenir, kullanılan mallar satın alma fiyat sapmasına gider ve fatura için Borç hesapları alacaklandırılır. Fatura kendisi değişmez."
 
 msgid "This invoice will be billed to the Stripe customer already linked to this Carbon customer. To change its details, edit it in the Stripe dashboard."
 msgstr "Bu fatura, zaten bu Carbon müşterisine bağlı olan Stripe müşterisine faturalanacak. Ayrıntılarını değiştirmek için Stripe panosunda düzenleyin."

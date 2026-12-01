@@ -5483,3 +5483,13 @@ A new stock-out path names which rule it follows in its code comment and has a d
 - A scripted multi-site edit can corrupt brackets; run the typecheck right after it.
 
 **Applies to:** Multi-path fixes run through the Agent tool or `/conductor`.
+
+## A lock checked in the route is not a lock
+
+**Context:** Purchase invoice line routes refused an edit on a posted invoice (`requireUnlocked(isPurchaseInvoiceLocked(...))`), but `createPurchaseInvoiceLine`, `updatePurchaseInvoiceLine` and `mapPurchaseInvoiceLines` did not. The API and MCP call the service function, not the route.
+
+**Problem:** A caller repriced the lines of posted invoices through the API. The invoice list read the new prices, but no journal was written, so the subledger and the GL disagreed and payments were refused for want of a payable. Invoices posted before the accounting cutover could not even be voided to start again.
+
+**Rule:** Put a status lock in the service function every caller runs (`unlockedPurchaseInvoice`, as the sales line operations already did), and check the record named by id is on the parent named (`refuseUnlessOwned` with both keys). A route check is the page's early answer only. When a route guards a write, grep its operation for the same guard.
+
+**Applies to:** every `defineServiceFn` that writes a document's lines; `apps/erp/app/modules/invoicing/invoicing.server.ts`.

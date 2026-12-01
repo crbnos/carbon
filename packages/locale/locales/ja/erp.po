@@ -16469,6 +16469,9 @@ msgstr "請求書番号"
 msgid "Invoice posted and sent via Stripe"
 msgstr "請求書が転記済および Stripe 経由で送信"
 
+msgid "Invoice posted to the GL"
+msgstr "請求書は総勘定元帳に転記済み"
+
 msgid "Invoice Rate"
 msgstr "請求書の為替レート"
 
@@ -21691,6 +21694,9 @@ msgstr "相殺吸収間接費"
 msgid "Offset Account"
 msgstr "相殺勘定"
 
+msgid "Offset for value in the opening balance"
+msgstr "開始残高の金額の相手勘定"
+
 msgid "ok"
 msgstr "OK"
 
@@ -22912,6 +22918,9 @@ msgstr "帳票の部品番号"
 msgid "Part numbers on documents updated"
 msgstr "帳票の部品番号を更新しました"
 
+msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
+msgstr "この請求書の一部は、すでに期首在庫に含まれています。その一部は在庫ではなく、この勘定に転記されます。"
+
 msgid "Part Supersession"
 msgstr "部品後継切替"
 
@@ -23776,6 +23785,9 @@ msgstr "領収書を転記"
 
 msgid "Post Shipment"
 msgstr "出荷を転記する"
+
+msgid "Post to GL"
+msgstr "総勘定元帳に転記する"
 
 msgid "Postal code"
 msgstr "郵便番号"
@@ -32382,6 +32394,9 @@ msgstr "このイシューに適用されるタスクと承認要件のプリセ
 msgid "The preview could not be drawn. It shows the last one that was."
 msgstr "プレビューを描画できませんでした。直前に描画できたプレビューを表示しています。"
 
+msgid "The preview could not be loaded."
+msgstr "プレビューを読み込めませんでした。"
+
 msgid "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
 msgstr "タイム & マテリアル明細の 1 時間の価格：従業員の明細レート。それ以外の場合は労務カテゴリ。それ以外の場合は労務カテゴリの既定請求レート。その日から有効。"
 
@@ -33161,6 +33176,9 @@ msgstr "この請求書は使用可能な支払期日がありません。Stripe
 
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "この請求書は {currencyCode} の為替レートとして 1 を使用していますが、本日の為替レートは {currentRate} です"
+
+msgid "This invoice was posted before the accounting cutover, and its amount never reached the GL, so payments cannot be applied to it. Posting books what each line would book today: received goods clear GR/IR, goods still in stock add to their inventory cost, used goods go to purchase price variance, and Accounts Payable is credited for the invoice. The invoice itself does not change."
+msgstr "この請求書は会計切替前に転記されており、その金額は総勘定元帳に反映されていないため、支払を適用できません。転記すると、各明細を現在の方法で計上した場合と同じ仕訳を計上します。受領済みの品目はGR/IRを消し込み、まだ在庫にある品目は在庫原価に加算し、使用済みの品目は購買価格差異に計上し、買掛金を請求書分だけ貸方に計上します。請求書自体は変更されません。"
 
 msgid "This invoice will be billed to the Stripe customer already linked to this Carbon customer. To change its details, edit it in the Stripe dashboard."
 msgstr "この請求書は、すでにこのCarbon得意先にリンクされているStripe顧客に請求されます。詳細を変更するには、Stripeダッシュボードで編集してください。"

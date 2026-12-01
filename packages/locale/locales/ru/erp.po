@@ -16469,6 +16469,9 @@ msgstr "Номер счета-фактуры"
 msgid "Invoice posted and sent via Stripe"
 msgstr "Счет-фактура проведена и отправлена через Stripe"
 
+msgid "Invoice posted to the GL"
+msgstr "Счет-фактура проведен в главную книгу"
+
 msgid "Invoice Rate"
 msgstr "Валютный курс счета-фактуры"
 
@@ -21691,6 +21694,9 @@ msgstr "Смещение поглощенных накладных расход�
 msgid "Offset Account"
 msgstr "Счет компенсации"
 
+msgid "Offset for value in the opening balance"
+msgstr "Встречный счет для стоимости во входящем остатке"
+
 msgid "ok"
 msgstr "хорошо"
 
@@ -22912,6 +22918,9 @@ msgstr "Номера деталей в документах"
 msgid "Part numbers on documents updated"
 msgstr "Номера деталей в документах обновлены"
 
+msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
+msgstr "Часть этого счета-фактуры уже учтена в начальных остатках. Эта часть проведена по этому счету вместо запасов."
+
 msgid "Part Supersession"
 msgstr "Замещение деталей"
 
@@ -23776,6 +23785,9 @@ msgstr "Отправить квитанцию"
 
 msgid "Post Shipment"
 msgstr "Провести отгрузку"
+
+msgid "Post to GL"
+msgstr "Провести в главную книгу"
 
 msgid "Postal code"
 msgstr "Почтовый индекс"
@@ -32382,6 +32394,9 @@ msgstr "Предварительно установленный пакет за�
 msgid "The preview could not be drawn. It shows the last one that was."
 msgstr "Не удалось отрисовать предпросмотр. Показан последний удачный."
 
+msgid "The preview could not be loaded."
+msgstr "Не удалось загрузить предварительный просмотр."
+
 msgid "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
 msgstr "Цена часа на строке Time & Materials: ставка строки для сотрудника, иначе для категории труда, иначе стандартная ставка выставления счета категории труда, действующая на день."
 
@@ -33161,6 +33176,9 @@ msgstr "Эта Счет-фактура не имеет пригодной дат
 
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "В этом счете-фактуре для {currencyCode} используется курс 1, но курс на сегодня — {currentRate}"
+
+msgid "This invoice was posted before the accounting cutover, and its amount never reached the GL, so payments cannot be applied to it. Posting books what each line would book today: received goods clear GR/IR, goods still in stock add to their inventory cost, used goods go to purchase price variance, and Accounts Payable is credited for the invoice. The invoice itself does not change."
+msgstr "Этот счет-фактура был проведен до перехода на новый учет, и его сумма не попала в главную книгу, поэтому к нему нельзя применить платежи. Проведение отражает то, что каждая строка отразила бы сегодня: полученные товары закрывают GR/IR, товары, которые еще на складе, увеличивают стоимость запасов, использованные товары относятся на отклонение закупочной цены, а кредиторская задолженность кредитуется на сумму счета-фактуры. Сам счет-фактура не меняется."
 
 msgid "This invoice will be billed to the Stripe customer already linked to this Carbon customer. To change its details, edit it in the Stripe dashboard."
 msgstr "Этот счет-фактура будет выставлен покупателю Stripe, уже связанному с этим покупателем Carbon. Чтобы изменить его данные, отредактируйте его в панели Stripe."

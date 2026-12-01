@@ -16469,6 +16469,9 @@ msgstr "发票号码"
 msgid "Invoice posted and sent via Stripe"
 msgstr "发票已过账并通过Stripe发送"
 
+msgid "Invoice posted to the GL"
+msgstr "发票已过账到总账"
+
 msgid "Invoice Rate"
 msgstr "发票汇率"
 
@@ -21691,6 +21694,9 @@ msgstr "抵消吸收的制造费用"
 msgid "Offset Account"
 msgstr "抵消账户"
 
+msgid "Offset for value in the opening balance"
+msgstr "期初余额中价值的抵销科目"
+
 msgid "ok"
 msgstr "确定"
 
@@ -22912,6 +22918,9 @@ msgstr "单据上的零件号"
 msgid "Part numbers on documents updated"
 msgstr "单据上的零件号已更新"
 
+msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
+msgstr "发票的一部分已计入期初库存。该部分改为过账至此科目，而不计入库存。"
+
 msgid "Part Supersession"
 msgstr "零件替代"
 
@@ -23776,6 +23785,9 @@ msgstr "过账收据"
 
 msgid "Post Shipment"
 msgstr "过账发货"
+
+msgid "Post to GL"
+msgstr "过账到总账"
 
 msgid "Postal code"
 msgstr "邮政编码"
@@ -32382,6 +32394,9 @@ msgstr "应用于此问题的预设任务和审批要求捆绑；设置时覆盖
 msgid "The preview could not be drawn. It shows the last one that was."
 msgstr "无法绘制预览。当前显示的是上一次成功绘制的预览。"
 
+msgid "The preview could not be loaded."
+msgstr "无法加载预览。"
+
 msgid "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
 msgstr "时间和物料订单行上一小时的价格：员工的订单行费率，或劳动力分类的费率，或劳动力分类的默认账单费率，有效期为当天。"
 
@@ -33161,6 +33176,9 @@ msgstr "此发票没有可用的截止日期——为Stripe选择一个。"
 
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "此发票对 {currencyCode} 使用汇率 1，但今日汇率为 {currentRate}"
+
+msgid "This invoice was posted before the accounting cutover, and its amount never reached the GL, so payments cannot be applied to it. Posting books what each line would book today: received goods clear GR/IR, goods still in stock add to their inventory cost, used goods go to purchase price variance, and Accounts Payable is credited for the invoice. The invoice itself does not change."
+msgstr "该发票在会计切换之前过账，其金额从未进入总账，因此无法对其核销付款。过账将按各行今天的记账方式入账：已收货物冲销 GR/IR，仍在库存中的货物增加其库存成本，已使用的货物计入采购价格差异，并贷记应付账款。发票本身不会更改。"
 
 msgid "This invoice will be billed to the Stripe customer already linked to this Carbon customer. To change its details, edit it in the Stripe dashboard."
 msgstr "此发票将计费给已链接到此 Carbon 客户的 Stripe 客户。要更改其详细信息，请在 Stripe 仪表板中编辑它。"

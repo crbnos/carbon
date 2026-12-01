@@ -16469,6 +16469,9 @@ msgstr "Numer faktury"
 msgid "Invoice posted and sent via Stripe"
 msgstr "Faktura zaksięgowana i wysłana przez Stripe"
 
+msgid "Invoice posted to the GL"
+msgstr "Faktura zaksięgowana w księdze głównej"
+
 msgid "Invoice Rate"
 msgstr "Kurs wymiany faktury"
 
@@ -21691,6 +21694,9 @@ msgstr "Koszty pośrednie absorbowane przesunięciami"
 msgid "Offset Account"
 msgstr "Konto równoważące"
 
+msgid "Offset for value in the opening balance"
+msgstr "Przeciwzapis wartości w saldzie otwarcia"
+
 msgid "ok"
 msgstr "ok"
 
@@ -22912,6 +22918,9 @@ msgstr "Numery części na dokumentach"
 msgid "Part numbers on documents updated"
 msgstr "Zaktualizowano numery części na dokumentach"
 
+msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
+msgstr "Część tej faktury znajduje się już w zapasach otwarcia. Ta część jest księgowana na tym koncie zamiast w zapasach."
+
 msgid "Part Supersession"
 msgstr "Zastąpienie części"
 
@@ -23776,6 +23785,9 @@ msgstr "Zaksięguj Paragon"
 
 msgid "Post Shipment"
 msgstr "Zaksięguj wysyłkę"
+
+msgid "Post to GL"
+msgstr "Zaksięguj w księdze głównej"
 
 msgid "Postal code"
 msgstr "Kod pocztowy"
@@ -32382,6 +32394,9 @@ msgstr "Wstępnie ustawiony pakiet zadań i wymagań zatwierdzenia stosowany do 
 msgid "The preview could not be drawn. It shows the last one that was."
 msgstr "Nie udało się wygenerować podglądu. Pokazano ostatni poprawnie wygenerowany."
 
+msgid "The preview could not be loaded."
+msgstr "Nie udało się wczytać podglądu."
+
 msgid "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
 msgstr "Cena godziny w linii Time & Materials: stawka linii dla pracownika, inaczej dla kategorii robocizny, inaczej domyślna stawka rozliczeniowa kategorii robocizny, obowiązująca w dniu."
 
@@ -33161,6 +33176,9 @@ msgstr "Ta faktura nie ma użytecznego terminu — wybierz jeden dla Stripe."
 
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "Ta faktura używa kursu 1 dla {currencyCode}, ale dzisiejszy kurs wynosi {currentRate}"
+
+msgid "This invoice was posted before the accounting cutover, and its amount never reached the GL, so payments cannot be applied to it. Posting books what each line would book today: received goods clear GR/IR, goods still in stock add to their inventory cost, used goods go to purchase price variance, and Accounts Payable is credited for the invoice. The invoice itself does not change."
+msgstr "Ta faktura została zaksięgowana przed przełączeniem na księgowość, a jej kwota nigdy nie trafiła do księgi głównej, dlatego nie można do niej przypisać płatności. Księgowanie ujmuje to, co każda pozycja ujęłaby dzisiaj: przyjęte towary rozliczą GR/IR, towary wciąż na stanie zwiększą koszt zapasów, zużyte towary trafią do odchylenia ceny zakupu, a Zobowiązania zostaną uznane kwotą faktury. Sama faktura nie ulega zmianie."
 
 msgid "This invoice will be billed to the Stripe customer already linked to this Carbon customer. To change its details, edit it in the Stripe dashboard."
 msgstr "Ta faktura będzie naliczona klientowi Stripe już połączonemu z tym klientem Carbon. Aby zmienić jego szczegóły, edytuj go w pulpicie Stripe."

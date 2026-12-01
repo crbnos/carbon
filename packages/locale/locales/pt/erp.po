@@ -16469,6 +16469,9 @@ msgstr "Número da Fatura"
 msgid "Invoice posted and sent via Stripe"
 msgstr "Fatura contabilizada e enviada via Stripe"
 
+msgid "Invoice posted to the GL"
+msgstr "Fatura contabilizada no razão"
+
 msgid "Invoice Rate"
 msgstr "Taxa de câmbio da fatura"
 
@@ -21691,6 +21694,9 @@ msgstr "Custos Indiretos Absorvidos Compensados"
 msgid "Offset Account"
 msgstr "Conta de Compensação"
 
+msgid "Offset for value in the opening balance"
+msgstr "Contrapartida do valor no saldo de abertura"
+
 msgid "ok"
 msgstr "ok"
 
@@ -22912,6 +22918,9 @@ msgstr "Números de peça nos documentos"
 msgid "Part numbers on documents updated"
 msgstr "Números de peça nos documentos atualizados"
 
+msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
+msgstr "Parte desta fatura já está no estoque inicial. Essa parte é contabilizada nesta conta, em vez de no estoque."
+
 msgid "Part Supersession"
 msgstr "Substituição de Peça"
 
@@ -23776,6 +23785,9 @@ msgstr "Lançar Recebimento"
 
 msgid "Post Shipment"
 msgstr "Contabilizar remessa"
+
+msgid "Post to GL"
+msgstr "Contabilizar no razão"
 
 msgid "Postal code"
 msgstr "Código postal"
@@ -32382,6 +32394,9 @@ msgstr "O pacote predefinido de tarefas e requisitos de aprovação aplicados a 
 msgid "The preview could not be drawn. It shows the last one that was."
 msgstr "A pré-visualização não pôde ser gerada. Exibindo a última que foi gerada."
 
+msgid "The preview could not be loaded."
+msgstr "Não foi possível carregar a pré-visualização."
+
 msgid "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
 msgstr "O preço de uma hora em uma linha de Tempo & Materiais: a taxa da linha para o funcionário, senão para a categoria de mão de obra, senão a Taxa de Faturamento padrão da categoria de mão de obra, em vigor no dia."
 
@@ -33161,6 +33176,9 @@ msgstr "Esta fatura não possui uma data de vencimento utilizável — escolha u
 
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "Esta fatura usa uma taxa de câmbio de 1 para {currencyCode}, mas a taxa de hoje é {currentRate}"
+
+msgid "This invoice was posted before the accounting cutover, and its amount never reached the GL, so payments cannot be applied to it. Posting books what each line would book today: received goods clear GR/IR, goods still in stock add to their inventory cost, used goods go to purchase price variance, and Accounts Payable is credited for the invoice. The invoice itself does not change."
+msgstr "Esta fatura foi contabilizada antes da migração contábil, e seu valor nunca chegou ao razão, por isso pagamentos não podem ser aplicados a ela. A contabilização lança o que cada linha lançaria hoje: mercadorias recebidas compensam GR/IR, mercadorias ainda em estoque somam ao custo de estoque, mercadorias consumidas vão para a variação de preço de compra, e contas a pagar são creditadas pela fatura. A própria fatura não muda."
 
 msgid "This invoice will be billed to the Stripe customer already linked to this Carbon customer. To change its details, edit it in the Stripe dashboard."
 msgstr "Esta fatura será cobrada do cliente Stripe já vinculado a este cliente Carbon. Para alterar seus detalhes, edite-o no painel Stripe."

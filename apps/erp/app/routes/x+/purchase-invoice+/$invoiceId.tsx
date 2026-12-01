@@ -7,6 +7,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { getLogger } from "@carbon/logger";
 import { RecordOutlet, VStack } from "@carbon/react";
 import { datetime } from "@carbon/utils/datetime";
 import { redirect } from "@carbon/utils/redirect";
@@ -20,7 +21,10 @@ import { useLoaderData, useParams } from "react-router";
 import { DocumentForceDeleteBanner } from "~/components/ForceDelete/DocumentForceDelete";
 import { PanelProvider, ResizablePanels } from "~/components/Layout";
 import { getCurrencyByCode } from "~/modules/accounting/accounting.service";
-import { getDocumentForceDeleteData } from "~/modules/invoicing/invoicing.service";
+import {
+  getDocumentForceDeleteData,
+  purchaseInvoiceLedgerGap
+} from "~/modules/invoicing/invoicing.service";
 import { PurchaseInvoiceHeader } from "~/modules/invoicing/ui";
 import PurchaseInvoiceExplorer from "~/modules/invoicing/ui/PurchaseInvoice/PurchaseInvoiceExplorer";
 import PurchaseInvoiceProperties from "~/modules/invoicing/ui/PurchaseInvoice/PurchaseInvoiceProperties";
@@ -33,6 +37,8 @@ import { getDatabaseClient } from "~/services/database.server";
 import { detailBreadcrumb, type Handle } from "~/utils/handle";
 import { recordMeta } from "~/utils/meta";
 import { path, requestReferrer } from "~/utils/path";
+
+const logger = getLogger("erp", "purchase-invoice");
 
 export const handle: Handle = {
   realtime: [
@@ -94,7 +100,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     currency,
     rampMapping,
     resolvedTax,
-    forceDelete
+    forceDelete,
+    ledgerPosting
   ] = await Promise.all([
     purchaseInvoice.data?.supplierId
       ? getSupplier(client, purchaseInvoice.data.supplierId)
@@ -131,7 +138,28 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       userId,
       documentType: "purchaseInvoice",
       documentId: invoiceId
-    })
+    }),
+    // Post to GL: an Open invoice from before the cutover whose amount
+    // never reached the GL. A failed read only hides the action.
+    purchaseInvoice.data?.status === "Open"
+      ? purchaseInvoiceLedgerGap(getDatabaseClient(), companyId, invoiceId)
+          .then((gap) =>
+            gap.eligible
+              ? {
+                  cutoverDate: gap.cutoverDate,
+                  defaultPostingDate: gap.defaultPostingDate,
+                  defaultOffsetAccountId: gap.defaultOffsetAccountId
+                }
+              : null
+          )
+          .catch((cause) => {
+            logger.warning("Failed to read whether the invoice is in the GL", {
+              invoiceId,
+              error: cause
+            });
+            return null;
+          })
+      : null
   ]);
 
   return {
@@ -150,6 +178,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     rampMapping: rampMapping?.data ?? null,
     resolvedTax: resolvedTax.data,
     taxDate,
+    ledgerPosting,
     ...forceDelete
   };
 }
