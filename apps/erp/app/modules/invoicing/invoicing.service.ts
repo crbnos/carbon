@@ -18696,6 +18696,17 @@ export async function postPurchaseInvoice(
             .insertInto("costLedger")
             .values(reversingCostLedger)
             .execute();
+          // A reversed layer feeds no later issue.
+          await trx
+            .updateTable("costLedger")
+            .set({ remainingQuantity: 0 })
+            .where(
+              "id",
+              "in",
+              plainCostLedgerVoid.map((entry) => entry.id)
+            )
+            .where("companyId", "=", companyId)
+            .execute();
         }
 
         // Reverse variance adjustment children created by this invoice.
