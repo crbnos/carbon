@@ -3,9 +3,52 @@
 Purchase orders, suppliers, supplier quotes, RFQs, supplier returns, purchasing
 planning, and the leases the company pays (ASC 842).
 
-This file is a map. The rule for each behaviour is in the doc comment on the
-function named here, and the proof is in the test named beside it. If this file
-and the code disagree, the code is right: fix this file.
+This file holds only what the code and the tests cannot say. How a feature
+behaves is in its tests; why a function does what it does is in its doc comment.
+If this file and the code disagree, the code is right: fix this file.
+
+## The rules are the test titles
+
+Each test title states one rule of the module. List them before you change
+anything:
+
+```bash
+# Database tests: run on every pull request
+cd e2e && pnpm exec vitest list database/purchasing
+# Unit tests beside the code
+cd apps/erp && pnpm exec vitest list app/modules/purchasing
+```
+
+- Browser flows: `e2e/ui/purchasing/`. They are run by hand, not in CI, so a
+  rule proven only there can break unseen.
+- What a test can make and do (`order.receive()`, `receipt.post()`):
+  `e2e/ui/records/purchasing/`. These are the module's verbs.
+- Lease postings are tested with accounting and invoicing:
+  `e2e/database/accounting/post-lease/`, `e2e/database/invoicing/`,
+  `e2e/database/sql/lease-api-guards.test.sql`, and
+  `packages/utils/src/lease-math.test.ts`.
+
+Write a title as the rule ("a line of another company is not found"), never as
+the mechanism.
+
+## Rules no test proves yet
+
+The code states these. Add the test before you rely on one, then delete its
+line here.
+
+- Planning changes an order only while it is Draft or Planned
+  (`applyPurchasingPlanningActions`, `updatePurchaseOrderLineSchedule`).
+- Deleting a purchase invoice returns its lease payments to Pending
+  (`deletePurchaseInvoiceReleasingLeases`).
+
+## Where to start reading
+
+- Any edit of a released order: `amendPurchaseOrder`.
+- May this order be received or invoiced: `purchaseOrderFundsGate`.
+- Release and approval: `finalizePurchaseOrderAndNotify`,
+  `decidePurchaseOrderApproval`.
+- Planning's writes: `applyPurchasingPlanningActions`.
+- Every lease lifecycle change: `postLeaseAction`.
 
 ## Domain terms
 
@@ -32,37 +75,6 @@ and the code disagree, the code is right: fix this file.
   with its own payments, classification and schedule. A lease with no end date
   is always Short-Term.
 
-## Invariants, and where each is proven
-
-| Rule | Read | Proof |
-|---|---|---|
-| A receipt or invoice is refused unless the order is released and within its approved amount | `purchaseOrderFundsGate` | `e2e/database/purchasing/purchase-order-approval-enforcement.test.ts` |
-| Every edit of a released order goes through one function, under one lock per order; an edit that raises the total past the approved amount sends the order back to approval | `amendPurchaseOrder`, `withPurchaseOrderEditLock`, `settlePurchaseOrderAmendment` | `purchasing.approval.test.ts` |
-| Rejecting such an edit restores the last approved version | `restorePurchaseOrderVersion`, `planPurchaseOrderRestore` | `purchasing.approval.test.ts` |
-| A manual line change on a planning-made order removes its approval bypass | `clearPlanningOrigin` | `e2e/database/purchasing/purchasing-guards.test.ts` |
-| A line is never lowered below what was received or invoiced, and a released order's line is never deleted | `purchaseOrderLineAmendRefusal`, `purchaseOrderLineDeleteRefusal` | `purchasing.approval.test.ts` |
-| Stop Receiving works on a released order only | `shortClosePurchaseOrderLine` | `e2e/database/purchasing/purchase-order-short-close.test.ts` |
-| A changed order date moves only the lines still on the old date | `cascadePurchaseOrderDateToLines` | `e2e/database/purchasing/purchase-order-line-dates.test.ts` |
-| Received and invoiced counters are written relative to the stored value | `updatePurchaseOrderLineRestatingCompletion` | `e2e/database/purchasing/order-line-counters-concurrency.test.ts` |
-| Finalize is the only way a PO, supplier quote or RFQ is released | `finalizePurchaseOrderAndNotify`, `finalizeSupplierQuote`, `finalizePurchasingRfq` | `e2e/database/purchasing/purchasing-finalize.test.ts` |
-| A planning quantity change keeps what was already received | `planningQuantityChange` | `purchasing.apply-purchasing-planning-actions.test.ts` |
-| Planning raises one PO per supplier per week | `findPlanningPurchaseOrder` | `purchasing.planning-purchase-order.test.ts` |
-| A new PO takes the supplier's default contact and location | `defaultPurchaseOrderSupplierParty` | `purchasing.supplier-party.test.ts` |
-| Request Quote makes one Draft RFQ per set of suppliers | `requestQuoteFromItem` | `e2e/database/purchasing/request-quote.test.ts` |
-| A lease's status, classification, measurement and schedule change only through the lease posting | `postLeaseAction` | `e2e/database/accounting/post-lease/post-lease.test.ts` |
-| Past Draft, the API can write only a lease's name, notes, owner and notice date | trigger `lease_api_write_guard` | `e2e/database/sql/lease-api-guards.test.sql` |
-| A Draft lease's term or asset is written together with its payment rows | `updateDraftLease`, `saveDraftLeaseLine` | `e2e/database/accounting/post-lease/draft-lease-writes.test.ts` |
-| Lease arithmetic (payments, present value, schedule, remeasurement) | `packages/utils/src/lease-math.ts` | `packages/utils/src/lease-math.test.ts` |
-
-The purchase order flow in the browser: `e2e/ui/purchasing/purchase-order.e2e.ts`.
-
-Rules the code states that no test proves yet. Add the test before you rely on one:
-
-- Planning changes an order only while it is Draft or Planned
-  (`applyPurchasingPlanningActions`, `updatePurchaseOrderLineSchedule`).
-- Deleting a purchase invoice returns its lease payments to Pending
-  (`deletePurchaseInvoiceReleasingLeases`).
-
 ## Never
 
 - Write `purchaseOrder.status` directly. Use the operation for the transition
@@ -86,11 +98,10 @@ Rules the code states that no test proves yet. Add the test before you rely on o
   `AGENTS.md` (Lessee leases).
 - **items** — supplier parts and their prices live in the items module.
 
-## Commands
+## Typecheck
 
 ```bash
 pnpm exec turbo run typecheck --filter=erp
-cd apps/erp && pnpm exec vitest run app/modules/purchasing
 ```
 
 ## Design records
