@@ -198,7 +198,7 @@ function LeaseAssetInputsGrid({
       value === null ? (
         <span className="text-muted-foreground">—</span>
       ) : (
-        <Money value={value} currencyCode={currencyCode} />
+        <Money value={value} currency={currencyCode} />
       ),
     [currencyCode]
   );

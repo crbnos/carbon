@@ -167,7 +167,7 @@ const LeasePaymentsGrid = ({
         accessorKey: "amount",
         header: t`Amount`,
         cell: ({ row }) => (
-          <Money value={row.original.amount} currencyCode={currencyCode} />
+          <Money value={row.original.amount} currency={currencyCode} />
         )
       }
     ],
@@ -285,7 +285,7 @@ const LeasePaymentsGrid = ({
                 <span className="text-muted-foreground">
                   <Trans>Total Payments</Trans>
                 </span>
-                <Money value={total} currencyCode={currencyCode} />
+                <Money value={total} currency={currencyCode} />
               </span>
             </div>
           </>

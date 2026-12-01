@@ -4,6 +4,7 @@
 
 import { Table as TableBase, Tbody, Td, Th, Thead, Tr } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { DateTime } from "~/components";
 import { IndeterminateCheckbox } from "~/components/Table/components";
@@ -17,7 +18,7 @@ type CounterpartyDocumentsProps = {
   documents: OpenInvoiceRow[];
   payments: OpenPaymentRow[];
   selectedIds: Set<string>;
-  money: (n: number) => string;
+  money: (n: number) => ReactNode;
   onSelectDocument: (
     documents: OpenInvoiceRow[],
     invoiceId: string,

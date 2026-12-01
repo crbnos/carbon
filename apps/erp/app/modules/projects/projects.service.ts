@@ -3224,7 +3224,7 @@ export async function getProjectContracts(
     client
       .from("customerContract")
       .select(
-        "id, customerContractId, name, status, projectId, lines:customerContractLine!customerContractLine_contract_fkey(id, projectId, amendsLineId, billingMethod, fundedAmount, quantity, rate)"
+        "id, customerContractId, name, status, projectId, currencyCode, exchangeRate, lines:customerContractLine!customerContractLine_contract_fkey(id, projectId, amendsLineId, billingMethod, fundedAmount, quantity, rate)"
       )
       .eq("companyId", args.companyId)
       .eq("projectId", args.projectId)
@@ -3232,7 +3232,7 @@ export async function getProjectContracts(
     client
       .from("customerContractLine")
       .select(
-        "contract:customerContract!customerContractLine_contract_fkey!inner(id, customerContractId, name, status, projectId, lines:customerContractLine!customerContractLine_contract_fkey(id, projectId, amendsLineId, billingMethod, fundedAmount, quantity, rate))"
+        "contract:customerContract!customerContractLine_contract_fkey!inner(id, customerContractId, name, status, projectId, currencyCode, exchangeRate, lines:customerContractLine!customerContractLine_contract_fkey(id, projectId, amendsLineId, billingMethod, fundedAmount, quantity, rate))"
       )
       .eq("companyId", args.companyId)
       .eq("projectId", args.projectId)
@@ -3256,6 +3256,8 @@ export async function getProjectContracts(
 export type ProjectContractRevenue = {
   /** Σ the line's months recognized in Carbon or externally. */
   recognizedToDate: number;
+  /** The part of it recognized outside Carbon: no schedule row posted it. */
+  recognizedExternallyToDate: number;
   /** The latest month's progress (0–1); null for Right to Invoice. */
   percentComplete: number | null;
   estimateAtCompletion: number | null;
@@ -3289,12 +3291,16 @@ export async function getProjectContractRevenue(
   for (const month of months.data ?? []) {
     const line = byLine[month.customerContractLineId] ?? {
       recognizedToDate: 0,
+      recognizedExternallyToDate: 0,
       percentComplete: null,
       estimateAtCompletion: null,
       transactionPrice: null
     };
     if (month.status !== "Planned") {
       line.recognizedToDate += Number(month.amount);
+    }
+    if (month.status === "Recognized Externally") {
+      line.recognizedExternallyToDate += Number(month.amount);
     }
     // Ordered by month, so the last month seen is the latest.
     line.percentComplete =

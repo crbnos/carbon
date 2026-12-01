@@ -20,7 +20,8 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  VStack
+  VStack,
+  MoneyText
 } from "@carbon/react";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -105,7 +106,9 @@ export function ARAPWorkbench({
   const bucketMessages = agingBucketMessages(bucketDays);
 
   const money = useCallback(
-    (n: number) => currencyFormatter.format(Number(n)),
+    (n: number) => (
+      <MoneyText value={Number(n)} formatter={currencyFormatter} />
+    ),
     [currencyFormatter]
   );
   const partyIdOf = useCallback(

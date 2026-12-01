@@ -59,12 +59,8 @@ import {
   UnitOfMeasure
 } from "~/components/Form";
 import Grid from "~/components/Grid";
-import {
-  useCurrencyDecimals,
-  useCurrencyFormatter,
-  usePermissions,
-  useUser
-} from "~/hooks";
+import Money from "~/components/Money";
+import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
 import { supplierPartValidator } from "../../items.models";
@@ -483,11 +479,7 @@ function PurchaseHistoryPrice({
   price: number;
   currencyCode: string;
 }) {
-  const formatter = useCurrencyFormatter({
-    rate: true,
-    currency: currencyCode
-  });
-  return <>{formatter.format(price)}</>;
+  return <Money value={price} currency={currencyCode} rate />;
 }
 
 function PriceBreaks({
@@ -504,11 +496,6 @@ function PriceBreaks({
   const currencyDecimals = useCurrencyDecimals(currencyCode);
   const { t } = useLingui();
   // supplierUnitPrice is a RATE, not a settlement amount — see numeric-precision.md
-  const formatter = useCurrencyFormatter({
-    rate: true,
-    currency: currencyCode
-  });
-
   const removeRow = useCallback(
     (index: number) => {
       onChange((prev) => prev.filter((_, i) => i !== index));
@@ -558,7 +545,13 @@ function PriceBreaks({
       {
         accessorKey: "supplierUnitPrice",
         header: t`Unit Price`,
-        cell: ({ row }) => formatter.format(row.original.supplierUnitPrice)
+        cell: ({ row }) => (
+          <Money
+            value={row.original.supplierUnitPrice}
+            currency={currencyCode}
+            rate
+          />
+        )
       }
     ];
 
@@ -587,7 +580,7 @@ function PriceBreaks({
     }
 
     return cols;
-  }, [isDisabled, removeRow, formatter, t]);
+  }, [isDisabled, removeRow, t, currencyCode]);
 
   return (
     <div className="space-y-3 w-full">

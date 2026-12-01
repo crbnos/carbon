@@ -17,7 +17,8 @@ import {
   Tr,
   TruncatedTooltipText,
   useViewport,
-  VStack
+  VStack,
+  MoneyText
 } from "@carbon/react";
 import { distinctItemText } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -28,6 +29,7 @@ import { LuChevronRight, LuImage } from "react-icons/lu";
 import { Link, useParams } from "react-router";
 import { CustomerAvatar, DateTime, MethodIcon } from "~/components";
 import { useUnitOfMeasure } from "~/components/Form/UnitOfMeasure";
+import Money from "~/components/Money";
 import { SummaryHeaderTotal } from "~/components/SummaryHeaderTotal";
 import { SummaryLineList, SummaryLineRow } from "~/components/SummaryLineRow";
 import {
@@ -107,11 +109,12 @@ const LineItems = ({
           key={line.id}
           to={path.to.salesInvoiceLine(invoiceId, line.id)}
           title={itemReadableId}
-          value={formatter.format(total)}
+          value={<MoneyText value={total} formatter={formatter} />}
           description={description}
           meta={
             <>
-              {line.quantity} × {formatter.format(line.unitPrice ?? 0)}{" "}
+              {line.quantity} ×{" "}
+              <MoneyText value={line.unitPrice ?? 0} formatter={formatter} />{" "}
               {
                 unitOfMeasures.find(
                   (uom) => uom.value === line.unitOfMeasureCode
@@ -180,11 +183,14 @@ const LineItems = ({
                   <HStack spacing={4}>
                     <VStack spacing={0}>
                       <span className="font-semibold text-xl whitespace-nowrap">
-                        {formatter.format(total)}
+                        <MoneyText value={total} formatter={formatter} />
                       </span>
                       {shouldConvertCurrency && (
                         <span className="text-muted-foreground text-sm">
-                          {presentationCurrencyFormatter.format(customerTotal)}
+                          <MoneyText
+                            value={customerTotal}
+                            formatter={presentationCurrencyFormatter}
+                          />
                         </span>
                       )}
                     </VStack>
@@ -226,12 +232,17 @@ const LineItems = ({
                         )}
                     </Badge>
                     <Badge variant="green">
-                      {formatter.format(line.unitPrice ?? 0)}{" "}
-                      {
-                        unitOfMeasures.find(
-                          (uom) => uom.value === line.unitOfMeasureCode
-                        )?.label
-                      }
+                      <span>
+                        <MoneyText
+                          value={line.unitPrice ?? 0}
+                          formatter={formatter}
+                        />{" "}
+                        {
+                          unitOfMeasures.find(
+                            (uom) => uom.value === line.unitOfMeasureCode
+                          )?.label
+                        }
+                      </span>
                     </Badge>
                     {discountPercent > 0 ? (
                       <Badge variant="secondary">
@@ -287,12 +298,18 @@ const LineItems = ({
                       </Td>
                       <Td className="text-right">
                         <VStack spacing={0}>
-                          <span>{formatter.format(line.unitPrice ?? 0)}</span>
+                          <span>
+                            <MoneyText
+                              value={line.unitPrice ?? 0}
+                              formatter={formatter}
+                            />
+                          </span>
                           {shouldConvertCurrency && (
                             <span className="text-muted-foreground text-xs">
-                              {presentationCurrencyFormatter.format(
-                                line.convertedUnitPrice ?? 0
-                              )}
+                              <MoneyText
+                                value={line.convertedUnitPrice ?? 0}
+                                formatter={presentationCurrencyFormatter}
+                              />
                             </span>
                           )}
                           {discountPercent > 0 && (
@@ -308,13 +325,17 @@ const LineItems = ({
                       <Td className="text-right">
                         <VStack spacing={0}>
                           <span>
-                            {formatter.format(line.shippingCost ?? 0)}
+                            <MoneyText
+                              value={line.shippingCost ?? 0}
+                              formatter={formatter}
+                            />
                           </span>
                           {shouldConvertCurrency && (
                             <span className="text-muted-foreground text-xs">
-                              {presentationCurrencyFormatter.format(
-                                line.convertedShippingCost ?? 0
-                              )}
+                              <MoneyText
+                                value={line.convertedShippingCost ?? 0}
+                                formatter={presentationCurrencyFormatter}
+                              />
                             </span>
                           )}
                         </VStack>
@@ -326,12 +347,18 @@ const LineItems = ({
                       </Td>
                       <Td className="text-right">
                         <VStack spacing={0}>
-                          <span>{formatter.format(lineSubtotal)}</span>
+                          <span>
+                            <MoneyText
+                              value={lineSubtotal}
+                              formatter={formatter}
+                            />
+                          </span>
                           {shouldConvertCurrency && (
                             <span className="text-muted-foreground text-xs">
-                              {presentationCurrencyFormatter.format(
-                                customerSubtotal
-                              )}
+                              <MoneyText
+                                value={customerSubtotal}
+                                formatter={presentationCurrencyFormatter}
+                              />
                             </span>
                           )}
                         </VStack>
@@ -344,12 +371,18 @@ const LineItems = ({
                       </Td>
                       <Td className="text-right">
                         <VStack spacing={0}>
-                          <span>{formatter.format(lineTaxAmount)}</span>
+                          <span>
+                            <MoneyText
+                              value={lineTaxAmount}
+                              formatter={formatter}
+                            />
+                          </span>
                           {shouldConvertCurrency && (
                             <span className="text-muted-foreground text-xs">
-                              {presentationCurrencyFormatter.format(
-                                customerLineTaxAmount
-                              )}
+                              <MoneyText
+                                value={customerLineTaxAmount}
+                                formatter={presentationCurrencyFormatter}
+                              />
                             </span>
                           )}
                         </VStack>
@@ -362,12 +395,15 @@ const LineItems = ({
                       </Td>
                       <Td className="text-right">
                         <VStack spacing={0}>
-                          <span>{formatter.format(total)}</span>
+                          <span>
+                            <MoneyText value={total} formatter={formatter} />
+                          </span>
                           {shouldConvertCurrency && (
                             <span className="text-muted-foreground text-xs">
-                              {presentationCurrencyFormatter.format(
-                                customerTotal
-                              )}
+                              <MoneyText
+                                value={customerTotal}
+                                formatter={presentationCurrencyFormatter}
+                              />
                             </span>
                           )}
                         </VStack>
@@ -455,11 +491,19 @@ const SalesInvoiceSummary = ({
               </span>
             )}
             <SummaryHeaderTotal
-              value={formatter.format(total)}
+              value={
+                <Money
+                  value={total}
+                  currency={company?.baseCurrencyCode ?? "USD"}
+                />
+              }
               secondaryValue={
-                shouldConvertCurrency
-                  ? presentationCurrencyFormatter.format(customerTotal)
-                  : undefined
+                shouldConvertCurrency ? (
+                  <Money
+                    value={customerTotal}
+                    currency={routeData?.salesInvoice?.currencyCode ?? "USD"}
+                  />
+                ) : undefined
               }
             />
           </div>
@@ -479,10 +523,18 @@ const SalesInvoiceSummary = ({
           <HStack className="justify-between text-sm text-muted-foreground w-full">
             <span>Subtotal:</span>
             <VStack spacing={0} className="items-end">
-              <span>{formatter.format(subtotal)}</span>
+              <span>
+                <Money
+                  value={subtotal}
+                  currency={company?.baseCurrencyCode ?? "USD"}
+                />
+              </span>
               {shouldConvertCurrency && (
                 <span className="text-sm">
-                  {presentationCurrencyFormatter.format(customerSubtotal)}
+                  <Money
+                    value={customerSubtotal}
+                    currency={routeData?.salesInvoice?.currencyCode ?? "USD"}
+                  />
                 </span>
               )}
             </VStack>
@@ -491,10 +543,18 @@ const SalesInvoiceSummary = ({
           <HStack className="justify-between text-sm text-muted-foreground w-full">
             <span>Tax:</span>
             <VStack spacing={0} className="items-end">
-              <span>{formatter.format(tax)}</span>
+              <span>
+                <Money
+                  value={tax}
+                  currency={company?.baseCurrencyCode ?? "USD"}
+                />
+              </span>
               {shouldConvertCurrency && (
                 <span className="text-sm">
-                  {presentationCurrencyFormatter.format(customerTax)}
+                  <Money
+                    value={customerTax}
+                    currency={routeData?.salesInvoice?.currencyCode ?? "USD"}
+                  />
                 </span>
               )}
             </VStack>
@@ -517,12 +577,20 @@ const SalesInvoiceSummary = ({
                   )}
                 </VStack>
                 <VStack spacing={0} className="items-end">
-                  <span>{formatter.format(shippingCost)}</span>
+                  <span>
+                    <Money
+                      value={shippingCost}
+                      currency={company?.baseCurrencyCode ?? "USD"}
+                    />
+                  </span>
                   {shouldConvertCurrency && (
                     <span className="text-sm">
-                      {presentationCurrencyFormatter.format(
-                        customerShippingCost
-                      )}
+                      <Money
+                        value={customerShippingCost}
+                        currency={
+                          routeData?.salesInvoice?.currencyCode ?? "USD"
+                        }
+                      />
                     </span>
                   )}
                 </VStack>
@@ -542,10 +610,18 @@ const SalesInvoiceSummary = ({
           <HStack className="justify-between text-xl font-semibold w-full">
             <span>Total:</span>
             <VStack spacing={0} className="items-end">
-              <span>{formatter.format(total)}</span>
+              <span>
+                <Money
+                  value={total}
+                  currency={company?.baseCurrencyCode ?? "USD"}
+                />
+              </span>
               {shouldConvertCurrency && (
                 <span className="text-sm">
-                  {presentationCurrencyFormatter.format(customerTotal)}
+                  <Money
+                    value={customerTotal}
+                    currency={routeData?.salesInvoice?.currencyCode ?? "USD"}
+                  />
                 </span>
               )}
             </VStack>
@@ -556,7 +632,12 @@ const SalesInvoiceSummary = ({
               <span>
                 <Trans>Progress payment liquidation expected</Trans>
               </span>
-              <span>{formatter.format(routeData.expectedLiquidation)}</span>
+              <span>
+                <Money
+                  value={routeData.expectedLiquidation}
+                  currency={company?.baseCurrencyCode ?? "USD"}
+                />
+              </span>
             </HStack>
           ) : null}
         </VStack>

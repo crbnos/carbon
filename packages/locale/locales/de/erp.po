@@ -31,6 +31,9 @@ msgstr ", {residual}% Restbetrag"
 msgid ", {years}yr"
 msgstr ", {years}J."
 
+msgid ", rounded. Show the exact amount"
+msgstr ", gerundet. Genauen Betrag anzeigen"
+
 #. placeholder {0}: fieldDef?.label ?? condition.field
 msgid "\"{0}\" isn't available on the selected surface(s). Pick another field."
 msgstr "„{0}\" ist auf der/den ausgewählten Oberfläche(n) nicht verfügbar. Wählen Sie ein anderes Feld."
@@ -8538,6 +8541,9 @@ msgstr "Kopiert die Meilensteine, Elemente, Links und geplanten Materialien, Per
 msgid "Copy"
 msgstr "Kopieren"
 
+msgid "Copy {plain}"
+msgstr "{plain} kopieren"
+
 msgid "Copy agreement number"
 msgstr "Vereinbarungsnummer kopieren"
 
@@ -13206,6 +13212,9 @@ msgstr "Alles, was dieser Durchlauf herstellt, landet in einer Charge. Die Werks
 
 msgid "Evidence"
 msgstr "Nachweis"
+
+msgid "Exact amount"
+msgstr "Genauer Betrag"
 
 msgid "Exceeds {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB total — remove some attachments to send."
 msgstr "Überschreitet {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB insgesamt – entfernen Sie einige Anhänge zum Senden."
@@ -22617,6 +22626,9 @@ msgstr "Fremdbearbeitung"
 
 msgid "Outstanding"
 msgstr "Ausstehend"
+
+msgid "over <0/>"
+msgstr "über <0/>"
 
 msgid "Over estimate first"
 msgstr "Zu hohe Schätzungen zuerst"
