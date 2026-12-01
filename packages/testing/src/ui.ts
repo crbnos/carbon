@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { expect, type Locator, type Screen } from "e2e";
-import type { FieldValue, Filled, Form } from "./form.ts";
+import type { FieldValue, FieldValues, Form } from "./form.ts";
 import {
   type ActionKey,
   getFieldId,
@@ -21,9 +21,9 @@ export interface Ui {
   action(key: ActionKey): Action;
   /** Fills the form's fields, in the order given, and saves it. A field given
    *  as undefined is left as it is. */
-  save<Values extends Filled>(
-    form: Form<Values>,
-    values: NoInfer<Values>
+  save<Input extends FieldValues>(
+    form: Form<Input>,
+    input: NoInfer<Input>
   ): Promise<void>;
   /** Taps this scope's submit button and waits for the app to answer. */
   submit(): Promise<void>;
@@ -218,9 +218,9 @@ export function createUi(
     action,
     within,
     submit,
-    async save({ within: key, ...form }, values) {
-      if (key) return within(key).save(form, values);
-      for (const [name, value] of Object.entries(values)) {
+    async save({ within: key, ...form }, input) {
+      if (key) return within(key).save(form, input);
+      for (const [name, value] of Object.entries(input)) {
         if (value !== undefined) await fill(name, value);
       }
       await submit();

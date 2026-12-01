@@ -2,14 +2,20 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { defineRecord, form, row } from "@carbon/testing/helpers";
+import {
+  defineRecord,
+  form,
+  row,
+  type TestFormInput
+} from "@carbon/testing/helpers";
 import type {
   jobCompleteValidator,
   jobValidator
 } from "~/modules/production/production.models";
 
-const newJob = form<typeof jobValidator>();
-const completion = form<typeof jobCompleteValidator>("job.completeDialog");
+const newJob = form<TestFormInput<typeof jobValidator>>();
+const completion =
+  form<TestFormInput<typeof jobCompleteValidator>>("job.completeDialog");
 
 export interface JobInput {
   /** A part made in house (`replenishmentSystem: "Make"`), by the ID the item picker lists. */

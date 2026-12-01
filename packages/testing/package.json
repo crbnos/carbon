@@ -23,6 +23,7 @@
     "e2e": "0.24.0",
     "typescript": "catalog:",
     "vitest": "catalog:",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "zod-form-data": "catalog:"
   }
 }

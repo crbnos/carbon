@@ -10,36 +10,54 @@ import type { ScopeKey } from "./registry.ts";
 export type FieldValue = string | number | boolean;
 
 /** Values by field; one given as undefined is left as it is. */
-export type Filled = Record<string, FieldValue | undefined>;
+export type FieldValues = Record<string, FieldValue | undefined>;
 
-/** The fields of a validator that a test can fill, and what each takes. */
-type Fillable<Output> = {
+/** What a field can hold of `Value`: no null, undefined, file, list or object. A
+ *  value of unknown type is any of them. */
+type Fillable<Value> = unknown extends Value
+  ? FieldValue
+  : Extract<Value, FieldValue>;
+
+/** A key of an object, or of any branch of a union of them, and its value. */
+type KeyOf<Shape> = Shape extends unknown ? keyof Shape & string : never;
+type ValueOf<Shape, Key> = Shape extends unknown
+  ? Key extends keyof Shape
+    ? Shape[Key]
+    : never
+  : never;
+
+type FillableFields<Shape> = {
   [
-    Field in keyof Output as Extract<Output[Field], FieldValue> extends never
+    Key in KeyOf<Shape> as [Fillable<ValueOf<Shape, Key>>] extends [never]
       ? never
-      : Field
-  ]?: Extract<Output[Field], FieldValue>;
+      : Key
+  ]?: Fillable<ValueOf<Shape, Key>>;
 };
 
-/** A form of the app: the fields it has, and what it is found in. */
-export interface Form<Values extends Filled> {
+/**
+ * What a test gives a form, from the validator the app gives it:
+ *
+ *   type PartInput = TestFormInput<typeof partValidator>;
+ *
+ * A field takes what the validator makes of it, whatever the form posts:
+ * `zfd.numeric` is a number, `zfd.checkbox` a boolean. Each is optional. One a
+ * test cannot fill is not there: a file, a list, or the JSON a page posts in a
+ * hidden field. A field the form loses, or a value it no longer takes, stops
+ * the tests compiling.
+ */
+export type TestFormInput<Validator extends z.ZodType> = FillableFields<
+  z.output<Validator>
+>;
+
+/** A form of the app: what it takes, and what it is found in. */
+export interface Form<Input extends FieldValues> {
   /** The dialog or form that holds it; a page's only form needs none. */
   readonly within?: ScopeKey;
-  /** For the type checker alone: what the form takes. */
-  readonly values?: Values;
+  /** For the type checker alone. */
+  readonly input?: Input;
 }
 
-/** What a form takes: `FormValues<typeof newPart>`. */
-export type FormValues<F> = F extends Form<infer Values> ? Values : never;
-
-/**
- * A form, declared once from the validator the app gives it:
- *
- *   const complete = form<typeof jobCompleteValidator>("job.completeDialog");
- *
- * Its fields and values are the validator's, so a field the form loses, or a
- * value it no longer takes, stops the tests compiling.
- */
-export const form = <Validator extends z.ZodType>(
+/** A form, declared once: `form<CompletionInput>("job.completeDialog")`. */
+export const form = <Input extends FieldValues>(
   within?: ScopeKey
-): Form<Fillable<z.infer<Validator>>> => ({ within });
+): Form<Input> => ({ within });

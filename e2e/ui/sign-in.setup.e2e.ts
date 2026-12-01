@@ -3,9 +3,14 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { magicLinkValidator } from "@carbon/auth";
-import { expect, form, test } from "@carbon/testing/helpers";
+import {
+  expect,
+  form,
+  test,
+  type TestFormInput
+} from "@carbon/testing/helpers";
 
-const signIn = form<typeof magicLinkValidator>();
+const signIn = form<TestFormInput<typeof magicLinkValidator>>();
 
 // The email alone signs in: the app takes the local sign-in shortcut
 // (DEV_BYPASS_EMAIL). The session is the MES's too.

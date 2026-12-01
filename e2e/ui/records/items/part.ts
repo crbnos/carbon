@@ -6,9 +6,9 @@ import {
   defineRecord,
   faker,
   form,
-  type FormValues,
   row,
   rows,
+  type TestFormInput,
   unique
 } from "@carbon/testing/helpers";
 import type {
@@ -16,13 +16,16 @@ import type {
   partValidator
 } from "~/modules/items/items.models";
 
-export const newPart = form<typeof partValidator>();
-const costing = form<typeof itemCostValidator>();
+export type PartInput = TestFormInput<typeof partValidator>;
+export type CostInput = TestFormInput<typeof itemCostValidator>;
+
+export const newPart = form<PartInput>();
+const costing = form<CostInput>();
 
 export const part = defineRecord({
   name: "part",
 
-  async create({ app, ui, db, company }, input: FormValues<typeof newPart>) {
+  async create({ app, ui, db, company }, input: PartInput) {
     const readableId = input.id ?? unique("T").replace(" ", "-");
     await app.open("/x/part/new");
     await ui.save(newPart, {
@@ -44,7 +47,7 @@ export const part = defineRecord({
 
   actions: (part, { app, ui }) => ({
     /** Saves the part's costing form. */
-    async setCost(cost: FormValues<typeof costing>) {
+    async setCost(cost: CostInput) {
       await app.open(`/x/part/${part.id}/costing`);
       await ui.save(costing, cost);
     }

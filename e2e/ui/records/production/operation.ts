@@ -2,12 +2,19 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { defineRecord, form, row, rows } from "@carbon/testing/helpers";
+import {
+  defineRecord,
+  form,
+  row,
+  rows,
+  type TestFormInput
+} from "@carbon/testing/helpers";
 import type { nonScrapQuantityValidator } from "@mes/services/models";
 import type { jobOperationValidator } from "~/modules/production/production.models";
 
-const newOperation = form<typeof jobOperationValidator>("job.operationForm");
-const completed = form<typeof nonScrapQuantityValidator>(
+const newOperation =
+  form<TestFormInput<typeof jobOperationValidator>>("job.operationForm");
+const completed = form<TestFormInput<typeof nonScrapQuantityValidator>>(
   "operation.quantityDialog"
 );
 

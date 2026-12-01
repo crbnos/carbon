@@ -6,21 +6,20 @@ import {
   defineRecord,
   faker,
   form,
-  type FormValues,
   row,
+  type TestFormInput,
   unique
 } from "@carbon/testing/helpers";
 import type { supplierValidator } from "~/modules/purchasing/purchasing.models";
 
-const newSupplier = form<typeof supplierValidator>();
+type SupplierInput = TestFormInput<typeof supplierValidator>;
+
+const newSupplier = form<SupplierInput>();
 
 export const supplier = defineRecord({
   name: "supplier",
 
-  async create(
-    { app, ui, db, company },
-    input: FormValues<typeof newSupplier>
-  ) {
+  async create({ app, ui, db, company }, input: SupplierInput) {
     const name = input.name ?? unique(faker.company.name());
     await app.open("/x/supplier/new");
     await ui.save(newSupplier, { ...input, name });

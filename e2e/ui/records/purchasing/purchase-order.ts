@@ -5,25 +5,24 @@
 import {
   defineRecord,
   form,
-  type FormValues,
   row,
-  rows
+  rows,
+  type TestFormInput
 } from "@carbon/testing/helpers";
 import type {
   purchaseOrderLineValidator,
   purchaseOrderValidator
 } from "~/modules/purchasing/purchasing.models";
 
-const newOrder = form<typeof purchaseOrderValidator>();
-const newLine = form<typeof purchaseOrderLineValidator>(
-  "purchaseOrder.lineForm"
-);
+type LineInput = TestFormInput<typeof purchaseOrderLineValidator>;
+
+const newOrder = form<TestFormInput<typeof purchaseOrderValidator>>();
+const newLine = form<LineInput>("purchaseOrder.lineForm");
 
 /** A line of `part`, which the item picker lists by its part ID. */
-export type PurchaseOrderLineInput = { part: { readableId: string } } & Omit<
-  FormValues<typeof newLine>,
-  "itemId"
->;
+export type PurchaseOrderLineInput = Omit<LineInput, "itemId"> & {
+  part: { readableId: string };
+};
 
 export const purchaseOrder = defineRecord({
   name: "purchaseOrder",
