@@ -418,6 +418,9 @@ patchedDependencies:
   vite@8.3.3:
     hash: bfbc624a57532fd1559f5580f0327f34a4ae87ee51b66aea3af0cbf740ad3064
     path: patches/vite@8.3.3.patch
+  yoga-layout@2.0.1:
+    hash: 47865aab0855adbb4665818e697349154516c16a15d38e4ce354c60d88abd1b5
+    path: patches/yoga-layout@2.0.1.patch
 
 importers:
 
@@ -23075,7 +23078,7 @@ snapshots:
       cross-fetch: 3.2.0(encoding@0.1.13)
       emoji-regex: 10.6.0
       queue: 6.0.2
-      yoga-layout: 2.0.1
+      yoga-layout: 2.0.1(patch_hash=47865aab0855adbb4665818e697349154516c16a15d38e4ce354c60d88abd1b5)
     transitivePeerDependencies:
       - encoding
 
@@ -33097,7 +33100,7 @@ snapshots:
 
   yoctocolors@2.1.2: {}
 
-  yoga-layout@2.0.1: {}
+  yoga-layout@2.0.1(patch_hash=47865aab0855adbb4665818e697349154516c16a15d38e4ce354c60d88abd1b5): {}
 
   yoga-layout@3.2.1: {}
 
