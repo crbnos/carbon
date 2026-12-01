@@ -421,7 +421,11 @@ only; its output is read by nothing in the placement path (spec
   dispatches flagged `maintenanceDispatch.takesWorkCenterOffline` (status not
   Completed/Cancelled; outage `[actualStartTime ?? plannedStartTime ?? createdAt,
   actualEndTime ?? plannedEndTime ?? horizon)` on the dispatch's `workCenterId` + its
-  `maintenanceDispatchWorkCenter` rows) — no separate downtime table; completing the
+  `maintenanceDispatchWorkCenter` rows). A `plannedEndTime` that has passed counts as
+  the horizon while the machine is still down: no `actualEndTime`, and the dispatch is
+  In Progress or its `oeeImpact` is Down. Planned maintenance that was never started
+  keeps its window, so one missed service does not close the machine until someone
+  closes the dispatch. No separate downtime table; completing the
   dispatch restores the hours at the next regen. People with no `employeeShift` rows now
   default to the job LOCATION's calendar (rung 3/4 via `getLocationCalendarWindows`),
   not 24×7. A person's shifts are expanded over the horizon once per run

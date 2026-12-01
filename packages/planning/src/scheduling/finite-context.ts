@@ -84,7 +84,7 @@ export async function loadAvailabilityWindows(args: {
   const [workCenterCalendars, outages, locationDefaultWindows] =
     await Promise.all([
       provider.getWorkCenterCalendars([...workCenterIds], rangeStart, rangeEnd),
-      provider.getWorkCenterOutages([...workCenterIds], rangeEnd),
+      provider.getWorkCenterOutages([...workCenterIds], now, rangeEnd),
       // People with no employeeShift rows default to the job location's calendar
       // (plant hours), not 24×7 — matching the default machine window so
       // unconfigured labor is non-constraining within plant hours.

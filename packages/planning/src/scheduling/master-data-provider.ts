@@ -234,12 +234,16 @@ export interface MasterDataProvider {
     rangeStart: number,
     rangeEnd: number
   ): Promise<Map<string, CalendarWindow[]>>;
-  /** Open maintenance outages per work center (`downtimeOutages`). */
+  /** Open maintenance outages per work center at `now` (`downtimeOutages`). */
   getWorkCenterOutages(
     workCenterIds: string[],
+    now: number,
     rangeEnd: number
   ): Promise<Map<string, CalendarWindow[]>>;
-  /** The calendars less the outages: the hours a work center can really run. */
+  /**
+   * The calendars less the outages: the hours a work center can really run.
+   * `rangeStart` is the run's now.
+   */
   getWorkCenterAvailability(
     workCenterIds: string[],
     rangeStart: number,
@@ -1332,7 +1336,7 @@ export class KyselyMasterDataProvider implements MasterDataProvider {
   ): Promise<Map<string, CalendarWindow[]>> {
     const [calendars, outages] = await Promise.all([
       this.getWorkCenterCalendars(workCenterIds, rangeStart, rangeEnd),
-      this.getWorkCenterOutages(workCenterIds, rangeEnd)
+      this.getWorkCenterOutages(workCenterIds, rangeStart, rangeEnd)
     ]);
     return closeOutages(calendars, outages);
   }
@@ -1479,13 +1483,11 @@ export class KyselyMasterDataProvider implements MasterDataProvider {
   /**
    * Outage windows per work center from OPEN maintenance dispatches flagged
    * takesWorkCenterOffline (derived, not stored — completing the dispatch
-   * restores the hours at the next regen). One dispatch is down from
-   * (actualStartTime ?? plannedStartTime ?? createdAt) to
-   * (actualEndTime ?? plannedEndTime ?? rangeEnd — open-ended = down to the
-   * horizon), and applies to its own workCenterId AND every joined work center.
+   * restores the hours at the next regen). `downtimeOutages` has the rule.
    */
   async getWorkCenterOutages(
     workCenterIds: string[],
+    now: number,
     rangeEnd: number
   ): Promise<Map<string, CalendarWindow[]>> {
     if (workCenterIds.length === 0) return new Map();
@@ -1494,6 +1496,7 @@ export class KyselyMasterDataProvider implements MasterDataProvider {
         this.loadOfflineDispatches()
       )),
       workCenterIds,
+      now,
       rangeEnd
     });
   }
@@ -1509,7 +1512,9 @@ export class KyselyMasterDataProvider implements MasterDataProvider {
         "plannedEndTime",
         "actualStartTime",
         "actualEndTime",
-        "createdAt"
+        "createdAt",
+        "status",
+        "oeeImpact"
       ])
       .where("companyId", "=", this.companyId)
       .where("takesWorkCenterOffline", "=", true)

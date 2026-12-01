@@ -472,7 +472,7 @@ it.each([RANGE_START, utc("2026-01-05T09:00:00Z")])(
             rangeStart,
             rangeEnd
           }),
-        getWorkCenterOutages: async (_ids, rangeEnd) =>
+        getWorkCenterOutages: async (_ids, _now, rangeEnd) =>
           new Map([["wc", [{ start: downFrom, end: rangeEnd }]]]),
         getLocationCalendarWindows: async () => []
       },

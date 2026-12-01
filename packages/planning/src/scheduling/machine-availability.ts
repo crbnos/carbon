@@ -21,6 +21,7 @@
  * and `closeOutages`.
  */
 
+import type { Database } from "@carbon/database";
 import {
   type CalendarShiftRow,
   type CalendarWindow,
@@ -202,11 +203,17 @@ type Instant = Date | string;
 /**
  * Outage windows per work center from open maintenance dispatches flagged
  * `takesWorkCenterOffline`. A dispatch is down from (actualStartTime ??
- * plannedStartTime ?? createdAt) to (actualEndTime ?? plannedEndTime ??
- * `rangeEnd`: no end estimate means down until further notice), on its own
- * work center and every work center joined to it. Only `workCenterIds` are
+ * plannedStartTime ?? createdAt) to its end, on its own work center and every
+ * work center joined to it. The end is actualEndTime ?? plannedEndTime; with no
+ * end, or with a planned end that has passed while the machine is still down,
+ * it is `rangeEnd`: down until further notice. Only `workCenterIds` are
  * returned. An `alwaysOn` station is not exempt: a broken lights-out machine
  * is still down.
+ *
+ * Still down, past its planned end: the work is In Progress, or the machine is
+ * reported Down and nobody has started on it. Planned maintenance that was
+ * never started keeps its window: the machine runs, and one missed service must
+ * not take it off the schedule until someone closes the dispatch.
  */
 export function downtimeOutages(args: {
   dispatches: {
@@ -217,12 +224,15 @@ export function downtimeOutages(args: {
     actualStartTime: Instant | null;
     actualEndTime: Instant | null;
     createdAt: Instant;
+    status: Database["public"]["Enums"]["maintenanceDispatchStatus"];
+    oeeImpact: Database["public"]["Enums"]["oeeImpact"];
   }[];
   dispatchWorkCenters: {
     maintenanceDispatchId: string;
     workCenterId: string;
   }[];
   workCenterIds: string[];
+  now: number;
   rangeEnd: number;
 }): Map<string, CalendarWindow[]> {
   const joined = new Map<string, string[]>();
@@ -240,7 +250,12 @@ export function downtimeOutages(args: {
         dispatch.createdAt
     );
     const endAt = dispatch.actualEndTime ?? dispatch.plannedEndTime;
-    const end = endAt ? toInstantMs(endAt) : args.rangeEnd;
+    const estimatedEnd = endAt ? toInstantMs(endAt) : args.rangeEnd;
+    const stillDown =
+      !dispatch.actualEndTime &&
+      (dispatch.status === "In Progress" || dispatch.oeeImpact === "Down");
+    const end =
+      stillDown && estimatedEnd <= args.now ? args.rangeEnd : estimatedEnd;
     const affected = new Set(
       [dispatch.workCenterId, ...(joined.get(dispatch.id) ?? [])].filter(
         (id): id is string => id !== null && wanted.has(id)

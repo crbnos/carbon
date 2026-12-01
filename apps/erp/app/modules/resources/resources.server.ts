@@ -911,6 +911,7 @@ const dispatchTimeFields = [
 // Field changes that can move a work center's downtime window.
 const scheduleAffectingFields = new Set<string>([
   "status",
+  "oeeImpact",
   "workCenterId",
   ...dispatchTimeFields
 ]);
@@ -921,9 +922,9 @@ const scheduleAffectingFields = new Set<string>([
  * @remarks
  * Refused when any of the dispatches is Completed or Cancelled. An empty
  * value clears the field. Setting the status to In Progress stamps the actual
- * start, and to Completed the actual end. A change to the status, work center
- * or timing of a dispatch that takes its work center offline moves the
- * downtime window, so the scheduler is told for each such work center.
+ * start, and to Completed the actual end. A change to the status, OEE impact,
+ * work center or timing of a dispatch that takes its work center offline moves
+ * the downtime window, so the scheduler is told for each such work center.
  * Completing closes every open timecard, so their labor is posted; when that
  * fails, the field is still set and `warning` says so.
  *
