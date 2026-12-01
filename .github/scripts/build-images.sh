@@ -31,7 +31,7 @@ args=""
 
 # erp and mes share the root Dockerfile's deps stage.
 node=(Dockerfile .dockerignore package.json pnpm-lock.yaml pnpm-workspace.yaml
-  .npmrc turbo.json lingui.config.js apps/erp apps/mes packages patches scripts)
+  turbo.json lingui.config.js apps/erp apps/mes packages patches scripts)
 
 case "$name" in
   erp | mes)
@@ -44,7 +44,7 @@ case "$name" in
     file=Dockerfile
     target=bootstrap
     paths=(Dockerfile .dockerignore package.json pnpm-lock.yaml pnpm-workspace.yaml
-      .npmrc patches packages/config packages/database)
+      patches packages/config packages/database)
     ;;
   edge-functions)
     file=packages/database/supabase/edge-runtime/Dockerfile

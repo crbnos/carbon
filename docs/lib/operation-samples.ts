@@ -2,7 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { DEFAULT_APP_ORIGIN, DEFAULT_MCP_ENDPOINT } from "@/components/api/config-constants";
+import {
+  DEFAULT_APP_ORIGIN,
+  DEFAULT_MCP_ENDPOINT
+} from "@/components/api/config-constants";
 import type { JsonSchemaNode } from "@/components/api/schema-table";
 
 /**
@@ -36,7 +39,7 @@ export type SampleKey = `http.${HttpLang}` | "mcp";
 
 export const SAMPLE_KEYS: SampleKey[] = [
   ...HTTP_LANGS.map((l) => `http.${l}` as SampleKey),
-  "mcp",
+  "mcp"
 ];
 
 /** The shiki grammar to highlight each sample with. */
@@ -49,7 +52,7 @@ export const SAMPLE_GRAMMAR: Record<SampleKey, string> = {
   "http.java": "java",
   "http.php": "php",
   "http.ruby": "ruby",
-  mcp: "javascript",
+  mcp: "javascript"
 };
 
 /** Dropdown labels — the language's own spelling, not its key. */
@@ -73,7 +76,9 @@ function exampleArg(prop: unknown): unknown {
   const p = prop as JsonSchemaNode;
   if (Array.isArray(p.enum) && p.enum.length > 0) return p.enum[0];
   if (p.default !== undefined) return p.default;
-  const type = Array.isArray(p.type) ? p.type.find((t) => t !== "null") : p.type;
+  const type = Array.isArray(p.type)
+    ? p.type.find((t) => t !== "null")
+    : p.type;
   switch (type) {
     case "number":
     case "integer":
@@ -136,8 +141,10 @@ export function buildOperationSamples(
   const curl = [
     `curl -X POST '${url}' \\`,
     `  -H 'Authorization: Bearer <api-key>' \\`,
-    hasArgs ? `  -H 'Content-Type: application/json' \\` : `  -H 'Content-Type: application/json'`,
-    ...(hasArgs ? [`  -d '${indent(body, 2)}'`] : []),
+    hasArgs
+      ? `  -H 'Content-Type: application/json' \\`
+      : `  -H 'Content-Type: application/json'`,
+    ...(hasArgs ? [`  -d '${indent(body, 2)}'`] : [])
   ].join("\n");
 
   const javascript = `const response = await fetch("${url}", {
@@ -266,7 +273,7 @@ data = JSON.parse(response.body)`;
     "http.java": java,
     "http.php": php,
     "http.ruby": ruby,
-    mcp,
+    mcp
   };
 }
 

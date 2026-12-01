@@ -1,6 +1,6 @@
 -- Historical posting balances survive account/ancestor deactivation in every
 -- financial-report balance RPC, with and without period-close snapshots.
--- Run: pnpm exec tsx scripts/run-local-accounting-check.ts psql -X -f e2e/database/sql/accounting-historical-balances.test.sql
+-- Run: pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -f e2e/database/sql/accounting-historical-balances.test.sql
 \set ON_ERROR_STOP on
 BEGIN;
 SET LOCAL "app.sync_in_progress" = 'true';

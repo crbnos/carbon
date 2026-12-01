@@ -3,7 +3,7 @@
 -- itemStockQuantities."quantityNonNettable" as stock moves and flags change.
 -- Run from the repository root against an existing local database that has at
 -- least one company with a user, a location and an item:
--- pnpm exec tsx scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 -f e2e/database/sql/non-nettable-storage.test.sql
+-- pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 -f e2e/database/sql/non-nettable-storage.test.sql
 -- Every fixture row is confined to the rolled-back transaction.
 \set ON_ERROR_STOP on
 BEGIN;

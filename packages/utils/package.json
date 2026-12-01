@@ -17,7 +17,6 @@
     "@types/lodash.template": "4.5.3",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "dompurify": "catalog:",
     "nanoid": "catalog:",
     "react": "catalog:",
     "sst": "catalog:",

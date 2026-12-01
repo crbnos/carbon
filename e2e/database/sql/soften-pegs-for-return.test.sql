@@ -1,7 +1,7 @@
 -- soften_pegs_for_return: a negative receipt on a grouped PO line takes the units back
 -- from the excess, then from the Hard pegs latest first, and turns those pegs Soft.
 -- Isolated fixture company; no existing business data is read or edited. Always rolls back.
--- Run: pnpm exec tsx scripts/run-local-accounting-check.ts psql -X -f e2e/database/sql/soften-pegs-for-return.test.sql
+-- Run: pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -f e2e/database/sql/soften-pegs-for-return.test.sql
 \set ON_ERROR_STOP on
 BEGIN;
 SET LOCAL statement_timeout = '60s';
