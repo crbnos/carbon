@@ -5,8 +5,6 @@
     "@carbon/utils": "workspace:*",
     "@simplewebauthn/types": "^12.0.0",
     "@types/react": "catalog:",
-    "dompurify": "catalog:",
-    "nanoid": "catalog:",
     "sst": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:",

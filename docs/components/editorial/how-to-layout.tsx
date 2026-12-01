@@ -14,7 +14,14 @@ import { SidebarNav } from "./sidebar-nav";
 
 function FooterChevron({ dir }: { dir: "left" | "right" }) {
   return (
-    <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true" className="shrink-0">
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 14 14"
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0"
+    >
       <path
         d={dir === "left" ? "M8.5 3.5L5 7l3.5 3.5" : "M5.5 3.5L9 7l-3.5 3.5"}
         stroke="rgba(38,35,35,0.55)"
@@ -27,7 +34,15 @@ function FooterChevron({ dir }: { dir: "left" | "right" }) {
 }
 
 /** Prev/next chapter card — mirrors the ContentFooter cards, but switches chapter via goTo. */
-function ChapterCard({ dir, title, onSelect }: { dir: "prev" | "next"; title: string; onSelect: () => void }) {
+function ChapterCard({
+  dir,
+  title,
+  onSelect
+}: {
+  dir: "prev" | "next";
+  title: string;
+  onSelect: () => void;
+}) {
   const next = dir === "next";
   return (
     <button
@@ -52,8 +67,23 @@ function ChapterCard({ dir, title, onSelect }: { dir: "prev" | "next"; title: st
 
 function PanelIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" className="shrink-0">
-      <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2.2" stroke="rgba(38,35,35,0.5)" strokeWidth="1.3" />
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <rect
+        x="1.75"
+        y="2.75"
+        width="12.5"
+        height="10.5"
+        rx="2.2"
+        stroke="rgba(38,35,35,0.5)"
+        strokeWidth="1.3"
+      />
       <path d="M6.25 3v10" stroke="rgba(38,35,35,0.5)" strokeWidth="1.3" />
     </svg>
   );
@@ -62,20 +92,34 @@ function PanelIcon() {
 /** Mobile-only context bar — takes the slot the flow subnav holds on desktop. Shows
  *  where you are (chapter / current section, the section tracking the scrollspy) and
  *  opens the nav drawer, so the whole guide is one tap away without a row of chips. */
-function MobileContextBar({ chapter, section }: { chapter: string; section?: string }) {
+function MobileContextBar({
+  chapter,
+  section
+}: {
+  chapter: string;
+  section?: string;
+}) {
   return (
     <button
       type="button"
-      onClick={() => window.dispatchEvent(new CustomEvent("carbon:open-mobile-nav"))}
+      onClick={() =>
+        window.dispatchEvent(new CustomEvent("carbon:open-mobile-nav"))
+      }
       className="fixed inset-x-0 top-16 z-[55] flex h-13 items-center min-[1000px]:hidden"
-      style={{ background: "#F5F5F2", borderBottom: "1px solid #E8E7E6", boxShadow: "0 1px 0 0 #fff" }}
+      style={{
+        background: "#F5F5F2",
+        borderBottom: "1px solid #E8E7E6",
+        boxShadow: "0 1px 0 0 #fff"
+      }}
     >
       {/* sr-only prefix keeps the visible flow/title text in the accessible name (Label in Name). */}
       <span className="sr-only">Open contents: </span>
       <span className="mx-auto flex w-full max-w-360 items-center gap-[11px] px-6">
         <PanelIcon />
         <span className="min-w-0 flex-1 truncate text-left text-ed-14 font-book tracking-[0.15px] text-ink-ui">
-          <span className={section ? "text-ink-faint" : undefined}>{chapter}</span>
+          <span className={section ? "text-ink-faint" : undefined}>
+            {chapter}
+          </span>
           {section ? (
             <>
               <span className="mx-[7px] text-ed-ink/30">/</span>
@@ -83,7 +127,14 @@ function MobileContextBar({ chapter, section }: { chapter: string; section?: str
             </>
           ) : null}
         </span>
-        <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true" className="shrink-0">
+        <svg
+          width="13"
+          height="13"
+          viewBox="0 0 14 14"
+          fill="none"
+          aria-hidden="true"
+          className="shrink-0"
+        >
           <path
             d="M3.5 5.5L7 9l3.5-3.5"
             stroke="rgba(38,35,35,0.45)"
@@ -99,8 +150,21 @@ function MobileContextBar({ chapter, section }: { chapter: string; section?: str
 
 function ClockIcon() {
   return (
-    <svg width="12" height="12" viewBox="0 0 14 14" fill="none" aria-hidden="true" className="shrink-0">
-      <circle cx="7" cy="7" r="5.25" stroke="rgba(38,35,35,0.42)" strokeWidth="1.2" />
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 14 14"
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <circle
+        cx="7"
+        cy="7"
+        r="5.25"
+        stroke="rgba(38,35,35,0.42)"
+        strokeWidth="1.2"
+      />
       <path
         d="M7 4.2V7l1.9 1.15"
         stroke="rgba(38,35,35,0.42)"
@@ -127,12 +191,19 @@ export function HowToLayout({ bodies }: { bodies: ReactNode[] }) {
 
   return (
     <main className="min-h-screen bg-[#fbfbf8]" style={{ paddingTop: "116px" }}>
-      <MobileContextBar chapter={currentChapter.title} section={currentChapter.items[active.item]?.title} />
+      <MobileContextBar
+        chapter={currentChapter.title}
+        section={currentChapter.items[active.item]?.title}
+      />
       <div className="mx-auto flex w-full max-w-360 px-5">
         {/* Sidebar (desktop) — sticky, self-start so it tracks the page scroll instead
             of stretching; scrolls internally only if it outgrows the viewport. */}
         <aside className="sticky top-29 hidden max-h-[calc(100dvh-116px)] w-65 shrink-0 self-start overflow-y-auto scrollbar-hidden-until-scroll nav-scroll-fade pb-10 pl-[50px] pr-2.5 pt-10 min-[1000px]:block">
-          <SidebarNav chapters={chapters} active={active} onActiveChange={goTo} />
+          <SidebarNav
+            chapters={chapters}
+            active={active}
+            onActiveChange={goTo}
+          />
           <NavScrollChevron />
         </aside>
 
@@ -148,7 +219,7 @@ export function HowToLayout({ bodies }: { bodies: ReactNode[] }) {
                   background:
                     "linear-gradient(180deg, rgba(251, 251, 248, 0.50) 0%, rgba(251, 251, 248, 0.00) 100%)",
                   boxShadow:
-                    "0 0 0 1px #FFF inset, 0 0 0 1px rgba(0, 0, 0, 0.12), 0 2px 2px 0 rgba(0, 0, 0, 0.02)",
+                    "0 0 0 1px #FFF inset, 0 0 0 1px rgba(0, 0, 0, 0.12), 0 2px 2px 0 rgba(0, 0, 0, 0.02)"
                 }}
               >
                 {currentChapter.label} — {currentChapter.slug.toUpperCase()}
@@ -170,7 +241,10 @@ export function HowToLayout({ bodies }: { bodies: ReactNode[] }) {
             <footer className="mt-16 border-t border-ed-ink/12 pt-[26px]">
               <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
                 <PageFeedback key={active.chapter} variant="editorial" />
-                <EditOnGitHub path={currentChapter.editPath} variant="editorial" />
+                <EditOnGitHub
+                  path={currentChapter.editPath}
+                  variant="editorial"
+                />
               </div>
               {(prevInFlow || nextInFlow) && (
                 <nav className="mt-[22px] grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -179,7 +253,9 @@ export function HowToLayout({ bodies }: { bodies: ReactNode[] }) {
                       <ChapterCard
                         dir="prev"
                         title={prevInFlow.chapter.title}
-                        onSelect={() => goTo({ chapter: prevInFlow.index, item: 0 })}
+                        onSelect={() =>
+                          goTo({ chapter: prevInFlow.index, item: 0 })
+                        }
                       />
                     )}
                   </div>
@@ -188,7 +264,9 @@ export function HowToLayout({ bodies }: { bodies: ReactNode[] }) {
                       <ChapterCard
                         dir="next"
                         title={nextInFlow.chapter.title}
-                        onSelect={() => goTo({ chapter: nextInFlow.index, item: 0 })}
+                        onSelect={() =>
+                          goTo({ chapter: nextInFlow.index, item: 0 })
+                        }
                       />
                     )}
                   </div>

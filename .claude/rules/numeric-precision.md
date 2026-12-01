@@ -2,9 +2,9 @@
 paths:
   - "packages/database/src/precision.ts"
   - "packages/utils/src/format.ts"
-  - "packages/checks/src/conformance/migrations/**"
-  - "packages/checks/src/conformance/numbers/**"
-  - "packages/checks/src/sources/typescript.ts"
+  - "ci/checks/src/conformance/migrations/**"
+  - "ci/checks/src/conformance/numbers/**"
+  - "ci/checks/src/sources/typescript.ts"
   - "packages/form/src/components/Number.tsx"
   - "packages/ee/src/accounting/providers/xero/serialize.ts"
   - "apps/erp/app/components/Form/TaxFields.tsx"
@@ -276,7 +276,7 @@ Four checks in `@carbon/checks` guard the standard: `no-derived-percent-column`
 (SQL migrations), `no-raw-rounding`, `no-inline-fraction-digits` and
 `no-currency-string-in-jsx` (the first three over all app TS via
 `sources/typescript.ts`). The last is a rule of the `carbon` oxlint plugin
-(`packages/checks/oxlint-plugins/carbon.mjs`), enabled for the apps' and
+(`ci/checks/oxlint-plugins/carbon.mjs`), enabled for the apps' and
 packages' `.tsx` in the root `oxlint.config.ts`, so the editor shows it. It
 resolves each formatter through its binding (the hook, or a raw currency
 `Intl.NumberFormat`); one that arrives as a prop counts when the file binds a

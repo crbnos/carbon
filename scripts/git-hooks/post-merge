@@ -18,7 +18,7 @@ fi
 # service file, regenerate so the header/tool list matches the merged source.
 if echo "$changed" | grep -q '\.service\.ts$'; then
     echo "🔧 Merge touched *.service.ts — regenerating MCP tool metadata..."
-    # Using turbo to cache this so we can avoid a 100 s ts-morph pass
+    # Using turbo to cache this so we can avoid type-checking the ERP again
     pnpm exec turbo run //#generate:mcp --output-logs=errors-only
 fi
 

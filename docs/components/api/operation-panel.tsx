@@ -14,18 +14,18 @@
  */
 
 import { useState } from "react";
-import { applyConfig, useApiConfig } from "./config-context";
 import {
   HTTP_LANG_LABELS as LANG_LABEL,
   HTTP_LANGS,
   type HttpLang,
   type SampleKey,
-  type Transport,
+  type Transport
 } from "@/lib/operation-samples";
+import { applyConfig, useApiConfig } from "./config-context";
 
 const TRANSPORT_LABEL: Record<Transport, string> = {
   http: "HTTP",
-  mcp: "MCP",
+  mcp: "MCP"
 };
 
 function CopyButton({ text }: { text: string }) {
@@ -47,7 +47,7 @@ function CopyButton({ text }: { text: string }) {
 
 function LangSelect({
   value,
-  onChange,
+  onChange
 }: {
   value: HttpLang;
   onChange: (v: HttpLang) => void;
@@ -61,7 +61,11 @@ function LangSelect({
         className="cursor-pointer appearance-none rounded-md border border-ed-dark-line-2 bg-ed-dark-surface py-1 pl-2.5 pr-[26px] font-mono text-ed-12 text-ed-text-faint transition-colors hover:border-ed-dark-line-3 hover:text-white focus:border-ed-dark-line-3 focus:outline-none"
       >
         {HTTP_LANGS.map((l) => (
-          <option key={l} value={l} className="bg-ed-dark-bg text-ed-text-faint">
+          <option
+            key={l}
+            value={l}
+            className="bg-ed-dark-bg text-ed-text-faint"
+          >
             {LANG_LABEL[l]}
           </option>
         ))}
@@ -90,7 +94,7 @@ export function OperationPanel({
   samples,
   highlighted,
   httpPath,
-  responseHtml,
+  responseHtml
 }: {
   samples: Record<SampleKey, string>;
   highlighted: Record<SampleKey, string>;
@@ -107,45 +111,47 @@ export function OperationPanel({
   return (
     <div className="flex flex-col gap-4">
       <Panel>
-      <div className="flex h-11 items-center justify-between gap-2 border-b border-ed-dark-line pr-2 pl-2">
-        <div
-          role="tablist"
-          aria-label="Transport"
-          className="flex min-w-0 items-center gap-1"
-        >
-          {(Object.keys(TRANSPORT_LABEL) as Transport[]).map((t) => (
-            <button
-              key={t}
-              type="button"
-              role="tab"
-              aria-selected={transport === t}
-              onClick={() => setTransport(t)}
-              className={`rounded-md px-2.5 py-1 font-mono text-ed-12 transition-colors ${
-                transport === t
-                  ? "bg-ed-dark-surface text-white"
-                  : "text-ed-text-faint hover:text-white"
-              }`}
-            >
-              {TRANSPORT_LABEL[t]}
-            </button>
-          ))}
-          <span className="ml-1.5 truncate font-mono text-ed-12 text-ed-text-muted">
-            {transport === "http" ? `POST ${httpPath}` : "call_tool"}
-          </span>
+        <div className="flex h-11 items-center justify-between gap-2 border-b border-ed-dark-line pr-2 pl-2">
+          <div
+            role="tablist"
+            aria-label="Transport"
+            className="flex min-w-0 items-center gap-1"
+          >
+            {(Object.keys(TRANSPORT_LABEL) as Transport[]).map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={transport === t}
+                onClick={() => setTransport(t)}
+                className={`rounded-md px-2.5 py-1 font-mono text-ed-12 transition-colors ${
+                  transport === t
+                    ? "bg-ed-dark-surface text-white"
+                    : "text-ed-text-faint hover:text-white"
+                }`}
+              >
+                {TRANSPORT_LABEL[t]}
+              </button>
+            ))}
+            <span className="ml-1.5 truncate font-mono text-ed-12 text-ed-text-muted">
+              {transport === "http" ? `POST ${httpPath}` : "call_tool"}
+            </span>
+          </div>
+          {transport === "http" && (
+            <LangSelect value={lang} onChange={setLang} />
+          )}
         </div>
-        {transport === "http" && <LangSelect value={lang} onChange={setLang} />}
-      </div>
-      <div className="relative">
-        <CopyButton
-          text={applyConfig(samples[key], base, apiKey, false, appBase)}
-        />
-        <div
-          className="api-shiki"
-          dangerouslySetInnerHTML={{
-            __html: applyConfig(highlighted[key], base, apiKey, true, appBase),
-          }}
-        />
-      </div>
+        <div className="relative">
+          <CopyButton
+            text={applyConfig(samples[key], base, apiKey, false, appBase)}
+          />
+          <div
+            className="api-shiki"
+            dangerouslySetInnerHTML={{
+              __html: applyConfig(highlighted[key], base, apiKey, true, appBase)
+            }}
+          />
+        </div>
       </Panel>
 
       {responseHtml && (

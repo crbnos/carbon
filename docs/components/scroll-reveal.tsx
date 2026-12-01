@@ -21,10 +21,14 @@ import type { ReactNode } from "react";
 
 export function ScrollReveal({
   children,
-  className,
+  className
 }: {
   children: ReactNode;
   className?: string;
 }) {
-  return <div className={`scroll-reveal${className ? ` ${className}` : ""}`}>{children}</div>;
+  return (
+    <div className={`scroll-reveal${className ? ` ${className}` : ""}`}>
+      {children}
+    </div>
+  );
 }

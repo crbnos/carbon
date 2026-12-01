@@ -37,7 +37,6 @@
     "@orpc/openapi": "catalog:",
     "@orpc/openapi-client": "catalog:",
     "@supabase/supabase-js": "catalog:",
-    "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

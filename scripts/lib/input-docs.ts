@@ -6,40 +6,52 @@ import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import {
   type CallExpression,
-  Node,
-  SyntaxKind,
-  type VariableDeclaration,
-  VariableDeclarationKind
-} from "ts-morph";
+  isCallExpression,
+  isIdentifier,
+  isNoSubstitutionTemplateLiteral,
+  isObjectLiteralExpression,
+  isPropertyAccessExpression,
+  isPropertyAssignment,
+  isStringLiteral,
+  isVariableDeclaration,
+  type Node,
+  NodeFlags
+} from "typescript/ast";
+import type { Program } from "typescript/sync";
+import { definitionOf, descendantsOf, propertyOf, valueOf } from "./program";
 
 /** The `input:` expression of a `defineServiceFn({ … })` call. */
 function inputOf(call: CallExpression): Node | undefined {
-  const definition = call.getArguments()[0];
-  if (!Node.isObjectLiteralExpression(definition)) return undefined;
-  const input = definition.getProperty("input");
-  return Node.isPropertyAssignment(input) ? input.getInitializer() : undefined;
+  const definition = call.arguments[0];
+  return definition && isObjectLiteralExpression(definition)
+    ? valueOf(definition, "input")
+    : undefined;
 }
 
 /**
  * The validator a schema expression is built from: `x` in
  * `x.extend({ … }).required(…)`, as its declared value.
  */
-function baseValidator(expression: Node): Node | undefined {
+function baseValidator(program: Program, expression: Node): Node | undefined {
   let node: Node = expression;
-  while (Node.isCallExpression(node) || Node.isPropertyAccessExpression(node)) {
-    node = node.getExpression();
+  while (isCallExpression(node) || isPropertyAccessExpression(node)) {
+    node = node.expression;
   }
-  if (!Node.isIdentifier(node) || node.getText() === "z") return undefined;
-  const definition = node.getDefinitionNodes()[0];
-  if (!definition || definition.getSourceFile().isInNodeModules()) return;
-  return Node.isVariableDeclaration(definition)
-    ? (definition as VariableDeclaration).getInitializer()
-    : undefined;
+  if (!isIdentifier(node) || node.text === "z") return undefined;
+  const definition = definitionOf(program, node);
+  if (
+    !definition ||
+    !isVariableDeclaration(definition) ||
+    definition.getSourceFile().fileName.includes("/node_modules/")
+  ) {
+    return undefined;
+  }
+  return definition.initializer;
 }
 
 function literalText(node: Node | undefined): string | undefined {
-  return Node.isStringLiteral(node) || Node.isNoSubstitutionTemplateLiteral(node)
-    ? node.getLiteralValue()
+  return node && (isStringLiteral(node) || isNoSubstitutionTemplateLiteral(node))
+    ? node.text
     : undefined;
 }
 
@@ -47,13 +59,16 @@ function literalText(node: Node | undefined): string | undefined {
  * The text of a `.describe(…)` argument: a string literal, or a `const`
  * declared as one, in the same file or imported.
  */
-function describeArgumentText(argument: Node | undefined): string | undefined {
-  if (!Node.isIdentifier(argument)) return literalText(argument);
-  const definition = argument.getDefinitionNodes()[0];
-  return Node.isVariableDeclaration(definition) &&
-    definition.getVariableStatement()?.getDeclarationKind() ===
-      VariableDeclarationKind.Const
-    ? literalText(definition.getInitializer())
+function describeArgumentText(
+  program: Program,
+  argument: Node | undefined
+): string | undefined {
+  if (!argument || !isIdentifier(argument)) return literalText(argument);
+  const definition = definitionOf(program, argument);
+  return definition &&
+    isVariableDeclaration(definition) &&
+    definition.parent.flags & NodeFlags.Const
+    ? literalText(definition.initializer)
     : undefined;
 }
 
@@ -62,15 +77,18 @@ function describeArgumentText(argument: Node | undefined): string | undefined {
  * (`z.string().min(1).describe("…").optional()`), never a call inside an
  * argument, so a nested field's description stays on the nested field.
  */
-function describeText(initializer: Node | undefined): string | undefined {
+function describeText(
+  program: Program,
+  initializer: Node
+): string | undefined {
   let node = initializer;
-  while (node && Node.isCallExpression(node)) {
-    const callee = node.getExpression();
-    if (!Node.isPropertyAccessExpression(callee)) return undefined;
-    if (callee.getName() === "describe") {
-      return describeArgumentText(node.getArguments()[0]);
+  while (isCallExpression(node)) {
+    const callee: Node = node.expression;
+    if (!isPropertyAccessExpression(callee)) return undefined;
+    if (callee.name.text === "describe") {
+      return describeArgumentText(program, node.arguments[0]);
     }
-    node = callee.getExpression();
+    node = callee.expression;
   }
   return undefined;
 }
@@ -83,33 +101,35 @@ function describeText(initializer: Node | undefined): string | undefined {
  * validator it extends, never a nested object's fields.
  */
 export function inputFieldDescriptions(
+  program: Program,
   call: CallExpression
 ): Map<string, string> {
   const out = new Map<string, string>();
   let expression = inputOf(call);
   for (let depth = 0; expression && depth < 3; depth++) {
-    const fieldLists = [expression, ...expression.getDescendantsOfKind(SyntaxKind.CallExpression)]
-      .filter(Node.isCallExpression)
-      .filter((candidate) => {
-        const callee = candidate.getExpression();
-        const name = Node.isPropertyAccessExpression(callee) ? callee.getName() : "";
+    const calls = descendantsOf(expression, isCallExpression);
+    if (isCallExpression(expression)) calls.unshift(expression);
+    const fieldLists = calls
+      .filter(({ expression: callee }) => {
+        const name = isPropertyAccessExpression(callee) ? callee.name.text : "";
         return ["object", "looseObject", "strictObject", "extend"].includes(name);
       })
-      .map((candidate) => candidate.getArguments()[0])
-      .filter(Node.isObjectLiteralExpression);
+      .map((candidate) => candidate.arguments[0])
+      .filter((argument) => argument !== undefined)
+      .filter(isObjectLiteralExpression);
     // Only the outermost object literals: a field's own object is nested.
     const outermost = fieldLists.filter(
-      (list) => !fieldLists.some((other) => other !== list && list.getPos() > other.getPos() && list.getEnd() <= other.getEnd())
+      (list) => !fieldLists.some((other) => other !== list && list.pos > other.pos && list.end <= other.end)
     );
     for (const list of outermost) {
-      for (const property of list.getProperties()) {
-        if (!Node.isPropertyAssignment(property)) continue;
-        const name = property.getName().replace(/^["']|["']$/g, "");
-        const text = describeText(property.getInitializer());
+      for (const property of list.properties) {
+        if (!isPropertyAssignment(property)) continue;
+        const name = property.name.getText().replace(/^["']|["']$/g, "");
+        const text = describeText(program, property.initializer);
         if (text && !out.has(name)) out.set(name, text);
       }
     }
-    expression = baseValidator(expression);
+    expression = baseValidator(program, expression);
   }
   return out;
 }
@@ -144,17 +164,18 @@ function genericFilterFunctions(serviceFile: string): Set<string> {
  * `.service.ts` that applies the generic list filters.
  */
 export function appliesGenericFilters(call: CallExpression): boolean {
-  const serverFile = call.getSourceFile().getFilePath();
+  const serverFile = call.getSourceFile().fileName;
   const serviceFile = path.join(
     path.dirname(serverFile),
     path.basename(serverFile).replace(/\.server\.ts$/, ".service.ts")
   );
   const filtered = genericFilterFunctions(serviceFile);
   if (filtered.size === 0) return false;
-  const definition = call.getArguments()[0];
-  const run = Node.isObjectLiteralExpression(definition)
-    ? definition.getProperty("run")
-    : undefined;
+  const definition = call.arguments[0];
+  const run =
+    definition && isObjectLiteralExpression(definition)
+      ? propertyOf(definition, "run")
+      : undefined;
   const text = run?.getText() ?? "";
   return [...text.matchAll(/\bservice\.(\w+)\(/g)].some((match) =>
     filtered.has(match[1]!)

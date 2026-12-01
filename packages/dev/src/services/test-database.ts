@@ -2,10 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { appendFileSync } from "node:fs";
 import type pg from "pg";
-import { type DbTarget, dbUrl } from "../stack.js";
-import { withAdmin } from "./service-schemas.js";
 
 type Client = Pick<pg.Client, "query">;
 
@@ -46,7 +43,7 @@ export async function prepareTestDatabase(
   }
   if (state.companies) {
     throw new Error(
-      "the database holds companies: --for-tests turns off live updates and search, so it prepares an empty one only"
+      "the database holds companies: crbn e2e turns off live updates and search, so it prepares an empty one only"
     );
   }
 
@@ -67,7 +64,13 @@ export async function prepareTestDatabase(
     (name) => `ALTER EVENT TRIGGER ${name} DISABLE`
   );
 
-  if (!allTriggers) {
+  // Realtime makes a partition a day. With none running a broadcast would have
+  // nowhere to go, and `realtime.send` turns that failure into a warning.
+  if (allTriggers) {
+    statements.push(
+      "CREATE TABLE realtime.messages_e2e PARTITION OF realtime.messages DEFAULT"
+    );
+  } else {
     const triggers = await one<{ disable: string; name: string; fn: string }>(
       `SELECT format('ALTER TABLE %s DISABLE TRIGGER %I', tg.tgrelid::regclass, tg.tgname) AS disable,
               tg.tgname AS name, p.proname AS fn
@@ -89,18 +92,6 @@ export async function prepareTestDatabase(
   }
   // One simple query is one transaction.
   await c.query(statements.join(";\n"));
-  return `${state.migrations} migrations applied; ${statements.length} triggers off`;
-}
-
-/** Prepares the database the tests run on, and hands its URL to the job's next
- *  steps. The event triggers belong to supabase_admin. */
-export async function testDatabase(
-  db: DbTarget,
-  opts: { allTriggers: boolean }
-): Promise<string> {
-  const done = await withAdmin(db, (c) => prepareTestDatabase(c, opts));
-  if (process.env.GITHUB_ENV) {
-    appendFileSync(process.env.GITHUB_ENV, `SUPABASE_DB_URL=${dbUrl(db)}\n`);
-  }
-  return done;
+  const off = statements.filter((sql) => sql.startsWith("ALTER")).length;
+  return `${state.migrations} migrations applied; ${off} triggers off`;
 }
