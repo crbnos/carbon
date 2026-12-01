@@ -74,7 +74,7 @@ export const TestRegistry = {
     "supplier.location"
   ],
   /** One line of a list: the test says which by what it reads. */
-  row: ["journalEntry.line"],
+  row: ["job.operation", "journalEntry.line"],
   /** Something a page tells the user. */
   text: [
     "customer.locations",

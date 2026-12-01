@@ -13,11 +13,16 @@ export interface RecordContext {
 
 type Functions = Record<string, (...args: never[]) => Promise<unknown>>;
 
-interface RecordDefinition<Made, Actions extends Functions> {
+/** What a user can do to a record and, under `assert`, what its pages must
+ *  show: `await job.release()`, `await job.assert.hasStatus("Released")`. */
+type Actions = { [name: string]: Functions[string] | Functions } & {
+  assert: Functions;
+};
+
+interface RecordDefinition<Made, Acts extends Actions> {
   /** The record's name in failures: "part.setCost: …". */
   name: string;
-  /** What a user can do to one, and see about it, in the app. */
-  actions(record: Made, context: RecordContext): Actions;
+  actions(record: Made, context: RecordContext): Acts;
 }
 
 interface Creatable<Input extends unknown[], Made> {
@@ -41,12 +46,12 @@ export function unique(prefix: string) {
 export function defineRecord<
   Input extends unknown[],
   Made,
-  Actions extends Functions
+  Acts extends Actions
 >(
-  definition: RecordDefinition<Made, Actions> & Creatable<Input, Made>
+  definition: RecordDefinition<Made, Acts> & Creatable<Input, Made>
 ): typeof definition;
-export function defineRecord<Made, Actions extends Functions>(
-  definition: RecordDefinition<Made, Actions>
+export function defineRecord<Made, Acts extends Actions>(
+  definition: RecordDefinition<Made, Acts>
 ): typeof definition;
 export function defineRecord(definition: unknown) {
   return definition;
@@ -54,11 +59,11 @@ export function defineRecord(definition: unknown) {
 
 /** One record, ready to use. An action that makes another record returns it
  *  so: `bindRecord(shipment, { id }, context)`. */
-export function bindRecord<Made, Actions extends Functions>(
-  definition: RecordDefinition<Made, Actions>,
+export function bindRecord<Made, Acts extends Actions>(
+  definition: RecordDefinition<Made, Acts>,
   made: Made,
   context: RecordContext
-): Made & Actions {
+): Made & Acts {
   return {
     ...made,
     ...allNamed(definition.name, definition.actions(made, context))
@@ -66,12 +71,8 @@ export function bindRecord<Made, Actions extends Functions>(
 }
 
 /** What a test starts from: `carbon.part.create(…)`. */
-export function bindCreate<
-  Input extends unknown[],
-  Made,
-  Actions extends Functions
->(
-  definition: RecordDefinition<Made, Actions> & Creatable<Input, Made>,
+export function bindCreate<Input extends unknown[], Made, Acts extends Actions>(
+  definition: RecordDefinition<Made, Acts> & Creatable<Input, Made>,
   context: RecordContext
 ) {
   const create = named(`${definition.name}.create`, (...input: Input) =>
@@ -98,10 +99,21 @@ function named<Args extends unknown[], Result>(
   };
 }
 
-function allNamed<T extends Functions>(record: string, functions: T): T {
-  const wrapped: Functions = {};
-  for (const [key, fn] of Object.entries(functions)) {
-    wrapped[key] = named(`${record}.${key}`, fn);
+function allNamed<T extends Actions>(record: string, actions: T): T {
+  const wrapped: Record<string, unknown> = {};
+  for (const [key, action] of Object.entries(actions)) {
+    wrapped[key] =
+      typeof action === "function"
+        ? named(`${record}.${key}`, action)
+        : allChecksNamed(`${record}.assert`, action);
   }
   return wrapped as T;
+}
+
+function allChecksNamed(record: string, checks: Functions): Functions {
+  const wrapped: Functions = {};
+  for (const [key, check] of Object.entries(checks)) {
+    wrapped[key] = named(`${record}.${key}`, check);
+  }
+  return wrapped;
 }

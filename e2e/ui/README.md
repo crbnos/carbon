@@ -35,7 +35,7 @@ import { test } from "../test.ts";
 
 test("a new part keeps its name", { session: "user" }, async ({ carbon }) => {
   const part = await carbon.part.create({ name: "Bracket" });
-  await part.shows({ name: "Bracket" });
+  await part.assert.matches({ name: "Bracket" });
 });
 ```
 

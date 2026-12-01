@@ -68,18 +68,21 @@ export const customer = defineRecord({
   },
 
   actions: (customer, { app, ui }) => ({
-    /** Its page, its location's and its contact's show what was `entered`. */
-    async showsEntered() {
-      await app.open(`/x/customer/${customer.id}/details`);
-      await ui.form("customer").shows(customer.entered.customer);
-      await app.open(`/x/customer/${customer.id}/locations`);
-      const { location } = customer.entered;
-      await ui
-        .text("customer.locations")
-        .shows(location.name, ...addressLines(location));
-      await app.open(`/x/customer/${customer.id}/contacts`);
-      await ui.named(customer.contact).tap();
-      await ui.form("customer.contact").shows(customer.entered.contact);
+    /** What its pages must show. */
+    assert: {
+      /** Its page, its location's and its contact's show what was `entered`. */
+      async matchesEntered() {
+        await app.open(`/x/customer/${customer.id}/details`);
+        await ui.form("customer").shows(customer.entered.customer);
+        await app.open(`/x/customer/${customer.id}/locations`);
+        const { location } = customer.entered;
+        await ui
+          .text("customer.locations")
+          .shows(location.name, ...addressLines(location));
+        await app.open(`/x/customer/${customer.id}/contacts`);
+        await ui.named(customer.contact).tap();
+        await ui.form("customer.contact").shows(customer.entered.contact);
+      }
     }
   })
 });

@@ -20,7 +20,8 @@ export interface Ui {
   dialog(name: TestIdName<"dialog">): Ui;
   /** The same calls, inside a form. */
   form(name: TestIdName<"form">): Ui;
-  /** The same calls, inside the line of a list that reads `text`. */
+  /** The same calls, inside the line of a list that holds a text starting with
+   *  `text`: a journal line by its account number. */
   row(name: TestIdName<"row">, text: string): Ui;
   /** Something a page tells the user: a status, a quantity. */
   text(name: TestIdName<"text">): Text;
@@ -67,9 +68,13 @@ export interface Action {
    * Checks the action has an accessible name, then taps it. With
    * `waitForSubmission`, also waits for the save the tap starts to finish,
    * the reload after it included. The save shows as `aria-busy` on the
-   * action or on its form.
+   * action or on its form. With `waitForPage`, for a link that leaves the
+   * app (the ERP's link to the MES), waits until the other page is up.
    */
-  tap(options?: { waitForSubmission?: boolean }): Promise<void>;
+  tap(options?: {
+    waitForSubmission?: boolean;
+    waitForPage?: boolean;
+  }): Promise<void>;
 }
 
 /**
@@ -227,8 +232,17 @@ export function createUi(
           locator,
           `${id} needs an accessible name`
         ).toHaveAccessibleName(/\S/);
-        if (options.waitForSubmission) await answered(id, locator);
-        else await locator.tap();
+        if (options.waitForSubmission) return answered(id, locator);
+        const leaving = await page.url();
+        await locator.tap();
+        if (!options.waitForPage) return;
+        await expect
+          .poll(() => page.url(), {
+            message: `${id} opened no other page`,
+            timeout: ANSWER_TIMEOUT
+          })
+          .not.toBe(leaving);
+        await idle(ANSWER_TIMEOUT);
       }
     };
   };
@@ -252,7 +266,7 @@ export function createUi(
         page,
         scope
           .getByTestId(getTestId("row", name))
-          .filter({ hasText: new RegExp(escaped(text)) })
+          .filter({ has: screen.getByText(startsWith(text)) })
       ),
     text: (name) => ({
       async read() {
@@ -276,8 +290,7 @@ export function createUi(
     named: (record) =>
       scope
         .getByRole("link", startsWith(record))
-        .or(scope.getByRole("button", startsWith(record)))
-        .first(),
+        .or(scope.getByRole("button", startsWith(record))),
     fill,
     submit,
     async save<Input extends FieldValues>(
@@ -290,6 +303,8 @@ export function createUi(
         if (value !== undefined) entered[name] = await scope.fill(name, value);
       }
       await scope.submit();
+      const refusal = await page.evaluate(fieldError, getTestId("form", form));
+      if (refusal) throw new Error(`${form} was not saved: ${refusal}`);
       return entered as Input;
     },
     async shows(values) {
@@ -297,7 +312,7 @@ export function createUi(
       for (const [name, value] of Object.entries(values)) {
         if (value === undefined) continue;
         await expect
-          .poll(() => readField(field(name), value), {
+          .poll(() => readField(page, field(name), value), {
             message: `${getTestId("field", name)} shows something else`
           })
           .toEqual(value);
@@ -366,9 +381,15 @@ async function fillField(
 }
 
 /** What a field shows, as a value like `like`: a formatted number as the number. */
-async function readField(group: Locator, like: FieldValue) {
+async function readField(page: Page, group: Locator, like: FieldValue) {
   const [role] = await rolesIn(group);
-  if (role === "switch") return group.getByRole(role).isChecked();
+  if (!role) {
+    // Text beside its label, not a control: a date is as the app writes it.
+    const text = (await group.textContent()) ?? "";
+    return text.includes(written(String(like))) ? like : text;
+  }
+  const control = group.getByRole(role);
+  if (role === "switch") return control.isChecked();
   if (role === "spinbutton") {
     const part = async (name: string) =>
       (
@@ -376,14 +397,25 @@ async function readField(group: Locator, like: FieldValue) {
       )?.padStart(2, "0");
     return `${await part("year")}-${await part("month")}-${await part("day")}`;
   }
-  const text =
-    role === "textbox"
-      ? await group.getByRole(role).inputValue()
-      : ((await (role ? group.getByRole(role) : group).textContent()) ?? "");
-  if (typeof like === "number") return Number(text.replace(/[^\d.-]/g, ""));
-  // Beside its label or an avatar; a date as the app writes it.
-  if (typeof like === "string" && text.includes(written(like))) return like;
-  return text;
+  const popoverId =
+    role === "combobox" ? await control.getAttribute("aria-controls") : null;
+  const isTyped =
+    role === "textbox" ||
+    (await control.getAttribute("aria-autocomplete")) === "list";
+  const text = isTyped
+    ? await control.inputValue()
+    : popoverId
+      ? await page.evaluate(labelOf, popoverId)
+      : ((await control.textContent()) ?? "");
+  return typeof like === "number" ? Number(text.replace(/[^\d.-]/g, "")) : text;
+}
+
+/** Runs in the page. The message of the first field the form marks invalid. */
+function fieldError(formId: string): string {
+  const invalid = document.querySelector(
+    `[data-testid="${formId}"] [role="group"][data-invalid]`
+  );
+  return invalid?.textContent ?? "";
 }
 
 /** Types a date, given as YYYY-MM-DD, into its year, month and day. */

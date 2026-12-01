@@ -81,23 +81,26 @@ export const supplier = defineRecord({
       await ui.action("supplier.approve").tap();
       await ui.dialog("approval.decide").submit();
     },
-    /** Pending, Active, Inactive or Rejected: only an Active supplier can be ordered from. */
-    async showsStatus(status: string) {
-      await app.open(`/x/supplier/${supplier.id}/details`);
-      await ui.form("supplier").shows({ supplierStatus: status });
-    },
-    /** Its page, its location's and its contact's show what was `entered`. */
-    async showsEntered() {
-      await app.open(`/x/supplier/${supplier.id}/details`);
-      await ui.form("supplier").shows(supplier.entered.supplier);
-      await app.open(`/x/supplier/${supplier.id}/locations`);
-      const { location } = supplier.entered;
-      await ui
-        .text("supplier.locations")
-        .shows(location.name, ...addressLines(location));
-      await app.open(`/x/supplier/${supplier.id}/contacts`);
-      await ui.named(supplier.contact).tap();
-      await ui.form("supplier.contact").shows(supplier.entered.contact);
+    /** What its pages must show. */
+    assert: {
+      /** Pending, Active, Inactive or Rejected: only an Active supplier can be ordered from. */
+      async hasStatus(status: string) {
+        await app.open(`/x/supplier/${supplier.id}/details`);
+        await ui.form("supplier").shows({ supplierStatus: status });
+      },
+      /** Its page, its location's and its contact's show what was `entered`. */
+      async matchesEntered() {
+        await app.open(`/x/supplier/${supplier.id}/details`);
+        await ui.form("supplier").shows(supplier.entered.supplier);
+        await app.open(`/x/supplier/${supplier.id}/locations`);
+        const { location } = supplier.entered;
+        await ui
+          .text("supplier.locations")
+          .shows(location.name, ...addressLines(location));
+        await app.open(`/x/supplier/${supplier.id}/contacts`);
+        await ui.named(supplier.contact).tap();
+        await ui.form("supplier.contact").shows(supplier.entered.contact);
+      }
     }
   })
 });

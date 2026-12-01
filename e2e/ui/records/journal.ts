@@ -7,7 +7,7 @@ import type { RecordContext } from "@carbon/testing/helpers";
 type Amounts = { debit: number } | { credit: number };
 
 /** The ledger entry of the document at `page`, by account number. */
-export async function showsJournal(
+export async function expectJournal(
   { app, ui }: RecordContext,
   page: string,
   accounts: Record<string, Amounts>

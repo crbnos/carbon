@@ -396,12 +396,11 @@ export function RecordHeader({
               {menuButton}
             </>
           ) : null}
-          <div
-            data-testid={getTestId("text", "record.status")}
-            className="contents"
-          >
-            {status}
-          </div>
+          {status ? (
+            <HStack data-testid={getTestId("text", "record.status")}>
+              {status}
+            </HStack>
+          ) : null}
           {toolsPlacement === "end" ? copy : null}
         </HStack>
         <HStack>

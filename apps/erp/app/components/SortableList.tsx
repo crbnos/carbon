@@ -122,6 +122,8 @@ interface SortableListItemProps<T> {
   isReadOnly?: boolean;
   /** Phones: extra items for the row's press-and-hold menu. */
   menuItems?: ReactNode;
+  /** The row's test id, from `getTestId("row", …)`. */
+  testId?: string;
 }
 
 function SortableListItem<T>({
@@ -137,7 +139,8 @@ function SortableListItem<T>({
   isHighlighted,
   className,
   isReadOnly = false,
-  menuItems
+  menuItems,
+  testId
 }: SortableListItemProps<T>) {
   const { t } = useLingui();
   const { isPhone } = useViewport();
@@ -223,6 +226,7 @@ function SortableListItem<T>({
     const onDelete = isReadOnly ? undefined : deleteModal.onOpen;
     return (
       <Reorder.Item
+        data-testid={testId}
         as="div"
         value={item}
         ref={itemRef}
@@ -387,6 +391,7 @@ function SortableListItem<T>({
     <div className={cn("", className)} key={item.id} ref={itemRef}>
       <div className="flex w-full items-center">
         <Reorder.Item
+          data-testid={testId}
           value={item}
           className={cn(
             "relative z-auto grow",

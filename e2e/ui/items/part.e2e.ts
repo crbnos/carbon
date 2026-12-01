@@ -10,7 +10,7 @@ test.describe("items.part", { session: "user" }, () => {
   test("a new part is saved as entered", async ({ carbon }) => {
     const part = await carbon.part.create();
 
-    await part.shows(part.entered);
+    await part.assert.matches(part.entered);
   });
 
   test("a new part keeps its unit of measure and unit cost", async ({
@@ -22,7 +22,7 @@ test.describe("items.part", { session: "user" }, () => {
       unitCost: 4.5
     });
 
-    await part.shows({
+    await part.assert.matches({
       replenishmentSystem: "Buy",
       unitOfMeasureCode: "Box",
       unitCost: 4.5
@@ -34,7 +34,7 @@ test.describe("items.part", { session: "user" }, () => {
 
     await part.setCost({ unitCost: 7.25, costingMethod: "FIFO" });
 
-    await part.shows({ unitCost: 7.25, costingMethod: "FIFO" });
+    await part.assert.matches({ unitCost: 7.25, costingMethod: "FIFO" });
   });
 
   test("a second part with the same ID is not saved", async ({
@@ -50,6 +50,6 @@ test.describe("items.part", { session: "user" }, () => {
     // The form stays open with the refusal, and nothing else was made.
     const refused = await ui.recordId("part").catch((error: Error) => error);
     expect(String(refused)).toContain("no part was made");
-    await first.shows({ name: "Original" });
+    await first.assert.matches({ name: "Original" });
   });
 });

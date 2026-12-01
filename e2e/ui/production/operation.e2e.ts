@@ -17,7 +17,7 @@ test.describe("production.operation", { session: "user" }, () => {
     await operation.start();
     await operation.logCompleted(3);
 
-    await operation.showsInMes({
+    await operation.assert.hasProgressInMes({
       timer: /^Labor running/,
       completed: "3 of 5"
     });

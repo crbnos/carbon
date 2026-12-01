@@ -57,17 +57,20 @@ export const job = defineRecord({
         await ui.action("job.cancel").tap();
         await ui.dialog("job.cancel").submit();
       },
-      /** The job's page shows what was `entered`. */
-      async showsEntered() {
-        await app.open(page);
-        const { itemId, quantity, deadlineType, dueDate } = job.entered;
-        await ui
-          .text("record.properties")
-          .shows(itemId, String(quantity), deadlineType, dueDate);
-      },
-      async showsStatus(status: string) {
-        await app.open(page);
-        await ui.text("record.status").shows(status);
+      /** What its pages must show. */
+      assert: {
+        /** The job's page shows what was `entered`. */
+        async matchesEntered() {
+          await app.open(page);
+          const { itemId, quantity, deadlineType, dueDate } = job.entered;
+          await ui
+            .text("record.properties")
+            .shows(itemId, String(quantity), deadlineType, dueDate);
+        },
+        async hasStatus(status: string) {
+          await app.open(page);
+          await ui.text("record.status").shows(status);
+        }
       }
     };
   }

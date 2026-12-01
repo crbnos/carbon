@@ -10,16 +10,16 @@ test.describe("purchasing.supplier", { session: "user" }, () => {
   }) => {
     const supplier = await carbon.supplier.create();
 
-    await supplier.showsEntered();
+    await supplier.assert.matchesEntered();
   });
 
   test("an approved supplier can be ordered from", async ({ carbon }) => {
     const supplier = await carbon.supplier.create();
-    await supplier.showsStatus("Pending");
+    await supplier.assert.hasStatus("Pending");
 
     await supplier.requestApproval();
     await supplier.approve();
 
-    await supplier.showsStatus("Active");
+    await supplier.assert.hasStatus("Active");
   });
 });

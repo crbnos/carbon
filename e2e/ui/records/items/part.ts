@@ -56,38 +56,41 @@ export const part = defineRecord({
       await ui.save(costing, cost);
     },
 
-    /** Its pages show these, of what its forms hold. */
-    async shows({
-      name,
-      description,
-      replenishmentSystem,
-      postingGroupId,
-      unitOfMeasureCode,
-      unitCost,
-      costingMethod,
-      defaultStorageUnitId
-    }: PartInput & CostInput) {
-      await app.open(`/x/part/${part.id}/details`);
-      const details = [
+    /** What its pages must show. */
+    assert: {
+      /** Its pages show these, of what its forms hold. */
+      async matches({
         name,
         description,
         replenishmentSystem,
         postingGroupId,
-        unitOfMeasureCode
-      ];
-      await ui
-        .text("record.properties")
-        .shows(...details.flatMap((value) => value ?? []));
-      await app.open(`/x/part/${part.id}/costing`);
-      await ui.form("part.costing").shows({ unitCost, costingMethod });
-      await app.open(`/x/part/${part.id}/inventory`);
-      await ui.shows({ defaultStorageUnitId });
-    },
+        unitOfMeasureCode,
+        unitCost,
+        costingMethod,
+        defaultStorageUnitId
+      }: PartInput & CostInput) {
+        await app.open(`/x/part/${part.id}/details`);
+        const details = [
+          name,
+          description,
+          replenishmentSystem,
+          postingGroupId,
+          unitOfMeasureCode
+        ];
+        await ui
+          .text("record.properties")
+          .shows(...details.flatMap((value) => value ?? []));
+        await app.open(`/x/part/${part.id}/costing`);
+        await ui.form("part.costing").shows({ unitCost, costingMethod });
+        await app.open(`/x/part/${part.id}/inventory`);
+        await ui.shows({ defaultStorageUnitId });
+      },
 
-    /** Quantity on hand, as every stock screen shows it. */
-    async showsStock(quantity: number) {
-      await app.open(`/x/part/${part.id}/inventory`);
-      await ui.text("item.quantityOnHand").shows(String(quantity));
+      /** Quantity on hand, as every stock screen shows it. */
+      async hasStock(quantity: number) {
+        await app.open(`/x/part/${part.id}/inventory`);
+        await ui.text("item.quantityOnHand").shows(String(quantity));
+      }
     }
   })
 });

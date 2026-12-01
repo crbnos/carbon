@@ -10,7 +10,7 @@ The helpers Carbon's end-to-end tests are written with, and what the app shares 
 | Layer | File | What it does |
 | --- | --- | --- |
 | `ui` | `src/ui.ts` | Finds actions, fields, forms, dialogs and texts by test id; fills and reads them; waits for the app to be idle before each step and for a submission's answer after a submit |
-| `defineRecord` | `src/record.ts` | Declares one record: how it is made (`create`), and what a user can do to it and see about it (`actions`) |
+| `defineRecord` | `src/record.ts` | Declares one record: how it is made (`create`), what a user can do to it (`actions`) and, under `assert`, what its pages must show |
 | `test` | `src/helpers.ts` | e2e's, with `ui`; a suite extends it with its records as `carbon` |
 
 ## How a record and a test read
@@ -33,9 +33,12 @@ export const part = defineRecord({
     return { id: await ui.recordId("part"), entered };
   },
   actions: (part, { app, ui }) => ({
-    async showsName(name: string) {
-      await app.open(`/x/part/${part.id}/details`);
-      await ui.text("record.properties").shows(name);
+    async setCost(cost: CostInput) { /* … */ },
+    assert: {
+      async hasName(name: string) {
+        await app.open(`/x/part/${part.id}/details`);
+        await ui.text("record.properties").shows(name);
+      }
     }
   })
 });
@@ -48,7 +51,7 @@ const test = base.extend<{ carbon: Carbon }>({
 
 test("my-fork.part: a part keeps its name", { session: "user" }, async ({ carbon }) => {
   const part = await carbon.part.create({ name: "Graded part" });
-  await part.showsName("Graded part");
+  await part.assert.hasName("Graded part");
 });
 ```
 
@@ -59,7 +62,7 @@ test("my-fork.part: a part keeps its name", { session: "user" }, async ({ carbon
 - **Add a name to `TestRegistry` when a test first needs it**, `<record>.<verb>` under its kind, then put it on the element: `data-testid={getTestId("action", "purchaseOrder.finalize")}`. Add it in the same change as the test that uses it: the `unused-test-id` check (`@carbon/checks`) fails a name no element has or no test uses.
 - **Do and check what a person would.** A test opens a page, clicks, types and reads what the page shows: `ui.form("supplier").shows(entered)`, `ui.text("record.status").shows("Posted")`. There is no database here: what no page shows is tested in `e2e/database`.
 - **Let a picker choose for itself** where the test does not care: `supplierTypeId: any`. `ui.save` returns what it entered, with what was picked.
-- **Fill the whole form**, as a user would. A record's `create` makes up with `faker` what the test does not say, and returns it as `entered`; a test proves the app kept it: `await part.shows(part.entered)`. Leave at the form's default what decides what happens next (currency, tracking, storage, tax): a test that needs another says so. Quantities and prices a test checks are written in the test. faker repeats itself, so wrap a value that must be new: `unique(faker.company.name())`. Emails and websites are on `example.com`, so nothing is sent to anyone.
+- **Fill the whole form**, as a user would. A record's `create` makes up with `faker` what the test does not say, and returns it as `entered`; a test proves the app kept it: `await part.assert.matches(part.entered)`. Leave at the form's default what decides what happens next (currency, tracking, storage, tax): a test that needs another says so. Quantities and prices a test checks are written in the test. faker repeats itself, so wrap a value that must be new: `unique(faker.company.name())`. Emails and websites are on `example.com`, so nothing is sent to anyone.
 - **Take a form's input from the app's validator**: `type PartInput = TestFormInput<typeof partValidator>` (import the validator with `import type`), then declare the form once by its name, `form<PartInput>("part")`. The id goes on the `ValidatedForm`, next to the validator: `data-testid={getTestId("form", "part")}`. `ui.save(newPart, { … })` fills and saves it, and a record takes `PartInput`. Never write its fields or enums again.
 - **Say whether a tap submits.** `tap({ waitForSubmission: true })` for a button that posts a form (saves, approves, receives); plain `tap()` for one that only opens a dialog or drawer in the page (Add Line Item, Finalize, Post). `ui` waits for that submission, not for any request: the page loads data on its own too. Waiting for a submission that never comes fails after 30 seconds.
 
@@ -71,7 +74,7 @@ test("my-fork.part: a part keeps its name", { session: "user" }, async ({ carbon
 ## Never
 
 - Type a test id as a string at the element. The `no-literal-test-id` check (`@carbon/checks`) fails it.
-- Find an app element by its label, text, CSS or role.
+- Find an app element by its label, CSS or role in a record or a test. Only `ui` does, inside an element that has an id: a field's picker and date by their roles, a record's own name by its text (`ui.named`, `ui.row`).
 - Sleep or wait for a fixed time. Wait for `ui.idle()`, a submission's answer, or a locator.
 - Import `@carbon/testing/helpers` from app code: it loads e2e.
 

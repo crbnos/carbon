@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { defineRecord } from "@carbon/testing/helpers";
-import { showsJournal } from "../journal.ts";
+import { expectJournal } from "../journal.ts";
 
 /** Started from its source document: `purchaseOrder.receive()`. */
 export const receipt = defineRecord({
@@ -17,12 +17,15 @@ export const receipt = defineRecord({
         await ui.action("receipt.post").tap();
         await ui.dialog("receipt.post").submit();
       },
-      /** What it put in the general ledger, by account number. */
-      showsJournal: (accounts: Parameters<typeof showsJournal>[2]) =>
-        showsJournal(context, `/x/receipt/${receipt.id}`, accounts),
-      async showsStatus(status: string) {
-        await app.open(`/x/receipt/${receipt.id}`);
-        await ui.text("record.status").shows(status);
+      /** What its pages must show. */
+      assert: {
+        /** What it put in the general ledger, by account number. */
+        hasJournal: (accounts: Parameters<typeof expectJournal>[2]) =>
+          expectJournal(context, `/x/receipt/${receipt.id}`, accounts),
+        async hasStatus(status: string) {
+          await app.open(`/x/receipt/${receipt.id}`);
+          await ui.text("record.status").shows(status);
+        }
       }
     };
   }

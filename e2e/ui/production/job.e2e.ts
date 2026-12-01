@@ -8,12 +8,12 @@ test.describe("production.job", { session: "user" }, () => {
   test("a new job is a draft until it is released", async ({ carbon }) => {
     const part = await carbon.part.create({ replenishmentSystem: "Make" });
     const job = await carbon.job.create({ part, quantity: 5 });
-    await job.showsStatus("Draft");
+    await job.assert.hasStatus("Draft");
 
     await carbon.operation.create({ job, process: "Machining" });
     await job.release();
 
-    await job.showsStatus("Released");
+    await job.assert.hasStatus("Released");
   });
 
   test("a new job and its operation are saved as entered", async ({
@@ -26,8 +26,8 @@ test.describe("production.job", { session: "user" }, () => {
       process: "Machining"
     });
 
-    await job.showsEntered();
-    await operation.showsEntered();
+    await job.assert.matchesEntered();
+    await operation.assert.matchesEntered();
   });
 
   test("completing a job puts what was made in stock", async ({ carbon }) => {
@@ -38,9 +38,9 @@ test.describe("production.job", { session: "user" }, () => {
 
     await job.complete(5);
 
-    await job.showsStatus("Completed");
+    await job.assert.hasStatus("Completed");
     // The part exists nowhere but this job, so its whole stock is what the job made.
-    await part.showsStock(5);
+    await part.assert.hasStock(5);
   });
 
   test("a cancelled job puts nothing in stock", async ({ carbon }) => {
@@ -51,7 +51,7 @@ test.describe("production.job", { session: "user" }, () => {
 
     await job.cancel();
 
-    await job.showsStatus("Cancelled");
-    await part.showsStock(0);
+    await job.assert.hasStatus("Cancelled");
+    await part.assert.hasStock(0);
   });
 });

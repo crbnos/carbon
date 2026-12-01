@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { bindRecord, defineRecord } from "@carbon/testing/helpers";
-import { showsJournal } from "../journal.ts";
+import { expectJournal } from "../journal.ts";
 import { newPayment, payment, paymentInput } from "./payment.ts";
 
 /** Made from its purchase order: `purchaseOrder.invoice()`. */
@@ -28,12 +28,15 @@ export const purchaseInvoice = defineRecord({
         return bindRecord(payment, { id, entered }, context);
       },
 
-      /** What it put in the general ledger, by account number. */
-      showsJournal: (accounts: Parameters<typeof showsJournal>[2]) =>
-        showsJournal(context, `/x/purchase-invoice/${invoice.id}`, accounts),
-      async showsStatus(status: string) {
-        await app.open(`/x/purchase-invoice/${invoice.id}`);
-        await ui.text("record.status").shows(status);
+      /** What its pages must show. */
+      assert: {
+        /** What it put in the general ledger, by account number. */
+        hasJournal: (accounts: Parameters<typeof expectJournal>[2]) =>
+          expectJournal(context, `/x/purchase-invoice/${invoice.id}`, accounts),
+        async hasStatus(status: string) {
+          await app.open(`/x/purchase-invoice/${invoice.id}`);
+          await ui.text("record.status").shows(status);
+        }
       }
     };
   }

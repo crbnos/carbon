@@ -84,42 +84,45 @@ export const salesOrder = defineRecord({
         return bindRecord(shipment, { id }, context);
       },
 
-      /** The order's page shows what was `entered`. */
-      async showsEntered() {
-        await app.open(page);
-        const { entered } = order;
-        await ui
-          .text("record.properties")
-          .shows(
-            entered.customerId,
-            entered.customerReference,
-            entered.customerContactId,
-            entered.customerEngineeringContactId,
-            entered.requestedDate,
-            entered.promisedDate,
-            entered.salesPersonId
-          );
-        await ui.shows({
-          shipToCustomerLocationId: entered.customerLocationId
-        });
-      },
+      /** What its pages must show. */
+      assert: {
+        /** The order's page shows what was `entered`. */
+        async matchesEntered() {
+          await app.open(page);
+          const { entered } = order;
+          await ui
+            .text("record.properties")
+            .shows(
+              entered.customerId,
+              entered.customerReference,
+              entered.customerContactId,
+              entered.customerEngineeringContactId,
+              entered.requestedDate,
+              entered.promisedDate,
+              entered.salesPersonId
+            );
+          await ui.shows({
+            shipToCustomerLocationId: entered.customerLocationId
+          });
+        },
 
-      /** The line's form shows what was `entered` on it. */
-      async showsLine(line: {
-        part: { readableId: string };
-        entered: LineInput;
-      }) {
-        await app.open(page);
-        await ui.named(line.part.readableId).tap();
-        // An existing line's dates are set beside its form, each on its own.
-        const { requestedDate, promisedDate, ...entered } = line.entered;
-        await ui.form("salesOrder.line").shows(entered);
-        await ui.shows({ requestedDate, promisedDate });
-      },
+        /** The line's form shows what was `entered` on it. */
+        async hasLine(line: {
+          part: { readableId: string };
+          entered: LineInput;
+        }) {
+          await app.open(page);
+          await ui.named(line.part.readableId).tap();
+          // An existing line's dates are set beside its form, each on its own.
+          const { requestedDate, promisedDate, ...entered } = line.entered;
+          await ui.form("salesOrder.line").shows(entered);
+          await ui.shows({ requestedDate, promisedDate });
+        },
 
-      async showsStatus(status: string) {
-        await app.open(page);
-        await ui.text("record.status").shows(status);
+        async hasStatus(status: string) {
+          await app.open(page);
+          await ui.text("record.status").shows(status);
+        }
       }
     };
   }

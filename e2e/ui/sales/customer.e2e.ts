@@ -10,6 +10,6 @@ test.describe("sales.customer", { session: "user" }, () => {
   }) => {
     const customer = await carbon.customer.create();
 
-    await customer.showsEntered();
+    await customer.assert.matchesEntered();
   });
 });

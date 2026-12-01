@@ -25,8 +25,8 @@ test.describe("purchasing.purchase-order", { session: "user" }, () => {
   test("a new order and its line are saved as entered", async ({ carbon }) => {
     const { order, line } = await sentOrder(carbon);
 
-    await order.showsEntered();
-    await order.showsLine(line);
+    await order.assert.matchesEntered();
+    await order.assert.hasLine(line);
   });
 
   test("receiving a purchase order puts the parts in stock", async ({
@@ -37,12 +37,12 @@ test.describe("purchasing.purchase-order", { session: "user" }, () => {
     const receipt = await order.receive();
     await receipt.post();
 
-    await receipt.showsStatus("Posted");
-    await order.showsStatus("To Invoice");
+    await receipt.assert.hasStatus("Posted");
+    await order.assert.hasStatus("To Invoice");
     // The part exists nowhere but this receipt, so its whole stock is what was received.
-    await part.showsStock(10);
+    await part.assert.hasStock(10);
     // 10 x 4.50 lands on raw materials and on goods-received-not-invoiced.
-    await receipt.showsJournal({
+    await receipt.assert.hasJournal({
       "1210": { debit: 45 },
       "2125": { credit: 45 }
     });
@@ -55,9 +55,9 @@ test.describe("purchasing.purchase-order", { session: "user" }, () => {
 
     const invoice = await order.invoice();
     await invoice.post();
-    await order.showsStatus("Completed");
+    await order.assert.hasStatus("Completed");
     // 10 x 4.50 moves from received-not-invoiced to what the supplier is owed.
-    await invoice.showsJournal({
+    await invoice.assert.hasJournal({
       "2125": { debit: 45 },
       "2010": { credit: 45 }
     });
@@ -65,13 +65,13 @@ test.describe("purchasing.purchase-order", { session: "user" }, () => {
     const payment = await invoice.pay();
     await payment.post();
 
-    await payment.showsEntered();
-    await payment.showsStatus("Posted");
-    await payment.showsJournal({
+    await payment.assert.matchesEntered();
+    await payment.assert.hasStatus("Posted");
+    await payment.assert.hasJournal({
       "2010": { debit: 45 },
       "1010": { credit: 45 }
     });
-    await invoice.showsStatus("Paid");
+    await invoice.assert.hasStatus("Paid");
   });
 
   test("a draft receipt changes no stock", async ({ carbon }) => {
@@ -79,7 +79,7 @@ test.describe("purchasing.purchase-order", { session: "user" }, () => {
 
     const receipt = await order.receive();
 
-    await receipt.showsStatus("Draft");
-    await part.showsStock(0);
+    await receipt.assert.hasStatus("Draft");
+    await part.assert.hasStock(0);
   });
 });

@@ -35,7 +35,7 @@ type Address = Record<
 export const listedLocation = (name: string, at: Address) =>
   `${formatAddress(at.addressLine1, at.addressLine2, at.city, at.stateProvince)} (${name})`;
 
-/** Spaced as the phone field shows and saves it. */
+/** Spaced as the phone field shows it. */
 const phone = () => faker.helpers.fromRegExp("+1 [2-9]0[2-9] 555 01[0-9]{2}");
 
 /** A website on a domain nobody owns. */

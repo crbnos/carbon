@@ -10,7 +10,7 @@ import {
   unique
 } from "@carbon/testing/helpers";
 import type { paymentValidator } from "~/modules/invoicing/invoicing.models";
-import { showsJournal } from "../journal.ts";
+import { expectJournal } from "../journal.ts";
 
 type PaymentInput = TestFormInput<typeof paymentValidator>;
 
@@ -35,16 +35,19 @@ export const payment = defineRecord({
         await app.open(`/x/payments/${payment.id}`);
         await ui.action("payment.post").tap({ waitForSubmission: true });
       },
-      async showsEntered() {
-        await app.open(`/x/payments/${payment.id}`);
-        await ui.form("payment").shows(payment.entered);
-      },
-      /** What it put in the general ledger, by account number. */
-      showsJournal: (accounts: Parameters<typeof showsJournal>[2]) =>
-        showsJournal(context, `/x/payments/${payment.id}`, accounts),
-      async showsStatus(status: string) {
-        await app.open(`/x/payments/${payment.id}`);
-        await ui.text("record.status").shows(status);
+      /** What its pages must show. */
+      assert: {
+        async matchesEntered() {
+          await app.open(`/x/payments/${payment.id}`);
+          await ui.form("payment").shows(payment.entered);
+        },
+        /** What it put in the general ledger, by account number. */
+        hasJournal: (accounts: Parameters<typeof expectJournal>[2]) =>
+          expectJournal(context, `/x/payments/${payment.id}`, accounts),
+        async hasStatus(status: string) {
+          await app.open(`/x/payments/${payment.id}`);
+          await ui.text("record.status").shows(status);
+        }
       }
     };
   }

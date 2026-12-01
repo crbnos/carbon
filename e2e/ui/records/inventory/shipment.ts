@@ -4,7 +4,7 @@
 
 import { bindRecord, defineRecord } from "@carbon/testing/helpers";
 import { salesInvoice } from "../invoicing/sales-invoice.ts";
-import { showsJournal } from "../journal.ts";
+import { expectJournal } from "../journal.ts";
 
 /** Started from its source document: `salesOrder.ship()`. */
 export const shipment = defineRecord({
@@ -27,12 +27,15 @@ export const shipment = defineRecord({
         return bindRecord(salesInvoice, { id }, context);
       },
 
-      /** What it put in the general ledger, by account number. */
-      showsJournal: (accounts: Parameters<typeof showsJournal>[2]) =>
-        showsJournal(context, `/x/shipment/${shipment.id}`, accounts),
-      async showsStatus(status: string) {
-        await app.open(`/x/shipment/${shipment.id}`);
-        await ui.text("record.status").shows(status);
+      /** What its pages must show. */
+      assert: {
+        /** What it put in the general ledger, by account number. */
+        hasJournal: (accounts: Parameters<typeof expectJournal>[2]) =>
+          expectJournal(context, `/x/shipment/${shipment.id}`, accounts),
+        async hasStatus(status: string) {
+          await app.open(`/x/shipment/${shipment.id}`);
+          await ui.text("record.status").shows(status);
+        }
       }
     };
   }
