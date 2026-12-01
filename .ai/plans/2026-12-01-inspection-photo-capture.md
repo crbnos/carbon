@@ -9,19 +9,19 @@
 
 ### PR 1
 
-- [ ] Task 1: Add the shared photo capture module to `@carbon/utils`
-- [ ] Task 2: Add the photo resize to `@carbon/files`
-- [ ] Task 3: Write the schema migration and move the existing photos
-- [ ] Task 4: Add RLS, apply the migrations and regenerate types
-- [ ] Task 5: Accept `photoCaptures` in the ERP validators and upserts
-- [ ] Task 6: Carry `photoCaptures` through the explicit copy paths, with a database test
-- [ ] Task 7: Build the ERP Photos editor and add it to 5 step editors
-- [ ] Task 8: Enforce required photos in the MES write paths
-- [ ] Task 9: Build the MES photo sequence and use it in the record window
-- [ ] Task 10: Show step files in the 3 ERP views
-- [ ] Task 11: Add photo captures to the demo datasets
-- [ ] Task 12: Run the scoped gates for PR 1
-- [ ] Task 13: Verify PR 1 in the browser with `/test`
+- [x] Task 1: Add the shared photo capture module to `@carbon/utils`
+- [x] Task 2: Add the photo resize to `@carbon/files`
+- [x] Task 3: Write the schema migration and move the existing photos
+- [x] Task 4: Add RLS, apply the migrations and regenerate types
+- [x] Task 5: Accept `photoCaptures` in the ERP validators and upserts
+- [x] Task 6: Carry `photoCaptures` through the explicit copy paths, with a database test
+- [x] Task 7: Build the ERP Photos editor and add it to 5 step editors
+- [x] Task 8: Enforce required photos in the MES write paths
+- [x] Task 9: Build the MES photo sequence and use it in the record window
+- [x] Task 10: Show step files in the 3 ERP views
+- [x] Task 11: Add photo captures to the demo datasets
+- [x] Task 12: Run the scoped gates for PR 1
+- [x] Task 13: Verify PR 1 in the browser with `/test`
 
 ### PR 2
 
