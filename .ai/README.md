@@ -4,8 +4,7 @@ Working files for agents. The code and the schema are the source of truth. These
 files describe them (see `.claude/rules/keep-sources-in-sync.md`).
 
 | Path | Holds | Keep it when |
-|---|---|---|
-| `lessons.md` | Old pitfall notes. Add none: a new pitfall becomes a check, a test or a comment beside the code | Until its lessons are moved or deleted |
+| --- | --- | --- |
 | `ds-rules.md`, `docs/` | Design system rules, domain and system docs | The thing they describe exists |
 | `specs/` | Live designs. `implemented/` holds shipped designs, `archived/` superseded ones (see `specs/AGENTS.md`) | Always |
 | `research/` | Competitor and industry surveys | Always |
@@ -28,6 +27,6 @@ in the tree. Before you remove one:
    does not count.
 2. Do not trust checkboxes alone. Many plans shipped with their boxes unticked. A
    plan is finished when every box is ticked or its spec is in `specs/implemented/`.
-3. Before you remove a tracked plan with *Execution notes*, move what still matters
+3. Before you remove a tracked plan with _Execution notes_, move what still matters
    into the rule or `AGENTS.md` that names the plan. A new plan's deviations go in
    the PR body, never in a committed plan.

@@ -3,6 +3,7 @@
 Paths relative to `apps/erp/app/` unless they start with `apps/` or `packages/`.
 
 ## Contents
+
 1. Principles
 2. Which list shape — table, explorer, tree, grid, kanban, cards, feed
 3. The Table: capabilities you get for free
@@ -39,7 +40,7 @@ Paths relative to `apps/erp/app/` unless they start with `apps/` or `packages/`.
 ## 2. Which list shape
 
 | Shape | Use when | Exemplar |
-|---|---|---|
+| --- | --- | --- |
 | **Table** | a collection users search, filter, sort, export; one record per row; rows open a page or drawer | `modules/purchasing/ui/PurchaseOrder/PurchaseOrdersTable.tsx` |
 | **Compact Table** | an operational sub-collection inside a record (job operations/materials, count lines) | `modules/production/ui/Jobs/JobOperationsTable.tsx` |
 | **Explorer list** | the lines of the document you're inside; selecting routes to the line | `modules/purchasing/ui/PurchaseOrder/PurchaseOrderExplorer.tsx` |
@@ -51,7 +52,7 @@ Paths relative to `apps/erp/app/` unless they start with `apps/` or `packages/`.
 | **Kanban** | work moved between states or work centers by dragging | `apps/mes/app/components/Kanban/`, `modules/production/ui/Schedule/Kanban/Kanban.tsx` |
 | **Card grid** | operator (MES) lists read at a glance on touch | `apps/mes/app/components/OperationsList.tsx` |
 | **Activity feed** | history / audit narrative for one record | `components/Activity.tsx` |
-| **Cards + drawer** | a *small, rich* config set (approval rules, assignments) | — (`ad9e436003`) |
+| **Cards + drawer** | a _small, rich_ config set (approval rules, assignments) | — (`ad9e436003`) |
 
 Rule of thumb: find many records → Table; work inside one document's lines → Explorer +
 Summary; parent/child → TreeView; move work between states → Kanban; operator on the floor →
@@ -59,7 +60,7 @@ cards; 2–6 rich config items → cards.
 
 ### Record lists inside drawers, modals, popovers and cards
 
-A list of *records* is a table wherever it appears — a drill-down drawer, a preview modal,
+A list of _records_ is a table wherever it appears — a drill-down drawer, a preview modal,
 a card on a detail page. **Never render records as a stack of `div`s with fixed-width
 columns.** Use the `@carbon/react` table primitives (`Table as TableBase` with `full`,
 `Thead`, `Tbody`, `Tr`, `Th`, `Td`) for small embedded lists, or the ERP `Table` with
@@ -114,44 +115,111 @@ const WidgetsTable = memo(({ data, count }: Props) => {
   const { t } = useLingui();
   const permissions = usePermissions();
   const customColumns = useCustomColumns<Widget>("widget");
-  const columns = useMemo<ColumnDef<Widget>[]>(() => [
-    { accessorKey: "widgetId", header: t`Widget Number`,
-      cell: ({ row }) => <Hyperlink to={path.to.widgetDetails(row.original.id!)}>{row.original.widgetId}</Hyperlink>,
-      meta: { icon: <LuBookMarked /> } },
-    { accessorKey: "status", header: t`Status`,
-      cell: ({ row }) => <WidgetStatus status={row.original.status} />,
-      meta: { icon: <LuStar />, pluralHeader: t`Statuses`,
-        filter: { type: "static", options: widgetStatusType.map((s) => ({ value: s, label: <WidgetStatus status={s} /> })) } } },
-    { accessorKey: "dueDate", header: t`Due Date`,
-      cell: (item) => <DateTime value={item.getValue<string>()} variant="date" />,
-      meta: { icon: <LuCalendar /> } },
-    { accessorKey: "assignee", header: t`Assignee`,
-      cell: ({ row }) => <EmployeeAvatar employeeId={row.original.assignee} />,
-      meta: { icon: <LuUser />, filter: { type: "static", options: people.map((p) => ({ value: p.id, label: p.name })) },
-        exportValue: (row) => people.find((p) => p.id === row.assignee)?.name ?? row.assignee } },
-    { accessorKey: "createdAt", header: t`Created At`,
-      cell: (item) => <DateTime value={item.getValue<string>()} variant="date" />, meta: { icon: <LuCalendar /> } },
-    ...customColumns,
-  ], [t, people, customColumns]);
+  const columns = useMemo<ColumnDef<Widget>[]>(
+    () => [
+      {
+        accessorKey: "widgetId",
+        header: t`Widget Number`,
+        cell: ({ row }) => (
+          <Hyperlink to={path.to.widgetDetails(row.original.id!)}>
+            {row.original.widgetId}
+          </Hyperlink>
+        ),
+        meta: { icon: <LuBookMarked /> }
+      },
+      {
+        accessorKey: "status",
+        header: t`Status`,
+        cell: ({ row }) => <WidgetStatus status={row.original.status} />,
+        meta: {
+          icon: <LuStar />,
+          pluralHeader: t`Statuses`,
+          filter: {
+            type: "static",
+            options: widgetStatusType.map((s) => ({
+              value: s,
+              label: <WidgetStatus status={s} />
+            }))
+          }
+        }
+      },
+      {
+        accessorKey: "dueDate",
+        header: t`Due Date`,
+        cell: (item) => (
+          <DateTime value={item.getValue<string>()} variant="date" />
+        ),
+        meta: { icon: <LuCalendar /> }
+      },
+      {
+        accessorKey: "assignee",
+        header: t`Assignee`,
+        cell: ({ row }) => (
+          <EmployeeAvatar employeeId={row.original.assignee} />
+        ),
+        meta: {
+          icon: <LuUser />,
+          filter: {
+            type: "static",
+            options: people.map((p) => ({ value: p.id, label: p.name }))
+          },
+          exportValue: (row) =>
+            people.find((p) => p.id === row.assignee)?.name ?? row.assignee
+        }
+      },
+      {
+        accessorKey: "createdAt",
+        header: t`Created At`,
+        cell: (item) => (
+          <DateTime value={item.getValue<string>()} variant="date" />
+        ),
+        meta: { icon: <LuCalendar /> }
+      },
+      ...customColumns
+    ],
+    [t, people, customColumns]
+  );
 
-  const renderContextMenu = useCallback((row: Widget) => (
-    <>
-      <MenuItem disabled={!permissions.can("update", "sales")} onClick={() => navigate(path.to.widgetDetails(row.id!))}>
-        <MenuIcon icon={<LuPencil />} /><Trans>Edit</Trans>
-      </MenuItem>
-      <MenuItem destructive disabled={!permissions.can("delete", "sales")} onClick={() => onDelete(row)}>
-        <MenuIcon icon={<LuTrash />} /><Trans>Delete</Trans>
-      </MenuItem>
-    </>
-  ), [permissions]);
+  const renderContextMenu = useCallback(
+    (row: Widget) => (
+      <>
+        <MenuItem
+          disabled={!permissions.can("update", "sales")}
+          onClick={() => navigate(path.to.widgetDetails(row.id!))}
+        >
+          <MenuIcon icon={<LuPencil />} />
+          <Trans>Edit</Trans>
+        </MenuItem>
+        <MenuItem
+          destructive
+          disabled={!permissions.can("delete", "sales")}
+          onClick={() => onDelete(row)}
+        >
+          <MenuIcon icon={<LuTrash />} />
+          <Trans>Delete</Trans>
+        </MenuItem>
+      </>
+    ),
+    [permissions]
+  );
 
   return (
-    <Table<Widget> count={count} columns={columns} data={data} title={t`Widgets`}
-      table="widget" withSavedView
+    <Table<Widget>
+      count={count}
+      columns={columns}
+      data={data}
+      title={t`Widgets`}
+      table="widget"
+      withSavedView
       defaultColumnPinning={{ left: ["widgetId"] }}
       defaultColumnVisibility={{ createdAt: false }}
-      primaryAction={permissions.can("create", "sales") && <New label={t`Widget`} to={path.to.newWidget} />}
-      renderContextMenu={renderContextMenu} />
+      primaryAction={
+        permissions.can("create", "sales") && (
+          <New label={t`Widget`} to={path.to.newWidget} />
+        )
+      }
+      renderContextMenu={renderContextMenu}
+    />
   );
 });
 ```
@@ -159,7 +227,7 @@ const WidgetsTable = memo(({ data, count }: Props) => {
 ## 5. Cell rendering by data type
 
 | Type | Render with | Header icon |
-|---|---|---|
+| --- | --- | --- |
 | Record identity | `Hyperlink` → readable ID (+ `RevisionSuffix`) | `LuBookMarked` |
 | Item | `HStack` `ItemThumbnail size="sm"` + Hyperlink over `VStack` (ID, then `text-xs text-muted-foreground` name) | `LuBookMarked` |
 | Named config row | `Hyperlink` → `Enumerable value={name}` | — |
@@ -173,11 +241,11 @@ const WidgetsTable = memo(({ data, count }: Props) => {
 | Date | `DateTime value variant="date"` | `LuCalendar` |
 | Late / on-time date | `DateTime` wrapped in `text-red-500` when late (muted otherwise) | `LuCalendar` |
 | Money | `useCurrencyFormatter().format(v)` in `tabular-nums`; `meta.renderTotal` for footer sums | `LuDollarSign` |
-| Per-row currency | `formatMoney` from `@carbon/utils`; no cross-currency total | |
-| Progress x/y | `BarProgress progress={pct} value={\`${done}/${total}\`}` | |
+| Per-row currency | `formatMoney` from `@carbon/utils`; no cross-currency total |  |
+| Progress x/y | `BarProgress progress={pct} value={\`${done}/${total}\`}` |  |
 | Count / quantity | `<span className="tabular-nums">`; `useQuantityFormatter` where decimals matter | `LuHash` |
-| Long text | `max-w-[320px] truncate`, usually hidden by default | |
-| Custom fields | automatic via `useCustomColumns` (`hooks/useCustomColumns.tsx` is the most compact type → renderer map) | |
+| Long text | `max-w-[320px] truncate`, usually hidden by default |  |
+| Custom fields | automatic via `useCustomColumns` (`hooks/useCustomColumns.tsx` is the most compact type → renderer map) |  |
 
 ## 6. Filters, search, sort, views, bulk
 
@@ -210,7 +278,7 @@ menu) unless the row is expandable. Report/workbench tables with no openable rec
 ## 8. Line items and editable grids
 
 | Surface | Pattern |
-|---|---|
+| --- | --- |
 | Document lines (quote, SO, PO, invoice, return) | Explorer (left) + `…Summary` card (center) — never a list Table in the content pane |
 | Operational sub-table in a record | `Table compact title=… primaryAction=…`; editable → `withInlineEditing` + `editableComponents` (`EditableNumber(mutation)`), `forceEditMode` for Draft docs |
 | Small editable child list | `Grid` in a Card with `onNewRow` "New" row and an `<Outlet/>` for the form |
@@ -219,12 +287,11 @@ menu) unless the row is expandable. Report/workbench tables with no openable rec
 | Receiving / shipping lines | card-row list with inline `NumberField` + selectors, per-line persistence |
 
 Inline-edit cells: only editable cells show the selection ring and hover pencil; read-only
-cells go `bg-muted/50` in edit mode; container owns arrow/Tab/Enter in the capture phase
-(`.ai/lessons.md` "Inline-editable table cells commit on blur").
+cells go `bg-muted/50` in edit mode; container owns arrow/Tab/Enter in the capture phase.
 
 ## 9. Numbers, money, dates, units
 
-- Money: `useCurrencyFormatter({ rate?, compact?, wholeUnits?, currency? })` — pick a *kind*,
+- Money: `useCurrencyFormatter({ rate?, compact?, wholeUnits?, currency? })` — pick a _kind_,
   never a digit count (`.claude/rules/numeric-precision.md`).
 - Quantities: `useQuantityFormatter`; plain numbers `useNumberFormatter`; percent
   `usePercentFormatter`.

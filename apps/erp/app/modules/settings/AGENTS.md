@@ -99,6 +99,8 @@ line here.
   cache (`clearCompanyIntegrationCache`, `clearCustomFieldsCache`).
 - Change `company.baseCurrencyCode` outside
   `updateCompanyWithBaseCurrencyChange`. The database refuses it.
+- Redirect a flag-, plan- or environment-gated page to its own module root when it is off: `moduleIndexLoader` can
+  send the person back. Use `path.to.authenticatedRoot`.
 
 ## How it connects
 

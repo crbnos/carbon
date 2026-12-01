@@ -5,12 +5,13 @@ Every plan is written for an executor model that has **zero context**: it has no
 Three properties make a plan executable by a weaker model:
 
 1. **Self-contained context** — everything needed is in the file: paths, code excerpts, the relevant Carbon convention quoted inline, commands.
-2. **Verification gates** — every step ends with a command and its expected result. The executor never has to *judge* whether it succeeded.
+2. **Verification gates** — every step ends with a command and its expected result. The executor never has to _judge_ whether it succeeded.
 3. **Hard boundaries and escape hatches** — explicit out-of-scope list, and "STOP and report" conditions instead of letting the model improvise when reality doesn't match the plan.
 
 File naming: `.ai/plans/improve/NNN-short-slug.md`, numbered in recommended execution order.
 
 **Carbon command rules the plan must respect** (bake into every plan):
+
 - Typecheck is **scoped to one package**: `turbo run typecheck --filter=<pkg>`. NEVER a whole-repo typecheck (it OOMs).
 - Lint read-only: `pnpm exec oxlint <paths>`. Format only if the plan explicitly intends it: `pnpm exec oxfmt <paths>`.
 - Tests: `pnpm --filter <pkg> test` (vitest).
@@ -67,13 +68,13 @@ The facts the executor needs, inlined — never "as discussed" or "see the cache
 
 ## Commands you will need
 
-| Purpose       | Command                                      | Expected on success     |
-|---------------|----------------------------------------------|-------------------------|
-| Install       | `pnpm install`                               | exit 0                  |
-| Typecheck     | `turbo run typecheck --filter=<pkg>`         | exit 0, no errors       |
-| Lint          | `pnpm exec oxlint <in-scope paths>`          | exit 0, no diagnostics  |
-| Tests         | `pnpm --filter <pkg> test`                   | all pass                |
-| Single test   | `pnpm --filter <pkg> exec vitest run <file>` | target tests pass       |
+| Purpose     | Command                                      | Expected on success    |
+| ----------- | -------------------------------------------- | ---------------------- |
+| Install     | `pnpm install`                               | exit 0                 |
+| Typecheck   | `turbo run typecheck --filter=<pkg>`         | exit 0, no errors      |
+| Lint        | `pnpm exec oxlint <in-scope paths>`          | exit 0, no diagnostics |
+| Tests       | `pnpm --filter <pkg> test`                   | all pass               |
+| Single test | `pnpm --filter <pkg> exec vitest run <file>` | target tests pass      |
 
 (Exact commands for the in-scope package — verified during recon, not guessed.
 NEVER `pnpm typecheck` / `turbo run typecheck --filter='*'` — whole-repo typecheck OOMs.
@@ -94,10 +95,12 @@ executor's environment. Skip the section otherwise.)
 ## Scope
 
 **In scope** (the only files you should modify):
+
 - `apps/erp/app/modules/inventory/services/picking.ts`
 - `<corresponding test file>` (create)
 
 **Out of scope** (do NOT touch, even though they look related):
+
 - Generated files: `packages/database/src/types.ts`, Lingui `*.mjs`, `.react-router/`.
 - Any change to a public service-function signature consumed by other modules — list them.
 - The database itself — do not run migrations even if the plan creates one.
@@ -181,7 +184,7 @@ honor its STOP conditions, and update your row when done.
 ## Execution order & status
 
 | Plan | Title | Priority | Effort | Depends on | Status |
-|------|-------|----------|--------|------------|--------|
+| ---- | ----- | -------- | ------ | ---------- | ------ |
 | 001  | ...   | P1       | S      | —          | TODO   |
 | 002  | ...   | P1       | M      | 001        | TODO   |
 

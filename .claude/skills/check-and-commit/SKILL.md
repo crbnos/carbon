@@ -1,7 +1,8 @@
 ---
 name: check-and-commit
-description: Pre-commit verification gate — runs Carbon's validation gates in order (generate:types if schema changed, oxlint, the @carbon/checks conformance gate, scoped typecheck, scoped tests, build if needed, and /translate to fill missing i18n .po strings when UI/locale files changed), fixes straightforward failures, then commits the specific files with a conventional message. Use after /fix, after an /execute task, or after manual changes when the work should be committed. Commits only when every gate is green; pushes only if the branch already tracks a remote or the user asked.
+description: 'Use to commit verified work ("commit this", after /fix or /execute): runs types, oxlint, conformance, scoped typecheck and tests, fixes simple failures, commits when all pass.'
 ---
+
 <!-- Workflow pattern inspired by Open Mercato (MIT License)
      https://github.com/open-mercato/open-mercato
      Copyright (c) 2025-2026 Open Mercato contributors -->
@@ -117,14 +118,14 @@ translations by invoking the **translate skill** (`/translate`), not by hand:
 
 ## Step 3: Fix policy
 
-| Failure | Action |
-|---------|--------|
-| oxfmt formatting/import order | Already fixed by `oxfmt`; re-run `pnpm exec oxfmt --check` to confirm clean |
-| Type error from stale generated types | Run Gate 1, re-run typecheck |
-| Type/test error caused by this change | Fix the code, re-run |
-| Conformance violation (Gate 2b) | Fix the code. Never add it to `ci/checks/src/conformance/baseline.json`; the baseline grandfathers old code only |
-| Pre-existing failure, unrelated to this change | Note in report; don't block, don't fix |
-| Anything unclear or still failing after **2** fix attempts | STOP — report BLOCKED |
+| Failure                                                    | Action                                                                                                           |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| oxfmt formatting/import order                              | Already fixed by `oxfmt`; re-run `pnpm exec oxfmt --check` to confirm clean                                      |
+| Type error from stale generated types                      | Run Gate 1, re-run typecheck                                                                                     |
+| Type/test error caused by this change                      | Fix the code, re-run                                                                                             |
+| Conformance violation (Gate 2b)                            | Fix the code. Never add it to `ci/checks/src/conformance/baseline.json`; the baseline grandfathers old code only |
+| Pre-existing failure, unrelated to this change             | Note in report; don't block, don't fix                                                                           |
+| Anything unclear or still failing after **2** fix attempts | STOP — report BLOCKED                                                                                            |
 
 "Pre-existing" must be proven, not assumed: the failing file/test is untouched
 by this diff, or the same failure reproduces on the merge-base. If you can't
@@ -158,20 +159,21 @@ git commit -m "<type>(<scope>): <description>"
 
 ```markdown
 ## Check & Commit Report
+
 **Result:** COMMITTED | BLOCKED
 
-| Gate | Result | Notes |
-|------|--------|-------|
-| generate:types | PASS / SKIP | |
-| workflow-catalog | PASS / SKIP | <regenerated + check exit 0> |
-| oxlint | PASS | <files auto-fixed> |
-| conformance (@carbon/checks) | PASS / SKIP | <0 new violations> |
-| typecheck (<pkgs>) | PASS | |
-| test (<pkgs>) | PASS | <pre-existing failures noted> |
-| build | PASS / SKIP | |
-| i18n (/translate) | PASS / SKIP | <N filled across locales, or "no missing"> |
+| Gate                         | Result      | Notes                                      |
+| ---------------------------- | ----------- | ------------------------------------------ |
+| generate:types               | PASS / SKIP |                                            |
+| workflow-catalog             | PASS / SKIP | <regenerated + check exit 0>               |
+| oxlint                       | PASS        | <files auto-fixed>                         |
+| conformance (@carbon/checks) | PASS / SKIP | <0 new violations>                         |
+| typecheck (<pkgs>)           | PASS        |                                            |
+| test (<pkgs>)                | PASS        | <pre-existing failures noted>              |
+| build                        | PASS / SKIP |                                            |
+| i18n (/translate)            | PASS / SKIP | <N filled across locales, or "no missing"> |
 
-**Commit:** `<sha>` — `<message>`  ·  **Pushed:** yes/no
+**Commit:** `<sha>` — `<message>` · **Pushed:** yes/no
 **Excluded from staging:** <files left uncommitted and why, or "none">
 ```
 

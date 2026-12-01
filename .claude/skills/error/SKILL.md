@@ -1,6 +1,6 @@
 ---
 name: error
-description: Capture a screenshot plus element snapshot of the current browser page when an error appears during e2e testing, saved to gitignored .ai/scratch/e2e/. Use whenever an agent-browser snapshot shows "Something went wrong", an auth error, a blank page, or an unexpected redirect. Building block — it captures and returns; the caller decides whether to continue.
+description: 'Use when an agent-browser page shows "Something went wrong", an auth error, a blank page or an odd redirect: saves a screenshot and element snapshot to .ai/scratch/e2e/.'
 ---
 
 # error — capture browser failure diagnostics

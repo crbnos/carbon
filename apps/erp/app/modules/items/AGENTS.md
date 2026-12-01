@@ -109,6 +109,8 @@ line here.
   `addChangeNoticeAffectedItem`: it makes the Draft the release needs.
 - Write `itemTrackingType` past the database's check
   (`sync_item_tracking_type_change`).
+- Read `methodOperation` or `methodMaterial` by `makeMethodId` without `methodCorrectionId IS NULL`: correction rows
+  share those tables and their Op Nos.
 
 ## How it connects
 

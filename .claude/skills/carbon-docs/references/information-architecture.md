@@ -4,26 +4,27 @@ How the shipped docs are organized. The governing rule still holds:
 
 > **Organize around what the reader is trying to do, not how the product is built.**
 
-But the *mechanism* is specific to this app — read it from the live files, not generic Fumadocs lore.
+But the _mechanism_ is specific to this app — read it from the live files, not generic Fumadocs lore.
 The Guide and Reference use **different nav systems**.
 
 ## Guide — flow-based, frontmatter-driven (NO meta.json)
 
-The Guide is a set of **flows**. A flow is a self-contained narrative tour (a reader goal): *make-to-order*,
-*quote-to-cash*, *rfq-to-bill*, *manufacturing-accounting*. Each flow is an ordered set of chapters.
+The Guide is a set of **flows**. A flow is a self-contained narrative tour (a reader goal): _make-to-order_,
+_quote-to-cash_, _rfq-to-bill_, _manufacturing-accounting_. Each flow is an ordered set of chapters.
 
 Navigation is driven **entirely by frontmatter** (`source.config.ts` schema) — there is no `meta.json` for
 guides:
 
 ```yaml
-label: "(II)"            # roman-numeral marker, per flow
-index: 1                 # order within the flow
-flow: quote-to-cash      # flow id (omit → defaults to make-to-order)
-flowName: Quote to cash  # subnav tab label
-flowIndex: 1             # flow order in the subnav (0 first)
+label: "(II)" # roman-numeral marker, per flow
+index: 1 # order within the flow
+flow: quote-to-cash # flow id (omit → defaults to make-to-order)
+flowName: Quote to cash # subnav tab label
+flowIndex: 1 # flow order in the subnav (0 first)
 ```
 
 How it renders (`app/guides/[chapter]/page.tsx` + `components/editorial/*`):
+
 - Chapters sort by `(flowIndex, index)` → each flow is contiguous.
 - **Subnav = a flow switcher** ("How to · Make to order · Quote to cash · …"), built by `flowsOf()`.
 - **Sidebar + mobile selector + "read next" are scoped to the active flow** via `chaptersInFlow()`. The
@@ -78,12 +79,12 @@ Decide a page's type up front; mixing them is what makes docs confusing.
 
 The four types (and their ask-the-user-first rule) live in SKILL.md — this is the same taxonomy:
 
-| Type | Surface | Answers | Shape | Budget |
-|---|---|---|---|---|
-| Flow / tour | Guide | "walk me through ___" | narrated, sequenced, illustrated, opinionated | length serves the story |
-| System / entity | Reference | "how does ___ work — fields, statuses, rules?" | lead → `<StatusFlow entity=…>` → Callouts → `<FieldTable>` → `<Cards>` | ~800–1,500 words |
-| Settings / how-to | Reference | "how do I turn ___ on / use it?" | lead → `<Steps>` → one gotcha Callout → where-it-lives | ~300–600 words |
-| Concept / overview | either | "what is this area?" | short intro + `<Cards>` | ~150–300 words |
+| Type               | Surface   | Answers                                        | Shape                                                                  | Budget                  |
+| ------------------ | --------- | ---------------------------------------------- | ---------------------------------------------------------------------- | ----------------------- |
+| Flow / tour        | Guide     | "walk me through ___"                          | narrated, sequenced, illustrated, opinionated                          | length serves the story |
+| System / entity    | Reference | "how does ___ work — fields, statuses, rules?" | lead → `<StatusFlow entity=…>` → Callouts → `<FieldTable>` → `<Cards>` | ~800–1,500 words        |
+| Settings / how-to  | Reference | "how do I turn ___ on / use it?"               | lead → `<Steps>` → one gotcha Callout → where-it-lives                 | ~300–600 words          |
+| Concept / overview | either    | "what is this area?"                           | short intro + `<Cards>`                                                | ~150–300 words          |
 
 Don't put exhaustive field tables in a narrative chapter — link out to the Reference page. Don't put
 motivational narration in a field table — link back to the Guide.
@@ -91,6 +92,7 @@ motivational narration in a field table — link back to the Guide.
 ## Cross-linking IS the architecture
 
 The two surfaces only work stitched together — and the Guide flows must interlink with each other:
+
 - Guide → Reference for the fields; Reference → Guide for the story (`<Cards>` / inline links).
 - Guide flow → Guide flow at natural seams (`[make-to-order tour](/guides/order)`,
   `[quote-to-cash](/guides/order-to-cash)`). The shipped Guide has ~12 cross-flow links.

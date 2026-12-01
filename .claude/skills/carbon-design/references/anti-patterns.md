@@ -1,6 +1,7 @@
 # Anti-patterns — what Carbon intentionally does not do
 
 Three kinds:
+
 1. **Generic SaaS reflexes** — technically fine, but they make a screen feel un-Carbon.
 2. **Legacy patterns** — Carbon used to do these and deliberately moved away. Some still exist
    in the code; don't copy them.
@@ -11,8 +12,9 @@ Three kinds:
 ## 1. Generic SaaS reflexes
 
 ### Layout and hierarchy
+
 - A hero/page header (title + subtitle + illustration + big CTA) above a list. → The `Table`
-  `title` *is* the page title; one "Add X".
+  `title` _is_ the page title; one "Add X".
 - Stacked tables or many widgets on one list page. → One table per list route; dashboards only
   on module landing pages.
 - Client-side tabs for record sections. → Route tabs (`DetailsTopbar`) / Explorer / header view
@@ -37,6 +39,7 @@ Three kinds:
 - Center-aligned content blocks / marketing-style sections in app pages.
 
 ### Visual
+
 - Brand-colored primary buttons, colored headings, colored section backgrounds.
 - Green/amber/yellow sentences to signal status. → muted text + `Lu*` icon; status chips.
 - Big drop shadows, `rounded-2xl`/`3xl` on app boxes, gradients on panels, glassmorphism.
@@ -49,6 +52,7 @@ Three kinds:
 - Right-aligned numeric columns in list tables; bold totals.
 
 ### Interaction
+
 - "Edit" button → edit mode → Save/Cancel for a document. → always editable, locked by status;
   Properties autosave.
 - Autosave on create forms or multi-field edits. → explicit Save.
@@ -82,6 +86,7 @@ Three kinds:
   constants from memory. → open the source; import the constant.
 
 ### Usability and robustness
+
 - A page that only displays: values the sibling lets users change (quantity, price, dates,
   customer, terms) shown as text. → line form card, Properties autosave, form cards
   (`functionality.md`).
@@ -96,6 +101,7 @@ Three kinds:
   using it once.
 
 ### Copy
+
 - "Oops!", "Successfully saved! 🎉", exclamation marks, marketing voice.
 - Sentence-case buttons/headers in ERP; Title Case toasts.
 - English literals "for now"; concatenated translated fragments; "(s)" plurals.
@@ -105,7 +111,7 @@ Three kinds:
 ## 2. Legacy patterns — don't copy even if you see them
 
 | Legacy | Use instead | Moved in |
-|---|---|---|
+| --- | --- | --- |
 | `hover:scale-95` on buttons, `transition-all` | `active:scale-[0.96]`, scoped transitions | `6ac029e9d3`, `099ff087c2` |
 | `shadow-sm` on inputs/selects | flat bordered fields | `fb5a23f67c` |
 | Card with `border` + dark gradient; hand-rolled `rounded-lg border bg-card` cards | `Card > CardHeader + CardContent` | `4d7500407a`, `c238af5f5a` |
@@ -131,7 +137,7 @@ Three kinds:
 | "No results / Remove Filters" for pre-filtered tables | `emptyState` neutral sentence | `678cf28e16` |
 | Combobox "Add X" button empty state | inline sentence link (`useEmptyState`) | `ce5aa7d0d8` |
 | Tables for small rich config sets | cards + drawer | `ad9e436003` |
-| Posting-group-style N×M config matrices | flat defaults + per-entity override | `.ai/lessons.md` |
+| Posting-group-style N×M config matrices | flat defaults + per-entity override | — |
 | Collapsed line-item forms when editing | expanded by default | `540abad96d` |
 | Emoji in CTAs/confirmations | plain copy | `1640fdd35e` |
 | `Spinner className="h-8 w-8"` | `Spinner size={32}` | — |
@@ -140,7 +146,7 @@ Three kinds:
 ## 3. Carbon's own drift — what to do today
 
 | Where Carbon is inconsistent | Do this |
-|---|---|
+| --- | --- |
 | Detail content pane background: `6409f4bc4e` moved it to `bg-card`, the Returns PR `9b26ab2dc1` put `bg-muted dark:bg-card` back; all 23 3-pane routes use the latter today | Copy the sibling route shell verbatim for consistency; mention it in your summary as an open question — don't introduce a third value |
 | Card radius: docs say `rounded-2xl`/`rounded-lg`, code is `rounded-xl` | Trust the primitive; never override Card radius |
 | "Shadows over borders" (conventions-ui) vs borders dominant in app code | Shadows belong to primitives; app inner boxes use `border rounded-lg` |

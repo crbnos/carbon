@@ -1,6 +1,7 @@
 # Interaction, motion and accessibility
 
 ## Contents
+
 1. Interaction patterns
 2. Motion
 3. Accessibility
@@ -11,7 +12,7 @@
 ## 1. Interaction patterns
 
 | Pattern | Carbon way | Exemplar |
-|---|---|---|
+| --- | --- | --- |
 | Keyboard shortcuts | named constants + `Button shortcut` / `useShortcutKeys` / `useShortcutKeyMap`; listed in `ShortcutHelp.tsx` (see `actions-and-overlays.md` §6) | `packages/react/src/shortcuts.ts`, `apps/erp/app/shortcuts.ts` |
 | Global search / go-to | ⌘K palette; register sub-pages via `use{Module}Submodules`; `g` + letter module go-to | `apps/erp/app/components/Layout/Topbar/Search.tsx` |
 | Drag & drop | dnd-kit with **`KeyboardSensor` always**, pointer `activationConstraint: { distance: 8 }`, `TouchSensor` on touch boards, translated screen-reader announcements, `dropAnimation={null}` | `apps/erp/app/components/LineReorder/ReorderableLineList.tsx`, `apps/mes/app/components/Kanban/Kanban.tsx` |
@@ -60,7 +61,7 @@ Motion is sparse and functional (framer-motion in ~43 files; no page transitions
   when not obvious. Never a bare `<button>` with only an icon.
 - **Focus always visible** via `focus-visible:` (reuse primitive rings). Any hover-revealed
   control must also reveal on focus.
-- **Status never color-only** — `Status` has icon + text; overdue gets text *and* an icon.
+- **Status never color-only** — `Status` has icon + text; overdue gets text _and_ an icon.
 - **Semantics from primitives** (Radix, Base UI Tooltip, react-aria dates) — don't rebuild
   dialogs, menus, selects, or tooltips.
 - **Headings:** `Subheading as="h3"` when it's a real section heading; `sr-only` labels for

@@ -118,6 +118,8 @@ line here.
   exits.
 - Change `src/client.ts`, `src/audit.config.ts` or the `handlerType` CHECK
   without asking first.
+- Change a per-company template row in `src/seed-data.ts` without a migration that reconciles existing companies;
+  `seedCompany` runs only when a company is created.
 
 ## How it connects
 

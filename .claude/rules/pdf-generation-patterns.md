@@ -59,6 +59,8 @@ a PDF. PDFs are `@react-pdf/renderer` trees styled with `react-pdf-tailwind`.
 - Fetch a font over the network at render time.
 - Commit `packages/documents/src/pdf/fonts.data.ts`: the build generates it.
 - Add a block type without reading `document-template-customizer.md` first.
+- Put `wrap={false}` on a node that may be taller than a page: react-pdf draws it past the bottom and the text is
+  lost. Decide it in a pure function like `keepListItemTogether`.
 
 ## Enforced by a check
 

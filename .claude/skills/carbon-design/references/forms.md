@@ -5,11 +5,12 @@ route action). This file covers the **design** of forms: containers, layout, lab
 model, copy.
 
 ## Contents
+
 1. Principles
 2. Which container a form lives in
 3. Canonical skeletons (drawer, record card, settings card)
 4. Field layout
-4a. Size and grouping — flat, groups, folds, steps
+   4a. Size and grouping — flat, groups, folds, steps
 5. Labels, optional, help, placeholders, validation
 6. New vs edit
 7. Save model — explicit submit vs autosave
@@ -37,7 +38,7 @@ model, copy.
 ## 2. Which container
 
 | Record rank | Container | Opened by |
-|---|---|---|
+| --- | --- | --- |
 | Primary record (customer, supplier, part…) and document **lines** | `ModalCard` — Card on the page; Modal (`xlarge`, lines `xxlarge`) when created inline | `/new` page, Explorer "Add Line Item" |
 | Lookup / config record (types, reasons, terms, work centers) | `ModalDrawer` — Drawer (`md`, `lg` if complex) via nested route; Modal (`medium`) from a picker | list `Outlet`, selector "Create …" |
 | Document header sections (payment, shipping, planning) and top-level new-document forms | plain `Card` with `CardFooter` Save | detail content pane, `new.tsx` |
@@ -50,14 +51,28 @@ model, copy.
 
 ```tsx
 <ModalDrawerProvider type={type}>
-  <ModalDrawer open={open} onOpenChange={(open) => { if (!open) onClose?.(); }}>
+  <ModalDrawer
+    open={open}
+    onOpenChange={(open) => {
+      if (!open) onClose?.();
+    }}
+  >
     <ModalDrawerContent>
-      <ValidatedForm validator={xValidator} method="post"
+      <ValidatedForm
+        validator={xValidator}
+        method="post"
         action={isEditing ? path.to.x(initialValues.id!) : path.to.newX}
-        defaultValues={initialValues} fetcher={fetcher} className="flex flex-col h-full">
+        defaultValues={initialValues}
+        fetcher={fetcher}
+        className="flex flex-col h-full"
+      >
         <ModalDrawerHeader>
           <ModalDrawerTitle>
-            {isEditing ? <Trans>Edit Payment Term</Trans> : <Trans>New Payment Term</Trans>}
+            {isEditing ? (
+              <Trans>Edit Payment Term</Trans>
+            ) : (
+              <Trans>New Payment Term</Trans>
+            )}
           </ModalDrawerTitle>
         </ModalDrawerHeader>
         <ModalDrawerBody>
@@ -71,8 +86,12 @@ model, copy.
         </ModalDrawerBody>
         <ModalDrawerFooter>
           <HStack>
-            <Submit isDisabled={isDisabled}><Trans>Save</Trans></Submit>
-            <Button size="md" variant="solid" onClick={() => onClose()}><Trans>Cancel</Trans></Button>
+            <Submit isDisabled={isDisabled}>
+              <Trans>Save</Trans>
+            </Submit>
+            <Button size="md" variant="solid" onClick={() => onClose()}>
+              <Trans>Cancel</Trans>
+            </Button>
           </HStack>
         </ModalDrawerFooter>
       </ValidatedForm>
@@ -80,6 +99,7 @@ model, copy.
   </ModalDrawer>
 </ModalDrawerProvider>
 ```
+
 In modal mode the form closes itself and toasts on success via a `useEffect` on
 `fetcher.state`/`fetcher.data` (see CustomerTypeForm). Route: `onClose={() => navigate(-1)}`;
 the URL is the drawer's open state. Trivial one-field drawers add `hideShortcutKey` to Submit.
@@ -111,6 +131,7 @@ the URL is the drawer's open state. Trivial one-field drawers add `hideShortcutK
   </ModalCard>
 </ModalCardProvider>
 ```
+
 Card forms have **no Cancel** (navigation is the cancel). Line forms: exemplar
 `modules/sales/ui/SalesOrder/SalesOrderLineForm.tsx` (`xxlarge`, locked by status).
 
@@ -132,6 +153,7 @@ Card forms have **no Cancel** (navigation is the cancel). Line forms: exemplar
   </ValidatedForm>
 </Card>
 ```
+
 A single boolean setting is a toggle card that saves on change (no footer) — exemplar
 `routes/x+/settings+/items.tsx`.
 
@@ -162,7 +184,7 @@ The pieces are in `~/components/Form` (`FormLayout.tsx`); all of them only HIDE 
 screen, so every field still posts.
 
 | Visible fields | Shape | Pieces |
-|---|---|---|
+| --- | --- | --- |
 | up to ~8 | One flat grid (§4) | — |
 | ~9 to ~14 | Titled groups of related fields, each at most two rows | `FormGroup title description` |
 | more than ~14, or an early choice that decides the rest | Steps: the setup wizard's step bar inside one form, Back / Next, Save on the last step | `FormStepBar`, `FormStepPanel`, `FormStepButtons` |
@@ -196,7 +218,7 @@ groups or steps; the forms that predate it are baselined.
 ## 5. Labels, optional, help, placeholders, validation
 
 | Element | Rule | Example |
-|---|---|---|
+| --- | --- | --- |
 | Label | Title Case, translated `label={t\`…\`}`, rendered `text-xs font-medium text-muted-foreground` | "Customer Status", "Unit of Measure" |
 | Optional | automatic "Optional" tag inferred from the zod schema; override with `isOptional` (on `Select` / `Combobox` it also turns the clear button on). The project element and service order Properties panels hide the tag with `hideOptionalTags` (`modules/projects/ui/Element/PropertyFields.tsx`); other screens keep it | — |
 | Required marker | **none** — no asterisks | — |
@@ -214,7 +236,7 @@ anchor) — ask first per `docs/content/AGENTS.md`.
 ## 6. New vs edit
 
 | Aspect | New | Edit |
-|---|---|---|
+| --- | --- | --- |
 | Title | "New X" | "Edit X" (drawers) / "X" or "X Overview" (cards) — one `<Trans>` per title |
 | Description | definitional sentence | usually omitted |
 | ID field | `SequenceOrCustomId` | read-only `Input isReadOnly` (+ helperText) |
@@ -230,7 +252,7 @@ Inspection", "Register", "Post", "Dispose").
 ## 7. Save model
 
 | Surface | Save model | Trigger | Feedback |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Card / drawer / modal form | explicit `<Submit>` "Save" | click or ⌘↵ | page: flash via redirect; modal: toast |
 | Properties panel field | autosave per field | `onChange` (select, date) / `onBlur` (text) → `fetcher.submit({ ids, field, value })` to a bulk-update route | toast on **error only** |
 | Editable table/grid cell | autosave, optimistic | blur (Enter/Tab blur first) | revert + error |

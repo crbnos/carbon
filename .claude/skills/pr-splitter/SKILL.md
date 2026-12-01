@@ -1,6 +1,6 @@
 ---
 name: pr-splitter
-description: Split a large, messy, or hard-to-review pull request into smaller reviewable PRs (stacked or parallel) without losing any of the original work — snapshot the branch, extract changes non-interactively, verify each PR independently, and track drift as review feedback lands. Use when a PR is too big to review, mixes refactors with behavior changes, or needs incremental delivery. Requires committed work on a branch — commit or stash first.
+description: "Use when a PR is too big to review or mixes refactors with behavior changes: splits it into smaller stacked or parallel PRs without losing work. Needs committed work."
 ---
 
 # pr-splitter — break a big PR into reviewable pieces
@@ -35,14 +35,14 @@ git log --oneline $BASE..HEAD
 
 Classify every changed file into exactly one review unit:
 
-| Unit | Examples |
-|------|----------|
-| prep / refactor | renames, extractions, no behavior change |
-| API / type changes | signatures, models, generated types |
-| behavior | the actual feature/fix logic |
-| tests | new or changed tests |
-| docs / metadata | AGENTS.md, docs, changelogs |
-| generated / lockfiles | `pnpm-lock.yaml`, generated types |
+| Unit                  | Examples                                 |
+| --------------------- | ---------------------------------------- |
+| prep / refactor       | renames, extractions, no behavior change |
+| API / type changes    | signatures, models, generated types      |
+| behavior              | the actual feature/fix logic             |
+| tests                 | new or changed tests                     |
+| docs / metadata       | AGENTS.md, docs, changelogs              |
+| generated / lockfiles | `pnpm-lock.yaml`, generated types        |
 
 ## Step 3: Create the scratchpad
 
@@ -50,26 +50,30 @@ Write `.ai/scratch/pr-split.md` (gitignored — never commit it):
 
 ```markdown
 # PR split — {original branch}
+
 Backup: backup/original-{branch} · Base: {BASE sha}
 
 ## Planned PRs
+
 1. {branch-name} — scope: … — files/hunks: … — verify: … — status: …
 
 ## Remaining original intent
+
 - …
 
 ## Drift notes (date / branch / what changed and why)
+
 - …
 ```
 
 ## Step 4: Choose the split shape
 
-| Situation | Shape |
-|-----------|-------|
-| Later work depends on earlier work | **Stacked** PRs (each branched off the previous) |
-| Changes are truly independent | Parallel PRs off main |
-| One shared prep change unlocks independent work | Foundation PR + parallel follow-ups |
-| Unsure | Stacked — dependency mistakes surface as conflicts, not broken builds |
+| Situation                                       | Shape                                                                 |
+| ----------------------------------------------- | --------------------------------------------------------------------- |
+| Later work depends on earlier work              | **Stacked** PRs (each branched off the previous)                      |
+| Changes are truly independent                   | Parallel PRs off main                                                 |
+| One shared prep change unlocks independent work | Foundation PR + parallel follow-ups                                   |
+| Unsure                                          | Stacked — dependency mistakes surface as conflicts, not broken builds |
 
 Rules: never separate tests from the code they verify; never split one behavior
 across two PRs by file boundary; each PR must build and pass its tests alone.
@@ -122,15 +126,19 @@ its description and set its GitHub base branch accordingly.
 
 ```markdown
 ## Summary
+
 PR {N} of {M} split from {original branch}.
 
 ## Scope
+
 - …
 
 ## Intentionally excluded (follow-up PRs)
+
 - …
 
 ## Verification
+
 - {commands run + results}
 ```
 

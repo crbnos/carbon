@@ -1,6 +1,6 @@
 ---
 name: test
-description: Agentically test a specific feature end-to-end in the running Carbon dev server — analyze the branch diff (or a given feature/issue), build a test plan, drive the app with agent-browser, and say which flows need a browser test in e2e/ui. Use to verify a feature or fix actually works in the browser ("test this", "verify in the browser", after /execute or /fix for user-facing changes). Builds on /auth and /error. For a broad does-everything-load sweep use /smoke-test.
+description: 'Use to "test this" or "verify in the browser" after /execute or /fix: drives the running Carbon dev server with agent-browser through the changed flows. Whole-app sweep: /smoke-test.'
 ---
 
 # test — feature test through the real browser
@@ -141,10 +141,10 @@ A bug you meet is fixed or filed, never written down as a known failure.
 
 ## Step 7: Report, then cleanup
 
-| # | Test | Status | Notes |
-|---|------|--------|-------|
-| 1 | Create purchase order | PASS | PO-000123 created, redirected to detail |
-| 2 | Create job | FAIL | "Location is required" — capture: .ai/scratch/e2e/… |
+| #   | Test                  | Status | Notes                                               |
+| --- | --------------------- | ------ | --------------------------------------------------- |
+| 1   | Create purchase order | PASS   | PO-000123 created, redirected to detail             |
+| 2   | Create job            | FAIL   | "Location is required" — capture: .ai/scratch/e2e/… |
 
 Include `/error` capture paths for failures. Then `agent-browser close`.
 

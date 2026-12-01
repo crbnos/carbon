@@ -1,6 +1,6 @@
 ---
 name: conductor
-description: Autonomous loop conductor — drive a single work item (a bug, a usability tweak, a small feature) through a doer→gate→judge→keep-or-revert→ledger cycle to a gated PR, unattended. Use when asked to "conduct", "loop on", or build/fix one tightly-scoped item with explicit acceptance criteria, and as the inner loop the outer-loop orchestrator dispatches headless. Backed by @carbon/harness and the @carbon/checks gates. Autonomous means: never call /grill or block on human input mid-loop; the gated PR is the supervision point — never auto-merged. For multi-phase features with human design gates prefer /feature.
+description: 'Use to "conduct" or "loop on" one small bug, tweak or feature with acceptance criteria: an unattended doer→gate→judge loop that ends in a gated PR. For multi-phase work use /feature.'
 ---
 
 # conductor — autonomous doer→gate→judge loop
@@ -103,46 +103,46 @@ gate is feedback for the next attempt, never a reason to discard work with
 Run in order; every applicable gate must be green:
 
 a. **Floor gates** — format first, then the harness gate suite (lint +
-   `@carbon/checks` conformance + clobber detection), then scoped typechecks:
+`@carbon/checks` conformance + clobber detection), then scoped typechecks:
 
-   ```bash
-   pnpm exec oxlint --fix --no-error-on-unmatched-pattern <changed paths>
-   pnpm exec oxfmt --no-error-on-unmatched-pattern <changed paths>
-   pnpm --filter @carbon/harness gates
-   pnpm exec turbo run typecheck --filter=<pkg>   # per touched package, never whole-repo
-   ```
+```bash
+pnpm exec oxlint --fix --no-error-on-unmatched-pattern <changed paths>
+pnpm exec oxfmt --no-error-on-unmatched-pattern <changed paths>
+pnpm --filter @carbon/harness gates
+pnpm exec turbo run typecheck --filter=<pkg>   # per touched package, never whole-repo
+```
 
 b. **Behavior gate — mandatory for ANY user-facing change.** Choose the
-   **simplest sufficient proof**:
+**simplest sufficient proof**:
 
-   1. **Unit/integration test (red→green)** — preferred whenever the behavior is
-      testable without a running stack: logic, transformations, rendering,
-      conditional visibility, service behavior. Fast, CI-portable, lives on as a
-      regression guard.
-   2. **Agent-browser visual verification** — required when the proof is
-      inherently visual (layout, spacing, overflow, animation): boot with
-      `crbn up`, `/auth`, drive the screen per `/test`, capture BEFORE and
-      AFTER screenshots.
-   3. **CLI/script proof** — for non-UI changes (migrations, endpoints): a
-      command demonstrating correct output.
+1.  **Unit/integration test (red→green)** — preferred whenever the behavior is
+    testable without a running stack: logic, transformations, rendering,
+    conditional visibility, service behavior. Fast, CI-portable, lives on as a
+    regression guard.
+2.  **Agent-browser visual verification** — required when the proof is
+    inherently visual (layout, spacing, overflow, animation): boot with
+    `crbn up`, `/auth`, drive the screen per `/test`, capture BEFORE and
+    AFTER screenshots.
+3.  **CLI/script proof** — for non-UI changes (migrations, endpoints): a
+    command demonstrating correct output.
 
-   Never pick a heavier method when a lighter one gives the same confidence.
-   The proof attempt has **three outcomes**, and the distinction matters:
+Never pick a heavier method when a lighter one gives the same confidence.
+The proof attempt has **three outcomes**, and the distinction matters:
 
-   - **Proved** — you saw the behavior work. The gate is green.
-   - **Disproved** — you reached the relevant state and the behavior is still
-     wrong. The gate is red: fix forward on the next attempt.
-   - **Unverifiable** — you could not reach the state either way (test data you
-     can't construct at reasonable cost, stack won't boot, login/environment
-     failure). This is **absence of proof, not disproof** — do NOT revert
-     working, judge-approved code over it. Record exactly what proof is missing
-     and what a human would need to do, keep going, and ship the PR **flagged
-     for human verification** (draft + `agent:needs-verification`, see Step 5).
-     Never spend the whole behavior budget grinding on test-data generation —
-     stop early and mark it unverifiable.
+- **Proved** — you saw the behavior work. The gate is green.
+- **Disproved** — you reached the relevant state and the behavior is still
+  wrong. The gate is red: fix forward on the next attempt.
+- **Unverifiable** — you could not reach the state either way (test data you
+  can't construct at reasonable cost, stack won't boot, login/environment
+  failure). This is **absence of proof, not disproof** — do NOT revert
+  working, judge-approved code over it. Record exactly what proof is missing
+  and what a human would need to do, keep going, and ship the PR **flagged
+  for human verification** (draft + `agent:needs-verification`, see Step 5).
+  Never spend the whole behavior budget grinding on test-data generation —
+  stop early and mark it unverifiable.
 
 c. **Correctness (bug fixes)** — reproduce→fix→same-path: the test (or recorded
-   browser run) that failed on the bug must pass after the fix.
+browser run) that failed on the bug must pass after the fix.
 
 Any gate fails → the checkpoint STAYS; record why in the ledger and fix forward
 on the next attempt. After ~3 failed attempts on the same task, park the
@@ -170,7 +170,7 @@ and design rules. Do not grade your own homework, and do not accept a holistic
 - **Disputed criteria are questions, not targets.** If a criterion rests on a
   premise the code contradicts (the described mechanism doesn't exist) or
   hinges on a product decision no agent can make, don't iterate against its
-  literal text — record it as *disputed* with a one-line question, exclude it
+  literal text — record it as _disputed_ with a one-line question, exclude it
   from the unmet set, and surface the question on the PR/issue. Iterating
   cannot answer a product question; grooming can.
 
@@ -178,10 +178,10 @@ and design rules. Do not grade your own homework, and do not accept a holistic
 
 The task is **done** iff every gate is green AND the judge approves AND none of
 the task's criteria remain unmet; otherwise the checkpoint stays and the next
-attempt fixes forward. An *unverifiable* behavior proof does not make the gate
+attempt fixes forward. An _unverifiable_ behavior proof does not make the gate
 red — the change is kept and the proof gap travels with it to the PR as a
 needs-verification flag. A judge that produces no verdict (after one retry) is
-absence of review, not rejection: conclude the task *flagged* for human review.
+absence of review, not rejection: conclude the task _flagged_ for human review.
 Append one entry per iteration:
 
 ```bash
@@ -196,7 +196,7 @@ All tasks concluded (disputed criteria excluded, unverifiable proofs and
 judge-less tasks flagged) → Step 4. A task exhausts its attempts or the human
 stops → stop and report honestly — **but never discard committed work**: the
 checkpoints are already on the pushed branch; open the PR per Step 5, marked
-*partial*, and name any rescue branches.
+_partial_, and name any rescue branches.
 
 ## Step 4: Post-build freshness audit
 
@@ -209,8 +209,7 @@ Before opening the PR:
    small scoped edits in the same branch.
 3. New pitfall discovered? Add a test or a comment beside the code. A pitfall
    that needs a check in `@carbon/checks` goes in the PR body for a person to
-   add (a new check can flag existing code, and a loop cannot baseline it). Do
-   not append it to `.ai/lessons.md`.
+   add (a new check can flag existing code, and a loop cannot baseline it).
 
 ## Step 5: Finish — land a gated PR
 
@@ -227,7 +226,7 @@ Before opening the PR:
      (disputed criteria, assumptions made instead of asking).
 3. **Ready-vs-draft is decided by the exit state** — create the PR as a draft only for unverified or partial runs, then promote shipped PRs to ready for review:
    - **All criteria proved, verification gate green (`state=shipped`):** mark
-     the PR *ready for review* (`gh pr ready <url>`) and request a review from
+     the PR _ready for review_ (`gh pr ready <url>`) and request a review from
      Brad Barbin (`gh pr edit <url> --add-reviewer bradbarbin`).
    - **Any proof unverifiable, or the loop ended partial/blocked:** leave it a
      **draft** with the `agent:needs-verification` label and a warning section
@@ -242,7 +241,7 @@ Before opening the PR:
 
 ## Guardrails — non-negotiable
 
-- A user-facing change without sufficient proof is never presented as *done* —
+- A user-facing change without sufficient proof is never presented as _done_ —
   it ships as a **draft PR flagged `agent:needs-verification`** naming the
   missing proof. Absence of proof is not disproof; discarding gate-green,
   judge-approved work because verification was impossible is a bug, not rigor.

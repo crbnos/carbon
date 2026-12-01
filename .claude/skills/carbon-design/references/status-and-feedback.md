@@ -1,6 +1,7 @@
 # Status, feedback and system states
 
 ## Contents
+
 1. Status — color semantics
 2. Status components and placement
 3. Progress
@@ -24,7 +25,7 @@ something (`tooltip`) or the label is hidden (`iconOnly`) — a pill never repea
 **Choose the color by lifecycle position, not by the word:**
 
 | Position | Color | Icon | Typical values |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Not started / draft / queued | `gray` | dashed circle | Draft (100% consistent), Todo, Open, Registered, Queued |
 | Scheduled / waiting on someone / needs approval | `yellow` | clock | Planned, Needs Approval, To Review, Waiting, Invited |
 | Released / in motion / with another party | `blue` | loader | Ready ("Released"), Sent, Confirmed, To Invoice, Submitted, generic In Progress |
@@ -49,9 +50,10 @@ display aliasing ("Ready" shown as "Released", raw value in tooltip) and derived
 don't copy that).
 
 Where status appears:
+
 1. **Record header**, right after the ⋯ menu, followed by derived badges ("Overdue", "3d late"
    with a projected-date tooltip, "Due Today").
-2. **List Status column** — the wrapper is the cell *and* the filter option label; `LuStar`
+2. **List Status column** — the wrapper is the cell _and_ the filter option label; `LuStar`
    icon; `pluralHeader: t\`Statuses\``.
 3. **Cross-entity summaries** — related documents show each other's status (receipts inside a
    PO header dropdown, job status on SO lines).
@@ -86,14 +88,14 @@ badges: "3d late" (red) / "2d early" (green) with a tooltip.
 Wording (sentence case, no trailing period, no exclamation):
 
 | Outcome | Pattern | Example |
-|---|---|---|
+| --- | --- | --- |
 | Update | verb-first past tense | "Updated quote line" |
 | Create | noun-first | "Customer type created" |
 | Delete | "<Noun> deleted" (preferred) or "Successfully deleted <noun>" (legacy majority) | "Supplier part deleted" |
 | Domain action | noun + past participle | "Journal entry posted" |
 | Failure | **"Failed to <verb> <noun>"** (82%) + `: ${message}` in client toasts | "Failed to update quote" |
-| Recoverable | "… Please try again." | |
-| Load failure | redirect to the list with "Failed to load <noun>" | |
+| Recoverable | "… Please try again." |  |
+| Load failure | redirect to the list with "Failed to load <noun>" |  |
 
 Wrap client toast strings in `t`. (Server flash strings are English today — a known gap; if you
 add new ones, keep them short and in this grammar.)
@@ -111,7 +113,7 @@ banner.
 ## 6. Loading
 
 | Situation | Pattern |
-|---|---|
+| --- | --- |
 | Route navigation | global NProgress bar — nothing to add |
 | Table reload | built-in skeleton after 300ms |
 | Action button | `Button isLoading={fetcher.state !== "idle"}` / `Submit` does it |
@@ -127,18 +129,19 @@ Never flash an empty state before data arrives — show a skeleton (`7f5f1d2145`
 
 **Surfaces that fetch when opened** (a drill-down drawer, a preview modal, a popover, an MES
 sheet loading reasons) have three explicit states, keyed on the fetcher/loader:
+
 1. `fetcher.state !== "idle"` or no data yet → `Skeleton` rows of the real shape (or
    `Loading`). Never show the previous selection's rows, and never show the empty message.
-2. Error → `toast.error(t\`Failed to load …\`)` or an inline `Alert variant="destructive"`
+2. Error → `toast.error(t\`Failed to load …\`)`or an inline`Alert variant="destructive"`
    in the overlay, with the overlay still usable (close/retry).
 3. Loaded and empty → the empty pattern below. Only now.
-Reset or key the fetcher per selection (e.g. `fetcher.load(url)` on open, render from
-`fetcher.data` only when it matches the selected key).
+   Reset or key the fetcher per selection (e.g. `fetcher.load(url)` on open, render from
+   `fetcher.data` only when it matches the selected key).
 
 ## 7. Empty states
 
 | Context | Pattern |
-|---|---|
+| --- | --- |
 | Table | built in: "No data exists" + Add; "No results found" + Remove Filters; `emptyState` override for pre-filtered tables |
 | A whole page, list or tab with no rows | `<Empty>` (`components/Empty.tsx`): the `EmptyCabinet` illustration (`@carbon/viewer/empty-cabinet`), a `title` (`text-lg font-medium`, default "No data yet") and a `description` (`text-xs` muted, max 224 px; `description={null}` renders none). Give it a specific title ("No billable items yet"). Optional children = **one** secondary action, shown only with permission and not locked, and never a second copy of the page's primary action. On a `Table`, pass it as `emptyState` (only while no filter or search is set, so a filtered miss keeps the built-in "No results found") |
 | A section inside a page or card (a sub-list, a summary block, a drawer section) | hide the section, or one muted line (`text-sm text-muted-foreground`, "Nothing owed"). Never the cabinet: several stacked illustrations are louder than the data. Never a dashed box (projects and service rebuild, 2026-10-12) |
@@ -175,7 +178,7 @@ The `Empty` cabinet is the only illustration. No other images, and no emoji.
 ## 10. Interactive state classes
 
 | State | Class |
-|---|---|
+| --- | --- |
 | Focus (fields, badges, tabs, checkbox, cards) | `focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50` |
 | Focus (Button) | built in (blue offset halo) — reuse Button |
 | Focus-within (groups) | `focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50` |

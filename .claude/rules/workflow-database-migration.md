@@ -51,6 +51,10 @@ order. Table conventions are in `conventions-database.md`; SQL patterns (enums, 
 - Never run a `db:build` script. There is none.
 - Never rebuild the database to test a migration. Ask the user.
 - Never use `npm`. Every script runs with `pnpm`.
+- Never add statements to a migration file that has already run anywhere; it is tracked by file name and never
+  re-read. Put new SQL in a new `pnpm db:migrate:new` file.
+- Never trust typecheck after a column is dropped, renamed or moved: grep its old name in string selects
+  (`.select("…")`, `fetchAllFromTable` column lists, embeds).
 
 ## Enforced by a check
 

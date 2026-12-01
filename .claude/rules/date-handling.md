@@ -8,7 +8,6 @@ paths:
   - "packages/utils/src/**"
 ---
 
-
 # Date and time handling
 
 Applies whenever code parses, formats, compares or does arithmetic on a date or time.

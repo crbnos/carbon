@@ -1,6 +1,6 @@
 ---
 name: rust
-description: Rust reference for Carbon's cargo workspace (crates/* + apps/assembler) — tokio discipline for CPU-heavy C++ FFI, ownership/interior-mutability choices, rayon isolation, error conventions, performance and profiling, all grounded in measured results from this codebase. Use when writing or reviewing Rust in this repo, deciding spawn_blocking vs inline vs rayon, picking Mutex/RwLock/DashMap/OnceLock/atomics, or hunting allocations. Do not use for the assembler's HTTP/service contract or deployment — that is apps/assembler/AGENTS.md.
+description: "Use when writing or reviewing Rust in Carbon's cargo workspace (crates/*, apps/assembler): tokio and spawn_blocking, rayon, locks, errors, profiling. General idioms: rust-best-practices."
 ---
 
 # rust — how Carbon writes Rust (tokio + heavy C++ FFI)
@@ -38,7 +38,7 @@ this repo, not folklore.
    requests across N cores beat N×all-core fan-outs under load
    (`ASSEMBLER_MESH_PARALLEL=0` exists for the same reason on the C++ side).
 5. **Timeout ≠ cancellation for blocking work.** `tokio::time::timeout` stops
-   the *await*, not the FFI already running on the blocking pool. Bound the
+   the _await_, not the FFI already running on the blocking pool. Bound the
    work itself (early-stop callbacks — see the planner's FCL `canStop()`
    threshold nodes) or accept run-to-completion.
 6. Channels: `oneshot` to bridge a blocking/rayon result to a handler,
@@ -51,15 +51,15 @@ this repo, not folklore.
 
 ## Ownership & shared state — decision table
 
-| Need | Use | In-repo example |
-|---|---|---|
-| Share read-mostly across tasks | `Arc<T>` | `AppState` fields |
-| Concurrent map, sharded locks | `DashMap` | plan job store, progress store |
-| Byte-bounded LRU | `Mutex<LruCache>` (ns-held, sync scopes only) | `cache.rs` |
-| One-time global init | `OnceLock` / `std::sync::Once` | shared `reqwest::Client`; C++ `std::call_once` for OCCT init |
-| Counters / phase flags | atomics (`AtomicU64`, `AtomicU8`, relaxed) | `progress.rs` |
-| Lazy memo inside a struct | `OnceCell`/`OnceLock` field | `Component::vol_cache`, `sym_axis_cache` |
-| Zero-copy payload sharing | `bytes::Bytes` (clone = refcount) | cached GLB/graph uploads |
+| Need                           | Use                                           | In-repo example                                              |
+| ------------------------------ | --------------------------------------------- | ------------------------------------------------------------ |
+| Share read-mostly across tasks | `Arc<T>`                                      | `AppState` fields                                            |
+| Concurrent map, sharded locks  | `DashMap`                                     | plan job store, progress store                               |
+| Byte-bounded LRU               | `Mutex<LruCache>` (ns-held, sync scopes only) | `cache.rs`                                                   |
+| One-time global init           | `OnceLock` / `std::sync::Once`                | shared `reqwest::Client`; C++ `std::call_once` for OCCT init |
+| Counters / phase flags         | atomics (`AtomicU64`, `AtomicU8`, relaxed)    | `progress.rs`                                                |
+| Lazy memo inside a struct      | `OnceCell`/`OnceLock` field                   | `Component::vol_cache`, `sym_axis_cache`                     |
+| Zero-copy payload sharing      | `bytes::Bytes` (clone = refcount)             | cached GLB/graph uploads                                     |
 
 Signatures take `&str`/`&[T]`; clone only for ownership transfer. `_else`
 variants (`unwrap_or_else`, `ok_or_else`) when the eager argument allocates.
@@ -87,7 +87,7 @@ Carbon does **not** use thiserror/anyhow. Errors are hand-rolled structs
 mirroring the wire contract: `ConvertError { code, message }`
 (`crates/converter`), `ApiError { status, code, message }` (`apps/assembler`),
 with `From` impls at the boundary. Follow that for service-contract errors.
-thiserror is fine for a *new* library crate with no wire contract; never leak
+thiserror is fine for a _new_ library crate with no wire contract; never leak
 `anyhow` from a library. `?` over match chains; no `unwrap`/`expect` outside
 tests and provably-infallible spots.
 
@@ -98,7 +98,7 @@ tests and provably-infallible spots.
   env-gated `eprintln!` (`OCCT_PROFILE=1`), `cargo build --profile profiling`
   (release + debug symbols, defined in the workspace `Cargo.toml`) for
   symbolicated native stacks.
-- Contention shows up as *user time*, not lock waits: zero `ulock`/`sys` with
+- Contention shows up as _user time_, not lock waits: zero `ulock`/`sys` with
   bad thread scaling = cache-line/allocator trouble. Discriminate software vs
   hardware with the multi-process control (N processes vs N threads of the
   same work — this exposed the OCCT allocator true-sharing bug).
@@ -107,7 +107,7 @@ tests and provably-infallible spots.
   contacts type here — kept, measured as noise); memoize expensive derived
   values in `OnceCell` fields rather than recomputing per iteration.
 - Allocator: `tikv-jemallocator` is **Linux-only** in `apps/assembler` —
-  measured a ~6% *loss* on macOS. Don't "fix" that gate.
+  measured a ~6% _loss_ on macOS. Don't "fix" that gate.
 - `#[inline]`, LTO, `codegen-units=1`: only with a benchmark proving them.
 
 ## Tooling

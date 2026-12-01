@@ -1,13 +1,6 @@
 ---
 name: carbon-docs
-description: >-
-  Author, edit, or extend the Carbon documentation site at `docs` (a built Fumadocs + Next.js
-  app). Use whenever creating or changing reader-facing docs for Carbon: editorial Guide chapters,
-  Reference/entity pages, the docs IA, or "document this feature" requests — anything destined for
-  the docs site. Covers the grounded-in-source authoring workflow, the flow-based Guide architecture,
-  the real MDX components for each surface, the warm-paper house style, and the build verification
-  loop. Trigger even if the user doesn't say "docs" but clearly wants explanatory, reader-facing
-  written material about how Carbon works.
+description: 'Use to write or edit pages on the Carbon docs site (docs/): Guide chapters, Reference pages, "document this feature". Grounded in source, in the house style, build-checked.'
 ---
 
 # Carbon Docs
@@ -28,7 +21,7 @@ named the type in their request, or you're editing an existing page without chan
 its current type). Several pages in one request → one question covering them.
 
 | Type | Reader's question | Shape | Budget |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **Flow / tour** (Guide) | "walk me through it" | Narrative chapter in a flow: sequenced, illustrated, second-person storytelling, prior stages set up | length serves the story |
 | **System / entity** (Reference) | "how does it work — fields, statuses, rules?" | 1–2 lead sentences → `<StatusFlow entity=…>` lifecycle → rule/gotcha Callouts → `<FieldTable>` → `<Cards>` onward | ~800–1,500 words |
 | **Settings / how-to** (Reference) | "how do I turn it on / use it?" | 1–2 lead sentences → `<Steps>` → one gotcha Callout → where-it-lives | ~300–600 words; steps, not story |
@@ -54,7 +47,7 @@ meditation on passwords.
 > prime directive below — it overrides everything.
 
 > **What Carbon is:** a manufacturing system — **ERP** (the office) + **MES** (the floor), one platform over
-> one data model. **Academy is *not* a third product pillar**: it just hosts training **video lessons**, not a
+> one data model. **Academy is _not_ a third product pillar**: it just hosts training **video lessons**, not a
 > SaaS app a customer buys. Never frame Carbon as "ERP, MES, and training/Academy"; site, meta, and landing
 > copy stay **ERP + MES**. (The `academy` app can appear in an architecture/monorepo listing — fine; describe
 > it as video-lesson hosting, not a pillar.)
@@ -65,7 +58,7 @@ The **holy source of truth is the actual source code + the LATEST database migra
 (`packages/database/supabase/migrations/`, newest by timestamp) — NOT ERP/CMMS general knowledge, NOT
 `.claude/rules/` alone (it is often stale).
 
-- **Verify before you write.** Every entity, status enum *value*, and transition named in docs must exist
+- **Verify before you write.** Every entity, status enum _value_, and transition named in docs must exist
   in real code. Confirm exact strings (`"To Ship and Invoice"`, `"Fully Depreciated"`), the actions that
   drive them (service fns, routes, postings in the ERP modules' service files), and what
   posts/gates (e.g. `companySettings.accountingEnabled`).
@@ -83,8 +76,8 @@ The **holy source of truth is the actual source code + the LATEST database migra
 ## Three surfaces (know which you're touching)
 
 | Surface | Path / route | What it is | Authored? |
-|---|---|---|---|
-| **Guides** | `content/guides/*.mdx` → `/guides` | Editorial narrative *tours*, grouped into **flows**. Second-person, opinionated, illustrated. The journey + the "why". | Hand-written MDX |
+| --- | --- | --- | --- |
+| **Guides** | `content/guides/*.mdx` → `/guides` | Editorial narrative _tours_, grouped into **flows**. Second-person, opinionated, illustrated. The journey + the "why". | Hand-written MDX |
 | **Reference** | `content/docs/**/*.mdx` → `/docs` | One page per entity/concept. Scannable: tables, cards, field rows. The "what". | Hand-written MDX |
 | **API reference** | `app/api-reference/[module]/[resource]` | PostgREST endpoint docs, **generated at build** from the swagger. | **Generated — do NOT hand-edit.** Edit `scripts/generate-api-docs.mjs` or the swagger schema. |
 
@@ -102,7 +95,7 @@ Guide for the story. (Guide chapters were given 12 cross-flow links — interlin
    ONLY from the fact sheet + the page-type template, and writing stays in the main loop on the main
    model — no model downgrades for prose; the fact sheet is the handoff, not a license for a weaker
    writer.
-2. **Pick the surface + placement** (the page *type* was chosen up front). Guide flow + frontmatter, or
+2. **Pick the surface + placement** (the page _type_ was chosen up front). Guide flow + frontmatter, or
    Reference folder + `meta.json` + `REFERENCE_GROUPS` — run the placement checklist below before
    creating any new page.
 3. **Write in the house voice** with the surface's real components (below). Lead with a concrete example.
@@ -115,7 +108,7 @@ Guide for the story. (Guide chapters were given 12 cross-flow links — interlin
    for while you're there — the Reference surface shipped with almost none, and it goes on the media
    manifest like any new slot. Reuse existing slots on a rewrite; never drop or re-label one that a real
    capture may already exist for. Slot `label`s double as the image's alt text once a capture lands, so
-   write them as a description of what's *shown* (screen + state), never as a caption or a filename.
+   write them as a description of what's _shown_ (screen + state), never as a caption or a filename.
 4. **Verify — against the user's running dev server, read-only.** They usually have `pnpm --filter docs dev`
    up. **Never** `pkill`/restart it, run `next build`, or `rm .next` under it — verify by fetching pages:
    ```bash
@@ -136,16 +129,16 @@ Frontmatter (`source.config.ts` schema):
 ---
 title: From quote to order
 description: An RFQ becomes a quote; an accepted quote becomes a sales order.
-label: "(I)"          # display marker, roman numeral, per-flow
-index: 0              # order WITHIN the flow (0,1,2…)
-flow: quote-to-cash   # flow id (omit → defaults to "make-to-order")
-flowName: Quote to cash   # flow tab label
-flowIndex: 1          # order of the flow in the subnav (0 = first)
+label: "(I)" # display marker, roman numeral, per-flow
+index: 0 # order WITHIN the flow (0,1,2…)
+flow: quote-to-cash # flow id (omit → defaults to "make-to-order")
+flowName: Quote to cash # flow tab label
+flowIndex: 1 # order of the flow in the subnav (0 = first)
 ---
 ```
 
-- Chapters sort by `(flowIndex, index)`. The **subnav is a flow switcher**; the **sidebar + mobile selector
-  + "read next" are scoped to the active flow**. The original 5 chapters (order/build/plan/floor/ship) carry
+- Chapters sort by `(flowIndex, index)`. The **subnav is a flow switcher**; the **sidebar + mobile selector +
+  "read next" are scoped to the active flow**. The original 5 chapters (order/build/plan/floor/ship) carry
   no flow fields and fold into `make-to-order` (flowIndex 0) via defaults.
 - **Add a chapter to a flow:** same `flow`/`flowName`/`flowIndex`, next `index` + `label`.
 - **Add a flow:** new `flowIndex` + `flowName`; its chapters start at `index: 0`, `label: "(I)"`.
@@ -211,7 +204,7 @@ Each `##` heading becomes a sidebar rail entry — so structure chapters as 3–
     Fumadocs' TypeTable. Use it for a `| Field | Type | Description |`-shaped table (item/job/line fields,
     routing, work-center, reorder/shelf-life policy fields, integration settings). `type` = the type token
     (omit when the table has no type column); `required` only when the source marks it so; the child is the
-    description as **MDX** (so inline `` `code` ``, *italics*, `<Term>` render — that's why it's children, not a
+    description as **MDX** (so inline `` `code` ``, _italics_, `<Term>` render — that's why it's children, not a
     `type={{}}` prop). Registered in **both** `mdx.tsx` and `editorial/mdx.tsx`.
   - `<StatusFlow entity="job"><Status name accent? branch? terminal?>meaning</Status></StatusFlow>`
     (`components/editorial/status-flow.tsx`) — an **interactive** lifecycle widget (selectable pills → a detail
@@ -249,9 +242,9 @@ Each `##` heading becomes a sidebar rail entry — so structure chapters as 3–
       `docs/content/docs/platform/self-hosting/`.
     - **Cloud plans = Starter and Business only.** `Plan` enum also has `Partner`, but Partner is
       **internal-only — never mention it in reader-facing docs.** Don't write "Business and Partner plans".
-    - **Never write "self-hosted isn't plan-gated."** The *runtime* gate is Cloud-only
+    - **Never write "self-hosted isn't plan-gated."** The _runtime_ gate is Cloud-only
       (`packages/ee/src/plan.server.ts` returns early when `CarbonEdition !== Edition.Cloud`), but the
-      *license* still governs: self-hosting runs in **community mode**; Enterprise/EE features need a
+      _license_ still governs: self-hosting runs in **community mode**; Enterprise/EE features need a
       commercial license. Frame it as a license boundary, not a technical lockout — features aren't
       "disabled" in Community.
   - `<Steps>/<Step>`, `<Tabs>/<Tab>` (fumadocs-ui), markdown tables, and code fences (dark panel).
@@ -283,7 +276,7 @@ asked. Cutting to budget beats compressing: drop whole asides, don't shorten eve
 - **Second person, concrete, narrative.** Anchor in the running example (the 90-unit humanoid-robot order).
   "Open the sales order dashboard." / "You don't build 90 robots as one monolithic job."
 - **Quote real status names exactly**, in quotes: `**"To Ship and Invoice"**`, `**"Posted"**`, `**"Open"**`.
-  Status strings live on a specific entity — confirm whether a value belongs to the *header* or the *line*
+  Status strings live on a specific entity — confirm whether a value belongs to the _header_ or the _line_
   (e.g. `"To Ship and Invoice"`/`"To Invoice"` are `salesOrderStatus`, NOT the `salesOrderLineStatus` enum
   `Ordered/In Progress/Completed`) before you attribute it, and state the transition fully (an order at
   `"To Ship and Invoice"` flips to `"To Invoice"` once everything has shipped but isn't billed — don't imply
@@ -295,11 +288,11 @@ asked. Cutting to budget beats compressing: drop whole asides, don't shorten eve
   pages — "too many em-dashes" is the single most common copy note this project gets. Before declaring a
   page done, count (`grep -o '—' <page>.mdx | wc -l`) and cut to budget; when delegating prose to a
   subagent, put the budget in its prompt verbatim.
-- **Keep the running example's nouns and numbers exact.** It's the *sales order* (don't drift to a bare
-  "order" when instructing the reader) and it's *90 units* (not "a robot"). Once you name the entity and the
+- **Keep the running example's nouns and numbers exact.** It's the _sales order_ (don't drift to a bare
+  "order" when instructing the reader) and it's _90 units_ (not "a robot"). Once you name the entity and the
   quantity, stay consistent every time — drift is what makes a tour feel sloppy.
 - **Ground every "where to click."** When you tell the reader to act in the UI, copy the real button / modal /
-  field labels from the JSX (in quotes) and confirm the capability exists *on that exact path*. A feature
+  field labels from the JSX (in quotes) and confirm the capability exists _on that exact path_. A feature
   that lives elsewhere is not the same as one on the screen you're describing — "Carbon splits the order into
   three jobs" was wrong: the sales-order line's **"Make to Order"** → **"Convert Line to Job"** dialog makes
   **one** job per click (the N-jobs-of-M split is a separate bulk-jobs flow). Verify the action, not just the
@@ -324,14 +317,14 @@ asked. Cutting to budget beats compressing: drop whole asides, don't shorten eve
 ## Interlinking & the glossary
 
 Two linking mechanisms — use **both**, deliberately, every time you touch a page. Internal linking compounds:
-a page that links out *and* glosses its jargon is worth more than the same prose in isolation.
+a page that links out _and_ glosses its jargon is worth more than the same prose in isolation.
 
-- **Markdown links carry navigation.** Link the *noun*, inline, at natural seams; never "click here". A Guide
+- **Markdown links carry navigation.** Link the _noun_, inline, at natural seams; never "click here". A Guide
   links into Reference for fields; Reference links back to the Guide for the story
   (`[make-to-order tour](/guides/order)`). Cross-surface and cross-flow links are expected, not optional.
   **But link only when the destination's title echoes your anchor text.** A hard jump whose landing page has
-  a different H1 disorients the reader — linking the phrase "quote to cash" to a chapter titled *From quote
-  to order* got flagged as confusing. When the anchor is a *concept* (a flow name, a category) rather than a
+  a different H1 disorients the reader — linking the phrase "quote to cash" to a chapter titled _From quote
+  to order_ got flagged as confusing. When the anchor is a _concept_ (a flow name, a category) rather than a
   page literally called that, gloss it as a `<Term>` (definition popover + optional "Learn more" via `href`)
   instead of a bare link — the reader gets the meaning in place and can still navigate if they choose.
 - **`<Term>` carries definitions.** Wrap a manufacturing/Carbon term a reader can hit cold (method type,
@@ -343,7 +336,7 @@ a page that links out *and* glosses its jargon is worth more than the same prose
   - Definitions are a single source of truth: `@carbon/content/glossary` (`docs/content/src/glossary/terms.ts`),
     where each entry is `slug → { term, definition }` with `term`/`definition` as Lingui `msg` descriptors
     (rendered by `docs/components/editorial/glossary.tsx`).
-    Add the entry there *before* you use a new term, and **ground the definition in source** (the prime
+    Add the entry there _before_ you use a new term, and **ground the definition in source** (the prime
     directive applies — exact enum values, real behavior). Omit `href` when there's no dedicated page yet (the
     popover still shows the definition); the "Learn more" link auto-hides when it would point at the page
     you're already on.
@@ -369,7 +362,7 @@ to raise the whole site's connectivity.
   containing `: ` (colon-space) is parsed as a nested mapping and throws
   `YAMLException: bad indentation of a mapping entry`. Either quote the whole value
   (`description: "How it works: the short version."`) or reword to drop the colon (a comma/period is usually
-  the better fix). **One bad frontmatter 500s the *entire* site, not just that page** — fumadocs loads the
+  the better fix). **One bad frontmatter 500s the _entire_ site, not just that page** — fumadocs loads the
   whole source collection at module load, so the symptom is every page (guides included) returning 500 with
   the offending `.mdx` path in the stack. This bites hardest during an em-dash sweep: replacing a
   `description:` em-dash with a colon silently breaks YAML. **`pnpm exec fumadocs-mdx` regen does NOT catch
@@ -384,7 +377,7 @@ to raise the whole site's connectivity.
 - **Figure keys must exist** — see the list above; a typo renders nothing, silently.
 - **Inline code chips are for identifiers, never statements.** A full command, SQL statement, or long
   path in an inline `` `…` `` span renders as one unbroken chip that can overflow its container —
-  anything that reads as a *line of code* goes in a fenced block (fences are fine inside Callouts),
+  anything that reads as a _line of code_ goes in a fenced block (fences are fine inside Callouts),
   and inline stays for short tokens (`companyId`, `crbn_…`, `Settings → X` labels stay plain bold).
 - **Bare `{…}` in MDX is a JS expression.** A token in prose like `{item.id}` (e.g. inside an example rule
   message) fails the build with `item is not defined`. Wrap any literal braces/tokens in backticks: `` `{item.id}` ``.

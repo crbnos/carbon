@@ -1,6 +1,6 @@
 ---
 name: research
-description: Survey how best-in-class ERPs and point solutions implement a feature, and produce a findings file at .ai/research/{slug}.md. Use when designing a new feature, evaluating approaches, or answering "how do competitors / SAP / the industry do X". Required before designing any ERP-domain feature (accounting, costing, tax, inventory valuation, RMA, MRP, etc.). Do not use for UI styling questions (copy an existing Carbon screen instead) or for bugs (use root-cause).
+description: 'Use for "how do competitors / SAP / the industry do X", or before designing an ERP-domain feature: surveys best-in-class tools into .ai/research/{slug}.md.'
 ---
 
 # research — competitor best-practice survey
@@ -17,17 +17,17 @@ handle {feature}."
 Match the request against this table. A feature may match multiple rows (e.g.
 "shop floor inspections" → MES + Quality). Research every matching row.
 
-| Domain | Always | Also research | Keywords |
-|--------|--------|---------------|----------|
-| Accounting | SAP | NetSuite | GL, AP, AR, invoicing, payments, accruals, journal entries, period close, financial reports |
-| Discrete manufacturing | SAP | Epicor | job shops, work orders, BOMs, routing, job costing |
-| MES / production tracking | SAP | Manufacturo, First Resonance | real-time tracking, dispatch, machine monitoring, scheduling |
-| CNC parts / sheet metal | SAP | Fulcrum, Paperless Parts | quoting, estimating, nesting, RFQ |
-| Quality | SAP | 1factory, HighQA | inspection, SPC, FAI, PPAP, GD&T, NCR |
-| Inventory | SAP | NetSuite, Fishbowl | valuation, lots, cycle counting, warehouses |
-| Sales / CRM | SAP | NetSuite, Salesforce | quotes, orders, pricing, commissions |
-| Purchasing | SAP | NetSuite, Coupa | POs, suppliers, receiving, procurement |
-| Anything else | SAP | discover first | search `best <domain> software` and pick the top 2 leaders before deep research |
+| Domain                    | Always | Also research                | Keywords                                                                                    |
+| ------------------------- | ------ | ---------------------------- | ------------------------------------------------------------------------------------------- |
+| Accounting                | SAP    | NetSuite                     | GL, AP, AR, invoicing, payments, accruals, journal entries, period close, financial reports |
+| Discrete manufacturing    | SAP    | Epicor                       | job shops, work orders, BOMs, routing, job costing                                          |
+| MES / production tracking | SAP    | Manufacturo, First Resonance | real-time tracking, dispatch, machine monitoring, scheduling                                |
+| CNC parts / sheet metal   | SAP    | Fulcrum, Paperless Parts     | quoting, estimating, nesting, RFQ                                                           |
+| Quality                   | SAP    | 1factory, HighQA             | inspection, SPC, FAI, PPAP, GD&T, NCR                                                       |
+| Inventory                 | SAP    | NetSuite, Fishbowl           | valuation, lots, cycle counting, warehouses                                                 |
+| Sales / CRM               | SAP    | NetSuite, Salesforce         | quotes, orders, pricing, commissions                                                        |
+| Purchasing                | SAP    | NetSuite, Coupa              | POs, suppliers, receiving, procurement                                                      |
+| Anything else             | SAP    | discover first               | search `best <domain> software` and pick the top 2 leaders before deep research             |
 
 SAP is always included — it is the reference for enterprise patterns even when
 point solutions are more innovative.
@@ -74,29 +74,38 @@ structure:
 # {Feature} Research: Best Practices Survey
 
 ## Summary
+
 One paragraph: what was researched, key findings.
 
 ## Competitors Surveyed
+
 - **SAP S/4HANA** — {why relevant}
 - **{Competitor}** — {why relevant}
 
 ## Key Consensus Patterns
+
 ### 1. {Pattern name}
+
 - **SAP**: {how SAP does it}
 - **{Competitor}**: {how they do it}
 - **Rationale**: {why this is the standard}
 
 ## Answers to Research Questions
+
 1. {Question} — {answer, citing which competitor}
 
 ## Competitor-Specific Details
+
 ### {Competitor}
+
 {notable configuration options, terminology, unique approaches}
 
 ## Recommended Approach for Carbon
+
 1. {Recommendation with rationale, naming the competitor pattern it follows}
 
 ## Sources
+
 - {URL}
 ```
 

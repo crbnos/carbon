@@ -46,6 +46,15 @@ BEGIN
   …
 ```
 
+- In a migration that inserts `account` rows, find the parent by `"isGroup" = TRUE AND name`, never by `number`: group
+  headers have no number (`seed-data.ts`).
+- Before a `DELETE` in a migration, read `confdeltype` in `pg_constraint` for every table it can reach. A CASCADE edge
+  (`c`) deletes history such as `productionEvent` silently.
+- Before `ADD CONSTRAINT ... CHECK` + `VALIDATE`, fix every writer of the column that can violate it, and `UPDATE` the
+  violating rows in the same migration ahead of the VALIDATE.
+- When you add a FK to a widely embedded table (salesInvoiceLine, salesOrderLine, jobMaterial), name the FK in each
+  embed of its parent (salesInvoice!salesInvoiceLine_invoiceId_fkey) to avoid TS2589.
+
 ## Never
 
 - Never `REVOKE EXECUTE` on a public function from `anon` or `authenticated`. Calling a revoked
@@ -53,6 +62,14 @@ BEGIN
 - Never write a company check inline as `IF NOT (x = ANY(helper()) OR …)`. When the lookup finds nothing
   the expression is NULL, `IF NOT NULL` does not raise, and the guard fails open.
 - Never add a generic boilerplate trigger. Use the event system for async side effects.
+- Never write a bare `ON DELETE SET NULL` on a foreign key that includes `companyId`; name the column, `ON DELETE SET
+  NULL ("pointerId")`, or the parent delete fails NOT NULL.
+- Never undo a join fan-out with `sum(DISTINCT …)`: it collapses equal amounts from different rows. Sum the table in
+  its own lateral, as `20260812211507` does for `salesOrders`.
+- Never add a second foreign key between two tables that already embed each other: PostgREST refuses those embeds
+  (PGRST201). Skip the FK or name `table!constraint(…)` in each embed.
+- Never rely on a UNIQUE key with a nullable column to dedupe rows where it is NULL; use `NULLS NOT DISTINCT`, and
+  give every writer `ON CONFLICT` in the same change.
 
 ## Enforced by a check
 

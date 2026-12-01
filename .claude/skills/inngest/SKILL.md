@@ -1,6 +1,6 @@
 ---
 name: inngest
-description: Inngest platform reference for Carbon's background jobs — durable functions, steps, events, flow control, error handling, and local dev, all in the v3 syntax Carbon actually runs (inngest ^3.52 in @carbon/jobs). Use when writing or reviewing Inngest functions, choosing flow-control (concurrency/throttle/rateLimit/debounce/singleton/batch), wiring waitForEvent/sendEvent/invoke, or debugging retries and duplicate work. Do not use for Carbon's DB-event wiring (PGMQ triggers, handler tables) — that is .claude/rules/event-system.md; and do not copy v4 syntax from the internet, see the v3/v4 table here first.
+description: "Use when writing, reviewing or debugging Inngest functions in @carbon/jobs: steps, events, retries, concurrency, throttle, debounce, waitForEvent. Inngest v3 syntax, not v4."
 ---
 
 # inngest — platform reference (v3, as Carbon runs it)
@@ -22,7 +22,7 @@ a step. Code outside steps executes again on every invocation.
 ## v3 vs v4 — Carbon is v3; most internet examples are v4
 
 | Concept | v3 (Carbon — USE THIS) | v4 (do NOT copy) |
-|---|---|---|
+| --- | --- | --- |
 | Function shape | `createFunction({ id, ... }, { event: "x" }, handler)` — trigger is the 2nd positional arg | `triggers: [...]` inside the first arg |
 | Multiple triggers | supported — pass an array as the 2nd positional arg: `createFunction(opts, [{event: "x"}, {cron: "..."}], handler)` (verified in inngest@3.54 types: `SingleOrArray<InngestFunction.Trigger>`) | `triggers: [{event}, {cron}]` inside the first arg |
 | Event typing | `EventSchemas` + the `Events` type in `packages/lib/src/events.ts` | `eventType()` / `staticSchema<T>()` |
@@ -35,13 +35,17 @@ a step. Code outside steps executes again on every invocation.
 ```typescript
 inngest.createFunction(
   {
-    id: "assembly-convert",            // permanent; changing it = new function
-    retries: 2,                        // per-STEP retries (2 retries = 3 attempts)
+    id: "assembly-convert", // permanent; changing it = new function
+    retries: 2, // per-STEP retries (2 retries = 3 attempts)
     concurrency: [{ limit: 4 }, { key: "event.data.companyId", limit: 2 }],
-    onFailure: async ({ event, error }) => { /* after ALL retries exhausted */ },
+    onFailure: async ({ event, error }) => {
+      /* after ALL retries exhausted */
+    }
   },
   { event: "carbon/assembly-convert" }, // or { cron: "*/2 * * * *" } or { event, if: "<CEL>" }
-  async ({ event, step, logger, attempt }) => { /* ... */ }
+  async ({ event, step, logger, attempt }) => {
+    /* ... */
+  }
 );
 ```
 
@@ -53,7 +57,7 @@ and the flow-control table below. Real examples:
 ## Steps
 
 | Method | Signature | Semantics |
-|---|---|---|
+| --- | --- | --- |
 | run | `step.run(id, fn)` | Retriable unit; result persisted. IDs reusable in loops (auto-indexed). Renaming an ID after deploy forces re-execution. |
 | sleep | `step.sleep(id, "24h")` / `step.sleepUntil(id, date)` | Durable delay, zero compute while sleeping. |
 | waitForEvent | `step.waitForEvent(id, { event, timeout, match \| if })` | Pauses for a matching event. **Returns `null` on timeout — always check.** Only catches events sent AFTER the wait starts. |
@@ -92,7 +96,7 @@ and the flow-control table below. Real examples:
 ## Flow control — pick by what happens to excess work
 
 | Mechanism | Limits | Excess events are… | Shape |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `concurrency` | active step execution (waiting/sleeping runs don't count) | queued | `5` or `[{ key: "event.data.companyId", limit: 2 }]` |
 | `throttle` | run starts over time | **delayed** | `{ limit, period: "60s", burst?, key? }` |
 | `rateLimit` | run starts, hard cap | **dropped** | `{ limit, period: "4h", key? }` |

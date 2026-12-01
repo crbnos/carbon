@@ -1,6 +1,6 @@
 ---
 name: execute
-description: Execute an approved implementation plan from .ai/plans/ task by task, running each task's verification and committing per task via the check-and-commit gate. Use when asked to "execute the plan", "implement the plan", or after /plan approval. Do not use without an approved plan file — run /plan first — and do not use it to redesign; a plan gap means stop and re-plan.
+description: 'Use to "execute the plan" or "implement the plan" after /plan approval: runs an approved .ai/plans/ file task by task, verifying and committing each. No plan yet: run /plan.'
 ---
 
 # execute — run an implementation plan
@@ -29,7 +29,7 @@ For each unchecked task, in dependency order:
 1. **Read the task** and every file it lists (including the precedent file for
    UI tasks).
 2. **Answer the write-time checklist** (`.claude/rules/write-time-checklist.md`)
-   for each file, BEFORE writing it. Search `.ai/lessons.md` for the area. A
+   for each file, BEFORE writing it. A
    question you cannot answer from the plan is a plan gap → Step 3.
 3. **Do exactly the steps.** Exact paths, exact code, exact commands. If the
    task says "copy from precedent X", open X and match its structure and idiom.
@@ -94,6 +94,7 @@ After the last task:
 
 ```markdown
 ## Implementation complete
+
 **Plan:** .ai/plans/{date}-{slug}.md (all tasks checked)
 **Branch / commits:** {branch}, {N} commits
 **Tests:** {X added, all passing — command + result}

@@ -7,11 +7,12 @@ Clippy documentation can be found [here](https://doc.rust-lang.org/clippy/usage.
 ## 2.1 Why care about linting?
 
 Rust compiler is a powerful tool that catches many mistakes. However, some more in-depth analysis require extra tools, that is where `cargo clippy` clippy comes into to play. Clippy checks for:
-* Performance pitfalls.
-* Style issues.
-* Redundant code.
-* Potential bugs.
-* Non-idiomatic Rust.
+
+- Performance pitfalls.
+- Style issues.
+- Redundant code.
+- Potential bugs.
+- Non-idiomatic Rust.
 
 ## 2.2 Always run `cargo clippy`
 
@@ -21,25 +22,25 @@ Add the following to your daily workflow:
 $ cargo clippy --all-targets --all-features --locked -- -D warnings
 ```
 
-* `--all-targets`: checks library, tests, benches and examples.
-* `--all-features`: checks code for all features enabled, auto solves conflicting features.
-* `--locked`: Requires `Cargo.lock` to be up-to-date, can be solved with `$ cargo update`.
-* `-D warnings`: treats warnings as errors
+- `--all-targets`: checks library, tests, benches and examples.
+- `--all-features`: checks code for all features enabled, auto solves conflicting features.
+- `--locked`: Requires `Cargo.lock` to be up-to-date, can be solved with `$ cargo update`.
+- `-D warnings`: treats warnings as errors
 
 Potential additions elements to add:
 
-* `-- -W clippy::pedantic`: lints which are rather strict or have occasional false positives.
-* `-- -W clippy::nursery`: Optionally can be added to check for new lints that are still under development.
-* ❗ Add this to your Makefile, Justfile, xtask or CI Pipeline.
+- `-- -W clippy::pedantic`: lints which are rather strict or have occasional false positives.
+- `-- -W clippy::nursery`: Optionally can be added to check for new lints that are still under development.
+- ❗ Add this to your Makefile, Justfile, xtask or CI Pipeline.
 
 > Example at ApolloGraphQL
 >
-> In the `Router` project there is a `xtask` configured for linting that can be executed with `cargo xtask lint`. 
+> In the `Router` project there is a `xtask` configured for linting that can be executed with `cargo xtask lint`.
 
 ## 2.3 Important Clippy Lints to Respect
 
 | Lint Name | Why | Link |
-| --------- | ----| -----|
+| --- | --- | --- |
 | `redundant_clone` | Detects unnecessary `clones`, has performance impact | [link (nursery + perf)](https://rust-lang.github.io/rust-clippy/master/#redundant_clone) |
 | `needless_borrow` group | Removes redundant `&` borrowing | [link (style)](https://rust-lang.github.io/rust-clippy/master/#needless_borrow) |
 | `map_unwrap_or` / `map_or` | Simplifies nested `Option/Result` handling | [`map_unwrap_or`](https://rust-lang.github.io/rust-clippy/master/#map_unwrap_or) [`unnecessary_map_or`](https://rust-lang.github.io/rust-clippy/master/#unnecessary_map_or) [`unnecessary_result_map_or_else`](https://rust-lang.github.io/rust-clippy/master/#unnecessary_result_map_or_else) |
@@ -53,9 +54,9 @@ Potential additions elements to add:
 
 **NEVER** just `#[allow(clippy::lint_something)]` unless:
 
-* You **truly understand** why the warning happens and you have a reason why it is better that way.
-* You **document** why it is being ignored.
-* ❗ Don't use `allow`, but `expect`, it will give a warning in case the lint is not true anymore, `#[expect(clippy::lint_something)]`.
+- You **truly understand** why the warning happens and you have a reason why it is better that way.
+- You **document** why it is being ignored.
+- ❗ Don't use `allow`, but `expect`, it will give a warning in case the lint is not true anymore, `#[expect(clippy::lint_something)]`.
 
 ### Example:
 
@@ -69,7 +70,7 @@ enum Message {
 ```
 
 > The fix would be:
-> 
+>
 > ```rust
 > // Faster matching is preferred over size efficiency
 > #[expect(clippy::large_enum_variant)]
@@ -82,6 +83,7 @@ enum Message {
 ### Handling false positives
 
 Sometimes Clippy complains even when your code is correct, in those cases there are two solutions:
+
 1. Try to refactor the code, so it improves the warning.
 2. **Locally** override the lint with `#[expect(clippy::lint_name)]` and a comment with the reason.
 3. Avoid global overrides, unless it is core crate issue, a good example of this is the Bevy Engine that has a set of lints that should be allowed by default.

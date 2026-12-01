@@ -31,6 +31,10 @@ import { eventIgnoredColumns } from "./conformance/drift/event-ignored-columns";
 import { offlinePageCacheBumped } from "./conformance/drift/offline-page-cache-bumped";
 import { providerRoleBackfilled } from "./conformance/drift/provider-role-backfilled";
 import { scheduledSqlConstants } from "./conformance/drift/scheduled-sql-constants";
+import { agentsMdLoads } from "./conformance/guides/agents-md-loads";
+import { guidePathExists } from "./conformance/guides/guide-path-exists";
+import { guideSizeBudget } from "./conformance/guides/guide-size-budget";
+import { ruleGlobMatches } from "./conformance/guides/rule-glob-matches";
 import { spdxLicenseHeader } from "./conformance/licensing/spdx-license-header";
 import { functionRedefinitionKeepsChanges } from "./conformance/migrations/function-redefinition-keeps-changes";
 import { migrationReplaySafe } from "./conformance/migrations/migration-replay-safe";
@@ -105,6 +109,10 @@ export const CHECKS: Check[] = [
   documentSequenceSynced,
   deploymentsSetRequiredEnv,
   offlinePageCacheBumped,
+  guidePathExists,
+  ruleGlobMatches,
+  agentsMdLoads,
+  guideSizeBudget,
   spdxLicenseHeader,
   noNumericPrecision,
   noDerivedPercentColumn,

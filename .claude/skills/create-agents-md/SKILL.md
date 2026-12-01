@@ -1,7 +1,8 @@
 ---
 name: create-agents-md
-description: Create or refresh an AGENTS.md for a Carbon package or ERP module by reading the actual source code — every claim traced to a real function, table, or export. Use when adding a new module/package, when the conductor's freshness audit or /self-review flags a stale AGENTS.md, or on explicit request. Do not write an AGENTS.md from memory or by copying a sibling's content.
+description: Use to create or refresh an AGENTS.md for a Carbon package or ERP module, or when one is flagged stale. Every claim is traced to real source code.
 ---
+
 <!-- Workflow pattern inspired by Open Mercato (MIT License)
      https://github.com/open-mercato/open-mercato
      Copyright (c) 2025-2026 Open Mercato contributors -->
@@ -59,37 +60,50 @@ that actually exist.
 {One line: what this module does in the ERP domain.}
 
 ## Key Domain Concepts
+
 {3–6 terms a non-manufacturing AI needs. **Term** — plain-English definition.
- Include status lifecycles.}
+Include status lifecycles.}
 
 ## Safety
+
 ### Always
-- MUST {do X} — `{function/table}` depends on it.   {3–5 rules, grounded}
+
+- MUST {do X} — `{function/table}` depends on it. {3–5 rules, grounded}
+
 ### Ask First
-- {action} — {why risky}.                            {2–3 items}
+
+- {action} — {why risky}. {2–3 items}
+
 ### Never
-- {action} — {what breaks}.                          {2–3 items}
+
+- {action} — {what breaks}. {2–3 items}
 
 ## Validation Commands
+
 ```bash
 pnpm exec turbo run typecheck --filter=erp
 pnpm --filter erp test
 ```
 
 ## Key Data Model
+
 | Table / View | Purpose |
-|---|---|
+| ------------ | ------- |
 
 ## Key Service Functions
-- `{functionName}` — {what it does}   {only what another module would call}
 
-## Copy From   {OPTIONAL — only if this module is a good template}
+- `{functionName}` — {what it does} {only what another module would call}
+
+## Copy From {OPTIONAL — only if this module is a good template}
+
 | To build… | Copy from… | Then change… |
 
 ## Related Modules
+
 - **{module}** — {integration point}
 
 ## Rules References
+
 - `.claude/rules/{file}.md` — {what it covers}
 ````
 
@@ -101,20 +115,24 @@ pnpm --filter erp test
 {One line.}
 
 ## Always / Ask First / Never
+
 {Same shape as the module template.}
 
 ## Validation Commands
+
 ```bash
 pnpm --filter @carbon/{name} typecheck
 pnpm --filter @carbon/{name} test
 ```
 
 ## Key Exports
+
 | Subpath | Provides |
-|---------|----------|
-| `.` | {…} |          {real subpaths from package.json exports}
+| ------- | -------- |
+| `.`     | {…}      | {real subpaths from package.json exports} |
 
 ## Cross-References
+
 {rules, related packages, consuming apps}
 ````
 

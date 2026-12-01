@@ -74,6 +74,8 @@ line here.
   `FLAGS`.
 - Add a "error" variable, or change `getAppUrl`, without asking. Both change
   what every deployment needs.
+- Add a browser variable to `getBrowserEnv` without adding it to the `env` object the root loader builds in
+  `apps/erp/app/root.tsx` and `apps/mes/app/root.tsx`; `window.env` comes from that.
 
 ## How it connects
 

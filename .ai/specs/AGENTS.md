@@ -36,11 +36,11 @@ Check `.ai/specs/` before modifying any module. Create or update specs when the 
 
 ## Directories
 
-| Directory | Holds |
-|-----------|-------|
-| `.ai/specs/` | Live designs (draft / in-progress) |
-| `.ai/specs/implemented/` | Shipped designs, kept implementation-accurate |
-| `.ai/specs/archived/` | Superseded-before-implementation designs; history only, never precedent (see its README) |
+| Directory                | Holds                                                                                    |
+| ------------------------ | ---------------------------------------------------------------------------------------- |
+| `.ai/specs/`             | Live designs (draft / in-progress)                                                       |
+| `.ai/specs/implemented/` | Shipped designs, kept implementation-accurate                                            |
+| `.ai/specs/archived/`    | Superseded-before-implementation designs; history only, never precedent (see its README) |
 
 ## File Naming Convention
 
@@ -49,20 +49,21 @@ Check `.ai/specs/` before modifying any module. Create or update specs when the 
 ```
 
 Examples:
+
 - `2026-07-01-eco-workflow-overhaul.md`
 - `2026-07-05-lot-traceability-receipts.md`
 
 ## Create/Update Triggers
 
-| Trigger | Action |
-|---------|--------|
-| New module | Create spec |
-| Feature touching 3+ files | Create spec |
-| Data model change | Create or update spec |
-| API contract change | Update spec |
-| Cross-module behavior change | Create spec |
-| Small bug fix or typo | Skip spec |
-| One-file refactor, no behavior change | Skip spec |
+| Trigger                               | Action                |
+| ------------------------------------- | --------------------- |
+| New module                            | Create spec           |
+| Feature touching 3+ files             | Create spec           |
+| Data model change                     | Create or update spec |
+| API contract change                   | Update spec           |
+| Cross-module behavior change          | Create spec           |
+| Small bug fix or typo                 | Skip spec             |
+| One-file refactor, no behavior change | Skip spec             |
 
 ## HTML explainers
 

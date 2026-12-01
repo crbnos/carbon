@@ -56,6 +56,16 @@ a language, or touch the catalogs and their loading.
 - Confuse the two providers in `root.tsx`: `LocaleProvider` is Lingui's;
   `I18nProvider` from `@react-aria/i18n` only sets ARIA locale formatting.
 - Expect `nl` to work: `packages/locale/locales/nl/` is in neither language list.
+- Put a word-choosing ternary inside t`` or <Trans> (`${n === 1 ? "day" : "days"}`): Lingui extracts it as a
+  placeholder and every locale shows English. Use <Plural> or two whole t phrases.
+- Put a string literal containing { or } inside <Trans> or t`` ({"%{yy}"}): Lingui inlines it and parses the braces as
+  ICU placeholders. Pass it as a named variable.
+- Commit TS or JS while unrelated unstaged message edits are in the tree: the pre-commit hook extracts from the
+  working tree and stages every `.po` file.
+- Pass a member expression (`gaps.methods`) to a `Plural`, `t` or `Trans` placeholder: the id becomes `{0}` and
+  extract drops the old id's translations. Bind a named variable.
+- Pass `t` from `useLingui()` into a helper and tag it there: the macro transforms `t` only where `useLingui()` binds
+  it. Pass finished strings.
 
 ## Enforced by a check
 

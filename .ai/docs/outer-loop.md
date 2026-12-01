@@ -48,8 +48,8 @@ we are avoiding — the loop either builds or returns; it never waits on a perso
 3. **Each criterion has a plausible proof method** — unit test, browser check,
    or CLI. If browser proof would require heavy test data, either write the
    data recipe into the binding body (which records/seeds to use, step by
-   step) or state explicitly that the criterion is *expected to ship
-   unverified* for human verification.
+   step) or state explicitly that the criterion is _expected to ship
+   unverified_ for human verification.
 4. **The binding body carries all grooming answers** — resolved questions,
    repro steps, test-data hints, precedent pointers. The harness feeds it to
    the doer, judge, and behavior gate.
@@ -82,14 +82,14 @@ crbn up --minimal --run 'pnpm --filter @carbon/harness loop <binding-path> --cwd
 
 ### Outcome handling — the orchestrator's contract
 
-| `outcome.json` | What it means | Orchestrator action |
-|---|---|---|
-| `state: shipped`, no `unverified` | Fully proven, PR open | Comment PR link on issue, drop `agent:working` |
-| `state: shipped` + `unverified` | Work kept & judge-approved; behavior proof was impossible (test data, environment). PR is a **draft** labeled `agent:needs-verification` | Comment PR link + the `unverified` gaps on the issue; label issue `agent:needs-verification`, **not** `agent:blocked` |
-| `state: plateau/blocked/error` + `prUrl` | Partial salvage draft PR (`[partial]`, `Related to #<n>`) — committed work survived | Comment PR link + reason; label `agent:blocked`; the branch/PR carry the work forward |
-| `state: plateau/blocked/error`, no `prUrl` | No committed work was produced (or PR creation failed — the pushed branch still exists) | Label `agent:blocked` with the reason; mention the branch if it exists on origin |
-| any outcome with `questions` | Product questions surfaced (disputed criteria, doer assumptions) | Post them as an issue comment; a human answer + re-groom (fold answers into the binding body) precedes any re-dispatch |
-| any outcome with `plan` | Task plan + statuses (`done`/`flagged`/`failed`/`pending`) | Include in the issue comment; `failed` tasks name a `loop-rescue/<id>/t<k>` branch holding the attempts |
+| `outcome.json`                             | What it means                                                                                                                            | Orchestrator action                                                                                                    |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `state: shipped`, no `unverified`          | Fully proven, PR open                                                                                                                    | Comment PR link on issue, drop `agent:working`                                                                         |
+| `state: shipped` + `unverified`            | Work kept & judge-approved; behavior proof was impossible (test data, environment). PR is a **draft** labeled `agent:needs-verification` | Comment PR link + the `unverified` gaps on the issue; label issue `agent:needs-verification`, **not** `agent:blocked`  |
+| `state: plateau/blocked/error` + `prUrl`   | Partial salvage draft PR (`[partial]`, `Related to #<n>`) — committed work survived                                                      | Comment PR link + reason; label `agent:blocked`; the branch/PR carry the work forward                                  |
+| `state: plateau/blocked/error`, no `prUrl` | No committed work was produced (or PR creation failed — the pushed branch still exists)                                                  | Label `agent:blocked` with the reason; mention the branch if it exists on origin                                       |
+| any outcome with `questions`               | Product questions surfaced (disputed criteria, doer assumptions)                                                                         | Post them as an issue comment; a human answer + re-groom (fold answers into the binding body) precedes any re-dispatch |
+| any outcome with `plan`                    | Task plan + statuses (`done`/`flagged`/`failed`/`pending`)                                                                               | Include in the issue comment; `failed` tasks name a `loop-rescue/<id>/t<k>` branch holding the attempts                |
 
 **"We couldn't prove it" ≠ "it doesn't work."** Kept work always ships in a PR — flagged, draft, never auto-merged — rather than being reverted and GC'd with the worktree.
 
@@ -99,7 +99,7 @@ The harness commits and pushes every doer pass to `loop/<id>` as it goes, so a
 dead PID loses at most one uncommitted edit. When a lease is stale (process
 dead, no `outcome.json`):
 
-1. **Never delete the branch.** GC may remove the *worktree* and Docker
+1. **Never delete the branch.** GC may remove the _worktree_ and Docker
    volumes; branches on origin (`loop/<id>`, `loop-rescue/<id>/*`) are the
    work — they stay until their PR closes.
 2. Check origin: `git ls-remote origin "refs/heads/loop/<id>"`.
@@ -116,13 +116,13 @@ dead, no `outcome.json`):
 
 ### Agent Labels
 
-| Label | Meaning |
-|-------|---------|
-| `agent:working` | Build in flight (lease held) |
-| `agent:groomed` | Spec proposed, ready to assign |
-| `agent:needs-decomposition` | Epic-sized, breakdown proposed |
-| `agent:blocked` | Build failed/plateaued, needs human |
-| `agent:needs-verification` | Draft PR shipped without full behavior proof (or partial) — human verifies before merge |
+| Label                       | Meaning                                                                                 |
+| --------------------------- | --------------------------------------------------------------------------------------- |
+| `agent:working`             | Build in flight (lease held)                                                            |
+| `agent:groomed`             | Spec proposed, ready to assign                                                          |
+| `agent:needs-decomposition` | Epic-sized, breakdown proposed                                                          |
+| `agent:blocked`             | Build failed/plateaued, needs human                                                     |
+| `agent:needs-verification`  | Draft PR shipped without full behavior proof (or partial) — human verifies before merge |
 
 ### Safety
 

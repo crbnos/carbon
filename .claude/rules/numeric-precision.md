@@ -15,7 +15,6 @@ paths:
   - "packages/react/src/MoneyText.tsx"
 ---
 
-
 # Numeric precision and formatting
 
 Applies to every price, rate, quantity and amount: how it is stored, rounded, shown and typed.

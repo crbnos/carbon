@@ -1,6 +1,7 @@
 # Content and microcopy
 
 ## Contents
+
 1. Casing
 2. Tone
 3. Copy patterns by surface
@@ -13,14 +14,14 @@
 ## 1. Casing — Title Case names things, sentence case says things
 
 | Title Case | Sentence case |
-|---|---|
+| --- | --- |
 | column headers ("Start Date", "Unit of Measure") | toasts ("Updated quote line") |
 | form labels ("Tax Amount") | empty states ("No lines yet") |
 | buttons ("Add Note", "Mark Short") | descriptions, helper text |
 | menu items ("Delete Line", "Export Lines to CSV") | confirmation bodies |
 | page, table, card, modal and drawer titles ("Sales Orders", "New Payment Term") | placeholders ("e.g. Acme Manufacturing") |
 | breadcrumbs, sub-nav entries | aria-labels ("Remove slide") |
-| | modal titles phrased as questions ("Discard this import?") |
+|  | modal titles phrased as questions ("Discard this import?") |
 
 Minor words stay lower in Title Case ("Unit of Measure", "Copy Link to Sales Order"). Domain
 nouns keep capitals inside sentences only when they're proper Carbon objects in context — be
@@ -44,7 +45,7 @@ consistent within a screen (don't mix "Copy link to issue" and "Copy link to Sal
 ## 3. Copy patterns by surface
 
 | Surface | Pattern |
-|---|---|
+| --- | --- |
 | List title | plural noun: "Sales Orders" |
 | List create | "Add <Entity>" |
 | Overlay title | "New <Entity>" / "Edit <Entity>" (one `<Trans>` per title) |
@@ -77,8 +78,7 @@ states, aria-labels, tooltips, placeholders, descriptions.
   shows the right way).
 - **Status labels are translated** in their wrapper (older wrappers render the raw enum).
 - **Labels in constants and config objects** (period options, chart `ChartConfig` labels,
-  select options, column-group names) are `msg\`…\`` descriptors rendered with
-  `i18n._(descriptor)` (from `useLingui()`), or built inside the component with `t`. A plain
+  select options, column-group names) are `msg\`…\``descriptors rendered with`i18n._(descriptor)`(from`useLingui()`), or built inside the component with `t`. A plain
   string passed to `t(variable)` is never extracted. Placeholder values like "N/A" are
   translated too (or use an em dash "—").
 - Menu labels in bulk menus and row menus are `<Trans>` even when the surrounding sketch
@@ -103,13 +103,13 @@ Known gaps you must not copy: English defaults in `ConfirmDelete`/`Confirm`, `Co
 ## 6. Formatting numbers, money, dates
 
 | Kind | Use |
-|---|---|
+| --- | --- |
 | Money | `useCurrencyFormatter()` (kinds: default, `rate`, `compact`, `wholeUnits`, `currency`); per-row currency `formatMoney` from `@carbon/utils` |
 | Quantity | `useQuantityFormatter` |
 | Number | `useNumberFormatter` (`@react-aria/i18n`) |
 | Percent | `usePercentFormatter` |
 | Duration | `formatDurationMilliseconds` |
-| Date / time display | `<DateTime variant="date|absolute|relative|time">` (ERP wrapper adds company TZ) |
+| Date / time display | `<DateTime variant="date | absolute | relative | time">` (ERP wrapper adds company TZ) |
 | Date in strings | `useDateFormatter()` from `~/hooks` (not the react-aria one) |
 
 Dates in **labels and headers** (week columns, "Due Mar 4", period names) are formatted too —

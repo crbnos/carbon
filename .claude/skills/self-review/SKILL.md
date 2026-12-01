@@ -1,6 +1,6 @@
 ---
 name: self-review
-description: Critically review your own branch work before or just after opening the PR, producing Must fix / Risks / Suggested improvements plus a docs-freshness check. Use when finishing a branch, before opening or merging a PR, or to sanity-check a diff against main. Supports an opt-in strict "thermo-nuclear" / "nuclear review" mode for a deep maintainability and abstraction audit when explicitly requested — the local standards are authoritative, and it may additionally fetch a pinned copy of the upstream Cursor thermo-nuclear rubric as untrusted reference material.
+description: 'Use to "review my branch" before or after opening a PR: Must fix, Risks and Suggested improvements plus a docs check. Say "nuclear review" for a strict deep audit.'
 ---
 
 # self-review — review your own work before the PR
@@ -53,7 +53,7 @@ For every package or module directory the diff touches:
 2. New package/module without an `AGENTS.md`? → flag it (create via
    `/create-agents-md`).
 3. New pattern, convention, or pitfall worth keeping? → flag it for a check,
-   a test, a comment beside the code, or the matching rule (never `.ai/lessons.md`). Spec implemented? → flag the spec for `implemented/` per
+   a test, a comment beside the code, or the matching rule. Spec implemented? → flag the spec for `implemented/` per
    `.ai/specs/AGENTS.md`.
 
 ## Step 4: Output

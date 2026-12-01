@@ -11,7 +11,6 @@ paths:
   - "apps/erp/app/entry.server.tsx"
 ---
 
-
 # SST / AWS ECS deployment (managed path)
 
 Applies when you change how the managed deployment builds images, deploys the apps to AWS ECS, or

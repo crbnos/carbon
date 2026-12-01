@@ -32,7 +32,7 @@
     ]
   },
   // Formats JSON, the apps' app/, e2e/, ci/checks' and the packages' src/ TypeScript,
-  // the docs site and the contrib examples. Everything else is ignored, even when named on the
+  // the docs site, the contrib examples and the agent guides. Everything else is ignored, even when named on the
   // command line.
   "ignorePatterns": [
     "*",
@@ -53,6 +53,42 @@
     "!contrib/building/examples/**/*.tsx",
     "!contrib/building/examples/**/*.css",
     "!contrib/building/examples/**/*.webmanifest",
+    // Agent guides: every AGENTS.md and CLAUDE.md, the rules, the skills and .ai's docs.
+    "!**/AGENTS.md",
+    "!**/CLAUDE.md",
+    "!.claude/rules/*.md",
+    "!.claude/skills/**/*.md",
+    "!.ai/README.md",
+    "!.ai/docs/**/*.md",
+    // Not formatted: each has a table row over 200 characters, and the formatter pads every
+    // cell of a column to its widest, which makes these files much larger. Rewrite the table
+    // as a list, then delete the file's line here.
+    ".ai/README.md",
+    ".claude/skills/carbon-design/SKILL.md",
+    ".claude/skills/carbon-design/references/actions-and-overlays.md",
+    ".claude/skills/carbon-design/references/anti-patterns.md",
+    ".claude/skills/carbon-design/references/components.md",
+    ".claude/skills/carbon-design/references/content-and-copy.md",
+    ".claude/skills/carbon-design/references/forms.md",
+    ".claude/skills/carbon-design/references/foundations.md",
+    ".claude/skills/carbon-design/references/functionality.md",
+    ".claude/skills/carbon-design/references/interaction-motion-a11y.md",
+    ".claude/skills/carbon-design/references/page-archetypes.md",
+    ".claude/skills/carbon-design/references/shop-floor-mes.md",
+    ".claude/skills/carbon-design/references/status-and-feedback.md",
+    ".claude/skills/carbon-design/references/tables-and-lists.md",
+    ".claude/skills/carbon-docs/SKILL.md",
+    ".claude/skills/explain/SKILL.md",
+    ".claude/skills/feature/SKILL.md",
+    ".claude/skills/find-repeated-mistakes/SKILL.md",
+    ".claude/skills/fix/SKILL.md",
+    ".claude/skills/grill/SKILL.md",
+    ".claude/skills/improve/references/closing-the-loop.md",
+    ".claude/skills/inngest/SKILL.md",
+    ".claude/skills/rust-best-practices/references/chapter_02.md",
+    ".claude/skills/rust-best-practices/references/chapter_08.md",
+    ".claude/skills/rust-best-practices/references/chapter_09.md",
+    ".claude/skills/translate/SKILL.md",
     "/.vscode/",
     "docs/lib/*.generated.ts",
     "docs/.source/",

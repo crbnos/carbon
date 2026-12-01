@@ -87,6 +87,10 @@ Applies to all app and package code. The focused rules: `conventions-database.md
   re-exports it.
 - Never use nanostores.
 - Never write `console.*`. Use `@carbon/logger`.
+- Never `@ts-expect-error` or `@ts-ignore` a missing property (TS2339) on a `@carbon/database` generated type: find
+  the migration that dropped the column and restore it.
+- Never cast a row to `{ field?: T }` to read a column its query does not return: it is always `undefined`. Widen the
+  select, view or RPC and regenerate types.
 
 ## Enforced by a check
 

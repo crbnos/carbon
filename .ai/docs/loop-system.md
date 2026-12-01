@@ -37,7 +37,7 @@ ever needs to be bigger than what it can finish cleanly.
 **A doer session with no verdict never ends the run.** A capped/garbled doer
 session (no JSON handoff) is checkpointed as-is, counted as one failed attempt,
 and the task continues with a fresh session; `blocked` is reserved for the doer
-*explicitly* reporting a hard impossibility. (#1031's second run died at T4 on
+_explicitly_ reporting a hard impossibility. (#1031's second run died at T4 on
 the old no-verdict → blocked behavior.)
 
 **Re-dispatch = resume.** The full plan (tasks + statuses) is written into
@@ -56,6 +56,7 @@ pushed to `loop-rescue/<id>/t<k>` before the branch resets to the last green
 checkpoint; a crashed process loses at most one uncommitted edit.
 
 **Design docs:**
+
 - `.ai/docs/outer-loop.md` — orchestrator architecture, wake loop, safety
 - `.claude/skills/conductor/SKILL.md` — the inner-loop skill (what Claude Code follows during a build)
 
@@ -74,8 +75,8 @@ Loop runtime state lives under `.ai/runs/<id>/` (`RUNS_DIR` in `layout.ts`). Ins
 
 Outer-loop scratch (`agent-state.db`, daily notes) lives on the OpenClaw box, not in this repo.
 
-
 **Key exports from `layout.ts`:**
+
 - `RUNS_DIR` — repo-relative root for run artifacts
 - `runDir(cwd, id)`, `bindingPath(cwd, id)`, `ledgerPath(cwd, id)`, `logPath(cwd, id)`, `outcomePath(cwd, id)`, `screenshotsDir(cwd, id)`, `hostedScreenshotPath(id, name)`
 
@@ -97,15 +98,15 @@ acceptance:
 Freeform notes / context for the loop (optional).
 ```
 
-| Field | Type | Values |
-|-------|------|--------|
-| `id` | string | unique identifier for the run |
-| `kind` | enum | `bug` · `feature` · `usability` · `copy` |
-| `title` | string | concise description |
-| `risk` | enum | `low` · `med` · `high` (⚠️ `med`, not `medium`) |
-| `acceptance` | string[] | concrete, testable criteria (contiguous `- item` lines) |
-| `issue` | number? | GitHub issue number (PR body gets `Closes #<n>`; `Related to #<n>` on partial PRs) |
-| `notes` | string? | markdown body — grooming context fed to doer/judge/behavior prompts |
+| Field        | Type     | Values                                                                             |
+| ------------ | -------- | ---------------------------------------------------------------------------------- |
+| `id`         | string   | unique identifier for the run                                                      |
+| `kind`       | enum     | `bug` · `feature` · `usability` · `copy`                                           |
+| `title`      | string   | concise description                                                                |
+| `risk`       | enum     | `low` · `med` · `high` (⚠️ `med`, not `medium`)                                    |
+| `acceptance` | string[] | concrete, testable criteria (contiguous `- item` lines)                            |
+| `issue`      | number?  | GitHub issue number (PR body gets `Closes #<n>`; `Related to #<n>` on partial PRs) |
+| `notes`      | string?  | markdown body — grooming context fed to doer/judge/behavior prompts                |
 
 **Validation:** `parseBinding` requires `id` and a valid `kind`. Risk defaults to `"low"` if absent. Acceptance must be inside the frontmatter block as contiguous `- item` lines — a blank line or another key ends the list.
 
@@ -113,11 +114,11 @@ Freeform notes / context for the loop (optional).
 
 Every dirty iteration runs these before the judge sees the change:
 
-| Gate | Command |
-|------|---------|
-| `lint` | `pnpm exec oxlint` |
-| `conformance` | `pnpm --filter @carbon/checks test` |
-| `clobbers` | `pnpm --filter @carbon/checks clobbers` |
+| Gate          | Command                                 |
+| ------------- | --------------------------------------- |
+| `lint`        | `pnpm exec oxlint`                      |
+| `conformance` | `pnpm --filter @carbon/checks test`     |
+| `clobbers`    | `pnpm --filter @carbon/checks clobbers` |
 
 Plus **per-package typecheck** for each package the doer touched.
 
@@ -125,18 +126,18 @@ Plus **per-package typecheck** for each package the doer touched.
 
 `DEFAULT_CONFIG` in `runner/types.ts`:
 
-| Setting | Value | Notes |
-|---------|-------|-------|
-| `taskMaxAttempts` | 3 | doer attempts per plan task before rescue+reset |
-| `maxIterations` | 16 | hard ceiling on total iterations across all tasks |
-| `plannerMaxTurns` | 25 | |
-| `plannerMaxBudgetUsd` | $2 | |
-| `doerMaxTurns` | 60 | |
-| `doerMaxBudgetUsd` | $5 | |
-| `judgeMaxTurns` | 30 | per-task judge sessions are small — see #1063 for overrides |
-| `judgeMaxBudgetUsd` | $5 | |
-| `behaviorMaxTurns` | 300 | raised from 40 in #961 |
-| `behaviorMaxBudgetUsd` | $15 | raised from $3 in #961 |
+| Setting                | Value | Notes                                                       |
+| ---------------------- | ----- | ----------------------------------------------------------- |
+| `taskMaxAttempts`      | 3     | doer attempts per plan task before rescue+reset             |
+| `maxIterations`        | 16    | hard ceiling on total iterations across all tasks           |
+| `plannerMaxTurns`      | 25    |                                                             |
+| `plannerMaxBudgetUsd`  | $2    |                                                             |
+| `doerMaxTurns`         | 60    |                                                             |
+| `doerMaxBudgetUsd`     | $5    |                                                             |
+| `judgeMaxTurns`        | 30    | per-task judge sessions are small — see #1063 for overrides |
+| `judgeMaxBudgetUsd`    | $5    |                                                             |
+| `behaviorMaxTurns`     | 300   | raised from 40 in #961                                      |
+| `behaviorMaxBudgetUsd` | $15   | raised from $3 in #961                                      |
 
 (`plateauAfter` is gone — progress control is per-task attempts now, not a
 global no-progress counter.)
@@ -145,20 +146,20 @@ global no-progress counter.)
 
 `LoopOutcome.state` is one of:
 
-| State | Meaning |
-|-------|---------|
-| `shipped` | all plan tasks concluded, PR opened (or updated) — possibly flagged `unverified` |
-| `blocked` | doer reported a hard blocker, or the judge went silent on 2 consecutive tasks |
+| State     | Meaning                                                                                       |
+| --------- | --------------------------------------------------------------------------------------------- |
+| `shipped` | all plan tasks concluded, PR opened (or updated) — possibly flagged `unverified`              |
+| `blocked` | doer reported a hard blocker, or the judge went silent on 2 consecutive tasks                 |
 | `plateau` | a task failed after `taskMaxAttempts` (attempts on its rescue branch), or `maxIterations` hit |
-| `error` | unexpected failure (tree checkpointed + pushed first) |
+| `error`   | unexpected failure (tree checkpointed + pushed first)                                         |
 
 `LoopOutcome` also carries:
 
-- **`unverified?: string[]`** — proof gaps on kept work: the behavior gate could not verify **either way** (missing test data it couldn't construct, capped session, stack down). Absence of proof is *not* disproof — the work still ships, as a **draft PR** labeled `agent:needs-verification` whose body names exactly what a human must verify. Only a gate that *reached the state and saw the change not work* (`verdict: "failed"`) counts as a red gate — and even then the checkpoint stays for the next attempt to fix forward.
-- **`questions?: string[]`** — product questions raised mid-loop: acceptance criteria the judge *disputed* (wrong premise / needs a product decision — excluded from `unmet` so the loop doesn't churn on them) plus assumptions the doer made instead of blocking. The outer loop posts these back to the issue so grooming resolves them before any re-dispatch.
+- **`unverified?: string[]`** — proof gaps on kept work: the behavior gate could not verify **either way** (missing test data it couldn't construct, capped session, stack down). Absence of proof is _not_ disproof — the work still ships, as a **draft PR** labeled `agent:needs-verification` whose body names exactly what a human must verify. Only a gate that _reached the state and saw the change not work_ (`verdict: "failed"`) counts as a red gate — and even then the checkpoint stays for the next attempt to fix forward.
+- **`questions?: string[]`** — product questions raised mid-loop: acceptance criteria the judge _disputed_ (wrong premise / needs a product decision — excluded from `unmet` so the loop doesn't churn on them) plus assumptions the doer made instead of blocking. The outer loop posts these back to the issue so grooming resolves them before any re-dispatch.
 - **`plan?`** — the task list and each task's status (`done` / `flagged` / `failed` / `pending`); rendered as a checklist in the PR body.
 - **Judge no-verdict handling** — a judge session that produces no parseable JSON (capped budget/turns, garbled output) is **absence of review, not rejection**. The loop retries the judge once with a fresh session; if the verdict is still missing, the task concludes **`flagged`** — kept and pushed, marked "kept without judge review" — rather than reverted. Two consecutive verdict-less tasks end the run `blocked`, with all kept work already on the branch. (Issue #1031 lost ~$8.5 of correct doer work to the old revert-on-no-verdict behavior.)
-- **`prUrl?`** — set for shipped runs *and* for **salvage PRs**: when a run ends `plateau`/`blocked`/`error` but committed work exists (any `keep` or `checkpoint` ledger entry), `run-loop` still opens a draft PR marked `[partial]` (`Related to #<n>`, never `Closes`) instead of letting the worktree GC discard paid-for work. Since every checkpoint is pushed, the branch survives even if PR creation itself fails.
+- **`prUrl?`** — set for shipped runs _and_ for **salvage PRs**: when a run ends `plateau`/`blocked`/`error` but committed work exists (any `keep` or `checkpoint` ledger entry), `run-loop` still opens a draft PR marked `[partial]` (`Related to #<n>`, never `Closes`) instead of letting the worktree GC discard paid-for work. Since every checkpoint is pushed, the branch survives even if PR creation itself fails.
 
 The outer loop reads `outcome.json` to decide next steps (report, label, escalate).
 
@@ -174,8 +175,8 @@ pnpm --filter @carbon/harness run gc -- [--cwd <dir>] [--keep-last <n>] [--max-a
 
 ## Harness Scripts
 
-| Script | Command | Purpose |
-|--------|---------|---------|
-| `loop` | `pnpm --filter @carbon/harness run loop <binding-path> [--cwd <worktree>] [--no-pr]` | run one loop to a gated PR |
-| `gates` | `pnpm --filter @carbon/harness run gates` | run floor gates only |
-| `gc` | `pnpm --filter @carbon/harness run gc [--cwd <dir>] [--keep-last <n>] [--max-age-days <n>]` | prune finished runs |
+| Script  | Command                                                                                     | Purpose                    |
+| ------- | ------------------------------------------------------------------------------------------- | -------------------------- |
+| `loop`  | `pnpm --filter @carbon/harness run loop <binding-path> [--cwd <worktree>] [--no-pr]`        | run one loop to a gated PR |
+| `gates` | `pnpm --filter @carbon/harness run gates`                                                   | run floor gates only       |
+| `gc`    | `pnpm --filter @carbon/harness run gc [--cwd <dir>] [--keep-last <n>] [--max-age-days <n>]` | prune finished runs        |

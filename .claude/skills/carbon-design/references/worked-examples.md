@@ -1,6 +1,6 @@
 # Worked examples — reasoning like a Carbon designer
 
-These show the *reasoning*, not code to copy. Each walks the workflow from `SKILL.md`:
+These show the _reasoning_, not code to copy. Each walks the workflow from `SKILL.md`:
 classify → find the sibling → reuse / extend / create → brief → review. Use them to calibrate
 how much of Carbon's existing language a new feature should inherit.
 
@@ -11,13 +11,14 @@ how much of Carbon's existing language a new feature should inherit.
 **Request:** planners want to put a sales order on hold with a reason from a company-defined
 list.
 
-**Classify.** Two things: a *lookup collection* (hold reasons) and a *state change on a
-document* (hold/release a sales order).
+**Classify.** Two things: a _lookup collection_ (hold reasons) and a _state change on a
+document_ (hold/release a sales order).
 
 **Siblings.** Lookup: Customer Types / Return Reasons (archetype G). State change: Cancel
 Sales Order (`CancelSalesOrderModal.tsx`) and the SO header.
 
 **Decisions.**
+
 - Hold reasons live in the Sales sub-nav **Configure** group (not Settings): table whose first
   column is `Hyperlink → Enumerable`, drawer via `hold-reasons.new.tsx` / `$id.tsx` /
   `delete.$id.tsx`, `HoldReasonForm` written with `ModalDrawer` so the selector can create one
@@ -49,6 +50,7 @@ of quantity flow; the traceability graph is a full-screen canvas.
 **Decision: create, in Carbon's language.** A `LotTimeline` component in the module's `ui/`
 (domain-aware → not `packages/react`), rendered inside a `Card` titled "Genealogy" in the
 content pane.
+
 - Each event row mirrors `Activity`'s grammar: small leading icon (`Lu*`, muted; hue only for
   a failed/scrapped event), **readable IDs as `Hyperlink`s** (receipt, job, shipment), quantity
   with unit and `tabular-nums` ("40 EA of 120"), the actor as `EmployeeAvatar`, time as
@@ -76,10 +78,11 @@ blocked unless a manager overrides.
 transitions, `QuoteFinalizeModal` (Alert inside a modal for a blocking condition).
 
 **Decisions.**
-- On the customer: credit limit and current exposure are *metadata* → `CardAttributes` in the
+
+- On the customer: credit limit and current exposure are _metadata_ → `CardAttributes` in the
   customer header card; exposure over limit shows a `Badge variant="red"` "Over Limit" next to
   the value (hue only because it means something). No banner on the customer page.
-- On the SO: the Confirm button stays the primary (it *is* the next step). Clicking it opens
+- On the SO: the Confirm button stays the primary (it _is_ the next step). Clicking it opens
   the usual confirm modal, which shows `Alert variant="destructive"` "Customer over credit
   limit" with the numbers (currency formatter) and, for users with the override permission, a
   destructive-styled "Confirm Anyway". Without permission the confirm button is disabled with a
@@ -88,7 +91,7 @@ transitions, `QuoteFinalizeModal` (Alert inside a modal for a blocking condition
 - Copy is consequence-first and exact: "Exposure $12,400 of $10,000 limit."
 
 **Rejected:** hiding the Confirm button (breaks the header shape, P9); a toast after the fact
-(the user needs to decide *before* acting); amber text on the SO header (P1).
+(the user needs to decide _before_ acting); amber text on the SO header (P1).
 
 ---
 
@@ -96,7 +99,7 @@ transitions, `QuoteFinalizeModal` (Alert inside a modal for a blocking condition
 
 **Request (Brad):** "completely over the top, incoherent, and overly complicated … the ui should
 look extremely simple and unwrap like an onion to reveal necessary complexity." Plan:
-`.ai/plans/2026-10-12-projects-service-ui-rebuild.md` (its *Execution notes* hold every later
+`.ai/plans/2026-10-12-projects-service-ui-rebuild.md` (its _Execution notes_ hold every later
 decision); rejected screens: `.ai/scratch/ui-reference/bad-*.jpg`.
 
 **What was there:** an 8-tab strip and about 28 header controls, a type-chip row, saved views,
@@ -104,6 +107,7 @@ four layouts, a right panel inside the workspace for an element, `NumberField` b
 timesheet, a modal per rate row, dashed empty cards, striped bars, collapsible sidebar groups.
 
 **Decisions (each names its precedent):**
+
 - **Layers.** Module sidebar (Projects, My Time, Approvals, Reports; Setup always open) →
   list (`ProjectsTable`) → workspace → page → menus. Each layer shows the least it can.
 - **Project sidebar, not tabs.** The explorer slot of `ResizablePanels` holds the record's
@@ -137,6 +141,6 @@ state (out of scope, Open point 1 of the plan).
 
 - Most of each design came from **existing parts** (archetypes, overlays, Status, Enumerable,
   Hyperlink, DateTime). New surface area was small and justified.
-- Each new element was checked against a *reason*: lifecycle position for colors, record rank
+- Each new element was checked against a _reason_: lifecycle position for colors, record rank
   for containers, frequency for action prominence.
 - Each example says what was **rejected** and why — include that in your own briefs.

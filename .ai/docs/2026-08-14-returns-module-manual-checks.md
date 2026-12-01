@@ -8,6 +8,7 @@ company, which now contains `RMA000001` Completed, `RMA000002` Confirmed, and
 `RTS000001` Shipped from that run — your numbers will continue from there).
 
 **Conventions used below**
+
 - **Bold** = something you click or a screen region. `Monospace` = something
   you type or a value you must see.
 - "Left rail" = the icon/button column on the far left (Accounting, Inventory,
@@ -71,8 +72,8 @@ company, which now contains `RMA000001` Completed, `RMA000002` Confirmed, and
 
 ## T3 — Create an RMA from a shipped order (the linked path) ✅
 
-*Uses: a customer with a POSTED shipment. In the demo data, `Cascade Bike
-Shop` received 4 × `BIKE-GX` (a serialized bicycle) on shipment `SHP000010`.*
+_Uses: a customer with a POSTED shipment. In the demo data, `Cascade Bike
+Shop` received 4 × `BIKE-GX` (a serialized bicycle) on shipment `SHP000010`._
 
 1. **Sales → RMAs → Add RMA**.
 2. **Expected form defaults:** **RMA ID** shows "Next Sequence" (leave it),
@@ -116,7 +117,7 @@ Shop` received 4 × `BIKE-GX` (a serialized bicycle) on shipment `SHP000010`.*
 1. **Sales → RMAs → Add RMA**, pick any customer, **Save**.
 2. Click **Add Line Item** (not "from document").
 3. **Expected:** the **Item** selector offers the full item catalog — this is
-   the deliberate *blind return* path for goods that arrive without matchable
+   the deliberate _blind return_ path for goods that arrive without matchable
    paperwork. Note what distinguishes a blind line everywhere downstream:
    **no linkage chips** on the line form, **no quantity cap** at Confirm, and
    receipt posting values it at **current cost** (not original cost). If you
@@ -134,7 +135,7 @@ Shop` received 4 × `BIKE-GX` (a serialized bicycle) on shipment `SHP000010`.*
 
 ## T5 — Over-authorization is rejected at Confirm ✅
 
-*Uses: T3's shipment line (4 shipped, 2 already authorized on your T3 RMA).*
+_Uses: T3's shipment line (4 shipped, 2 already authorized on your T3 RMA)._
 
 1. Create a second RMA for `Cascade Bike Shop` (as T3 steps 1–5).
 2. **Add lines from document** → the same BIKE-GX line now shows
@@ -153,7 +154,7 @@ Shop` received 4 × `BIKE-GX` (a serialized bicycle) on shipment `SHP000010`.*
 
 ## T6 — Confirm: sequence id + PDF ✅
 
-*Uses: the T3 RMA (Draft, one linked line with 2 expected serials).*
+_Uses: the T3 RMA (Draft, one linked line with 2 expected serials)._
 
 1. On the T3 RMA, click **Confirm**.
 2. **Expected:** status badge flips to **Confirmed**; a success toast shows.
@@ -170,7 +171,7 @@ Shop` received 4 × `BIKE-GX` (a serialized bicycle) on shipment `SHP000010`.*
 
 ## T7 — Receive the return (same-serial re-entry) ✅
 
-*Uses: the T6 Confirmed RMA.*
+_Uses: the T6 Confirmed RMA._
 
 1. Click **Receive** on the RMA header (shortcut — drafts the receipt and
    opens it; skip to step 3), or **Inventory** (left rail) → **Receipts** →
@@ -198,8 +199,8 @@ Shop` received 4 × `BIKE-GX` (a serialized bicycle) on shipment `SHP000010`.*
 
 ## T8 — Verify the money and the genealogy ✅
 
-*Uses: the T7 posted receipt. Needs accounting enabled (it is on the demo
-company).*
+_Uses: the T7 posted receipt. Needs accounting enabled (it is on the demo
+company)._
 
 1. **Accounting → Journal Entries**. Open the newest entry.
 2. **Expected:** source `Sales Return Receipt`, two balanced lines —
@@ -221,14 +222,16 @@ company).*
 
 ## T9 — Dispositions ✅ (Use As Is) / Return to Customer / Scrap→Issue
 
-*Uses: the T7 Received RMA.*
+_Uses: the T7 Received RMA._
 
 **A. Use As Is ✅**
+
 1. Open the RMA line. **Disposition** is now enabled. Select `Use As Is`.
 2. **Expected:** success toast. In tracked entities / on-hand views, both
    returned serials are now **Available** (sellable stock). ✅
 
 **B. Return to Customer (claim rejected)**
+
 1. On a received line, set **Disposition** = `Return to Customer`.
 2. Click **Ship** on the order header (shortcut), or **Inventory →
    Shipments → Add Shipment**, **Source Document** =
@@ -243,6 +246,7 @@ company).*
    with a `Return Shipment` activity.
 
 **C. Scrap / Rework → quality Issue**
+
 1. On a received line, choose `Scrap` (or `Rework`) in the disposition
    select.
 2. **Expected:** you are redirected to a NEW quality **Issue**, pre-filled:
@@ -257,7 +261,7 @@ company).*
 
 ## T10 — Void the receipt ✅
 
-*Uses: the T5 second RMA (Confirmed), or any RMA you can receive fresh.*
+_Uses: the T5 second RMA (Confirmed), or any RMA you can receive fresh._
 
 1. Receive it fully (T7 steps; serial assignment optional for this test) and
    post.
@@ -273,7 +277,7 @@ company).*
 
 ## T11 — Issue credit with a restocking fee ✅
 
-*Uses: the T7 Received RMA (2 received, Use As Is).*
+_Uses: the T7 Received RMA (2 received, Use As Is)._
 
 1. Open the RMA line, set **Restocking Fee** to `0.1` (10%, entered as a
    0–1 fraction like discounts), Save.
@@ -326,8 +330,8 @@ company).*
 
 ## T14 — Supplier return end-to-end ✅
 
-*Uses: a supplier with POSTED PO receipts. Demo: the steel-tube supplier has
-20 × `4130-STEEL-DB-ROUNDTUBE-Ø28.6` received.*
+_Uses: a supplier with POSTED PO receipts. Demo: the steel-tube supplier has
+20 × `4130-STEEL-DB-ROUNDTUBE-Ø28.6` received._
 
 1. **Purchasing → Supplier Returns → New**.
 2. Pick the **Supplier**. Type the supplier's own authorization number into
@@ -368,10 +372,10 @@ company).*
 
 ## T15 — Quality bridge: Issue → supplier return
 
-*Uses: a quality Issue whose disposition rows are `Return to Supplier` —
+_Uses: a quality Issue whose disposition rows are `Return to Supplier` —
 create one via **Quality → Issues → New** with a purchased item, set the
 item row's disposition to `Return to Supplier`, and associate the supplier
-(or a receipt line) under Associations.*
+(or a receipt line) under Associations._
 
 1. On the Issue's **Details** page, below the disposition list, **Expected:**
    a **Supplier Return** card with a supplier picker (optional) and a
@@ -402,8 +406,8 @@ item row's disposition to `Return to Supplier`, and associate the supplier
 
 ## T16 — Permission checks
 
-*Uses: a second user or an employee type with reduced permissions (Users →
-Employee Types).*
+_Uses: a second user or an employee type with reduced permissions (Users →
+Employee Types)._
 
 - Without **Sales** view: the RMAs nav item and `/x/sales/rmas` are
   inaccessible (403/redirect).
@@ -424,7 +428,7 @@ with them:
 1. **Always try "Add lines from document" first.** It is the system's
    evidence: only posted shipments to that customer (RMA) / posted receipts
    from that supplier (RTS) appear, net of previous returns. Not listed ⇒ no
-   trading record ⇒ any line you add is a *blind return* by definition.
+   trading record ⇒ any line you add is a _blind return_ by definition.
 2. **Read the linkage chips** on each line. Chips (SO/shipment/invoice or
    PO/receipt) = verified lineage with a hard quantity cap. No chips = blind
    = your judgment call; the system will value it at current cost and, for

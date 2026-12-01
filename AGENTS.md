@@ -14,7 +14,6 @@ Carbon is a manufacturing ERP/MES/QMS. Apps: `erp`, `mes`, `academy`, `starter`,
 - Before research or coding, read the guides of every Task Router area you touch.
 - Use the closest package or module `AGENTS.md` for local architecture, imports and validation commands.
 - Follow `.claude/rules/`; each rule loads by its `paths:` frontmatter.
-- Before a non-trivial change, search `.ai/lessons.md` for your area (it is too large to read whole). Add nothing to it.
 - Answer `write-time-checklist` before writing each file and again over the diff before committing.
 - Preserve behavior unless the user or a spec asks for a change.
 - Keep changes minimal, focused, and wired through real call sites. Fix the root cause; no temporary fixes.
@@ -31,7 +30,7 @@ Carbon is a manufacturing ERP/MES/QMS. Apps: `erp`, `mes`, `academy`, `starter`,
 - Write every PR body with the `pr` skill, loaded before `gh pr create` or `gh pr edit --body`.
 - Never claim work is done before running the verification and reading its output.
 - After a correction, make the mistake impossible: a check in `@carbon/checks`, a test, or a comment saying why.
-- Knowledge no check can see goes in the module `AGENTS.md` or matching rule, never `.ai/lessons.md`.
+- Knowledge no check can see goes in the module `AGENTS.md` or matching rule.
 - With the user's permission, verify fixes in the browser with the `auth` and `test` skills.
 
 ## Ask First

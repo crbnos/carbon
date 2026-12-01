@@ -56,6 +56,8 @@ app (`erp`, `mes`, `academy`, `starter`) uses it.
 - Commit the session cookie without `maxAge: SESSION_MAX_AGE`: the flash shares
   the signed-in session's cookie, which would then end when the browser closes.
 - Rely on `Result.flash` or `FlashOverlay` (MES): nothing calls or renders them.
+- Redirect an action with a flash to a record's `_index` that redirects again: the second hop skips the root loader
+  (`rootShouldRevalidate`). Redirect to the details page.
 
 ## Enforced by a check
 

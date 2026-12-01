@@ -80,6 +80,8 @@ action that checks the request and calls one service function. The design of a f
   marks every cached loader stale after any action.
 - Never find a field in a test by its label or placeholder.
 - Never write a test id as a string.
+- Never unmount a field of a form whose action saves the whole record (a closed fold, a conditional card): the save
+  clears its column. Hide it and keep it mounted, as `FormFold` does.
 
 ## Enforced by a check
 

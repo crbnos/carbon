@@ -1,15 +1,6 @@
 ---
 name: carbon-design
-description: >-
-  Carbon's design language — the principles, page archetypes, components, states, copy rules
-  and anti-patterns that make UI look and behave like the rest of Carbon (ERP + MES). Use
-  whenever designing, building, restyling or reviewing any user-facing UI in apps/erp, apps/mes,
-  packages/react or packages/form: a new page, module, feature, component, table, form, drawer
-  or modal, dashboard, settings screen, empty/loading/error state, status, or shop-floor screen
-  — and whenever someone says a screen "doesn't feel like Carbon", looks off, is inconsistent,
-  or needs a design pass or UI review. Trigger even when the request is framed as a feature
-  ("add X to Y") that will need new UI. Prefer this over generic UI/design/frontend skills in
-  this repo. Not for the docs site (use carbon-docs) or backend-only work.
+description: Use when building, restyling or reviewing any ERP or MES UI (page, form, table, drawer, empty state), or when a screen "doesn't feel like Carbon". Carbon's design language.
 ---
 
 # carbon-design — the design DNA of Carbon
@@ -20,7 +11,7 @@ things Carbon has never had — looks and behaves as if the same team made it.
 
 **Announce at start:** "Using the carbon-design skill — designing {feature} in Carbon's language."
 
-It is **not** a component catalog. Components are one part. The skill teaches *why* Carbon
+It is **not** a component catalog. Components are one part. The skill teaches _why_ Carbon
 makes each choice, so you can make the right choice where no component or precedent exists:
 
 > Reuse existing patterns when they fit. Extend the design system when necessary.
@@ -62,12 +53,13 @@ bigger, simpler and touch-first.
 Follow these steps for any UI work. Steps 1–4 happen **before** writing code.
 
 ### Step 1 — Classify the work
+
 Identify every surface the feature touches and read the matching references. Always read
 `references/principles.md`, `references/functionality.md` and `references/anti-patterns.md`
 once per task.
 
 | The feature involves… | Read |
-|---|---|
+| --- | --- |
 | A new page, module, record type, or navigation entry | `references/page-archetypes.md` |
 | Any styling decision (color, type, spacing, radius, icons, dark mode) | `references/foundations.md` |
 | Choosing or building components | `references/components.md` |
@@ -82,18 +74,18 @@ once per task.
 | Unsure how far to reuse vs invent | `references/worked-examples.md` |
 
 ### Step 2 — Find the sibling and read it
+
 Name the **precedent screen** before anything else: the existing Carbon screen this one copies,
 by route or component path, and take a screenshot of it. If no screen fits, stop and ask —
-autonomous runs that skipped this built bespoke, crowded screens that were rejected
-(`.ai/lessons.md` "Every UI task names its precedent screen", worked example 4).
+autonomous runs that skipped this built bespoke, crowded screens that were rejected.
 Pick the archetype (`page-archetypes.md` §15) and open its exemplar files. Also find the
-closest existing screen *in the same module*. Read their actual code — the exemplar is the
+closest existing screen _in the same module_. Read their actual code — the exemplar is the
 spec. Read its **routes** too (`$id.new`, `$id.$lineId.details`, `update.tsx`, `status`,
 `confirm`, `delete`): that is where the functionality and the domain rules live, and your
 screen will post to them. Canonical starting points:
 
 | Need | Exemplar (paths from `apps/erp/app/`) |
-|---|---|
+| --- | --- |
 | Module list | `routes/x+/sales+/rmas.tsx`, `modules/sales/ui/SalesReturnOrders/SalesReturnOrdersTable.tsx`, `modules/purchasing/ui/PurchaseOrder/PurchaseOrdersTable.tsx` |
 | Document workspace | `routes/x+/sales-return-order+/$id.tsx` + `modules/sales/ui/SalesReturnOrders/SalesReturnOrder{Header,Explorer,Properties}.tsx`; richer: `modules/sales/ui/Quotes/QuoteHeader.tsx` |
 | Agreement setup wizard (Draft contract / rental agreement / lease) | `routes/x+/rental-agreement+/{new,$id.setup*}.tsx` + `modules/sales/ui/Rentals/RentalSetupSteps.tsx`, `~/components/Setup` |
@@ -107,8 +99,10 @@ screen will post to them. Canonical starting points:
 | MES operator screen | `apps/mes/app/components/JobOperation/JobOperation.tsx`, `apps/mes/app/components/OperationsList.tsx` |
 
 ### Step 3 — Decide reuse / extend / create
+
 For each piece of UI, decide and record which:
-- **Reuse** — an existing component or pattern whose *job* matches.
+
+- **Reuse** — an existing component or pattern whose _job_ matches.
 - **Extend** — the job matches but a recurring need is missing (new variant/prop). Prefer this
   over a near-duplicate component.
 - **Create** — the job is genuinely new. Build it from tokens and primitives following
@@ -117,6 +111,7 @@ For each piece of UI, decide and record which:
   category, Table for three config items, Alert for routine info), create instead.
 
 ### Step 4 — Write a short design brief (before code)
+
 Keep it to ~15 lines. It is what you'll review against in Step 6.
 
 ```
@@ -137,10 +132,12 @@ Design brief — <feature>
 - Copy: <titles, buttons, toasts, empty text — in Carbon patterns>
 - Reuse / extend / create: <list, with the reason for each extend/create and what was rejected>
 ```
+
 If the user asked only for a design (no code), the brief plus annotated ASCII wireframes and
 component choices is the deliverable.
 
 ### Step 5 — Build
+
 Follow the brief and the exemplar. **Wire every capability for real** — post to the record's
 existing routes, reuse its validated form components where they fit, respect its lock
 helpers. If a job has no endpoint, stop and say so rather than rendering a dead control.
@@ -163,6 +160,7 @@ status pills and badges wrap (`flex-wrap`) rather than clip.
 
 **Verify before you use — every time.** The most common way a Carbon-looking design breaks is
 an invented API. Before writing any of these, open the source and confirm it:
+
 - each import path and export (e.g. `NumberControlled` lives in `~/components/Form`, not
   `@carbon/react`; form fields need a `ValidatedForm`),
 - each prop and its type (read the component's props type — e.g. `DatePicker` takes a
@@ -171,9 +169,9 @@ an invented API. Before writing any of these, open the source and confirm it:
 - each schema column or view you rely on (grep `packages/database/src/types.ts`; tables vs
   views differ),
 - each helper or hook name (`formatDurationMilliseconds`, not a guess).
-If you say "same as X" or "copied from X", import X's export or quote it exactly — never
-re-type values from memory. If you can't verify something, say so in the brief as an open
-question instead of stating it.
+  If you say "same as X" or "copied from X", import X's export or quote it exactly — never
+  re-type values from memory. If you can't verify something, say so in the brief as an open
+  question instead of stating it.
 
 Make it mechanical: before finishing, write a **props audit** in your review summary — one
 line per component you rendered, listing the props you passed and the `file:line` of the
@@ -189,6 +187,7 @@ Also obey the mechanics rules:
 Where those files disagree with the code (e.g. Card radius), the code wins — note it.
 
 ### Step 6 — Design-language review and browser verification (mandatory)
+
 Run `references/design-review.md`: the seven questions, the checklist, the grep for red flags,
 the state walk-through, **and §4 — render it in a real browser and use it**. Typecheck and
 lint passing says nothing about layout or usability. Check whether the dev server is up
@@ -203,16 +202,17 @@ shared component, a new token), stop and ask rather than improvising a one-off.
 ## When Carbon itself is inconsistent
 
 Carbon has drift (listed in `references/anti-patterns.md` §3). Decide in this order:
+
 1. the majority pattern in the code,
 2. the newest canonical module (Sales Return Orders, Sept 2026),
 3. the written rule.
-Never copy a legacy pattern (`anti-patterns.md` §2) just because a sibling still has it, and
-mention any drift you touched in your summary.
+   Never copy a legacy pattern (`anti-patterns.md` §2) just because a sibling still has it, and
+   mention any drift you touched in your summary.
 
 ## Relationship to other guidance
 
 - `.claude/rules/conventions-ui.md`, `.ai/ds-rules.md`, `packages/react/AGENTS.md` — component
-  mechanics and hard rules; this skill builds on them and explains the *why*.
+  mechanics and hard rules; this skill builds on them and explains the _why_.
 - `make-interfaces-feel-better` skill — generic polish; Carbon applies its motion, tabular-nums
   and text-wrap rules, but **not** image outlines or 40px ERP hit areas. This skill wins where
   they differ.

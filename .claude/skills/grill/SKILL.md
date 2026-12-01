@@ -1,6 +1,6 @@
 ---
 name: grill
-description: Interview the user relentlessly, one question at a time, to stress-test a plan, spec, or design until every open decision is resolved — recommended answer per question, answers cross-checked against the codebase and the @carbon/content/glossary domain terms, resolutions written back to the artifact as they land. Use when the user says "grill me", wants to stress-test a design or plan, or a spec-in-design's open questions need resolving (spec-writing Step 5 invokes this BEFORE the spec is written). SUPERVISED ONLY — never invoke from an automated loop (conductor, headless/outer-loop runs); autonomous flows use spec-writing's autonomous mode instead. Do not use to author the artifact itself — use /spec-writing for specs, /plan for implementation plans.
+description: 'Use when the user says "grill me" or wants a plan, spec or design stress-tested: one question at a time, each with a recommended answer, until every decision is settled. Supervised only.'
 ---
 
 # grill — stress-test a design by interviewing its author
@@ -21,7 +21,7 @@ the substitute.
 ## Step 1: Identify the target and its write destination
 
 | Grilling | Questions come from | Resolutions written to |
-|----------|--------------------|------------------------|
+| --- | --- | --- |
 | A spec (`.ai/specs/…`) | its Open Questions section, plus anything fuzzy in Design Decisions | inline in the spec: `- [x] {Question} — **Answer:** {decision and rationale}`, plus a changelog entry when done |
 | A spec **in design** (spec-writing Step 5 — no file yet) | the question list assembled in spec-writing Step 4 | carried into the spec's Open Questions section (pre-checked, with answers) when the spec is written in Step 6 |
 | A plan (`.ai/plans/…`) | ambiguous or risky tasks, missing acceptance criteria | the affected task in the plan file |
@@ -35,7 +35,7 @@ declines.
 ## Step 2: Pick the depth from the blast radius
 
 | Target involves | Depth |
-|-----------------|-------|
+| --- | --- |
 | New module, data-model change, or cross-module behavior | **Full grill** — strictly one question per message |
 | Anything smaller | **Light grill** — closely-related questions may be grouped, max 2–3 per message |
 

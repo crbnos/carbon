@@ -39,11 +39,10 @@ never the reverse. When a doc disagrees with the code, the code wins: fix the do
 - When you review a pull request that touches a package or module folder, check whether its `AGENTS.md` needs an
   update.
 - When a build (the conductor skill) finds an `AGENTS.md` inaccurate, fix it in the same pull request.
-- When you work in an area of `.ai/lessons.md`, delete a lesson there that is wrong or that a check now enforces.
 
 ## Never
 
-- Never add to `.ai/lessons.md`. A new pitfall becomes a check, a test, or a comment beside the code.
+- Never keep a pitfall as a note. It becomes a check, a test, or a comment beside the code.
 - Never hand-edit the `*.generated.ts` files under `docs/lib/`. `docs/scripts/generate-api-docs.mjs` writes them
   from the OpenAPI schema and the MCP tool metadata (`pnpm --filter docs generate:api`; `dev` and `build` run it).
 - Never copy a stale reference into a new doc.

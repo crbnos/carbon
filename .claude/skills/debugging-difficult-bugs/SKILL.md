@@ -1,6 +1,6 @@
 ---
 name: debugging-difficult-bugs
-description: Runtime-instrumentation debugging for bugs that static reading can't pin down — add temporary unconditional JSONL logging to the real code path, reproduce, read the log, then fix. Use when /root-cause lands at MEDIUM/LOW confidence, when a bug involves runtime state, ordering, caching, streaming, concurrency, or manual/UI reproduction, or before a second speculative fix. Skip when a stack trace or a deterministic failing test already proves the cause.
+description: "Use when /root-cause cannot prove a bug's cause, or it involves runtime state, ordering, caching or concurrency: add temporary logging, reproduce, read the log, then fix."
 ---
 
 # debugging-difficult-bugs — instrument, reproduce, read, then fix
@@ -75,7 +75,7 @@ Read chronologically and answer, in writing:
 
 That first divergence is the root cause candidate. Feed it back into the
 root-cause brief (or write one now) — then implement via `/fix`, whose failing
-regression test must assert the *actual* divergence you observed, not your
+regression test must assert the _actual_ divergence you observed, not your
 earlier assumption.
 
 ## Step 5: Clean up — mandatory

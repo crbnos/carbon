@@ -85,6 +85,8 @@ line here.
   columns, or `leaseScheduleLine` from app code.
 - Delete a purchase invoice or line that may carry Lease lines with anything
   but the `*ReleasingLeases` functions.
+- Write `unitPrice`, `totalAmount`, `shippingCost` or `taxAmount` on purchase lines: they are GENERATED. Write the
+  `supplier*` columns and `exchangeRate`; the Insert type wrongly allows them.
 
 ## How it connects
 

@@ -99,7 +99,7 @@ line here.
   source transaction's.
 - **Line discount** — `salesInvoiceLine.discountPercent` is a fraction from 0 to
   1. The form and the API send percent points. It discounts quantity × unit
-  price only, never add-ons or shipping. `unitPrice` stays the list price.
+     price only, never add-ons or shipping. `unitPrice` stays the list price.
 - **Lease line** — a purchase invoice line of type `Lease`. It bills a lessee
   lease: `leaseId` names the lease, `leasePaymentId` the payment row it bills.
   A caller never sets `leasePaymentId`; only `createLeaseInvoices` does. A
@@ -123,6 +123,8 @@ line here.
   `deletePurchaseInvoiceLineReleasingLeases`, or a sales invoice with anything
   but `deleteSalesInvoiceReleasingRentals`.
 - Add a create path for a charge or a reimbursement.
+- Insert a salesInvoice without an opportunityId: its documents and posted PDF live under
+  {companyId}/opportunity/{opportunityId}/. Mint one in the same transaction, as insertSalesInvoice does.
 
 ## How it connects
 

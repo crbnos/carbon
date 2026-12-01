@@ -1,6 +1,9 @@
 ---
 description: Workflow actions and operations — the two hand-written catalogue sources plus the entity `write` allowlists, and the job-side executors that carry them out as the workflow's owner. Read before adding an action, an operation, or anything a workflow can write or call.
-paths: ["packages/jobs/src/workflows/actions/**", "packages/ee/src/workflows/catalog/actions.ts", "packages/ee/src/workflows/catalog/operations.ts"]
+paths:
+  - "packages/jobs/src/workflows/actions/**"
+  - "packages/ee/src/workflows/catalog/actions.ts"
+  - "packages/ee/src/workflows/catalog/operations.ts"
 ---
 
 # Workflow Actions and Operations

@@ -50,7 +50,7 @@ use is in `database-patterns.md`.
 - Name building blocks `get{Thing}`, `get{Things}` (paged), `get{Things}List` (full), `upsert{Thing}`,
   `insert{Thing}` (no update path), `delete{Thing}`.
 - After an insert or update, return the row with `.select("id")` (or `"id, name"`) and `.single()`.
-- Wrap an update payload in `sanitize(...)` to strip undefined and empty values.
+- Wrap an update payload in `sanitize(...)`: it turns `undefined` into null, so leave out a key you do not mean to clear.
 - In a Kysely building block, scope by `companyId`, and by the parent document id when row ids come from the
   request, in the SQL itself.
 - Get a document number with `getNextSequence(client, table, companyId)` and check `error` before using `data`.
@@ -64,6 +64,8 @@ use is in `database-patterns.md`.
 - Never write counter code for a caller-supplied document number. The `sync_advance_document_sequence` interceptor
   moves the sequence past it.
 - Never call `tx.asCaller` inside `ctx.transaction`: that client is outside the transaction and throws.
+- Never pass an omitted NOT NULL field through `sanitize` on an update: it turns `undefined` into null and the UPDATE
+  fails. Drop the key; give the default only on insert.
 
 ## Enforced by a check
 

@@ -23,7 +23,8 @@ It is the alternative to the managed path in `sst-deployment-infrastructure.md`.
   (`GENERATED_SECRETS`, `TRIO_SECRETS` or `SUPPLIED_SECRETS`), and the services that read it.
 - Write `postgres_password` and `postgrest_db_uri` only through `set_postgres_password` in `deploy.sh`.
   A mismatch shows as "password authentication failed for user authenticator".
-- Mint `jwt_secret`, `anon_key` and `service_role_key` together (`scripts/gen-supabase-keys.sh`):
+- Mint `jwt_secret`, `anon_key` and `service_role_key` together (`gen-supabase-keys.sh` in
+  `contrib/deploying/simple-docker-caddy/scripts/`):
   the two keys are signed with the secret.
 - Generate the Inngest signing key as plain hex. Self-hosted Inngest rejects the `signkey-` prefix.
 - Point every healthcheck at `127.0.0.1`. `localhost` resolves to `::1`, services bind IPv4,

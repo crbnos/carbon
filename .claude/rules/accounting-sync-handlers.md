@@ -99,21 +99,25 @@ The code states these. Add the test before you rely on one, then delete its line
 ### Provider wire facts
 
 Xero:
+
 - A payment's `Account` must be a BANK-type account; a mapped code that is not one parks a Warning
   (`providers/xero/entities/payment.ts`).
 - `Reference` is dropped on an ACCPAY invoice, so a reimbursement's create recovery keys on `InvoiceNumber`
   (`providers/xero/entities/reimbursement.ts`).
 
 Rillet:
+
 - A payment body takes `date`, not `payment_date`, which Rillet refuses (`providers/rillet/provider.ts`).
 - There is no org-wide `/bill-payments` feed. `listBillPaymentsUpdatedSince` reads the bills changed since
   the cursor, then each bill's payments.
 
 QuickBooks Online:
+
 - `APAccountRef` on a reimbursement `Bill` must name a Liability account of sub-type Payables
   (`providers/quickbooks-online/entities/reimbursement.ts`).
 
 Dimensions:
+
 - Rillet sends every dimension on every line and creates a missing Field or value by name
   (`resolveLineDimensions`, `providers/rillet/entities/shared.ts`).
 - Xero and QuickBooks Online take at most 2 dimension slots (`XERO_MAX_JOURNAL_DIMENSION_SLOTS`, and

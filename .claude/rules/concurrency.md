@@ -34,6 +34,8 @@ a double click, a retried job, a second tab, an API call next to the UI.
 - When the same mistake keeps coming back, run the `find-repeated-mistakes` skill to turn it into a check.
 - When a check flags a write that is safe for a reason it cannot see (a lock in a helper in another file, a claim
   on another column), restructure so the check can see it, or ask before you baseline it.
+- A job that reads a row, does slow work, then writes a result: make the write conditional on the inputs it read (`IS
+  NOT DISTINCT FROM … RETURNING id`); act only on rows returned.
 
 ## Never
 

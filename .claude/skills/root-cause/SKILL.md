@@ -1,7 +1,8 @@
 ---
 name: root-cause
-description: Read-only root-cause analysis for any bug, test failure, or unexpected behavior — before proposing or writing any fix. Produces a brief with the root cause, files to change, approach, and risks. No edits, no commits, no state-changing commands. Use before /fix or /conductor whenever the cause isn't already proven. If static reading can't reach a confident cause, it hands off to /debugging-difficult-bugs for runtime instrumentation.
+description: 'Use to find why a bug, test failure or odd behavior happens before any fix ("what''s causing this"): a read-only brief with the cause, files to change and risks.'
 ---
+
 <!-- Workflow pattern inspired by Open Mercato (MIT License)
      https://github.com/open-mercato/open-mercato
      Copyright (c) 2025-2026 Open Mercato contributors -->
@@ -21,7 +22,7 @@ bug."
 ## Step 0: Load context
 
 1. The bug report — full description, repro steps, linked threads/issues.
-2. `.ai/lessons.md` — search it for the affected area (too large to read whole).
+2. The affected area's test titles (`vitest list`) — they state its rules.
 3. Root `AGENTS.md` Task Router → the matching `.claude/rules/` guides.
 4. The affected module/package `AGENTS.md`.
 
@@ -37,7 +38,7 @@ bug."
    service function → query → response. Note every transformation. Follow the
    bad value **backward** to where it is first wrong — fix at the source, not
    where the symptom surfaces (see `references/root-cause-tracing.md`).
-5. **Check the schema**: read the *newest* relevant migrations (order by
+5. **Check the schema**: read the _newest_ relevant migrations (order by
    timestamp) and generated types. Column names and constraints must match what
    the code assumes.
 
@@ -45,16 +46,16 @@ bug."
 
 Check each of these before inventing exotic theories:
 
-| Check | What to look for |
-|-------|------------------|
-| companyId scoping | A query missing `companyId` filtering → cross-tenant leak or empty results |
-| Stale generated types | Code references columns from a new migration but `pnpm run generate:types` wasn't run — typecheck greens lie |
-| RLS policy gaps | New table/column without policies; check the table's migrations |
-| Permission strings | `requirePermissions()` / `permissions.can()` scopes are string literals — invisible to typecheck; grep the whole repo after any scope rename |
-| Service signature drift | Caller args don't match the service function's current signature |
-| Migration ordering | A migration backdated older than deployed ones applies out of order on remotes (see `.ai/lessons.md`) |
-| Form submission | `ValidatedForm` only submits on a native submit with a `submitter`; react-aria number/date fields commit hidden inputs on **blur** (see `/test` for details) |
-| Import staleness | Import from a moved path with no re-export bridge |
+| Check                   | What to look for                                                                                                                                             |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| companyId scoping       | A query missing `companyId` filtering → cross-tenant leak or empty results                                                                                   |
+| Stale generated types   | Code references columns from a new migration but `pnpm run generate:types` wasn't run — typecheck greens lie                                                 |
+| RLS policy gaps         | New table/column without policies; check the table's migrations                                                                                              |
+| Permission strings      | `requirePermissions()` / `permissions.can()` scopes are string literals — invisible to typecheck; grep the whole repo after any scope rename                 |
+| Service signature drift | Caller args don't match the service function's current signature                                                                                             |
+| Migration ordering      | A migration backdated older than deployed ones applies out of order on remotes                                                                               |
+| Form submission         | `ValidatedForm` only submits on a native submit with a `submitter`; react-aria number/date fields commit hidden inputs on **blur** (see `/test` for details) |
+| Import staleness        | Import from a moved path with no re-export bridge                                                                                                            |
 
 ## Step 3: One hypothesis at a time
 
@@ -70,11 +71,11 @@ Check each of these before inventing exotic theories:
 
 ## Step 4: Confidence
 
-| Level | Meaning |
-|-------|---------|
-| HIGH | Cause identified with code evidence; fix path obvious |
-| MEDIUM | Strong code-supported hypothesis; runtime confirmation would help |
-| LOW | Multiple plausible causes or the bug appears runtime/environment-dependent |
+| Level  | Meaning                                                                    |
+| ------ | -------------------------------------------------------------------------- |
+| HIGH   | Cause identified with code evidence; fix path obvious                      |
+| MEDIUM | Strong code-supported hypothesis; runtime confirmation would help          |
+| LOW    | Multiple plausible causes or the bug appears runtime/environment-dependent |
 
 If MEDIUM or LOW **and** the bug involves runtime state, ordering, caching,
 concurrency, or manual reproduction → recommend `/debugging-difficult-bugs`
@@ -95,12 +96,15 @@ Produce exactly this structure (~400 words max):
 <if not HIGH: what is uncertain and what would resolve it — e.g. "instrument via /debugging-difficult-bugs">
 
 **Files to change:**
+
 - `path/to/file.ts` — <what and why>
 
 **Approach:**
+
 1. <step>
 
 **Risks:**
+
 - <e.g. "signature change affects 3 callers">
 
 **BC impact:** <NONE | FROZEN/STABLE surfaces touched, per BACKWARD_COMPATIBILITY.md>

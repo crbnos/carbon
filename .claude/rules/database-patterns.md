@@ -63,6 +63,10 @@ Postgres is reached two ways: supabase-js through PostgREST (row-level security 
   wrapper. Publish only the wrappers as service functions; fill `companyId` and `userId` from the context
   (`ctx.company.id`, `ctx.auditUserId`), never from the input.
 - In raw `sql`, reference a column with `sql.ref(column)`; Kysely's builder already quotes reserved names.
+- Order by createdAt only with a tiebreak (sortOrder, then id): rows one transaction inserts share NOW(), and an
+  UPDATE moves a tied row to the end of the heap.
+- On a Kysely insertInto/updateTable, JSON.stringify a jsonb value that can be an array (priceTrace): pg binds a JS
+  array as a Postgres array literal, which jsonb rejects.
 
 ## Never
 
@@ -79,6 +83,12 @@ Postgres is reached two ways: supabase-js through PostgREST (row-level security 
 - Never publish the generic reorder helper as a tool.
 - Never hand-edit `packages/database/src/types.ts`; regenerate it with `pnpm db:types` (after merging
   branches that add migrations too).
+- Never embed a composite `(fkId, companyId)` foreign key as `alias:fkColumn(...)`; PostgREST answers PGRST200. Embed
+  by table name: `supplier(id, name)`.
+- Never spread a present-but-`undefined` key into a supabase-js `.insert()`: PostgREST writes NULL, not the column
+  DEFAULT. Set the value or `sanitize(...)` the row.
+- Never interpolate an outside value (external id, part number, user text) into an `.or()` filter string; quote it
+  with `quoteFilterValue` or run one `.eq()`/`.in()` per column.
 
 ## Enforced by a check
 

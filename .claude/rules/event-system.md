@@ -113,6 +113,12 @@ line here.
   only to the function the trigger calls directly.
 - Change the list of skipped columns in one place only. `ignored_columns` must
   equal `auditConfig.skipFields`; `event-ignored-columns` fails otherwise.
+- Add a column a job writes on every run to a table with `events: true` or a broadcast in `attachments.ts`. Use a lean
+  `serviceOnly()` table, as `locationScheduleRun` does.
+- Write a payload user (`p_new->>'updatedBy'`, `NEW."updatedBy"`) into a NOT NULL audit column without `COALESCE(…,
+  createdBy)`; triggers do not stamp `updatedBy`.
+- Raise from a function an interceptor reaches (`util.receive_job_output` via `sync_finish_job_operation`) for a case
+  the trigger path hits: it aborts the triggering UPDATE.
 
 ## How it connects
 

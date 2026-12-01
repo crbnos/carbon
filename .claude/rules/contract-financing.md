@@ -3,7 +3,7 @@ paths:
   - "packages/ee/src/contract-financing/**"
   - "apps/erp/app/routes/x+/contract+/$id.financing*.tsx"
   - "apps/erp/app/modules/sales/ui/Contracts/ContractFinancing*.ee.tsx"
-  - "apps/erp/app/routes/file+/contract+/financing.$requestId[.]pdf.tsx"
+  - "apps/erp/app/routes/file+/contract+/financing.*"
   - "packages/database/src/deposit-scope.ts"
   - "packages/utils/src/payment-funding.ts"
 ---

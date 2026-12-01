@@ -1,6 +1,6 @@
 ---
 name: find-repeated-mistakes
-description: Mine the git history for a mistake the repo keeps fixing, prove it is one root cause with three or more independent fixes, and turn it into the strongest guard that stops the next one — architecture, a type, a conformance check that names the past fix, or a database test — proven on the real past bug and baselined only for existing sites. Use when asked to "find repeated mistakes", "what keeps breaking", "turn these fixes into a check", after a second fix of the same kind, or when a class of bug (races, retries, status changes, unchecked errors, tenant scoping) keeps coming back. Do not use to fix one bug — use /fix — or for a general code audit — use /improve.
+description: 'Use for "what keeps breaking", "find repeated mistakes" or "turn these fixes into a check": mines git history for a recurring bug class and adds the guard that stops it.'
 ---
 
 # find-repeated-mistakes — make a mistake the repo keeps fixing impossible to ship again
@@ -43,7 +43,7 @@ The keyword match is broad on purpose. Expect to drop most candidates in
 Step 2: a third or fewer are real fixes of the family.
 
 | Output | Action |
-|---|---|
+| --- | --- |
 | 0 lines | Check `git log origin/main -1` prints a commit; widen to 12 months. Still 0 → STOP, report "no candidates". |
 | More than 150 lines | Narrow the window to 3 months. |
 
@@ -63,7 +63,7 @@ the name after the second `@@` of the hunk that holds the fix
 (`@@ -11069,13 +11069,16 @@ export async function postSalesInvoice(`).
 
 | The commit… | Keep? |
-|---|---|
+| --- | --- |
 | Names the cause and the diff removes it (the UPDATE gains `.eq("status", …)`, the read moves under the lock) | Keep. Write one line: `<sha> <file>:<function> — <cause in one sentence>` |
 | Lists several fixes (bullets, many files) | Keep each bullet whose cause you can tie to one hunk, as its own line. Drop the rest |
 | Matched a keyword in another sense (`import { unchecked }`, a dialog "mounts twice", a filter "works again") | Drop — not this cause family |
@@ -89,7 +89,7 @@ fixed on main in b6ca51d4e1, so this example prints nothing today. Replace the
 table and the second pattern with the shape your group's fixes removed.
 
 | Group | Action |
-|---|---|
+| --- | --- |
 | 3+ independent fixes, or 2 + a confirmed live instance | Confirmed: Step 4 |
 | Fewer | Record it under "Not confirmed" in the output. No guard |
 
@@ -118,7 +118,7 @@ Expect one line, `<sha> <YYYY-MM-DD>`. Re-run the Step 1 command with
 `--since=<that date>`.
 
 | Finding | Action |
-|---|---|
+| --- | --- |
 | No guard | Step 5 |
 | A guard, and no fix of this cause after its date | Covered. Record it; no new guard |
 | A guard, and fixes continued after it | A hole. Step 5 closes the hole in that guard; read the fix that got through to see which form it missed (`status-write-guarded` passed any lock until 578c411ffe showed a lock that never read the status) |
@@ -128,7 +128,7 @@ Expect one line, `<sha> <YYYY-MM-DD>`. Re-run the Step 1 command with
 Take the FIRST row that can express the rule. Do not skip down for less work.
 
 | Order | Enforcement | Use when |
-|---|---|---|
+| --- | --- | --- |
 | 1 | Architecture: make the mistake unwritable (one helper is the only way to write the row; the unsafe API is not exported) | The mistake happens through a call site you can remove |
 | 2 | Types: the compiler refuses it (a branded type, a required argument) | The mistake is a wrong value or a missing argument |
 | 3 | A conformance check in `ci/checks` whose error message names the fix to make | The mistake has a text shape a scan can find |
@@ -172,7 +172,7 @@ test cites that `incidents` leaves out. A new check never goes on its
 `UNPROVEN_CHECKS` list.
 
 | Result | Action |
-|---|---|
+| --- | --- |
 | The parent code is not flagged | The check misses the real bug. Fix the check, not the fixture. 2 failed attempts → STOP and report the form it cannot read |
 | The fix is flagged | The check is too strict. Same rule |
 
@@ -203,12 +203,13 @@ added — fix it.
 Write `.ai/runs/{YYYY-MM-DD}-repeated-mistakes-{slug}.md` in STE-80. The file is
 local and gitignored, so put the same record in the PR body of the guards:
 
-````markdown
+```markdown
 # Repeated mistakes: {cause family}, {window}
 
 Candidates: {n} (Step 1 command, pattern: `{pattern}`). Kept: {n}.
 
 ## {Root cause, one sentence}
+
 - Fixes: {sha} {file}:{function}; {sha} …; live instance: {file}:{line} or none
 - Existing guard: {check id / none}; fixes after it: {shas / none}
 - Enforcement: {architecture | type | check `<id>` | database test `<path>`}, because {reason}
@@ -217,8 +218,9 @@ Candidates: {n} (Step 1 command, pattern: `{pattern}`). Kept: {n}.
 - Guarded code: {functions → tests added to guarded-code.json / none}
 
 ## Not confirmed
+
 - {cause}: {shas} — {why not: fewer than 3 independent fixes, no live instance}
-````
+```
 
 ## Done when
 
@@ -230,7 +232,7 @@ Candidates: {n} (Step 1 command, pattern: `{pattern}`). Kept: {n}.
 ## Failure → action
 
 | Symptom | Action |
-|---|---|
+| --- | --- |
 | `git show <sha>^:<file>` fails: the file moved | `git show --stat <sha>` for the old path, then `git show <sha>^:<old path>` |
 | The fix is on another branch, not `origin/main` | Use it as a fix; `git show` works on any fetched sha |
 | You want to baseline a site to make the gate pass | Red flag. Only sites that exist on `origin/main` go in the baseline |

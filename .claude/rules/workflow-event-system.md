@@ -76,7 +76,7 @@ subscription, or add a new handler type. How the system works is in
   Handlers run seconds later; use an interceptor.
 - Copy `idempotency` onto a batched handler.
 - Declare the event name in `packages/jobs/src/events.ts`; it only re-exports.
-- Look for `packages/jobs/src/inngest/functions/index.ts`; there is none.
+- Look for `packages/jobs/src/inngest/functions/index.ts`; there is none. <!-- guide-path-exists: absent -->
 - Use `000000` as the time part of a migration name.
 - Send an event over Inngest's 256 KB limit; always pack by size.
 

@@ -134,6 +134,14 @@ the wheel and the list shows about 6 options.
 - Never use `ease-in` on UI, or hand-type `ease-[cubic-bezier(...)]`.
 - Never use `text-wrap-balance` or `text-wrap-pretty`.
 - Never use `framer-motion`.
+- Never give a card's list its own scroll region (`max-h-*` + `overflow-y-auto` in `CardContent`, BoM/BoP cards). The
+  page is the one scroll surface; collapse or paginate a long list.
+- Never put an @container element inside VStack/HStack or another items-start or w-fit parent without w-full:
+  containment gives it no intrinsic width, so it renders zero wide.
+- Never pass a bare useNumberFormatter() (or an inline options object) into a useMemo/useCallback dep list: react-aria
+  memoizes on the options object, so every render rebuilds the columns.
+- Never rebuild a `<Table editableComponents>` editor when its deps change: React remounts the open input and drops
+  keys. Cache each column's editor by key; read changing state via a ref.
 
 ## Enforced by a check
 

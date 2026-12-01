@@ -100,6 +100,8 @@ as the mechanism.
   renders outside the apps, where Lingui macros do not run.
 - Add a table to a document without wrapping its rows in `data.values.row(…)`:
   its values could not be changed per document.
+- Add a `{variable}` to an existing catalog key's default while stored `documentTemplate`/`documentEdit` texts may
+  hold that key: migrate them too, or they print no value.
 
 ## How it connects
 

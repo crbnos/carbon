@@ -1,6 +1,6 @@
 ---
 name: auth
-description: Log into the local Carbon ERP dev server with agent-browser using the DEV_BYPASS_EMAIL bypass. Use before any browser automation that needs an authenticated session (/test, /smoke-test, manual verification). Requires a running dev stack (crbn up). Building block — it leaves the session open for the caller.
+description: "Use before browser automation that needs a signed-in session (/test, /smoke-test): logs agent-browser into the local Carbon ERP dev server with DEV_BYPASS_EMAIL. Needs crbn up."
 ---
 
 # auth — authenticate the local browser session
@@ -53,6 +53,7 @@ agent-browser snapshot -i
 ```
 
 Login **succeeded** only if the page:
+
 - redirected to `/x` (the authenticated dashboard), and
 - shows a greeting ("Good morning, Test" / "Good afternoon, Test") and module cards.
 

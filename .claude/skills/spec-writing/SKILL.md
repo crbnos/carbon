@@ -1,7 +1,8 @@
 ---
 name: spec-writing
-description: Design a feature and write its spec at .ai/specs/{YYYY-MM-DD}-{slug}.md, with competitor research and explicit design decisions. Open questions are resolved with the user BEFORE the spec is written — the interview comes first, the document second. Use when designing or brainstorming a new feature, a new module, a data-model change, or any change touching 3+ files or crossing modules. Do not use for small bug fixes or one-file refactors, and do not start implementation from this skill — implementation starts only after the spec is written with every question resolved.
+description: 'Use to design a feature, module or data-model change ("write a spec"): interviews first, then writes .ai/specs/{date}-{slug}.md with research and decisions. Not for small fixes.'
 ---
+
 <!-- Workflow pattern inspired by Open Mercato (MIT License)
      https://github.com/open-mercato/open-mercato
      Copyright (c) 2025-2026 Open Mercato contributors -->
@@ -22,12 +23,12 @@ I'll bring you the open questions before writing the spec."
 
 ## When to write a spec
 
-| Situation | Action |
-|-----------|--------|
-| New module | Write spec |
-| Feature touching 3+ files | Write spec |
-| Data model change | Write spec |
-| Cross-module behavior change | Write spec |
+| Situation                          | Action                             |
+| ---------------------------------- | ---------------------------------- |
+| New module                         | Write spec                         |
+| Feature touching 3+ files          | Write spec                         |
+| Data model change                  | Write spec                         |
+| Cross-module behavior change       | Write spec                         |
 | Small bug fix or one-file refactor | Skip spec — use /root-cause + /fix |
 
 Lifecycle and naming rules live in `.ai/specs/AGENTS.md`. Read it once before
@@ -45,7 +46,7 @@ Run all of these before designing anything:
 
 ```bash
 ls .ai/specs/ .ai/specs/implemented/ .ai/specs/archived/ | grep -i {keyword}   # prior art — never duplicate a spec; archived = superseded, cite the replacement
-grep -n -i '^## .*{keyword}' .ai/lessons.md                 # lesson titles for this area (too large to cat); read the ones that apply by line number
+cd e2e && pnpm exec vitest list database/{module}           # the module's rules, as test titles
 cat .ai/docs/module-conventions.md                          # module layout rules
 cat apps/erp/app/modules/{module}/AGENTS.md                 # for every module touched
 ```
@@ -84,15 +85,15 @@ integration point):
 Run every new or modified entity through this checklist; decided rows go in the
 Design Decisions table, unsettled ones join the question list:
 
-| # | Heuristic | Question to answer |
-|---|-----------|--------------------|
-| 1 | Multi-tenancy | Does every new table have `companyId` + composite PK `("id", "companyId")` + `id('prefix')` default? |
-| 2 | Service shape | Does every service function take `client` first, return `{data, error}`, never throw? |
-| 3 | RLS coverage | Does every new table have SELECT/INSERT/UPDATE/DELETE policies per `.claude/rules/conventions-database.md`? |
-| 4 | Permission scoping | Does `requirePermissions` in every route use the correct `{module}_{action}` scope? |
-| 5 | Form pattern | Does every form use `ValidatedForm` + `validator(zodSchema)` + a route action? |
-| 6 | Module layout | One `{module}.service.ts`, one `{module}.models.ts`, barrel `index.ts`? |
-| 7 | Backward compatibility | Any FROZEN/STABLE surface touched (see `BACKWARD_COMPATIBILITY.md`)? What is the migration path? |
+| #   | Heuristic              | Question to answer                                                                                          |
+| --- | ---------------------- | ----------------------------------------------------------------------------------------------------------- |
+| 1   | Multi-tenancy          | Does every new table have `companyId` + composite PK `("id", "companyId")` + `id('prefix')` default?        |
+| 2   | Service shape          | Does every service function take `client` first, return `{data, error}`, never throw?                       |
+| 3   | RLS coverage           | Does every new table have SELECT/INSERT/UPDATE/DELETE policies per `.claude/rules/conventions-database.md`? |
+| 4   | Permission scoping     | Does `requirePermissions` in every route use the correct `{module}_{action}` scope?                         |
+| 5   | Form pattern           | Does every form use `ValidatedForm` + `validator(zodSchema)` + a route action?                              |
+| 6   | Module layout          | One `{module}.service.ts`, one `{module}.models.ts`, barrel `index.ts`?                                     |
+| 7   | Backward compatibility | Any FROZEN/STABLE surface touched (see `BACKWARD_COMPATIBILITY.md`)? What is the migration path?            |
 
 At least one open question is required before proceeding. Zero questions means
 you haven't thought hard enough — re-read the research and the heuristics table.
@@ -111,8 +112,8 @@ no-schema designs). For each question:
 - Give your **recommended answer** with a one-line rationale, plus the
   alternatives and their trade-offs.
 - Cross-check the user's answer against the codebase before accepting it — if
-  the answer contradicts something real (an existing table, a lesson in
-  `.ai/lessons.md`, a prior spec), say so and re-ask.
+  the answer contradicts something real (an existing table, a rule in
+  `.claude/rules/`, a prior spec), say so and re-ask.
 - Record the resolution: `- [x] {Question} — **Answer:** {decision and rationale}`.
 
 The user may batch ("accept all recommendations") — that is their call to make,
@@ -165,14 +166,14 @@ resolutions baked into the design. Rules:
 
 Choose the type with this table. The first row that matches wins.
 
-| The spec is mostly about… | Mermaid type |
-|---------------------------|--------------|
-| several independent fixes (a bundle) | `flowchart LR`, one `subgraph` per fix: old node → new node |
-| a status or lifecycle | `stateDiagram-v2`, one edge per transition, labelled with its trigger |
-| work that moves between people, modules or services | `sequenceDiagram`, one participant per actor |
-| a changed calculation or behavior | `flowchart LR`, two `subgraph`s named Before and After, the same steps in each |
-| new or changed tables only | `erDiagram` (precedent: `.ai/specs/implemented/2026-07-30-workflows-foundation.md`) |
-| none of the above | `flowchart LR` of the main steps |
+| The spec is mostly about…                           | Mermaid type                                                                        |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| several independent fixes (a bundle)                | `flowchart LR`, one `subgraph` per fix: old node → new node                         |
+| a status or lifecycle                               | `stateDiagram-v2`, one edge per transition, labelled with its trigger               |
+| work that moves between people, modules or services | `sequenceDiagram`, one participant per actor                                        |
+| a changed calculation or behavior                   | `flowchart LR`, two `subgraph`s named Before and After, the same steps in each      |
+| new or changed tables only                          | `erDiagram` (precedent: `.ai/specs/implemented/2026-07-30-workflows-foundation.md`) |
+| none of the above                                   | `flowchart LR` of the main steps                                                    |
 
 Syntax rules — nothing in this repo validates Mermaid, and a broken diagram
 only shows as an error in a preview. Keep to these:

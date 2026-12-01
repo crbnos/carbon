@@ -1,6 +1,6 @@
 ---
 name: translate
-description: Fill missing i18n translations in the Lingui .po catalogs cheaply and CONSISTENTLY — extract every empty msgstr, attach the approved domain terminology from packages/locale/locales/glossary.json, fan out chunked jobs to Haiku subagents (model override, not the main model), merge results back deterministically, then verify none are missing AND none disagree on terminology. Produces filled packages/locale/locales/*/*.po. Use when the user asks to translate/fill missing translations, run "pnpm translate" cheaply, or after adding new UI strings. Do not use to add or mark new strings (that is lingui:extract in code) or to change the locale list — use the i18n-lingui-system rule.
+description: 'Use to "translate" or fill missing i18n strings in the Lingui .po catalogs, or after adding UI strings: fills them cheaply with Haiku using the glossary, then checks consistency.'
 ---
 
 # translate — fill missing .po translations with a cheap model
@@ -61,7 +61,7 @@ Three rules that are easy to get wrong:
 - **`ambiguity` narrows a term to its domain sense only.** `Part` must not be
   fixed inside "part of"; `Make`/`Buy` are replenishment settings AND ordinary
   verbs; `Line` is a document row, never an address line. Violations on these
-  are reported as *advisory* and never fail the gate.
+  are reported as _advisory_ and never fail the gate.
 - **`englishVariants` are the same word spelled differently** (`Cancelled`/
   `Canceled`, the three spellings of `Nonconformance`) and MUST share one
   translation. `seeAlso` is different — it links an abbreviation to its
@@ -139,7 +139,7 @@ node .claude/skills/translate/scripts/progress.mjs
 Then send the next batch. Use this exact prompt, substituting the entry's `in`
 and `out` absolute paths:
 
-````text
+```text
 You are a professional software-localization translator specializing in
 MANUFACTURING ERP/MES software. Your translations are read all day by machine
 shop staff — planners, buyers, quality engineers, shop-floor operators.
@@ -198,7 +198,7 @@ OUTPUT — write ONLY a JSON object (create/overwrite) to this absolute path:
 It maps each input `msgid` (exact original English key, unchanged) to its
 translation, e.g. { "Add parts": "Ajouter des pièces", "{0} days": "{0} jours" }.
 Every input item must be a key. No commentary. Then reply only: DONE.
-````
+```
 
 Do **NOT** trust the subagent's reply count — a subagent may misreport how many
 it wrote. The merge script in Step 3 is the source of truth for completeness.
@@ -210,6 +210,7 @@ node .claude/skills/translate/scripts/merge-translations.mjs
 ```
 
 Read its output:
+
 - `Merged: N filled, M unmatched` — `unmatched` means the model returned a key
   that no longer matches an empty `msgid` (usually the model altered the key);
   those are skipped safely.
@@ -219,7 +220,7 @@ Read its output:
 ## Step 4 — Retry until dry (max 3 rounds total)
 
 | Situation | Action |
-|-----------|--------|
+| --- | --- |
 | `Remaining` is `0` | Go to Step 5. |
 | `Remaining > 0` and rounds so far `< 3` | Re-run Step 1's `extract-missing.mjs` only (NOT `lingui:extract` again) — it regenerates jobs for just the still-empty entries — then redo the **subagent dispatch + snapshot + merge** (Step 2's fan-out and Step 3). Do **not** relaunch the watcher — the one from Step 2 keeps running and re-reads the new manifest. Each round shrinks. |
 | `Remaining > 0` after 3 rounds | **STOP.** Report the residual count and the locales still short; do not loop further. |
@@ -247,7 +248,7 @@ This is the same missing-translation check `pnpm translate` runs, **without** th
 LLM step — do NOT run `pnpm translate` itself here (it would re-invoke an LLM).
 
 | Result | Action |
-|--------|--------|
+| --- | --- |
 | Exit 0 / "no missing" | Verified clean → Step 7. |
 | Non-zero, lists entries | Those `msgstr` are still empty. If under the 3-round cap, go back to Step 4 (re-run `extract-missing.mjs` → dispatch → merge). Otherwise report the residual and STOP. |
 
@@ -264,7 +265,7 @@ It reads every translated string whose English contains a glossary term and
 confirms the approved rendering is present. Exit 0 = clean, 1 = violations.
 
 | Result | Action |
-|--------|--------|
+| --- | --- |
 | `No approved translations yet` | The glossary has no filled column for these locales, so there is nothing to check against. Report that plainly — do NOT report the run as "consistent". |
 | Exit 0 with approved terms | Verified consistent → Step 8. |
 | Violations listed | Report them for review — do NOT just re-run this skill. A violation has a NON-EMPTY `msgstr`, and every step above only fills empty ones, so a retry cannot touch it. Clearing it first is what makes it re-translatable: `node .claude/skills/translate/scripts/reset-violations.mjs --locale <locale> --dry-run`, then without `--dry-run`, then re-run this skill. That is a terminology repair, not a fill — follow `.ai/plans/2026-08-27-translation-consistency-runbook.md`. Advisory hits on `ambiguity` terms are judgement calls — read before acting. |
@@ -292,6 +293,7 @@ only if the user asks, via `/check-and-commit` (the `.po` files are the artifact
 `.mjs` stay gitignored). Scratch under `.ai/scratch/translate/` is disposable.
 
 ## Done when
+
 - [ ] `node .claude/skills/translate/scripts/merge-translations.mjs` reports
       `Remaining empty msgstr ... : 0` (or the residual is reported after 3 rounds).
 - [ ] `pnpm run lingui:clean` has run.
@@ -305,8 +307,9 @@ only if the user asks, via `/check-and-commit` (the `.po` files are the artifact
 - [ ] `.ai/scratch/translate` has been removed.
 
 ## Failure → action
+
 | Symptom | Action |
-|---------|--------|
+| --- | --- |
 | `extract-missing.mjs` errors reading config | Confirm `packages/locale/src/config.ts` still defines `supportedLanguages` + `languageNativeLabels`; the parser reads them by regex. |
 | `Cannot find ... glossary.json` | The glossary moved or was deleted. It is the source of terminology — STOP and tell the user; do not translate without it. |
 | Merge shows many `unmatched` | The model rewrote keys. Re-run the round with smaller `TRANSLATE_CHUNK_SIZE`; unmatched entries stay empty and are retried next round. |

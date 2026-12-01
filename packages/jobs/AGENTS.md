@@ -105,6 +105,12 @@ line here.
 - Take a named import from a CommonJS package in a bare script in
   `src/scripts/`. Vite does not build a script, so the import fails to link.
   Load that graph with `createRequire`.
+- Run several companies in one `step.run` of a cron, or let one company's failure throw out of the run. Give each
+  company its own step and catch (`runIsolatedCompanyStep`).
+- Read a key a `step.run` result just gained without a default: a run in flight at deploy replays the step's old
+  memoized output, which lacks it.
+- Read to decide or write the database in an Inngest function body outside `step.run`: the body re-runs after every
+  step. Collect events in the step, then one `step.sendEvent`.
 
 ## How it connects
 

@@ -1,6 +1,6 @@
 ---
 name: writing-skills
-description: House guide for creating or editing agent skills in this repo (.claude/skills/). Use when writing a new skill, restructuring an existing one, or reviewing skills for quality. Covers the frontmatter contract, the install wiring, the house template, and the weak-executor writing rules every Carbon skill follows.
+description: "Use when writing a new skill in .claude/skills/, restructuring one, or reviewing skills for quality: the house template, frontmatter contract and install wiring."
 ---
 
 # writing-skills — how Carbon skills are written
@@ -52,9 +52,9 @@ zero context. It will not infer intent, fill gaps, or exercise judgment. So:
   the skill list. Attribution comments go **below** the closing `---`.
 - `name:` must equal the directory name exactly (letters, numbers, hyphens).
   The installer symlinks by directory name; a mismatch disconnects the skill.
-- `description:` ≤1024 chars, third person. Formula: *what it does and produces*
-  + *"Use when …" concrete triggers* + *when NOT to use, pointing at the sibling
-  skill that applies*. The description is the only thing the model sees before
+- `description:` ≤1024 chars, third person. Formula: _what it does and produces_ +
+  _"Use when …" concrete triggers_ + _when NOT to use, pointing at the sibling
+  skill that applies_. The description is the only thing the model sees before
   deciding to load the skill — triggers matter more than elegance.
 
 ## House template
@@ -72,16 +72,20 @@ description: {what it does/produces}. Use when {triggers}. Do not use for {adjac
 **Announce at start:** "Using the {name} skill — {purpose}."
 
 ## Step 1: {imperative}
+
 {exact commands, expected output}
 ...
 
 ## Output
+
 {exact template the skill must produce, in a fenced block}
 
 ## Done when
+
 - [ ] {verifiable item — a command result or an artifact at an exact path}
 
-## Failure → action        {when the skill can fail mid-run}
+## Failure → action {when the skill can fail mid-run}
+
 | Symptom | Action |
 ```
 
@@ -90,21 +94,21 @@ Sizing: most skills 60–180 lines. Move heavy reference material (100+ lines) t
 One excellent example beats three mediocre ones.
 
 Formatting trap: when a template block in your skill must itself contain fenced
-commands, use a **four-backtick outer fence** (`````` ````markdown ``````) — a
+commands, use a **four-backtick outer fence** (` ````markdown `) — a
 three-backtick fence inside a three-backtick fence closes the outer block early
 and garbles everything after it.
 
 ## Canonical artifact paths (use these; never invent new ones)
 
-| Artifact | Path |
-|----------|------|
-| Research findings | `.ai/research/{slug}.md` |
-| Specs | `.ai/specs/{YYYY-MM-DD}-{slug}.md` |
-| Implementation plans + progress | `.ai/plans/{YYYY-MM-DD}-{slug}.md` |
-| Run logs (multi-step operation records) | `.ai/runs/{YYYY-MM-DD}-{slug}.md` |
-| A flow that must keep working | `e2e/ui/<module>/*.e2e.ts` |
-| Improve handoff plans | `.ai/plans/improve/` |
-| Ephemeral runtime output (screenshots, debug logs) | `.ai/scratch/` (gitignored) |
+| Artifact                                           | Path                               |
+| -------------------------------------------------- | ---------------------------------- |
+| Research findings                                  | `.ai/research/{slug}.md`           |
+| Specs                                              | `.ai/specs/{YYYY-MM-DD}-{slug}.md` |
+| Implementation plans + progress                    | `.ai/plans/{YYYY-MM-DD}-{slug}.md` |
+| Run logs (multi-step operation records)            | `.ai/runs/{YYYY-MM-DD}-{slug}.md`  |
+| A flow that must keep working                      | `e2e/ui/<module>/*.e2e.ts`         |
+| Improve handoff plans                              | `.ai/plans/improve/`               |
+| Ephemeral runtime output (screenshots, debug logs) | `.ai/scratch/` (gitignored)        |
 
 Command conventions every skill must respect: scoped typecheck only
 (`pnpm exec turbo run typecheck --filter=<pkg>` — whole-repo OOMs), pnpm never

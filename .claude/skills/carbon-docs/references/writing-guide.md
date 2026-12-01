@@ -13,7 +13,7 @@ knowledge, never `.claude/rules/` alone. A confidently-wrong sentence is worse t
 - **Newest migration wins.** Read by timestamp, newest first; a 2026 refactor may have rebuilt the subsystem.
 - **Only real, ACTIVE features.** Omit placeholders / `active: false` / not-yet-shipped. Don't tease a flow
   that won't exist.
-- **Carbon is specific and counterintuitive** — that specificity *is* the value. The best sentences are the
+- **Carbon is specific and counterintuitive** — that specificity _is_ the value. The best sentences are the
   ones a generic ERP guide would get wrong: "WIP isn't a table — it's a GL balance"; "payment is a field,
   not an entity"; "overhead is not absorbed into job cost"; "disposal is scrapping-only, always a loss."
 
@@ -44,8 +44,8 @@ can be split into batches."
 
 ## Terminology: one word per concept
 
-Match the **ERP/MES UI labels and the verified code** — same word for the same thing everywhere. A *work
-order* is not a *job* is not an *operation*. Method types are exactly `Make to Order` / `Pull from Inventory`
+Match the **ERP/MES UI labels and the verified code** — same word for the same thing everywhere. A _work
+order_ is not a _job_ is not an _operation_. Method types are exactly `Make to Order` / `Pull from Inventory`
 / `Purchase to Order` (not "Make/Buy/Pull"). Before a chapter, list its domain nouns and pin each to the
 real term. Inconsistent terminology is the fastest way to lose trust.
 
@@ -55,9 +55,14 @@ A `<Callout>` is where the counterintuitive Carbon truth lives — the title is 
 Don't waste them on restating prose. 2–4 per Guide chapter; if every paragraph is a callout, none land.
 
 ```mdx
-<Callout tone="neutral" badge="NO RIGID CHAIN" title="Quotes are optional — the opportunity is the thread.">
-A sales order does not require a quote, and a quote does not require an RFQ. Each document links back to the
-same opportunity, so you can enter the flow at whatever point a deal actually starts.
+<Callout
+  tone="neutral"
+  badge="NO RIGID CHAIN"
+  title="Quotes are optional — the opportunity is the thread."
+>
+  A sales order does not require a quote, and a quote does not require an RFQ.
+  Each document links back to the same opportunity, so you can enter the flow at
+  whatever point a deal actually starts.
 </Callout>
 ```
 
@@ -65,10 +70,10 @@ same opportunity, so you can enter the flow at whatever point a deal actually st
 
 Two mechanisms, both every time you touch a page:
 
-- **Markdown links carry *navigation*.** Link the *noun*, inline — never "click here". A Guide links into
+- **Markdown links carry _navigation_.** Link the _noun_, inline — never "click here". A Guide links into
   Reference for fields; Reference links back to the Guide for the story
   (`[make-to-order tour](/guides/order)`, `[quote-to-cash](/guides/order-to-cash)`).
-- **`<Term>` carries *definitions*.** Wrap a term a reader hits cold (method type, replenishment system, WIP,
+- **`<Term>` carries _definitions_.** Wrap a term a reader hits cold (method type, replenishment system, WIP,
   outside operation…) so a click glosses it in place. First occurrence per page only; definitions live in
   `docs/lib/glossary.ts`, grounded in source — add the entry before you use a new term.
 
@@ -78,6 +83,7 @@ add cross-links at the seams, top up the glossary. Internal linking compounds �
 ## Real page templates
 
 ### Guide chapter (editorial, in a flow)
+
 ```mdx
 ---
 title: From quote to order
@@ -98,16 +104,26 @@ from: a customer asking for a price, a quote that answers it, an acceptance that
 
 In Carbon, an RFQ, a quote, and a sales order aren't a rigid chain — they hang off a single **opportunity**…
 
-<Callout tone="neutral" badge="NO RIGID CHAIN" title="Quotes are optional — the opportunity is the thread.">
-…
+<Callout
+  tone="neutral"
+  badge="NO RIGID CHAIN"
+  title="Quotes are optional — the opportunity is the thread."
+>
+  …
 </Callout>
 
-<Screenshot label="Quote builder" caption="A multi-line quote with quantity-break pricing." ratio="wide" />
+<Screenshot
+  label="Quote builder"
+  caption="A multi-line quote with quantity-break pricing."
+  ratio="wide"
+/>
 ```
+
 Each chapter ends pointing onward (the reader auto-gets a "read next" within the flow); the final chapter of
 a flow ends with a `<Divider />` + one wrap-up line.
 
 ### Reference (entity page)
+
 ```mdx
 ---
 title: Sales orders
@@ -118,15 +134,21 @@ A **sales order** is … (lead with what it is and why it's load-bearing).
 
 ## Statuses
 
-| Status | Meaning |
-|---|---|
-| `Draft` | … |
+| Status                | Meaning                                            |
+| --------------------- | -------------------------------------------------- |
+| `Draft`               | …                                                  |
 | `To Ship and Invoice` | open until every line is both shipped and invoiced |
 
-<Callout type="note">The list shows a computed **display status** that can read `In Progress` while the stored status is `To Ship and Invoice` — make-to-order lines with open jobs.</Callout>
+<Callout type="note">
+  The list shows a computed **display status** that can read `In Progress` while
+  the stored status is `To Ship and Invoice` — make-to-order lines with open
+  jobs.
+</Callout>
 
 <Cards>
-  <Card title="Ship, invoice, get paid" href="/guides/order-to-cash">The story of fulfilling this order.</Card>
+  <Card title="Ship, invoice, get paid" href="/guides/order-to-cash">
+    The story of fulfilling this order.
+  </Card>
 </Cards>
 ```
 
@@ -134,6 +156,7 @@ A **sales order** is … (lead with what it is and why it's load-bearing).
 
 Before shipping a page, read it as a Carbon newcomer. Each paragraph must **teach**, **warn**, or **move
 forward** — cut anything that does none. Then the page as a whole:
+
 - First paragraph states what matters?
 - Common mistake named?
 - Clear next step / link at the end?

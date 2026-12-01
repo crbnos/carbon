@@ -57,7 +57,7 @@ Exactly **one charge object** — coded to the expense account(s) + cost-center 
 the merchant vendor, dated, with the Carbon external reference, and (Rillet only) the
 **receipt uploaded** best-effort. Its GL effect is debit expense / credit the credit-card
 liability. **No separate journal entry** — the journal is DOC_BACKED-excluded, so the spend is
-represented once, never as charge *and* journal (that double-count was a real bug, fixed
+represented once, never as charge _and_ journal (that double-count was a real bug, fixed
 2026-09-10).
 
 ### Two preconditions that decide success (both surfaced, not guessed)
@@ -92,11 +92,11 @@ lands, and what's notable about this T&E case specifically.
 
 ### The flow (per charge)
 
-1. **In Ramp:** the cardholder codes it — Uber → *Travel*, lunch → *Meals & Entertainment* —
+1. **In Ramp:** the cardholder codes it — Uber → _Travel_, lunch → _Meals & Entertainment_ —
    maybe tags a cost center (their team/project), attaches the receipt (Uber e-receipts
    auto-attach; lunch is a photo), and it goes `SYNC_READY`.
 2. **Ramp → Carbon:** `ramp-sync` pulls it, resolves the **merchant → a Carbon supplier**
-   ("Uber", "Sweetgreen" — auto-created, tagged *Card Merchant*), reads the coded expense
+   ("Uber", "Sweetgreen" — auto-created, tagged _Card Merchant_), reads the coded expense
    account + cost center, and posts a `charge` (`Charge`): **debit Travel/Meals,
    credit the card-liability account**.
 3. **Carbon → Rillet:** it's a Posted `Charge` with a supplier, so it pushes as a Rillet
@@ -118,9 +118,9 @@ credit-card account. No duplicate journal entry. At statement time, the payment 
   normal, visible coding in both Ramp and Rillet.
 - **It must be coded in Ramp.** Coding lives in Ramp, not Carbon. An Uber/lunch charge marked
   ready with **no account** can't build a valid Carbon `Charge` (lines must carry accounts
-  summing to the total) → it fails as *uncoded* and won't sync until someone codes it. Same if
+  summing to the total) → it fails as _uncoded_ and won't sync until someone codes it. Same if
   it's coded to an account that doesn't exist / isn't synced in Carbon.
-- **Merchant-as-vendor proliferation.** Every distinct merchant becomes a *Card Merchant*
+- **Merchant-as-vendor proliferation.** Every distinct merchant becomes a _Card Merchant_
   supplier in Carbon and a **vendor in Rillet**. Recurring "Uber" collapses to one vendor
   (matched by `merchant_id`), which is nice for spend-by-vendor. But lunch at 40 different
   restaurants → 40 one-off vendors in Rillet. That's inherent to representing charges as

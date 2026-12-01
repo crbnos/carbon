@@ -1,6 +1,7 @@
 # Actions and overlays — hierarchy, placement, modals, destructive flows
 
 ## Contents
+
 1. Action hierarchy — how prominent an action should be
 2. Where actions live, per surface
 3. Overlay decision table
@@ -16,7 +17,7 @@
 Carbon's budget: **one primary per surface**. Secondary is the default look (46% of buttons).
 
 | Level | Treatment | When |
-|---|---|---|
+| --- | --- | --- |
 | Primary | `Button` default/primary, or `Submit`, or `New` | the next step on this surface: Save, the next lifecycle transition, "Add X" on a list |
 | Secondary | `Button variant="secondary"` | every other visible action, dropdown triggers (`rightIcon={<LuChevronDown/>}`), Cancel in modals |
 | Quiet | `ghost` / `IconButton ghost` / `link` | inline, toolbar, panel actions, panel toggles |
@@ -24,6 +25,7 @@ Carbon's budget: **one primary per surface**. Secondary is the default look (46%
 | Destructive | `destructive` variant / `MenuItem destructive` | irreversible or data-removing; always confirmed |
 
 Rules:
+
 - **Status-driven primary** in record headers: the button for the next valid step is primary,
   the rest secondary (`variant={status === "Draft" ? "primary" : "secondary"}`). Never two
   primaries.
@@ -39,7 +41,7 @@ Rules:
 ## 2. Where actions live
 
 | Surface | Primary | Secondary / others | Rare & destructive |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | List page | `New` "Add X" in the Table title bar (`primaryAction`) | toolbar (search, filter, sort, columns, views, export); ⋮ "Bulk Import" next to Add; bulk menu `renderActions` when rows selected | row menu `renderContextMenu`: Edit first → domain verbs → Delete last |
 | Document header | next lifecycle step (right side) | Preview/PDF ▾, related-doc ▾, other transitions | ⋯ next to the ID: audit log, copy/revision, Reopen, separator, Delete |
 | Explorer | — | footer "Add Line Item" (secondary, full width, ⌘⇧L) | row ⋮ (hover-revealed): Delete Line |
@@ -57,7 +59,7 @@ A card's section title is left, its action right:
 ## 3. Overlay decision table
 
 | Situation | Component | Size |
-|---|---|---|
+| --- | --- | --- |
 | Create/edit a config row from its list | `ModalDrawer` (drawer) via nested route | `md` (1/3); `lg` (1/2) for rule builders / many sections |
 | Create an entity from inside a selector | the entity's form with `type="modal"` | Modal `medium` |
 | Record / line form: page card vs inline create | `ModalCard` | `xlarge`; lines `xxlarge` |
@@ -94,7 +96,7 @@ Any popover-based dropdown with an internal scroll list inside a Drawer/Modal mu
 **Button order depends on the container:**
 
 | Container | Order | Cancel variant |
-|---|---|---|
+| --- | --- | --- |
 | `ModalFooter` (confirm / action modal) | `[Cancel] [Primary]` — primary rightmost | `secondary` |
 | `ModalDrawerFooter` / `DrawerFooter` (form drawer) | `<HStack>[Save] [Cancel]</HStack>` — Save leftmost | `solid` |
 | `CardFooter` / `ModalCardFooter` (page form) | `[Save]` only | — |
@@ -103,6 +105,7 @@ When the primary action itself means "cancel", rename the dismiss button: "Back"
 "Don't Cancel" + destructive "Cancel Job", "Keep editing" + destructive "Discard import".
 
 **Submitting from an overlay:**
+
 - One user action = **one** submission. Don't loop several `fetcher.submit` calls on one fetcher
   (each aborts the previous); send `ids[]` + parameters to one route and do the batching on the
   server (bulk routes switch on `field`/`intent`, e.g. `routes/x+/job+/update.tsx`).
@@ -153,7 +156,7 @@ Exemplars: `apps/erp/app/components/Modals/ConfirmDelete/ConfirmDelete.tsx`,
 ## 7. Action microcopy
 
 | Context | Pattern |
-|---|---|
+| --- | --- |
 | Form submit | "Save" (create and edit) |
 | Form dismiss | "Cancel" |
 | List create | "Add <Entity>" (via `New label={t\`Entity\`}`) |

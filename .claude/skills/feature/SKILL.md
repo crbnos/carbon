@@ -1,6 +1,6 @@
 ---
 name: feature
-description: End-to-end feature pipeline that orchestrates /research, /spec-writing, /plan, /execute, /test, and /self-review. At start it picks an autonomy mode (approval-before-each-phase vs fully autonomous) and a phase set (plan + execute are mandatory; research, spec, test, self-review are optional), auto-detected from the request and confirmed with the user when unclear. Keeps a structured run record at .ai/runs/{date}-{slug}.md. Use when building a new feature ("build a feature", "implement X"). Do not use for bug fixes (use /root-cause then /fix). Enter mid-pipeline when an artifact already exists.
+description: 'Use to "build a feature" or "implement X": runs research, spec, plan, execute, test and self-review in order, gated by approval or autonomous. For bugs use /fix.'
 ---
 
 # feature — end-to-end pipeline
@@ -15,7 +15,7 @@ selects which phases to run, drives them in order, and keeps the run record.
 ## The phases
 
 | # | Phase | Skill | Artifact | Mandatory? | Gate before next phase |
-|---|-------|-------|----------|-----------|-------------------------|
+| --- | --- | --- | --- | --- | --- |
 | 1 | Research | `/research` | `.ai/research/{slug}.md` | optional | none |
 | 2 | Design + spec | `/spec-writing` | `.ai/specs/{date}-{slug}.md` | optional | 🛑 every Open Question resolved |
 | 3 | Plan | `/plan` | `.ai/plans/{date}-{slug}.md` | **always** | 🛑 plan approved |
@@ -35,7 +35,7 @@ Write the run record (below) as you make these choices, then announce them.
 Detect from the request; ask only if neither is clear.
 
 | Mode | Signals | Behavior |
-|------|---------|----------|
+| --- | --- | --- |
 | **Approval-per-phase** | "ask me", "step by step", "check with me", "gate each phase" | Pause before each phase, state what it will do in one line, wait for go. The two 🛑 gates stay human. |
 | **Fully autonomous** | "autonomously", "just build it", "don't ask", "end to end" | Run unattended. At the two 🛑 gates, make a reasonable decision, **record it + rationale in the run record**, and proceed. No mid-run pauses. |
 
@@ -76,18 +76,21 @@ results — one canonical log of what was decided and why.
 ```markdown
 # Feature run: {title}
 
-- Date: {date}            <!-- ask the user or use the injected currentDate; skills have no clock -->
+- Date: {date} <!-- ask the user or use the injected currentDate; skills have no clock -->
 - Mode: approval-per-phase | fully-autonomous
 - Request: {the user's ask, verbatim}
 - Phase plan: research [run|skip — why] · spec [run|skip — why] · plan [run] · execute [run] · test [run|skip — why] · self-review [run|skip — why]
 
-## Decisions            <!-- autonomous auto-resolutions at 🛑 gates; empty in approval mode -->
+## Decisions <!-- autonomous auto-resolutions at 🛑 gates; empty in approval mode -->
+
 - {gate}: {decision} — {rationale} — {timestamp}
 
 ## Phase log
+
 - {phase}: {outcome + artifact path}
 
 ## Outcome
+
 - {PR link / final status}
 ```
 
@@ -110,7 +113,7 @@ A gate applies only if its phase runs (skip spec → no Open-Questions gate).
 Start at the first selected phase whose artifact is missing or stale:
 
 | You already have | Start at |
-|------------------|----------|
+| --- | --- |
 | Nothing | first selected phase |
 | Research file | Spec (or Plan if spec deselected) |
 | Finalized spec | Plan |
@@ -123,7 +126,7 @@ Start at the first selected phase whose artifact is missing or stale:
   run may start past plan only when an approved plan already exists (see Entering
   mid-pipeline).
 - In approval mode, never skip a 🛑 gate. In autonomous mode, never skip
-  *recording* an auto-resolved gate decision — the record is the audit trail.
+  _recording_ an auto-resolved gate decision — the record is the audit trail.
 - Never let a phase write its artifact somewhere non-canonical — the paths in
   the phases table are the only correct ones.
 - If a later phase reveals the spec/plan was wrong, stop, update the artifact

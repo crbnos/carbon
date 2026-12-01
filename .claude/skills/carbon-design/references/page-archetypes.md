@@ -5,6 +5,7 @@ then open its exemplar and match the shape. Paths below are relative to `apps/er
 unless they start with `apps/` or `packages/`.
 
 ## Contents
+
 1. App shell
 2. Two navigation contexts: module mode vs document mode
 3. Archetype A — Module list page
@@ -16,7 +17,7 @@ unless they start with `apps/` or `packages/`.
 9. Archetype G — Config collection (table + drawer)
 10. Archetype H — Module dashboard
 11. Archetype I — Split list/detail lookup
-11a. Archetype J — Setup wizard (agreements: contract, rental agreement, lease)
+    11a. Archetype J — Setup wizard (agreements: contract, rental agreement, lease)
 12. Where "create" opens — decision rule
 13. Navigation: sub-nav, breadcrumbs, handles, command palette
 14. Responsive behaviour
@@ -36,6 +37,7 @@ unless they start with `apps/` or `packages/`.
 │ ⚙    │ ╰────────────────────────────────────────────────────────────────╯ │
 └──────┴──────────────────────────────────────────────────────────────────┘
 ```
+
 - Shell: `routes/x+/_layout.tsx`. Rail: `components/Layout/Navigation/PrimaryNavigation.tsx`,
   built on the shared `NavRail` from `@carbon/react` (the same rail MES uses): icon rail that
   expands on mouse hover or when pinned with the toggle beside the company switcher
@@ -50,7 +52,7 @@ unless they start with `apps/` or `packages/`.
 ## 2. Two navigation contexts
 
 | Context | Route folder | Chrome | Purpose |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **Module mode** | plural: `routes/x+/sales+/…` | `GroupedContentSidebar` sub-nav (240px) + `<Outlet/>` | browse collections |
 | **Document mode** | singular: `routes/x+/quote+/$quoteId…` | no sub-nav; full-width workspace | work on one record |
 
@@ -76,6 +78,7 @@ links change.
 │ ◉ Price Lists│ └──────────┴─────────┴────────┴─────────┴────┘  (drawer Outlet)│
 └──────────────┴──────────────────────────────────────────────────────────────┘
 ```
+
 - Route: `<VStack spacing={0} className="h-full"><XTable data count /><Outlet /></VStack>`;
   loader uses `getGenericQueryFilters(searchParams)` (`utils/query.ts`) → service →
   `{ data, count }`. Exemplar: `routes/x+/sales+/rmas.tsx` +
@@ -103,6 +106,7 @@ RFQs, invoices, RMA, Job, Issue, Change Notice, Maintenance, Procedure, Training
 │ [⊕ Add Line ⌘⇧L]│  (selecting a line routes to it here)  │ Tags              │
 └──────────────┴──────────────────────────────────────────┴───────────────────┘
 ```
+
 - Route shell: `PanelProvider` → header component → `ResizablePanels explorer content
   properties` (`components/Layout/Panels.tsx`). Exemplar (newest, cleanest):
   `routes/x+/sales-return-order+/$id.tsx`, `$id.details.tsx`, `$id.$lineId.details.tsx` with
@@ -121,13 +125,13 @@ RFQs, invoices, RMA, Job, Issue, Change Notice, Maintenance, Procedure, Training
 bg-card border-b h-[var(--header-height)] overflow-x-auto scrollbar-hide` — it never wraps):
 
 | Left = identity, in order | Right = lifecycle, in order |
-|---|---|
+| --- | --- |
 | 1. ghost `IconButton` `LuPanelLeft` "Toggle Explorer" | 1. cross-links to related docs (secondary) |
 | 2. `<Link>` → `Heading size="h4"` readable ID (+ `RevisionSuffix`) | 2. outputs: `Preview ▾` / `PDF` / `Reports ▾` |
 | 3. `<Copy text={readableId} />` | 3. view switcher (only if the record has sub-views) |
 | 4. ⋯ `DropdownMenu`: `IconButton variant="secondary" size="sm" icon={<LuEllipsisVertical/>}` — audit log, copy/revision, Reopen, separator, destructive Delete last | 4. lifecycle transitions — **next step is the only `primary`** |
 | 5. `<EntityStatus />` + derived badges (Overdue, "3d late") | 5. downstream docs: plain button before any exist, `Receipts ▾` dropdown after |
-| | 6. ghost `IconButton` `LuPanelRight` "Toggle Properties" |
+|  | 6. ghost `IconButton` `LuPanelRight` "Toggle Properties" |
 
 Modals launched from the header are rendered after the header div and mounted only when open.
 
@@ -138,8 +142,8 @@ hover `bg-accent/30`, selected `bg-accent/60`, hover-revealed chevron + ⋮; pin
 Reorder is an explicit edit mode (`components/LineReorder/`).
 
 **Properties:** `w-96 bg-background/30 h-full overflow-y-auto border-l border-border px-4 py-2
-text-sm` (`w-[450px]` for rich documents). Top: `Subheading variant="light" as="h3"` "Properties"
-+ small copy-link / copy-id icon buttons; then readable ID and inline-editable name; then
+text-sm` (`w-[450px]` for rich documents). Top: `Subheading variant="light" as="h3"` "Properties" +
+small copy-link / copy-id icon buttons; then readable ID and inline-editable name; then
 labelled inline fields, each saving on change/blur to a bulk-update route; assignee, custom
 fields, tags. Read-only when locked.
 
@@ -170,6 +174,7 @@ sub-collections (contacts, locations, terms) and no line-based lifecycle.
 `components/DocumentPage/`: `DocumentPage header sidebar` — one readable column (`max-w-5xl`,
 an `@container`) beside a resizable, collapsible side panel whose size is shared by every
 page using it (on mobile it is a drawer).
+
 - **Header** — `DocumentPageHeader`: flat (no Card), pinned, a bottom rule only once content
   scrolls under it. ID (`Heading h2`) + `Copy` + ⋯ menu + status left; outputs then lifecycle
   actions right, exactly one `primary` (the next step), hidden once it can no longer apply;
@@ -181,8 +186,8 @@ page using it (on mobile it is a drawer).
   `RelatedDocument` rows: counterparty, source, downstream with status, then files as
   `external` rows) and **Activity** (the inline `AuditLogFeed`), Activity only for
   audit-logged entities. Cross-link buttons and the ⋯ History item do not exist here.
-Exemplar: `routes/x+/shipment+/$shipmentId.tsx` + `modules/inventory/ui/Shipments/Shipment{Header,Documents,Form}.tsx`.
-Rollout notes: `.ai/plans/implemented/2026-10-02-document-page-layout.md`.
+  Exemplar: `routes/x+/shipment+/$shipmentId.tsx` + `modules/inventory/ui/Shipments/Shipment{Header,Documents,Form}.tsx`.
+  Rollout notes: `.ai/plans/implemented/2026-10-02-document-page-layout.md`.
 
 ## 8. Archetype F — Settings preference page
 
@@ -193,6 +198,7 @@ ScrollArea → VStack py-12 px-4 max-w-[60rem] mx-auto gap-4
   Card [ CardHeader(Title + Description) | CardContent(max-w-[400px] fields) | CardFooter(Save) ]
   Card [ CardHeader(Title + Description) … Switch on the right → saves instantly + toast ]
 ```
+
 One Card = one independently saved concern (one `intent` each in the route action). A single
 on/off is a `Switch` / `Boolean bordered` toggle card that autosaves; multi-field groups have
 a Save footer. Exemplars: `routes/x+/settings+/sales.tsx`, `routes/x+/settings+/inventory.tsx`,
@@ -258,14 +264,14 @@ Exemplars: `routes/x+/rental-agreement+/{new,$id,$id.setup*}.tsx` +
 ## 12. Where "create" opens — decision rule
 
 | What is created | Opens as | Shape |
-|---|---|---|
+| --- | --- | --- |
 | A record that gets its own detail workspace (document, job, part, customer) | **full page** `routes/x+/{entity}+/new.tsx`, centered `max-w-4xl`, the record form in a Card; on save redirect to the detail page | `routes/x+/quote+/new.tsx` + `QuoteForm.tsx` |
 | An agreement set up as a Draft over several concerns, then activated (contract, rental agreement, lease) | **setup wizard** (Archetype J): `new.tsx` is step 1 inside `SetupFrame`; Next saves the Draft and goes to `$id.setup.{step}` — never a Card form that redirects to the workspace | `routes/x+/rental-agreement+/new.tsx` + `$id.setup*.tsx` |
 | A flat lookup/config row (≤ ~5 fields, no children) | **right drawer** over the list via nested route; form written with `ModalDrawer` | CustomerTypeForm |
 | The same row created from inside a picker | same form, `type="modal"` (ModalDrawer switches to Modal) | `components/Form/Customer.tsx` |
 | A child line of an open document | **modal** from the Explorer "Add Line Item"; then edited as a Card in the content pane (`ModalCard`) | SalesReturnOrderLineForm |
 | A downstream document derived from another (receipt from PO) | **no form**: action-only route creates it, redirects to it | `.claude/rules/shipments-receipts-ui-patterns.md` |
-| Delete | `ConfirmDelete` modal, often its own `delete.$id` route | |
+| Delete | `ConfirmDelete` modal, often its own `delete.$id` route |  |
 
 Top-level creates have two entry points by design: the list's "Add X" and the global ✎ Create
 menu (add new document types to `CreateMenu.tsx`). Both link to the same `path.to.newX`.
@@ -283,6 +289,7 @@ menu (add new document types to `CreateMenu.tsx`). Both link to the same `path.t
 ## 14. Responsive
 
 One JS breakpoint: `useIsMobile` = `< 768px`. ERP is desktop-first:
+
 - < md: rail hidden → the same `NavRail` items in a left drawer, opened by the Topbar hamburger; module sub-nav → "Submodules" drawer; Explorer and
   Properties become overlay drawers that close on navigation; breadcrumbs hidden.
 - 768–1023px: Properties starts collapsed.
@@ -295,6 +302,7 @@ MES is tablet-first with `lg` as the pivot — see `shop-floor-mes.md`.
 ## 15. Choosing an archetype for something new
 
 Ask in order:
+
 1. Is it a collection users search, filter and open? → **A** (and **G** for its config rows).
 2. Is it an agreement set up once as a Draft over several concerns (parties and term,
    lines or payments, billing, accounting treatment), then activated and lived with for

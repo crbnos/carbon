@@ -1,6 +1,6 @@
 ---
 name: explain
-description: Render a spec, plan, or research file from .ai/ as a self-contained HTML explainer saved beside it (same name, .html) — plain STE-80 prose, one SVG diagram of the whole change, before/after tabs, collapsible decisions and tasks — so a human understands it in minutes instead of reading the markdown. Use when asked to "explain this spec/plan", "make it readable", "visualize the plan", "make an HTML page for this", or after /spec-writing or /plan when someone must review the result. Do not use to design or change the content — the .md stays the source of truth (use /spec-writing or /plan) — and do not use for a pull request (use /pr-explainer).
+description: 'Use to "explain this spec/plan", "make it readable" or "visualize the plan": renders a .ai/ spec, plan or research file as an HTML page beside it. For a pull request use /pr-explainer.'
 ---
 
 # explain — turn a spec or plan into a page a human can understand fast
@@ -21,7 +21,7 @@ for {source path}."
 ## Step 1: Resolve the source
 
 | Request | Source |
-|---------|--------|
+| --- | --- |
 | A path is given | that file |
 | "the spec" / "this spec", no path | last-modified dated spec: `ls -t .ai/specs/2*.md \| head -1` |
 | "the plan", no path | last-modified dated plan: `ls -t .ai/plans/2*.md \| head -1` |
@@ -30,7 +30,7 @@ for {source path}."
 Pick the template:
 
 | Source is under | Template |
-|-----------------|----------|
+| --- | --- |
 | `.ai/plans/` | `.claude/skills/explain/assets/plan.html` |
 | `.ai/specs/` or `.ai/research/` | `.claude/skills/explain/assets/spec.html` |
 
@@ -52,7 +52,7 @@ add a fact to "complete the picture".
 When the source and the code differ, use this table:
 
 | The difference | Action |
-|----------------|--------|
+| --- | --- |
 | The source describes the code BEFORE its change ("Cause", "Today", "Current behavior") | expected — explain it as the old behavior |
 | A path or line number in the source no longer exists (the code moved) | show the file name without the line number; list it under "source drift" in the Step 7 report |
 | The source's status does not match the code (says implemented but the code differs, or says draft but the code already has it) | do not choose one; explain the source, list it under "source drift" |
@@ -68,7 +68,7 @@ One diagram must explain the whole change. Choose it from this table — the
 first row that matches wins:
 
 | The source is mostly about… | Draw |
-|-----------------------------|------|
+| --- | --- |
 | the source has a Mermaid overview diagram | the same picture in SVG: the same nodes, edges and changed (`hot` / `new`) marks — the spec author chose it |
 | a plan (any plan) | task graph: one column per dependency layer (the plan template has it) |
 | several independent fixes or changes (a bundle) | fix grid: one row per fix — fix name as `<text>` at x = 40, before box (`risk`) at x = 240, after box (`hot`) at x = 440, optional `small` note at x = 640; more than 6 fixes → a table instead of a figure |
@@ -130,7 +130,7 @@ role. The names in brackets are the common alternatives.
 Spec template mapping:
 
 | Page section | From the source |
-|--------------|-----------------|
+| --- | --- |
 | Kicker status | the source's Status line, verbatim ("Awaiting approval", "draft") |
 | TL;DR (3 sentences) | TLDR [Summary] + Problem Statement [Problem, Background] |
 | Scope | Goals / Non-goals [In scope / Out of scope]; delete when absent |
@@ -146,7 +146,7 @@ Spec template mapping:
 Plan template mapping:
 
 | Page section | From the source |
-|--------------|-----------------|
+| --- | --- |
 | Kicker branch / spec | the `**Branch:**` and `**Spec:**` lines; no line → delete the branch segment, write "none" for the spec |
 | Progress bar | count `- [x]` and `- [ ]` in the Progress list (else in the Steps checklist) |
 | Task graph | each task's `Depends on:` line; no such lines → list order, 4 per row, caption says so |
@@ -261,7 +261,7 @@ the meta, the kicker and the footer.
 ## Failure → action
 
 | Symptom | Action |
-|---------|--------|
+| --- | --- |
 | The source has neither a problem/design section (spec) nor a task or step list (plan) | STOP — tell the user which file you found and ask which one they meant |
 | The main diagram needs more than 8 boxes (not a task graph) | draw the top level only, and put the detail in `<details>` sections |
 | One Step 6 check fails twice after your fix | STOP — report the check and the section of the page it refers to |

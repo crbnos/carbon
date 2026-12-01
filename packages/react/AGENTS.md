@@ -99,6 +99,8 @@ line here.
   `useShortcutSequence` is the one exception.
 - Import a file under `packages/react/src` by its path. Use the barrel or a
   sub-export in `package.json`.
+- Import a heavy library statically in a component every page renders (`Avatar`, app-shell parts). Load it with
+  `import()` at first use, as `loadGeneratedAvatarStyle` does.
 
 ## How it connects
 

@@ -1,7 +1,7 @@
 # Phase 1 — Scaffold `docs` (Next.js + Fumadocs)
 
 > **Historical — `docs` already exists.** You will almost never re-run this; it's the record of how
-> the app was first stood up (Next.js + Fumadocs, React 19 pinned, pnpm/Biome). For *authoring or editing*
+> the app was first stood up (Next.js + Fumadocs, React 19 pinned, pnpm/Biome). For _authoring or editing_
 > docs, ignore this and start from `SKILL.md`. The decisions here are mostly still accurate, but the live
 > app is the source of truth — don't re-scaffold over it.
 
@@ -86,10 +86,10 @@ Fumadocs/Next versions to current stable at scaffold time.
   "type": "module",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 3002",          // pick an unused port: erp=3000 mes=3001 starter=4000 academy=4111
+    "dev": "next dev -p 3002", // pick an unused port: erp=3000 mes=3001 starter=4000 academy=4111
     "build": "next build",
     "start": "next start -p 3002",
-    "postinstall": "fumadocs-mdx",       // generates the .source types
+    "postinstall": "fumadocs-mdx", // generates the .source types
     "lint": "oxlint --fix --no-error-on-unmatched-pattern",
     "typecheck": "tsc --noEmit"
   },
@@ -98,19 +98,19 @@ Fumadocs/Next versions to current stable at scaffold time.
     "fumadocs-mdx": "^15",
     "fumadocs-ui": "^16",
     "next": "^16",
-    "non.geist": "catalog:",              // pure CSS — safe to share from the catalog
-    "framer-motion": "^12",               // v12+ for React 19 (powers scroll-reveal + progress)
-    "react": "^19.2",                     // PINNED here, NOT catalog (repo stays on React 18)
+    "non.geist": "catalog:", // pure CSS — safe to share from the catalog
+    "framer-motion": "^12", // v12+ for React 19 (powers scroll-reveal + progress)
+    "react": "^19.2", // PINNED here, NOT catalog (repo stays on React 18)
     "react-dom": "^19.2",
-    "zod": "^4"                           // fumadocs-core peers zod 4 (repo catalog is zod 3)
+    "zod": "^4" // fumadocs-core peers zod 4 (repo catalog is zod 3)
   },
   "devDependencies": {
     "@carbon/config": "workspace:*",
-    "@tailwindcss/postcss": "^4",          // Next uses the PostCSS plugin, NOT @tailwindcss/vite
+    "@tailwindcss/postcss": "^4", // Next uses the PostCSS plugin, NOT @tailwindcss/vite
     "@tailwindcss/typography": "catalog:", // theme.css @plugins these four — must be installed
-    "@types/mdx": "^2",                    // REQUIRED — mdx-components.tsx imports `mdx/types`
+    "@types/mdx": "^2", // REQUIRED — mdx-components.tsx imports `mdx/types`
     "@types/node": "catalog:",
-    "@types/react": "^19",                 // React 19 types — NOT catalog (catalog is 18)
+    "@types/react": "^19", // React 19 types — NOT catalog (catalog is 18)
     "@types/react-dom": "^19",
     "tailwindcss": "catalog:",
     "tailwindcss-animate": "catalog:",
@@ -122,9 +122,10 @@ Fumadocs/Next versions to current stable at scaffold time.
 ```
 
 > Two non-obvious requirements, both learned by building this for real:
+>
 > - **`@types/mdx`** is a Fumadocs peer the generated `mdx-components.tsx` relies on
 >   (`import type { MDXComponents } from "mdx/types"`). Omit it and `next build` fails type-check with
->   *"Cannot find module 'mdx/types'"* even though it compiles.
+>   _"Cannot find module 'mdx/types'"_ even though it compiles.
 > - **React/`@types/react` must be pinned to 19**, not `catalog:` — the catalog is React 18 for the rest
 >   of the repo. pnpm happily keeps both majors; verify the other apps still resolve `react@18` after
 >   `pnpm install` (`pnpm --filter erp ls react`).
@@ -135,6 +136,7 @@ Fumadocs/Next versions to current stable at scaffold time.
 > fails at build — hence the four devDeps above (all already in the catalog).
 
 Notes:
+
 - `tailwindcss@4.3.0` is in the catalog. Tailwind v4 in Next is wired through **`@tailwindcss/postcss`**
   (a PostCSS plugin), unlike the Vite apps which use `@tailwindcss/vite`. Add `@tailwindcss/postcss` to
   the catalog in `pnpm-workspace.yaml` if it isn't there yet (it's part of the same `4.3.0` line).
@@ -152,7 +154,13 @@ Extend the prepared Next config and use the `@/*` alias Fumadocs expects:
     "paths": { "@/*": ["./*"] },
     "plugins": [{ "name": "next" }]
   },
-  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", ".source/**/*"],
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts",
+    ".source/**/*"
+  ],
   "exclude": ["node_modules"]
 }
 ```
@@ -160,11 +168,13 @@ Extend the prepared Next config and use the `@/*` alias Fumadocs expects:
 ## Step 5 — PostCSS + Next config
 
 `postcss.config.mjs`:
+
 ```js
 export default { plugins: { "@tailwindcss/postcss": {} } };
 ```
 
 `next.config.mjs` — wrap with the Fumadocs MDX plugin:
+
 ```js
 import { createMDX } from "fumadocs-mdx/next";
 const withMDX = createMDX();

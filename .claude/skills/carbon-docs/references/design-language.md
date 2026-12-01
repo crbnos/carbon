@@ -1,6 +1,6 @@
 # Design language (real, current)
 
-The shipped docs are **light-only**, warm-paper, calm and editorial. The governing principle: *restraint* —
+The shipped docs are **light-only**, warm-paper, calm and editorial. The governing principle: _restraint_ —
 lots of whitespace, few type sizes, one accent used for meaning, motion that paces rather than performs.
 Match the existing components; don't introduce a new palette or font.
 
@@ -10,15 +10,15 @@ Match the existing components; don't introduce a new palette or font.
 
 ## Palette — warm paper (light only)
 
-| Role | Hex |
-|---|---|
-| Page background | `#FBFBF9` |
-| Paper / header / nav surface | `#F5F5F2` |
-| Ink (body) | `#262323` (+ `rgba(38,35,35,0.7)` / `0.55` / `0.42` for fainter) |
-| Accent — links | `#1E84B0` |
-| Accent — focus / brand highlight | `#00B0FF` |
-| Hairline border (primary) | `#E7E7E3` |
-| Hairline border (subtle / inputs) | `#E3E3DF` |
+| Role                              | Hex                                                              |
+| --------------------------------- | ---------------------------------------------------------------- |
+| Page background                   | `#FBFBF9`                                                        |
+| Paper / header / nav surface      | `#F5F5F2`                                                        |
+| Ink (body)                        | `#262323` (+ `rgba(38,35,35,0.7)` / `0.55` / `0.42` for fainter) |
+| Accent — links                    | `#1E84B0`                                                        |
+| Accent — focus / brand highlight  | `#00B0FF`                                                        |
+| Hairline border (primary)         | `#E7E7E3`                                                        |
+| Hairline border (subtle / inputs) | `#E3E3DF`                                                        |
 
 Callout tone fills/borders (Guide `Callout`): neutral `#EFEFEB`/`#DADAD5`, blue `#DFF5FF`/`#A9DAF3`,
 green `#E4F8DA`/`#A8DB91`, amber `#FFF2D8`/`#E6CFA3` (text `#3583A8`/`#4F9140`/`#9C7136`).
@@ -47,10 +47,11 @@ inventing. New `bg-*`/`text-*` palettes are how the warm-paper coherence breaks.
 ⌘K search, one dark "Open Carbon" CTA right.
 
 **Guide page** (`how-to-layout.tsx`):
-- *Flow subnav* (top, under header) — the flow switcher.
-- *Left sidebar* (desktop ≥1000px) — the **active flow's** chapters, each with its `##` section dots
+
+- _Flow subnav_ (top, under header) — the flow switcher.
+- _Left sidebar_ (desktop ≥1000px) — the **active flow's** chapters, each with its `##` section dots
   (`sidebar-nav.tsx`). Active section tracked by scrollspy.
-- *Center column* — `max-w-[620px]` reading measure; a small `label — SLUG` eyebrow pill above the body; the
+- _Center column_ — `max-w-[620px]` reading measure; a small `label — SLUG` eyebrow pill above the body; the
   chapter MDX; a "read next (within flow)" link.
 - Chapter/flow switches animate via the **View Transitions API** (reduced-motion → instant). This crossfade
   is the one real "signature" motion — there is no progress ruler or scroll-reveal.

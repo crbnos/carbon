@@ -5,6 +5,7 @@ font or icon. Values here were read from source on 2026-09-28; if a primitive ch
 the primitive wins — re-read it.
 
 ## Contents
+
 1. Color tokens and what each is for
 2. Semantic color usage (the rules)
 3. Surfaces and elevation
@@ -23,7 +24,7 @@ Tokens are CSS variables injected on `<html>` per user theme (8 themes in
 `packages/config/tailwind/theme.css`. **Never assume the primary is blue** — themes change it.
 
 | Token (Tailwind) | Light (zinc) | Role |
-|---|---|---|
+| --- | --- | --- |
 | `bg-background` | gray 95% | app chrome: nav rail, page canvas, secondary-button fill, Properties panel (`bg-background/30`) |
 | `bg-card` | white | the content you work in: content panel, `CardContent`, Modal, table, drawer body |
 | `bg-popover` | white | dropdowns, popovers, tooltips (primitives set it) |
@@ -39,7 +40,7 @@ Tokens are CSS variables injected on `<html>` per user theme (8 themes in
 | `success` | green | **defined but ~unused** — don't build on it; use `Status color="green"` or `text-emerald-500` icons |
 
 There is **no `warning` or `info` token**. Warnings use `Status`/`Badge` yellow/orange,
-`Alert variant="warning"|"info"`, or an amber *icon*.
+`Alert variant="warning"|"info"`, or an amber _icon_.
 
 `secondary` (`bg-secondary`) is effectively unused. Don't introduce it.
 
@@ -49,7 +50,7 @@ There is **no `warning` or `info` token**. Warnings use `Status`/`Badge` yellow/
    `text-zinc-*`, `text-slate-*`. For slightly-muted in-between, `text-foreground/70-80`.
 2. **Status:** only through `<Status color>` or Badge color variants (see
    `status-and-feedback.md`). Seven names: `gray yellow blue orange green red purple`.
-3. **Categorical kind (type/entity):** hue identifies *kind* — domain icon maps in
+3. **Categorical kind (type/entity):** hue identifies _kind_ — domain icon maps in
    `apps/erp/app/components/Icons.tsx`, search entity chips; user-defined values via
    `Enumerable` (hash-colored, meaningless by design).
 4. **Signed / threshold data:** `text-red-500` for negative, overdue, failed values in cells
@@ -78,12 +79,12 @@ There is **no `warning` or `info` token**. Warnings use `Status`/`Badge` yellow/
       never disagree. Work-center load today: `loadCellClass` in
       `apps/erp/app/modules/production/ui/Schedule/People/PeopleCapacity.tsx` (> 120% red,
       > 100% amber, else emerald, all as `bg-{hue}-500/15 text-{hue}-700 dark:text-{hue}-400`).
-      If it isn't exported, propose exporting it rather than copying the numbers.
+      > If it isn't exported, propose exporting it rather than copying the numbers.
     - With no sibling, healthy values stay **neutral** and hue appears only at problem
       thresholds (near → yellow/amber tint, over → red tint).
 11. **Accent for "the thing that is selected/focused":** `bg-accent/60`, `bg-muted`,
-   `bg-primary/10`, `border-primary ring-2 ring-primary/20` for selected cards/choices — never
-   a saturated fill.
+    `bg-primary/10`, `border-primary ring-2 ring-primary/20` for selected cards/choices — never
+    a saturated fill.
 
 ## 3. Surfaces and elevation
 
@@ -103,20 +104,19 @@ Properties panel ......................... bg-background/30 border-l, w-96
 ```
 
 Rules:
+
 - **Compose `Card > CardHeader + CardContent`.** Content placed directly in `<Card>` reads gray.
   Never hand-roll a top-level card from `rounded-lg border bg-card`.
 - **One edge per surface.** Don't put a border on something whose primitive already draws a
   shadow edge (a bordered `CardContent` under a `CardHeader` → `CardContent className="border-0"`
-  with `CardHeader className="border-b border-border"`, per `.ai/lessons.md` "The design-system
-  `Card` is a gray tray").
+  with `CardHeader className="border-b border-border"`).
 - **Tinting a Card shell** requires the `dark:` twin (`bg-emerald-500/5 dark:bg-emerald-500/5`)
   or the base `dark:bg-card` silently wins in dark mode.
 - **Detail content area:** copy the background class of the sibling 3-pane route verbatim
   (currently `bg-muted dark:bg-card` on all 23 of them — see `anti-patterns.md` §Carbon's own
   drift). Don't invent a third option.
 - **Scroll:** the page (or the content pane) is the only scroll surface. No `max-h` +
-  `overflow-y-auto` regions inside cards (`.ai/lessons.md` "Card lists never get their own
-  scroll region").
+  `overflow-y-auto` regions inside cards.
 - **Full-height calcs** inside the content panel subtract `var(--topbar-height)`,
   `var(--header-height)` and `var(--content-inset)`; prefer `h-full` inheritance for new pages.
 
@@ -126,7 +126,7 @@ Fonts: Geist (sans, everything), Geist Mono (`font-mono`, ids/codes/system text)
 Letters Serif (`font-headline`, **page titles only via `Heading` display/h1/h2/h3**).
 
 | Role | Use | Resulting style |
-|---|---|---|
+| --- | --- | --- |
 | Public / onboarding / greeting title | `Heading size="display"` or `"h1"` | serif |
 | List page title | `Table title=…` (renders `Heading h2`) | serif `md:text-2xl` |
 | Settings page / section title | `Heading size="h3"` | serif `md:text-xl` |
@@ -139,11 +139,12 @@ Letters Serif (`font-headline`, **page titles only via `Heading` display/h1/h2/h
 | Body / cells / inputs / menu items | — | `text-sm` |
 | Labels, metadata, helper, errors | — | `text-xs` (labels `font-medium text-muted-foreground`) |
 | Micro meta | `text-xxs` (10.8px token) | only when `text-xs` truly won't fit |
-| IDs, codes, JSON, serials | `font-mono text-xs` (often `text-muted-foreground`) | |
-| Any number that changes or aligns | `tabular-nums` | |
+| IDs, codes, JSON, serials | `font-mono text-xs` (often `text-muted-foreground`) |  |
+| Any number that changes or aligns | `tabular-nums` |  |
 | KPI value | `MetricCard` (`text-4xl tabular-nums`); a money figure is `HeadlineMoney` (`text-2xl`, `max-md:text-xl`, whole units, opens the exact amount) | never truncate a figure |
 
 Rules:
+
 - Weight: `font-medium` is the emphasis weight (71%). `font-semibold` for totals rows and KPI
   numbers. `font-bold` only inside Badge and document-summary line totals. Never
   `font-extrabold`/`font-black`.
@@ -155,7 +156,7 @@ Rules:
   `line-clamp-1` in dense rows; `min-w-0` on flex children that must truncate. `truncate` is
   inert on `Heading` (it sets `text-balance`) — wrap it or use `noOfLines`.
 - Page-level serif is a **brand moment**; never use `font-headline` on card, drawer, modal or
-  record-header titles. A component rendered *inside* a page (a view, a panel, a section)
+  record-header titles. A component rendered _inside_ a page (a view, a panel, a section)
   never renders `Heading` h1–h3 — it titles itself with `CardTitle`, `Subheading`, or the
   host page's existing title (e.g. the `Table` title).
 - Hover detail uses `Tooltip`, never the native `title=` attribute.
@@ -165,7 +166,7 @@ Rules:
 Scale is 4px-based and dominated by **4 / 8 / 16**, with 6px for icon-text pairs.
 
 | Use | Value |
-|---|---|
+| --- | --- |
 | Icon + text in a chip/meta row | `gap-1` / `gap-1.5` |
 | Default gap between siblings | `gap-2` (most used utility) |
 | Between blocks / cards on a page | `gap-4`, `VStack spacing={4}` |
@@ -182,8 +183,7 @@ size.** ERP uses md/sm; MES uses lg (see `shop-floor-mes.md`).
 
 `VStack`/`HStack` take `spacing` (VStack 0,1,2,3,4,8; HStack 0,1,2,3,4,6,8), are
 `space-y/x-*` based and `VStack` is `w-full`. Prefer `gap-*` when a child may inject siblings at
-runtime (e.g. `Hyperlink` prefetch links) — `space-*` then adds a phantom margin
-(`.ai/lessons.md` "`space-x-*` gives a phantom margin"). A flex child that fills the rest of a
+runtime (e.g. `Hyperlink` prefetch links) — `space-*` then adds a phantom margin. A flex child that fills the rest of a
 row is `flex-1 min-w-0`, never `w-full`; fixed siblings get `shrink-0`.
 
 Content widths are capped: full-page create `max-w-4xl`, posting documents `max-w-5xl`,
@@ -195,7 +195,7 @@ settings `max-w-[60rem]`, party records `max-w-[80rem]`. `2xl:` is never used; `
 `rounded-2xl` 15 · `rounded-full` pills/avatars/dots.
 
 | Element | Radius |
-|---|---|
+| --- | --- |
 | App content panel, Modal | `rounded-2xl` (primitive) |
 | Card shell, CardContent, Drawer body | `rounded-xl` (primitive) |
 | Buttons, inputs, badges, popovers, dropdowns, tooltips | `rounded-md` (primitive) |
@@ -222,7 +222,7 @@ primitive. No `shadow-2xl`. Don't use the defined-but-dead tokens `shadow-popove
   `rightIcon` and `IconButton` size icons themselves (don't add classes). Explicit sizes:
   `size-4` (16px) standard, `size-3.5`/`size-3` in dense meta rows and chips, `size-6`/`size-8`
   only for empty-state or hero icons. Prefer `size-*` over `h-4 w-4` in new code.
-- **Color:** inherit, or `text-muted-foreground`. Hue only when the icon *is* the status or
+- **Color:** inherit, or `text-muted-foreground`. Hue only when the icon _is_ the status or
   type signal (`LuTriangleAlert text-red-500` for overdue, domain type icons).
 - **Icon + text vs icon-only:** actions with a visible label use `leftIcon`. Icon-only is for
   universally understood, repeated, space-constrained actions (⋮, copy, link, close, panel
@@ -231,7 +231,7 @@ primitive. No `shadow-2xl`. Don't use the defined-but-dead tokens `shadow-popove
 - **Shared icon vocabulary** — reuse, don't re-pick:
 
 | Meaning | Icon |
-|---|---|
+| --- | --- |
 | Record ID column | `LuBookMarked` |
 | Status column | `LuStar` |
 | Dates (created, due, order) | `LuCalendar` |
@@ -250,6 +250,6 @@ primitive. No `shadow-2xl`. Don't use the defined-but-dead tokens `shadow-popove
 
 `.dark` class on `<html>` swaps every variable, so **token-only UI needs no `dark:` classes**.
 You need `dark:` only when you use a raw palette hue (then use the Badge recipe in §2) or tint
-a primitive shell. In dark mode `card` is *darker* than `background` — never assume "card is
+a primitive shell. In dark mode `card` is _darker_ than `background` — never assume "card is
 lighter". Test both modes and at least one non-zinc theme (e.g. `blue`) when you introduce any
 color.

@@ -58,6 +58,8 @@ one body serve every caller.
 - From a fetcher form, return the result: the component's `useAction` toasts it. From a navigating form, return
   `respond(args.request, result).redirect(to, { message, onError })`. A refused POST then stays on its form with
   `{ formError }`, shown inline by `ValidatedForm`, and the typed values are kept.
+- Put a rule every caller of a posting must pass in the posting body in `.service.ts`, not its operation: jobs, Ramp
+  sync and the MES call the body through `posting()`.
 
 ## Never
 

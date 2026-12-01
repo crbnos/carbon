@@ -118,6 +118,8 @@ line here.
   tenants.
 - Add a scheduled job that deletes, re-checks or takes backups. A backup exists
   because a person took one, and stays until a person deletes it.
+- Add a `TABLE_RENAMES` entry for a table no migration creates. A drop finding for such a table means the baseline
+  came from a database with unmerged migrations.
 
 ## How it connects
 

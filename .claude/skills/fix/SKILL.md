@@ -1,7 +1,8 @@
 ---
 name: fix
-description: End-to-end bug-fix pipeline that diagnoses, implements, and proves the fix. It orchestrates /root-cause, /debugging-difficult-bugs, /test, and /check-and-commit, and performs the fix itself — the minimal code change from the proven cause plus a mandatory red→green proof (committed as a regression test only when it pins logic at a seam) and scoped validation gates. At start it picks an autonomy mode (approval-before-each-phase vs fully autonomous) and a phase set (root-cause + fix are mandatory; runtime instrumentation is conditional on confidence, test is optional, commit runs only on explicit ask), auto-detected from the request and confirmed with the user when unclear. Keeps a structured run record at .ai/runs/{date}-{slug}.md. Use when fixing a bug, test failure, or unexpected behavior ("fix this bug", "why does X fail"). Do not use for building new features (use /feature). For a single watched item with explicit acceptance criteria, prefer /conductor.
+description: 'Use to "fix this bug", a failing test or unexpected behavior: root cause, minimal fix, red→green proof and scoped checks. For new features use /feature.'
 ---
+
 <!-- Workflow pattern inspired by Open Mercato (MIT License)
      https://github.com/open-mercato/open-mercato
      Copyright (c) 2025-2026 Open Mercato contributors -->
@@ -19,13 +20,13 @@ verification phases delegate to their own skills; the fix implementation
 
 ## The phases
 
-| #   | Phase              | Skill / owner               | Artifact                                 | Mandatory?               | Hard stop                                         |
-| --- | ------------------ | --------------------------- | ---------------------------------------- | ------------------------ | ------------------------------------------------- |
-| 1   | Root cause         | `/root-cause`               | root-cause brief                         | **always**               | 🛑 three-strikes architectural → surface to human |
-| 2   | Runtime instrument | `/debugging-difficult-bugs` | log-backed cause                         | conditional              | none                                              |
-| 3   | Fix                | **this skill (inline)**     | ready change + red→green proof | **always**               | 🛑 BLOCKED (2 failed fix attempts) → surface      |
-| 4   | Browser verify     | `/test`                     | pass/fail                                | optional                 | user-facing flow must pass                        |
-| 5   | Commit             | `/check-and-commit`         | conventional commit                      | **only on explicit ask** | gates must be green                               |
+| # | Phase | Skill / owner | Artifact | Mandatory? | Hard stop |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Root cause | `/root-cause` | root-cause brief | **always** | 🛑 three-strikes architectural → surface to human |
+| 2 | Runtime instrument | `/debugging-difficult-bugs` | log-backed cause | conditional | none |
+| 3 | Fix | **this skill (inline)** | ready change + red→green proof | **always** | 🛑 BLOCKED (2 failed fix attempts) → surface |
+| 4 | Browser verify | `/test` | pass/fail | optional | user-facing flow must pass |
+| 5 | Commit | `/check-and-commit` | conventional commit | **only on explicit ask** | gates must be green |
 
 Root cause and Fix are non-negotiable — the iron rule is _no fix without a
 proven cause_, and the fix is the point. Everything else is opt-in.
@@ -38,10 +39,10 @@ Write the run record (below) as you make these choices, then announce them.
 
 Detect from the request; ask only if neither is clear.
 
-| Mode                   | Signals                                                      | Behavior                                                                                                                                                                                                    |
-| ---------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Approval-per-phase** | "ask me", "step by step", "check with me", "gate each phase" | Pause before each phase, state what it will do in one line, wait for go.                                                                                                                                    |
-| **Fully autonomous**   | "autonomously", "just fix it", "don't ask", "end to end"     | Run unattended; auto-decide the conditional branches (instrument? test?) and record each choice. **The two 🛑 hard stops still surface** — architectural three-strikes and BLOCKED are not auto-resolvable. |
+| Mode | Signals | Behavior |
+| --- | --- | --- |
+| **Approval-per-phase** | "ask me", "step by step", "check with me", "gate each phase" | Pause before each phase, state what it will do in one line, wait for go. |
+| **Fully autonomous** | "autonomously", "just fix it", "don't ask", "end to end" | Run unattended; auto-decide the conditional branches (instrument? test?) and record each choice. **The two 🛑 hard stops still surface** — architectural three-strikes and BLOCKED are not auto-resolvable. |
 
 Default when ambiguous: **ask** — one question, the two options above.
 
@@ -121,7 +122,7 @@ prove it, and stop.
 
 1. **Read the brief.** No proven cause → you are not in Phase 3 yet; go back to
    Phase 1 (`/root-cause`). Never fix a guess.
-2. Search `.ai/lessons.md` for the affected area (it is too large to read whole).
+2. List the affected area's test titles (`vitest list`): they state its rules.
 3. Read the affected module/package `AGENTS.md`.
 4. Read `.claude/rules/write-time-checklist.md`.
 5. Read `BACKWARD_COMPATIBILITY.md` if the brief lists any BC impact.
@@ -197,7 +198,7 @@ to the human even in autonomous mode).
 ### 3.6 Self-review
 
 | Check | Question |
-|-------|----------|
+| --- | --- |
 | Scope | Did I change only what the brief called for? |
 | Checklist | `.claude/rules/write-time-checklist.md` re-answered over `git diff HEAD`, every "no" fixed? |
 | Red→green | Did I watch the test fail before the fix and pass after? |
@@ -211,6 +212,7 @@ to the human even in autonomous mode).
 
 ```markdown
 ## Fix Summary
+
 **Status:** READY | BLOCKED <if BLOCKED: what and why>
 **Root-cause brief:** <path/link>
 **Files changed:** <path — what>
@@ -227,11 +229,11 @@ commit.
 
 Start at the first selected phase whose input is missing:
 
-| You already have               | Start at                                             |
-| ------------------------------ | ---------------------------------------------------- |
-| Nothing                        | Root cause                                           |
-| A proven root-cause brief      | Fix (or Instrument if cause is MEDIUM/LOW + runtime) |
-| An implemented fix, unverified | Test (or Commit if user asked)                       |
+| You already have | Start at |
+| --- | --- |
+| Nothing | Root cause |
+| A proven root-cause brief | Fix (or Instrument if cause is MEDIUM/LOW + runtime) |
+| An implemented fix, unverified | Test (or Commit if user asked) |
 
 ## Hard rules
 

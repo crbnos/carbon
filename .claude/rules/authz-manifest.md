@@ -98,6 +98,11 @@ bodies in a hand-written migration). Delete `helpers/<name>.sql`, map it in
 `RETIRED_HELPERS` to the generated migration that last defined it, then `DROP FUNCTION` it
 in a later migration without CASCADE. Assert it stays gone in `e2e/database/sql/authz-fixes.test.sql`.
 
+- A trigger or interceptor that fills a default on insert skips only when `app.backup_load` is on, never on
+  `app.sync_in_progress`: the accounting sync re-inserts lines under it.
+- Test a policy restricted by `TO <role>` by selecting as that role, not with `pg_temp.allows`: it runs only the
+  clause text and ignores `pg_policies.roles`.
+
 ## Never
 
 - Edit a generated authz migration or `baseline.json` by hand.

@@ -1,12 +1,6 @@
 ---
 name: changelog-entry
-description: >-
-  Write and ship a Carbon changelog entry end to end: ground it in what actually merged,
-  write the MDX in the house format, generate its thumbnail, and verify the feed, the
-  permalink and the RSS newsletter all still render. Use whenever someone asks to add,
-  write, draft or publish a changelog entry, to "write up" a release or a batch of merged
-  work, or to regenerate changelog thumbnails. Not for the docs Guide or Reference (use
-  carbon-docs) and not for release notes that live outside docs/content/changelog.
+description: Use to add, write, draft or publish a changelog entry, "write up" a release or merged work, or regenerate changelog thumbnails. Writes the MDX and thumbnail, checks the feed.
 ---
 
 # changelog-entry — write and ship a changelog entry
@@ -20,12 +14,12 @@ skill is the workflow around them.
 
 One MDX file reaches four places, which is why the format is constrained:
 
-| Surface | Shows |
-|---|---|
-| `/changelog` | `title` + `description` + first 3 tags + thumbnail |
-| `/changelog/<slug>` | the full body |
-| `/changelog/rss.xml` | `description` **and** the body as HTML |
-| ERP "What's new" panel | `title` + `description` |
+| Surface                | Shows                                              |
+| ---------------------- | -------------------------------------------------- |
+| `/changelog`           | `title` + `description` + first 3 tags + thumbnail |
+| `/changelog/<slug>`    | the full body                                      |
+| `/changelog/rss.xml`   | `description` **and** the body as HTML             |
+| ERP "What's new" panel | `title` + `description`                            |
 
 `description` is therefore not optional garnish — it is the entire feed row, the
 newsletter blurb and the in-app toast.
@@ -90,7 +84,7 @@ curl -s localhost:3002/changelog/rss.xml | grep -c '<item>'   # every entry rend
 ```
 
 Every internal link must resolve; a `/docs/...` path with no file 404s silently in the
-feed *and* in the newsletter:
+feed _and_ in the newsletter:
 
 ```bash
 cd docs && for l in $(grep -oh "](/docs/[^)]*)" content/changelog/*.mdx \

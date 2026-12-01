@@ -1,6 +1,6 @@
 ---
 name: plan
-description: Turn a finalized spec into a step-by-step implementation plan at .ai/plans/{YYYY-MM-DD}-{slug}.md, where every task has exact file paths, exact commands, and a verification with expected output. Use when asked to "plan the implementation", "create a plan", or after a spec's open questions are resolved. Do not use while the spec still has unresolved open questions, and do not use it to design — design happens in /spec-writing.
+description: 'Use to "plan the implementation" or "create a plan" from a finished spec: writes .ai/plans/{date}-{slug}.md with exact files, commands and a check for every task.'
 ---
 
 # plan — implementation plan from a spec
@@ -19,8 +19,7 @@ implementation plan."
 
 1. Read the spec. If any Open Question is unchecked → **STOP** and return to
    `/spec-writing` Step 7. Do not plan around an open question.
-2. Search `.ai/lessons.md` for each area the spec touches (it is too large to
-   read whole) and read the module `AGENTS.md` for every module the spec touches.
+2. Read the module `AGENTS.md` for every module the spec touches.
 3. Read the matching guides for the work in the plan (from the root `AGENTS.md`
    Task Router). At minimum:
    - migrations → `.claude/rules/workflow-database-migration.md`
@@ -50,16 +49,19 @@ Every task uses exactly this shape:
 
 **Depends on:** {task numbers, or "none"}
 **Files:**
+
 - Create: `{exact path}`
 - Modify: `{exact path}` — {what changes}
 - Copy from (precedent): `{exact path of the exemplar}`
 
 **Steps:**
+
 1. {exact instruction; include full SQL for migrations, function signatures for
    services, and the exemplar to copy for UI}
 2. ...
 
 **Verify:**
+
 ```bash
 {exact command}
 # Expected: {what the output must contain}
@@ -113,13 +115,16 @@ Save to `.ai/plans/{YYYY-MM-DD}-{slug}.md` (today's date, same slug as the spec)
 **Branch:** {branch name}
 
 ## Progress
+
 - [ ] Task 1: {title}
 - [ ] Task 2: {title}
 
 ## Dependencies
+
 {`Task 2 needs Task 1 (types)`, `Tasks 4–5 independent`}
 
 ---
+
 {tasks}
 ```
 

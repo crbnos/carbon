@@ -1,6 +1,6 @@
 ---
 name: test-driven-development
-description: Carbon's red→green loop with vitest — prove a change with a failing test first, then decide whether that test earns a place in the repo or stays a scratch proof. Use when implementing a feature or bug fix test-first, or when about to add or change a committed test. The house style it enforces is `.claude/rules/testing.md`; `tdd` holds the general theory (seams, anti-patterns). For browser-only proofs use /test.
+description: "Use to build a feature or fix test-first in Carbon with vitest, or before adding or changing a committed test: the red→green loop and when a test earns its place. Theory: tdd."
 ---
 
 # test-driven-development — prove first, commit only what earns it

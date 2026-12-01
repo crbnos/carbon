@@ -86,6 +86,8 @@ line here.
   attribute.
 - Change the sinks, the category root, the default levels or add an exporter
   without asking: each changes every log line or the deploy.
+- Move requestMiddleware work (headers, request context, body) into React Router instrumentations: they get a
+  read-only request and context. Merge middlewares instead.
 
 ## How it connects
 
