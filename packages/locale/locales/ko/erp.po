@@ -1895,6 +1895,9 @@ msgstr "외주 인력은 특정 역량과 가용 시간을 가진 공급업체 �
 msgid "A correction that moves posted time to another charge number. In DCAA mode it always waits for approval, and the person who asked for it cannot approve it."
 msgstr "전기된 시간을 다른 청구 번호로 이동하는 수정입니다. DCAA 모드에서는 항상 승인을 기다리며 이를 요청한 사람은 승인할 수 없습니다."
 
+msgid "A cost entered for the cutover. Changing it needs permission to update accounting setup."
+msgstr "전환 시점에 입력한 원가입니다. 이 값을 변경하려면 회계 설정을 수정할 권한이 필요합니다."
+
 msgid "A credit memo of <0/> for the early return is drafted too."
 msgstr "조기 반품에 대한 <0/> 규모의 대변전표도 함께 초안으로 작성됩니다."
 
@@ -6545,6 +6548,9 @@ msgstr "CAD 모델"
 
 msgid "Calculate from BOM"
 msgstr "BOM에서 계산"
+
+msgid "Calculated <0/>"
+msgstr ""
 
 msgid "Calculated finished-good expiry"
 msgstr "계산된 완성품 유통기한"
@@ -31785,8 +31791,8 @@ msgstr "8D 품질 기법으로, 하드코딩되지 않고 부적합 워크플로
 msgid "The employee accountable for this cost center — when purchase order approvals are on, they're the approver for spend posted against it."
 msgstr "이 원가 센터를 담당하는 직원으로, 발주서 승인이 켜져 있을 때는 이에 대해 전기된 지출의 승인자입니다."
 
-msgid "The enable resets each item's stock to its on-hand quantity at the cutover date, at the unit cost below. Review the cost of every Average item."
-msgstr "이 활성화는 각 품목의 재고를 전환 날짜의 현물수량으로 초기화합니다(아래 단위원가 기준). 모든 평균원가 품목의 원가를 확인하세요."
+msgid "The enable resets each item's stock to its on-hand quantity at the cutover date, at the unit cost below. Review the cost of every item: a FIFO or LIFO item opens at the value of its cost layers unless you enter another cost."
+msgstr "활성화하면 각 품목의 재고가 전환일 기준 보유 수량으로, 아래 단위 원가에 맞춰 다시 설정됩니다. 모든 품목의 원가를 확인하세요. 선입선출(FIFO) 또는 후입선출(LIFO) 품목은 다른 원가를 입력하지 않으면 원가 계층의 가치로 시작합니다."
 
 msgid "The end date of the lease"
 msgstr "리스의 종료일"
@@ -32834,8 +32840,8 @@ msgstr "봇의 사용자명"
 msgid "The users in this group; group-scoped permissions and notifications apply to each member, and users may belong to multiple groups (effective permissions are the union)."
 msgstr "이 그룹에 속한 사용자입니다. 그룹 범위의 권한과 알림이 각 구성원에게 적용되며, 사용자는 여러 그룹에 속할 수 있습니다(유효 권한은 합집합입니다)."
 
-msgid "The value of the cost layers dated before the cutover."
-msgstr "전환 기준일 이전의 원가 계층 가치"
+msgid "The value of the cost layers dated before the cutover: <0/>"
+msgstr "전환일 이전 날짜의 원가 계층 가치: <0/>"
 
 msgid "The values break a rule on this record."
 msgstr "값이 이 기록의 규칙을 위반합니다."
@@ -35024,6 +35030,10 @@ msgstr "하위 어셈블리 사용"
 
 msgid "Use the Bill of Materials"
 msgstr "자재 명세서 사용"
+
+#. placeholder {0}: item.readableId
+msgid "Use the calculated cost for {0}"
+msgstr ""
 
 msgid "Use the record's value"
 msgstr "레코드 값 사용"

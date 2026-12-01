@@ -594,6 +594,8 @@ test("open items, inventory and Migration Clearing at the cutover", async ({
       name: "Bracket",
       quantity: 6,
       unitCost: 10,
+      layerUnitCost: 10,
+      costOverridden: false,
       costingMethod: "FIFO",
       inventoryAccountId: cutoverReads.account("inventory")
     }

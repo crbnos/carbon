@@ -133,7 +133,7 @@ Setting up accounting opens your books in Carbon at a **cutover date**.
 
 Carbon takes the open items it already knows (for example invoices, unapplied payments, goods received but not invoiced, open jobs, stock and fixed assets) and your prior system's trial balance, and posts one opening journal from them. Open it from **Settings → Accounting** with **Set up accounting**.
 
-Until it is done, the **Reporting**, **Journal Entries**, **Intercompany**, **Accounting Periods**, **Depreciation** and **Assets** pages are blurred behind an overlay that reads "Accounting is not set up for this company." and has a **Set up accounting** button. You need permission to view accounting to open the wizard, and to update accounting to save a step or enable. Editing an item's unit cost on the Inventory step needs permission to update parts.
+Until it is done, the **Reporting**, **Journal Entries**, **Intercompany**, **Accounting Periods**, **Depreciation** and **Assets** pages are blurred behind an overlay that reads "Accounting is not set up for this company." and has a **Set up accounting** button. You need permission to view accounting to open the wizard, and to update accounting to save a step or enable. Editing an Average item's unit cost on the Inventory step needs permission to update parts, because it changes the item. Editing a FIFO or LIFO item's cost there needs permission to update accounting setup.
 
 <Screenshot label="Set Up Accounting wizard: the Readiness step with the cutover date picker and the readiness checklist" caption="Every check must pass before you can continue." />
 
@@ -151,7 +151,7 @@ Until it is done, the **Reporting**, **Journal Entries**, **Intercompany**, **Ac
 - **No posted opening balance**: the company has no Posted Opening Balance journal.
 </Step>
 <Step>
-**Inventory.** Each item's on-hand quantity at the cutover date across all locations, and its unit cost. You can edit the unit cost of an Average item only. A FIFO or LIFO item opens at the value of its cost layers dated before the cutover, and a Standard item opens at its standard cost. The page totals the opening value per inventory account.
+**Inventory.** Each item's on-hand quantity at the cutover date across all locations, and its unit cost. An Average item opens at its unit cost, and editing it changes the item's unit cost. A FIFO or LIFO item opens at the value of its cost layers dated before the cutover, unless you enter another cost. The page then marks the row **Edited** and shows the layer value in its tooltip; the reset button goes back to the layer value. An entered cost changes only the opening stock value, never the item's own unit cost. A Standard item opens at its standard cost and cannot be edited. The page totals the opening value per inventory account.
 </Step>
 <Step>
 **Fixed assets.** Each asset on the books the day before the cutover, with its cost, accumulated depreciation and net book value as of that day. No depreciation run happens before the cutover, so enter each asset's accumulated depreciation here.
