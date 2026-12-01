@@ -21,7 +21,10 @@ import {
 import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
-import { getMethod } from "~/modules/production/production.service";
+import {
+  getMethod,
+  syncAssemblyInstructionToOperation
+} from "~/modules/production/production.service";
 
 const client = getTestServiceRoleClient();
 const SYSTEM: Actor = { type: "system", onBehalfOf: USER };
@@ -227,6 +230,54 @@ describe("copying an Inspection step keeps its photo captures", () => {
       type: "procedureToOperation",
       sourceId: procedure.id,
       targetId: target.operationId
+    });
+    expect(await jobInspectionSteps(target.jobId)).toEqual([
+      { photoCaptures: C_OP4 }
+    ]);
+  });
+
+  test("an assembly instruction synced to a job operation", async () => {
+    const target = await createJob(f, "assembly");
+    const instruction = await seed(f, async (trx) => {
+      const model = await trx
+        .insertInto("modelUpload")
+        .values({
+          modelPath: `${f.companyId}/models/${f.prefix}.glb`,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      const row = await trx
+        .insertInto("assemblyInstruction")
+        .values({
+          name: `${f.prefix} build`,
+          modelUploadId: model.id,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto("assemblyInstructionStep")
+        .values({
+          assemblyInstructionId: row.id,
+          title: "Inspection images",
+          type: "Inspection",
+          photoCaptures: C_OP4,
+          sortOrder: 1,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+      return row;
+    });
+
+    await syncAssemblyInstructionToOperation(f.db, {
+      assemblyInstructionId: instruction.id,
+      operationId: target.operationId,
+      companyId: f.companyId,
+      userId: USER
     });
     expect(await jobInspectionSteps(target.jobId)).toEqual([
       { photoCaptures: C_OP4 }

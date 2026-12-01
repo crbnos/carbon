@@ -66,32 +66,55 @@ CREATE INDEX IF NOT EXISTS "jobOperationStepRecordFile_companyId_idx"
   ON "jobOperationStepRecordFile" ("companyId");
 CREATE INDEX IF NOT EXISTS "jobOperationStepRecordFile_createdBy_idx"
   ON "jobOperationStepRecordFile" ("createdBy");
+CREATE INDEX IF NOT EXISTS "jobOperationStepRecordFile_updatedBy_idx"
+  ON "jobOperationStepRecordFile" ("updatedBy");
 
 ALTER TABLE "jobOperationStepRecordFile" ENABLE ROW LEVEL SECURITY;
 
--- Move each existing Inspection photo into a step file. The unique index makes
--- a re-run insert nothing.
-INSERT INTO "jobOperationStepRecordFile" (
-  "companyId", "stepRecordId", "photoCaptureId", "label", "path", "fileName",
-  "sortOrder", "createdBy", "createdAt"
-)
-SELECT
-  r."companyId", r."id", NULL, 'Photo', r."value",
-  regexp_replace(r."value", '^.*/', ''), 0, r."createdBy", r."createdAt"
-FROM "jobOperationStepRecord" r
-JOIN "jobOperationStep" s ON s."id" = r."jobOperationStepId"
-WHERE s."type" = 'Inspection'
-  AND r."value" IS NOT NULL
-  AND r."value" <> ''
-ON CONFLICT DO NOTHING;
+-- Move each existing Inspection photo into a step file, then clear "value".
+-- A function so a database test can run it on rows it seeds; this migration
+-- calls it once. The MES stored a path under the company's folder; any other
+-- value (an API caller's text) is not a photo and stays where it is. The
+-- unique index makes a second run insert nothing, and "value" is cleared only
+-- where its step file exists, so no photo is lost. Returns the rows moved.
+CREATE OR REPLACE FUNCTION move_inspection_values_to_step_files()
+RETURNS INTEGER
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public
+AS $$
+DECLARE
+  moved INTEGER;
+BEGIN
+  INSERT INTO "jobOperationStepRecordFile" (
+    "companyId", "stepRecordId", "photoCaptureId", "label", "path", "fileName",
+    "sortOrder", "createdBy", "createdAt"
+  )
+  SELECT
+    r."companyId", r."id", NULL, 'Photo', r."value",
+    regexp_replace(r."value", '^.*/', ''), 0, r."createdBy", r."createdAt"
+  FROM "jobOperationStepRecord" r
+  JOIN "jobOperationStep" s ON s."id" = r."jobOperationStepId"
+  WHERE s."type" = 'Inspection'
+    AND r."value" LIKE r."companyId" || '/%'
+  ON CONFLICT DO NOTHING;
+  GET DIAGNOSTICS moved = ROW_COUNT;
 
--- Clear "value" only where its step file exists, so no photo is lost.
-UPDATE "jobOperationStepRecord" r
-SET "value" = NULL
-FROM "jobOperationStep" s
-WHERE s."id" = r."jobOperationStepId"
-  AND s."type" = 'Inspection'
-  AND r."value" IS NOT NULL
-  AND EXISTS (
-    SELECT 1 FROM "jobOperationStepRecordFile" f WHERE f."stepRecordId" = r."id"
-  );
+  UPDATE "jobOperationStepRecord" r
+  SET "value" = NULL
+  FROM "jobOperationStep" s
+  WHERE s."id" = r."jobOperationStepId"
+    AND s."type" = 'Inspection'
+    AND r."value" IS NOT NULL
+    AND EXISTS (
+      SELECT 1 FROM "jobOperationStepRecordFile" f WHERE f."stepRecordId" = r."id"
+    );
+
+  RETURN moved;
+END;
+$$;
+
+-- Not an API: only a migration or the service role runs it.
+REVOKE EXECUTE ON FUNCTION move_inspection_values_to_step_files() FROM PUBLIC, anon, authenticated;
+
+SELECT move_inspection_values_to_step_files();
