@@ -1895,6 +1895,9 @@ msgstr "Un contratista es un contacto de proveedor con habilidades particulares 
 msgid "A correction that moves posted time to another charge number. In DCAA mode it always waits for approval, and the person who asked for it cannot approve it."
 msgstr "Una corrección que mueve el tiempo contabilizado a otro número de cargo. En modo DCAA siempre espera aprobación, y la persona que lo solicitó no puede aprobarlo."
 
+msgid "A cost entered for the cutover. Changing it needs permission to update accounting setup."
+msgstr "Un costo ingresado para la puesta en marcha. Cambiarlo requiere permiso para actualizar la configuración de contabilidad."
+
 msgid "A credit memo of <0/> for the early return is drafted too."
 msgstr "También se crea un borrador de nota de crédito por <0/> por la devolución anticipada."
 
@@ -6545,6 +6548,9 @@ msgstr "Modelo CAD"
 
 msgid "Calculate from BOM"
 msgstr "Calcular desde BOM"
+
+msgid "Calculated <0/>"
+msgstr ""
 
 msgid "Calculated finished-good expiry"
 msgstr "Caducidad del producto terminado calculada"
@@ -31797,8 +31803,8 @@ msgstr "El método de calidad de ocho disciplinas, modelado con las tareas del f
 msgid "The employee accountable for this cost center — when purchase order approvals are on, they're the approver for spend posted against it."
 msgstr "El empleado responsable de este centro de costos — cuando las aprobaciones de órdenes de compra están activadas, es el aprobador del gasto registrado contra él."
 
-msgid "The enable resets each item's stock to its on-hand quantity at the cutover date, at the unit cost below. Review the cost of every Average item."
-msgstr "La habilitación reinicia las existencias de cada artículo a su cantidad en existencia en la fecha de transición, al costo unitario a continuación. Revise el costo de cada artículo de costo promedio."
+msgid "The enable resets each item's stock to its on-hand quantity at the cutover date, at the unit cost below. Review the cost of every item: a FIFO or LIFO item opens at the value of its cost layers unless you enter another cost."
+msgstr "Al activar, las existencias de cada artículo se restablecen a su cantidad disponible en la fecha de la puesta en marcha, al costo unitario indicado abajo. Revise el costo de cada artículo: un artículo FIFO o LIFO se inicia con el valor de sus capas de costo, a menos que ingrese otro costo."
 
 msgid "The end date of the lease"
 msgstr "La fecha de finalización del arrendamiento"
@@ -32849,8 +32855,8 @@ msgstr "El nombre de usuario del bot"
 msgid "The users in this group; group-scoped permissions and notifications apply to each member, and users may belong to multiple groups (effective permissions are the union)."
 msgstr "Los usuarios en este grupo; los permisos y notificaciones con alcance de grupo se aplican a cada miembro, y los usuarios pueden pertenecer a varios grupos (los permisos efectivos son la unión)."
 
-msgid "The value of the cost layers dated before the cutover."
-msgstr "El valor de las capas de costo fechadas antes de la transición."
+msgid "The value of the cost layers dated before the cutover: <0/>"
+msgstr "El valor de las capas de costo con fecha anterior a la puesta en marcha: <0/>"
 
 msgid "The values break a rule on this record."
 msgstr "Los valores rompen una regla en este registro."
@@ -35042,6 +35048,10 @@ msgstr "Usar subconjunto"
 
 msgid "Use the Bill of Materials"
 msgstr "Usar la Lista de materiales"
+
+#. placeholder {0}: item.readableId
+msgid "Use the calculated cost for {0}"
+msgstr ""
 
 msgid "Use the record's value"
 msgstr "Usar el valor del registro"
