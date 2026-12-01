@@ -27,7 +27,8 @@ export const noLiteralTestId = defineCheck({
     }
   },
   rule() {
-    const literalTestId = /data-testid=(?:\{\s*)?["'`]/g;
+    // Anything but `getTestId(…)`, or the id a shared component was given.
+    const literalTestId = /data-testid=(?!\{\s*(?:getTestId\(|testId\s*\}))/g;
 
     return (file, contents) => {
       if (!file.endsWith(".tsx")) return [];
