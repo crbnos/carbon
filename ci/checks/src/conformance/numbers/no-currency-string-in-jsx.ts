@@ -17,7 +17,8 @@ import { loadPluginFindings } from "../../sources/oxlint";
  * local helper. Strings remain where JSX cannot go (attributes, toasts, `t`
  * and <Trans> sentences, chart axes, CSV). The plugin resolves each formatter
  * through its binding; one renamed on its way in from another file is not
- * seen. The root `oxlint.config.ts` enables it for the apps' and packages'
+ * seen, nor a string held in a variable, returned by a callback, passed as a
+ * prop or rendered by a column's `footer`. The root `oxlint.config.ts` enables it for the apps' and packages'
  * `.tsx`, leaving out tests.
  */
 export const noCurrencyStringInJsx = defineCheck({

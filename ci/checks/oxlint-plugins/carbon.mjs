@@ -77,6 +77,10 @@ const routeActionShape = {
 // helper that returns the string (`const money = (n) => f.format(n)`) counts,
 // one call deep.
 //
+// Not seen either: a string first held in a variable, a destructured `format`,
+// one a callback returns (`rows.map((n) => f.format(n))`) or an array holds,
+// one passed as a prop, and a column's `footer`.
+//
 // Deprecates: {formatter.format(amount)} rendered as a JSX child or a cell.
 // Replaced by: <Money value currency /> or <MoneyText value formatter />.
 // Since: 2026-11-30.

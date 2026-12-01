@@ -281,7 +281,9 @@ packages' `.tsx` in the root `oxlint.config.ts`, so the editor shows it. It
 resolves each formatter through its binding (the hook, or a raw currency
 `Intl.NumberFormat`); one that arrives as a prop counts when the file binds a
 currency formatter under the same name, so a formatter renamed on its way in
-from another file is not seen. That source also covers the shared packages —
+from another file is not seen. Nor is a string held in a variable, a destructured
+`format`, one a callback returns (`rows.map(…)`) or an array holds, one passed as a
+prop, or a column's `footer`. That source also covers the shared packages —
 `packages/{utils,form,react,printing,workflows}/src` — because the standard's own
 helpers live in `@carbon/utils` and `form`/`react` own the number inputs whose
 `formatOptions` are part of the storage round-trip. A bare `Number` field with no
