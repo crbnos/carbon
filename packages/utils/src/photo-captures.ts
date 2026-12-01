@@ -82,6 +82,32 @@ export function parsePhotoCaptures(value: unknown): PhotoCaptures {
   };
 }
 
+/**
+ * What a step save writes to `photoCaptures`. `undefined` means "leave the
+ * stored value": a caller that did not send the list (an API update of the
+ * name) must not wipe it, so the save omits the key. Only an Inspection step
+ * keeps a list, and an empty list with no setting is stored as null.
+ */
+export function stepPhotoCaptures(
+  type: string | null | undefined,
+  value: PhotoCaptures | null | undefined
+): PhotoCaptures | null | undefined {
+  if (type != null && type !== "Inspection") return null;
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (value.items.length === 0 && !value.keepFullResolution) return null;
+  return value;
+}
+
+/** `stepPhotoCaptures` as a spread for a step insert or update. */
+export function photoCapturesColumn(
+  type: string | null | undefined,
+  value: PhotoCaptures | null | undefined
+): { photoCaptures?: PhotoCaptures | null } {
+  const photoCaptures = stepPhotoCaptures(type, value);
+  return photoCaptures === undefined ? {} : { photoCaptures };
+}
+
 export function hasRequiredPhoto(value: unknown): boolean {
   return parsePhotoCaptures(value).items.some((item) => item.required);
 }

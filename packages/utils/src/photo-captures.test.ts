@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 import {
   checkStepFiles,
   type PhotoCapture,
-  photoCapturesSchema
+  photoCapturesSchema,
+  stepPhotoCaptures
 } from "./photo-captures";
 
 const prefix = "co_1/job/op_1/step_1/";
@@ -250,5 +251,27 @@ describe("photoCapturesSchema", () => {
     });
     expect(result.success).toBe(true);
     expect(result.data?.keepFullResolution).toBe(false);
+  });
+});
+
+describe("stepPhotoCaptures", () => {
+  it("clears the list when the step is no longer an Inspection", () => {
+    expect(stepPhotoCaptures("Checkbox", cop4)).toBeNull();
+  });
+
+  it("leaves the stored list alone when the save did not send one", () => {
+    expect(stepPhotoCaptures("Inspection", undefined)).toBeUndefined();
+    expect(stepPhotoCaptures(undefined, undefined)).toBeUndefined();
+  });
+
+  it("stores an emptied list as null", () => {
+    expect(
+      stepPhotoCaptures("Inspection", { items: [], keepFullResolution: false })
+    ).toBeNull();
+  });
+
+  it("keeps full resolution on a step with no photo captures", () => {
+    const value = { items: [], keepFullResolution: true };
+    expect(stepPhotoCaptures("Inspection", value)).toBe(value);
   });
 });

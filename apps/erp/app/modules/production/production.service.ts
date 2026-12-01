@@ -158,6 +158,11 @@ import { HOUR_MS } from "@carbon/utils/date";
 import { datetime } from "@carbon/utils/datetime";
 import { getErrorMessage, isUniqueViolation } from "@carbon/utils/errors";
 import { groupBy, unchecked } from "@carbon/utils/object";
+import {
+  type PhotoCaptures,
+  photoCapturesColumn,
+  stepPhotoCaptures
+} from "@carbon/utils/photo-captures";
 import { plannedOrderWeekIndex } from "@carbon/utils/planning-time-fence";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { searchFilter } from "@carbon/utils/supabase";
@@ -5412,17 +5417,21 @@ export async function upsertJobOperationStep(
       })
 ) {
   if ("createdBy" in jobOperationStep) {
+    const { photoCaptures, ...step } = jobOperationStep;
     return client
       .from("jobOperationStep")
-      .insert(jobOperationStep)
+      .insert({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
       .select("id")
       .single();
   }
 
+  const { photoCaptures, ...step } = jobOperationStep;
   return client
     .from("jobOperationStep")
-    .update(sanitize(jobOperationStep))
-    .eq("id", jobOperationStep.id)
+    .update(
+      sanitize({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
+    )
+    .eq("id", step.id)
     .select("id")
     .single();
 }
@@ -6253,16 +6262,20 @@ export async function upsertProcedureStep(
       })
 ) {
   if ("id" in procedureStep) {
+    const { photoCaptures, ...step } = procedureStep;
     return client
       .from("procedureStep")
-      .update(sanitize(procedureStep))
-      .eq("id", procedureStep.id)
+      .update(
+        sanitize({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
+      )
+      .eq("id", step.id)
       .select("id")
       .single();
   }
+  const { photoCaptures, ...step } = procedureStep;
   return client
     .from("procedureStep")
-    .insert([procedureStep])
+    .insert([{ ...step, ...photoCapturesColumn(step.type, photoCaptures) }])
     .select("id")
     .single();
 }
@@ -9417,6 +9430,7 @@ type AssemblyStepFields = {
   minValue?: number | null;
   maxValue?: number | null;
   listValues?: string[] | null;
+  photoCaptures?: PhotoCaptures | null;
   componentNodeIds?: string[];
   motion?: z.infer<typeof motionSchema>;
   camera?: z.infer<typeof cameraSchema> | null;
@@ -9440,6 +9454,8 @@ function newAssemblyStepColumns(data: AssemblyStepFields) {
     minValue: data.type === "Measurement" ? (data.minValue ?? null) : null,
     maxValue: data.type === "Measurement" ? (data.maxValue ?? null) : null,
     listValues: data.type === "List" ? (data.listValues ?? null) : null,
+    photoCaptures:
+      stepPhotoCaptures(data.type ?? "Task", data.photoCaptures) ?? null,
     componentNodeIds: data.componentNodeIds ?? [],
     motion: (data.motion ?? { type: "none" }) as Json,
     camera: (data.camera ?? null) as Json | null,
@@ -9487,6 +9503,7 @@ export async function upsertAssemblyInstructionStep(
       .update({
         title: data.title ?? null,
         ...typedFields,
+        ...photoCapturesColumn(data.type, data.photoCaptures),
         ...(data.description !== undefined
           ? { description: data.description }
           : {}),
