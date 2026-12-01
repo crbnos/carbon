@@ -218,13 +218,13 @@ Carbon reads the column names most systems use: `Account Number`, `Code` or `GL 
 To start from Carbon's chart instead, press **Download template**: it lists the current accounts in the columns the import reads.
 </Step>
 <Step>
-**Download the default accounts template and fill it in.** It has one row per default account, with the account it uses now in `Current Account`. In `Account Number`, enter the number of the account in your chart that takes it. A row marked `Required` needs a number.
+**Download the default accounts template and fill it in.** It has one row per default account, with the account it uses now in `Current Account`. In `Account Number`, enter the number of the account in your chart that takes it. A row marked `Required` needs a number. **Migration Clearing** is Carbon's own account, so leave it blank unless your chart has an account for it: Carbon adds one to your chart.
 </Step>
 <Step>
 **Upload the default accounts.** The review lists what the import does, and every error with its file and line number. Fix errors in the files and upload them again.
 </Step>
 <Step>
-**Apply.** Carbon applies both files in one step, or nothing. Afterwards the chart's accounts are exactly the rows of your chart.
+**Apply.** Carbon applies both files in one step, or nothing. Afterwards the chart's accounts are exactly the rows of your chart, and Migration Clearing if Carbon added it.
 </Step>
 </Steps>
 
@@ -325,8 +325,8 @@ A production event or a maintenance time entry whose journal became Before cutov
 ### "Target is missing its original control account"
 A payment applied to a document posted before Carbon kept journals, dated on or after the cutover. Press **Write missing journals** on Settings → Accounting (the `journal-legacy-documents` posting), then apply the payment again.
 
-### "Set the Migration Clearing account to an active Equity account that is not a group." / "Migration Clearing must be an Equity account, not …"
-The Migration Clearing default names an account of another class, or a group account. The opening journal signs its lines as equity.
+### "Set the Migration Clearing account to an active Equity account that is not a group." / "Migration Clearing must be an Equity account, not …" / "Chart line …: Migration Clearing must be an Equity account."
+The Migration Clearing default names an account of another class, or a group account. The opening journal signs its lines as equity. In a chart import, set that line's class to Equity, or take it out of both files and Carbon adds the account.
 
 ### "Journal … was superseded at the accounting cutover and cannot change"
 A Before cutover journal is permanent. Nothing can edit, post, reverse or delete it.
