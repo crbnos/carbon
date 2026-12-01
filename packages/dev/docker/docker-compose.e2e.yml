@@ -60,7 +60,7 @@ services:
     # The gateway's other routes have no service here. Envoy wants a name for
     # Storage's all the same.
     environment:
-      SUPABASE_PUBLIC_URL: http://localhost:${PORT_API}
+      SUPABASE_PUBLIC_URL: http://127.0.0.1:${PORT_API}
       STORAGE_HOST: storage
       STORAGE_TENANT: e2e
       STORAGE_PUBLIC_HOST: storage

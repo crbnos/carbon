@@ -62,7 +62,7 @@ function createTestClient(
   if (!port || !key) {
     throw new Error(`.env.local names no PORT_API and ${keyName}`);
   }
-  return createClient<Database>(`http://localhost:${port}`, key, {
+  return createClient<Database>(`http://127.0.0.1:${port}`, key, {
     auth: { autoRefreshToken: false, persistSession: false },
     global: { headers }
   });

@@ -42,7 +42,7 @@ export function e2eEnv(jwt: JwtCreds): string {
     SUPABASE_DB_URL: dbUrl(DB),
     // The Supabase CLI asks this Postgres for TLS, which it does not serve.
     PGSSLMODE: "disable",
-    SUPABASE_URL: `http://localhost:${PORTS.PORT_API}`,
+    SUPABASE_URL: `http://127.0.0.1:${PORTS.PORT_API}`,
     SUPABASE_ANON_KEY: jwt.anonKey,
     SUPABASE_SERVICE_ROLE_KEY: jwt.serviceKey,
     SUPABASE_JWT_SECRET: jwt.secret,
