@@ -11,7 +11,7 @@ export const apiBase: string = apiData.base;
 
 export function getResource(
   moduleSlug: string,
-  resourceSlug: string,
+  resourceSlug: string
 ): { module: ApiModule; resource: ApiResource } | null {
   const module = apiModules.find((m) => m.slug === moduleSlug);
   const resource = module?.resources.find((r) => r.slug === resourceSlug);
@@ -20,7 +20,9 @@ export function getResource(
 }
 
 export function allResourceParams(): { module: string; resource: string }[] {
-  return apiModules.flatMap((m) => m.resources.map((r) => ({ module: m.slug, resource: r.slug })));
+  return apiModules.flatMap((m) =>
+    m.resources.map((r) => ({ module: m.slug, resource: r.slug }))
+  );
 }
 
 export const firstResourcePath: string = (() => {

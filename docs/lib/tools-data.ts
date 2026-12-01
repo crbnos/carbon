@@ -33,7 +33,9 @@ interface ToolData {
 
 export const toolModules: ToolModule[] = (raw as ToolData).modules;
 
-export function getTool(slug: string): { module: ToolModule; tool: ToolItem } | null {
+export function getTool(
+  slug: string
+): { module: ToolModule; tool: ToolItem } | null {
   for (const m of toolModules) {
     const tool = m.tools.find((t) => t.slug === slug);
     if (tool) return { module: m, tool };
@@ -58,7 +60,11 @@ export interface ToolCounts {
 
 /** Counts derived from the generated catalog, so the docs copy can never go stale. */
 export function toolCounts(): ToolCounts {
-  const byClass: Record<ToolClass, number> = { READ: 0, WRITE: 0, DESTRUCTIVE: 0 };
+  const byClass: Record<ToolClass, number> = {
+    READ: 0,
+    WRITE: 0,
+    DESTRUCTIVE: 0
+  };
   let total = 0;
   const perModule: [string, number][] = [];
   for (const m of toolModules) {

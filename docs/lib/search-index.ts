@@ -3,16 +3,16 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import "server-only";
-import type { AdvancedIndex } from "fumadocs-core/search/server";
-import { apiModules } from "@/lib/api-data";
 import {
   getDefinitionText,
   getTermText,
   glossaryEntries,
-  termSlug,
+  termSlug
 } from "@carbon/content/glossary";
-import { changelogSource, guideSource, source } from "@/lib/source";
+import type { AdvancedIndex } from "fumadocs-core/search/server";
+import { apiModules } from "@/lib/api-data";
 import { operationLabel } from "@/lib/operation-label";
+import { changelogSource, guideSource, source } from "@/lib/source";
 import { toolModules } from "@/lib/tools-data";
 
 const GLOSSARY_URL = "/docs/glossary";
@@ -30,10 +30,18 @@ type StructuredData = AdvancedIndex["structuredData"];
 // Structural shape shared by both MDX loaders' pages — enough to index, no more.
 interface IndexablePage {
   url: string;
-  data: { title?: string; description?: string; structuredData?: StructuredData };
+  data: {
+    title?: string;
+    description?: string;
+    structuredData?: StructuredData;
+  };
 }
 
-function mdxIndexes(pages: IndexablePage[], tag: string, crumb: string): AdvancedIndex[] {
+function mdxIndexes(
+  pages: IndexablePage[],
+  tag: string,
+  crumb: string
+): AdvancedIndex[] {
   return pages.map((page) => ({
     id: page.url,
     url: page.url,
@@ -41,14 +49,15 @@ function mdxIndexes(pages: IndexablePage[], tag: string, crumb: string): Advance
     description: page.data.description,
     tag,
     breadcrumbs: [crumb],
-    structuredData: page.data.structuredData ?? { headings: [], contents: [] },
+    structuredData: page.data.structuredData ?? { headings: [], contents: [] }
   }));
 }
 
 function toolParamNames(schema: unknown): string[] {
   if (schema && typeof schema === "object" && "properties" in schema) {
     const props = (schema as { properties?: unknown }).properties;
-    if (props && typeof props === "object") return Object.keys(props as Record<string, unknown>);
+    if (props && typeof props === "object")
+      return Object.keys(props as Record<string, unknown>);
   }
   return [];
 }
@@ -59,7 +68,10 @@ function toolParamNames(schema: unknown): string[] {
  * the title and are worth neither the index space nor the result row. Only the
  * handful of hand-written ones say something new.
  */
-function isGeneratedDescription(toolName: string, description: string): boolean {
+function isGeneratedDescription(
+  toolName: string,
+  description: string
+): boolean {
   const fn = toolName.slice(toolName.indexOf("_") + 1);
   const decamelized = fn
     .replace(/([A-Z])/g, " $1")
@@ -83,7 +95,7 @@ function toolIndexes(): AdvancedIndex[] {
       if (params.length) {
         contents.push({
           heading: undefined,
-          content: `Parameters: ${params.join(", ")}.`,
+          content: `Parameters: ${params.join(", ")}.`
         });
       }
       // The full callable name stays searchable, so "items_getMaterial" still hits
@@ -99,12 +111,11 @@ function toolIndexes(): AdvancedIndex[] {
         description: generated ? tool.classification : tool.description,
         tag: "tools",
         breadcrumbs: ["API", mod.name],
-        structuredData: { headings: [], contents },
+        structuredData: { headings: [], contents }
       };
-    }),
+    })
   );
 }
-
 
 function resourceIndexes(): AdvancedIndex[] {
   return apiModules.flatMap((mod) =>
@@ -113,24 +124,27 @@ function resourceIndexes(): AdvancedIndex[] {
       // so a heading hit deep-links straight to "List customers" etc.
       const headings: StructuredData["headings"] = r.endpoints.map((e) => ({
         id: e.id,
-        content: e.title,
+        content: e.title
       }));
       // Every field name across the resource's endpoints — a search for a column lands here.
       const fields = Array.from(
-        new Set(r.endpoints.flatMap((e) => e.attributes.map((a) => a.name))),
+        new Set(r.endpoints.flatMap((e) => e.attributes.map((a) => a.name)))
       );
       const contents: StructuredData["contents"] = [
         {
           heading: undefined,
-          content: `The ${r.name} ${r.kind} (${r.table}) in the ${mod.name} module.`,
+          content: `The ${r.name} ${r.kind} (${r.table}) in the ${mod.name} module.`
         },
         ...r.endpoints.map((e) => ({
           heading: e.title,
-          content: `${e.method} ${e.path} — ${e.description}`,
-        })),
+          content: `${e.method} ${e.path} — ${e.description}`
+        }))
       ];
       if (fields.length) {
-        contents.push({ heading: undefined, content: `Fields: ${fields.join(", ")}.` });
+        contents.push({
+          heading: undefined,
+          content: `Fields: ${fields.join(", ")}.`
+        });
       }
       return {
         id: `/api/data/${mod.slug}/${r.slug}`,
@@ -139,9 +153,9 @@ function resourceIndexes(): AdvancedIndex[] {
         description: r.description,
         tag: "resources",
         breadcrumbs: ["Data API", mod.name],
-        structuredData: { headings, contents },
+        structuredData: { headings, contents }
       };
-    }),
+    })
   );
 }
 
@@ -165,9 +179,9 @@ function glossaryIndex(page: IndexablePage): AdvancedIndex {
       }),
       contents: entries.map((e) => ({
         heading: termSlug(getTermText(e)),
-        content: getDefinitionText(e),
-      })),
-    },
+        content: getDefinitionText(e)
+      }))
+    }
   };
 }
 
@@ -183,6 +197,6 @@ export function buildSearchIndexes(): AdvancedIndex[] {
     // No pill of its own; entries show under All.
     ...mdxIndexes(changelogSource.getPages(), "changelog", "Changelog"),
     ...resourceIndexes(),
-    ...toolIndexes(),
+    ...toolIndexes()
   ];
 }

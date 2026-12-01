@@ -3,9 +3,14 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 /** An operation's name split for display: `getJobs` → `get` + `Jobs`. */
-export function splitOperationName(label: string): { verb: string; entity: string } {
+export function splitOperationName(label: string): {
+  verb: string;
+  entity: string;
+} {
   const at = label.search(/[A-Z]/);
-  return at <= 0 ? { verb: label, entity: "" } : { verb: label.slice(0, at), entity: label.slice(at) };
+  return at <= 0
+    ? { verb: label, entity: "" }
+    : { verb: label.slice(0, at), entity: label.slice(at) };
 }
 
 /**

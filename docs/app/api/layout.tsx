@@ -3,9 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { ReactNode } from "react";
-import { ContextualNav } from "@/components/api/contextual-nav";
 import { ApiConfigProvider } from "@/components/api/config-context";
 import { Configurator } from "@/components/api/configurator";
+import { ContextualNav } from "@/components/api/contextual-nav";
 import { MainHeader } from "@/components/main-header";
 import { NavScrollChevron } from "@/components/nav-scroll-chevron";
 

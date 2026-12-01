@@ -92,9 +92,7 @@ export function typeLabel(node: JsonSchemaNode): string {
 }
 
 /** Child rows to reveal when a row is expanded, or null when it is a leaf. */
-function childrenOf(
-  node: JsonSchemaNode
-): {
+function childrenOf(node: JsonSchemaNode): {
   properties: Record<string, JsonSchemaNode>;
   required: Set<string>;
 } | null {
