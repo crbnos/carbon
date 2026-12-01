@@ -2,11 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import {
-  defineRecord,
-  expect,
-  type RecordContext
-} from "@carbon/testing/helpers";
+import { defineRecord, type RecordContext } from "@carbon/testing/helpers";
 
 /** What a depreciation and a revenue recognition run have alike. */
 const runActions = (page: string, { app, ui }: RecordContext) => ({
