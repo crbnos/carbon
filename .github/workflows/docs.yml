@@ -43,6 +43,7 @@ jobs:
                 apps/*/node_modules
                 docs/node_modules
                 packages/*/node_modules
+                ~/.cache/pnpm/lockfile-verified.jsonl
               key: node-modules-${{ hashFiles('pnpm-lock.yaml') }}
               restore-keys: |
                 node-modules-

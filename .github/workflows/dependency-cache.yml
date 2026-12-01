@@ -9,6 +9,9 @@ name: Dependency cache
 # that changes the lockfile restores the newest copy and lets
 # `pnpm install --frozen-lockfile` add and remove the difference.
 #
+# With it goes pnpm's record that this lockfile passed minimumReleaseAge: without
+# it, each job re-reads the registry for every package (20 seconds).
+#
 # On every push to main, not only lockfile changes: when the cache for the
 # lockfile is there, the job ends after the lookup; when it was evicted, this
 # saves it again.
@@ -42,6 +45,7 @@ jobs:
             apps/*/node_modules
             docs/node_modules
             packages/*/node_modules
+            ~/.cache/pnpm/lockfile-verified.jsonl
           key: node-modules-${{ hashFiles('pnpm-lock.yaml') }}
           lookup-only: true
       - if: steps.lookup.outputs.cache-hit != 'true'

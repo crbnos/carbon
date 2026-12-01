@@ -249,7 +249,7 @@ Interaction that must keep working belongs in a browser test (`e2e/ui`).
   merges into): those that import a changed file. It runs the whole suite when
   it changes a file every test depends on without importing it: anything under
   `packages/database`, `packages/dev` or `packages/config`, any `package.json`
-  or `tsconfig*.json`, the lockfile, `pnpm-workspace.yaml`, `.npmrc`,
+  or `tsconfig*.json`, the lockfile, `pnpm-workspace.yaml`,
   `patches/`, `.nvmrc`, `lingui.config.js`, the vitest config or the workflow
   (`forceRerunTriggers` in `e2e/vitest.config.ts`). A manual run and the
   nightly run on main run the whole suite. The log says which, and why. With

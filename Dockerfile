@@ -10,8 +10,11 @@ FROM node:24.22.1-slim AS deps
 WORKDIR /repo
 RUN corepack enable
 # Store on a cache mount, so a source-only commit relinks instead of refetching.
-ENV npm_config_store_dir=/pnpm/store
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc turbo.json lingui.config.js ./
+ENV pnpm_config_store_dir=/pnpm/store
+# The pull request checked the lockfile against minimumReleaseAge; here that
+# only re-reads the registry for every package.
+ENV pnpm_config_minimum_release_age=0
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json lingui.config.js ./
 # Only the apps this image can build — the rest would bust this layer for nothing.
 COPY apps/erp ./apps/erp
 COPY apps/mes ./apps/mes
@@ -27,8 +30,10 @@ ARG NODE_OPTIONS="--max-old-space-size=8024"
 ENV NODE_OPTIONS=${NODE_OPTIONS}
 # CI=1 as on any CI install: the postinstall leaves the MCP manifest to the task
 # that reads it. `build` makes it through turbo for erp; nothing else here does.
+# docs is here for docs/content alone: a project whose folder has no package.json
+# fails a frozen install unless it is left out.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store,sharing=locked \
-    CI=1 pnpm install --frozen-lockfile
+    CI=1 pnpm install --frozen-lockfile --filter '!docs'
 
 FROM deps AS build
 ARG APP
@@ -47,8 +52,11 @@ RUN rm -rf apps/${APP}/node_modules/.vite apps/${APP}/node_modules/.ignored_*
 FROM node:24.22.1-slim AS bootstrap-deps
 WORKDIR /repo
 RUN corepack enable
-ENV npm_config_store_dir=/pnpm/store
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+ENV pnpm_config_store_dir=/pnpm/store
+# The pull request checked the lockfile against minimumReleaseAge; here that
+# only re-reads the registry for every package.
+ENV pnpm_config_minimum_release_age=0
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches ./patches
 # @carbon/config is the package's one workspace dependency.
 COPY packages/config ./packages/config
@@ -121,13 +129,15 @@ RUN find node_modules -type f \( -name '*.d.ts' -o -name '*.d.mts' \
 FROM node:24.22.1-slim AS runner
 ARG APP
 WORKDIR /repo
-ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
+# Pre-seeded corepack cache: the start command is a pnpm script, and fetching
+# pnpm then would make a container's start wait on npmjs.
+COPY --from=deps /root/.cache/node/corepack /root/.cache/node/corepack
 ENV NODE_ENV=production
 ENV PORT=3000
 # Date derivation assumes UTC until company/location timezones are threaded everywhere
 ENV TZ=UTC
-COPY --from=deps /repo/package.json /repo/pnpm-lock.yaml /repo/pnpm-workspace.yaml /repo/.npmrc ./
+COPY --from=deps /repo/package.json /repo/pnpm-lock.yaml /repo/pnpm-workspace.yaml ./
 COPY --from=prod-deps /repo/node_modules ./node_modules
 COPY --from=prod-deps /repo/packages ./packages
 COPY --from=prod-deps /repo/apps/${APP} ./apps/${APP}

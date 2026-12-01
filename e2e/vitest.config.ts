@@ -93,7 +93,6 @@ const filesEveryTestDependsOn = [
   // Which versions of the dependencies install, and how.
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
-  ".npmrc",
   "patches/**",
   // The Node that runs the tests, in CI.
   ".nvmrc",

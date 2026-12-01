@@ -8,6 +8,49 @@ packages:
   - packages/*
   - e2e
 
+# The lockfile stays one YAML document, which Dependabot and the dependency
+# graph can read: pnpm otherwise records itself in a second one. corepack, mise
+# and pnpm/action-setup run the version `packageManager` pins.
+pmOnFail: ignore
+# An install always runs the root postinstall, which writes gitignored files.
+optimisticRepeatInstall: false
+# `pnpm run` never installs: a container starts the app with it.
+verifyDepsBeforeRun: false
+# Never link the agent skills packages ship.
+skills:
+  dirs: []
+
+autoInstallPeers: true
+# A peer is named by its version alone, so one package has one copy.
+dedupePeers: true
+strictPeerDependencies: false
+preferWorkspacePackages: true
+linkWorkspacePackages: true
+sharedWorkspaceLockfile: true
+preferOffline: true
+sideEffectsCache: true
+fetchRetries: 3
+networkConcurrency: 16
+workspaceConcurrency: 4
+
+# Whose install scripts run. Any other package with one fails the install.
+allowBuilds:
+  "@swc/core": true
+  "@tailwindcss/oxide": true
+  core-js: true
+  esbuild: true
+  protobufjs: true
+  sharp: true
+  simple-git-hooks: false
+  supabase: true
+  yarn: false
+
+patchedDependencies:
+  "@react-router/dev@7.18.4": patches/@react-router__dev@7.18.4.patch
+  "@vercel/react-router@1.2.6": patches/@vercel__react-router@1.2.6.patch
+  supabase@2.89.0: patches/supabase@2.89.0.patch
+  vite@8.3.3: patches/vite@8.3.3.patch
+
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
   - '@carbon/*'
@@ -15,6 +58,13 @@ minimumReleaseAgeExclude:
   - cross-spawn@6.0.7 || 7.1.0
 
 overrides:
+  # Optional peers some importers have and others do not, or at another major:
+  # each made a second copy of vite, vitest and what loads them.
+  "supports-color:peer": "-"
+  "cac:peer": "-"
+  "vite>jiti:peer": ^2.0.0
+  # It asks for ^11; the app has always given it this.
+  "motion-number>framer-motion:peer": 13.4.4
   react: 18.3.1
   react-dom: 18.3.1
   "@types/react": 18.3.28
