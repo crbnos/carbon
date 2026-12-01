@@ -34,6 +34,23 @@ describe("redirect", () => {
     expect(location(redirect(to))).toBe("/");
   });
 
+  it.each([
+    ["alone", "/x/a?_routes=root%2Croutes%2Fx", "/x/a"],
+    ["among others", "/x/a?tab=b&_routes=root&c=d#e", "/x/a?tab=b&c=d#e"],
+    [
+      "on a path that parses to //host",
+      "/.//evil.com?_routes=x",
+      "/.//evil.com"
+    ]
+  ])("drops React Router's _routes param: %s", (_label, to, expected) => {
+    expect(location(redirect(to))).toBe(expected);
+  });
+
+  it("leaves a query without _routes as it was written", () => {
+    const to = "/x/a?filter=a:b&index&redirectTo=%2Fx%3F_routes%3Droot";
+    expect(location(redirect(to))).toBe(to);
+  });
+
   it("keeps the status and headers it is given", () => {
     const response = redirect("/x", {
       status: 303,

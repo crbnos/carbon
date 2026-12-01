@@ -66,6 +66,19 @@ export function safePath(to: RedirectTarget, fallback: string = HOME): string {
   return isOwnPath(to) ? to : fallback;
 }
 
+// `_routes` is React Router's single-fetch transport param: which loaders one
+// data request runs. Loaders never see it, but middleware does, so a redirect
+// that forwards `request.url`'s query would put it in the page URL — and a later
+// reload of that page (a company switch) then runs only those loaders and fails
+// with "No result found for routeId". Every other target comes back as it was.
+function withoutRoutesParam(path: string): string {
+  const url = new URL(path, BASE);
+  if (!url.searchParams.has("_routes")) return path;
+  url.searchParams.delete("_routes");
+  // The path stays as written: the parser's own could read as `//host`.
+  return `${path.slice(0, path.indexOf("?"))}${url.search}${url.hash}`;
+}
+
 function redirectResponse(url: string, init: number | ResponseInit = 302) {
   const responseInit = typeof init === "number" ? { status: init } : init;
   const headers = new Headers(responseInit.headers);
@@ -91,7 +104,7 @@ export function redirect(to: RedirectTarget, init?: number | ResponseInit) {
     if (to) logger.warning("Refused a redirect target off this origin", { to });
     return redirectResponse(HOME, init);
   }
-  return redirectResponse(to, init);
+  return redirectResponse(withoutRoutesParam(to), init);
 }
 
 /**
