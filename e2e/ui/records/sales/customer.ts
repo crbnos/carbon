@@ -6,7 +6,6 @@ import {
   defineRecord,
   faker,
   form,
-  row,
   type TestFormInput,
   unique
 } from "@carbon/testing/helpers";
@@ -15,7 +14,14 @@ import type {
   customerLocationValidator,
   customerValidator
 } from "~/modules/sales/sales.models";
-import { address, listedLocation, oneOf, person, website } from "../made-up.ts";
+import {
+  address,
+  employee,
+  listedLocation,
+  oneOf,
+  person,
+  website
+} from "../made-up.ts";
 
 type CustomerInput = TestFormInput<typeof customerValidator>;
 
@@ -29,32 +35,29 @@ export const customer = defineRecord({
   name: "customer",
 
   /** With one location, and one contact there. */
-  async create({ app, ui, db, company }, input: CustomerInput = {}) {
+  async create(context, input: CustomerInput = {}) {
+    const { app, ui, db, company } = context;
     const customer = {
       name: unique(faker.company.name()),
       customerStatusId: "Active",
       customerTypeId: await oneOf(
-        db.from("customerType").select("name").eq("companyId", company.id)
-      ),
-      accountManagerId: await oneOf(
         db
-          .from("employees")
+          .selectFrom("customerType")
+          .where("companyId", "=", company.id)
           .select("name")
-          .eq("active", true)
-          .eq("companyId", company.id)
       ),
+      accountManagerId: await employee(context),
       website: website(),
       ...input
     };
     await app.open("/x/customer/new");
     await ui.save(newCustomer, customer);
-    const made = await row(
-      db
-        .from("customer")
-        .select("id")
-        .eq("name", customer.name)
-        .eq("companyId", company.id)
-    );
+    const made = await db
+      .selectFrom("customer")
+      .where("name", "=", customer.name)
+      .where("companyId", "=", company.id)
+      .select("id")
+      .executeTakeFirstOrThrow();
 
     const location = { name: faker.location.city(), ...address() };
     await app.open(`/x/customer/${made.id}/locations/new`);
@@ -84,51 +87,72 @@ export const customer = defineRecord({
   actions: () => ({}),
 
   questions: (customer, { db, company }) => ({
-    /** What the customer, its location and its contact hold of what was `entered`. */
+    /** What was saved of what was `entered`. */
     async saved() {
-      const { name, status, type, manager, website } = await row(
-        db
-          .from("customer")
-          .select(
-            "name, website, status:customerStatus(name), type:customerType(name), manager:user!customer_accountManagerId_fkey(fullName)"
-          )
-          .eq("id", customer.id)
-          .eq("companyId", company.id)
-      );
-      const location = await row(
-        db
-          .from("customerLocation")
-          .select(
-            "name, address!inner(addressLine1, addressLine2, city, stateProvince, postalCode, country(name))"
-          )
-          .eq("customerId", customer.id)
-      );
-      const contact = await row(
-        db
-          .from("customerContact")
-          .select(
-            "location:customerLocation(name), contact(email, firstName, lastName, title, mobilePhone, homePhone, workPhone, notes)"
-          )
-          .eq("customerId", customer.id)
-      );
       return {
-        customer: {
-          name,
-          customerStatusId: status?.name,
-          customerTypeId: type?.name,
-          accountManagerId: manager?.fullName?.trim(),
-          website
-        },
-        location: {
-          name: location.name,
-          addressLine1: location.address.addressLine1,
-          addressLine2: location.address.addressLine2,
-          city: location.address.city,
-          stateProvince: location.address.stateProvince,
-          postalCode: location.address.postalCode,
-          countryCode: location.address.country?.name
-        },
-        contact: { ...contact.contact, location: contact.location?.name }
+        customer: await db
+          .selectFrom("customer")
+          .innerJoin(
+            "customerStatus as status",
+            "status.id",
+            "customer.customerStatusId"
+          )
+          .innerJoin(
+            "customerType as type",
+            "type.id",
+            "customer.customerTypeId"
+          )
+          .innerJoin(
+            "user as manager",
+            "manager.id",
+            "customer.accountManagerId"
+          )
+          .where("customer.id", "=", customer.id)
+          .where("customer.companyId", "=", company.id)
+          .select([
+            "customer.name",
+            "customer.website",
+            "status.name as customerStatusId",
+            "type.name as customerTypeId",
+            "manager.fullName as accountManagerId"
+          ])
+          .executeTakeFirstOrThrow(),
+        location: await db
+          .selectFrom("customerLocation as location")
+          .innerJoin("address", "address.id", "location.addressId")
+          .innerJoin("country", "country.alpha2", "address.countryCode")
+          .where("location.customerId", "=", customer.id)
+          .select([
+            "location.name",
+            "address.addressLine1",
+            "address.addressLine2",
+            "address.city",
+            "address.stateProvince",
+            "address.postalCode",
+            "country.name as countryCode"
+          ])
+          .executeTakeFirstOrThrow(),
+        contact: await db
+          .selectFrom("customerContact as at")
+          .innerJoin("contact", "contact.id", "at.contactId")
+          .innerJoin(
+            "customerLocation as location",
+            "location.id",
+            "at.customerLocationId"
+          )
+          .where("at.customerId", "=", customer.id)
+          .select([
+            "contact.email",
+            "contact.firstName",
+            "contact.lastName",
+            "contact.title",
+            "contact.mobilePhone",
+            "contact.homePhone",
+            "contact.workPhone",
+            "contact.notes",
+            "location.name as location"
+          ])
+          .executeTakeFirstOrThrow()
       };
     }
   })

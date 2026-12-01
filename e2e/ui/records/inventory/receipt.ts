@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { defineRecord, row } from "@carbon/testing/helpers";
+import { defineRecord } from "@carbon/testing/helpers";
 import { journalOf } from "../journal.ts";
 import { acknowledgeRules } from "../rule-violation.ts";
 
@@ -38,13 +38,12 @@ export const receipt = defineRecord({
 
   questions: (receipt, context) => ({
     async status() {
-      const found = await row(
-        context.db
-          .from("receipt")
-          .select("status")
-          .eq("id", receipt.id)
-          .eq("companyId", context.company.id)
-      );
+      const found = await context.db
+        .selectFrom("receipt")
+        .where("id", "=", receipt.id)
+        .where("companyId", "=", context.company.id)
+        .select("status")
+        .executeTakeFirstOrThrow();
       return found.status;
     },
     /** What the receipt put in the general ledger: account number to amount. */

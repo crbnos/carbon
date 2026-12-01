@@ -3812,12 +3812,18 @@ importers:
       '@faker-js/faker':
         specifier: 10.6.0
         version: 10.6.0
-      '@supabase/supabase-js':
-        specifier: 'catalog:'
-        version: 2.117.2(@opentelemetry/api@1.9.0)
+      '@types/pg':
+        specifier: 8.15.6
+        version: 8.15.6
       e2e:
         specifier: 0.24.0
         version: 0.24.0(@ai-sdk/anthropic@4.0.65)(@ai-sdk/openai@4.0.78)(ai@7.0.116)
+      kysely:
+        specifier: 'catalog:'
+        version: 0.28.17
+      pg:
+        specifier: 8.20.0
+        version: 8.20.0
       typescript:
         specifier: 'catalog:'
         version: 7.1.0-beta

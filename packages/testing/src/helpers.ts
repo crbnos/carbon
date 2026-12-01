@@ -10,7 +10,7 @@ import { createUi, type Ui } from "./ui.ts";
 
 export { expect } from "e2e";
 export { faker };
-export { type Company, type Db, row, rows } from "./db.ts";
+export type { Company, Db } from "./db.ts";
 export {
   type BoundKind,
   bindRecord,
@@ -42,12 +42,9 @@ export const test = base.extend<
   db: [
     // oxlint-disable-next-line no-empty-pattern -- e2e reads what a fixture needs from this pattern
     async ({}, use) => {
-      await use(
-        connect(
-          setting("CARBON_TEST_API_URL"),
-          setting("CARBON_TEST_SERVICE_ROLE_KEY")
-        )
-      );
+      const db = connect(setting("CARBON_TEST_DATABASE_URL"));
+      await use(db);
+      await db.destroy();
     },
     { scope: "worker" }
   ],

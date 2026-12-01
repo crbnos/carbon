@@ -6,7 +6,6 @@ import {
   defineRecord,
   faker,
   form,
-  row,
   type TestFormInput,
   unique
 } from "@carbon/testing/helpers";
@@ -42,13 +41,12 @@ export const payment = defineRecord({
 
   questions: (payment, context) => ({
     header: () =>
-      row(
-        context.db
-          .from("payment")
-          .select("status, paymentType, totalAmount")
-          .eq("id", payment.id)
-          .eq("companyId", context.company.id)
-      ),
+      context.db
+        .selectFrom("payment")
+        .where("id", "=", payment.id)
+        .where("companyId", "=", context.company.id)
+        .select(["status", "paymentType", "totalAmount"])
+        .executeTakeFirstOrThrow(),
     /** What the payment put in the general ledger: account number to amount. */
     journal: () => journalOf(payment.id, context)
   })

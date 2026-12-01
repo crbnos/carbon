@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { faker, rows } from "@carbon/testing/helpers";
+import { faker, type RecordContext } from "@carbon/testing/helpers";
 import { formatAddress } from "@carbon/utils/address";
 import { getLocalTimeZone, today } from "@internationalized/date";
 
@@ -56,9 +56,21 @@ export function person() {
 
 /** One of the company's own, by the name its picker lists: a supplier type, a
  *  work center. The company must have one. */
-export async function oneOf(
-  query: Parameters<typeof rows<{ name: string | null }>>[0]
-) {
-  const names = (await rows(query)).flatMap(({ name }) => name?.trim() || []);
-  return faker.helpers.arrayElement(names.sort());
+export async function oneOf(query: {
+  execute(): Promise<{ name: string | null }[]>;
+}) {
+  const names = (await query.execute()).flatMap(({ name }) => name ?? []);
+  // A picker trims what it lists, and some people's names end in a space.
+  const listed = names.filter((name) => name === name.trim());
+  return faker.helpers.arrayElement(listed.sort());
 }
+
+/** Someone who works at the company. */
+export const employee = ({ db, company }: RecordContext) =>
+  oneOf(
+    db
+      .selectFrom("employees")
+      .where("active", "=", true)
+      .where("companyId", "=", company.id)
+      .select("name")
+  );

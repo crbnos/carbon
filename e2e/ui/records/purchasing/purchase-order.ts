@@ -6,8 +6,6 @@ import {
   defineRecord,
   faker,
   form,
-  row,
-  rows,
   type TestFormInput,
   unique
 } from "@carbon/testing/helpers";
@@ -49,13 +47,12 @@ export const purchaseOrder = defineRecord({
     await app.open("/x/purchase-order/new");
     await ui.save(newOrder, entered);
     // The test's supplier is new, so this is its only order.
-    const order = await row(
-      db
-        .from("purchaseOrder")
-        .select("id")
-        .eq("supplierId", supplier.id)
-        .eq("companyId", company.id)
-    );
+    const order = await db
+      .selectFrom("purchaseOrder")
+      .where("supplierId", "=", supplier.id)
+      .where("companyId", "=", company.id)
+      .select("id")
+      .executeTakeFirstOrThrow();
     return { id: order.id, supplierId: supplier.id, entered };
   },
 
@@ -85,13 +82,12 @@ export const purchaseOrder = defineRecord({
     async receive() {
       await app.open(`/x/purchase-order/${order.id}/details`);
       await ui.action("purchaseOrder.receive").tap({ waitForSubmission: true });
-      const receipt = await row(
-        db
-          .from("receipt")
-          .select("id")
-          .eq("sourceDocumentId", order.id)
-          .eq("companyId", company.id)
-      );
+      const receipt = await db
+        .selectFrom("receipt")
+        .where("sourceDocumentId", "=", order.id)
+        .where("companyId", "=", company.id)
+        .select("id")
+        .executeTakeFirstOrThrow();
       return { id: receipt.id };
     },
 
@@ -99,67 +95,87 @@ export const purchaseOrder = defineRecord({
     async invoice() {
       await app.open(`/x/purchase-order/${order.id}/details`);
       await ui.action("purchaseOrder.invoice").tap({ waitForSubmission: true });
-      const line = await row(
-        db
-          .from("purchaseInvoiceLine")
-          .select("invoiceId")
-          .eq("purchaseOrderId", order.id)
-          .eq("companyId", company.id)
-      );
+      const line = await db
+        .selectFrom("purchaseInvoiceLine")
+        .where("purchaseOrderId", "=", order.id)
+        .where("companyId", "=", company.id)
+        .select("invoiceId")
+        .executeTakeFirstOrThrow();
       return { id: line.invoiceId, supplierId: order.supplierId };
     }
   }),
 
   questions: (order, { db, company }) => ({
     async status() {
-      const found = await row(
-        db
-          .from("purchaseOrder")
-          .select("status")
-          .eq("id", order.id)
-          .eq("companyId", company.id)
-      );
+      const found = await db
+        .selectFrom("purchaseOrder")
+        .where("id", "=", order.id)
+        .where("companyId", "=", company.id)
+        .select("status")
+        .executeTakeFirstOrThrow();
       return found.status;
     },
     /** What the order holds of what was `entered`. */
     async saved() {
-      const found = await row(
-        db
-          .from("purchaseOrder")
-          .select(
-            "supplierReference, supplier!purchaseOrder_supplierId_fkey(name), location:supplierLocation(name, address!inner(addressLine1, addressLine2, city, stateProvince)), contact:supplierContact(contact(fullName))"
-          )
-          .eq("id", order.id)
-          .eq("companyId", company.id)
-      );
-      return {
-        supplierId: found.supplier?.name,
-        supplierReference: found.supplierReference,
-        supplierLocationId:
-          found.location &&
-          listedLocation(found.location.name, found.location.address),
-        supplierContactId: found.contact?.contact?.fullName
-      };
+      const {
+        name,
+        addressLine1,
+        addressLine2,
+        city,
+        stateProvince,
+        ...found
+      } = await db
+        .selectFrom("purchaseOrder")
+        .innerJoin("supplier", "supplier.id", "purchaseOrder.supplierId")
+        .innerJoin(
+          "supplierLocation as location",
+          "location.id",
+          "purchaseOrder.supplierLocationId"
+        )
+        .innerJoin("address", "address.id", "location.addressId")
+        .innerJoin(
+          "supplierContact as sells",
+          "sells.id",
+          "purchaseOrder.supplierContactId"
+        )
+        .innerJoin("contact as seller", "seller.id", "sells.contactId")
+        .where("purchaseOrder.id", "=", order.id)
+        .where("purchaseOrder.companyId", "=", company.id)
+        .select([
+          "supplier.name as supplierId",
+          "purchaseOrder.supplierReference",
+          "seller.fullName as supplierContactId",
+          "location.name",
+          "address.addressLine1",
+          "address.addressLine2",
+          "address.city",
+          "address.stateProvince"
+        ])
+        .executeTakeFirstOrThrow();
+      const address = { addressLine1, addressLine2, city, stateProvince };
+      return { ...found, supplierLocationId: listedLocation(name, address) };
     },
     /** What the order's one line holds of what was `entered`. */
     savedLine: () =>
-      row(
-        db
-          .from("purchaseOrderLine")
-          .select(
-            "description, requiredDate, promisedDate, purchaseQuantity, supplierUnitPrice"
-          )
-          .eq("purchaseOrderId", order.id)
-          .eq("companyId", company.id)
-      ),
+      db
+        .selectFrom("purchaseOrderLine")
+        .where("purchaseOrderId", "=", order.id)
+        .where("companyId", "=", company.id)
+        .select([
+          "description",
+          "requiredDate",
+          "promisedDate",
+          "purchaseQuantity",
+          "supplierUnitPrice"
+        ])
+        .executeTakeFirstOrThrow(),
     /** Each line's ordered quantity, price and received quantity. */
     lines: () =>
-      rows(
-        db
-          .from("purchaseOrderLine")
-          .select("purchaseQuantity, supplierUnitPrice, quantityReceived")
-          .eq("purchaseOrderId", order.id)
-          .eq("companyId", company.id)
-      )
+      db
+        .selectFrom("purchaseOrderLine")
+        .where("purchaseOrderId", "=", order.id)
+        .where("companyId", "=", company.id)
+        .select(["purchaseQuantity", "supplierUnitPrice", "quantityReceived"])
+        .execute()
   })
 });

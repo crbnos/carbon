@@ -6,7 +6,6 @@ import {
   defineRecord,
   faker,
   form,
-  row,
   type TestFormInput,
   unique
 } from "@carbon/testing/helpers";
@@ -15,7 +14,14 @@ import type {
   supplierLocationValidator,
   supplierValidator
 } from "~/modules/purchasing/purchasing.models";
-import { address, listedLocation, oneOf, person, website } from "../made-up.ts";
+import {
+  address,
+  employee,
+  listedLocation,
+  oneOf,
+  person,
+  website
+} from "../made-up.ts";
 
 type SupplierInput = TestFormInput<typeof supplierValidator>;
 
@@ -29,34 +35,34 @@ export const supplier = defineRecord({
   name: "supplier",
 
   /** With one location, and one contact there. */
-  async create({ app, ui, db, company }, input: SupplierInput = {}) {
+  async create(context, input: SupplierInput = {}) {
+    const { app, ui, db, company } = context;
     const supplier = {
       name: unique(faker.company.name()),
       supplierStageId: await oneOf(
-        db.from("supplierStage").select("name").eq("companyId", company.id)
+        db
+          .selectFrom("supplierStage")
+          .where("companyId", "=", company.id)
+          .select("name")
       ),
       supplierTypeId: await oneOf(
-        db.from("supplierType").select("name").eq("companyId", company.id)
-      ),
-      accountManagerId: await oneOf(
         db
-          .from("employees")
+          .selectFrom("supplierType")
+          .where("companyId", "=", company.id)
           .select("name")
-          .eq("active", true)
-          .eq("companyId", company.id)
       ),
+      accountManagerId: await employee(context),
       website: website(),
       ...input
     };
     await app.open("/x/supplier/new");
     await ui.save(newSupplier, supplier);
-    const made = await row(
-      db
-        .from("supplier")
-        .select("id")
-        .eq("name", supplier.name)
-        .eq("companyId", company.id)
-    );
+    const made = await db
+      .selectFrom("supplier")
+      .where("name", "=", supplier.name)
+      .where("companyId", "=", company.id)
+      .select("id")
+      .executeTakeFirstOrThrow();
 
     const location = { name: faker.location.city(), ...address() };
     await app.open(`/x/supplier/${made.id}/locations/new`);
@@ -102,60 +108,80 @@ export const supplier = defineRecord({
   questions: (supplier, { db, company }) => ({
     /** Pending, Active, Inactive or Rejected: only an Active supplier can be ordered from. */
     async status() {
-      const found = await row(
-        db
-          .from("supplier")
-          .select("supplierStatus")
-          .eq("id", supplier.id)
-          .eq("companyId", company.id)
-      );
+      const found = await db
+        .selectFrom("supplier")
+        .where("id", "=", supplier.id)
+        .where("companyId", "=", company.id)
+        .select("supplierStatus")
+        .executeTakeFirstOrThrow();
       return found.supplierStatus;
     },
-    /** What the supplier, its location and its contact hold of what was `entered`. */
+    /** What was saved of what was `entered`. */
     async saved() {
-      const { name, stage, type, manager, website } = await row(
-        db
-          .from("supplier")
-          .select(
-            "name, website, stage:supplierStage(name), type:supplierType(name), manager:user!supplier_accountManagerId_fkey(fullName)"
-          )
-          .eq("id", supplier.id)
-          .eq("companyId", company.id)
-      );
-      const location = await row(
-        db
-          .from("supplierLocation")
-          .select(
-            "name, address!inner(addressLine1, addressLine2, city, stateProvince, postalCode, country(name))"
-          )
-          .eq("supplierId", supplier.id)
-      );
-      const contact = await row(
-        db
-          .from("supplierContact")
-          .select(
-            "location:supplierLocation(name), contact(email, firstName, lastName, title, mobilePhone, homePhone, workPhone, notes)"
-          )
-          .eq("supplierId", supplier.id)
-      );
       return {
-        supplier: {
-          name,
-          supplierStageId: stage?.name,
-          supplierTypeId: type?.name,
-          accountManagerId: manager?.fullName?.trim(),
-          website
-        },
-        location: {
-          name: location.name,
-          addressLine1: location.address.addressLine1,
-          addressLine2: location.address.addressLine2,
-          city: location.address.city,
-          stateProvince: location.address.stateProvince,
-          postalCode: location.address.postalCode,
-          countryCode: location.address.country?.name
-        },
-        contact: { ...contact.contact, location: contact.location?.name }
+        supplier: await db
+          .selectFrom("supplier")
+          .innerJoin(
+            "supplierStage as stage",
+            "stage.id",
+            "supplier.supplierStageId"
+          )
+          .innerJoin(
+            "supplierType as type",
+            "type.id",
+            "supplier.supplierTypeId"
+          )
+          .innerJoin(
+            "user as manager",
+            "manager.id",
+            "supplier.accountManagerId"
+          )
+          .where("supplier.id", "=", supplier.id)
+          .where("supplier.companyId", "=", company.id)
+          .select([
+            "supplier.name",
+            "supplier.website",
+            "stage.name as supplierStageId",
+            "type.name as supplierTypeId",
+            "manager.fullName as accountManagerId"
+          ])
+          .executeTakeFirstOrThrow(),
+        location: await db
+          .selectFrom("supplierLocation as location")
+          .innerJoin("address", "address.id", "location.addressId")
+          .innerJoin("country", "country.alpha2", "address.countryCode")
+          .where("location.supplierId", "=", supplier.id)
+          .select([
+            "location.name",
+            "address.addressLine1",
+            "address.addressLine2",
+            "address.city",
+            "address.stateProvince",
+            "address.postalCode",
+            "country.name as countryCode"
+          ])
+          .executeTakeFirstOrThrow(),
+        contact: await db
+          .selectFrom("supplierContact as at")
+          .innerJoin("contact", "contact.id", "at.contactId")
+          .innerJoin(
+            "supplierLocation as location",
+            "location.id",
+            "at.supplierLocationId"
+          )
+          .where("at.supplierId", "=", supplier.id)
+          .select([
+            "contact.email",
+            "contact.firstName",
+            "contact.lastName",
+            "contact.title",
+            "contact.mobilePhone",
+            "contact.homePhone",
+            "contact.workPhone",
+            "contact.notes",
+            "location.name as location"
+          ])
+          .executeTakeFirstOrThrow()
       };
     }
   })

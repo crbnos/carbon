@@ -1,6 +1,6 @@
 # Browser tests
 
-These drive the built ERP and the built MES in a browser, in production mode, and check what they saved through Carbon's API. One run starts both, and a test uses either or both: one sign-in is good in the two. The dev server is never tested: it compiles pages as they are asked for, and the same tests took five times as long on it. They are written with `@carbon/testing` (`packages/testing`): the test ids the app renders, `ui` and `defineRecord`.
+These drive the built ERP and the built MES in a browser, in production mode, and check what they saved in its database. One run starts both, and a test uses either or both: one sign-in is good in the two. The dev server is never tested: it compiles pages as they are asked for, and the same tests took five times as long on it. They are written with `@carbon/testing` (`packages/testing`): the test ids the app renders, `ui` and `defineRecord`.
 
 | File | What it holds |
 | --- | --- |
@@ -28,7 +28,7 @@ The login page signs the test user in by email alone (the `DEV_BYPASS_EMAIL` sho
 
 A record fills its whole form: what the test does not say, it makes up with faker (`records/made-up.ts`). A run prints its seed; `CARBON_TEST_SEED=<seed>` makes up the same values again.
 
-To test another instance, where nothing is built or started and whose login takes the shortcut (a dev server), set `CARBON_TEST_ERP_URL`, `CARBON_TEST_MES_URL`, `CARBON_TEST_API_URL`, `CARBON_TEST_SERVICE_ROLE_KEY` and `CARBON_TEST_EMAIL`. Each run makes new records in that user's company and leaves them there.
+To test another instance, where nothing is built or started and whose login takes the shortcut (a dev server), set `CARBON_TEST_ERP_URL`, `CARBON_TEST_MES_URL`, `CARBON_TEST_DATABASE_URL` and `CARBON_TEST_EMAIL`. Each run makes new records in that user's company and leaves them there.
 
 ```ts
 import { expect, test } from "../test.ts";

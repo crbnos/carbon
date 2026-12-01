@@ -5,7 +5,6 @@
 import {
   defineRecord,
   form,
-  row,
   type TestFormInput
 } from "@carbon/testing/helpers";
 import type {
@@ -37,13 +36,12 @@ export const job = defineRecord({
     };
     await ui.save(newJob, entered);
     // The test's part is new, so this is its only job.
-    const made = await row(
-      db
-        .from("job")
-        .select("id, jobId")
-        .eq("itemId", input.part.id)
-        .eq("companyId", company.id)
-    );
+    const made = await db
+      .selectFrom("job")
+      .where("itemId", "=", input.part.id)
+      .where("companyId", "=", company.id)
+      .select(["id", "jobId"])
+      .executeTakeFirstOrThrow();
     return { id: made.id, jobId: made.jobId, entered };
   },
 
@@ -69,31 +67,26 @@ export const job = defineRecord({
 
   questions: (job, { db, company }) => ({
     /** What the job holds of what was `entered`. */
-    async saved() {
-      const found = await row(
-        db
-          .from("job")
-          .select(
-            "quantity, deadlineType, dueDate, item!job_itemId_fkey(readableId)"
-          )
-          .eq("id", job.id)
-          .eq("companyId", company.id)
-      );
-      return {
-        itemId: found.item?.readableId,
-        quantity: found.quantity,
-        deadlineType: found.deadlineType,
-        dueDate: found.dueDate
-      };
-    },
+    saved: () =>
+      db
+        .selectFrom("job")
+        .innerJoin("item", "item.id", "job.itemId")
+        .where("job.id", "=", job.id)
+        .where("job.companyId", "=", company.id)
+        .select([
+          "item.readableId as itemId",
+          "job.quantity",
+          "job.deadlineType",
+          "job.dueDate"
+        ])
+        .executeTakeFirstOrThrow(),
     /** The job's status and how much of it is done. */
     progress: () =>
-      row(
-        db
-          .from("job")
-          .select("status, quantity, quantityComplete")
-          .eq("id", job.id)
-          .eq("companyId", company.id)
-      )
+      db
+        .selectFrom("job")
+        .where("id", "=", job.id)
+        .where("companyId", "=", company.id)
+        .select(["status", "quantity", "quantityComplete"])
+        .executeTakeFirstOrThrow()
   })
 });

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { defineRecord, row, rows } from "@carbon/testing/helpers";
+import { defineRecord } from "@carbon/testing/helpers";
 import { journalOf } from "../journal.ts";
 import { acknowledgeRules } from "../rule-violation.ts";
 
@@ -32,35 +32,32 @@ export const shipment = defineRecord({
     async invoice() {
       await app.open(`/x/shipment/${shipment.id}/details`);
       await ui.action("shipment.invoice").tap({ waitForSubmission: true });
-      return row(
-        db
-          .from("salesInvoice")
-          .select("id, customerId")
-          .eq("shipmentId", shipment.id)
-          .eq("companyId", company.id)
-      );
+      return db
+        .selectFrom("salesInvoice")
+        .where("shipmentId", "=", shipment.id)
+        .where("companyId", "=", company.id)
+        .select(["id", "customerId"])
+        .executeTakeFirstOrThrow();
     }
   }),
 
   questions: (shipment, context) => ({
     async status() {
-      const found = await row(
-        context.db
-          .from("shipment")
-          .select("status")
-          .eq("id", shipment.id)
-          .eq("companyId", context.company.id)
-      );
+      const found = await context.db
+        .selectFrom("shipment")
+        .where("id", "=", shipment.id)
+        .where("companyId", "=", context.company.id)
+        .select("status")
+        .executeTakeFirstOrThrow();
       return found.status;
     },
     lines: () =>
-      rows(
-        context.db
-          .from("shipmentLine")
-          .select("shippedQuantity")
-          .eq("shipmentId", shipment.id)
-          .eq("companyId", context.company.id)
-      ),
+      context.db
+        .selectFrom("shipmentLine")
+        .where("shipmentId", "=", shipment.id)
+        .where("companyId", "=", context.company.id)
+        .select("shippedQuantity")
+        .execute(),
     /** What the shipment put in the general ledger: account number to amount. */
     journal: () => journalOf(shipment.id, context)
   })

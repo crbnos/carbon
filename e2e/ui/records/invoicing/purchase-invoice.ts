@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { defineRecord, row } from "@carbon/testing/helpers";
+import { defineRecord } from "@carbon/testing/helpers";
 import { journalOf } from "../journal.ts";
 import { newPayment, paymentInput } from "./payment.ts";
 
@@ -29,25 +29,23 @@ export const purchaseInvoice = defineRecord({
       await ui.action("purchaseInvoice.pay").tap();
       await ui.save(newPayment, paymentInput());
       // The test's supplier is new, so this is its only payment.
-      return row(
-        db
-          .from("payment")
-          .select("id")
-          .eq("supplierId", invoice.supplierId)
-          .eq("companyId", company.id)
-      );
+      return db
+        .selectFrom("payment")
+        .where("supplierId", "=", invoice.supplierId)
+        .where("companyId", "=", company.id)
+        .select("id")
+        .executeTakeFirstOrThrow();
     }
   }),
 
   questions: (invoice, context) => ({
     header: () =>
-      row(
-        context.db
-          .from("purchaseInvoices")
-          .select("status, balance")
-          .eq("id", invoice.id)
-          .eq("companyId", context.company.id)
-      ),
+      context.db
+        .selectFrom("purchaseInvoices")
+        .where("id", "=", invoice.id)
+        .where("companyId", "=", context.company.id)
+        .select(["status", "balance"])
+        .executeTakeFirstOrThrow(),
     /** What the invoice put in the general ledger: account number to amount. */
     journal: () => journalOf(invoice.id, context)
   })

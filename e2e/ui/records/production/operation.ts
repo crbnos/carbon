@@ -6,8 +6,6 @@ import {
   defineRecord,
   faker,
   form,
-  row,
-  rows,
   type TestFormInput
 } from "@carbon/testing/helpers";
 import type { nonScrapQuantityValidator } from "@mes/services/models";
@@ -38,24 +36,31 @@ export const operation = defineRecord({
       processId: input.process,
       workCenterId: await oneOf(
         db
-          .from("workCenter")
-          .select("name, workCenterProcess!inner(process!inner(name))")
-          .eq("workCenterProcess.process.name", input.process)
-          .eq("active", true)
-          .eq("companyId", company.id)
+          .selectFrom("workCenter")
+          .innerJoin(
+            "workCenterProcess as does",
+            "does.workCenterId",
+            "workCenter.id"
+          )
+          .innerJoin("process", "process.id", "does.processId")
+          .where("process.name", "=", input.process)
+          .where("workCenter.active", "=", true)
+          .where("workCenter.companyId", "=", company.id)
+          .select("workCenter.name")
       ),
       description: faker.commerce.productDescription(),
       laborTime: faker.number.int({ min: 1, max: 60 })
     };
     await ui.save(newOperation, entered);
-    const made = await row(
-      db
-        .from("jobOperation")
-        .select("id, process!inner(name)")
-        .eq("jobId", input.job.id)
-        .eq("process.name", input.process)
-        .eq("companyId", company.id)
-    );
+    // The test's job is new, so this is its only operation of the process.
+    const made = await db
+      .selectFrom("jobOperation")
+      .innerJoin("process", "process.id", "jobOperation.processId")
+      .where("jobOperation.jobId", "=", input.job.id)
+      .where("process.name", "=", input.process)
+      .where("jobOperation.companyId", "=", company.id)
+      .select("jobOperation.id")
+      .executeTakeFirstOrThrow();
     return { id: made.id, entered };
   },
 
@@ -75,42 +80,37 @@ export const operation = defineRecord({
 
   questions: (operation, { db, company }) => ({
     /** What the operation holds of what was `entered`. */
-    async saved() {
-      const found = await row(
-        db
-          .from("jobOperation")
-          .select(
-            "description, laborTime, process!inner(name), workCenter!jobOperation_workCenterId_fkey(name)"
-          )
-          .eq("id", operation.id)
-          .eq("companyId", company.id)
-      );
-      return {
-        processId: found.process.name,
-        workCenterId: found.workCenter?.name,
-        description: found.description,
-        laborTime: found.laborTime
-      };
-    },
+    saved: () =>
+      db
+        .selectFrom("jobOperation")
+        .innerJoin("process", "process.id", "jobOperation.processId")
+        .innerJoin("workCenter", "workCenter.id", "jobOperation.workCenterId")
+        .where("jobOperation.id", "=", operation.id)
+        .where("jobOperation.companyId", "=", company.id)
+        .select([
+          "process.name as processId",
+          "workCenter.name as workCenterId",
+          "jobOperation.description",
+          "jobOperation.laborTime"
+        ])
+        .executeTakeFirstOrThrow(),
     /** Its status and how many good parts are logged on it. */
     progress: () =>
-      row(
-        db
-          .from("jobOperation")
-          .select("status, quantityComplete")
-          .eq("id", operation.id)
-          .eq("companyId", company.id)
-      ),
+      db
+        .selectFrom("jobOperation")
+        .where("id", "=", operation.id)
+        .where("companyId", "=", company.id)
+        .select(["status", "quantityComplete"])
+        .executeTakeFirstOrThrow(),
     /** Its timers: what each one times, and whether it still runs. */
     timers: async () =>
       (
-        await rows(
-          db
-            .from("productionEvent")
-            .select("type, endTime")
-            .eq("jobOperationId", operation.id)
-            .eq("companyId", company.id)
-        )
+        await db
+          .selectFrom("productionEvent")
+          .where("jobOperationId", "=", operation.id)
+          .where("companyId", "=", company.id)
+          .select(["type", "endTime"])
+          .execute()
       ).map(({ type, endTime }) => ({ type, running: endTime === null }))
   })
 });

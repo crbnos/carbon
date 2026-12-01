@@ -16,8 +16,7 @@ import type { E2EConfig } from "e2e";
 // A test uses either app, or both. The dev servers are never tested.
 //
 // To test another instance, set CARBON_TEST_ERP_URL and the variables below:
-// nothing is started, and tests reach its data through the API only, as a
-// hosted instance allows.
+// nothing is started.
 const envFile = resolve(import.meta.dirname, "../../.env.local");
 const local = existsSync(envFile)
   ? parseEnv(readFileSync(envFile, "utf8"))
@@ -27,8 +26,7 @@ const local = existsSync(envFile)
 const localApi = local.PORT_API
   ? `http://localhost:${local.PORT_API}`
   : local.SUPABASE_URL;
-process.env.CARBON_TEST_API_URL ??= localApi;
-process.env.CARBON_TEST_SERVICE_ROLE_KEY ??= local.SUPABASE_SERVICE_ROLE_KEY;
+process.env.CARBON_TEST_DATABASE_URL ??= local.SUPABASE_DB_URL;
 process.env.CARBON_TEST_EMAIL ??= local.DEV_BYPASS_EMAIL;
 
 const elsewhere = process.env.CARBON_TEST_ERP_URL;

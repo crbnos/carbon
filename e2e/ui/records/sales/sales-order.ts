@@ -5,8 +5,6 @@
 import {
   defineRecord,
   form,
-  row,
-  rows,
   type TestFormInput,
   unique
 } from "@carbon/testing/helpers";
@@ -14,7 +12,7 @@ import type {
   salesOrderLineValidator,
   salesOrderValidator
 } from "~/modules/sales/sales.models";
-import { laterDate, listedLocation, oneOf } from "../made-up.ts";
+import { employee, laterDate, listedLocation } from "../made-up.ts";
 import { acknowledgeRules } from "../rule-violation.ts";
 
 type LineInput = TestFormInput<typeof salesOrderLineValidator>;
@@ -38,7 +36,8 @@ export type SalesOrderLineInput = Omit<LineInput, "itemId"> & {
 export const salesOrder = defineRecord({
   name: "salesOrder",
 
-  async create({ app, ui, db, company }, { customer }: { customer: Customer }) {
+  async create(context, { customer }: { customer: Customer }) {
+    const { app, ui, db, company } = context;
     const entered = {
       customerId: customer.name,
       customerReference: unique("PO").replace(" ", "-"),
@@ -47,47 +46,38 @@ export const salesOrder = defineRecord({
       customerLocationId: customer.location,
       requestedDate: laterDate(),
       promisedDate: laterDate(),
-      salesPersonId: await oneOf(
-        db
-          .from("employees")
-          .select("name")
-          .eq("active", true)
-          .eq("companyId", company.id)
-      )
+      salesPersonId: await employee(context)
     };
     await app.open("/x/sales-order/new");
     await ui.save(newOrder, entered);
     // The test's customer is new, so this is its only order.
-    const order = await row(
-      db
-        .from("salesOrder")
-        .select("id")
-        .eq("customerId", customer.id)
-        .eq("companyId", company.id)
-    );
+    const order = await db
+      .selectFrom("salesOrder")
+      .where("customerId", "=", customer.id)
+      .where("companyId", "=", company.id)
+      .select("id")
+      .executeTakeFirstOrThrow();
     return { id: order.id, entered };
   },
 
   actions: (order, { app, ui, db, company }) => {
     const status = async () =>
       (
-        await row(
-          db
-            .from("salesOrder")
-            .select("status")
-            .eq("id", order.id)
-            .eq("companyId", company.id)
-        )
+        await db
+          .selectFrom("salesOrder")
+          .where("id", "=", order.id)
+          .where("companyId", "=", company.id)
+          .select("status")
+          .executeTakeFirstOrThrow()
       ).status;
     const lineCount = async () =>
       (
-        await rows(
-          db
-            .from("salesOrderLine")
-            .select("id")
-            .eq("salesOrderId", order.id)
-            .eq("companyId", company.id)
-        )
+        await db
+          .selectFrom("salesOrderLine")
+          .where("salesOrderId", "=", order.id)
+          .where("companyId", "=", company.id)
+          .select("id")
+          .execute()
       ).length;
     return {
       async addLine(
@@ -128,91 +118,102 @@ export const salesOrder = defineRecord({
       async ship() {
         await app.open(`/x/sales-order/${order.id}/details`);
         await ui.action("salesOrder.ship").tap({ waitForSubmission: true });
-        return row(
-          db
-            .from("shipment")
-            .select("id")
-            .eq("sourceDocumentId", order.id)
-            .eq("companyId", company.id)
-        );
+        return db
+          .selectFrom("shipment")
+          .where("sourceDocumentId", "=", order.id)
+          .where("companyId", "=", company.id)
+          .select("id")
+          .executeTakeFirstOrThrow();
       }
     };
   },
 
   questions: (order, { db, company }) => ({
     async status() {
-      const found = await row(
-        db
-          .from("salesOrder")
-          .select("status")
-          .eq("id", order.id)
-          .eq("companyId", company.id)
-      );
+      const found = await db
+        .selectFrom("salesOrder")
+        .where("id", "=", order.id)
+        .where("companyId", "=", company.id)
+        .select("status")
+        .executeTakeFirstOrThrow();
       return found.status;
     },
     /** What the order holds of what was `entered`. */
     async saved() {
-      const header = await row(
-        db
-          .from("salesOrder")
-          .select(
-            "customerReference, customer!salesOrder_customerId_fkey(name), location:customerLocation(name, address!inner(addressLine1, addressLine2, city, stateProvince))"
-          )
-          .eq("id", order.id)
-          .eq("companyId", company.id)
-      );
-      const people = await row(
-        db
-          .from("salesOrder")
-          .select(
-            "salesPersonId, contact:customerContact!salesOrder_customerContactId_fkey(contact(fullName)), engineer:customerContact!salesOrder_customerEngineeringContactId_fkey(contact(fullName))"
-          )
-          .eq("id", order.id)
-          .eq("companyId", company.id)
-      );
-      const salesPerson = await row(
-        db
-          .from("user")
-          .select("fullName")
-          .eq("id", people.salesPersonId ?? "")
-      );
-      const dates = await row(
-        db
-          .from("salesOrderShipment")
-          .select("receiptRequestedDate, receiptPromisedDate")
-          .eq("id", order.id)
-          .eq("companyId", company.id)
-      );
-      return {
-        customerId: header.customer?.name,
-        customerReference: header.customerReference,
-        customerContactId: people.contact?.contact?.fullName,
-        customerEngineeringContactId: people.engineer?.contact?.fullName,
-        customerLocationId:
-          header.location &&
-          listedLocation(header.location.name, header.location.address),
-        requestedDate: dates.receiptRequestedDate,
-        promisedDate: dates.receiptPromisedDate,
-        salesPersonId: salesPerson.fullName?.trim()
-      };
+      const {
+        name,
+        addressLine1,
+        addressLine2,
+        city,
+        stateProvince,
+        ...found
+      } = await db
+        .selectFrom("salesOrder")
+        .innerJoin("customer", "customer.id", "salesOrder.customerId")
+        .innerJoin(
+          "customerLocation as location",
+          "location.id",
+          "salesOrder.customerLocationId"
+        )
+        .innerJoin("address", "address.id", "location.addressId")
+        .innerJoin(
+          "customerContact as buys",
+          "buys.id",
+          "salesOrder.customerContactId"
+        )
+        .innerJoin("contact as buyer", "buyer.id", "buys.contactId")
+        .innerJoin(
+          "customerContact as designs",
+          "designs.id",
+          "salesOrder.customerEngineeringContactId"
+        )
+        .innerJoin("contact as engineer", "engineer.id", "designs.contactId")
+        .innerJoin("user as seller", "seller.id", "salesOrder.salesPersonId")
+        .innerJoin(
+          "salesOrderShipment as shipment",
+          "shipment.id",
+          "salesOrder.id"
+        )
+        .where("salesOrder.id", "=", order.id)
+        .where("salesOrder.companyId", "=", company.id)
+        .select([
+          "customer.name as customerId",
+          "salesOrder.customerReference",
+          "buyer.fullName as customerContactId",
+          "engineer.fullName as customerEngineeringContactId",
+          "shipment.receiptRequestedDate as requestedDate",
+          "shipment.receiptPromisedDate as promisedDate",
+          "seller.fullName as salesPersonId",
+          "location.name",
+          "address.addressLine1",
+          "address.addressLine2",
+          "address.city",
+          "address.stateProvince"
+        ])
+        .executeTakeFirstOrThrow();
+      const address = { addressLine1, addressLine2, city, stateProvince };
+      return { ...found, customerLocationId: listedLocation(name, address) };
     },
     /** What the order's one line holds of what was `entered`. */
     savedLine: () =>
-      row(
-        db
-          .from("salesOrderLine")
-          .select("requestedDate, promisedDate, saleQuantity, unitPrice")
-          .eq("salesOrderId", order.id)
-          .eq("companyId", company.id)
-      ),
+      db
+        .selectFrom("salesOrderLine")
+        .where("salesOrderId", "=", order.id)
+        .where("companyId", "=", company.id)
+        .select(["requestedDate", "promisedDate", "saleQuantity", "unitPrice"])
+        .executeTakeFirstOrThrow(),
     /** Each line's ordered quantity, price, and what was shipped and invoiced of it. */
     lines: () =>
-      rows(
-        db
-          .from("salesOrderLine")
-          .select("saleQuantity, unitPrice, quantitySent, quantityInvoiced")
-          .eq("salesOrderId", order.id)
-          .eq("companyId", company.id)
-      )
+      db
+        .selectFrom("salesOrderLine")
+        .where("salesOrderId", "=", order.id)
+        .where("companyId", "=", company.id)
+        .select([
+          "saleQuantity",
+          "unitPrice",
+          "quantitySent",
+          "quantityInvoiced"
+        ])
+        .execute()
   })
 });
