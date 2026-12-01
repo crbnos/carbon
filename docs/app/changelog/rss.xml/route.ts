@@ -3,8 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createElement } from "react";
-import { FEED_COMPONENTS } from "@/lib/changelog-feed-components";
 import { escapeXml, RSS_ITEM_LIMIT, rfc822Date } from "@/lib/changelog";
+import { FEED_COMPONENTS } from "@/lib/changelog-feed-components";
 import { SITE } from "@/lib/seo";
 import { getChangelogEntries } from "@/lib/source";
 
@@ -18,7 +18,9 @@ async function entryHtml(entry: ChangelogEntry): Promise<string> {
   // Dynamic import: Next rejects a static react-dom/server import in app/.
   const { renderToStaticMarkup } = await import("react-dom/server");
   const MDX = entry.data.body;
-  return renderToStaticMarkup(createElement(MDX, { components: FEED_COMPONENTS }));
+  return renderToStaticMarkup(
+    createElement(MDX, { components: FEED_COMPONENTS })
+  );
 }
 
 function cdata(value: string): string {
@@ -45,7 +47,7 @@ export async function GET() {
         ),
         // Last, so the dispatcher's first-match parser never reads a tag from the body.
         `      <content:encoded>${cdata(bodies[index] ?? "")}</content:encoded>`,
-        "    </item>",
+        "    </item>"
       ]
         .filter(Boolean)
         .join("\n");
@@ -66,6 +68,6 @@ ${items}
 `;
 
   return new Response(xml, {
-    headers: { "Content-Type": "application/rss+xml; charset=utf-8" },
+    headers: { "Content-Type": "application/rss+xml; charset=utf-8" }
   });
 }
