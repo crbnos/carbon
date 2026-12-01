@@ -27555,6 +27555,9 @@ msgstr "Yöntemi Kaydet"
 msgid "Save signature"
 msgstr "İmzayı Kaydet"
 
+msgid "Save Step"
+msgstr "Adımı Kaydet"
+
 msgid "Save the form you're editing"
 msgstr "Düzenlemekte olduğunuz formu kaydet"
 
