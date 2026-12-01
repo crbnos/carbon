@@ -1,62 +1,91 @@
 # @carbon/printing
 
-Print job system — printer routing, label generation queue, ProxyBox delivery, and printing UI components.
+Printing: which printer a document goes to, the print job queue's types and
+reads, delivery to a printer, and the print buttons.
 
-## Always
+This file holds only what the code and the tests cannot say. How a feature
+behaves is in its tests; why a function does what it does is in its doc comment.
+If this file and the code disagree, the code is right: fix this file.
 
-- **Three exports**: `.` (registry, validators, assignments, DB services, types), `./printing.server` (cache, ProxyBox delivery, BinderyPress rendering), `./ui` (PrintingProvider, PrintButton, LabelDownloadModal).
-- **Invalidate Redis cache after printer changes** — call `invalidatePrinterCache(companyId)` after any `printerRoute` upsert/delete or assignment update. Cache key: `printing:{companyId}:{locationId}:{context}`.
-- **Follow the enqueue pattern**: `trigger("print-job", { sourceDocument, sourceDocumentId, companyId, userId, locationId?, workCenterId? })` from `@carbon/lib`. Both manual and auto-print paths use the same Inngest task.
-- **Wrap auto-print in try/catch** — check `getCachedPrinterConfig(...).autoPrint`, never let print failures block the parent business operation.
+## The rules are the test titles
 
-## Ask First
+This package has no tests. `e2e/database/settings/settings-operations.test.ts`
+covers the printer settings operations. Nothing covers routing, the cache or
+delivery.
 
-- Adding a new `sourceDocument` type to the registry (`packages/printing/src/registry.ts`)
-- Changing printer assignment resolution logic (`assignments.ts` — shared by server cache and client `usePrinting`)
-- Adding new document renderers (coordinate with `@carbon/documents`)
+Write a title as the rule ("a line of another company is not found"), never as
+the mechanism.
+
+## Rules no test proves yet
+
+The code states these. Add the test before you rely on one, then delete its
+line here.
+
+- The print functions never retry (`retries` is 0 in both). A retried delivery
+  would print the paper twice.
+- An automatic job is dropped when the same document was queued automatically
+  in the last 30 seconds.
+- A printer change clears the company's cached configuration
+  (`invalidatePrinterCache`).
+- Which printer a context resolves to is one function for the server cache and
+  the browser (`resolveContextAssignment`).
+- A failed automatic print never fails the operation that asked for it.
+
+## Where to start reading
+
+- Document to context to printer: `getPrinterContextForSource`,
+  `resolveContextAssignment` in `src/assignments.ts`.
+- What can be printed for a source document: `documentTypeRegistry`.
+- The cached answer the server uses: `getCachedPrinterConfig`.
+- Making and delivering a job:
+  `packages/jobs/src/inngest/functions/tasks/print-job/index.tsx` and
+  `packages/jobs/src/inngest/functions/tasks/print-job-deliver.ts`.
+- The browser side: `PrintingProvider`, `usePrinting`, `PrintButton`.
+
+## Domain terms
+
+- **Printer route** — one configured printer (`printerRoute`).
+- **Context** — the reason for a print, which picks the printer
+  (`printerContexts`). A source document maps to one context.
+- **Origin** — why a job exists: automatic, manual or a reprint
+  (`PrintJobOrigin`). Only automatic jobs are de-duplicated.
+- **Auto-print** — a setting per context (`autoPrint`). Manual and automatic
+  prints both go through the same job.
+- **Job status** — generating, queued, printing, then completed or failed
+  (`PrintJobStatus`).
+- **ProxyBox** — the device a job's content is sent to (`sendToProxyBox`).
+- **BinderyPress** — renders a label from the company's label template
+  (`renderWithBinderyPress`).
 
 ## Never
 
-- Set `retries > 0` on print Inngest functions — delivery timeouts are intentionally non-retriable to avoid duplicate physical prints
-- Import `./printing.server` in client/browser code — it's server-only (Redis, ProxyBox HTTP calls)
-- Skip the 30s auto-dedupe check for `origin="auto"` jobs
+- Give a print function retries.
+- Import `@carbon/printing/printing.server` from browser code. It reaches Redis
+  and the printer.
+- Let a print failure stop the business operation that queued it.
+- Change a printer route or assignment without clearing the cache.
+- Add a source document to the registry, or change how an assignment
+  resolves, without asking.
 
-## Validation Commands
+## How it connects
+
+- **packages/jobs** — generates and delivers jobs. It starts with `trigger`
+  and `print-job`.
+- **apps** — the manual print routes `apps/erp/app/routes/x+/print.tsx` and
+  `apps/mes/app/routes/x+/print.tsx`; the settings page
+  `apps/erp/app/routes/x+/settings+/printing.tsx`. The inventory module queues
+  the automatic prints.
+- **@carbon/kv** — the configuration cache.
+- **@carbon/documents** — the PDF and ZPL renderers.
+- The root export must stay free of server imports: the browser loads it.
+
+## Typecheck
 
 ```bash
-pnpm --filter @carbon/printing typecheck
-pnpm --filter @carbon/printing lint
+pnpm exec turbo run typecheck --filter=@carbon/printing
 ```
 
-## Key Patterns
+## Design records
 
-```typescript
-// Registry
-import { getDocumentTypesForSource, documentTypeRegistry } from "@carbon/printing";
-
-// Assignments & routing
-import { resolveContextAssignment, getPrinterContextForSource, printerContexts } from "@carbon/printing";
-// Contexts: default | shipping | receiving | inventory | kanban | workCenter
-// Sources: Shipment → shipping, Receipt → receiving, StockTransfer / PickingList / StorageUnit → inventory, Kanban → kanban
-
-// Server
-import { getCachedPrinterConfig, invalidatePrinterCache, sendToProxyBox } from "@carbon/printing/printing.server";
-
-// UI (in app layout)
-import { PrintingProvider, PrintButton } from "@carbon/printing/ui";
-```
-
-## Architecture
-
-1. **Enqueue** → `trigger("print-job", payload)` fires Inngest event
-2. **Generate** → `print-job/index.tsx` resolves printer config, loads the company's label templates for the printer's media size (`getLabelTemplatesForMediaSize`), renders each label with its label type's BinderyPress template or built-in, creates `printJob` rows
-3. **Deliver** → `print-job-deliver.ts` sends content to ProxyBox printer endpoint
-4. **Status**: `generating → queued → printing → completed | failed`
-
-## Cross-References
-
-- `.claude/rules/printing-system.md` — full architecture, request flow, gotchas
-- `@carbon/documents` — PDF (`@react-pdf/renderer`) and ZPL renderers
-- `packages/jobs/src/inngest/functions/tasks/print-job/` — Inngest generate/deliver functions
-- `apps/{erp,mes}/app/routes/x+/print.tsx` — manual print route
-- `apps/erp/app/routes/x+/settings+/printing.tsx` — printer settings UI
+- `.claude/rules/printing-system.md` — the architecture and the request flow.
+- `packages/printing/printing-integration.md`
