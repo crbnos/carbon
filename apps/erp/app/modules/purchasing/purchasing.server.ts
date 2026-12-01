@@ -646,12 +646,6 @@ export const updateSupplierQuotes = defineServiceFn({
           patch.currencyCode = supplier.data.currencyCode;
         }
       }
-    } else if (field === "currencyCode" && value) {
-      const rate = await getExchangeRate(client, companyId, value);
-      if (rate.error) {
-        return ctx.error("rule", rate.error.message, rate.error);
-      }
-      patch = { currencyCode: value, exchangeRate: rate.data };
     } else if (field === "expirationDate") {
       let expirationDate: CalendarDate | null = null;
       if (value) {
@@ -673,6 +667,14 @@ export const updateSupplierQuotes = defineServiceFn({
       };
     } else {
       patch = unchecked({ [field]: value ? value : null });
+    }
+
+    if (patch.currencyCode) {
+      const rate = await getExchangeRate(client, companyId, patch.currencyCode);
+      if (rate.error) {
+        return ctx.error("rule", rate.error.message, rate.error);
+      }
+      patch.exchangeRate = rate.data;
     }
 
     const update = await write(patch);
