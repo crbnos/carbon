@@ -8,7 +8,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { openSearch } from "@/components/search/search-command";
-import { operationLabel, splitOperationName, type ToolNavModule } from "@/lib/tools-data";
+import type { ToolNavModule } from "@/lib/nav-data";
+import { operationLabel, splitOperationName } from "@/lib/operation-label";
 
 const CLASS_DOT: Record<string, string> = {
   READ: "bg-ed-green-strong",

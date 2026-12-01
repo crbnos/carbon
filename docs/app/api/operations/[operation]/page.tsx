@@ -13,6 +13,7 @@ import {
   SchemaTable
 } from "@/components/api/schema-table";
 import { highlight } from "@/lib/highlight";
+import { operationLabel } from "@/lib/operation-label";
 import {
   buildOperationSamples,
   operationPath,
@@ -24,7 +25,6 @@ import { pageSeo } from "@/lib/seo";
 import {
   allToolParams,
   getTool,
-  operationLabel,
   type ToolClass
 } from "@/lib/tools-data";
 

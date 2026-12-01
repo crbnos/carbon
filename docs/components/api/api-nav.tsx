@@ -7,7 +7,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import type { NavModule } from "@/lib/api-data";
+import type { NavModule } from "@/lib/nav-data";
 
 const METHOD_COLOR: Record<string, string> = {
   GET: "text-ed-green-strong",

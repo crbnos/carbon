@@ -12,7 +12,8 @@ import {
   termSlug,
 } from "@carbon/content/glossary";
 import { changelogSource, guideSource, source } from "@/lib/source";
-import { operationLabel, toolModules } from "@/lib/tools-data";
+import { operationLabel } from "@/lib/operation-label";
+import { toolModules } from "@/lib/tools-data";
 
 const GLOSSARY_URL = "/docs/glossary";
 

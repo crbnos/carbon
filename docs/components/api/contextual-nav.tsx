@@ -6,8 +6,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { NavModule } from "@/lib/api-data";
-import type { ToolNavModule } from "@/lib/tools-data";
+import { operationsNavTree, resourcesNavTree } from "@/lib/nav-data";
 import { ApiNav } from "./api-nav";
 import { ApiSurfaceNav } from "./api-surface-nav";
 
@@ -19,13 +18,7 @@ import { ApiSurfaceNav } from "./api-surface-nav";
  * sidebar carries only the Carbon API, and the Data API is one quiet link at the
  * bottom — the escape hatch, sized like one.
  */
-export function ContextualNav({
-  operations,
-  tree,
-}: {
-  operations: ToolNavModule[];
-  tree: NavModule[];
-}) {
+export function ContextualNav() {
   const pathname = usePathname();
   const inDataApi = pathname === "/api/data" || pathname.startsWith("/api/data/");
 
@@ -41,14 +34,14 @@ export function ContextualNav({
           </svg>
           Carbon API
         </Link>
-        <ApiNav tree={tree} />
+        <ApiNav tree={resourcesNavTree} />
       </div>
     );
   }
 
   return (
     <div>
-      <ApiSurfaceNav operations={operations} />
+      <ApiSurfaceNav operations={operationsNavTree} />
       <div className="mt-4 border-t border-ed-hairline pt-3">
         <Link
           href="/api/data"
