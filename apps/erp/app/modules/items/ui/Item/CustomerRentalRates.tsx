@@ -27,9 +27,9 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { LuEllipsisVertical, LuPencil, LuTrash } from "react-icons/lu";
 import { useNavigate } from "react-router";
 import { DateTime, New } from "~/components";
+import Money from "~/components/Money";
 import { usePermissions } from "~/hooks";
 import type { getCustomerItemRentalRates } from "~/modules/sales/sales.service";
-import RentalMoney from "~/modules/sales/ui/Rentals/RentalMoney";
 import { path } from "~/utils/path";
 
 type CustomerRentalRate = NonNullable<
@@ -107,23 +107,23 @@ const CustomerRentalRates = ({ itemId, rates }: CustomerRentalRatesProps) => {
                         : "—")}
                   </Td>
                   <Td className="text-right">
-                    <RentalMoney
+                    <Money
                       value={rate.dayRate}
-                      currencyCode={rate.currencyCode}
+                      currency={rate.currencyCode}
                       rate
                     />
                   </Td>
                   <Td className="text-right">
-                    <RentalMoney
+                    <Money
                       value={rate.weekRate}
-                      currencyCode={rate.currencyCode}
+                      currency={rate.currencyCode}
                       rate
                     />
                   </Td>
                   <Td className="text-right">
-                    <RentalMoney
+                    <Money
                       value={rate.monthRate}
-                      currencyCode={rate.currencyCode}
+                      currency={rate.currencyCode}
                       rate
                     />
                   </Td>

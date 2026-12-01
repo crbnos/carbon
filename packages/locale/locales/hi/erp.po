@@ -31,6 +31,9 @@ msgstr ", {residual}% अवशेष"
 msgid ", {years}yr"
 msgstr ", {years}वर्ष"
 
+msgid ", rounded. Show the exact amount"
+msgstr ", पूर्णांकित। सटीक रकम दिखाएँ"
+
 #. placeholder {0}: fieldDef?.label ?? condition.field
 msgid "\"{0}\" isn't available on the selected surface(s). Pick another field."
 msgstr "\"{0}\" चयनित सतह(सतहों) पर उपलब्ध नहीं है। कोई अन्य फ़ील्ड चुनें।"
@@ -8538,6 +8541,9 @@ msgstr "माइलस्टोन, एलिमेंट, लिंक और 
 msgid "Copy"
 msgstr "कॉपी करें"
 
+msgid "Copy {plain}"
+msgstr "{plain} कॉपी करें"
+
 msgid "Copy agreement number"
 msgstr "समझौता संख्या की प्रतिलिपि बनाएँ"
 
@@ -13206,6 +13212,9 @@ msgstr "इस रन में निर्माण होने वाली 
 
 msgid "Evidence"
 msgstr "साक्ष्य"
+
+msgid "Exact amount"
+msgstr "सटीक रकम"
 
 msgid "Exceeds {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB total — remove some attachments to send."
 msgstr "{PO_EMAIL_ATTACHMENT_LIMIT_MB} MB कुल से अधिक है — भेजने के लिए कुछ अनुलग्नक निकालें।"
@@ -22618,6 +22627,9 @@ msgstr "बाहरी प्रसंस्करण"
 msgid "Outstanding"
 msgstr "बकाया"
 
+msgid "over <0/>"
+msgstr "<0/> से अधिक"
+
 msgid "Over estimate first"
 msgstr "पहले ओवर अनुमान करें"
 
@@ -27554,6 +27566,9 @@ msgstr "विधि सहेजें"
 
 msgid "Save signature"
 msgstr "हस्ताक्षर सहेजें"
+
+msgid "Save Step"
+msgstr "चरण सहेजें"
 
 msgid "Save the form you're editing"
 msgstr "जिस फॉर्म को आप संपादित कर रहे हैं उसे सहेजें"

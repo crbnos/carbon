@@ -155,10 +155,7 @@ const LeaseAssetsGrid = ({ lease, lines }: LeaseAssetsGridProps) => {
         header: t`Payment`,
         cell: ({ row }) =>
           row.original.paymentAmount > 0 ? (
-            <Money
-              value={row.original.paymentAmount}
-              currencyCode={currencyCode}
-            />
+            <Money value={row.original.paymentAmount} currency={currencyCode} />
           ) : (
             <span className="text-red-500">
               <Trans>No payment</Trans>

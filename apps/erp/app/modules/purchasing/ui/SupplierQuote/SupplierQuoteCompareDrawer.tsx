@@ -31,7 +31,8 @@ import {
   Thead,
   Tr,
   TruncatedTooltipText,
-  VStack
+  VStack,
+  MoneyText
 } from "@carbon/react";
 import { distinctItemText } from "@carbon/utils/items";
 import { pluralize } from "@carbon/utils/string";
@@ -40,6 +41,7 @@ import { useEffect, useMemo, useState } from "react";
 import { LuArrowLeft, LuImage, LuStar } from "react-icons/lu";
 import { Form, useFetcher, useNavigation } from "react-router";
 import type { z } from "zod";
+import Money from "~/components/Money";
 import { useUser } from "~/hooks";
 import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
 import { getPrivateUrl, path } from "~/utils/path";
@@ -322,7 +324,8 @@ const SupplierQuoteCompareBody = ({
                 }
                 isLoading={isSubmitting}
               >
-                Create Order ({formatter.format(orderTotal)})
+                Create Order (
+                <Money value={orderTotal} currency={baseCurrency} />)
               </Button>
             </Form>
           )}
@@ -499,7 +502,11 @@ const ComparisonView = ({
                                 "text-green-600"
                             )}
                           >
-                            {hasMatchingTier ? formatter.format(total) : "N/A"}
+                            {hasMatchingTier ? (
+                              <MoneyText value={total} formatter={formatter} />
+                            ) : (
+                              "N/A"
+                            )}
                           </span>
                         </HStack>
                       </HStack>
@@ -645,7 +652,10 @@ const ComparisonView = ({
                                       isBest && "text-green-600"
                                     )}
                                   >
-                                    {formatter.format(linePrice.unitPrice ?? 0)}
+                                    <MoneyText
+                                      value={linePrice.unitPrice ?? 0}
+                                      formatter={formatter}
+                                    />
                                     /ea
                                   </span>
                                 </HStack>
@@ -843,19 +853,37 @@ const LinePricingOptions = ({
                     </label>
                   </Td>
                   <Td>{option.quantity}</Td>
-                  <Td>{formatter.format(option.unitPrice ?? 0)}</Td>
-                  <Td>{formatter.format(option.shippingCost ?? 0)}</Td>
+                  <Td>
+                    <MoneyText
+                      value={option.unitPrice ?? 0}
+                      formatter={formatter}
+                    />
+                  </Td>
+                  <Td>
+                    <MoneyText
+                      value={option.shippingCost ?? 0}
+                      formatter={formatter}
+                    />
+                  </Td>
                   <Td>
                     {option.leadTime ?? 0}{" "}
                     {pluralize(option.leadTime ?? 0, "day")}
                   </Td>
-                  <Td>{formatter.format(option.taxAmount ?? 0)}</Td>
                   <Td>
-                    {formatter.format(
-                      (option.unitPrice ?? 0) * option.quantity +
+                    <MoneyText
+                      value={option.taxAmount ?? 0}
+                      formatter={formatter}
+                    />
+                  </Td>
+                  <Td>
+                    <MoneyText
+                      value={
+                        (option.unitPrice ?? 0) * option.quantity +
                         (option.shippingCost ?? 0) +
                         (option.taxAmount ?? 0)
-                    )}
+                      }
+                      formatter={formatter}
+                    />
                   </Td>
                 </Tr>
               ))

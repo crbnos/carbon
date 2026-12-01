@@ -280,6 +280,7 @@ import {
   ModalDrawerTypeProvider,
   useModalDrawerType
 } from "./ModalDrawer";
+import MoneyText from "./MoneyText";
 import type { MultiSelectProps } from "./MultiSelect";
 import { MultiSelect } from "./MultiSelect";
 import {
@@ -691,6 +692,7 @@ export {
   ModalPortal,
   ModalTitle,
   ModalTrigger,
+  MoneyText,
   MultiSelect,
   multiSelectTriggerVariants,
   NavRail,

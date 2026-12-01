@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { cn } from "@carbon/react";
+import { cn, MoneyText } from "@carbon/react";
 import {
   DEFAULT_CURRENCY_DECIMALS,
   moneyFormatOptions
@@ -63,7 +63,11 @@ const TrialBalanceList = memo(
       [locale]
     );
     const format = (value: number | null) =>
-      value == null || value === 0 ? "-" : formatter.format(value);
+      value == null || value === 0 ? (
+        "-"
+      ) : (
+        <MoneyText value={value} formatter={formatter} />
+      );
 
     // The close column only when the range crosses a fiscal year end.
     const showClose = useMemo(

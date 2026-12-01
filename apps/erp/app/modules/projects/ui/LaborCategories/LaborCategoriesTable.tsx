@@ -21,11 +21,12 @@ import {
 } from "react-icons/lu";
 import { useNavigate } from "react-router";
 import { Empty, Hyperlink, New, Table } from "~/components";
+import Money from "~/components/Money";
 import {
   useCompanyToday,
-  useCurrencyFormatter,
   usePermissions,
-  useUrlParams
+  useUrlParams,
+  useBaseCurrency
 } from "~/hooks";
 import { path } from "~/utils/path";
 import type { LaborCategory } from "../../types";
@@ -62,7 +63,7 @@ const LaborCategoriesTable = memo(
     const navigate = useNavigate();
     const permissions = usePermissions();
     const today = useCompanyToday();
-    const formatRate = useCurrencyFormatter({ rate: true });
+    const baseCurrency = useBaseCurrency();
     const roleLabels = useRdActivityRoleLabels();
 
     const columns = useMemo<ColumnDef<LaborCategoryRow>[]>(
@@ -94,7 +95,11 @@ const LaborCategoriesTable = memo(
             const rate = currentRate(row.original, today);
             return rate ? (
               <span className="tabular-nums">
-                {formatRate.format(Number(rate.costRate))}
+                <Money
+                  value={Number(rate.costRate)}
+                  currency={baseCurrency}
+                  rate
+                />
               </span>
             ) : (
               <span className="text-muted-foreground">—</span>
@@ -114,7 +119,7 @@ const LaborCategoriesTable = memo(
               <span className="text-muted-foreground">—</span>
             ) : (
               <span className="tabular-nums">
-                {formatRate.format(Number(billRate))}
+                <Money value={Number(billRate)} currency={baseCurrency} rate />
               </span>
             );
           },
@@ -145,7 +150,7 @@ const LaborCategoriesTable = memo(
           meta: { icon: <LuCheck /> }
         }
       ],
-      [t, today, formatRate, roleLabels]
+      [t, today, roleLabels, baseCurrency]
     );
 
     const renderContextMenu = useCallback(

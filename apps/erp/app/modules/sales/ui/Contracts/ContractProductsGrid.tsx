@@ -33,6 +33,7 @@ import {
 } from "~/components/Editable";
 import { Submit } from "~/components/Form";
 import { ConfirmDelete } from "~/components/Modals";
+import Money from "~/components/Money";
 import {
   rowMenuColumn,
   setupGridHeight,
@@ -56,7 +57,6 @@ import {
 } from "../../sales.models";
 import { contractLineFormValues, contractLineName } from "./contractGrid";
 import ContractLineForm from "./ContractLineForm";
-import ContractMoney from "./ContractMoney";
 import type { Contract, ContractLine } from "./types";
 
 type ProductRow = {
@@ -193,11 +193,7 @@ const ContractProductsGrid = ({
         accessorKey: "rate",
         header: t`Rate`,
         cell: ({ row }) => (
-          <ContractMoney
-            value={row.original.rate}
-            currencyCode={currencyCode}
-            rate
-          />
+          <Money value={row.original.rate} currency={currencyCode} rate />
         )
       },
       {
@@ -268,10 +264,7 @@ const ContractProductsGrid = ({
         header: t`Total`,
         cell: ({ row }) => (
           <span className="font-medium">
-            <ContractMoney
-              value={row.original.total}
-              currencyCode={currencyCode}
-            />
+            <Money value={row.original.total} currency={currencyCode} />
           </span>
         )
       }

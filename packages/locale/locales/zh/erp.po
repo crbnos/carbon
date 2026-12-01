@@ -31,6 +31,9 @@ msgstr ", {residual}% 残差"
 msgid ", {years}yr"
 msgstr ", {years}年"
 
+msgid ", rounded. Show the exact amount"
+msgstr "，已取整。显示精确金额"
+
 #. placeholder {0}: fieldDef?.label ?? condition.field
 msgid "\"{0}\" isn't available on the selected surface(s). Pick another field."
 msgstr "\"{0}\"在所选表面上不可用。请选择另一个字段。"
@@ -8538,6 +8541,9 @@ msgstr "复制里程碑、要素、链接和计划物料、人工和成本"
 msgid "Copy"
 msgstr "复制"
 
+msgid "Copy {plain}"
+msgstr "复制 {plain}"
+
 msgid "Copy agreement number"
 msgstr "复制协议编号"
 
@@ -13206,6 +13212,9 @@ msgstr "这次运行生产的所有产品都进入一个批次。车间无法更
 
 msgid "Evidence"
 msgstr "证据"
+
+msgid "Exact amount"
+msgstr "精确金额"
 
 msgid "Exceeds {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB total — remove some attachments to send."
 msgstr "超过 {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB 总限制 — 删除一些附件进行发送。"
@@ -22618,6 +22627,9 @@ msgstr "委外加工"
 msgid "Outstanding"
 msgstr "未清结"
 
+msgid "over <0/>"
+msgstr "超过 <0/>"
+
 msgid "Over estimate first"
 msgstr "优先显示超额估计"
 
@@ -27554,6 +27566,9 @@ msgstr "保存方法"
 
 msgid "Save signature"
 msgstr "保存签名"
+
+msgid "Save Step"
+msgstr "保存步骤"
 
 msgid "Save the form you're editing"
 msgstr "保存您正在编辑的表单"

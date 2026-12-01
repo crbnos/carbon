@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { toBaseAmount } from "@carbon/database/accounting-currency";
 import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
@@ -34,8 +35,9 @@ import {
 import { Enumerable } from "~/components/Enumerable";
 import { useAccounts } from "~/components/Form/Account";
 import { ConfirmDelete } from "~/components/Modals";
+import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
-import { useCurrencyFormatter, usePermissions } from "~/hooks";
+import { useBaseCurrency, useCurrencyFormatter, usePermissions } from "~/hooks";
 import { useCustomers, useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
 import { memoDirection, memoPage, memoStatus } from "../../invoicing.models";
@@ -52,6 +54,7 @@ type MemoRow = {
   supplierId: string | null;
   memoDate: string;
   currencyCode: string;
+  exchangeRate: number;
   amount: number;
   reasonAccount: string | null;
   reference: string | null;
@@ -72,7 +75,8 @@ const MemosTable = memo((props: MemosTableProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
   const navigate = useNavigate();
-  const currencyFormatter = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
+  const baseFormatter = useCurrencyFormatter({ currency: baseCurrency });
   const [customers] = useCustomers();
   const [suppliers] = useSuppliers();
   const accounts = useAccounts();
@@ -183,16 +187,21 @@ const MemosTable = memo((props: MemosTableProps) => {
       {
         accessorKey: "amount",
         header: t`Amount`,
-        cell: (item) => (
-          <span className="tabular-nums">
-            {currencyFormatter.format(item.getValue<number>())}
-          </span>
+        // In the memo's own currency; the total converts each row to base,
+        // since amounts in different currencies cannot be added.
+        cell: ({ row }) => (
+          <Money
+            value={row.original.amount}
+            currency={row.original.currencyCode}
+          />
         ),
         meta: {
           mobile: "P2",
           icon: <LuCoins />,
           renderTotal: true,
-          formatter: currencyFormatter.format
+          totalValue: (row) => toBaseAmount(row.amount, row.exchangeRate),
+          totalCurrency: baseCurrency,
+          formatter: baseFormatter.format
         }
       },
       {
@@ -240,7 +249,7 @@ const MemosTable = memo((props: MemosTableProps) => {
         cell: ({ row }) => row.original.reference ?? null
       }
     ],
-    [t, currencyFormatter, customers, suppliers, accounts, party]
+    [t, baseCurrency, baseFormatter, customers, suppliers, accounts, party]
   );
 
   return (

@@ -21,6 +21,7 @@ import { useFetcher } from "react-router";
 import { Table } from "~/components";
 import { EditableDate, EditableNumber } from "~/components/Editable";
 import { ConfirmDelete } from "~/components/Modals";
+import Money from "~/components/Money";
 import {
   rowMenuColumn,
   setupGridHeight,
@@ -36,7 +37,6 @@ import {
 import { path } from "~/utils/path";
 import ContractAmountsModal from "./ContractAmountsModal";
 import { contractLineName, lineColumnKey } from "./contractGrid";
-import ContractMoney from "./ContractMoney";
 import type { ContractRouteData } from "./types";
 
 type ContractInvoiceGridProps = Pick<
@@ -217,7 +217,7 @@ const ContractInvoiceGrid = ({
         cell: ({ row }) => {
           const value = row.original[lineColumnKey(index)];
           return typeof value === "number" ? (
-            <ContractMoney value={value} currencyCode={currencyCode} />
+            <Money value={value} currency={currencyCode} />
           ) : (
             <span className="text-muted-foreground">—</span>
           );
@@ -234,10 +234,7 @@ const ContractInvoiceGrid = ({
         header: t`Total`,
         cell: ({ row }) => (
           <span className="font-medium">
-            <ContractMoney
-              value={row.original.total}
-              currencyCode={currencyCode}
-            />
+            <Money value={row.original.total} currency={currencyCode} />
           </span>
         ),
         footer: () => (
@@ -444,7 +441,7 @@ export const Remaining = ({
     <span className="text-muted-foreground">—</span>
   ) : (
     <span className="font-medium text-red-500">
-      <ContractMoney value={value} currencyCode={currencyCode} />
+      <Money value={value} currency={currencyCode} />
     </span>
   );
 

@@ -31,6 +31,9 @@ msgstr ", {residual}% residual"
 msgid ", {years}yr"
 msgstr ", {years}ano"
 
+msgid ", rounded. Show the exact amount"
+msgstr ", arredondado. Mostrar o valor exato"
+
 #. placeholder {0}: fieldDef?.label ?? condition.field
 msgid "\"{0}\" isn't available on the selected surface(s). Pick another field."
 msgstr "\"{0}\" não está disponível na(s) superfície(s) selecionada(s). Escolha outro campo."
@@ -8538,6 +8541,9 @@ msgstr "Copia os marcos, elementos, links e materiais, mão de obra e custos pla
 msgid "Copy"
 msgstr "Copiar"
 
+msgid "Copy {plain}"
+msgstr "Copiar {plain}"
+
 msgid "Copy agreement number"
 msgstr "Copiar número do acordo"
 
@@ -13206,6 +13212,9 @@ msgstr "Tudo o que esta execução produz vai para um lote. O chão de fábrica 
 
 msgid "Evidence"
 msgstr "Evidência"
+
+msgid "Exact amount"
+msgstr "Valor exato"
 
 msgid "Exceeds {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB total — remove some attachments to send."
 msgstr "Excede {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB no total — remova alguns anexos para enviar."
@@ -22618,6 +22627,9 @@ msgstr "Beneficiamento externo"
 msgid "Outstanding"
 msgstr "Pendente"
 
+msgid "over <0/>"
+msgstr "acima de <0/>"
+
 msgid "Over estimate first"
 msgstr "Superestimar primeiro"
 
@@ -27554,6 +27566,9 @@ msgstr "Salvar Método"
 
 msgid "Save signature"
 msgstr "Salvar assinatura"
+
+msgid "Save Step"
+msgstr "Salvar Etapa"
 
 msgid "Save the form you're editing"
 msgstr "Salvar o formulário que você está editando"

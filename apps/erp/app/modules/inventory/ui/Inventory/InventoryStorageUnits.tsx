@@ -79,6 +79,7 @@ import ScrapReason from "~/components/Form/ScrapReason";
 import StorageUnit from "~/components/Form/StorageUnit";
 import { useUnitOfMeasure } from "~/components/Form/UnitOfMeasure";
 import { PhoneActionBar } from "~/components/Layout/Mobile/ChromeSlots";
+import Money from "~/components/Money";
 import {
   useCompanyToday,
   useCurrencyDecimals,
@@ -86,9 +87,9 @@ import {
   usePermissions,
   usePrinting,
   useQuantityFormatter,
-  useUser
+  useUser,
+  useBaseCurrency
 } from "~/hooks";
-import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
 import { useNonNettableStorageUnits } from "~/hooks/useNonNettableStorageUnits";
 import type {
   itemTrackingTypes,
@@ -385,8 +386,7 @@ const InventoryStorageUnits = ({
       ? path.to.api.itemSerialCosts(pickMethod.itemId, locationId)
       : null
   );
-  const costFormatter = useCurrencyFormatter({ rate: true });
-
+  const baseCurrency = useBaseCurrency();
   // Recosting one unit puts a number of the user's own on the books, so it
   // takes accounting update; only a FIFO / LIFO unit carries its own layer.
   const canRecost =
@@ -478,7 +478,7 @@ const InventoryStorageUnits = ({
     if (cost === undefined) return null;
     return cost > 0 ? (
       <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-        {costFormatter.format(cost)}
+        <Money value={cost} currency={baseCurrency} rate />
       </span>
     ) : (
       <span className="shrink-0 text-xs text-amber-600 dark:text-amber-400">

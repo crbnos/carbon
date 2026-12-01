@@ -353,7 +353,6 @@ overrides:
   botid>next:peer: '-'
   inngest>next:peer: '-'
   '@inngest/ai>typescript': '-'
-  motion-number>framer-motion:peer: 13.4.4
   react: 18.3.1
   react-dom: 18.3.1
   '@types/react': 18.3.28
@@ -950,9 +949,6 @@ importers:
       motion:
         specifier: 'catalog:'
         version: 12.38.0(@emotion/is-prop-valid@1.4.0)(react-dom@18.3.1)(react@18.3.1)
-      motion-number:
-        specifier: 0.1.7
-        version: 0.1.7(framer-motion@13.4.4)(react-dom@18.3.1)(react@18.3.1)
       nanoid:
         specifier: 5.1.16
         version: 5.1.16
@@ -3024,6 +3020,9 @@ importers:
 
   packages/lib:
     dependencies:
+      '@carbon/database':
+        specifier: workspace:*
+        version: link:../database
       '@carbon/documents':
         specifier: workspace:*
         version: link:../documents
@@ -3067,9 +3066,6 @@ importers:
       '@carbon/config':
         specifier: workspace:*
         version: link:../config
-      '@carbon/database':
-        specifier: workspace:*
-        version: link:../database
       '@carbon/notifications':
         specifier: workspace:*
         version: link:../notifications
@@ -14333,13 +14329,6 @@ packages:
 
   motion-dom@13.4.4:
     resolution: {integrity: sha512-z2qN3RUABSci4G7cr5aHTFhqPNCWJsEMMfRlzxqtANQsSCIbVJmHvMV288m5x7doEQBTYbRTWbKdztmquCn4Sw==}
-
-  motion-number@0.1.7:
-    resolution: {integrity: sha512-WOqZSqimX/OTNoFsz6Hk67r1omeUmtC2jH2x6Zy7/gNVnh98AOTrkINygXLR2xoef8k7iVDoKwk4PUcrxI+bog==}
-    peerDependencies:
-      framer-motion: 13.4.4
-      react: 18.3.1
-      react-dom: 18.3.1
 
   motion-utils@12.39.0:
     resolution: {integrity: sha512-8nadJAJjTtqRkmRF36FoJTrywK9nnFmnPwnSMyxaOCU7GDjN9RTMJIxx9De8ErM+vpPhMccr/6fo5WciyQLnMQ==}
@@ -28593,12 +28582,6 @@ snapshots:
   motion-dom@13.4.4:
     dependencies:
       motion-utils: 13.3.0
-
-  motion-number@0.1.7(framer-motion@13.4.4)(react-dom@18.3.1)(react@18.3.1):
-    dependencies:
-      framer-motion: 13.4.4(react-dom@18.3.1)(react@18.3.1)
-      react: 18.3.1
-      react-dom: 18.3.1(react@18.3.1)
 
   motion-utils@12.39.0: {}
 
