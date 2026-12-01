@@ -8,6 +8,7 @@ import {
   fetchAllByIds,
   getCompanyTimeZone
 } from "@carbon/database";
+import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
 import { round } from "@carbon/database/precision";
 import { storage } from "@carbon/files";
 import { notFoundResponse } from "@carbon/lib/production/event-writes";
@@ -19,9 +20,15 @@ import type { JSONContent } from "@carbon/react";
 import { async } from "@carbon/utils/async";
 import { type FlatTree, flattenTree, generateBomIds } from "@carbon/utils/bom";
 import { datetime } from "@carbon/utils/datetime";
+import {
+  checkStepFiles,
+  hasRequiredPhoto,
+  type StepFileToStore
+} from "@carbon/utils/photo-captures";
 import { requireAffected } from "@carbon/utils/require-affected";
 import type { TrackedActivityAttributes } from "@carbon/utils/types";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+import { sql } from "kysely";
 import type { z } from "zod";
 import { erpPosting } from "#/services/erp";
 import { materialStockShortages } from "#/utils/materialStock";
@@ -734,11 +741,21 @@ export async function getUpstreamOperations(
     .order("order", { ascending: true });
 }
 
+// The record's step files go with it (the foreign key cascades); their storage
+// objects are removed after the delete. A failed removal leaves an orphaned
+// object, never a missing photo, so it is logged and the delete stands.
 export async function deleteAttributeRecord(
   client: SupabaseClient<Database>,
   args: { id: string; companyId: string; userId: string }
 ) {
-  return requireAffected(
+  const files = await client
+    .from("jobOperationStepRecordFile")
+    .select("path")
+    .eq("stepRecordId", args.id)
+    .eq("companyId", args.companyId);
+  if (files.error) return { data: null, error: files.error };
+
+  const deleted = await requireAffected(
     client
       .from("jobOperationStepRecord")
       .delete()
@@ -747,6 +764,170 @@ export async function deleteAttributeRecord(
       .eq("createdBy", args.userId)
       .select("id")
   );
+  if (!deleted.error) {
+    await removeStepFileObjects(
+      client,
+      args.companyId,
+      (files.data ?? []).map((file) => file.path)
+    );
+  }
+  return deleted;
+}
+
+/** Removes step files' storage objects. A failure is logged, never thrown. */
+export async function removeStepFileObjects(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  paths: string[]
+) {
+  if (paths.length === 0) return;
+  try {
+    const removed = await storage(client).company(companyId).remove(paths);
+    if (removed.error) {
+      log.error("Failed to remove step file objects", {
+        error: removed.error,
+        companyId,
+        paths
+      });
+    }
+  } catch (error) {
+    log.error("Failed to remove step file objects", {
+      error,
+      companyId,
+      paths
+    });
+  }
+}
+
+type StepRecordFiles = { stepRecordId: string; files: StepFileToStore[] };
+
+/**
+ * Makes each record's step files the list given. A file kept with the same
+ * path and photo capture keeps its row, so its createdBy and createdAt stand;
+ * the rest are deleted and the new ones inserted. Returns the paths no record
+ * uses any more, for the caller to remove from storage after the commit.
+ * Call it after the records' upsert in the same transaction: the upsert holds
+ * each record's row lock, so a second record of the same step waits.
+ */
+async function writeStepFiles(
+  trx: KyselyTx,
+  args: { companyId: string; userId: string; records: StepRecordFiles[] }
+): Promise<string[]> {
+  if (args.records.length === 0) return [];
+  const key = (stepRecordId: string, path: string, photoCaptureId: unknown) =>
+    `${stepRecordId}\n${path}\n${photoCaptureId ?? ""}`;
+
+  const existing = await trx
+    .selectFrom("jobOperationStepRecordFile")
+    .select(["id", "stepRecordId", "path", "photoCaptureId", "sortOrder"])
+    .where(
+      "stepRecordId",
+      "in",
+      args.records.map((record) => record.stepRecordId)
+    )
+    .where("companyId", "=", args.companyId)
+    .execute();
+
+  const wanted = new Map(
+    args.records.flatMap((record) =>
+      record.files.map(
+        (file) =>
+          [
+            key(record.stepRecordId, file.path, file.photoCaptureId),
+            file
+          ] as const
+      )
+    )
+  );
+  const wantedPaths = new Set(
+    args.records.flatMap((record) =>
+      record.files.map((file) => `${record.stepRecordId}\n${file.path}`)
+    )
+  );
+  const existingKeys = new Set(
+    existing.map((file) =>
+      key(file.stepRecordId, file.path, file.photoCaptureId)
+    )
+  );
+
+  const removed = existing.filter(
+    (file) =>
+      !wanted.has(key(file.stepRecordId, file.path, file.photoCaptureId))
+  );
+  const renumbered = existing.flatMap((file) => {
+    const next = wanted.get(
+      key(file.stepRecordId, file.path, file.photoCaptureId)
+    );
+    return next && next.sortOrder !== file.sortOrder
+      ? [{ id: file.id, sortOrder: next.sortOrder }]
+      : [];
+  });
+  const inserted = args.records.flatMap((record) =>
+    record.files
+      .filter(
+        (file) =>
+          !existingKeys.has(
+            key(record.stepRecordId, file.path, file.photoCaptureId)
+          )
+      )
+      .map((file) => ({
+        stepRecordId: record.stepRecordId,
+        photoCaptureId: file.photoCaptureId,
+        label: file.label,
+        path: file.path,
+        fileName: file.fileName,
+        contentType: file.contentType ?? null,
+        sortOrder: file.sortOrder,
+        companyId: args.companyId,
+        createdBy: args.userId
+      }))
+  );
+
+  // Delete first: a new photo for a photo capture takes the unique slot the
+  // replaced one held.
+  if (removed.length > 0) {
+    await trx
+      .deleteFrom("jobOperationStepRecordFile")
+      .where(
+        "id",
+        "in",
+        removed.map((file) => file.id)
+      )
+      .where("companyId", "=", args.companyId)
+      .execute();
+  }
+  if (renumbered.length > 0) {
+    await trx
+      .updateTable("jobOperationStepRecordFile")
+      .set({
+        sortOrder: sql<number>`case "id" ${sql.join(
+          renumbered.map(
+            (file) => sql`when ${file.id} then ${file.sortOrder}::integer`
+          ),
+          sql` `
+        )} end`,
+        updatedBy: args.userId,
+        updatedAt: sql`now()`
+      })
+      .where(
+        "id",
+        "in",
+        renumbered.map((file) => file.id)
+      )
+      .where("companyId", "=", args.companyId)
+      .execute();
+  }
+  if (inserted.length > 0) {
+    await trx
+      .insertInto("jobOperationStepRecordFile")
+      .values(inserted)
+      .execute();
+  }
+
+  // A path re-filed under another photo capture is still in use.
+  return removed
+    .filter((file) => !wantedPaths.has(`${file.stepRecordId}\n${file.path}`))
+    .map((file) => file.path);
 }
 
 export async function finishJobOperation(
@@ -1038,7 +1219,9 @@ export async function getJobOperationProcedure(
   const [attributes, parameters] = await Promise.all([
     client
       .from("jobOperationStep")
-      .select("*, jobOperationStepRecord(*), jobOperationStepSlide(*)")
+      .select(
+        "*, jobOperationStepRecord(*, jobOperationStepRecordFile(*)), jobOperationStepSlide(*)"
+      )
       .eq("operationId", operationId),
     client
       .from("jobOperationParameter")
@@ -1118,7 +1301,7 @@ export async function getJobAttributesByOperationId(
 ) {
   return client
     .from("jobOperationStep")
-    .select("*, jobOperationStepRecord(*)")
+    .select("*, jobOperationStepRecord(*, jobOperationStepRecordFile(*))")
     .eq("operationId", operationId);
 }
 
@@ -1333,6 +1516,8 @@ export type BatchStep = {
   minValue: number | null;
   maxValue: number | null;
   listValues: string[] | null;
+  // Read with `parsePhotoCaptures`.
+  photoCaptures: Json | null;
   // The reference material, taken from the first member carrying the step
   // (the same procedure step on every job).
   description: Json | null;
@@ -1402,7 +1587,7 @@ export async function getBatchWorkInstructions(
     client
       .from("jobOperationStep")
       .select(
-        "id, operationId, name, type, sortOrder, required, unitOfMeasureCode, minValue, maxValue, listValues, description, jobOperationStepSlide(id, imagePath, caption, sortOrder, annotations), jobOperationStepRecord(index, value, numericValue, booleanValue, userValue)"
+        "id, operationId, name, type, sortOrder, required, unitOfMeasureCode, minValue, maxValue, listValues, photoCaptures, description, jobOperationStepSlide(id, imagePath, caption, sortOrder, annotations), jobOperationStepRecord(index, value, numericValue, booleanValue, userValue)"
       )
       .in("operationId", memberIds)
       .eq("companyId", args.companyId),
@@ -1428,6 +1613,7 @@ export async function getBatchWorkInstructions(
         minValue: step.minValue ?? null,
         maxValue: step.maxValue ?? null,
         listValues: step.listValues ?? null,
+        photoCaptures: step.photoCaptures ?? null,
         description: step.description ?? null,
         slides: step.jobOperationStepSlide ?? [],
         perMember: []
@@ -2744,25 +2930,39 @@ export async function getWorkCentersByCompany(
   return { data: mergedData, error: null };
 }
 
+/** Where a step's photos are uploaded; a record may only point inside it. */
+const stepFilePrefix = (step: {
+  companyId: string;
+  operationId: string;
+  id: string;
+}) => `${step.companyId}/job/${step.operationId}/${step.id}/`;
+
 // `refusal` is a message for the operator: a Measurement step was sent with no
-// value.
+// value, or an Inspection step without its required photos. `removedPaths` are
+// the replaced photos, for the caller to remove from storage.
 export async function insertAttributeRecord(
   client: SupabaseClient<Database>,
+  db: Kysely<KyselyDatabase>,
   data: Omit<z.infer<typeof stepRecordValidator>, "trackedEntityId"> & {
     companyId: string;
     createdBy: string;
   }
-) {
+): Promise<{
+  error: unknown;
+  refusal: string | null;
+  removedPaths: string[];
+}> {
+  const { files, ...record } = data;
   // Callers pass a service-role client and the step id comes from the form.
   // The upsert's conflict target is (jobOperationStepId, index), so a foreign
   // step id would overwrite — and re-tenant — another company's record.
   const step = await client
     .from("jobOperationStep")
-    .select("id, type")
+    .select("id, type, operationId, photoCaptures")
     .eq("id", data.jobOperationStepId)
     .eq("companyId", data.companyId)
     .maybeSingle();
-  if (step.error) return { error: step.error, refusal: null };
+  if (step.error) return { error: step.error, refusal: null, removedPaths: [] };
   if (!step.data) {
     log.warning("insertAttributeRecord: step not found in company", {
       companyId: data.companyId,
@@ -2770,21 +2970,65 @@ export async function insertAttributeRecord(
     });
     return {
       error: notFoundResponse("Job operation step not found").error,
-      refusal: null
+      refusal: null,
+      removedPaths: []
     };
+  }
+
+  const checked = checkStepFiles({
+    stepType: step.data.type,
+    photoCaptures: step.data.photoCaptures,
+    files: files ?? [],
+    legacyValue: data.value,
+    pathPrefix: stepFilePrefix({ ...step.data, companyId: data.companyId })
+  });
+  if (!checked.ok) {
+    return { error: null, refusal: checked.refusal, removedPaths: [] };
   }
 
   // The record window refuses an empty measurement (measurementStepRecordValidator);
   // this route validates with the general validator, so repeat the rule here.
   if (step.data.type === "Measurement" && data.numericValue === undefined) {
-    return { error: null, refusal: "Enter the measurement" };
+    return {
+      error: null,
+      refusal: "Enter the measurement",
+      removedPaths: []
+    };
   }
 
-  const record = await client.from("jobOperationStepRecord").upsert(data, {
-    onConflict: "jobOperationStepId, index",
-    ignoreDuplicates: false
-  });
-  return { error: record.error, refusal: null };
+  // An Inspection photo lives only in its step files.
+  const values = {
+    ...record,
+    value: step.data.type === "Inspection" ? null : record.value
+  };
+  try {
+    const removedPaths = await db.transaction().execute(async (trx) => {
+      const written = await trx
+        .insertInto("jobOperationStepRecord")
+        .values(values)
+        .onConflict((oc) =>
+          oc.columns(["jobOperationStepId", "index"]).doUpdateSet({
+            value: values.value,
+            numericValue: values.numericValue,
+            booleanValue: values.booleanValue,
+            userValue: values.userValue,
+            createdBy: values.createdBy,
+            updatedBy: values.createdBy,
+            updatedAt: sql`now()`
+          })
+        )
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      return writeStepFiles(trx, {
+        companyId: data.companyId,
+        userId: data.createdBy,
+        records: [{ stepRecordId: written.id, files: checked.files }]
+      });
+    });
+    return { error: null, refusal: null, removedPaths };
+  } catch (error) {
+    return { error, refusal: null, removedPaths: [] };
+  }
 }
 
 // The batch view's Record: one step written for several members in one upsert,
@@ -2793,45 +3037,131 @@ export async function insertAttributeRecord(
 // service role and the ids come from the form.
 export async function insertBatchStepRecords(
   client: SupabaseClient<Database>,
+  db: Kysely<KyselyDatabase>,
   args: {
     batchId: string;
     companyId: string;
     createdBy: string;
     records: z.infer<typeof batchStepRecordsValidator>["records"];
   }
-): Promise<{ error: { message: string } | null }> {
+): Promise<{
+  error: { message: string } | null;
+  refusal: string | null;
+  removedPaths: string[];
+}> {
   const members = await client
     .from("jobOperation")
     .select("id")
     .eq("jobOperationBatchId", args.batchId)
     .eq("companyId", args.companyId);
-  if (members.error) return { error: members.error };
+  if (members.error) {
+    return { error: members.error, refusal: null, removedPaths: [] };
+  }
 
   const stepIds = [...new Set(args.records.map((r) => r.jobOperationStepId))];
   const steps = await client
     .from("jobOperationStep")
-    .select("id")
+    .select("id, type, operationId, photoCaptures")
     .in("id", stepIds)
     .in(
       "operationId",
       (members.data ?? []).map((m) => m.id)
     )
     .eq("companyId", args.companyId);
-  if (steps.error) return { error: steps.error };
+  if (steps.error) {
+    return { error: steps.error, refusal: null, removedPaths: [] };
+  }
   if ((steps.data ?? []).length !== stepIds.length) {
-    return { error: { message: "A step is not part of this batch" } };
+    return {
+      error: { message: "A step is not part of this batch" },
+      refusal: null,
+      removedPaths: []
+    };
+  }
+  const stepById = new Map((steps.data ?? []).map((step) => [step.id, step]));
+
+  // Every job's photos are checked before any job is written.
+  const checked: {
+    values: Database["public"]["Tables"]["jobOperationStepRecord"]["Insert"];
+    files: StepFileToStore[];
+  }[] = [];
+  for (const { files, ...record } of args.records) {
+    const step = stepById.get(record.jobOperationStepId);
+    if (!step) {
+      return {
+        error: { message: "A step is not part of this batch" },
+        refusal: null,
+        removedPaths: []
+      };
+    }
+    const check = checkStepFiles({
+      stepType: step.type,
+      photoCaptures: step.photoCaptures,
+      files: files ?? [],
+      legacyValue: record.value,
+      pathPrefix: stepFilePrefix({ ...step, companyId: args.companyId })
+    });
+    if (!check.ok) {
+      return { error: null, refusal: check.refusal, removedPaths: [] };
+    }
+    checked.push({
+      values: {
+        // Undefined fields are written as null, as the multi-row upsert did.
+        value: step.type === "Inspection" ? null : (record.value ?? null),
+        numericValue: record.numericValue ?? null,
+        booleanValue: record.booleanValue ?? null,
+        userValue: record.userValue ?? null,
+        jobOperationStepId: record.jobOperationStepId,
+        index: 0,
+        companyId: args.companyId,
+        createdBy: args.createdBy
+      },
+      files: check.files
+    });
   }
 
-  const upsert = await client.from("jobOperationStepRecord").upsert(
-    args.records.map((record) => ({
-      ...record,
-      index: 0,
-      companyId: args.companyId,
-      createdBy: args.createdBy
-    })),
-    { onConflict: "jobOperationStepId, index", ignoreDuplicates: false }
-  );
-  return { error: upsert.error };
+  try {
+    const removedPaths = await db.transaction().execute(async (trx) => {
+      const written = await trx
+        .insertInto("jobOperationStepRecord")
+        .values(checked.map((record) => record.values))
+        .onConflict((oc) =>
+          oc.columns(["jobOperationStepId", "index"]).doUpdateSet((eb) => ({
+            value: eb.ref("excluded.value"),
+            numericValue: eb.ref("excluded.numericValue"),
+            booleanValue: eb.ref("excluded.booleanValue"),
+            userValue: eb.ref("excluded.userValue"),
+            createdBy: eb.ref("excluded.createdBy"),
+            updatedBy: eb.ref("excluded.createdBy"),
+            updatedAt: sql`now()`
+          }))
+        )
+        .returning(["id", "jobOperationStepId"])
+        .execute();
+      const recordIdByStep = new Map(
+        written.map((row) => [row.jobOperationStepId, row.id])
+      );
+      return writeStepFiles(trx, {
+        companyId: args.companyId,
+        userId: args.createdBy,
+        records: checked.flatMap((record) => {
+          const stepRecordId = recordIdByStep.get(
+            record.values.jobOperationStepId
+          );
+          return stepRecordId ? [{ stepRecordId, files: record.files }] : [];
+        })
+      });
+    });
+    return { error: null, refusal: null, removedPaths };
+  } catch (error) {
+    return {
+      error: {
+        message: error instanceof Error ? error.message : String(error)
+      },
+      refusal: null,
+      removedPaths: []
+    };
+  }
 }
 
 // Manager override: record every step of an operation that has no record yet for this unit
@@ -2848,7 +3178,11 @@ export async function completeAllStepsForUnit(
     createdBy: string;
   }
 ): Promise<{
-  data: { count: number; backflushError: Error | null } | null;
+  data: {
+    count: number;
+    skippedForPhotos: number;
+    backflushError: Error | null;
+  } | null;
   error: PostgrestError | null;
 }> {
   // Scope by companyId: this runs with the service-role client (RLS bypassed) and
@@ -2856,16 +3190,24 @@ export async function completeAllStepsForUnit(
   // reading or stamping another company's steps.
   const steps = await client
     .from("jobOperationStep")
-    .select("id, jobOperationStepRecord(index)")
+    .select("id, type, photoCaptures, jobOperationStepRecord(index)")
     .eq("operationId", args.operationId)
     .eq("companyId", args.companyId);
   if (steps.error) return { data: null, error: steps.error };
 
-  const missing = (steps.data ?? []).filter(
+  const unrecorded = (steps.data ?? []).filter(
     (s) => !(s.jobOperationStepRecord ?? []).some((r) => r.index === args.index)
   );
+  // A required photo has no override: the operator still takes it.
+  const needsPhotos = (s: (typeof unrecorded)[number]) =>
+    s.type === "Inspection" && hasRequiredPhoto(s.photoCaptures);
+  const missing = unrecorded.filter((s) => !needsPhotos(s));
+  const skippedForPhotos = unrecorded.length - missing.length;
   if (missing.length === 0) {
-    return { data: { count: 0, backflushError: null }, error: null };
+    return {
+      data: { count: 0, skippedForPhotos, backflushError: null },
+      error: null
+    };
   }
 
   const insert = await client.from("jobOperationStepRecord").upsert(
@@ -2893,7 +3235,11 @@ export async function completeAllStepsForUnit(
   });
 
   return {
-    data: { count: missing.length, backflushError: backflush.error ?? null },
+    data: {
+      count: missing.length,
+      skippedForPhotos,
+      backflushError: backflush.error ?? null
+    },
     error: null
   };
 }

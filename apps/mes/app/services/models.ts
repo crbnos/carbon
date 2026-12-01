@@ -121,6 +121,20 @@ export const convertEntityValidator = z.object({
  */
 export const inspectionFailedResult = "Failed";
 
+// The photos of an Inspection step, already uploaded under the step's folder.
+// Which ones a record needs is `checkStepFiles`'s decision, on the server.
+const stepFiles = z
+  .array(
+    z.object({
+      path: z.string().min(1),
+      fileName: z.string().min(1),
+      contentType: zfd.text(z.string().optional()),
+      photoCaptureId: zfd.text(z.string().optional())
+    })
+  )
+  .optional()
+  .default([]);
+
 export const stepRecordValidator = z.object({
   index: zfd.numeric(z.number()),
   // The unit a serial step is recorded for; the server keys the record by its
@@ -132,7 +146,8 @@ export const stepRecordValidator = z.object({
   booleanValue: zfd
     .text(z.enum(["true", "false"]).transform((val) => val === "true"))
     .optional(),
-  userValue: zfd.text(z.string().optional())
+  userValue: zfd.text(z.string().optional()),
+  files: stepFiles
 });
 
 // The record window starts a Measurement step empty, so recording one needs a
@@ -154,7 +169,8 @@ export const batchStepRecordsValidator = z.object({
         booleanValue: zfd
           .text(z.enum(["true", "false"]).transform((val) => val === "true"))
           .optional(),
-        userValue: zfd.text(z.string().optional())
+        userValue: zfd.text(z.string().optional()),
+        files: stepFiles
       })
     )
     .min(1, { message: "Record at least one job" })
