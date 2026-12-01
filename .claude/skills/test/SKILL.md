@@ -27,8 +27,8 @@ ls .ai/playbooks/                            # hints on reaching a page
 - A **browser test** covers the flow → run it (`pnpm --filter @carbon/e2e ui
   <module>`). Drive by hand only what it does not check.
 - A **playbook** matches (e.g. `create-sales-order.md`) → use its route, setup
-  and selector notes. It may be old: believe the page, not the playbook, and
-  never report a step as passed because a playbook says so.
+  and selector notes. It is old: believe the page, not the playbook, and never
+  report a step as passed because a playbook says so.
 
 ## Step 2: Decide what to test
 
@@ -126,37 +126,18 @@ the remaining tests.
 
 ## Step 6: Keep what is worth keeping (after every PASS)
 
-Decide for each flow, in this order:
-
-1. **It must keep working** and answers the three questions in
+1. **The flow must keep working** and answers the three questions in
    `.claude/rules/testing.md` → write a browser test in `e2e/ui`
    (`packages/testing/AGENTS.md`), run it, and delete the playbook it replaces.
    What Postgres alone decides is a database test instead. If the request did
    not ask for tests, name the flow in the report and ask.
-2. **Reaching the page took working out**, and the next agent will go there for
-   another reason → write or update one hint, `.ai/playbooks/<page>.md`.
-3. **Neither** → write nothing. The evidence goes in the run log and the PR.
+2. **Anything worth knowing about the page** (the data it needs, a field that
+   behaves oddly, why a step is there) → a comment in that test or its record,
+   where a change to the page makes it fail.
+3. **Nothing else is kept.** Never write or update a playbook: the folder is
+   being emptied. The evidence of this run goes in the run log and the PR.
 
-A hint is named for a page or a flow (`create-quote.md`), never for a change, a
-fix or a plan phase. It holds how to get there, not what was verified:
-
-```markdown
-# <Page or flow>
-
-Last used: <YYYY-MM-DD>
-Route: /x/<route>
-
-## Setup
-- <data it needs, e.g. "at least one supplier exists">
-
-## Getting there
-- <steps, with the field labels and the button text to requestSubmit>
-
-## Selector Notes
-- <tricky fields, by label, position or role; never refs like `@e5`>
-```
-
-A bug you meet is fixed or filed, never written into a hint as a known failure.
+A bug you meet is fixed or filed, never written down as a known failure.
 
 ## Step 7: Report, then cleanup
 
