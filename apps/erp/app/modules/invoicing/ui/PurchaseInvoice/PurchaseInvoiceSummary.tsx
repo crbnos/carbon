@@ -31,6 +31,7 @@ import { DateTime, MethodIcon, SupplierAvatar } from "~/components";
 import { useAccounts } from "~/components/Form/Account";
 import { useUnitOfMeasure } from "~/components/Form/UnitOfMeasure";
 import Money from "~/components/Money";
+import { SummaryHeaderTotal } from "~/components/SummaryHeaderTotal";
 import { SummaryLineList, SummaryLineRow } from "~/components/SummaryLineRow";
 import {
   useCurrencyFormatter,
@@ -532,6 +533,22 @@ const PurchaseInvoiceSummary = ({
                 />
               </span>
             )}
+            <SummaryHeaderTotal
+              value={
+                <Money
+                  value={total}
+                  currency={company?.baseCurrencyCode ?? "USD"}
+                />
+              }
+              secondaryValue={
+                shouldConvertCurrency ? (
+                  <Money
+                    value={supplierTotal}
+                    currency={routeData?.purchaseInvoice?.currencyCode ?? "USD"}
+                  />
+                ) : undefined
+              }
+            />
           </div>
         </HStack>
       </CardHeader>

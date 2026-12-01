@@ -30,6 +30,7 @@ import { Link, useParams } from "react-router";
 import { CustomerAvatar, DateTime, MethodIcon } from "~/components";
 import { useUnitOfMeasure } from "~/components/Form/UnitOfMeasure";
 import Money from "~/components/Money";
+import { SummaryHeaderTotal } from "~/components/SummaryHeaderTotal";
 import { SummaryLineList, SummaryLineRow } from "~/components/SummaryLineRow";
 import {
   useCurrencyFormatter,
@@ -489,6 +490,22 @@ const SalesInvoiceSummary = ({
                 />
               </span>
             )}
+            <SummaryHeaderTotal
+              value={
+                <Money
+                  value={total}
+                  currency={company?.baseCurrencyCode ?? "USD"}
+                />
+              }
+              secondaryValue={
+                shouldConvertCurrency ? (
+                  <Money
+                    value={customerTotal}
+                    currency={routeData?.salesInvoice?.currencyCode ?? "USD"}
+                  />
+                ) : undefined
+              }
+            />
           </div>
         </HStack>
       </CardHeader>

@@ -27567,6 +27567,9 @@ msgstr "Enregistrer la méthode"
 msgid "Save signature"
 msgstr "Enregistrer la signature"
 
+msgid "Save Step"
+msgstr "Enregistrer l'étape"
+
 msgid "Save the form you're editing"
 msgstr "Enregistrer le formulaire que vous modifiez"
 

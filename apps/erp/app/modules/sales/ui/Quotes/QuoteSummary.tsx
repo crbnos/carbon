@@ -33,6 +33,7 @@ import { LuChevronRight, LuImage } from "react-icons/lu";
 import { Link, useParams } from "react-router";
 import { CustomerAvatar, DateTime, RevisionSuffix } from "~/components";
 import Money from "~/components/Money";
+import { SummaryHeaderTotal } from "~/components/SummaryHeaderTotal";
 import { SummaryLineList, SummaryLineRow } from "~/components/SummaryLineRow";
 import {
   useCurrencyDecimals,
@@ -784,6 +785,15 @@ const QuoteSummary = ({
                 />
               </span>
             )}
+            <SummaryHeaderTotal
+              value={
+                <Money
+                  value={total}
+                  currency={routeData?.quote?.currencyCode ?? "USD"}
+                  decimalPlaces={currencyDecimals}
+                />
+              }
+            />
           </div>
         </HStack>
       </CardHeader>

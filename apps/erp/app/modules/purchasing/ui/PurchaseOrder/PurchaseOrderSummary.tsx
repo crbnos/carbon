@@ -39,6 +39,7 @@ import { useAccounts } from "~/components/Form/Account";
 import { useUnitOfMeasure } from "~/components/Form/UnitOfMeasure";
 import { useShowRecordPanel } from "~/components/Layout/Panels";
 import Money from "~/components/Money";
+import { SummaryHeaderTotal } from "~/components/SummaryHeaderTotal";
 import { SummaryLineList, SummaryLineRow } from "~/components/SummaryLineRow";
 import {
   useCurrencyFormatter,
@@ -644,6 +645,14 @@ const PurchaseOrderSummary = ({
                 />
               </span>
             )}
+            <SummaryHeaderTotal
+              value={<Money value={total} currency={baseCurrency} />}
+              secondaryValue={
+                shouldConvertCurrency ? (
+                  <Money value={supplierTotal} currency={orderCurrency} />
+                ) : undefined
+              }
+            />
           </div>
         </HStack>
       </CardHeader>

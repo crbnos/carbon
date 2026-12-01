@@ -27567,6 +27567,9 @@ msgstr "Zapisz metodę"
 msgid "Save signature"
 msgstr "Zapisz podpis"
 
+msgid "Save Step"
+msgstr "Zapisz krok"
+
 msgid "Save the form you're editing"
 msgstr "Zapisz formularz, który edytujesz"
 

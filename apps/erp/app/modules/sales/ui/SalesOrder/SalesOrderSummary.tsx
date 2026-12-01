@@ -55,6 +55,7 @@ import { Link, useParams } from "react-router";
 import { CustomerAvatar, DateTime, Hyperlink, MethodIcon } from "~/components";
 import { Confirm } from "~/components/Modals";
 import Money from "~/components/Money";
+import { SummaryHeaderTotal } from "~/components/SummaryHeaderTotal";
 import { SummaryLineList, SummaryLineRow } from "~/components/SummaryLineRow";
 import {
   useCurrencyDecimals,
@@ -214,6 +215,15 @@ const SalesOrderSummary = ({
                   />
                 </span>
               )}
+              <SummaryHeaderTotal
+                value={
+                  <Money
+                    value={total}
+                    currency={routeData?.salesOrder?.currencyCode ?? "USD"}
+                    decimalPlaces={currencyDecimals}
+                  />
+                }
+              />
               {routeData?.quote?.digitalQuoteAcceptedBy && (
                 <span className="text-xs text-muted-foreground tracking-tight flex flex-row items-center gap-x-1">
                   <Trans>via Digital Quote</Trans>
