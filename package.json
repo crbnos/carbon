@@ -34,7 +34,7 @@
     "zod": "catalog:"
   },
   "lint-staged": {
-    "(apps|packages|docs)/**/*.{js,ts,jsx,tsx}": [
+    "(apps|packages|docs|ci)/**/*.{js,ts,jsx,tsx}": [
       "oxlint --fix --no-error-on-unmatched-pattern",
       "oxfmt --no-error-on-unmatched-pattern"
     ],

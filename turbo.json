@@ -49,7 +49,7 @@
         "!**/AGENTS.md",
         "!**/CLAUDE.md",
         "$TURBO_ROOT$/oxlint.config.ts",
-        "$TURBO_ROOT$/packages/checks/oxlint-plugins/carbon.mjs"
+        "$TURBO_ROOT$/ci/checks/oxlint-plugins/carbon.mjs"
       ],
       "outputs": []
     },

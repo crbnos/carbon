@@ -152,7 +152,7 @@ The gate runs in four places with the same command
 (`vitest run src/run.test.ts`): CI (`.github/workflows/check.yml`), the harness
 (`packages/harness/src/gates.ts`), the pre-commit hook
 (`scripts/git-hooks/pre-commit`, on a staged `.ts`, `.tsx` or `.sql` under
-`apps/` or `packages/`; `CARBON_SKIP_CONFORMANCE_CHECK=1` skips it) and
+`apps/`, `packages/` or `ci/checks/`; `CARBON_SKIP_CONFORMANCE_CHECK=1` skips it) and
 `/check-and-commit`.
 
 ## Where things are

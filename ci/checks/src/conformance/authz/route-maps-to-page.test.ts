@@ -8,8 +8,7 @@ import { describe, expect, it } from "vitest";
 import { repoRoot } from "../../sources/migrations";
 import { routeMapsToPage } from "./route-maps-to-page";
 
-const THIS_CHECK =
-  "packages/checks/src/conformance/authz/route-maps-to-page.ts";
+const THIS_CHECK = "ci/checks/src/conformance/authz/route-maps-to-page.ts";
 
 const PAGES = [
   { id: "inventory.receipts", paths: ["/x/inventory/receipts"] },

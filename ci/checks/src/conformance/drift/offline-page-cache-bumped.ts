@@ -44,7 +44,7 @@ export const offlinePageCacheBumped = defineCheck({
   },
   rule() {
     const pinFile =
-      "packages/checks/src/conformance/drift/offline-page-cache-bumped.ts";
+      "ci/checks/src/conformance/drift/offline-page-cache-bumped.ts";
 
     function nextCacheName(name: string): string {
       const match = name.match(/^(.*-v)(\d+)$/);

@@ -41,7 +41,7 @@ export const mesUnitWriteResolvesUnit = defineCheck({
   rule() {
     // A stale allow-list entry's finding points here.
     const thisFile =
-      "packages/checks/src/conformance/data-access/mes-unit-write-resolves-unit.ts";
+      "ci/checks/src/conformance/data-access/mes-unit-write-resolves-unit.ts";
 
     /**
      * Functions (`file#function`) that write a unit without the resolver, each

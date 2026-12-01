@@ -73,7 +73,7 @@ jobs:
       - name: Conformance checks
         run: pnpm --filter @carbon/checks exec vitest run src/run.test.ts
       # A warning, never a failure: when the pull request changes a
-      # race-protected function (packages/checks/guarded-code.json), it names
+      # race-protected function (ci/checks/guarded-code.json), it names
       # the database tests that prove its fix.
       - name: Guarded code
         if: ${{ !cancelled() }}

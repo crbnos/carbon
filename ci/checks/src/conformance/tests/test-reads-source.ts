@@ -8,7 +8,7 @@ import { lineOf } from "../../sources/text";
 
 // A test that regexes source or migration text is a change detector: an
 // applied migration never changes, a later one can redefine the object, and a
-// reformat breaks it. packages/checks is the one place such a rule belongs,
+// reformat breaks it. ci/checks is the one place such a rule belongs,
 // where it has a baseline and runs over every file.
 export const testReadsSource = defineCheck({
   files: loadTestFiles,
@@ -18,12 +18,12 @@ export const testReadsSource = defineCheck({
     deprecates:
       "vitest files that readFileSync / ?raw-import .sql, .ts or .tsx and regex them",
     replacedBy:
-      "behaviour tests, database tests, or a packages/checks conformance check (.claude/rules/testing.md)",
+      "behaviour tests, database tests, or a ci/checks conformance check (.claude/rules/testing.md)",
     since: "2026-10-25"
   },
   rule() {
     const message =
-      "Tests do not read .sql/.ts/.tsx text; test the behaviour, or make the rule a conformance check in packages/checks (.claude/rules/testing.md)";
+      "Tests do not read .sql/.ts/.tsx text; test the behaviour, or make the rule a conformance check in ci/checks (.claude/rules/testing.md)";
 
     // A string literal naming source: `.sql`/`.ts`/`.tsx` at its end (a path
     // or an extension filter), or the migrations directory.

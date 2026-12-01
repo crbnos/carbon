@@ -12,13 +12,13 @@ import { repoRoot } from "./sources/migrations";
 // renamed or moved check would keep sending people to a path that is gone.
 describe("a check that names a file of this package", () => {
   const root = repoRoot();
-  const conformance = join(root, "packages/checks/src/conformance");
+  const conformance = join(root, "ci/checks/src/conformance");
   const named = readdirSync(conformance, { recursive: true, encoding: "utf8" })
     .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"))
     .flatMap((file) =>
       [
         ...readFileSync(join(conformance, file), "utf8").matchAll(
-          /packages\/checks\/src\/[\w./-]+\.(?:ts|json)/g
+          /ci\/checks\/src\/[\w./-]+\.(?:ts|json)/g
         )
       ].map((match) => [file, match[0]] as const)
     );

@@ -1715,6 +1715,57 @@ importers:
         specifier: 'catalog:'
         version: 4.6.9
 
+  ci/checks:
+    devDependencies:
+      '@carbon/api':
+        specifier: workspace:*
+        version: link:../../packages/api
+      '@carbon/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@carbon/database':
+        specifier: workspace:*
+        version: link:../../packages/database
+      '@carbon/ee':
+        specifier: workspace:*
+        version: link:../../packages/ee
+      '@carbon/env':
+        specifier: workspace:*
+        version: link:../../packages/env
+      '@carbon/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      '@types/node':
+        specifier: '24'
+        version: 24.12.2
+      '@types/pg':
+        specifier: 8.15.6
+        version: 8.15.6
+      libpg-query:
+        specifier: 18.1.5
+        version: 18.1.5
+      oxc-parser:
+        specifier: 0.159.0
+        version: 0.159.0
+      pg:
+        specifier: 8.20.0
+        version: 8.20.0
+      rimraf:
+        specifier: 'catalog:'
+        version: 5.0.10
+      tinyglobby:
+        specifier: 'catalog:'
+        version: 0.2.17
+      tsx:
+        specifier: 'catalog:'
+        version: 4.21.0
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.0-beta
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.1(@opentelemetry/api@1.9.0)(@types/node@24.12.2)(jsdom@26.1.0)(vite@8.3.3)
+
   contrib/building/examples/quote-configurator:
     dependencies:
       '@carbon/config':
@@ -2291,57 +2342,6 @@ importers:
       zustand:
         specifier: 'catalog:'
         version: 5.0.12(@types/react@18.3.28)(immer@10.2.0)(react@18.3.1)(use-sync-external-store@1.7.0(react@18.3.1))
-
-  packages/checks:
-    devDependencies:
-      '@carbon/api':
-        specifier: workspace:*
-        version: link:../api
-      '@carbon/config':
-        specifier: workspace:*
-        version: link:../config
-      '@carbon/database':
-        specifier: workspace:*
-        version: link:../database
-      '@carbon/ee':
-        specifier: workspace:*
-        version: link:../ee
-      '@carbon/env':
-        specifier: workspace:*
-        version: link:../env
-      '@carbon/testing':
-        specifier: workspace:*
-        version: link:../testing
-      '@types/node':
-        specifier: '24'
-        version: 24.12.2
-      '@types/pg':
-        specifier: 8.15.6
-        version: 8.15.6
-      libpg-query:
-        specifier: 18.1.5
-        version: 18.1.5
-      oxc-parser:
-        specifier: 0.159.0
-        version: 0.159.0
-      pg:
-        specifier: 8.20.0
-        version: 8.20.0
-      rimraf:
-        specifier: 'catalog:'
-        version: 5.0.10
-      tinyglobby:
-        specifier: 'catalog:'
-        version: 0.2.17
-      tsx:
-        specifier: 'catalog:'
-        version: 4.21.0
-      typescript:
-        specifier: 'catalog:'
-        version: 7.1.0-beta
-      vitest:
-        specifier: 'catalog:'
-        version: 5.1.1(@opentelemetry/api@1.9.0)(@types/node@24.12.2)(jsdom@26.1.0)(vite@8.3.3)
 
   packages/config:
     dependencies:

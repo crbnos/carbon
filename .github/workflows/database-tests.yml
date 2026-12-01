@@ -30,6 +30,7 @@ on:
       - "apps/mes/**"
       - "e2e/**"
       - "packages/**"
+      - "ci/checks/**"
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"

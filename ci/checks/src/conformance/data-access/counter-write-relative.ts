@@ -71,7 +71,7 @@ export const counterWriteRelative = defineCheck({
   rule() {
     // A stale COUNTER_COLUMNS entry's finding points here.
     const thisFile =
-      "packages/checks/src/conformance/data-access/counter-write-relative.ts";
+      "ci/checks/src/conformance/data-access/counter-write-relative.ts";
 
     /** The running totals: added to by many writers, so never set to a total computed in JavaScript. */
     const COUNTER_COLUMNS: ReadonlySet<string> = new Set([

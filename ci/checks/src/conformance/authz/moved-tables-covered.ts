@@ -36,10 +36,7 @@ export const movedTablesCovered = defineCheck({
     > =>
       JSON.parse(
         readFileSync(
-          join(
-            root,
-            "packages/checks/src/conformance/authz/base-table-modules.json"
-          ),
+          join(root, "ci/checks/src/conformance/authz/base-table-modules.json"),
           "utf8"
         )
       ),

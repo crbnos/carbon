@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - ci
+  - ci/checks
   - docs
   - docs/content
   - contrib/building/examples/*

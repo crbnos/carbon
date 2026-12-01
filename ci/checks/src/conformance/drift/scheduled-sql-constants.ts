@@ -95,7 +95,7 @@ export const scheduledSqlConstants = defineCheck({
             snippet: fn,
             message: source
               ? `No migration defines ${fn}`
-              : `${constants} not found; update SCHEDULED_WORK_CHECKS in packages/checks/src/conformance/drift/scheduled-sql-constants.ts`
+              : `${constants} not found; update SCHEDULED_WORK_CHECKS in ci/checks/src/conformance/drift/scheduled-sql-constants.ts`
           });
           continue;
         }

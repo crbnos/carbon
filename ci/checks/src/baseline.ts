@@ -9,7 +9,7 @@ import type { Violation } from "./check";
 
 export type BaselineKey = string;
 
-// Resolve from this source file (packages/checks/src/baseline.ts), not cwd, so
+// Resolve from this source file (ci/checks/src/baseline.ts), not cwd, so
 // the baseline is found regardless of where the process is invoked from.
 const BASELINE_PATH = join(
   dirname(fileURLToPath(import.meta.url)),

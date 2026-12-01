@@ -99,7 +99,7 @@ export const noModulePermissionKey = defineCheck({
         readFileSync(
           join(
             root,
-            "packages/checks/src/conformance/authz/module-key-migrations.json"
+            "ci/checks/src/conformance/authz/module-key-migrations.json"
           ),
           "utf8"
         )

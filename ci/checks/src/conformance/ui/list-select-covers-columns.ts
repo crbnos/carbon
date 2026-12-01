@@ -157,7 +157,7 @@ export const listSelectCoversColumns = defineCheck({
       for (const constant of Object.keys(listTables)) {
         if (found.has(constant)) continue;
         out.push({
-          file: "packages/checks/src/conformance/ui/list-select-covers-columns.ts",
+          file: "ci/checks/src/conformance/ui/list-select-covers-columns.ts",
           line: 0,
           snippet: constant,
           message: `${constant} is not defined in any module service; update LIST_TABLES`

@@ -12,7 +12,7 @@ const MIGRATIONS_REL = "packages/database/supabase/migrations";
 
 /**
  * Repo root, resolved from this source file (not cwd) so checks run correctly
- * from any working directory. This file is packages/checks/src/sources/ → 4 up.
+ * from any working directory. This file is ci/checks/src/sources/ → 4 up.
  */
 export function repoRoot(): string {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");

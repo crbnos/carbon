@@ -7,15 +7,18 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SourceFile } from "../check";
 
-// packages/checks is left out: it is the one package whose tests read source
-// and migration text, by design.
+// ci is not listed: the tests in ci/checks read source and migration text, by
+// design.
 const TEST_PATHSPECS = [
-  ...["apps", "packages", "scripts", "docs/content", "e2e"].flatMap((dir) => [
-    `:(glob)${dir}/**/*.test.ts`,
-    `:(glob)${dir}/**/*.test.tsx`
-  ]),
-  ":(exclude)packages/checks/**"
-];
+  "apps",
+  "packages",
+  "scripts",
+  "docs/content",
+  "e2e"
+].flatMap((dir) => [
+  `:(glob)${dir}/**/*.test.ts`,
+  `:(glob)${dir}/**/*.test.tsx`
+]);
 
 /**
  * Every git-tracked vitest file, repo-relative and sorted. Tracked only, so

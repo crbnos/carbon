@@ -330,7 +330,7 @@ stops firing or fires when it should not. RLS on the table is SELECT-only: only 
 (Kysely) and the datasets write it. The matcher also joins on `w.publishedVersionId = te.workflowVersionId`,
 so a row naming any other version queues nothing.
 
-Two deploy-time checks in `packages/checks` watch for that drift against a live database (they need
+Two deploy-time checks in `ci/checks` watch for that drift against a live database (they need
 one, so they are not CI jobs): the `workflow-trigger-event-drift` SQL invariant compares the rows to
 the trigger nodes, and `pnpm --filter @carbon/checks workflow-events` confirms every subscribed
 event id still exists in the catalog.

@@ -48,8 +48,7 @@ export const routeMapsToPage = defineCheck({
   },
   rule() {
     // The finding for a stale UNPAGED_ROUTES entry points here.
-    const thisFile =
-      "packages/checks/src/conformance/authz/route-maps-to-page.ts";
+    const thisFile = "ci/checks/src/conformance/authz/route-maps-to-page.ts";
 
     /**
      * Routes under `x+` that belong to no one page, with the reason. A key that

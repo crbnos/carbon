@@ -1,5 +1,5 @@
 {
-  "$comment": "Race-protected code and the database tests that prove its fix. `pnpm --filter @carbon/checks guarded-code` warns (never fails) when a diff touches one of these functions, so the author keeps those tests passing. A function is a top-level declaration of the file; a marker is a string on the line that opens a guarded block inside a very large function (the block runs to the end of the marker's indentation). A file or function missing on the current branch is skipped. See packages/checks/AGENTS.md.",
+  "$comment": "Race-protected code and the database tests that prove its fix. `pnpm --filter @carbon/checks guarded-code` warns (never fails) when a diff touches one of these functions, so the author keeps those tests passing. A function is a top-level declaration of the file; a marker is a string on the line that opens a guarded block inside a very large function (the block runs to the end of the marker's indentation). A file or function missing on the current branch is skipped. See ci/checks/AGENTS.md.",
   "guarded": [
     {
       "file": "apps/erp/app/modules/accounting/accounting.service.ts",

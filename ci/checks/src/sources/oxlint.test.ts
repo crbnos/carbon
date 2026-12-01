@@ -65,7 +65,7 @@ function scanWith(rule: string, contents: string): string[] {
     {
       plugins: [],
       categories: { correctness: "off" },
-      jsPlugins: [join(root, "packages/checks/oxlint-plugins/carbon.mjs")],
+      jsPlugins: [join(root, "ci/checks/oxlint-plugins/carbon.mjs")],
       rules: { [`carbon/${rule}`]: "warn" }
     },
     contents
