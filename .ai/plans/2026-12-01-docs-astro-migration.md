@@ -173,7 +173,7 @@ Merge PR 2408 first. Then rebase this work.
 Part A — tune the current site
 - [x] Task 1: Add the URL parity script and capture the baseline
 - [x] Task 2: Move the API sidebar data into a generated module
-- [ ] Task 3: Keep one Next.js version and raise it
+- [x] Task 3: Keep one Next.js version and raise it
 - [ ] Task 4: Measure CI and Vercel, then decide
 
 Part B — Astro, only after a yes
@@ -380,6 +380,8 @@ pnpm run build:docs; echo $?
 pnpm exec turbo run typecheck --filter=@carbon/jobs --filter=@carbon/documents
 # Expected: 0 errors
 ```
+
+**Result (2026-12-01):** the user said yes. The lockfile diff changes only Next.js packages. `next build` ends with exit code 0, and the npm advisory API lists nothing for 16.4.6. Next.js 16.4.6 prints a warning: React 18 support ends in Next.js 17.
 
 **Out of scope:** removing `@react-email/ui`, which keeps Next.js 16 in the install (question 6).
 
