@@ -152,7 +152,122 @@ test.for(["Version", "Revision"] as const)(
       id: newPart.id
     });
 
-    expect(result.error).not.toBeNull();
+    expect(result.error?.category).toBe("conflict");
     expect(await left()).toEqual(before);
   }
 );
+
+test.for(["Version", "Replacement Part"] as const)(
+  "a Revision is not switched to a %s while another method uses its draft",
+  async (changeType, { as, company }) => {
+    const { assembly, left } = await noticeWithNewPart(company, as, "Revision");
+    const usedBy = await company.db
+      .selectFrom("makeMethod")
+      .select("id")
+      .where("itemId", "=", company.partId)
+      .executeTakeFirstOrThrow();
+    const use = unwrap(
+      await items.createMethodMaterial(as.system(), {
+        makeMethodId: usedBy.id,
+        order: 1,
+        itemType: "Part",
+        methodType: "Pull from Inventory",
+        sourcingType: "Specified",
+        itemId: assembly.newItemId!,
+        quantity: 1,
+        unitOfMeasureCode: "EA"
+      })
+    );
+    const affected = () =>
+      company.db
+        .selectFrom("changeOrderAffectedItem")
+        .select(["changeType", "newItemId", "draftMakeMethodId"])
+        .where("id", "=", assembly.id)
+        .executeTakeFirstOrThrow();
+    const before = { left: await left(), affected: await affected() };
+
+    const change = () =>
+      items.updateChangeNoticeAffectedItemChangeType(as.system(), {
+        id: assembly.id,
+        changeType
+      });
+
+    expect((await change()).error?.category).toBe("conflict");
+    expect({ left: await left(), affected: await affected() }).toEqual(before);
+
+    // The refusal leaves nothing in the way once the draft is free.
+    unwrap(await items.deleteMethodMaterial(as.system(), { id: use.id }));
+    expect((await change()).error).toBeNull();
+    expect((await affected()).changeType).toBe(changeType);
+  }
+);
+
+test("switching a Revision to a Version replaces its draft", async ({
+  as,
+  company
+}) => {
+  const { assembly, left } = await noticeWithNewPart(company, as, "Revision");
+
+  unwrap(
+    await items.updateChangeNoticeAffectedItemChangeType(as.system(), {
+      id: assembly.id,
+      changeType: "Version"
+    })
+  );
+
+  const affected = await company.db
+    .selectFrom("changeOrderAffectedItem")
+    .innerJoin(
+      "makeMethod",
+      "makeMethod.id",
+      "changeOrderAffectedItem.draftMakeMethodId"
+    )
+    .select(["changeType", "newItemId", "makeMethod.itemId as draftOf"])
+    .where("changeOrderAffectedItem.id", "=", assembly.id)
+    .executeTakeFirstOrThrow();
+  expect(affected).toEqual({
+    changeType: "Version",
+    newItemId: null,
+    draftOf: company.assemblyId
+  });
+  // The new part and its method, and the new draft: the old one went with the
+  // use of the new part on it.
+  expect(await left()).toEqual({
+    notice: 1,
+    affected: 2,
+    draftItems: 1,
+    draftMethods: 2,
+    usesOfNewPart: 0
+  });
+});
+
+test("a new part removed from its change notice can be added again", async ({
+  as,
+  company
+}) => {
+  const { id, newPart, assembly } = await noticeWithNewPart(
+    company,
+    as,
+    "Version"
+  );
+  for (const affected of [assembly, newPart]) {
+    unwrap(
+      await items.removeChangeNoticeAffectedItem(as.system(), {
+        id: affected.id
+      })
+    );
+  }
+
+  const result = await items.addChangeNoticeAffectedItem(as.system(), {
+    changeNoticeId: id,
+    changeType: "New Part",
+    newPart: {
+      readableId: `${company.prefix}-NEW`,
+      name: "New bracket",
+      itemType: "Part",
+      replenishmentSystem: "Buy"
+    }
+  });
+
+  expect(result.error).toBeNull();
+});
