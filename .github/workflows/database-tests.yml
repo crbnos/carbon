@@ -78,26 +78,30 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      # In the background while the workspace installs. crbn waits for what has
-      # not arrived, and pulls again what failed here.
+      # While the workspace installs. crbn waits for what has not arrived, and
+      # pulls again what failed here.
       - name: Pull the database's images
-        run: nohup docker compose -f packages/dev/docker/docker-compose.e2e.yml pull > /dev/null 2>&1 &
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-      # Restore only: Dependency cache (dependency-cache.yml) saves it on
-      # main.
-      - uses: actions/cache/restore@v6
-        with:
-          path: |
-            node_modules
-            apps/*/node_modules
-            docs/node_modules
-            packages/*/node_modules
-          key: node-modules-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            node-modules-
+        background: true
+        continue-on-error: true
+        run: docker compose -f packages/dev/docker/docker-compose.e2e.yml pull --quiet
+      - parallel:
+          - uses: pnpm/action-setup@v6
+          - uses: actions/setup-node@v7
+            with:
+              node-version-file: .nvmrc
+              package-manager-cache: false
+          # Restore only: Dependency cache (dependency-cache.yml) saves it on
+          # main.
+          - uses: actions/cache/restore@v6
+            with:
+              path: |
+                node_modules
+                apps/*/node_modules
+                docs/node_modules
+                packages/*/node_modules
+              key: node-modules-${{ hashFiles('pnpm-lock.yaml') }}
+              restore-keys: |
+                node-modules-
       - run: pnpm install --frozen-lockfile
 
       # A deploy applies a migration dated before main's newest after it, and a

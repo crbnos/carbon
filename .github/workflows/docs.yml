@@ -28,22 +28,24 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-      # Restore only: Dependency cache (dependency-cache.yml) saves it on
-      # main.
-      - uses: actions/cache/restore@v6
-        with:
-          path: |
-            node_modules
-            apps/*/node_modules
-            docs/node_modules
-            packages/*/node_modules
-          key: node-modules-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            node-modules-
+      - parallel:
+          - uses: pnpm/action-setup@v6
+          - uses: actions/setup-node@v7
+            with:
+              node-version-file: .nvmrc
+              package-manager-cache: false
+          # Restore only: Dependency cache (dependency-cache.yml) saves it on
+          # main.
+          - uses: actions/cache/restore@v6
+            with:
+              path: |
+                node_modules
+                apps/*/node_modules
+                docs/node_modules
+                packages/*/node_modules
+              key: node-modules-${{ hashFiles('pnpm-lock.yaml') }}
+              restore-keys: |
+                node-modules-
       - run: pnpm install --frozen-lockfile
       # `next build` checks no types (docs/next.config.mjs).
       - run: pnpm exec turbo run typecheck --filter=docs

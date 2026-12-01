@@ -13,6 +13,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Each run saves a copy of the cache it restored, so what no run still writes
+  # has to leave it.
+  TURBO_CACHE_MAX_AGE: 7d
+
 # Three jobs that need the workspace installed, started together: a job is a
 # fresh runner, and its setup (about a minute) cost more than most checks.
 # Test is the longest, so nothing waits in front of it.
@@ -30,91 +35,86 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      - &pnpm
-        uses: pnpm/action-setup@v6
-      # No pnpm store cache: it is keyed on the lockfile, as node_modules
-      # below is, so it only ever restored what node_modules already had.
-      - &node
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-      # Restore only: Dependency cache (dependency-cache.yml) saves it on
-      # main, where every pull request can read it. A changed lockfile
-      # restores the newest copy, and the install adds the difference.
-      - &node-modules
-        uses: actions/cache/restore@v6
-        with:
-          path: |
-            node_modules
-            apps/*/node_modules
-            docs/node_modules
-            packages/*/node_modules
-          key: node-modules-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            node-modules-
-      # Turborepo's local cache, carried between runs: the postinstall
-      # (fonts), the MCP manifest, typecheck and test restore instead of
-      # re-running for packages whose inputs did not change. Keyed per job so
-      # each job saves its own tasks; it only ever grows, so bump the prefix
-      # to reset it.
-      - &turbo
-        uses: actions/cache@v6
-        with:
-          path: .turbo/cache
-          key: turbo-v1-${{ github.job }}-${{ github.sha }}
-          restore-keys: |
-            turbo-v1-${{ github.job }}-
+      # None of the four reads what another writes.
+      - &setup
+        parallel:
+          - uses: pnpm/action-setup@v6
+          # No pnpm store cache: it is keyed on the lockfile, as node_modules
+          # below is, so it only ever restored what node_modules already had.
+          - uses: actions/setup-node@v7
+            with:
+              node-version-file: .nvmrc
+              package-manager-cache: false
+          # Restore only: Dependency cache (dependency-cache.yml) saves it on
+          # main, where every pull request can read it. A changed lockfile
+          # restores the newest copy, and the install adds the difference.
+          - uses: actions/cache/restore@v6
+            with:
+              path: |
+                node_modules
+                apps/*/node_modules
+                docs/node_modules
+                packages/*/node_modules
+              key: node-modules-${{ hashFiles('pnpm-lock.yaml') }}
+              restore-keys: |
+                node-modules-
+          # Turborepo's local cache, carried between runs: the postinstall
+          # (fonts), the MCP manifest, typecheck and test restore instead of
+          # re-running for packages whose inputs did not change. Keyed per job
+          # so each job saves its own tasks.
+          - uses: actions/cache@v6
+            with:
+              path: .turbo/cache
+              key: turbo-v1-${{ github.job }}-${{ github.sha }}
+              restore-keys: |
+                turbo-v1-${{ github.job }}-
       # Always install so the postinstall generates the gitignored font data.
       - &install
         run: pnpm install --frozen-lockfile
 
-      - run: pnpm exec oxlint
-      - run: pnpm exec oxfmt --check
-      - name: Conformance checks
-        run: pnpm --filter @carbon/checks exec vitest run src/run.test.ts
-      # A warning, never a failure: when the pull request changes a
-      # race-protected function (ci/checks/guarded-code.json), it names
-      # the database tests that prove its fix.
-      - name: Guarded code
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        run: pnpm --filter @carbon/checks guarded-code HEAD^1
-      - name: Lingui
-        if: ${{ !cancelled() }}
-        run: pnpm run lingui:check
-      # Built here, not restored from Turborepo's cache: an input missing from
-      # the task's list (turbo.json) would hide a stale digest. Catalog reads
-      # the manifest this writes, so it is built once.
-      - name: Manifest digest
-        if: ${{ !cancelled() }}
-        run: |
-          digest=apps/erp/app/routes/api+/mcp+/lib/tool-manifest.digest.json
-          if ! git cat-file -e "HEAD:$digest"; then
-            echo "::error::The API manifest digest must be committed. Run pnpm generate:mcp and commit $digest." >&2
-            exit 1
-          fi
-          pnpm run generate:mcp
-          if ! git diff --quiet HEAD -- "$digest"; then
-            git --no-pager diff HEAD -- "$digest" | head -200
-            echo "::error::The committed API manifest digest is stale. Run pnpm generate:mcp and commit $digest." >&2
-            exit 1
-          fi
+      # Every check runs and reports, whichever fails: none writes a file
+      # another reads. Manifest digest is the longest.
+      - parallel:
+          - run: pnpm exec oxlint
+          - run: pnpm exec oxfmt --check
+          - name: Conformance checks
+            run: pnpm --filter @carbon/checks exec vitest run src/run.test.ts
+          # A warning, never a failure: when the pull request changes a
+          # race-protected function (ci/checks/guarded-code.json), it names
+          # the database tests that prove its fix.
+          - name: Guarded code
+            continue-on-error: true
+            run: pnpm --filter @carbon/checks guarded-code HEAD^1
+          - name: Lingui
+            run: pnpm run lingui:check
+          # Built here, not restored from Turborepo's cache: an input missing
+          # from the task's list (turbo.json) would hide a stale digest.
+          # Catalog reads the manifest this writes, so it is built once.
+          - name: Manifest digest
+            run: |
+              digest=apps/erp/app/routes/api+/mcp+/lib/tool-manifest.digest.json
+              if ! git cat-file -e "HEAD:$digest"; then
+                echo "::error::The API manifest digest must be committed. Run pnpm generate:mcp and commit $digest." >&2
+                exit 1
+              fi
+              pnpm run generate:mcp
+              if ! git diff --quiet HEAD -- "$digest"; then
+                git --no-pager diff HEAD -- "$digest" | head -200
+                echo "::error::The committed API manifest digest is stale. Run pnpm generate:mcp and commit $digest." >&2
+                exit 1
+              fi
+          - name: Audit
+            run: pnpm audit --audit-level=critical
       - name: Catalog
         if: ${{ !cancelled() }}
         run: pnpm exec tsx scripts/check-workflow-catalog.ts
-      - name: Audit
-        if: ${{ !cancelled() }}
-        run: pnpm audit --audit-level=critical
 
   typecheck:
     name: Typecheck
     runs-on: ubuntu-latest
     steps:
       - *checkout
-      - *pnpm
-      - *node
-      - *node-modules
-      - *turbo
+      - *setup
       - *install
       - run: pnpm run typegen
       # The docs site is the Docs workflow's (docs.yml).
@@ -125,10 +125,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - *checkout
-      - *pnpm
-      - *node
-      - *node-modules
-      - *turbo
+      - *setup
       - *install
       - run: pnpm test
 
