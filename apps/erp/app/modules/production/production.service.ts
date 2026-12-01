@@ -247,6 +247,7 @@ import {
   releasePlanningActionClaims
 } from "./planning-action-claims";
 import {
+  isBatchDissolvable,
   ACTIVE_JOB_STATUSES,
   type assemblyInstructionStatuses,
   type assemblyStepStatuses,
@@ -31641,6 +31642,19 @@ export async function batchOperation(
 
     case "dissolve": {
       result = await db.transaction().execute(async (trx) => {
+        const batch = await trx
+          .selectFrom("jobOperationBatch")
+          .select("status")
+          .where("id", "=", payload.batchId)
+          .where("companyId", "=", companyId)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!batch) throw new NotFoundError("Batch not found");
+        if (!isBatchDissolvable(batch.status)) {
+          throw new Error(
+            `Cannot dissolve a batch with status ${batch.status}`
+          );
+        }
         const batchEvents = await trx
           .selectFrom("productionEvent")
           .select("id")
