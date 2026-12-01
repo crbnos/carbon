@@ -42,6 +42,20 @@ export interface Ui {
   /** A link or button that names a record, by what it starts with: "T-100" for
    *  "T-100 Bracket", "JE-" for the one journal a search found. */
   named(record: string): Locator;
+  /**
+   * Taps the button, link, choice or menu item that reads `name`. With `saves`, also
+   * waits for the save it starts. An open dialog hides the page behind it, so
+   * this is then the dialog's own.
+   */
+  press(name: string, options?: { saves?: boolean }): Promise<void>;
+  /** Types into the box labelled so, for one that is in no form of its own. */
+  type(label: string, value: string | number): Promise<void>;
+  /** Picks `value` from the list labelled so, for one that is in no form of
+   *  its own or that saves when it is picked. */
+  choose(label: string, value: string): Promise<void>;
+  /** Types into a cell of a grid, found as a reader finds it: the row that
+   *  holds `row`, under the heading `column`. */
+  enter(row: string, column: string, value: string | number): Promise<void>;
   /** Fills the form's fields, in the order given, saves it, and returns what
    *  it entered. A field given as undefined is left as it is. */
   save<Input extends FieldValues>(
@@ -295,6 +309,71 @@ export function createUi(
           .or(scope.getByRole("group"))
           .filter({ has: screen.getByText(startsWith(text)) })
       ),
+    async press(name, { saves = false } = {}) {
+      await idle();
+      const read = withShortcut(name);
+      const control = scope
+        .getByRole("button", read)
+        .or(scope.getByRole("link", read))
+        .or(scope.getByRole("menuitem", read))
+        .or(scope.getByRole("tab", read))
+        .or(scope.getByRole("radio", read))
+        .or(scope.getByRole("checkbox", read))
+        // Two that read the same are the same to a reader, such as an empty
+        // list's "Add Line Item" and the one below every list.
+        .first();
+      if (saves) await answered(name, control);
+      else await control.tap();
+    },
+    async type(label, value) {
+      await idle();
+      const box = scope.getByRole("textbox", label);
+      await box.fill(String(value));
+      await box.press("Tab");
+      // A box that saves as it is left is busy until the answer lands.
+      await expect
+        .poll(() => isBusy(box), {
+          message: `${label} never finished saving`,
+          timeout: ANSWER_TIMEOUT
+        })
+        .toBe(false);
+      await idle();
+    },
+    async choose(label, value) {
+      await idle();
+      const trigger = scope.getByRole("combobox", label);
+      await pick(page, trigger, value, label);
+      // A list that takes several stays open.
+      if ((await trigger.getAttribute("aria-expanded")) === "true") {
+        const listed = await trigger.getAttribute("aria-controls");
+        await page
+          .locator(`[id="${listed}"]`)
+          .getByRole("combobox")
+          .press("Escape");
+      }
+      await idle();
+    },
+    async enter(row, column, value) {
+      await idle();
+      const headings = scope.getByRole("columnheader");
+      const at = async () => {
+        const texts = await headings.allTextContents();
+        return texts.findIndex((text) => text.trim() === column);
+      };
+      await expect
+        .poll(at, { message: `no grid here has a column ${column}` })
+        .toBeGreaterThanOrEqual(0);
+      const cell = scope
+        .getByRole("row")
+        .filter({ has: screen.getByText(startsWith(row)) })
+        .getByRole("gridcell")
+        .nth(await at());
+      await cell.tap();
+      const box = cell.getByRole("textbox");
+      await box.fill(String(value));
+      await box.press("Tab");
+      await idle();
+    },
     async sees(...texts) {
       await idle();
       for (const text of texts) {
@@ -441,6 +520,12 @@ function fieldError(formId: string): string {
   return invalid?.textContent ?? "";
 }
 
+/** A box that is text until it is tapped is gone once it is left. */
+async function isBusy(box: Locator) {
+  if ((await box.count()) === 0) return false;
+  return (await box.getAttribute("aria-busy")) === "true";
+}
+
 /** Types a date, given as YYYY-MM-DD, into its year, month and day. */
 async function fillDate(group: Locator, date: string, label: string) {
   const [year, month, day] = date.split("-");
@@ -504,8 +589,14 @@ async function pick(
     await search.fill(String(value));
     await popover.getByRole("option", startsWith(String(value))).tap();
   } else {
-    // By its text: an icon beside it (a deadline's priority) is in its name.
-    await options.filter({ hasText: exactly(String(value)) }).tap();
+    // By its text, as an icon beside it (a deadline's priority) is in its
+    // name; or by its name, as a line of help below it is in its text.
+    const read = exactly(String(value));
+    await options
+      .filter({ hasText: read })
+      .or(popover.getByRole("option", read))
+      .first()
+      .tap();
   }
   // A pick can look up data that fills other fields (an item's price).
   // The trigger is busy until that answer lands.
@@ -552,7 +643,11 @@ const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Matches `text` and nothing more. */
 const exactly = (text: string) => new RegExp(`^${escaped(text)}$`);
 
-/** Matches a name that is `text`, or `text` followed by a space and more. */
+/** Matches a control's name, with the keys it lists after it: "Save MOD+ENTER". */
+const withShortcut = (text: string) =>
+  new RegExp(`^${escaped(text)}( [A-Z⌘⌃⇧⌥]+(\\+\\S+)*)?$`);
+
+/** Matches a name that is `text`, or `text` followed by a space or colon and more. */
 function startsWith(text: string) {
-  return new RegExp(`^${escaped(text)}(${/\w$/.test(text) ? "\\s|$" : ""})`);
+  return new RegExp(`^${escaped(text)}(${/\w$/.test(text) ? "[\\s:]|$" : ""})`);
 }

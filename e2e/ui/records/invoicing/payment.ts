@@ -30,10 +30,25 @@ export const payment = defineRecord({
 
   actions: (payment: { id: string; entered: PaymentInput }, context) => {
     const { app, ui } = context;
+    const page = `/x/payments/${payment.id}`;
     return {
       async post() {
         await app.open(`/x/payments/${payment.id}`);
         await ui.action("payment.post").tap({ waitForSubmission: true });
+      },
+      /** Voids it: what it paid is owed again. */
+      async void() {
+        await app.open(page);
+        await ui.press("More options");
+        await ui.press("Void");
+        await ui.press("Void", { saves: true });
+      },
+      /** Opens the void dialog and leaves it by Cancel. */
+      async startToVoid() {
+        await app.open(page);
+        await ui.press("More options");
+        await ui.press("Void");
+        await ui.press("Cancel");
       },
       /** What its pages must show. */
       assert: {

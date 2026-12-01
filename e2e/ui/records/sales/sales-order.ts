@@ -10,6 +10,7 @@ import {
   type TestFormInput,
   unique
 } from "@carbon/testing/helpers";
+import { formatDate } from "@carbon/utils/date";
 import type {
   salesOrderLineValidator,
   salesOrderValidator
@@ -23,7 +24,7 @@ const newOrder = form<TestFormInput<typeof salesOrderValidator>>("salesOrder");
 const newLine = form<LineInput>("salesOrder.line");
 
 /** A customer, with what the pickers list of its location and contact. */
-interface Customer {
+export interface Customer {
   name: string;
   location: string;
   contact: string;
@@ -67,6 +68,14 @@ export const salesOrder = defineRecord({
           ...line
         });
         return { part, entered };
+      },
+
+      /** Takes the earliest date its line can be promised for, as offered. */
+      async promiseEarliest(part: { readableId: string }, earliest: string) {
+        await app.open(page);
+        await ui.named(part.readableId).tap();
+        await ui.press(`Use ${formatDate(earliest)}`);
+        await ui.form("salesOrder.line").submit();
       },
 
       /** Agrees the order with the customer: it can then be shipped. */
@@ -117,6 +126,20 @@ export const salesOrder = defineRecord({
           const { requestedDate, promisedDate, ...entered } = line.entered;
           await ui.form("salesOrder.line").shows(entered);
           await ui.shows({ requestedDate, promisedDate });
+        },
+
+        /** The line's form warns that its promised date cannot be met. */
+        async cannotMeetDate(part: { readableId: string }, reason: RegExp) {
+          await app.open(page);
+          await ui.named(part.readableId).tap();
+          await ui.sees("This date cannot be met", reason);
+        },
+
+        /** The line is promised for `date`. */
+        async isPromised(part: { readableId: string }, date: string) {
+          await app.open(page);
+          await ui.named(part.readableId).tap();
+          await ui.shows({ promisedDate: date });
         },
 
         async hasStatus(status: string) {

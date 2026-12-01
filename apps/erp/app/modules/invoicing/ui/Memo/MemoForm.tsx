@@ -4,6 +4,7 @@
 
 import { round } from "@carbon/database/precision";
 import { ValidatedForm } from "@carbon/form";
+import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
@@ -127,6 +128,7 @@ const MemoForm = ({ initialValues, storedTax, type }: MemoFormProps) => {
 
   return (
     <ValidatedForm
+      data-testid={getTestId("form", "memo")}
       method="post"
       validator={memoValidator}
       defaultValues={initialValues}

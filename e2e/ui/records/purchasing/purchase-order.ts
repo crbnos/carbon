@@ -25,7 +25,7 @@ const newOrder =
 const newLine = form<LineInput>("purchaseOrder.line");
 
 /** A supplier, with what the pickers list of its location and contact. */
-interface Supplier {
+export interface Supplier {
   name: string;
   location: string;
   contact: string;

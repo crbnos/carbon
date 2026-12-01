@@ -2,17 +2,59 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { bindRecord, defineRecord } from "@carbon/testing/helpers";
+import {
+  any,
+  bindRecord,
+  defineRecord,
+  form,
+  type TestFormInput,
+  unique
+} from "@carbon/testing/helpers";
+import type {
+  purchaseInvoiceLineValidator,
+  purchaseInvoiceValidator
+} from "~/modules/invoicing/invoicing.models";
 import { expectJournal } from "../journal.ts";
 import { newPayment, payment, paymentInput } from "./payment.ts";
 
-/** Made from its purchase order: `purchaseOrder.invoice()`. */
+const newInvoice =
+  form<TestFormInput<typeof purchaseInvoiceValidator>>("purchaseInvoice");
+type LineInput = TestFormInput<typeof purchaseInvoiceLineValidator>;
+const newLine = form<LineInput>("purchaseInvoice.line");
+
+/** Made from its purchase order (`purchaseOrder.invoice()`), or on its own. */
 export const purchaseInvoice = defineRecord({
   name: "purchaseInvoice",
 
-  actions: (invoice: { id: string }, context) => {
+  async create(
+    { app, ui },
+    {
+      supplier
+    }: { supplier: { name: string; location: string; contact: string } }
+  ) {
+    await app.open("/x/purchase-invoice/new");
+    await ui.save(newInvoice, {
+      supplierId: supplier.name,
+      supplierReference: unique("INV").replace(" ", "-"),
+      invoiceSupplierLocationId: supplier.location,
+      invoiceSupplierContactId: supplier.contact,
+      paymentTermId: any
+    });
+    return { id: await ui.recordId("purchase-invoice") };
+  },
+
+  actions: (invoice, context) => {
     const { app, ui } = context;
     return {
+      async addLine({
+        part,
+        ...line
+      }: Omit<LineInput, "itemId"> & { part: { readableId: string } }) {
+        await app.open(`/x/purchase-invoice/${invoice.id}/details`);
+        await ui.press("Add Line Item");
+        await ui.save(newLine, { itemId: part.readableId, ...line });
+      },
+
       async post() {
         await app.open(`/x/purchase-invoice/${invoice.id}/details`);
         await ui.action("purchaseInvoice.post").tap();

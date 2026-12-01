@@ -69,6 +69,9 @@ const builtApps = {
       // addresses are all this machine's takes it (`allowsBypassSignIn`).
       CARBON_TEST_SIGN_IN: "1",
       BOT_PROTECTION: "none",
+      // No mail leaves a run, whatever the checkout's env files can send with.
+      RESEND_API_KEY: "",
+      SMTP_HOST: "",
       ...(localApi ? { SUPABASE_URL: localApi } : {})
     },
     inheritEnv: ["PATH", "HOME"],
@@ -79,6 +82,11 @@ const builtApps = {
 export default {
   tests: ["**/*.e2e.ts"],
   targets: [{ engine: web(), app: elsewhere ? { url: elsewhere } : builtApps }],
+  // Every test makes its own records, so those of one file can run together.
+  fullyParallel: true,
+  // One ERP serves them all: on 14 cores, 7 (the default) was slower than 4
+  // and timed out.
+  workers: 4,
   timeout: 120_000
 } satisfies E2EConfig;
 

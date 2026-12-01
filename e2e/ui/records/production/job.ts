@@ -8,12 +8,15 @@ import {
   type TestFormInput
 } from "@carbon/testing/helpers";
 import type {
+  jobMaterialValidator,
   jobCompleteValidator,
   jobValidator
 } from "~/modules/production/production.models";
 import { laterDate } from "../made-up.ts";
 
 const newJob = form<TestFormInput<typeof jobValidator>>("job");
+const newMaterial =
+  form<TestFormInput<typeof jobMaterialValidator>>("job.material");
 const completion =
   form<TestFormInput<typeof jobCompleteValidator>>("job.complete");
 
@@ -34,12 +37,29 @@ export const job = defineRecord({
       deadlineType: "Soft Deadline",
       dueDate: laterDate()
     });
-    return { id: await ui.recordId("job"), entered };
+    return {
+      id: await ui.recordId("job"),
+      /** As lists name it. */
+      readableId: await ui.title(),
+      entered
+    };
   },
 
   actions: (job, { app, ui }) => {
     const page = `/x/job/${job.id}/details`;
     return {
+      /** Adds `quantity` of a part from stock to what one of the job takes. */
+      async addMaterial(input: {
+        part: { readableId: string };
+        quantity: number;
+      }) {
+        await app.open(page);
+        await ui.press("Add Item");
+        await ui.save(newMaterial, {
+          itemId: input.part.readableId,
+          quantity: input.quantity
+        });
+      },
       /** Releases the job to the shop floor. A job needs an operation first. */
       async release() {
         await app.open(page);

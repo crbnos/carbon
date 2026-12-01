@@ -54,24 +54,39 @@ export const TestRegistry = {
   ],
   /** A `ValidatedForm`. */
   form: [
+    "contract",
     "customer",
     "customer.contact",
     "customer.location",
+    "fixedAsset.capitalize",
     "job",
     "job.complete",
+    "job.material",
     "job.operation",
     "login",
+    "memo",
     "operation.quantity",
     "part",
     "part.costing",
+    "part.planning",
+    "part.purchasing",
     "payment",
+    "purchaseInvoice",
+    "purchaseInvoice.line",
     "purchaseOrder",
     "purchaseOrder.line",
+    "quote",
+    "quote.line",
+    "rentalAgreement",
     "salesOrder",
     "salesOrder.line",
     "supplier",
     "supplier.contact",
-    "supplier.location"
+    "supplier.location",
+    "supplierQuote",
+    "supplierQuote.line",
+    "warehouseTransfer",
+    "warehouseTransfer.line"
   ]
 } as const;
 

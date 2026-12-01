@@ -237,8 +237,9 @@ await ui.dialog("purchaseOrder.finalize").submit()
   ("Finalize", "Post Receipt", "Acknowledge & continue"); the test finds it
   inside the dialog's id. A hand-written `<Button type="submit">` passes the
   id itself.
-- An action gets its id when a flow test first needs it; the ids are not
-  added in bulk. The receive-purchase-order flow is the worked example:
+- A test presses a button by its accessible name (`ui.press("Finalize")`). A
+  button gets an `action` id only when its name cannot single it out; the ids
+  are not added in bulk. The receive-purchase-order flow is the worked example:
   supplier approval, the purchase order's add-line, finalize and receive, and
   the receipt's post.
 - Record data (a supplier's name in a list, an option in a combobox) is found

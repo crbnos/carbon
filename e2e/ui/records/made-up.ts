@@ -11,10 +11,11 @@ import {
 import { getLocalTimeZone, today } from "@internationalized/date";
 
 /** A date in the coming months. */
-export const laterDate = () =>
-  today(getLocalTimeZone())
-    .add({ days: faker.number.int({ min: 7, max: 90 }) })
-    .toString();
+export const laterDate = () => inDays(faker.number.int({ min: 7, max: 90 }));
+
+/** The day this many days from today. */
+export const inDays = (days: number) =>
+  today(getLocalTimeZone()).add({ days }).toString();
 
 /** An address in the United States, which the demo company's rules ask for. */
 export const address = () => ({
@@ -64,3 +65,10 @@ export const addressLines = (at: ReturnType<typeof address>) => [
   formatCityStatePostalCode(at.city, at.stateProvince, at.postalCode),
   at.countryCode
 ];
+
+/** An amount as the app writes it: "$1,500.00". */
+export const usd = (amount: number) =>
+  new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD"
+  }).format(amount);

@@ -10,8 +10,11 @@ import {
   type TestFormInput,
   unique
 } from "@carbon/testing/helpers";
+import type { fixedAssetCapitalizeValidator } from "~/modules/accounting/accounting.models";
 import type {
   itemCostValidator,
+  itemPlanningValidator,
+  itemPurchasingValidator,
   partValidator
 } from "~/modules/items/items.models";
 
@@ -20,6 +23,13 @@ export type CostInput = TestFormInput<typeof itemCostValidator>;
 
 export const newPart = form<PartInput>("part");
 const costing = form<CostInput>("part.costing");
+const capitalization = form<
+  TestFormInput<typeof fixedAssetCapitalizeValidator>
+>("fixedAsset.capitalize");
+const planning =
+  form<TestFormInput<typeof itemPlanningValidator>>("part.planning");
+const purchasing =
+  form<TestFormInput<typeof itemPurchasingValidator>>("part.purchasing");
 
 export const part = defineRecord({
   name: "part",
@@ -54,6 +64,34 @@ export const part = defineRecord({
     async setCost(cost: CostInput) {
       await app.open(`/x/part/${part.id}/costing`);
       await ui.save(costing, cost);
+    },
+
+    /** Days it takes to buy. */
+    async setLeadTime(days: number) {
+      await app.open(`/x/part/${part.id}/purchasing`);
+      await ui.save(purchasing, { leadTime: days });
+    },
+
+    /** Which promised dates an order is warned about. */
+    async checkDeliveryDatesBy(check: "Lead Time") {
+      await app.open(`/x/part/${part.id}/planning`);
+      await ui.save(planning, { deliveryDateControl: check });
+    },
+
+    /** Takes the only unit in stock out of it, to be rented out. */
+    async capitalize({ serialNumber }: { serialNumber: string }) {
+      await app.open(`/x/part/${part.id}/inventory`);
+      await ui.sees(serialNumber);
+      await ui.press("Actions");
+      await ui.press("Capitalize as Fixed Asset");
+      await ui.save(capitalization, {
+        fixedAssetClassId: "Rental Fleet",
+        name: unique(faker.commerce.productName())
+      });
+      const id = await ui.recordId("fixed-asset");
+      await app.open(`/x/fixed-asset/${id}`);
+      // Its title is how the pickers list it.
+      return { id, readableId: await ui.title() };
     },
 
     /** What its pages must show. */
