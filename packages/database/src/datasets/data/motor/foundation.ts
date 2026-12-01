@@ -871,7 +871,13 @@ export const PROCEDURES: ProcedureSpec[] = [
             type: "Inspection",
             instruction:
               "Inspect paint, nameplate stamping, shaft key fit and terminal box sealing before release to stock. Photograph any finding.",
-            required: false
+            required: false,
+            // Optional: the seeded records of finished jobs carry no photos.
+            photoCaptures: [
+              { label: "Nameplate", required: false },
+              { label: "Shaft key", required: false },
+              { label: "Terminal box", required: false }
+            ]
           }
         ]
       }
