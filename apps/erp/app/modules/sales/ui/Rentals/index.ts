@@ -25,7 +25,6 @@ import {
   RentalCommencementPreview,
   resolveLineLeaseClassification
 } from "./RentalLeaseClassification";
-import RentalMoney from "./RentalMoney";
 import RentalNextInvoice from "./RentalNextInvoice";
 import RentalSetupSteps, {
   rentalAgreementSetupSteps,
@@ -60,7 +59,6 @@ export {
   RentalBillingPeriods,
   RentalCommencementPreview,
   RentalDeposits,
-  RentalMoney,
   RentalNextInvoice,
   RentalSetupSteps,
   RentalStatus,

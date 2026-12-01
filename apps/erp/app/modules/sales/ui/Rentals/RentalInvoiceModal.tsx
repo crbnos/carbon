@@ -29,6 +29,8 @@ import { useState } from "react";
 import { LuInfo, LuTriangleAlert } from "react-icons/lu";
 import { useSpinDelay } from "spin-delay";
 import { Hidden, NumberControlled, Submit } from "~/components/Form";
+import Money from "~/components/Money";
+import { useBaseCurrency } from "~/hooks";
 import {
   RENTAL_EARLY_INVOICE_MAX_PERIODS,
   rentalEarlyInvoiceValidator
@@ -36,7 +38,6 @@ import {
 import type { loader } from "~/routes/api+/rental-agreement.$id.invoice-preview";
 import { path } from "~/utils/path";
 import RentalInvoiceLinesTable from "./RentalInvoiceLinesTable";
-import RentalMoney from "./RentalMoney";
 import type { RentalAgreement } from "./types";
 
 // The table dims only for a preview still loading after this long, as the
@@ -73,6 +74,7 @@ function RentalInvoiceBody({
   initialPeriods,
   onClose
 }: Omit<RentalInvoiceModalProps, "open">) {
+  const baseCurrency = useBaseCurrency();
   const { t } = useLingui();
   const id = rentalAgreement.id!;
   const readableId = rentalAgreement.rentalAgreementId ?? "";
@@ -161,9 +163,9 @@ function RentalInvoiceBody({
             <p className="text-sm text-muted-foreground">
               <Trans>
                 A credit memo of{" "}
-                <RentalMoney
+                <Money
                   value={invoice.earlyReturnCredit}
-                  currencyCode={rentalAgreement.currencyCode}
+                  currency={rentalAgreement.currencyCode ?? baseCurrency}
                 />{" "}
                 for the early return is drafted too.
               </Trans>

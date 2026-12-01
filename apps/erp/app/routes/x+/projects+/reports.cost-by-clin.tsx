@@ -64,7 +64,7 @@ export default function CostByClinReportRoute() {
       value: (row: Row) => number | null
     ): ColumnDef<Row>["cell"] =>
       function MoneyCell({ row }) {
-        return <NumberCell>{format.money(value(row.original))}</NumberCell>;
+        return <NumberCell>{format.amount(value(row.original))}</NumberCell>;
       };
     return [
       {

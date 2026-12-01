@@ -169,6 +169,10 @@ import {
 } from "~/hooks";
 import { useProcessWorkCenter } from "~/hooks/useProcessWorkCenter";
 import {
+  AddStepActions,
+  AddStepPanel
+} from "~/modules/items/ui/Item/AddStepPanel";
+import {
   OperationRowDetails,
   OperationRowTitle
 } from "~/modules/items/ui/Item/MethodRow";
@@ -197,6 +201,7 @@ import type { action as editJobOperationParameterAction } from "~/routes/x+/job+
 import type { action as newJobOperationParameterAction } from "~/routes/x+/job+/methods+/operation.parameter.new";
 import type { action as syncProcedureAction } from "~/routes/x+/job+/methods+/operation.procedure.sync";
 import type { action as editJobOperationStepAction } from "~/routes/x+/job+/methods+/operation.step.$id";
+import type { action as newJobOperationStepAction } from "~/routes/x+/job+/methods+/operation.step.new";
 import type { action as editJobOperationToolAction } from "~/routes/x+/job+/methods+/operation.tool.$id";
 import type { action as newJobOperationToolAction } from "~/routes/x+/job+/methods+/operation.tool.new";
 import { useItems, usePeople, useTools } from "~/stores";
@@ -1165,7 +1170,7 @@ function StepsForm({
   materials: JobMaterial[];
   tools: OperationTool[];
 }) {
-  const fetcher = useFetcher<typeof newJobOperationParameterAction>();
+  const fetcher = useFetcher<typeof newJobOperationStepAction>();
   const { t } = useLingui();
   const revalidator = useRevalidator();
   const sortOrderFetcher = useFetcher<{ success: boolean }>();
@@ -1500,6 +1505,17 @@ function StepsForm({
     // oxlint-disable-next-line react/exhaustive-deps -- keyed off the created step id
   }, [fetcher.data]);
 
+  const onCancelAddStep = () => {
+    setType("Task");
+    setDescription({});
+    setNumericControls([]);
+    setDraftSlides([]);
+    setDraftParts([]);
+    setDraftPartQuantities({});
+    setDraftTools([]);
+    disclosure.onClose();
+  };
+
   if (isDisabled && temporaryItems[operationId]) {
     return (
       <Alert className="max-w-[420px] mx-auto my-8">
@@ -1516,238 +1532,232 @@ function StepsForm({
 
   return (
     <div className="flex flex-col gap-6">
-      {disclosure.isOpen ? (
-        <div className="p-6 border rounded-lg bg-card mb-6">
-          <ValidatedForm
-            action={path.to.newJobOperationStep}
-            method="post"
-            validator={operationStepValidator}
-            fetcher={fetcher}
-            resetAfterSubmit
-            defaultValues={{
-              id: undefined,
-              name: "",
-              description: "",
-              type: "Task",
-              unitOfMeasureCode: "",
-              minValue: 0,
-              maxValue: 0,
-              listValues: [],
-              sortOrder:
-                steps.reduce((acc, a) => Math.max(acc, a.sortOrder ?? 0), 0) +
-                1,
-              operationId
-            }}
-            onAfterSubmit={() => {
-              const newStepId = (
-                fetcher.data as { id?: string | null } | undefined
-              )?.id;
-              if (!newStepId || newStepId === toastedStepId.current) return;
-              toastedStepId.current = newStepId;
-              // Only clear the controlled fields once the step actually saved.
-              setType("Task");
-              setDescription({});
-              setNumericControls([]);
-              toast.success(t`Step added`);
-            }}
-            className="w-full"
-          >
-            <Hidden name="operationId" />
-            <Hidden name="sortOrder" />
-            <Hidden name="description" value={JSON.stringify(description)} />
-            <VStack spacing={4}>
-              <div className="w-full grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-                <SelectControlled
-                  name="type"
-                  label={t`Type`}
-                  options={typeOptions}
-                  value={type}
-                  onChange={(option) => {
-                    if (option) {
-                      setType(option.value as OperationStep["type"]);
-                    }
-                  }}
-                />
-                <Input name="name" label={t`Name`} />
-              </div>
-
-              <VStack
-                spacing={2}
-                className="w-full col-span-2 max-md:col-span-full"
-              >
-                <Label>
-                  <Trans>Description</Trans>
-                </Label>
-                <Editor
-                  label={t`Description`}
-                  initialValue={description}
-                  onUpload={onUploadImage}
-                  onChange={(value) => {
-                    setDescription(value);
-                  }}
-                  mentions={[{ char: "@", items: itemMentions }]}
-                  className="[&_.is-empty]:text-muted-foreground min-h-[120px] p-4 rounded-lg border w-full"
-                />
-              </VStack>
-
-              {type === "Measurement" && (
-                <div className="w-full grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-                  <UnitOfMeasure
-                    name="unitOfMeasureCode"
-                    label={t`Unit of Measure`}
-                  />
-
-                  <ToggleGroup
-                    type="multiple"
-                    value={numericControls}
-                    onValueChange={setNumericControls}
-                    className="justify-start items-start mt-6"
-                  >
-                    <ToggleGroupItem size="sm" value="min">
-                      <LuMinimize2 className="mr-2" />
-                      Minimum
-                    </ToggleGroupItem>
-                    <ToggleGroupItem size="sm" value="max">
-                      <LuMaximize2 className="mr-2" />
-                      Maximum
-                    </ToggleGroupItem>
-                  </ToggleGroup>
-
-                  {numericControls.includes("min") && (
-                    <Number
-                      name="minValue"
-                      label={t`Minimum`}
-                      formatOptions={{
-                        minimumFractionDigits: 0,
-                        maximumFractionDigits: 10
-                      }}
-                    />
-                  )}
-                  {numericControls.includes("max") && (
-                    <Number
-                      name="maxValue"
-                      label={t`Maximum`}
-                      formatOptions={{
-                        minimumFractionDigits: 0,
-                        maximumFractionDigits: 10
-                      }}
-                    />
-                  )}
-                </div>
-              )}
-              {type === "List" && (
-                <ArrayInput
-                  name="listValues"
-                  label={t`List Options`}
-                  isRequired
-                />
-              )}
-
-              <SlidesEditor
-                slides={draftSlides.map((slide) => ({
-                  key: slide.id,
-                  imagePath: slide.imagePath,
-                  modelUploadId: slide.modelUploadId,
-                  caption: slide.caption,
-                  size: slide.size,
-                  annotations: slide.annotations
-                }))}
-                isDisabled={isDisabled}
-                busy={draftUploading}
-                fileInputRef={draftFileInputRef}
-                onFileChange={onAddDraftSlide}
-                modelInputRef={draftModelInputRef}
-                onModelFileChange={onAddDraftModel}
-                onRemove={(index) =>
-                  setDraftSlides((prev) => prev.filter((_, i) => i !== index))
-                }
-                onCaptionBlur={(index, caption) =>
-                  setDraftSlides((prev) =>
-                    prev.map((slide, i) =>
-                      i === index ? { ...slide, caption } : slide
-                    )
-                  )
-                }
-                onAnnotationsChange={(index, annotations) =>
-                  setDraftSlides((prev) =>
-                    prev.map((slide, i) =>
-                      i === index ? { ...slide, annotations } : slide
-                    )
-                  )
-                }
-              />
-
-              <StepLinkEditor
-                label={t`Parts`}
-                addLabel={t`Add parts`}
-                emptyLabel={t`No parts`}
-                searchPlaceholder={t`Search parts...`}
-                removeLabel={t`Remove part`}
-                items={operationParts.map((p) => ({
-                  ...p,
-                  linkedQuantity: draftPartQuantities[p.id] ?? null
-                }))}
-                linkedIds={draftParts}
-                isDisabled={isDisabled}
-                onAdd={(partId) =>
-                  setDraftParts((prev) =>
-                    prev.includes(partId) ? prev : [...prev, partId]
-                  )
-                }
-                onRemove={(partId) => {
-                  setDraftParts((prev) => prev.filter((id) => id !== partId));
-                  setDraftPartQuantities((prev) => {
-                    const { [partId]: _removed, ...rest } = prev;
-                    return rest;
-                  });
+      <AddStepPanel
+        isOpen={disclosure.isOpen}
+        isDisabled={isDisabled}
+        onOpen={disclosure.onOpen}
+      >
+        <ValidatedForm
+          action={path.to.newJobOperationStep}
+          method="post"
+          validator={operationStepValidator}
+          fetcher={fetcher}
+          resetAfterSubmit
+          defaultValues={{
+            id: undefined,
+            name: "",
+            description: "",
+            type: "Task",
+            unitOfMeasureCode: "",
+            minValue: 0,
+            maxValue: 0,
+            listValues: [],
+            sortOrder:
+              steps.reduce((acc, a) => Math.max(acc, a.sortOrder ?? 0), 0) + 1,
+            operationId
+          }}
+          onAfterSubmit={() => {
+            const newStepId = (
+              fetcher.data as { id?: string | null } | undefined
+            )?.id;
+            if (!newStepId || newStepId === toastedStepId.current) return;
+            toastedStepId.current = newStepId;
+            // Only clear the controlled fields once the step actually saved.
+            setType("Task");
+            setDescription({});
+            setNumericControls([]);
+            toast.success(t`Step added`);
+            disclosure.onClose();
+          }}
+          className="w-full"
+        >
+          <Hidden name="operationId" />
+          <Hidden name="sortOrder" />
+          <Hidden name="description" value={JSON.stringify(description)} />
+          <VStack spacing={4}>
+            <div className="w-full grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+              <SelectControlled
+                name="type"
+                label={t`Type`}
+                options={typeOptions}
+                value={type}
+                onChange={(option) => {
+                  if (option) {
+                    setType(option.value as OperationStep["type"]);
+                  }
                 }}
-                onQuantityChange={(partId, quantity) =>
-                  setDraftPartQuantities((prev) => ({
-                    ...prev,
-                    [partId]: quantity
-                  }))
-                }
               />
+              <Input name="name" label={t`Name`} />
+            </div>
 
-              <StepLinkEditor
-                label={t`Tools`}
-                addLabel={t`Add tools`}
-                emptyLabel={t`No tools`}
-                searchPlaceholder={t`Search tools...`}
-                removeLabel={t`Remove tool`}
-                icon={<LuHammer />}
-                items={operationTools}
-                linkedIds={draftTools}
-                primaryGroupLabel={t`On this operation`}
-                secondaryGroupLabel={t`All tools`}
-                isDisabled={isDisabled}
-                onAdd={(toolId) =>
-                  setDraftTools((prev) =>
-                    prev.includes(toolId) ? prev : [...prev, toolId]
-                  )
-                }
-                onRemove={(toolId) =>
-                  setDraftTools((prev) => prev.filter((id) => id !== toolId))
-                }
+            <VStack
+              spacing={2}
+              className="w-full col-span-2 max-md:col-span-full"
+            >
+              <Label>
+                <Trans>Description</Trans>
+              </Label>
+              <Editor
+                label={t`Description`}
+                initialValue={description}
+                onUpload={onUploadImage}
+                onChange={(value) => {
+                  setDescription(value);
+                }}
+                mentions={[{ char: "@", items: itemMentions }]}
+                className="[&_.is-empty]:text-muted-foreground min-h-[120px] p-4 rounded-lg border w-full"
               />
-
-              <Submit
-                leftIcon={<LuCirclePlus />}
-                isDisabled={isDisabled || fetcher.state !== "idle"}
-                isLoading={fetcher.state !== "idle"}
-              >
-                Save Step
-              </Submit>
             </VStack>
-          </ValidatedForm>
-        </div>
-      ) : (
-        <div className="flex justify-end mb-4">
-          <Button onClick={disclosure.onOpen} leftIcon={<LuCirclePlus />}>
-            Add Step
-          </Button>
-        </div>
-      )}
+
+            {type === "Measurement" && (
+              <div className="w-full grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+                <UnitOfMeasure
+                  name="unitOfMeasureCode"
+                  label={t`Unit of Measure`}
+                />
+
+                <ToggleGroup
+                  type="multiple"
+                  value={numericControls}
+                  onValueChange={setNumericControls}
+                  className="justify-start items-start mt-6"
+                >
+                  <ToggleGroupItem size="sm" value="min">
+                    <LuMinimize2 className="mr-2" />
+                    <Trans>Minimum</Trans>
+                  </ToggleGroupItem>
+                  <ToggleGroupItem size="sm" value="max">
+                    <LuMaximize2 className="mr-2" />
+                    <Trans>Maximum</Trans>
+                  </ToggleGroupItem>
+                </ToggleGroup>
+
+                {numericControls.includes("min") && (
+                  <Number
+                    name="minValue"
+                    label={t`Minimum`}
+                    formatOptions={{
+                      minimumFractionDigits: 0,
+                      maximumFractionDigits: 10
+                    }}
+                  />
+                )}
+                {numericControls.includes("max") && (
+                  <Number
+                    name="maxValue"
+                    label={t`Maximum`}
+                    formatOptions={{
+                      minimumFractionDigits: 0,
+                      maximumFractionDigits: 10
+                    }}
+                  />
+                )}
+              </div>
+            )}
+            {type === "List" && (
+              <ArrayInput
+                name="listValues"
+                label={t`List Options`}
+                isRequired
+              />
+            )}
+
+            <SlidesEditor
+              slides={draftSlides.map((slide) => ({
+                key: slide.id,
+                imagePath: slide.imagePath,
+                modelUploadId: slide.modelUploadId,
+                caption: slide.caption,
+                size: slide.size,
+                annotations: slide.annotations
+              }))}
+              isDisabled={isDisabled}
+              busy={draftUploading}
+              fileInputRef={draftFileInputRef}
+              onFileChange={onAddDraftSlide}
+              modelInputRef={draftModelInputRef}
+              onModelFileChange={onAddDraftModel}
+              onRemove={(index) =>
+                setDraftSlides((prev) => prev.filter((_, i) => i !== index))
+              }
+              onCaptionBlur={(index, caption) =>
+                setDraftSlides((prev) =>
+                  prev.map((slide, i) =>
+                    i === index ? { ...slide, caption } : slide
+                  )
+                )
+              }
+              onAnnotationsChange={(index, annotations) =>
+                setDraftSlides((prev) =>
+                  prev.map((slide, i) =>
+                    i === index ? { ...slide, annotations } : slide
+                  )
+                )
+              }
+            />
+
+            <StepLinkEditor
+              label={t`Parts`}
+              addLabel={t`Add parts`}
+              emptyLabel={t`No parts`}
+              searchPlaceholder={t`Search parts...`}
+              removeLabel={t`Remove part`}
+              items={operationParts.map((p) => ({
+                ...p,
+                linkedQuantity: draftPartQuantities[p.id] ?? null
+              }))}
+              linkedIds={draftParts}
+              isDisabled={isDisabled}
+              onAdd={(partId) =>
+                setDraftParts((prev) =>
+                  prev.includes(partId) ? prev : [...prev, partId]
+                )
+              }
+              onRemove={(partId) => {
+                setDraftParts((prev) => prev.filter((id) => id !== partId));
+                setDraftPartQuantities((prev) => {
+                  const { [partId]: _removed, ...rest } = prev;
+                  return rest;
+                });
+              }}
+              onQuantityChange={(partId, quantity) =>
+                setDraftPartQuantities((prev) => ({
+                  ...prev,
+                  [partId]: quantity
+                }))
+              }
+            />
+
+            <StepLinkEditor
+              label={t`Tools`}
+              addLabel={t`Add tools`}
+              emptyLabel={t`No tools`}
+              searchPlaceholder={t`Search tools...`}
+              removeLabel={t`Remove tool`}
+              icon={<LuHammer />}
+              items={operationTools}
+              linkedIds={draftTools}
+              primaryGroupLabel={t`On this operation`}
+              secondaryGroupLabel={t`All tools`}
+              isDisabled={isDisabled}
+              onAdd={(toolId) =>
+                setDraftTools((prev) =>
+                  prev.includes(toolId) ? prev : [...prev, toolId]
+                )
+              }
+              onRemove={(toolId) =>
+                setDraftTools((prev) => prev.filter((id) => id !== toolId))
+              }
+            />
+
+            <AddStepActions
+              onCancel={onCancelAddStep}
+              isDisabled={isDisabled}
+              isSubmitting={fetcher.state !== "idle"}
+            />
+          </VStack>
+        </ValidatedForm>
+      </AddStepPanel>
 
       {steps.length > 0 && (
         <div className="border rounded-lg ">
@@ -2263,11 +2273,11 @@ function StepsListItem({
                 >
                   <ToggleGroupItem size="sm" value="min">
                     <LuMinimize2 className="mr-2" />
-                    Minimum
+                    <Trans>Minimum</Trans>
                   </ToggleGroupItem>
                   <ToggleGroupItem size="sm" value="max">
                     <LuMaximize2 className="mr-2" />
-                    Maximum
+                    <Trans>Maximum</Trans>
                   </ToggleGroupItem>
                 </ToggleGroup>
 

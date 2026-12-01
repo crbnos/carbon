@@ -24,8 +24,8 @@ import { Link, useLoaderData, useParams } from "react-router";
 import { DateTime } from "~/components";
 import { DocumentPage, DocumentSidebar } from "~/components/DocumentPage";
 import { Enumerable } from "~/components/Enumerable";
+import Money from "~/components/Money";
 import { useSettings, useUser } from "~/hooks";
-import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
 import { CONSTRUCTION_IN_PROGRESS_ENABLED } from "~/modules/accounting/accounting.models";
 import { getFixedAssetRelatedItems } from "~/modules/accounting/accounting.service";
 import {
@@ -160,10 +160,6 @@ export default function FixedAssetDetailRoute() {
   const taxDepreciationEnabled =
     (settings as any).assetTaxDepreciationEnabled ?? false;
   const { company } = useUser();
-  const currencyFormatter = useCurrencyFormatter({
-    currency: company.baseCurrencyCode
-  });
-
   if (!fixedAssetId) throw new Error("Could not find fixedAssetId");
 
   const acquisitionCost = Number(asset.acquisitionCost);
@@ -203,21 +199,27 @@ export default function FixedAssetDetailRoute() {
           under the book three rather than squeezing five figures in a row. */}
       <div className="grid grid-cols-1 gap-4 pt-2 @xl:grid-cols-3">
         <BookValue label={t`Acquisition Cost`}>
-          {currencyFormatter.format(acquisitionCost)}
+          <Money value={acquisitionCost} currency={company.baseCurrencyCode} />
         </BookValue>
         <BookValue label={t`Accum. Depreciation`}>
-          {currencyFormatter.format(accumulatedDepreciation)}
+          <Money
+            value={accumulatedDepreciation}
+            currency={company.baseCurrencyCode}
+          />
         </BookValue>
         <BookValue label={t`Net Book Value`}>
-          {currencyFormatter.format(nbv)}
+          <Money value={nbv} currency={company.baseCurrencyCode} />
         </BookValue>
         {taxDepreciationEnabled && (
           <>
             <BookValue label={t`Accum. Tax Depr.`}>
-              {currencyFormatter.format(accumulatedTaxDepreciation)}
+              <Money
+                value={accumulatedTaxDepreciation}
+                currency={company.baseCurrencyCode}
+              />
             </BookValue>
             <BookValue label={t`Tax Book Value`}>
-              {currencyFormatter.format(taxNbv)}
+              <Money value={taxNbv} currency={company.baseCurrencyCode} />
             </BookValue>
           </>
         )}
@@ -393,13 +395,17 @@ export default function FixedAssetDetailRoute() {
                             />
                           </td>
                           <td className="py-3 sm:py-2.5 text-right tabular-nums">
-                            {currencyFormatter.format(Number(item.amount))}
+                            <Money
+                              value={Number(item.amount)}
+                              currency={company.baseCurrencyCode}
+                            />
                           </td>
                           {taxDepreciationEnabled && (
                             <td className="py-3 sm:py-2.5 text-right tabular-nums">
-                              {currencyFormatter.format(
-                                Number((item as any).taxAmount ?? 0)
-                              )}
+                              <Money
+                                value={Number((item as any).taxAmount ?? 0)}
+                                currency={company.baseCurrencyCode}
+                              />
                             </td>
                           )}
                         </tr>
@@ -489,7 +495,10 @@ export default function FixedAssetDetailRoute() {
                         )}
                       </td>
                       <td className="py-3 sm:py-2.5 text-right tabular-nums">
-                        {currencyFormatter.format(Number(transfer.amount))}
+                        <Money
+                          value={Number(transfer.amount)}
+                          currency={company.baseCurrencyCode}
+                        />
                       </td>
                     </tr>
                   ))}
@@ -520,21 +529,28 @@ export default function FixedAssetDetailRoute() {
               </DetailRow>
               <DetailRow label={t`NBV at Disposal`}>
                 <span className="tabular-nums">
-                  {currencyFormatter.format(
-                    Number(disposal.netBookValueAtDisposal)
-                  )}
+                  <Money
+                    value={Number(disposal.netBookValueAtDisposal)}
+                    currency={company.baseCurrencyCode}
+                  />
                 </span>
               </DetailRow>
               <DetailRow label={t`Sale Proceeds`}>
                 <span className="tabular-nums">
-                  {currencyFormatter.format(Number(disposal.saleProceeds))}
+                  <Money
+                    value={Number(disposal.saleProceeds)}
+                    currency={company.baseCurrencyCode}
+                  />
                 </span>
               </DetailRow>
               <DetailRow label={t`Gain/Loss`}>
                 <Badge
                   variant={Number(disposal.gainLoss) >= 0 ? "green" : "red"}
                 >
-                  {currencyFormatter.format(Number(disposal.gainLoss))}
+                  <Money
+                    value={Number(disposal.gainLoss)}
+                    currency={company.baseCurrencyCode}
+                  />
                 </Badge>
               </DetailRow>
             </div>

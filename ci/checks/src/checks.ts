@@ -44,6 +44,7 @@ import { noDuplicatedAppFile } from "./conformance/modules/no-duplicated-app-fil
 import { noServerCodeInClient } from "./conformance/modules/no-server-code-in-client";
 import { serviceFnFile } from "./conformance/modules/service-fn-file";
 import { sideEffectImportDeclared } from "./conformance/modules/side-effect-import-declared";
+import { noCurrencyStringInJsx } from "./conformance/numbers/no-currency-string-in-jsx";
 import { noInlineFractionDigits } from "./conformance/numbers/no-inline-fraction-digits";
 import { noRawRounding } from "./conformance/numbers/no-raw-rounding";
 import { noUnroundedTrackedQuantity } from "./conformance/numbers/no-unrounded-tracked-quantity";
@@ -119,6 +120,7 @@ export const CHECKS: Check[] = [
   sideEffectImportDeclared,
   noRawRounding,
   noInlineFractionDigits,
+  noCurrencyStringInJsx,
   noUnroundedTrackedQuantity,
   routeActionShape,
   indexRedirectBeforeLoaders,

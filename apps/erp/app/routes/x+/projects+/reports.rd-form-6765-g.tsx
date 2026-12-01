@@ -98,7 +98,7 @@ export default function Section6765ReportRoute() {
       ): ColumnDef<Section6765Row>["cell"] =>
       ({ row }) => (
         <NumberCell bold={row.original.isTotal}>
-          {format.money(value(row.original))}
+          {format.amount(value(row.original))}
         </NumberCell>
       );
     return [

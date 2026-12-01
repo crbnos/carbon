@@ -44,7 +44,6 @@ import LinkValue from "./LinkValue";
 import Location from "./Location";
 import MetricCard from "./MetricCard";
 import { ModelOptimizedIndicator } from "./ModelOptimizedIndicator";
-import MotionMoney from "./MotionMoney";
 import New from "./New";
 import {
   OnboardingCard,
@@ -102,7 +101,6 @@ export {
   MetricCard,
   ModelOptimizedIndicator,
   ModuleIcon,
-  MotionMoney,
   New,
   OnboardingCard,
   OnboardingCardContent,

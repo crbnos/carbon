@@ -182,6 +182,14 @@ export default defineConfig({
       rules: { "carbon/route-action-shape": "warn" }
     },
     {
+      // no-currency-string-in-jsx (ci/checks/oxlint-plugins): an amount
+      // on screen renders with <Money>. It warns, like the rule above.
+      files: ["apps/*/app/**/*.tsx", "packages/*/src/**/*.tsx"],
+      excludeFiles: ["**/*.test.tsx", "**/*.spec.tsx"],
+      jsPlugins: ["./ci/checks/oxlint-plugins/carbon.mjs"],
+      rules: { "carbon/no-currency-string-in-jsx": "warn" }
+    },
+    {
       files: [
         "**/*.spec.ts",
         "**/*.test.ts",

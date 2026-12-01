@@ -38,11 +38,12 @@ import {
   LuSearch,
   LuTriangleAlert
 } from "react-icons/lu";
+import Money from "~/components/Money";
 import {
   useCurrencyDecimals,
-  useCurrencyFormatter,
   usePermissions,
-  useUser
+  useUser,
+  useBaseCurrency
 } from "~/hooks";
 import { accountingActivationGate } from "../../accounting.models";
 import type { TrialBalanceCsvError } from "../../trial-balance-csv";
@@ -89,7 +90,7 @@ export default function TrialBalanceEditor({
 }) {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const formatter = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
   const { company } = useUser();
   const currencyDecimals = useCurrencyDecimals(company.baseCurrencyCode);
   const accountsById = useAccountsById();
@@ -312,7 +313,8 @@ export default function TrialBalanceEditor({
                 // Two computed provider lines can share a name and no code.
                 <li key={`${index}:${row.code ?? ""}:${row.name}`}>
                   {row.code ? `${row.code} ` : ""}
-                  {row.name}: {formatter.format(row.amount)}
+                  {row.name}:{" "}
+                  <Money value={row.amount} currency={baseCurrency} />
                   {row.ambiguous && (
                     <span className="text-muted-foreground">
                       {" "}
@@ -407,7 +409,7 @@ export default function TrialBalanceEditor({
                 !isBalanced && "text-destructive"
               )}
             >
-              {formatter.format(total)}
+              <Money value={total} currency={baseCurrency} />
             </Th>
           </Tr>
         </Tfoot>
