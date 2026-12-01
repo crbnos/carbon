@@ -8141,6 +8141,28 @@ async function discardChangeNoticeDrafts(
 
   try {
     await db.transaction().execute(async (trx) => {
+      // One draft may use another's item, which a bill of material restricts.
+      // Only the drafts' own materials: any other use still refuses the delete.
+      await trx
+        .deleteFrom("methodMaterial")
+        .where("companyId", "=", companyId)
+        .where("makeMethodId", "in", (eb) =>
+          eb
+            .selectFrom("makeMethod")
+            .select("makeMethod.id")
+            .where("makeMethod.companyId", "=", companyId)
+            .where(({ eb, or }) =>
+              or([
+                ...(itemIds.length > 0
+                  ? [eb("makeMethod.itemId", "in", itemIds)]
+                  : []),
+                ...(makeMethodIds.length > 0
+                  ? [eb("makeMethod.id", "in", makeMethodIds)]
+                  : [])
+              ])
+            )
+        )
+        .execute();
       await deleteItems(trx, { itemIds, companyId });
       if (makeMethodIds.length > 0) {
         await trx
