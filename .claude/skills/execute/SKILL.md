@@ -21,7 +21,7 @@ Your job is to follow the plan exactly — not to improve it. Deviations are blo
 For each unchecked task, in dependency order:
 
 1. **Read the task** and every file it lists (including the precedent file for UI tasks).
-2. **Answer the write-time checklist** (`.claude/rules/write-time-checklist.md`) for each file, BEFORE writing it. A question you cannot answer from the plan is a plan gap → Step 3.
+2. **Answer the write-time checklist** (`.claude/rules/write-time-checklist.md` (with its `-server` and `-ui` parts)) for each file, BEFORE writing it. A question you cannot answer from the plan is a plan gap → Step 3.
 3. **Do exactly the steps.** Exact paths, exact code, exact commands. If the task says "copy from precedent X", open X and match its structure and idiom.
 4. **Run the task's Verify block** and compare against the expected output. A verification you didn't run counts as failed.
 5. **Re-answer the checklist over `git diff HEAD`.** Fix every "no" before the commit. A guard without a test that submits what it rejects is unfinished.
@@ -55,7 +55,7 @@ Red flags — thinking any of these means you are improvising; STOP instead:
 
 ## Step 4: Parallel tasks (optional)
 
-Tasks marked independent may be dispatched to subagents — one task per subagent, each given the full task text verbatim, the branch name, and the path `.claude/rules/write-time-checklist.md` with the sections that apply named in the prompt (a subagent does not inherit this skill's Step 2). Never let two subagents touch the same file. Verify and commit each result through the same per-task loop; you (the main agent) run the gates, not the subagent.
+Tasks marked independent may be dispatched to subagents — one task per subagent, each given the full task text verbatim, the branch name, and the path `.claude/rules/write-time-checklist.md` (with its `-server` and `-ui` parts) with the sections that apply named in the prompt (a subagent does not inherit this skill's Step 2). Never let two subagents touch the same file. Verify and commit each result through the same per-task loop; you (the main agent) run the gates, not the subagent.
 
 ## Step 5: Finish
 

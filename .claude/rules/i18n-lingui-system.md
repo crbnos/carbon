@@ -3,8 +3,8 @@ description: i18n via Lingui — how strings are marked, extracted, compiled, an
 paths:
   - "packages/locale/**"
   - "lingui.config.js"
-  - "apps/erp/app/**"
-  - "apps/mes/app/**"
+  - "apps/erp/app/**/*.tsx"
+  - "apps/mes/app/**/*.tsx"
 ---
 
 # i18n with Lingui

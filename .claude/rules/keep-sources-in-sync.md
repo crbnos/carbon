@@ -1,10 +1,12 @@
 ---
 paths:
-  - "apps/**"
-  - "packages/**"
+  - "**/AGENTS.md"
+  - ".claude/rules/**"
+  - ".claude/skills/**"
+  - "apps/**/docs/*.md"
+  - "packages/**/docs/*.md"
   - "docs/**"
   - ".ai/**"
-  - "**/AGENTS.md"
   - "BACKWARD_COMPATIBILITY.md"
 ---
 

@@ -94,7 +94,7 @@ This is the mandatory core. Input: the proven root-cause brief. Output: the smal
 1. **Read the brief.** No proven cause → you are not in Phase 3 yet; go back to Phase 1 (`/root-cause`). Never fix a guess.
 2. List the affected area's test titles (`vitest list`): they state its rules.
 3. Read the affected module/package `AGENTS.md`.
-4. Read `.claude/rules/write-time-checklist.md`.
+4. Read `.claude/rules/write-time-checklist.md` (with its `-server` and `-ui` parts).
 5. Read `BACKWARD_COMPATIBILITY.md` if the brief lists any BC impact.
 6. If working a GitHub issue: `gh issue edit <number> --add-assignee carbon-agent --add-label "agent:working"`.
 
@@ -120,7 +120,7 @@ If the bug is only provable in the browser (layout, visual state), the failing p
 ### 3.4 Implement
 
 - **One concern.** Fix the bug. No refactoring, no cleanup, no "while I'm here".
-- **Checklist first.** Answer `.claude/rules/write-time-checklist.md` before writing each file.
+- **Checklist first.** Answer `.claude/rules/write-time-checklist.md` (with its `-server` and `-ui` parts) before writing each file.
 - **Match surrounding patterns** — grep for similar code and copy its idiom.
 - **companyId scoping** on every new or modified tenant-data query. Never skip.
 - **Module discipline**: one `{module}.service.ts`, one `{module}.models.ts`.
@@ -152,7 +152,7 @@ Gate failed? Read the error. Caused by your change → fix and re-run. Clearly p
 | Check | Question |
 | --- | --- |
 | Scope | Did I change only what the brief called for? |
-| Checklist | `.claude/rules/write-time-checklist.md` re-answered over `git diff HEAD`, every "no" fixed? |
+| Checklist | `.claude/rules/write-time-checklist.md` (with its `-server` and `-ui` parts) re-answered over `git diff HEAD`, every "no" fixed? |
 | Red→green | Did I watch the test fail before the fix and pass after? |
 | companyId | Every new/modified query scoped? |
 | Callers | Every caller of a changed signature updated? |

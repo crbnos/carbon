@@ -16,7 +16,8 @@ Carbon is a manufacturing ERP/MES/QMS. Apps: `erp`, `mes`, `academy`, `starter`,
 - Before research or coding, read the guides of every Task Router area you touch.
 - Use the closest package or module `AGENTS.md` for local architecture, imports and validation commands.
 - Follow `.claude/rules/`; each rule loads by its `paths:` frontmatter. Read the feature guides the closest `AGENTS.md` lists.
-- Answer `write-time-checklist` before writing each file and again over the diff before committing.
+- Answer `write-time-checklist` and its `-server` and `-ui` parts before writing each file and again over the diff before committing.
+- When a change renames or removes what a guide, rule or product doc names, update it in the same PR (`keep-sources-in-sync`).
 - Preserve behavior unless the user or a spec asks for a change.
 - Keep changes minimal, focused, and wired through real call sites. Fix the root cause; no temporary fixes.
 - Use existing components: search `packages/react/src/` and `apps/erp/app/components/` before writing UI.
@@ -86,7 +87,7 @@ pnpm db:check:backups        # would customer backups still restore
 
 Rules, by area:
 
-- Code and docs: coding-conventions, write-time-checklist, testing, keep-sources-in-sync, writing-ste, commercial-licensing
+- Code and docs: coding-conventions, write-time-checklist, write-time-checklist-server, write-time-checklist-ui, testing, keep-sources-in-sync, writing-ste, commercial-licensing
 - Database: conventions-database, database-patterns, database-migration-patterns, workflow-database-migration, authz-manifest, user-employee-job-relationships
 - Server: conventions-services, module-files, concurrency, authentication-system, environment-configuration, audit-log-system, event-system, workflow-event-system, workflow-edge-function, numeric-precision, date-handling
 - UI: conventions-ui, conventions-forms, flash-system, i18n-lingui-system, table-infinite-scroll, table-csv-export, clientAction-patterns, realtime-system, service-workers

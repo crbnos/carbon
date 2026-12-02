@@ -2,7 +2,7 @@
 description: How the shared ERP data table exports its rows to CSV (the Download button), and how a table opts in.
 paths:
   - "apps/erp/app/components/Table/**"
-  - "apps/erp/app/modules/**/ui/**"
+  - "apps/erp/app/modules/**/ui/**/*Table.tsx"
   - "apps/erp/app/routes/api+/table.export.ts"
   - "apps/erp/app/routes/api+/table.export.$exportId.ts"
   - "apps/erp/app/utils/table-jobs*.ts"

@@ -107,6 +107,69 @@ export function loadRuleGlobs(root: string): RuleGlob[] {
   );
 }
 
+/** What an agent loads when it opens one source file. */
+export type FileLoad = {
+  /** The source file, repo-relative. */
+  file: string;
+  /** The guides and rules that load for it, with the bytes of each. */
+  sources: { file: string; bytes: number }[];
+};
+
+/**
+ * For every tracked source file (`.ts`, `.tsx`, `.sql`, `.rs`) under `apps/`
+ * and `packages/`: the root `AGENTS.md`, each `AGENTS.md` in a folder above
+ * the file, and each rule whose `paths:` matches it. This is what Claude Code
+ * puts in context when the file is read. tinyglobby globs the disk, as in
+ * `loadRuleGlobs`.
+ */
+export function loadFileLoads(root: string): FileLoad[] {
+  const tracked = trackedFiles(root);
+  const bytesOf = (file: string) =>
+    Buffer.byteLength(readFileSync(join(root, file), "utf8"), "utf8");
+
+  const guideAt = new Map<string, { file: string; bytes: number }>();
+  for (const file of tracked) {
+    if (!/(?:^|\/)AGENTS\.md$/.test(file)) continue;
+    guideAt.set(file.slice(0, -"AGENTS.md".length), {
+      file,
+      bytes: bytesOf(file)
+    });
+  }
+
+  const rulesFor = new Map<string, { file: string; bytes: number }[]>();
+  for (const file of tracked.filter(isRule)) {
+    const globs = frontmatterPaths(readFileSync(join(root, file), "utf8"));
+    if (globs.length === 0) continue;
+    const rule = { file, bytes: bytesOf(file) };
+    const matched = globSync(
+      globs.map(({ glob }) => glob),
+      { cwd: root, dot: true, ignore: ["**/node_modules/**", "**/.git/**"] }
+    );
+    for (const path of matched) {
+      const rules = rulesFor.get(path);
+      if (rules) rules.push(rule);
+      else rulesFor.set(path, [rule]);
+    }
+  }
+
+  return tracked
+    .filter((file) => /^(?:apps|packages)\/.+\.(?:tsx?|sql|rs)$/.test(file))
+    .map((file) => {
+      const sources: { file: string; bytes: number }[] = [];
+      const folders = file.split("/").slice(0, -1);
+      for (let depth = 0; depth <= folders.length; depth++) {
+        const prefix = folders
+          .slice(0, depth)
+          .map((f) => `${f}/`)
+          .join("");
+        const guide = guideAt.get(prefix);
+        if (guide) sources.push(guide);
+      }
+      sources.push(...(rulesFor.get(file) ?? []));
+      return { file, sources };
+    });
+}
+
 /**
  * Every `CLAUDE.md` and `CLAUDE.local.md` on disk, tracked or not, at any
  * depth, `.claude/CLAUDE.md` included. Git removes a tracked file on a pull but

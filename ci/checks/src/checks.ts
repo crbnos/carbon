@@ -32,6 +32,7 @@ import { offlinePageCacheBumped } from "./conformance/drift/offline-page-cache-b
 import { providerRoleBackfilled } from "./conformance/drift/provider-role-backfilled";
 import { scheduledSqlConstants } from "./conformance/drift/scheduled-sql-constants";
 import { featureDocLinked } from "./conformance/guides/feature-doc-linked";
+import { fileLoadBudget } from "./conformance/guides/file-load-budget";
 import { guidePathExists } from "./conformance/guides/guide-path-exists";
 import { guideSizeBudget } from "./conformance/guides/guide-size-budget";
 import { noClaudeMd } from "./conformance/guides/no-claude-md";
@@ -117,6 +118,7 @@ export const CHECKS: Check[] = [
   ruleGlobMatches,
   noClaudeMd,
   guideSizeBudget,
+  fileLoadBudget,
   featureDocLinked,
   ruleInTaskRouter,
   skillFrontmatter,
