@@ -122559,16 +122559,16 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.customerPartNumberDisplay"
           },
           {
-            $ref: "#/parameters/rowFilter.companySettings.serialNumberFromComponent"
-          },
-          {
-            $ref: "#/parameters/rowFilter.companySettings.serialNumberFromComponentEnabledAt"
-          },
-          {
             $ref: "#/parameters/rowFilter.companySettings.holdUnitsWithOpenIssues"
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.lastMrpRunStartedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.serialNumberFromComponent"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.serialNumberFromComponentEnabledAt"
           },
           {
             $ref: "#/parameters/select"
@@ -122936,16 +122936,16 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.customerPartNumberDisplay"
           },
           {
-            $ref: "#/parameters/rowFilter.companySettings.serialNumberFromComponent"
-          },
-          {
-            $ref: "#/parameters/rowFilter.companySettings.serialNumberFromComponentEnabledAt"
-          },
-          {
             $ref: "#/parameters/rowFilter.companySettings.holdUnitsWithOpenIssues"
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.lastMrpRunStartedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.serialNumberFromComponent"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.serialNumberFromComponentEnabledAt"
           },
           {
             $ref: "#/parameters/preferReturn"
@@ -123267,16 +123267,16 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.customerPartNumberDisplay"
           },
           {
-            $ref: "#/parameters/rowFilter.companySettings.serialNumberFromComponent"
-          },
-          {
-            $ref: "#/parameters/rowFilter.companySettings.serialNumberFromComponentEnabledAt"
-          },
-          {
             $ref: "#/parameters/rowFilter.companySettings.holdUnitsWithOpenIssues"
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.lastMrpRunStartedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.serialNumberFromComponent"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.serialNumberFromComponentEnabledAt"
           },
           {
             $ref: "#/parameters/body.companySettings"
@@ -203152,8 +203152,8 @@ export default {
         "sequenceWeekNumbering",
         "supplierPartNumberDisplay",
         "customerPartNumberDisplay",
-        "serialNumberFromComponent",
-        "holdUnitsWithOpenIssues"
+        "holdUnitsWithOpenIssues",
+        "serialNumberFromComponent"
       ],
       properties: {
         id: {
@@ -203700,15 +203700,6 @@ export default {
           format: 'public."partNumberDisplay"',
           type: "string"
         },
-        serialNumberFromComponent: {
-          default: false,
-          format: "boolean",
-          type: "boolean"
-        },
-        serialNumberFromComponentEnabledAt: {
-          format: "timestamp with time zone",
-          type: "string"
-        },
         holdUnitsWithOpenIssues: {
           default: false,
           format: "boolean",
@@ -203717,6 +203708,15 @@ export default {
         lastMrpRunStartedAt: {
           description:
             "Start of the last MRP run that saved (database clock). An MRP run that started earlier skips its save.",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        serialNumberFromComponent: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
+        },
+        serialNumberFromComponentEnabledAt: {
           format: "timestamp with time zone",
           type: "string"
         }
@@ -269896,18 +269896,6 @@ export default {
       in: "query",
       type: "string"
     },
-    "rowFilter.companySettings.serialNumberFromComponent": {
-      name: "serialNumberFromComponent",
-      required: false,
-      in: "query",
-      type: "string"
-    },
-    "rowFilter.companySettings.serialNumberFromComponentEnabledAt": {
-      name: "serialNumberFromComponentEnabledAt",
-      required: false,
-      in: "query",
-      type: "string"
-    },
     "rowFilter.companySettings.holdUnitsWithOpenIssues": {
       name: "holdUnitsWithOpenIssues",
       required: false,
@@ -269918,6 +269906,18 @@ export default {
       name: "lastMrpRunStartedAt",
       description:
         "Start of the last MRP run that saved (database clock). An MRP run that started earlier skips its save.",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.serialNumberFromComponent": {
+      name: "serialNumberFromComponent",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.serialNumberFromComponentEnabledAt": {
+      name: "serialNumberFromComponentEnabledAt",
       required: false,
       in: "query",
       type: "string"
