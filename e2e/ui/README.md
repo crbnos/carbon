@@ -8,7 +8,7 @@ These drive the built ERP and the built MES in a browser, in production mode, an
 | `records/<module>/*.ts` | What a test can make, do and see: a part, a job, a purchase order |
 | `records/made-up.ts` | What records fill forms with: an address, a person, a later date |
 | `test.ts` | `test` with every record as `carbon`; a new record gets one line here |
-| `sign-in.setup.e2e.ts` | Signs in once, through the login page, and saves the session the tests use in both apps |
+| `onboarding.setup.e2e.ts` | Signs in once, onboards a new company with no demo data, and saves the session the tests use in both apps |
 | `e2e.config.ts` | What a run starts and where: free ports, this checkout's stack (`.env.local`: its API and the user) |
 | `serve.ts` | Starts `apps/erp/build` and `apps/mes/build` |
 | `.e2e/` | What a run leaves, with the saved session and the two apps' log, `app.log` (ignored) |

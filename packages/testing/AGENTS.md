@@ -83,7 +83,7 @@ test("my-fork.part: a part keeps its name", { session: "user" }, async ({ carbon
 
 ## Where the tests are
 
-A test is an `e2e/ui/**/*.e2e.ts` file. It imports `test` and `expect` from `e2e/ui/test.ts`, which has every record as `carbon`, and uses `{ session: "user" }`, the session `sign-in.setup.e2e.ts` saves. Nothing lists the files: the config finds them.
+A test is an `e2e/ui/**/*.e2e.ts` file. It imports `test` and `expect` from `e2e/ui/test.ts`, which has every record as `carbon`, and uses `{ session: "user" }`, the session `onboarding.setup.e2e.ts` saves. Nothing lists the files: the config finds them.
 
 ## What a test needs from where it runs
 
