@@ -124,6 +124,12 @@ const PARENT_CHECK_TABLES = [
   // projectCostRelief_source_check: a Cost Relief schedule row OR a project
   // close journal (journal is preserved, the schedule row is not)
   "projectCostRelief",
+  // revenueRecognitionSchedule_lease_pairing_check: leaseId and
+  // leaseScheduleLineId are set or null together, and the FK-nulling pass
+  // nulls them one foreign key at a time. A run line references its schedule
+  // row with ON DELETE RESTRICT, so it goes first.
+  "revenueRecognitionRunLine",
+  "revenueRecognitionSchedule",
   // shipmentFixedAssetLine_source_check: a sales order line OR a rental line
   "shipmentFixedAssetLine",
   // Paid requests must go before their payments; their CHECK forbids clearing
@@ -468,6 +474,17 @@ export async function wipeCompanyBusinessData(ctx: Ctx): Promise<void> {
   await client.query(
     `UPDATE job SET "salesOrderLineId" = NULL
      WHERE "companyId" = $1 AND "salesOrderLineId" IS NOT NULL`,
+    [companyId]
+  );
+
+  // A project job's flags need its project: job_consumeToProject_check and
+  // job_receiveToProjectStock_check both require projectId NOT NULL while a
+  // flag is set. The FK-nulling pass nulls job.projectId, so clear the flags
+  // first — otherwise a job created from a project element aborts the wipe.
+  await client.query(
+    `UPDATE job SET "consumeToProject" = FALSE, "receiveToProjectStock" = FALSE
+     WHERE "companyId" = $1
+       AND ("consumeToProject" OR "receiveToProjectStock")`,
     [companyId]
   );
 
