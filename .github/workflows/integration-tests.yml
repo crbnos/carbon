@@ -68,8 +68,6 @@ jobs:
       GENERATED: packages/database/src/types.ts packages/database/src/constants.ts packages/database/src/swagger-docs-schema.ts
       # The base the pull request merges into; other runs take every file.
       CHANGED: ${{ github.event_name == 'pull_request' && '--changed=HEAD^1' || '' }}
-      # Where crbn test writes the run's results, for the report below.
-      CARBON_TEST_REPORT_DIR: ${{ runner.temp }}/integration-results
     steps:
       # This job runs the pull request's code, so the token is not left in
       # .git/config for it to read.
@@ -138,6 +136,9 @@ jobs:
       # database; the step after compares them with the committed ones.
       - name: Integration tests
         if: env.TEST_FILES != '0' || env.CHECK_GENERATED
+        env:
+          # Where crbn test writes the run's results, for the report below.
+          CARBON_TEST_REPORT_DIR: ${{ runner.temp }}/integration-results
         run: >-
           packages/dev/bin/crbn test --integration
           ${{ env.CHECK_GENERATED && '--generate' || '' }}
@@ -151,6 +152,7 @@ jobs:
       - name: Make the report
         if: ${{ !cancelled() }}
         env:
+          CARBON_TEST_REPORT_DIR: ${{ runner.temp }}/integration-results
           CARBON_TEST_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.event.pull_request.head.sha || github.sha }}/tests
         run: |
           [ -e "$CARBON_TEST_REPORT_DIR/sql.json" ] || [ -e "$CARBON_TEST_REPORT_DIR/vitest.json" ] || exit 0
