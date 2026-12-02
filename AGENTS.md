@@ -25,9 +25,12 @@ Carbon is a manufacturing ERP/MES/QMS. Apps: `erp`, `mes`, `academy`, `starter`,
 - Enter plan mode for a non-trivial task (3+ steps or an architectural decision). If something goes wrong, stop and re-plan.
 - Plans (`.ai/plans/`) and run logs (`.ai/runs/*.md`) are gitignored: never commit one, write it in the executing worktree, open it by path.
 - Use subagents to keep the main context clean: one task each.
-- Only the main agent runs the heavy checks (`erp` typecheck, `pnpm generate:mcp`, `pnpm check:manifest`), once, after subagents finish.
-- A subagent never runs them, nor raw `tsc` in `apps/erp`: each takes ~10 GB; `packages/dev/bin/heavy-lock` queues them.
-- Run `pnpm run generate:types` after a schema or migration change, before typechecking.
+- Prove a change with the check that covers it, before you call it done:
+  - A new or changed operation: `pnpm run generate:mcp` (about 12 seconds, any agent). It fails when a tool's contract is wrong.
+  - A schema or migration change: `pnpm run generate:types`, then the `@carbon/database` typecheck.
+  - ERP code: the `erp` typecheck.
+- Only the main agent runs the `erp` typecheck, once, after subagents finish: it takes 5 to 6 GB and 1 to 2 minutes. A subagent never runs it, nor raw `tsc` in `apps/erp`.
+- `packages/dev/bin/heavy-lock` runs the `erp` typecheck, `generate:mcp` and `check:manifest` one at a time across worktrees; never wrap one in it yourself.
 - Write each new file's SPDX header with `pnpm --filter @carbon/checks license-headers`; rerun it after a move across `packages/ee/` or `.ee.`.
 - Resolve conflicts with the `resolving-merge-conflicts` skill; then scoped typecheck, tests, oxlint, `@carbon/checks clobbers` for migrations.
 - Write every PR body with the `pr` skill, loaded before `gh pr create` or `gh pr edit --body`.
