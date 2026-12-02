@@ -78,6 +78,18 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
+      # The migrated database's snapshot image, as main's runs saved it for these
+      # migrations: loading it takes seconds, building it about a minute. Only
+      # main saves it (database-tests.yml), so a pull request's code never
+      # writes an image another run loads.
+      - name: Restore the database snapshot
+        id: snapshot
+        # While the tools and the workspace install; waited for before the load.
+        background: true
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/crbn-test-db.tar.zst
+          key: crbn-test-db-${{ hashFiles('packages/database/supabase/migrations/**', 'packages/database/src/authz/**', 'packages/dev/docker/init.sql', 'packages/dev/docker/docker-compose.*.yml', 'packages/dev/src/services/test-stack.ts') }}
       - parallel:
           - uses: pnpm/action-setup@v6
           - uses: actions/setup-node@v7
@@ -111,16 +123,8 @@ jobs:
           cat "$RUNNER_TEMP/test-files"
           echo "TEST_FILES=$(wc -l < "$RUNNER_TEMP/test-files")" >> "$GITHUB_ENV"
 
-      # The migrated database's snapshot image, as main's runs saved it for these
-      # migrations: loading it takes seconds, building it about a minute. Only
-      # main saves it (database-tests.yml), so a pull request's code never
-      # writes an image another run loads.
-      - name: Restore the database snapshot
-        id: snapshot
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ runner.temp }}/crbn-test-db.tar.zst
-          key: crbn-test-db-${{ hashFiles('packages/database/supabase/migrations/**', 'packages/database/src/authz/**', 'packages/dev/docker/init.sql', 'packages/dev/docker/docker-compose.*.yml', 'packages/dev/src/services/test-stack.ts') }}
+      - name: Wait for the database snapshot
+        wait: snapshot
       - name: Load the database snapshot
         if: steps.snapshot.outputs.cache-hit == 'true'
         run: zstd -dc "$RUNNER_TEMP/crbn-test-db.tar.zst" | docker load -q
