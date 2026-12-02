@@ -2351,6 +2351,9 @@ msgstr "읽을 수 있는 공급업체 ID가 목록, 양식 및 드롭다운에 
 msgid "A readiness check fails. <0>Go to Readiness</0>"
 msgstr "준비 상태 확인에 실패했습니다. <0>준비 상태로 이동</0>"
 
+msgid "A Ready request goes to Ramp as its own bill."
+msgstr "준비됨 요청은 Ramp에 별도의 송장으로 전송됩니다."
+
 msgid "A receipt is created"
 msgstr "입고가 생성되었습니다"
 
@@ -3483,7 +3486,7 @@ msgid "Add Payment"
 msgstr "지불 추가"
 
 msgid "Add payment request"
-msgstr ""
+msgstr "지불 요청 추가"
 
 msgid "Add Permissions"
 msgstr "권한 추가"
@@ -3516,7 +3519,7 @@ msgid "Add Receipt"
 msgstr "입고 추가"
 
 msgid "Add request"
-msgstr ""
+msgstr "요청 추가"
 
 msgid "Add Requirement"
 msgstr "요구사항 추가"
@@ -6556,7 +6559,7 @@ msgid "Calculate from BOM"
 msgstr "BOM에서 계산"
 
 msgid "Calculated <0/>"
-msgstr ""
+msgstr "계산됨 <0/>"
 
 msgid "Calculated finished-good expiry"
 msgstr "계산된 완성품 유통기한"
@@ -6704,7 +6707,7 @@ msgid "Cancel purchase order {target}"
 msgstr "발주서 {target} 취소"
 
 msgid "Cancel request"
-msgstr ""
+msgstr "요청 취소"
 
 msgid "Cancel Request"
 msgstr "요청 취소"
@@ -7406,6 +7409,9 @@ msgstr "먼저 품목을 선택하세요."
 
 msgid "Choose the new parent"
 msgstr "새 상위 항목 선택"
+
+msgid "Choose the posted payment that paid this request."
+msgstr "이 요청을 지급한 전기된 지불을 선택하세요."
 
 msgid "Choose the services this contract bills. Each is added as a recurring line you can price in the grid."
 msgstr "이 계약이 청구하는 서비스를 선택하세요. 각 서비스는 그리드에서 가격을 책정할 수 있는 반복 라인으로 추가됩니다."
@@ -11081,7 +11087,7 @@ msgid "Deposit for {document} (its invoices only)"
 msgstr "{document}의 선금액 (그 송장만)"
 
 msgid "Deposit requests"
-msgstr ""
+msgstr "예치금 요청"
 
 msgid "Deposit:"
 msgstr "보증금:"
@@ -11089,8 +11095,8 @@ msgstr "보증금:"
 msgid "Deposits"
 msgstr "보증금"
 
-msgid "Deposits to pay the supplier before an invoice exists. A Ready request goes to Ramp as its own bill."
-msgstr ""
+msgid "Deposits to pay the supplier before an invoice exists."
+msgstr "송장이 생성되기 전에 공급업체에 지급하는 예치금입니다."
 
 msgid "Depot"
 msgstr "창고"
@@ -12345,7 +12351,7 @@ msgstr "입고 편집"
 
 #. placeholder {0}: request.requestNumber
 msgid "Edit request {0}"
-msgstr ""
+msgstr "요청 {0} 편집"
 
 msgid "Edit Revision"
 msgstr "리비전 편집"
@@ -18264,13 +18270,13 @@ msgid "Made"
 msgstr "생산됨"
 
 msgid "Made parts are left off picking lists"
-msgstr ""
+msgstr "제작 부품은 피킹 리스트에서 제외됩니다"
 
 msgid "Made parts are picked from stock"
-msgstr ""
+msgstr "제작 부품은 재고에서 피킹합니다"
 
 msgid "Made parts come from their own line, so the picking list made on release leaves them out. Turn on when finished sub-assemblies are kept on the shelf."
-msgstr ""
+msgstr "제작 부품은 자체 라인에서 나오므로 릴리스 시 생성되는 피킹 리스트에서 제외됩니다. 완성된 서브 어셈블리를 선반에 보관하는 경우 켜세요."
 
 msgid "Magic link"
 msgstr "매직 링크"
@@ -18558,11 +18564,18 @@ msgstr "라이트 모드로 표시"
 msgid "Mark not done"
 msgstr "미완료로 표시"
 
+msgid "Mark paid"
+msgstr "지급 완료로 표시"
+
 msgid "Mark Partial"
 msgstr "부분 수락"
 
 msgid "Mark Ready"
-msgstr ""
+msgstr "준비됨으로 표시"
+
+#. placeholder {0}: request.requestNumber
+msgid "Mark request {0} paid"
+msgstr "요청 {0} 지급 완료로 표시"
 
 msgid "Mark reviewed"
 msgstr "검토로 표시"
@@ -19265,7 +19278,7 @@ msgid "Move {itemName} up in {listLabel}"
 msgstr "{listLabel}에서 {itemName} 위로 이동"
 
 msgid "Move back to Planned"
-msgstr ""
+msgstr "계획됨으로 되돌리기"
 
 msgid "Move batch"
 msgstr "배치 이동"
@@ -20241,7 +20254,7 @@ msgid "No authorization code was returned"
 msgstr "인증 코드가 반환되지 않음"
 
 msgid "No automatic request: this invoice already has {requestCount} payment requests."
-msgstr ""
+msgstr "자동 요청 없음: 이 송장에 이미 지불 요청이 {requestCount}건 있습니다."
 
 msgid "No available filters"
 msgstr "사용 가능한 필터가 없습니다"
@@ -20917,6 +20930,9 @@ msgstr "이 계정의 이 기간에 전기된 전표가 없습니다."
 
 msgid "No posted opening balance"
 msgstr "전기된 개시 잔액이 없습니다."
+
+msgid "No posted payment to link yet. Post the payment to the supplier on this document first."
+msgstr "연결할 전기된 지불이 아직 없습니다. 먼저 이 문서에서 공급업체에 대한 지불을 전기하세요."
 
 msgid "No posted reimbursement lines"
 msgstr "전기된 환급 라인 없음"
@@ -22133,7 +22149,7 @@ msgid "Open Audit Log"
 msgstr "감사 로그 열기"
 
 msgid "Open balance"
-msgstr ""
+msgstr "미지급 잔액"
 
 msgid "Open batch"
 msgstr "미결 배치"
@@ -22830,7 +22846,7 @@ msgid "Page {pdfViewPage} of {documentPageCount}"
 msgstr "{documentPageCount}페이지 중 {pdfViewPage}페이지"
 
 msgid "Paid"
-msgstr ""
+msgstr "지급됨"
 
 msgid "Paid Amount:"
 msgstr "지급액:"
@@ -23003,8 +23019,8 @@ msgstr "부품"
 msgid "Parts & items"
 msgstr "부품 & 품목"
 
-msgid "Parts of the open balance to pay by a date. A Ready request goes to Ramp as its own bill."
-msgstr ""
+msgid "Parts of the open balance to pay by a date."
+msgstr "기한별로 지급할 미지급 잔액의 일부입니다."
 
 msgid "Parts run one after another — e.g. a saw or laser table."
 msgstr "부품은 차례대로 실행됩니다 — 예: 톱 또는 레이저 테이블."
@@ -23142,10 +23158,10 @@ msgid "Payment Rate"
 msgstr "지불 환율"
 
 msgid "Payment requests"
-msgstr ""
+msgstr "지불 요청"
 
 msgid "Payment Requests"
-msgstr ""
+msgstr "지불 요청"
 
 msgid "Payment Rows"
 msgstr "지불 행"
@@ -23446,7 +23462,7 @@ msgid "Pick List"
 msgstr "피킹 목록"
 
 msgid "Pick made parts on release"
-msgstr ""
+msgstr "릴리스 시 제작 부품 피킹"
 
 msgid "Pick one of its fields"
 msgstr "필드 중 하나를 선택하세요"
@@ -23658,7 +23674,7 @@ msgid "Planned value (BCWS)"
 msgstr "계획된 가치(BCWS)"
 
 msgid "Planned: expected, not yet due"
-msgstr ""
+msgstr "계획됨: 예정, 아직 기한 전"
 
 msgid "Planning"
 msgstr "계획"
@@ -25287,8 +25303,11 @@ msgstr "마감 준비 완료"
 msgid "ready to keep or revert"
 msgstr "유지하거나 되돌릴 준비됨"
 
+msgid "Ready: due to pay"
+msgstr "준비됨: 지급 예정"
+
 msgid "Ready: due, send to Ramp"
-msgstr ""
+msgstr "준비됨: 기한 도래, Ramp로 전송"
 
 msgid "Real orders use up the demand forecast for their own week first, then earlier and later weeks within the company's window, so forecast and actual demand are never both planned for the same units."
 msgstr "실제 주문은 먼저 해당 주의 수요 예측을 소모한 후, 회사의 범위 내에서 이전 및 이후 주의 수요를 소모합니다. 따라서 예측 수요와 실제 수요가 동일한 단위에 대해 동시에 계획되지 않습니다."
@@ -25923,6 +25942,12 @@ msgstr "남음"
 msgid "Remaining after split stays on the original row."
 msgstr "분할 후 남은 수량은 원래 행에 유지됩니다."
 
+msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests are due to pay."
+msgstr ""
+
+msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
+msgstr ""
+
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "재측정 전표 (유효 날짜 및 분류는 확인 시 검증됩니다):"
 
@@ -26399,10 +26424,10 @@ msgid "Request a new invite"
 msgstr "새 초대권 요청"
 
 msgid "Request actions"
-msgstr ""
+msgstr "요청 작업"
 
 msgid "Request added"
-msgstr ""
+msgstr "요청이 추가되었습니다"
 
 msgid "Request Approval"
 msgstr "승인 요청"
@@ -26413,11 +26438,14 @@ msgstr "요청 날짜"
 msgid "Request Force Delete"
 msgstr "요청 강제 삭제"
 
+msgid "Request marked paid"
+msgstr "요청이 지급 완료로 표시되었습니다"
+
 msgid "Request Quote"
 msgstr "견적 요청"
 
 msgid "Request updated"
-msgstr ""
+msgstr "요청이 업데이트되었습니다"
 
 msgid "Requested"
 msgstr "요청됨"
@@ -29409,7 +29437,7 @@ msgid "Showing the first {limit} rows. Search or filter to see the rest."
 msgstr "처음 {limit}행을 표시하고 있습니다. 나머지를 보려면 검색하거나 필터를 적용하세요."
 
 msgid "Showing the first {PAGE}. Narrow the filter to see more."
-msgstr ""
+msgstr "처음 {PAGE} 표시 중입니다. 더 보려면 필터를 좁히세요."
 
 msgid "Showing the first 500 lines"
 msgstr "처음 500줄을 표시하고 있습니다"
@@ -30064,7 +30092,7 @@ msgid "Still Owed"
 msgstr "여전히 대금이 남음"
 
 msgid "Still to request"
-msgstr ""
+msgstr "아직 요청하지 않음"
 
 msgid "Stock"
 msgstr "재고"
@@ -30291,7 +30319,7 @@ msgid "Style of kanban output to show in the Kanban table"
 msgstr "칸반 테이블에 표시할 칸반 출력 스타일"
 
 msgid "Sub-assemblies and other made parts are picked from the shelf with the rest of the job's parts."
-msgstr ""
+msgstr "서브 어셈블리와 기타 제작 부품은 작업 지시의 나머지 부품과 함께 선반에서 피킹합니다."
 
 msgid "Sub-assembly"
 msgstr "부분 조립"
@@ -33812,7 +33840,7 @@ msgid "To next week"
 msgstr "다음 주까지"
 
 msgid "To pay"
-msgstr ""
+msgstr "지급 예정"
 
 msgid "To pick"
 msgstr "피킹"
@@ -34733,7 +34761,7 @@ msgid "Unmatched"
 msgstr "일치하지 않음"
 
 msgid "Unpaid order total"
-msgstr ""
+msgstr "미지급 주문 총액"
 
 msgid "Unpick"
 msgstr "피킹 취소"
@@ -34826,7 +34854,7 @@ msgstr "최대 {0} {unitOfMeasure}"
 
 #. placeholder {0}: formatter.format(allowance)
 msgid "Up to {0} can still be requested."
-msgstr ""
+msgstr "최대 {0}까지 추가로 요청할 수 있습니다."
 
 #. placeholder {0}: formatDurationMilliseconds(topSaving, { style: "short" })
 msgid "up to {0} saved"
@@ -35122,7 +35150,7 @@ msgstr "자재 명세서 사용"
 
 #. placeholder {0}: item.readableId
 msgid "Use the calculated cost for {0}"
-msgstr ""
+msgstr "{0}의 계산된 원가 사용"
 
 msgid "Use the record's value"
 msgstr "레코드 값 사용"
@@ -35970,9 +35998,6 @@ msgstr "예를 들어 포크리프트 FL-12와 같이 리스되는 것"
 
 msgid "What is on hand at this location, which open jobs have the parts to finish, and what the others are short of. Starting more is checked through every level of the bill of materials, with each item's scrap."
 msgstr "이 사업장의 현재 보유 재고, 부품이 모두 갖춰져 마무리할 수 있는 미결 작업 지시, 그리고 나머지 작업 지시의 부족 부품을 보여줍니다. 추가 착수 여부는 자재 명세서의 모든 단계를 품목별 스크랩을 반영해 확인합니다."
-
-msgid "What is still to pay suppliers, earliest due first. Planned requests are reminders; Ready requests go to Ramp."
-msgstr ""
 
 msgid "What is the primary contact?"
 msgstr "주 담당자는 누구인가요?"

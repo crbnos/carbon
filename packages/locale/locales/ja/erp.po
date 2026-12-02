@@ -2351,6 +2351,9 @@ msgstr "読みやすい仕入先IDがリスト、フォーム、ドロップダ�
 msgid "A readiness check fails. <0>Go to Readiness</0>"
 msgstr "準備状況チェックが失敗しています。<0>準備状況に移動</0>"
 
+msgid "A Ready request goes to Ramp as its own bill."
+msgstr "準備完了の支払依頼は、それぞれ個別の請求書としてRampに送信されます。"
+
 msgid "A receipt is created"
 msgstr "領収書が作成される"
 
@@ -3483,7 +3486,7 @@ msgid "Add Payment"
 msgstr "支払を追加"
 
 msgid "Add payment request"
-msgstr ""
+msgstr "支払依頼を追加"
 
 msgid "Add Permissions"
 msgstr "権限を追加"
@@ -3516,7 +3519,7 @@ msgid "Add Receipt"
 msgstr "領収書を追加"
 
 msgid "Add request"
-msgstr ""
+msgstr "依頼を追加"
 
 msgid "Add Requirement"
 msgstr "要求事項を追加"
@@ -6556,7 +6559,7 @@ msgid "Calculate from BOM"
 msgstr "BOMから計算"
 
 msgid "Calculated <0/>"
-msgstr ""
+msgstr "計算値 <0/>"
 
 msgid "Calculated finished-good expiry"
 msgstr "完成品の計算使用期限"
@@ -6704,7 +6707,7 @@ msgid "Cancel purchase order {target}"
 msgstr "発注書{target}をキャンセル"
 
 msgid "Cancel request"
-msgstr ""
+msgstr "依頼をキャンセル"
 
 msgid "Cancel Request"
 msgstr "リクエストをキャンセル"
@@ -7406,6 +7409,9 @@ msgstr "最初に品目を選択してください"
 
 msgid "Choose the new parent"
 msgstr "新しい親を選択"
+
+msgid "Choose the posted payment that paid this request."
+msgstr "この依頼を支払った転記済の支払を選択してください。"
 
 msgid "Choose the services this contract bills. Each is added as a recurring line you can price in the grid."
 msgstr "このコントラクトが請求する外注サービスを選択してください。各サービスは、グリッドで価格設定できる繰り返し明細として追加されます。"
@@ -11081,7 +11087,7 @@ msgid "Deposit for {document} (its invoices only)"
 msgstr "{document}のデポジット（その請求書のみ）"
 
 msgid "Deposit requests"
-msgstr ""
+msgstr "前払依頼"
 
 msgid "Deposit:"
 msgstr "デポジット："
@@ -11089,8 +11095,8 @@ msgstr "デポジット："
 msgid "Deposits"
 msgstr "前受金"
 
-msgid "Deposits to pay the supplier before an invoice exists. A Ready request goes to Ramp as its own bill."
-msgstr ""
+msgid "Deposits to pay the supplier before an invoice exists."
+msgstr "請求書が発行される前に仕入先へ支払う前払金です。"
 
 msgid "Depot"
 msgstr "デポ"
@@ -12345,7 +12351,7 @@ msgstr "領収書を編集"
 
 #. placeholder {0}: request.requestNumber
 msgid "Edit request {0}"
-msgstr ""
+msgstr "依頼 {0} を編集"
 
 msgid "Edit Revision"
 msgstr "リビジョンを編集"
@@ -18264,13 +18270,13 @@ msgid "Made"
 msgstr "製造数"
 
 msgid "Made parts are left off picking lists"
-msgstr ""
+msgstr "製造部品はピッキングリストから除外されます"
 
 msgid "Made parts are picked from stock"
-msgstr ""
+msgstr "製造部品は在庫からピッキングされます"
 
 msgid "Made parts come from their own line, so the picking list made on release leaves them out. Turn on when finished sub-assemblies are kept on the shelf."
-msgstr ""
+msgstr "製造部品は独自の明細から供給されるため、リリース時に作成されるピッキングリストからは除外されます。完成したサブアセンブリを棚に保管している場合にオンにしてください。"
 
 msgid "Magic link"
 msgstr "マジックリンク"
@@ -18558,11 +18564,18 @@ msgstr "マークライトモード"
 msgid "Mark not done"
 msgstr "完了を取り消す"
 
+msgid "Mark paid"
+msgstr "支払済にする"
+
 msgid "Mark Partial"
 msgstr "一部承諾"
 
 msgid "Mark Ready"
-msgstr ""
+msgstr "準備完了にする"
+
+#. placeholder {0}: request.requestNumber
+msgid "Mark request {0} paid"
+msgstr "依頼 {0} を支払済にする"
 
 msgid "Mark reviewed"
 msgstr "確認済みにマーク"
@@ -19265,7 +19278,7 @@ msgid "Move {itemName} up in {listLabel}"
 msgstr "{listLabel}内で{itemName}を上に移動"
 
 msgid "Move back to Planned"
-msgstr ""
+msgstr "計画済に戻す"
 
 msgid "Move batch"
 msgstr "バッチを移動"
@@ -20241,7 +20254,7 @@ msgid "No authorization code was returned"
 msgstr "認可コードが返されませんでした"
 
 msgid "No automatic request: this invoice already has {requestCount} payment requests."
-msgstr ""
+msgstr "自動で依頼は作成されません: この請求書にはすでに {requestCount} 件の支払依頼があります。"
 
 msgid "No available filters"
 msgstr "利用可能な絞り込みはありません"
@@ -20917,6 +20930,9 @@ msgstr "この期間、このアカウントに転記済の仕訳がありませ
 
 msgid "No posted opening balance"
 msgstr "転記済の期首残高がありません"
+
+msgid "No posted payment to link yet. Post the payment to the supplier on this document first."
+msgstr "リンクできる転記済の支払がまだありません。先にこの文書で仕入先への支払を転記してください。"
 
 msgid "No posted reimbursement lines"
 msgstr "転記済の払戻明細がありません"
@@ -22133,7 +22149,7 @@ msgid "Open Audit Log"
 msgstr "監査ログを開く"
 
 msgid "Open balance"
-msgstr ""
+msgstr "未払残高"
 
 msgid "Open batch"
 msgstr "バッチを開く"
@@ -22830,7 +22846,7 @@ msgid "Page {pdfViewPage} of {documentPageCount}"
 msgstr "ページ {pdfViewPage} / {documentPageCount}"
 
 msgid "Paid"
-msgstr ""
+msgstr "支払済"
 
 msgid "Paid Amount:"
 msgstr "支払済み金額:"
@@ -23003,8 +23019,8 @@ msgstr "部品"
 msgid "Parts & items"
 msgstr "部品・品目"
 
-msgid "Parts of the open balance to pay by a date. A Ready request goes to Ramp as its own bill."
-msgstr ""
+msgid "Parts of the open balance to pay by a date."
+msgstr "期日までに支払う未払残高の一部です。"
 
 msgid "Parts run one after another — e.g. a saw or laser table."
 msgstr "部品が1台のマシン上で順番に実行されます。例：ソーまたはレーザーテーブル。"
@@ -23142,10 +23158,10 @@ msgid "Payment Rate"
 msgstr "支払の為替レート"
 
 msgid "Payment requests"
-msgstr ""
+msgstr "支払依頼"
 
 msgid "Payment Requests"
-msgstr ""
+msgstr "支払依頼"
 
 msgid "Payment Rows"
 msgstr "支払行"
@@ -23446,7 +23462,7 @@ msgid "Pick List"
 msgstr "ピッキングリスト"
 
 msgid "Pick made parts on release"
-msgstr ""
+msgstr "リリース時に製造部品をピッキング"
 
 msgid "Pick one of its fields"
 msgstr "そのフィールドの1つを選択してください"
@@ -23658,7 +23674,7 @@ msgid "Planned value (BCWS)"
 msgstr "計画値 (BCWS)"
 
 msgid "Planned: expected, not yet due"
-msgstr ""
+msgstr "計画済: 予定どおりですが、まだ期日前です"
 
 msgid "Planning"
 msgstr "計画"
@@ -25287,8 +25303,11 @@ msgstr "完成準備完了"
 msgid "ready to keep or revert"
 msgstr "保持または復元の準備完了"
 
+msgid "Ready: due to pay"
+msgstr "準備完了: 支払期日到来"
+
 msgid "Ready: due, send to Ramp"
-msgstr ""
+msgstr "準備完了: 支払期日到来、Rampへ送信"
 
 msgid "Real orders use up the demand forecast for their own week first, then earlier and later weeks within the company's window, so forecast and actual demand are never both planned for the same units."
 msgstr "実際の注文は最初に自社の週の所要量予測を消費し、その後会社の時間枠内でそれより前の週と後の週を消費するため、予測と実績の所要量が同じユニットに対して両方計画されることはありません。"
@@ -25923,6 +25942,12 @@ msgstr "残高"
 msgid "Remaining after split stays on the original row."
 msgstr "分割後の残りは元の行に留まります。"
 
+msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests are due to pay."
+msgstr ""
+
+msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
+msgstr ""
+
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "再測定仕訳（有効日と分類は確認時にチェックされます）:"
 
@@ -26399,10 +26424,10 @@ msgid "Request a new invite"
 msgstr "新しい招待をリクエストする"
 
 msgid "Request actions"
-msgstr ""
+msgstr "依頼の操作"
 
 msgid "Request added"
-msgstr ""
+msgstr "依頼を追加しました"
 
 msgid "Request Approval"
 msgstr "承認を依頼"
@@ -26413,11 +26438,14 @@ msgstr "リクエスト日付"
 msgid "Request Force Delete"
 msgstr "リクエストの強制削除"
 
+msgid "Request marked paid"
+msgstr "依頼を支払済にしました"
+
 msgid "Request Quote"
 msgstr "見積を依頼"
 
 msgid "Request updated"
-msgstr ""
+msgstr "依頼を更新しました"
 
 msgid "Requested"
 msgstr "依頼済み"
@@ -29409,7 +29437,7 @@ msgid "Showing the first {limit} rows. Search or filter to see the rest."
 msgstr "先頭の{limit}行を表示しています。残りを表示するには検索または絞り込みを行ってください。"
 
 msgid "Showing the first {PAGE}. Narrow the filter to see more."
-msgstr ""
+msgstr "最初の{PAGE}を表示しています。さらに表示するには絞り込みを変更してください。"
 
 msgid "Showing the first 500 lines"
 msgstr "最初の 500 行を表示中"
@@ -30064,7 +30092,7 @@ msgid "Still Owed"
 msgstr "未払い"
 
 msgid "Still to request"
-msgstr ""
+msgstr "未依頼"
 
 msgid "Stock"
 msgstr "在庫"
@@ -30291,7 +30319,7 @@ msgid "Style of kanban output to show in the Kanban table"
 msgstr "かんばんテーブルに表示するかんばん出力のスタイル"
 
 msgid "Sub-assemblies and other made parts are picked from the shelf with the rest of the job's parts."
-msgstr ""
+msgstr "サブアセンブリやその他の製造部品は、製造指図の他の部品と一緒に棚からピッキングされます。"
 
 msgid "Sub-assembly"
 msgstr "サブアセンブリ"
@@ -33812,7 +33840,7 @@ msgid "To next week"
 msgstr "来週へ"
 
 msgid "To pay"
-msgstr ""
+msgstr "支払予定"
 
 msgid "To pick"
 msgstr "ピッキング"
@@ -34733,7 +34761,7 @@ msgid "Unmatched"
 msgstr "不一致"
 
 msgid "Unpaid order total"
-msgstr ""
+msgstr "未払注文合計"
 
 msgid "Unpick"
 msgstr "ピック解除"
@@ -34826,7 +34854,7 @@ msgstr "最大{0} {unitOfMeasure}"
 
 #. placeholder {0}: formatter.format(allowance)
 msgid "Up to {0} can still be requested."
-msgstr ""
+msgstr "最大 {0} をまだ依頼できます。"
 
 #. placeholder {0}: formatDurationMilliseconds(topSaving, { style: "short" })
 msgid "up to {0} saved"
@@ -35122,7 +35150,7 @@ msgstr "部品表を使用"
 
 #. placeholder {0}: item.readableId
 msgid "Use the calculated cost for {0}"
-msgstr ""
+msgstr "{0} の計算原価を使用"
 
 msgid "Use the record's value"
 msgstr "レコードの値を使用"
@@ -35970,9 +35998,6 @@ msgstr "リースされている内容（例：Forklift FL-12など）"
 
 msgid "What is on hand at this location, which open jobs have the parts to finish, and what the others are short of. Starting more is checked through every level of the bill of materials, with each item's scrap."
 msgstr "この拠点の手持ち在庫、完成に必要な部品がそろっているオープンの製造指図、およびそれ以外の製造指図の不足部品を表示します。追加着手は部品表のすべての階層を、各品目のスクラップを含めて確認します。"
-
-msgid "What is still to pay suppliers, earliest due first. Planned requests are reminders; Ready requests go to Ramp."
-msgstr ""
 
 msgid "What is the primary contact?"
 msgstr "主担当者はどなたですか？"

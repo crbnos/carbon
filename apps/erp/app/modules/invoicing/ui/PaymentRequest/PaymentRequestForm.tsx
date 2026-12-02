@@ -42,6 +42,7 @@ export default function PaymentRequestForm({
   target,
   currencyCode,
   allowance,
+  sendsToRamp,
   onClose
 }: {
   request: PaymentRequestRow | null;
@@ -49,6 +50,8 @@ export default function PaymentRequestForm({
   currencyCode: string;
   /** From the API; the operation refuses a larger amount all the same. */
   allowance: number;
+  /** Ready means "send to Ramp" only when Ramp is connected. */
+  sendsToRamp: boolean;
   onClose: () => void;
 }) {
   const { t } = useLingui();
@@ -119,7 +122,12 @@ export default function PaymentRequestForm({
               label={t`Status`}
               options={[
                 { value: "Planned", label: t`Planned: expected, not yet due` },
-                { value: "Ready", label: t`Ready: due, send to Ramp` }
+                {
+                  value: "Ready",
+                  label: sendsToRamp
+                    ? t`Ready: due, send to Ramp`
+                    : t`Ready: due to pay`
+                }
               ]}
             />
             <TextArea name="description" label={t`Description`} />

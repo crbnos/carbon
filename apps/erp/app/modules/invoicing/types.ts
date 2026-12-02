@@ -82,6 +82,18 @@ export type PaymentRequestsData = {
   requested: number;
   planned: number;
   allowance: number;
+  /** Posted payments that can be linked to a request, to mark it Paid. */
+  paymentOptions: PaymentRequestPaymentOption[];
+  /** Whether Ready requests go to Ramp; without it they are only a list. */
+  sendsToRamp: boolean;
+};
+
+export type PaymentRequestPaymentOption = {
+  id: string;
+  paymentId: string;
+  paymentDate: string;
+  totalAmount: number;
+  currencyCode: string;
 };
 
 export type PaymentRequestTarget =

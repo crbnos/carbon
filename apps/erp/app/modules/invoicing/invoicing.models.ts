@@ -968,6 +968,12 @@ const optionalIsoDate = zfd.text(
     .optional()
 );
 
+/** Marks a request Paid by a Posted payment the person entered by hand. */
+export const paymentRequestPaidValidator = z.object({
+  id: zfd.text(z.string()),
+  paymentId: zfd.text(z.string({ message: "Choose a payment" }))
+});
+
 export const paymentRequestValidator = z
   .object({
     id: zfd.text(z.string().optional()),

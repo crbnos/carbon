@@ -7,7 +7,10 @@ import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
-import { paymentRequestValidator } from "~/modules/invoicing/invoicing.models";
+import {
+  paymentRequestPaidValidator,
+  paymentRequestValidator
+} from "~/modules/invoicing/invoicing.models";
 
 // One action for every payment request change. Each intent calls one
 // operation, which holds every rule; the fetcher revalidates the page.
@@ -16,7 +19,8 @@ const paymentRequestForm = z.discriminatedUnion("intent", [
   z.object({
     intent: z.enum(["ready", "planned", "cancel"]),
     id: zfd.text(z.string())
-  })
+  }),
+  paymentRequestPaidValidator.safeExtend({ intent: z.literal("paid") })
 ]);
 
 export async function action(args: ActionFunctionArgs) {
@@ -54,5 +58,10 @@ export async function action(args: ActionFunctionArgs) {
       return api.invoicing.markPaymentRequestPlanned({ id: data.id });
     case "cancel":
       return api.invoicing.cancelPaymentRequest({ id: data.id });
+    case "paid":
+      return api.invoicing.linkPaymentRequestPayment({
+        id: data.id,
+        paymentId: data.paymentId
+      });
   }
 }

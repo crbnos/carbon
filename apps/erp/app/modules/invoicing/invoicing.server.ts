@@ -4727,15 +4727,19 @@ export const getPaymentRequests = defineServiceFn({
     if (input.dueBefore)
       query = query.where("r.dueDate", "<=", input.dueBefore);
     // (companyId, status, dueDate) serves the filter and the order.
-    const rows = await query
-      .orderBy(sql`r."dueDate" ASC NULLS LAST`)
-      .orderBy("r.id")
-      .limit(input.limit + 1)
-      .offset(input.offset)
-      .execute();
+    const [rows, sendsToRamp] = await Promise.all([
+      query
+        .orderBy(sql`r."dueDate" ASC NULLS LAST`)
+        .orderBy("r.id")
+        .limit(input.limit + 1)
+        .offset(input.offset)
+        .execute(),
+      paymentRequests.sendsPaymentRequestsToRamp(ctx.asSystem.pg, companyId)
+    ]);
     return {
       requests: rows.slice(0, input.limit),
-      hasMore: rows.length > input.limit
+      hasMore: rows.length > input.limit,
+      sendsToRamp
     };
   }
 });

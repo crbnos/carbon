@@ -2351,6 +2351,9 @@ msgstr "Читаемый идентификатор поставщика ото�
 msgid "A readiness check fails. <0>Go to Readiness</0>"
 msgstr "Проверка готовности не пройдена. <0>Перейти к Готовности</0>"
 
+msgid "A Ready request goes to Ramp as its own bill."
+msgstr "Запрос «Готов» передаётся в Ramp как отдельная счет-фактура."
+
 msgid "A receipt is created"
 msgstr "Квитанция создана"
 
@@ -3483,7 +3486,7 @@ msgid "Add Payment"
 msgstr "Добавить платеж"
 
 msgid "Add payment request"
-msgstr ""
+msgstr "Добавить запрос на оплату"
 
 msgid "Add Permissions"
 msgstr "Добавить права доступа"
@@ -3516,7 +3519,7 @@ msgid "Add Receipt"
 msgstr "Добавить приходную накладную"
 
 msgid "Add request"
-msgstr ""
+msgstr "Добавить запрос"
 
 msgid "Add Requirement"
 msgstr "Добавить требование"
@@ -6556,7 +6559,7 @@ msgid "Calculate from BOM"
 msgstr "Рассчитать из BOM"
 
 msgid "Calculated <0/>"
-msgstr ""
+msgstr "Рассчитано <0/>"
 
 msgid "Calculated finished-good expiry"
 msgstr "Рассчитанный срок годности готовой продукции"
@@ -6704,7 +6707,7 @@ msgid "Cancel purchase order {target}"
 msgstr "Отменить заказ поставщику {target}"
 
 msgid "Cancel request"
-msgstr ""
+msgstr "Отмена запроса"
 
 msgid "Cancel Request"
 msgstr "Отмена запроса"
@@ -7406,6 +7409,9 @@ msgstr "Сначала выберите номенклатуру"
 
 msgid "Choose the new parent"
 msgstr "Выберите нового родителя"
+
+msgid "Choose the posted payment that paid this request."
+msgstr "Выберите проведённый платеж, которым оплачен этот запрос."
 
 msgid "Choose the services this contract bills. Each is added as a recurring line you can price in the grid."
 msgstr "Выберите услуги, которые этот контракт выставляет. Каждая добавляется как повторяющаяся строка, цену которой вы можете устанавливать в таблице."
@@ -11081,7 +11087,7 @@ msgid "Deposit for {document} (its invoices only)"
 msgstr "Авансовый платеж для {document} (только его счета)"
 
 msgid "Deposit requests"
-msgstr ""
+msgstr "Запросы на авансовые платежи"
 
 msgid "Deposit:"
 msgstr "Депозит:"
@@ -11089,8 +11095,8 @@ msgstr "Депозит:"
 msgid "Deposits"
 msgstr "Авансовые платежи"
 
-msgid "Deposits to pay the supplier before an invoice exists. A Ready request goes to Ramp as its own bill."
-msgstr ""
+msgid "Deposits to pay the supplier before an invoice exists."
+msgstr "Авансовые платежи поставщику до появления счета-фактуры."
 
 msgid "Depot"
 msgstr "Склад"
@@ -12345,7 +12351,7 @@ msgstr "Изменить Поступление"
 
 #. placeholder {0}: request.requestNumber
 msgid "Edit request {0}"
-msgstr ""
+msgstr "Изменить запрос {0}"
 
 msgid "Edit Revision"
 msgstr "Изменить Ревизию"
@@ -18264,13 +18270,13 @@ msgid "Made"
 msgstr "Изготовлено"
 
 msgid "Made parts are left off picking lists"
-msgstr ""
+msgstr "Изготовленные детали не включаются в листы отбора"
 
 msgid "Made parts are picked from stock"
-msgstr ""
+msgstr "Изготовленные детали отбираются со склада"
 
 msgid "Made parts come from their own line, so the picking list made on release leaves them out. Turn on when finished sub-assemblies are kept on the shelf."
-msgstr ""
+msgstr "Изготовленные детали поступают отдельной строкой, поэтому лист отбора, сформированный при запуске в работу, их не включает. Включите, если готовые подсборки хранятся на полке."
 
 msgid "Magic link"
 msgstr "Волшебная ссылка"
@@ -18558,11 +18564,18 @@ msgstr "Логотип в светлом режиме"
 msgid "Mark not done"
 msgstr "Отметить как не готово"
 
+msgid "Mark paid"
+msgstr "Отметить как оплаченный"
+
 msgid "Mark Partial"
 msgstr "Отметить частично"
 
 msgid "Mark Ready"
-msgstr ""
+msgstr "Отметить «Готов»"
+
+#. placeholder {0}: request.requestNumber
+msgid "Mark request {0} paid"
+msgstr "Отметить запрос {0} как оплаченный"
 
 msgid "Mark reviewed"
 msgstr "Отметить как проверенное"
@@ -19265,7 +19278,7 @@ msgid "Move {itemName} up in {listLabel}"
 msgstr "Переместить {itemName} вверх в {listLabel}"
 
 msgid "Move back to Planned"
-msgstr ""
+msgstr "Вернуть в статус «Запланировано»"
 
 msgid "Move batch"
 msgstr "Переместить партию"
@@ -20241,7 +20254,7 @@ msgid "No authorization code was returned"
 msgstr "Код авторизации не был возвращен"
 
 msgid "No automatic request: this invoice already has {requestCount} payment requests."
-msgstr ""
+msgstr "Автоматический запрос не создан: у этого счета-фактуры уже есть запросов на оплату: {requestCount}."
 
 msgid "No available filters"
 msgstr "Нет доступных фильтров"
@@ -20917,6 +20930,9 @@ msgstr "Нет проведенных операций в этом период�
 
 msgid "No posted opening balance"
 msgstr "Нет проведенного открывающего баланса"
+
+msgid "No posted payment to link yet. Post the payment to the supplier on this document first."
+msgstr "Проведённого платежа для связи пока нет. Сначала проведите платеж поставщику по этому документу."
 
 msgid "No posted reimbursement lines"
 msgstr "Нет проведенных строк возмещения"
@@ -22133,7 +22149,7 @@ msgid "Open Audit Log"
 msgstr "Открыть журнал аудита"
 
 msgid "Open balance"
-msgstr ""
+msgstr "Неоплаченный остаток"
 
 msgid "Open batch"
 msgstr "Открытая серия"
@@ -22830,7 +22846,7 @@ msgid "Page {pdfViewPage} of {documentPageCount}"
 msgstr "Страница {pdfViewPage} из {documentPageCount}"
 
 msgid "Paid"
-msgstr ""
+msgstr "Оплачено"
 
 msgid "Paid Amount:"
 msgstr "Оплаченная сумма:"
@@ -23003,8 +23019,8 @@ msgstr "Детали"
 msgid "Parts & items"
 msgstr "Детали и товары"
 
-msgid "Parts of the open balance to pay by a date. A Ready request goes to Ramp as its own bill."
-msgstr ""
+msgid "Parts of the open balance to pay by a date."
+msgstr "Части неоплаченного остатка, которые нужно оплатить к определённой дате."
 
 msgid "Parts run one after another — e.g. a saw or laser table."
 msgstr "Детали работают одна за другой — например, на пиле или лазерном столе."
@@ -23142,10 +23158,10 @@ msgid "Payment Rate"
 msgstr "Валютный курс платежа"
 
 msgid "Payment requests"
-msgstr ""
+msgstr "Запросы на оплату"
 
 msgid "Payment Requests"
-msgstr ""
+msgstr "Запросы на оплату"
 
 msgid "Payment Rows"
 msgstr "Строки платежей"
@@ -23446,7 +23462,7 @@ msgid "Pick List"
 msgstr "Список подбора"
 
 msgid "Pick made parts on release"
-msgstr ""
+msgstr "Отбирать изготовленные детали при запуске в работу"
 
 msgid "Pick one of its fields"
 msgstr "Выберите одно из его полей"
@@ -23658,7 +23674,7 @@ msgid "Planned value (BCWS)"
 msgstr "Запланированная стоимость (BCWS)"
 
 msgid "Planned: expected, not yet due"
-msgstr ""
+msgstr "Запланировано: ожидается, срок ещё не наступил"
 
 msgid "Planning"
 msgstr "Планирование"
@@ -25287,8 +25303,11 @@ msgstr "Готовы к завершению"
 msgid "ready to keep or revert"
 msgstr "готово к сохранению или восстановлению"
 
+msgid "Ready: due to pay"
+msgstr "Готов: к оплате"
+
 msgid "Ready: due, send to Ramp"
-msgstr ""
+msgstr "Готов: срок наступил, отправить в Ramp"
 
 msgid "Real orders use up the demand forecast for their own week first, then earlier and later weeks within the company's window, so forecast and actual demand are never both planned for the same units."
 msgstr "Реальные заказы сначала потребляют прогноз потребности на их собственную неделю, затем на более ранние и более поздние недели в пределах окна компании, поэтому прогноз и фактическая потребность никогда не планируются для одних и тех же единиц одновременно."
@@ -25923,6 +25942,12 @@ msgstr "Остаток"
 msgid "Remaining after split stays on the original row."
 msgstr "Остаток после разделения остается в исходной строке."
 
+msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests are due to pay."
+msgstr ""
+
+msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
+msgstr ""
+
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "Операция переоценки (дата вступления в силу и классификация проверяются при подтверждении):"
 
@@ -26399,10 +26424,10 @@ msgid "Request a new invite"
 msgstr "Запросить новое приглашение"
 
 msgid "Request actions"
-msgstr ""
+msgstr "Действия с запросом"
 
 msgid "Request added"
-msgstr ""
+msgstr "Запрос добавлен"
 
 msgid "Request Approval"
 msgstr "Запросить утверждение"
@@ -26413,11 +26438,14 @@ msgstr "Дата запроса"
 msgid "Request Force Delete"
 msgstr "Принудительное удаление запроса"
 
+msgid "Request marked paid"
+msgstr "Запрос отмечен как оплаченный"
+
 msgid "Request Quote"
 msgstr "Запросить коммерческое предложение"
 
 msgid "Request updated"
-msgstr ""
+msgstr "Запрос обновлён"
 
 msgid "Requested"
 msgstr "Запрошено"
@@ -29409,7 +29437,7 @@ msgid "Showing the first {limit} rows. Search or filter to see the rest."
 msgstr "Показаны первые {limit} строк. Используйте поиск или фильтр, чтобы увидеть остальные."
 
 msgid "Showing the first {PAGE}. Narrow the filter to see more."
-msgstr ""
+msgstr "Показаны первые {PAGE}. Уточните фильтр, чтобы увидеть больше."
 
 msgid "Showing the first 500 lines"
 msgstr "Показано первые 500 строк"
@@ -30064,7 +30092,7 @@ msgid "Still Owed"
 msgstr "Все еще задолжено"
 
 msgid "Still to request"
-msgstr ""
+msgstr "Ещё не запрошено"
 
 msgid "Stock"
 msgstr "Запас"
@@ -30291,7 +30319,7 @@ msgid "Style of kanban output to show in the Kanban table"
 msgstr "Стиль вывода канбана для отображения в таблице Канбана"
 
 msgid "Sub-assemblies and other made parts are picked from the shelf with the rest of the job's parts."
-msgstr ""
+msgstr "Подсборки и другие изготовленные детали отбираются с полки вместе с остальными деталями производственного заказа."
 
 msgid "Sub-assembly"
 msgstr "Подузел"
@@ -33812,7 +33840,7 @@ msgid "To next week"
 msgstr "На следующую неделю"
 
 msgid "To pay"
-msgstr ""
+msgstr "К оплате"
 
 msgid "To pick"
 msgstr "К отбору"
@@ -34733,7 +34761,7 @@ msgid "Unmatched"
 msgstr "Несопоставленный"
 
 msgid "Unpaid order total"
-msgstr ""
+msgstr "Неоплаченная часть итого заказа"
 
 msgid "Unpick"
 msgstr "Отменить выбор"
@@ -34826,7 +34854,7 @@ msgstr "До {0} {unitOfMeasure}"
 
 #. placeholder {0}: formatter.format(allowance)
 msgid "Up to {0} can still be requested."
-msgstr ""
+msgstr "Ещё можно запросить до {0}."
 
 #. placeholder {0}: formatDurationMilliseconds(topSaving, { style: "short" })
 msgid "up to {0} saved"
@@ -35122,7 +35150,7 @@ msgstr "Использовать спецификацию"
 
 #. placeholder {0}: item.readableId
 msgid "Use the calculated cost for {0}"
-msgstr ""
+msgstr "Использовать рассчитанную себестоимость для {0}"
 
 msgid "Use the record's value"
 msgstr "Использовать значение из записи"
@@ -35970,9 +35998,6 @@ msgstr "Что арендуется, например Вилочный погр�
 
 msgid "What is on hand at this location, which open jobs have the parts to finish, and what the others are short of. Starting more is checked through every level of the bill of materials, with each item's scrap."
 msgstr "Что есть в запасе на этой площадке, у каких открытых производственных заказов есть детали для завершения и чего не хватает остальным. Возможность запустить ещё проверяется по всем уровням спецификации с учётом брака по каждой номенклатуре."
-
-msgid "What is still to pay suppliers, earliest due first. Planned requests are reminders; Ready requests go to Ramp."
-msgstr ""
 
 msgid "What is the primary contact?"
 msgstr "Кто является основным контактным лицом?"

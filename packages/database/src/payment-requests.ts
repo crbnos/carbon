@@ -613,6 +613,30 @@ export async function settlePaymentRequest(
 }
 
 /**
+ * The company's Ramp integration, when it is active and pushes bills. Only
+ * then does a Ready request go anywhere: the `ramp-payment-requests` step is
+ * the only sender. The automatic request and the UI copy both read this.
+ */
+function rampPushesBills(db: Db, companyId: string) {
+  return db
+    .selectFrom("companyIntegration as ci")
+    .select("ci.id")
+    .where("ci.companyId", "=", companyId)
+    .where("ci.id", "=", "ramp")
+    .where("ci.active", "=", true)
+    .where(
+      sql<boolean>`COALESCE(ci."metadata"->>'pushInvoices', 'true') <> 'false'`
+    );
+}
+
+/** Whether Ready requests are sent to Ramp for this company. */
+export async function sendsPaymentRequestsToRamp(db: Db, companyId: string) {
+  return (
+    (await rampPushesBills(db, companyId).executeTakeFirst()) !== undefined
+  );
+}
+
+/**
  * The automatic request a posting creates, in the posting's transaction.
  * Created only when a spend integration pushes bills, the supplier is not an
  * employee, the invoice has no live request, and it did not come from Ramp. Planned when an order on the
@@ -638,19 +662,7 @@ export async function createAutomaticPaymentRequest(
       "pi.balance",
       "pi.dateDue",
       "st.name as supplierType",
-      eb
-        .exists(
-          eb
-            .selectFrom("companyIntegration as ci")
-            .select("ci.id")
-            .where("ci.companyId", "=", companyId)
-            .where("ci.id", "=", "ramp")
-            .where("ci.active", "=", true)
-            .where(
-              sql<boolean>`COALESCE(ci."metadata"->>'pushInvoices', 'true') <> 'false'`
-            )
-        )
-        .as("pushesBills"),
+      eb.exists(rampPushesBills(db, companyId)).as("pushesBills"),
       eb
         .exists(
           eb
@@ -739,7 +751,7 @@ export async function getPaymentRequestsForDocument(
   db: Db,
   args: { companyId: string; target: PaymentRequestTarget }
 ) {
-  const [requests, totals] = await Promise.all([
+  const [requests, totals, paymentOptions, sendsToRamp] = await Promise.all([
     db
       .selectFrom("paymentRequest")
       .select(PAYMENT_REQUEST_COLUMNS)
@@ -751,12 +763,58 @@ export async function getPaymentRequestsForDocument(
       )
       .orderBy("requestNumber")
       .execute(),
-    getRequestAllowance(db, args)
+    getRequestAllowance(db, args),
+    getPaymentRequestPaymentOptions(db, args),
+    sendsPaymentRequestsToRamp(db, args.companyId)
   ]);
   const planned = money(
     requests
       .filter((r) => r.status === "Planned")
       .reduce((sum, r) => sum + Number(r.amount ?? 0), 0)
   );
-  return { requests, ...totals, planned };
+  return { requests, ...totals, planned, paymentOptions, sendsToRamp };
+}
+
+/** One document has few payments; this only bounds a pathological one. */
+const PAYMENT_OPTION_LIMIT = 50;
+
+/**
+ * The Posted payments a person can link to a request on this document, newest
+ * first: for an invoice, the disbursements settled against it; for a purchase
+ * order, its prepayments. `settlePaymentRequest` checks the link all the same.
+ */
+export async function getPaymentRequestPaymentOptions(
+  db: Db,
+  args: { companyId: string; target: PaymentRequestTarget }
+) {
+  const { companyId, target } = args;
+  let query = db
+    .selectFrom("payment as p")
+    .select([
+      "p.id",
+      "p.paymentId",
+      "p.paymentDate",
+      "p.totalAmount",
+      "p.currencyCode"
+    ])
+    .where("p.companyId", "=", companyId)
+    .where("p.status", "=", "Posted")
+    .where("p.paymentType", "=", "Disbursement");
+  query = target.purchaseInvoiceId
+    ? query.where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom("invoiceSettlement as s")
+            .select("s.id")
+            .whereRef("s.paymentId", "=", "p.id")
+            .where("s.companyId", "=", companyId)
+            .where("s.targetPurchaseInvoiceId", "=", target.purchaseInvoiceId)
+        )
+      )
+    : query.where("p.purchaseOrderId", "=", target.purchaseOrderId!);
+  return query
+    .orderBy("p.paymentDate", "desc")
+    .orderBy("p.paymentId", "desc")
+    .limit(PAYMENT_OPTION_LIMIT)
+    .execute();
 }

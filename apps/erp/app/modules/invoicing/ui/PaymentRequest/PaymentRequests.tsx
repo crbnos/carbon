@@ -45,6 +45,7 @@ import type { action as paymentRequestAction } from "~/routes/x+/payment-request
 import { path } from "~/utils/path";
 import PaymentRequestFigure from "./PaymentRequestFigure";
 import PaymentRequestForm from "./PaymentRequestForm";
+import PaymentRequestPaidForm from "./PaymentRequestPaidForm";
 
 const statusColor: Record<
   PaymentRequestStatus,
@@ -75,6 +76,9 @@ export default function PaymentRequests({
   const [editing, setEditing] = useState<PaymentRequestRow | "new" | null>(
     null
   );
+  const [markingPaid, setMarkingPaid] = useState<PaymentRequestRow | null>(
+    null
+  );
   const fetcher = useAction<typeof paymentRequestAction>({
     onSuccess: (result) => {
       const warning = (result as { data?: { warning?: string | null } })?.data
@@ -103,14 +107,13 @@ export default function PaymentRequests({
           <CardDescription>
             {variant === "order" ? (
               <Trans>
-                Deposits to pay the supplier before an invoice exists. A Ready
-                request goes to Ramp as its own bill.
+                Deposits to pay the supplier before an invoice exists.
               </Trans>
             ) : (
-              <Trans>
-                Parts of the open balance to pay by a date. A Ready request goes
-                to Ramp as its own bill.
-              </Trans>
+              <Trans>Parts of the open balance to pay by a date.</Trans>
+            )}{" "}
+            {data.sendsToRamp && (
+              <Trans>A Ready request goes to Ramp as its own bill.</Trans>
             )}
           </CardDescription>
         </CardHeader>
@@ -241,6 +244,13 @@ export default function PaymentRequests({
                                 <Trans>Move back to Planned</Trans>
                               </DropdownMenuItem>
                             )}
+                            {canTransitionPaymentRequest(r.status, "Paid") && (
+                              <DropdownMenuItem
+                                onClick={() => setMarkingPaid(r)}
+                              >
+                                <Trans>Mark paid</Trans>
+                              </DropdownMenuItem>
+                            )}
                             {canTransitionPaymentRequest(
                               r.status,
                               "Cancelled"
@@ -274,7 +284,17 @@ export default function PaymentRequests({
               ? data.allowance
               : data.allowance + Number(editing.amount ?? 0)
           }
+          sendsToRamp={data.sendsToRamp}
           onClose={() => setEditing(null)}
+        />
+      )}
+      {markingPaid && (
+        <PaymentRequestPaidForm
+          key={markingPaid.id}
+          request={markingPaid}
+          paymentOptions={data.paymentOptions}
+          currencyCode={currencyCode}
+          onClose={() => setMarkingPaid(null)}
         />
       )}
     </Card>

@@ -56,7 +56,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
   });
   return {
     requests: result.data?.requests ?? [],
-    hasMore: result.data?.hasMore ?? false
+    hasMore: result.data?.hasMore ?? false,
+    sendsToRamp: result.data?.sendsToRamp ?? false
   };
 }
 
@@ -80,7 +81,7 @@ const statusColor: Record<
 
 export default function PaymentRequestsRoute() {
   const { t } = useLingui();
-  const { requests, hasMore } = useLoaderData<typeof loader>();
+  const { requests, hasMore, sendsToRamp } = useLoaderData<typeof loader>();
   const [params] = useSearchParams();
   const active = params.getAll("status").join(",");
 
@@ -92,10 +93,17 @@ export default function PaymentRequestsRoute() {
             <Trans>Payment Requests</Trans>
           </CardTitle>
           <CardDescription>
-            <Trans>
-              What is still to pay suppliers, earliest due first. Planned
-              requests are reminders; Ready requests go to Ramp.
-            </Trans>
+            {sendsToRamp ? (
+              <Trans>
+                What is still to pay suppliers, earliest due first. Planned
+                requests are reminders; Ready requests go to Ramp.
+              </Trans>
+            ) : (
+              <Trans>
+                What is still to pay suppliers, earliest due first. Planned
+                requests are reminders; Ready requests are due to pay.
+              </Trans>
+            )}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
