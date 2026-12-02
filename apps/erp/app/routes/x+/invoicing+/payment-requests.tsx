@@ -95,13 +95,14 @@ export default function PaymentRequestsRoute() {
           <CardDescription>
             {sendsToRamp ? (
               <Trans>
-                What is still to pay suppliers, earliest due first. Planned
-                requests are reminders; Ready requests go to Ramp.
+                Remaining balances with suppliers, sorted by the earliest due.
+                Planned requests are reminders while ready requests go to Ramp.
               </Trans>
             ) : (
               <Trans>
-                What is still to pay suppliers, earliest due first. Planned
-                requests are reminders; Ready requests are due to pay.
+                Remaining balances with suppliers, sorted by the earliest due.
+                Planned requests are reminders while ready requests are due to
+                pay.
               </Trans>
             )}
           </CardDescription>
