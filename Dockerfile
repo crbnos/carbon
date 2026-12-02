@@ -5,42 +5,47 @@ ARG APP
 # reads them at runtime (no --enable-source-maps), so they go by default.
 ARG SOURCEMAPS=0
 
+# Lockfile, patches and workspace manifests only. Both installs build on this,
+# so they rerun when a dependency changes, not on every source edit.
 # slim, not the full node image — every native dep ships prebuilt, nothing needs the toolchain.
-FROM node:24.22.1-slim AS deps
+FROM node:24.22.1-slim AS manifests
 WORKDIR /repo
 RUN corepack enable
-# Store on a cache mount, so a source-only commit relinks instead of refetching.
+# Store on a cache mount, so a lockfile change fetches only what is new.
 ENV pnpm_config_store_dir=/pnpm/store
 # The pull request checked the lockfile against minimumReleaseAge; here that
 # only re-reads the registry for every package.
 ENV pnpm_config_minimum_release_age=0
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json lingui.config.js ./
-# Only the apps this image can build — the rest would bust this layer for nothing.
-COPY apps/erp ./apps/erp
-COPY apps/mes ./apps/mes
-COPY packages ./packages
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches ./patches
-# Needed by the postinstall and the //#generate:mcp turbo task.
+# Only the apps this image can build — the rest would bust this layer for nothing.
+COPY --parents apps/erp/package.json apps/mes/package.json packages/*/package.json docs/content/package.json ./
+
+FROM manifests AS deps
+# --ignore-scripts keeps the root postinstall out: it builds workspace source,
+# which is not here yet (`build` runs the same tasks through turbo). The rebuild
+# then runs the dependencies' own install scripts. docs is here for
+# docs/content alone: a project whose folder has no package.json fails a
+# frozen install unless it is left out.
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store,sharing=locked \
+    pnpm install --frozen-lockfile --ignore-scripts --filter '!docs' \
+    && pnpm rebuild -r --filter '!carbon' --filter '!docs'
+COPY turbo.json lingui.config.js ./
+# Read by the //#generate:mcp turbo task.
 COPY scripts ./scripts
 # @carbon/content (glossary, the agent's doc corpus) lives with the docs it serves.
 COPY docs/content ./docs/content
-# The app builds need more than node's default ~2 GB heap. Inherited by `build`.
-ARG NODE_OPTIONS="--max-old-space-size=8024"
-ENV NODE_OPTIONS=${NODE_OPTIONS}
-# CI=1 as on any CI install: the postinstall leaves the MCP manifest to the task
-# that reads it. `build` makes it through turbo for erp; nothing else here does.
-# docs is here for docs/content alone: a project whose folder has no package.json
-# fails a frozen install unless it is left out.
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store,sharing=locked \
-    CI=1 pnpm install --frozen-lockfile --filter '!docs'
+COPY packages ./packages
+ARG APP
+COPY apps/${APP} ./apps/${APP}
 
 FROM deps AS build
 ARG APP
+# The app builds need more than node's default ~2 GB heap.
+ARG NODE_OPTIONS="--max-old-space-size=8024"
+ENV NODE_OPTIONS=${NODE_OPTIONS}
 RUN --mount=type=cache,id=turbo,target=/repo/.turbo,sharing=locked \
     pnpm run build:${APP}
-# Build scratch `runner` must not inherit: .vite is the dep-optimizer cache,
-# .ignored_<name> is pnpm's per-importer copy of a side-effects-cached package.
-RUN rm -rf apps/${APP}/node_modules/.vite apps/${APP}/node_modules/.ignored_*
 
 # --- Bootstrap image (DB migrations + first-boot seed) ---------------------
 # Runs two commands, both in packages/database: `supabase migration up` and
@@ -57,31 +62,54 @@ ENV pnpm_config_store_dir=/pnpm/store
 ENV pnpm_config_minimum_release_age=0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches ./patches
-# @carbon/config is the package's one workspace dependency.
-COPY packages/config ./packages/config
-COPY packages/database ./packages/database
+# @carbon/config is the one workspace package the install needs; neither
+# command loads @carbon/logger, so it is left out. Manifests first, so a new
+# migration does not reinstall.
+COPY --parents packages/config/package.json packages/database/package.json ./
 # --ignore-scripts keeps the root postinstall out (it needs turbo and the whole
 # repo); the rebuild then runs the dependencies' own install scripts, which is
 # where the supabase CLI binary is downloaded.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store,sharing=locked \
     pnpm install --frozen-lockfile --filter @carbon/database --ignore-scripts \
     && pnpm --filter @carbon/database rebuild
-# A workspace install always brings the root project's tooling and the rest of
-# this package's dependencies. Neither command loads these, so the heavy ones
-# go; a package missing from this list only costs size.
-RUN find node_modules/.pnpm -maxdepth 1 -type d \( \
-        -name 'sst@*' -o -name 'sst-linux-*' -o -name 'sst-darwin-*' -o -name 'sst-win32-*' -o \
-        -name 'oxlint@*' -o -name '@oxlint+*' -o \
-        -name 'turbo@*' -o -name '@turbo+*' -o \
-        -name 'typescript@*' -o -name '@typescript+*' -o \
-        -name 'vite@*' -o -name 'rolldown@*' -o -name '@rolldown+*' -o \
-        -name 'vitest@*' -o -name '@vitest+*' -o \
-        -name 'npm@*' -o \
-        -name 'pdfjs-dist@*' -o -name '@napi-rs+canvas*' -o \
-        -name 'libpg-query@*' \
-    \) -prune -exec rm -rf {} + ; \
-    find node_modules -type f \( -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' \
+# A workspace install always brings the root project's tooling too (vite,
+# turbo, oxlint, sst…), most of the store. Keep only what the two commands
+# load: the package's runtime dependencies, oxc-node and the supabase CLI,
+# followed through the store's own links; delete every other store entry.
+RUN node - <<'EOF'
+const fs = require("node:fs");
+const path = require("node:path");
+
+const store = "/repo/node_modules/.pnpm";
+const pkg = require("/repo/packages/database/package.json");
+const kept = new Set();
+
+function keep(fromDir, name) {
+  const link = path.join(fromDir, name);
+  // Absent: an optional dependency for another platform, or a workspace
+  // package this stage does not copy.
+  if (!fs.existsSync(link)) return;
+  const id = path.relative(store, fs.realpathSync(link)).split(path.sep)[0];
+  if (id.startsWith("..") || kept.has(id)) return;
+  kept.add(id);
+  const own = require(path.join(link, "package.json"));
+  const deps = { ...own.dependencies, ...own.optionalDependencies };
+  for (const dep of Object.keys(deps)) keep(path.join(store, id, "node_modules"), dep);
+}
+
+for (const name of [...Object.keys(pkg.dependencies), "@oxc-node/cli", "supabase"]) {
+  keep("/repo/packages/database/node_modules", name);
+}
+for (const entry of fs.readdirSync(store)) {
+  if (entry === "node_modules" || entry.startsWith(".") || kept.has(entry)) continue;
+  fs.rmSync(path.join(store, entry), { recursive: true, force: true });
+}
+console.log(`kept ${kept.size} store packages`);
+EOF
+RUN find node_modules -type f \( -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' \
         -o -name '*.md' -o -name '*.map' \) -delete 2>/dev/null || true
+COPY packages/config ./packages/config
+COPY packages/database ./packages/database
 
 FROM node:24.22.1-slim AS bootstrap
 # slim ships no CA certs, and the supabase CLI is a Go binary that verifies TLS
@@ -109,15 +137,13 @@ FROM bootstrap AS ops
 # and loads pg from there. Every package lists in
 # `dependencies` only what its runtime code imports, so no build tool, CLI or
 # test runner is installed here. Its own stage, so the files it deletes leave
-# no layer behind in `runner`.
-FROM deps AS prod-deps
+# no layer behind in `runner`. Builds on `manifests`, so a source edit keeps it.
+FROM manifests AS prod-deps
 ARG APP
 ARG SOURCEMAPS
-RUN rm -rf node_modules apps/*/node_modules packages/*/node_modules docs/content/node_modules
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store,sharing=locked \
     pnpm install --prod --frozen-lockfile --prefer-offline --ignore-scripts \
       --filter-prod "${APP}..." --filter-prod @carbon/database
-COPY --from=build /repo/apps/${APP}/build ./apps/${APP}/build
 RUN find node_modules -type f \( -name '*.d.ts' -o -name '*.d.mts' \
         -o -name '*.d.cts' -o -name '*.md' \) -delete 2>/dev/null || true ; \
     if [ "${SOURCEMAPS}" != "1" ]; then \
@@ -128,19 +154,27 @@ FROM node:24.22.1-slim AS runner
 ARG APP
 WORKDIR /repo
 RUN corepack enable
+# The base image's npm is unused (corepack/pnpm only) and vendors the last Trivy CRITICALs.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 # Pre-seeded corepack cache: the start command is a pnpm script, and fetching
 # pnpm then would make a container's start wait on npmjs.
-COPY --from=deps /root/.cache/node/corepack /root/.cache/node/corepack
+COPY --from=prod-deps /root/.cache/node/corepack /root/.cache/node/corepack
 ENV NODE_ENV=production
 ENV PORT=3000
 # Date derivation assumes UTC until company/location timezones are threaded everywhere
 ENV TZ=UTC
-COPY --from=deps /repo/package.json /repo/pnpm-lock.yaml /repo/pnpm-workspace.yaml ./
+# Least-changing first: dependencies, then source, then the build.
+COPY --from=prod-deps /repo/package.json /repo/pnpm-lock.yaml /repo/pnpm-workspace.yaml ./
 COPY --from=prod-deps /repo/node_modules ./node_modules
 COPY --from=prod-deps /repo/packages ./packages
 COPY --from=prod-deps /repo/apps/${APP} ./apps/${APP}
-# The base image's npm is unused (corepack/pnpm only) and vendors the last Trivy CRITICALs.
-RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+# The server bundle inlines every other workspace package, so only the two
+# that run from source ship: @carbon/serve (`pnpm start`) and @carbon/database
+# (the wait-for-migrations init container).
+COPY packages/serve ./packages/serve
+COPY packages/database ./packages/database
+COPY apps/${APP} ./apps/${APP}
+COPY --from=build /repo/apps/${APP}/build ./apps/${APP}/build
 EXPOSE 3000
 WORKDIR /repo/apps/${APP}
 CMD ["pnpm","run","start"]

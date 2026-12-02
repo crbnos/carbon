@@ -6,27 +6,28 @@
 .git
 .github
 
-# Dependencies & build output
-node_modules
-.turbo
-.cache
-dist
-dist-ssr
-build
-public/build
-public/dist
-server/dist
-.output
-.next
-.source
-.react-router
-.vercel
-.trigger
-.sst
-*.tsbuildinfo
-api/index.js*
-api/_assets*
-vite.config.ts.timestamp*
+# Dependencies & build output. A bare name matches only at the context root,
+# so these need **/ to cover every app and package.
+**/node_modules
+**/.turbo
+**/.cache
+**/dist
+**/dist-ssr
+**/build
+**/public/build
+**/public/dist
+**/server/dist
+**/.output
+**/.next
+**/.source
+**/.react-router
+**/.vercel
+**/.trigger
+**/.sst
+**/*.tsbuildinfo
+**/api/index.js*
+**/api/_assets*
+**/vite.config.ts.timestamp*
 
 # Generated (rebuilt during the image build)
 packages/locale/locales/**/*.mjs
@@ -67,7 +68,6 @@ opencode.json
 **/target/
 **/*.rs.bk
 **/pkg/
-**/build/
 
 # Not needed inside the image — except @carbon/content (docs/content)
 docs/*
@@ -76,5 +76,5 @@ contrib
 llm
 
 # OS / logs
-.DS_Store
-*.log
+**/.DS_Store
+**/*.log
