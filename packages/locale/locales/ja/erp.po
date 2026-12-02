@@ -8457,6 +8457,9 @@ msgstr "契約金額"
 msgid "Contract Value"
 msgstr "契約価値"
 
+msgid "Contract WIP"
+msgstr "契約仕掛品"
+
 msgid "Contraction"
 msgstr "短縮"
 
@@ -8903,8 +8906,8 @@ msgstr "原価センター"
 msgid "Cost Centers"
 msgstr "原価センター"
 
-msgid "Cost charged to Contract projects. The revenue run moves it to cost of goods sold as revenue is earned"
-msgstr "契約プロジェクトに請求された原価。収益実行により、収益が獲得されると売上原価に移動します。"
+msgid "Cost charged to Contract WIP projects. The revenue run moves it to cost of goods sold as revenue is earned"
+msgstr "契約仕掛品プロジェクトに計上された原価。売上高が計上されると、売上計上処理によって原価が売上原価へ振り替えられます。"
 
 msgid "Cost charged to Expense projects"
 msgstr "費用プロジェクトに計上された原価"
@@ -8975,6 +8978,9 @@ msgstr "原価処理"
 msgid "Cost Treatment"
 msgstr "原価処理"
 
+msgid "Cost Treatments"
+msgstr "原価処理方法"
+
 msgid "Cost Type"
 msgstr "原価種別"
 
@@ -8998,6 +9004,9 @@ msgstr "原価計算方法"
 
 msgid "Costs"
 msgstr "原価"
+
+msgid "Costs build an asset under construction until it is placed in service"
+msgstr "原価は、供用開始まで建設中の固定資産として積み上げられます。"
 
 msgid "Costs posted"
 msgstr "転記済原価"
@@ -9987,6 +9996,9 @@ msgstr "得意先種別"
 
 msgid "Customer VAT"
 msgstr "得意先VAT"
+
+msgid "Customer work. Costs hold in Project WIP until revenue is earned"
+msgstr "得意先向けの作業。原価は、売上高が計上されるまでプロジェクト仕掛品に留保されます。"
 
 msgid "Customer Write-Off (Bad Debt)"
 msgstr "得意先償却（不良債権）"
@@ -13433,6 +13445,9 @@ msgstr "計画オーダーを {date} に前倒し"
 
 msgid "Expedite purchase order {target} to {date}"
 msgstr "発注書{target}を{date}に前倒し"
+
+msgid "Expense"
+msgstr "費用"
 
 msgid "Expense account for customer balances written off as uncollectable on AR settlement"
 msgstr "売掛金決済において回収不可能として償却された得意先残高の費用勘定"
@@ -21000,6 +21015,9 @@ msgstr "この操作で記録された生産イベントはまだありません
 msgid "No production recorded yet."
 msgstr "生産がまだ記録されていません。"
 
+msgid "No project accounting"
+msgstr "プロジェクト会計なし"
+
 msgid "No project billing invoices yet. The nightly billing run drafts one per billing period."
 msgstr "まだプロジェクト請求書がありません。夜間の請求実行では、請求期間ごとに下書きが1つ作成されます。"
 
@@ -23885,8 +23903,8 @@ msgstr "転記してメール送信"
 msgid "Post and send via Stripe"
 msgstr "転記してStripeで送信"
 
-msgid "Post applied burden for Contract projects"
-msgstr "契約プロジェクトの適用負担を転記する"
+msgid "Post applied burden for Contract WIP projects"
+msgstr "契約仕掛品プロジェクトに適用された間接費を転記する"
 
 msgid "Post Comment"
 msgstr "コメントを投稿"
@@ -25193,6 +25211,9 @@ msgstr "見積、注文、構成注文"
 
 msgid "R&D Tax"
 msgstr "R&D 税"
+
+msgid "R&D, bids and internal work. Costs post to Project Expense"
+msgstr "研究開発、入札、社内作業。原価はプロジェクト費用に転記されます。"
 
 msgid "Raise it at the weekly status call"
 msgstr "毎週のステータスミーティングで提起してください"
@@ -28899,8 +28920,8 @@ msgstr "モジュール単位でアクセス権を設定し、モジュールを
 msgid "Set on a posting account: Allowable, or Expressly, Mutually Agreed or Directly Associated Unallowable. Cost posted to an unallowable account or element is marked unallowable in the project ledger and never becomes a billable item."
 msgstr "転記勘定に設定：許可可能、または明示的、相互に合意または直接関連する不許可。不許可勘定またはエレメントに転記されたコストは、プロジェクト台帳で不許可とマークされ、請求可能項目にはなりません。"
 
-msgid "Set on a project, it decides where the project's cost posts: Statistical keeps each charge's own account and tags the project, Expense posts to Project Expense, and Contract posts to Project WIP."
-msgstr "プロジェクトに設定すると、プロジェクトの原価がどこに転記されるかを決定します：統計は各請求の自身の勘定科目を保持してプロジェクトにタグを付け、費用はプロジェクト費用に転記され、契約はプロジェクト仕掛品に転記されます。"
+msgid "Set on a project, it decides where the project's cost posts. No project accounting keeps each charge's own account and only tags the project. Expense posts to Project Expense. Contract WIP holds cost in Project WIP until revenue is earned. Fixed Asset builds an asset under construction."
+msgstr "プロジェクトに設定すると、そのプロジェクトの原価の転記先が決まります。プロジェクト会計なしでは、各原価の元の勘定科目がそのまま使われ、プロジェクトのタグが付くだけです。費用はプロジェクト費用に転記されます。契約仕掛品は、売上高が計上されるまで原価をプロジェクト仕掛品に保持します。固定資産は、建設中の資産に原価を積み上げます。"
 
 msgid "Set on a project, it says what its cost is for: Direct (a government contract), Commercial, Indirect, IR&D or B&P. DCAA mode requires one on every project."
 msgstr "プロジェクトに設定するとそのコストが何のためかを示します：直接（政府契約）、商業、間接、IR&D または B&P。DCAA モードはすべてのプロジェクトで必要です。"
@@ -31797,8 +31818,8 @@ msgstr "このロット/シリアル番号の修正された有効期限。変�
 msgid "The cost class of a project hour, such as Engineer II, with an effective-dated cost rate per hour that prices the time when it posts."
 msgstr "Engineer IIなどのプロジェクト時間の原価クラス。有効日付付きの時間当たり原価レートを持ち、転記時に時間の価格を決定します。"
 
-msgid "The cost treatment of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
-msgstr "固定資産を構築するプロジェクトのコスト処理。その課金は、建設中の資産に転記されます。プロジェクトごとに 1 つ、最終資産エレメントごとに 1 つ、サービス提供開始までです。"
+msgid "The cost treatment, shown as Fixed Asset, of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
+msgstr "固定資産として表示される原価処理方法で、固定資産を建設するプロジェクトに適用されます。その原価は、供用開始まで、プロジェクト用に1つと最終資産要素ごとに1つの建設中の資産に転記されます。"
 
 msgid "The CSV file is empty."
 msgstr "CSV ファイルが空です。"
@@ -32587,8 +32608,8 @@ msgstr "プロジェクトが保留中になり、新しい請求を受け付け
 msgid "The Project WIP default account is empty."
 msgstr "プロジェクト仕掛品のデフォルトアカウントが空です。"
 
-msgid "The project's cost treatment is not Contract."
-msgstr "プロジェクトの原価処理が契約ではありません。"
+msgid "The project's cost treatment is not Contract WIP."
+msgstr "プロジェクトの原価処理方法は契約仕掛品ではありません。"
 
 msgid "The project's stock moves only to projects of the same customer"
 msgstr "プロジェクトの在庫は同じ得意先のプロジェクトにのみ移動します"
@@ -33798,8 +33819,8 @@ msgstr "休み時間"
 msgid "Time off is charged to a leave element."
 msgstr "休暇はリーブ要素に請求されます。"
 
-msgid "Time on this category cannot post to an Expense or Contract project until it has a rate."
-msgstr "このカテゴリの時間は、料金が設定されるまで費用またはコントラクトプロジェクトに転記できません。"
+msgid "Time on this category cannot post to an Expense or Contract WIP project until it has a rate."
+msgstr "このカテゴリの工数は、レートが設定されるまで、費用または契約仕掛品のプロジェクトに転記できません。"
 
 msgid "Time settings updated"
 msgstr "時間設定が更新されました"
@@ -34229,6 +34250,9 @@ msgstr "追跡番号"
 msgid "Tracking Number"
 msgstr "追跡番号"
 
+msgid "Tracking only. Costs keep their usual accounts, tagged with the project"
+msgstr "追跡のみ。原価は通常の勘定科目のまま、プロジェクトのタグが付けられます。"
+
 msgid "Tracking type"
 msgstr "追跡タイプ"
 
@@ -34366,9 +34390,6 @@ msgstr "ピッキング時に現品票が印刷されます"
 
 msgid "Treatment"
 msgstr "会計処理"
-
-msgid "Treatments"
-msgstr "処理"
 
 msgid "Tree"
 msgstr "ツリー"

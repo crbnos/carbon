@@ -41,7 +41,7 @@ cd apps/erp && pnpm exec vitest list app/modules/projects
 ## Domain terms
 
 - Charge number — a project, or a project plus one element. It is the cost object a job, a purchase line, an invoice line, a time entry or an issue names.
-- Cost treatment — decides the GL account when a cost posts, never later. Statistical has no project account, Expense is Project Expense, Contract is Project WIP, Capitalize is the asset under construction. The nearest element with a treatment decides, else the project.
+- Cost treatment — decides the GL account when a cost posts, never later. Statistical has no project account, Expense is Project Expense, Contract is Project WIP, Capitalize is the asset under construction. The nearest element with a treatment decides, else the project. The screens name them No project accounting, Expense, Contract WIP and Fixed Asset (`useCostTreatments`); messages a person reads use those names.
 - Project ledger — `projectLedger`, the actual cost. A row is never updated or deleted: a void writes a negative row with `reversalOfId`. A Statistical charge writes no row.
 - Technically Complete — the screens call it "Work Complete". Closed has no way back.
 - Plan layer — the fields a baseline stores and a change request edits (`PLAN_LAYER_FIELDS`). State, owner, dates and labels are progress: they always write live.

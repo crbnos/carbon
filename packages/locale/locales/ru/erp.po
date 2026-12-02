@@ -8457,6 +8457,9 @@ msgstr "Стоимость контракта"
 msgid "Contract Value"
 msgstr "Стоимость контракта"
 
+msgid "Contract WIP"
+msgstr "Незавершенное производство по контрактам"
+
 msgid "Contraction"
 msgstr "Сокращение"
 
@@ -8903,8 +8906,8 @@ msgstr "центры затрат"
 msgid "Cost Centers"
 msgstr "Центры затрат"
 
-msgid "Cost charged to Contract projects. The revenue run moves it to cost of goods sold as revenue is earned"
-msgstr "Себестоимость, начисляемая на контрактные проекты. Прогон выручки переводит это в себестоимость продаж по мере получения выручки."
+msgid "Cost charged to Contract WIP projects. The revenue run moves it to cost of goods sold as revenue is earned"
+msgstr "Себестоимость, отнесенная на проекты с незавершенным производством по контрактам. Признание выручки переносит её в себестоимость продаж по мере получения выручки"
 
 msgid "Cost charged to Expense projects"
 msgstr "Затраты, отнесенные на проекты расходов"
@@ -8975,6 +8978,9 @@ msgstr "Обработка затрат"
 msgid "Cost Treatment"
 msgstr "Обработка затрат"
 
+msgid "Cost Treatments"
+msgstr "Режимы учета себестоимости"
+
 msgid "Cost Type"
 msgstr "Тип затрат"
 
@@ -8998,6 +9004,9 @@ msgstr "Метод калькуляции"
 
 msgid "Costs"
 msgstr "Затраты"
+
+msgid "Costs build an asset under construction until it is placed in service"
+msgstr "Себестоимость формирует актив в стадии строительства до ввода в эксплуатацию"
 
 msgid "Costs posted"
 msgstr "Затраты проведены"
@@ -9987,6 +9996,9 @@ msgstr "Типы покупателя"
 
 msgid "Customer VAT"
 msgstr "ИНН покупателя"
+
+msgid "Customer work. Costs hold in Project WIP until revenue is earned"
+msgstr "Работы для покупателя. Себестоимость остается в незавершенном производстве по проекту до получения выручки"
 
 msgid "Customer Write-Off (Bad Debt)"
 msgstr "Списание покупателя (Безнадежная задолженность)"
@@ -13433,6 +13445,9 @@ msgstr "Ускорить плановый заказ до {date}"
 
 msgid "Expedite purchase order {target} to {date}"
 msgstr "Ускорить заказ поставщику {target} к {date}"
+
+msgid "Expense"
+msgstr "Расход"
 
 msgid "Expense account for customer balances written off as uncollectable on AR settlement"
 msgstr "Счет расходов для остатков покупателей, списанных как безнадежные при урегулировании дебиторской задолженности"
@@ -21000,6 +21015,9 @@ msgstr "Для этой операции еще не записано ни од�
 msgid "No production recorded yet."
 msgstr "Производство еще не записано."
 
+msgid "No project accounting"
+msgstr "Без учета по проектам"
+
 msgid "No project billing invoices yet. The nightly billing run drafts one per billing period."
 msgstr "Счетов-фактур проекта еще нет. Ночной запуск биллинга создает один на каждый период биллинга."
 
@@ -23885,8 +23903,8 @@ msgstr "Провести и отправить по электронной по�
 msgid "Post and send via Stripe"
 msgstr "Провести и отправить через Stripe"
 
-msgid "Post applied burden for Contract projects"
-msgstr "Провести применяемую нагрузку для контрактных проектов"
+msgid "Post applied burden for Contract WIP projects"
+msgstr "Проводить начисленные накладные расходы по проектам с незавершенным производством по контрактам"
 
 msgid "Post Comment"
 msgstr "Опубликовать комментарий"
@@ -25193,6 +25211,9 @@ msgstr "Предложения, Заказы, Конфигурирование �
 
 msgid "R&D Tax"
 msgstr "Налог на НИОКР"
+
+msgid "R&D, bids and internal work. Costs post to Project Expense"
+msgstr "НИОКР, тендеры и внутренние работы. Себестоимость проводится на Расход по проекту"
 
 msgid "Raise it at the weekly status call"
 msgstr "Поднимите это на еженедельном статус-звонке"
@@ -28899,8 +28920,8 @@ msgstr "Задайте доступ на уровне модуля, затем �
 msgid "Set on a posting account: Allowable, or Expressly, Mutually Agreed or Directly Associated Unallowable. Cost posted to an unallowable account or element is marked unallowable in the project ledger and never becomes a billable item."
 msgstr "Установлено на счете проведения: Допустимо, или Явно, Взаимно согласованное или Напрямую связанное Недопустимо. Стоимость, проведенная на недопустимый счет или элемент, отмечена как недопустимая в проектном журнале и никогда не становится позицией для выставления счета."
 
-msgid "Set on a project, it decides where the project's cost posts: Statistical keeps each charge's own account and tags the project, Expense posts to Project Expense, and Contract posts to Project WIP."
-msgstr "Установлено на проекте, оно решает, где отражается стоимость проекта: Статистический сохраняет собственный счет каждого начисления и помечает проект, Расход отражается как Расход проекта, а Контракт отражается как Незавершенное производство проекта."
+msgid "Set on a project, it decides where the project's cost posts. No project accounting keeps each charge's own account and only tags the project. Expense posts to Project Expense. Contract WIP holds cost in Project WIP until revenue is earned. Fixed Asset builds an asset under construction."
+msgstr "Задается в проекте и определяет, куда проводится себестоимость проекта. «Без учета по проектам» сохраняет собственный счет каждого начисления и только помечает проект. «Расход» проводит себестоимость на Расход по проекту. «Незавершенное производство по контрактам» удерживает себестоимость в незавершенном производстве по проекту до получения выручки. «Основное средство» формирует актив в стадии строительства."
 
 msgid "Set on a project, it says what its cost is for: Direct (a government contract), Commercial, Indirect, IR&D or B&P. DCAA mode requires one on every project."
 msgstr "Установлено на проекте, указывает, для чего предназначена его стоимость: Прямая (государственный контракт), Коммерческая, Косвенная, IR&D или B&P. Режим DCAA требует по одной на каждом проекте."
@@ -31797,8 +31818,8 @@ msgstr "Исправленная дата истечения для этой п�
 msgid "The cost class of a project hour, such as Engineer II, with an effective-dated cost rate per hour that prices the time when it posts."
 msgstr "Класс себестоимости часа проекта, такой как Инженер II, с действующей ставкой себестоимости за час, которая определяет цену времени при проведении."
 
-msgid "The cost treatment of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
-msgstr "Обработка стоимости проекта, строящего основные средства. Его начисления проводятся в активы в разработке, по одному на проект и один на каждый элемент окончательного основного средства, до ввода в эксплуатацию."
+msgid "The cost treatment, shown as Fixed Asset, of a project that builds fixed assets. Its charges post to assets under construction, one for the project and one per Final asset element, until Place in Service."
+msgstr "Режим учета себестоимости, отображаемый как «Основное средство», для проекта, который создает основные средства. Его начисления проводятся на активы в стадии строительства: один на проект и по одному на каждый элемент конечного актива, до «Ввод в эксплуатацию»."
 
 msgid "The CSV file is empty."
 msgstr "Файл CSV пуст."
@@ -32587,8 +32608,8 @@ msgstr "Проект переводится на Приостановлено и
 msgid "The Project WIP default account is empty."
 msgstr "Счет незавершенного производства проекта по умолчанию пуст."
 
-msgid "The project's cost treatment is not Contract."
-msgstr "Обработка себестоимости проекта не является контрактом."
+msgid "The project's cost treatment is not Contract WIP."
+msgstr "Режим учета себестоимости проекта — не «Незавершенное производство по контрактам»."
 
 msgid "The project's stock moves only to projects of the same customer"
 msgstr "Запас проекта перемещается только на проекты одного и того же покупателя"
@@ -33798,8 +33819,8 @@ msgstr "Выходной"
 msgid "Time off is charged to a leave element."
 msgstr "Время отпуска относится на элемент отпуска."
 
-msgid "Time on this category cannot post to an Expense or Contract project until it has a rate."
-msgstr "Время по этой категории не может быть проведено на проект Расход или Договор, пока у него нет ставки."
+msgid "Time on this category cannot post to an Expense or Contract WIP project until it has a rate."
+msgstr "Время по этой категории нельзя провести на проект с «Расход» или «Незавершенное производство по контрактам», пока для неё не задана ставка."
 
 msgid "Time settings updated"
 msgstr "Параметры времени обновлены"
@@ -34229,6 +34250,9 @@ msgstr "Номер отслеживания"
 msgid "Tracking Number"
 msgstr "Номер отслеживания"
 
+msgid "Tracking only. Costs keep their usual accounts, tagged with the project"
+msgstr "Только учет. Себестоимость сохраняет обычные счета и помечается проектом"
+
 msgid "Tracking type"
 msgstr "Тип отслеживания"
 
@@ -34366,9 +34390,6 @@ msgstr "Маршрутные листы печатаются при отборе
 
 msgid "Treatment"
 msgstr "Учет"
-
-msgid "Treatments"
-msgstr "Обработки"
 
 msgid "Tree"
 msgstr "Дерево"
