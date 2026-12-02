@@ -263,7 +263,7 @@ export function resolveProjectPostingAccount(
 
   if (!ctx.defaults.projectWorkInProgressAccount) {
     throw new ProjectChargeError(
-      "Set Project Work in Progress in Account Defaults before you charge a Contract project"
+      "Set Project Work in Progress in Account Defaults before you charge a Contract WIP project"
     );
   }
   return {
@@ -797,7 +797,7 @@ export async function loadJobProjectCharge(
   );
   if (treatment === "Statistical" || !accountId) {
     throw new ProjectChargeError(
-      `Project ${projectLabel(context.project)} is Statistical. A job cannot consume to a Statistical project.`
+      `Project ${projectLabel(context.project)} has no project accounting, so a job cannot consume to it.`
     );
   }
   // Only a capital job's completion sweep builds an asset: a job that

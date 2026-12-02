@@ -22517,7 +22517,7 @@ async function checkBillingLines(
     const isBilling = line.billingMethod !== "Fixed";
     if (isBilling && treatmentById.get(line.projectId) !== "Contract") {
       problems.push(
-        `${line.label}: the project's cost treatment must be Contract`
+        `${line.label}: the project's cost treatment must be Contract WIP`
       );
     }
     const element = elementById.get(line.projectElementId);

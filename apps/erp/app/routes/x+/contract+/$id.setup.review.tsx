@@ -364,7 +364,7 @@ function ProjectGap({
     case "costTreatment":
       return (
         <Gap to={path.to.project(gap.projectId)}>
-          <Trans>The project's cost treatment is not Contract.</Trans>
+          <Trans>The project's cost treatment is not Contract WIP.</Trans>
         </Gap>
       );
     case "currency":

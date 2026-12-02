@@ -543,7 +543,7 @@ test("project_posting_account returns NULL for a Statistical project only", asyn
     .where("companyId", "=", f.companyId)
     .execute();
   await expect(account(f.projectId)).rejects.toThrow(
-    "Set Project Work in Progress in Account Defaults before you charge a Contract project"
+    "Set Project Work in Progress in Account Defaults before you charge a Contract WIP project"
   );
 
   await expect(account(`${f.projectId}-missing`)).rejects.toThrow(
