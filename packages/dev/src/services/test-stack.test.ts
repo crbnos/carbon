@@ -20,7 +20,12 @@ const stack = {
   redisPort: 5003,
   inngestPort: 5004
 };
-const images = { postgres: "postgres:1", gotrue: "gotrue:1" };
+const images = {
+  postgres: "postgres:1",
+  gotrue: "gotrue:1",
+  storage: "storage:1",
+  realtime: "realtime:1"
+};
 
 /** A repository with one of each file the snapshot image is made from. */
 function repository() {
@@ -28,7 +33,6 @@ function repository() {
   const files = {
     "packages/database/supabase/migrations/20260101000000_a.sql": "select 1;",
     "packages/database/src/authz/manifest.ts": "export {};",
-    "packages/dev/docker/service-schemas.sql": "-- schemas",
     "packages/dev/docker/init.sql": "-- roles",
     "packages/dev/src/services/test-stack.ts": "// stack"
   };
@@ -52,7 +56,7 @@ describe("snapshotKey", () => {
     expect(snapshotKey(root, images)).not.toBe(before);
   });
 
-  it("changes with the Postgres or the GoTrue image", () => {
+  it("changes with an image that builds the schemas", () => {
     const root = repository();
     const before = snapshotKey(root, images);
     expect(snapshotKey(root, { ...images, gotrue: "gotrue:2" })).not.toBe(

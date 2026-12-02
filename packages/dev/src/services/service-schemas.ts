@@ -81,7 +81,7 @@ ${body}
 
 // The services are ready for Carbon's migrations before their own have all
 // run, so wait until none has been added for 3 seconds.
-async function waitForServiceMigrations(db: DbTarget): Promise<void> {
+export async function waitForServiceMigrations(db: DbTarget): Promise<void> {
   const count = () =>
     withAdmin(db, async (c) => {
       const { rows } = await c.query<{ n: string }>(

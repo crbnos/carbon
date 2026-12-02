@@ -7,9 +7,28 @@
 // checkout's env files or a dev stack.
 
 import { createHash, randomBytes } from "node:crypto";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { createServer } from "node:net";
+import { execa } from "execa";
 import { join, relative } from "pathe";
-import type { JwtCreds } from "../worktree.js";
+import {
+  GenericContainer,
+  Network,
+  type StartedNetwork,
+  type StartedTestContainer,
+  Wait
+} from "testcontainers";
+import type { DbTarget } from "../stack.js";
+import { generateJwtCreds, type JwtCreds } from "../worktree.js";
+import {
+  applyMigrations,
+  ensureConfigRow,
+  syncAuthz,
+  waitForApi,
+  waitForPostgres,
+  waitForServiceSchemas
+} from "./migrations.js";
+import { waitForServiceMigrations, withAdmin } from "./service-schemas.js";
 
 /** The repository of the snapshot images on this machine. */
 export const SNAPSHOT_REPO = "crbn-test-db";
@@ -24,7 +43,6 @@ export const TEST_USER_EMAIL = "test@carbon.ms";
 const SNAPSHOT_INPUTS = [
   "packages/database/supabase/migrations",
   "packages/database/src/authz",
-  "packages/dev/docker/service-schemas.sql",
   "packages/dev/docker/init.sql",
   "packages/dev/src/services/test-stack.ts"
 ];
@@ -37,10 +55,15 @@ function filesUnder(path: string): string[] {
 }
 
 /** The tag of the snapshot image for this checkout: a hash of every file the
- *  snapshot image is made from, and of the images of Postgres and GoTrue. */
+ *  snapshot image is made from, and of the images that build its schemas. */
 export function snapshotKey(
   root: string,
-  images: { postgres: string; gotrue: string }
+  images: {
+    postgres: string;
+    gotrue: string;
+    storage: string;
+    realtime: string;
+  }
 ): string {
   const hash = createHash("sha256");
   for (const input of SNAPSHOT_INPUTS) {
@@ -51,9 +74,10 @@ export function snapshotKey(
       hash.update("\0");
     }
   }
-  hash.update(images.postgres);
-  hash.update("\0");
-  hash.update(images.gotrue);
+  for (const image of Object.values(images).toSorted()) {
+    hash.update(image);
+    hash.update("\0");
+  }
   return hash.digest("hex").slice(0, 16);
 }
 
@@ -139,4 +163,399 @@ export function snapshotsToRemove(
 ): string[] {
   const others = tags.filter((tag) => tag !== current);
   return others.slice(Math.max(0, keep - 1));
+}
+
+// ---------------------------------------------------------------------------
+// The containers. Their images and settings come from the compose files of
+// packages/dev/docker, resolved by `docker compose config`, so `crbn up` and
+// `crbn test` start the same services.
+
+type ComposeService = {
+  image: string;
+  environment?: Record<string, string | null> | null;
+  command?: string[] | null;
+  entrypoint?: string[] | null;
+  volumes?: { type: string; source?: string; target: string }[] | null;
+  networks?: Record<string, { aliases?: string[] | null } | null> | null;
+  extra_hosts?: string[] | Record<string, string> | null;
+};
+
+/** The services of compose `files` as Docker Compose resolves them: with
+ *  `extends`, overrides and the variables of `env`. */
+async function resolveCompose(
+  projectDir: string,
+  files: string[],
+  env: Record<string, string>
+): Promise<Record<string, ComposeService>> {
+  const { stdout } = await execa(
+    "docker",
+    [
+      "compose",
+      "--project-directory",
+      projectDir,
+      ...files.flatMap((file) => ["-f", file]),
+      "config",
+      "--format",
+      "json"
+    ],
+    // Only these variables: a checkout's env files must not reach the stack.
+    {
+      env: {
+        PATH: process.env.PATH ?? "",
+        HOME: process.env.HOME ?? "",
+        ...env
+      },
+      extendEnv: false
+    }
+  );
+  return (JSON.parse(stdout) as { services: Record<string, ComposeService> })
+    .services;
+}
+
+/** Ports on this machine that nothing listens on now. */
+async function freePorts(count: number): Promise<number[]> {
+  const ports: number[] = [];
+  while (ports.length < count) {
+    const port = await new Promise<number>((resolve, reject) => {
+      const server = createServer();
+      server.unref();
+      server.on("error", reject);
+      server.listen(0, "127.0.0.1", () => {
+        const address = server.address();
+        server.close(() =>
+          typeof address === "object" && address
+            ? resolve(address.port)
+            : reject(new Error("no free port"))
+        );
+      });
+    });
+    if (!ports.includes(port)) ports.push(port);
+  }
+  return ports;
+}
+
+/** A container for compose service `name`, on `network`, known there by its
+ *  service name and its compose aliases. A file it mounts is copied in; a
+ *  named volume becomes the container's own disk. */
+function containerOf(
+  name: string,
+  service: ComposeService,
+  network: StartedNetwork,
+  image = service.image
+): GenericContainer {
+  const aliases = Object.values(service.networks ?? {}).flatMap(
+    (net) => net?.aliases ?? []
+  );
+  const environment = Object.fromEntries(
+    Object.entries(service.environment ?? {}).filter(
+      (entry): entry is [string, string] => typeof entry[1] === "string"
+    )
+  );
+  const files = (service.volumes ?? []).filter(
+    (volume) =>
+      volume.type === "bind" &&
+      volume.source !== undefined &&
+      existsSync(volume.source) &&
+      statSync(volume.source).isFile()
+  );
+  const extraHosts = Array.isArray(service.extra_hosts)
+    ? service.extra_hosts.map((entry) => {
+        // Compose writes `host=ip`; a compose file may say `host:ip`.
+        const [, host = "", ipAddress = ""] =
+          /^([^=:]+)[=:](.+)$/.exec(entry) ?? [];
+        return { host, ipAddress };
+      })
+    : Object.entries(service.extra_hosts ?? {}).map(([host, ipAddress]) => ({
+        host,
+        ipAddress
+      }));
+  let container = new GenericContainer(image)
+    .withNetwork(network)
+    .withNetworkAliases(name, ...aliases)
+    .withEnvironment(environment)
+    // Each caller checks the service itself; the image's health check runs
+    // every few seconds and would set the start time.
+    .withWaitStrategy(Wait.forLogMessage(/./));
+  if (service.command?.length)
+    container = container.withCommand(service.command);
+  if (service.entrypoint?.length)
+    container = container.withEntrypoint(service.entrypoint);
+  if (files.length)
+    container = container.withCopyFilesToContainer(
+      files.map((file) => ({ source: file.source ?? "", target: file.target }))
+    );
+  if (extraHosts.length) container = container.withExtraHosts(extraHosts);
+  return container;
+}
+
+/** The suites a test stack serves. */
+export type StackServices = "database" | "browser";
+
+export type TestStack = {
+  addresses: StackAddresses;
+  jwt: JwtCreds;
+  /** The ERP and MES ports the stack was set up for (`"browser"` only). */
+  appPorts?: { erp: number; mes: number };
+  stop(): Promise<void>;
+};
+
+type Log = (message: string) => void;
+
+const seconds = (start: number) =>
+  `${((performance.now() - start) / 1000).toFixed(1)} s`;
+
+/**
+ * Starts the run's test stack. Postgres starts from the snapshot image of
+ * this checkout's migrations, built first when it is missing. `"database"`
+ * adds PostgREST, the gateway and Redis; `"browser"` also GoTrue, Realtime,
+ * Storage, imgproxy and Inngest, which calls the ERP on `appPorts.erp`.
+ */
+export async function startTestStack({
+  root,
+  services,
+  log
+}: {
+  root: string;
+  services: StackServices;
+  log: Log;
+}): Promise<TestStack> {
+  const started: StartedTestContainer[] = [];
+  const network = await new Network().start();
+  const stop = async () => {
+    await Promise.allSettled(started.map((c) => c.stop({ timeout: 0 })));
+    await network.stop().catch(() => undefined);
+  };
+  try {
+    return await startOn(network, started, stop, { root, services, log });
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+}
+
+async function startOn(
+  network: StartedNetwork,
+  started: StartedTestContainer[],
+  stop: () => Promise<void>,
+  { root, services, log }: { root: string; services: StackServices; log: Log }
+): Promise<TestStack> {
+  const browser = services === "browser";
+  const jwt = generateJwtCreds();
+  const [dbPort, apiPort, redisPort, inngestPort, erp, mes] =
+    await freePorts(6);
+  if (!dbPort || !apiPort || !redisPort || !inngestPort || !erp || !mes) {
+    throw new Error("no free ports");
+  }
+  const env = {
+    DB_HOST: "postgres",
+    DB_NAME: "postgres",
+    CARBON_WORKTREE: "crbn-test",
+    DOMAIN: "crbn-test.localhost",
+    INNGEST_TLS_HOST: "crbn-test-inngest.localhost",
+    // As the containers see the ERP: the host, through host-gateway.
+    ERP_URL: `http://host.docker.internal:${erp}`,
+    MES_URL: `http://127.0.0.1:${mes}`,
+    SUPABASE_URL: `http://127.0.0.1:${apiPort}`,
+    SUPABASE_JWT_SECRET: jwt.secret,
+    SUPABASE_ANON_KEY: jwt.anonKey,
+    SUPABASE_SERVICE_ROLE_KEY: jwt.serviceKey,
+    PORT_API: String(apiPort),
+    PORT_INNGEST: String(inngestPort),
+    STORAGE_HOST: "local-storage",
+    STORAGE_TENANT: "stub",
+    STORAGE_PUBLIC_HOST: "127.0.0.1",
+    STORAGE_PUBLIC_PROTO: "http",
+    STORAGE_PUBLIC_PORT: String(apiPort),
+    SMTP_HOST: ""
+  };
+  const docker = join(root, "packages/dev/docker");
+  const [shared, dev] = await Promise.all([
+    resolveCompose(docker, [join(docker, "docker-compose.shared.yml")], env),
+    resolveCompose(
+      root,
+      [
+        join(docker, "docker-compose.dev.yml"),
+        join(docker, "docker-compose.isolated.yml")
+      ],
+      env
+    )
+  ]);
+  const service = (from: Record<string, ComposeService>, name: string) => {
+    const found = from[name];
+    if (!found) throw new Error(`no service ${name} in packages/dev/docker`);
+    return found;
+  };
+  const postgres = service(shared, "postgres");
+  const gotrue = service(dev, "gotrue");
+  const db: DbTarget = { port: dbPort, database: "postgres" };
+  // The Supabase CLI asks for TLS whatever the URL says.
+  process.env.PGSSLMODE = "disable";
+
+  const key = snapshotKey(root, {
+    postgres: postgres.image,
+    gotrue: gotrue.image,
+    storage: service(dev, "storage").image,
+    realtime: service(dev, "realtime").image
+  });
+  const snapshot = `${SNAPSHOT_REPO}:${key}`;
+  const startPostgres = async (image: string, fresh: boolean) => {
+    let container = containerOf("postgres", postgres, network, image)
+      .withNetworkAliases("postgres", "db")
+      .withExposedPorts({ container: 5432, host: dbPort });
+    // The data directory lives in the container, so a commit keeps it.
+    container = container.withCopyContentToContainer(
+      fresh
+        ? [
+            {
+              content: readFileSync(join(docker, "init.sql"), "utf8"),
+              target: "/docker-entrypoint-initdb.d/zz-carbon-roles.sql"
+            }
+          ]
+        : []
+    );
+    const c = await container.start();
+    started.push(c);
+    await waitForPostgres(db);
+    return c;
+  };
+
+  const hasSnapshot =
+    (await execa("docker", ["image", "inspect", snapshot], { reject: false }))
+      .exitCode === 0;
+  if (!hasSnapshot) {
+    const start = performance.now();
+    log(`building the snapshot image ${snapshot}`);
+    const building = await startPostgres(postgres.image, true);
+    // GoTrue, Storage and Realtime build their schemas with their own
+    // migrations, as on any stack. Carbon's migrations write into them.
+    const builders = await Promise.all(
+      ["gotrue", "storage", "realtime"].map(async (name) => {
+        let container = containerOf(name, service(dev, name), network);
+        if (name === "gotrue") container = container.withExposedPorts(9999);
+        const c = await container.start();
+        started.push(c);
+        return c;
+      })
+    );
+    await waitForServiceSchemas(db);
+    await waitForServiceMigrations(db);
+    await applyMigrations(root, db);
+    await syncAuthz(root, db);
+    const [auth] = builders;
+    if (!auth) throw new Error("GoTrue did not start");
+    const gotrueUrl = `http://127.0.0.1:${auth.getMappedPort(9999)}`;
+    await waitUntilOk(`${gotrueUrl}/health`);
+    const created = await fetch(`${gotrueUrl}/admin/users`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${jwt.serviceKey}`,
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({
+        email: TEST_USER_EMAIL,
+        password: "password",
+        email_confirm: true,
+        app_metadata: {
+          role: "employee",
+          provider: "email",
+          providers: ["email"]
+        }
+      })
+    });
+    if (!created.ok) {
+      throw new Error(
+        `GoTrue did not add the test user: ${created.status} ${await created.text()}`
+      );
+    }
+    await withAdmin(db, (c) => c.query("ANALYZE"));
+    for (const builder of builders) {
+      await builder.stop({ timeout: 0 });
+      started.splice(started.indexOf(builder), 1);
+    }
+    await building.stop({ remove: false, timeout: 60_000 });
+    started.splice(started.indexOf(building), 1);
+    await building.commit({
+      repo: SNAPSHOT_REPO,
+      tag: key,
+      deleteOnExit: false
+    });
+    await execa("docker", ["rm", "-f", building.getId()], { reject: false });
+    const { stdout: tags } = await execa("docker", [
+      "images",
+      SNAPSHOT_REPO,
+      "--format",
+      "{{.Tag}}"
+    ]);
+    for (const tag of snapshotsToRemove(
+      tags.split("\n").filter(Boolean),
+      key
+    )) {
+      await execa("docker", ["image", "rm", `${SNAPSHOT_REPO}:${tag}`], {
+        reject: false
+      });
+    }
+    log(`built the snapshot image in ${seconds(start)}`);
+  }
+
+  const start = performance.now();
+  await startPostgres(snapshot, false);
+  log(`Postgres started from the snapshot image in ${seconds(start)}`);
+
+  const run = async (
+    name: string,
+    from: Record<string, ComposeService>,
+    ports: (number | { container: number; host: number })[] = []
+  ) => {
+    let container = containerOf(name, service(from, name), network);
+    if (ports.length) container = container.withExposedPorts(...ports);
+    const c = await container.start();
+    started.push(c);
+    return c;
+  };
+  await Promise.all([
+    run("postgrest", dev),
+    run("redis", shared, [{ container: 6379, host: redisPort }]),
+    ...(browser
+      ? [
+          run("gotrue", dev),
+          run("realtime", dev),
+          run("imgproxy", shared),
+          run("storage", dev),
+          run("inngest", dev, [{ container: 8288, host: inngestPort }])
+        ]
+      : [])
+  ]);
+  await run("api-gw", dev, [{ container: 8000, host: apiPort }]);
+  await waitForApi(apiPort, jwt.serviceKey, { auth: browser });
+  if (browser) {
+    await ensureConfigRow(db, jwt.anonKey, {
+      api: "api-gw",
+      inngest: "inngest"
+    });
+  }
+  log(`the test stack answers on :${apiPort} (${seconds(start)})`);
+
+  return {
+    addresses: {
+      dbPort,
+      apiPort,
+      redisPort,
+      ...(browser ? { inngestPort } : {})
+    },
+    jwt,
+    ...(browser ? { appPorts: { erp, mes } } : {}),
+    stop
+  };
+}
+
+async function waitUntilOk(url: string, timeoutMs = 60_000) {
+  const end = Date.now() + timeoutMs;
+  while (Date.now() < end) {
+    const ok = await fetch(url, { signal: AbortSignal.timeout(2000) })
+      .then((r) => r.ok)
+      .catch(() => false);
+    if (ok) return;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error(`${url} did not answer within ${timeoutMs} ms`);
 }
