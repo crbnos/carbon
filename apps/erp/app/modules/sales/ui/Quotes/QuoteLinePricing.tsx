@@ -63,6 +63,7 @@ import {
   useRouteData,
   useSettings,
   useUser,
+  useOwnEdits,
   useSaveQueue
 } from "~/hooks";
 import type {
@@ -142,16 +143,20 @@ const QuoteLinePricing = ({
   const [showCategoryMarkups, setShowCategoryMarkups] = useState(false);
   const [customMarkup, setCustomMarkup] = useState("");
 
+  // The page's prices can be older than one typed here.
+  const { keep: keepEdit, merge: mergeLoaded } =
+    useOwnEdits<QuotationPrice>(lineId);
   useEffect(() => {
     setEditableFields((prev) => ({
       ...prev,
-      prices: pricesByQuantity,
+      prices: mergeLoaded(pricesByQuantity),
       unitCost: line.unitCost ?? 0,
       additionalCharges: line.additionalCharges || {},
       taxPercent: line.taxPercent ?? 0
     }));
   }, [
     pricesByQuantity,
+    mergeLoaded,
     line.unitCost,
     line.additionalCharges,
     line.taxPercent
@@ -658,6 +663,7 @@ const QuoteLinePricing = ({
         ...prev,
         prices: newPrices
       }));
+      keepEdit(quantity, newPrices[quantity]);
 
       if (hasPrice) {
         const update = await save(async () =>
@@ -711,6 +717,7 @@ const QuoteLinePricing = ({
       userId,
       carbon,
       save,
+      keepEdit,
       company.id,
       t
     ]
@@ -789,6 +796,8 @@ const QuoteLinePricing = ({
         }
       }
       setEditableFields((prev) => ({ ...prev, prices }));
+      for (const key of Object.keys(leadTimeByQuantity))
+        keepEdit(Number(key), prices[Number(key)]);
       const writes = Object.entries(leadTimeByQuantity).map(([key, days]) => {
         const quantity = Number(key);
         return missing.includes(quantity)
@@ -811,6 +820,8 @@ const QuoteLinePricing = ({
         });
         // Roll back only the rows that did not save, so the state matches the
         // database and a retry updates saved rows instead of re-inserting them.
+        for (const quantity of failed)
+          keepEdit(quantity, editableFields.prices[quantity]);
         setEditableFields((prev) => {
           const reconciled = { ...prev.prices };
           for (const quantity of failed) {
@@ -831,6 +842,7 @@ const QuoteLinePricing = ({
       editableFields.prices,
       carbon,
       save,
+      keepEdit,
       lineId,
       quoteId,
       exchangeRate,

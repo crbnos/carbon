@@ -36,6 +36,7 @@ import { useMrpScheduleDescription } from "./useMrpScheduleDescription";
 import { useNextItemId } from "./useNextItemId";
 import { useNotifications } from "./useNotifications";
 import { useOnboarding } from "./useOnboarding";
+import { useOwnEdits } from "./useOwnEdits";
 import { usePercentFormatter } from "./usePercentFormatter";
 import { usePermissions } from "./usePermissions";
 import { usePlanGate } from "./usePlanGate";
@@ -96,6 +97,7 @@ export {
   useScrollToHash,
   useSettings,
   useSettingsModule,
+  useOwnEdits,
   useSaveQueue,
   useSupplierApprovalRequired,
   useTrainingPanel,
