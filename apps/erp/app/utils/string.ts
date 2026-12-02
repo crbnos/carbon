@@ -4,7 +4,7 @@
 
 import { getLogger } from "@carbon/logger";
 
-export { stripSpecialCharacters } from "@carbon/utils";
+export { stripSpecialCharacters } from "@carbon/utils/string";
 
 const logger = getLogger("erp", "utils", "string");
 

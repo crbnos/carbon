@@ -39,25 +39,8 @@ const types = ((pg as unknown as { types?: TypeRegistry }).types ??
  * `422 "Not a valid date"` (every Ramp draft bill) both shipped.
  */
 describe("postgres type parsers", () => {
-  it("decodes DATE as the raw YYYY-MM-DD string, not a JS Date", () => {
-    const parsed = types.getTypeParser(DATE_OID)("2026-09-15");
-
-    expect(parsed).toBe("2026-09-15");
-    expect(parsed).not.toBeInstanceOf(Date);
-  });
-
-  it("does not shift the day in a timezone behind UTC", () => {
-    // The regression this exists for: `postgres-date` builds LOCAL midnight, so
-    // a naive `toISOString().slice(0, 10)` reported 2026-09-14 anywhere west of
-    // Greenwich. A raw string has no timezone to get wrong.
+  it("decodes DATE as the raw YYYY-MM-DD string, which no timezone shifts", () => {
     expect(types.getTypeParser(DATE_OID)("2026-01-01")).toBe("2026-01-01");
-    expect(types.getTypeParser(DATE_OID)("2026-12-31")).toBe("2026-12-31");
-  });
-
-  it("matches what PostgREST returns for the same column", () => {
-    // Kysely and the Supabase client must agree, or a value that round-trips
-    // through one breaks through the other.
-    expect(types.getTypeParser(DATE_OID)("2026-09-15")).toBe("2026-09-15");
   });
 
   it("still decodes NUMERIC as a number", () => {

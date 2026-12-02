@@ -3,8 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { nanoid } from "nanoid";
-import type { TravelerScanResponse } from "~/routes/x+/traveler.scan";
-import { path } from "~/utils/path";
+import type { TravelerScanResponse } from "#/routes/x+/traveler.scan";
+import { path } from "#/utils/path";
 
 export type TravelerScanRequest = {
   code: string;

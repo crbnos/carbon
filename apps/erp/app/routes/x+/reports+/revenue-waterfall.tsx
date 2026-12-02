@@ -3,8 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { round } from "@carbon/database/precision";
 import { cn, DatePicker, HStack, VStack } from "@carbon/react";
-import { datetime, formatDate, round } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
+import { datetime } from "@carbon/utils/datetime";
 import { parseDate } from "@internationalized/date";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -15,7 +17,8 @@ import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
-import { useCurrencyFormatter, useUrlParams } from "~/hooks";
+import Money from "~/components/Money";
+import { useUrlParams, useBaseCurrency } from "~/hooks";
 import type { DeferredRevenueWaterfallRow } from "~/modules/accounting/accounting.service";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import type { Handle } from "~/utils/handle";
@@ -72,8 +75,7 @@ export default function RevenueWaterfallRoute() {
   const { t } = useLingui();
   const { locale } = useLocale();
   const [, setParams] = useUrlParams();
-  const currencyFormatter = useCurrencyFormatter();
-
+  const baseCurrency = useBaseCurrency();
   const typeLabels = useMemo<Record<ScheduleType, string>>(
     () => ({
       Deferral: t`Deferral`,
@@ -149,13 +151,13 @@ export default function RevenueWaterfallRoute() {
               row.original.isTotal && "font-semibold"
             )}
           >
-            {currencyFormatter.format(row.original.amount)}
+            <Money value={row.original.amount} currency={baseCurrency} />
           </span>
         ),
         meta: { exportValue: (row: WaterfallRow) => row.amount }
       }
     ];
-  }, [t, locale, typeLabels, currencyFormatter]);
+  }, [t, locale, typeLabels, baseCurrency]);
 
   const filters = (
     <HStack>

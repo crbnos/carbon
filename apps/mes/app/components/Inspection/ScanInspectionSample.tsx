@@ -28,9 +28,9 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { LuCheck, LuList, LuQrCode, LuX } from "react-icons/lu";
 import { useFetcher } from "react-router";
-import { inspectionSampleValidator } from "~/services/models";
-import type { InspectionTrackedEntity } from "~/services/types";
-import { path } from "~/utils/path";
+import { inspectionSampleValidator } from "#/services/models";
+import type { InspectionTrackedEntity } from "#/services/types";
+import { path } from "#/utils/path";
 
 type Props = {
   inspectionId: string;

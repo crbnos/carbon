@@ -36,7 +36,7 @@ import {
   type Json,
   journalReference
 } from "@carbon/database";
-import { holdsGate } from "@carbon/database/access";
+import { holdsGate, type PageGate } from "@carbon/database/access";
 import type {
   KyselyDatabase as DB,
   Kysely,
@@ -47,6 +47,7 @@ import { fetchAll } from "@carbon/database/fetch-all";
 import { journalPostingStatus } from "@carbon/database/journal-posting-status";
 import { toJson } from "@carbon/database/json";
 import { planReturnToDrawnBins } from "@carbon/database/picked-consumption";
+import { equals, round, SCALE } from "@carbon/database/precision";
 import { completedAtForGroup } from "@carbon/database/project-plan";
 import { inOrder, rpcRows, single } from "@carbon/database/rows";
 import { getStrictBackflushSettings } from "@carbon/database/strict-backflush";
@@ -63,36 +64,34 @@ import {
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
+import { accountTypeFromClass, credit, debit } from "@carbon/utils/accounting";
+import { datetime } from "@carbon/utils/datetime";
+import { settleQuantity } from "@carbon/utils/entity-drain";
+import { isUniqueViolation } from "@carbon/utils/errors";
+import { buildJournalLineDimensionInserts } from "@carbon/utils/journal-dimensions";
+import { BILLABLE_REASON_NO_BILL_RATE } from "@carbon/utils/project-billing";
+import { taxYearBounds } from "@carbon/utils/rd-tax";
 import {
-  accountTypeFromClass,
-  BILLABLE_REASON_NO_BILL_RATE,
-  buildJournalLineDimensionInserts,
-  certificationTextFor,
-  computeWbsCodes,
-  credit,
-  datetime,
-  debit,
-  dilutionFactor,
-  equals,
   groupServiceTimeRows,
+  isServiceJobLocked
+} from "@carbon/utils/service-job";
+import { searchFilter } from "@carbon/utils/supabase";
+import {
+  certificationTextFor,
+  dilutionFactor,
   heldProjectRefusal,
   isEntryDateAllowed,
-  isServiceJobLocked,
-  isUniqueViolation,
-  isValidWbsCode,
   nextEntryStatus,
-  round,
-  SCALE,
-  searchFilter,
-  settleQuantity,
   TIMESHEET_REFUSAL_NOT_DRAFT,
   type TimesheetEntryStatus,
-  taxYearBounds,
   timecardShortfall,
-  timesheetWeek,
+  timesheetWeek
+} from "@carbon/utils/timekeeping";
+import { computeWbsCodes, isValidWbsCode } from "@carbon/utils/wbs";
+import {
   wbsTemplate,
   wbsTemplateParentCode
-} from "@carbon/utils";
+} from "@carbon/utils/wbs-templates";
 import { endOfMonth, parseDate } from "@internationalized/date";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { type Selectable, sql, type Transaction } from "kysely";
@@ -126,6 +125,7 @@ import {
   invokePosting,
   lockUntrackedDraws,
   planUntrackedDraw,
+  refuseKeyWithout,
   resolveAccountingPeriod
 } from "~/modules/shared/shared.service";
 import { resolveSupplierPrice } from "~/modules/shared/shared.utils";
@@ -295,6 +295,22 @@ const CLOSED_PURCHASE_ORDER_STATUSES = ["Completed", "Closed", "Rejected"];
 
 /** Job statuses that no longer take charges. */
 const CLOSED_JOB_STATUSES = ["Completed", "Cancelled", "Closed"];
+
+/**
+ * The refusal of a caller without `required`, for a write gated on
+ * `"employee"` whose page level depends on the input: the grant an API key
+ * lacks, named, or the generic forbidden error for a person. Null when the
+ * caller holds it.
+ */
+export function refuseWithout(
+  ctx: ServiceContext,
+  required: PageGate
+): CarbonError | null {
+  const keyRefused = refuseKeyWithout(ctx, required);
+  if (keyRefused) return keyRefused;
+  if (ctx.can(required)) return null;
+  return ctx.error("forbidden", "You do not have permission to do this");
+}
 
 // --- Projects ----------------------------------------------------------------
 
@@ -3208,7 +3224,7 @@ export async function getProjectContracts(
     client
       .from("customerContract")
       .select(
-        "id, customerContractId, name, status, projectId, lines:customerContractLine!customerContractLine_contract_fkey(id, projectId, amendsLineId, billingMethod, fundedAmount, quantity, rate)"
+        "id, customerContractId, name, status, projectId, currencyCode, exchangeRate, lines:customerContractLine!customerContractLine_contract_fkey(id, projectId, amendsLineId, billingMethod, fundedAmount, quantity, rate)"
       )
       .eq("companyId", args.companyId)
       .eq("projectId", args.projectId)
@@ -3216,7 +3232,7 @@ export async function getProjectContracts(
     client
       .from("customerContractLine")
       .select(
-        "contract:customerContract!customerContractLine_contract_fkey!inner(id, customerContractId, name, status, projectId, lines:customerContractLine!customerContractLine_contract_fkey(id, projectId, amendsLineId, billingMethod, fundedAmount, quantity, rate))"
+        "contract:customerContract!customerContractLine_contract_fkey!inner(id, customerContractId, name, status, projectId, currencyCode, exchangeRate, lines:customerContractLine!customerContractLine_contract_fkey(id, projectId, amendsLineId, billingMethod, fundedAmount, quantity, rate))"
       )
       .eq("companyId", args.companyId)
       .eq("projectId", args.projectId)
@@ -3240,6 +3256,8 @@ export async function getProjectContracts(
 export type ProjectContractRevenue = {
   /** Σ the line's months recognized in Carbon or externally. */
   recognizedToDate: number;
+  /** The part of it recognized outside Carbon: no schedule row posted it. */
+  recognizedExternallyToDate: number;
   /** The latest month's progress (0–1); null for Right to Invoice. */
   percentComplete: number | null;
   estimateAtCompletion: number | null;
@@ -3273,12 +3291,16 @@ export async function getProjectContractRevenue(
   for (const month of months.data ?? []) {
     const line = byLine[month.customerContractLineId] ?? {
       recognizedToDate: 0,
+      recognizedExternallyToDate: 0,
       percentComplete: null,
       estimateAtCompletion: null,
       transactionPrice: null
     };
     if (month.status !== "Planned") {
       line.recognizedToDate += Number(month.amount);
+    }
+    if (month.status === "Recognized Externally") {
+      line.recognizedExternallyToDate += Number(month.amount);
     }
     // Ordered by month, so the last month seen is the latest.
     line.percentComplete =
@@ -5544,7 +5566,7 @@ class TimesheetRefusal extends ServerFnError {
 }
 
 /** "Your entries account for X h of Y h on your timecards". */
-export function timecardShortfallMessage(
+function timecardShortfallMessage(
   entryHours: number,
   timecardHours: number
 ): string {
@@ -5552,7 +5574,7 @@ export function timecardShortfallMessage(
 }
 
 /** The SHA-256 hex of a certification text, as `timesheetCertification.textHash`. */
-export function certificationTextHash(text: string): string {
+function certificationTextHash(text: string): string {
   return createHash("sha256").update(text, "utf8").digest("hex");
 }
 
@@ -13949,12 +13971,12 @@ export async function invokePostProjectIssue(
  * through `post-project-expense` (Dr the project account / Cr the employee payable, one
  * Other Direct ledger row). An entry that does not post is deleted again, so
  * a refusal (a closed element, a Capitalize project) leaves nothing behind.
- * Returns an error message, or null.
+ * Returns the posted entry's id, or the error message.
  */
 export async function addProjectExpense(
   ctx: ServiceContext,
   args: z.infer<typeof projectExpenseValidator>
-): Promise<string | null> {
+): Promise<{ id: string } | { postingError: string }> {
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
@@ -13979,7 +14001,7 @@ export async function addProjectExpense(
     { projectExpenseEntryId: entry.id },
     postProjectExpense
   );
-  if (!posting.error) return null;
+  if (!posting.error) return { id: entry.id };
 
   logger.error("Failed to post a project expense", {
     companyId,
@@ -14001,7 +14023,7 @@ export async function addProjectExpense(
       error: deleteError
     });
   }
-  return posting.error.message || "Failed to charge the cost";
+  return { postingError: posting.error.message || "Failed to charge the cost" };
 }
 /**
  * A project's own stock: on-hand per item, location, storage unit and lot,
@@ -14540,6 +14562,7 @@ export async function openProjectPurchaseOrder(
     const created = await insertPurchaseOrder(client, {
       status: "Draft",
       supplierId: supplier.id,
+      defaultSupplierParty: true,
       purchaseOrderType: "Purchase",
       currencyCode,
       locationId: args.locationId,

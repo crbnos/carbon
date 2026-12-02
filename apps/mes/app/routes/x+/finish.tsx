@@ -7,17 +7,17 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { finishValidator } from "~/services/models";
+import { finishValidator } from "#/services/models";
 import {
   abilityBlockRefusal,
   finishJobOperation,
   getRequiredScanShortfall
-} from "~/services/operations.service";
-import { readOrigin } from "~/utils/origin";
-import { path } from "~/utils/path";
+} from "#/services/operations.service";
+import { readOrigin } from "#/utils/origin";
+import { path } from "#/utils/path";
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);

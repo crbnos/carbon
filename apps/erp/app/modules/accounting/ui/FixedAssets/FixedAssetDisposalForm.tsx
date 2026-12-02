@@ -18,8 +18,8 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useFetcher } from "react-router";
 import { DatePicker, Submit } from "~/components/Form";
+import Money from "~/components/Money";
 import { usePermissions, useUser } from "~/hooks";
-import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
 import { fixedAssetDisposalValidator } from "../../accounting.models";
 
 type FixedAssetDisposalFormProps = {
@@ -37,10 +37,6 @@ const FixedAssetDisposalForm = ({
   const permissions = usePermissions();
   const fetcher = useFetcher();
   const { company } = useUser();
-  const currencyFormatter = useCurrencyFormatter({
-    currency: company.baseCurrencyCode
-  });
-
   return (
     <ModalDrawerProvider type="modal">
       <ModalDrawer
@@ -69,7 +65,10 @@ const FixedAssetDisposalForm = ({
                 <div className="text-sm text-muted-foreground">
                   <Trans>Current Net Book Value:</Trans>{" "}
                   <span className="font-medium text-foreground">
-                    {currencyFormatter.format(currentNBV)}
+                    <Money
+                      value={currentNBV}
+                      currency={company.baseCurrencyCode}
+                    />
                   </span>
                 </div>
                 <p className="text-sm text-muted-foreground">

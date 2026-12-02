@@ -8,7 +8,7 @@ import { getUserClaims } from "@carbon/auth/users.server";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { Button, Heading, VStack } from "@carbon/react";
-import { redirectExternal } from "@carbon/utils";
+import { redirectExternal } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data, Form, useLoaderData } from "react-router";
 import { z } from "zod";

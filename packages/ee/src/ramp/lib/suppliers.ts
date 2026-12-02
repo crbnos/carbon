@@ -4,7 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { escapeLike } from "@carbon/utils";
+import { escapeLike } from "@carbon/utils/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createMappingService } from "../../accounting/core/external-mapping";
 import { RAMP } from "./connection";

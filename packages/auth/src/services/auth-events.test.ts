@@ -2,53 +2,48 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-// Capture logger output without pulling in @logtape. `logAuthEvent` binds the
-// logger at module load, so the mock must be hoisted and return a stable object.
-const { info, warning, error } = vi.hoisted(() => ({
-  info: vi.fn(),
-  warning: vi.fn(),
-  error: vi.fn()
-}));
-
-vi.mock("@carbon/logger", () => ({
-  getLogger: () => ({ info, warning, error })
-}));
-
+import { beforeEach, describe, expect, it } from "vitest";
+import { recordedLogs, recordLogs } from "../../../logger/src/log-test-fixture";
 import {
-  grantedPermissionKeys,
+  type AuthEvent,
   logApiKeyAccessChange,
+  logAuthEvent,
+  logOwnershipTransfer,
   logPermissionChange,
+  logRoleAccessChange,
   logRoleChange
 } from "./auth-events.server";
 
 const COMPANY = "cmp_1";
 const OTHER = "cmp_2";
 
-beforeEach(() => {
-  info.mockClear();
-  warning.mockClear();
-  error.mockClear();
-});
+beforeEach(recordLogs);
 
-describe("grantedPermissionKeys", () => {
-  it("returns only keys granted for the given company, sorted", () => {
-    const permissions = {
-      sales_view: [COMPANY, OTHER],
-      sales_update: [COMPANY],
-      parts_view: [OTHER],
-      purchasing_view: []
-    };
-    expect(grantedPermissionKeys(permissions, COMPANY)).toEqual([
-      "sales_update",
-      "sales_view"
-    ]);
-  });
+/** The one audit event the test emitted, as it reaches the log. */
+function auditEvent() {
+  expect(recordedLogs()).toHaveLength(1);
+  return recordedLogs()[0]!.properties;
+}
 
-  it("is null/undefined safe", () => {
-    expect(grantedPermissionKeys(null, COMPANY)).toEqual([]);
-    expect(grantedPermissionKeys(undefined, COMPANY)).toEqual([]);
+describe("logAuthEvent", () => {
+  it.each<[AuthEvent, string, string]>([
+    ["login_success", "success", "info"],
+    ["logout", "success", "info"],
+    ["permission_changed", "success", "info"],
+    ["login_failed", "failure", "warning"],
+    ["login_rate_limited", "failure", "warning"],
+    ["login_locked", "failure", "warning"],
+    ["mfa_challenge_failed", "failure", "warning"],
+    ["permission_denied", "failure", "warning"]
+  ])("records %s as a %s, at %s", (event, outcome, level) => {
+    logAuthEvent(event, { actor: "a@x.com", ip: "203.0.113.7" });
+    expect(auditEvent()).toEqual({
+      authEvent: event,
+      outcome,
+      actor: "a@x.com",
+      ip: "203.0.113.7"
+    });
+    expect(recordedLogs()[0]?.level).toBe(level);
   });
 });
 
@@ -58,13 +53,19 @@ describe("logPermissionChange", () => {
       actor: "usr_admin",
       targetUserId: "usr_target",
       companyId: COMPANY,
-      before: { sales_view: [COMPANY], parts_view: [COMPANY] },
-      after: { sales_view: [COMPANY], purchasing_view: [COMPANY] }
+      before: {
+        sales_view: [COMPANY, OTHER],
+        parts_view: [COMPANY],
+        items_view: [OTHER]
+      },
+      after: {
+        sales_view: [COMPANY],
+        purchasing_view: [COMPANY],
+        quality_view: []
+      }
     });
 
-    expect(info).toHaveBeenCalledTimes(1);
-    const [, payload] = info.mock.calls[0]!;
-    expect(payload).toMatchObject({
+    expect(auditEvent()).toMatchObject({
       authEvent: "permission_changed",
       outcome: "success",
       actor: "usr_admin",
@@ -84,10 +85,9 @@ describe("logPermissionChange", () => {
       before: {},
       after: { sales_view: [COMPANY] }
     });
-    const [, payload] = info.mock.calls[0]!;
-    expect(payload.actor).toBe("system");
-    expect(payload.granted).toEqual(["sales_view"]);
-    expect(payload.revoked).toEqual([]);
+    expect(auditEvent().actor).toBe("system");
+    expect(auditEvent().granted).toEqual(["sales_view"]);
+    expect(auditEvent().revoked).toEqual([]);
   });
 
   it("records the source ip when provided", () => {
@@ -99,8 +99,7 @@ describe("logPermissionChange", () => {
       before: {},
       after: { sales_view: [COMPANY] }
     });
-    const [, payload] = info.mock.calls[0]!;
-    expect(payload.ip).toBe("203.0.113.7");
+    expect(auditEvent().ip).toBe("203.0.113.7");
   });
 });
 
@@ -117,8 +116,8 @@ describe("logRoleChange", () => {
       grantsAfter: [quotes],
       reason: "deactivate"
     });
-    const [, payload] = info.mock.calls[0]!;
-    expect(payload).toMatchObject({
+    expect(auditEvent()).toMatchObject({
+      actor: "system",
       before: [inventory, quotes],
       after: [quotes],
       revoked: [inventory]
@@ -138,9 +137,7 @@ describe("logRoleChange", () => {
       reason: "deactivate"
     });
 
-    expect(info).toHaveBeenCalledTimes(1);
-    const [, payload] = info.mock.calls[0]!;
-    expect(payload).toMatchObject({
+    expect(auditEvent()).toMatchObject({
       authEvent: "role_changed",
       outcome: "success",
       actor: "usr_admin",
@@ -164,11 +161,51 @@ describe("logRoleChange", () => {
       beforeRole: "employee",
       afterRole: null
     });
-    const [, payload] = info.mock.calls[0]!;
-    expect(payload.before).toBeUndefined();
-    expect(payload.after).toBeUndefined();
-    expect(payload.beforeRole).toBe("employee");
-    expect(payload.afterRole).toBeNull();
+    expect(auditEvent().before).toBeUndefined();
+    expect(auditEvent().after).toBeUndefined();
+    expect(auditEvent().beforeRole).toBe("employee");
+    expect(auditEvent().afterRole).toBeNull();
+  });
+});
+
+describe("logRoleAccessChange", () => {
+  it("emits role_access_changed with the type, its changes and who they moved", () => {
+    const changes = [
+      { module: "Sales", page: null, from: "inherit", to: "View" }
+    ];
+    logRoleAccessChange({
+      employeeTypeId: "et_1",
+      companyId: COMPANY,
+      changes,
+      affected: 3
+    });
+    expect(auditEvent()).toMatchObject({
+      authEvent: "role_access_changed",
+      actor: "system",
+      employeeTypeId: "et_1",
+      companyId: COMPANY,
+      changes,
+      affected: 3
+    });
+  });
+});
+
+describe("logOwnershipTransfer", () => {
+  it("names the outgoing owner as the actor and the new owner as the target", () => {
+    logOwnershipTransfer({
+      actor: "usr_owner",
+      companyId: COMPANY,
+      companyGroupId: "grp_1",
+      toOwnerId: "usr_next"
+    });
+    expect(auditEvent()).toMatchObject({
+      authEvent: "ownership_transferred",
+      actor: "usr_owner",
+      fromOwnerId: "usr_owner",
+      targetUserId: "usr_next",
+      companyId: COMPANY,
+      companyGroupId: "grp_1"
+    });
   });
 });
 
@@ -183,8 +220,7 @@ describe("logApiKeyAccessChange", () => {
       companyId: COMPANY,
       changes
     });
-    const [, payload] = info.mock.calls[0]!;
-    expect(payload).toMatchObject({
+    expect(auditEvent()).toMatchObject({
       authEvent: "permission_changed",
       actor: "usr_admin",
       apiKeyId: "key_1",
@@ -200,7 +236,6 @@ describe("logApiKeyAccessChange", () => {
       companyId: COMPANY,
       changes: []
     });
-    const [, payload] = info.mock.calls[0]!;
-    expect(payload.actor).toBe("system");
+    expect(auditEvent().actor).toBe("system");
   });
 });

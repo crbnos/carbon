@@ -4,7 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { getLogger } from "@carbon/logger";
-import { certificationTextFor } from "@carbon/utils";
+import { certificationTextFor } from "@carbon/utils/timekeeping";
 import { msg } from "@lingui/core/macro";
 import { type LoaderFunctionArgs, useLoaderData } from "react-router";
 import {

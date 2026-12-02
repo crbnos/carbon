@@ -15,7 +15,7 @@ import {
   Status,
   toast
 } from "@carbon/react";
-import { BATCH_STATUS_COLOR_MAP } from "@carbon/utils";
+import { BATCH_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";

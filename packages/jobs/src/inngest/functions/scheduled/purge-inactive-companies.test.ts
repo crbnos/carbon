@@ -2,15 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-// @carbon/auth builds its Supabase client at import time.
-vi.mock("@carbon/auth/client.server", () => ({
-  getCarbonServiceRole: vi.fn()
-}));
-
-const { purgeRefusal, resolvePurgeOptions } =
-  await import("./purge-inactive-companies");
+import { purgeRefusal, resolvePurgeOptions } from "./purge-inactive-companies";
 
 describe("purgeRefusal", () => {
   it("allows only a dashboard invoke on Cloud", () => {

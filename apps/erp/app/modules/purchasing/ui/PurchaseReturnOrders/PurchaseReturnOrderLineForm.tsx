@@ -4,7 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import { convertUnitPrice } from "@carbon/database/supplier-part-price";
-import { Combobox, ValidatedForm } from "@carbon/form";
+import { Combobox, useAutofillQuery, ValidatedForm } from "@carbon/form";
 import type { TrackedEntityOption } from "@carbon/react";
 import {
   Badge,
@@ -31,7 +31,7 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Fragment, useState } from "react";
 import {
@@ -182,74 +182,78 @@ const PurchaseReturnOrderLineForm = ({
       });
   });
 
-  const onItemChange = async (itemId: string) => {
-    if (!itemId) return;
-    if (!carbon || !company.id) return;
-
-    const [item, supplierPart] = await Promise.all([
-      carbon
-        .from("item")
-        .select(
-          "name, readableIdWithRevision, unitOfMeasureCode, itemTrackingType"
-        )
-        .eq("id", itemId)
-        .eq("companyId", company.id)
-        .single(),
-      supplierId
-        ? carbon
-            .from("supplierPart")
-            .select(
-              "id, companyId, currencyCode, supplierUnitPrice, conversionFactor"
-            )
-            .eq("itemId", itemId)
-            .eq("supplierId", supplierId)
-            .eq("companyId", company.id)
-            .limit(1)
-        : Promise.resolve({ data: null, error: null })
-    ]);
-
-    if (item.error) {
-      toastError(t`Failed to load item data`, item.error);
-      return;
-    }
-
-    // supplierPart prices are per purchase unit, in the part's currency — the
-    // line stores inventory units in the return's currency, so convert at
-    // today's rate and divide by the conversion factor.
-    const part = supplierPart.data?.[0];
-    const conversionFactor = part?.conversionFactor ?? 1;
-    const pricing = part
-      ? await getSupplierPartPricing(
-          carbon,
-          part,
-          company.baseCurrencyCode,
-          currencyCode
-        )
-      : null;
-    if (pricing?.error) toast.error(pricing.error.message);
-    const purchaseUnitPrice =
-      pricing?.data?.supplierUnitPrice != null
-        ? convertUnitPrice(
-            pricing.data.supplierUnitPrice,
-            pricing.data.currency,
-            {
-              currencyCode,
-              exchangeRate: routeData?.purchaseReturnOrder?.exchangeRate ?? 1
-            }
+  // Picking an item fills its unit, tracking type and the supplier's price,
+  // per inventory unit in the return's currency.
+  const itemAutofill = useAutofillQuery({
+    key: ["purchase-return-order-line", itemData.itemId],
+    enabled: Boolean(itemData.itemId),
+    query: async () => {
+      const [item, supplierPart] = await Promise.all([
+        carbon
+          .from("item")
+          .select(
+            "name, readableIdWithRevision, unitOfMeasureCode, itemTrackingType"
           )
-        : 0;
-    const unitPrice =
-      conversionFactor > 0
-        ? purchaseUnitPrice / conversionFactor
-        : purchaseUnitPrice;
+          .eq("id", itemData.itemId)
+          .eq("companyId", company.id)
+          .single(),
+        supplierId
+          ? carbon
+              .from("supplierPart")
+              .select(
+                "id, companyId, currencyCode, supplierUnitPrice, conversionFactor"
+              )
+              .eq("itemId", itemData.itemId)
+              .eq("supplierId", supplierId)
+              .eq("companyId", company.id)
+              .limit(1)
+          : Promise.resolve({ data: null, error: null })
+      ]);
+      if (item.error) throw item.error;
 
-    setItemData({
-      itemId,
-      uom: item.data?.unitOfMeasureCode ?? "EA",
-      trackingType: item.data?.itemTrackingType ?? "Inventory",
-      unitPrice
-    });
-  };
+      // supplierPart prices are per purchase unit, in the part's currency — the
+      // line stores inventory units in the return's currency, so convert at
+      // today's rate and divide by the conversion factor.
+      const part = supplierPart.data?.[0];
+      const conversionFactor = part?.conversionFactor ?? 1;
+      const pricing = part
+        ? await getSupplierPartPricing(
+            carbon,
+            part,
+            company.baseCurrencyCode,
+            currencyCode
+          )
+        : null;
+      const purchaseUnitPrice =
+        pricing?.data?.supplierUnitPrice != null
+          ? convertUnitPrice(
+              pricing.data.supplierUnitPrice,
+              pricing.data.currency,
+              {
+                currencyCode,
+                exchangeRate: routeData?.purchaseReturnOrder?.exchangeRate ?? 1
+              }
+            )
+          : 0;
+      return {
+        pricingError: pricing?.error?.message ?? null,
+        values: {
+          uom: item.data?.unitOfMeasureCode ?? "EA",
+          trackingType: item.data?.itemTrackingType ?? "Inventory",
+          unitPrice:
+            conversionFactor > 0
+              ? purchaseUnitPrice / conversionFactor
+              : purchaseUnitPrice
+        }
+      };
+    },
+    values: itemData,
+    fields: (answer) => answer.values,
+    onFill: (patch, answer) => {
+      setItemData((d) => ({ ...d, ...patch }));
+      if (answer.pricingError) toast.error(answer.pricingError);
+    }
+  });
 
   // Short close ("stop shipping") toggles closedComplete on the line
   const shippingFetcher = useFetcher<{ success: boolean }>();
@@ -392,8 +396,11 @@ const PurchaseReturnOrderLineForm = ({
             type="Item"
             value={itemData.itemId}
             isReadOnly={areLineFieldsLocked}
+            isLoading={itemAutofill.isFetching}
             onChange={(value) => {
-              onItemChange(value?.value as string);
+              // Clearing the picker keeps the line's item.
+              if (!value?.value) return;
+              setItemData((d) => ({ ...d, itemId: value.value as string }));
             }}
           />
           <Number

@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { RoundingMode, round } from "@carbon/database/precision";
 import { BarProgress, Button, cn } from "@carbon/react";
-import { RoundingMode, round } from "@carbon/utils";
 import { Trans } from "@lingui/react/macro";
 import { LuCircleAlert, LuLoaderCircle } from "react-icons/lu";
 

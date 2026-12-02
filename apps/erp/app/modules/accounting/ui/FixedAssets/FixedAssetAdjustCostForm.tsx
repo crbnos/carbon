@@ -15,7 +15,7 @@ import {
   ModalDrawerTitle,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useFetcher } from "react-router";
 import type { z } from "zod";
@@ -27,8 +27,8 @@ import {
   Number,
   Submit
 } from "~/components/Form";
+import Money from "~/components/Money";
 import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
-import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
 import { fixedAssetAdjustCostValidator } from "../../accounting.models";
 
 type FixedAssetAdjustCostFormProps = {
@@ -53,9 +53,6 @@ const FixedAssetAdjustCostForm = ({
   const permissions = usePermissions();
   const fetcher = useFetcher();
   const { company } = useUser();
-  const currencyFormatter = useCurrencyFormatter({
-    currency: company.baseCurrencyCode
-  });
   const currencyDecimals = useCurrencyDecimals(company.baseCurrencyCode);
 
   return (
@@ -83,10 +80,16 @@ const FixedAssetAdjustCostForm = ({
               <VStack spacing={4}>
                 <div className="w-full divide-y divide-border text-sm">
                   <DetailRow label={t`Acquisition Cost`}>
-                    {currencyFormatter.format(acquisitionCost)}
+                    <Money
+                      value={acquisitionCost}
+                      currency={company.baseCurrencyCode}
+                    />
                   </DetailRow>
                   <DetailRow label={t`Net Book Value`}>
-                    {currencyFormatter.format(netBookValue)}
+                    <Money
+                      value={netBookValue}
+                      currency={company.baseCurrencyCode}
+                    />
                   </DetailRow>
                 </div>
                 <p className="text-sm text-muted-foreground">

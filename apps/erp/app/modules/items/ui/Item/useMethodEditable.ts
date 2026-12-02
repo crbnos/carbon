@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { ITEM_TYPE_PAGES } from "@carbon/database/access";
-import { getItemById } from "@carbon/utils";
+import { getItemById } from "@carbon/utils/items";
 import { usePermissions } from "~/hooks";
 import { useItems } from "~/stores";
 

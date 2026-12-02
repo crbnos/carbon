@@ -12,11 +12,26 @@ import {
   MODULES,
   PAGES
 } from "@carbon/database/access";
+import { pageClaims } from "@e2e/helpers/page-claims";
 import { describe, expect, it } from "vitest";
-import { pageClaims } from "../../../test/page-claims";
+
 import { nonOperatorPinResetPermission } from "./users.models";
-import { certifyItarEntity, deactivateUsers } from "./users.server";
-import { canReAddDeactivatedEmployee, pinResetRefusal } from "./users.service";
+import {
+  certifyItarEntity,
+  deactivateUsers,
+  inviteCustomerContact,
+  inviteEmployee,
+  inviteSupplierContact,
+  updateGroup
+} from "./users.server";
+import {
+  type CompanyTie,
+  canReAddDeactivatedEmployee,
+  companyUsersRefusal,
+  pinResetRefusal,
+  reinviteRevocations,
+  revocableInvites
+} from "./users.service";
 
 const COMPANY = "cmp_1";
 
@@ -85,17 +100,8 @@ const unreachable = () => {
   throw new Error("must not be reached");
 };
 
-/** A user in COMPANY holding `permissions`; the caller client returns `user`. */
-function userContext(
-  permissions: ExpandedClaims,
-  user: Record<string, unknown> | null = null
-) {
-  const chain: Record<string, unknown> = {
-    select: () => chain,
-    eq: () => chain,
-    single: async () =>
-      user ? { data: user, error: null } : { data: null, error: {} }
-  };
+/** A user in COMPANY holding `permissions`; nothing may be read or written. */
+function userContext(permissions: ExpandedClaims) {
   return createServiceContext({
     actor: {
       type: "user",
@@ -104,7 +110,7 @@ function userContext(
       role: "employee"
     },
     company: { id: COMPANY, groupId: "grp_1" },
-    caller: { from: () => chain } as never,
+    caller: unreachable as never,
     system: unreachable as never,
     pg: unreachable as never,
     kv: unreachable as never
@@ -147,6 +153,275 @@ describe("operation guards", () => {
     });
     expect(result.error?.category).toBe("forbidden");
   });
+});
+
+type ModuleGrants = Record<
+  string,
+  Partial<Record<"view" | "create" | "update" | "delete", string[]>>
+>;
+
+/** Grants written per module, as every page of the module holds them. */
+const claimsOf = (modules: ModuleGrants): ExpandedClaims =>
+  pageClaims(
+    Object.fromEntries(
+      Object.entries(modules).map(([module, actions]) => [
+        module,
+        { view: [], create: [], update: [], delete: [], ...actions }
+      ])
+    )
+  );
+
+const usersScopes = (actions: Partial<Record<string, string[]>>) => ({
+  users: { view: [], create: [], update: [], delete: [], ...actions }
+});
+
+/** An API key of COMPANY holding `scopes`; nothing may be read or written. */
+const keyContext = (scopes: ModuleGrants) =>
+  createServiceContext({
+    actor: {
+      type: "apiKey",
+      createdBy: "usr_admin",
+      permissions: claimsOf(scopes)
+    },
+    company: { id: COMPANY, groupId: "grp_1" },
+    caller: unreachable as never,
+    system: unreachable as never,
+    pg: unreachable as never,
+    kv: unreachable as never
+  });
+
+describe("API key scopes beyond the gate", () => {
+  // A first-time invite inserts the employee under RLS, and a re-add checks
+  // the key creator's claims: the key itself must hold both.
+  it("refuses an invite from a key with Create on Accounts alone", async () => {
+    const result = await inviteEmployee(
+      keyContext(usersScopes({ create: [COMPANY] })),
+      {
+        email: "new@example.com",
+        firstName: "Pat",
+        lastName: "Doe",
+        employeeType: "et_1",
+        locationId: "loc_1"
+      }
+    );
+    expect(result.error?.category).toBe("forbidden");
+  });
+
+  // A read-only key must not write.
+  it("refuses a group change from a key with View on Groups alone", async () => {
+    const result = await updateGroup(
+      keyContext(usersScopes({ view: [COMPANY] })),
+      { id: "grp_x", name: "Welders", selections: ["user_usr_1"] }
+    );
+    expect(result.error?.category).toBe("forbidden");
+  });
+});
+
+// The checks Revoke, Resend and Deactivate make on what `readCompanyTies` read.
+describe("checks on a user's ties to the company", () => {
+  const NO_ACCOUNTS = { employee: false, customer: false, supplier: false };
+  const tie = (overrides: Partial<CompanyTie> = {}): CompanyTie => ({
+    userId: "usr_1",
+    email: "usr_1@example.com",
+    isMember: false,
+    accounts: { ...NO_ACCOUNTS, employee: true },
+    invite: {
+      id: "inv_1",
+      role: "employee",
+      acceptedAt: null,
+      revokedAt: null
+    },
+    ...overrides
+  });
+  const ACCEPTED = "2026-11-01T00:00:00Z";
+  const REVOKED = "2026-11-02T00:00:00Z";
+
+  describe("revocableInvites", () => {
+    it("takes pending and earlier revoked invites", () => {
+      const ties = [
+        tie(),
+        tie({
+          userId: "usr_2",
+          invite: {
+            id: "inv_2",
+            role: "employee",
+            acceptedAt: null,
+            revokedAt: REVOKED
+          }
+        })
+      ];
+      expect(revocableInvites(ties, ["usr_1", "usr_2"])).toEqual({
+        data: [
+          { userId: "usr_1", inviteId: "inv_1", revokedAt: null },
+          { userId: "usr_2", inviteId: "inv_2", revokedAt: REVOKED }
+        ],
+        error: null
+      });
+    });
+
+    it.each([
+      ["an id that names no one", [tie()], ["usr_1", "usr_9"]],
+      ["a user with no tie here", [tie({ invite: null })], ["usr_1"]]
+    ])("does not find %s", (_label, ties, ids) => {
+      const { error } = revocableInvites(ties, ids);
+      expect(error?.category).toBe("notFound");
+      expect(error?.message).toBe("User not found");
+    });
+
+    it("names every user it refuses", () => {
+      const { error } = revocableInvites(
+        [
+          tie({ isMember: true }),
+          tie({
+            userId: "usr_2",
+            email: "usr_2@example.com",
+            invite: {
+              id: "inv_2",
+              role: "employee",
+              acceptedAt: ACCEPTED,
+              revokedAt: REVOKED
+            }
+          }),
+          tie({
+            userId: "usr_3",
+            email: "usr_3@example.com",
+            invite: {
+              id: "inv_3",
+              role: "employee",
+              acceptedAt: ACCEPTED,
+              revokedAt: null
+            }
+          })
+        ],
+        ["usr_1", "usr_2", "usr_3"]
+      );
+      expect(error?.category).toBe("rule");
+      for (const id of ["usr_1", "usr_2", "usr_3"]) {
+        expect(error?.message).toContain(`${id}@example.com`);
+      }
+    });
+  });
+
+  describe("reinviteRevocations", () => {
+    it("answers each user's revocation", () => {
+      const ties = [
+        tie({
+          invite: {
+            id: "inv_1",
+            role: "employee",
+            acceptedAt: ACCEPTED,
+            revokedAt: REVOKED
+          }
+        }),
+        tie({ userId: "usr_2" })
+      ];
+      expect([
+        ...(reinviteRevocations(ties, ["usr_1", "usr_2"]).data ?? [])
+      ]).toEqual([
+        ["usr_1", REVOKED],
+        ["usr_2", null]
+      ]);
+    });
+
+    it.each([
+      [
+        "an id that names no one",
+        [tie()],
+        ["usr_1", "usr_9"],
+        "User not found"
+      ],
+      [
+        "a user with no invite here",
+        [tie({ invite: null })],
+        ["usr_1"],
+        "No invite record found for user"
+      ]
+    ])("does not find %s", (_label, ties, ids, message) => {
+      const { error } = reinviteRevocations(ties, ids);
+      expect(error?.category).toBe("notFound");
+      expect(error?.message).toBe(message);
+    });
+
+    it("refuses an active account", () => {
+      const { error } = reinviteRevocations(
+        [tie({ isMember: true })],
+        ["usr_1"]
+      );
+      expect(error?.category).toBe("rule");
+      expect(error?.message).toContain("usr_1@example.com");
+    });
+
+    it("refuses a contact whose customer account was deactivated", () => {
+      const { error } = reinviteRevocations(
+        [
+          tie({
+            accounts: NO_ACCOUNTS,
+            invite: {
+              id: "inv_1",
+              role: "customer",
+              acceptedAt: ACCEPTED,
+              revokedAt: REVOKED
+            }
+          })
+        ],
+        ["usr_1"]
+      );
+      expect(error?.category).toBe("rule");
+      expect(error?.message).toContain("usr_1@example.com");
+    });
+  });
+
+  describe("companyUsersRefusal", () => {
+    it.each([
+      [
+        "a membership",
+        tie({ isMember: true, accounts: NO_ACCOUNTS, invite: null })
+      ],
+      ["an account", tie({ invite: null })],
+      ["an invite", tie({ accounts: NO_ACCOUNTS })]
+    ])("takes a user with %s here", (_label, userTie) => {
+      expect(companyUsersRefusal([userTie], ["usr_1"])).toBeNull();
+    });
+
+    it.each([
+      ["an id that names no one", [tie()], ["usr_1", "usr_9"]],
+      [
+        "a user with no tie here",
+        [tie({ accounts: NO_ACCOUNTS, invite: null })],
+        ["usr_1"]
+      ]
+    ])("does not find %s", (_label, ties, ids) => {
+      expect(companyUsersRefusal(ties, ids)?.category).toBe("notFound");
+    });
+  });
+});
+
+describe("portal invites from an API key", () => {
+  // The account and the contact's user link are written under RLS.
+  it.each([
+    [
+      "customer",
+      () =>
+        inviteCustomerContact(keyContext(usersScopes({ create: [COMPANY] })), {
+          customerContactId: "cc_1",
+          customerId: "cus_1"
+        })
+    ],
+    [
+      "supplier",
+      () =>
+        inviteSupplierContact(keyContext(usersScopes({ create: [COMPANY] })), {
+          supplierContactId: "sc_1",
+          supplierId: "sup_1"
+        })
+    ]
+  ])(
+    "refuses a %s invite from a key with Create on Accounts alone",
+    async (_label, invite) => {
+      const result = await invite();
+      expect(result.error?.category).toBe("forbidden");
+    }
+  );
 });
 
 describe("pinResetRefusal", () => {

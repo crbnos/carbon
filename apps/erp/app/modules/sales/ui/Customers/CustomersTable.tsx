@@ -22,7 +22,7 @@ import {
   toast,
   useDisclosure
 } from "@carbon/react";
-import { asColor } from "@carbon/utils";
+import { asColor } from "@carbon/utils/color";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo, useState } from "react";

@@ -37,7 +37,9 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
-import { displaySerial, formatDate } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { formatDate } from "@carbon/utils/date";
+import { displaySerial } from "@carbon/utils/string";
 import {
   getLocalTimeZone,
   isSameDay,
@@ -559,6 +561,7 @@ const JobHeader = () => {
 
             <RecordAction slot={isReleasable ? "primary" : "overflow"}>
               <SplitButton
+                data-testid={getTestId("action", "job.release")}
                 onClick={releaseModal.onOpen}
                 isLoading={release.isPending}
                 isDisabled={
@@ -585,6 +588,7 @@ const JobHeader = () => {
 
             <RecordAction slot={isReleasable ? "overflow" : "primary"}>
               <Button
+                data-testid={getTestId("action", "job.complete")}
                 onClick={completeModal.onOpen}
                 isLoading={complete.isPending}
                 isDisabled={
@@ -600,6 +604,7 @@ const JobHeader = () => {
             </RecordAction>
             <RecordAction slot="overflow">
               <Button
+                data-testid={getTestId("action", "job.cancel")}
                 onClick={cancelModal.onOpen}
                 isLoading={cancel.isPending}
                 isDisabled={
@@ -1049,6 +1054,7 @@ export function JobStartModal({
       }}
     >
       <ModalContent
+        data-testid={getTestId("dialog", "job.release")}
         size={
           hasOutsideOperations && eachOutsideOperationHasASupplier
             ? "large"
@@ -1279,6 +1285,7 @@ export function JobStartModal({
                 <Trans>Cancel</Trans>
               </Button>
               <Button
+                data-testid={getTestId("action", "submit")}
                 isLoading={release.isPending}
                 isDisabled={
                   release.isPending ||
@@ -1329,7 +1336,7 @@ function JobCancelModal({
         }
       }}
     >
-      <ModalContent>
+      <ModalContent data-testid={getTestId("dialog", "job.cancel")}>
         <ModalHeader>
           <ModalTitle>
             <Trans>Cancel</Trans> {job?.jobId}
@@ -1346,6 +1353,7 @@ function JobCancelModal({
             <Trans>Don't Cancel</Trans>
           </Button>
           <Button
+            data-testid={getTestId("action", "submit")}
             variant="destructive"
             isLoading={cancel.isPending}
             isDisabled={cancel.isPending}
@@ -1666,6 +1674,7 @@ function JobCompleteModal({
           </ModalBody>
         ) : (
           <ValidatedForm
+            data-testid={getTestId("form", "job.complete")}
             method="post"
             action={path.to.jobComplete(job.id!)}
             validator={jobCompleteValidator}
@@ -1997,6 +2006,7 @@ function JobCompleteModal({
               </Button>
 
               <Button
+                data-testid={getTestId("action", "submit")}
                 type="submit"
                 isDisabled={
                   !receiptSnapshot ||

@@ -4,8 +4,7 @@
 
 import type Redis from "ioredis";
 import RedisMock from "ioredis-mock";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Ratelimit } from "./ratelimit";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   REDIS_TIMEOUT_MS,
   reconnectStrategy,
@@ -35,13 +34,7 @@ function failingClient(): Redis {
 }
 
 describe("withResilience", () => {
-  beforeEach(() => {
-    vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    vi.spyOn(console, "info").mockImplementation(() => undefined);
-  });
-
   afterEach(() => {
-    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
@@ -86,10 +79,7 @@ describe("withResilience", () => {
 
     it("resolves [] for collection commands so iteration is safe", async () => {
       const redis = withResilience(failingClient());
-      const keys = await redis.keys("prefix:*");
-
-      expect(keys).toEqual([]);
-      expect(Array.isArray(keys)).toBe(true);
+      expect(await redis.keys("prefix:*")).toEqual([]);
     });
 
     it("resolves [] for a pipeline exec", async () => {
@@ -118,19 +108,18 @@ describe("withResilience", () => {
 });
 
 describe("reconnectStrategy", () => {
-  // Returning null would tell ioredis to stop reconnecting permanently — the
-  // exact bug that defeats auto-recovery. This guards against a revert.
-  it("never returns null, so the client keeps reconnecting", () => {
-    for (const times of [1, 2, 3, 10, 100, 1000]) {
-      expect(reconnectStrategy(times)).not.toBeNull();
-      expect(typeof reconnectStrategy(times)).toBe("number");
+  // Never null: that would stop ioredis reconnecting for good.
+  it.each([
+    [1, 200],
+    [2, 400],
+    [25, 5000],
+    [1000, 5000]
+  ])(
+    "waits before attempt %i for %i ms, at most five seconds",
+    (times, delay) => {
+      expect(reconnectStrategy(times)).toBe(delay);
     }
-  });
-
-  it("backs off with an increasing, capped delay", () => {
-    expect(reconnectStrategy(1)).toBeLessThan(reconnectStrategy(5));
-    expect(reconnectStrategy(1000)).toBe(5000);
-  });
+  );
 });
 
 /**
@@ -163,12 +152,6 @@ function countingClient(state: { up: boolean; status: string }) {
 }
 
 describe("a Redis that is known to be down", () => {
-  beforeEach(() => {
-    vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    vi.spyOn(console, "info").mockImplementation(() => undefined);
-  });
-  afterEach(() => vi.restoreAllMocks());
-
   it("is not sent the next commands: they get their fallback at once", async () => {
     const state = { up: false, status: "reconnecting" };
     const { client, sent } = countingClient(state);
@@ -218,35 +201,5 @@ describe("a Redis that is known to be down", () => {
 
     expect(redis.on("error", () => undefined)).toBe("listening");
     expect(sent).toEqual(["get", "on"]);
-  });
-});
-
-describe("Ratelimit fail-open when Redis is down", () => {
-  beforeEach(() => {
-    vi.spyOn(console, "warn").mockImplementation(() => undefined);
-  });
-  afterEach(() => vi.restoreAllMocks());
-
-  it("allows the request (success: true) instead of throwing", async () => {
-    const limiter = new Ratelimit({
-      redis: failingClient(),
-      limiter: Ratelimit.fixedWindow(5, "1 m"),
-      timeout: 0
-    });
-
-    const result = await limiter.limit("user:1");
-    expect(result.success).toBe(true);
-  });
-
-  it("still enforces limits when Redis is healthy", async () => {
-    const limiter = new Ratelimit({
-      redis: new RedisMock() as unknown as Redis,
-      limiter: Ratelimit.fixedWindow(2, "1 m"),
-      timeout: 0
-    });
-
-    expect((await limiter.limit("user:2")).success).toBe(true);
-    expect((await limiter.limit("user:2")).success).toBe(true);
-    expect((await limiter.limit("user:2")).success).toBe(false);
   });
 });

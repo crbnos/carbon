@@ -23,7 +23,8 @@ import {
   IconButton,
   MENU_ITEM_SHORTCUTS,
   Status,
-  useDisclosure
+  useDisclosure,
+  MoneyText
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { memo, useCallback } from "react";
@@ -96,9 +97,34 @@ const ApprovalRuleCard = memo(
                       {approvalDocumentTypesWithAmounts.includes(
                         documentType
                       ) &&
-                        (upperBound != null
-                          ? ` ${currencyFormatter.format(rule.lowerBoundAmount ?? 0)} – ${currencyFormatter.format(upperBound)}`
-                          : ` over ${currencyFormatter.format(rule.lowerBoundAmount ?? 0)}`)}
+                        (upperBound != null ? (
+                          <>
+                            {" "}
+                            <MoneyText
+                              value={rule.lowerBoundAmount ?? 0}
+                              formatter={currencyFormatter}
+                              compact
+                            />
+                            {" – "}
+                            <MoneyText
+                              value={upperBound}
+                              formatter={currencyFormatter}
+                              compact
+                            />
+                          </>
+                        ) : (
+                          <>
+                            {" "}
+                            <Trans>
+                              over{" "}
+                              <MoneyText
+                                value={rule.lowerBoundAmount ?? 0}
+                                formatter={currencyFormatter}
+                                compact
+                              />
+                            </Trans>
+                          </>
+                        ))}
                     </Heading>
                     <Status
                       color={rule.enabled ? "green" : "gray"}

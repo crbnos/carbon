@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { RoundingMode, round } from "@carbon/database/precision";
 import { useAction, useLoaderQuery } from "@carbon/query";
 import {
   Badge,
@@ -41,14 +42,12 @@ import {
 import {
   type BatchRuleDimension,
   type BatchRules,
-  type BatchType,
-  distinctItemText,
-  formatDate,
-  formatDurationMilliseconds,
-  RoundingMode,
-  resolveBatchRules,
-  round
-} from "@carbon/utils";
+  resolveBatchRules
+} from "@carbon/utils/batch-compatibility";
+import type { BatchType } from "@carbon/utils/batch-duration";
+import { formatDate } from "@carbon/utils/date";
+import { formatDurationMilliseconds } from "@carbon/utils/duration";
+import { distinctItemText } from "@carbon/utils/items";
 import {
   type CalendarDate,
   getLocalTimeZone,

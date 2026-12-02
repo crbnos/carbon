@@ -1,20 +1,81 @@
 packages:
   - apps/*
   - ci
+  - ci/checks
   - docs
   - docs/content
   - contrib/building/examples/*
   - packages/*
+  - e2e
+
+# The lockfile stays one YAML document, which Dependabot and the dependency
+# graph can read: pnpm otherwise records itself in a second one. corepack, mise
+# and pnpm/action-setup run the version `packageManager` pins.
+pmOnFail: ignore
+# An install always runs the root postinstall, which writes gitignored files.
+optimisticRepeatInstall: false
+# `pnpm run` never installs: a container starts the app with it.
+verifyDepsBeforeRun: false
+# Never link the agent skills packages ship.
+skills:
+  dirs: []
+
+autoInstallPeers: true
+# A peer is named by its version alone, so one package has one copy.
+dedupePeers: true
+strictPeerDependencies: false
+preferWorkspacePackages: true
+linkWorkspacePackages: true
+sharedWorkspaceLockfile: true
+preferOffline: true
+sideEffectsCache: true
+fetchRetries: 3
+networkConcurrency: 16
+workspaceConcurrency: 4
+
+# Whose install scripts run. Any other package with one fails the install.
+allowBuilds:
+  "@tailwindcss/oxide": true
+  core-js: true
+  esbuild: true
+  protobufjs: true
+  sharp: true
+  simple-git-hooks: false
+  supabase: true
+  yarn: false
+
+patchedDependencies:
+  "@react-router/dev@7.18.4": patches/@react-router__dev@7.18.4.patch
+  "@vercel/react-router@1.2.6": patches/@vercel__react-router@1.2.6.patch
+  supabase@2.89.0: patches/supabase@2.89.0.patch
+  vite@8.3.3: patches/vite@8.3.3.patch
 
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
   - '@carbon/*'
+  # GHSA-ghv9-86vm-4v8m. Exact versions only; drop from 2026-12-02, when they are 3 days old.
+  - cross-spawn@6.0.7 || 7.1.0
 
 overrides:
+  # Optional peers nothing here uses, or that importers have at another major:
+  # each was installed for nothing, or made a second copy of vite and vitest.
+  "supports-color:peer": "-"
+  "cac:peer": "-"
+  "tsx:peer": "-"
+  "vite>jiti:peer": ^2.0.0
+  # Only the docs use Next, at 16. Each lists it as an optional peer, and that
+  # installed 15 beside it.
+  "@vercel/analytics>next:peer": "-"
+  "botid>next:peer": "-"
+  "inngest>next:peer": "-"
+  # It lists its own build tool as a dependency.
+  "@inngest/ai>typescript": "-"
   react: 18.3.1
   react-dom: 18.3.1
   "@types/react": 18.3.28
   "@types/react-dom": 18.3.7
+  # One Node types version everywhere, so vite/vitest and third-party @types never load a second copy.
+  "@types/node": "catalog:"
   semver: 7.7.4
   # --- Security pins for transitive/leaf deps (Dependabot critical/high) ---
   # Major-qualified selectors where multiple majors coexist in the tree.
@@ -35,12 +96,13 @@ overrides:
   "brace-expansion@1": 1.1.21
   "brace-expansion@2": 2.1.7
   "brace-expansion@5": 5.0.12
+  "cross-spawn@6": 6.0.7
+  "cross-spawn@7": 7.1.0
   fast-uri: 3.1.9
   follow-redirects: 1.16.1
   "form-data@3": 3.0.5
   "form-data@4": 4.0.6
   hono: 4.13.11
-  ip-address: 10.7.1
   js-cookie: 3.0.7
   js-yaml: 4.3.2
   jsondiffpatch: 0.7.6
@@ -49,14 +111,12 @@ overrides:
   markdown-it: 14.3.3
   "nanoid@3": 3.3.18
   "nanoid@5": 5.1.16
-  "next@15": 15.5.28
-  "next@16": 16.4.2
+  next: 16.4.6
   postcss: 8.5.29
   "postcss-selector-parser@6": 6.1.5
   protobufjs: 7.6.5
   qs: 6.16.1
   sharp: 0.35.5
-  shell-quote: 1.11.0
   "socket.io-parser": 4.2.7
   source-map-js: 1.2.2
   tar: 7.5.21
@@ -95,6 +155,8 @@ catalog:
   '@openfeature/core': 1.12.0
   '@openfeature/flagd-core': 5.0.0
   '@openfeature/server-sdk': 1.23.0
+  '@oxc-node/cli': 1.0.3
+  '@oxc-node/core': 1.0.3
   '@opentelemetry/api': 1.9.0
   '@opentelemetry/exporter-trace-otlp-proto': 0.223.0
   '@opentelemetry/instrumentation': 0.223.0
@@ -112,15 +174,14 @@ catalog:
   '@medicomind/rolldown-compression': 2.5.3
   '@react-router/dev': 7.18.4
   '@react-router/remix-routes-option-adapter': 7.18.4
-  '@shikijs/langs': 4.2.0
-  '@shikijs/themes': 4.2.0
-  '@shikijs/types': 4.2.0
-  '@slack/web-api': 7.10.0
+  '@shikijs/langs': 4.4.3
+  '@shikijs/themes': 4.4.3
+  '@shikijs/types': 4.4.3
+  '@slack/web-api': 7.15.0
   '@supabase/functions-js': 2.117.2
   '@supabase/postgrest-js': 2.117.2
   '@supabase/storage-js': 2.117.2
   '@supabase/supabase-js': 2.117.2
-  '@tailwindcss/container-queries': 0.2.2
   '@tailwindcss/typography': 0.5.19
   '@tailwindcss/vite': 4.3.0
   '@tanstack/react-query': 5.104.0
@@ -153,7 +214,6 @@ catalog:
   cookie: 1.1.1
   cross-env: 7.0.3
   dompurify: 3.4.17
-  fast-xml-parser: 5.3.1
   fastify: 5.12.6
   intl-parse-accept-language: 1.0.0
   isbot: '5'
@@ -164,7 +224,6 @@ catalog:
   nanoid: 5.1.16
   nodemon: 3.1.14
   non.geist: 1.0.4
-  npm-run-all: 4.1.5
   posthog-js: 1.438.9
   react: 18.3.1
   react-dom: 18.3.1
@@ -183,12 +242,10 @@ catalog:
   tailwind-scrollbar-hide: 4.0.0
   tailwindcss: 4.3.0
   tailwindcss-animate: 1.0.7
-  tsup: 8.5.1
-  tsx: 4.21.0
+  tinyglobby: 0.2.17
   typescript: 7.1.0-beta
   vite: 8.3.3
-  vitest: 4.1.12
-  wait-on: 7.2.0
+  vitest: 5.1.1
   zbsearch: 4.0.0
   zod: 4.6.6
   zod-form-data: 3.0.3

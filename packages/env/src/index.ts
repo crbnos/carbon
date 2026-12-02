@@ -3,7 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 /// <reference types="node" />
-import { Edition, isBrowser, parseBoolean } from "@carbon/utils";
+import { isBrowser } from "@carbon/utils/ssr";
+import { parseBoolean } from "@carbon/utils/string";
+import { Edition } from "@carbon/utils/types";
 import { type BrowserEnvName, type EnvName, resolve, schema } from "./schema";
 import { formatReport, validateEnv } from "./validate";
 
@@ -306,6 +308,11 @@ export const CLOUDFLARE_TURNSTILE_SECRET_KEY = IS_LOCAL_DEV
 // Set to "1" by Vercel itself on every build and function — never by SST,
 // Docker, or a local stack, which all set VERCEL_ENV by hand. Server-only.
 export const IS_VERCEL = getEnv("VERCEL") === "1";
+
+// "1" where the browser tests run a production build on their own machine: the
+// DEV_BYPASS_EMAIL sign-in works there too. Refused wherever the app or its
+// database is on any other host (`allowsBypassSignIn`). Server-only.
+export const CARBON_TEST_SIGN_IN = getEnv("CARBON_TEST_SIGN_IN");
 
 // Which check guards login: "botid" or "turnstile". Unset picks one — BotID
 // for the Cloud edition on Vercel, else Turnstile when its keys are set. Set it

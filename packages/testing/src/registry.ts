@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+/**
+ * Every test id in Carbon, by what it is on. The app puts them on elements as
+ * `data-testid` and end-to-end tests find elements by them, so both read this
+ * one list: rename or remove a name and the app and the tests stop compiling
+ * together. A name is `<record>` or `<record>.<verb>`. Add one when a test
+ * first needs it.
+ */
+export const TestRegistry = {
+  /** A button or menu item that starts an action. `submit` is the one that goes
+   *  ahead in a form or dialog. */
+  action: [
+    "job.addOperation",
+    "job.cancel",
+    "job.complete",
+    "job.release",
+    "operation.logCompleted",
+    "operation.start",
+    "purchaseOrder.addLine",
+    "purchaseOrder.finalize",
+    "purchaseOrder.receive",
+    "receipt.post",
+    "submit",
+    "supplier.approve",
+    "supplier.requestApproval"
+  ],
+  /** A modal's or drawer's content. */
+  dialog: [
+    "approval.decide",
+    "job.cancel",
+    "job.release",
+    "purchaseOrder.finalize",
+    "receipt.post",
+    "ruleViolation"
+  ],
+  /** A `ValidatedForm`. */
+  form: [
+    "job",
+    "job.complete",
+    "job.operation",
+    "login",
+    "operation.quantity",
+    "part",
+    "part.costing",
+    "purchaseOrder",
+    "purchaseOrder.line",
+    "supplier"
+  ]
+} as const;
+
+type Registry = typeof TestRegistry;
+
+/** What an id is on. A field is named by its key in the form's validator. */
+export type TestIdKind = keyof Registry | "field";
+
+/** The names of a kind: `TestIdName<"dialog">` is `"job.release" | …`. */
+export type TestIdName<Kind extends TestIdKind> = Kind extends keyof Registry
+  ? Registry[Kind][number]
+  : string;
+
+/**
+ * The test id an element carries, such as `dialog:job.release`:
+ *
+ *   <Button data-testid={getTestId("action", "job.release")}>
+ *   <FormControl data-testid={getTestId("field", name)}>
+ */
+export function getTestId<
+  Kind extends TestIdKind,
+  Name extends TestIdName<Kind>
+>(kind: Kind, name: Name): `${Kind}:${Name}` {
+  return `${kind}:${name}`;
+}
+
+/**
+ * Set on `<html>` by `AppState` in @carbon/react. `hydrated` is there once the
+ * page is hydrated. A test reads whether the app is idle from React Router's
+ * own state, and whether a save ended from `aria-busy` (`ui.ts`).
+ */
+export const appStateAttributes = {
+  hydrated: "data-app-hydrated"
+} as const;

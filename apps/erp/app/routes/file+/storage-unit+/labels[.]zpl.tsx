@@ -4,7 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { generateStorageUnitLabelZPL } from "@carbon/documents/zpl";
-import { labelSizes } from "@carbon/utils";
+import { labelSizes } from "@carbon/utils/labels";
 import type { LoaderFunctionArgs } from "react-router";
 
 export async function loader({ request }: LoaderFunctionArgs) {

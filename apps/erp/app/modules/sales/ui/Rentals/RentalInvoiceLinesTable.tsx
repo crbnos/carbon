@@ -3,11 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Table, Tbody, Td, Tfoot, Th, Thead, Tr } from "@carbon/react";
-import type { RentalInvoiceLineValues } from "@carbon/utils";
-import { formatPercent } from "@carbon/utils";
+import { formatPercent } from "@carbon/utils/format";
+import type { RentalInvoiceLineValues } from "@carbon/utils/rental-invoice-plan";
 import { Trans } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
-import RentalMoney from "./RentalMoney";
+import Money from "~/components/Money";
+import { useBaseCurrency } from "~/hooks";
 
 type RentalInvoiceLinesTableProps = {
   lines: RentalInvoiceLineValues[];
@@ -26,6 +27,7 @@ const RentalInvoiceLinesTable = ({
   totalAmount,
   currencyCode
 }: RentalInvoiceLinesTableProps) => {
+  const baseCurrency = useBaseCurrency();
   const { locale } = useLocale();
 
   return (
@@ -51,7 +53,10 @@ const RentalInvoiceLinesTable = ({
               {formatPercent(line.taxPercent, locale)}
             </Td>
             <Td className="text-right">
-              <RentalMoney value={line.unitPrice} currencyCode={currencyCode} />
+              <Money
+                value={line.unitPrice}
+                currency={currencyCode ?? baseCurrency}
+              />
             </Td>
           </Tr>
         ))}
@@ -62,7 +67,7 @@ const RentalInvoiceLinesTable = ({
             <Trans>Subtotal</Trans>
           </Td>
           <Td className="text-right">
-            <RentalMoney value={subtotal} currencyCode={currencyCode} />
+            <Money value={subtotal} currency={currencyCode ?? baseCurrency} />
           </Td>
         </Tr>
         <Tr>
@@ -70,7 +75,7 @@ const RentalInvoiceLinesTable = ({
             <Trans>Tax</Trans>
           </Td>
           <Td className="text-right">
-            <RentalMoney value={totalTax} currencyCode={currencyCode} />
+            <Money value={totalTax} currency={currencyCode ?? baseCurrency} />
           </Td>
         </Tr>
         <Tr>
@@ -78,7 +83,10 @@ const RentalInvoiceLinesTable = ({
             <Trans>Total</Trans>
           </Td>
           <Td className="text-right font-medium">
-            <RentalMoney value={totalAmount} currencyCode={currencyCode} />
+            <Money
+              value={totalAmount}
+              currency={currencyCode ?? baseCurrency}
+            />
           </Td>
         </Tr>
       </Tfoot>

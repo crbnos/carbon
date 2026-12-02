@@ -35,7 +35,8 @@ import {
   resolvePieceAuth
 } from "@carbon/jobs/integrations";
 import { getLogger } from "@carbon/logger";
-import { datetime, requireAffected } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { requireAffected } from "@carbon/utils/require-affected";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import type { z } from "zod";

@@ -2,9 +2,17 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { Edition } from "@carbon/utils";
+import { Edition, normalizePlanId, Plan } from "@carbon/utils/types";
 import { describe, expect, it } from "vitest";
-import { isIntegrationComingSoon, isListedUserId } from "./plan";
+import {
+  FEATURE_PLANS,
+  type Feature,
+  type GateSpec,
+  isIntegrationComingSoon,
+  isListedUserId,
+  planMeetsRequirement,
+  resolveRequirement
+} from "./plan";
 
 const internalOnly = { id: "cad", internalOnly: true };
 const customer = "buyer@example.com";
@@ -113,5 +121,38 @@ describe("isListedUserId", () => {
     expect(isListedUserId("", "user-a")).toBe(false);
     expect(isListedUserId("user-a,,", "")).toBe(false);
     expect(isListedUserId("user-a", null)).toBe(false);
+  });
+});
+
+// `companyPlan.planId` as Stripe's sync stores it.
+describe("what a plan grants", () => {
+  const grants = (planId: string | null, spec: GateSpec) =>
+    planMeetsRequirement(normalizePlanId(planId), resolveRequirement(spec));
+  const features = Object.keys(FEATURE_PLANS) as Feature[];
+
+  it.each([
+    ["PARTNER-33", true],
+    ["PARTNER-500", true],
+    ["BUSINESS", true],
+    ["STARTER", false],
+    ["UNKNOWN", false],
+    ["business", false],
+    ["", false],
+    [null, false]
+  ])("%s: every commercial feature is %s", (planId, granted) => {
+    for (const feature of features) {
+      expect([feature, grants(planId, { feature })]).toEqual([
+        feature,
+        granted
+      ]);
+    }
+  });
+
+  it("a requirement named by plan takes that plan, or any listed", () => {
+    expect(grants("BUSINESS", { plan: Plan.Partner })).toBe(false);
+    expect(grants("PARTNER-400", { plan: Plan.Partner })).toBe(true);
+    expect(grants("STARTER", { plan: [Plan.Starter, Plan.Business] })).toBe(
+      true
+    );
   });
 });

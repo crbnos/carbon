@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { pluckUnique } from "@carbon/utils";
+import { pluckUnique } from "@carbon/utils/arrays";
 import { sql } from "kysely";
 
 // Agent chat threads are transient: purged after this many days without a message.

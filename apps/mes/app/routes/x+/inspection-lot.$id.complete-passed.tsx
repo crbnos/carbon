@@ -7,13 +7,13 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
-import { inspectionCompletePassedValidator } from "~/services/models";
+import { inspectionCompletePassedValidator } from "#/services/models";
 import {
   abilityBlockRefusal,
   returnPickedRemainders
-} from "~/services/operations.service";
+} from "#/services/operations.service";
 import {
   checkRequiredScans,
   checkStrictBackflush,
@@ -21,13 +21,13 @@ import {
   inspectionPairingsMatch,
   postBulkCompletion,
   postSerialCompletions
-} from "~/services/quality.server";
+} from "#/services/quality.server";
 import {
   canPostPassedSamples,
   getPostableInspectionUnits
-} from "~/utils/inspectionOutcome";
-import { readOrigin, withOrigin } from "~/utils/origin";
-import { path } from "~/utils/path";
+} from "#/utils/inspectionOutcome";
+import { readOrigin, withOrigin } from "#/utils/origin";
+import { path } from "#/utils/path";
 
 // Completions posted here insert productionQuantity rows, whose SQL interceptor
 // can auto-flip the operation to 'Done' (and complete the job) inside the DB —

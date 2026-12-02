@@ -22,10 +22,10 @@ import { LuPlus } from "react-icons/lu";
 import { Link } from "react-router";
 import { Hyperlink } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
-import { useDateFormatter, usePermissions } from "~/hooks";
+import Money from "~/components/Money";
+import { useDateFormatter, usePermissions, useBaseCurrency } from "~/hooks";
 import { PaymentStatus } from "~/modules/invoicing/ui/Payment";
 import { path } from "~/utils/path";
-import RentalMoney from "./RentalMoney";
 import type { RentalAgreement, RentalAgreementDeposit } from "./types";
 
 type RentalDepositsProps = {
@@ -36,6 +36,7 @@ type RentalDepositsProps = {
 /** Customer payments that reference the agreement: the refundable deposit
  *  held on the prepayment account, and any refund of it. */
 const RentalDeposits = ({ rentalAgreement, deposits }: RentalDepositsProps) => {
+  const baseCurrency = useBaseCurrency();
   const permissions = usePermissions();
   const { formatDate } = useDateFormatter();
 
@@ -62,9 +63,9 @@ const RentalDeposits = ({ rentalAgreement, deposits }: RentalDepositsProps) => {
         </CardTitle>
         <CardDescription>
           <Trans>Agreed deposit:</Trans>{" "}
-          <RentalMoney
+          <Money
             value={rentalAgreement.depositAmount}
-            currencyCode={rentalAgreement.currencyCode}
+            currency={rentalAgreement.currencyCode ?? baseCurrency}
           />
         </CardDescription>
       </CardHeader>
@@ -107,9 +108,9 @@ const RentalDeposits = ({ rentalAgreement, deposits }: RentalDepositsProps) => {
                   </Td>
                   <Td>{formatDate(deposit.paymentDate) || "—"}</Td>
                   <Td className="text-right">
-                    <RentalMoney
+                    <Money
                       value={deposit.totalAmount}
-                      currencyCode={deposit.currencyCode}
+                      currency={deposit.currencyCode}
                     />
                   </Td>
                   <Td>

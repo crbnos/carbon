@@ -16,7 +16,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { formatDateTime } from "@carbon/utils";
+import { formatDateTime } from "@carbon/utils/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { useState } from "react";

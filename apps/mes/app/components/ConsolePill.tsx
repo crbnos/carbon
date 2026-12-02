@@ -8,7 +8,7 @@ import { useRevalidator } from "@carbon/query";
 import { Avatar } from "@carbon/react";
 import { useState } from "react";
 import { LuChevronDown } from "react-icons/lu";
-import type { PinnedInUser } from "~/types";
+import type { PinnedInUser } from "#/types";
 import { PinInOverlay } from "./PinInOverlay";
 
 export function ConsolePill({

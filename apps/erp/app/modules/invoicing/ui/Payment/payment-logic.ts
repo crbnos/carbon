@@ -6,17 +6,19 @@
 // invoices, apply credits, applications history).
 
 import {
+  toBaseAmount,
+  toDocumentAmount
+} from "@carbon/database/accounting-currency";
+import { round } from "@carbon/database/precision";
+import {
   allocatePaymentFunding,
   type FundingRequest,
   type FundingScope,
   type FundingScopeIds,
   type FundingSource,
   fundableDocumentAmounts,
-  fundingScopeCovers,
-  round,
-  toBaseAmount,
-  toDocumentAmount
-} from "@carbon/utils";
+  fundingScopeCovers
+} from "@carbon/utils/payment-funding";
 import type { getInvoiceSettlements } from "~/modules/invoicing/invoicing.service";
 
 // ---------------------------------------------------------------------------

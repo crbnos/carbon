@@ -5,7 +5,8 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { getRequestOrigin, redirect, redirectExternal } from "@carbon/utils";
+import { getRequestOrigin } from "@carbon/utils/headers";
+import { redirect, redirectExternal } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { path } from "~/utils/path";
 

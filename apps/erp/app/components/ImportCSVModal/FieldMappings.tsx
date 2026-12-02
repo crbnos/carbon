@@ -20,7 +20,8 @@ import {
   TooltipProvider,
   TooltipTrigger,
   toast,
-  useDisclosure
+  useDisclosure,
+  MoneyText
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse, SupabaseClient } from "@supabase/supabase-js";
@@ -85,17 +86,15 @@ type EnumData =
     };
 
 export function FieldMapping({
-  formId,
   table,
   onReset
 }: {
-  formId: string;
   table: keyof typeof importSchemas;
   onReset: () => void;
 }) {
   const { t } = useLingui();
   const initialized = useRef(false);
-  const { validate } = useFormContext(formId);
+  const { validate } = useFormContext();
   const { fileColumns, filePath, firstRows } = useCsvContext();
   const fetcher = useAction<typeof action>({
     onSettled: (data) => {
@@ -373,7 +372,9 @@ function FieldRow({
       case "date":
         return formatDate(description);
       case "currency":
-        return formatter.format(parseFloat(description));
+        return (
+          <MoneyText value={parseFloat(description)} formatter={formatter} />
+        );
       case "boolean":
         return description.toLowerCase() === "true" ? "Yes" : "No";
       default:

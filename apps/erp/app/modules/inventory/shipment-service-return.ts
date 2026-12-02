@@ -12,7 +12,7 @@
 
 import { InvalidInputError } from "@carbon/api/errors";
 import type { KyselyDatabase as DB } from "@carbon/database/client";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { type Kysely, sql, type Transaction } from "kysely";
 
 /** A unit shipped back on a Service or Warranty line. */

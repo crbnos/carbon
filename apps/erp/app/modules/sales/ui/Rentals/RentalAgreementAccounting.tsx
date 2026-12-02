@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useCallback, useMemo } from "react";
@@ -10,6 +10,7 @@ import { Link } from "react-router";
 import { Table } from "~/components";
 import { EditableNumber } from "~/components/Editable";
 import { Boolean, NumberControlled } from "~/components/Form";
+import Money from "~/components/Money";
 import {
   SetupSection,
   setupGridHeight,
@@ -20,7 +21,6 @@ import { useCurrencyDecimals, usePermissions } from "~/hooks";
 import { path } from "~/utils/path";
 import type { LeasePolicy } from "../../sales.utils";
 import { LeaseClassificationPreview } from "./RentalLeaseClassification";
-import RentalMoney from "./RentalMoney";
 import { type RentalTerm, useRentalTermSave } from "./RentalSetupSteps";
 import type {
   RentalAgreement,
@@ -302,7 +302,7 @@ function RentalUnitInputsGrid({
       value === null ? (
         <span className="text-muted-foreground">—</span>
       ) : (
-        <RentalMoney value={value} currencyCode={currencyCode} />
+        <Money value={value} currency={currencyCode} />
       ),
     [currencyCode]
   );

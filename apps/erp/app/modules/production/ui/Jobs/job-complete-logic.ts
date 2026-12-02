@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // Pure logic for the job Complete dialog. No JSX or lingui, so it can be unit
-// tested directly (apps/erp/test/job-complete-logic.test.ts).
+// tested directly (apps/erp/app/modules/production/ui/Jobs/job-complete-logic.test.ts).
 //
 // The completed quantity is CUMULATIVE: complete_job_to_inventory receives the
 // difference between it and what the job has already received. Everything here

@@ -12,7 +12,13 @@ import { redis } from "@carbon/kv";
 import { getLogger } from "@carbon/logger";
 import { addLogContext, oncePerRequest } from "@carbon/logger/context.server";
 import { annotateRequestSpan } from "@carbon/logger/span";
-import { Edition, getClientIp, Plan, redirect, safePath } from "@carbon/utils";
+import {
+  getClientIp,
+  originOf,
+  type RequestOrigin
+} from "@carbon/utils/headers";
+import { redirect, safePath } from "@carbon/utils/redirect";
+import { Edition, Plan } from "@carbon/utils/types";
 import {
   isAuthRetryableFetchError,
   type AuthSession as SupabaseAuthSession,
@@ -20,10 +26,15 @@ import {
 } from "@supabase/supabase-js";
 import { createHash } from "crypto";
 import {
+  CARBON_TEST_SIGN_IN,
   CarbonEdition,
+  ERP_URL,
   IS_LOCAL_DEV,
+  IS_VERCEL,
+  MES_URL,
   REFRESH_ACCESS_TOKEN_THRESHOLD,
   STRIPE_BYPASS_COMPANY_IDS,
+  SUPABASE_URL,
   VERCEL_URL
 } from "../config/env";
 import { getCarbon, getCarbonAPIKeyClient } from "../lib/supabase/client";
@@ -33,6 +44,7 @@ import {
   requestFetch
 } from "../lib/supabase/client.server";
 import type { AuthSession, CompanyRole, Permission } from "../types";
+import { allowsBypassSignIn } from "../utils/dev-bypass";
 import { path } from "../utils/path";
 import { error } from "../utils/result";
 import {
@@ -302,6 +314,8 @@ export type Caller = {
   permissions: Record<string, Permission>;
   /** The acting user's role in the company; `null` for an API key. */
   role: CompanyRole | null;
+  /** Where the request came from: the operations read it as `ctx.origin`. */
+  origin: RequestOrigin;
 };
 
 /**
@@ -344,7 +358,8 @@ export async function authorizeApiKey(
     consoleMode: false,
     caller: "apiKey",
     permissions: key.permissions,
-    role: null
+    role: null,
+    origin: originOf(request)
   };
 }
 
@@ -421,7 +436,8 @@ async function requirePermissions(
     consoleMode,
     caller: "session",
     permissions: myClaims.permissions,
-    role: myClaims.role
+    role: myClaims.role,
+    origin: originOf(request)
   };
 }
 
@@ -442,6 +458,7 @@ export type CallerAuth = Pick<
   | "caller"
   | "permissions"
   | "role"
+  | "origin"
 >;
 
 /**
@@ -563,11 +580,19 @@ export function getMagicLinkErrorMessage(error: { code?: string }): string {
 // DEV_BYPASS_EMAIL signs a developer in with no magic link, so it is a local
 // stack's convenience and nothing else: refuse it anywhere the env says this
 // is a real deployment (production, preview, or self-hosted), whatever the
-// variable happens to be set to there.
+// variable happens to be set to there. The browser tests run the production
+// build on this machine, which is no deployment (`allowsBypassSignIn`).
 export async function signInWithBypassEmail(
   email: string
 ): Promise<AuthSession | null> {
-  if (!IS_LOCAL_DEV) {
+  if (
+    !allowsBypassSignIn({
+      isLocalDev: IS_LOCAL_DEV,
+      isVercel: IS_VERCEL,
+      testSignIn: CARBON_TEST_SIGN_IN,
+      urls: [ERP_URL, MES_URL, SUPABASE_URL]
+    })
+  ) {
     log.error("DEV_BYPASS_EMAIL sign-in refused outside local development", {
       actor: email
     });

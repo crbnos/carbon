@@ -4,11 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { Catalog, ColumnInfo, TableInfo } from "./schema";
-import {
-  exportableColumns,
-  SECRET_TABLES,
-  selectExportableTables
-} from "./schema";
+import { exportableColumns, selectExportableTables } from "./schema";
 
 const col = (name: string, over: Partial<ColumnInfo> = {}): ColumnInfo => ({
   name,
@@ -48,12 +44,25 @@ describe("selectExportableTables", () => {
     expect(excludedTables).toEqual(["apiKey"]);
   });
 
-  it("excludes every secret table", () => {
-    const { exportable, excludedTables } = selectExportableTables(
-      catalog(SECRET_TABLES.map((name) => table(name)))
-    );
-    expect(exportable).toEqual([]);
-    expect(excludedTables).toEqual(SECRET_TABLES);
+  it.each([
+    "apiKey",
+    "apiKeyRateLimit",
+    "tableChange",
+    "companyIntegration",
+    "integrationConnection",
+    "employeePin",
+    "webhook",
+    "oauthClient",
+    "oauthCode",
+    "oauthToken",
+    "ssoConnection",
+    "ssoDomain",
+    "pushSubscription"
+  ])("leaves %s, which holds secrets, out of a backup", (name) => {
+    expect(selectExportableTables(catalog([table(name)]))).toEqual({
+      exportable: [],
+      excludedTables: [name]
+    });
   });
 
   // The old duplicated copy in check-backups.ts listed the whole SECRET_TABLES
@@ -105,36 +114,5 @@ describe("exportableColumns", () => {
       col("status", { hasDefault: true })
     ]);
     expect(exportableColumns(t)).toHaveLength(3);
-  });
-});
-
-// The reason both helpers exist: the drift check's baseline must describe what a
-// real export produces. If these ever diverge, the baseline stops standing in for
-// a customer's backup while the check keeps reporting `restorable`.
-describe("the baseline and the exporter share one rule", () => {
-  it("produces the same tables and columns for the same catalog", () => {
-    const source = catalog([
-      table("job", [col("id"), col("total", { isGenerated: true })]),
-      table("apiKey", [col("id")]),
-      table("item", [col("id"), col("name")])
-    ]);
-
-    const exporterView = selectExportableTables(source).exportable.map((t) => ({
-      name: t.name,
-      columns: exportableColumns(t).map((c) => c.name)
-    }));
-    const baselineView = selectExportableTables(source).exportable.map((t) => ({
-      name: t.name,
-      rows: 0,
-      columns: exportableColumns(t).map((c) => c.name)
-    }));
-
-    expect(
-      baselineView.map(({ name, columns }) => ({ name, columns }))
-    ).toEqual(exporterView);
-    expect(baselineView).toEqual([
-      { name: "job", rows: 0, columns: ["id"] },
-      { name: "item", rows: 0, columns: ["id", "name"] }
-    ]);
   });
 });

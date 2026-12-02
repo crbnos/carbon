@@ -5,8 +5,8 @@ paths:
   - "packages/utils/src/rd-tax.ts"
   - "apps/erp/app/modules/projects/projects.service.ts"
   - "apps/erp/app/modules/projects/timesheet-posting-plan.ts"
-  - "apps/erp/test/database/save-timesheet-entry/**"
-  - "apps/erp/test/database/submit-timesheet-week/**"
+  - "e2e/database/people/save-timesheet-entry.test.ts"
+  - "e2e/database/people/submit-timesheet-week.test.ts"
   - "apps/erp/app/modules/projects/ui/Timesheet/**"
   - "apps/mes/app/routes/x+/timesheet.tsx"
   - "apps/mes/app/components/Timesheet/**"
@@ -353,7 +353,7 @@ toggle with **Work location** and **Research role**.
 **Pure rules** (`@carbon/utils` `rd-tax.ts`, pinned by `rd-tax.test.ts`):
 `workCountryClass` (US, PR, GU, VI, AS, MP, UM are Domestic, D1; no code is Unknown,
 D2), `taxYearBounds` (twelve months from the tax start month, named by the year it
-starts in, D9), `isFundedResearch` (D10), `wageQres` (80 % or more of the hours
+starts in, D9), `wageQres` (80 % or more of the hours
 qualified counts all the wages), `section6765Rows` (descending QRE, rows while fewer
 than 50 and below 80 % of the total, then one aggregate row named exactly
 `SECTION_G_AGGREGATE_NAME`, "Aggregate Business Components"; contract research at
@@ -390,7 +390,7 @@ supplier-level contract research rate and a PBA code field need a schema change.
 
 ## Known gaps
 
-- Browser-verified 2026-10-12 (playbooks `government-contracting-phase-5a.md`, `-5d.md`). Not
+- Browser-verified 2026-10-12. Not
   verified in the browser: the upgrade overlay on a Community company.
 - **Open: shop labor under DCAA** (`.ai/plans/2026-10-21-project-contracts.md`, Execution
   notes, Tasks 33–34):

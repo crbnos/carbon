@@ -2,16 +2,16 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { isBalanced } from "@carbon/database/precision";
 import { ValidatedForm } from "@carbon/form";
 import { LabelWithHelp, Status } from "@carbon/react";
-import { isBalanced } from "@carbon/utils";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { LuPlus } from "react-icons/lu";
 import { create } from "zustand";
 import { DatePicker, Hidden, Input, Select } from "~/components/Form";
+import Money from "~/components/Money";
 import { useUser } from "~/hooks";
-import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
 import {
   JOURNAL_BALANCE_TOLERANCE,
   journalEntrySourceTypes,
@@ -91,10 +91,6 @@ const JournalEntryForm = ({
 }: JournalEntryFormProps) => {
   const { t } = useLingui();
   const { company } = useUser();
-  const currencyFormatter = useCurrencyFormatter({
-    currency: company.baseCurrencyCode
-  });
-
   const [lines, setLines] = useState<ClientJournalLine[]>(() => {
     if (initialLines.length === 0) {
       return [createEmptyLine(), createEmptyLine()];
@@ -296,7 +292,11 @@ const JournalEntryForm = ({
                 <Trans>Unbalanced</Trans>
                 {totalDebits > 0 && (
                   <span className="ml-1 font-normal">
-                    ({currencyFormatter.format(Math.abs(difference))}{" "}
+                    (
+                    <Money
+                      value={Math.abs(difference)}
+                      currency={company.baseCurrencyCode}
+                    />{" "}
                     {difference > 0 ? t`more debits` : t`more credits`})
                   </span>
                 )}
@@ -309,7 +309,7 @@ const JournalEntryForm = ({
             <div className={journalLineCell.narrowLabel}>
               <Trans>Debit</Trans>
             </div>
-            {currencyFormatter.format(totalDebits)}
+            <Money value={totalDebits} currency={company.baseCurrencyCode} />
           </div>
           <div
             className={`${journalLineCell.credit} text-right font-mono text-sm tabular-nums truncate`}
@@ -317,7 +317,7 @@ const JournalEntryForm = ({
             <div className={journalLineCell.narrowLabel}>
               <Trans>Credit</Trans>
             </div>
-            {currencyFormatter.format(totalCredits)}
+            <Money value={totalCredits} currency={company.baseCurrencyCode} />
           </div>
         </div>
       </div>

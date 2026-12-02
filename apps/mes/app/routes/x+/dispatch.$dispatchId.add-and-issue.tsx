@@ -8,7 +8,7 @@ import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { z } from "zod";
-import { erpPosting } from "~/services/erp";
+import { erpPosting } from "#/services/erp";
 
 const log = getLogger("mes");
 

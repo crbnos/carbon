@@ -18,7 +18,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useCallback, useEffect, useMemo, useRef } from "react";
@@ -155,10 +155,7 @@ const LeaseAssetsGrid = ({ lease, lines }: LeaseAssetsGridProps) => {
         header: t`Payment`,
         cell: ({ row }) =>
           row.original.paymentAmount > 0 ? (
-            <Money
-              value={row.original.paymentAmount}
-              currencyCode={currencyCode}
-            />
+            <Money value={row.original.paymentAmount} currency={currencyCode} />
           ) : (
             <span className="text-red-500">
               <Trans>No payment</Trans>

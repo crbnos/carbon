@@ -20,7 +20,10 @@ import {
   toast,
   useDisclosure
 } from "@carbon/react";
-import { isServiceJobLocked, serviceJobPrimaryAction } from "@carbon/utils";
+import {
+  isServiceJobLocked,
+  serviceJobPrimaryAction
+} from "@carbon/utils/service-job";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useRef } from "react";
 import {

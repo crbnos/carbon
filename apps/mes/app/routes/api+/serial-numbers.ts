@@ -4,7 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import type { LoaderFunctionArgs } from "react-router";
-import { getIssueLotsForItem } from "~/services/inventory.service";
+import { getIssueLotsForItem } from "#/services/inventory.service";
 
 /**
  * The lots the issue dialog offers. The location is the operation's job's,

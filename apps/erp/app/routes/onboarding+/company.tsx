@@ -14,7 +14,7 @@ import {
   PrefetchLink,
   VStack
 } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { getLocalTimeZone } from "@internationalized/date";
 import { type ActionFunctionArgs, useLoaderData } from "react-router";
 import {

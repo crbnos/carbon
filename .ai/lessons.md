@@ -6,6 +6,98 @@ Format: `Context → Problem → Rule → Applies to`
 
 ---
 
+## Fix a quantity rule in the view every reader shares
+
+**Context:** MRP counted a job's scrap allowance as supply, because `openProductionOrders.quantityToReceive` is `productionQuantity − received`.
+
+**Problem:** The fix added a side read of `job` in `runMrp` and computed good units there. Available-to-promise, the buildable check and the item planning chart read the same view column, so they kept counting scrap and now disagreed with MRP.
+
+**Rule:** Before you change what a number means, grep every reader of its source column (`grep -rn '"quantityToReceive"'` across the view's readers, TS and SQL). Fix it at the source, the view or RPC, so every reader gets the same value. A side read that corrects one consumer is a symptom fix: delete it once the source is right.
+
+**Applies to:** `openProductionOrders` and the other planning views, `@carbon/planning` (`mrp/`, `promising/`), the item planning chart route.
+
+## A new scheduler state must reach every output, and the last op is the test
+
+**Context:** An operation with no candidate work center used to vanish. The fix gave it a conflict and made its successors wait.
+
+**Problem:** The live test put the op in the middle of a job, so the chain hid the gap. As the LAST op it has no placement and no reservation, so the job's projected completion, the lateness check and the quote lead time all ended at the op before it.
+
+**Rule:** When the selector gains a new state, list every consumer of a selection (projected completion, newly-late, quote lead time, the Forecast, dispatch numbering, `applyWorkCenterSelections`) and decide each one. Test the op first, in the middle and last in its job.
+
+**Applies to:** `scheduling/work-center-selector.ts`, `scheduling-engine.ts`, `quote-lead-time.ts`.
+
+## A new output decides each field; it never passes a stored id through
+
+**Context:** A pinned outside-processing op started emitting a placement so it counts in the forecast.
+
+**Problem:** The selection carried `op.workCenterId`, which can be a stale in-house machine. The op joined that machine's affected work centers and its dispatch numbering, shifting the real queue by one.
+
+**Rule:** When code starts producing a record it did not produce before, set each field on purpose. For an id copied from storage, find every downstream reader of that field before passing it through.
+
+**Applies to:** `WorkCenterSelection` producers, `applyWorkCenterSelections`, `priority-calculator.ts`.
+
+## Order events from two processes with one clock
+
+**Context:** A schedule run clears only the stale marks stamped before it started.
+
+**Problem:** The run's start came from the app server's clock and the mark from the job worker's clock. A few seconds of skew decided which marks were cleared.
+
+**Rule:** When timestamps written by different processes are compared to order events, take both from the database (`now()` in SQL, or `SELECT now()` once at the start). Never compare `Date.now()` from one host with a timestamp another host wrote.
+
+**Applies to:** `job.scheduleOutdatedAt` writers (MARK, nightly replan), schedule and MRP run starts, any cross-process "happened before" check.
+
+## A save lock stops duplicates, not stale overwrites
+
+**Context:** MRP and the scheduler rebuild their output from scratch, and two runs can overlap.
+
+**Problem:** An advisory lock at save time stopped double inserts. A run that read its inputs earlier could still save after a newer run, replacing the newer plan with an older one, and the newer run had already cleared the marks that would have replanned it.
+
+**Rule:** For a delete-and-rewrite job, record when each run started reading (database clock). Under the save lock, skip the save when a run that started later has already saved, and record the start of each run that does save. Newest read wins.
+
+**Applies to:** `runMrp`, `runLocationSchedule`, any regenerate-and-replace job.
+
+## A stored value joins a candidate set only through the pool's own rule
+
+**Context:** The scheduler picks a work center from the process pool (active centers at the job's location) and falls back to the op's stored work center.
+
+**Problem:** The capacity set took in every op's stored work center, from any location and whatever its process. So the fallback and the "started ops stay put" rule could book a machine at another plant, or one that does not run the process. A form that kept a stale hidden `workCenterId` after a process change fed it that data.
+
+**Rule:** When a stored value can stand in for a computed choice, check it with the same predicate that built the choice (`isValidWorkCenter`), in one function every path calls. When a form field's options depend on another field, clear or re-check the dependent value when that field changes (`workCenterForProcess`).
+
+**Applies to:** `finite-context.ts`, `work-center-selector.ts`, `startedOperationWorkCenter`, and the job, quote and make-method Bill of Process forms.
+
+## Time without a resource still runs on a calendar
+
+**Context:** An op with no work center gets a placeholder so its successors and the job's finish wait for it.
+
+**Problem:** Its work was added as continuous clock hours, so 40 hours ended in under two days, and the job read "early" when it was late. On the Forecast the same row was split at every night, like a machine's hours, so one op read as five.
+
+**Rule:** Lay work with no resource on the location's working calendar (the one people with no shifts use). Draw a row that has no resource as one bar, with no non-working split of its own.
+
+**Applies to:** `work-center-selector.ts` (the no-candidate branch), `quote-lead-time.ts`, `forecast.tsx` `nonWorkingIntervalsByLane`.
+
+## A value written on every run lives where no trigger fires
+
+**Context:** The schedule's newest-read-wins marker was first a column on `location`.
+
+**Problem:** Every saved schedule run updated the `location` row, and `location` has event triggers (`events: true`) and `broadcast_reference_changes`. Each run would queue a location update for webhooks and workflows and push a realtime refresh to every client of the company.
+
+**Rule:** Before adding a column that a job writes on every run, read the table's entry in `packages/database/src/event-system/attachments.ts`. If it has events or a broadcast, put the value in a lean table with no triggers (`serviceOnly()` in the manifest), as `locationScheduleRun` and `employeePin` do.
+
+**Applies to:** run markers, cursors, heartbeats and counters written by scheduled jobs or engines.
+
+## A hold reserves every resource the work will use
+
+**Context:** A started operation holds its machine before the scheduler places other jobs.
+
+**Problem:** The hold reserved the machine but not the operator, and could land on a machine the op would not run on. An earlier job took the operator, so the running op waited and the held machine sat idle.
+
+**Rule:** A reservation made on an op's behalf holds every finite resource the op will use (machine and operator), and only on the resource the placement will actually choose. Apply the selector's own eligibility rule rather than the stored value.
+
+**Applies to:** `startedOperationHolds`, `holdStartedOperations`, any pre-pass that reserves ahead of placement.
+
+---
+
 ## Aging report previews need seeded open documents
 
 **Context:** Sharing a local AR/AP aging UI preview.
@@ -144,16 +236,6 @@ Format: `Context → Problem → Rule → Applies to`
 **Rule:** Every database query in a service function MUST include `companyId` scoping. Never rely solely on RLS for tenant isolation — treat it as a backup, not the primary guard.
 
 **Applies to:** All `*.service.ts` files, any Kysely or Supabase query.
-
-## ValidatedForm needs the validator, not the raw schema
-
-**Context:** Building forms with zod validation.
-
-**Problem:** Passing a raw zod schema to `ValidatedForm` instead of wrapping it with `validator()` from `@carbon/form` results in silent validation failures — the form submits without client-side validation.
-
-**Rule:** Always use `validator(schema)` from `@carbon/form`, not the raw zod schema. Validate with `validator(schema).validate(formData)`, not `schema.parse()`.
-
-**Applies to:** All forms in `apps/erp/app/routes/`, `packages/form/`.
 
 ## Features live inside existing permission modules
 
@@ -376,7 +458,7 @@ Format: `Context → Problem → Rule → Applies to`
 
 **Rule:** When booking a consumption/split/movement ledger row for a tracked entity, resolve the storage unit from **net on-hand per bin** (the bin with the highest positive net), never `.find(...)?.storageUnitId` over an unordered/`createdBy`-ordered list. See `resolveTrackedEntityBin` (`packages/utils/src/resolve-tracked-entity-bin.ts`, pure + test-covered; exported by `@carbon/utils`). Scope such a fix to the path you can verify; don't blanket-replace untested paths.
 
-A reversal is different: once a unit is consumed, no bin nets positive, so `resolveTrackedEntityBin` has nothing to find. A put-back (unconsume, unissue, unpick, a void) books against the row it reverses. Read the entity's ledger with `.where("companyId", …)` and `.orderBy("createdAt", "desc")` and take the newest row of the entry type being reversed (for unconsume: the newest negative `Consumption` row). Take its bin and its `projectId` from that one row. `createdBy` is a user id, not a time: ordering by it, then taking the first row, returned a unit consumed from bin B to the bin it was received into (`unconsumeTrackedEntities`, fixed 2026-11-24, pinned by `apps/erp/test/database/unconsume-tracked-bin.test.ts`).
+A reversal is different: once a unit is consumed, no bin nets positive, so `resolveTrackedEntityBin` has nothing to find. A put-back (unconsume, unissue, unpick, a void) books against the row it reverses. Read the entity's ledger with `.where("companyId", …)` and `.orderBy("createdAt", "desc")` and take the newest row of the entry type being reversed (for unconsume: the newest negative `Consumption` row). Take its bin and its `projectId` from that one row. `createdBy` is a user id, not a time: ordering by it, then taking the first row, returned a unit consumed from bin B to the bin it was received into (`unconsumeTrackedEntities`, fixed 2026-11-24, pinned by `e2e/database/inventory/unconsume-tracked-bin.test.ts`).
 
 **Applies to:** `issueMaterial` (`apps/erp/app/modules/inventory/inventory.service.ts`) and any posting inserting `itemLedger` rows for a tracked entity that may hold stock in multiple bins, or reversing one.
 
@@ -604,16 +686,6 @@ that add return columns.
 
 **Applies to:** `upsertSalesOrderLine` (`apps/erp/app/modules/sales/sales.service.ts`); any `upsert*` whose insert branch spreads optional/validated fields into a table with NOT-NULL-DEFAULT columns (sales/purchase/quote/invoice line inserts especially, which all carry a NOT NULL `methodType`).
 
-## Twin `ValidatedForm`s at the same JSX slot share one RVF store — controlled-field defaults seed only for whichever branch mounts first
-
-**Context:** The Add Affected Item modal (`AffectedItemForm`) renders `isNewPart ? <ValidatedForm A/> : <ValidatedForm B/>`. Branch A (New Part) has `replenishmentSystem`/`itemTrackingType` Selects with `defaultValues` `"Make"`/`"Inventory"`; branch B (existing item) has an item picker. After switching to New Part the two Selects rendered blank and submit failed with `Invalid enum value … received ''`.
-
-**Problem:** Both branches render a `<ValidatedForm>` (same element type) at the **same JSX position**, so React reconciles them as **one component instance** and just swaps props — no unmount/remount. `@carbon/form`'s RVF store seeds `controlledFields.values` from `defaultValues` **only on first hydration** (`syncFormProps`: `if (!state.isHydrated) { … }`). The instance hydrates on the initial branch (B, `changeType` default `Version`), so when the user switches to A, A's Select defaults are **never** seeded — `useControlledFieldValue` returns the store value (`undefined`) once `isHydrated`, not the `defaultValue`. Uncontrolled fields (`InputControlled`) were unaffected because they write their own value via effect. `defaultValues` object identity was a red herring: `ValidatedForm` already `useDeepEqualsMemo`s it, and `syncFormProps` ignores later `defaultValues` changes post-hydration.
-
-**Rule:** When two `ValidatedForm`s occupy the same conditional slot (`cond ? <VF/> : <VF/>`), give each a distinct, stable `key` (`key="new-part"` / `key="existing-item"`) so switching forces a fresh mount + fresh store that hydrates with the correct branch's `defaultValues`. Consequence: the fresh mount also needs any Select value the branch relies on seeded in its own `defaultValues` (e.g. `changeType: "New Part"`, added to `changeOrderNewPartValidator`) — a value the shared store previously carried over from the user's click is gone after remount. Symptom to watch for: a controlled Select rendering blank / submitting `""` right after a branch switch.
-
-**Applies to:** `apps/erp/app/modules/items/ui/ChangeOrder/AffectedItemForm.tsx`; any conditional twin-`ValidatedForm` pattern; `@carbon/form` controlled fields (`Select`/`Combobox`/anything on `useControlField`) that rely on `defaultValues` seeding.
-
 ## Never blind-pop a stash in a Conductor worktree — the stash stack is shared/stale
 
 **Context:** During /execute, proving an erp typecheck failure pre-existing by temporarily parking three edited files with `git stash push -u <paths>` in a Conductor workspace.
@@ -704,7 +776,7 @@ still reads `authenticated` inside the nested call. Make those `SECURITY INVOKER
 
 **Problem:** The upload fails with "Invalid key", but the modal had already rendered the file card (`setFile` before the await), so the operator saw the file "attached" with the Record button permanently disabled — no actionable error. Separately, the customer-portal file route (`share+/customer.$id.$.tsx`) validated paths with a regex hardcoded to the *old* flat layout `companyId/job/operationId/file`; when `032f8d0e` nested step uploads under `/stepId/nanoid/`, every portal file link started returning 403 and nobody noticed for months.
 
-**Rule:** (1) Any storage key that embeds a user-controlled filename must pass it through `stripSpecialCharacters` (canonical copy in `@carbon/utils`, re-exported by `~/utils/string` in ERP) with a `|| "file"` fallback for names that sanitize to empty. (2) The share-route path validation (`parseJobFilePath` in `apps/erp/app/utils/supabase.ts`, unit-tested) is coupled to every writer of the `companyId/job/...` prefix — changing an upload path shape requires updating the parser and its test in the same PR. The route also serves a file only when a File step's `jobOperationStepRecord.value` is that exact path (`getJobOperationFileRecord`) and its extension is a photo or PDF (`customerPortalServesFile`, `sales.utils.ts`), so a writer that stores a different value than the uploaded key breaks portal downloads the same way (`apps/erp/test/database/customer-portal.test.ts`). (3) On upload failure, reset the picker UI so the user can retry; never leave a dead-end state.
+**Rule:** (1) Any storage key that embeds a user-controlled filename must pass it through `stripSpecialCharacters` (canonical copy in `@carbon/utils`, re-exported by `~/utils/string` in ERP) with a `|| "file"` fallback for names that sanitize to empty. (2) The share-route path validation (`parseJobFilePath` in `apps/erp/app/utils/supabase.ts`, unit-tested) is coupled to every writer of the `companyId/job/...` prefix — changing an upload path shape requires updating the parser and its test in the same PR. The route also serves a file only when a File step's `jobOperationStepRecord.value` is that exact path (`getJobOperationFileRecord`) and its extension is a photo or PDF (`customerPortalServesFile`, `sales.utils.ts`), so a writer that stores a different value than the uploaded key breaks portal downloads the same way (`e2e/database/sales/customer-portal.test.ts`). (3) On upload failure, reset the picker UI so the user can retry; never leave a dead-end state.
 
 **Applies to:** all `storage.from(...).upload(...)` call sites in `apps/mes` and `apps/erp`; `share+/customer.$id.$.tsx`; any new externally-shared file route.
 
@@ -974,16 +1046,6 @@ canvas hosting Radix popovers/selects.
 **Rule:** Bind the navigation keys in a `document` `keydown` listener in the **capture** phase, inside the menu component itself, and `preventDefault()` + `stopPropagation()` only for keys it claims. The host then cannot swallow or fail to forward anything, and both hosts get identical behaviour for free. Guard the listener on the menu's own root being connected and visible — a popup that is *hidden* rather than unmounted (tippy's `hide()`) leaves the component mounted and would keep eating keys. Never claim `Escape`; dismissal belongs to the wrapping popup. Keep DOM focus in the field being typed into (search-as-you-type depends on it) and mark the highlighted row `aria-selected` instead of focusing it.
 
 **Applies to:** any menu rendered by tiptap's `ReactRenderer` or otherwise mounted outside the React tree that owns the focused input.
-## react-aria compares `formatOptions` by reference — an inline literal wipes half-typed numbers
-
-**Context:** Any `NumberField` / `Number` / `NumberControlled` field that passes `formatOptions={{ ... }}` at the call site (real case: the MES Log Completed quantity in `apps/mes/app/components/JobOperation/components/QuantityModal.tsx`, where operators could not enter `1.5`).
-
-**Problem:** `useNumberFieldState` (`@react-stately/numberfield`) guards with `formatOptions !== prevFormatOptions` — a **reference** check — and on a change calls `setInputValue(format(numberValue))`, replacing whatever is in the input with the last *committed* number. `react-aria-components`' `NumberField` spreads caller props straight through, so an inline object literal is a new reference every render. Any parent re-render while the user is mid-edit destroys the in-progress text. Commit only happens on blur/Enter/stepper, so a single digit usually survives but a decimal (`1.` → `1.5`, two-plus keystrokes) reliably does not. It reads as "the field doesn't support decimals" even though the format options, the zod validator, and the numeric DB column all allow them.
-
-**Rule:** Never let an unstable `Intl.NumberFormatOptions` reference reach react-aria. `packages/react/src/Number.tsx`'s `NumberField` now stabilizes it via `useStableFormatOptions` / `areNumberFormatOptionsEqual` (shallow value compare — exact, since the options are all primitives), so call sites are free to pass literals. If you build another react-aria wrapper that forwards `formatOptions`, do the same; do not "fix" this class of bug by only adding/adjusting `formatOptions` at the call site — that is what introduced it here. Also note the same trap for any react-aria prop compared by identity.
-
-**Applies to:** `packages/react/src/Number.tsx`; every `formatOptions={{ ... }}` call site in `apps/erp` / `apps/mes` (~144); `packages/form/src/components/{Number,NumberControlled,ArrayNumeric}.tsx`, whose `rest.formatOptions ?? ({ ... })` default also allocates a fresh object each render.
-
 ## Returns must not decrement pickingListLine.quantityPicked — the status trigger demotes terminal headers
 
 **Context:** Building the picked-material return sweep (spec `.ai/specs/2026-08-04-picked-material-return-timing.md`). The original `returnPickedRemainder` case in `post-picking` decremented `pickingListLine.quantityPicked` when flushing un-consumed staged stock back to the warehouse at job complete.
@@ -1064,7 +1126,7 @@ canvas hosting Radix popovers/selects.
 
 **Rule:** When authoring a conformance check, verify the checker actually loads every file class the rule applies to (run it, count the files, grep one known-bad file into the scan). Ban the bug class, not just the instances you found — then run the widened pattern over the full source set and fix or baseline everything it surfaces before landing. For React Router route modules, path-level globs are the wrong granularity: mask OUT the client regions by declaration shape (`maskClientCode` blanks default export / `clientLoader` / `clientAction` / PascalCase and `use*` declarations) so server helpers stay covered; masking IN named exports under-covers. And when masking by line shape, the region CLOSER is as bug-prone as the opener: a `)` closer that also matches a multi-line signature's `) {` line ends the region before the body and un-masks client code (only statement-terminating `)`/`);` lines close a region), while an expression-bodied one-liner (`const X = () => null;`) must never OPEN a region at all — pin both shapes as regression tests.
 
-**Applies to:** `packages/checks/src/sources/server-files.ts` + `conformance/no-local-timezone.ts`; any new `SERVER_CHECKS` rule; any lint/conformance gate keyed on file paths over `apps/*/app/routes`.
+**Applies to:** `ci/checks/src/sources/server-files.ts` + `conformance/no-local-timezone.ts`; any new `SERVER_CHECKS` rule; any lint/conformance gate keyed on file paths over `apps/*/app/routes`.
 
 ## A per-request memo keyed on the `Request` object never hits — React Router doesn't share one across loaders
 
@@ -1124,7 +1186,7 @@ canvas hosting Radix popovers/selects.
 
 **Rule:** Inngest `concurrency.limit` must be `>= 1`; to mean "unlimited", omit the `concurrency` block entirely. With a `key`, `limit: 1` is the usual intent — serialize per record/company. Enforced by the `no-zero-concurrency` conformance check in `@carbon/checks`. More generally: a handler with zero subscriptions is dead code whose config is never exercised, so any bug in it surfaces only when something makes it live — when wiring an existing-but-unused handler, fire it end-to-end rather than trusting that it worked before.
 
-**Applies to:** `packages/jobs/src/inngest/**` `createFunction` options; `packages/checks/src/conformance/no-zero-concurrency.ts`.
+**Applies to:** `packages/jobs/src/inngest/**` `createFunction` options; `ci/checks/src/conformance/no-zero-concurrency.ts`.
 
 ## Generated DB types must come from a migration-built database, never a restored snapshot
 
@@ -1253,16 +1315,6 @@ canvas hosting Radix popovers/selects.
 
 **Applies to:** `packages/database/supabase/migrations/**`, any `client.rpc(...)` call site.
 
-## `form.submit()` bypasses React Router; `ValidatedForm` needs a real submitter
-
-**Context:** `@carbon/form`'s `InputOTP` auto-submits when the last digit is typed, using `form.submit()`. On the `/mfa` and `/verify` screens the error `<Alert>` reading `fetcher.data` could therefore never render — wrong codes produced no feedback at all. Switching to a bare `form.requestSubmit()` then made the form do nothing whatsoever.
-
-**Problem:** Two separate traps. `HTMLFormElement.submit()` does not fire the submit event, so React Router never intercepts it and `fetcher.data` stays permanently undefined — the request goes out as a raw document POST. But `requestSubmit()` with NO argument leaves `nativeEvent.submitter` null, and `ValidatedForm.handleSubmit` early-returns unless `submitter?.form === target` — so it silently does nothing.
-
-**Rule:** Programmatic submits inside a `ValidatedForm` must pass a submitter: `form.requestSubmit(form.querySelector('button[type="submit"]'))`, which means the form needs a real submit button (good for accessibility anyway). Never use `form.submit()` in a React Router app. When a form renders errors from `fetcher.data`, verify the submit path actually reaches the fetcher — an unreachable error branch looks identical to "no errors happen".
-
-**Applies to:** `packages/form/src/components/InputOTP.tsx`, `packages/form/src/ValidatedForm.tsx`, any auto-submitting form field.
-
 ## A blanket symbol rename re-homes family-neutral code into one family
 
 **Context:** Renaming the "Item Rules" feature to "Sales Rules" was done with a repo-wide `ItemRule` → `SalesRule` string sweep. It also caught `ItemRuleFilter` / `toItemRuleFilter` in `packages/utils` — a shared item-scoping matcher where "Item" meant *the item being filtered*, not the feature. The result was `toSalesRuleFilter`, imported by the **storage** evaluator, with a docstring still reading "Normalize a raw `storageRule` row". Nothing failed: types, tests, and lint were all green, because a wrong name is not a type error.
@@ -1299,7 +1351,7 @@ canvas hosting Radix popovers/selects.
 
 **Problem:** Pair-level aggregation preserves the TOTAL (net income and total assets stay correct) but mis-allocates the writedown ACROSS accounts when trades in the pair have different margins. Two companies trade repeatedly in a real ERP, so this is a normal case, not a corner. It was invisible in single-trade tests and only surfaced when regenerate re-matched a second trade into the same pair.
 
-**Rule:** Eliminate/allocate at the grain of the TRANSACTION (the matched seller↔buyer document), not the company pair. Matching links the two sides via `targetJournalLineId` = the other side's `sourceJournalLineId`; use that to pull each trade's own revenue/COGS (seller side) and capitalization (buyer side) and write each asset down by ITS margin. Any consolidation adjustment that aggregates then re-splits proportionally is suspect — prove per-item allocation with a multi-trade, mixed-margin, mixed-account test. The harness (`packages/database/supabase/tests/intercompany-elimination.test.sql`) pins this.
+**Rule:** Eliminate/allocate at the grain of the TRANSACTION (the matched seller↔buyer document), not the company pair. Matching links the two sides via `targetJournalLineId` = the other side's `sourceJournalLineId`; use that to pull each trade's own revenue/COGS (seller side) and capitalization (buyer side) and write each asset down by ITS margin. Any consolidation adjustment that aggregates then re-splits proportionally is suspect — prove per-item allocation with a multi-trade, mixed-margin, mixed-account test. The harness (`e2e/database/sql/intercompany-elimination.test.sql`) pins this.
 
 **Applies to:** `generateEliminationEntries`; any margin/cost allocation that groups by counterparty rather than by document.
 
@@ -1884,16 +1936,6 @@ full-screen ERP route.
 **Rule:** Verify returned account effects in the provider's independent GL, including recognition and voids. Treat Carbon's rate as document units per base unit, invert it for Rillet, and align recognition and FX dates with Carbon's posting date. Check voided mappings before create-idempotency shortcuts and retain durable deletion markers.
 
 **Applies to:** Rillet invoice/bill/payment adapters, native-void reconciliation, and future provider acceptance tests.
-
-## Seed UI-only controlled fields through the form defaults
-
-**Context:** Payment type choices combine counterparty and cash direction while the persisted paymentType remains Receipt or Disbursement.
-
-**Problem:** Passing only SelectControlled.value left the initial registered paymentKind empty in the real browser; unit mocks did not model form initialization. A composer also retained old targets after a saved header identity changed.
-
-**Rule:** Include a UI-only field's initial value in ValidatedForm defaults, and key stateful composers by the document/party/currency/direction identity whose data they hold. Verify the initial label and actual submitted fields in the browser.
-
-**Applies to:** PaymentForm, PaymentApplyTable, and other forms using derived presentation choices.
 
 ## A generated column is writable in the Supabase Insert type but rejected at runtime
 
@@ -2490,11 +2532,11 @@ touch — `post-charge` next to `post-reimbursement`. Identical failure counts i
 untouched code means the environment, not the diff.
 
 Vitest reads `SUPABASE_DB_URL` from the root `.env` too, so DB-backed vitest suites
-(`databaseTest` in `apps/erp/test/database/fixtures/local-database.ts`) connect to the stale port: they do not skip, because the host is still local. Export the
+(`e2e/database`) connect to the stale port: they do not skip, because the host is still local. Export the
 worktree's URL before you run them:
 `export SUPABASE_DB_URL="$(grep -h '^SUPABASE_DB_URL' .env.local | cut -d= -f2- | tr -d '"')"`.
 
-**Applies to:** DB-backed tests (`apps/erp/test/database/fixtures/`, vitest `databaseTest`); any `pnpm db:check:*` or psql work inside
+**Applies to:** DB-backed tests (`e2e/database`); any `pnpm db:check:*` or psql work inside
 a Conductor worktree.
 
 ## The `@carbon/ee` barrel boots the server env — four places that breaks
@@ -2642,7 +2684,7 @@ function as `anon` and as another company's user, not by reading the catalog. Ed
 
 **Applies to:** every `CREATE FUNCTION` in `packages/database/supabase/migrations/**`,
 `packages/database/supabase/functions/*/index.ts`; enforced by the
-`public-definer-function-authorizes-caller` invariant and `supabase/tests/rpc-privileges.test.sql`.
+`public-definer-function-authorizes-caller` invariant and `e2e/database/sql/rpc-privileges.test.sql`.
 
 ## `CREATE OR REPLACE VIEW` without `WITH (...)` silently drops `security_invoker`
 
@@ -2679,7 +2721,7 @@ filtered `UPDATE … WHERE` checks the new row against the SELECT policy too.
 carries it (`migration.test.ts` → `authz migration`). Test a WITH CHECK with an unfiltered
 UPDATE or by evaluating the policy expression directly, and prove the test red first.
 
-**Applies to:** `packages/database/src/authz/**`, `packages/database/supabase/tests/authz-*.sql`.
+**Applies to:** `packages/database/src/authz/**`, `e2e/database/sql/authz-*.sql`.
 
 ## A PostgREST update that matches no row reports success
 
@@ -2765,7 +2807,7 @@ default search path). When a conformance check fires, confirm the two sides real
 do name the same object before rebasing; a vague key like `function:public` is
 evidence about the check, not about the migrations.
 
-**Applies to:** `packages/checks/src/clobber.ts` and any future `OBJECT_PATTERNS` row.
+**Applies to:** `ci/checks/src/clobber.ts` and any future `OBJECT_PATTERNS` row.
 
 ---
 
@@ -3032,7 +3074,7 @@ purpose, and pin that list with a test against the task's real imports. If the t
 cannot be named, leave the task uncached.
 
 **Applies to:** `//#generate:mcp` in `turbo.json` (pinned by
-`apps/erp/test/mcp-manifest-cache-inputs.test.ts`), and any task given `inputs`.
+`ci/checks/src/manifest-cache-inputs.test.ts`), and any task given `inputs`.
 
 ## A key looked up "anywhere in the payload" finds the wrong one
 
@@ -3238,39 +3280,13 @@ no reason. Enforced by `no-unmounting-dialog`.
 
 **Applies to:** `packages/utils/src/async.ts` (`limit`), any hand-written semaphore.
 
-## Copying child rows onto a new record can make that record undeletable
-
-**Context:** A new item revision now inherits the source revision's supplier parts and their
-price breaks (`copyItemPlanningAndPurchasing`, called by `createRevision`). A change notice
-discards its draft revision by deleting the draft item.
-
-**Problem:** `supplierPart.itemId → item` is `ON DELETE CASCADE`, but
-`supplierPartPrice → supplierPart` is `ON DELETE RESTRICT`. An item delete therefore cascades
-into a supplier part that a price break refuses to let go, and the whole delete fails with
-`23503`. Before the copy, a fresh revision had no supplier parts, so nothing exercised that
-path; after it, every revision of an item with price breaks carries the blocker: the Item
-Master delete was refused, and the change notice's draft discard ignored the delete's error,
-so the draft would have survived silently. Reading the migrations for the table being copied
-was not enough; the constraint that mattered sat on its child.
-
-**Rule:** Before copying rows onto a record, list the delete rule of every FK that points at
-the copied tables (`pg_constraint.confdeltype`, or `grep REFERENCES` for the table name) and
-walk every path that deletes the parent. A `RESTRICT`/`NO ACTION` child turns a copy into a
-delete blocker. Either delete the child first on that path, in the same transaction as the
-parent so a refused parent delete does not lose the child, or change the rule in a migration.
-And a delete whose failure the caller ignores is not a delete: return the error.
-
-**Applies to:** `apps/erp/app/modules/items/items.service.ts` (`createRevision`,
-`deleteItemsWithPriceBreaks`, `deleteItem`, `discardChangeNoticeDrafts`,
-`deleteSupplierPart`), and any copy/duplicate of `supplierPart`.
-
 ## "Come back here" must carry the query string
 
 **Context:** Notification emails link to `/api/link?event=…&documentId=…&companyId=…`, and `requireAuthSession` sends a request away and back for a token refresh, login, MFA or idle unlock.
 
 **Problem:** `getCurrentPath` returned `pathname` only, so every one of those round trips came back to a bare `/api/link`, which has nothing to resolve and redirects to the home page. The link itself was correct, and it worked on a second click (the token was fresh by then), so it read as an email bug. The token-refresh branch hit anyone idle for longer than the refresh threshold, which is the normal state of someone arriving from an email.
 
-**Rule:** A "return to where you were" target is `pathname + search`, never `pathname`. When it is passed on inside another URL, encode it (`encodeURIComponent` / `URLSearchParams`), or its own `&` splits it. Test the round trip with a URL that has a query string. Drop React Router's `_routes` param from it, and only when present: middleware sees that param (loaders do not), a page URL that carries it limits which loaders later data requests run, and `searchParams.delete` re-encodes the whole query even when it removes nothing. Whatever sends the target on must be matched by something that reads it: three of the four callbacks ignored the `redirectTo` their login page sent.
+**Rule:** A "return to where you were" target is `pathname + search`, never `pathname`. When it is passed on inside another URL, encode it (`encodeURIComponent` / `URLSearchParams`), or its own `&` splits it. Test the round trip with a URL that has a query string. Drop React Router's `_routes` param from it (middleware sees it, loaders do not): `redirect` and `getCurrentPath` already do, through `withoutRoutesParam`. Whatever sends the target on must be matched by something that reads it: three of the four callbacks ignored the `redirectTo` their login page sent.
 
 **Applies to:** `packages/auth/src/utils/http.ts` (`getCurrentPath`, `makeRedirectToFromHere`), `requireAuthSession` / `refreshAuthSession`, every app's `login.tsx` callback URL and the `callback.tsx` that consumes it.
 
@@ -3543,7 +3559,6 @@ of `salesInvoice`; backfilled by `20261006220901_sales-invoice-opportunity-backf
 
 **Applies to:** every `step.run` in `packages/jobs/src/inngest/functions/**` whose return shape changes.
 
-
 ## A notification click on an uncontrolled tab opens nothing
 
 **Context:** `push-worker.js` handled `notificationclick` with `clients.matchAll({ type: "window", includeUncontrolled: true })`, then `focus()` and `navigate()` on the first Carbon tab (2026-10-09).
@@ -3675,7 +3690,7 @@ of `salesInvoice`; backfilled by `20261006220901_sales-invoice-opportunity-backf
 
 Commit b9f897608c removed zero-value documents from the detection. Commits b9f897608c and 188a710e24 made every outbound cost row write its pair, at zero too.
 
-**Rule:** Write the zero rule once and apply it on both sides. If the builder writes no line for a document, the detection leaves the document out. If a later step adjusts a line, the builder writes that line even at zero. Pin the pair with a test that runs the detection, the builder, and the detection again: the second detection must find nothing (`apps/erp/test/database/activate-accounting/legacy/detection.test.ts`).
+**Rule:** Write the zero rule once and apply it on both sides. If the builder writes no line for a document, the detection leaves the document out. If a later step adjusts a line, the builder writes that line even at zero. Pin the pair with a test that runs the detection, the builder, and the detection again: the second detection must find nothing (`e2e/database/accounting/activate-accounting/legacy/detection.test.ts`).
 
 **Applies to:** `packages/database/src/legacy-documents.ts`; `apps/erp/app/modules/accounting/accounting.service.ts`; `apps/erp/app/modules/accounting/accounting.service.ts`; `valueMovement` in `apps/erp/app/modules/shared/shared.service.ts`; any detect-then-repair pair.
 
@@ -3845,7 +3860,7 @@ Never edit main's migration to make it apply.
 
 **Rule:** Give a new foreign key to `account` `ON DELETE RESTRICT`, and classify it in `REFERENCE_POLICY` (`packages/database/src/account-import.ts`): `repoint`, `repoint-if-draft`, `repoint-if-unposted-journal` or `history`. The `apply-account-import` live-database test fails until it is listed. A soft reference (no FK) goes in `SOFT_REFERENCES` and the apply's `repointReferences`. (Enforced by `account-fk-restrict` for the RESTRICT half.)
 
-**Applies to:** migrations that add a column referencing `account`; `packages/database/src/account-import.ts`; `applyAccountImport` (`apps/erp/app/modules/accounting/accounting.service.ts`) and its live test `apps/erp/test/database/apply-account-import.test.ts`.
+**Applies to:** migrations that add a column referencing `account`; `packages/database/src/account-import.ts`; `applyAccountImport` (`apps/erp/app/modules/accounting/accounting.service.ts`) and its live test `e2e/database/accounting/apply-account-import.test.ts`.
 
 ## Committing with the hook off skips the linter too
 
@@ -3966,7 +3981,7 @@ The write was then removed (nothing reads it), so the rail always starts collaps
 
 **Rule:** Stage a new source file (`git add`) before you run the license-header fixer, then stage it again after the fixer writes the header.
 
-**Applies to:** every new source file, and `packages/checks/src/sources/license-files.ts`.
+**Applies to:** every new source file, and `ci/checks/src/sources/license-files.ts`.
 
 ## A pick moves a job material's storage unit to lineside, so the line no longer names its Pull From
 
@@ -4066,7 +4081,7 @@ The write was then removed (nothing reads it), so the rail always starts collaps
 
 **Rule:** Stub only a real boundary (the Supabase client, `fetch`, the clock), as `.claude/rules/testing.md` says. A test that only checks which internal functions were called gets deleted, not repointed.
 
-**Applies to:** tests under `apps/erp/test/` and `apps/erp/app/modules/**`.
+**Applies to:** tests under `apps/erp/app/modules/**`.
 
 ## ts-morph re-resolves the whole program after every edit
 
@@ -4213,7 +4228,7 @@ The write was then removed (nothing reads it), so the rail always starts collaps
 
 **Rule:** Before the module under test, load the service that makes the mocked call: `await import("../app/modules/<module>/<module>.service")`, with a comment that says why. If a mock does not intercept, check the import order first.
 
-**Applies to:** `apps/erp/test/*.test.ts`, `apps/erp/app/modules/**/*.test.ts` that mock `shared.service`.
+**Applies to:** `apps/erp/app/modules/**/*.test.ts` that mock `shared.service`.
 
 ## An Inngest wait holds no concurrency slot, and a retry replays memoized steps
 
@@ -4411,7 +4426,7 @@ The write was then removed (nothing reads it), so the rail always starts collaps
 
 **Problem:** A worker saves the file only when it installs, and it reinstalls only when `service-worker.js` itself changes. Editing `offline.html` alone leaves every browser that already has the worker on the old copy, and the self-heal only fills a missing entry, it never replaces one.
 
-**Rule:** Every change to `offline.html` bumps the offline cache in both workers (ERP `OFFLINE_CACHE`, MES `SHELL_CACHE`). The `offline-page-cache-bumped` check in `packages/checks` pins the page's hash to both cache names, so a change that skips the bump fails.
+**Rule:** Every change to `offline.html` bumps the offline cache in both workers (ERP `OFFLINE_CACHE`, MES `SHELL_CACHE`). The `offline-page-cache-bumped` check in `ci/checks` pins the page's hash to both cache names, so a change that skips the bump fails.
 
 **Applies to:** `apps/{erp,mes}/public/offline.html` and `service-worker.js`.
 
@@ -4437,13 +4452,13 @@ The write was then removed (nothing reads it), so the rail always starts collaps
 
 ## An SQL test that inserts an employee needs the company's root group first
 
-**Context:** Seeding employees in a `supabase/tests/*.test.sql` file (`rpc-privileges.test.sql`, 2026-10-26).
+**Context:** Seeding employees in a `e2e/database/sql/*.test.sql` file (`rpc-privileges.test.sql`, 2026-10-26).
 
 **Problem:** The `employee` insert fires the employee-type group interceptor, which needs the company's "All Employees" root group. A test company made by hand has no root group, so the insert fails. `SET session_replication_role` is not permitted there.
 
 **Rule:** Insert the root group first, with the id `getGroupId` builds: `'00000000-0000-' || substr(c,1,4) || '-' || substr(c,5,4) || '-' || substr(c,9,12)` for company id `c`. Then insert the employee type and the employee.
 
-**Applies to:** SQL tests under `packages/database/supabase/tests/` that create employees.
+**Applies to:** SQL tests under `e2e/database/sql/` that create employees.
 
 ## `setGenericQueryFilters` erases a query's row type
 
@@ -4454,7 +4469,6 @@ The write was then removed (nothing reads it), so the rail always starts collaps
 **Rule:** Keep the typed builder. Assign the helper's result back to the query variable (`query = setGenericQueryFilters(query, { filters })`), which keeps the variable's declared type, then apply the sort and `.range()` on it directly. Derive the row type from that function in `types.ts`, and narrow a view's never-null keys once at the loader boundary rather than guarding them in components.
 
 **Applies to:** list reads in `apps/erp/app/modules/*/*.service.ts` that call `setGenericQueryFilters`, and the `types.ts` row types derived from them.
-
 
 ## OCCT keeps every document it opened by path, and refuses to open it again
 
@@ -4703,16 +4717,6 @@ a shell or page whose `shouldRevalidate` forces a re-run defers to the default f
 **Applies to:** `ROOT_ACTION_SAVE` (`packages/utils/src/revalidate.ts`), each app's `root.tsx`
 and `x+/_layout.tsx`, `x+/workflow+/$id.tsx`, and any new action that writes only a browser
 preference.
-
-## A `SelectControlled` value that differs from the form default is cleared on mount
-
-**Context:** A `SelectControlled` whose `value` prop comes from component state (`useState(canEmail ? "Email" : "None")`) inside a `ValidatedForm` whose `defaultValues` hold another value (`"None"`), both mounting together (the quote-to-order confirm step, TCK-55).
-
-**Problem:** `SelectControlled` copies `value` into the form field in an effect right after mount. Radix Select then sets its hidden native `<select>` to the new value before that `<select>` has its `<option>`s, reads back `""`, and fires `onValueChange("")`, which writes `""` into the field. The trigger shows blank, the form posts `""`, and a `z.enum([...]).optional()` validator refuses it ("Invalid option"), so Convert silently did nothing whenever the company had Email set up.
-
-**Rule:** Give the form the value the select starts with: `defaultValues[name]` must equal the `SelectControlled` `value` on its first render. Derive both from the same source; never let the default and the state disagree.
-
-**Applies to:** every `SelectControlled` driven by local state or a derived value (`packages/form/src/components/SelectControlled.tsx`).
 
 ## A state set in a mount effect is drawn once before the effect runs
 
@@ -5146,6 +5150,27 @@ root is `moduleIndexLoader`.
 
 **Applies to:** `pnpm db:seed:dev`, and any `tsx` script that calls `SUPABASE_URL` on a portless stack.
 
+## A lock held across a whole run hangs on a one-connection pool
+
+- **Context:** An MRP run held a transaction advisory lock for its whole length, on one connection, so two runs of a company could not overlap.
+- **Problem:** The run did its reads and writes on other connections while that one stayed checked out. On a pool of one connection (a database test), the run waited for a connection that its own lock held, and hung.
+- **Rule:** Do not hold a lock across work that runs on other connections. Take the lock in the transaction that writes. Read a snapshot first, check it under the lock before the first write, and on a change roll back and try again (a bounded number of attempts, with a short random pause).
+- **Applies to:** `runMrp` (`loadPlanAndWrite`, `retryOnPlannedOrderChange`), `lockCompanyPlanning`, and any job that coordinates through `pg_advisory_xact_lock`.
+
+## A period list must come back sorted
+
+- **Context:** MRP and the planning pages read the weekly `period` rows for the window and create the missing ones.
+- **Problem:** The read had no ORDER BY, and the weeks created were appended after the weeks read. Callers take week 1 by position, so a gap in the period table put a later week first.
+- **Rule:** A function that returns a period list returns it sorted by start date, after any create. Never rely on the order a read or an insert happens to give.
+- **Applies to:** `getOrCreatePeriods` (`shared.service.ts`), `getOrCreateDemandPeriods` (`packages/planning/src/mrp/mrp.ts`), any list a caller indexes by position.
+
+## An update must omit a NOT NULL field it was not sent
+
+- **Context:** `upsertLocation` updates a location through `sanitize(...)`. `updateLocation` from the API or MCP may not send `planningTimeFenceDays`, which is NOT NULL.
+- **Problem:** `sanitize` turns a field that is present but `undefined` into null. Sent as null, the UPDATE fails on the NOT NULL column.
+- **Rule:** In an update path, leave an omitted NOT NULL field out of the payload, so the stored value stays. Give the default only on insert.
+- **Applies to:** `upsertLocation` (`resources.service.ts`), any `upsert*` that passes an optional field of a NOT NULL column through `sanitize`.
+
 ## Measure completed typechecks before claiming a speedup
 
 **Context:** The ERP typecheck speed investigation first produced an incremental
@@ -5283,6 +5308,16 @@ separately and keep Turbo cache hits distinct from TypeScript incremental runs.
 
 **Applies to:** Every new BEFORE/AFTER row trigger or interceptor that fills or derives a value on insert.
 
+## A component reads its data through an `api+` route, not from an effect
+
+**Context:** The MRP planning drawer read its planned orders, open jobs and open PO lines with the browser's Supabase client, from an async function started inside `useEffect`.
+
+**Problem:** A rejected read was never caught, so the drawer could spin for ever. The code also needed a read counter so an old answer could not land last, a version number bumped after each change, and a flag to skip the second read the revalidation caused. Every new way to change the data needed another trigger. The query ran in the browser, so it could not log a failure or answer with a status.
+
+**Rule:** Put a component's read in an `api+` route and read it with `useLoaderQuery`. Follow `.claude/rules/clientAction-patterns.md` → "A component that loads its own data"; copy `api+/production.planned-orders.ts` and `DrawerPlannedOrders`. An async call in an effect stays acceptable only for a third-party API or a load started by an event (a search box, a click).
+
+**Applies to:** Every drawer, panel or card in `apps/erp` and `apps/mes` that loads its own data. Before you write `useEffect(() => { (async () => …)() })` or `.then(` on a client read, write the route.
+
 ## `pg_temp.allows` cannot see a policy's role list
 
 **Context:** `authz-pieces.test.sql` evaluates a policy with `pg_temp.allows(table, command, clause, row)`, which reads the policy's `USING` or `WITH CHECK` text from `pg_policies` and runs it as the current role.
@@ -5291,7 +5326,27 @@ separately and keep Turbo cache hits distinct from TypeScript incremental runs.
 
 **Rule:** For a policy restricted by `TO <role>`, or whenever the role decides, test the behaviour instead: select from the table, or call the function that reads it (`get_exchange_rate`), as that role. Prove the assertion red against the old policy before trusting it.
 
-**Applies to:** `packages/database/supabase/tests/authz-*.test.sql` and any test built on `pg_temp.allows`.
+**Applies to:** `e2e/database/sql/authz-*.test.sql` and any test built on `pg_temp.allows`.
+
+## A helper that writes the rows you are about to update
+
+**Context:** `users_revokeInvites` deactivates each user, then marks the invites revoked with an UPDATE filtered on `revokedAt IS NULL`.
+
+**Problem:** `deactivateUser` (`@carbon/auth/users.server`) already stamps the invite revoked. For one user the operation's own UPDATE matched nothing, so it answered `{ revoked: 0 }` for a revoke that worked and skipped the audit entry that records the request's origin. Its unit test used two users, which take the job path, so it never saw the one-user path.
+
+**Rule:** Before calling a helper, read it to its end. If it writes the rows the next statement filters on, read their ids first and update by id. Count from the rows found, not from a second filtered write.
+
+**Applies to:** Any operation that calls a shared write (deactivate, post, close) and then updates the same rows.
+
+## A gate the manifest cannot show reads as membership
+
+**Context:** The MCP manifest published a gate over two or more modules (`{ create: "production", view: "projects" }`) as `{ module: null, actions: [] }`, the shape of a company-membership gate.
+
+**Problem:** `describe_tool` printed no permission and the digest wrote `none`, so a gate could lose a module, or become `{}`, without any digest line changing. The API still enforced the full gate, so nothing was open, but the contract a caller reads was wrong.
+
+**Rule:** The manifest publishes every page a gate names (`allOf` for pages of several modules, `oneOf` for a choice), and the digest line names them. When the generator meets a gate shape it does not know, fail generation rather than fall back to membership.
+
+**Applies to:** `scripts/lib/service-fn-metadata.ts`, `scripts/lib/manifest-digest.ts`, `apps/erp/app/routes/api+/mcp+/lib/tool-permissions.test.ts`.
 
 ## A component's outlet beside the route's outlet mounts the child route twice
 
@@ -5320,16 +5375,6 @@ separately and keep Turbo cache hits distinct from TypeScript incremental runs.
 
 **Applies to:** Any migration that relaxes a one-row-per-X rule, and any service code that refuses an action because a unique index would reject it.
 
-## A controlled field's starting value must equal its form default
-
-**Context:** An RMA line with no customer asset showed Unsaved changes on leaving, with nothing changed. The first diagnosis blamed the Disposition list, a bare Radix Select outside the form's state.
-
-**Problem:** The route passed `customerAssetId: line.customerAssetId ?? undefined` as the form default, and the form seeded its `useState` with `initialValues.customerAssetId ?? ""`. On mount, `Combobox` (`@carbon/form`) calls `setValue` with any value prop that is not null or undefined; `useControllableValue` marks the field touched when that value differs from the default by `!==`, so `""` against `undefined` touched it. `Submit` blocks navigation while any field is touched.
-
-**Rule:** Seed the state a controlled field reads (`Combobox`, `SelectControlled`, `NumberControlled`, `Item`, `TaxCode`) from the same value the form gets as its default: `useState(initialValues.x)`, or the same `?? ""` in both places. A caller that leaves a field out gets `undefined` as its default, so a state fallback such as `?? "Return to Stock"` needs the same value in that caller's defaults. To find the field behind a false Unsaved changes prompt, read each controlled field's starting value against its default, not the fields that look interactive.
-
-**Applies to:** Every `ValidatedForm` whose controlled fields read component state, and every route or modal that builds its `initialValues`.
-
 ## A UI hint for a posting's refusal calls the posting's rule, at every entry point
 
 **Context:** Charge cost on the element page posts an expense entry, and `postProjectExpense` refuses one whose treatment on the entry date is Capitalize.
@@ -5339,6 +5384,66 @@ separately and keep Turbo cache hits distinct from TypeScript incremental runs.
 **Rule:** Move the posting's check into a pure function of the posting context and the date. The posting refuses with it, and the loader calls it on the context the posting loads (`loadProjectPostingContexts`), never on a copy of the rule. Before gating an action, grep its opener (`charging.open`) for every entry point and give each the same disabled state and reason. Disable the action only when no input the user can still change (the entry date) makes it post, and keep the server refusal for the inputs that are refused: a dated override (`costTreatmentEffectiveFrom`) leaves the dates before it open, so a today-only check would block entries the posting accepts.
 
 **Applies to:** `projectExpenseRefusal` / `getChargeCostRefusal`, and any action the UI disables with a reason the server decides by cost treatment or date.
+
+## A race test that relies on Promise.all can pass without the lock
+
+**Context:** Database tests for postings that read a row, then write from that read (a lot split, a serial increase, a calibration update).
+
+**Problem:** Two posts run with `Promise.all` interleave by timing. Often one finishes before the other starts, so the test passes with the row lock removed.
+
+**Rule:** Hold `FOR UPDATE` on the row from a third connection. Start each post on its own connection. Release the row only once every post's backend waits on a lock (`pg_stat_activity.wait_event_type = 'Lock'` by pid). `raceBehindRowLock` (`e2e/helpers/row-lock-race.ts`) does this. Check the test fails with the lock removed.
+
+**Applies to:** Concurrency tests under `e2e/database/`.
+
+## A merge of stored fields into a partial update overwrites a concurrent save
+
+**Context:** `updateContractLine` and the contract line cell edit fill the fields a caller left out from a read of the line, then write every column.
+
+**Problem:** A save between the read and the write is overwritten with the stale value, and the call still reports success.
+
+**Rule:** Make the write conditional on the read (`updatedAt` matches the value read) and refuse an empty result as `conflict`. Or write only the fields sent.
+
+**Applies to:** Any operation or route that reads a record to fill omitted fields before an update.
+
+## An edit that empties a stored draft makes it read as unedited
+
+**Context:** A Draft contract's invoice schedule is planned live until its first edit stores it.
+
+**Problem:** Deleting the last stored planned invoice left the same state as an unedited Draft, so the schedule returned to the live plan while the dialog said the amounts became residuals.
+
+**Rule:** A draft that is stored on its first edit refuses an edit that would leave nothing stored, or stores a state that says it was emptied.
+
+**Applies to:** Contract and revenue schedule editors, and any "stored once edited" draft.
+
+## One advisory lock key for a global table with no unique key
+
+**Context:** `period` is shared by every company and has no unique key on (`periodType`, `startDate`). The planning screens, MRP and the dataset seeder each insert the weeks they miss.
+
+**Problem:** Each reads the missing weeks, then inserts them. Two writers at once insert the same week, and later reads return two rows for it. A per-company lock key does not serialize two companies.
+
+**Rule:** Every writer takes `pg_advisory_xact_lock(PERIOD_LOCK_KEY)` (`@carbon/database`) and reads the missing weeks again under it, in the transaction that inserts them.
+
+**Applies to:** `getOrCreatePeriods` (ERP), `getOrCreateDemandPeriods` (`@carbon/planning`), dataset tier 12, and any other global table written by read-then-insert.
+
+## Decide with the conditional write, then act on the rows it returned
+
+**Context:** `users_revokeInvites` checked the invites were pending, then deactivated the users, then marked the invites revoked.
+
+**Problem:** An invite accepted between the check and the deactivation got its new account deactivated.
+
+**Rule:** Do the conditional write that decides first: stamp `revokedAt` where `acceptedAt` and `revokedAt` are still null. Deactivate only the users whose rows it returned, and clear the stamp if the deactivation fails. Acceptance requires `revokedAt IS NULL` under the invite's row lock.
+
+**Applies to:** A destructive step that follows a status check: revoke, cancel, close, deactivate.
+
+## Database fixtures turn the interceptors off
+
+**Context:** `connectLocalTestDatabase` sets `app.sync_in_progress`, so the event-system interceptors do not run.
+
+**Problem:** A test that needs a row an interceptor creates (an item insert's `itemCost`) finds none, and a guard that reads it looks broken.
+
+**Rule:** Set `app.sync_in_progress` to `false` around the call that needs the interceptor, inside the test's transaction.
+
+**Applies to:** Database tests of item creates, and any write whose side rows come from an interceptor.
 
 ## A stock-out with no bin chosen takes the bin that holds the stock, never NULL
 

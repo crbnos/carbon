@@ -16,7 +16,8 @@ import {
   ModalTitle,
   useRouteDialog
 } from "@carbon/react";
-import { isInternalEmail, redirect } from "@carbon/utils";
+import { isInternalEmail } from "@carbon/utils/const";
+import { redirect } from "@carbon/utils/redirect";
 import { Trans } from "@lingui/react/macro";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";

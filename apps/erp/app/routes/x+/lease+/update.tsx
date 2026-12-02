@@ -5,7 +5,7 @@
 import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
-import { getErrorMessage } from "@carbon/utils";
+import { getErrorMessage } from "@carbon/utils/errors";
 import type { ActionFunctionArgs } from "react-router";
 import {
   type LeaseDetailField,

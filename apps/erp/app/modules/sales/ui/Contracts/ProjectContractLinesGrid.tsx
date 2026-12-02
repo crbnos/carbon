@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { round } from "@carbon/database/precision";
 import { useLoaderQuery } from "@carbon/query";
 import {
   Button,
@@ -11,7 +12,7 @@ import {
   MenuItem,
   useDisclosure
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP, round } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { ReactNode } from "react";
@@ -26,6 +27,7 @@ import {
   EditableText
 } from "~/components/Editable";
 import { ConfirmDelete } from "~/components/Modals";
+import Money from "~/components/Money";
 import {
   rowMenuColumn,
   setupGridHeight,
@@ -54,7 +56,6 @@ import {
 } from "./contractGrid";
 import { useBillingMethodLabels } from "./ContractLineBillingFields";
 import ContractLineForm from "./ContractLineForm";
-import ContractMoney from "./ContractMoney";
 import type { Contract, ContractLine } from "./types";
 
 type BillingMethod = (typeof contractBillingMethods)[number];
@@ -299,10 +300,7 @@ const ProjectContractLinesGrid = ({
           row.original.fundedAmount === null ? (
             <Dash />
           ) : (
-            <ContractMoney
-              value={row.original.fundedAmount}
-              currencyCode={currencyCode}
-            />
+            <Money value={row.original.fundedAmount} currency={currencyCode} />
           )
       },
       {
@@ -316,10 +314,7 @@ const ProjectContractLinesGrid = ({
           row.original.ceilingAmount === null ? (
             <Dash />
           ) : (
-            <ContractMoney
-              value={row.original.ceilingAmount}
-              currencyCode={currencyCode}
-            />
+            <Money value={row.original.ceilingAmount} currency={currencyCode} />
           )
       },
       {
@@ -340,10 +335,7 @@ const ProjectContractLinesGrid = ({
         cell: ({ row }) =>
           row.original.billingMethod === "Fixed" ? (
             <span className="font-medium">
-              <ContractMoney
-                value={row.original.rate}
-                currencyCode={currencyCode}
-              />
+              <Money value={row.original.rate} currency={currencyCode} />
             </span>
           ) : (
             <Dash />
@@ -428,10 +420,7 @@ const ProjectContractLinesGrid = ({
             {props.row.fundedAmount === null ? (
               <Dash />
             ) : (
-              <ContractMoney
-                value={props.row.fundedAmount}
-                currencyCode={currencyCode}
-              />
+              <Money value={props.row.fundedAmount} currency={currencyCode} />
             )}
           </ReadOnlyCell>
         ),

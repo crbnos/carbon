@@ -6,8 +6,8 @@ import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { validationError, validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
-import { issueMaterialToOperation } from "~/services/issue.server";
-import { issueValidator } from "~/services/models";
+import { issueMaterialToOperation } from "#/services/issue.server";
+import { issueValidator } from "#/services/models";
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);

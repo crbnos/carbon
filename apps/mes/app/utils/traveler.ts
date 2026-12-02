@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { EPSILON, round } from "@carbon/utils";
+import { EPSILON, round } from "@carbon/database/precision";
 
 /**
  * The tracked entity id in a traveler link (`/x/traveler/<id>`). The label

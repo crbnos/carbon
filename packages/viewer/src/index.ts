@@ -52,8 +52,6 @@ export {
   assignStepPhases,
   buildAssemblyStepGroups,
   CURRENT_PLAN_VERSION,
-  type PlannedMotion,
-  planMotionForComponents,
   type StepPhase
 } from "./plan";
 export {

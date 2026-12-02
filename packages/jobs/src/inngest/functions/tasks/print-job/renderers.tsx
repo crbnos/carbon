@@ -32,8 +32,8 @@ import {
   type SalesInvoicePDFProps
 } from "@carbon/lib/sales-invoice-document.server";
 import { renderWithBinderyPress } from "@carbon/printing/printing.server";
-import type { LabelSize, ProductLabelItem } from "@carbon/utils";
-import { labelSizes, withLabelDpi } from "@carbon/utils";
+import type { LabelSize, ProductLabelItem } from "@carbon/utils/labels";
+import { labelSizes, withLabelDpi } from "@carbon/utils/labels";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ReactElement } from "react";
 import type { KanbanCardItem, StorageUnitItem } from "./resolvers";

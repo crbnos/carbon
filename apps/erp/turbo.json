@@ -9,7 +9,13 @@
       "dependsOn": ["$TURBO_EXTENDS$", "//#generate:mcp"]
     },
     "typecheck": {
-      "dependsOn": ["$TURBO_EXTENDS$", "//#generate:mcp"]
+      "dependsOn": ["$TURBO_EXTENDS$", "//#generate:mcp"],
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/e2e/**/*.ts",
+        "$TURBO_ROOT$/e2e/package.json"
+      ],
+      "outputs": [".react-router/types/**", ".cache/typecheck.tsbuildinfo"]
     }
   }
 }

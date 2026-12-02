@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
   assemblerCallbackToken,
@@ -219,9 +218,7 @@ describe("before the body is read", () => {
 describe("assemblerCallbackToken", () => {
   it("is the HMAC the callback route has always checked, so in-flight jobs survive a deploy", () => {
     expect(assemblerCallbackToken("s3cret", "job-1")).toBe(
-      createHmac("sha256", "s3cret")
-        .update("assembler-callback:job-1")
-        .digest("hex")
+      "7623ecb42f6da0e89a7a543b034d168cbf65643efc879b1e1db5633db34a4c73"
     );
   });
 

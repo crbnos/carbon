@@ -2,28 +2,33 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+// @vitest-environment jsdom
+
 /**
  * NumberInput used to spread its rest props after `isReadOnly={isDisabled ||
  * isReadOnly}`, so an explicit `isReadOnly={false}` unlocked a disabled field.
- * Rendered with react-dom/server (the vitest env has no DOM).
  */
 import type { ComponentProps } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { describe, expect, it } from "vitest";
 
 import { areNumberFormatOptionsEqual, NumberInput } from "../Number";
 
-// `disabled` also appears in Tailwind classes (`disabled:opacity-50`), so read
-// the attribute form off the <input> only.
-function inputLock(props: ComponentProps<typeof NumberInput>) {
-  const attrs =
-    renderToStaticMarkup(<NumberInput {...props} />).match(
-      /<input([^>]*)>/
-    )?.[1] ?? "";
-  return {
-    readonly: /\breadonly=""/i.test(attrs),
-    disabled: /\bdisabled=""/i.test(attrs)
-  };
+/** What `read` sees of the input, rendered into the page. */
+function withInput<T>(
+  props: ComponentProps<typeof NumberInput>,
+  read: (input: HTMLInputElement) => T
+): T {
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  act(() => root.render(<NumberInput {...props} />));
+  try {
+    return read(container.querySelector("input")!);
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+  }
 }
 
 describe("NumberInput", () => {
@@ -45,26 +50,21 @@ describe("NumberInput", () => {
       { readonly: true, disabled: true }
     ]
   ])("locks the input for %j as %j", (props, expected) => {
-    expect(inputLock(props)).toEqual(expected);
+    expect(
+      withInput(props, ({ readOnly, disabled }) => ({
+        readonly: readOnly,
+        disabled
+      }))
+    ).toEqual(expected);
   });
 
   it("selects the contents on focus and still calls the caller's onFocus", () => {
-    // The vitest env has no DOM, so call the forwardRef render directly.
-    const onFocus = vi.fn();
-    const select = vi.fn();
-    const event = { target: { select } };
-    (
-      NumberInput as unknown as {
-        render: (
-          p: Record<string, unknown>,
-          ref: unknown
-        ) => { props: { onFocus: (e: unknown) => void } };
-      }
-    )
-      .render({ onFocus }, null)
-      .props.onFocus(event);
-    expect(select).toHaveBeenCalledTimes(1);
-    expect(onFocus).toHaveBeenCalledWith(event);
+    let focused = 0;
+    withInput({ defaultValue: "12.5", onFocus: () => focused++ }, (input) => {
+      act(() => input.focus());
+      expect([input.selectionStart, input.selectionEnd]).toEqual([0, 4]);
+    });
+    expect(focused).toBe(1);
   });
 });
 

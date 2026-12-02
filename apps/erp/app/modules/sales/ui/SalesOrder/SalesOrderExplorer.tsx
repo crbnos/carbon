@@ -26,7 +26,8 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import { distinctItemText, formatDate, getItemReadableId } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
+import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { Suspense, useState } from "react";

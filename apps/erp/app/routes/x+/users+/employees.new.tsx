@@ -7,7 +7,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { CreateEmployeeModal } from "~/modules/users/ui";
@@ -15,7 +15,7 @@ import {
   createEmployeeValidator,
   US_PERSON_ATTESTATION_REQUIRED
 } from "~/modules/users/users.models";
-import { getInvitable, originOf } from "~/modules/users/users.service";
+import { getInvitable } from "~/modules/users/users.service";
 import { path } from "~/utils/path";
 
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -41,9 +41,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(createEmployeeValidator).request(args);
   if ("invalid" in input) return input.invalid;
-  const { ip, city } = originOf(args.request);
   const { api } = await authorize(args.request);
-  const result = await api.users.inviteEmployee({ ...input.data, ip, city });
+  const result = await api.users.inviteEmployee(input.data);
   if (result.error?.message === US_PERSON_ATTESTATION_REQUIRED) {
     return validationError({
       fieldErrors: { usPersonAttestation: result.error.message }

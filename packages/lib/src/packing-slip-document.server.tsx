@@ -15,6 +15,7 @@ import {
   templateShowsThumbnails
 } from "@carbon/documents/template";
 import { getLogger } from "@carbon/logger";
+import type { TrackedEntityAttributes } from "@carbon/utils/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   DocumentNotFoundError,
@@ -54,7 +55,7 @@ type SourceProps = Pick<
   | "shippingAddress"
   | "paymentTerm"
   | "shippingMethod"
-  | "trackedEntities"
+  | "trackedEntitiesByLine"
   | "rentalUnits"
   | "documentType"
   | "meta"
@@ -253,6 +254,31 @@ function getCustomer(client: Client, id: string | null | undefined) {
     .single();
 }
 
+/**
+ * A shipment's tracked entities by shipment line, in the order they were
+ * assigned. An entity without a serial or batch number prints its id.
+ */
+export function groupByShipmentLine(
+  rows: { id: string; readableId: string | null; attributes: unknown }[]
+): PackingSlipPDFProps["trackedEntitiesByLine"] {
+  const assigned = rows
+    .map((row) => {
+      const attributes = (row.attributes ?? {}) as TrackedEntityAttributes;
+      return {
+        lineId: attributes["Shipment Line"],
+        position: attributes["Shipment Line Index"] ?? 0,
+        entity: { id: row.id, serialBatch: row.readableId || row.id }
+      };
+    })
+    .sort((a, b) => a.position - b.position);
+
+  const byLine: PackingSlipPDFProps["trackedEntitiesByLine"] = {};
+  for (const { lineId, entity } of assigned) {
+    if (lineId) (byLine[lineId] ??= []).push(entity);
+  }
+  return byLine;
+}
+
 async function loadSource(
   client: Client,
   serviceRole: Client,
@@ -296,7 +322,9 @@ async function loadSource(
         shippingAddress: address(location.data?.address),
         paymentTerm: paymentTerm.data ?? NO_TERM,
         shippingMethod: shippingMethod.data ?? NO_TERM,
-        trackedEntities: must(tracking, "shipment tracking"),
+        trackedEntitiesByLine: groupByShipmentLine(
+          must(tracking, "shipment tracking")
+        ),
         meta: PACKING_SLIP_META
       };
     }
@@ -329,7 +357,9 @@ async function loadSource(
         shippingAddress: address(location.data?.address),
         paymentTerm: paymentTerm.data ?? NO_TERM,
         shippingMethod: shippingMethod.data ?? NO_TERM,
-        trackedEntities: tracking.data ?? [],
+        trackedEntitiesByLine: groupByShipmentLine(
+          must(tracking, "shipment tracking")
+        ),
         meta: PACKING_SLIP_META
       };
     }
@@ -369,7 +399,9 @@ async function loadSource(
         shippingAddress: address(location.data?.address),
         paymentTerm: paymentTerm.data ?? NO_TERM,
         shippingMethod: shippingMethod.data ?? NO_TERM,
-        trackedEntities: tracking.data ?? [],
+        trackedEntitiesByLine: groupByShipmentLine(
+          must(tracking, "shipment tracking")
+        ),
         meta: PACKING_SLIP_META
       };
     }
@@ -404,7 +436,9 @@ async function loadSource(
         ),
         paymentTerm: NO_TERM,
         shippingMethod: shippingMethod.data ?? NO_TERM,
-        trackedEntities: tracking.data ?? [],
+        trackedEntitiesByLine: groupByShipmentLine(
+          must(tracking, "shipment tracking")
+        ),
         meta: PACKING_SLIP_META
       };
     }
@@ -461,7 +495,7 @@ async function loadSource(
         shippingAddress: address(location.data?.address),
         paymentTerm: paymentTerm.data ?? NO_TERM,
         shippingMethod: shippingMethod.data ?? NO_TERM,
-        trackedEntities: [],
+        trackedEntitiesByLine: {},
         rentalUnits,
         documentType: "deliveryTicket",
         meta: {
@@ -532,7 +566,7 @@ async function loadSource(
         shippingAddress: address(location.data?.address),
         paymentTerm: NO_TERM,
         shippingMethod: shippingMethod.data ?? NO_TERM,
-        trackedEntities: [],
+        trackedEntitiesByLine: {},
         rentalUnits: lines.map((line) => {
           const clinLine = line.lineId ? clinById.get(line.lineId) : null;
           const clin = clinLine?.lineItemNumber;

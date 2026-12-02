@@ -15,9 +15,9 @@ the first three. They read text, so they see one function at a time. When a
 protocol has several actors (a post and a void, a completion and a backflush,
 a close and a reopen), prove it with a database test that opens two
 connections: one holds the lock, the other runs the second writer and must
-wait or be refused (`apps/erp/test/database/period-close-concurrency.test.ts`).
+wait or be refused (`e2e/database/accounting/period-close-concurrency.test.ts`).
 One connection serializes the writers and passes on the bug. Register the
-fixed function and its test in `packages/checks/guarded-code.json`: a pull
+fixed function and its test in `ci/checks/guarded-code.json`: a pull
 request that changes it then gets a warning in CI that names the test. When the
 same mistake keeps coming back, run the `find-repeated-mistakes` skill
 (`.claude/skills/find-repeated-mistakes/SKILL.md`) to turn it into a check.
@@ -96,7 +96,7 @@ between your read and your write is lost or counted twice.
 ## When a check flags your code
 
 Fix the code; do not add it to the baseline. The baseline
-(`packages/checks/src/conformance/baseline.json`) holds only the sites that
+(`ci/checks/src/conformance/baseline.json`) holds only the sites that
 existed when the checks were added. If the write is safe for a reason the
 check cannot see (a lock taken in a helper in another file, a claim on another
 column), restructure so the check can see it, or ask before you baseline it.

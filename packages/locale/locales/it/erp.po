@@ -31,6 +31,9 @@ msgstr ", {residual}% residuo"
 msgid ", {years}yr"
 msgstr ", {years}ann"
 
+msgid ", rounded. Show the exact amount"
+msgstr ", arrotondato. Mostra l'importo esatto"
+
 #. placeholder {0}: fieldDef?.label ?? condition.field
 msgid "\"{0}\" isn't available on the selected surface(s). Pick another field."
 msgstr "\"{0}\" non è disponibile sulla superficie selezionata. Scegli un altro campo."
@@ -1042,6 +1045,9 @@ msgstr "{created} creati, {updated} aggiornati."
 msgid "{created} created."
 msgstr "{created} creati."
 
+msgid "{customerName} contacts"
+msgstr "Contatti di {customerName}"
+
 msgid "{customersWithoutTaxCode, plural, one {# customer has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# customers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{customersWithoutTaxCode, plural, one {# cliente ha una percentuale d'imposta e nessun codice fiscale. Selezionalo e scegli Assegna Codice Fiscale.} other {# clienti hanno una percentuale d'imposta e nessun codice fiscale. Selezionali e scegli Assegna Codice Fiscale.}}"
 
@@ -1889,6 +1895,9 @@ msgstr "Un collaboratore esterno è un contatto fornitore con competenze partico
 msgid "A correction that moves posted time to another charge number. In DCAA mode it always waits for approval, and the person who asked for it cannot approve it."
 msgstr "Una correzione che sposta il tempo registrato a un altro numero di addebito. In modalità DCAA aspetta sempre l'approvazione, e la persona che l'ha richiesta non può approvarla."
 
+msgid "A cost entered for the cutover. Changing it needs permission to update accounting setup."
+msgstr "Un costo inserito per il passaggio. Modificarlo richiede l'autorizzazione ad aggiornare la configurazione della contabilità."
+
 msgid "A credit memo of <0/> for the early return is drafted too."
 msgstr "Viene bozzata anche una nota di credito di <0/> per il reso anticipato."
 
@@ -2179,6 +2188,9 @@ msgstr "Una foto o PDF che l'operatore vede in questo passo"
 
 msgid "A physical pull signal — a printed card or QR code living with the stock — that raises a purchase order or a job the moment it's scanned to refill a bin."
 msgstr "Un segnale di prelievo fisico, una carta stampata o un codice QR che rimane con lo stock, che genera un ordine d'acquisto o un lavoro nel momento in cui viene scansionato per riempire un contenitore."
+
+msgid "A planned order a person has locked: MRP no longer changes its quantity or dates, still counts it as supply, and raises an action when it disagrees. Editing a planned order's quantity or due date firms it; Unfirm gives it back to MRP."
+msgstr "Un ordine pianificato bloccato da un utente: MRP non modifica più la sua quantità o le sue date, continua a considerarlo copertura e genera un'azione quando non concorda. Modificare la quantità o la data di scadenza di un ordine pianificato lo conferma; Rimuovi conferma lo restituisce a MRP."
 
 msgid "A point in one of Carbon's own flows that a workflow can watch — a job released, a quote accepted, a shipment posted — as opposed to a raw field change; it hands the workflow the records involved by id."
 msgstr "Un punto nei flussi di Carbon che un flusso di lavoro può osservare — un lavoro rilasciato, un'offerta accettata, una spedizione pubblicata — in contrasto con una modifica di campo grezzo; passa al flusso di lavoro i record coinvolti per id."
@@ -2570,8 +2582,8 @@ msgstr "Una prenotazione memorizzata di un centro di lavoro o di un operatore pe
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "Un SubCLIN: le 4 cifre del suo CLIN padre sullo stesso contratto, più 2 lettere o cifre, come 0001AA."
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply, or Expedite, Defer, Increase, Decrease or Cancel an open purchase order line or job. Apply it from the planning page, dismiss it, or assign it."
-msgstr "Una proposta che l'MRP scrive dopo ogni ciclo: ordinare o produrre nuova copertura, oppure accelerare, rimandare, aumentare, diminuire o annullare una riga di ordine di acquisto aperta o un ordine di produzione. Applicarla dalla pagina di pianificazione, scartarla o assegnarla."
+msgid "A suggestion MRP writes after each run: Order or Make new supply, or Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order. Apply it from the planning page, dismiss it, or assign it."
+msgstr "Una proposta che MRP genera dopo ogni esecuzione: ordinare o avviare la produzione di nuova copertura, oppure anticipare, posticipare, aumentare, diminuire o annullare una riga di ordine di acquisto aperta, un ordine di produzione o un ordine pianificato. Applicala dalla pagina di pianificazione, ignorala o assegnala."
 
 msgid "A supplier contact and location are optional"
 msgstr "Un contatto fornitore e un'ubicazione sono opzionali"
@@ -6543,6 +6555,9 @@ msgstr "Modello CAD"
 msgid "Calculate from BOM"
 msgstr "Calcola da BOM"
 
+msgid "Calculated <0/>"
+msgstr ""
+
 msgid "Calculated finished-good expiry"
 msgstr "Scadenza del prodotto finito calcolata"
 
@@ -6678,6 +6693,9 @@ msgstr "Annulla ordine"
 
 msgid "Cancel Picking List"
 msgstr "Annulla Lista di prelievo"
+
+msgid "Cancel planned order"
+msgstr "Annulla ordine pianificato"
 
 msgid "Cancel Purchase Order"
 msgstr "Annulla ordine d'acquisto"
@@ -8535,6 +8553,9 @@ msgstr "Copia i milestone, gli elementi, i link e i materiali, la manodopera e i
 msgid "Copy"
 msgstr "Copia"
 
+msgid "Copy {plain}"
+msgstr "Copia {plain}"
+
 msgid "Copy agreement number"
 msgstr "Copia numero accordo"
 
@@ -9012,6 +9033,9 @@ msgstr "Impossibile preparare l'immagine della regione per l'analisi"
 msgid "Could not read the document: {0}"
 msgstr "Non è stato possibile leggere il documento: {0}"
 
+msgid "Could not read the planned orders. The orders were sized from the planning actions instead."
+msgstr "Impossibile leggere gli ordini pianificati. Gli ordini sono stati dimensionati in base alle proposte di pianificazione."
+
 #. placeholder {0}: data.failed.length
 #. placeholder {0}: failure.readableId
 #. placeholder {1}: data.failed .map((f) => `${f.readableId} (${f.message})`) .join(", ")
@@ -9057,6 +9081,9 @@ msgstr "Impossibile caricare i documenti correlati. Aggiorna prima di crearne un
 
 msgid "Couldn't load the choices for this field."
 msgstr "Impossibile caricare le scelte per questo campo."
+
+msgid "Couldn't load the details"
+msgstr "Impossibile caricare i dettagli"
 
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "Impossibile caricare i file dei componenti, quindi non ne verrà inviato nessuno."
@@ -10245,6 +10272,9 @@ msgstr "Diminuisci {fieldLabel}"
 msgid "Decrease job {target} to {amount}"
 msgstr "Riduci ordine di produzione {target} a {amount}"
 
+msgid "Decrease planned order to {amount}"
+msgstr "Riduci ordine pianificato a {amount}"
+
 msgid "Decrease purchase order {target} to {amount}"
 msgstr "Riduci ordine di acquisto {target} a {amount}"
 
@@ -10409,6 +10439,9 @@ msgstr "Rinvia"
 
 msgid "Defer job {target} to {date}"
 msgstr "Posticipa ordine di produzione {target} a {date}"
+
+msgid "Defer planned order to {date}"
+msgstr "Posticipa ordine pianificato a {date}"
 
 msgid "Defer purchase order {target} to {date}"
 msgstr "Posticipa ordine di acquisto {target} a {date}"
@@ -12932,12 +12965,6 @@ msgstr "Errore durante l'eliminazione del file"
 msgid "Error downloading file"
 msgstr "Errore durante il download del file"
 
-msgid "Error fetching customer data"
-msgstr "Errore nel recupero dei dati del cliente"
-
-msgid "Error fetching supplier data"
-msgstr "Errore nel recupero dei dati del fornitore"
-
 msgid "Error loading assigned dispatches"
 msgstr "Errore nel caricamento degli Interventi di manutenzione Assegnati"
 
@@ -13174,12 +13201,6 @@ msgstr "Ogni codice fiscale in uso è associato"
 msgid "Every unit has a rate."
 msgstr "Ogni unità ha un tasso."
 
-msgid "Every unit is numbered up front, so serials can be printed before work starts."
-msgstr "Ogni unità riceve un numero fin dall'inizio, quindi i numeri di serie possono essere stampati prima che il lavoro inizi."
-
-msgid "Every unit is numbered when the job goes to the shop floor, so travelers can still be printed and jobs cancelled before release burn none."
-msgstr "Ogni unità riceve un numero quando l'ordine di produzione va all'officina, quindi i cartellini di produzione possono ancora essere stampati e gli ordini di produzione annullati prima del rilascio non consumano nessuno."
-
 msgid "Every user that matches the list's filters. Users this action does not apply to are skipped."
 msgstr "Ogni utente che corrisponde ai filtri dell'elenco. Gli utenti a cui questa azione non si applica vengono saltati."
 
@@ -13203,6 +13224,9 @@ msgstr "Tutta la Produzione di questo ciclo finisce in un unico Lotto. L'Officin
 
 msgid "Evidence"
 msgstr "Evidenza"
+
+msgid "Exact amount"
+msgstr "Importo esatto"
 
 msgid "Exceeds {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB total — remove some attachments to send."
 msgstr "Supera {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB totali — rimuovi alcuni allegati per inviare."
@@ -13364,6 +13388,9 @@ msgstr "Anticipa"
 msgid "Expedite job {target} to {date}"
 msgstr "Anticipa ordine di produzione {target} a {date}"
 
+msgid "Expedite planned order to {date}"
+msgstr "Anticipa ordine pianificato a {date}"
+
 msgid "Expedite purchase order {target} to {date}"
 msgstr "Anticipa ordine di acquisto {target} a {date}"
 
@@ -13466,6 +13493,9 @@ msgstr "La scadenza inizia quando il processo selezionato si avvia."
 
 msgid "Expiry trace"
 msgstr "Traccia scadenza"
+
+msgid "explode {explode}"
+msgstr "esplosione {explode}"
 
 msgid "Export"
 msgstr "Esporta"
@@ -13761,9 +13791,6 @@ msgstr "Impossibile caricare i parametri di configurazione"
 msgid "Failed to load customer assets"
 msgstr "Impossibile caricare le risorse del cliente"
 
-msgid "Failed to load customer part details"
-msgstr "Impossibile caricare i dettagli della parte cliente"
-
 msgid "Failed to load data"
 msgstr "Impossibile caricare i dati"
 
@@ -13772,9 +13799,6 @@ msgstr "Impossibile caricare i controlli in accettazione"
 
 msgid "Failed to load item data"
 msgstr "Impossibile caricare i dati dell'elemento"
-
-msgid "Failed to load item details"
-msgstr "Impossibile caricare i dettagli dell'articolo"
 
 msgid "Failed to load job operations"
 msgstr "Impossibile caricare le operazioni dell'ordine"
@@ -13815,17 +13839,17 @@ msgstr "Impossibile caricare le righe di spedizione"
 msgid "Failed to load shipments"
 msgstr "Impossibile caricare le spedizioni"
 
-msgid "Failed to load supplier part details"
-msgstr "Impossibile caricare i dettagli della parte fornitore"
-
 msgid "Failed to load supplier return lines"
 msgstr "Impossibile caricare le linee di reso del fornitore"
 
 msgid "Failed to load supplier returns"
 msgstr "Impossibile caricare i resi del fornitore"
 
-msgid "Failed to load the rental rates"
-msgstr "Impossibile caricare le tariffe di noleggio"
+msgid "Failed to load the supplier part"
+msgstr "Impossibile caricare la parte fornitore"
+
+msgid "Failed to load the suppliers"
+msgstr "Impossibile caricare i fornitori"
 
 msgid "Failed to load tracked entities"
 msgstr "Impossibile caricare le entità tracciate"
@@ -13923,9 +13947,6 @@ msgstr "Impossibile aggiornare la proprietà batch"
 msgid "Failed to update category markups"
 msgstr "Impossibile aggiornare i markup per categoria"
 
-msgid "Failed to update configuration parameter"
-msgstr "Impossibile aggiornare il parametro di configurazione"
-
 msgid "Failed to update count"
 msgstr "Impossibile aggiornare il conteggio"
 
@@ -13952,6 +13973,9 @@ msgstr "Impossibile aggiornare la riga offerta del fornitore"
 
 msgid "Failed to update the items"
 msgstr "Impossibile aggiornare gli articoli"
+
+msgid "Failed to update the planned order"
+msgstr "Impossibile aggiornare l'ordine pianificato"
 
 msgid "Failed to update the setting"
 msgstr "Impossibile aggiornare l'impostazione"
@@ -14054,6 +14078,9 @@ msgstr "Commissioni"
 
 msgid "FEFO (first-expiry-first-out)"
 msgstr "FEFO (primo scaduto-primo uscito)"
+
+msgid "Fence"
+msgstr "Vincolo temporale"
 
 msgid "Fetch"
 msgstr "Recupera"
@@ -14233,6 +14260,9 @@ msgstr "Il completamento è rifiutato finché ogni riga non è prelevata o marca
 
 msgid "Fire on quote lines, sales order lines and sales invoice lines."
 msgstr "Attiva su righe di offerta, righe di ordine di vendita e righe di fattura di vendita."
+
+msgid "Firm"
+msgstr "Conferma"
 
 msgid "First {count}"
 msgstr "Primi {count}"
@@ -15452,6 +15482,12 @@ msgstr "Quanti giorni dopo la data di calcolo lo sconto per pagamento anticipato
 msgid "How many days after the calculation date the full amount is due."
 msgstr "Quanti giorni dopo la data di calcolo l'importo completo è dovuto."
 
+msgid "How many days ahead MRP leaves its planned orders alone. A planned order that releases within the fence keeps its quantity and dates; MRP only suggests changes to it. A new need inside the fence is planned to release when the fence ends, with an Expedite you can apply to pull it in. Enter 0 for no fence."
+msgstr "Quanti giorni in anticipo MRP lascia invariati i propri ordini pianificati. Un ordine pianificato che viene rilasciato entro l'orizzonte di blocco della pianificazione mantiene la sua quantità e le sue date; MRP si limita a suggerire modifiche. Un nuovo fabbisogno entro l'orizzonte di blocco viene pianificato per essere rilasciato alla fine dell'orizzonte, con un'azione Anticipa che puoi applicare per anticiparlo. Inserisci 0 per nessun orizzonte di blocco."
+
+msgid "How many days ahead MRP leaves this item's planned orders alone. A planned order that releases within the fence keeps its quantity and dates; MRP only suggests changes to it. A new need inside the fence is planned to release when the fence ends, with an Expedite you can apply to pull it in. Leave empty to use the location's fence, or enter 0 for no fence on this item."
+msgstr "Quanti giorni in anticipo MRP lascia invariati gli ordini pianificati di questo articolo. Un ordine pianificato che viene rilasciato entro l'orizzonte di blocco della pianificazione mantiene la sua quantità e le sue date; MRP si limita a suggerire modifiche. Un nuovo fabbisogno entro l'orizzonte di blocco viene pianificato per essere rilasciato alla fine dell'orizzonte, con un'azione Anticipa che puoi applicare per anticiparlo. Lascia vuoto per usare l'orizzonte di blocco dell'ubicazione, oppure inserisci 0 per nessun orizzonte di blocco per questo articolo."
+
 msgid "How many days an open order may land from the date it is needed before MRP suggests moving it. Set in Settings → Planning; the default is 7 days."
 msgstr "Quanti giorni un ordine aperto può arrivare dalla data in cui è necessario prima che l'MRP suggerisca di spostarlo. Impostare in Impostazioni → Pianificazione; il valore predefinito è 7 giorni."
 
@@ -15973,6 +16009,9 @@ msgstr "Aumenta {fieldLabel}"
 
 msgid "Increase job {target} to {amount}"
 msgstr "Aumenta ordine di produzione {target} a {amount}"
+
+msgid "Increase planned order to {amount}"
+msgstr "Aumenta ordine pianificato a {amount}"
 
 msgid "Increase purchase order {target} to {amount}"
 msgstr "Aumenta ordine di acquisto {target} a {amount}"
@@ -17068,6 +17107,9 @@ msgstr "Mantieni articoli corrispondenti"
 msgid "Keep mine"
 msgstr "Mantieni le mie"
 
+msgid "Keep my numbers"
+msgstr "Mantieni i miei numeri"
+
 msgid "Keep navigation open"
 msgstr "Mantieni navigazione aperta"
 
@@ -17085,6 +17127,9 @@ msgstr "Mantieni Aperto"
 
 msgid "Keep picking"
 msgstr "Continua il prelievo"
+
+msgid "Keep your numbers through plan updates?"
+msgstr "Mantenere i numeri durante gli aggiornamenti del piano?"
 
 msgid "Keeps orders, quotes, and settings behind a second check"
 msgstr "Mantiene ordini, offerte e impostazioni dietro un secondo controllo"
@@ -17975,6 +18020,15 @@ msgstr "Ubicazione / Articolo"
 msgid "Location code"
 msgstr "Codice ubicazione"
 
+msgid "Location default"
+msgstr "Ubicazione predefinita"
+
+msgid "Location default: {locationTimeFenceDays, plural, one {# day} other {# days}}"
+msgstr "Valore dell'ubicazione: {locationTimeFenceDays, plural, one {# giorno} other {# giorni}}"
+
+msgid "Location default: no fence"
+msgstr "Valore dell'ubicazione: nessun orizzonte di blocco"
+
 msgid "Location Name"
 msgstr "Nome Ubicazione"
 
@@ -18261,6 +18315,14 @@ msgstr "Parte principale della vita economica (%)"
 
 msgid "Make"
 msgstr "Produrre"
+
+#. placeholder {0}: status?.shortfall
+msgid "Make {0} × {substitute} for this job"
+msgstr "Produci {0} × {substitute} per questo ordine di produzione"
+
+#. placeholder {0}: status?.shortfall
+msgid "Make {0} for this job"
+msgstr "Produci {0} per questo lavoro"
 
 msgid "Make {amount} for {date}"
 msgstr "Produci {amount} per {date}"
@@ -19420,8 +19482,8 @@ msgstr "Necessita correzione"
 msgid "Needs job"
 msgstr "Necessita di lavoro"
 
-msgid "Needs ordering"
-msgstr "Da ordinare"
+msgid "Needs ordering or making"
+msgstr "Da ordinare o produrre"
 
 msgid "Needs review"
 msgstr "Necessita revisione"
@@ -21161,6 +21223,12 @@ msgstr "Nessun video aggiunto"
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "Non c'è giacenza in deposito registrata per questo articolo. Puoi comunque farne un prelievo — la giacenza andrà negativa fino a quando il conteggio non sarà riconciliato."
 
+msgid "No work center"
+msgstr "Nessun centro di lavoro"
+
+msgid "No work center at this location can run this operation, so it isn't on the schedule. Give it a work center that runs its process, or add its process to a work center at this location."
+msgstr "Nessun centro di lavoro di questa ubicazione può eseguire questa operazione, quindi non compare nel programma. Assegnagli un centro di lavoro che esegue il suo processo, oppure aggiungi il suo processo a un centro di lavoro di questa ubicazione."
+
 msgid "No work center utilization data within range"
 msgstr "Nessun dato di utilizzo del centro di lavoro nell'intervallo"
 
@@ -22571,6 +22639,9 @@ msgstr "Conto lavoro"
 msgid "Outstanding"
 msgstr "In sospeso"
 
+msgid "over <0/>"
+msgstr "oltre <0/>"
+
 msgid "Over estimate first"
 msgstr "Sovrastima prima"
 
@@ -23271,6 +23342,9 @@ msgstr "Scegli una dimensione Carbon e il target provider su cui viene contabili
 msgid "Pick a column to sort by"
 msgstr "Scegli una colonna per ordinare"
 
+msgid "Pick a customer contact or teammate, or type an email and press Enter"
+msgstr "Scegli un contatto del cliente o un collega, oppure digita un'email e premi Invio"
+
 msgid "Pick a customer, a customer type, or All Customers to view their pricing."
 msgstr "Scegli un cliente, un tipo di cliente o Tutti i clienti per visualizzare i loro prezzi."
 
@@ -23507,6 +23581,15 @@ msgstr "Ordine Pianificato"
 msgid "Planned order = MRP suggestion to cover projected demand based on the item's reorder policy (or manually added)."
 msgstr "Ordine pianificato = proposta MRP per coprire il fabbisogno previsto in base alla politica di riordino dell'articolo (o aggiunto manualmente)."
 
+msgid "Planned order firmed"
+msgstr "Ordine pianificato confermato"
+
+msgid "Planned order returned to MRP"
+msgstr "Ordine pianificato restituito a MRP"
+
+msgid "Planned Orders"
+msgstr "Ordini pianificati"
+
 msgid "Planned purchase order"
 msgstr "Ordine d'acquisto pianificato"
 
@@ -23578,6 +23661,15 @@ msgstr "I cicli di pianificazione hanno suggerito il rifornimento fino a un mult
 
 msgid "Planning shows only the actions and suggested orders due within this many days. Leave empty to use the company default, or enter 0 to show everything for this item."
 msgstr "La pianificazione mostra solo le azioni e gli ordini suggeriti dovuti entro questo numero di giorni. Lascia vuoto per usare il valore predefinito dell'azienda, oppure inserisci 0 per mostrare tutto per questo articolo."
+
+msgid "Planning time fence"
+msgstr "Orizzonte di blocco della pianificazione"
+
+msgid "Planning time fence (days)"
+msgstr "Orizzonte di blocco della pianificazione (giorni)"
+
+msgid "Planning time fence days"
+msgstr "Orizzonte di blocco della pianificazione (giorni)"
 
 msgid "Planning's lower bound on a suggested replenishment quantity; distinct from a supplier's MOQ, which lives on the supplier-part record."
 msgstr "Limite inferiore della pianificazione su una quantità di rifornimento suggerita; distinto dal MOQ di un fornitore, che risiede nel record della parte del fornitore."
@@ -23768,6 +23860,9 @@ msgstr "Guard basate su predicati che si attivano sulle righe di vendita. Blocca
 
 msgid "Predict lead time"
 msgstr "Prevedi il lead time"
+
+msgid "Predict lead time from the shop schedule"
+msgstr "Prevedi il lead time dalla pianificazione dell'officina"
 
 msgid "Predicting lead time…"
 msgstr "Previsione del lead time…"
@@ -24287,6 +24382,9 @@ msgstr "Giacenza prevista per settimana"
 
 msgid "Projected stock"
 msgstr "Stock previsto"
+
+msgid "Projected stock {stock}"
+msgstr "Giacenza prevista {stock}"
 
 msgid "Projected stock by week"
 msgstr "Giacenza proiettata per settimana"
@@ -25715,6 +25813,9 @@ msgstr "Impostazione del controllo di rilascio aggiornata"
 msgid "Release date"
 msgstr "Data di rilascio"
 
+msgid "Release Date"
+msgstr "Data di rilascio"
+
 msgid "Release Items"
 msgstr "Rilascia Articoli"
 
@@ -25738,6 +25839,9 @@ msgstr "Rilasciato"
 
 msgid "Released date"
 msgstr "Data di rilascio"
+
+msgid "Released inside the planning time fence: MRP keeps its quantity and dates."
+msgstr "Rilasciato entro l'orizzonte di blocco della pianificazione: MRP mantiene quantità e date."
 
 msgid "Released items bill on the next invoice run, within the line's funding."
 msgstr "Gli articoli rilasciati vengono fatturati nella prossima esecuzione di fatturazione, entro i fondi della riga."
@@ -27481,6 +27585,9 @@ msgstr "Salva Metodo"
 msgid "Save signature"
 msgstr "Salva firma"
 
+msgid "Save Step"
+msgstr "Salva Passaggio"
+
 msgid "Save the form you're editing"
 msgstr "Salva il modulo che stai modificando"
 
@@ -27550,6 +27657,9 @@ msgstr "Salvataggio {0}/{1}"
 
 msgid "Saving a copy of your current data"
 msgstr "Salvataggio di una copia dei dati attuali"
+
+msgid "Saving this change firms the planned order. MRP then keeps its quantity and dates, and raises a planning action when it disagrees. Unfirm gives the order back to MRP."
+msgstr "Salvando questa modifica l'ordine pianificato viene confermato. MRP mantiene quindi quantità e date e genera un'azione di pianificazione quando non concorda. Annullare la conferma restituisce l'ordine a MRP."
 
 msgid "Saving..."
 msgstr "Salvataggio in corso..."
@@ -27689,6 +27799,9 @@ msgstr "Scarto {0}"
 
 msgid "Scrap / Cost of Quality"
 msgstr "Scarto / Costo della Qualità"
+
+msgid "scrap +{scrap}"
+msgstr "scarto +{scrap}"
 
 msgid "Scrap Percent"
 msgstr "Percentuale di Scarto"
@@ -28497,9 +28610,6 @@ msgstr "Numeri di serie ricevuti"
 
 msgid "Serial numbers to return"
 msgstr "Numeri di serie da restituire"
-
-msgid "Serial or Batch"
-msgstr "Seriale o Lotto"
 
 msgid "Serial or Batch Tracking Required"
 msgstr "Tracciamento Seriale o Batch Richiesto"
@@ -30654,6 +30764,9 @@ msgstr "Grafico di copertura e fabbisogno su {weeks} settimane: la giacenza prev
 msgid "Supply and demand chart: no data."
 msgstr "Grafico di copertura e fabbisogno: nessun dato."
 
+msgid "Supply MRP suggests for one item at one location and week: a job to make or a purchase to buy, sized by the item's reorder policy. MRP may change or delete it on each run until a person firms or converts it. It is not a Planned job or Planned purchase order, which are documents."
+msgstr "Copertura proposta da MRP per un articolo in un'ubicazione e in una settimana: un ordine di produzione da realizzare o un acquisto da effettuare, dimensionato in base alla politica di riordino dell'articolo. MRP può modificarla o eliminarla a ogni esecuzione finché una persona non la consolida o non la converte. Non è un Ordine di produzione pianificato né un Ordine di acquisto pianificato, che sono documenti."
+
 msgid "Support"
 msgstr "Supporto"
 
@@ -31702,8 +31815,8 @@ msgstr "Il metodo della qualità a otto discipline, modellato con le attività d
 msgid "The employee accountable for this cost center — when purchase order approvals are on, they're the approver for spend posted against it."
 msgstr "Il dipendente responsabile di questo centro di costo — quando le approvazioni degli ordini di acquisto sono attivate, è l'approvatore della spesa registrata contro di esso."
 
-msgid "The enable resets each item's stock to its on-hand quantity at the cutover date, at the unit cost below. Review the cost of every Average item."
-msgstr "L'attivazione reimposta la giacenza di ogni articolo sulla quantità disponibile alla data di cutover, al costo unitario sottostante. Controlla il costo di ogni articolo con metodo della media."
+msgid "The enable resets each item's stock to its on-hand quantity at the cutover date, at the unit cost below. Review the cost of every item: a FIFO or LIFO item opens at the value of its cost layers unless you enter another cost."
+msgstr "L'attivazione riporta la giacenza di ogni articolo alla quantità disponibile alla data del passaggio, al costo unitario indicato sotto. Verifica il costo di ogni articolo: un articolo FIFO o LIFO parte dal valore dei suoi livelli di costo, a meno che tu non inserisca un altro costo."
 
 msgid "The end date of the lease"
 msgstr "La data di fine della locazione"
@@ -31944,6 +32057,12 @@ msgstr "Il costo dell'ordine di produzione va a questa attività."
 
 msgid "The job's output enters the project's stock instead of unassigned stock"
 msgstr "L'output del lavoro entra nello stock del progetto invece dello stock non assegnato"
+
+msgid "The job's own units are numbered when it goes to the shop floor, so travelers can still be printed and jobs cancelled before release burn none. A Make to Order subassembly's units are numbered the first time they are worked on."
+msgstr "Le unità proprie dell'ordine di produzione ricevono un numero quando va in officina, quindi i cartellini di produzione possono ancora essere stampati e gli ordini di produzione annullati prima del rilascio non consumano numeri. Le unità di un sottoassieme in produzione su commessa ricevono un numero la prima volta che vengono lavorate."
+
+msgid "The job's own units are numbered when it is created, so serials can be printed before work starts. A Make to Order subassembly's units are numbered the first time they are worked on."
+msgstr "Le unità proprie dell'ordine di produzione ricevono un numero alla sua creazione, quindi i numeri di serie possono essere stampati prima che il lavoro inizi. Le unità di un sottoassieme in produzione su commessa ricevono un numero la prima volta che vengono lavorate."
 
 msgid "The job's position in its location's schedule queue — a fractional number Carbon computes from the due date and deadline type, not a Low/High rating."
 msgstr "La posizione del lavoro nella coda di pianificazione della sua ubicazione — un numero frazionario che Carbon calcola dalla data di scadenza e dal tipo di scadenza, non una valutazione Basso/Alto."
@@ -32745,8 +32864,8 @@ msgstr "Il nome utente del bot"
 msgid "The users in this group; group-scoped permissions and notifications apply to each member, and users may belong to multiple groups (effective permissions are the union)."
 msgstr "Gli utenti in questo gruppo; i permessi e le notifiche con ambito di gruppo si applicano a ogni membro e gli utenti possono appartenere a più gruppi (le autorizzazioni effettive sono l'unione)."
 
-msgid "The value of the cost layers dated before the cutover."
-msgstr "Il valore dei livelli di costo antecedenti alla data di cutover."
+msgid "The value of the cost layers dated before the cutover: <0/>"
+msgstr "Il valore dei livelli di costo datati prima del passaggio: <0/>"
 
 msgid "The values break a rule on this record."
 msgstr "I valori violano una regola su questo record."
@@ -34157,6 +34276,9 @@ msgstr "Attiva i componenti integrati"
 msgid "Turn on to create one picking list for each job when it is released."
 msgstr "Attiva per creare una lista di prelievo per ogni ordine di produzione al suo rilascio."
 
+msgid "Turn planned orders into documents: ordering a week's Order or Make suggestion creates Planned jobs or Planned purchase order lines and marks that week's planned orders Converted, one per job or line created. Not the same as Release, which moves a Planned job or purchase order to its next status."
+msgstr "Attiva per creare una lista di prelievo per ogni ordine di produzione al suo rilascio."
+
 msgid "Turned off sync"
 msgstr "Sincronizzazione disattivata"
 
@@ -34346,6 +34468,9 @@ msgstr "Pagamenti non scontati ancora da venire, per esercizio fiscale, meno gli
 
 msgid "Undo"
 msgstr "Annulla"
+
+msgid "Unfirm"
+msgstr "Annulla consolidamento"
 
 msgid "Unfurl Links"
 msgstr "Espandi i link"
@@ -34938,6 +35063,10 @@ msgstr "Utilizza Sotto-insieme"
 
 msgid "Use the Bill of Materials"
 msgstr "Usa la Distinta base"
+
+#. placeholder {0}: item.readableId
+msgid "Use the calculated cost for {0}"
+msgstr ""
 
 msgid "Use the record's value"
 msgstr "Usa il valore del record"
@@ -36735,6 +36864,9 @@ msgstr "La tua firma"
 
 msgid "Your source data is accessible and reasonably clean"
 msgstr "I tuoi dati di origine sono accessibili e ragionevolmente puliti"
+
+msgid "Your team"
+msgstr "Il tuo team"
 
 msgid "Your team can free up time to learn Carbon and load your data"
 msgstr "Il tuo team può liberare tempo per imparare Carbon e caricare i tuoi dati"

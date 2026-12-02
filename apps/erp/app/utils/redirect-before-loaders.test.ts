@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { redirect, redirectBeforeLoaders } from "@carbon/utils";
+import { redirect, redirectBeforeLoaders } from "@carbon/utils/redirect";
 import {
   createStaticHandler,
   type LoaderFunctionArgs,
@@ -93,6 +93,35 @@ describe("redirectBeforeLoaders", () => {
     })) as Response;
     expect(response.headers.get("Location")).toBe("/x/operations");
     expect(parentLoader).not.toHaveBeenCalled();
+  });
+
+  // Middleware sees React Router's `_routes`; in the page URL it makes a later
+  // reload run only those loaders.
+  it("forwards the query without _routes", async () => {
+    const indexLoader = ({ request }: LoaderFunctionArgs) => {
+      throw redirect(`/x/setup/chart${new URL(request.url).search}`);
+    };
+    const handler = createStaticHandler([
+      {
+        id: "setup",
+        path: "/x/setup",
+        loader: indexLoader,
+        middleware: [redirectBeforeLoaders(indexLoader)]
+      }
+    ]);
+    const request = new Request(
+      "http://erp/x/setup?date=2026-11-01&_routes=root%2Cx"
+    );
+    const response = (await handler.query(request, {
+      requestContext: new RouterContextProvider(),
+      generateMiddlewareResponse: async (query) => {
+        const inner = await query(request);
+        return inner instanceof Response ? inner : new Response("rendered");
+      }
+    })) as Response;
+    expect(response.headers.get("Location")).toBe(
+      "/x/setup/chart?date=2026-11-01"
+    );
   });
 
   it("leaves the details URL alone", async () => {

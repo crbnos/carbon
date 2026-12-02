@@ -36,7 +36,7 @@ import {
   Tr,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuLandmark, LuPlus } from "react-icons/lu";
@@ -51,6 +51,7 @@ import {
   Submit,
   TextArea
 } from "~/components/Form";
+import Money from "~/components/Money";
 import { UpgradeOverlaySection } from "~/components/UpgradeOverlay";
 import {
   useCompanyToday,
@@ -257,7 +258,10 @@ function FinancingCards({
                       <Td>{event.eventType}</Td>
                       <Td>{lineLabel(event.customerContractLineId)}</Td>
                       <Td className="text-right tabular-nums">
-                        {formatMoney.format(Number(event.amount))}
+                        <Money
+                          value={Number(event.amount)}
+                          currency={financing.currencyCode}
+                        />
                       </Td>
                       <Td className="tabular-nums">
                         {event.completedDate
@@ -371,12 +375,20 @@ function FinancingCards({
                         <FinancingStatus status={request.status} />
                       </Td>
                       <Td className="text-right tabular-nums">
-                        {formatMoney.format(Number(request.requestedAmount))}
+                        <Money
+                          value={Number(request.requestedAmount)}
+                          currency={financing.currencyCode}
+                        />
                       </Td>
                       <Td className="text-right tabular-nums">
-                        {request.approvedAmount === null
-                          ? "—"
-                          : formatMoney.format(Number(request.approvedAmount))}
+                        {request.approvedAmount === null ? (
+                          "—"
+                        ) : (
+                          <Money
+                            value={Number(request.approvedAmount)}
+                            currency={financing.currencyCode}
+                          />
+                        )}
                       </Td>
                     </Tr>
                   ))}

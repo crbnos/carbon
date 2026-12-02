@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { round } from "@carbon/database/precision";
 import {
   Card,
   CardContent,
@@ -15,11 +16,11 @@ import {
   Thead,
   Tr
 } from "@carbon/react";
-import { round, SCALE_FORMAT } from "@carbon/utils";
+import { SCALE_FORMAT } from "@carbon/utils/format";
 import { Trans } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
 import { DateTime, Hyperlink } from "~/components";
-import { useCurrencyFormatter } from "~/hooks";
+import Money from "~/components/Money";
 import { path } from "~/utils/path";
 import {
   aggregateApplications,
@@ -103,8 +104,6 @@ const PaymentApplications = ({
   baseCurrency,
   paymentTotal
 }: PaymentApplicationsProps) => {
-  const currencyFormatter = useCurrencyFormatter({ currency: baseCurrency });
-  const documentFormatter = useCurrencyFormatter({ currency: paymentCurrency });
   const applications = aggregateApplications(splits);
   const rateFormatter = useNumberFormatter(SCALE_FORMAT);
 
@@ -240,20 +239,32 @@ const PaymentApplications = ({
                     <DateTime value={a.appliedDate} variant="date" />
                   </Td>
                   <Td className="text-right tabular-nums">
-                    {currencyFormatter.format(Number(a.appliedAmount))}
+                    <Money
+                      value={Number(a.appliedAmount)}
+                      currency={baseCurrency}
+                    />
                     {isForeign && (
                       <div className="text-xs text-muted-foreground">
-                        {documentFormatter.format(Number(a.sourceAmount ?? 0))}
+                        <Money
+                          value={Number(a.sourceAmount ?? 0)}
+                          currency={paymentCurrency}
+                        />
                       </div>
                     )}
                   </Td>
                   {hasAdjustments && (
                     <>
                       <Td className="text-right tabular-nums">
-                        {currencyFormatter.format(Number(a.discountAmount))}
+                        <Money
+                          value={Number(a.discountAmount)}
+                          currency={baseCurrency}
+                        />
                       </Td>
                       <Td className="text-right tabular-nums">
-                        {currencyFormatter.format(Number(a.writeOffAmount))}
+                        <Money
+                          value={Number(a.writeOffAmount)}
+                          currency={baseCurrency}
+                        />
                       </Td>
                     </>
                   )}
@@ -268,9 +279,10 @@ const PaymentApplications = ({
                           .join(" / ")}
                       </Td>
                       <Td className="text-right tabular-nums">
-                        {currencyFormatter.format(
-                          Number(a.fxGainLossAmount ?? 0)
-                        )}
+                        <Money
+                          value={Number(a.fxGainLossAmount ?? 0)}
+                          currency={baseCurrency}
+                        />
                       </Td>
                     </>
                   )}
@@ -286,15 +298,24 @@ const PaymentApplications = ({
                 </Td>
                 <Td />
                 <Td className="text-right tabular-nums font-semibold">
-                  {currencyFormatter.format(total("appliedAmount"))}
+                  <Money
+                    value={total("appliedAmount")}
+                    currency={baseCurrency}
+                  />
                 </Td>
                 {hasAdjustments && (
                   <>
                     <Td className="text-right tabular-nums font-semibold">
-                      {currencyFormatter.format(total("discountAmount"))}
+                      <Money
+                        value={total("discountAmount")}
+                        currency={baseCurrency}
+                      />
                     </Td>
                     <Td className="text-right tabular-nums font-semibold">
-                      {currencyFormatter.format(total("writeOffAmount"))}
+                      <Money
+                        value={total("writeOffAmount")}
+                        currency={baseCurrency}
+                      />
                     </Td>
                   </>
                 )}
@@ -306,7 +327,7 @@ const PaymentApplications = ({
                 </Td>
                 <Td />
                 <Td className="text-right tabular-nums">
-                  {documentFormatter.format(unapplied)}
+                  <Money value={unapplied} currency={paymentCurrency} />
                 </Td>
                 {columnCount > 3 && <Td colSpan={columnCount - 3} />}
               </Tr>

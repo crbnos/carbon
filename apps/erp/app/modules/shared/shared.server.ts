@@ -5,7 +5,12 @@
 import { NotFoundError } from "@carbon/api/errors";
 import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
-import type { AnyOfGate, PageGate } from "@carbon/database/access";
+import {
+  type AnyOfGate,
+  anyOf,
+  ITEM_PAGES,
+  type PageGate
+} from "@carbon/database/access";
 import { StripeConnect } from "@carbon/ee";
 import {
   type SyncedEntityType,
@@ -42,7 +47,7 @@ import {
   getOrCreateConnectAccount,
   isStaleConnectAccountError
 } from "@carbon/stripe/connect.server";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { z } from "zod";
 import { storageTypesGate } from "~/modules/inventory/inventory.models";
 import { nonConformancePriority } from "~/modules/quality/quality.models";
@@ -1059,6 +1064,59 @@ export const getBase64ImageFromSupabase = defineServiceFn({
   }
 });
 
+/** The gates of the screens that show the planning weeks. */
+const planningScreens: AnyOfGate = {
+  anyOf: [
+    { "production.materialPlanning": "View" },
+    { "production.demandForecasts": "View" },
+    { "purchasing.materialPlanning": "View" },
+    ...anyOf(ITEM_PAGES, "View")
+  ]
+};
+
+/**
+ * List the weekly planning periods of a location.
+ *
+ * @remarks
+ * The weeks the planning screens show, from the week of the location's today,
+ * earliest first. A week runs Sunday to Saturday. It adds the weeks missing
+ * from the calendar, as each planning screen does when it opens, so it is a
+ * write. Pass the ids, in this order, as `periods` to
+ * `production_getProductionPlanning`, `production_getProductionProjections`,
+ * `purchasing_getPurchasingPlanning`, `items_getItemDemand` and
+ * `items_getDemandForecastSources`. Needs View on a page whose screen shows
+ * these weeks, as each planning screen does: Material Planning in Production
+ * or Purchasing, Demand Forecasts, or an item page.
+ *
+ * @param locationId - The location whose today starts the first week.
+ *
+ * @mcp
+ */
+export const getPlanningPeriods = defineServiceFn({
+  input: z.object({ locationId: z.string().min(1) }),
+  // Each planning screen gates on its own page, so `run` admits a viewer of
+  // any of them, exactly as their routes do.
+  permission: "employee",
+  async run(ctx, { locationId }) {
+    if (!ctx.can(planningScreens)) {
+      return ctx.error(
+        "forbidden",
+        "Planning periods need View on Material Planning, Demand Forecasts or an item page"
+      );
+    }
+    const owned = await service.refuseUnlessOwned(ctx, "location", {
+      id: locationId
+    });
+    if (owned) return owned;
+    return service.getPlanningWeeks(
+      ctx.asCaller.supabase,
+      ctx.asSystem.pg,
+      locationId,
+      ctx.company.id
+    );
+  }
+});
+
 /**
  * Get countries
  *
@@ -1245,7 +1303,8 @@ export const upsertSavedView = defineServiceFn({
     filters: z.array(z.string()).optional(),
     sorts: z.array(z.string()).optional(),
     columnPinning: z.record(z.string(), z.unknown()).optional(),
-    columnVisibility: z.record(z.string(), z.unknown()).optional(),
+    // Stored as sent (not through payload), so only booleans.
+    columnVisibility: z.record(z.string(), z.boolean()).optional(),
     columnOrder: z.array(z.string()).optional()
   }),
   permission: "employee",
@@ -1255,9 +1314,13 @@ export const upsertSavedView = defineServiceFn({
       await service.upsertSavedView(
         ctx.asCaller.supabase,
         // The view keeps its creator: an update stamps only who changed it.
-        payload(ctx, input)
-          .withUser()
-          .for(input.id ? "update" : "create") as never
+        {
+          ...payload(ctx, input)
+            .withUser()
+            .for(input.id ? "update" : "create"),
+          // Column ids, not audit fields: payload would stamp the createdBy/updatedBy columns.
+          columnVisibility: input.columnVisibility
+        } as never
       )
     );
   }

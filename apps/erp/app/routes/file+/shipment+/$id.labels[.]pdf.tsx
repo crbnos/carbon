@@ -6,8 +6,8 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getTaggedShipmentTracking } from "@carbon/database/shipment-tracking";
 import { ProductLabelPDF } from "@carbon/documents/pdf";
 import { getLogger } from "@carbon/logger";
-import type { TrackedEntityAttributes } from "@carbon/utils";
-import { labelSizes } from "@carbon/utils";
+import { labelSizes } from "@carbon/utils/labels";
+import type { TrackedEntityAttributes } from "@carbon/utils/types";
 import { renderToStream } from "@react-pdf/renderer";
 import type { LoaderFunctionArgs } from "react-router";
 import {

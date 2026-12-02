@@ -4,17 +4,18 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { Combobox, cn, DatePicker, HStack, VStack } from "@carbon/react";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { parseDate } from "@internationalized/date";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import type { LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData } from "react-router";
 import { Table } from "~/components";
+import Money from "~/components/Money";
 import {
-  useCurrencyFormatter,
+  useBaseCurrency,
   usePercentFormatter,
   useQuantityFormatter,
   useUrlParams
@@ -96,7 +97,7 @@ export default function RentalUtilizationRoute() {
     useLoaderData<typeof loader>();
   const { t } = useLingui();
   const [, setParams] = useUrlParams();
-  const currencyFormatter = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
   const percentFormatter = usePercentFormatter();
   const quantityFormatter = useQuantityFormatter();
 
@@ -144,7 +145,7 @@ export default function RentalUtilizationRoute() {
     const percent = (value: number | null) =>
       value === null ? "" : percentFormatter.format(value);
     const numberCell =
-      (render: (row: UtilizationDisplayRow) => string) =>
+      (render: (row: UtilizationDisplayRow) => ReactNode) =>
       ({ row }: { row: { original: UtilizationDisplayRow } }) => (
         <span
           className={cn(
@@ -202,9 +203,9 @@ export default function RentalUtilizationRoute() {
       {
         accessorKey: "recognizedIncome",
         header: t`Recognized Income`,
-        cell: numberCell((row) =>
-          currencyFormatter.format(row.recognizedIncome)
-        ),
+        cell: numberCell((row) => (
+          <Money value={row.recognizedIncome} currency={baseCurrency} />
+        )),
         meta: {
           exportValue: (row: UtilizationDisplayRow) => row.recognizedIncome
         }
@@ -219,7 +220,7 @@ export default function RentalUtilizationRoute() {
         }
       }
     ];
-  }, [t, currencyFormatter, percentFormatter, quantityFormatter]);
+  }, [t, baseCurrency, percentFormatter, quantityFormatter]);
 
   const filters = (
     <HStack>

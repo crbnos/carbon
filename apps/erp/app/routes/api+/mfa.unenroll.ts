@@ -10,7 +10,7 @@ import {
   setAuthSession
 } from "@carbon/auth/session.server";
 import { Ratelimit, redis } from "@carbon/kv";
-import { getClientIp } from "@carbon/utils";
+import { getClientIp } from "@carbon/utils/headers";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 

@@ -14,28 +14,28 @@ import { holdsGate } from "@carbon/database/access";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { data } from "react-router";
-import type { erpPosting } from "~/services/erp";
+import type { erpPosting } from "#/services/erp";
 import {
   completeQuantityValidator,
   scrapQuantityValidator
-} from "~/services/models";
+} from "#/services/models";
 import {
   abilityBlockRefusal,
   finishJobOperation,
   getRequiredScanShortfall,
   insertProductionQuantity
-} from "~/services/operations.service";
-import { autoPrintOperationLabel } from "~/services/printing.server";
-import { checkStrictBackflush } from "~/services/quality.server";
+} from "#/services/operations.service";
+import { autoPrintOperationLabel } from "#/services/printing.server";
+import { checkStrictBackflush } from "#/services/quality.server";
 import {
   resolveWorkUnit,
   SELECT_UNIT_FIRST
-} from "~/services/work-unit.server";
-import { readOrigin, withOrigin } from "~/utils/origin";
-import { path } from "~/utils/path";
+} from "#/services/work-unit.server";
+import { readOrigin, withOrigin } from "#/utils/origin";
+import { path } from "#/utils/path";
 import { insertProductionQuantityIfCurrent } from "./production-quantity.server";
 
 const log = getLogger("mes");

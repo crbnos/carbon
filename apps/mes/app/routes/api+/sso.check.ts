@@ -6,7 +6,7 @@ import { assertIsPost } from "@carbon/auth";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getSsoConnectionByDomain, isSsoEnabled } from "@carbon/ee/sso.server";
 import { Ratelimit, redis } from "@carbon/kv";
-import { getClientIp } from "@carbon/utils";
+import { getClientIp } from "@carbon/utils/headers";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 

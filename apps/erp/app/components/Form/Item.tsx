@@ -30,6 +30,7 @@ import {
   TooltipTrigger,
   useDisclosure
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LuFilter, LuTriangleAlert } from "react-icons/lu";
@@ -303,7 +304,11 @@ const Item = ({
 
   return (
     <>
-      <FormControl isInvalid={!!error} className="w-full">
+      <FormControl
+        data-testid={getTestId("field", name)}
+        isInvalid={!!error}
+        className="w-full"
+      >
         {type && inlineField.showLabel && (
           <FormLabel
             htmlFor={name}
@@ -371,7 +376,7 @@ const Item = ({
           {canSwitchItemType && !props.inline && (
             <DropdownMenu>
               <Tooltip>
-                <TooltipTrigger>
+                <TooltipTrigger asChild>
                   <DropdownMenuTrigger asChild>
                     <IconButton
                       type="button"

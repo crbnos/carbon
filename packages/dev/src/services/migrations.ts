@@ -45,7 +45,8 @@ export async function waitForPostgres(db: DbTarget, timeoutMs = 60_000) {
   throw new Error(`postgres did not accept queries within ${timeoutMs}ms`);
 }
 
-// Block until Kong answers for both PostgREST and GoTrue. After a hibernated
+// Block until Kong answers for both PostgREST and GoTrue (or PostgREST alone,
+// in a stack with no GoTrue). After a hibernated
 // stack is started again the ports open well before these two can serve, and
 // the request that woke the stack is waiting on exactly them.
 export async function waitForApi(
@@ -53,7 +54,10 @@ export async function waitForApi(
   // The service key: the gateway serves bare /rest/v1/ (the OpenAPI document)
   // to the service role only, as the hosted platform does.
   serviceKey: string,
-  timeoutMs = 60_000
+  {
+    timeoutMs = 60_000,
+    auth = true
+  }: { timeoutMs?: number; auth?: boolean } = {}
 ) {
   const up = async (path: string) => {
     try {
@@ -67,7 +71,7 @@ export async function waitForApi(
     }
   };
   const both = async () =>
-    (await up("/rest/v1/")) && (await up("/auth/v1/health"));
+    (await up("/rest/v1/")) && (!auth || (await up("/auth/v1/health")));
   if (await waitUntil(both, { timeoutMs, intervalMs: 500 })) return;
   throw new Error(`the API did not answer within ${timeoutMs}ms`);
 }
@@ -145,7 +149,7 @@ export async function applyBootstrapSql(root: string, db: DbTarget) {
 // `session_authorization=postgres` as non-superuser (`is_superuser=off`), so
 // the CLI cannot INSERT migration bookkeeping rows into
 // `supabase_migrations.schema_migrations` as `postgres`.
-async function applyMigrations(
+export async function applyMigrations(
   root: string,
   db: DbTarget
 ): Promise<{ applied: boolean }> {
@@ -287,7 +291,7 @@ export function databaseTasks(
 // one place policies are authored; migrations only create tables. Callers run it after
 // migrations (which create the tables) and after type regen, so a manifest problem
 // fails loudly without leaving the generated types stale.
-async function syncAuthz(root: string, db: DbTarget): Promise<string> {
+export async function syncAuthz(root: string, db: DbTarget): Promise<string> {
   const r = await execa(
     "pnpm",
     ["--silent", "--filter", "@carbon/database", "run", "authz", "sync"],

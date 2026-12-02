@@ -49,6 +49,8 @@ source ./setup.sh   # adds crbn to PATH + installs shell wrapper
 | `crbn status` | Port assignment + container health. |
 | `crbn status --json` | The slot and containers as JSON, for scripts and agents. |
 | `crbn migrate` | Apply DB migrations against the running stack. |
+| `crbn migrate` with `CI` set | Boot only Postgres, Storage, GoTrue and Realtime to migrate (GitHub's runners set `CI`). |
+| `crbn e2e` | Build the empty database the e2e database tests run on, in a checkout with no stack: Postgres, Redis, PostgREST and the gateway, on ports of their own, with the triggers no test reads turned off (`--all-triggers` keeps them). Leaves it running; `docker compose -p crbn-e2e down` stops it. |
 
 `CARBON_DEV_APPS` skips the picker: `CARBON_DEV_APPS=erp,mes,email crbn up`.
 Comma-separated, from `erp`, `mes`, `assembler`, `email`, `studio` — unrecognized names

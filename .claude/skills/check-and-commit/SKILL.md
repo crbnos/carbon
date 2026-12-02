@@ -80,7 +80,6 @@ pnpm exec oxlint --fix --no-error-on-unmatched-pattern <changed paths>
 pnpm exec oxfmt --no-error-on-unmatched-pattern <changed paths>
 
 # Gate 2b — conformance checks (only if CONFORMANCE_RELEVANT; ~5 s)
-[ -f packages/config/dist/vitest.mjs ] || pnpm --filter @carbon/config build
 pnpm --filter @carbon/checks exec vitest run src/run.test.ts
 # Must exit 0. A violation prints as `<check-id>  <file>:<line>  <snippet>`; fix the code.
 # The pre-commit hook runs this same command.
@@ -123,7 +122,7 @@ translations by invoking the **translate skill** (`/translate`), not by hand:
 | oxfmt formatting/import order | Already fixed by `oxfmt`; re-run `pnpm exec oxfmt --check` to confirm clean |
 | Type error from stale generated types | Run Gate 1, re-run typecheck |
 | Type/test error caused by this change | Fix the code, re-run |
-| Conformance violation (Gate 2b) | Fix the code. Never add it to `packages/checks/src/conformance/baseline.json`; the baseline grandfathers old code only |
+| Conformance violation (Gate 2b) | Fix the code. Never add it to `ci/checks/src/conformance/baseline.json`; the baseline grandfathers old code only |
 | Pre-existing failure, unrelated to this change | Note in report; don't block, don't fix |
 | Anything unclear or still failing after **2** fix attempts | STOP — report BLOCKED |
 

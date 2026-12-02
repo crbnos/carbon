@@ -20,12 +20,13 @@ import {
   SelectTrigger,
   SelectValue
 } from "@carbon/react";
-import { INPUT_FORMAT } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useMemo, useState } from "react";
 import { LuSave } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import { Enumerable } from "~/components/Enumerable";
+import Money from "~/components/Money";
 import {
   useCurrencyDecimals,
   useCurrencyFormatter,
@@ -75,9 +76,6 @@ const AvailableCreditsTable = ({
   const permissions = usePermissions();
   const fetcher = useFetcher();
   const currencyFormatter = useCurrencyFormatter({ currency });
-  const documentFormatter = useCurrencyFormatter({
-    currency: documentCurrency
-  });
   const currencyDecimals = useCurrencyDecimals(currency);
   const canEdit = permissions.has({ "invoicing.payments": "Edit" });
 
@@ -205,9 +203,12 @@ const AvailableCreditsTable = ({
                       </div>
                     </div>
                     <div className="text-right tabular-nums text-sm text-muted-foreground self-center">
-                      {currencyFormatter.format(Number(r.remaining))}
+                      <Money value={Number(r.remaining)} currency={currency} />
                       <div className="text-xs">
-                        {documentFormatter.format(r.remainingDocument)}
+                        <Money
+                          value={r.remainingDocument}
+                          currency={documentCurrency}
+                        />
                       </div>
                     </div>
                     <Select

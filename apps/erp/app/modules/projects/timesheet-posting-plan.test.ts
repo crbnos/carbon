@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { MissingAccountDefaultError } from "@carbon/database/journal-posting-status";
-import { dilutionFactor } from "@carbon/utils";
+import { dilutionFactor } from "@carbon/utils/timekeeping";
 import { describe, expect, it } from "vitest";
 import {
   type ProjectCostTreatment,

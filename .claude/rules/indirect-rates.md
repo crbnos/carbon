@@ -38,7 +38,10 @@ Indirect Pools and Indirect Rates actions call `api.projects.*`
 `deleteIndirectPoolAccount`, `setIndirectRate`, `runIndirectRatePeriod`,
 `runFinalTrueUp` in `projects.server.ts`); the period close page calls
 `api.accounting.computePeriodBurden` and `closePeriodEarnedValue`
-(`accounting.server.ts`).
+(`accounting.server.ts`). The `projects` operations are MCP tools (`upsertIndirectPool`
+is gated on company membership, with the `create` / `update: accounting` check inside,
+which an API key must hold too), as are the community reads `getIndirectPools`, `getIndirectPool` (with its accounts),
+`getIndirectRates` and `getIndirectRateRuns` (`view: accounting`, no plan check).
 
 UI: Accounting → **Indirect Pools** (Configure) and **Indirect Rates** (Closing),
 `IndirectRatesUpgradeOverlay` for a gated company; the rate ceilings grid on a Cost
@@ -225,7 +228,7 @@ journal lines behind it. The claimed rate of a year is the Final rate of period
 - The demo datasets seed pools and Provisional and Target rates in satellite
   only (`seedIndirectPools`, tier 09), with no Burden rows and no Actual rates.
 - The live-database tests (`compute-indirect-rates`, `compute-project-burden`,
-  `ice.server`) are in `apps/erp/test/database/ee/indirect-rates/*.ee.test.ts`, not in
+  `ice.server`) are in `e2e/database/**/indirect-rates/*.ee.test.ts`, not in
   `packages/ee`: the burden posts through the ERP's postings, so
   `compute-project-burden` calls `registerPostings(postings)` first. The `.ee.` infix
   keeps their commercial license header. The pure tests (`compute.test.ts`,

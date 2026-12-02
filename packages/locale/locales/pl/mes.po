@@ -707,9 +707,6 @@ msgstr "Wykres"
 msgid "Chart of {series}"
 msgstr "Wykres: {series}"
 
-msgid "Chat"
-msgstr "Czat"
-
 msgid "Check your email"
 msgstr "Sprawdź swoją skrzynkę e-mail"
 
@@ -912,6 +909,9 @@ msgstr "Nie udało się wczytać zasilania linii"
 msgid "Could not look up this label. Try again."
 msgstr "Nie udało się wyszukać tej etykiety. Spróbuj ponownie."
 
+msgid "Couldn't load the details"
+msgstr "Nie udało się załadować szczegółów"
+
 msgid "Count what is ruined. Replacements come from the shelf."
 msgstr "Policz to, co jest zepsute. Zamienniki pochodzą z półki."
 
@@ -1039,6 +1039,7 @@ msgstr "Awaria"
 msgid "Down for maintenance"
 msgstr "Niedostępna z powodu utrzymania ruchu"
 
+#. placeholder {0}: block.dispatchReadableId
 #. placeholder {0}: workCenter.blockingDispatchReadableId
 msgid "Down for maintenance · {0}"
 msgstr "Niedostępna z powodu utrzymania ruchu · {0}"

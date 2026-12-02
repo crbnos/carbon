@@ -31,6 +31,9 @@ msgstr ", {residual}% остаточная"
 msgid ", {years}yr"
 msgstr ", {years}год"
 
+msgid ", rounded. Show the exact amount"
+msgstr ", округлено. Показать точную сумму"
+
 #. placeholder {0}: fieldDef?.label ?? condition.field
 msgid "\"{0}\" isn't available on the selected surface(s). Pick another field."
 msgstr "\"{0}\" недоступно на выбранной поверхности (поверхностях). Выберите другое поле."
@@ -1042,6 +1045,9 @@ msgstr "{created} создано, {updated} обновлено."
 msgid "{created} created."
 msgstr "Создано: {created}."
 
+msgid "{customerName} contacts"
+msgstr "Контакты {customerName}"
+
 msgid "{customersWithoutTaxCode, plural, one {# customer has a tax percent and no tax code. Select it and choose Assign Tax Code.} other {# customers have a tax percent and no tax code. Select them and choose Assign Tax Code.}}"
 msgstr "{customersWithoutTaxCode, plural, one {# покупатель имеет налоговый процент без кода налога. Выберите его и нажмите Назначить код налога.} other {# покупателей имеют налоговые проценты без кодов налога. Выберите их и нажмите Назначить код налога.}}"
 
@@ -1889,6 +1895,9 @@ msgstr "Подрядчик — контактное лицо поставщик�
 msgid "A correction that moves posted time to another charge number. In DCAA mode it always waits for approval, and the person who asked for it cannot approve it."
 msgstr "Исправление, которое перемещает проведенное время на другой номер расчета. В режиме DCAA оно всегда ожидает утверждения, и лицо, которое его попросило, не может его утвердить."
 
+msgid "A cost entered for the cutover. Changing it needs permission to update accounting setup."
+msgstr "Себестоимость, введённая для перехода. Изменить её можно только при праве доступа на изменение настроек бухгалтерии."
+
 msgid "A credit memo of <0/> for the early return is drafted too."
 msgstr "Черновик кредит-ноты на <0/> за досрочный возврат также будет создан."
 
@@ -2179,6 +2188,9 @@ msgstr "Фотография или PDF, которые оператор вид�
 
 msgid "A physical pull signal — a printed card or QR code living with the stock — that raises a purchase order or a job the moment it's scanned to refill a bin."
 msgstr "Физический сигнал вытягивания — печатная карточка или QR-код, находящийся рядом с запасом — который создает заказ поставщику или производственный заказ в момент сканирования для пополнения ячейки."
+
+msgid "A planned order a person has locked: MRP no longer changes its quantity or dates, still counts it as supply, and raises an action when it disagrees. Editing a planned order's quantity or due date firms it; Unfirm gives it back to MRP."
+msgstr "Запланированный заказ, который пользователь заблокировал: MRP больше не меняет его количество и даты, по-прежнему учитывает его в обеспечении и создаёт действие, если возникает расхождение. Изменение количества или срока выполнения запланированного заказа его фиксирует; «Снять фиксацию» возвращает его в MRP."
 
 msgid "A point in one of Carbon's own flows that a workflow can watch — a job released, a quote accepted, a shipment posted — as opposed to a raw field change; it hands the workflow the records involved by id."
 msgstr "Точка в одном из потоков Carbon, которую может отслеживать рабочий процесс — например, запуск производственного заказа, принятие коммерческого предложения, проведение отгрузки — в отличие от простого изменения поля; она передает рабочему процессу вовлеченные записи по идентификатору."
@@ -2570,8 +2582,8 @@ msgstr "Сохраненное бронирование рабочего цен�
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "SubCLIN: 4 цифры его родительского CLIN по одному и тому же контракту, плюс 2 буквы или цифры, такие как 0001AA."
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply, or Expedite, Defer, Increase, Decrease or Cancel an open purchase order line or job. Apply it from the planning page, dismiss it, or assign it."
-msgstr "Предложение, которое MRP создает после каждого запуска: заказать или начать производство нового обеспечения, или ускорить, отсрочить, увеличить, уменьшить или отменить строку открытого заказа поставщику или производственный заказ. Примените его со страницы планирования, отклоните его или назначьте его."
+msgid "A suggestion MRP writes after each run: Order or Make new supply, or Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order. Apply it from the planning page, dismiss it, or assign it."
+msgstr "Предложение, которое MRP формирует после каждого запуска: заказать или произвести новое обеспечение либо ускорить, отложить, увеличить, уменьшить или отменить строку открытого заказа поставщику, производственный заказ или плановый заказ. Примените его на странице планирования, отклоните или назначьте."
 
 msgid "A supplier contact and location are optional"
 msgstr "Контактное лицо и площадка поставщика опциональны"
@@ -6543,6 +6555,9 @@ msgstr "3D модель"
 msgid "Calculate from BOM"
 msgstr "Рассчитать из BOM"
 
+msgid "Calculated <0/>"
+msgstr ""
+
 msgid "Calculated finished-good expiry"
 msgstr "Рассчитанный срок годности готовой продукции"
 
@@ -6678,6 +6693,9 @@ msgstr "Отменить заказ"
 
 msgid "Cancel Picking List"
 msgstr "Отменить лист отбора"
+
+msgid "Cancel planned order"
+msgstr "Отмена планового заказа"
 
 msgid "Cancel Purchase Order"
 msgstr "Отмена Заказа поставщику"
@@ -8535,6 +8553,9 @@ msgstr "Копирует вехи, элементы, связи и заплан�
 msgid "Copy"
 msgstr "Копировать"
 
+msgid "Copy {plain}"
+msgstr "Копировать {plain}"
+
 msgid "Copy agreement number"
 msgstr "Скопировать номер договора"
 
@@ -9012,6 +9033,9 @@ msgstr "Не удалось подготовить изображение рег
 msgid "Could not read the document: {0}"
 msgstr "Не удалось прочитать документ: {0}"
 
+msgid "Could not read the planned orders. The orders were sized from the planning actions instead."
+msgstr "Не удалось прочитать плановые заказы. Вместо этого заказы рассчитаны по действиям планирования."
+
 #. placeholder {0}: data.failed.length
 #. placeholder {0}: failure.readableId
 #. placeholder {1}: data.failed .map((f) => `${f.readableId} (${f.message})`) .join(", ")
@@ -9057,6 +9081,9 @@ msgstr "Не удалось загрузить связанные докумен
 
 msgid "Couldn't load the choices for this field."
 msgstr "Не удалось загрузить варианты для этого поля."
+
+msgid "Couldn't load the details"
+msgstr "Не удалось загрузить сведения"
 
 msgid "Couldn't load the part files, so none will be sent."
 msgstr "Не удалось загрузить файлы деталей, поэтому ни один из них не будет отправлен."
@@ -10245,6 +10272,9 @@ msgstr "Уменьшить {fieldLabel}"
 msgid "Decrease job {target} to {amount}"
 msgstr "Уменьшить производственный заказ {target} до {amount}"
 
+msgid "Decrease planned order to {amount}"
+msgstr "Уменьшить плановый заказ до {amount}"
+
 msgid "Decrease purchase order {target} to {amount}"
 msgstr "Уменьшить заказ поставщику {target} до {amount}"
 
@@ -10409,6 +10439,9 @@ msgstr "Отложить"
 
 msgid "Defer job {target} to {date}"
 msgstr "Отложить производственный заказ {target} на {date}"
+
+msgid "Defer planned order to {date}"
+msgstr "Отложить плановый заказ до {date}"
 
 msgid "Defer purchase order {target} to {date}"
 msgstr "Отложить заказ поставщику {target} на {date}"
@@ -12932,12 +12965,6 @@ msgstr "Ошибка при удалении файла"
 msgid "Error downloading file"
 msgstr "Ошибка при загрузке файла"
 
-msgid "Error fetching customer data"
-msgstr "Ошибка получения данных покупателя"
-
-msgid "Error fetching supplier data"
-msgstr "Ошибка при получении данных поставщика"
-
 msgid "Error loading assigned dispatches"
 msgstr "Ошибка загрузки назначенных заявок на техобслуживание"
 
@@ -13174,12 +13201,6 @@ msgstr "Все используемые коды налога отображен
 msgid "Every unit has a rate."
 msgstr "Каждая единица имеет ставку."
 
-msgid "Every unit is numbered up front, so serials can be printed before work starts."
-msgstr "Каждая единица получает номер заранее, поэтому серийные номера можно печатать до начала работ."
-
-msgid "Every unit is numbered when the job goes to the shop floor, so travelers can still be printed and jobs cancelled before release burn none."
-msgstr "Каждая единица получает номер, когда производственный заказ поступает на цех, поэтому маршрутные листы можно печатать и производственные заказы можно отменять перед запуском в работу без потерь."
-
 msgid "Every user that matches the list's filters. Users this action does not apply to are skipped."
 msgstr "Каждый пользователь, подходящий под фильтры списка. Пользователи, к которым это действие не применяется, пропускаются."
 
@@ -13203,6 +13224,9 @@ msgstr "Всё, что производится в этом цикле, попа
 
 msgid "Evidence"
 msgstr "Доказательство"
+
+msgid "Exact amount"
+msgstr "Точная сумма"
 
 msgid "Exceeds {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB total — remove some attachments to send."
 msgstr "Превышает {PO_EMAIL_ATTACHMENT_LIMIT_MB} МБ всего — удалите некоторые вложения для отправки."
@@ -13364,6 +13388,9 @@ msgstr "Ускорить"
 msgid "Expedite job {target} to {date}"
 msgstr "Ускорить производственный заказ {target} к {date}"
 
+msgid "Expedite planned order to {date}"
+msgstr "Ускорить плановый заказ до {date}"
+
 msgid "Expedite purchase order {target} to {date}"
 msgstr "Ускорить заказ поставщику {target} к {date}"
 
@@ -13466,6 +13493,9 @@ msgstr "Срок годности начинается при запуске в�
 
 msgid "Expiry trace"
 msgstr "Трассировка срока годности"
+
+msgid "explode {explode}"
+msgstr "развернуть {explode}"
 
 msgid "Export"
 msgstr "Экспортировать"
@@ -13761,9 +13791,6 @@ msgstr "Не удалось загрузить параметры конфигу
 msgid "Failed to load customer assets"
 msgstr "Не удалось загрузить активы покупателя"
 
-msgid "Failed to load customer part details"
-msgstr "Ошибка при загрузке сведений о номенклатуре покупателя"
-
 msgid "Failed to load data"
 msgstr "Не удалось загрузить данные"
 
@@ -13772,9 +13799,6 @@ msgstr "Ошибка при загрузке входных контролей"
 
 msgid "Failed to load item data"
 msgstr "Не удалось загрузить данные элемента"
-
-msgid "Failed to load item details"
-msgstr "Не удалось загрузить детали товара"
 
 msgid "Failed to load job operations"
 msgstr "Ошибка при загрузке операций заказа"
@@ -13815,17 +13839,17 @@ msgstr "Не удалось загрузить строки отгрузок"
 msgid "Failed to load shipments"
 msgstr "Не удалось загрузить отгрузки"
 
-msgid "Failed to load supplier part details"
-msgstr "Не удалось загрузить детали поставщика"
-
 msgid "Failed to load supplier return lines"
 msgstr "Не удалось загрузить строки возврата поставщика"
 
 msgid "Failed to load supplier returns"
 msgstr "Не удалось загрузить возвраты поставщика"
 
-msgid "Failed to load the rental rates"
-msgstr "Не удалось загрузить ставки аренды"
+msgid "Failed to load the supplier part"
+msgstr "Не удалось загрузить деталь поставщика"
+
+msgid "Failed to load the suppliers"
+msgstr "Не удалось загрузить поставщиков"
 
 msgid "Failed to load tracked entities"
 msgstr "Не удалось загрузить отслеживаемые сущности"
@@ -13923,9 +13947,6 @@ msgstr "Не удалось обновить свойство партии"
 msgid "Failed to update category markups"
 msgstr "Не удалось обновить наценки по категориям"
 
-msgid "Failed to update configuration parameter"
-msgstr "Ошибка при обновлении параметра конфигурации"
-
 msgid "Failed to update count"
 msgstr "Ошибка обновления подсчета"
 
@@ -13952,6 +13973,9 @@ msgstr "Не удалось обновить строку предложения
 
 msgid "Failed to update the items"
 msgstr "Не удалось обновить номенклатуры"
+
+msgid "Failed to update the planned order"
+msgstr "Не удалось обновить плановый заказ"
 
 msgid "Failed to update the setting"
 msgstr "Не удалось обновить параметр"
@@ -14054,6 +14078,9 @@ msgstr "Сборы"
 
 msgid "FEFO (first-expiry-first-out)"
 msgstr "FEFO (первым истекает - первым отпускается)"
+
+msgid "Fence"
+msgstr "Временной барьер"
 
 msgid "Fetch"
 msgstr "Получить"
@@ -14233,6 +14260,9 @@ msgstr "Завершение отклоняется до тех пор, пока
 
 msgid "Fire on quote lines, sales order lines and sales invoice lines."
 msgstr "Срабатывает на строках предложения, строках заказа покупателя и строках счета-фактуры выданной."
+
+msgid "Firm"
+msgstr "Зафиксировать"
 
 msgid "First {count}"
 msgstr "Первые {count}"
@@ -15452,6 +15482,12 @@ msgstr "Сколько дней после даты расчета скидка 
 msgid "How many days after the calculation date the full amount is due."
 msgstr "Сколько дней после даты расчета полная сумма становится подлежащей уплате."
 
+msgid "How many days ahead MRP leaves its planned orders alone. A planned order that releases within the fence keeps its quantity and dates; MRP only suggests changes to it. A new need inside the fence is planned to release when the fence ends, with an Expedite you can apply to pull it in. Enter 0 for no fence."
+msgstr "На сколько дней вперёд MRP не трогает свои плановые заказы. Плановый заказ, который запускается в пределах границы, сохраняет количество и даты; MRP только предлагает изменения. Новая потребность внутри границы планируется на запуск по окончании границы, с возможностью применить действие «Ускорить», чтобы запустить раньше. Введите 0, чтобы границы не было."
+
+msgid "How many days ahead MRP leaves this item's planned orders alone. A planned order that releases within the fence keeps its quantity and dates; MRP only suggests changes to it. A new need inside the fence is planned to release when the fence ends, with an Expedite you can apply to pull it in. Leave empty to use the location's fence, or enter 0 for no fence on this item."
+msgstr "На сколько дней вперёд MRP не трогает плановые заказы этой номенклатуры. Плановый заказ, который запускается в пределах границы, сохраняет количество и даты; MRP только предлагает изменения. Новая потребность внутри границы планируется на запуск по окончании границы, с возможностью применить действие «Ускорить», чтобы запустить раньше. Оставьте поле пустым, чтобы использовать границу площадки, или введите 0, чтобы для этой номенклатуры границы не было."
+
 msgid "How many days an open order may land from the date it is needed before MRP suggests moving it. Set in Settings → Planning; the default is 7 days."
 msgstr "Количество дней, на которое открытый заказ может отклониться от требуемой даты до того, как MRP предложит его перенести. Установить в Настройки → Планирование; по умолчанию 7 дней."
 
@@ -15973,6 +16009,9 @@ msgstr "Увеличить {fieldLabel}"
 
 msgid "Increase job {target} to {amount}"
 msgstr "Увеличить производственный заказ {target} до {amount}"
+
+msgid "Increase planned order to {amount}"
+msgstr "Увеличить плановый заказ до {amount}"
 
 msgid "Increase purchase order {target} to {amount}"
 msgstr "Увеличить заказ поставщику {target} до {amount}"
@@ -17068,6 +17107,9 @@ msgstr "Сохранить соответствующие элементы"
 msgid "Keep mine"
 msgstr "Оставить мою версию"
 
+msgid "Keep my numbers"
+msgstr "Сохранять мои значения"
+
 msgid "Keep navigation open"
 msgstr "Не сворачивать навигацию"
 
@@ -17085,6 +17127,9 @@ msgstr "Оставить открытым"
 
 msgid "Keep picking"
 msgstr "Сохранить отбор"
+
+msgid "Keep your numbers through plan updates?"
+msgstr "Сохранять ваши значения при обновлении плана?"
 
 msgid "Keeps orders, quotes, and settings behind a second check"
 msgstr "Требует дополнительную проверку для заказов, коммерческих предложений и настроек"
@@ -17975,6 +18020,15 @@ msgstr "Местоположение / Товар"
 msgid "Location code"
 msgstr "Код площадки"
 
+msgid "Location default"
+msgstr "Площадка по умолчанию"
+
+msgid "Location default: {locationTimeFenceDays, plural, one {# day} other {# days}}"
+msgstr "По площадке: {locationTimeFenceDays, plural, one {# день} few {# дня} many {# дней} other {# дня}}"
+
+msgid "Location default: no fence"
+msgstr "По площадке: без границы"
+
 msgid "Location Name"
 msgstr "Название местоположения"
 
@@ -18261,6 +18315,14 @@ msgstr "Основная часть срока экономической жиз
 
 msgid "Make"
 msgstr "Производить"
+
+#. placeholder {0}: status?.shortfall
+msgid "Make {0} × {substitute} for this job"
+msgstr "Изготовить {0} × {substitute} для этого производственного заказа"
+
+#. placeholder {0}: status?.shortfall
+msgid "Make {0} for this job"
+msgstr "Изготовить {0} для этого задания"
 
 msgid "Make {amount} for {date}"
 msgstr "Произвести {amount} на {date}"
@@ -19420,8 +19482,8 @@ msgstr "Требуется исправление"
 msgid "Needs job"
 msgstr "Требуется задание"
 
-msgid "Needs ordering"
-msgstr "Требуется заказ"
+msgid "Needs ordering or making"
+msgstr "Нужно заказать или изготовить"
 
 msgid "Needs review"
 msgstr "Требует рассмотрения"
@@ -21161,6 +21223,12 @@ msgstr "Видео не добавлено"
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "На складе нет записей о наличии этого товара. Вы все равно можете его отобрать — остаток на руках станет отрицательным до тех пор, пока инвентаризация не будет согласована."
 
+msgid "No work center"
+msgstr "Нет рабочего центра"
+
+msgid "No work center at this location can run this operation, so it isn't on the schedule. Give it a work center that runs its process, or add its process to a work center at this location."
+msgstr "На этой площадке ни один рабочий центр не может выполнить эту операцию, поэтому она не попадает в график. Назначьте ей рабочий центр, который выполняет её процесс, или добавьте процесс в рабочий центр на этой площадке."
+
 msgid "No work center utilization data within range"
 msgstr "Нет данных об использовании рабочего центра в указанном диапазоне"
 
@@ -22571,6 +22639,9 @@ msgstr "Кооперация"
 msgid "Outstanding"
 msgstr "Неоплаченные"
 
+msgid "over <0/>"
+msgstr "свыше <0/>"
+
 msgid "Over estimate first"
 msgstr "Превышение сметы сначала"
 
@@ -23271,6 +23342,9 @@ msgstr "Выберите измерение Carbon и целевого пров�
 msgid "Pick a column to sort by"
 msgstr "Выберите столбец для сортировки"
 
+msgid "Pick a customer contact or teammate, or type an email and press Enter"
+msgstr "Выберите контакт клиента или коллегу либо введите адрес электронной почты и нажмите Enter"
+
 msgid "Pick a customer, a customer type, or All Customers to view their pricing."
 msgstr "Выберите покупателя, тип покупателя или «Все покупатели», чтобы просмотреть их цены."
 
@@ -23507,6 +23581,15 @@ msgstr "Плановый заказ"
 msgid "Planned order = MRP suggestion to cover projected demand based on the item's reorder policy (or manually added)."
 msgstr "Запланированный заказ = предложение MRP для покрытия прогнозируемой потребности на основе политики переоформления номенклатуры (или добавленный вручную)."
 
+msgid "Planned order firmed"
+msgstr "Плановый заказ зафиксирован"
+
+msgid "Planned order returned to MRP"
+msgstr "Плановый заказ возвращен в MRP"
+
+msgid "Planned Orders"
+msgstr "Плановые заказы"
+
 msgid "Planned purchase order"
 msgstr "Запланированный заказ поставщику"
 
@@ -23578,6 +23661,15 @@ msgstr "Циклы планирования предложили пополне�
 
 msgid "Planning shows only the actions and suggested orders due within this many days. Leave empty to use the company default, or enter 0 to show everything for this item."
 msgstr "Планирование показывает только действия и рекомендуемые заказы, выполняемые в течение этого количества дней. Оставьте пусто, чтобы использовать значение по умолчанию организации, или введите 0, чтобы показать все для этой номенклатуры."
+
+msgid "Planning time fence"
+msgstr "Временная граница планирования"
+
+msgid "Planning time fence (days)"
+msgstr "Временная граница планирования (дни)"
+
+msgid "Planning time fence days"
+msgstr "Временная граница планирования (дни)"
 
 msgid "Planning's lower bound on a suggested replenishment quantity; distinct from a supplier's MOQ, which lives on the supplier-part record."
 msgstr "Нижняя граница планирования предлагаемого количества пополнения; отличается от минимального количества заказа поставщика, которое находится в карточке поставщик-номенклатура."
@@ -23768,6 +23860,9 @@ msgstr "Предикатные защиты, которые срабатываю
 
 msgid "Predict lead time"
 msgstr "Предсказать срок поставки"
+
+msgid "Predict lead time from the shop schedule"
+msgstr "Предсказать срок поставки по графику цеха"
 
 msgid "Predicting lead time…"
 msgstr "Прогнозирование сроков поставки…"
@@ -24287,6 +24382,9 @@ msgstr "Прогнозируемый остаток по неделям"
 
 msgid "Projected stock"
 msgstr "Прогнозируемый запас"
+
+msgid "Projected stock {stock}"
+msgstr "Прогнозируемый запас {stock}"
 
 msgid "Projected stock by week"
 msgstr "Прогнозируемый запас по неделям"
@@ -25715,6 +25813,9 @@ msgstr "Параметр контроля запуска в работу обн�
 msgid "Release date"
 msgstr "Дата освобождения"
 
+msgid "Release Date"
+msgstr "Дата запуска в работу"
+
 msgid "Release Items"
 msgstr "Запустить в работу номенклатуру"
 
@@ -25738,6 +25839,9 @@ msgstr "Выпущено"
 
 msgid "Released date"
 msgstr "Дата выпуска"
+
+msgid "Released inside the planning time fence: MRP keeps its quantity and dates."
+msgstr "Запущено внутри временной границы планирования: MRP сохраняет его количество и даты."
 
 msgid "Released items bill on the next invoice run, within the line's funding."
 msgstr "Запущенная номенклатура выставляется счетом при следующем запуске счетов в пределах финансирования строки."
@@ -27481,6 +27585,9 @@ msgstr "Сохранить метод"
 msgid "Save signature"
 msgstr "Сохранить подпись"
 
+msgid "Save Step"
+msgstr "Сохранить шаг"
+
 msgid "Save the form you're editing"
 msgstr "Сохранить редактируемую форму"
 
@@ -27550,6 +27657,9 @@ msgstr "Сохранение {0}/{1}"
 
 msgid "Saving a copy of your current data"
 msgstr "Сохранение копии текущих данных"
+
+msgid "Saving this change firms the planned order. MRP then keeps its quantity and dates, and raises a planning action when it disagrees. Unfirm gives the order back to MRP."
+msgstr "Сохранение этого изменения фиксирует плановый заказ. MRP затем сохраняет его количество и даты и создает действие по планированию, если они расходятся. Снятие фиксации возвращает заказ в MRP."
 
 msgid "Saving..."
 msgstr "Сохранение..."
@@ -27689,6 +27799,9 @@ msgstr "Брак {0}"
 
 msgid "Scrap / Cost of Quality"
 msgstr "Брак / Себестоимость качества"
+
+msgid "scrap +{scrap}"
+msgstr "брак +{scrap}"
 
 msgid "Scrap Percent"
 msgstr "Процент брака"
@@ -28497,9 +28610,6 @@ msgstr "Принятые серийные номера"
 
 msgid "Serial numbers to return"
 msgstr "Серийные номера для возврата"
-
-msgid "Serial or Batch"
-msgstr "Серийный номер или партия"
 
 msgid "Serial or Batch Tracking Required"
 msgstr "Требуется отслеживание по серийному номеру или партии"
@@ -30654,6 +30764,9 @@ msgstr "График обеспечения и потребности за {week
 msgid "Supply and demand chart: no data."
 msgstr "График обеспечения и потребности: нет данных."
 
+msgid "Supply MRP suggests for one item at one location and week: a job to make or a purchase to buy, sized by the item's reorder policy. MRP may change or delete it on each run until a person firms or converts it. It is not a Planned job or Planned purchase order, which are documents."
+msgstr "Обеспечение, которое MRP предлагает для одной номенклатуры на одной площадке и за одну неделю: производственный заказ на изготовление или закупка, рассчитанные по политике пополнения номенклатуры. MRP может изменить или удалить его при каждом запуске, пока пользователь не утвердит или не преобразует его. Это не Запланированный производственный заказ и не Запланированный заказ поставщику, которые являются документами."
+
 msgid "Support"
 msgstr "Поддержка"
 
@@ -31702,8 +31815,8 @@ msgstr "Метод качества восьми дисциплин, модел�
 msgid "The employee accountable for this cost center — when purchase order approvals are on, they're the approver for spend posted against it."
 msgstr "Сотрудник, ответственный за этот центр затрат — когда утверждения заказов поставщику включены, они являются утверждающим лицом для расходов, проведенных по нему."
 
-msgid "The enable resets each item's stock to its on-hand quantity at the cutover date, at the unit cost below. Review the cost of every Average item."
-msgstr "Включение переносит запас каждой номенклатуры в её количество в наличии на дату перехода по себестоимости ниже. Просмотрите себестоимость каждой номенклатуры со средней стоимостью."
+msgid "The enable resets each item's stock to its on-hand quantity at the cutover date, at the unit cost below. Review the cost of every item: a FIFO or LIFO item opens at the value of its cost layers unless you enter another cost."
+msgstr "Включение сбрасывает запас каждой номенклатуры до количества на складе на дату перехода, по себестоимости за единицу ниже. Проверьте себестоимость каждой номенклатуры: номенклатура с ФИФО или LIFO открывается по стоимости своих слоев себестоимости, если вы не введёте другую себестоимость."
 
 msgid "The end date of the lease"
 msgstr "Дата окончания аренды"
@@ -31944,6 +32057,12 @@ msgstr "Себестоимость производственного заказ
 
 msgid "The job's output enters the project's stock instead of unassigned stock"
 msgstr "Результат производственного заказа поступает в запас проекта вместо неназначенного запаса"
+
+msgid "The job's own units are numbered when it goes to the shop floor, so travelers can still be printed and jobs cancelled before release burn none. A Make to Order subassembly's units are numbered the first time they are worked on."
+msgstr "Единицы самого производственного заказа получают номер, когда он поступает в цех, поэтому маршрутные листы ещё можно напечатать, а производственные заказы, отменённые до запуска в работу, не расходуют номера. Единицы узла с производством под заказ получают номер, когда с ними впервые работают."
+
+msgid "The job's own units are numbered when it is created, so serials can be printed before work starts. A Make to Order subassembly's units are numbered the first time they are worked on."
+msgstr "Единицы самого производственного заказа получают номер при его создании, поэтому серийные номера можно печатать до начала работ. Единицы узла с производством под заказ получают номер, когда с ними впервые работают."
 
 msgid "The job's position in its location's schedule queue — a fractional number Carbon computes from the due date and deadline type, not a Low/High rating."
 msgstr "Положение производственного заказа в очереди графика его площадки — дробное число, которое Carbon вычисляет из срока выполнения и типа крайнего срока, а не рейтинг «Низкий/Высокий»."
@@ -32745,8 +32864,8 @@ msgstr "Имя пользователя бота"
 msgid "The users in this group; group-scoped permissions and notifications apply to each member, and users may belong to multiple groups (effective permissions are the union)."
 msgstr "Пользователи в этой группе; права доступа и уведомления уровня группы применяются к каждому члену, и пользователи могут принадлежать к нескольким группам (эффективные права доступа — объединение)."
 
-msgid "The value of the cost layers dated before the cutover."
-msgstr "Стоимость слоев себестоимости, датированных до переходной даты."
+msgid "The value of the cost layers dated before the cutover: <0/>"
+msgstr "Стоимость слоев себестоимости с датой до перехода: <0/>"
 
 msgid "The values break a rule on this record."
 msgstr "Значения нарушают правило для этой записи."
@@ -34157,6 +34276,9 @@ msgstr "Включите встроенные компоненты"
 msgid "Turn on to create one picking list for each job when it is released."
 msgstr "Включите, чтобы создавать один лист отбора для каждого производственного заказа при его запуске в работу."
 
+msgid "Turn planned orders into documents: ordering a week's Order or Make suggestion creates Planned jobs or Planned purchase order lines and marks that week's planned orders Converted, one per job or line created. Not the same as Release, which moves a Planned job or purchase order to its next status."
+msgstr "Преобразование запланированных заказов в документы: оформление предложения «Заказ» или «Производство» за неделю создаёт запланированные производственные заказы или строки заказов поставщику и помечает запланированные заказы этой недели как «Преобразовано», по одному на каждый созданный производственный заказ или строку. Это не то же самое, что «Запустить в работу», которое переводит запланированный производственный заказ или заказ поставщику на следующий статус."
+
 msgid "Turned off sync"
 msgstr "Синхронизация отключена"
 
@@ -34346,6 +34468,9 @@ msgstr "Недисконтированные платежи, которые ещ
 
 msgid "Undo"
 msgstr "Отменить"
+
+msgid "Unfirm"
+msgstr "Снять фиксацию"
 
 msgid "Unfurl Links"
 msgstr "Развернуть ссылки"
@@ -34938,6 +35063,10 @@ msgstr "Использовать под-сборку"
 
 msgid "Use the Bill of Materials"
 msgstr "Использовать спецификацию"
+
+#. placeholder {0}: item.readableId
+msgid "Use the calculated cost for {0}"
+msgstr ""
 
 msgid "Use the record's value"
 msgstr "Использовать значение из записи"
@@ -36733,6 +36862,9 @@ msgstr "Ваша подпись"
 
 msgid "Your source data is accessible and reasonably clean"
 msgstr "Ваши исходные данные доступны и находятся в приемлемом состоянии"
+
+msgid "Your team"
+msgstr "Ваша команда"
 
 msgid "Your team can free up time to learn Carbon and load your data"
 msgstr "Ваша команда может выделить время для изучения Carbon и загрузки ваших данных"

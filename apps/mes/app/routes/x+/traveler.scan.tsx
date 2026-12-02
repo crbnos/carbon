@@ -8,17 +8,17 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { z } from "zod";
-import { userContext } from "~/context";
+import { userContext } from "#/context";
 import {
   findTrackedEntityByCode,
   scanTraveler
-} from "~/services/traveler.server";
-import { path, TRAVELER_PARAM } from "~/utils/path";
+} from "#/services/traveler.server";
+import { path, TRAVELER_PARAM } from "#/utils/path";
 import {
   parseTravelerCode,
   travelerIssueSerial,
   travelerScreenParams
-} from "~/utils/traveler";
+} from "#/utils/traveler";
 
 const scanValidator = z.object({
   issueId: z.string().min(1).max(100).optional(),

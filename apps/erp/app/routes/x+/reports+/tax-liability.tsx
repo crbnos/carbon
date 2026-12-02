@@ -4,8 +4,9 @@
 
 import { dataOrThrow } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { round } from "@carbon/database/precision";
 import { Combobox, cn, DatePicker, HStack, VStack } from "@carbon/react";
-import { datetime, round } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { parseDate } from "@internationalized/date";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -14,7 +15,8 @@ import { useMemo } from "react";
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { Table } from "~/components";
-import { useCurrencyFormatter, useUrlParams } from "~/hooks";
+import Money from "~/components/Money";
+import { useUrlParams, useBaseCurrency } from "~/hooks";
 import type { TaxLiabilityRow } from "~/modules/accounting/accounting.service";
 import { getTaxLiabilityBaseTotals } from "~/modules/accounting/accounting.service";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
@@ -91,8 +93,7 @@ export default function TaxLiabilityRoute() {
     useLoaderData<typeof loader>();
   const { t } = useLingui();
   const [, setParams] = useUrlParams();
-  const currencyFormatter = useCurrencyFormatter();
-
+  const baseCurrency = useBaseCurrency();
   const displayRows = useMemo<TaxLiabilityDisplayRow[]>(() => {
     const out: TaxLiabilityDisplayRow[] = rows.map((row, index) => ({
       key: `${row.taxAuthorityId ?? ""}:${row.componentName ?? ""}:${index}`,
@@ -139,7 +140,7 @@ export default function TaxLiabilityRoute() {
             row.original.isTotal && "font-semibold"
           )}
         >
-          {currencyFormatter.format(row.original[key] as number)}
+          <Money value={row.original[key] as number} currency={baseCurrency} />
         </span>
       );
     const amountColumn = (
@@ -184,7 +185,7 @@ export default function TaxLiabilityRoute() {
       amountColumn("recoverableTax", t`Recoverable Tax`),
       amountColumn("netDue", t`Net Due`)
     ];
-  }, [t, currencyFormatter]);
+  }, [t, baseCurrency]);
 
   const filters = (
     <HStack>

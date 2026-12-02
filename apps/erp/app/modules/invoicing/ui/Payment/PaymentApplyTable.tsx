@@ -3,6 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  toBaseAmount,
+  toDocumentAmount
+} from "@carbon/database/accounting-currency";
+import { EPSILON, round } from "@carbon/database/precision";
+import {
   Button,
   Card,
   CardContent,
@@ -14,18 +19,14 @@ import {
   cn,
   HStack
 } from "@carbon/react";
+import { formatDate } from "@carbon/utils/date";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import {
   allocatePaymentFunding,
-  EPSILON,
   type FundingScope,
   type FundingSource,
-  formatDate,
-  fundingScopeCovers,
-  INPUT_FORMAT,
-  round,
-  toBaseAmount,
-  toDocumentAmount
-} from "@carbon/utils";
+  fundingScopeCovers
+} from "@carbon/utils/payment-funding";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { PostgrestSingleResponse } from "@supabase/supabase-js";
@@ -41,12 +42,8 @@ import {
 import { useFetcher } from "react-router";
 import { EditableNumber } from "~/components/Editable";
 import Grid from "~/components/Grid";
-import {
-  useCompanyToday,
-  useCurrencyDecimals,
-  useCurrencyFormatter,
-  usePermissions
-} from "~/hooks";
+import Money from "~/components/Money";
+import { useCompanyToday, useCurrencyDecimals, usePermissions } from "~/hooks";
 import { path } from "~/utils/path";
 import {
   type AmountField,
@@ -134,8 +131,6 @@ const PaymentApplyTable = ({
   const permissions = usePermissions();
   const fetcher = useFetcher();
   const { locale } = useLocale();
-  const currencyFormatter = useCurrencyFormatter({ currency: paymentCurrency });
-  const baseFormatter = useCurrencyFormatter({ currency: baseCurrency });
   const baseDecimals = useCurrencyDecimals(baseCurrency);
   const today = useCompanyToday().toString();
   const isReceipt = paymentType === "Receipt";
@@ -317,7 +312,7 @@ const PaymentApplyTable = ({
       size: 120,
       cell: ({ row }) => (
         <AmountCell>
-          {baseFormatter.format(row.original[accessorKey])}
+          <Money value={row.original[accessorKey]} currency={baseCurrency} />
         </AmountCell>
       )
     });
@@ -377,7 +372,9 @@ const PaymentApplyTable = ({
         header: () => <AmountHeader>{t`Open`}</AmountHeader>,
         size: 120,
         cell: ({ row }) => (
-          <AmountCell>{baseFormatter.format(row.original.balance)}</AmountCell>
+          <AmountCell>
+            <Money value={row.original.balance} currency={baseCurrency} />
+          </AmountCell>
         )
       },
       // The same open amount in the payment's own currency, when it differs
@@ -392,7 +389,10 @@ const PaymentApplyTable = ({
               size: 120,
               cell: ({ row }) => (
                 <AmountCell>
-                  {currencyFormatter.format(row.original.remainingDocument)}
+                  <Money
+                    value={row.original.remainingDocument}
+                    currency={paymentCurrency}
+                  />
                 </AmountCell>
               )
             } satisfies ColumnDef<ApplyRow>
@@ -407,8 +407,6 @@ const PaymentApplyTable = ({
         : [])
     ];
   }, [
-    baseFormatter,
-    currencyFormatter,
     canEdit,
     hasAdjustments,
     isRefund,
@@ -418,7 +416,8 @@ const PaymentApplyTable = ({
     showsDocumentAmount,
     t,
     today,
-    toggleRow
+    toggleRow,
+    baseCurrency
   ]);
 
   const onAutoApply = useCallback(
@@ -566,11 +565,11 @@ const PaymentApplyTable = ({
                     overApplied ? "text-destructive" : "text-foreground"
                   )}
                 >
-                  {currencyFormatter.format(totalCash)}
+                  <Money value={totalCash} currency={paymentCurrency} />
                 </span>
                 <span className="text-muted-foreground">
                   {" / "}
-                  {currencyFormatter.format(paymentTotal)}
+                  <Money value={paymentTotal} currency={paymentCurrency} />
                 </span>
               </span>
             </div>
@@ -589,7 +588,7 @@ const PaymentApplyTable = ({
                   <Trans>On-account credit available</Trans>
                 </span>
                 <span className="tabular-nums">
-                  {currencyFormatter.format(availableCredit)}
+                  <Money value={availableCredit} currency={paymentCurrency} />
                 </span>
               </div>
             ) : null}
@@ -616,7 +615,10 @@ const PaymentApplyTable = ({
                     )}
                   </span>
                   <span className="tabular-nums">
-                    {currencyFormatter.format(deposit.remainingDocument)}
+                    <Money
+                      value={deposit.remainingDocument}
+                      currency={paymentCurrency}
+                    />
                   </span>
                 </div>
               );
@@ -637,13 +639,16 @@ const PaymentApplyTable = ({
             ) : overApplied ? (
               <span className="font-semibold text-destructive">
                 <Trans>Over-applied by</Trans>{" "}
-                {currencyFormatter.format(totalCash - maxApplicable)}
+                <Money
+                  value={totalCash - maxApplicable}
+                  currency={paymentCurrency}
+                />
               </span>
             ) : creditDraw > 0 ? (
               <span className="text-muted-foreground">
                 <Trans>Drawing</Trans>{" "}
                 <span className="tabular-nums font-medium text-foreground">
-                  {currencyFormatter.format(creditDraw)}
+                  <Money value={creditDraw} currency={paymentCurrency} />
                 </span>{" "}
                 <Trans>from on-account credit</Trans>
               </span>
@@ -651,7 +656,7 @@ const PaymentApplyTable = ({
               <span className="text-muted-foreground">
                 <Trans>Unapplied</Trans>{" "}
                 <span className="tabular-nums font-medium text-foreground">
-                  {currencyFormatter.format(unapplied)}
+                  <Money value={unapplied} currency={paymentCurrency} />
                 </span>
               </span>
             )}

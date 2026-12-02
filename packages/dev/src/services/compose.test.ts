@@ -17,7 +17,9 @@ import { REDIS_DB_MAX } from "../topology.js";
 import {
   buildDownArgs,
   buildImagesArgs,
+  buildSharedUpArgs,
   buildUpArgs,
+  ciPostgresLimits,
   cpuLimitOverrides,
   isTransientPullError,
   missingSharedServices,
@@ -143,6 +145,32 @@ describe("buildImagesArgs", () => {
   });
 });
 
+describe("buildSharedUpArgs", () => {
+  const compose = ["compose", "-f", "shared.yml", "-p", "crbn-shared"];
+
+  it("starts every service when none is named", () => {
+    expect(buildSharedUpArgs(compose)).toEqual([
+      ...compose,
+      "up",
+      "-d",
+      "--wait",
+      "--remove-orphans"
+    ]);
+  });
+
+  it("names the services after the subcommand's flags", () => {
+    expect(buildSharedUpArgs(compose, ["postgres", "storage"])).toEqual([
+      ...compose,
+      "up",
+      "-d",
+      "--wait",
+      "--remove-orphans",
+      "postgres",
+      "storage"
+    ]);
+  });
+});
+
 describe("compose files per mode", () => {
   const tmp = mkdtempSync(join(tmpdir(), "crbn-compose-"));
   mkdirSync(join(tmp, "packages/dev/docker"), { recursive: true });
@@ -220,6 +248,19 @@ describe("shared redis", () => {
 
   it("writes no CPU limits when Docker's CPU count is unknown", () => {
     expect(sharedEnv(null)).toBe(today);
+  });
+});
+
+describe("ciPostgresLimits", () => {
+  it("gives Postgres every CPU and half the memory Docker has", () => {
+    expect(ciPostgresLimits(4, 16 * 2 ** 30)).toEqual({
+      CPU_POSTGRES: "4",
+      MEM_POSTGRES: "8192m"
+    });
+  });
+
+  it("leaves a limit Docker does not report to the compose default", () => {
+    expect(ciPostgresLimits(null, null)).toEqual({});
   });
 });
 

@@ -42,13 +42,13 @@ export abstract class ChargeSyncerBase<
     return "Card charge";
   }
   protected abstract deleteRemote(remoteId: string): Promise<void>;
-  protected abstract upsertRemote(
+  protected abstract override upsertRemote(
     data: Omit<TRemote, TOmit>,
     localId: string,
     existingRemoteId?: string | null
   ): Promise<string>;
 
-  async pushToAccounting(entityId: string): Promise<SyncResult> {
+  override async pushToAccounting(entityId: string): Promise<SyncResult> {
     if (!this.config.enabled)
       return {
         status: "skipped",
@@ -174,7 +174,9 @@ export abstract class ChargeSyncerBase<
     };
   }
 
-  async pushBatchToAccounting(entityIds: string[]): Promise<BatchSyncResult> {
+  override async pushBatchToAccounting(
+    entityIds: string[]
+  ): Promise<BatchSyncResult> {
     const results: SyncResult[] = [];
     // Tally per UNIQUE entity: a caller passing duplicate ids must not
     // double-count success/skipped/error. The no-duplicate case is unchanged.

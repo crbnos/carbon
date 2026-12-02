@@ -221,7 +221,10 @@ querying), and every route entry point checks it too — login buttons, the
   `getSsoConnectionByDomain` / `getSsoConnectionByProviderId` are the ONE copy
   shared by ERP, MES, and jobs) refuses non-SSO logins server-side at the login
   actions, the callbacks' non-SSO branch, and the passkey verify routes in both
-  apps. `DEV_BYPASS_EMAIL` is exempt. Break-glass:
+  apps. `DEV_BYPASS_EMAIL` is exempt: it signs in only where `allowsBypassSignIn`
+  (`packages/auth/src/utils/dev-bypass.ts`) says so, which is a dev server, or a production
+  build the browser tests run (`CARBON_TEST_SIGN_IN=1` with the ERP, the MES and the database
+  API all on this machine, never on Vercel). Break-glass:
   `UPDATE "ssoConnection" SET "requireSso" = false WHERE "companyId" = '<id>';`.
 - **MFA**: SSO sessions mint `mfaVerified: true` unconditionally (including
   `CONTROLLED_ENVIRONMENT`) and the `requireMfa` enrollment gate exempts them — the
@@ -521,7 +524,7 @@ writer is the 30s TTL. Then:
   on one key do not lock out the others. No separate table — so deleting a key drops its
   share, and a key on an hourly/daily window is not counted (none exist). A company
   refusal returns the company's limit as `limit`. Pinned by
-  `supabase/tests/api-key-rate-limit.test.sql`.
+  `e2e/database/sql/api-key-rate-limit.test.sql`.
 - **Raising a limit is a support operation, not a setting.** One key: `apiKey.rateLimit`
   (set through `saveApiKey`; the Data API cannot write `apiKey`, and the company total
   is the real ceiling). A company: `companyPlan.apiRateLimit`, which only the

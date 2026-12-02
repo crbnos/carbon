@@ -25,21 +25,21 @@ import { useMemo, useState } from "react";
 import { LuSearch } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Link, useLoaderData } from "react-router";
-import { DateTime } from "~/components";
-import EmployeeAvatar from "~/components/EmployeeAvatar";
-import { MesAppBar, MesQueueHeader } from "~/components/MesAppBar";
-import { MesEmptyState } from "~/components/MesEmptyState";
-import { userContext } from "~/context";
-import { useUser } from "~/hooks";
+import { DateTime } from "#/components";
+import EmployeeAvatar from "#/components/EmployeeAvatar";
+import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
+import { MesEmptyState } from "#/components/MesEmptyState";
+import { userContext } from "#/context";
+import { useUser } from "#/hooks";
 import {
   getOpenJobs,
   getOpenWorkCenterIdsByJob,
   getTrackedEntitiesByJobMakeMethodIds,
   getWorkCenterOptionsByLocation
-} from "~/services/operations.service";
-import type { Handle } from "~/utils/handle";
-import { pageMeta } from "~/utils/meta";
-import { path } from "~/utils/path";
+} from "#/services/operations.service";
+import type { Handle } from "#/utils/handle";
+import { pageMeta } from "#/utils/meta";
+import { path } from "#/utils/path";
 
 export const handle: Handle = {
   realtime: ["job", "jobOperation"]

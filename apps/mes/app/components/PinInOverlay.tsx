@@ -23,10 +23,10 @@ import {
   useState
 } from "react";
 import { LuCheck, LuLoader, LuLogOut, LuSearch, LuX } from "react-icons/lu";
-import { useConsolePinAction } from "~/hooks/useConsolePinAction";
-import { DISMISS_PIN_OVERLAY_SHORTCUT } from "~/shortcuts";
-import { usePeople } from "~/stores";
-import { path } from "~/utils/path";
+import { useConsolePinAction } from "#/hooks/useConsolePinAction";
+import { DISMISS_PIN_OVERLAY_SHORTCUT } from "#/shortcuts";
+import { usePeople } from "#/stores";
+import { path } from "#/utils/path";
 
 const RECENT_KEY_PREFIX = "console-recent-";
 const MAX_RECENT = 5;

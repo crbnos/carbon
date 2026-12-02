@@ -3,8 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { round } from "@carbon/database/precision";
 import { parseCsvLines } from "@carbon/files/csv";
-import { displaySerial, quoteFilterValue, round } from "@carbon/utils";
+import { displaySerial } from "@carbon/utils/string";
+import { quoteFilterValue } from "@carbon/utils/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getItemStorageUnitQuantities } from "../items/items.utils";
 

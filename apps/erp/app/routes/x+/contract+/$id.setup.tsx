@@ -3,14 +3,16 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { equals } from "@carbon/database/precision";
 import { Button, RecordOutlet, useDisclosure } from "@carbon/react";
-import { equals, redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { Trans } from "@lingui/react/macro";
 import { LuCircleCheck } from "react-icons/lu";
 import type { LoaderFunctionArgs } from "react-router";
 import { Link, useMatches, useParams } from "react-router";
+import Money from "~/components/Money";
 import { SetupFooter, SetupFrame } from "~/components/Setup";
-import { useCurrencyFormatter, usePermissions, useRouteData } from "~/hooks";
+import { usePermissions, useRouteData } from "~/hooks";
 import type {
   ContractRouteData,
   ContractSetupStep
@@ -74,9 +76,6 @@ export default function ContractSetupRoute() {
   const step = useCurrentStep();
   const permissions = usePermissions();
   const confirm = useDisclosure();
-  const formatter = useCurrencyFormatter({
-    currency: routeData?.contract.currencyCode
-  });
   // A project contract's Review step lists its gaps; a blocking one keeps
   // Confirm disabled, as the server would refuse it.
   const projectGaps = useProjectContractGaps(id);
@@ -133,7 +132,10 @@ export default function ContractSetupRoute() {
                     <Trans>Fixed Price Total</Trans>
                   </span>
                   <span className="font-medium tabular-nums">
-                    {formatter.format(fixedPriceTotal)}
+                    <Money
+                      value={fixedPriceTotal}
+                      currency={routeData?.contract.currencyCode}
+                    />
                   </span>
                 </span>
               ) : null
@@ -143,7 +145,10 @@ export default function ContractSetupRoute() {
                   <Trans>Contract Total</Trans>
                 </span>
                 <span className="font-medium tabular-nums">
-                  {formatter.format(total)}
+                  <Money
+                    value={total}
+                    currency={routeData?.contract.currencyCode}
+                  />
                 </span>
               </span>
             )

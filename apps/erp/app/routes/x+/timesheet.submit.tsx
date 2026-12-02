@@ -5,7 +5,8 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { redirect, weekStartOf } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
+import { weekStartOf } from "@carbon/utils/timekeeping";
 import type { ActionFunctionArgs } from "react-router";
 import { path } from "~/utils/path";
 

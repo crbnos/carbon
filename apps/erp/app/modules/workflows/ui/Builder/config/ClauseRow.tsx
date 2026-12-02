@@ -8,7 +8,7 @@ import {
   operatorsForType
 } from "@carbon/ee/workflows";
 import { Combobox, cn, IconButton } from "@carbon/react";
-import type { Operator } from "@carbon/utils";
+import type { Operator } from "@carbon/utils/rules";
 import { useLingui } from "@lingui/react/macro";
 import type React from "react";
 import { memo, useEffect, useMemo } from "react";

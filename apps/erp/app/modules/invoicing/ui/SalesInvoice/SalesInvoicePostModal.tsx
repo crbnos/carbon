@@ -26,11 +26,9 @@ import {
   toast,
   VStack
 } from "@carbon/react";
-import {
-  DEFAULT_PAYMENT_TERM,
-  distinctItemText,
-  formatExchangeRate
-} from "@carbon/utils";
+import { DEFAULT_PAYMENT_TERM } from "@carbon/utils/calculate-due-date";
+import { formatExchangeRate } from "@carbon/utils/format";
+import { distinctItemText } from "@carbon/utils/items";
 import { parseDate } from "@internationalized/date";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
@@ -47,6 +45,7 @@ import {
   Hidden,
   SelectControlled
 } from "~/components/Form";
+import Money from "~/components/Money";
 import {
   useCompanyToday,
   useCurrencyDecimals,
@@ -166,14 +165,6 @@ const SalesInvoicePostSummary = ({
   const baseCurrency = company?.baseCurrencyCode ?? "USD";
   const baseDecimals = useCurrencyDecimals(baseCurrency);
   const formatter = useCurrencyFormatter({ currency: baseCurrency });
-  const priceFormatter = useCurrencyFormatter({
-    currency: baseCurrency,
-    rate: true
-  });
-  const presentationCurrencyFormatter = useCurrencyFormatter({
-    currency: routeData?.salesInvoice?.currencyCode ?? "USD"
-  });
-
   const salesInvoice = routeData?.salesInvoice;
   const lines = routeData?.salesInvoiceLines ?? [];
   if (!salesInvoice) return null;
@@ -212,10 +203,15 @@ const SalesInvoicePostSummary = ({
   // Base currency first, the invoice's own currency under it.
   const money = (base: number, customer: number, className?: string) => (
     <>
-      <span className={className}>{formatter.format(base)}</span>
+      <span className={className}>
+        <Money value={base} currency={baseCurrency} />
+      </span>
       {totals.shouldConvertCurrency && (
         <span className="text-xs text-muted-foreground">
-          {presentationCurrencyFormatter.format(customer)}
+          <Money
+            value={customer}
+            currency={routeData?.salesInvoice?.currencyCode ?? "USD"}
+          />
         </span>
       )}
     </>
@@ -405,7 +401,11 @@ const SalesInvoicePostSummary = ({
                   )}
                   <span className="text-xs text-muted-foreground tabular-nums">
                     {formatQuantity(line.quantity ?? 0)} ×{" "}
-                    {priceFormatter.format(line.netUnitPrice ?? 0)}
+                    <Money
+                      value={line.netUnitPrice ?? 0}
+                      currency={baseCurrency}
+                      rate
+                    />
                   </span>
                   {flagged.map((check) => (
                     <span
@@ -720,7 +720,12 @@ const SalesInvoicePostBody = ({
             />
           )}
           {notificationType === "Email" && (
-            <EmailRecipients name="cc" label={t`CC`} type="employee" />
+            <EmailRecipients
+              name="cc"
+              label={t`CC`}
+              type="employee"
+              customerId={customerId ?? undefined}
+            />
           )}
         </VStack>
       </ModalBody>

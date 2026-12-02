@@ -7,7 +7,7 @@ import type { Database } from "@carbon/database";
 import { redis } from "@carbon/kv";
 import { trigger } from "@carbon/lib/trigger";
 import { getLogger } from "@carbon/logger";
-import { isUrl } from "@carbon/utils";
+import { isUrl } from "@carbon/utils/url";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { IntegrationConnection } from "../../integrations/connections";
 import {

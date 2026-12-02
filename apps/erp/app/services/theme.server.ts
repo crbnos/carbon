@@ -3,8 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { DOMAIN, getCookieDomain } from "@carbon/auth";
-import type { ThemeName } from "@carbon/utils";
-import { themeCookieWrites, themeForRequest } from "@carbon/utils";
+import type { ThemeName } from "@carbon/utils/themes";
+import { themeCookieWrites, themeForRequest } from "@carbon/utils/themes";
 import * as cookie from "cookie";
 
 /** The theme to render (`themeForRequest`). */

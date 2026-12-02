@@ -2,20 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
-
-// @carbon/auth's barrel runs a Lingui macro plain vitest cannot (query.test.ts).
-vi.mock("@carbon/auth", () => ({
-  badRequest: vi.fn(),
-  parseNumberFromUrlParam: (
-    params: URLSearchParams,
-    key: string,
-    fallback: number
-  ) => {
-    const value = params.get(key);
-    return value === null ? fallback : Number(value);
-  }
-}));
+import { describe, expect, it } from "vitest";
 
 const { pageInMemory } = await import("./query");
 

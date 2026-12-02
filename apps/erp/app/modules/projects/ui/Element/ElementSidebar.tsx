@@ -4,7 +4,7 @@
 
 import { ValidatedForm } from "@carbon/form";
 import { Badge, Button, Copy, cn, useDisclosure, VStack } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { type ReactNode, useMemo } from "react";
 import { LuBuilding2 } from "react-icons/lu";
@@ -12,12 +12,8 @@ import { Link } from "react-router";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { CreatableMultiSelect, Employee, MultiSelect } from "~/components/Form";
-import {
-  useCurrencyDecimals,
-  useCurrencyFormatter,
-  usePermissions,
-  useUser
-} from "~/hooks";
+import Money from "~/components/Money";
+import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
 import FixedAssetStatus from "~/modules/accounting/ui/FixedAssets/FixedAssetStatus";
 import { path } from "~/utils/path";
 import {
@@ -115,7 +111,6 @@ export function ElementSidebar({
   const { t } = useLingui();
   const typeLabels = useElementTypeLabels();
   const priorityLabels = usePriorityLabels();
-  const formatMoney = useCurrencyFormatter();
   const { company } = useUser();
   const currency = company.baseCurrencyCode;
   const decimals = useCurrencyDecimals(currency);
@@ -181,7 +176,7 @@ export function ElementSidebar({
     costs.plan !== 0 || costs.committed !== 0 || costs.actual !== 0;
   const money = (value: number) => (
     <span className={cn("tabular-nums", value < 0 && "text-red-500")}>
-      {formatMoney.format(value)}
+      <Money value={value} currency={currency} />
     </span>
   );
 

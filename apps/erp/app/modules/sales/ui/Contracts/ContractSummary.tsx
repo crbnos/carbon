@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { recurringValuePerPeriod } from "@carbon/database/contract-schedule";
 import {
   Card,
   CardContent,
@@ -11,11 +12,11 @@ import {
   HStack,
   VStack
 } from "@carbon/react";
-import { recurringValuePerPeriod } from "@carbon/utils";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { CustomerAvatar, DateTime, MotionMoney } from "~/components";
+import { CustomerAvatar, DateTime } from "~/components";
+import Money from "~/components/Money";
 import {
   useCompanyToday,
   useCurrencyDecimals,
@@ -163,7 +164,7 @@ const ContractSummary = ({
           {recurring !== null && (
             <HStack className="w-full justify-between text-sm text-muted-foreground">
               <span>{recurringLabel[frequency]}</span>
-              <MotionMoney
+              <Money
                 className="tabular-nums"
                 value={recurring}
                 currency={currencyCode}
@@ -188,7 +189,7 @@ const ContractSummary = ({
                   )}
                 </span>
                 {nextNet ? (
-                  <MotionMoney
+                  <Money
                     className="tabular-nums"
                     value={nextNet.net}
                     currency={currencyCode}
@@ -209,7 +210,7 @@ const ContractSummary = ({
                     <span>
                       <Trans>Tax</Trans>
                     </span>
-                    <MotionMoney
+                    <Money
                       className="tabular-nums"
                       value={nextInvoice.tax}
                       currency={currencyCode}
@@ -224,7 +225,7 @@ const ContractSummary = ({
                         <Trans>Next invoice total</Trans>
                       )}
                     </span>
-                    <MotionMoney
+                    <Money
                       className="tabular-nums"
                       value={nextInvoice.net + nextInvoice.tax}
                       currency={currencyCode}
@@ -244,7 +245,7 @@ const ContractSummary = ({
                 <Trans>Contract value</Trans>
               )}
             </span>
-            <MotionMoney
+            <Money
               className="tabular-nums"
               value={isProject ? projectContractFunded(lines) : contractValue}
               currency={currencyCode}
@@ -290,7 +291,6 @@ function SummaryLine({
   const { formatDate } = useDateFormatter();
   const formatQuantity = useQuantityFormatter();
   const percent = usePercentFormatter();
-  const money = useCurrencyFormatter({ currency: currencyCode });
   const rateFormatter = useCurrencyFormatter({
     currency: currencyCode,
     rate: true
@@ -373,11 +373,18 @@ function SummaryLine({
             isReplaced && "line-through text-muted-foreground"
           )}
         >
-          {isBillingLine
-            ? line.fundedAmount === null
-              ? "—"
-              : money.format(Number(line.fundedAmount))
-            : money.format(amount)}
+          {isBillingLine ? (
+            line.fundedAmount === null ? (
+              "—"
+            ) : (
+              <Money
+                value={Number(line.fundedAmount)}
+                currency={currencyCode}
+              />
+            )
+          ) : (
+            <Money value={amount} currency={currencyCode} />
+          )}
         </span>
         {isBillingLine && line.fundedAmount !== null && (
           <span className="text-xs text-muted-foreground">

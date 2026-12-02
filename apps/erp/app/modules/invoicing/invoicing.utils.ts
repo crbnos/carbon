@@ -2,14 +2,14 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { round } from "@carbon/database/precision";
 import {
+  round,
   applyRate,
   deriveRate,
   EPSILON,
-  equals,
-  memoAmounts
-} from "@carbon/utils";
+  equals
+} from "@carbon/database/precision";
+import { memoAmounts } from "@carbon/database/tax-components";
 import { flatChargeShare } from "../shared/shared.utils";
 
 /** The fields of a sales invoice line its amounts are built from. */

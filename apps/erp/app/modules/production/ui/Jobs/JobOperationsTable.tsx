@@ -4,7 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import { Button, HStack } from "@carbon/react";
-import { unchecked } from "@carbon/utils";
+import { unchecked } from "@carbon/utils/object";
 import { useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo } from "react";

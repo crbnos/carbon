@@ -2,10 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { ContractBillingBasis } from "@carbon/database/contract-schedule";
 import { DatePicker, Select } from "@carbon/form";
 import { toastServiceError } from "@carbon/query";
 import { Button, Checkbox, ChoiceCardGroup, Switch } from "@carbon/react";
-import type { ContractBillingBasis } from "@carbon/utils";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useState } from "react";
 import {

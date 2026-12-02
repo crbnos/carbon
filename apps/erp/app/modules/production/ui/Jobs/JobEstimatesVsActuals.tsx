@@ -36,7 +36,8 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
-import { formatDurationMilliseconds, getItemReadableId } from "@carbon/utils";
+import { formatDurationMilliseconds } from "@carbon/utils/duration";
+import { getItemReadableId } from "@carbon/utils/items";
 import {
   getLocalTimeZone,
   now,
@@ -51,7 +52,13 @@ import { Link, useParams } from "react-router";
 import type { z } from "zod";
 import { EmployeeAvatar, EmployeeAvatarGroup } from "~/components";
 import { MethodIcon, TimeTypeIcon } from "~/components/Icons";
-import { useCurrencyFormatter, usePercentFormatter, useUser } from "~/hooks";
+import Money from "~/components/Money";
+import {
+  useCurrencyFormatter,
+  usePercentFormatter,
+  useUser,
+  useBaseCurrency
+} from "~/hooks";
 import { usePersistentPageTab } from "~/hooks/usePersistentPageTab";
 import { useItems } from "~/stores";
 import { makeDurations } from "~/utils/duration";
@@ -117,6 +124,7 @@ const JobEstimatesVsActuals = ({
 
   const [items] = useItems();
   const currencyFormatter = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
   const percentFormatter = usePercentFormatter();
 
   const [currentUnitCosts, setCurrentUnitCosts] = useState<
@@ -895,12 +903,16 @@ const JobEstimatesVsActuals = ({
                           {material.methodType === "Make to Order" ? null : (
                             <VStack spacing={0} className="py-1">
                               <span className="text-sm">
-                                {currencyFormatter.format(estimatedTotalCost)}
+                                <Money
+                                  value={estimatedTotalCost}
+                                  currency={baseCurrency}
+                                />
                               </span>
                               <span className="text-xxs">
-                                {currencyFormatter.format(
-                                  material.unitCost ?? 0
-                                )}
+                                <Money
+                                  value={material.unitCost ?? 0}
+                                  currency={baseCurrency}
+                                />
                               </span>
                             </VStack>
                           )}
@@ -915,7 +927,10 @@ const JobEstimatesVsActuals = ({
                                     "text-red-500"
                                 )}
                               >
-                                {currencyFormatter.format(actualTotalCost)}
+                                <Money
+                                  value={actualTotalCost}
+                                  currency={baseCurrency}
+                                />
                               </span>
                               <span
                                 className={cn(
@@ -924,7 +939,10 @@ const JobEstimatesVsActuals = ({
                                     "text-red-500"
                                 )}
                               >
-                                {currencyFormatter.format(currentUnitCost)}
+                                <Money
+                                  value={currentUnitCost}
+                                  currency={baseCurrency}
+                                />
                               </span>
                             </VStack>
                           )}
@@ -960,9 +978,10 @@ const JobEstimatesVsActuals = ({
                     <Td>
                       <VStack spacing={0} className="py-1">
                         <span className="text-sm">
-                          {currencyFormatter.format(
-                            materialsTotals.estimatedCost
-                          )}
+                          <Money
+                            value={materialsTotals.estimatedCost}
+                            currency={baseCurrency}
+                          />
                         </span>
                       </VStack>
                     </Td>
@@ -975,7 +994,10 @@ const JobEstimatesVsActuals = ({
                               materialsTotals.estimatedCost && "text-red-500"
                           )}
                         >
-                          {currencyFormatter.format(materialsTotals.actualCost)}
+                          <Money
+                            value={materialsTotals.actualCost}
+                            currency={baseCurrency}
+                          />
                         </span>
                       </VStack>
                     </Td>

@@ -4,7 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import { Status } from "@carbon/react";
-import { SALES_INVOICE_STATUS_COLOR_MAP } from "@carbon/utils";
+import { SALES_INVOICE_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 
 type SalesInvoicingStatusProps = {
   status?: string | null;

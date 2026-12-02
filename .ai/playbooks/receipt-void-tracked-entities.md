@@ -7,7 +7,7 @@ Route: /x/receipt/<id>/details → More options → Void
 - A Batch part and a Serial part. Create at /x/part/new: Part ID (1st textbox),
   Revision (2nd, keep "0"), Name (3rd), "Tracking Type" combobox (the one
   showing "Inventory") → Batch / Serial, requestSubmit Save.
-- A finalized PO for them (see create-purchase-order.md). The supplier picker
+- A finalized PO for them (`e2e/ui/records/purchasing/purchase-order.ts` shows how). The supplier picker
   hides a just-created Pending supplier; pick a seeded one (satellite:
   "AstroMill Machining").
 - For the On Hold case: the part's Quality tab → Inspection Plans "New"

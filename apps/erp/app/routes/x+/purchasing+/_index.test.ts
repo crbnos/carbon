@@ -6,30 +6,25 @@ import { authorize } from "@carbon/auth/auth.server";
 import type { Database } from "@carbon/database";
 import { pagesOf } from "@carbon/database/access";
 import { createClient } from "@supabase/supabase-js";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { loader } from "./_index";
 
 vi.mock("@carbon/auth/auth.server", () => ({ authorize: vi.fn() }));
-vi.mock("@carbon/auth/client.server", () => ({
-  getCarbonServiceRole: vi.fn()
-}));
-vi.mock("@carbon/ee/approvals.server", () => ({
-  getPendingApprovalsForApprover: async () => ({ data: [], error: null })
-}));
+
+afterEach(() => vi.unstubAllGlobals());
 
 /** Runs the loader over PostgREST answered by `respond`, and records every
  *  request it sends. */
 async function loadDashboard(respond: (url: URL) => Response) {
   const requests: URL[] = [];
+  // The service role's reads go through the same stub.
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    requests.push(url);
+    return respond(url);
+  });
   const client = createClient<Database>("http://purchasing.test", "key", {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: {
-      fetch: async (input) => {
-        const url = new URL(String(input));
-        requests.push(url);
-        return respond(url);
-      }
-    }
+    auth: { persistSession: false, autoRefreshToken: false }
   });
   const full = {
     view: ["company-a"],

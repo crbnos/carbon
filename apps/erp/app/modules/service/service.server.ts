@@ -9,13 +9,10 @@ import { postServiceJobInput } from "@carbon/api/postings";
 import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { getCompanyTimeZone, type Json } from "@carbon/database";
+import { round } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
-import {
-  datetime,
-  isServiceJobLocked,
-  round,
-  suggestCoverage
-} from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { isServiceJobLocked, suggestCoverage } from "@carbon/utils/service-job";
 import { z } from "zod";
 import * as inventoryPostings from "../inventory/inventory.service";
 import {
@@ -1391,10 +1388,12 @@ export const deleteServiceJobCharge = defineServiceFn({
  * @remarks
  * Refused when the job is Completed, Invoiced or Cancelled, or the item is
  * not the company's. A serial or batch part names the tracked entities it
- * takes in `children`, each with a quantity more than 0; any other part takes
- * `quantity` (more than 0) from inventory at the job's location. The stock
- * leaves inventory through the `issue` posting, which posts its cost to the
- * job's coverage account; its refusal is returned as it is.
+ * takes in `children`, each with a quantity more than 0, in stock at the job's
+ * location: each draw must fit in the one storage unit there that holds most
+ * of that serial or lot. Any other part takes `quantity` (more than 0) from
+ * inventory at the job's location. The stock leaves inventory through the
+ * `issue` posting, which posts its cost to the job's coverage account; its
+ * refusal is returned as it is.
  *
  * @mcp
  */

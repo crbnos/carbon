@@ -521,7 +521,7 @@ export class JournalEntrySyncer extends BaseEntitySyncer<
   // 5. SHOULD SYNC (skip-reason gate)
   // =================================================================
 
-  protected async shouldSync(
+  protected override async shouldSync(
     context: ShouldSyncContext<Accounting.JournalEntry, Xero.ManualJournal>
   ): Promise<boolean | string> {
     if (context.direction === "pull") {
@@ -726,7 +726,7 @@ export class JournalEntrySyncer extends BaseEntitySyncer<
    * lastSyncedAt bailout with a hard skip-when-mapped: posted journals are
    * immutable, so an existing mapping means the push already happened.
    */
-  async pushToAccounting(entityId: string): Promise<SyncResult> {
+  override async pushToAccounting(entityId: string): Promise<SyncResult> {
     if (!this.config.enabled) {
       return {
         status: "skipped",
@@ -826,7 +826,9 @@ export class JournalEntrySyncer extends BaseEntitySyncer<
    * posting sync). Journals arrive in claim-sized batches (≤20), so a
    * sequential loop costs nothing.
    */
-  async pushBatchToAccounting(entityIds: string[]): Promise<BatchSyncResult> {
+  override async pushBatchToAccounting(
+    entityIds: string[]
+  ): Promise<BatchSyncResult> {
     const results: SyncResult[] = [];
 
     for (const entityId of entityIds) {
@@ -845,7 +847,7 @@ export class JournalEntrySyncer extends BaseEntitySyncer<
   // 10. PULL WORKFLOW - Not supported (push-only)
   // =================================================================
 
-  async pullFromAccounting(remoteId: string): Promise<SyncResult> {
+  override async pullFromAccounting(remoteId: string): Promise<SyncResult> {
     return {
       status: "error",
       action: "none",
@@ -855,7 +857,9 @@ export class JournalEntrySyncer extends BaseEntitySyncer<
     };
   }
 
-  async pullBatchFromAccounting(remoteIds: string[]): Promise<BatchSyncResult> {
+  override async pullBatchFromAccounting(
+    remoteIds: string[]
+  ): Promise<BatchSyncResult> {
     const results: SyncResult[] = remoteIds.map((remoteId) => ({
       status: "error",
       action: "none",

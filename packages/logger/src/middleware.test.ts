@@ -4,6 +4,7 @@
 
 import { configureSync, reset } from "@logtape/logtape";
 import { createLogRecorder } from "@logtape/testing";
+import { RouterContextProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   addLogContext,
@@ -21,13 +22,15 @@ import {
 
 const recorder = createLogRecorder();
 
-// Minimal RouterContextProvider stub — a Map keyed by the context token.
-function makeContext() {
-  const store = new Map<unknown, unknown>();
-  return {
-    get: (c: unknown) => store.get(c),
-    set: (c: unknown, v: unknown) => store.set(c, v)
-  } as any;
+function handle(
+  request: Request,
+  next: () => Promise<Response> = async () => new Response("ok"),
+  context = new RouterContextProvider()
+) {
+  const args = { request, context } as unknown as Parameters<
+    typeof requestMiddleware
+  >[0];
+  return requestMiddleware(args, next as never) as Promise<Response>;
 }
 
 beforeEach(() => {
@@ -48,13 +51,8 @@ afterEach(async () => {
 describe("requestMiddleware", () => {
   it("generates and echoes a request id", async () => {
     const request = new Request("http://x/dashboard");
-    const context = makeContext();
-    const next = async () => new Response("ok");
-
-    const res = (await requestMiddleware(
-      { request, context } as never,
-      next
-    )) as Response;
+    const context = new RouterContextProvider();
+    const res = await handle(request, undefined, context);
 
     const id = res.headers.get(REQUEST_ID_HEADER);
     expect(id).toBeTruthy();
@@ -65,11 +63,8 @@ describe("requestMiddleware", () => {
     const request = new Request("http://x/dashboard", {
       headers: { [REQUEST_ID_HEADER]: "abc-123" }
     });
-    const context = makeContext();
-    const res = (await requestMiddleware(
-      { request, context } as never,
-      async () => new Response("ok")
-    )) as Response;
+    const context = new RouterContextProvider();
+    const res = await handle(request, undefined, context);
     expect(res.headers.get(REQUEST_ID_HEADER)).toBe("abc-123");
     expect(getRequestId(context)).toBe("abc-123");
   });
@@ -87,7 +82,7 @@ describe("requestMiddleware", () => {
       return new Response("ok");
     };
 
-    await requestMiddleware({ request, context: makeContext() } as never, next);
+    await handle(request, next);
 
     const [record, other] = recorder.records.filter(
       (r) => r.category.join(".") === "carbon.erp.sales"
@@ -125,10 +120,7 @@ describe("requestMiddleware body logging", () => {
         nested: { token: "t" }
       })
     );
-    await requestMiddleware(
-      { request, context: makeContext() } as never,
-      async () => new Response("ok")
-    );
+    await handle(request);
 
     const body = httpRecord()?.properties.body as Record<string, unknown>;
     expect(body).toBeDefined();
@@ -140,13 +132,10 @@ describe("requestMiddleware body logging", () => {
   it("leaves the body stream intact for the handler", async () => {
     const request = jsonRequest(JSON.stringify({ hello: "world" }));
     let handlerSaw: unknown;
-    await requestMiddleware(
-      { request, context: makeContext() } as never,
-      async () => {
-        handlerSaw = await request.json();
-        return new Response("ok");
-      }
-    );
+    await handle(request, async () => {
+      handlerSaw = await request.json();
+      return new Response("ok");
+    });
     expect(handlerSaw).toEqual({ hello: "world" });
   });
 
@@ -162,10 +151,7 @@ describe("requestMiddleware body logging", () => {
         "content-length": String(body.length)
       }
     });
-    await requestMiddleware(
-      { request, context: makeContext() } as never,
-      async () => new Response("ok")
-    );
+    await handle(request);
     const captured = httpRecord()?.properties.body as Record<string, unknown>;
     expect(captured.email).toBe("a@b.com");
     expect(captured.apiToken).toBe("[REDACTED]");
@@ -181,10 +167,7 @@ describe("requestMiddleware body logging", () => {
         "content-length": "5"
       }
     });
-    await requestMiddleware(
-      { request, context: makeContext() } as never,
-      async () => new Response("ok")
-    );
+    await handle(request);
     expect(httpRecord()?.properties.body).toBe(
       "<multipart form-data not captured>"
     );
@@ -199,10 +182,7 @@ describe("requestMiddleware body logging", () => {
         "content-length": String(64 * 1024)
       }
     });
-    await requestMiddleware(
-      { request, context: makeContext() } as never,
-      async () => new Response("ok")
-    );
+    await handle(request);
     expect(httpRecord()?.properties.body).toBe(
       `<${64 * 1024} bytes not captured>`
     );
@@ -210,19 +190,13 @@ describe("requestMiddleware body logging", () => {
 
   it("adds no body for GET requests", async () => {
     const request = new Request("http://x/dashboard");
-    await requestMiddleware(
-      { request, context: makeContext() } as never,
-      async () => new Response("ok")
-    );
+    await handle(request);
     expect(httpRecord()?.properties.body).toBeUndefined();
   });
 
   it("captures the query string and redacts sensitive params", async () => {
     const request = new Request("http://x/callback?ref=home&token=abc123");
-    await requestMiddleware(
-      { request, context: makeContext() } as never,
-      async () => new Response("ok")
-    );
+    await handle(request);
     const search = httpRecord()?.properties.search as string;
     expect(search).toContain("ref=home");
     expect(search).toContain("token=%5BREDACTED%5D");
@@ -231,10 +205,7 @@ describe("requestMiddleware body logging", () => {
 
   it("logs an empty search for a query-less request", async () => {
     const request = new Request("http://x/dashboard");
-    await requestMiddleware(
-      { request, context: makeContext() } as never,
-      async () => new Response("ok")
-    );
+    await handle(request);
     expect(httpRecord()?.properties.search).toBe("");
   });
 });
@@ -247,10 +218,7 @@ describe("describeRequest", () => {
         method: "POST"
       }
     );
-    const context = makeContext();
-    const args = { request, context } as never;
-
-    await requestMiddleware(args, async () => {
+    await handle(request, async () => {
       describeRequest("carbon-event-queue");
       return new Response("ok");
     });
@@ -265,18 +233,13 @@ describe("describeRequest", () => {
   });
 
   it("leaves the line alone for a request that says nothing", async () => {
-    const context = makeContext();
-    const args = {
-      request: new Request("http://x/dashboard"),
-      context
-    } as never;
-
+    const request = new Request("http://x/dashboard");
     // One middleware: the id is readable with no context in hand, and echoed.
     let ambientId: string | null = null;
-    const response = (await requestMiddleware(args, async () => {
+    const response = await handle(request, async () => {
       ambientId = getRequestId();
       return new Response("ok");
-    })) as Response;
+    });
     expect(ambientId).not.toBeNull();
     expect(response.headers.get(REQUEST_ID_HEADER)).toBe(ambientId);
 

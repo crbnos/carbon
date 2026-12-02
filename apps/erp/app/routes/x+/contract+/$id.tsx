@@ -5,24 +5,26 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { getLogger } from "@carbon/logger";
-import { RecordOutlet, VStack } from "@carbon/react";
-import type { ContractRevenueRow } from "@carbon/utils";
 import {
-  contractPositionPreview,
-  datetime,
   horizon,
-  isProgressRevenueMethod,
-  lineRevenueDates,
   lineTotals,
   planInvoiceSchedule,
-  planRevenueSchedule,
-  redirect,
-  revenuePreview,
-  round,
-  validateRevenueEdit,
   validateScheduleEdit
-} from "@carbon/utils";
+} from "@carbon/database/contract-schedule";
+import { round } from "@carbon/database/precision";
+import { getLogger } from "@carbon/logger";
+import { RecordOutlet, VStack } from "@carbon/react";
+import type { ContractRevenueRow } from "@carbon/utils/contract-revenue";
+import {
+  contractPositionPreview,
+  isProgressRevenueMethod,
+  lineRevenueDates,
+  planRevenueSchedule,
+  revenuePreview,
+  validateRevenueEdit
+} from "@carbon/utils/contract-revenue";
+import { datetime } from "@carbon/utils/datetime";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import type {
   LoaderFunctionArgs,

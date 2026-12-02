@@ -18,11 +18,10 @@
   "devDependencies": {
     "@carbon/config": "workspace:*",
     "@supabase/supabase-js": "catalog:",
-    "@types/node": "20.19.39",
+    "@types/node": "catalog:",
     "rimraf": "catalog:",
     "sst": "catalog:",
-    "tsup": "catalog:",
-    "tsx": "catalog:",
+    "@oxc-node/cli": "catalog:",
     "typescript": "catalog:"
   },
   "exports": {
@@ -35,10 +34,9 @@
   "private": true,
   "scripts": {
     "clean": "rimraf .turbo node_modules dist",
-    "dev": "tsup --watch",
     "lint": "oxlint --fix",
-    "dev:stripe": "tsx ./stripe.dev.ts",
-    "register:stripe": "tsx ./stripe.register.ts",
+    "dev:stripe": "oxnode ./stripe.dev.ts",
+    "register:stripe": "oxnode ./stripe.register.ts",
     "typecheck": "tsc --noEmit"
   },
   "sideEffects": false,

@@ -2,6 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+// @vitest-environment-options {"CARBON_EDITION":"enterprise"}
 // Ship-to resolution for the sales-invoice document gate.
 //
 // An invoice raised with no upstream document is the bypass this surface
@@ -16,12 +17,7 @@
 // client, so a future "fix" that substitutes the bill-to — or reads the order
 // header instead of the drop shipment — fails here.
 
-import { describe, expect, it, vi } from "vitest";
-
-vi.mock("../../plan.server", () => ({
-  companyHasFeature: async () => true
-}));
-
+import { describe, expect, it } from "vitest";
 import { evaluateSalesRulesForSalesDocument } from "./server";
 
 const COMPANY_ID = "co_1";

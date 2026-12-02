@@ -12,7 +12,8 @@ import {
   ResizablePanelGroup,
   VStack
 } from "@carbon/react";
-import { datetime, redirect } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
@@ -34,6 +35,7 @@ import { getProjectBorrows } from "~/modules/projects/projects.service";
 import {
   getLocationTimeZone,
   getOrCreatePeriods,
+  PLANNING_WEEKS,
   resolveLocationId
 } from "~/modules/shared/shared.service";
 import { getDatabaseClient } from "~/services/database.server";
@@ -42,8 +44,6 @@ import type { Handle } from "~/utils/handle";
 import { listErrorPage } from "~/utils/list-registry/list-error";
 import { path } from "~/utils/path";
 import { getGenericQueryFilters } from "~/utils/query";
-
-const WEEKS_TO_PLAN = 12 * 4;
 
 const logger = getLogger("erp", "production", "planning");
 
@@ -82,7 +82,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const periods = await getOrCreatePeriods(
     getDatabaseClient(),
     locationToday,
-    WEEKS_TO_PLAN
+    PLANNING_WEEKS
   );
 
   // The grid's Actions and Assignee filters are not RPC

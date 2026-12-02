@@ -10,16 +10,16 @@ import { Trans } from "@lingui/react/macro";
 import { LuMessageSquarePlus, LuRefreshCw } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData } from "react-router";
-import { DateTime } from "~/components";
-import ItemThumbnail from "~/components/ItemThumbnail";
-import { MesAppBar, MesQueueHeader } from "~/components/MesAppBar";
-import { MesEmptyState } from "~/components/MesEmptyState";
-import { ResolveMaterialRequestButton } from "~/components/ResolveMaterialRequestButton";
-import { userContext } from "~/context";
-import type { OpenMaterialRequest } from "~/services/material-request.service";
-import { getOpenMaterialRequests } from "~/services/material-request.service";
-import type { Handle } from "~/utils/handle";
-import { pageMeta } from "~/utils/meta";
+import { DateTime } from "#/components";
+import ItemThumbnail from "#/components/ItemThumbnail";
+import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
+import { MesEmptyState } from "#/components/MesEmptyState";
+import { ResolveMaterialRequestButton } from "#/components/ResolveMaterialRequestButton";
+import { userContext } from "#/context";
+import type { OpenMaterialRequest } from "#/services/material-request.service";
+import { getOpenMaterialRequests } from "#/services/material-request.service";
+import type { Handle } from "#/utils/handle";
+import { pageMeta } from "#/utils/meta";
 
 const logger = getLogger("mes", "material-requests");
 

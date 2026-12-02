@@ -17,7 +17,8 @@ import type { ReactNode } from "react";
 import { LuInfo } from "react-icons/lu";
 import { Link } from "react-router";
 import { DateTime } from "~/components";
-import { useCurrencyFormatter } from "~/hooks";
+import Money from "~/components/Money";
+import { useBaseCurrency } from "~/hooks";
 import { PurchasingStatus } from "~/modules/purchasing/ui/PurchaseOrder";
 import { useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
@@ -37,7 +38,7 @@ export function PlannedOrderDetailsPopover({
   children
 }: Props) {
   const numberFormatter = useNumberFormatter();
-  const currencyFormatter = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
   const [suppliers] = useSuppliers();
 
   const supplierLabel = order.supplierId
@@ -157,7 +158,9 @@ export function PlannedOrderDetailsPopover({
                   <dt className="text-muted-foreground">
                     <Trans>Unit price</Trans>
                   </dt>
-                  <dd>{currencyFormatter.format(order.unitPrice)}</dd>
+                  <dd>
+                    <Money value={order.unitPrice} currency={baseCurrency} />
+                  </dd>
                 </>
               )}
             </dl>

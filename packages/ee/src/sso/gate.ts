@@ -3,7 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { CarbonEdition, isAuthProviderEnabled } from "@carbon/env";
-import { Edition } from "@carbon/utils";
+import { Edition } from "@carbon/utils/types";
 
 /**
  * The ONE flag for SAML SSO availability: Enterprise edition AND `sso` in

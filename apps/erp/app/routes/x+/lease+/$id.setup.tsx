@@ -4,7 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { Button, RecordOutlet, useDisclosure } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuPlay } from "react-icons/lu";
 import type { LoaderFunctionArgs } from "react-router";
@@ -12,7 +12,12 @@ import { Link, useMatches, useParams } from "react-router";
 import { Confirm } from "~/components/Modals";
 import Money from "~/components/Money";
 import { SetupFooter, SetupFrame } from "~/components/Setup";
-import { usePermissions, useRouteData, useUser } from "~/hooks";
+import {
+  usePermissions,
+  useRouteData,
+  useUser,
+  useBaseCurrency
+} from "~/hooks";
 import type {
   LeaseRouteData,
   LeaseSetupStep
@@ -60,6 +65,7 @@ function useCurrentStep(): LeaseSetupStep {
 }
 
 export default function LeaseSetupRoute() {
+  const baseCurrency = useBaseCurrency();
   const { t } = useLingui();
   const { id } = useParams();
   if (!id) throw new Error("Could not find id");
@@ -123,7 +129,10 @@ export default function LeaseSetupRoute() {
                     <Trans>Total Payments</Trans>
                   </span>
                   <span className="font-medium">
-                    <Money value={total} currencyCode={lease.currencyCode} />
+                    <Money
+                      value={total}
+                      currency={lease.currencyCode ?? baseCurrency}
+                    />
                   </span>
                 </span>
               )}

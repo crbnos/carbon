@@ -4,7 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import { ITEM_TYPE_PAGES } from "@carbon/database/access";
-import { ValidatedForm } from "@carbon/form";
+import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
   Button,
@@ -27,7 +27,6 @@ import {
   Thead,
   Tr,
   toast,
-  toastError,
   VStack
 } from "@carbon/react";
 import {
@@ -38,7 +37,7 @@ import {
   CarouselPrevious
 } from "@carbon/react/Carousel";
 
-import { INPUT_FORMAT } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useCallback, useMemo, useState } from "react";
@@ -60,12 +59,8 @@ import {
   UnitOfMeasure
 } from "~/components/Form";
 import Grid from "~/components/Grid";
-import {
-  useCurrencyDecimals,
-  useCurrencyFormatter,
-  usePermissions,
-  useUser
-} from "~/hooks";
+import Money from "~/components/Money";
+import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
 import { supplierPartValidator } from "../../items.models";
@@ -128,6 +123,9 @@ type SupplierPartFormProps = {
   // Items the picker leaves out: those the supplier already has a supplier part for.
   excludeItemIds?: string[];
   open?: boolean;
+  /** Runs once a save succeeds, before `onClose`. `onClose` also runs on
+   *  Cancel, so it cannot tell a new supplier part from none. */
+  onSaved?: () => void;
   onClose: () => void;
 };
 
@@ -140,6 +138,7 @@ const SupplierPartForm = ({
   selectItem = false,
   excludeItemIds,
   open = true,
+  onSaved,
   onClose
 }: SupplierPartFormProps) => {
   const permissions = usePermissions();
@@ -156,19 +155,28 @@ const SupplierPartForm = ({
   );
   const currencyDecimals = useCurrencyDecimals(currencyCode);
 
-  const onSupplierChange = async (supplierId: string | undefined) => {
-    if (!supplierId || !carbon) return;
-    const { data, error } = await carbon
-      .from("supplier")
-      .select("currencyCode")
-      .eq("id", supplierId)
-      .single();
-    if (error) {
-      toastError(t`Error fetching supplier data`, error);
-      return;
+  // Picking a supplier fills its currency.
+  const [supplierId, setSupplierId] = useState(initialValues.supplierId);
+  const supplierAutofill = useAutofillQuery({
+    key: ["supplier-part-supplier", supplierId],
+    enabled: !!supplierId,
+    query: async () => {
+      const { data, error } = await carbon
+        .from("supplier")
+        .select("currencyCode")
+        .eq("id", supplierId ?? "")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    values: { currencyCode },
+    fields: (supplier) => ({
+      currencyCode: supplier.currencyCode ?? baseCurrency
+    }),
+    onFill: (patch) => {
+      if (patch.currencyCode) setCurrencyCode(patch.currencyCode);
     }
-    setCurrencyCode(data.currencyCode ?? baseCurrency);
-  };
+  });
 
   let { itemId } = useParams();
 
@@ -228,6 +236,7 @@ const SupplierPartForm = ({
       toast.success(
         isEditing ? t`Supplier part updated` : createdMessage[itemType]
       );
+      onSaved?.();
       onClose();
     }
   });
@@ -276,7 +285,8 @@ const SupplierPartForm = ({
                   name="supplierId"
                   label={t`Supplier`}
                   isReadOnly={selectItem}
-                  onChange={(value) => onSupplierChange(value?.value)}
+                  isLoading={supplierAutofill.isFetching}
+                  onChange={(value) => setSupplierId(value?.value ?? "")}
                 />
                 <Input
                   name="supplierPartId"
@@ -469,11 +479,7 @@ function PurchaseHistoryPrice({
   price: number;
   currencyCode: string;
 }) {
-  const formatter = useCurrencyFormatter({
-    rate: true,
-    currency: currencyCode
-  });
-  return <>{formatter.format(price)}</>;
+  return <Money value={price} currency={currencyCode} rate />;
 }
 
 function PriceBreaks({
@@ -490,11 +496,6 @@ function PriceBreaks({
   const currencyDecimals = useCurrencyDecimals(currencyCode);
   const { t } = useLingui();
   // supplierUnitPrice is a RATE, not a settlement amount — see numeric-precision.md
-  const formatter = useCurrencyFormatter({
-    rate: true,
-    currency: currencyCode
-  });
-
   const removeRow = useCallback(
     (index: number) => {
       onChange((prev) => prev.filter((_, i) => i !== index));
@@ -544,7 +545,13 @@ function PriceBreaks({
       {
         accessorKey: "supplierUnitPrice",
         header: t`Unit Price`,
-        cell: ({ row }) => formatter.format(row.original.supplierUnitPrice)
+        cell: ({ row }) => (
+          <Money
+            value={row.original.supplierUnitPrice}
+            currency={currencyCode}
+            rate
+          />
+        )
       }
     ];
 
@@ -573,7 +580,7 @@ function PriceBreaks({
     }
 
     return cols;
-  }, [isDisabled, removeRow, formatter, t]);
+  }, [isDisabled, removeRow, t, currencyCode]);
 
   return (
     <div className="space-y-3 w-full">

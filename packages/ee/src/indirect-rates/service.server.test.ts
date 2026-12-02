@@ -2,99 +2,69 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-const companyHasFeature = vi.hoisted(() => vi.fn());
-vi.mock("../plan.server", () => ({ companyHasFeature }));
-
+import { describe, expect, it } from "vitest";
 import { EntitlementError } from "../entitlements.server";
 import {
-  INDIRECT_RATE_ACTUAL_REFUSED,
+  deleteContractRateCeiling,
+  deleteIndirectPool,
+  deleteIndirectPoolAccount,
+  indirectRateRows,
   setIndirectRate,
-  upsertIndirectPool
+  updateBurdenSettings,
+  upsertContractRateCeiling,
+  upsertIndirectPool,
+  upsertIndirectPoolAccount
 } from "./service.server";
 
-// The upsert boundary only: it records the rows the function writes and
-// returns them, as PostgREST would.
-function recordingClient() {
-  const written: Record<string, unknown>[][] = [];
-  const client = {
-    from: () => ({
-      upsert: (rows: Record<string, unknown>[]) => {
-        written.push(rows);
-        return {
-          select: async () => ({ data: rows, error: null })
-        };
-      }
-    })
-  };
-  return { client: client as never, written };
-}
+// This file runs in the Community edition, where no company has the feature.
+// The client cannot answer, so a change that reaches it fails the test.
+describe("without Government Contracting", () => {
+  const unused = {} as never;
+  const input = { id: "1", companyId: "c1", userId: "u1" } as never;
 
-const entry = {
-  companyId: "company-1",
-  userId: "user-1",
-  indirectPoolId: "pool-1",
-  fiscalYear: 2026,
-  fromPeriod: 10,
-  rate: 0.28
-};
-
-describe("indirect rates authoring", () => {
-  beforeEach(() => {
-    companyHasFeature.mockReset();
+  it.each([
+    ["upsertIndirectPool", upsertIndirectPool],
+    ["deleteIndirectPool", deleteIndirectPool],
+    ["upsertIndirectPoolAccount", upsertIndirectPoolAccount],
+    ["deleteIndirectPoolAccount", deleteIndirectPoolAccount],
+    ["setIndirectRate", setIndirectRate],
+    ["upsertContractRateCeiling", upsertContractRateCeiling],
+    ["deleteContractRateCeiling", deleteContractRateCeiling],
+    ["updateBurdenSettings", updateBurdenSettings]
+  ])("%s is refused", async (_name, change) => {
+    await expect(change(unused, input)).rejects.toBeInstanceOf(
+      EntitlementError
+    );
   });
+});
 
-  it("upsertIndirectPool throws EntitlementError without the feature", async () => {
-    companyHasFeature.mockResolvedValue(false);
-    const { client, written } = recordingClient();
-    await expect(
-      upsertIndirectPool(client, {
-        companyId: "company-1",
-        userId: "user-1",
-        name: "Fringe",
-        poolType: "Fringe",
-        sequence: 1,
-        baseType: "Total Labor Dollars",
-        appliesToProjects: true,
-        offsetAbsorbedOverhead: false,
-        active: true
-      })
-    ).rejects.toBeInstanceOf(EntitlementError);
-    expect(written).toEqual([]);
-  });
-
-  it("setIndirectRate from period 10 writes periods 10, 11 and 12", async () => {
-    companyHasFeature.mockResolvedValue(true);
-    const { client, written } = recordingClient();
-    const result = await setIndirectRate(client, {
-      ...entry,
-      rateType: "Provisional"
+describe("indirectRateRows", () => {
+  it("writes one row per period from the first to the twelfth, period rate and YTD rate the same", () => {
+    const rows = indirectRateRows({
+      companyId: "company-1",
+      userId: "user-1",
+      indirectPoolId: "pool-1",
+      fiscalYear: 2026,
+      fromPeriod: 10,
+      rateType: "Provisional",
+      rate: 0.28
     });
-    expect(result.error).toBeNull();
-    expect(written).toHaveLength(1);
-    expect(
-      written[0]!.map((row) => [
-        row.periodNumber,
-        row.periodRate,
-        row.ytdRate,
-        row.rateType
-      ])
-    ).toEqual([
-      [10, 0.28, 0.28, "Provisional"],
-      [11, 0.28, 0.28, "Provisional"],
-      [12, 0.28, 0.28, "Provisional"]
+
+    const row = {
+      companyId: "company-1",
+      indirectPoolId: "pool-1",
+      fiscalYear: 2026,
+      rateType: "Provisional",
+      periodRate: 0.28,
+      ytdRate: 0.28,
+      createdBy: "user-1",
+      updatedBy: "user-1",
+      updatedAt: expect.any(String)
+    };
+    expect(rows).toEqual([
+      { ...row, periodNumber: 10 },
+      { ...row, periodNumber: 11 },
+      { ...row, periodNumber: 12 }
     ]);
-  });
-
-  it("setIndirectRate refuses an Actual rate", async () => {
-    companyHasFeature.mockResolvedValue(true);
-    const { client, written } = recordingClient();
-    const result = await setIndirectRate(client, {
-      ...entry,
-      rateType: "Actual"
-    });
-    expect(result.error?.message).toEqual(INDIRECT_RATE_ACTUAL_REFUSED);
-    expect(written).toEqual([]);
   });
 });

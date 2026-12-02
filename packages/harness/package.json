@@ -11,15 +11,15 @@
     "lint": "oxlint --fix",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "gates": "tsx src/scripts/run-gates.ts",
-    "loop": "tsx src/scripts/run-loop.ts",
-    "gc": "tsx src/scripts/prune-runs.ts"
+    "gates": "oxnode src/scripts/run-gates.ts",
+    "loop": "oxnode src/scripts/run-loop.ts",
+    "gc": "oxnode src/scripts/prune-runs.ts"
   },
   "devDependencies": {
     "@carbon/config": "workspace:*",
-    "@types/node": "^22",
+    "@types/node": "catalog:",
     "rimraf": "catalog:",
-    "tsx": "catalog:",
+    "@oxc-node/cli": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

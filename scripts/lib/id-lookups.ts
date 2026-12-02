@@ -16,8 +16,7 @@
  *   that column name points at; then a table named after the field
  *   (`salesInvoiceId` → `salesInvoice`).
  *
- * The operation's reads are found syntactically (`queriedRelations`): resolving
- * calls through the type checker took the manifest build past its heap. An RPC,
+ * The operation's reads are found syntactically (`queriedRelations`). An RPC,
  * raw SQL or a call the walk cannot follow makes them unknown.
  *
  * The lookup: a general list READ (paged, filterable, a `…List`, or scoped by a
@@ -27,18 +26,19 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import * as path from "node:path";
-import type { ManifestEntry } from "@carbon/api";
+import type { ManifestEntry } from "../../packages/api/src/manifest-types";
 import { parse } from "libpg-query";
 import {
   getDbForeignKeys,
   getDbRelationNames,
   getDbTableTypeFields
 } from "./db-types";
+import type { Program } from "typescript/sync";
 import { type QueriedRelations, queriedRelations, runOf } from "./service-ast";
 import type { ServiceFnLeaf } from "./service-fn-metadata";
 
 const MIGRATIONS = path.resolve(
-  __dirname,
+  import.meta.dirname,
   "../../packages/database/supabase/migrations"
 );
 
@@ -249,6 +249,7 @@ function isIdField(name: string, schema: Schema): boolean {
 }
 
 export interface LookupInputs {
+  program: Program;
   tools: ManifestEntry[];
   /** Each tool's run, as router leaves; matched to tools by name. */
   leaves: ServiceFnLeaf[];
@@ -301,6 +302,7 @@ function partitionsOneColumn(candidates: ListCandidate[]): boolean {
 
 /** Tool name → field → the operations that list that field's ids. */
 export function resolveIdLookups({
+  program,
   tools,
   leaves,
   tables,
@@ -328,7 +330,7 @@ export function resolveIdLookups({
   const fieldTables = new Map<string, Map<string, string>>();
   for (const tool of tools) {
     const run = runs.get(tool.name);
-    const read = run ? queriedRelations(run) : { relations: new Set<string>(), complete: false };
+    const read = run ? queriedRelations(program, run) : { relations: new Set<string>(), complete: false };
     const bases = new Set(
       [...read.relations].map(baseOf).filter((t): t is string => t !== undefined)
     );
@@ -437,11 +439,13 @@ export function lookupSentence(lookups: string[]): string {
 /** Writes each lookup onto its tool: `lookups`, and a sentence on the field. */
 export async function linkIdLookups(
   tools: ManifestEntry[],
-  leaves: ServiceFnLeaf[]
+  leaves: ServiceFnLeaf[],
+  program: Program
 ): Promise<void> {
   const tables = getDbRelationNames("Tables");
   const viewBases = await viewBaseTables(tables, getDbRelationNames("Views"));
   const resolved = resolveIdLookups({
+    program,
     tools,
     leaves,
     tables,

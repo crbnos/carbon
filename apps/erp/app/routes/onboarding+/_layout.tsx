@@ -6,7 +6,8 @@ import { CarbonEdition } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { TooltipProvider } from "@carbon/react";
 import { getStripeCustomerByCompanyId } from "@carbon/stripe/stripe.server";
-import { Edition, redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
+import { Edition } from "@carbon/utils/types";
 import type {
   LoaderFunctionArgs,
   ShouldRevalidateFunction

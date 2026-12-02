@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261125131414",
+  "schemaVersion": "20261201190505",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-11-25T18:20:15.887Z",
+  "exportedAt": "2026-12-02T01:14:19.474Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -526,7 +526,8 @@
         "customerPartNumberDisplay",
         "serialNumberFromComponent",
         "serialNumberFromComponentEnabledAt",
-        "holdUnitsWithOpenIssues"
+        "holdUnitsWithOpenIssues",
+        "lastMrpRunStartedAt"
       ]
     },
     {
@@ -2653,6 +2654,20 @@
       "columns": ["userId", "companyId", "role"]
     },
     {
+      "name": "accountingCutoverItemCost",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "itemId",
+        "unitCost",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
       "name": "assemblyComponentMapping",
       "rows": 0,
       "columns": [
@@ -4024,7 +4039,8 @@
         "responsibleEmployee",
         "planningHorizonDays",
         "allowCommonSupplyForProjects",
-        "deliveryDateControl"
+        "deliveryDateControl",
+        "planningTimeFenceDays"
       ]
     },
     {
@@ -4215,8 +4231,14 @@
         "requiresStaffing",
         "responsibleEmployee",
         "inspectionStorageUnitId",
-        "rejectedStorageUnitId"
+        "rejectedStorageUnitId",
+        "planningTimeFenceDays"
       ]
+    },
+    {
+      "name": "locationScheduleRun",
+      "rows": 0,
+      "columns": ["locationId", "companyId", "lastRunStartedAt"]
     },
     {
       "name": "nonConformance",
@@ -7678,6 +7700,36 @@
       ]
     },
     {
+      "name": "plannedOrder",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "itemId",
+        "locationId",
+        "planningSegmentId",
+        "orderType",
+        "status",
+        "quantity",
+        "scrapQuantity",
+        "quantityTrace",
+        "dueDate",
+        "releaseDate",
+        "periodId",
+        "splitIndex",
+        "lowLevelCode",
+        "supplierId",
+        "firmedBy",
+        "firmedAt",
+        "jobId",
+        "purchaseOrderLineId",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
       "name": "planningAction",
       "rows": 0,
       "columns": [
@@ -7710,7 +7762,8 @@
         "fromProjectId",
         "toProjectId",
         "projectStockTransferId",
-        "projectBorrowId"
+        "projectBorrowId",
+        "plannedOrderId"
       ]
     },
     {

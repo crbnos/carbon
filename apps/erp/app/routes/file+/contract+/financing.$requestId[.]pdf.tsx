@@ -16,11 +16,8 @@ import {
 } from "@carbon/ee/contract-financing";
 import { getFinancingRequest } from "@carbon/ee/contract-financing.server";
 import { getLogger } from "@carbon/logger";
-import {
-  formatMoney,
-  formatPercent,
-  getPreferenceHeaders
-} from "@carbon/utils";
+import { formatMoney, formatPercent } from "@carbon/utils/format";
+import { getPreferenceHeaders } from "@carbon/utils/headers";
 import { renderToStream } from "@react-pdf/renderer";
 import type { LoaderFunctionArgs } from "react-router";
 import { getDatabaseClient } from "~/services/database.server";

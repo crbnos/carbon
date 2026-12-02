@@ -823,7 +823,9 @@ export const accountingPeriodTransitionValidator = z.object({
 
 export const generateFiscalYearPeriodsValidator = z.object({
   intent: z.literal("generate"),
-  fiscalYear: zfd.numeric(z.number().int().min(2000).max(2200))
+  fiscalYear: zfd.numeric(z.number().int().min(2000).max(2200)),
+  // The month the dialog showed the range from.
+  startMonth: zfd.numeric(z.number().int().min(1).max(12))
 });
 
 // --- NetSuite-style period close checklist ---------------------------------
@@ -1238,6 +1240,13 @@ export const cutoverIgnoredInvoiceValidator = z.object({
   cutoverDate: cutoverDateField,
   invoiceId: z.string().min(1, { message: "Invoice is required" }),
   ignored: z.enum(["true", "false"]).transform((value) => value === "true")
+});
+
+/** The Inventory step's opening cost of a FIFO or LIFO item; an empty unit
+ *  cost clears it. */
+export const cutoverItemCostValidator = z.object({
+  itemId: z.string().min(1, { message: "Item is required" }),
+  unitCost: zfd.numeric(z.number().min(0).optional())
 });
 
 /** A trial balance step action that needs only the cutover date: apply

@@ -707,9 +707,6 @@ msgstr "Диаграмма"
 msgid "Chart of {series}"
 msgstr "Диаграмма: {series}"
 
-msgid "Chat"
-msgstr "Чат"
-
 msgid "Check your email"
 msgstr "Проверьте вашу электронную почту"
 
@@ -912,6 +909,9 @@ msgstr "Не удалось загрузить линию подачи"
 msgid "Could not look up this label. Try again."
 msgstr "Не удалось найти эту метку. Попробуйте ещё раз."
 
+msgid "Couldn't load the details"
+msgstr "Не удалось загрузить сведения"
+
 msgid "Count what is ruined. Replacements come from the shelf."
 msgstr "Посчитайте брак. Замены берутся с полки."
 
@@ -1039,6 +1039,7 @@ msgstr "Простой"
 msgid "Down for maintenance"
 msgstr "На техобслуживание"
 
+#. placeholder {0}: block.dispatchReadableId
 #. placeholder {0}: workCenter.blockingDispatchReadableId
 msgid "Down for maintenance · {0}"
 msgstr "На техобслуживание · {0}"

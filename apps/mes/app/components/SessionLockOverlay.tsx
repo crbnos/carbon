@@ -31,7 +31,7 @@ import { LuFingerprint, LuLock } from "react-icons/lu";
 import { Form, useLocation } from "react-router";
 import { z } from "zod";
 
-import { path } from "~/utils/path";
+import { path } from "#/utils/path";
 
 /**
  * Full-screen pattern-hiding lock overlay + in-place re-auth (NIST 800-171

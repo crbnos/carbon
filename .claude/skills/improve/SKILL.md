@@ -47,7 +47,7 @@ Map the territory before judging it. **In Carbon, recon means reading the `.clau
   - Lint (read-only): `pnpm exec oxlint <paths>`
   - Test: `pnpm --filter <pkg> test` (vitest; present in most `packages/*` and `apps/erp`)
   - Build (executor worktree only): `turbo run build --filter=<app>`
-- Note the stack: **pnpm 10 + turbo**, **React Router 7** (erp/mes — not Next.js), **oxlint** + **oxfmt**, **Kysely + Supabase/Postgres**, **Lingui** i18n, **vitest**. Note which packages have tests and which don't.
+- Note the stack: **pnpm 12 + turbo**, **React Router 7** (erp/mes — not Next.js), **oxlint** + **oxfmt**, **Kysely + Supabase/Postgres**, **Lingui** i18n, **vitest**. Note which packages have tests and which don't.
 - Check git signal where useful (`git log --oneline -30`, churn hotspots). Branch naming is `feat/*` / `fix/*`; commits are conventional (`fix: …`, `feat: …`).
 
 If a target package has no working verification command (no tests, typecheck broken), record that — "establish a verification baseline for `<pkg>`" is often finding #1, and it must precede risky plans in the dependency order.

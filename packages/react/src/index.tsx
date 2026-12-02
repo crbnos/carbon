@@ -280,6 +280,7 @@ import {
   ModalDrawerTypeProvider,
   useModalDrawerType
 } from "./ModalDrawer";
+import MoneyText from "./MoneyText";
 import type { MultiSelectProps } from "./MultiSelect";
 import { MultiSelect } from "./MultiSelect";
 import {
@@ -372,12 +373,8 @@ import {
   SidebarTrigger,
   useSidebar
 } from "./Sidebar";
-import type {
-  SignatureContext,
-  SignaturePadHandle,
-  SignaturePadProps
-} from "./SignaturePad";
-import { createSignatureDrawing, SignaturePad } from "./SignaturePad";
+import type { SignaturePadHandle, SignaturePadProps } from "./SignaturePad";
+import { SignaturePad } from "./SignaturePad";
 import { Skeleton } from "./Skeleton";
 import { Slider } from "./Slider";
 import { Spinner } from "./Spinner";
@@ -465,7 +462,6 @@ export type {
   ShortcutHelpEntry,
   ShortcutInput,
   ShortcutKeyMapEntry,
-  SignatureContext,
   SignaturePadHandle,
   SignaturePadProps,
   SubheadingProps,
@@ -565,7 +561,6 @@ export {
   CreatableMultiSelect,
   cn,
   copyToClipboard,
-  createSignatureDrawing,
   DatePicker,
   DateRangePicker,
   DateTime,
@@ -697,6 +692,7 @@ export {
   ModalPortal,
   ModalTitle,
   ModalTrigger,
+  MoneyText,
   MultiSelect,
   multiSelectTriggerVariants,
   NavRail,
