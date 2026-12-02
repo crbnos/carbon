@@ -76,10 +76,12 @@ patchedDependencies:
   yoga-layout@2.0.1: patches/yoga-layout@2.0.1.patch
 
 # The Linux builds of native packages too: `crbn test` runs the browser tests
-# in a Linux container, from this checkout's node_modules.
+# in a Linux container, from this checkout's node_modules. A container has its
+# host's CPU, so no other CPU's builds: on a Linux x64 machine (CI) this
+# installs nothing more than pnpm would alone.
 supportedArchitectures:
   os: [current, linux]
-  cpu: [current, x64, arm64]
+  cpu: [current]
   libc: [current, glibc]
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
