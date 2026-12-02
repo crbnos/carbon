@@ -443,7 +443,7 @@ async function e2eSuite(
   const e2eDir = join(root, "tests/e2e");
   if (options.headed) {
     return runInherit(
-      join(root, "tests/node_modules/.bin/e2e"),
+      join(e2eDir, "node_modules/.bin/e2e"),
       ["run", "--headed", ...options.args],
       e2eDir,
       runnerEnv
@@ -483,7 +483,7 @@ async function e2eSuite(
       "-w",
       e2eDir,
       image,
-      "../node_modules/.bin/e2e",
+      "node_modules/.bin/e2e",
       "run",
       ...options.args
     ],

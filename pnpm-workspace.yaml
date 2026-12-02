@@ -8,6 +8,7 @@ packages:
   - contrib/building/examples/*
   - packages/*
   - tests
+  - tests/e2e
 
 # The lockfile stays one YAML document, which Dependabot and the dependency
 # graph can read: pnpm otherwise records itself in a second one. corepack, mise

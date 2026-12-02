@@ -382,7 +382,11 @@ jobs:
         run: |
           version=$(grep -o -m1 -E 'playwright-core@[0-9]+\.[0-9]+\.[0-9]+' pnpm-lock.yaml | cut -d@ -f2)
           docker pull --quiet "mcr.microsoft.com/playwright:v$version-noble"
-      - run: pnpm install --frozen-lockfile
+      # Only what a test machine loads: crbn and the browser tests' own
+      # package (tests/e2e/package.json), 916 packages of the workspace's
+      # 2,495. The apps come as images, and the tests take only types from
+      # them.
+      - run: pnpm install --frozen-lockfile --filter "@carbon/dev..." --filter "@carbon/e2e-tests..."
 
       - name: Wait for the database snapshot
         wait: snapshot

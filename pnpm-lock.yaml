@@ -4079,9 +4079,6 @@ importers:
       '@carbon/utils':
         specifier: workspace:*
         version: link:../packages/utils
-      '@e2e-dev/web':
-        specifier: 0.17.0
-        version: 0.17.0(@e2e-dev/core@0.25.0)(e2e@0.25.0)
       '@internationalized/date':
         specifier: 'catalog:'
         version: 3.12.0
@@ -4094,9 +4091,6 @@ importers:
       '@types/pg':
         specifier: 8.15.6
         version: 8.15.6
-      e2e:
-        specifier: 0.25.0
-        version: 0.25.0(@ai-sdk/anthropic@4.0.65)(@ai-sdk/openai@4.0.78)(ai@7.0.116)
       kysely:
         specifier: 'catalog:'
         version: 0.28.17
@@ -4118,6 +4112,27 @@ importers:
       zod:
         specifier: 4.6.6
         version: 4.6.6
+
+  tests/e2e:
+    devDependencies:
+      '@carbon/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@carbon/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      '@carbon/utils':
+        specifier: workspace:*
+        version: link:../../packages/utils
+      '@e2e-dev/web':
+        specifier: 0.17.0
+        version: 0.17.0(@e2e-dev/core@0.25.0)(e2e@0.25.0)
+      '@internationalized/date':
+        specifier: 'catalog:'
+        version: 3.12.0
+      e2e:
+        specifier: 0.25.0
+        version: 0.25.0(@ai-sdk/anthropic@4.0.65)(@ai-sdk/openai@4.0.78)(ai@7.0.116)
 
 packages:
 
