@@ -339,19 +339,22 @@ export function createUi(
         // Two that read the same are the same to a reader, such as an empty
         // list's "Add Line Item" and the one below every list.
         .first();
-      // A link leads to another page. The next step waits until that page
-      // is open: the link of the one it leaves may still be there to press.
+      // A link that leads to another page: the next step waits until this
+      // one is left, or it could press the same control again on it. The
+      // link's own address can lag a step behind as the page redraws.
+      const leaving = new URL(await page.url()).pathname;
       const href = await control.getAttribute("href");
+      const leaves =
+        href !== null && new URL(href, await page.url()).pathname !== leaving;
       if (saves) await answered(name, control);
       else await control.tap();
-      if (href) {
-        const to = new URL(href, await page.url()).pathname;
+      if (leaves) {
         await expect
           .poll(async () => new URL(await page.url()).pathname, {
-            message: `${name} did not open ${to}`,
+            message: `${name} did not leave ${leaving}`,
             timeout: ANSWER_TIMEOUT
           })
-          .toBe(to);
+          .not.toBe(leaving);
         await idle();
       }
     },
