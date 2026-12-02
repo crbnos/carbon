@@ -964,9 +964,11 @@ export const closeJob = defineServiceFn({
  * have no serial number yet (a deferred serial number timing) are numbered by
  * the same function, so a refused completion spends no numbers. A
  * paired pack-out job requires the selected `expectedSerials` from the job receipt
- * snapshot and stays open on a partial receipt. Once the job finishes,
- * picked material the job did not consume is returned to the warehouse; a
- * failure there leaves the job completed and is returned as `warning`.
+ * snapshot and stays open on a partial receipt. An explicit alternate location
+ * for a paired receipt also requires the current `expectedReceiptPreview`.
+ * Once the job finishes, picked material the job did not consume is returned
+ * to the warehouse; a failure there leaves the job completed and is returned
+ * as `warning`.
  *
  * @mcp
  */
@@ -1011,6 +1013,7 @@ export const completeJob = defineServiceFn({
       expectedSerials !== undefined
         ? await ctx.asCaller.supabase.rpc("receive_job_to_inventory", {
             ...args,
+            p_expected_preview: expectedReceiptPreview,
             p_expected_serials: expectedSerials
           })
         : expectedReceiptPreview !== undefined

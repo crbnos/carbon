@@ -77,6 +77,7 @@ import {
 } from "@carbon/database/picked-consumption";
 import { EPSILON, equals, round, SCALE } from "@carbon/database/precision";
 import {
+  operationPairingError,
   lockHeldUnits,
   setInspectionRelease,
   withInspectionRelease
@@ -2262,6 +2263,27 @@ export async function getRentalReceiptLines(
   );
 }
 
+// A pack-out issue that its give-back fully reversed, and that give-back,
+// leave the unit where it was: they do not end the return's custody. An
+// issue still outstanding does.
+function reversedPackout(row: string) {
+  return sql<boolean>`(
+    ${sql.ref(`${row}.documentType`)} = 'Job Consumption' AND EXISTS (
+      SELECT 1 FROM "itemLedger" issue
+      WHERE issue."companyId" = ${sql.ref(`${row}.companyId`)}
+        AND issue.id = COALESCE(${sql.ref(`${row}.correctionOfItemLedgerId`)}, ${sql.ref(`${row}.id`)})
+        AND issue."trackedEntityId" = ${sql.ref(`${row}.trackedEntityId`)}
+        AND issue."documentType" = 'Job Consumption' AND issue."correctionOfItemLedgerId" IS NULL
+        AND issue.quantity < 0
+        AND issue.quantity + (
+          SELECT COALESCE(SUM(back.quantity), 0) FROM "itemLedger" back
+          WHERE back."companyId" = issue."companyId" AND back."correctionOfItemLedgerId" = issue.id
+            AND back."trackedEntityId" = issue."trackedEntityId"
+        ) = 0
+    )
+  )`;
+}
+
 /** Change one slot in a draft serial shipment against the occupant the clerk saw. */
 /**
  * The shipment a unit's Shipment tag names, when the unit has since been
@@ -2296,24 +2318,6 @@ async function releasedPriorShipment(
     receiptId,
     next
   } = args;
-  // A pack-out issue that its give-back fully reversed, and that give-back,
-  // leave the unit where it was: they do not end the return's custody. An
-  // issue still outstanding does.
-  const reversedPackout = (row: string) => sql<boolean>`(
-    ${sql.ref(`${row}.documentType`)} = 'Job Consumption' AND EXISTS (
-      SELECT 1 FROM "itemLedger" issue
-      WHERE issue."companyId" = ${sql.ref(`${row}.companyId`)}
-        AND issue.id = COALESCE(${sql.ref(`${row}.correctionOfItemLedgerId`)}, ${sql.ref(`${row}.id`)})
-        AND issue."trackedEntityId" = ${sql.ref(`${row}.trackedEntityId`)}
-        AND issue."documentType" = 'Job Consumption' AND issue."correctionOfItemLedgerId" IS NULL
-        AND issue.quantity < 0
-        AND issue.quantity + (
-          SELECT COALESCE(SUM(back.quantity), 0) FROM "itemLedger" back
-          WHERE back."companyId" = issue."companyId" AND back."correctionOfItemLedgerId" = issue.id
-            AND back."trackedEntityId" = issue."trackedEntityId"
-        ) = 0
-    )
-  )`;
   // A voided customer ship-back restores stock on the original RMA.
   // A sale can pick it after that line releases the unit, while the
   // reversal is still its latest stock movement apart from bin transfers.
@@ -18801,7 +18805,7 @@ export async function postReceipt(
         }
 
         // A customer may return a different unit than the linked line. Its
-        // latest posted outbound debit identifies the sale, even for legacy
+        // latest posted stock shipment or ship-back identifies its cost, even for legacy
         // units whose mutable shipment and SKU tags are missing or stale.
         const selectedIds = (receiptLineTracking.data ?? []).map(
           (row) => row.id
@@ -18819,7 +18823,10 @@ export async function postReceipt(
               ])
               .where("l.trackedEntityId", "in", selectedIds)
               .where("l.companyId", "=", companyId)
-              .where("l.documentType", "=", "Sales Shipment")
+              .where("l.documentType", "in", [
+                "Sales Shipment",
+                "Sales Return Shipment"
+              ])
               .where("l.quantity", "<", 0)
               .where("s.companyId", "=", companyId)
               .where("s.status", "=", "Posted")
@@ -18847,7 +18854,7 @@ export async function postReceipt(
             "costLedger",
             {
               documentId: shipmentIds,
-              documentType: "Sales Shipment",
+              documentType: ["Sales Shipment", "Sales Return Shipment"],
               companyId,
               quantity: lt(0)
             },
@@ -23988,21 +23995,64 @@ export async function postShipment(
               .where("companyId", "=", companyId)
               .where("trackedEntityId", "is not", null)
               .where("quantity", "<", 0)
-              .select(["itemId", "trackedEntityId", "storageUnitId"])
+              .select([
+                "itemId",
+                "trackedEntityId",
+                "documentLineId",
+                "storageUnitId",
+                "locationId",
+                "projectId",
+                "quantity"
+              ])
+              .$narrowType<{ trackedEntityId: string }>()
               .execute();
-            const serialItems = new Set(
-              shipmentLines.data.flatMap((line) =>
-                line.requiresSerialTracking && line.itemId ? [line.itemId] : []
-              )
+            const serialLines = shipmentLines.data.filter(
+              (line) => line.requiresSerialTracking
             );
-            const shippedSerials = postedTrackedRows.flatMap((row) =>
-              row.trackedEntityId && row.itemId && serialItems.has(row.itemId)
-                ? [row.trackedEntityId]
-                : []
+            const serialItems = new Set(serialLines.map((line) => line.itemId));
+            const postedSerials = postedTrackedRows.filter((row) =>
+              serialItems.has(row.itemId)
             );
+            const shippedSerials = postedSerials.map(
+              (row) => row.trackedEntityId
+            );
+            const expectedSerials = serialLines.reduce(
+              (count, line) => count + (line.shippedQuantity ?? 0),
+              0
+            );
+            if (
+              shippedSerials.length !== expectedSerials ||
+              new Set(shippedSerials).size !== expectedSerials ||
+              postedSerials.some((row) => row.quantity !== -1)
+            ) {
+              throw new ServerFnError(
+                "Cannot void: the shipment ledger does not identify every sold serial.",
+                409
+              );
+            }
+            const trackedEntityUpdates: Record<
+              string,
+              Database["public"]["Tables"]["trackedEntity"]["Update"]
+            > = {};
+            for (const row of postedSerials) {
+              trackedEntityUpdates[row.trackedEntityId] = {
+                status: "Available",
+                quantity: -row.quantity
+              };
+              itemLedgerInserts.push({
+                ...row,
+                quantity: -row.quantity,
+                postingDate: today,
+                entryType: "Positive Adjmt.",
+                documentType: "Sales Shipment",
+                documentId: shipmentId,
+                createdBy: userId,
+                companyId
+              });
+            }
             const postedTrackedBins = new Map<string, string | null>(
               postedTrackedRows.map((row) => [
-                row.trackedEntityId as string,
+                row.trackedEntityId,
                 row.storageUnitId ?? null
               ])
             );
@@ -24041,7 +24091,10 @@ export async function postShipment(
                   ? 0
                   : shipmentLine.shippedQuantity;
 
-              if (itemTrackingType === "Inventory") {
+              if (
+                itemTrackingType === "Inventory" &&
+                !shipmentLine.requiresSerialTracking
+              ) {
                 // Create positive adjustment to restore inventory
                 itemLedgerInserts.push({
                   postingDate: today,
@@ -24059,12 +24112,19 @@ export async function postShipment(
               }
 
               if (shipmentLine.requiresBatchTracking) {
-                const batchId = shipmentLineTracking.data?.find(
+                const batch = shipmentLineTracking.data?.find(
                   (tracking) =>
                     (
                       tracking.attributes as TrackedEntityAttributes | undefined
                     )?.["Shipment Line"] === shipmentLine.id
-                )?.id;
+                );
+                const batchId = batch?.id;
+                if (batch && postedTrackedBins.has(batch.id)) {
+                  trackedEntityUpdates[batch.id] = {
+                    status: "Available",
+                    quantity: batch.quantity
+                  };
+                }
                 itemLedgerInserts.push({
                   postingDate: today,
                   itemId: shipmentLine.itemId,
@@ -24081,35 +24141,6 @@ export async function postShipment(
                   externalDocumentId: undefined,
                   createdBy: userId,
                   companyId
-                });
-              }
-
-              if (shipmentLine.requiresSerialTracking) {
-                const lineTracking = shipmentLineTracking.data?.filter(
-                  (tracking) =>
-                    (
-                      tracking.attributes as TrackedEntityAttributes | undefined
-                    )?.["Shipment Line"] === shipmentLine.id
-                );
-
-                lineTracking?.forEach((tracking) => {
-                  itemLedgerInserts.push({
-                    postingDate: today,
-                    itemId: shipmentLine.itemId,
-                    quantity: 1, // Positive to restore inventory
-                    locationId: shipmentLine.locationId ?? locationId,
-                    storageUnitId: restoreBin(
-                      tracking.id,
-                      shipmentLine.storageUnitId
-                    ),
-                    entryType: "Positive Adjmt.",
-                    documentType: "Sales Shipment",
-                    documentId: shipmentHeader.id ?? undefined,
-                    trackedEntityId: tracking.id,
-                    externalDocumentId: undefined,
-                    createdBy: userId,
-                    companyId
-                  });
                 });
               }
             }
@@ -24226,23 +24257,6 @@ export async function postShipment(
               }
             }
 
-            // Restore tracked entities to available status
-            const trackedEntityUpdates =
-              shipmentLineTracking.data?.reduce<
-                Record<
-                  string,
-                  Database["public"]["Tables"]["trackedEntity"]["Update"]
-                >
-              >((acc, trackedEntity) => {
-                // Restore original quantity and set to available
-                acc[trackedEntity.id] = {
-                  status: "Available",
-                  quantity: trackedEntity.quantity // Restore original quantity
-                };
-
-                return acc;
-              }, {}) ?? {};
-
             // A Provisional journal has no accounting period.
             const accountingPeriodId =
               postingStatus === "Posted" && reversingJournalLines.length > 0
@@ -24283,29 +24297,42 @@ export async function postShipment(
                 ...Object.keys(trackedEntityUpdates)
               ]);
               if (shippedSerials.length > 0) {
-                const returnedIds = new Set(
-                  itemLedgerInserts.map((row) => row.trackedEntityId)
-                );
-                // A later receipt or sale of the original serial would make
-                // this void duplicate stock.
-                const units = await trx
-                  .selectFrom("trackedEntity")
-                  .select(["id", "status", "attributes"])
-                  .where("companyId", "=", companyId)
-                  .where("id", "=", sql<string>`ANY(${shippedSerials}::text[])`)
-                  .execute();
-                if (
-                  units.length !== shippedSerials.length ||
-                  units.some((unit) => {
-                    const tags =
-                      unit.attributes as TrackedEntityAttributes | null;
-                    return (
-                      !returnedIds.has(unit.id) ||
-                      unit.status !== "Consumed" ||
-                      tags?.Shipment !== shipmentId
-                    );
-                  })
-                ) {
+                // A draft pick can overwrite or clear the original shipment tag.
+                // Each later document must reverse its own move in the same stock bucket.
+                const moved = await sql`
+                  SELECT 1 FROM "itemLedger" sale
+                  JOIN "trackedEntity" unit ON unit.id = sale."trackedEntityId" AND unit."companyId" = sale."companyId"
+                  WHERE sale."companyId" = ${companyId} AND sale."documentType" = 'Sales Shipment'
+                    AND sale."documentId" = ${shipmentId} AND sale.quantity < 0
+                    AND sale."trackedEntityId" = ANY(${shippedSerials}::text[]) AND (
+                      unit.status <> 'Consumed' OR EXISTS (
+                        SELECT 1 FROM "itemLedger" move
+                        LEFT JOIN receipt r ON r.id = move."documentId" AND r."companyId" = move."companyId"
+                          AND move."documentType" = 'Sales Return Receipt' AND r.status = 'Voided'
+                        LEFT JOIN shipment s ON s.id = move."documentId" AND s."companyId" = move."companyId"
+                          AND move."documentType" IN ('Sales Shipment', 'Sales Return Shipment') AND s.status = 'Voided'
+                        WHERE move."companyId" = sale."companyId" AND move."trackedEntityId" = unit.id
+                          AND move."entryNumber" > sale."entryNumber" AND move.quantity <> 0
+                          AND NOT ${reversedPackout("move")}
+                        GROUP BY move."documentType", move."documentId", move."itemId",
+                          move."locationId", move."storageUnitId", move."projectId"
+                        HAVING sum(move.quantity) <> 0 OR NOT bool_and(r.id IS NOT NULL OR s.id IS NOT NULL OR
+                          (move."documentType" IS NOT DISTINCT FROM 'Direct Transfer' AND move."entryType" = 'Transfer'))
+                      ) OR EXISTS (
+                        -- A depot ship-back records the stock cursor it observed without a stock debit.
+                        SELECT 1 FROM "trackedActivityInput" input
+                        JOIN "trackedActivity" a ON a.id = input."trackedActivityId" AND a."companyId" = input."companyId"
+                        JOIN shipment s ON s.id = a."sourceDocumentId" AND s."companyId" = a."companyId"
+                        WHERE input."companyId" = unit."companyId" AND input."trackedEntityId" = unit.id
+                          AND a.type = 'Return Shipment' AND a."sourceDocument" = 'Shipment'
+                          AND a.attributes @> '{"At Depot": false}'::jsonb AND s.status = 'Posted'
+                          -- Older activities only dated the posting to a day. Same-day order is ambiguous.
+                          AND coalesce((a.attributes->>'Stock Entry Number')::bigint >= sale."entryNumber",
+                            a."createdAt"::date >= sale."createdAt"::date)
+                      )
+                    ) LIMIT 1
+                `.execute(trx);
+                if (moved.rows.length) {
                   throw new ServerFnError(
                     "Cannot void: a serialized unit has moved since this shipment.",
                     409
@@ -24520,11 +24547,16 @@ export async function postShipment(
                 }
               }
 
-              // Reversing rows: a sales shipment drew common stock.
+              // Current sales draw common stock. Preserve the original stripe on serial reversals.
               if (itemLedgerInserts.length > 0) {
                 await trx
                   .insertInto("itemLedger")
-                  .values(withStripe(itemLedgerInserts, null))
+                  .values(
+                    itemLedgerInserts.map((row) => ({
+                      ...row,
+                      projectId: row.projectId ?? null
+                    }))
+                  )
                   .returning(["id"])
                   .execute();
               }
@@ -32131,38 +32163,6 @@ async function lockPairedJob(trx: KyselyTx, companyId: string, jobId: string) {
 const trackedUnitItemId = sql<string | null>`COALESCE(unit."itemId",
   CASE WHEN unit."sourceDocument" = 'Item' THEN unit."sourceDocumentId" END)`;
 
-async function checkPairedCompletion(
-  trx: KyselyTx,
-  companyId: string,
-  jobId: string,
-  operationId: string,
-  outputId: string,
-  quantity: number
-) {
-  const {
-    rows: [result]
-  } = await sql<{ valid: boolean }>`
-    SELECT EXISTS (
-      SELECT 1 FROM "jobUnitPairing" p
-      JOIN "trackedEntity" u ON u.id=p."outputId" AND u."companyId"=p."companyId"
-      JOIN "trackedEntity" unit ON unit.id=p."sourceId" AND unit."companyId"=p."companyId"
-      WHERE p."jobId"=m."jobId" AND p."companyId"=m."companyId" AND p."jobMaterialId"=m.id
-        AND p."outputId"=${outputId} AND p."releasedAt" IS NULL
-        AND unit.status='Consumed' AND unit.quantity=1 AND ${trackedUnitItemId}=m."itemId" AND unit."readableId"=p.serial
-        AND u.status IN ('Available','Reserved') AND u.quantity=1 AND u."readableId"=p.serial
-    ) AS valid
-    FROM "jobMaterial" m JOIN "jobMakeMethod" mm ON mm.id=m."jobMakeMethodId" AND mm."companyId"=m."companyId"
-    JOIN "jobOperation" op ON op.id=${operationId} AND op."jobMakeMethodId"=mm.id AND op."companyId"=m."companyId"
-    WHERE m."companyId"=${companyId} AND m."jobId"=${jobId} AND mm."parentMaterialId" IS NULL
-      AND m."requiresSerialTracking" AND m.quantity=1 AND (m."jobOperationId"=op.id OR m."jobOperationId" IS NULL)
-  `.execute(trx);
-  if (result && (!result.valid || quantity !== 1))
-    throw new InvalidInputError(
-      "Scan the planned production unit into this sales unit before logging one complete."
-    );
-  await assertNoReceipt(trx, companyId, outputId);
-}
-
 async function assertNoReceipt(
   trx: KyselyTx,
   companyId: string,
@@ -32676,6 +32676,26 @@ async function releaseJobUnit(
   await assertNoReceipt(trx, companyId, pair.outputId);
   if (!scrapOutput) {
     await assertPackoutNotLogged(trx, companyId, pair.outputId);
+    const inspected = await sql`
+      SELECT 1 FROM inspection i
+      WHERE i."companyId" = ${companyId} AND i."sourceDocument" = 'Job Operation'
+        AND i."sourceDocumentId" = ${pair.jobId} AND i.status <> 'Cancelled'
+        AND ((${pair.outputId} = ANY(i."acceptedUnitIds") AND i."dispositionedAt" >= ${pair.createdAt})
+          OR EXISTS (
+          SELECT 1 FROM "inspectionSample" s WHERE s."inspectionId" = i.id AND s."companyId" = i."companyId"
+            AND s."trackedEntityId" = ${pair.outputId}
+            AND ((s.status <> 'Pending' AND coalesce(s."inspectedAt", s."createdAt") >= ${pair.createdAt}) OR EXISTS (
+              SELECT 1 FROM "inspectionMeasurement" m WHERE m."inspectionSampleId" = s.id
+                AND m."companyId" = s."companyId" AND m.status <> 'Pending'
+                AND coalesce(m."inspectedAt", m."createdAt") >= ${pair.createdAt}
+            ))
+        )) LIMIT 1
+    `.execute(trx);
+    if (inspected.rows.length) {
+      throw new InvalidInputError(
+        "Quality has recorded an inspection for this unit. Clear its result before removing the component."
+      );
+    }
   }
   await trx
     .updateTable("jobUnitPairing")
@@ -34570,14 +34590,23 @@ export async function issueMaterial(
             .executeTakeFirstOrThrow();
           unitCount = Number(counts.units);
           completedUnitCount = Number(counts.complete);
-          await checkPairedCompletion(
+          const pairingError = await operationPairingError(
             trx,
             companyId,
-            jobOperation.jobId,
             row.jobOperationId,
-            trackedEntityId,
-            row.quantity
+            [trackedEntityId],
+            {
+              inspectionId: row.inspectionId,
+              quantity: row.quantity
+            }
           );
+          if (pairingError)
+            throw new InvalidInputError(
+              row.inspectionId
+                ? pairingError
+                : "Scan the planned production unit into this sales unit before logging one complete."
+            );
+          await assertNoReceipt(trx, companyId, trackedEntityId);
         }
         const productionQuantity = trx.insertInto("productionQuantity").values({
           ...row,

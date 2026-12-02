@@ -1567,9 +1567,10 @@ function JobCompleteModal({
   const tracking = receiptSnapshot?.tracking;
   const receivesOutput = receiptHasTrackedOutput(tracking);
   const pairedReceipt = Array.isArray(receiptSnapshot?.pairedUnitIds);
-  const confirmation = pairedReceipt
-    ? null
-    : getReceiptConfirmation(receiptSnapshot, previewUnits);
+  const confirmation = getReceiptConfirmation(
+    receiptSnapshot,
+    pairedReceipt ? undefined : previewUnits
+  );
   const minimumQuantityComplete =
     tracking?.itemTrackingType !== "Non-Inventory" ? priorReceivedQuantity : 0;
 

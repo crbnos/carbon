@@ -21,7 +21,8 @@ import {
   valuateMeasurement
 } from "./inspection-verdict.ts";
 import {
-  assertReceiptNotVoided,
+  assertInspectionPairings,
+  lockInspectionSource,
   engineErrResult,
   errResult,
   INSPECTION_CLOSED_STATUSES,
@@ -36,6 +37,7 @@ import {
 import { getNextSequence } from "./sequence.ts";
 
 export {
+  operationPairingError,
   engineErrResult,
   errResult,
   type InspectionSource,
@@ -98,6 +100,7 @@ export type InspectionSampleInput = {
   notes?: string;
   companyId: string;
   inspectedBy: string;
+  expectedSerial?: string;
 };
 
 // Receipt and Manual lots inspect stock that waits On Hold for the verdict, so
@@ -108,6 +111,7 @@ function holdsLotEntities(sourceDocument: InspectionSource): boolean {
 }
 
 export type InspectionMeasurementInput = {
+  expectedSerial?: string;
   inspectionId: string;
   // Absent = create an anonymous sample (non-serial grid columns).
   sampleId?: string;
@@ -338,7 +342,7 @@ export async function upsertInspectionSample(
         .where("companyId", "=", sample.companyId)
         .executeTakeFirst();
       if (!inspection) throw new Error("Inspection not found");
-      await assertReceiptNotVoided(
+      await lockInspectionSource(
         trx,
         sample.companyId,
         inspection,
@@ -357,6 +361,15 @@ export async function upsertInspectionSample(
       // is a fresh anonymous sample.
       const trackedEntityId = sample.trackedEntityId || null;
       if (trackedEntityId) {
+        if (sample.status !== "Pending" || sample.expectedSerial) {
+          await assertInspectionPairings(
+            trx,
+            sample.companyId,
+            inspection,
+            [trackedEntityId],
+            { expectedSerial: sample.expectedSerial }
+          );
+        }
         await assertSampleEntityInLot(
           trx,
           sample.companyId,
@@ -390,7 +403,7 @@ export async function upsertInspectionSample(
         status: sample.status,
         notes: sample.notes ?? null,
         inspectedBy: sample.inspectedBy,
-        inspectedAt: nowIso,
+        inspectedAt: sql<string>`statement_timestamp()`,
         companyId: sample.companyId
       };
 
@@ -501,13 +514,14 @@ export async function upsertInspectionMeasurement(
           "status",
           "sourceDocument",
           "sourceDocumentId",
+          "sourceDocumentLineId",
           "lotSize"
         ])
         .where("id", "=", args.inspectionId)
         .where("companyId", "=", args.companyId)
         .executeTakeFirst();
       if (!inspection) throw new Error("Inspection not found");
-      await assertReceiptNotVoided(
+      await lockInspectionSource(
         trx,
         args.companyId,
         inspection,
@@ -581,6 +595,18 @@ export async function upsertInspectionMeasurement(
         passed
       );
 
+      if (
+        sample.trackedEntityId &&
+        (measurementStatus !== "Pending" || args.expectedSerial)
+      ) {
+        await assertInspectionPairings(
+          trx,
+          args.companyId,
+          inspection,
+          [sample.trackedEntityId],
+          { expectedSerial: args.expectedSerial }
+        );
+      }
       const existingMeasurement = await trx
         .selectFrom("inspectionMeasurement")
         .select(["id"])
@@ -593,7 +619,10 @@ export async function upsertInspectionMeasurement(
         status: measurementStatus,
         notes: args.notes ?? null,
         inspectedBy: measurementStatus !== "Pending" ? args.userId : null,
-        inspectedAt: measurementStatus !== "Pending" ? nowIso : null
+        inspectedAt:
+          measurementStatus !== "Pending"
+            ? sql<string>`statement_timestamp()`
+            : null
       };
 
       let measurementId: string;
@@ -647,7 +676,10 @@ export async function upsertInspectionMeasurement(
           .set({
             status: derivedStatus,
             inspectedBy: derivedStatus !== "Pending" ? args.userId : null,
-            inspectedAt: derivedStatus !== "Pending" ? nowIso : null,
+            inspectedAt:
+              derivedStatus !== "Pending"
+                ? sql<string>`statement_timestamp()`
+                : null,
             updatedBy: args.userId,
             updatedAt: nowIso
           })
@@ -736,7 +768,7 @@ export async function changeInspectionDocument(
         .where("companyId", "=", args.companyId)
         .executeTakeFirst();
       if (!inspection) throw new Error("Inspection not found");
-      await assertReceiptNotVoided(trx, args.companyId, inspection);
+      await lockInspectionSource(trx, args.companyId, inspection);
       await lockOpenLot(trx, args.companyId, args.inspectionId, "update");
 
       const measurement = await trx
@@ -805,7 +837,7 @@ export async function recordInspectionGauge(
         .where("companyId", "=", args.companyId)
         .executeTakeFirst();
       if (!inspection) throw new Error("Inspection not found");
-      await assertReceiptNotVoided(trx, args.companyId, inspection);
+      await lockInspectionSource(trx, args.companyId, inspection);
       await lockOpenLot(trx, args.companyId, args.inspectionId, "share");
 
       const plan = await trx

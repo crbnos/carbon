@@ -56,6 +56,7 @@ import {
 import {
   LuCheck,
   LuCheckCheck,
+  LuUndo2,
   LuRows3,
   LuTableProperties,
   LuX
@@ -119,6 +120,7 @@ type Characteristic = {
 type CellPayload = { value?: string; passed?: "true" | "false" };
 
 type InspectionMeasurementMatrixProps = {
+  pairings?: Record<string, string>;
   inspectionId: string;
   isReadOnly: boolean;
   isSerial: boolean;
@@ -177,6 +179,7 @@ const InspectionMeasurementMatrix = ({
   isSerial,
   features,
   samples: unorderedSamples,
+  pairings,
   measurements,
   gauges,
   recentGaugeIds,
@@ -467,8 +470,11 @@ const InspectionMeasurementMatrix = ({
       const formData = new FormData();
       formData.set("inspectionId", inspectionId);
       const sampleId = sampleIdRef.current[sampleIndex];
-      if (sampleId) formData.set("sampleId", sampleId);
-      else formData.set("position", String(sampleIndex));
+      if (sampleId) {
+        formData.set("sampleId", sampleId);
+        const unit = sampleById.get(sampleId)?.trackedEntity;
+        if (unit) formData.set("expectedSerial", unit.readableId ?? "");
+      } else formData.set("position", String(sampleIndex));
       formData.set("inspectionFeatureId", characteristic.featureId);
       if (payload.value !== undefined) formData.set("value", payload.value);
       if (payload.passed !== undefined) formData.set("passed", payload.passed);
@@ -512,7 +518,7 @@ const InspectionMeasurementMatrix = ({
         passed: payload.passed !== undefined ? payload.passed === "true" : null
       };
     },
-    [inspectionId, sampleIdRef, t]
+    [inspectionId, sampleById, sampleIdRef, t]
   );
 
   // No-document cell: set the sample's Pass/Fail status directly. Serial
@@ -523,7 +529,12 @@ const InspectionMeasurementMatrix = ({
       sampleIndex: number,
       payload: CellPayload
     ): Promise<MeasurementSaveResult | null> => {
-      const status = payload.passed === "true" ? "Passed" : "Failed";
+      const status =
+        payload.passed === undefined
+          ? "Pending"
+          : payload.passed === "true"
+            ? "Passed"
+            : "Failed";
       const formData = new FormData();
       formData.set("inspectionId", inspectionId);
       formData.set("status", status);
@@ -534,7 +545,13 @@ const InspectionMeasurementMatrix = ({
       const trackedEntityId = sampleId
         ? sampleById.get(sampleId)?.trackedEntityId
         : undefined;
-      if (trackedEntityId) formData.set("trackedEntityId", trackedEntityId);
+      if (trackedEntityId) {
+        formData.set("trackedEntityId", trackedEntityId);
+        formData.set(
+          "expectedSerial",
+          sampleById.get(sampleId!)?.trackedEntity?.readableId ?? ""
+        );
+      }
 
       const response = await fetch(path.to.inspectionSample(inspectionId), {
         method: "post",
@@ -561,7 +578,7 @@ const InspectionMeasurementMatrix = ({
         inspectionFeatureId: OVERALL_ROW_ID,
         columnIndex: sampleIndex,
         value: null,
-        passed: status === "Passed"
+        passed: status === "Pending" ? null : status === "Passed"
       };
     },
     [inspectionId, sampleById, sampleIdRef, t]
@@ -1270,6 +1287,11 @@ const InspectionMeasurementMatrix = ({
       );
     }
     const status = cellStatus(sampleIndex, characteristic.featureId);
+    const unitId = sampleAt(sampleIndex)?.trackedEntityId;
+    const canClear =
+      unitId &&
+      pairings?.[unitId] &&
+      (status === "Passed" || status === "Failed");
     const characteristicName =
       characteristic.featureId !== OVERALL_ROW_ID && characteristic.description
         ? `#${characteristic.label} ${characteristic.description}`
@@ -1310,6 +1332,14 @@ const InspectionMeasurementMatrix = ({
             status={status}
             passLabel={t`Pass`}
             failLabel={t`Fail`}
+            clear={
+              canClear
+                ? {
+                    label: t`Clear`,
+                    run: () => persistCell(characteristic, sampleIndex, {})
+                  }
+                : undefined
+            }
             onToggle={(passed) =>
               persistCell(characteristic, sampleIndex, { passed })
             }
@@ -1783,6 +1813,7 @@ function PassFailCell({
   status,
   passLabel,
   failLabel,
+  clear,
   onToggle
 }: {
   label: string;
@@ -1790,6 +1821,7 @@ function PassFailCell({
   status: string | undefined;
   passLabel: string;
   failLabel: string;
+  clear?: { label: string; run: () => void };
   onToggle: (passed: "true" | "false") => void;
 }) {
   // A closed lot shows the recorded result as text, not as dead buttons.
@@ -1860,6 +1892,16 @@ function PassFailCell({
       >
         <LuX className="size-5" />
       </button>
+      {clear && (
+        <IconButton
+          aria-label={`${label} — ${clear.label}`}
+          title={clear.label}
+          type="button"
+          icon={<LuUndo2 />}
+          variant="ghost"
+          onClick={clear.run}
+        />
+      )}
     </div>
   );
 }

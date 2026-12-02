@@ -15681,17 +15681,35 @@ export async function createDocument(
         userId
       });
 
-      const [shipmentLine] = await inOrder([
-        () => single(db, "shipmentLine", { companyId, id: shipmentLineId })
-      ]);
-
-      if (!shipmentLine.data)
-        throw new NotFoundError("Shipment line not found");
-
       await db.transaction().execute(async (trx) => {
-        const { id: _id, ...data } = shipmentLine.data;
+        const line = await trx
+          .selectFrom("shipmentLine")
+          .innerJoin("shipment", "shipment.id", "shipmentLine.shipmentId")
+          .selectAll("shipmentLine")
+          .select("shipment.status as shipmentStatus")
+          .where("shipment.id", "=", shipmentId)
+          .where("shipment.companyId", "=", companyId)
+          .where("shipmentLine.id", "=", shipmentLineId)
+          .where("shipmentLine.companyId", "=", companyId)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!line) throw new NotFoundError("Shipment line not found");
+        const { id: _id, shipmentStatus, ...data } = line;
+        if (shipmentStatus !== "Draft")
+          throw new InvalidInputError("Only a draft shipment can be split.");
+        const remaining = data.shippedQuantity - quantity;
+        if (
+          quantity <= 0 ||
+          remaining < 0 ||
+          (data.requiresSerialTracking &&
+            (!Number.isInteger(quantity) || !Number.isInteger(remaining)))
+        ) {
+          throw new InvalidInputError(
+            "Choose a valid quantity to split from this shipment line."
+          );
+        }
 
-        await trx
+        const split = await trx
           .insertInto("shipmentLine")
           .values({
             ...data,
@@ -15700,20 +15718,41 @@ export async function createDocument(
             shippedQuantity: quantity,
             createdBy: userId
           })
-          .execute();
+          .returning("id")
+          .executeTakeFirstOrThrow();
 
         await trx
           .updateTable("shipmentLine")
           .set({
-            orderQuantity: shipmentLine.data.orderQuantity - quantity,
-            outstandingQuantity:
-              shipmentLine.data.outstandingQuantity - quantity,
-            shippedQuantity: shipmentLine.data.shippedQuantity - quantity,
+            orderQuantity: data.orderQuantity - quantity,
+            outstandingQuantity: data.outstandingQuantity - quantity,
+            shippedQuantity: remaining,
             updatedBy: userId
           })
           .where("id", "=", shipmentLineId)
           .where("companyId", "=", companyId)
           .execute();
+
+        if (data.requiresSerialTracking) {
+          const index = sql<number>`(attributes->>'Shipment Line Index')::integer`;
+          await trx
+            .updateTable("trackedEntity")
+            .set({
+              attributes: sql`attributes || jsonb_build_object(
+              'Shipment Line', ${split.id}::text,
+              'Shipment Line Index', ${index} - ${remaining}::integer)`
+            })
+            .where("companyId", "=", companyId)
+            .where(
+              attributesContain({
+                Shipment: shipmentId,
+                "Shipment Line": shipmentLineId
+              })
+            )
+            .where(index, ">=", remaining)
+            .where(index, "<", data.shippedQuantity)
+            .execute();
+        }
       });
 
       return { id: shipmentLineId };

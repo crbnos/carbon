@@ -6,6 +6,7 @@
 // routes: which serial units they ask the ERP to complete. `fetch` stands in
 // for the ERP's posting endpoint, so a test makes the row a posting would.
 
+import { upsertInspectionSample } from "@carbon/database/quality";
 import { type Company, seed, USER } from "@e2e/helpers/company";
 import { interceptErpPostings } from "@e2e/helpers/erp-postings";
 import { holdUnits, raiseIssue } from "@e2e/helpers/job-unit-hold";
@@ -203,6 +204,58 @@ for (const second of ["unsampled", "Pending"] as const) {
     ]);
   });
 }
+
+test("Accept leaves a one-sample lot open until its second, held output is packed", async ({
+  company,
+  db
+}) => {
+  const lot = await inspectedFloor(company, "unsampled");
+  await db
+    .updateTable("jobMaterial")
+    .set({ requiresSerialTracking: true, quantity: 1 })
+    .where("companyId", "=", company.companyId)
+    .where("id", "=", lot.materialId)
+    .execute();
+  const first = await pairFloorUnit(company, lot, "SN-001");
+  expect(
+    (
+      await upsertInspectionSample(db, {
+        inspectionId: lot.lotId,
+        trackedEntityId: lot.unit(1),
+        status: "Passed",
+        expectedSerial: "SN-001",
+        inspectedBy: USER,
+        companyId: company.companyId
+      })
+    ).error
+  ).toBeNull();
+  const { submit } = await inspector(company, lot);
+  const accept = (pairings: Record<string, string>) =>
+    submit("disposition", {
+      decision: "Accept",
+      pairings: JSON.stringify(pairings)
+    });
+  const selected = { [lot.unit(1)]: first.binding.id };
+  expect(await accept(selected)).toEqual([]);
+  expect(await lotRow(company, lot.lotId)).toEqual({
+    status: "In Progress",
+    acceptedUnitIds: null
+  });
+  const second = await pairFloorUnit(
+    company,
+    { ...lot, unit: () => lot.unit(2) },
+    "SN-002"
+  );
+  // A dialog opened before packing still cannot commit the stale selection.
+  expect(await accept(selected)).toEqual([]);
+  expect(
+    await accept({ ...selected, [lot.unit(2)]: second.binding.id })
+  ).toEqual([[lot.unit(1), lot.sample(1)]]);
+  expect(await lotRow(company, lot.lotId)).toEqual({
+    status: "Passed",
+    acceptedUnitIds: [lot.unit(1), lot.unit(2)]
+  });
+});
 
 test("a disposition of a lot that is already closed completes nothing", async ({
   client,

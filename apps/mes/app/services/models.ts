@@ -494,6 +494,7 @@ export const maintenanceDispatchIssueTrackedEntityValidator = z.object({
 // Inspection execution (mirrors the ERP quality module's validators — the
 // shared engine in @carbon/database/quality consumes these shapes).
 export const inspectionSampleValidator = z.object({
+  expectedSerial: z.string().optional(),
   inspectionId: z.string().min(1, { message: "Inspection is required" }),
   // Optional: update an existing sample in place (the grid's "Overall result"
   // row re-toggles an anonymous non-serial column). Serial parts upsert by the
@@ -604,6 +605,7 @@ export const inspectionCompletePassedValidator = z.object({
 });
 
 export const inspectionMeasurementValidator = z.object({
+  expectedSerial: z.string().optional(),
   inspectionId: z.string().min(1, { message: "Inspection is required" }),
   // Absent = create an anonymous sample (non-serial grid columns).
   sampleId: zfd.text(z.string().optional()),

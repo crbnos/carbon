@@ -4,7 +4,8 @@
 
 import {
   createPackedShipment,
-  postPackedShipment
+  postPackedShipment,
+  shipPackedUnit
 } from "@e2e/database/fixtures/packout-shipment";
 import {
   confirmPackoutCommand,
@@ -372,6 +373,90 @@ test("a corrected return finds its customer's serial after its draft shipment pi
       .where("documentId", "=", receipt.id)
       .execute()
   ).toEqual([{ cost: 40, trackedEntityId: rich!.id, remainingQuantity: 1 }]);
+  // Pre-upgrade serial sales recorded the physical debit without a line ID.
+  await f.db
+    .updateTable("itemLedger")
+    .set({ documentLineId: null })
+    .where("companyId", "=", f.companyId)
+    .where("documentId", "=", original.shipmentId)
+    .where("trackedEntityId", "=", rich!.id)
+    .execute();
+  // Unwind both receipts, then the original sale, after its draft tag was lost.
+  await post(receipt.id, "void");
+  await postPackedShipment(f, draft, f.assemblyId, cheap!.id);
+  // Later item settings and a stale tag on a different unit cannot change what the sale restores.
+  await f.db
+    .updateTable("item")
+    .set({ itemTrackingType: "Inventory" })
+    .where("companyId", "=", f.companyId)
+    .where("id", "=", f.assemblyId)
+    .execute();
+  const unrelated = f.prefix + "-stale-sale-tag";
+  await f.db
+    .insertInto("trackedEntity")
+    .values({
+      id: unrelated,
+      sourceDocument: "Item",
+      sourceDocumentId: f.assemblyId,
+      itemId: f.assemblyId,
+      status: "Consumed",
+      quantity: 1,
+      attributes: { Shipment: original.shipmentId },
+      createdBy: USER,
+      companyId: f.companyId
+    })
+    .execute();
+
+  unwrap(
+    await invokePosting(
+      handlesOf(f.ctx),
+      "post-shipment",
+      { type: "void", shipmentId: original.shipmentId },
+      postShipment
+    )
+  );
+  expect(
+    await f.db
+      .selectFrom("trackedEntity")
+      .select("status")
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", unrelated)
+      .executeTakeFirstOrThrow()
+  ).toEqual({ status: "Consumed" });
+  expect(
+    await f.db
+      .selectFrom("itemLedger")
+      .select(["trackedEntityId", "quantity"])
+      .where("companyId", "=", f.companyId)
+      .where("documentId", "=", original.shipmentId)
+      .where("quantity", ">", 0)
+      .execute()
+  ).toEqual([{ trackedEntityId: rich!.id, quantity: 1 }]);
+  expect(
+    await f.db
+      .selectFrom("trackedEntity")
+      .select(["status", "quantity"])
+      .where("id", "=", rich!.id)
+      .where("companyId", "=", f.companyId)
+      .executeTakeFirstOrThrow()
+  ).toEqual({ status: "Available", quantity: 1 });
+  expect(
+    await f.db
+      .selectFrom("costLedger")
+      .select(["cost", "remainingQuantity"])
+      .where("companyId", "=", f.companyId)
+      .where("trackedEntityId", "=", rich!.id)
+      .where("remainingQuantity", ">", 0)
+      .execute()
+  ).toEqual([{ cost: 40, remainingQuantity: 1 }]);
+  expect(
+    await f.db
+      .selectFrom("itemLedger")
+      .select((eb) => eb.fn.sum<number>("quantity").as("quantity"))
+      .where("companyId", "=", f.companyId)
+      .where("trackedEntityId", "=", rich!.id)
+      .executeTakeFirstOrThrow()
+  ).toEqual({ quantity: 1 });
 });
 
 const returnTypes = [
@@ -472,6 +557,78 @@ async function expectPackoutFit(f: Company, unitId: string) {
     { sourceId: unitId, outputId: job.unitId }
   ]);
 }
+
+test("a sales void cannot restore a returned serial fitted to a job", async ({
+  company: f,
+  client
+}) => {
+  await stampCutover(f);
+  const [unit] = await stockSerials(f, [40]);
+  const sale = await shipPackedUnit(f, f.assemblyId, unit!.id);
+  const line = await f.db
+    .selectFrom("shipmentLine")
+    .select("id")
+    .where("companyId", "=", f.companyId)
+    .where("shipmentId", "=", sale.shipmentId)
+    .executeTakeFirstOrThrow();
+  const rma = await createLinkedSerialReturn(f, f.assemblyId, line.id);
+  const ctx = operationContext(f, client, USER);
+  unwrap(
+    await assignReceiptReturnEntity(ctx, {
+      receiptId: rma.receiptId,
+      receiptLineId: rma.receiptLineId,
+      trackedEntityId: unit!.id,
+      index: 0
+    })
+  );
+  unwrap(
+    await invokePosting(
+      handlesOf(f.ctx),
+      "post-receipt",
+      { type: "post", receiptId: rma.receiptId },
+      postReceipt
+    )
+  );
+  unwrap(
+    await setSalesReturnOrderLineDisposition(ctx, {
+      lineId: rma.returnLineId,
+      disposition: "Use As Is"
+    })
+  );
+  await expectPackoutFit(f, unit!.id);
+  const result = await invokePosting(
+    handlesOf(f.ctx),
+    "post-shipment",
+    { type: "void", shipmentId: sale.shipmentId },
+    postShipment
+  );
+  expect(result.error?.message).toMatch(/serialized unit has moved/);
+  expect(
+    await f.db
+      .selectFrom("shipment")
+      .select("status")
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", sale.shipmentId)
+      .executeTakeFirstOrThrow()
+  ).toEqual({ status: "Posted" });
+  expect(
+    await f.db
+      .selectFrom("itemLedger")
+      .select((eb) => eb.fn.sum<number>("quantity").as("quantity"))
+      .where("companyId", "=", f.companyId)
+      .where("trackedEntityId", "=", unit!.id)
+      .executeTakeFirstOrThrow()
+  ).toEqual({ quantity: 0 });
+  expect(
+    await f.db
+      .selectFrom("costLedger")
+      .select("id")
+      .where("companyId", "=", f.companyId)
+      .where("trackedEntityId", "=", unit!.id)
+      .where("remainingQuantity", ">", 0)
+      .execute()
+  ).toEqual([]);
+});
 
 for (const {
   returnType,
@@ -668,6 +825,11 @@ for (const {
       ).toMatch(/already assigned/);
       await resize(1);
       unwrap(await postShipBack(shipBack.shipmentId, "post"));
+      if (serviced && !legacy && !unwindLater && !packout) {
+        expect(
+          (await postShipBack(sale.shipmentId, "void")).error?.message
+        ).toMatch(/serialized unit has moved/);
+      }
       if (legacy) {
         const voided = shipBack;
         const pending = await createLinkedSerialReturn(

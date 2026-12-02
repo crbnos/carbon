@@ -141225,6 +141225,10 @@ export default {
                   format: "text",
                   type: "string"
                 },
+                p_expected_preview: {
+                  format: "text",
+                  type: "string"
+                },
                 p_expected_serials: {
                   format: "text[]",
                   items: {

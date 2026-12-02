@@ -550,6 +550,7 @@ export function InspectionView({
       )}
 
       <InspectionLotBody
+        pairings={pairings}
         inspection={inspection}
         lot={lot}
         isSerial={isSerial}

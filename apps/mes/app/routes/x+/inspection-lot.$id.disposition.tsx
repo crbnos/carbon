@@ -296,7 +296,11 @@ export async function action({ request, params }: ActionFunctionArgs) {
     companyId,
     dispositionedBy: userId,
     serialAcceptance: acceptedUnitIds
-      ? { acceptedUnitIds, failedUnitIds: [...failedEntityIds] }
+      ? {
+          acceptedUnitIds,
+          failedUnitIds: [...failedEntityIds],
+          pairings: validation.data.pairings ?? {}
+        }
       : undefined,
     requireSource: "Job Operation",
     requireOpen: true

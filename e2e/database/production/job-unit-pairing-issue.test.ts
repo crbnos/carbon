@@ -2,6 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import {
+  dispositionInspection,
+  upsertInspectionSample
+} from "@carbon/database/quality";
 import { receiveProductionPair } from "@e2e/database/fixtures/packout-production";
 import {
   confirmPackoutCommand,
@@ -172,6 +176,178 @@ test("a scan binds one exact source to the selected piece of a multi-piece job",
   expect(consumption).toEqual([
     { trackedEntityId: production.first.id, quantity: -1 }
   ]);
+});
+
+test("an inspected component stays fitted and Accept requires a fitted component for every selected output", async ({
+  company: f
+}) => {
+  const [first, second] = await stockSerials(f, [40, 22]);
+  const job = await createPairedJob(f, f.assemblyId);
+  expect((await issue(f, job, first!.id)).error).toBeNull();
+  const units = await f.db
+    .selectFrom("trackedEntity")
+    .select("id")
+    .where("companyId", "=", f.companyId)
+    .where("itemId", "=", job.salesItemId)
+    .execute();
+  const blankId = units.find((unit) => unit.id !== job.unitId)!.id!;
+  const lot = await f.db
+    .insertInto("inspection")
+    .values({
+      inspectionId: "INS-PACKOUT",
+      companyId: f.companyId,
+      createdBy: USER,
+      sourceDocument: "Job Operation",
+      sourceDocumentId: job.jobId,
+      sourceDocumentLineId: job.operationId,
+      itemId: job.salesItemId,
+      lotSize: 2,
+      sampleSize: 1,
+      samplingStandard: "ANSI_Z1_4",
+      samplingPlanType: "All",
+      acceptanceNumber: 0,
+      rejectionNumber: 1,
+      status: "In Progress"
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const binding = (outputId: string) =>
+    f.db
+      .selectFrom("jobUnitPairing")
+      .select(["id", "serial", "createdAt"])
+      .where("companyId", "=", f.companyId)
+      .where("outputId", "=", outputId)
+      .where("releasedAt", "is", null)
+      .executeTakeFirstOrThrow();
+  const original = await binding(job.unitId);
+  const record = (status: "Pending" | "Passed", expectedSerial: string) =>
+    upsertInspectionSample(f.db, {
+      companyId: f.companyId,
+      inspectedBy: USER,
+      inspectionId: lot.id,
+      trackedEntityId: job.unitId,
+      expectedSerial,
+      status
+    });
+  const giveBack = () =>
+    invokePosting(
+      handlesOf(f.ctx),
+      "issue",
+      {
+        type: "unconsumeTrackedEntities",
+        materialId: job.materialId,
+        parentTrackedEntityId: job.unitId,
+        pairingId: original.id,
+        children: [{ trackedEntityId: first!.id, quantity: 1 }]
+      },
+      issueMaterial
+    );
+  const accept = (pairings: Record<string, string>) =>
+    dispositionInspection(f.db, {
+      id: lot.id,
+      companyId: f.companyId,
+      dispositionedBy: USER,
+      decision: "Accept",
+      requireOpen: true,
+      serialAcceptance: {
+        acceptedUnitIds: [job.unitId, blankId],
+        failedUnitIds: [],
+        pairings
+      }
+    });
+  expect((await record("Passed", original.serial)).error).toBeNull();
+  expect((await giveBack()).error?.message).toContain(
+    "Quality has recorded an inspection"
+  );
+  expect(await binding(job.unitId)).toEqual(original);
+  expect(
+    (await accept({ [job.unitId]: original.id })).error?.message
+  ).toContain("fitted component");
+  expect(
+    await f.db
+      .selectFrom("inspection")
+      .select(["status", "acceptedUnitIds"])
+      .where("id", "=", lot.id)
+      .executeTakeFirst()
+  ).toEqual({ status: "In Progress", acceptedUnitIds: null });
+  expect(
+    await f.db
+      .selectFrom("productionQuantity")
+      .select("id")
+      .where("inspectionId", "=", lot.id)
+      .execute()
+  ).toEqual([]);
+
+  // Quality clears the result before the exchange. A delayed pass for the
+  // returned component cannot pass its replacement.
+  expect((await record("Pending", original.serial)).error).toBeNull();
+  expect((await giveBack()).error).toBeNull();
+  expect((await issue(f, job, second!.id)).error).toBeNull();
+  const replacement = await binding(job.unitId);
+  expect((await record("Passed", original.serial)).error?.message).toContain(
+    "fitted component"
+  );
+  // Historical data may already contain the exchange. Reopening Complete
+  // Passed sends the replacement pairing, but the old sample cannot post it.
+  const oldSample = await f.db
+    .updateTable("inspectionSample")
+    .set({ status: "Passed", inspectedAt: original.createdAt })
+    .where("companyId", "=", f.companyId)
+    .where("inspectionId", "=", lot.id)
+    .where("trackedEntityId", "=", job.unitId)
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const historical = await invokePosting(
+    handlesOf(f.ctx),
+    "issue",
+    {
+      type: "jobOperationSerialComplete",
+      jobOperationId: job.operationId,
+      trackedEntityId: job.unitId,
+      pairingId: replacement.id,
+      inspectionId: lot.id,
+      inspectionSampleId: oldSample.id,
+      quantity: 1
+    },
+    issueMaterial
+  );
+  expect(historical.error?.message).toContain("fitted component");
+  expect(
+    await f.db
+      .selectFrom("productionQuantity")
+      .select("id")
+      .where("inspectionSampleId", "=", oldSample.id)
+      .execute()
+  ).toEqual([]);
+  expect((await record("Passed", replacement.serial)).error).toBeNull();
+  expect((await issue(f, job, first!.id, blankId)).error).toBeNull();
+  const sibling = await binding(blankId);
+  expect(
+    (await accept({ [job.unitId]: replacement.id, [blankId]: sibling.id }))
+      .error
+  ).toBeNull();
+  expect(
+    await f.db
+      .selectFrom("inspection")
+      .select(["status", "acceptedUnitIds"])
+      .where("id", "=", lot.id)
+      .executeTakeFirst()
+  ).toEqual({ status: "Passed", acceptedUnitIds: [job.unitId, blankId] });
+  const returnUnsampled = await invokePosting(
+    handlesOf(f.ctx),
+    "issue",
+    {
+      type: "unconsumeTrackedEntities",
+      materialId: job.materialId,
+      parentTrackedEntityId: blankId,
+      pairingId: sibling.id,
+      children: [{ trackedEntityId: first!.id, quantity: 1 }]
+    },
+    issueMaterial
+  );
+  expect(returnUnsampled.error?.message).toContain(
+    "Quality has recorded an inspection"
+  );
 });
 
 test("giving back a component averages its original issue cost into the remaining stock", async ({

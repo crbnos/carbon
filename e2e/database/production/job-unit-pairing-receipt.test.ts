@@ -8,6 +8,7 @@ import {
   confirmPackoutCommand,
   createPairedJob
 } from "@e2e/database/fixtures/paired-job";
+import { stockSerials } from "@e2e/database/fixtures/serialized-sale";
 import { type Company, seed, USER, unwrap } from "@e2e/helpers/company";
 import { handlesOf } from "@e2e/helpers/handles";
 import { holdUnits, raiseIssueOnUnit } from "@e2e/helpers/job-unit-hold";
@@ -17,10 +18,15 @@ import {
   orderOutsideOperation,
   receive as receiveOutside
 } from "@e2e/helpers/outside-processing";
+import { operationContext } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { issueMaterial } from "~/modules/inventory/inventory.service";
-import { getJobReceiptSnapshot } from "~/modules/production/production.service";
+import { completeJob } from "~/modules/production/production.server";
+import {
+  getJobReceiptPreview,
+  getJobReceiptSnapshot
+} from "~/modules/production/production.service";
 import { invokePosting } from "~/modules/shared/shared.service";
 
 async function post(f: Company, input: Parameters<typeof issueMaterial>[1]) {
@@ -223,6 +229,70 @@ test("a corrected serial survives an overlapping ERP receipt, a partial receipt 
     job: production.jobId
   });
 });
+
+test.for(["job", "alternate"] as const)(
+  "a packed receipt rejects a moved job before posting to the confirmed %s location",
+  async (destination, { company: f, client }) => {
+    const [source] = await stockSerials(f, [40]);
+    const job = await createPairedJob(f, f.assemblyId);
+    await post(f, {
+      type: "trackedEntitiesToOperation",
+      materialId: job.materialId,
+      jobOperationId: job.operationId,
+      parentTrackedEntityId: job.unitId,
+      children: [{ trackedEntityId: source!.id, quantity: 1 }]
+    });
+    await post(f, {
+      type: "jobOperationSerialComplete",
+      jobOperationId: job.operationId,
+      trackedEntityId: job.unitId,
+      quantity: 1
+    });
+    const preview = () => getJobReceiptPreview(f.db, job.jobId, f.companyId);
+    const submit = (locationId: string, expectedReceiptPreview?: string) =>
+      completeJob(operationContext(f, client, USER), {
+        jobId: job.jobId,
+        quantityComplete: 1,
+        expectedSerials: [source!.readableId],
+        locationId,
+        expectedReceiptPreview
+      });
+    const receipts = () =>
+      f.db
+        .selectFrom("itemLedger")
+        .select(["trackedEntityId", "locationId", "quantity"])
+        .where("companyId", "=", f.companyId)
+        .where("documentType", "=", "Job Receipt")
+        .where("documentId", "=", job.jobId)
+        .execute();
+    const opened = await preview();
+    expect(opened?.tracking.locationId).toBe(f.locationId);
+    await f.db
+      .updateTable("job")
+      .set({ locationId: f.otherLocationId })
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", job.jobId)
+      .executeTakeFirstOrThrow();
+    const refreshed = await preview();
+    expect(refreshed?.tracking.locationId).toBe(f.otherLocationId);
+
+    expect(
+      (await submit(f.locationId, opened!.receiptPreview)).error?.message
+    ).toMatch(/reopen/i);
+    expect(
+      (await submit(f.otherLocationId, opened!.receiptPreview)).error?.message
+    ).toMatch(/reopen/i);
+    expect((await submit(f.locationId)).error?.message).toMatch(/reopen/i);
+    expect(await receipts()).toEqual([]);
+    const locationId = destination === "job" ? f.otherLocationId : f.locationId;
+    expect(
+      (await submit(locationId, refreshed!.receiptPreview)).error
+    ).toBeNull();
+    expect(await receipts()).toEqual([
+      { trackedEntityId: job.unitId, locationId, quantity: 1 }
+    ]);
+  }
+);
 
 test("ERP validates after a competing MES completion releases the job lock", async ({
   company: f,

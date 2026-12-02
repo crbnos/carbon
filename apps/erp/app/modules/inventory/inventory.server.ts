@@ -2206,7 +2206,7 @@ export const splitShipmentLine = defineServiceFn({
       quantity
     });
     if (split.error) {
-      return service.serverFnFailure(ctx, split.error, "Failed to split line");
+      return service.postingFailure(ctx, split.error, "Failed to split line");
     }
     return { shipmentLineId };
   }

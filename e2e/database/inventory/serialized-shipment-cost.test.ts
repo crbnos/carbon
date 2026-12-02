@@ -28,7 +28,7 @@ import {
   postShipment
 } from "~/modules/inventory/inventory.service";
 import { setSalesReturnOrderLineDisposition } from "~/modules/sales/sales.server";
-import { invokePosting } from "~/modules/shared/shared.service";
+import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 
 function layers(f: Company, itemId: string) {
   return f.db
@@ -731,3 +731,132 @@ for (const scenario of [
     }
   );
 }
+
+test("a second return restores the zero cost booked on the stock ship-back", async ({
+  company: f,
+  client
+}) => {
+  await stampCutover(f);
+  const [unit] = await stockSerials(f, [40]);
+  const ctx = operationContext(f, client, USER);
+  const handles = handlesOf(f.ctx);
+  const ship = async (shipmentId: string, shipmentLineId: string) => {
+    unwrap(
+      await assignShipmentLineEntity(ctx, {
+        shipmentId,
+        shipmentLineId,
+        trackingType: "serial",
+        trackedEntityId: unit!.id,
+        index: 0
+      })
+    );
+    unwrap(
+      await invokePosting(
+        handles,
+        "post-shipment",
+        { type: "post", shipmentId },
+        postShipment
+      )
+    );
+  };
+  const receive = async (
+    rma: Awaited<ReturnType<typeof createLinkedSerialReturn>>
+  ) => {
+    unwrap(
+      await assignReceiptReturnEntity(ctx, {
+        receiptId: rma.receiptId,
+        receiptLineId: rma.receiptLineId,
+        trackedEntityId: unit!.id,
+        index: 0
+      })
+    );
+    unwrap(
+      await invokePosting(
+        handles,
+        "post-receipt",
+        { type: "post", receiptId: rma.receiptId },
+        postReceipt
+      )
+    );
+  };
+  const sale = await createPackedShipment(f, f.assemblyId, unit!.id);
+  await ship(sale.shipmentId, sale.shipmentLineId);
+  const first = await createLinkedSerialReturn(
+    f,
+    f.assemblyId,
+    sale.shipmentLineId
+  );
+  const reason = await f.db
+    .insertInto("returnReason")
+    .values({
+      name: "No value",
+      inventoryValueZero: true,
+      companyId: f.companyId,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  await f.db
+    .updateTable("salesReturnOrderLine")
+    .set({ returnReasonId: reason.id })
+    .where("companyId", "=", f.companyId)
+    .where("id", "=", first.returnLineId)
+    .execute();
+  await receive(first);
+  unwrap(
+    await setSalesReturnOrderLineDisposition(ctx, {
+      lineId: first.returnLineId,
+      disposition: "Return to Customer"
+    })
+  );
+  const back = unwrap(
+    await invokeCreate(handles, {
+      type: "shipmentFromSalesReturnOrder",
+      salesReturnOrderId: first.rmaId,
+      locationId: f.locationId
+    })
+  );
+  const line = await f.db
+    .selectFrom("shipmentLine")
+    .select("id")
+    .where("companyId", "=", f.companyId)
+    .where("shipmentId", "=", back.id)
+    .executeTakeFirstOrThrow();
+  await ship(back.id, line.id);
+  const second = await createLinkedSerialReturn(f, f.assemblyId, line.id);
+  await receive(second);
+  const documents = [
+    sale.shipmentId,
+    first.receiptId,
+    back.id,
+    second.receiptId
+  ];
+  expect(
+    await f.db
+      .selectFrom("costLedger")
+      .select(["documentId", "quantity", "cost", "remainingQuantity"])
+      .where("companyId", "=", f.companyId)
+      .where("trackedEntityId", "=", unit!.id)
+      .where("documentId", "in", documents)
+      .orderBy("entryNumber")
+      .execute()
+  ).toEqual([
+    {
+      documentId: sale.shipmentId,
+      quantity: -1,
+      cost: -40,
+      remainingQuantity: 0
+    },
+    { documentId: first.receiptId, quantity: 1, cost: 0, remainingQuantity: 0 },
+    { documentId: back.id, quantity: -1, cost: 0, remainingQuantity: 0 },
+    { documentId: second.receiptId, quantity: 1, cost: 0, remainingQuantity: 1 }
+  ]);
+  expect(
+    await f.db
+      .selectFrom("journalLine")
+      .select("amount")
+      .where("companyId", "=", f.companyId)
+      .where("documentId", "=", second.receiptId)
+      .execute()
+  ).toEqual([]);
+});

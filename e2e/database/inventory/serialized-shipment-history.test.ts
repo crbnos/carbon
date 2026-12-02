@@ -17,7 +17,8 @@ import { loadPackingSlipDocument } from "@packages/lib/src/packing-slip-document
 import {
   assignReceiptReturnEntity,
   assignShipmentLineEntity,
-  getShipmentTracking
+  getShipmentTracking,
+  splitShipmentLine
 } from "~/modules/inventory/inventory.server";
 import {
   postReceipt,
@@ -334,4 +335,86 @@ test("posted return slots distinguish two lines of the same item after their ser
   const recovered = await read();
   expect(recovered).toHaveLength(2);
   expect(recovered).toEqual(expect.arrayContaining(expected));
+});
+
+test("splitting a picked line keeps both serials in visible slots through posting", async ({
+  company: f,
+  client
+}) => {
+  await stampCutover(f);
+  const units = await stockSerials(f);
+  const ctx = operationContext(f, client, USER);
+  const { shipmentId, shipmentLineId } = await createPackedShipment(
+    f,
+    f.assemblyId,
+    "split",
+    "",
+    2
+  );
+  for (const [index, unit] of units.entries()) {
+    unwrap(
+      await assignShipmentLineEntity(ctx, {
+        shipmentId,
+        shipmentLineId,
+        trackingType: "serial",
+        trackedEntityId: unit.id,
+        index
+      })
+    );
+  }
+  const split = (quantity: number) =>
+    splitShipmentLine(ctx, {
+      shipmentId,
+      shipmentLineId,
+      locationId: f.locationId,
+      quantity
+    });
+  expect((await split(0.5)).error?.message).toMatch(/quantity to split/i);
+  unwrap(await split(1));
+  const newLine = await f.db
+    .selectFrom("shipmentLine")
+    .select(["id", "shippedQuantity"])
+    .where("companyId", "=", f.companyId)
+    .where("shipmentId", "=", shipmentId)
+    .where("id", "!=", shipmentLineId)
+    .executeTakeFirstOrThrow();
+  expect(newLine.shippedQuantity).toBe(1);
+  const tracking = unwrap(await getShipmentTracking(ctx, { shipmentId }));
+  expect(tracking).toHaveLength(2);
+  for (const [index, lineId] of [shipmentLineId, newLine.id].entries()) {
+    expect(
+      tracking.find((row) => row.id === units[index]!.id)?.attributes
+    ).toMatchObject({
+      "Shipment Line": lineId,
+      "Shipment Line Index": 0
+    });
+  }
+  unwrap(
+    await invokePosting(
+      handlesOf(f.ctx),
+      "post-shipment",
+      { type: "post", shipmentId },
+      postShipment
+    )
+  );
+  expect(
+    await f.db
+      .selectFrom("itemLedger")
+      .select(["trackedEntityId", "documentLineId", "quantity"])
+      .where("companyId", "=", f.companyId)
+      .where("documentId", "=", shipmentId)
+      .orderBy("trackedEntityId", "desc")
+      .execute()
+  ).toEqual([
+    {
+      trackedEntityId: units[0]!.id,
+      documentLineId: shipmentLineId,
+      quantity: -1
+    },
+    {
+      trackedEntityId: units[1]!.id,
+      documentLineId: newLine.id,
+      quantity: -1
+    }
+  ]);
 });

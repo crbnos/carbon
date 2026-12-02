@@ -519,8 +519,11 @@ const InspectionMeasurementGrid = ({
       const formData = new FormData();
       formData.set("inspectionId", inspectionId);
       const sampleId = sampleIdRef.current[sampleIndex];
-      if (sampleId) formData.set("sampleId", sampleId);
-      else formData.set("position", String(sampleIndex));
+      if (sampleId) {
+        formData.set("sampleId", sampleId);
+        const unit = sampleById.get(sampleId)?.trackedEntity;
+        if (unit) formData.set("expectedSerial", unit.readableId ?? "");
+      } else formData.set("position", String(sampleIndex));
       formData.set("inspectionFeatureId", characteristic.featureId);
       if (payload.value !== undefined) formData.set("value", payload.value);
       if (payload.passed !== undefined) formData.set("passed", payload.passed);
@@ -564,7 +567,7 @@ const InspectionMeasurementGrid = ({
         passed: payload.passed !== undefined ? payload.passed === "true" : null
       };
     },
-    [inspectionId, sampleIdRef, t]
+    [inspectionId, sampleById, sampleIdRef, t]
   );
 
   // No-document cell: set the sample's Pass/Fail status directly. Serial
@@ -581,8 +584,11 @@ const InspectionMeasurementGrid = ({
       formData.set("status", status);
       formData.set("quiet", "true");
       const sampleId = sampleIdRef.current[sampleIndex];
-      if (sampleId) formData.set("sampleId", sampleId);
-      else formData.set("position", String(sampleIndex));
+      if (sampleId) {
+        formData.set("sampleId", sampleId);
+        const unit = sampleById.get(sampleId)?.trackedEntity;
+        if (unit) formData.set("expectedSerial", unit.readableId ?? "");
+      } else formData.set("position", String(sampleIndex));
       const trackedEntityId = sampleId
         ? sampleById.get(sampleId)?.trackedEntityId
         : undefined;

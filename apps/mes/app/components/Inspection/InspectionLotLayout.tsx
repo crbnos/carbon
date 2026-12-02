@@ -186,6 +186,7 @@ export function InspectionLotBody({
   inspection,
   lot,
   metaBar,
+  pairings,
   isSerial,
   features,
   samples,
@@ -200,6 +201,7 @@ export function InspectionLotBody({
   inspection: InspectionLot;
   lot: InspectionLotState;
   metaBar: ReactNode;
+  pairings?: Record<string, string>;
   isSerial: boolean;
   features: InspectionSamplingPlan[];
   samples: InspectionSample[];
@@ -253,6 +255,7 @@ export function InspectionLotBody({
 
   const matrix = (toolbarActions?: ReactNode) => (
     <InspectionMeasurementMatrix
+      pairings={pairings}
       parameters={inspection.inspectionDocumentId ? parameters : undefined}
       workInstruction={workInstruction}
       inspectionId={inspection.id}

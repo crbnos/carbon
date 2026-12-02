@@ -113802,6 +113802,7 @@ export type Database = {
       receive_job_to_inventory: {
         Args: {
           p_company_id: string
+          p_expected_preview?: string
           p_expected_serials?: string[]
           p_job_id: string
           p_location_id?: string
