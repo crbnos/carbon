@@ -1234,8 +1234,6 @@ function AttributesListItem({
           resetAfterSubmit
           onSubmit={() => {
             disclosure.onClose();
-            setType("Task");
-            setDescription({});
           }}
           defaultValues={{
             ...attribute,
