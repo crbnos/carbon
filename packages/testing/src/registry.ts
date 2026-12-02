@@ -54,6 +54,7 @@ export const TestRegistry = {
   ],
   /** A `ValidatedForm`. */
   form: [
+    "accounting.activation",
     "contract",
     "customer",
     "customer.contact",
