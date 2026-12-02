@@ -307,6 +307,18 @@ async function e2eSuite(
   running: Running
 ): Promise<boolean> {
   const image = runnerImage(root);
+  // Pulled first, with no time limit: the probe below runs the image and has
+  // one, and a first pull can take longer than the probe may.
+  if (!options.headed) {
+    const inspected = await execa("docker", ["image", "inspect", image], {
+      reject: false
+    });
+    if (inspected.exitCode !== 0) {
+      const start = performance.now();
+      await execa("docker", ["pull", "--quiet", image]);
+      log(`pulled ${image} in ${seconds(start)}`);
+    }
+  }
   if (!options.headed && !(await hostNetworking(image))) {
     throw new Error(
       "Turn on host networking: Docker Desktop → Settings → Resources → Network → Enable host networking."

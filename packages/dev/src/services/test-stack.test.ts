@@ -81,7 +81,9 @@ describe("suiteEnv", () => {
       SUPABASE_SERVICE_ROLE_KEY: "k",
       SUPABASE_JWT_SECRET: "s",
       REDIS_URL: "redis://127.0.0.1:5003",
-      PGSSLMODE: "disable"
+      PGSSLMODE: "disable",
+      // A script it runs reads no env file of the checkout.
+      CARBON_TEST_STACK: "1"
     });
   });
 });

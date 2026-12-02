@@ -115,7 +115,9 @@ export function suiteEnv(
     SUPABASE_JWT_SECRET: jwt.secret,
     REDIS_URL: `redis://127.0.0.1:${stack.redisPort}`,
     // The Supabase CLI asks for TLS whatever the URL says.
-    PGSSLMODE: "disable"
+    PGSSLMODE: "disable",
+    // A script run here reads no env file (`loadDotEnv`).
+    CARBON_TEST_STACK: "1"
   };
 }
 
