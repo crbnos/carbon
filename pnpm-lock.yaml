@@ -501,6 +501,15 @@ importers:
         specifier: 4.60.1
         version: 4.60.1
 
+  .claude:
+    devDependencies:
+      apollo-skills:
+        specifier: github:apollographql/skills#f2cb3f798b42e63b17e0c97be3b70f83a2a46e0d
+        version: https://codeload.github.com/apollographql/skills/tar.gz/f2cb3f798b42e63b17e0c97be3b70f83a2a46e0d
+      supabase-agent-skills:
+        specifier: github:supabase/agent-skills#c9be0e931b7930f7d02126d04774d904c381e7d7
+        version: https://codeload.github.com/supabase/agent-skills/tar.gz/c9be0e931b7930f7d02126d04774d904c381e7d7
+
   apps/academy:
     dependencies:
       '@carbon/auth':
@@ -11110,6 +11119,10 @@ packages:
     resolution: {integrity: sha512-KMReFUr0B4t+D+OBkjR3KYqvocp2XaSzO55UcB6mgQMd3KbcE+mWTyvVV7D/zsdEbNnV6acZUutkiHQXvTr1Rw==}
     engines: {node: '>= 8'}
 
+  apollo-skills@https://codeload.github.com/apollographql/skills/tar.gz/f2cb3f798b42e63b17e0c97be3b70f83a2a46e0d:
+    resolution: {gitHosted: true, integrity: sha512-K08UqoWDZuwklN+fW+yt+HIRxQ+ctsGUc1kUU1aLokrz4tZoCgEr05J1MQ3LWA0Q5fNDIKfI6Q5xy5W8gFr7Jw==, tarball: https://codeload.github.com/apollographql/skills/tar.gz/f2cb3f798b42e63b17e0c97be3b70f83a2a46e0d}
+    version: 1.0.0
+
   archiver-utils@2.1.0:
     resolution: {integrity: sha512-bEL/yUb/fNNiNTuUz979Z0Yg5L+LzLxGJz8x79lYmR54fmTIb6ob/hNQgkQnIUDWIFjZVQwl9Xs356I6BAMHfw==}
     engines: {node: '>= 6'}
@@ -16223,6 +16236,10 @@ packages:
     resolution: {integrity: sha512-DhuTmvZWux4H1UOnWMB3sk0sbaCVOoQZjv8u1rDoTV0HTdGem9hkAZtl4JZy8P2z4Bg0nT+YMeOFyVr4zcG5Tw==}
     engines: {node: '>=16 || 14 >=14.17'}
     hasBin: true
+
+  supabase-agent-skills@https://codeload.github.com/supabase/agent-skills/tar.gz/c9be0e931b7930f7d02126d04774d904c381e7d7:
+    resolution: {gitHosted: true, integrity: sha512-ZfTh+aFzMD7ZOIA7sEN/fE8CJvk8BgxxiaplOP0CDWDrp9zc8PpqPD0E2aU+JET4aoKotRJlMplYoH2+u9RnMA==, tarball: https://codeload.github.com/supabase/agent-skills/tar.gz/c9be0e931b7930f7d02126d04774d904c381e7d7}
+    version: 0.1.9
 
   supabase@2.89.0:
     resolution: {integrity: sha512-oYCp/NKaJQkiIdorJcgZLvy8M2vzACMvZy0mbk7f9GV5IRMPO83hNshzdtxGBoiqpgRUZIWEEiQCcuXpN4r9Xw==}
@@ -24901,6 +24918,8 @@ snapshots:
       normalize-path: 3.0.0
       picomatch: 2.3.2
 
+  apollo-skills@https://codeload.github.com/apollographql/skills/tar.gz/f2cb3f798b42e63b17e0c97be3b70f83a2a46e0d: {}
+
   archiver-utils@2.1.0:
     dependencies:
       glob: 7.2.3
@@ -30783,6 +30802,8 @@ snapshots:
       pirates: 4.0.7
       tinyglobby: 0.2.17
       ts-interface-checker: 0.1.13
+
+  supabase-agent-skills@https://codeload.github.com/supabase/agent-skills/tar.gz/c9be0e931b7930f7d02126d04774d904c381e7d7: {}
 
   supabase@2.89.0(patch_hash=f278052dbb83b89896a8f742e486a879c8f00b1b22e188717aeb199b1f1a4b4c):
     dependencies:

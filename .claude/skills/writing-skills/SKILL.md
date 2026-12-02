@@ -5,7 +5,7 @@ description: "Use when writing a new skill in .claude/skills/, restructuring one
 
 # writing-skills — how Carbon skills are written
 
-Source of truth is `.claude/skills/{name}/SKILL.md` (tracked in git). The installer (`.ai/scripts/install-skills.sh`, run automatically by `pnpm prepare` or manually via `pnpm install-skills`) copies each skill directory into `.codex/skills/` for the Codex harness. Never edit under `.codex/` — edit `.claude/skills/` only.
+Source of truth is `.claude/skills/{name}/SKILL.md` (tracked in git). Claude Code reads it there; `.agents/skills` is a tracked link to the same folder for Codex. A folder in `.claude/skills/` that is a symlink into `node_modules` is another project's skill, linked by pnpm: never edit it, change its pin in `.claude/package.json` and its approval in `pnpm-workspace.yaml`.
 
 ## The prime directive: write for the weakest executor
 
@@ -83,10 +83,7 @@ Command conventions every skill must respect: scoped typecheck only (`pnpm exec 
 1. **Check overlap first.** Read `.claude/skills/README.md`. If an existing skill covers 70% of the job, extend it — two overlapping skills with different instructions is worse than one imperfect skill.
 2. Write the skill per the template. Verify every reference (rule 6).
 3. **Cold-read test.** Dispatch a subagent with only the skill text and a realistic task; watch where it stalls, improvises, or misreads. Every stall is a gap in the skill, not a flaw in the executor. Fix and repeat.
-4. Re-run the installer and confirm the skill registers:
-   ```bash
-   pnpm install-skills && bash .ai/scripts/install-skills.sh --list
-   ```
+4. Confirm the skill is listed (`ls .agents/skills`). The `skill-frontmatter` check fails a `SKILL.md` that does not open with frontmatter or whose `name:` differs from its folder.
 5. Update `.claude/skills/README.md` (the index) and, if the skill belongs in a pipeline, the root `AGENTS.md` Workflows table.
 
 ## Editing rules

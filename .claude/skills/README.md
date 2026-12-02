@@ -1,6 +1,6 @@
 # Carbon skills — index
 
-Source of truth for agent skills (tracked in git). Copied into `.codex/skills/` by `.ai/scripts/install-skills.sh` (runs on `pnpm prepare`; manually: `pnpm install-skills`). Authoring rules: `writing-skills/SKILL.md`.
+Source of truth for agent skills (tracked in git). Claude Code reads them here, and `.agents/skills` is a tracked link to this folder for Codex. A skill another project maintains is not copied in: its package is a devDependency of `.claude/package.json`, pinned to a commit, and `pnpm install` links the skills approved by name in `pnpm-workspace.yaml` (`permissions`) into this folder. Authoring rules: `writing-skills/SKILL.md`.
 
 ## Pipelines
 
@@ -52,8 +52,7 @@ Source of truth for agent skills (tracked in git). Copied into `.codex/skills/` 
 | `rust` | Rust reference for the cargo workspace (tokio+FFI discipline, state choices, perf) | knowledge (no artifact) |
 | `carbon-docs` | Author reader-facing docs in the docs app | `docs/content/**` |
 | `translate` | Fill missing i18n .po translations via cheap Haiku subagents | `packages/locale/locales/*/*.po` |
-| `test-driven-development` | Carbon red→green loop (vitest): prove first, commit a test only when it earns it (`.claude/rules/testing.md`) | tests-first code |
-| `tdd` | External (mattpocock/skills, MIT, `d81f3a1`): what a good test is, seams agreed before testing, anti-patterns, rules of the loop. Pairs with `test-driven-development`, which holds the Carbon/vitest loop; house style is `.claude/rules/testing.md` | tests-first code |
+| `test-driven-development` | The red→green loop with vitest: agree the seams, prove first, commit a test only when it earns it (`.claude/rules/testing.md`). Parts adapted from mattpocock/skills `tdd` (MIT) | tests-first code |
 | `resolving-merge-conflicts` | External (mattpocock/skills, MIT, `3216582`; since removed upstream): THE default for any in-progress merge or rebase conflict — find each side's intent, resolve every hunk, run the checks, finish | a finished merge/rebase |
 | `writing-skills` | House guide for authoring skills | skills |
 | `explain` | HTML explainer (STE-80 prose + one diagram) for a spec, plan or research file | `{source}.html` beside the `.md` |
@@ -62,8 +61,10 @@ Source of truth for agent skills (tracked in git). Copied into `.codex/skills/` 
 | `pr-splitter` | Split a large PR into reviewable stacked PRs | branches + split notes |
 | `carbon-design` | Carbon's design language: principles, page archetypes, components, states, copy, anti-patterns + mandatory design review for any ERP/MES UI | design brief + reviewed UI |
 | `ui` | Remote-managed UI exploration shim (uidotsh) | — |
-| `agent-browser` | External: browser CLI reference (pinned in `skills-lock.json`) | — |
-| `make-interfaces-feel-better` | External: UI polish principles (pinned in `skills-lock.json`) | — |
+| `agent-browser` | External, copied in and since changed here: browser CLI reference | — |
+| `make-interfaces-feel-better` | External, copied in: UI polish principles | — |
+| `rust-best-practices` | External, linked by pnpm from `apollographql/skills` (MIT): idiomatic Rust. Carbon's own Rust rules are in `rust` | — |
+| `supabase-postgres-best-practices` | External, linked by pnpm from `supabase/agent-skills` (MIT): Postgres queries, schema, indexes | — |
 
 ## Conventions every skill follows
 
@@ -73,4 +74,4 @@ Source of truth for agent skills (tracked in git). Copied into `.codex/skills/` 
 - Every file a skill writes under `.ai/research/`, `.ai/specs/`, `.ai/plans/` or `.ai/runs/`, and its hand-off message, is written in STE-80 from the first draft and passes the STE-80 review pass. The human never checks the style. The skill rewrites subagent results in STE-80 before they go into a file, and repeats the review pass after every merge (`.claude/rules/writing-ste.md` → Enforcement).
 - Commits only through `/check-and-commit` (explicit file staging, conventional messages); push only when the branch tracks a remote or the user asked.
 - Ephemeral output (screenshots, debug logs) goes to gitignored `.ai/scratch/`, never into tracked trees.
-- `agent-browser` + `make-interfaces-feel-better` are external skills pinned in `skills-lock.json` — update them via their upstream, don't edit in place.
+- A skill linked by pnpm (a symlink into `node_modules`) is never edited here: change its commit in `.claude/package.json` and its approval in `pnpm-workspace.yaml`, then read the new text before you approve it. It is absent until `pnpm install` has run.

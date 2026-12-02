@@ -1,6 +1,6 @@
 ---
 name: test-driven-development
-description: "Use to build a feature or fix test-first in Carbon with vitest, or before adding or changing a committed test: the red→green loop and when a test earns its place. Theory: tdd."
+description: 'Use to build a feature or fix test-first (TDD, "red-green-refactor") with vitest, or before adding or changing a committed test: agree the seams, run the red→green loop, keep only tests that earn it.'
 ---
 
 # test-driven-development — prove first, commit only what earns it
@@ -14,7 +14,17 @@ Every guard is a proof. Most proofs are not guards. A proof that is not a guard 
 
 Read `.claude/rules/testing.md` before writing a test that will be committed: it is the house style (pure cores tested by value, fixture builders with overrides, `it.each` tables, behaviour-sentence names, mocks only at the network / clock / filesystem).
 
+## Before the loop: agree the seams
+
+List the behaviours you will prove, one sentence each, with the seam each is tested at (a home from `testing.md` → "Where a check lives"). Confirm the list with the user before the first test: "Which behaviours matter most, and at which seam should each be tested?" No test is written at a seam the user has not confirmed. You cannot test everything; agreeing up front puts the effort on critical paths and complex logic instead of every edge case.
+
+With no user to ask (an unattended run), put the list in your report or the PR body and follow it.
+
+Name behaviours in the domain's words: the terms in `docs/content/src/glossary/terms.ts`.
+
 ## The loop
+
+Each cycle is one vertical slice: one behaviour, one test, the least code that passes it. Finish the cycle before you start the next one; let what it taught you shape the next test.
 
 ### 1. RED — one failing check
 
@@ -60,9 +70,22 @@ pnpm exec turbo run typecheck --filter=<pkg>
 
 The repo uses `noUncheckedIndexedAccess`: indexed access in assertions needs `rows[0]?.id`, which only typecheck surfaces.
 
+### Refactoring is not part of the loop
+
+Refactor after the last cycle, with the suite green, as its own step. A test that breaks on a refactor that kept behaviour was at the wrong seam (`testing.md` → Do).
+
+## Anti-patterns
+
+- **Horizontal slicing**: all the tests first, then all the code. Bulk tests check imagined behaviour, test the shape of things instead of what callers see, and lock in a test structure before you understand the implementation. Work one slice at a time.
+- **Implementation-coupled**: the test breaks on a refactor that kept behaviour, because it mocks our own modules, asserts calls between them, or checks a private helper. Rules: `testing.md` → Mocks and Never.
+- **Tautological**: the expected value is recomputed the way the code computes it, so the test passes by construction and can never disagree with the code. Rules: `testing.md` question 3.
+
 ## Done when
 
+- [ ] The behaviours and their seams were agreed before the first test
 - [ ] Each new behaviour was proven by a check you watched fail, for the right reason
 - [ ] Every committed test passes the three questions; the rest are scratch
 - [ ] `pnpm --filter <pkg> test` green with a non-zero test count
 - [ ] `pnpm exec turbo run typecheck --filter=<pkg>` green
+
+Parts adapted from mattpocock/skills (`tdd`, MIT).

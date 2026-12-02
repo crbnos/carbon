@@ -103,7 +103,7 @@ Skills: `.claude/skills/<name>/SKILL.md`, index `.claude/skills/README.md`.
 - `root-cause`: read-only bug analysis
 - `debugging-difficult-bugs`: runtime instrumentation
 - `fix`: a bug from diagnosis to commit
-- `test-driven-development`, `tdd`: test-first work
+- `test-driven-development`: test-first work
 - `check-and-commit`: pre-commit gate
 - `self-review`: your branch before a PR
 - `improve`: repo audit into plans

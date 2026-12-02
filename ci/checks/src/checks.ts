@@ -38,6 +38,7 @@ import { noClaudeMd } from "./conformance/guides/no-claude-md";
 import { ruleCoversOneFeature } from "./conformance/guides/rule-covers-one-feature";
 import { ruleGlobMatches } from "./conformance/guides/rule-glob-matches";
 import { ruleInTaskRouter } from "./conformance/guides/rule-in-task-router";
+import { skillFrontmatter } from "./conformance/guides/skill-frontmatter";
 import { spdxLicenseHeader } from "./conformance/licensing/spdx-license-header";
 import { functionRedefinitionKeepsChanges } from "./conformance/migrations/function-redefinition-keeps-changes";
 import { migrationReplaySafe } from "./conformance/migrations/migration-replay-safe";
@@ -118,6 +119,7 @@ export const CHECKS: Check[] = [
   guideSizeBudget,
   featureDocLinked,
   ruleInTaskRouter,
+  skillFrontmatter,
   ruleCoversOneFeature,
   spdxLicenseHeader,
   noNumericPrecision,
