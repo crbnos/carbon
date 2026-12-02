@@ -11,22 +11,14 @@ import {
 import { testId } from "@e2e/helpers/database";
 import { expect, test } from "@e2e/helpers/test";
 
-function signal() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
-
 test("a second sender is refused while the first holds the invoice's send lock", async ({
   connect
 }) => {
   const first = await connect();
   const second = await connect();
   const invoice = { companyId: testId(), invoiceId: "inv-1" };
-  const inside = signal();
-  const finish = signal();
+  const inside = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
   try {
     const holding = withSalesInvoiceSendLock(first, invoice, async () => {
       inside.resolve();
@@ -72,8 +64,8 @@ test("a job's sender waits for the first sender and then runs", async ({
   const first = await connect();
   const second = await connect();
   const invoice = { companyId: testId(), invoiceId: "inv-1" };
-  const inside = signal();
-  const finish = signal();
+  const inside = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
   const order: string[] = [];
   try {
     const holding = withSalesInvoiceSendLock(first, invoice, async () => {
@@ -108,8 +100,8 @@ test("a sender idle past its hold limit loses the lock to the next sender", asyn
   const first = await connect();
   const second = await connect();
   const invoice = { companyId: testId(), invoiceId: "inv-1" };
-  const inside = signal();
-  const finish = signal();
+  const inside = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
   try {
     // A hung or frozen worker: its send never returns, and its connection
     // stays open.
