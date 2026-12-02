@@ -1,6 +1,6 @@
 ---
 paths:
-  - "apps/erp/app/modules/**"
+  - "apps/erp/app/modules/*/*.ts"
   - "apps/erp/app/routes/**"
   - "packages/api/src/**"
   - "ci/checks/src/conformance/modules/**"

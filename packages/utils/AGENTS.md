@@ -67,4 +67,14 @@ pnpm exec turbo run typecheck --filter=@carbon/utils
 - Numeric precision: `.claude/rules/numeric-precision.md`
 - Dates: `.claude/rules/date-handling.md`
 - Theme colors: `.ai/specs/2026-11-03-theme-colors.md`
-- Themes and seasons: `.claude/rules/coding-conventions.md` (Theme System)
+- Themes and seasons: Theme system, below.
+
+## Theme system
+
+- The choice is a `theme` cookie per browser, never a database column. Each app's `getTheme` (`services/theme.server.ts`) resolves the theme to render through `themeForRequest` and `resolveTheme`.
+- An unknown stored name renders the default (`DEFAULT_THEME_NAME`). Removing a theme needs no migration.
+- Test a stored name with `isThemeName`. Read the theme to render in the browser with `useThemeValue()`.
+- Define themes in `packages/utils/src/themes.ts` (`themes`, `presetThemes`, `seasonalThemes`). A theme supplies HSL values for the CSS variables and its four `mesh` colors per mode.
+- A theme with colors (`Theme.colors`: the presets and `custom:<base>:<highlight>:<g|s>`) takes its accent from its highlight (`themeAccent`) and colors the app frame, the module sidebar and the page (`packages/utils/src/theme-colors.ts`). It never touches `--primary` or the status colors.
+- A seasonal theme shows only inside the signed-in app (`isAppPath`), and replaces every theme for anyone who has not picked another while it is in season (`isInSeason`, its `available` window). Picking another theme in the app sets `SEASONAL_OFF_COOKIE`. What a pick writes is `themeCookieWrites`.
+- Keep a seasonal theme in its own `<name>-theme.ts` file that declares everything about it on the `SeasonalTheme` object. Remove it by deleting that file, its `seasonalThemes` entry and its export. To preview one, widen its window.

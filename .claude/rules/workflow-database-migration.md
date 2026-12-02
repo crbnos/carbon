@@ -29,6 +29,16 @@ Applies when you create a migration in `packages/database/supabase/migrations/`.
 - Never add statements to a migration file that has already run anywhere; it is tracked by file name and never re-read. Put new SQL in a new `pnpm db:migrate:new` file.
 - Never trust typecheck after a column is dropped, renamed or moved: grep its old name in string selects (`.select("…")`, `fetchAllFromTable` column lists, embeds).
 
+## Write-time checklist
+
+Answer before you write the migration and again over the diff.
+
+- Every foreign key has an index (partial when nullable). Check the parent's key shape first; a composite reference needs a UNIQUE in the same migration. [database-migration-patterns]
+- A `CREATE OR REPLACE FUNCTION` says `-- Forked from <file>` and keeps every guard the newest definition had.
+- Only if a new table has a CHECK across nullable FK columns: add it to the dataset wipe and run `pnpm db:check:datasets`. [`packages/database/src/datasets/docs/onboarding-company-templates.md`]
+- Only if a SQL `SECURITY DEFINER` read: is `PERFORM assert_company_access(company_id)` the first statement? [authz-manifest]
+- Only if the task writes SQL functions: `LANGUAGE sql` reads are `STABLE`; `CREATE OR REPLACE ... plpgsql` restates `SET search_path`; a signature change drops both signatures. [database-migration-patterns]
+
 ## Enforced by a check
 
 - A migration sorts after the newest on its base: `migration-order` (script, run by the Database tests workflow).

@@ -7,12 +7,11 @@ paths:
   - "packages/jobs/src/**"
   - "packages/ee/src/**"
   - "packages/api/src/**"
-  - "packages/database/supabase/migrations/**"
 ---
 
 # Write-time checklist: server code
 
-The server part of `write-time-checklist.md`: answer it the same way, before you write and again over the diff. Skip a line marked Only if unless its condition holds.
+The server part of `write-time-checklist.md`: answer it the same way, before you write and again over the diff. Skip a line marked Only if unless its condition holds. The questions for a migration are in `workflow-database-migration.md`.
 
 ## Writes (service function, route action, engine, job)
 
@@ -34,7 +33,6 @@ The server part of `write-time-checklist.md`: answer it the same way, before you
 - Only if the table joins the authz manifest: explicit `read:`; `create/update/delete: false` for service-role-only writes; `ENABLE ROW LEVEL SECURITY` before the first policy. [authz-manifest]
 - Only if a column holds a user id other than `createdBy`/`updatedBy`: is it an active employee of this company, checked before the write, with a field error on failure? [user-employee-job-relationships]
 - Only if the page is location-scoped: `.eq("locationId", …)` on reads. A write to a record at another location is refused (409 for one record, not counted in a batch).
-- Only if a SQL `SECURITY DEFINER` read: is `PERFORM assert_company_access(company_id)` the first statement? [authz-manifest]
 - Only if you cloned a component from another module: grep the clone for the source module's name in `permissions.can`, `path.to.*` and `*_view`.
 
 ## Reads at volume
@@ -42,7 +40,6 @@ The server part of `write-time-checklist.md`: answer it the same way, before you
 - Is every `.in()` list bounded by a page size or constant, never by a result set? Past about 100 ids, `chunkArray` it and re-sort. Embed over the FK instead of a second lookup. [database-patterns]
 - Inside a loop, no per-id `.single()`. Read the batch before the loop, and `Promise.all` independent reads.
 - Only if an engine or job deletes rows absent from a read: read with `fetchAllFromTable` or `fetchAll` and a deterministic `.order()`. A bare `.select()` or `.rpc()` stops at 1000 rows, and the diff deletes the rest.
-- Only if the task writes SQL functions: `LANGUAGE sql` reads are `STABLE`; `CREATE OR REPLACE ... plpgsql` restates `SET search_path`; a signature change drops both signatures. [database-migration-patterns]
 
 ## Errors
 
@@ -52,9 +49,3 @@ The server part of `write-time-checklist.md`: answer it the same way, before you
 - Only if the action does follow-up work after a committed write: wrap it, `logger.error` it, report it in its own response bucket, and let `success` depend on it. Never 500 an action that already applied.
 - Only if the table has a UNIQUE constraint: branch on `isUniqueViolation`. A form write returns a field error.
 - Only if a scheduled job: an empty source list warns; "nothing due" stays silent.
-
-## Migrations
-
-- Every foreign key has an index (partial when nullable). Check the parent's key shape first; a composite reference needs a UNIQUE in the same migration. [database-migration-patterns]
-- A `CREATE OR REPLACE FUNCTION` says `-- Forked from <file>` and keeps every guard the newest definition had. [workflow-database-migration]
-- Only if a new table has a CHECK across nullable FK columns: add it to the dataset wipe and run `pnpm db:check:datasets`. [`packages/database/src/datasets/docs/onboarding-company-templates.md`]

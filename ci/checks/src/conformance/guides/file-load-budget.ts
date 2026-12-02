@@ -7,10 +7,10 @@ import { loadFileLoads } from "../../sources/guides";
 
 /**
  * The most guide and rule text one source file may load, in bytes. Set just
- * above the heaviest file on the day the check was added (a migration, 81 KB),
+ * above the heaviest file on the day the check was added (a service file, 68 KB),
  * so it stops growth. Lower it when a broad rule is narrowed.
  */
-export const FILE_LOAD_LIMIT = 82_000;
+export const FILE_LOAD_LIMIT = 70_000;
 
 // guide-size-budget caps each file. This caps their sum: a rule whose paths:
 // is a whole app loads for thousands of files, and ten such rules bury the

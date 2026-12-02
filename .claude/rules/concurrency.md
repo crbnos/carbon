@@ -3,7 +3,6 @@ paths:
   - "**/*.service.ts"
   - "**/*.server.ts"
   - "packages/jobs/**"
-  - "packages/database/supabase/migrations/**"
 ---
 
 # Concurrency

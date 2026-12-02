@@ -1,6 +1,6 @@
 ---
 paths:
-  - "packages/database/**"
+  - "packages/database/src/**"
   - "apps/erp/app/modules/**/*.service.ts"
   - "apps/mes/app/services/**/*.service.ts"
 ---

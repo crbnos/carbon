@@ -2,8 +2,8 @@
 description: How user, employee, employeeJob, company membership, and permissions/claims relate in Carbon's auth identity graph
 paths:
   - "packages/auth/src/services/**"
-  - "apps/erp/app/modules/users/**"
-  - "apps/erp/app/modules/resources/**"
+  - "apps/erp/app/modules/users/*.ts"
+  - "apps/erp/app/modules/resources/*.ts"
 ---
 
 # User, employee, employee job and permissions

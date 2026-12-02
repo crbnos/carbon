@@ -1,8 +1,7 @@
 ---
 paths:
   - "packages/ee/**"
-  - "apps/erp/app/routes/x+/settings+/**"
-  - "apps/erp/app/modules/users/**"
+  - "**/*.ee.*"
 ---
 
 # Commercial Feature Licensing & Entitlement Pattern

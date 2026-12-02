@@ -2,7 +2,6 @@
 paths:
   - "packages/database/src/authz/**"
   - "packages/database/src/event-system/**"
-  - "packages/database/supabase/migrations/**"
   - "e2e/database/sql/authz-*.test.sql"
   - "e2e/database/sql/item-child-write-policies.test.sql"
   - "ci/checks/src/conformance/authz/**"
