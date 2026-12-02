@@ -38,6 +38,7 @@ cd apps/erp && pnpm exec vitest list app/modules/invoicing
 - Memo tax legs: `planMemoTax` (`invoicing.service.ts`).
 - A posted line's account: `changeInvoiceLineAccount` (`invoicing.service.ts`).
 - The emergency delete: `decideDocumentForceDelete` (`invoicing.server.ts`).
+- Payment requests: the building blocks in `packages/database/src/payment-requests.ts` (shared with the Ramp sync), the card in `ui/PaymentRequest/`. Spec: `.ai/specs/2026-11-23-supplier-payment-requests.md`.
 
 ## Domain terms
 
@@ -51,6 +52,7 @@ cd apps/erp && pnpm exec vitest list app/modules/invoicing
 - Line discount — `salesInvoiceLine.discountPercent` is a fraction from 0 to
   1. The form and the API send percent points. It discounts quantity × unit price only, never add-ons or shipping. `unitPrice` stays the list price.
 - Lease line — a purchase invoice line of type `Lease`. It bills a lessee lease: `leaseId` names the lease, `leasePaymentId` the payment row it bills. A caller never sets `leasePaymentId`; only `createLeaseInvoices` does. A capitalized asset's payment debits the lease liability, a Short-Term one lease expense, and a line with no payment row variable lease expense (`resolveLeasePostingLine`).
+- Payment request — pay this much of a supplier invoice, or as a deposit of a purchase order, by this date. Planned → Ready → Sent → Paid, or Cancelled. Posting a purchase invoice makes one for its open balance when Ramp's invoice push is on.
 - Force delete — an Admin override for a document a user error has broken. It needs an approval, and it cleans up what holds the document instead of refusing.
 
 ## Never

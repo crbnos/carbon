@@ -1195,6 +1195,7 @@ export const manifest = {
       inCompany("companyId", "delete")
     )
   }),
+  paymentRequest: company(),
   paymentTerm: company(),
   // Government contracting Phase 5a: payroll totals imported from CSV.
   payrollPeriodTotal: company(),
