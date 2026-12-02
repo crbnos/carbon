@@ -62,6 +62,11 @@
       "tests": ["e2e/database/invoicing/sales-invoice-send-lock.test.ts"]
     },
     {
+      "file": "packages/database/src/advisory-lock.ts",
+      "functions": ["withAdvisoryLock"],
+      "tests": ["e2e/database/invoicing/sales-invoice-send-lock.test.ts"]
+    },
+    {
       "file": "apps/erp/app/modules/accounting/accounting.service.ts",
       "functions": [
         "reverseJournalEntry",
