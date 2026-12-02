@@ -506,9 +506,9 @@ importers:
       apollo-skills:
         specifier: github:apollographql/skills#f2cb3f798b42e63b17e0c97be3b70f83a2a46e0d
         version: https://codeload.github.com/apollographql/skills/tar.gz/f2cb3f798b42e63b17e0c97be3b70f83a2a46e0d
-      supabase-agent-skills:
-        specifier: github:supabase/agent-skills#c9be0e931b7930f7d02126d04774d904c381e7d7
-        version: https://codeload.github.com/supabase/agent-skills/tar.gz/c9be0e931b7930f7d02126d04774d904c381e7d7
+      database-skills:
+        specifier: github:planetscale/database-skills#f6ed002d03084cb39c01d1d58904d47a36f5322a
+        version: https://codeload.github.com/planetscale/database-skills/tar.gz/f6ed002d03084cb39c01d1d58904d47a36f5322a
 
   apps/academy:
     dependencies:
@@ -12009,6 +12009,10 @@ packages:
     resolution: {integrity: sha512-BS8PfmtDGnrgYdOonGZQdLZslWIeCGFP9tpan0hi1Co2Zr2NKADsvGYA8XxuG/4UWgJ6Cjtv+YJnB6MM69QGlQ==}
     engines: {node: '>= 0.4'}
 
+  database-skills@https://codeload.github.com/planetscale/database-skills/tar.gz/f6ed002d03084cb39c01d1d58904d47a36f5322a:
+    resolution: {gitHosted: true, integrity: sha512-JvgkVEvVHxjeUBv60saikJZqkjMAbOWMEnKlQJaZtZAEiODDhq1p5MyhopA+876b64B5BzrRHmsWR6MnqsLlaQ==, tarball: https://codeload.github.com/planetscale/database-skills/tar.gz/f6ed002d03084cb39c01d1d58904d47a36f5322a}
+    version: 0.0.0
+
   dayjs@1.11.23:
     resolution: {integrity: sha512-QDTCU0M0MxR3hQfnlDJfwekQiaanm1ubOD231u73WBckQ/fsamwRLiE2GBz6D3a/xF1NgfiDLJjXBa1hYOYTtQ==}
 
@@ -16236,10 +16240,6 @@ packages:
     resolution: {integrity: sha512-DhuTmvZWux4H1UOnWMB3sk0sbaCVOoQZjv8u1rDoTV0HTdGem9hkAZtl4JZy8P2z4Bg0nT+YMeOFyVr4zcG5Tw==}
     engines: {node: '>=16 || 14 >=14.17'}
     hasBin: true
-
-  supabase-agent-skills@https://codeload.github.com/supabase/agent-skills/tar.gz/c9be0e931b7930f7d02126d04774d904c381e7d7:
-    resolution: {gitHosted: true, integrity: sha512-ZfTh+aFzMD7ZOIA7sEN/fE8CJvk8BgxxiaplOP0CDWDrp9zc8PpqPD0E2aU+JET4aoKotRJlMplYoH2+u9RnMA==, tarball: https://codeload.github.com/supabase/agent-skills/tar.gz/c9be0e931b7930f7d02126d04774d904c381e7d7}
-    version: 0.1.9
 
   supabase@2.89.0:
     resolution: {integrity: sha512-oYCp/NKaJQkiIdorJcgZLvy8M2vzACMvZy0mbk7f9GV5IRMPO83hNshzdtxGBoiqpgRUZIWEEiQCcuXpN4r9Xw==}
@@ -25831,6 +25831,8 @@ snapshots:
       es-errors: 1.3.0
       is-data-view: 1.0.2
 
+  database-skills@https://codeload.github.com/planetscale/database-skills/tar.gz/f6ed002d03084cb39c01d1d58904d47a36f5322a: {}
+
   dayjs@1.11.23: {}
 
   debounce-fn@6.0.0:
@@ -30802,8 +30804,6 @@ snapshots:
       pirates: 4.0.7
       tinyglobby: 0.2.17
       ts-interface-checker: 0.1.13
-
-  supabase-agent-skills@https://codeload.github.com/supabase/agent-skills/tar.gz/c9be0e931b7930f7d02126d04774d904c381e7d7: {}
 
   supabase@2.89.0(patch_hash=f278052dbb83b89896a8f742e486a879c8f00b1b22e188717aeb199b1f1a4b4c):
     dependencies:

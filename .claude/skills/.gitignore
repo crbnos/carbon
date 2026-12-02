@@ -1,4 +1,4 @@
 # pnpm
+/postgres
 /rust-best-practices
-/supabase-postgres-best-practices
 # pnpm end

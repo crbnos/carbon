@@ -64,7 +64,7 @@ Source of truth for agent skills (tracked in git). Claude Code reads them here, 
 | `agent-browser` | External, copied in and since changed here: browser CLI reference | — |
 | `make-interfaces-feel-better` | External, copied in: UI polish principles | — |
 | `rust-best-practices` | External, linked by pnpm from `apollographql/skills` (MIT): idiomatic Rust. Carbon's own Rust rules are in `rust` | — |
-| `supabase-postgres-best-practices` | External, linked by pnpm from `supabase/agent-skills` (MIT): Postgres queries, schema, indexes | — |
+| `postgres` | External, linked by pnpm from `planetscale/database-skills` (MIT): Postgres queries, schema, indexes, connections | — |
 
 ## Conventions every skill follows
 
