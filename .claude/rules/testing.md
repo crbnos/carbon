@@ -4,6 +4,7 @@ paths:
   - "**/*.test.tsx"
   - "**/*.test.sql"
   - "**/*-test-fixture.ts"
+  - "e2e/ui/**/*.ts"
 ---
 
 # Writing tests
@@ -36,11 +37,17 @@ regression guard.
 |---|---|---|
 | A decision, calculation, parser, plan | **Pure core** test next to the code (`foo.ts` → `foo.test.ts`) | every `pnpm test` |
 | Anything whose truth is in Postgres: posting, RLS, triggers, RPC results, ordering | **Database test**: `e2e/database/**` (vitest) or `e2e/database/sql/*.test.sql` | CI's Database tests job (`database-tests.yml`) and a local database |
-| A structural rule across many files ("every migration…", "no file imports…") | **Conformance check** in `packages/checks` | `pnpm test` (`@carbon/checks`) |
-| A user flow across pages | **Browser playbook** via `/test`, cached in `.ai/playbooks/` | by hand / agents |
+| A structural rule across many files ("every migration…", "no file imports…") | **Conformance check** in `ci/checks` | `pnpm test` (`@carbon/checks`) |
+| A user flow across pages that must keep working | **Browser test**: `e2e/ui/<module>/*.e2e.ts` | by hand, `pnpm --filter @carbon/e2e ui`; CI does not run it yet |
 | "My change works" | **Scratch** | never committed |
 
-`packages/checks` is the only place a test may read source or migration text.
+Driving the app with `/test` proves the change in front of you and nothing
+after it: that is scratch. How a feature behaves is written in its tests and
+their comments, which fail when it changes; a note beside them goes stale and
+nothing says so. `.ai/playbooks/` holds such notes: it is being emptied, so add
+none, and never count one as proof.
+
+`ci/checks` is the only place a test may read source or migration text.
 Anywhere else, a regex over a `.sql` or `.ts` file is a change detector: an
 applied migration never changes, and a later migration can redefine the
 object while the test stays green.
@@ -149,7 +156,7 @@ into the next file.
 Test a component's rule by pulling it into a function (`deriveRows`,
 `canSubmit`) and testing that. A test that replaces `React.useState`, mocks
 the form kit, or greps rendered HTML for a library's markup tests the mocks.
-Interaction belongs in a browser playbook.
+Interaction that must keep working belongs in a browser test (`e2e/ui`).
 
 ## Database tests
 
@@ -159,14 +166,14 @@ Interaction belongs in a browser playbook.
 
   | Fixture | What it is |
   |---|---|
-  | `db` | a connection: ONE, which every trigger and posting of the test shares |
+  | `db` | the worker's connection: ONE, which every trigger and posting of the test shares, and which the next test uses too. For `test.beforeAll` as well |
   | `connect` | opens one more, for a race: two `Promise.all` posts over `db` run one after the other |
   | `transaction` | a transaction rolled back at the end (`{ db, client }`), for DDL or rows no other test may see |
+  | `pg` | a `pg` client on a connection of its own, for code that takes one |
   | `client` | the local PostgREST as the service role |
   | `company`, `otherCompany` | a company each, with accounts, items and partners |
   | `as` | callers of `company`: `as.system()`, `as.employee({…})`, `as.apiKey({…})` |
   | `companies` | both companies, `client` and `as`, for a helper that takes them all |
-  | `fileDb` | the file's connection, for `test.beforeAll` |
 
   A test never skips itself for want of a database: the run refuses to start
   without one (`e2e/helpers/setup.ts`).
@@ -202,13 +209,25 @@ Interaction belongs in a browser playbook.
   company's rows; a count over a whole table changes under you.
 - A posting run from handles (`invokePosting(handlesOf(…))`) builds its
   service-role client from `@carbon/env`, which the vitest config points at the
-  local stack for every database test. Never mock `@carbon/env` for it: a file
-  with a `vi.mock` loads the whole app again for itself.
-- A file that tests a commercial feature says `// @edition enterprise`; those
-  files run with `CARBON_EDITION` set. Never write `process.env` in a test file.
-- To wait on the database use `vi.waitUntil`, not `expect.poll`: it fails at
-  random while a file's tests run together.
-- Inngest events go to a local receiver (`e2e/helpers/inngest-receiver.ts`),
+  local stack for every database test. Never mock `@carbon/env` for it: files
+  share loaded modules, so a `vi.mock` does not reach one loaded before it.
+- A file that needs its own environment variables says so, in Vitest's own
+  comment: `// @vitest-environment-options {"CARBON_EDITION":"enterprise"}`. They
+  are set before any module loads (`e2e/helpers/environment.ts`), and Vitest
+  runs such files in workers of their own. Never write `process.env` in a test
+  file, and never `vi.stubEnv` what `@carbon/env` reads as it loads.
+- Code that opens a transaction of its own cannot run in the `transaction`
+  fixture. Where it must also run with foreign keys and triggers off, give it
+  `connectWithoutTriggers(connect)`; to insert such rows, `withoutTriggers(db, …)`.
+- Nothing is put back on `db` between tests. A test that changes its session
+  (a temp table, a `SET`, a session advisory lock) opens a connection of its own
+  with `connect`, or undoes it.
+- The tests of one file run in order, and files share loaded modules: put back
+  what a file stubs (`vi.unstubAllGlobals` in `afterAll`).
+- To wait on the database use `vi.waitUntil`, never a loop with a sleep. To wait
+  for one connection to block on another, `waitUntilBlocked`
+  (`e2e/helpers/row-lock-race.ts`).
+- Inngest events go to a receiver in the worker (`e2e/helpers/inngest-receiver.ts`),
   never to Inngest's cloud. Assert what was sent with `receivedEvents({ companyId })`,
   and a failing send with `refusingEvents`. Never mock `trigger` or the client.
 - Import the app as `~/…`. A package file it does not export is `@packages/…`
@@ -230,17 +249,17 @@ Interaction belongs in a browser playbook.
   merges into): those that import a changed file. It runs the whole suite when
   it changes a file every test depends on without importing it: anything under
   `packages/database`, `packages/dev` or `packages/config`, any `package.json`
-  or `tsconfig*.json`, the lockfile, `pnpm-workspace.yaml`, `.npmrc`,
+  or `tsconfig*.json`, the lockfile, `pnpm-workspace.yaml`,
   `patches/`, `.nvmrc`, `lingui.config.js`, the vitest config or the workflow
   (`forceRerunTriggers` in `e2e/vitest.config.ts`). A manual run and the
   nightly run on main run the whole suite. The log says which, and why. With
   none affected, the job passes and says so without building a database.
-  Otherwise `crbn migrate --for-tests` builds an empty database: Postgres, Redis,
-  PostgREST and the gateway, with the auth, storage and realtime schemas loaded
-  from a file and the broadcast and search-index triggers off
-  (`packages/dev/src/services/test-database.ts`). The nightly run adds
-  `--all-triggers`: GoTrue, Storage and Realtime too, with their triggers on.
-  The database tests get the stack's real Redis, so CI boots it.
+  Otherwise `crbn e2e` (`packages/dev/src/commands/e2e.ts`) builds an empty
+  database: Postgres, Redis (it keeps nothing), PostgREST and the gateway, with
+  the auth, storage and realtime schemas loaded from a file and the broadcast
+  and search-index triggers off (`packages/dev/src/services/test-database.ts`).
+  The nightly run adds `--all-triggers`, which leaves those triggers on. It runs
+  in any checkout with no stack of its own, beside the others' stacks.
 - A file lives in the folder of the ERP module it tests (`e2e/database/inventory`),
   or in `mes`, `planning` (MRP), `integrations` or `platform` (auth, service
   functions, backups, events). One that touches no database is a unit test and
@@ -277,7 +296,7 @@ Delete it or move it to the seam. Don't edit it until it passes again.
 
 ## Enforced
 
-`packages/checks` flags, outside its own directory:
+`ci/checks` flags, outside its own directory:
 
 - `test-reads-source`: a test reading `.sql`, `.ts` or `.tsx` files as text
 - `test-mocks-own-module`: `vi.mock` / `vi.doMock` of a relative or `~/` path, of

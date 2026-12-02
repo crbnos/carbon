@@ -19,13 +19,13 @@ import {
   receiveFromPurchaseOrder,
   shipSalesOrder
 } from "@e2e/helpers/documents";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
 import * as inventory from "~/modules/inventory/inventory.server";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 let f: Company;
 let ids: ReturnType<typeof idsOf>;
@@ -64,9 +64,9 @@ const ctx = () =>
     }
   });
 
-test.beforeAll(async ({ fileDb }) => {
+test.beforeAll(async ({ db }) => {
   if (!client) return;
-  f = await createCompany(fileDb);
+  f = await createCompany(db);
   ids = idsOf(f.prefix);
 
   // A posted purchase order receipt (10 parts) and a posted sales order

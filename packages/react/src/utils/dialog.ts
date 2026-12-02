@@ -149,6 +149,8 @@ export function returnFocusOnClose(handler?: (event: Event) => void) {
     // next frame, and the list behind it re-renders after. Keep trying briefly.
     let tries = 0;
     const attempt = () => {
+      // A test's page can go away between two tries.
+      if (typeof document === "undefined") return;
       if (restoreLostFocus()) return;
       const active = document.activeElement;
       const lost = !active || active === document.body;

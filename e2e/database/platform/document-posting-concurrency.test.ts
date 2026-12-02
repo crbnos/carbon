@@ -19,9 +19,10 @@ import {
   stockPart
 } from "@e2e/helpers/documents";
 import { handlesOf } from "@e2e/helpers/handles";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
+import { vi } from "vitest";
 import {
   postReceipt,
   postShipment
@@ -30,7 +31,7 @@ import { postPurchaseInvoice as postPurchaseInvoiceOperation } from "~/modules/i
 import { postPurchaseInvoice } from "~/modules/invoicing/invoicing.service";
 import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 /**
  * The operation's context: the system on behalf of the test user, over the
@@ -148,13 +149,11 @@ async function twoAtOnce(
       )
     );
 
-    const deadline = performance.now() + 30_000;
-    while ((await waitingBehind(monitor, holderPid)) + settled < 2) {
-      if (performance.now() > deadline) {
-        throw new Error("Expected both requests to wait on the document");
-      }
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
+    // Both requests wait on the document, or have finished.
+    await vi.waitUntil(
+      async () => (await waitingBehind(monitor, holderPid)) + settled >= 2,
+      { timeout: 30_000, interval: 20 }
+    );
 
     release.resolve();
     await holding;

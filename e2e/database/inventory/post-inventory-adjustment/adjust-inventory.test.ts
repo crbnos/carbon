@@ -136,8 +136,8 @@ describe("an adjustment read against its item", () => {
   let binB: string;
   let scrapReasonId: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     binA = `${f.prefix}-bin-a`;
     binB = `${f.prefix}-bin-b`;
     scrapReasonId = `${f.prefix}-damaged`;
@@ -534,7 +534,9 @@ describe("an adjustment read against its item", () => {
     expect(await statusOf(lotId)).toBe("Available");
   });
 
-  test("lets one of two concurrent unscraps of a lot restore it", async () => {
+  test("lets one of two concurrent unscraps of a lot restore it", async ({
+    connect
+  }) => {
     const itemId = await item("unscrap-race", "Batch");
     const lotId = await lot(
       itemId,
@@ -554,6 +556,7 @@ describe("an adjustment read against its item", () => {
         db
       );
     const results = await raceBehindRowLock(
+      connect,
       { table: "trackedEntity", id: lotId },
       [unscrap, unscrap]
     );
@@ -660,7 +663,9 @@ describe("an adjustment read against its item", () => {
 
   // Each increase alone leaves one unit; read before the other committed,
   // both pass and the serial ends with two.
-  test("lets one of two concurrent increases of a drained serial book its unit", async () => {
+  test("lets one of two concurrent increases of a drained serial book its unit", async ({
+    connect
+  }) => {
     const itemId = await item("serial-race", "Serial");
     const serialId = await lot(
       itemId,
@@ -690,6 +695,7 @@ describe("an adjustment read against its item", () => {
         db
       );
     const results = await raceBehindRowLock(
+      connect,
       { table: "trackedEntity", id: serialId },
       [increase, increase]
     );

@@ -2,7 +2,8 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-// @edition enterprise
+// @vitest-environment-options {"CARBON_EDITION":"enterprise"}
+
 // The accounting enable re-costs a Project Issue posted after the cutover.
 // Cost Plus billing and the project cost summary read the project ledger,
 // so both show the re-costed cost.

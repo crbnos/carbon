@@ -122,9 +122,9 @@ async function ordersOf(companyId: string) {
 }
 
 describe("writePlannedOrderDiff", () => {
-  test.beforeEach(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
-    other = await createCompany(fileDb);
+  test.beforeEach(async ({ db }) => {
+    f = await createCompany(db);
+    other = await createCompany(db);
     const seeded = await seedPlanningWeeks(f, 1, "2291-01-01");
     week = seeded[0]!;
   });

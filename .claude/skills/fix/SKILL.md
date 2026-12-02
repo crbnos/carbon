@@ -24,7 +24,7 @@ verification phases delegate to their own skills; the fix implementation
 | 1   | Root cause         | `/root-cause`               | root-cause brief                         | **always**               | 🛑 three-strikes architectural → surface to human |
 | 2   | Runtime instrument | `/debugging-difficult-bugs` | log-backed cause                         | conditional              | none                                              |
 | 3   | Fix                | **this skill (inline)**     | ready change + red→green proof | **always**               | 🛑 BLOCKED (2 failed fix attempts) → surface      |
-| 4   | Browser verify     | `/test`                     | pass/fail + playbook                     | optional                 | user-facing flow must pass                        |
+| 4   | Browser verify     | `/test`                     | pass/fail                                | optional                 | user-facing flow must pass                        |
 | 5   | Commit             | `/check-and-commit`         | conventional commit                      | **only on explicit ask** | gates must be green                               |
 
 Root cause and Fix are non-negotiable — the iron rule is _no fix without a

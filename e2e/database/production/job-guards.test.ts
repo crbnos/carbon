@@ -20,14 +20,14 @@ import {
   USER
 } from "@e2e/helpers/company";
 import { pageClaims } from "@e2e/helpers/page-claims";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { describe } from "vitest";
 import { JOB_LOCKED_MESSAGE } from "~/modules/production/production.models";
 import * as production from "~/modules/production/production.server";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 const SYSTEM: Actor = { type: "system", onBehalfOf: USER };
 
@@ -86,9 +86,9 @@ function contextFor(
   });
 }
 
-test.beforeAll(async ({ fileDb }) => {
+test.beforeAll(async ({ db }) => {
   if (!client) return;
-  f = await createCompany(fileDb);
+  f = await createCompany(db);
   job = await createJob(f);
   heldItemId = `${f.prefix}-held`;
   await seed(f, async (trx) => {

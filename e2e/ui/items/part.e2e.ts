@@ -2,16 +2,17 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { newPart } from "../records/items/part.ts";
 import { expect, test } from "../test.ts";
 
 test.describe("items.part", { session: "user" }, () => {
   test("a new part is saved with its unit of measure and unit cost", async ({
-    erp
+    carbon
   }) => {
-    const part = await erp.part.create({
+    const part = await carbon.part.create({
       name: "Bracket",
       replenishmentSystem: "Buy",
-      unitOfMeasure: "Box",
+      unitOfMeasureCode: "Box",
       unitCost: 4.5
     });
 
@@ -26,8 +27,8 @@ test.describe("items.part", { session: "user" }, () => {
     expect(await part.cost()).toMatchObject({ unitCost: 4.5 });
   });
 
-  test("the costing form changes what the part costs", async ({ erp }) => {
-    const part = await erp.part.create({ unitCost: 4.5 });
+  test("the costing form changes what the part costs", async ({ carbon }) => {
+    const part = await carbon.part.create({ unitCost: 4.5 });
 
     await part.setCost({ unitCost: 7.25, costingMethod: "FIFO" });
 
@@ -40,16 +41,13 @@ test.describe("items.part", { session: "user" }, () => {
   test("a second part with the same ID is not saved", async ({
     app,
     ui,
-    erp
+    carbon
   }) => {
-    const first = await erp.part.create({});
+    const first = await carbon.part.create({ name: "Original" });
 
     await app.open("/x/part/new");
-    await ui.fill({ id: first.readableId, name: "Duplicate" });
-    await ui.submit();
+    await ui.save(newPart, { id: first.readableId, name: "Duplicate" });
 
-    expect(await first.itemsWithSameId()).toEqual([
-      { name: `Test part ${first.readableId}` }
-    ]);
+    expect(await first.itemsWithSameId()).toEqual([{ name: "Original" }]);
   });
 });

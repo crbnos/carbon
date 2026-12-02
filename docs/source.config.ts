@@ -12,9 +12,9 @@ export const docs = defineDocs({
     // Optional `plan` frontmatter — when set (e.g. "Business"), the page template
     // renders a PlanBadge inline with the title to flag a paid-tier feature.
     schema: pageSchema.extend({
-      plan: z.string().optional(),
-    }),
-  },
+      plan: z.string().optional()
+    })
+  }
 });
 
 // The editorial Guide. Same MDX pipeline as the Reference, but each file is a
@@ -30,9 +30,9 @@ export const guide = defineDocs({
       // the subnav. Existing chapters default into the original make-to-order flow.
       flow: z.string().default("make-to-order"),
       flowName: z.string().default("Make to order"),
-      flowIndex: z.number().default(0),
-    }),
-  },
+      flowIndex: z.number().default(0)
+    })
+  }
 });
 
 // One file per dated entry. Carbon has no versions, so `date` is the ordering key.
@@ -43,9 +43,9 @@ export const changelog = defineDocs({
       date: z.string().date(),
       tags: z.array(z.string()).default([]),
       // Optional hero image, a path under /public.
-      image: z.string().optional(),
-    }),
-  },
+      image: z.string().optional()
+    })
+  }
 });
 
 // Remove <AgentContext> blocks from the MDX AST before fumadocs' remark-structure
@@ -54,14 +54,10 @@ export const changelog = defineDocs({
 // it — @carbon/content/agent-kb reads the raw MDX source, not the compiled tree.
 // fumadocs splices user remarkPlugins before remarkStructure, so this runs first.
 function remarkStripAgentContext() {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return (tree: any) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const walk = (node: any) => {
       if (!node || !Array.isArray(node.children)) return;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       node.children = node.children.filter(
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (child: any) =>
           !(
             (child.type === "mdxJsxFlowElement" ||
@@ -96,9 +92,9 @@ export default defineConfig({
             if (lang && lang !== "text" && lang !== "plaintext") {
               node.properties["data-language"] = lang;
             }
-          },
-        },
-      ],
-    },
-  },
+          }
+        }
+      ]
+    }
+  }
 });

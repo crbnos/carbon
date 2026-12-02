@@ -3,9 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { expect, type Locator, type Screen } from "e2e";
-import { getFieldId, getRegistryId } from "./registry.ts";
-
-export type FieldValue = string | number | boolean;
+import type { FieldValue, FieldValues, Form } from "./form.ts";
+import { getTestId, type TestIdName } from "./registry.ts";
 
 /**
  * The app as a test sees it: actions, fields, forms and dialogs found by their
@@ -13,20 +12,25 @@ export type FieldValue = string | number | boolean;
  * never sleeps and never types into a page that is not live yet.
  */
 export interface Ui {
-  /** The button or menu item with this `action:` id. */
-  action(id: string): Action;
-  /** The form field whose validator key is `name`. */
-  field(name: string): Field;
-  /** Fills each field by its validator key, in the order given. */
-  fill(values: Record<string, FieldValue>): Promise<void>;
-  /** Taps this scope's `action:submit` and waits for the app to answer. */
+  /** A button or menu item. */
+  action(name: TestIdName<"action">): Action;
+  /** The same calls, inside a dialog. */
+  dialog(name: TestIdName<"dialog">): Ui;
+  /** Fills the form's fields, in the order given, and saves it. A field given
+   *  as undefined is left as it is. */
+  save<Input extends FieldValues>(
+    form: Form<Input>,
+    input: NoInfer<Input>
+  ): Promise<void>;
+  /** Taps this scope's submit button and waits for the app to answer. */
   submit(): Promise<void>;
-  /** The same calls, inside the dialog with this `dialog:` id. */
-  dialog(id: string): Ui;
-  /** The same calls, inside the form with this `form:` id. */
-  form(id: string): Ui;
   /** Waits until the page is hydrated and no navigation or request runs. */
   idle(): Promise<void>;
+}
+
+/** Where `save` fills: no test calls `fill`, whose names no form checks. */
+interface Scope extends Ui {
+  fill(name: string, value: FieldValue): Promise<void>;
 }
 
 export interface Action {
@@ -38,11 +42,6 @@ export interface Action {
    * action or on its form.
    */
   tap(options?: { waitForSubmission?: boolean }): Promise<void>;
-}
-
-export interface Field {
-  locator: Locator;
-  fill(value: FieldValue): Promise<void>;
 }
 
 /**
@@ -160,7 +159,7 @@ export function createUi(
   screen: Screen,
   page: Page,
   scope: Screen | Locator = screen
-): Ui {
+): Scope {
   const idle = async (timeout?: number) => {
     await expect
       .poll(() => page.evaluate(isAppIdle), {
@@ -185,7 +184,10 @@ export function createUi(
     await idle(ANSWER_TIMEOUT);
   };
 
-  const action = (id: string): Action => {
+  const within = (id: string) => createUi(screen, page, scope.getByTestId(id));
+
+  const action = (name: TestIdName<"action">): Action => {
+    const id = getTestId("action", name);
     const locator = scope.getByTestId(id);
     return {
       locator,
@@ -201,88 +203,102 @@ export function createUi(
     };
   };
 
-  const field = (name: string): Field => {
-    const id = getFieldId(name);
-    const locator = scope.getByTestId(id);
-    return {
-      locator,
-      async fill(value) {
-        await idle();
-        const type = await locator.getAttribute("data-field-type");
-        await fillField(page, locator, type, String(value), `${id} (${type})`);
-      }
-    };
+  const submit = () => action("submit").tap({ waitForSubmission: true });
+
+  const fill = async (name: string, value: FieldValue) => {
+    await idle();
+    const id = getTestId("field", name);
+    await fillField(page, scope.getByTestId(id), value, id);
   };
 
   return {
     action,
-    field,
-    async fill(values) {
-      for (const [name, value] of Object.entries(values)) {
-        await field(name).fill(value);
+    dialog: (name) => within(getTestId("dialog", name)),
+    fill,
+    submit,
+    async save({ name: form }, input) {
+      const scope = within(getTestId("form", form));
+      for (const [name, value] of Object.entries(input)) {
+        if (value !== undefined) await scope.fill(name, value);
       }
+      await scope.submit();
     },
-    async submit() {
-      await action(getRegistryId("submit")).tap({ waitForSubmission: true });
-    },
-    dialog: (id) => createUi(screen, page, scope.getByTestId(id)),
-    form: (id) => createUi(screen, page, scope.getByTestId(id)),
     idle: () => idle()
   };
 }
 
-/** Fills one field group by the widget its `data-field-type` names. */
+/** The roles a field is filled through: what the person using it finds. */
+const FILLABLE = ["switch", "combobox", "textbox"] as const;
+
+/** Fills a field by the role of what is in its group. */
 async function fillField(
   page: Page,
   group: Locator,
-  type: string | null,
+  value: FieldValue,
+  label: string
+) {
+  await expect(group, `${label} is not on the page`).toBeVisible();
+  const found: (typeof FILLABLE)[number][] = [];
+  for (const role of FILLABLE) {
+    if ((await group.getByRole(role).count()) > 0) found.push(role);
+  }
+  const [role] = found;
+  if (!role || found.length > 1) {
+    throw new Error(
+      `${label} must hold one of ${FILLABLE.join(", ")} to be filled; it holds ${found.join(" and ") || "none"}`
+    );
+  }
+  const control = group.getByRole(role);
+  switch (role) {
+    case "textbox":
+      await control.fill(String(value));
+      // A number field formats and keeps its value when it loses focus.
+      await control.press("Tab");
+      return;
+    case "switch":
+      if ((await control.isChecked()) !== value) await control.tap();
+      return;
+    case "combobox":
+      return pick(page, control, String(value), label);
+  }
+}
+
+/** Picks the option a picker lists as `value`, searching where it can be. */
+async function pick(
+  page: Page,
+  trigger: Locator,
   value: string,
   label: string
 ) {
-  switch (type) {
-    case "text":
-    case "number": {
-      const input = group.getByRole("textbox");
-      await input.fill(value);
-      // A number field formats and keeps its value when it loses focus.
-      await input.press("Tab");
-      return;
-    }
-    case "boolean": {
-      const toggle = group.getByRole("switch");
-      if ((await toggle.isChecked()) !== (value === "true")) await toggle.tap();
-      return;
-    }
-    case "select":
-    case "combobox": {
-      // The list opens in a popover outside the field; the trigger names it.
-      // Read the name first: an open popover hides the rest of the page.
-      const trigger = group.getByRole("combobox");
-      const popoverId = await trigger.getAttribute("aria-controls");
-      if (!popoverId) throw new Error(`${label}: its trigger names no popover`);
-      await trigger.tap();
-      const popover = page.locator(`[id="${popoverId}"]`);
-      if (type === "select") {
-        await popover.getByRole("option", value).tap();
-      } else {
-        // A searchable list names an option by more than its key ("P-100 Bracket"),
-        // so after the search, pick the option that starts with what was typed.
-        await popover.getByRole("combobox").fill(value);
-        await popover.getByRole("option", startsWith(value)).tap();
-      }
-      // A pick can look up data that fills other fields (an item's price).
-      // The trigger is busy until that answer lands.
-      await expect
-        .poll(() => trigger.getAttribute("aria-busy"), {
-          message: `${label} never finished looking up its data`,
-          timeout: ANSWER_TIMEOUT
-        })
-        .toBeNull();
-      return;
-    }
-    default:
-      throw new Error(`${label}: filling this kind of field is not built yet`);
+  // The list opens in a popover outside the field; the trigger names it.
+  // Read the name first: an open popover hides the rest of the page.
+  const popoverId = await trigger.getAttribute("aria-controls");
+  if (!popoverId) throw new Error(`${label}: its trigger names no popover`);
+  await trigger.tap();
+  const popover = page.locator(`[id="${popoverId}"]`);
+  const search = popover.getByRole("combobox");
+  const options = popover.getByRole("option");
+  await expect
+    .poll(async () => (await search.count()) + (await options.count()), {
+      message: `${label} opened no list`
+    })
+    .toBeGreaterThan(0);
+  if ((await search.count()) > 0) {
+    // A searchable list names an option by more than its key ("P-100 Bracket"),
+    // so after the search, pick the option that starts with what was typed.
+    await search.fill(value);
+    await popover.getByRole("option", startsWith(value)).tap();
+  } else {
+    await popover.getByRole("option", value).tap();
   }
+  // A pick can look up data that fills other fields (an item's price).
+  // The trigger is busy until that answer lands.
+  await expect
+    .poll(() => trigger.getAttribute("aria-busy"), {
+      message: `${label} never finished looking up its data`,
+      timeout: ANSWER_TIMEOUT
+    })
+    .toBeNull();
 }
 
 /** Matches a name that is `text`, or `text` followed by a space and more. */

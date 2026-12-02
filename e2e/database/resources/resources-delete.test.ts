@@ -10,14 +10,14 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { insertCompany, seed } from "@e2e/helpers/company";
 import { type Db, testId } from "@e2e/helpers/database";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { Client } from "pg";
-import { describe } from "vitest";
+import { describe, vi } from "vitest";
 import * as resources from "~/modules/resources/resources.server";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 const prefix = testId();
 const companyId = `${prefix}-company`;
@@ -72,9 +72,9 @@ const exists = async (
   return row.rows[0]?.n === 1;
 };
 
-test.beforeAll(async ({ fileDb }) => {
+test.beforeAll(async ({ db: connection }) => {
   if (!client) return;
-  db = fileDb;
+  db = connection;
   await seed({ db }, async (trx) => {
     await insertCompany(trx, {
       prefix,
@@ -162,13 +162,14 @@ async function waitForBlockedBackend(holder: Client) {
     "SELECT pg_backend_pid() AS pid"
   );
   const pid = rows[0]!.pid;
-  for (let attempt = 0; attempt < 100; attempt++) {
-    const blocked = await holder.query(
-      "SELECT 1 FROM pg_stat_activity WHERE $1 = ANY (pg_blocking_pids(pid))",
-      [pid]
-    );
-    if (blocked.rowCount) return;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-  throw new Error("The delete never waited on the open transaction");
+  await vi.waitUntil(
+    async () => {
+      const blocked = await holder.query(
+        "SELECT 1 FROM pg_stat_activity WHERE $1 = ANY (pg_blocking_pids(pid))",
+        [pid]
+      );
+      return blocked.rowCount;
+    },
+    { timeout: 15_000, interval: 50 }
+  );
 }

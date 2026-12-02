@@ -13,6 +13,7 @@ import {
   cn,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { useParams } from "react-router";
@@ -90,6 +91,7 @@ const PurchaseOrderForm = ({ initialValues }: PurchaseOrderFormProps) => {
     <Card>
       <ValidatedForm
         method="post"
+        data-testid={getTestId("form", "purchaseOrder")}
         validator={purchaseOrderValidator}
         defaultValues={initialValues}
         className="w-full"

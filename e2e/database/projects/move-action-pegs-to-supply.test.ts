@@ -92,8 +92,8 @@ async function supersededCount() {
 }
 
 describe("moveActionPegsToSupply", () => {
-  test.beforeEach(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeEach(async ({ db }) => {
+    f = await createCompany(db);
     groupId = `${f.prefix}-group-plan`;
     projectA = `${f.prefix}-project-a`;
     projectB = `${f.prefix}-project-b`;

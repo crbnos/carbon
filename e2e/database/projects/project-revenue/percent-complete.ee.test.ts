@@ -2,7 +2,8 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-// @edition enterprise
+// @vitest-environment-options {"CARBON_EDITION":"enterprise"}
+
 // The commercial Percent Complete synthesizer through the real revenue
 // recognition proposal: the spec's Phase 4b cases (Percent Complete, the next
 // month's catch-up, the ceiling, the loss provision), a rebuilt month that

@@ -26,8 +26,8 @@ describe("concurrent inspection decisions", () => {
   let inspectionUnit: string;
   let rejectedUnit: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     inspectionUnit = `${f.prefix}-qc`;
     rejectedUnit = `${f.prefix}-mrb`;
     await seed(f, async (trx) => {

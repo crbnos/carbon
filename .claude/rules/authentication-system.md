@@ -221,7 +221,10 @@ querying), and every route entry point checks it too — login buttons, the
   `getSsoConnectionByDomain` / `getSsoConnectionByProviderId` are the ONE copy
   shared by ERP, MES, and jobs) refuses non-SSO logins server-side at the login
   actions, the callbacks' non-SSO branch, and the passkey verify routes in both
-  apps. `DEV_BYPASS_EMAIL` is exempt. Break-glass:
+  apps. `DEV_BYPASS_EMAIL` is exempt: it signs in only where `allowsBypassSignIn`
+  (`packages/auth/src/utils/dev-bypass.ts`) says so, which is a dev server, or a production
+  build the browser tests run (`CARBON_TEST_SIGN_IN=1` with the ERP, the MES and the database
+  API all on this machine, never on Vercel). Break-glass:
   `UPDATE "ssoConnection" SET "requireSso" = false WHERE "companyId" = '<id>';`.
 - **MFA**: SSO sessions mint `mfaVerified: true` unconditionally (including
   `CONTROLLED_ENVIRONMENT`) and the `requireMfa` enrollment gate exempts them — the

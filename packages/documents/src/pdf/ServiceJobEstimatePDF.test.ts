@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
 import { printed } from "./printed-test-fixture";
 import ServiceJobEstimatePDF from "./ServiceJobEstimatePDF";
 
-describe("ServiceJobEstimatePDF", () => {
+// A cold PDF render can pass 5 s on a loaded CI runner (as preview-documents.test.ts allows).
+describe("ServiceJobEstimatePDF", { timeout: 30_000 }, () => {
   it("prints the lines and the total", async () => {
     const { lines } = await printed(
       createElement(ServiceJobEstimatePDF, {

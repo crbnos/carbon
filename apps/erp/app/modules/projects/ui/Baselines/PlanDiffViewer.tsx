@@ -4,6 +4,7 @@
 
 import {
   IconButton,
+  MoneyText,
   Select,
   SelectContent,
   SelectItem,
@@ -236,7 +237,9 @@ export function PlanDiffGroups({
       return laborCategoryNames[String(value)] ?? t`Unknown labor category`;
     }
     if (LINKED_FIELDS.has(field)) return t`Linked`;
-    if (MONEY_FIELDS.has(field)) return formatMoney.format(Number(value));
+    if (MONEY_FIELDS.has(field)) {
+      return <MoneyText value={Number(value)} formatter={formatMoney} />;
+    }
     if (QUANTITY_FIELDS.has(field)) return formatQuantity(Number(value));
     if (PERCENT_FIELDS.has(field)) return formatPercent.format(Number(value));
     if (DATE_FIELDS.has(field)) return formatDate(String(value));

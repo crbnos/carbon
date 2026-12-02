@@ -1,7 +1,7 @@
 -- Marking a job complete completes its operations' quantities
 -- (complete_job_to_inventory -> complete_job_remaining_quantities).
 -- Isolated fixture company; no existing business data is read or edited. Always rolls back.
--- Run: pnpm exec tsx scripts/run-local-accounting-check.ts psql -X -f e2e/database/sql/job-completion-operation-quantities.test.sql
+-- Run: pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -f e2e/database/sql/job-completion-operation-quantities.test.sql
 \set ON_ERROR_STOP on
 BEGIN;
 SET LOCAL statement_timeout = '60s';

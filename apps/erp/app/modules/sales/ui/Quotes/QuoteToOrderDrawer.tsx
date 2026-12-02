@@ -35,7 +35,8 @@ import {
   TruncatedTooltipText,
   toast,
   toastError,
-  VStack
+  VStack,
+  MoneyText
 } from "@carbon/react";
 import { INPUT_FORMAT } from "@carbon/utils/format";
 import { distinctItemText } from "@carbon/utils/items";
@@ -725,15 +726,26 @@ const LinePricingOptions = ({
                       </Td>
                       <Td>{option.quantity}</Td>
                       <Td>
-                        {formatter.format(option.convertedNetUnitPrice ?? 0)}
+                        <MoneyText
+                          value={option.convertedNetUnitPrice ?? 0}
+                          formatter={formatter}
+                        />
                       </Td>
                       <Td>
-                        {formatter.format(option.convertedShippingCost ?? 0)}
+                        <MoneyText
+                          value={option.convertedShippingCost ?? 0}
+                          formatter={formatter}
+                        />
                       </Td>
                       <Td>
-                        {formatter.format(
-                          convertedAdditionalChargesByQuantity[option.quantity]
-                        )}
+                        <MoneyText
+                          value={
+                            convertedAdditionalChargesByQuantity[
+                              option.quantity
+                            ]
+                          }
+                          formatter={formatter}
+                        />
                       </Td>
                       <Td>
                         {/* Stacked under the days, so the badge widens the
@@ -766,13 +778,16 @@ const LinePricingOptions = ({
                         </div>
                       </Td>
                       <Td>
-                        {formatter.format(
-                          (option.convertedNetExtendedPrice ?? 0) +
+                        <MoneyText
+                          value={
+                            (option.convertedNetExtendedPrice ?? 0) +
                             (option.convertedShippingCost ?? 0) +
                             convertedAdditionalChargesByQuantity[
                               option.quantity
                             ]
-                        )}
+                          }
+                          formatter={formatter}
+                        />
                       </Td>
                     </Tr>
                   )
@@ -921,17 +936,20 @@ const LinePricingOptions = ({
                   </NumberField>
                 </Td>
                 <Td>
-                  {formatter.format(
-                    shouldConvertCurrency
-                      ? overridePricing.convertedNetUnitPrice *
-                          overridePricing.quantity +
+                  <MoneyText
+                    value={
+                      shouldConvertCurrency
+                        ? overridePricing.convertedNetUnitPrice *
+                            overridePricing.quantity +
                           (overridePricing.convertedShippingCost ?? 0) +
                           (overridePricing.convertedAddOn ?? 0)
-                      : overridePricing.netUnitPrice *
-                          overridePricing.quantity +
+                        : overridePricing.netUnitPrice *
+                            overridePricing.quantity +
                           (overridePricing.shippingCost ?? 0) +
                           (overridePricing.addOn ?? 0)
-                  )}
+                    }
+                    formatter={formatter}
+                  />
                 </Td>
               </Tr>
             )}

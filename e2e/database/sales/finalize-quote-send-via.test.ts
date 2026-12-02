@@ -11,8 +11,8 @@ import { finalizeQuote } from "~/modules/sales/sales.service";
 
 let f: Company;
 
-test.beforeAll(async ({ fileDb }) => {
-  f = await createCompany(fileDb);
+test.beforeAll(async ({ db }) => {
+  f = await createCompany(db);
 });
 
 // A Draft quote with the given stored Send Via. Returns its id.

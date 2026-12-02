@@ -10,7 +10,7 @@ import { seedCompany } from "~/modules/settings/settings.service";
 import { invokePosting } from "~/modules/shared/shared.service";
 
 test("seeds a company inserted without a group, as creating a company does", async ({
-  transaction: { db }
+  db
 }) => {
   const prefix = testId();
   const companyId = `${prefix}-company`;
@@ -78,10 +78,7 @@ const MEASUREMENT = [
 
 test.for(MEASUREMENT)(
   "seeds every standard unit, $measures: those of its measurement system active",
-  async (
-    { countryCode, baseCurrencyCode, metric },
-    { transaction: { db } }
-  ) => {
+  async ({ countryCode, baseCurrencyCode, metric }, { db }) => {
     const prefix = testId();
     const companyId = `${prefix}-company`;
     const userId = `${prefix}-user`;

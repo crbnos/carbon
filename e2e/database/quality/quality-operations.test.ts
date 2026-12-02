@@ -598,7 +598,7 @@ describe("a risk", () => {
     const recorded = await assign(ada);
     expect(recorded.error).toBeNull();
     expect(
-      (await receivedEvents({ companyId: company.companyId })).filter(
+      receivedEvents({ companyId: company.companyId }).filter(
         ({ data }) => data.documentId === recorded.data!.id
       )
     ).toHaveLength(1);

@@ -5,8 +5,10 @@
     "**/*.ts",
     "**/*.tsx",
     // They import the app, so a typecheck of their own would be a second of it.
+    "../../e2e/*.ts",
     "../../e2e/database/**/*.ts",
-    "../../e2e/helpers/**/*.ts"
+    "../../e2e/helpers/**/*.ts",
+    "../../e2e/ui/**/*.ts"
   ],
   "exclude": ["node_modules"],
   "compilerOptions": {

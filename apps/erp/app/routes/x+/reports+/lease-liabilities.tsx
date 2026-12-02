@@ -37,8 +37,9 @@ import { LuTriangleAlert } from "react-icons/lu";
 import type { LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData } from "react-router";
 import { Table } from "~/components";
+import Money from "~/components/Money";
 import {
-  useCurrencyFormatter,
+  useBaseCurrency,
   usePercentFormatter,
   useQuantityFormatter,
   useUrlParams
@@ -121,13 +122,13 @@ export default function LeaseLiabilitiesRoute() {
   } = useLoaderData<typeof loader>();
   const { t } = useLingui();
   const [, setParams] = useUrlParams();
-  const currencyFormatter = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
   const percentFormatter = usePercentFormatter();
   const formatQuantity = useQuantityFormatter();
   const classificationLabel = useLesseeClassificationLabel();
 
   const money = (value: number | null) =>
-    value === null ? "" : currencyFormatter.format(value);
+    value === null ? "" : <Money value={value} currency={baseCurrency} />;
   // Rates are stored as percentage points (6 = 6 %).
   const rate = (value: number | null) =>
     value === null ? "" : percentFormatter.format(value / 100);
@@ -167,8 +168,6 @@ export default function LeaseLiabilitiesRoute() {
   }, [rows, fiscalYears, t]);
 
   const columns = useMemo<ColumnDef<DisplayRow>[]>(() => {
-    const format = (value: number | null) =>
-      value === null ? "" : currencyFormatter.format(value);
     const moneyCell =
       (pick: (row: DisplayRow) => number | null) =>
       ({ row }: { row: { original: DisplayRow } }) => (
@@ -178,7 +177,11 @@ export default function LeaseLiabilitiesRoute() {
             row.original.isTotal && "font-semibold"
           )}
         >
-          {format(pick(row.original))}
+          {pick(row.original) === null ? (
+            ""
+          ) : (
+            <Money value={pick(row.original)} currency={baseCurrency} />
+          )}
         </span>
       );
 
@@ -306,7 +309,7 @@ export default function LeaseLiabilitiesRoute() {
   }, [
     t,
     fiscalYears,
-    currencyFormatter,
+    baseCurrency,
     percentFormatter,
     formatQuantity,
     classificationLabel
@@ -339,7 +342,7 @@ export default function LeaseLiabilitiesRoute() {
   const summaryRows: {
     key: string;
     label: ReactNode;
-    pick: (total: NonNullable<typeof operating>) => string;
+    pick: (total: NonNullable<typeof operating>) => ReactNode;
     emphasis?: boolean;
   }[] = [
     ...fiscalYears.map((year) => ({

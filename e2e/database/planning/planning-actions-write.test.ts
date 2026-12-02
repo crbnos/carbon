@@ -150,9 +150,9 @@ async function purchaseOrderLine(of: Company, key: string): Promise<string> {
 }
 
 describe("writePlanningActions", () => {
-  test.beforeEach(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
-    other = await createCompany(fileDb);
+  test.beforeEach(async ({ db }) => {
+    f = await createCompany(db);
+    other = await createCompany(db);
     const seeded = await seedPlanningWeeks(f, 1, "2290-01-01");
     week = seeded[0]!;
   });

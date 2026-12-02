@@ -36,8 +36,8 @@ async function fenceDays() {
 }
 
 describe("upsertLocation and the planning time fence", () => {
-  test.beforeEach(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeEach(async ({ db }) => {
+    f = await createCompany(db);
     await f.db
       .updateTable("location")
       .set({ planningTimeFenceDays: 7 })

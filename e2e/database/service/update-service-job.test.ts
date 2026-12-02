@@ -12,12 +12,12 @@ import {
   type ServiceCompany,
   createServiceCompany
 } from "@e2e/helpers/service-job";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { describe } from "vitest";
 import { updateServiceJob } from "~/modules/service/service.server";
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 function contextFor(f: ServiceCompany) {
   return createServiceContext({

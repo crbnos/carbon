@@ -25,7 +25,7 @@ Related (do not duplicate here):
 | --- | --- | --- |
 | `pnpm db:migrate:new <name>` | `supabase migration new` | **Create** a new timestamped migration file. |
 | `pnpm db:migrate` | `crbn migrate` | **Apply** pending migrations to the local DB; also regenerates types + swagger. |
-| `pnpm db:types` | `tsx scripts/generate-db-types.ts` | Regenerate generated DB types (after migrations). |
+| `pnpm db:types` | `oxnode scripts/generate-db-types.ts` | Regenerate generated DB types (after migrations). |
 
 - **There is NO `db:build` script** — older docs/cache told people to run
   `npm run db:build` to "test" a migration. That command does not exist (it was

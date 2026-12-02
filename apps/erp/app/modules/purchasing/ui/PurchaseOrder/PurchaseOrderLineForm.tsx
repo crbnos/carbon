@@ -42,7 +42,7 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import { getRegistryId } from "@carbon/testing";
+import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT } from "@carbon/utils/format";
 import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import { taxPairFromPercent } from "@carbon/utils/tax";
@@ -79,10 +79,10 @@ import {
   useIsReverseCharge,
   useTaxCodeRateOn
 } from "~/components/Form/RecoverableTax";
+import Money from "~/components/Money";
 import {
   useCompanyToday,
   useCurrencyDecimals,
-  useCurrencyFormatter,
   usePercentFormatter,
   usePermissions,
   useRouteData,
@@ -442,15 +442,6 @@ const PurchaseOrderLineForm = ({
   // These badges render DOCUMENT-currency values, so both formatters take the
   // document's currency and decimals. Defaulting to base currency is what
   // printed a JPY shipping cost as "$20.00".
-  const currencyFormatter = useCurrencyFormatter({
-    currency: orderCurrency,
-    decimalPlaces: currencyDecimals
-  });
-  const priceFormatter = useCurrencyFormatter({
-    rate: true,
-    currency: orderCurrency,
-    decimalPlaces: currencyDecimals
-  });
   const percentFormatter = usePercentFormatter();
 
   const onTypeChange = (t: ItemType | "Item") => {
@@ -588,7 +579,7 @@ const PurchaseOrderLineForm = ({
           >
             <ModalCardContent size="xxlarge">
               <ValidatedForm
-                data-testid={getRegistryId("purchaseOrder.lineForm")}
+                data-testid={getTestId("form", "purchaseOrder.line")}
                 defaultValues={initialValues}
                 validator={purchaseOrderLineValidator}
                 method="post"
@@ -652,11 +643,18 @@ const PurchaseOrderLineForm = ({
                               {initialValues?.purchaseQuantity}
                             </Badge>
                             <Badge variant="green">
-                              {priceFormatter.format(
-                                (initialValues?.supplierUnitPrice ?? 0) +
-                                  (initialValues?.supplierShippingCost ?? 0)
-                              )}{" "}
-                              {initialValues?.purchaseUnitOfMeasureCode}
+                              <span>
+                                <Money
+                                  value={
+                                    (initialValues?.supplierUnitPrice ?? 0) +
+                                    (initialValues?.supplierShippingCost ?? 0)
+                                  }
+                                  currency={orderCurrency}
+                                  rate
+                                  decimalPlaces={currencyDecimals}
+                                />{" "}
+                                {initialValues?.purchaseUnitOfMeasureCode}
+                              </span>
                             </Badge>
                             {collapsedTaxPercent > 0 ? (
                               <Badge variant="red">
@@ -924,9 +922,11 @@ const PurchaseOrderLineForm = ({
                             )}
                             {itemData.supplierShippingCost > 0 && (
                               <Badge variant="secondary">
-                                {currencyFormatter.format(
-                                  itemData.supplierShippingCost
-                                )}
+                                <Money
+                                  value={itemData.supplierShippingCost}
+                                  currency={orderCurrency}
+                                  decimalPlaces={currencyDecimals}
+                                />
                               </Badge>
                             )}
                             <IconButton
@@ -1155,9 +1155,11 @@ const PurchaseOrderLineForm = ({
                               )}
                               {indirectData.supplierShippingCost > 0 && (
                                 <Badge variant="secondary">
-                                  {currencyFormatter.format(
-                                    indirectData.supplierShippingCost
-                                  )}
+                                  <Money
+                                    value={indirectData.supplierShippingCost}
+                                    currency={orderCurrency}
+                                    decimalPlaces={currencyDecimals}
+                                  />
                                 </Badge>
                               )}
                               <IconButton

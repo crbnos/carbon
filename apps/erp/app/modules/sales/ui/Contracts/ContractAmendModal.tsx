@@ -64,6 +64,7 @@ import {
   Submit,
   TextArea
 } from "~/components/Form";
+import Money from "~/components/Money";
 import { rowMenuColumn, setupGridHeight } from "~/components/Setup";
 import {
   useCompanyToday,
@@ -98,7 +99,6 @@ import {
   ProjectRevenueUpgrade,
   useBillingMethodLabels
 } from "./ContractLineBillingFields";
-import ContractMoney from "./ContractMoney";
 import ContractProject from "./ContractProject";
 import type {
   Contract,
@@ -548,7 +548,7 @@ const ContractAmendBody = ({
         isBillingRow(row) ? (
           <span className="text-muted-foreground">—</span>
         ) : (
-          <ContractMoney value={row.rate} currencyCode={currencyCode} rate />
+          <Money value={row.rate} currency={currencyCode} rate />
         ),
       rateUnit: (row) =>
         !isBillingRow(row) &&
@@ -1374,10 +1374,7 @@ function AmendmentPreview({
                     {period(row.periodStart, row.periodEnd)}
                   </Td>
                   <Td className="text-right">
-                    <ContractMoney
-                      value={row.amount}
-                      currencyCode={currencyCode}
-                    />
+                    <Money value={row.amount} currency={currencyCode} />
                   </Td>
                 </Tr>
               ))}
@@ -1399,10 +1396,7 @@ function AmendmentPreview({
                       <Trans>Invoice {invoiceDate}</Trans>
                     </Td>
                     <Td className="text-right font-medium">
-                      <ContractMoney
-                        value={invoice.total}
-                        currencyCode={currencyCode}
-                      />
+                      <Money value={invoice.total} currency={currencyCode} />
                     </Td>
                   </Tr>
                   {invoice.rows.map((row, index) => (
@@ -1421,10 +1415,7 @@ function AmendmentPreview({
                         {period(row.periodStart, row.periodEnd)}
                       </Td>
                       <Td className="text-right">
-                        <ContractMoney
-                          value={row.amount}
-                          currencyCode={currencyCode}
-                        />
+                        <Money value={row.amount} currency={currencyCode} />
                       </Td>
                     </Tr>
                   ))}

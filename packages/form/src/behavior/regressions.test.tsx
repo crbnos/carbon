@@ -11,6 +11,7 @@ import { useFetcher } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { Hidden, Input, Submit } from "../components";
+import { useControlField } from "../hooks";
 import { useAdditionalValidatorsContext } from "../internal/AdditionalValidators";
 import { validationError } from "../server";
 import { useFormContext } from "../userFacingFormContext";
@@ -322,4 +323,29 @@ it("fieldErrors stays the same object while the errors do", async () => {
   await userEvent.click(screen.getByText("Render"));
   await userEvent.click(screen.getByText("Render"));
   expect(onErrors).not.toHaveBeenCalled();
+});
+
+it("a controlled field's setter stays the same function while the form changes", async () => {
+  // The work center form clears its shifts in an effect keyed on the setter.
+  // A setter that changed with every write looped until React gave up.
+  const onSetter = vi.fn();
+  function ClearWhenInactive() {
+    const [, setShifts] = useControlField<string[]>("shifts");
+    useEffect(() => {
+      onSetter();
+      setShifts([]);
+    }, [setShifts]);
+    return null;
+  }
+  renderForm(
+    <ValidatedForm validator={anything} method="post">
+      <ClearWhenInactive />
+      <Input name="name" label="Name" />
+      <Submit>Save</Submit>
+    </ValidatedForm>
+  );
+  await settle();
+  onSetter.mockClear();
+  await userEvent.type(field("Name"), "Mill");
+  expect(onSetter).not.toHaveBeenCalled();
 });

@@ -55,7 +55,7 @@ binding path, read it; otherwise write one from the request to
 `.ai/runs/<id>/binding.loop.md` (gitignored runtime). Validate the shape:
 
 ```bash
-pnpm --filter @carbon/harness exec tsx -e "import {parseBinding} from '@carbon/harness'; import {readFileSync} from 'node:fs'; console.log(JSON.stringify(parseBinding(readFileSync('<path>','utf8'))))"
+pnpm --filter @carbon/harness exec oxnode -e "import {parseBinding} from '@carbon/harness'; import {readFileSync} from 'node:fs'; console.log(JSON.stringify(parseBinding(readFileSync('<path>','utf8'))))"
 ```
 
 **Each acceptance criterion is the definition of done** — you are not finished
@@ -142,7 +142,7 @@ b. **Behavior gate — mandatory for ANY user-facing change.** Choose the
      stop early and mark it unverifiable.
 
 c. **Correctness (bug fixes)** — reproduce→fix→same-path: the test (or recorded
-   browser playbook) that failed on the bug must pass after the fix.
+   browser run) that failed on the bug must pass after the fix.
 
 Any gate fails → the checkpoint STAYS; record why in the ledger and fix forward
 on the next attempt. After ~3 failed attempts on the same task, park the
@@ -185,7 +185,7 @@ absence of review, not rejection: conclude the task *flagged* for human review.
 Append one entry per iteration:
 
 ```bash
-pnpm --filter @carbon/harness exec tsx -e "import {appendLedger} from '@carbon/harness'; appendLedger('.ai/runs/<id>/ledger.jsonl', {iteration: <n>, change: '<summary>', gates: {<gate>: <bool>}, decision: '<keep|checkpoint|revert>', reason: '<why>', task: '<k/N: title>', at: new Date().toISOString()})"
+pnpm --filter @carbon/harness exec oxnode -e "import {appendLedger} from '@carbon/harness'; appendLedger('.ai/runs/<id>/ledger.jsonl', {iteration: <n>, change: '<summary>', gates: {<gate>: <bool>}, decision: '<keep|checkpoint|revert>', reason: '<why>', task: '<k/N: title>', at: new Date().toISOString()})"
 ```
 
 (The harness has no clock — you supply `at`.)

@@ -6,16 +6,33 @@ import type { ReactNode } from "react";
 
 function SparkleIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="currentColor" className="size-4 shrink-0" aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className="size-4 shrink-0"
+      aria-hidden="true"
+    >
       <path d="M11 3 12.6 8.4 18 10l-5.4 1.6L11 17l-1.6-5.4L4 10l5.4-1.6z" />
-      <path d="M18.5 14.5 19.3 17l2.5.8-2.5.8-.8 2.5-.8-2.5-2.5-.8 2.5-.8z" opacity="0.55" />
+      <path
+        d="M18.5 14.5 19.3 17l2.5.8-2.5.8-.8 2.5-.8-2.5-2.5-.8 2.5-.8z"
+        opacity="0.55"
+      />
     </svg>
   );
 }
 
 function WrenchIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-4 shrink-0" aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="size-4 shrink-0"
+      aria-hidden="true"
+    >
       <path d="M14.7 6.3a4 4 0 0 0 5 5l-8.4 8.4a2.4 2.4 0 0 1-3.4-3.4z" />
       <path d="m17.5 3.5 3 3" />
     </svg>
@@ -33,7 +50,7 @@ function iconFor(title: string) {
  * the page, the feed and the newsletter all show the same thing. */
 export function ChangelogSection({
   title,
-  children,
+  children
 }: {
   title: string;
   children: ReactNode;

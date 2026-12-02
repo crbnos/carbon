@@ -17,7 +17,7 @@ import {
   NumberInputGroup,
   NumberInputStepper
 } from "@carbon/react";
-import { getFieldProps } from "@carbon/testing";
+import { getTestId } from "@carbon/testing";
 import { SCALE_FORMAT } from "@carbon/utils/format";
 
 import { forwardRef } from "react";
@@ -75,7 +75,7 @@ const Number = forwardRef<HTMLInputElement, FormNumberProps>(
 
     return (
       <FormControl
-        {...getFieldProps(name, "number")}
+        data-testid={getTestId("field", name)}
         isInvalid={!!error}
         isRequired={isRequired}
         isDisabled={isDisabled}
