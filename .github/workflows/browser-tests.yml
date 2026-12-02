@@ -151,8 +151,12 @@ jobs:
 
       # Every service the apps use, migrated, with the demo company and the
       # test user seeded. No dev server: the tests build and start the apps.
+      # crbn makes every key of the stack but the session's, which it and the
+      # built apps read from .env.
       - name: Start the stack
-        run: packages/dev/bin/crbn up --no-apps --minimal --no-portless --no-hibernate
+        run: |
+          echo "SESSION_SECRET=$(openssl rand -hex 32)" > .env
+          packages/dev/bin/crbn up --no-apps --minimal --no-portless --no-hibernate
 
       - name: Install the browser
         working-directory: e2e/ui
