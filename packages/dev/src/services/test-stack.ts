@@ -293,6 +293,8 @@ export type StackServices = "database" | "browser";
 
 export type TestStack = {
   addresses: StackAddresses;
+  /** The Postgres container, for `psql` in it. */
+  postgresContainer: string;
   jwt: JwtCreds;
   /** The ERP and MES ports the stack was set up for (`"browser"` only). */
   appPorts?: { erp: number; mes: number };
@@ -413,6 +415,13 @@ async function startOn(
           ]
         : []
     );
+    // The SQL tests run psql in this container and read repository files,
+    // so the checkout is there, read-only, at /repo.
+    if (!fresh) {
+      container = container.withBindMounts([
+        { source: root, target: "/repo", mode: "ro" }
+      ]);
+    }
     const c = await container.start();
     started.push(c);
     await waitForPostgres(db);
@@ -498,7 +507,7 @@ async function startOn(
   }
 
   const start = performance.now();
-  await startPostgres(snapshot, false);
+  const postgresContainer = (await startPostgres(snapshot, false)).getId();
   log(`Postgres started from the snapshot image in ${seconds(start)}`);
 
   const run = async (
@@ -543,6 +552,7 @@ async function startOn(
       ...(browser ? { inngestPort } : {})
     },
     jwt,
+    postgresContainer,
     ...(browser ? { appPorts: { erp, mes } } : {}),
     stop
   };

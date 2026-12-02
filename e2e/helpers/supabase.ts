@@ -11,20 +11,12 @@ import {
 import type { Database } from "@carbon/database";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-/** What `crbn test` sets for a run; each one wins over `.env.local`. */
-const RUN_ENV = [
-  "PORT_API",
-  "SUPABASE_URL",
-  "SUPABASE_ANON_KEY",
-  "SUPABASE_SERVICE_ROLE_KEY",
-  "SUPABASE_JWT_SECRET",
-  "SUPABASE_DB_URL",
-  "REDIS_URL"
-];
-
-/** The local stack's settings: those of the run (`crbn test`), else the
- *  `.env.local` that `crbn up` writes. */
+/** The local stack's settings: those `e2e/vitest.config.ts` hands the
+ *  workers (CARBON_TEST_STACK_ENV, from a run of `crbn test` or the
+ *  checkout's `.env.local`), else the `.env.local` that `crbn up` writes. */
 export function localEnv(): Record<string, string> {
+  const handed = process.env.CARBON_TEST_STACK_ENV;
+  if (handed) return JSON.parse(handed) as Record<string, string>;
   const env: Record<string, string> = {};
   const file = ["apps/erp/.env.local", ".env.local"]
     .map((path) => resolve(import.meta.dirname, "../..", path))
@@ -34,10 +26,6 @@ export function localEnv(): Record<string, string> {
       const match = line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)$/);
       if (match?.[1] && match[2] !== undefined) env[match[1]] = match[2].trim();
     }
-  }
-  for (const name of RUN_ENV) {
-    const value = process.env[name];
-    if (value) env[name] = value;
   }
   if (!env.PORT_API) {
     throw new Error("No stack: run crbn test --database, or crbn up");

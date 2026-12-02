@@ -27,8 +27,13 @@ const images = {
   mes: process.env.CARBON_TEST_MES_IMAGE
 };
 
+/** `crbn test` gives the apps every setting of its own stack: then no env
+ *  file of the checkout may add a dev stack's value. */
+const ownStack = process.env.CARBON_TEST_STACK === "1";
+
 /** The checkout's env files, as the dev servers read them. */
 function envFiles() {
+  if (ownStack) return {};
   const read = (file: string) =>
     existsSync(file) ? parseEnv(readFileSync(file, "utf8")) : {};
   return { ...read(`${root}/.env`), ...read(`${root}/.env.local`) };
@@ -56,8 +61,12 @@ function startBuild(app: "erp" | "mes", url: string) {
     process.execPath,
     [
       // The checkout's env files, as the dev servers read them.
-      `--env-file-if-exists=${root}/.env`,
-      `--env-file-if-exists=${root}/.env.local`,
+      ...(ownStack
+        ? []
+        : [
+            `--env-file-if-exists=${root}/.env`,
+            `--env-file-if-exists=${root}/.env.local`
+          ]),
       "./server/node.ts"
     ],
     {

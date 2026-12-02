@@ -1,0 +1,420 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+// `crbn test`: the unit, database and browser tests, each suite on the run's
+// own test stack (`services/test-stack.ts`). Nothing of a dev stack or of the
+// checkout's env files reaches a suite.
+
+import {
+  createWriteStream,
+  mkdirSync,
+  readdirSync,
+  readFileSync
+} from "node:fs";
+import { createServer } from "node:http";
+import { createRequire } from "node:module";
+import { intro, log as clackLog, outro } from "@clack/prompts";
+import { execa } from "execa";
+import { join } from "pathe";
+import { getWorktreeRoot } from "../git.js";
+import { ensureDockerRunning } from "../services/compose.js";
+import { withAdmin } from "../services/service-schemas.js";
+import { prepareTestDatabase } from "../services/test-database.js";
+import {
+  appEnv,
+  startTestStack,
+  suiteEnv,
+  TEST_USER_EMAIL,
+  type TestStack
+} from "../services/test-stack.js";
+
+export type TestOptions = {
+  unit: boolean;
+  database: boolean;
+  browser: boolean;
+  /** Keep the broadcast and search-index triggers on (the nightly run). */
+  allTriggers: boolean;
+  /** Write the database types and swagger from the test stack first. */
+  generate: boolean;
+  /** Run the browser on this machine, to watch it. */
+  headed: boolean;
+  erpImage?: string;
+  mesImage?: string;
+  /** What follows `--`: the runner's own arguments. */
+  args: string[];
+};
+
+const log = (message: string) => clackLog.step(message);
+
+const seconds = (start: number) =>
+  `${((performance.now() - start) / 1000).toFixed(1)} s`;
+
+/** What a run must stop when it ends or is interrupted. */
+type Running = {
+  stacks: TestStack[];
+  processes: { kill(signal?: NodeJS.Signals): boolean }[];
+  containers: string[];
+};
+
+async function stopAll(running: Running) {
+  for (const child of running.processes) child.kill("SIGTERM");
+  await Promise.allSettled(
+    running.containers.map((name) =>
+      execa("docker", ["rm", "-f", name], { reject: false })
+    )
+  );
+  await Promise.allSettled(running.stacks.map((stack) => stack.stop()));
+  running.stacks.length = 0;
+  running.processes.length = 0;
+  running.containers.length = 0;
+}
+
+export async function test(options: TestOptions): Promise<void> {
+  const chosen = [options.unit, options.database, options.browser].filter(
+    Boolean
+  ).length;
+  const all = chosen === 0;
+  const suites = {
+    unit: all || options.unit,
+    database: all || options.database,
+    browser: all || options.browser
+  };
+  if (Object.values(suites).filter(Boolean).length > 1 && options.args.length) {
+    throw new Error("Arguments after -- need one suite.");
+  }
+  const root = await getWorktreeRoot();
+  intro("Carbon · test");
+  const running: Running = { stacks: [], processes: [], containers: [] };
+  const interrupted = async () => {
+    log("stopping");
+    await stopAll(running);
+    process.exit(130);
+  };
+  process.once("SIGINT", interrupted);
+  process.once("SIGTERM", interrupted);
+
+  const failed: string[] = [];
+  const suite = async (name: string, run: () => Promise<boolean>) => {
+    const start = performance.now();
+    log(`${name}: starting`);
+    let passed = false;
+    try {
+      passed = await run();
+    } catch (error) {
+      clackLog.error(
+        error instanceof Error ? (error.stack ?? error.message) : String(error)
+      );
+    } finally {
+      await stopAll(running);
+    }
+    const ended = `${name}: ${passed ? "passed" : "failed"} in ${seconds(start)}`;
+    if (passed) clackLog.success(ended);
+    else clackLog.error(ended);
+    if (!passed) failed.push(name);
+  };
+
+  try {
+    if (suites.unit) {
+      await suite("unit", () => runInherit("pnpm", ["run", "test"], root));
+    }
+    if (suites.database || suites.browser) await ensureDockerRunning();
+    if (suites.database) {
+      await suite("database", () => databaseSuite(root, options, running));
+    }
+    if (suites.browser) {
+      await suite("browser", () => browserSuite(root, options, running));
+    }
+  } finally {
+    await stopAll(running);
+    process.off("SIGINT", interrupted);
+    process.off("SIGTERM", interrupted);
+  }
+  if (failed.length) {
+    outro(`failed: ${failed.join(", ")}`);
+    process.exitCode = 1;
+  } else {
+    outro("every suite passed");
+  }
+}
+
+/** What a suite's process takes of this one's environment: the shell's and
+ *  Docker's, never a stack's. */
+const PASSED_ON = [
+  "PATH",
+  "HOME",
+  "TERM",
+  "CI",
+  "DOCKER_HOST",
+  "DOCKER_CONTEXT"
+];
+
+/** Runs a command with this process's output; true if it exited 0. With
+ *  `env`, the command gets that environment and `PASSED_ON` only. */
+async function runInherit(
+  command: string,
+  args: string[],
+  cwd: string,
+  env?: Record<string, string>
+): Promise<boolean> {
+  const passed = Object.fromEntries(
+    PASSED_ON.flatMap((name) => {
+      const value = process.env[name];
+      return value === undefined ? [] : [[name, value]];
+    })
+  );
+  const result = await execa(command, args, {
+    cwd,
+    stdio: "inherit",
+    reject: false,
+    ...(env ? { env: { ...passed, ...env }, extendEnv: false } : {})
+  });
+  return result.exitCode === 0;
+}
+
+async function databaseSuite(
+  root: string,
+  options: TestOptions,
+  running: Running
+): Promise<boolean> {
+  const stack = await startTestStack({ root, services: "database", log });
+  running.stacks.push(stack);
+  const env = suiteEnv(stack.addresses, stack.jwt);
+  const db = { port: stack.addresses.dbPort, database: "postgres" };
+  let passed = true;
+
+  if (options.generate) {
+    for (const script of ["generate:types", "generate:swagger"]) {
+      passed = (await runInherit("pnpm", ["run", script], root, env)) && passed;
+    }
+  }
+  const prepared = await withAdmin(db, (c) =>
+    prepareTestDatabase(c, { allTriggers: options.allTriggers })
+  );
+  log(prepared);
+
+  passed =
+    (await runInherit(
+      "pnpm",
+      ["exec", "vitest", "run", ...options.args],
+      join(root, "e2e"),
+      env
+    )) && passed;
+
+  // What Postgres decides alone. Each file rolls its own transaction back;
+  // they alter what the migrations made, so they run as its owner.
+  const sql = join(root, "e2e/database/sql");
+  const files = [
+    "setup.sql",
+    ...readdirSync(sql)
+      .filter((file) => file.endsWith(".test.sql"))
+      .toSorted()
+  ];
+  // They use psql's own commands, so psql runs them: the one in the
+  // Postgres container, as the migrations' owner, from the checkout's root
+  // (mounted at /repo), as some read repository files.
+  for (const file of files) {
+    const result = await execa(
+      "docker",
+      [
+        "exec",
+        "-w",
+        "/repo",
+        stack.postgresContainer,
+        "psql",
+        "-U",
+        "supabase_admin",
+        "-d",
+        "postgres",
+        "-X",
+        "-q",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-f",
+        `e2e/database/sql/${file}`
+      ],
+      { reject: false, all: true }
+    );
+    if (result.exitCode === 0) {
+      log(`sql ${file}: passed`);
+    } else {
+      passed = false;
+      clackLog.error(`sql ${file}: ${result.all ?? ""}`);
+    }
+  }
+  return passed;
+}
+
+/** The Playwright image of the version the e2e runner drives. */
+function runnerImage(root: string): string {
+  const fromE2e = createRequire(join(root, "e2e/package.json"));
+  const web = fromE2e.resolve("@e2e-dev/web/package.json");
+  const fromWeb = createRequire(web);
+  const { version } = JSON.parse(
+    readFileSync(fromWeb.resolve("playwright-core/package.json"), "utf8")
+  ) as { version: string };
+  return `mcr.microsoft.com/playwright:v${version}-noble`;
+}
+
+/** Whether a container on the host network reaches this machine's ports:
+ *  Linux always; Docker Desktop with host networking turned on. */
+async function hostNetworking(image: string): Promise<boolean> {
+  const server = createServer((_, res) => res.end("ok"));
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  const port = typeof address === "object" && address ? address.port : 0;
+  try {
+    const { stdout } = await execa(
+      "docker",
+      [
+        "run",
+        "--rm",
+        "--network",
+        "host",
+        image,
+        "curl",
+        "-s",
+        "-m",
+        "5",
+        `http://127.0.0.1:${port}/`
+      ],
+      { reject: false, timeout: 60_000 }
+    );
+    return stdout.trim() === "ok";
+  } finally {
+    server.close();
+  }
+}
+
+async function waitForLogin(url: string, timeoutMs = 120_000) {
+  const end = Date.now() + timeoutMs;
+  while (Date.now() < end) {
+    const ok = await fetch(`${url}/login`, {
+      signal: AbortSignal.timeout(2000)
+    })
+      .then((r) => r.ok)
+      .catch(() => false);
+    if (ok) return;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error(`the ERP did not answer ${url}/login`);
+}
+
+async function browserSuite(
+  root: string,
+  options: TestOptions,
+  running: Running
+): Promise<boolean> {
+  const image = runnerImage(root);
+  if (!options.headed && !(await hostNetworking(image))) {
+    throw new Error(
+      "Turn on host networking: Docker Desktop → Settings → Resources → Network → Enable host networking."
+    );
+  }
+  const stack = await startTestStack({ root, services: "browser", log });
+  running.stacks.push(stack);
+  const ports = stack.appPorts;
+  if (!ports) throw new Error("the browser stack has no app ports");
+
+  if (!options.erpImage) {
+    const start = performance.now();
+    const built = await runInherit(
+      "pnpm",
+      [
+        "exec",
+        "turbo",
+        "run",
+        "build",
+        "--filter=erp",
+        "--filter=mes",
+        "--output-logs=errors-only"
+      ],
+      root
+    );
+    if (!built) throw new Error("the apps did not build");
+    log(`built the apps in ${seconds(start)}`);
+  }
+
+  const env = appEnv(stack.addresses, stack.jwt, ports);
+  // Through execa: its `cleanup` stops the apps if crbn itself dies.
+  const apps = execa(process.execPath, [join(root, "e2e/ui/serve.ts")], {
+    cwd: join(root, "e2e/ui"),
+    env: {
+      PATH: process.env.PATH ?? "",
+      HOME: process.env.HOME ?? "",
+      ...env,
+      CARBON_TEST_STACK: "1",
+      ...(options.erpImage ? { CARBON_TEST_ERP_IMAGE: options.erpImage } : {}),
+      ...(options.mesImage ? { CARBON_TEST_MES_IMAGE: options.mesImage } : {})
+    },
+    extendEnv: false,
+    stdin: "ignore",
+    buffer: false,
+    reject: false
+  });
+  running.processes.push(apps);
+  const logFile = join(root, "e2e/ui/.e2e/app.log");
+  mkdirSync(join(root, "e2e/ui/.e2e"), { recursive: true });
+  const appLog = createWriteStream(logFile);
+  apps.stdout?.pipe(appLog);
+  apps.stderr?.pipe(appLog);
+  const start = performance.now();
+  await waitForLogin(env.ERP_URL ?? "");
+  log(`the apps answer in ${seconds(start)} (log: e2e/ui/.e2e/app.log)`);
+
+  const runnerEnv = {
+    CARBON_TEST_ERP_URL: env.ERP_URL ?? "",
+    CARBON_TEST_MES_URL: env.MES_URL ?? "",
+    CARBON_TEST_EMAIL: TEST_USER_EMAIL,
+    E2E_TELEMETRY_DISABLED: "1",
+    ...(process.env.CARBON_TEST_SOURCE_URL
+      ? { CARBON_TEST_SOURCE_URL: process.env.CARBON_TEST_SOURCE_URL }
+      : {}),
+    ...(process.env.CI ? { CI: process.env.CI } : {})
+  };
+  const e2eDir = join(root, "e2e/ui");
+  if (options.headed) {
+    return runInherit(
+      join(root, "e2e/node_modules/.bin/e2e"),
+      ["run", "--headed", ...options.args],
+      e2eDir,
+      runnerEnv
+    );
+  }
+  const { stdout: common } = await execa(
+    "git",
+    ["rev-parse", "--path-format=absolute", "--git-common-dir"],
+    { cwd: root }
+  );
+  const name = `crbn-test-runner-${process.pid}`;
+  running.containers.push(name);
+  const uid = process.getuid?.() ?? 0;
+  const gid = process.getgid?.() ?? 0;
+  return runInherit(
+    "docker",
+    [
+      "run",
+      "--rm",
+      "--name",
+      name,
+      "--network",
+      "host",
+      "--user",
+      `${uid}:${gid}`,
+      "-e",
+      "HOME=/tmp",
+      ...Object.keys(runnerEnv).flatMap((key) => ["-e", key]),
+      "-v",
+      `${root}:${root}`,
+      ...(common.startsWith(root) ? [] : ["-v", `${common}:${common}`]),
+      "-w",
+      e2eDir,
+      image,
+      "../node_modules/.bin/e2e",
+      "run",
+      ...options.args
+    ],
+    root,
+    runnerEnv
+  );
+}

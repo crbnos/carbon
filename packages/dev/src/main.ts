@@ -16,10 +16,15 @@ import { removeWorktreeCmd } from "./commands/remove.js";
 import { reset } from "./commands/reset.js";
 import { type RestoreMode, restore } from "./commands/restore.js";
 import { status } from "./commands/status.js";
+import { test } from "./commands/test.js";
 import { up } from "./commands/up.js";
 import { mainCheckoutRoot } from "./git.js";
 import { APPS_IDLE_MINUTES, IDLE_MINUTES } from "./services/hibernate.js";
 import { worktreePath } from "./worktree.js";
+
+/** A string flag's value, or undefined when it was not given. */
+const stringArg = (value: unknown) =>
+  typeof value === "string" && value !== "" ? value : undefined;
 
 // Read once, before any command runs: ui.ts sets CI=true for an instant to
 // calm clack's spinner, which a later read would take for a CI runner.
@@ -223,6 +228,69 @@ const main = defineCommand({
         }
       },
       run: ({ args }) => e2e({ allTriggers: args["all-triggers"] === true })
+    }),
+    test: defineCommand({
+      meta: {
+        description:
+          "Run the unit, database and browser tests, each suite on a test stack of its own (no flag runs all three; arguments after -- go to the suite's runner)"
+      },
+      args: {
+        unit: {
+          type: "boolean",
+          default: false,
+          description: "The unit tests"
+        },
+        database: {
+          type: "boolean",
+          default: false,
+          description: "The database tests (e2e/database)"
+        },
+        browser: {
+          type: "boolean",
+          default: false,
+          description: "The browser tests (e2e/ui)"
+        },
+        "all-triggers": {
+          type: "boolean",
+          default: false,
+          description:
+            "Database tests: keep the live-update and search-index triggers on"
+        },
+        generate: {
+          type: "boolean",
+          default: false,
+          description:
+            "Database tests: first write the database types and swagger from the test stack"
+        },
+        headed: {
+          type: "boolean",
+          default: false,
+          description:
+            "Browser tests: run the browser on this machine, to watch it"
+        },
+        "erp-image": {
+          type: "string",
+          description: "Browser tests: the ERP image to test"
+        },
+        "mes-image": {
+          type: "string",
+          description: "Browser tests: the MES image to test"
+        }
+      },
+      run: ({ args, rawArgs }) => {
+        const dashes = rawArgs.indexOf("--");
+        return test({
+          unit: args.unit === true,
+          database: args.database === true,
+          browser: args.browser === true,
+          allTriggers: args["all-triggers"] === true,
+          generate: args.generate === true,
+          headed: args.headed === true,
+          erpImage: stringArg(args["erp-image"]),
+          mesImage: stringArg(args["mes-image"]),
+          args: dashes === -1 ? [] : rawArgs.slice(dashes + 1)
+        });
+      }
     }),
     restore: defineCommand({
       meta: {
