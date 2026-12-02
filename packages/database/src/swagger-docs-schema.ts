@@ -122565,6 +122565,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.lastMrpRunStartedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.pickMadePartsOnRelease"
+          },
+          {
             $ref: "#/parameters/rowFilter.companySettings.serialNumberFromComponent"
           },
           {
@@ -122942,6 +122945,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.lastMrpRunStartedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.pickMadePartsOnRelease"
+          },
+          {
             $ref: "#/parameters/rowFilter.companySettings.serialNumberFromComponent"
           },
           {
@@ -123271,6 +123277,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.lastMrpRunStartedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.pickMadePartsOnRelease"
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.serialNumberFromComponent"
@@ -203153,6 +203162,7 @@ export default {
         "supplierPartNumberDisplay",
         "customerPartNumberDisplay",
         "holdUnitsWithOpenIssues",
+        "pickMadePartsOnRelease",
         "serialNumberFromComponent"
       ],
       properties: {
@@ -203710,6 +203720,11 @@ export default {
             "Start of the last MRP run that saved (database clock). An MRP run that started earlier skips its save.",
           format: "timestamp with time zone",
           type: "string"
+        },
+        pickMadePartsOnRelease: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
         },
         serialNumberFromComponent: {
           default: false,
@@ -269906,6 +269921,12 @@ export default {
       name: "lastMrpRunStartedAt",
       description:
         "Start of the last MRP run that saved (database clock). An MRP run that started earlier skips its save.",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.pickMadePartsOnRelease": {
+      name: "pickMadePartsOnRelease",
       required: false,
       in: "query",
       type: "string"

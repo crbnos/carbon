@@ -18250,6 +18250,15 @@ msgstr "MACRS 자산 분류"
 msgid "Made"
 msgstr "생산됨"
 
+msgid "Made parts are left off picking lists"
+msgstr ""
+
+msgid "Made parts are picked from stock"
+msgstr ""
+
+msgid "Made parts come from their own line, so the picking list made on release leaves them out. Turn on when finished sub-assemblies are kept on the shelf."
+msgstr ""
+
 msgid "Magic link"
 msgstr "매직 링크"
 
@@ -23398,6 +23407,9 @@ msgstr "라이브러리에서 기존 규칙을 선택하거나 새 규칙을 만
 
 msgid "Pick List"
 msgstr "피킹 목록"
+
+msgid "Pick made parts on release"
+msgstr ""
 
 msgid "Pick one of its fields"
 msgstr "필드 중 하나를 선택하세요"
@@ -30234,6 +30246,9 @@ msgstr "스타일 기본값"
 
 msgid "Style of kanban output to show in the Kanban table"
 msgstr "칸반 테이블에 표시할 칸반 출력 스타일"
+
+msgid "Sub-assemblies and other made parts are picked from the shelf with the rest of the job's parts."
+msgstr ""
 
 msgid "Sub-assembly"
 msgstr "부분 조립"
