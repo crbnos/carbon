@@ -19,9 +19,9 @@ No test in `e2e/database/` covers this package.
 ## Where to start reading
 
 - The whole run, task by task: `runLoop` in `src/runner/loop.ts`.
-- Splitting a binding into tasks, and resuming a run: `buildPlan`, `resolvePlan`.
-- Reading a binding: `parseBinding`.
-- The pull request: `openPr`.
+- Splitting a binding into tasks, and resuming a run: `buildPlan`, `resolvePlan` (`packages/harness/src/runner/plan.ts`).
+- Reading a binding: `parseBinding` (`packages/harness/src/binding.ts`).
+- The pull request: `openPr` (`packages/harness/src/runner/pr.ts`).
 - Where a run's files are: `src/layout.ts` (`RUNS_DIR`).
 - The words sent to each session: `src/runner/prompts.ts`.
 

@@ -29,12 +29,12 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory
 
 ## Where to start reading
 
-- Any manual quantity change: `adjustInventory`, then the posting `postInventoryAdjustment`.
-- Receiving and its void: `postReceipt`, `voidReceipt`.
-- Shipping: `postShipment`.
-- Every pick of a stock transfer: `postStockTransfer`.
-- Posting a count: `planInventoryCountPost`, then `postInventoryCount`.
-- Picking lists: `generatePickingList`.
+- Any manual quantity change: `adjustInventory` (`inventory.server.ts`), then the posting `postInventoryAdjustment` (`inventory.service.ts`).
+- Receiving and its void: `postReceipt`, `voidReceipt` (`inventory.server.ts`).
+- Shipping: `postShipment` (`inventory.server.ts`).
+- Every pick of a stock transfer: `postStockTransfer` (`inventory.service.ts`).
+- Posting a count: `planInventoryCountPost` (`inventory.service.ts`), then `postInventoryCount` (`inventory.server.ts`).
+- Picking lists: `generatePickingList` (`inventory.server.ts`).
 
 ## Domain terms
 

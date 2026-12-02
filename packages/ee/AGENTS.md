@@ -29,11 +29,11 @@ cd e2e && pnpm exec vitest list database/integrations
 
 ## Where to start reading
 
-- Is this company entitled: `companyHasFeature`, and the lock `requireEntitlement`.
-- Any grant write, for a role, a person or an API key: `writeAccessGrants`.
-- Which syncer handles an entity: `SyncFactory`, then the provider's folder under `packages/ee/src/accounting/providers/`.
-- What posts to the provider's ledger: `getJournalPostingPolicyDecision`.
-- An integration's server hooks: `getIntegrationServerHooks`.
+- Is this company entitled: `companyHasFeature` (`packages/ee/src/plan.server.ts`), and the lock `requireEntitlement` (`packages/ee/src/entitlements.server.ts`).
+- Any grant write, for a role, a person or an API key: `writeAccessGrants` (`packages/ee/src/permissions.server.ts`).
+- Which syncer handles an entity: `SyncFactory`, then the provider's folder under `packages/ee/src/accounting/providers/` (`packages/ee/src/accounting/core/sync.ts`).
+- What posts to the provider's ledger: `getJournalPostingPolicyDecision` (`packages/ee/src/accounting/core/posting.ts`).
+- An integration's server hooks: `getIntegrationServerHooks` (`packages/ee/src/hooks.server.ts`).
 - Ramp state: `packages/ee/src/ramp/lib/state.ts`.
 
 ## Domain terms

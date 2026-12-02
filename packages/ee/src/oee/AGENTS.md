@@ -29,11 +29,11 @@ cd apps/erp && pnpm exec vitest list app/modules/production/ui/MachineTime
 
 ## Where to start reading
 
-- Who gets each moment of a run: `planMachineTime`.
-- One device's sync, read then plan under the device lock: `syncOeeDevice`.
-- An operator press: `recordManualMachinePress`, `startMachineProductionEvent`, `endMachineProductionEvent`.
-- Can an operation take machine time: `machineTimeRefusal`.
-- What to do to the company's Sense webhook: `reconcileSenseWebhook`, run by `ensureSenseWebhook`.
+- Who gets each moment of a run: `planMachineTime` (`engine.ts`).
+- One device's sync, read then plan under the device lock: `syncOeeDevice` (`packages/jobs/src/inngest/functions/integrations/oee-sync-device.ts`).
+- An operator press: `recordManualMachinePress` (`packages/database/src/machine-time.ts`), `startMachineProductionEvent` (`packages/lib/src/production/event-writes.ts`), `endMachineProductionEvent` (`packages/lib/src/production/event-writes.ts`).
+- Can an operation take machine time: `machineTimeRefusal` (`assignable.ts`).
+- What to do to the company's Sense webhook: `reconcileSenseWebhook` (`packages/ee/src/sense/webhook.ts`), run by `ensureSenseWebhook` (`packages/ee/src/sense/webhook.server.ts`).
 - A new provider: the `OeeProvider` contract and `OEE_PROVIDERS`.
 
 ## Domain terms

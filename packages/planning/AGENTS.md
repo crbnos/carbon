@@ -25,12 +25,12 @@ cd e2e && pnpm exec vitest list database/planning
 
 ## Where to start reading
 
-- One MRP run, load to worklist: `runMrp`.
-- The pure plan between the loads and the writes: `planCompany`.
-- A run racing a person's change: `retryOnPlannedOrderChange`.
-- Scheduling a location: `runLocationSchedule`.
-- May this date be promised: `decideDeliveryDate`.
-- How many can be made now: `computeBuildable`.
+- One MRP run, load to worklist: `runMrp` (`packages/planning/src/mrp/mrp.ts`).
+- The pure plan between the loads and the writes: `planCompany` (`packages/planning/src/mrp/plan-company.ts`).
+- A run racing a person's change: `retryOnPlannedOrderChange` (`packages/planning/src/mrp/planned-order-write.ts`).
+- Scheduling a location: `runLocationSchedule` (`packages/planning/src/scheduling/run-schedule.ts`).
+- May this date be promised: `decideDeliveryDate` (`packages/planning/src/promising/delivery-date-check.ts`).
+- How many can be made now: `computeBuildable` (`packages/planning/src/promising/buildable.ts`).
 
 ## Domain terms
 

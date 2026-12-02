@@ -29,11 +29,11 @@ cd e2e && pnpm exec vitest list database/integrations database/workflows
 `src/` paths are in this package.
 
 - Every function, and so every trigger, cron and concurrency key: `src/inngest/index.ts`. Read the function's own file for its contract.
-- Sending an event from app code: `trigger`, `batchTrigger`.
+- Sending an event from app code: `trigger`, `batchTrigger` (`packages/lib/src/trigger.ts`).
 - The queue drain and its fan-out by handler type: `src/inngest/functions/events/queue.ts`.
 - One workflow run: `src/workflows/engine/execute.ts`, then `getOwnerClient`.
-- Unattended invoicing: `findInvoicesToAutomate`, `postSalesInvoiceUnattended`.
-- Table export and bulk actions: `setTableJobHandlers`, `src/table-jobs/`.
+- Unattended invoicing: `findInvoicesToAutomate`, `postSalesInvoiceUnattended` (`packages/jobs/src/invoicing/automate-invoice.ts`).
+- Table export and bulk actions: `setTableJobHandlers`, `src/table-jobs/` (`packages/jobs/src/table-jobs/handlers.ts`).
 
 ## Domain terms
 

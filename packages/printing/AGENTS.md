@@ -17,10 +17,10 @@ This package has no tests. `e2e/database/settings/settings-operations.test.ts` c
 ## Where to start reading
 
 - Document to context to printer: `getPrinterContextForSource`, `resolveContextAssignment` in `src/assignments.ts`.
-- What can be printed for a source document: `documentTypeRegistry`.
-- The cached answer the server uses: `getCachedPrinterConfig`.
+- What can be printed for a source document: `documentTypeRegistry` (`packages/printing/src/registry.ts`).
+- The cached answer the server uses: `getCachedPrinterConfig` (`packages/printing/src/cache.server.ts`).
 - Making and delivering a job: `packages/jobs/src/inngest/functions/tasks/print-job/index.tsx` and `packages/jobs/src/inngest/functions/tasks/print-job-deliver.ts`.
-- The browser side: `PrintingProvider`, `usePrinting`, `PrintButton`.
+- The browser side: `PrintingProvider` (`packages/printing/src/ui/PrintingProvider.tsx`), `usePrinting` (`packages/printing/src/ui/PrintingProvider.tsx`), `PrintButton` (`packages/printing/src/ui/PrintButton.tsx`).
 
 ## Domain terms
 

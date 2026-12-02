@@ -25,11 +25,11 @@ cd packages/utils && pnpm exec vitest list src/payment-funding.test.ts
 ## Where to start reading
 
 - The SF 1443 and PBP arithmetic: `computeSf1443`, `buildPbpRequest` (`packages/ee/src/contract-financing/compute.ts`).
-- What a request is computed from: `loadSf1443Inputs`.
+- What a request is computed from: `loadSf1443Inputs` (`service.server.ts`).
 - The request lifecycle: `createFinancingRequest` to `withdrawFinancingRequest` in `packages/ee/src/contract-financing/service.server.ts`.
 - Which invoices belong to a contract: `loadContractInvoiceIds` (`packages/database/src/deposit-scope.ts`).
 - The payment side: `linkFinancingPayment` and `markFinancingRequestsPaid` calls in `apps/erp/app/modules/invoicing/invoicing.server.ts`.
-- The invoice page's expected liquidation: `getExpectedLiquidation`.
+- The invoice page's expected liquidation: `getExpectedLiquidation` (`service.server.ts`).
 
 ## Domain terms
 

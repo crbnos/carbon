@@ -26,12 +26,12 @@ cd packages/react && pnpm exec vitest list
 
 ## Where to start reading
 
-- A route that renders as a modal or drawer: `useRouteDialog`.
+- A route that renders as a modal or drawer: `useRouteDialog` (`packages/react/src/hooks/useRouteDialog.ts`).
 - How a dialog decides to stay open (toast, drag, outside press): `packages/react/src/utils/dialog.ts`.
-- The outlet of every record page: `RecordOutlet`.
-- Binding a key: `useShortcutKeys`, with the combos in `SHORTCUTS`.
-- The shell's left nav: `NavRail`.
-- A failed loader inside the shell, and the root screen: `RouteErrorBoundary`, `RootErrorBoundary`.
+- The outlet of every record page: `RecordOutlet` (`packages/react/src/RecordOutlet.tsx`).
+- Binding a key: `useShortcutKeys`, with the combos in `SHORTCUTS` (`packages/react/src/hooks/useShortcutKeys.ts`).
+- The shell's left nav: `NavRail` (`packages/react/src/NavRail.tsx`).
+- A failed loader inside the shell, and the root screen: `RouteErrorBoundary` (`packages/react/src/ErrorBoundary/RouteErrorBoundary.tsx`), `RootErrorBoundary` (`packages/react/src/ErrorBoundary/RootErrorBoundary.tsx`).
 
 ## Domain terms
 

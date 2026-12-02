@@ -23,11 +23,11 @@ cd e2e && pnpm exec vitest list database/platform
 
 ## Where to start reading
 
-- One operation, its gate and its error handling: `defineServiceFn`.
-- What a route does with a result: `respond`, `dataOrThrow`.
-- A permission rule and how it is decided: `resolvePermissions`, `requirementOfRows`.
+- One operation, its gate and its error handling: `defineServiceFn` (`packages/api/src/service-fn.server.ts`).
+- What a route does with a result: `respond`, `dataOrThrow` (`packages/api/src/service-fn.server.ts`).
+- A permission rule and how it is decided: `resolvePermissions`, `requirementOfRows` (`packages/api/src/permissions.ts`).
 - A call from jobs, ee or the MES into the ERP: `PostingContract`, `posting`.
-- A signed server-to-server call: `signInternalCall`, `verifyInternalCall`.
+- A signed server-to-server call: `signInternalCall`, `verifyInternalCall` (`packages/api/src/internal-call.ts`).
 - The helpers around a one-function operation: `payload`, `unwrap`.
 
 ## Domain terms

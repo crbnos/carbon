@@ -15,7 +15,7 @@ This package has no tests.
 
 - The editor: `EditorRoot` and `EditorContent` in `src/components/editor.tsx`.
 - The slash command: `src/extensions/slash-command.tsx` and `src/components/editor-command.tsx`.
-- Mentions: `createMentionExtension`, `createMentionSuggestion`.
+- Mentions: `createMentionExtension`, `createMentionSuggestion` (`packages/tiptap/src/extensions/mention.tsx`).
 - Image upload on paste and drop: `src/plugins/upload-images.tsx`.
 - How the app composes these: `packages/react/src/Editor/`.
 

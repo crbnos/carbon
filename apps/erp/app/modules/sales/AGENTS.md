@@ -29,12 +29,12 @@ cd apps/erp && pnpm exec vitest list app/modules/sales
 
 ## Where to start reading
 
-- The price of a line: `resolvePrice`, then `applyPriceRules`.
-- Quote to order, RFQ to quote: `convertQuoteToOrder`.
-- May this document or line pass the sales rules: `salesDocumentGate`.
-- An RMA's status: `refreshSalesReturnOrderStatus`.
-- Every rental agreement lifecycle change: `postRentalAgreement`.
-- Every contract lifecycle change: `postCustomerContract`.
+- The price of a line: `resolvePrice` (`sales.server.ts`), then `applyPriceRules` (`sales.utils.ts`).
+- Quote to order, RFQ to quote: `convertQuoteToOrder` (`sales.service.ts`).
+- May this document or line pass the sales rules: `salesDocumentGate` (`sales.service.ts`).
+- An RMA's status: `refreshSalesReturnOrderStatus` (`sales.service.ts`).
+- Every rental agreement lifecycle change: `postRentalAgreement` (`sales.service.ts`).
+- Every contract lifecycle change: `postCustomerContract` (`sales.service.ts`).
 
 ## Domain terms
 

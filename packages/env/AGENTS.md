@@ -23,7 +23,7 @@ cd packages/env && pnpm exec vitest list
 - Declaring a variable: `schema` in `src/schema.ts`.
 - The startup report: `validateEnv`, `formatReport` in `src/validate.ts`.
 - Reading a value: `getEnv` and the constants in `src/index.ts`.
-- What the browser gets: `getBrowserEnv`.
+- What the browser gets: `getBrowserEnv` (`packages/env/src/index.ts`).
 - Flags: `FLAGS` in `src/flags.ts`, then `initFlags` and `flags` in `src/flags.server.ts`.
 
 ## Domain terms

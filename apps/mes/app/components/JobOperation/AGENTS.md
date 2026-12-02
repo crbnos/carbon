@@ -31,11 +31,11 @@ cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.t
 ## Where to start reading
 
 - Which view an operation opens: `resolveOperationView`. The view's data: `apps/mes/app/routes/x+/operation.$operationId.tsx`. Writes are separate routes under `x+/`.
-- Timer Start and End, for the MES and the ERP's API alike: `startOperationTimer`, `endOperationTimer`.
-- Which unit a write names: `resolveWorkUnit` on the server, `useWorkUnit` on the screen.
-- Scans: `useKeyboardWedge`, then `scanTraveler`, `issueScannedItem`, `kanbanCompleteTarget`.
-- Unit holds: `readUnitHolds`.
-- The line feed: `getLineFeed`, `buildStationBoard`, `buildLaneBoard`.
+- Timer Start and End, for the MES and the ERP's API alike: `startOperationTimer`, `endOperationTimer` (`apps/erp/app/modules/production/production.server.ts`).
+- Which unit a write names: `resolveWorkUnit` (`packages/lib/src/production/work-unit-resolve.ts`) on the server, `useWorkUnit` (`apps/mes/app/components/JobOperation/hooks/useWorkUnit.ts`) on the screen.
+- Scans: `useKeyboardWedge` (`packages/react/src/hooks/useKeyboardWedge.ts`), then `scanTraveler` (`apps/mes/app/services/traveler.server.ts`), `issueScannedItem` (`apps/mes/app/services/issue.server.ts`), `kanbanCompleteTarget` (`apps/mes/app/utils/kanban.ts`).
+- Unit holds: `readUnitHolds` (`packages/lib/src/production/unit-hold-read.ts`).
+- The line feed: `getLineFeed` (`apps/mes/app/services/inventory.service.ts`), `buildStationBoard` (`apps/mes/app/services/line-feed.ts`), `buildLaneBoard` (`apps/mes/app/services/line-feed.ts`).
 
 ## Domain terms
 

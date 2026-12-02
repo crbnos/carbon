@@ -30,12 +30,12 @@ cd apps/erp && pnpm exec vitest list app/modules/projects/projects.stop-work \
 
 ## Where to start reading
 
-- May this charge go over budget: `checkBudgetAvailability`; the ERP call: `checkProjectBudget`.
-- Time against budget: `checkTimesheetBudget`.
+- May this charge go over budget: `checkBudgetAvailability` (`service.server.ts`); the ERP call: `checkProjectBudget` (`apps/erp/app/modules/projects/projects.service.ts`).
+- Time against budget: `checkTimesheetBudget` (`service.server.ts`).
 - Earned value: `getEarnedValue`, the pure math in `packages/ee/src/project-control/compute.ts`.
-- ACWP and the material point: `loadAcwp`, `holdUntilIssued`.
-- The period snapshot: `closeEarnedValuePeriod`.
-- Stop work: `stopWork`, `stopWorkStatusRefusal`, `heldProjectRefusal`.
+- ACWP and the material point: `loadAcwp` (`loaders.server.ts`), `holdUntilIssued` (`compute.ts`).
+- The period snapshot: `closeEarnedValuePeriod` (`service.server.ts`).
+- Stop work: `stopWork` (`service.server.ts`), `stopWorkStatusRefusal` (`apps/erp/app/modules/projects/projects.models.ts`), `heldProjectRefusal` (`packages/utils/src/timekeeping.ts`).
 
 ## Domain terms
 

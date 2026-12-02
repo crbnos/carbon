@@ -28,12 +28,12 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 
 ## Where to start reading
 
-- Every settings page's save: `saveCompanySettings`, under one update operation per page (`updatePlanningSettings`, `updateSalesSettings`).
-- A base-currency change: `getBaseCurrencyChange`, `updateCompanyWithBaseCurrencyChange`.
-- A new company and what it is seeded with: `createCompany`, `seedCompany`.
-- Custom field values on any record: `setRecordCustomFields`.
-- A template preview from a real record: `buildPreviewProps`.
-- Backups: `exportCompanyBackup`, `startCompanyRestore`.
+- Every settings page's save: `saveCompanySettings` (`settings.service.ts`), under one update operation per page (`updatePlanningSettings` (`settings.server.ts`), `updateSalesSettings` (`settings.server.ts`)).
+- A base-currency change: `getBaseCurrencyChange` (`settings.server.ts`), `updateCompanyWithBaseCurrencyChange` (`settings.service.ts`).
+- A new company and what it is seeded with: `createCompany` (`settings.server.ts`), `seedCompany` (`settings.service.ts`).
+- Custom field values on any record: `setRecordCustomFields` (`settings.server.ts`).
+- A template preview from a real record: `buildPreviewProps` (`settings.service.ts`).
+- Backups: `exportCompanyBackup`, `startCompanyRestore` (`settings.service.ts`).
 
 ## Domain terms
 

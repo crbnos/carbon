@@ -19,7 +19,7 @@ No test in `e2e/database/` covers this package. The browser suite starts the bui
 ## Where to start reading
 
 - Start to listen: `serve`. The routes: `createApp`. Both in `src/index.ts`.
-- The allowed origin: `allowedActionOrigins`.
+- The allowed origin: `allowedActionOrigins` (`packages/serve/src/index.ts`).
 - What is held in memory and its headers: `src/assets.ts`.
 - A Node request as a fetch request: `toFetchRequest` in `src/request.ts`.
 

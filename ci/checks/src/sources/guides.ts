@@ -107,6 +107,53 @@ export function loadRuleGlobs(root: string): RuleGlob[] {
   );
 }
 
+/** A code name a guide mentions: a backticked camelCase identifier. */
+export type GuideName = { file: string; line: number; name: string };
+
+export type GuideNames = {
+  mentions: GuideName[];
+  /** The mentioned names that appear as a word in some tracked source file. */
+  found: Set<string>;
+};
+
+/**
+ * The code names in the guides, rules and feature docs, and which of them
+ * still exist. A name is a code span that is exactly one camelCase identifier,
+ * `amendPurchaseOrder` or `amendPurchaseOrder()`. It exists when any tracked
+ * file that is not Markdown has it as a whole word: a function, a column, a
+ * key. Each source file is read once and only the mentioned names are kept.
+ */
+export function loadGuideNames(root: string): GuideNames {
+  const tracked = trackedFiles(root);
+  const isGuide = (path: string) =>
+    /(?:^|\/)AGENTS\.md$/.test(path) || isRule(path) || isFeatureDoc(path);
+  const mentions: GuideName[] = [];
+  for (const file of tracked.filter(isGuide)) {
+    const lines = readFileSync(join(root, file), "utf8").split("\n");
+    lines.forEach((text, index) => {
+      for (const match of text.matchAll(
+        /`([a-z][a-z0-9]*[A-Z][A-Za-z0-9]*)(?:\(\))?`/g
+      )) {
+        mentions.push({ file, line: index + 1, name: match[1] ?? "" });
+      }
+    });
+  }
+  const wanted = new Set(mentions.map(({ name }) => name));
+  const found = new Set<string>();
+  for (const file of tracked) {
+    if (found.size === wanted.size) break;
+    if (!/\.(?:tsx?|mjs|cjs|js|sql|rs|json|jsonc|toml|ya?ml|sh)$/.test(file)) {
+      continue;
+    }
+    for (const word of readFileSync(join(root, file), "utf8").match(
+      /[A-Za-z_$][\w$]*/g
+    ) ?? []) {
+      if (wanted.has(word)) found.add(word);
+    }
+  }
+  return { mentions, found };
+}
+
 /** What an agent loads when it opens one source file. */
 export type FileLoad = {
   /** The source file, repo-relative. */

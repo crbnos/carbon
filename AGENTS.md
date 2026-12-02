@@ -24,6 +24,7 @@ Carbon is a manufacturing ERP/MES/QMS. Apps: `erp`, `mes`, `academy`, `starter`,
 - A new record type copies, file for file, the routes and UI of its closest sibling (sales order ↔ purchase order). Name it in spec and plan; ask before deviating.
 - Enter plan mode for a non-trivial task (3+ steps or an architectural decision). If something goes wrong, stop and re-plan.
 - Plans (`.ai/plans/`) and run logs (`.ai/runs/*.md`) are gitignored: never commit one, write it in the executing worktree, open it by path.
+- Send independent searches and reads in one message. Go in sequence only when a call needs another's result; never guess a parameter.
 - Use subagents to keep the main context clean: one task each.
 - Prove a change with the check that covers it, before you call it done:
   - A new or changed operation: `pnpm run generate:mcp` (about 12 seconds, any agent). It fails when a tool's contract is wrong.

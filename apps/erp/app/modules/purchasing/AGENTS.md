@@ -22,11 +22,11 @@ cd apps/erp && pnpm exec vitest list app/modules/purchasing
 
 ## Where to start reading
 
-- Any edit of a released order: `amendPurchaseOrder`.
-- May this order be received or invoiced: `purchaseOrderFundsGate`.
-- Release and approval: `finalizePurchaseOrderAndNotify`, `decidePurchaseOrderApproval`.
-- Planning's writes: `applyPurchasingPlanningActions`.
-- Every lease lifecycle change: `postLeaseAction`.
+- Any edit of a released order: `amendPurchaseOrder` (`purchasing.service.ts`).
+- May this order be received or invoiced: `purchaseOrderFundsGate` (`purchasing.service.ts`).
+- Release and approval: `finalizePurchaseOrderAndNotify`, `decidePurchaseOrderApproval` (`purchasing.server.ts`).
+- Planning's writes: `applyPurchasingPlanningActions` (`purchasing.service.ts`).
+- Every lease lifecycle change: `postLeaseAction` (`purchasing.service.ts`).
 
 ## Domain terms
 

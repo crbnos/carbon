@@ -23,7 +23,7 @@ cd packages/logger && pnpm exec vitest list
 - A logger: `getLogger` in `src/logger.ts`.
 - The request scope and the two memos: `oncePerRequest`, `oncePerRead` in `src/context.server.ts`.
 - Request id, access log, body capture: `requestMiddleware`; what an app logs for a thrown error: `handleServerError` (`src/middleware.server.ts`).
-- Sinks and formatters: `ensureLoggingConfigured`.
+- Sinks and formatters: `ensureLoggingConfigured` (`packages/logger/src/config.server.ts`).
 - Traces: `createTracing`, `timedMiddleware`, `fetchSpanName`, `queryLog` in `src/tracing.server.ts`; `withSpan` in `src/span.ts`.
 
 ## Domain terms

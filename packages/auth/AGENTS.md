@@ -23,10 +23,10 @@ cd packages/auth && pnpm exec vitest list
 ## Where to start reading
 
 - The gate of every loader and action: `authorize` in `src/services/auth.server.ts`.
-- A key without a `carbon-key` header (the v1 API, MCP): `authorizeApiKey`; the shared authentication of any key: `authenticateApiKey`.
+- A key without a `carbon-key` header (the v1 API, MCP): `authorizeApiKey`; the shared authentication of any key: `authenticateApiKey` (`packages/auth/src/services/auth.server.ts`).
 - Clients bound to the request: `requestFetch` in `src/lib/supabase/client.server.ts`.
 - The claims cache: `getUserClaims`, `clearClaims` in `src/services/users.server.ts`.
-- Session and MFA re-check: `requireAuthSession`, `completeMfaChallenge`.
+- Session and MFA re-check: `requireAuthSession`, `completeMfaChallenge` (`packages/auth/src/services/session.server.ts`).
 - CSRF, CSP and headers: `securityMiddleware`; its pure decisions are in `src/lib/security.ts`.
 
 ## Domain terms

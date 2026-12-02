@@ -26,10 +26,10 @@ cd e2e && pnpm exec vitest list database/integrations/issue-sync-subscriptions d
 ## Where to start reading
 
 - What can sync, and which fields: `syncedEntities` (`packages/ee/src/issue-sync/entities.ts`).
-- Outbound: `pushRecords`; the jobs that call it: `issueSyncPushFunction`.
-- Inbound: `applyIssue`, then `lockedFields`.
-- Linking: `linkExistingIssue`, `linkNewIssue`.
-- The listener on each synced table: `ensureIssueSyncSubscriptions`.
+- Outbound: `pushRecords` (`engine.server.ts`); the jobs that call it: `issueSyncPushFunction` (`packages/jobs/src/inngest/functions/events/issue-sync.ts`).
+- Inbound: `applyIssue` (`engine.server.ts`), then `lockedFields` (`locks.ts`).
+- Linking: `linkExistingIssue`, `linkNewIssue` (`engine.server.ts`).
+- The listener on each synced table: `ensureIssueSyncSubscriptions` (`subscriptions.ts`).
 
 ## Domain terms
 

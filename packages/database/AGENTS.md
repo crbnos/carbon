@@ -32,7 +32,7 @@ cd packages/database && pnpm exec vitest list src/access
 - Which subpaths exist: `exports` in `package.json`. Each maps to one file.
 - A Postgres handle, the pool, a transaction: `getProcessPool`, `withTransaction` (`src/client.ts`).
 - PostgREST-shaped reads and writes over Kysely: `selectRows` (`src/rows.ts`).
-- May this caller do this: `admits`, then `holdsGate` and `levelOf` (`src/access/`).
+- May this caller do this: `admits`, then `holdsGate` and `levelOf` (`src/access/`) (`packages/database/src/access/resolve.ts`).
 - A table's policies: its rule in `src/authz/manifest.ts`.
 - What fires on a table: its entry in `src/event-system/attachments.ts`.
 
