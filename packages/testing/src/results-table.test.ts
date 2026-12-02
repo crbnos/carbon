@@ -43,16 +43,23 @@ const report = (results: TableResult[]) => ({
 });
 
 describe("renderResultsTable", () => {
-  it("is a headline and a folded list when every test passed", () => {
+  it("counts files and tests as Vitest does, and folds every file under them", () => {
     expect(renderResultsTable(report([passed]))).toBe(
       [
-        "### 🟢 Browser tests: 1 passed <sub>in 2m 05s</sub>",
+        "### 🟢 Browser tests passed",
         "",
-        "<details><summary>1 passed</summary>",
+        "```text",
+        " Test Files  1 passed (1)",
+        "      Tests  1 passed (1)",
+        "   Duration  2m 05s",
+        "```",
         "",
-        "| | Test | Time |",
-        "|:-:|---|--:|",
-        "| 🟢 | **sales** › a new customer is saved as entered | 20s |",
+        "<details><summary>All 1 tests in 1 files</summary>",
+        "",
+        "```text",
+        " ✓ sales/customer.e2e.ts (1 test) 20s",
+        "   ✓ a new customer is saved as entered 20s",
+        "```",
         "",
         "</details>",
         ""
@@ -60,37 +67,93 @@ describe("renderResultsTable", () => {
     );
   });
 
-  it("gives a failed test a row with why, where and its whole time", () => {
+  it("gives a failed test its file, why, where and its whole time, above the list", () => {
     const table = renderResultsTable(report([passed, failed]), {
       sourceUrl: (file, line) => `https://example.test/${file}#L${line}`
     });
-    expect(table).toContain("### 🔴 Browser tests: 1 failed, 1 passed");
+    expect(table).toContain("### 🔴 Browser tests: 1 failed");
+    expect(table).toContain(" Test Files  1 failed | 1 passed (2)");
+    expect(table).toContain("      Tests  1 failed | 1 passed (2)");
     expect(table).toContain(
-      "| 🔴 | **invoicing** › a paid invoice \\| is \\<b\\>closed\\</b\\> | purchaseInvoice.assert.hasStatus: the page does not show Open: expect.toBeVisible<br><sub>[purchase-invoice.ts:80](https://example.test/records/invoicing/purchase-invoice.ts#L80)</sub> | 2m 05s |"
+      [
+        "**× invoicing/purchase-invoice.e2e.ts › a paid invoice \\| is \\<b\\>closed\\</b\\>** · 2m 05s",
+        "> purchaseInvoice.assert.hasStatus: the page does not show Open: expect.toBeVisible",
+        "> [records/invoicing/purchase-invoice.ts:80](https://example.test/records/invoicing/purchase-invoice.ts#L80)"
+      ].join("\n")
     );
+    // The file that failed is first in the list.
+    expect(table).toContain(
+      [
+        "```text",
+        " ❯ invoicing/purchase-invoice.e2e.ts (1 test | 1 failed) 2m 05s",
+        "   × a paid invoice | is <b>closed</b> 2m 05s",
+        " ✓ sales/customer.e2e.ts (1 test) 20s"
+      ].join("\n")
+    );
+  });
+
+  it("keeps a test's text from closing the list's code block", () => {
+    const ticked: TableResult = {
+      ...passed,
+      titlePath: ["sales.customer", "a ```name``` @someone"]
+    };
+    const table = renderResultsTable(report([ticked]));
+    expect(table).toContain("   ✓ a '''name''' @someone 20s");
+    expect(table.match(/```/g)).toHaveLength(4);
   });
 });
 
 describe("a test that timed out", () => {
-  it("makes the run red, in the rows of what failed", () => {
+  it("makes the run red, with its status as why", () => {
     const timedOut: TableResult = { ...passed, status: "timed-out" };
-    const table = renderResultsTable(report([passed, timedOut]));
-    expect(table).toContain("### 🔴 Browser tests: 1 failed, 1 passed");
-    expect(table).toContain("| timed-out | 20s |");
+    const table = renderResultsTable(report([timedOut]));
+    expect(table).toContain("### 🔴 Browser tests: 1 failed");
+    expect(table).toContain("> timed-out");
+  });
+});
+
+describe("a test that passed on a second try", () => {
+  it("is counted as flaky, in a run that is not red", () => {
+    const flaky: TableResult = { ...failed, status: "flaky" };
+    const table = renderResultsTable(report([passed, flaky]));
+    expect(table).toContain(
+      "### 🟡 Browser tests passed, some on a second try"
+    );
+    expect(table).toContain("      Tests  1 flaky | 1 passed (2)");
+    expect(table).toContain("**~ invoicing/purchase-invoice.e2e.ts › ");
   });
 });
 
 describe("mergeReports", () => {
-  it("is every shard's results, with the time of the slowest", () => {
+  it("is one run: every shard's results, with the time of the slowest", () => {
     const slow = report([failed]);
     const merged = mergeReports([
       report([passed]),
       { run: { ...slow.run, durationMs: 300_000 } }
     ]);
     expect(merged.run.results).toEqual([passed, failed]);
-    expect(merged.run.summary.passed).toBe(1);
-    expect(renderResultsTable(merged)).toContain(
-      "### 🔴 Browser tests: 1 failed, 1 passed <sub>in 5m 00s</sub>"
+    const table = renderResultsTable(merged);
+    expect(table).toContain("      Tests  1 failed | 1 passed (2)");
+    expect(table).toContain("   Duration  5m 00s");
+  });
+
+  it("counts a test every shard ran once, by its worst result and longest time", () => {
+    const setup: TableResult = {
+      status: "passed",
+      file: "onboarding.setup.e2e.ts",
+      titlePath: ["sign in and onboard"],
+      attempts: [{ durationMs: 19_000 }]
+    };
+    const slower = { ...setup, attempts: [{ durationMs: 27_000 }] };
+    const table = renderResultsTable(
+      mergeReports([report([setup, passed]), report([slower])])
     );
+    expect(table).toContain("      Tests  2 passed (2)");
+    expect(table).toContain("   ✓ sign in and onboard 27s");
+
+    const broke = { ...setup, status: "failed" };
+    expect(
+      renderResultsTable(mergeReports([report([setup]), report([broke])]))
+    ).toContain("      Tests  1 failed (1)");
   });
 });

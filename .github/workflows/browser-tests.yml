@@ -39,6 +39,10 @@ on:
         description: "The pull request to report to; empty reports to the commit only"
         required: false
         default: ""
+      comment:
+        description: "The pull request comment to write the run's state in (set by a /e2e comment); empty writes a new one"
+        required: false
+        default: ""
       folders:
         description: "Folders of tests/e2e to run, space-separated; empty runs them all"
         required: false
@@ -69,6 +73,7 @@ jobs:
       pr: ${{ steps.target.outputs.pr }}
       folders: ${{ steps.target.outputs.folders }}
       since: ${{ steps.target.outputs.since }}
+      comment: ${{ steps.say.outputs.comment }}
       erp: ${{ steps.images.outputs.erp }}
       mes: ${{ steps.images.outputs.mes }}
     env:
@@ -77,6 +82,7 @@ jobs:
       # The folders come from text someone typed: they reach the shell only
       # through the environment, never inside the script.
       INPUT_PR: ${{ inputs.pr }}
+      INPUT_COMMENT: ${{ inputs.comment }}
       INPUT_FOLDERS: ${{ inputs.folders }}
       INPUT_SHA: ${{ inputs.sha }}
       # Where Build images puts each commit's images.
@@ -137,7 +143,10 @@ jobs:
           echo "erp=$IMAGES/erp:$SHA" >> "$GITHUB_OUTPUT"
           echo "mes=$IMAGES/mes:$SHA" >> "$GITHUB_OUTPUT"
 
+      # The run's state is one comment on the pull request: the one a /e2e
+      # comment was answered with, or a new one. The report edits it at the end.
       - name: Say the run started
+        id: say
         env:
           SHA: ${{ steps.target.outputs.sha }}
           PR: ${{ steps.target.outputs.pr }}
@@ -149,18 +158,21 @@ jobs:
             -f state=pending -f context="E2E: browser" \
             -f description="Running" -f target_url="$run_url" > /dev/null
           [ -n "$PR" ] || exit 0
+          if [ -n "$INPUT_COMMENT" ] && ! [[ "$INPUT_COMMENT" =~ ^[0-9]+$ ]]; then
+            echo "::error::\"$INPUT_COMMENT\" is not a comment's id" >&2
+            exit 1
+          fi
           scope="every test"
           [ -n "$SINCE" ] && scope="the tests the change reaches"
           [ -n "$FOLDERS" ] && scope="\`$FOLDERS\`"
-          body=$(printf '<!-- browser-tests -->\n### ⏳ Browser tests running\nOn %s, for %s. [Follow the run](%s).\n' \
+          body=$(printf '### ⏳ Browser tests running\nOn `%s`, for %s. [Follow the run](%s).\n' \
             "${SHA:0:10}" "$scope" "$run_url")
-          # One comment per pull request, found by its first line and edited.
-          id=$(gh api "repos/$GH_REPO/issues/$PR/comments" --paginate \
-            --jq '.[] | select(.body | startswith("<!-- browser-tests -->")) | .id' | tail -1)
-          if [ -n "$id" ]; then
-            gh api --method PATCH "repos/$GH_REPO/issues/comments/$id" -f body="$body" > /dev/null
+          if [ -n "$INPUT_COMMENT" ]; then
+            gh api --method PATCH "repos/$GH_REPO/issues/comments/$INPUT_COMMENT" -f body="$body" > /dev/null
+            echo "comment=$INPUT_COMMENT" >> "$GITHUB_OUTPUT"
           else
-            gh api --method POST "repos/$GH_REPO/issues/$PR/comments" -f body="$body" > /dev/null
+            id=$(gh api --method POST "repos/$GH_REPO/issues/$PR/comments" -f body="$body" --jq .id)
+            echo "comment=$id" >> "$GITHUB_OUTPUT"
           fi
 
   # An app's image for a commit that has none: main's, when the app's files
@@ -460,6 +472,7 @@ jobs:
       FOLDERS: ${{ needs.start.outputs.folders }}
       SINCE: ${{ needs.start.outputs.since }}
       RESULT: ${{ needs.test.result }}
+      COMMENT: ${{ needs.start.outputs.comment }}
     steps:
       # The summary the tests wrote: posted as text, never run.
       - uses: actions/download-artifact@v4
@@ -479,8 +492,9 @@ jobs:
             -f state="$state" -f context="E2E: browser" \
             -f description="$description" -f target_url="$run_url" > /dev/null
 
-          # The comment is the table; the run's page has every failure in full.
-          summary=report/summary.md
+          # One report for the run, as Vitest lays one out: the comment on the
+          # pull request, and the run's own page, which a run with no pull
+          # request has alone.
           if [ -s report/results.md ]; then
             result=$(cat report/results.md)
           else
@@ -490,15 +504,14 @@ jobs:
           scope="every test"
           [ -n "$SINCE" ] && scope="the tests the change reaches"
           [ -n "$FOLDERS" ] && scope="\`$FOLDERS\`"
-          body=$(printf '<!-- browser-tests -->\n%s\n\n<sub>On %s, for %s · [each failure in full, the traces and the apps'"'"' log](%s) · comment `/e2e` to run again, `/e2e all` for every test</sub>\n' \
-            "$result" "${SHA:0:10}" "$scope" "$run_url")
-          cat "$summary" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          about=$(printf 'On `%s`, for %s · [the run, with each failure'"'"'s trace and the apps'"'"' log](%s)' \
+            "${SHA:0:10}" "$scope" "$run_url")
+          printf '%s\n\n<sub>%s</sub>\n' "$result" "$about" >> "$GITHUB_STEP_SUMMARY"
           [ -n "$PR" ] || exit 0
-          # One comment per pull request, found by its first line and edited.
-          id=$(gh api "repos/$GH_REPO/issues/$PR/comments" --paginate \
-            --jq '.[] | select(.body | startswith("<!-- browser-tests -->")) | .id' | tail -1)
-          if [ -n "$id" ]; then
-            gh api --method PATCH "repos/$GH_REPO/issues/comments/$id" -f body="$body" > /dev/null
+          body=$(printf '%s\n\n<sub>%s · `/e2e` runs the change'"'"'s tests, `/e2e all` every test, `/e2e failed` the failed ones again</sub>\n' \
+            "$result" "$about")
+          if [ -n "$COMMENT" ]; then
+            gh api --method PATCH "repos/$GH_REPO/issues/comments/$COMMENT" -f body="$body" > /dev/null
           else
             gh api --method POST "repos/$GH_REPO/issues/$PR/comments" -f body="$body" > /dev/null
           fi
