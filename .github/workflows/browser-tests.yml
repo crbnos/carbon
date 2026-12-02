@@ -319,7 +319,29 @@ jobs:
             with:
               node-version-file: .nvmrc
               package-manager-cache: false
+      # While the workspace installs: the runner image of the Playwright the
+      # lockfile pins. crbn test pulls it itself when this has not finished.
+      - name: Pull the runner image
+        background: true
+        continue-on-error: true
+        run: |
+          version=$(grep -o -m1 -E 'playwright-core@[0-9]+\.[0-9]+\.[0-9]+' pnpm-lock.yaml | cut -d@ -f2)
+          docker pull --quiet "mcr.microsoft.com/playwright:v$version-noble"
       - run: pnpm install --frozen-lockfile
+
+      # The migrated database's snapshot image, as main's runs saved it for these
+      # migrations: loading it takes seconds, building it about a minute. Only
+      # main saves it (database-tests.yml), so a pull request's code never
+      # writes an image another run loads.
+      - name: Restore the database snapshot
+        id: snapshot
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/crbn-test-db.tar.zst
+          key: crbn-test-db-${{ hashFiles('packages/database/supabase/migrations/**', 'packages/database/src/authz/**', 'packages/dev/docker/init.sql', 'packages/dev/docker/docker-compose.*.yml', 'packages/dev/src/services/test-stack.ts') }}
+      - name: Load the database snapshot
+        if: steps.snapshot.outputs.cache-hit == 'true'
+        run: zstd -dc "$RUNNER_TEMP/crbn-test-db.tar.zst" | docker load -q
 
       # crbn test brings its own stack (Postgres from a snapshot of the migrated
       # database, and the services the apps use), serves the images pulled
