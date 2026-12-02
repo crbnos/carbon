@@ -3,34 +3,68 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  any,
   defineRecord,
   faker,
   form,
-  row,
   type TestFormInput,
   unique
 } from "@carbon/testing/helpers";
-import type { supplierValidator } from "~/modules/purchasing/purchasing.models";
+import type {
+  supplierContactValidator,
+  supplierLocationValidator,
+  supplierValidator
+} from "~/modules/purchasing/purchasing.models";
+import {
+  address,
+  addressLines,
+  listedLocation,
+  person,
+  website
+} from "../made-up.ts";
 
 type SupplierInput = TestFormInput<typeof supplierValidator>;
 
 const newSupplier = form<SupplierInput>("supplier");
+const newLocation =
+  form<TestFormInput<typeof supplierLocationValidator>>("supplier.location");
+const newContact =
+  form<TestFormInput<typeof supplierContactValidator>>("supplier.contact");
 
 export const supplier = defineRecord({
   name: "supplier",
 
-  async create({ app, ui, db, company }, input: SupplierInput) {
-    const name = input.name ?? unique(faker.company.name());
+  /** With one location, and one contact there. */
+  async create({ app, ui }, input: SupplierInput = {}) {
     await app.open("/x/supplier/new");
-    await ui.save(newSupplier, { ...input, name });
-    const made = await row(
-      db
-        .from("supplier")
-        .select("id")
-        .eq("name", name)
-        .eq("companyId", company.id)
-    );
-    return { id: made.id, name };
+    const entered = await ui.save(newSupplier, {
+      name: unique(faker.company.name()),
+      supplierStageId: any,
+      supplierTypeId: any,
+      accountManagerId: any,
+      website: website(),
+      ...input
+    });
+    const id = await ui.recordId("supplier");
+
+    const location = { name: faker.location.city(), ...address() };
+    await app.open(`/x/supplier/${id}/locations/new`);
+    await ui.save(newLocation, location);
+
+    await app.open(`/x/supplier/${id}/contacts/new`);
+    const contact = await ui.save(newContact, {
+      ...person(),
+      supplierLocationId: listedLocation(location.name, location)
+    });
+
+    return {
+      id,
+      name: entered.name ?? "",
+      /** As the pickers list them. */
+      location: listedLocation(location.name, location),
+      contact: `${contact.firstName} ${contact.lastName}`,
+      entered: { supplier: entered, location, contact }
+    };
   },
 
   actions: (supplier, { app, ui }) => ({
@@ -46,20 +80,25 @@ export const supplier = defineRecord({
       await app.open(`/x/supplier/${supplier.id}/details`);
       await ui.action("supplier.approve").tap();
       await ui.dialog("approval.decide").submit();
-    }
-  }),
-
-  questions: (supplier, { db, company }) => ({
-    /** Pending, Active, Inactive or Rejected: only an Active supplier can be ordered from. */
-    async status() {
-      const found = await row(
-        db
-          .from("supplier")
-          .select("supplierStatus")
-          .eq("id", supplier.id)
-          .eq("companyId", company.id)
-      );
-      return found.supplierStatus;
+    },
+    /** What its pages must show. */
+    assert: {
+      /** Pending, Active, Inactive or Rejected: only an Active supplier can be ordered from. */
+      async hasStatus(status: string) {
+        await app.open(`/x/supplier/${supplier.id}/details`);
+        await ui.form("supplier").shows({ supplierStatus: status });
+      },
+      /** Its page, its location's and its contact's show what was `entered`. */
+      async matchesEntered() {
+        await app.open(`/x/supplier/${supplier.id}/details`);
+        await ui.form("supplier").shows(supplier.entered.supplier);
+        await app.open(`/x/supplier/${supplier.id}/locations`);
+        const { location } = supplier.entered;
+        await ui.sees(location.name, ...addressLines(location));
+        await app.open(`/x/supplier/${supplier.id}/contacts`);
+        await ui.named(supplier.contact).tap();
+        await ui.form("supplier.contact").shows(supplier.entered.contact);
+      }
     }
   })
 });

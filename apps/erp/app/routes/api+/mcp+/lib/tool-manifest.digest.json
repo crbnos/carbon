@@ -1,5 +1,5 @@
 {
-  "totalTools": 1877,
+  "totalTools": 1878,
   "modules": 16,
   "tools": [
     {"name":"accounting_closePeriod","classification":"WRITE","schema":"7e5905ac5974","response":"7e5905ac5974","permission":"accounting.accountingPeriods:create+update+view","paginates":false},
@@ -1826,6 +1826,7 @@
     {"name":"shared_enrollImplementationHub","classification":"WRITE","schema":"31b84d65b2ac","response":"a8f082a96841","permission":"settings.company:create+update+view","paginates":false},
     {"name":"shared_getBase64ImageFromSupabase","classification":"READ","schema":"e7450d4b5827","response":"00404e686415","permission":"none","paginates":false},
     {"name":"shared_getCountries","classification":"READ","schema":"31b84d65b2ac","response":"0e8a11b4e81c","permission":"none","paginates":false},
+    {"name":"shared_getCurrencyCodes","classification":"READ","schema":"31b84d65b2ac","response":"3a679644744e","permission":"none","paginates":false},
     {"name":"shared_getCustomerPortal","classification":"READ","schema":"0468502b6292","response":"none","permission":"none","paginates":false},
     {"name":"shared_getCustomerPortals","classification":"READ","schema":"cd40ae40fad5","response":"01bcd98aa271","permission":"none","paginates":true},
     {"name":"shared_getEnforcementRule","classification":"READ","schema":"1345cc9e3507","response":"de30bde08b7a","permission":"none","paginates":false},

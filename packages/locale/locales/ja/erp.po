@@ -16305,6 +16305,9 @@ msgstr "へ"
 msgid "Into {0}"
 msgstr "{0}に"
 
+msgid "Introduction"
+msgstr ""
+
 msgid "inv"
 msgstr "在庫"
 
@@ -17742,6 +17745,9 @@ msgstr "Line {line} には勘定科目番号がありません。"
 
 msgid "Line {line}: account {accountNumber} is already on line {firstLine}. Put each account on one line."
 msgstr "Line {line}: 勘定科目 {accountNumber} は Line {firstLine} に既にあります。各勘定科目を1行に配置してください。"
+
+msgid "Line {lineNumber}"
+msgstr ""
 
 msgid "line {position}"
 msgstr "明細 {position}"

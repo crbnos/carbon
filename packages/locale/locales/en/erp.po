@@ -16305,6 +16305,9 @@ msgstr "Into"
 msgid "Into {0}"
 msgstr "Into {0}"
 
+msgid "Introduction"
+msgstr "Introduction"
+
 msgid "inv"
 msgstr "inv"
 
@@ -17742,6 +17745,9 @@ msgstr "Line {line} has no account number."
 
 msgid "Line {line}: account {accountNumber} is already on line {firstLine}. Put each account on one line."
 msgstr "Line {line}: account {accountNumber} is already on line {firstLine}. Put each account on one line."
+
+msgid "Line {lineNumber}"
+msgstr "Line {lineNumber}"
 
 msgid "line {position}"
 msgstr "line {position}"

@@ -52,7 +52,7 @@ Applies when you build or review UI in the apps or in `@carbon/react`: component
 - `dialog:<record>.<verb>`: a modal's or drawer's content (`dialog:receipt.post`). Name a shared dialog for what it is (`dialog:approval.decide`).
 - `form:<record>`: a `ValidatedForm` a test fills, named beside its validator.
 - Write `<record>` singular in camel case and `<verb>` as what the user does (`addLine`, `requestApproval`).
-- Add a name to `TestRegistry` together with the test that uses it. Add ids when a flow test first needs them.
+- Add a name to `TestRegistry` together with the test that uses it. A test presses a button by its accessible name (`ui.press("Finalize")`); a button gets an `action` id only when its name cannot single it out.
 - A shared component that swallows unknown props takes the id as a prop for its main element (`SplitButton`).
 - One id is one element on a screen. When an action shows twice, the one that is always there gets the id.
 - Find record data (a name in a list, a combobox option) by its text inside a container that has an id.

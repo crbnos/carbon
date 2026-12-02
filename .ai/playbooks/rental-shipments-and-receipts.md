@@ -10,7 +10,7 @@ Routes: /x/rental-agreement/:id/details, /x/rental-agreement/:id/:lineId/details
   (fill `[role=dialog] input[name=readableId]`, requestSubmit the dialog form),
   then `/x/fixed-asset/capitalize?itemId=…&trackedEntityId=…&locationId=…`
   → requestSubmit the form whose button contains "Capitalize".
-- Agreement: see `rental-agreement-setup-wizard.md`. Backdate the start date
+- Agreement: see `e2e/ui/records/sales/rental-agreement.ts`. Backdate the start date
   (month spinbutton → `keyboard type "09282026"` → Tab) so a backdated
   Delivered on is inside the term.
 - Isolated session (`AGENT_BROWSER_SESSION=<name>`), viewport 1440x1000.

@@ -3,16 +3,18 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  any,
   defineRecord,
   faker,
   form,
-  row,
-  rows,
   type TestFormInput,
   unique
 } from "@carbon/testing/helpers";
+import type { fixedAssetCapitalizeValidator } from "~/modules/accounting/accounting.models";
 import type {
   itemCostValidator,
+  itemPlanningValidator,
+  itemPurchasingValidator,
   partValidator
 } from "~/modules/items/items.models";
 
@@ -21,28 +23,40 @@ export type CostInput = TestFormInput<typeof itemCostValidator>;
 
 export const newPart = form<PartInput>("part");
 const costing = form<CostInput>("part.costing");
+const capitalization = form<
+  TestFormInput<typeof fixedAssetCapitalizeValidator>
+>("fixedAsset.capitalize");
+const planning =
+  form<TestFormInput<typeof itemPlanningValidator>>("part.planning");
+const purchasing =
+  form<TestFormInput<typeof itemPurchasingValidator>>("part.purchasing");
 
 export const part = defineRecord({
   name: "part",
 
-  async create({ app, ui, db, company }, input: PartInput) {
-    const readableId = input.id ?? unique("T").replace(" ", "-");
+  async create({ app, ui }, input: PartInput = {}) {
+    const replenishmentSystem = input.replenishmentSystem ?? "Buy";
     await app.open("/x/part/new");
-    await ui.save(newPart, {
+    const entered = await ui.save(newPart, {
+      id: unique("T").replace(" ", "-"),
       name: faker.commerce.productName(),
-      replenishmentSystem: "Buy",
-      ...input,
-      id: readableId
+      replenishmentSystem,
+      postingGroupId: any,
+      // A bin at the plant: the demo company's rules want stock in one.
+      defaultStorageUnitId: "A1-L1",
+      // A made part's cost comes from its method, and only it has a lot size.
+      ...(replenishmentSystem === "Buy"
+        ? { unitCost: Number(faker.commerce.price()) }
+        : { lotSize: faker.number.int({ min: 1, max: 50 }) }),
+      description: faker.commerce.productDescription(),
+      ...input
     });
-    const item = await row(
-      db
-        .from("item")
-        .select("id")
-        .eq("readableId", readableId)
-        .eq("type", "Part")
-        .eq("companyId", company.id)
-    );
-    return { id: item.id, readableId };
+    return {
+      id: await ui.recordId("part"),
+      /** Its part ID, which the item pickers list it by. */
+      readableId: entered.id ?? "",
+      entered
+    };
   },
 
   actions: (part, { app, ui }) => ({
@@ -50,49 +64,69 @@ export const part = defineRecord({
     async setCost(cost: CostInput) {
       await app.open(`/x/part/${part.id}/costing`);
       await ui.save(costing, cost);
-    }
-  }),
+    },
 
-  questions: (part, { db, company }) => ({
-    /** The part's item row: what every module reads about it. */
-    item: () =>
-      row(
-        db
-          .from("item")
-          .select(
-            "readableId, name, type, replenishmentSystem, unitOfMeasureCode, active"
-          )
-          .eq("id", part.id)
-          .eq("companyId", company.id)
-      ),
-    /** What the part costs, as costing and inventory valuation read it. */
-    cost: () =>
-      row(
-        db
-          .from("itemCost")
-          .select("unitCost, costingMethod")
-          .eq("itemId", part.id)
-          .eq("companyId", company.id)
-      ),
-    /** Every item in the company with this part's ID: one, unless a duplicate got in. */
-    itemsWithSameId: () =>
-      rows(
-        db
-          .from("item")
-          .select("name")
-          .eq("readableId", part.readableId)
-          .eq("companyId", company.id)
-      ),
-    /** Quantity on hand: the sum of the item ledger, which every stock screen reads. */
-    async stock() {
-      const entries = await rows(
-        db
-          .from("itemLedger")
-          .select("quantity")
-          .eq("itemId", part.id)
-          .eq("companyId", company.id)
-      );
-      return entries.reduce((total, entry) => total + entry.quantity, 0);
+    /** Days it takes to buy. */
+    async setLeadTime(days: number) {
+      await app.open(`/x/part/${part.id}/purchasing`);
+      await ui.save(purchasing, { leadTime: days });
+    },
+
+    /** Which promised dates an order is warned about. */
+    async checkDeliveryDatesBy(check: "Lead Time") {
+      await app.open(`/x/part/${part.id}/planning`);
+      await ui.save(planning, { deliveryDateControl: check });
+    },
+
+    /** Takes the only unit in stock out of it, to be rented out. */
+    async capitalize({ serialNumber }: { serialNumber: string }) {
+      await app.open(`/x/part/${part.id}/inventory`);
+      await ui.sees(serialNumber);
+      await ui.press("Actions");
+      await ui.press("Capitalize as Fixed Asset");
+      await ui.save(capitalization, {
+        fixedAssetClassId: "Rental Fleet",
+        name: unique(faker.commerce.productName())
+      });
+      const id = await ui.recordId("fixed-asset");
+      await app.open(`/x/fixed-asset/${id}`);
+      // Its title is how the pickers list it.
+      return { id, readableId: await ui.title() };
+    },
+
+    /** What its pages must show. */
+    assert: {
+      /** Its pages show these, of what its forms hold. */
+      async matches({
+        name,
+        description,
+        replenishmentSystem,
+        postingGroupId,
+        unitOfMeasureCode,
+        unitCost,
+        costingMethod,
+        defaultStorageUnitId
+      }: PartInput & CostInput) {
+        await app.open(`/x/part/${part.id}/details`);
+        const details = [
+          name,
+          description,
+          replenishmentSystem,
+          postingGroupId,
+          unitOfMeasureCode
+        ];
+        await ui.properties().sees(...details.flatMap((value) => value ?? []));
+        await app.open(`/x/part/${part.id}/costing`);
+        await ui.form("part.costing").shows({ unitCost, costingMethod });
+        await app.open(`/x/part/${part.id}/inventory`);
+        await ui.shows({ defaultStorageUnitId });
+      },
+
+      /** Quantity on hand, as every stock screen shows it. */
+      async hasStock(quantity: number) {
+        await app.open(`/x/part/${part.id}/inventory`);
+        await ui.in("group", "Quantity on Hand").sees(String(quantity));
+      }
     }
   })
 });

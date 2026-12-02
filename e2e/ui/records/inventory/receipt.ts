@@ -2,80 +2,67 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { defineRecord, expect, row, rows } from "@carbon/testing/helpers";
+import { bindRecord, defineRecord } from "@carbon/testing/helpers";
+import { expectJournal } from "../journal.ts";
+import { inspection } from "../quality/inspection.ts";
+import { stockTransfer } from "./stock-transfer.ts";
 
-/** A receipt is started from its source document (`purchaseOrder.receive()`), not made on its own. */
+/** Started from its source document: `purchaseOrder.receive()`. */
 export const receipt = defineRecord({
   name: "receipt",
 
-  async create(): Promise<{ id: string }> {
-    throw new Error(
-      "start a receipt from its purchase order: purchaseOrder.receive()"
-    );
-  },
-
-  actions: (receipt, { app, ui }) => ({
-    /**
-     * Posts the receipt. Carbon checks the company's storage rules first and
-     * asks before breaking one; that question fails the test unless
-     * `acknowledgeWarnings` says breaking them is the point.
-     */
-    async post(options: { acknowledgeWarnings?: boolean } = {}) {
-      await app.open(`/x/receipt/${receipt.id}/details`);
-      await ui.action("receipt.post").tap();
-      const confirm = ui.dialog("receipt.post");
-      await confirm.submit();
-      // The post answers first; the rule question opens a render later. Wait
-      // for one of the two ends: the question, or the dialog closing on success.
-      const warnings = ui.dialog("ruleViolation");
-      const asked = warnings.action("submit").locator;
-      const stillOpen = confirm.action("submit").locator;
-      await expect
-        .poll(
-          async () =>
-            (await asked.isVisible()) || !(await stillOpen.isVisible()),
-          {
-            message: "the receipt post neither finished nor asked about a rule",
-            timeout: 30_000
-          }
-        )
-        .toBe(true);
-      if (!(await asked.isVisible())) return;
-      if (!options.acknowledgeWarnings) {
-        throw new Error(
-          "posting broke a storage rule; pass acknowledgeWarnings if that is intended"
-        );
+  actions: (receipt: { id: string }, context) => {
+    const { app, ui } = context;
+    return {
+      /** The serial numbers of a line's units, one box each. */
+      async enterSerials(part: { readableId: string }, serials: string[]) {
+        await app.open(`/x/receipt/${receipt.id}/details`);
+        for (const [index, serial] of serials.entries()) {
+          await ui.type(
+            `Serial number ${index + 1} for ${part.readableId}`,
+            serial
+          );
+        }
+      },
+      async post() {
+        await app.open(`/x/receipt/${receipt.id}/details`);
+        await ui.action("receipt.post").tap();
+        await ui.dialog("receipt.post").submit();
+      },
+      /** Goes ahead past the warning its posting raised. */
+      async acknowledgeWarning() {
+        await ui.press("Acknowledge & continue", { saves: true });
+      },
+      /** Opens the inspection its posting started. */
+      async inspect() {
+        await app.open(`/x/receipt/${receipt.id}/details`);
+        await ui.named("Inspection").tap();
+        const id = await ui.recordId("inspection");
+        return bindRecord(inspection, { id }, context);
+      },
+      /** Starts a transfer of what may leave inspection to its own bins. */
+      async putAway() {
+        await app.open(`/x/receipt/${receipt.id}/details`);
+        await ui.press("Put Away", { saves: true });
+        const id = await ui.recordId("stock-transfer");
+        return bindRecord(stockTransfer, { id }, context);
+      },
+      /** What its pages must show. */
+      assert: {
+        /** Its post dialog refuses, saying `reason`. */
+        async cannotPost(reason: string) {
+          await app.open(`/x/receipt/${receipt.id}/details`);
+          await ui.action("receipt.post").tap();
+          await ui.dialog("receipt.post").sees(reason);
+        },
+        /** What it put in the general ledger, by account number. */
+        hasJournal: (accounts: Parameters<typeof expectJournal>[2]) =>
+          expectJournal(context, `/x/receipt/${receipt.id}`, accounts),
+        async hasStatus(status: string) {
+          await app.open(`/x/receipt/${receipt.id}`);
+          await ui.status().sees(status);
+        }
       }
-      await warnings.submit();
-    }
-  }),
-
-  questions: (receipt, { db, company }) => ({
-    async status() {
-      const found = await row(
-        db
-          .from("receipt")
-          .select("status")
-          .eq("id", receipt.id)
-          .eq("companyId", company.id)
-      );
-      return found.status;
-    },
-    /** What the receipt put in the general ledger: account number to amount. */
-    async journal() {
-      const lines = await rows(
-        db
-          .from("journalLine")
-          .select("amount, account!journalLine_accountId_fkey(number)")
-          .eq("documentId", receipt.id)
-          .eq("companyId", company.id)
-      );
-      const byAccount: Record<string, number> = {};
-      for (const line of lines) {
-        const account = line.account?.number ?? "(no number)";
-        byAccount[account] = (byAccount[account] ?? 0) + line.amount;
-      }
-      return byAccount;
-    }
-  })
+    };
+  }
 });

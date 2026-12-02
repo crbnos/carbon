@@ -16305,6 +16305,9 @@ msgstr "로"
 msgid "Into {0}"
 msgstr "{0}(으)로"
 
+msgid "Introduction"
+msgstr ""
+
 msgid "inv"
 msgstr "재고"
 
@@ -17742,6 +17745,9 @@ msgstr "라인 {line}에 계정 번호가 없습니다."
 
 msgid "Line {line}: account {accountNumber} is already on line {firstLine}. Put each account on one line."
 msgstr "라인 {line}: 계정 {accountNumber}은(는) 이미 라인 {firstLine}에 있습니다. 각 계정을 한 라인에만 넣으세요."
+
+msgid "Line {lineNumber}"
+msgstr ""
 
 msgid "line {position}"
 msgstr "{position}번 라인"

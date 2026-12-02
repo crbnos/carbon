@@ -144,6 +144,16 @@ export const ID_REF_COLUMNS: Partial<Record<string, readonly string[]>> = {
 } satisfies IdRefColumns;
 
 /**
+ * The columns that hold row ids inside a JSON value or a longer text
+ * (`receipt:<id>`), which a foreign restore rewrites wherever they stand.
+ */
+export const EMBEDDED_ID_COLUMNS: Partial<Record<string, string>> = {
+  journalLine: "documentLineReference",
+  trackedActivity: "attributes",
+  trackedEntity: "attributes"
+};
+
+/**
  * The ID_REF_COLUMNS that only ever hold a tenant row's id. On a foreign
  * restore a value with no new id is a row the backup doesn't carry (a job
  * operation deleted after its inspection), so it is nulled, as a nullable FK

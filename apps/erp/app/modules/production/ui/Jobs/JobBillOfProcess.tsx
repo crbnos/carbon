@@ -409,6 +409,7 @@ function makeItem(
                 className="max-md:hidden"
               >
                 <a
+                  data-testid={getTestId("action", "operation.openInMes")}
                   href={path.to.external.mesJobOperation(operation.id!)}
                   aria-label={t(msg`Open in MES`)}
                 >
@@ -3328,6 +3329,7 @@ function OperationForm({
                   </Badge>
                 )}
                 <IconButton
+                  data-testid={getTestId("action", "operation.showLabor")}
                   aria-expanded={laborDisclosure.isOpen}
                   icon={<LuChevronRight />}
                   aria-label={

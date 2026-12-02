@@ -54,6 +54,7 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting
 - Create a Net Income account. It is computed (`NET_INCOME_ACCOUNT_ID`).
 - Find a special account by its number. Read it from `accountDefault`.
 - Scope the chart by company. Accounts belong to the `companyGroupId`; journals belong to the `companyId`.
+- Lock a revenue run or its schedule rows before `lockContractPositions` (`shared.service.ts`). Every writer takes it first; opposite orders deadlock (`post-sales-invoice/contract-posting.test.ts`).
 
 ## How it connects
 

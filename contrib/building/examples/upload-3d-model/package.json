@@ -23,7 +23,6 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@tailwindcss/vite": "catalog:",
-    "cross-env": "catalog:",
     "nodemon": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",

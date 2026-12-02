@@ -4,6 +4,7 @@
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { sql } from "kysely";
+import { jsonArrayFrom } from "kysely/helpers/postgres";
 import { seed } from "./company";
 
 type Db = Kysely<KyselyDatabase>;
@@ -116,4 +117,85 @@ export async function lotStripesIn(
   return Object.fromEntries(
     rows.map((row) => [row.projectId ?? "common", Number(row.quantity)])
   );
+}
+
+/** Every lot or serial of an item, in the order they were made, with its stock
+ *  by storage unit (`none` for no storage unit); an empty one is left out. */
+export async function lotsOf(db: Db, companyId: string, itemId: string) {
+  const [entities, stock] = await Promise.all([
+    db
+      .selectFrom("trackedEntity")
+      .select([
+        "id",
+        "quantity",
+        "status",
+        sql<string | null>`attributes ->> 'Split From Entity ID'`.as(
+          "splitFrom"
+        )
+      ])
+      .where("companyId", "=", companyId)
+      .where("itemId", "=", itemId)
+      .orderBy("createdAt")
+      .orderBy("id")
+      .execute(),
+    db
+      .selectFrom("itemLedger")
+      .select(["trackedEntityId", "storageUnitId"])
+      .select((eb) => eb.fn.sum<number>("quantity").as("quantity"))
+      .where("companyId", "=", companyId)
+      .where("itemId", "=", itemId)
+      .groupBy(["trackedEntityId", "storageUnitId"])
+      .having((eb) => eb.fn.sum("quantity"), "!=", 0)
+      .execute()
+  ]);
+  return entities.map((entity) => ({
+    ...entity,
+    quantity: Number(entity.quantity),
+    stock: Object.fromEntries(
+      stock
+        .filter((row) => row.trackedEntityId === entity.id)
+        .map((row) => [row.storageUnitId ?? "none", Number(row.quantity)])
+    )
+  }));
+}
+
+/** A company's tracked activities of the given types, oldest first, each edge
+ *  an entity's id and its quantity. */
+export async function trackedActivities(
+  db: Db,
+  companyId: string,
+  types: string[]
+) {
+  const edge = (
+    rows: { trackedEntityId: string; quantity: string | number }[]
+  ) =>
+    Object.fromEntries(
+      rows.map((row) => [row.trackedEntityId, Number(row.quantity)])
+    );
+  const activities = await db
+    .selectFrom("trackedActivity as activity")
+    .select((eb) => [
+      "activity.type",
+      jsonArrayFrom(
+        eb
+          .selectFrom("trackedActivityInput as input")
+          .select(["input.trackedEntityId", "input.quantity"])
+          .whereRef("input.trackedActivityId", "=", "activity.id")
+      ).as("inputs"),
+      jsonArrayFrom(
+        eb
+          .selectFrom("trackedActivityOutput as output")
+          .select(["output.trackedEntityId", "output.quantity"])
+          .whereRef("output.trackedActivityId", "=", "activity.id")
+      ).as("outputs")
+    ])
+    .where("activity.companyId", "=", companyId)
+    .where("activity.type", "in", types)
+    .orderBy("activity.createdAt")
+    .execute();
+  return activities.map((activity) => ({
+    type: activity.type,
+    inputs: edge(activity.inputs),
+    outputs: edge(activity.outputs)
+  }));
 }

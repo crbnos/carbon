@@ -519,17 +519,25 @@ export async function upsertInspectionMeasurement(
         args.inspectionId,
         "update"
       );
+      // A feature of the lot's plan: another plan's reading would judge its sample.
       const feature = await trx
         .selectFrom("inspectionFeature")
+        .innerJoin(
+          "inspectionSamplingPlan as plan",
+          "plan.inspectionFeatureId",
+          "inspectionFeature.id"
+        )
         .select([
-          "id",
+          "inspectionFeature.id",
           "type",
           "nominalValue",
           "tolerancePlus",
           "toleranceMinus"
         ])
-        .where("id", "=", args.inspectionFeatureId)
-        .where("companyId", "=", args.companyId)
+        .where("inspectionFeature.id", "=", args.inspectionFeatureId)
+        .where("inspectionFeature.companyId", "=", args.companyId)
+        .where("plan.inspectionId", "=", args.inspectionId)
+        .where("plan.companyId", "=", args.companyId)
         .executeTakeFirst();
       if (!feature) throw new Error("Inspection feature not found");
 

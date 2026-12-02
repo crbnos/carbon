@@ -1,6 +1,6 @@
 # @carbon/testing
 
-The helpers Carbon's browser tests are written with, and the test ids the app shares with them. No tests, records or runner live here: they are in `e2e/ui/`.
+The helpers Carbon's browser tests are written with, the test ids the app shares with them, and the pieces CI uses to split and report a browser run. No tests, records or runner live here: they are in `e2e/ui/`.
 
 ## The rules are the test titles
 
@@ -8,49 +8,49 @@ The helpers Carbon's browser tests are written with, and the test ids the app sh
 cd packages/testing && pnpm exec vitest list
 ```
 
-- These tests cover only the `TestFormInput` type. No test in `e2e/database/` covers this package.
-- The package is exercised by the browser flows in `e2e/ui/`. They are run by hand, not in CI, so a rule proven only there can break unseen.
+- These tests cover `TestFormInput`, the test areas a change reaches (`src/areas.ts`), the app image tags (`src/app-image.ts`) and the results table (`src/results-table.ts`). No test in `e2e/database/` covers this package.
+- The helpers are exercised by the browser flows in `e2e/ui/`. CI runs them on main, and on a PR only when someone comments `/e2e` (`.github/workflows/browser-tests.yml`).
 - The test id rules are checks, with their own tests: `ci/checks/src/conformance/ui/unused-test-id.ts` and `ci/checks/src/conformance/ui/no-literal-test-id.ts`.
 
 ## Rules no test proves yet
 
 - `ui` waits for the page to be idle before each step (`createUi`).
-- A tap with `waitForSubmission` fails after 30 seconds when no save starts (`ANSWER_TIMEOUT`).
-- The run's user belongs to exactly one company (`companyOf`).
-- `row` refuses an answer that is not one row.
+- A press that saves fails after 30 seconds when no save starts (`ANSWER_TIMEOUT`).
+- A picker given `any` picks one of its own options, and `ui.save` returns what it picked.
 
 ## Where to start reading
 
 - Test id names and kinds: `TestRegistry`, `getTestId` in `src/registry.ts`.
-- Finding and driving elements: the `Ui` interface and `createUi` in `src/ui.ts`.
-- Declaring a record and giving it to a test: `defineRecord`, `bindRecord`.
-- What every test gets (`ui`, `mes`, `db`, `company`): `test` in `src/helpers.ts`.
-- A form's input type from the app's validator: `TestFormInput`, `form`.
+- Filling forms, pressing buttons and reading pages: the `Ui` interface and `createUi` in `src/ui.ts`.
+- Declaring a record and giving it to a test: `defineRecord`, `bindCreate`, `bindRecord` in `src/record.ts`.
+- What every test gets (`ui`): `test` in `src/helpers.ts`.
+- A form's input type from the app's validator: `TestFormInput`, `form`, `any` in `src/form.ts`.
 - Finished records to copy: `e2e/ui/records/`.
 
 ## Domain terms
 
-- Record — one kind of thing a test makes (a part, an order). It has a `create`, actions and questions.
-- Action — what a user can do to a record. It drives the ERP through `app` and the MES through `mes`, and opens the page it works on.
-- Question — what is true about a record. It only reads `db`. `db` is Carbon's API with the service role key, so it could write: it never does.
-- Test id — `<record>.<verb>` under a kind (action, dialog, form). A field is found by its validator key. Record data is found by its text inside an element that has an id.
-- Submission — a tap that posts a form takes `waitForSubmission`. A tap that only opens a dialog or drawer does not.
-- Settings — `test` reads `CARBON_TEST_*` variables. `e2e/ui/e2e.config.ts` sets them and says what each is.
-- Company — every question filters by `company.id`. A table with no `companyId` is reached through a row that has one.
+- Record — one kind of thing a test makes (a part, an order). Its `create` fills the whole form, makes up with `faker` what the test does not say, and returns it as `entered`.
+- Action — what a user can do to a record. It opens the page it works on and acts as a person does.
+- Assert — under `assert`, what a record's pages must show (`part.assert.hasName`). It reads the page, never the database.
+- Test id — `<record>.<verb>` under a kind (action, dialog, form). An id is for what a test fills, and for the few buttons no name singles out. A field is found by its validator key.
+- Press — a button, tab or radio is found by what it reads (`ui.press("Finalize")`). `saves: true` for the press that posts a form; a plain press for one that only opens a dialog or drawer.
+- Settings — `test` reads `CARBON_TEST_SEED`. `e2e/ui/e2e.config.ts` sets it with the other `CARBON_TEST_*` variables and says what each is.
 - A run makes new records with unique names and leaves them in the company.
 
 ## Never
 
 - Type a test id as a string at the element. Add the name to `TestRegistry` in the change that adds the test, and use `getTestId`.
-- Find an app element by its label, text, CSS or role.
+- Give an element a test id so a test can read it. Read it by its text, role and name (`ui.sees`, `ui.status().sees`, `ui.in`).
+- Find an element by CSS.
 - Sleep or wait a fixed time. Wait for `idle`, a submission or a locator.
-- Import `@carbon/testing/helpers` from app code. It loads the test runner and the API client. App code imports `@carbon/testing` only.
-- Change data through `db`, or put a query in a test. Changes go through the app; queries live in a record.
+- Import `@carbon/testing/helpers` from app code. It loads the test runner. App code imports `@carbon/testing` only.
+- Read or change the database from a browser test. What no page shows is tested in `e2e/database/`.
 
 ## How it connects
 
 - apps and UI packages (`apps/erp`, `apps/mes`, `packages/form`, `packages/react`, `packages/ee`) import `getTestId` from the root export. `src/registry.ts` imports nothing, so it is safe in the browser.
 - e2e/ui imports the helpers. `e2e/ui/test.ts` extends `test` with every record as `carbon`.
+- CI imports `./areas`, `./app-image` and `./results-table` to pick, start and report a browser run.
 - This package must not import app code. A validator is imported by the record, with `import type`.
 - Renaming or removing a test id breaks a fork's tests. Ask first.
 

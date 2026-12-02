@@ -1,0 +1,483 @@
+name: "E2E: browser"
+
+# The browser tests (e2e/ui) on demand: comment `/e2e` on a pull request to
+# run the tests its change reaches (`areasFilter` in @carbon/testing), `/e2e
+# all` for every test, or `/e2e sales purchasing` for some folders. A comment from anyone who is not
+# an owner, member or collaborator of the repository does nothing. The result
+# comes back as one comment on the pull request, edited on each run, and as a
+# commit status on the commit tested.
+#
+# The tests run the pull request's code, so the job that runs them has a
+# read-only token and no secrets, and checks out the commit the pull request
+# was at when the comment came: a commit pushed after it is not tested. Only
+# the jobs before and after it, which run no code of the pull request, can
+# write: one reacts and says it started, the other posts the summary the tests
+# wrote (data, never run).
+#
+# No test job builds the apps. Each tests images of its commit, `carbon/erp`
+# and `carbon/mes`, built as a deployment's are (the root Dockerfile). Every
+# commit on main has them from `Build images`, in vars.IMAGE_REGISTRY. A pull
+# request's commit does not, and only a release branch may write there, so
+# the `images` job builds them once into this repository's packages
+# (ghcr.io), or takes main's when the apps' files are the same.
+#
+# Every commit on main is tested when its images are built; no pull request
+# is, unless someone asks.
+#
+# A pull request that changes this workflow or the suite's settings runs it
+# too, to prove it. A comment runs the workflow as it is on main.
+on:
+  issue_comment:
+    types: [created]
+  workflow_run:
+    workflows: ["Build images"]
+    types: [completed]
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/browser-tests.yml"
+      # The suite's settings (workers, timeouts) are this workflow's too.
+      - "e2e/ui/e2e.config.ts"
+  workflow_dispatch:
+    inputs:
+      folders:
+        description: "Folders of e2e/ui to run, space-separated; empty runs them all"
+        required: false
+        default: ""
+      sha:
+        description: "The commit to test (its images must be built); empty is the branch's newest"
+        required: false
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: browser-tests-${{ github.event.issue.number || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  start:
+    name: Start
+    if: >-
+      (github.event_name != 'issue_comment' && github.event_name != 'workflow_run') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (
+        github.event.issue.pull_request &&
+        (github.event.comment.body == '/e2e' || startsWith(github.event.comment.body, '/e2e ')) &&
+        contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+      issues: write
+      statuses: write
+    outputs:
+      sha: ${{ steps.target.outputs.sha }}
+      pr: ${{ steps.target.outputs.pr }}
+      folders: ${{ steps.target.outputs.folders }}
+      since: ${{ steps.target.outputs.since }}
+      erp: ${{ steps.images.outputs.erp }}
+      mes: ${{ steps.images.outputs.mes }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      # The comment is text someone typed: it reaches the shell only through
+      # the environment, never inside the script.
+      COMMENT: ${{ github.event.comment.body }}
+      INPUT_FOLDERS: ${{ inputs.folders }}
+      INPUT_SHA: ${{ inputs.sha }}
+      # Where Build images puts each commit's images.
+      IMAGES: ${{ vars.IMAGE_REGISTRY }}/carbon
+    steps:
+      - name: Choose the commit and the folders
+        id: target
+        run: |
+          case "$GITHUB_EVENT_NAME" in
+            issue_comment)
+              pr="${{ github.event.issue.number }}"
+              sha=$(gh api "repos/$GH_REPO/pulls/$pr" --jq .head.sha)
+              folders="${COMMENT#/e2e}"
+              since="origin/${{ github.event.repository.default_branch }}"
+              ;;
+            pull_request)
+              pr="${{ github.event.pull_request.number }}"
+              sha="${{ github.event.pull_request.head.sha }}"
+              folders=""
+              since="origin/${{ github.base_ref }}"
+              ;;
+            workflow_run)
+              pr=""
+              sha="${{ github.event.workflow_run.head_sha }}"
+              folders=""
+              since=""
+              ;;
+            *)
+              pr=""
+              sha="${INPUT_SHA:-$GITHUB_SHA}"
+              folders="$INPUT_FOLDERS"
+              since=""
+              ;;
+          esac
+          folders=$(echo "$folders" | tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//')
+          # Folders, or every test, take no change: what is named runs.
+          if [ "$folders" = "all" ]; then folders=""; since=""; fi
+          [ -n "$folders" ] && since=""
+          for folder in $folders; do
+            if ! [[ "$folder" =~ ^[a-z0-9][a-z0-9/._-]*$ ]] || [[ "$folder" == *..* ]]; then
+              echo "::error::\"$folder\" is not a folder of e2e/ui" >&2
+              exit 1
+            fi
+          done
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "pr=$pr" >> "$GITHUB_OUTPUT"
+          echo "folders=$folders" >> "$GITHUB_OUTPUT"
+          echo "since=$since" >> "$GITHUB_OUTPUT"
+
+      # Main's commits have their images; any other's are made by `images`.
+      - name: Find the commit's images
+        id: images
+        env:
+          SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::\"$SHA\" is not a full commit" >&2
+            exit 1
+          fi
+          for app in erp mes; do
+            docker buildx imagetools inspect "$IMAGES/$app:$SHA" > /dev/null 2>&1 || exit 0
+          done
+          echo "erp=$IMAGES/erp:$SHA" >> "$GITHUB_OUTPUT"
+          echo "mes=$IMAGES/mes:$SHA" >> "$GITHUB_OUTPUT"
+
+      - name: React to the comment
+        if: github.event_name == 'issue_comment'
+        run: |
+          gh api --method POST \
+            "repos/$GH_REPO/issues/comments/${{ github.event.comment.id }}/reactions" \
+            -f content=rocket > /dev/null
+
+      - name: Say the run started
+        env:
+          SHA: ${{ steps.target.outputs.sha }}
+          PR: ${{ steps.target.outputs.pr }}
+          FOLDERS: ${{ steps.target.outputs.folders }}
+          SINCE: ${{ steps.target.outputs.since }}
+        run: |
+          run_url="$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
+          gh api --method POST "repos/$GH_REPO/statuses/$SHA" \
+            -f state=pending -f context="E2E: browser" \
+            -f description="Running" -f target_url="$run_url" > /dev/null
+          [ -n "$PR" ] || exit 0
+          scope="every test"
+          [ -n "$SINCE" ] && scope="the tests the change reaches"
+          [ -n "$FOLDERS" ] && scope="\`$FOLDERS\`"
+          body=$(printf '<!-- browser-tests -->\n### ⏳ Browser tests running\nOn %s, for %s. [Follow the run](%s).\n' \
+            "${SHA:0:10}" "$scope" "$run_url")
+          # One comment per pull request, found by its first line and edited.
+          id=$(gh api "repos/$GH_REPO/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- browser-tests -->")) | .id' | tail -1)
+          if [ -n "$id" ]; then
+            gh api --method PATCH "repos/$GH_REPO/issues/comments/$id" -f body="$body" > /dev/null
+          else
+            gh api --method POST "repos/$GH_REPO/issues/$PR/comments" -f body="$body" > /dev/null
+          fi
+
+  # An app's image for a commit that has none: main's, when the app's files
+  # are what main built (the `:src-` tag of build-images.sh); else built here,
+  # once for every shard, into this repository's packages.
+  #
+  # The token here can write packages, so the script that decides and tags is
+  # main's, never the pull request's. The pull request's code runs only inside
+  # the build, which has no token.
+  images:
+    name: carbon/${{ matrix.app }}
+    needs: start
+    if: needs.start.outputs.erp == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        app: [erp, mes]
+    outputs:
+      erp: ${{ steps.image.outputs.erp }}
+      mes: ${{ steps.image.outputs.mes }}
+    env:
+      SHA: ${{ needs.start.outputs.sha }}
+      PUBLISHED: ${{ vars.IMAGE_REGISTRY }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.start.outputs.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          path: .trusted
+          sparse-checkout: .github/scripts
+      # A registry's name is lower case; an owner's need not be.
+      - id: registry
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v4
+        with:
+          cleanup: false
+      - id: plan
+        run: .trusted/.github/scripts/build-images.sh ${{ matrix.app }}
+        env:
+          REGISTRY: ${{ steps.registry.outputs.name }}
+      # Main built these files already: its image is the one to test.
+      - id: published
+        env:
+          SRC: ${{ steps.plan.outputs.src }}
+        run: |
+          image="$PUBLISHED/carbon/${{ matrix.app }}:$SRC"
+          if [ -n "$PUBLISHED" ] && docker buildx imagetools inspect "$image" > /dev/null 2>&1; then
+            echo "image=$image" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.published.outputs.image == '' && steps.plan.outputs.action == 'retag'
+        run: docker buildx imagetools create --tag "$IMAGE:$SHA" --tag "$IMAGE:$SRC" "$IMAGE:$FROM"
+        env:
+          IMAGE: ${{ steps.plan.outputs.image }}
+          FROM: ${{ steps.plan.outputs.from }}
+          SRC: ${{ steps.plan.outputs.src }}
+      - if: steps.published.outputs.image == '' && steps.plan.outputs.action == 'build'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ${{ steps.plan.outputs.file }}
+          target: ${{ steps.plan.outputs.target }}
+          build-args: ${{ steps.plan.outputs.args }}
+          # source links the package to this repository, which lets the
+          # workflow token push to it and read it.
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ needs.start.outputs.sha }}
+          push: true
+          tags: |
+            ${{ steps.plan.outputs.image }}:${{ needs.start.outputs.sha }}
+            ${{ steps.plan.outputs.image }}:${{ steps.plan.outputs.src }}
+          platforms: linux/amd64
+          provenance: false
+      - id: image
+        env:
+          PUBLISHED_IMAGE: ${{ steps.published.outputs.image }}
+          BUILT_IMAGE: ${{ steps.plan.outputs.image }}:${{ needs.start.outputs.sha }}
+        run: echo "${{ matrix.app }}=${PUBLISHED_IMAGE:-$BUILT_IMAGE}" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Browser tests
+    needs: [start, images]
+    # `images` is skipped for a commit that has its images.
+    if: ${{ !cancelled() && needs.start.result == 'success' && needs.images.result != 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: read
+    # Four machines, each with its own stack and a quarter of the tests
+    # (`e2e run --shard`): the tests take ten minutes on one, the setup under
+    # two.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      # The apps under test.
+      CARBON_TEST_ERP_IMAGE: ${{ needs.start.outputs.erp || needs.images.outputs.erp }}
+      CARBON_TEST_MES_IMAGE: ${{ needs.start.outputs.mes || needs.images.outputs.mes }}
+      FOLDERS: ${{ needs.start.outputs.folders }}
+      # The tests this change reaches, by the files it changed since the
+      # base's branch; empty runs every test.
+      CHANGED: ${{ needs.start.outputs.since && format('--changed-since {0}', needs.start.outputs.since) || '' }}
+    steps:
+      # Before any of the pull request's code is here: the images, with a
+      # login this job then gives up. A package of this repository is private
+      # until someone makes it public.
+      - name: Pull the apps' images
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker pull --quiet "$CARBON_TEST_ERP_IMAGE"
+          docker pull --quiet "$CARBON_TEST_MES_IMAGE"
+          docker logout ghcr.io
+
+      # The pull request's code: the token is not left in .git/config for it.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.start.outputs.sha }}
+          persist-credentials: false
+          # The base's branch and the merge base, for --changed-since; no
+          # file contents but the commit's.
+          fetch-depth: 0
+          filter: blob:none
+      - parallel:
+          - uses: pnpm/action-setup@v6
+          - uses: actions/setup-node@v7
+            with:
+              node-version-file: .nvmrc
+              package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+
+      # crbn makes every key of the stack but the session's, which it and the
+      # built apps read from .env. The tests cover the enterprise edition's
+      # features (approvals, rules, accounting), which a local stack runs
+      # without a licence.
+      - name: Write the stack's settings
+        run: |
+          {
+            echo "SESSION_SECRET=$(openssl rand -hex 32)"
+            echo "CARBON_EDITION=enterprise"
+          } > .env
+
+      # Neither waits for the other.
+      - parallel:
+          # Every service the apps use, migrated, with the demo company and
+          # the test user seeded, then analyzed (a new database has no
+          # statistics, and a query planned without them can time out).
+          # No dev server: the tests start the apps'
+          # images. The committed database types are not written again (the
+          # database tests check they match the migrations).
+          - name: Start the stack
+            run: packages/dev/bin/crbn up --no-apps --minimal --no-portless --no-hibernate --no-regen
+          - name: Install the browser
+            working-directory: e2e/ui
+            run: pnpm exec e2e-web install chromium --with-deps
+
+      # `e2e run` itself, not the `ui` script, which builds the checkout first.
+      # A failed test fails the step; the summary is written either way.
+      - name: Run the tests
+        id: run
+        # No retry: a test that fails once has failed, and a second try of one
+        # that cannot pass doubles its time.
+        # A shard of a small selection can have no test.
+        env:
+          # Where the result's table links a failed line.
+          CARBON_TEST_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ needs.start.outputs.sha }}/e2e/ui
+          E2E_TELEMETRY_DISABLED: "1"
+        working-directory: e2e/ui
+        run: pnpm exec e2e run $FOLDERS $CHANGED --retries 0 --shard ${{ matrix.shard }}/4 --pass-with-no-tests
+
+      - name: Keep the summary and the traces
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-tests-${{ matrix.shard }}
+          path: |
+            e2e/ui/.e2e/summary.md
+            e2e/ui/.e2e/report.json
+            e2e/ui/.e2e/results
+            e2e/ui/.e2e/app.log
+          if-no-files-found: warn
+          retention-days: 14
+
+  # The four shards' results as one table. It runs the pull request's code
+  # (the renderer), so it has no token that can write.
+  result:
+    name: Result
+    needs: [start, test]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ needs.start.outputs.sha }}
+          sparse-checkout: |
+            packages/testing/src
+            .nvmrc
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: browser-tests-*
+          path: shards
+      # Node runs the TypeScript as it is: nothing is installed.
+      - name: Make the table
+        env:
+          CARBON_TEST_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ needs.start.outputs.sha }}/e2e/ui
+        run: |
+          mkdir report
+          node packages/testing/src/merge-results.ts shards/*/report.json > report/results.md
+          cat shards/*/summary.md > report/summary.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: browser-tests
+          path: report
+          retention-days: 14
+
+  report:
+    name: Report
+    needs: [start, test, result]
+    if: ${{ !cancelled() && needs.start.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+      issues: write
+      statuses: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SHA: ${{ needs.start.outputs.sha }}
+      PR: ${{ needs.start.outputs.pr }}
+      FOLDERS: ${{ needs.start.outputs.folders }}
+      SINCE: ${{ needs.start.outputs.since }}
+      RESULT: ${{ needs.test.result }}
+    steps:
+      # The summary the tests wrote: posted as text, never run.
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: browser-tests
+          path: report
+
+      - name: Post the result
+        run: |
+          run_url="$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
+          case "$RESULT" in
+            success) state=success; description="Passed" ;;
+            *) state=failure; description="Failed" ;;
+          esac
+          gh api --method POST "repos/$GH_REPO/statuses/$SHA" \
+            -f state="$state" -f context="E2E: browser" \
+            -f description="$description" -f target_url="$run_url" > /dev/null
+
+          # The comment is the table; the run's page has every failure in full.
+          summary=report/summary.md
+          if [ -s report/results.md ]; then
+            result=$(cat report/results.md)
+          else
+            result="### 🔴 Browser tests did not run
+          The run ended before the tests: [read its log]($run_url)."
+          fi
+          scope="every test"
+          [ -n "$SINCE" ] && scope="the tests the change reaches"
+          [ -n "$FOLDERS" ] && scope="\`$FOLDERS\`"
+          body=$(printf '<!-- browser-tests -->\n%s\n\n<sub>On %s, for %s · [each failure in full, the traces and the apps'"'"' log](%s) · comment `/e2e` to run again, `/e2e all` for every test</sub>\n' \
+            "$result" "${SHA:0:10}" "$scope" "$run_url")
+          cat "$summary" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          [ -n "$PR" ] || exit 0
+          # One comment per pull request, found by its first line and edited.
+          id=$(gh api "repos/$GH_REPO/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- browser-tests -->")) | .id' | tail -1)
+          if [ -n "$id" ]; then
+            gh api --method PATCH "repos/$GH_REPO/issues/comments/$id" -f body="$body" > /dev/null
+          else
+            gh api --method POST "repos/$GH_REPO/issues/$PR/comments" -f body="$body" > /dev/null
+          fi

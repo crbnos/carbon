@@ -1124,9 +1124,24 @@ export const getPlanningPeriods = defineServiceFn({
  */
 export const getCountries = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: "employee",
+  // The same for everyone, and read by a user being onboarded.
+  permission: "authenticated",
   async run(ctx) {
     return unwrap(ctx, await service.getCountries(ctx.asCaller.supabase));
+  }
+});
+
+/**
+ * Get every ISO currency code and its name
+ *
+ * @mcp read
+ */
+export const getCurrencyCodes = defineServiceFn({
+  input: z.record(z.string(), z.unknown()),
+  // The same for everyone, and read by a user being onboarded.
+  permission: "authenticated",
+  async run(ctx) {
+    return unwrap(ctx, await service.getCurrencyCodes(ctx.asCaller.supabase));
   }
 });
 

@@ -16,15 +16,15 @@ Drive the running app through the changed flows like a user would, verify result
 - Nothing: infer targets from the branch diff
 - `/test smoke`, or "smoke test" after booting a stack or a wide change: skip Steps 1–7 and run [Sweep every core module](#sweep-every-core-module) instead.
 
-## Step 1: See what is already known
+## Step 1: See what a test already does
 
 ```bash
-ls e2e/ui/*/*.e2e.ts e2e/ui/records/*/*.ts   # what a test already does
-ls .ai/playbooks/                            # hints on reaching a page
+ls e2e/ui/*/*.e2e.ts e2e/ui/records/*/*.ts
 ```
 
-- A **browser test** covers the flow → run it (`pnpm --filter @carbon/e2e ui <module>`). Drive by hand only what it does not check.
-- A **playbook** matches (e.g. `create-sales-order.md`) → use its route, setup and selector notes. It is old: believe the page, not the playbook, and never report a step as passed because a playbook says so.
+A browser test covers the flow → run it (`pnpm --filter @carbon/e2e ui <module>`), and drive by hand only what it does not check. Its record shows how the page is reached.
+
+A flow with no test may have notes in `.ai/playbooks/`. They are old: believe the page, not the notes, and never report a step as passed because they say so.
 
 ## Step 2: Decide what to test
 
@@ -46,6 +46,14 @@ For each workflow, list the steps a user performs: **navigate → fill → submi
 ## Step 4: Login
 
 Invoke `/auth`. If it fails, STOP and report.
+
+Before the first step:
+
+- Mail is really sent when `.env.local` has `RESEND_API_KEY` and no `SMTP_*`. Use records with no contact email, or the action that posts without emailing.
+- Set `AGENT_BROWSER_SESSION` to a name of your own: the default session is shared, and another agent can move its page under you.
+- A button that does nothing on a page opened by URL: the page may not be hydrated (no `__react*` key on the button). Reload and wait.
+- `agent-browser eval` takes no top-level `await`: return the promise. `agent-browser screenshot` needs an absolute path.
+- The demo data's "ITAR spacecraft" rule opens a "Rule Violation" dialog on sales lines and invoices until the customer has a US ship-to location.
 
 ## Step 5: Execute each test
 
@@ -107,7 +115,7 @@ Success: redirect to a detail page / URL change, success toast, record visible i
 
 1. **The flow must keep working** and answers the three questions in `.claude/rules/testing.md` → write a browser test in `e2e/ui` (`packages/testing/AGENTS.md`), run it, and delete the playbook it replaces. What Postgres alone decides is a database test instead. If the request did not ask for tests, name the flow in the report and ask.
 2. **Anything worth knowing about the page** (the data it needs, a field that behaves oddly, why a step is there) → a comment in that test or its record, where a change to the page makes it fail.
-3. **Nothing else is kept.** Never write or update a playbook: the folder is being emptied. The evidence of this run goes in the run log and the PR.
+3. **Nothing else is kept.** Never write the steps down in a file of their own. The evidence of this run goes in the run log and the PR.
 
 A bug you meet is fixed or filed, never written down as a known failure.
 

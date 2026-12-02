@@ -409,6 +409,11 @@ export async function getCountries(client: SupabaseClient<Database>) {
   return client.from("country").select("*").order("name");
 }
 
+/** Every ISO currency, by name. */
+export async function getCurrencyCodes(client: SupabaseClient<Database>) {
+  return client.from("currencyCode").select("code, name").order("name");
+}
+
 /**
  * Timezone names from the database's own tzdata (pg_timezone_names via the
  * get_timezone_names RPC) — the authoritative list for what AT TIME ZONE
@@ -15228,6 +15233,8 @@ export async function createDocument(
       if (existingShipmentId && !shipment.data)
         throw new NotFoundError("Shipment not found");
       const hasShipment = !!shipment.data?.id;
+      if (hasShipment && shipment.data!.status !== "Draft")
+        throw new Error(`Cannot re-source a ${shipment.data!.status} shipment`);
 
       // Group jobs by sales order line ID
       const jobsBySalesOrderLine = (jobs.data || []).reduce<
@@ -17053,13 +17060,32 @@ export async function resolveAccountingPeriod(
       "closedAt"
     ])
     .where("companyId", "=", companyId);
-  let period = await periods
+  const requested = periods
     .where("startDate", "<=", requestedDate)
     .where("endDate", ">=", requestedDate)
     .orderBy("startDate")
-    .orderBy("id")
-    .forUpdate()
-    .executeTakeFirst();
+    .orderBy("id");
+  const isCurrent = async (candidate: {
+    startDate: string;
+    endDate: string;
+  }) => {
+    const today = datetime
+      .today(await resolveCompanyTimeZone(db, companyId))
+      .toString();
+    return candidate.startDate <= today && candidate.endDate >= today;
+  };
+  const found = mode === "current" ? await requested.executeTakeFirst() : null;
+  const activates =
+    found && found.status !== "Active" ? await isCurrent(found) : false;
+
+  // A close waits for a share of the row, and two postings can hold one at
+  // once. Alone with the row, a posting that then waits for its journal number
+  // deadlocks with one that has its number and writes its journal, whose
+  // trigger takes a share. Only the month's first posting, which activates the
+  // period, takes it alone.
+  let period = await (
+    activates ? requested.forUpdate() : requested.forShare()
+  ).executeTakeFirst();
 
   const isClosed =
     period &&
@@ -17073,7 +17099,7 @@ export async function resolveAccountingPeriod(
       .where("closedAt", "is", null)
       .orderBy("startDate")
       .orderBy("id")
-      .forUpdate()
+      .forShare()
       .executeTakeFirst();
     if (!period) {
       throw new Error(
@@ -17135,24 +17161,26 @@ export async function resolveAccountingPeriod(
     }
   }
 
-  if (mode === "current" && period.status !== "Active") {
-    const today = datetime
-      .today(await resolveCompanyTimeZone(db, companyId))
-      .toString();
-    if (period.startDate <= today && period.endDate >= today) {
-      await db
-        .updateTable("accountingPeriod")
-        .set({ status: "Inactive" })
-        .where("companyId", "=", companyId)
-        .where("status", "=", "Active")
-        .execute();
-      await db
-        .updateTable("accountingPeriod")
-        .set({ status: "Active" })
-        .where("companyId", "=", companyId)
-        .where("id", "=", period.id)
-        .execute();
-    }
+  // A period that stopped being Active since it was found, with only a share of
+  // it held, is left for the next posting to activate.
+  if (
+    mode === "current" &&
+    period.status !== "Active" &&
+    (activates || !found) &&
+    (await isCurrent(period))
+  ) {
+    await db
+      .updateTable("accountingPeriod")
+      .set({ status: "Inactive" })
+      .where("companyId", "=", companyId)
+      .where("status", "=", "Active")
+      .execute();
+    await db
+      .updateTable("accountingPeriod")
+      .set({ status: "Active" })
+      .where("companyId", "=", companyId)
+      .where("id", "=", period.id)
+      .execute();
   }
   return {
     id: period.id,
