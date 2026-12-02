@@ -1,6 +1,6 @@
--- What the SQL tests expect of a database in use, for the empty one CI builds:
--- every trigger on (`crbn e2e` turns the listeners' off), and
--- one company with the rows they look up. CI runs it once, before them.
+-- What the SQL tests expect of a database in use, for the empty one crbn test
+-- builds: every trigger on (it turns the listeners' off), and one company with
+-- the rows they look up. crbn test runs it once, before them.
 \set ON_ERROR_STOP on
 BEGIN;
 

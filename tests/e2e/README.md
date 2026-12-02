@@ -9,11 +9,11 @@ These drive the built ERP and the built MES in a browser, in production mode, an
 | `records/made-up.ts` | What records fill forms with: an address, a person, a later date |
 | `test.ts` | `test` with every record as `carbon`; a new record gets one line here |
 | `onboarding.setup.e2e.ts` | Signs in once, onboards a new company with no demo data, and saves the session the tests use in both apps |
-| `e2e.config.ts` | What a run starts and where: free ports, this checkout's stack (`.env.local`: its API and the user) |
+| `e2e.config.ts` | What a run starts and where: free ports, and the run's own stack, which `crbn test` hands it |
 | `serve.ts` | Starts `apps/erp/build` and `apps/mes/build` |
 | `.e2e/` | What a run leaves, with the saved session and the two apps' log, `app.log` (ignored) |
 
-With the stack's services up (`crbn up`; its dev servers are not used). The script builds both apps first, which takes no time when nothing changed, and the first run installs the browser:
+`crbn test --e2e` (the `e2e` script) brings its own stack, builds both apps (no time when nothing changed), and runs the tests in Playwright's runner image, so nothing installs a browser. No `crbn up` is needed:
 
 ```bash
 pnpm --filter @carbon/tests e2e                    # every test
@@ -22,13 +22,15 @@ pnpm --filter @carbon/tests e2e:watch purchasing   # in a browser you can watch,
 pnpm --filter @carbon/tests e2e:watch purchasing --step   # and one step at a time, when you press a key
 ```
 
-CI does not run these tests on a pull request: run them here before you open one. CI runs them for every commit on `main`, when Build images has made that commit's images.
+On macOS the runner reaches the apps over the host's network: turn on host networking in Docker Desktop (Settings, Resources, Network), or use OrbStack. Two runs in one checkout share `apps/*/build` and `.e2e/`: run one at a time.
+
+CI does not run these tests unless asked: run them here before you open a pull request.
 
 To run them in CI for a pull request, comment `/e2e` (an owner, member or collaborator of the repository): the tests the change reaches, `/e2e all` for every test, or `/e2e sales purchasing` for some folders. The test jobs never build the apps. They test images of the commit, `carbon/erp` and `carbon/mes`, built as a deployment's are: main's commits have them from Build images, and for a pull request one job builds them once (or takes main's, when the apps' files are the same). The result comes back as one comment on the pull request, edited on each run, with an "E2E: browser" status on the commit and the traces in the run's artifacts (`.github/workflows/browser-tests.yml`).
 
-`serve.ts` starts those images in place of the checkout's build when `CARBON_TEST_ERP_IMAGE` and `CARBON_TEST_MES_IMAGE` name them. They run on the machine's own network, which only Linux gives a container.
+`serve.ts` starts those images in place of the checkout's build when `CARBON_TEST_ERP_IMAGE` and `CARBON_TEST_MES_IMAGE` name them (`crbn test --e2e --erp-image … --mes-image …`).
 
-Run it through that script: it turns off the runner's usage telemetry, which is on by default (`E2E_TELEMETRY_DISABLED`).
+`crbn test` turns off the runner's usage telemetry, which is on by default (`E2E_TELEMETRY_DISABLED`).
 
 The login page signs the test user in by email alone (the `DEV_BYPASS_EMAIL` shortcut). In a production build that needs `CARBON_TEST_SIGN_IN=1`, which the run sets, and works only where the apps and the database API are all on this machine.
 

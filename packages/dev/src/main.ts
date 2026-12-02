@@ -5,7 +5,6 @@
 import { defineCommand, runMain } from "citty";
 import { copy, envSync } from "./commands/copy.js";
 import { down } from "./commands/down.js";
-import { e2e } from "./commands/e2e.js";
 import { initWorktree } from "./commands/init.js";
 import { listWorktrees } from "./commands/list.js";
 import { migrate } from "./commands/migrate.js";
@@ -213,21 +212,6 @@ const main = defineCommand({
               ci: runsInCi,
               dumpSchemas: args["dump-service-schemas"] === true
             })
-    }),
-    e2e: defineCommand({
-      meta: {
-        description:
-          "Build the empty database the e2e database tests run on, and leave it and its API running (Vitest runs the tests)"
-      },
-      args: {
-        "all-triggers": {
-          type: "boolean",
-          default: false,
-          description:
-            "Keep the triggers no test reads: live updates and the search index"
-        }
-      },
-      run: ({ args }) => e2e({ allTriggers: args["all-triggers"] === true })
     }),
     test: defineCommand({
       meta: {
