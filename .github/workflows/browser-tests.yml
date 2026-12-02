@@ -142,11 +142,18 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
+    # Four machines, each with its own stack and a quarter of the tests
+    # (`e2e run --shard`): the tests take ten minutes on one, the setup under
+    # two.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     env:
       FOLDERS: ${{ needs.start.outputs.folders }}
       # The tests this change reaches, by the files it changed since the
       # base's branch; empty runs every test.
-      CHANGED: ${{ needs.start.outputs.since && format('--changed-since {0} --pass-with-no-tests', needs.start.outputs.since) || '' }}
+      CHANGED: ${{ needs.start.outputs.since && format('--changed-since {0}', needs.start.outputs.since) || '' }}
     steps:
       # The pull request's code: the token is not left in .git/config for it.
       - uses: actions/checkout@v7
@@ -210,13 +217,15 @@ jobs:
         id: run
         # No retry: a test that fails once has failed, and a second try of one
         # that cannot pass doubles its time.
+        # A shard of a small selection can have no test.
         env:
           # Where the result's table links a failed line.
           CARBON_TEST_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ needs.start.outputs.sha }}/e2e/ui
-        run: pnpm --filter @carbon/e2e ui $FOLDERS $CHANGED --retries 0
+        run: pnpm --filter @carbon/e2e ui $FOLDERS $CHANGED --retries 0 --shard ${{ matrix.shard }}/4 --pass-with-no-tests
 
+      # One shard's: the build is the same in all four.
       - uses: actions/cache/save@v6
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 1 }}
         with:
           path: |
             .turbo/cache
@@ -227,9 +236,8 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: browser-tests
+          name: browser-tests-${{ matrix.shard }}
           path: |
-            e2e/ui/.e2e/results.md
             e2e/ui/.e2e/summary.md
             e2e/ui/.e2e/report.json
             e2e/ui/.e2e/results
@@ -237,9 +245,49 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  # The four shards' results as one table. It runs the pull request's code
+  # (the renderer), so it has no token that can write.
+  result:
+    name: Result
+    needs: [start, test]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ needs.start.outputs.sha }}
+          sparse-checkout: |
+            packages/testing/src
+            .nvmrc
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: browser-tests-*
+          path: shards
+      # Node runs the TypeScript as it is: nothing is installed.
+      - name: Make the table
+        env:
+          CARBON_TEST_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ needs.start.outputs.sha }}/e2e/ui
+        run: |
+          mkdir report
+          node packages/testing/src/merge-results.ts shards/*/report.json > report/results.md
+          cat shards/*/summary.md > report/summary.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: browser-tests
+          path: report
+          retention-days: 14
+
   report:
     name: Report
-    needs: [start, test]
+    needs: [start, test, result]
     if: ${{ !cancelled() && needs.start.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

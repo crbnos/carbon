@@ -3,7 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { renderResultsTable, type TableResult } from "./results-table";
+import {
+  mergeReports,
+  renderResultsTable,
+  type TableResult
+} from "./results-table";
 
 const passed: TableResult = {
   status: "passed",
@@ -63,6 +67,21 @@ describe("renderResultsTable", () => {
     expect(table).toContain("### 🔴 Browser tests: 1 failed, 1 passed");
     expect(table).toContain(
       "| 🔴 | **invoicing** › a paid invoice \\| is \\<b\\>closed\\</b\\> | purchaseInvoice.assert.hasStatus: the page does not show Open: expect.toBeVisible<br><sub>[purchase-invoice.ts:80](https://example.test/records/invoicing/purchase-invoice.ts#L80)</sub> | 2m 05s |"
+    );
+  });
+});
+
+describe("mergeReports", () => {
+  it("is every shard's results, with the time of the slowest", () => {
+    const slow = report([failed]);
+    const merged = mergeReports([
+      report([passed]),
+      { run: { ...slow.run, durationMs: 300_000 } }
+    ]);
+    expect(merged.run.results).toEqual([passed, failed]);
+    expect(merged.run.summary.passed).toBe(1);
+    expect(renderResultsTable(merged)).toContain(
+      "### 🔴 Browser tests: 1 failed, 1 passed <sub>in 5m 00s</sub>"
     );
   });
 });

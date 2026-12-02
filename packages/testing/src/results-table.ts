@@ -137,6 +137,24 @@ export function renderResultsTable(
   return `${lines.join("\n")}\n`;
 }
 
+/**
+ * The reports of a run split over machines (`e2e run --shard`), as one: every
+ * result, the counts added, and the time of the slowest, which is how long
+ * the run took.
+ */
+export function mergeReports(reports: readonly TableReport[]): TableReport {
+  const runs = reports.map((report) => report.run);
+  return {
+    run: {
+      durationMs: Math.max(0, ...runs.map((run) => run.durationMs ?? 0)),
+      summary: {
+        passed: runs.reduce((total, run) => total + run.summary.passed, 0)
+      },
+      results: runs.flatMap((run) => run.results)
+    }
+  };
+}
+
 /** Writes the table as `results.md` beside `report.json`. */
 export function resultsTable(options: ResultsTableOptions = {}): Reporter {
   return {
