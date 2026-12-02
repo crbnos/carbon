@@ -53,12 +53,20 @@ export const workerDatabase = (): Db =>
     dialect: new PostgresDialect({ pool: globalThis.databaseConnection })
   });
 
-const openPool = (max: number) =>
-  new Pool({
+function openPool(max: number): Pool {
+  const pool = new Pool({
     connectionString: localDatabaseUrl(),
     max,
     application_name: testFile()
   });
+  // As the process pool does (`@carbon/database/client`): a client whose
+  // session the server ends while in use must fail its test's queries, not
+  // the worker.
+  pool.on("connect", (client) => {
+    client.on("error", () => undefined);
+  });
+  return pool;
+}
 
 /** Opens a connection that closes itself: the test's `connect` fixture. */
 export type Connect = typeof connectLocalTestDatabase;

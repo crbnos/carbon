@@ -7,6 +7,7 @@
 // revenue plan, and a VOID negates and normalizes. The pure planner is pinned
 // first; the rest runs against the live database on `paymentFixture`'s company.
 
+import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { EMPTY_POSITION } from "@carbon/database/contract-position";
 import type { SalesPostingAccount } from "@carbon/database/sales-posting-amounts";
 import { seed } from "@e2e/helpers/company";
@@ -15,15 +16,24 @@ import {
   type InvoicedCompany,
   createInvoicedCompany
 } from "@e2e/helpers/payment";
+import { backendPid } from "@e2e/helpers/row-lock-race";
+import { holdInDraftRun } from "@e2e/helpers/run";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
-import { proposeRevenueRecognitionRun } from "~/modules/accounting/accounting.service";
+import {
+  deleteRevenueRecognitionRun,
+  proposeRevenueRecognitionRun,
+  recalculateRevenueRecognitionRun
+} from "~/modules/accounting/accounting.service";
 import {
   planContractInvoiceLine,
   postSalesInvoice
 } from "~/modules/invoicing/invoicing.service";
-import { invokePosting } from "~/modules/shared/shared.service";
+import {
+  invokePosting,
+  lockContractPositions
+} from "~/modules/shared/shared.service";
 
 const leaf = (id: string, accountClass: string): SalesPostingAccount => ({
   id,
@@ -579,4 +589,239 @@ test("a negative catch-up month raises the position, so its schedule row comes o
   expect((await c.ledger()).map((entry) => Number(entry.assetAmount))).toEqual([
     1000, -1000
   ]);
+});
+
+/** Waits until `count` connections are queued behind `blockerPid`, directly or
+ *  behind another waiter. */
+async function waitForBlockedConnections(
+  db: Kysely<KyselyDatabase>,
+  blockerPid: number,
+  count: number
+) {
+  const deadline = performance.now() + 15_000;
+  while (performance.now() < deadline) {
+    const { rows } = await sql<{ blocked: number }>`
+      WITH RECURSIVE waiting AS (
+        SELECT ${blockerPid}::int AS pid
+        UNION
+        SELECT a.pid FROM pg_stat_activity a, waiting w
+        WHERE w.pid = ANY(pg_blocking_pids(a.pid))
+      )
+      SELECT count(*)::int - 1 AS blocked FROM waiting
+    `.execute(db);
+    if ((rows[0]?.blocked ?? 0) >= count) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error(`Expected ${count} connections to wait for the held lock`);
+}
+
+test("voiding a contract invoice while a Draft run holding its deferral is recalculated does not deadlock", async ({
+  connect,
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+  const blocker = await connect();
+  const recalculating = await connect();
+  const voiding = await connect();
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let holding: Promise<void> | undefined;
+  try {
+    const c = await contractFixture(company, {
+      revenue: [{ month: "2026-09", amount: 1000 }]
+    });
+    const invoiceId = await c.postInvoice(1000);
+    // A Draft run holds a deferral of the contract invoice and one of
+    // another invoice, so the void leaves the run standing.
+    const lines = await db
+      .selectFrom("salesInvoiceLine")
+      .select(["id", "invoiceId"])
+      .where("companyId", "=", company.companyId)
+      .where("invoiceId", "in", [invoiceId, company.invoiceId])
+      .execute();
+    const lineOf = (id: string) =>
+      lines.find((line) => line.invoiceId === id)!.id;
+    const scheduleIds = [
+      `${company.companyId}-voided-deferral`,
+      `${company.companyId}-other-deferral`
+    ];
+    await db
+      .insertInto("revenueRecognitionSchedule")
+      .values(
+        [lineOf(invoiceId), lineOf(company.invoiceId)].map(
+          (salesInvoiceLineId, index) => ({
+            id: scheduleIds[index]!,
+            type: "Deferral" as const,
+            status: "Planned" as const,
+            salesInvoiceLineId,
+            periodStart: "2026-09-01",
+            periodEnd: "2026-09-15",
+            scheduledDate: "2026-09-15",
+            amount: 100,
+            debitAccountId: company.account("control"),
+            creditAccountId: company.account("sales"),
+            companyId: company.companyId,
+            createdBy: "system"
+          })
+        )
+      )
+      .execute();
+    const runId = await holdInDraftRun(db, company.companyId, scheduleIds);
+    const blockerPid = await backendPid(blocker);
+
+    // A proposal in flight holds the position lock: the recalculation
+    // (holding its run) queues on it first, then the void.
+    let held!: () => void;
+    const isHeld = new Promise<void>((resolve) => {
+      held = resolve;
+    });
+    holding = blocker.transaction().execute(async (trx) => {
+      await lockContractPositions(trx, company.companyId);
+      held();
+      await released;
+    });
+    await isHeld;
+
+    const handles = (conn: Kysely<KyselyDatabase>) =>
+      handlesOf({ db: conn, companyId: company.companyId, userId: "system" });
+    const recalculation = invokePosting(
+      handles(recalculating),
+      "recalculate-revenue-recognition-run",
+      { runId },
+      recalculateRevenueRecognitionRun
+    );
+    await waitForBlockedConnections(db, blockerPid, 1);
+    const voided = invokePosting(
+      handles(voiding),
+      "post-sales-invoice",
+      { type: "void", invoiceId },
+      postSalesInvoice
+    );
+    await waitForBlockedConnections(db, blockerPid, 2);
+    release();
+    await holding;
+
+    const [recalculated, voidResult] = await Promise.all([
+      recalculation,
+      voided
+    ]);
+    expect([recalculated.error, voidResult.error]).toEqual([null, null]);
+    expect(
+      await db
+        .selectFrom("revenueRecognitionSchedule")
+        .select("id")
+        .where("id", "in", scheduleIds)
+        .execute()
+    ).toEqual([{ id: scheduleIds[1] }]);
+  } finally {
+    // A failed wait must not leave the position lock held past the test.
+    release();
+    await holding?.catch(() => undefined);
+  }
+});
+
+test("voiding a contract invoice while its Draft run is deleted does not deadlock", async ({
+  connect,
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+  const blocker = await connect();
+  const deleting = await connect();
+  const voiding = await connect();
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let holding: Promise<void> | undefined;
+  try {
+    const c = await contractFixture(company, {
+      revenue: [{ month: "2026-09", amount: 1000 }]
+    });
+    const invoiceId = await c.postInvoice(1000);
+    const line = await db
+      .selectFrom("salesInvoiceLine")
+      .select("id")
+      .where("companyId", "=", company.companyId)
+      .where("invoiceId", "=", invoiceId)
+      .executeTakeFirstOrThrow();
+    const scheduleId = `${company.companyId}-deleted-run-deferral`;
+    await db
+      .insertInto("revenueRecognitionSchedule")
+      .values({
+        id: scheduleId,
+        type: "Deferral",
+        status: "Planned",
+        salesInvoiceLineId: line.id,
+        periodStart: "2026-09-01",
+        periodEnd: "2026-09-15",
+        scheduledDate: "2026-09-15",
+        amount: 100,
+        debitAccountId: company.account("control"),
+        creditAccountId: company.account("sales"),
+        companyId: company.companyId,
+        createdBy: "system"
+      })
+      .execute();
+    const runId = await holdInDraftRun(db, company.companyId, [scheduleId]);
+    const blockerPid = await backendPid(blocker);
+
+    // The run row is held, so the delete queues on it first. Without the
+    // position lock first, the void then took the schedule row and queued
+    // behind the delete for the run: on release the delete waited for the
+    // void's schedule row and the void for the delete's run.
+    let held!: () => void;
+    const isHeld = new Promise<void>((resolve) => {
+      held = resolve;
+    });
+    holding = blocker.transaction().execute(async (trx) => {
+      await trx
+        .selectFrom("revenueRecognitionRun")
+        .select("id")
+        .where("id", "=", runId)
+        .forUpdate()
+        .execute();
+      held();
+      await released;
+    });
+    await isHeld;
+
+    const deleted = deleteRevenueRecognitionRun(deleting, {
+      runId,
+      companyId: company.companyId,
+      userId: "system"
+    }).then(
+      () => null,
+      (error: unknown) => error
+    );
+    await waitForBlockedConnections(db, blockerPid, 1);
+    const voided = invokePosting(
+      handlesOf({
+        db: voiding,
+        companyId: company.companyId,
+        userId: "system"
+      }),
+      "post-sales-invoice",
+      { type: "void", invoiceId },
+      postSalesInvoice
+    );
+    await waitForBlockedConnections(db, blockerPid, 2);
+    release();
+    await holding;
+
+    const [deleteError, voidResult] = await Promise.all([deleted, voided]);
+    expect([deleteError, voidResult.error]).toEqual([null, null]);
+    expect(
+      await db
+        .selectFrom("revenueRecognitionSchedule")
+        .select("id")
+        .where("id", "=", scheduleId)
+        .execute()
+    ).toEqual([]);
+  } finally {
+    // A failed wait must not leave the run locked past the test.
+    release();
+    await holding?.catch(() => undefined);
+  }
 });
