@@ -26,8 +26,8 @@ describe("scrap tracked job parts", () => {
   let batchItemId: string;
   let reasonId: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     serialItemId = `${f.prefix}-tube`;
     batchItemId = `${f.prefix}-wire`;
     await seed(f, async (trx) => {

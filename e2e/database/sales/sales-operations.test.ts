@@ -2,7 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// @edition enterprise
+// @vitest-environment-options {"CARBON_EDITION":"enterprise"}
+
 // Sales
 // rules are a commercial feature: what they hold back, and what a digital
 // quote's link may still do.

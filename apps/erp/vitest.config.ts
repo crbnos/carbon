@@ -4,21 +4,17 @@
 
 import { datasetAssets, linguiWithoutIdQuery, moduleMacrosOnly } from "@carbon/dev/vite";
 import { lingui } from "@lingui/vite-plugin";
-import { readFileSync } from "node:fs";
-import { globSync } from "tinyglobby";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
-const tests = globSync(["app/**/*.test.{ts,tsx}"], {
-  cwd: import.meta.dirname
-});
-// Mocking a module, stubbing a global or writing process.env changes what
-// every later import sees; a file that does gets modules of its own.
-const isolates = (file: string) =>
-  /\bvi\.(mock|doMock|stubGlobal|stubEnv)\(|process\.env(\.\w+|\[[^\]]+\])\s*=(?!=)|delete process\.env/.test(
-    readFileSync(`${import.meta.dirname}/${file}`, "utf8")
-  );
-const isolated = tests.filter(isolates);
-const shared = tests.filter((file) => !isolates(file));
+// The files that load modules of their own: they mock one, or replace a global
+// that one reads as it loads. A module another file loaded first would ignore it.
+const ISOLATED = [
+  "app/modules/shared/implementation-signals.server.test.ts",
+  "app/routes/api+/login.verify-code.test.ts",
+  "app/routes/x+/invoicing+/charges.$id.test.ts",
+  "app/routes/x+/purchasing+/_index.test.ts",
+  "app/routes/x+/reports+/statement-ledger-drawers.test.ts"
+];
 
 export default defineConfig({
   // Compile Lingui macros in .ts modules as the app does, so a service that
@@ -31,20 +27,20 @@ export default defineConfig({
   },
   test: {
     // Each test file loading the app's modules afresh was nearly all of the
-    // suite's time: the tests ran in 24 of its 400 seconds on CI. Files
-    // that mock, stub or set the environment for nothing share loaded
-    // modules instead; a file that does keeps its own, since a module
-    // another file loaded first would ignore it.
+    // suite's time: the tests ran in 24 of its 400 seconds on CI. So files
+    // share loaded modules, but for the ones in ISOLATED.
+    environment: "../../packages/config/environment.ts",
     projects: [
       {
         extends: true,
-        test: { name: "isolated", include: isolated }
+        test: { name: "isolated", include: ISOLATED }
       },
       {
         extends: true,
         test: {
           name: "shared",
-          include: shared,
+          include: ["app/**/*.test.{ts,tsx}"],
+          exclude: [...configDefaults.exclude, ...ISOLATED],
           isolate: false
         }
       }
@@ -52,13 +48,13 @@ export default defineConfig({
     passWithNoTests: true,
     // A test that asserts nothing fails.
     expect: { requireAssertions: true },
-    globalSetup: ["../../e2e/helpers/inngest-receiver.ts"],
     // @carbon/env throws at import time when these are unset; tests that
     // transitively import a module barrel (e.g. modules/shared) hit it.
     // Stub values that satisfy "is set" without enabling any side-effects.
     env: {
       INNGEST_SIGNING_KEY: "test",
       INNGEST_EVENT_KEY: "test",
+      INNGEST_EVENT_API_BASE_URL: "http://127.0.0.1:9",
       // Nothing listens there, so a request a test did not stub fails on every
       // machine, whatever runs on the developer's port 80.
       SUPABASE_URL: "http://127.0.0.1:9",

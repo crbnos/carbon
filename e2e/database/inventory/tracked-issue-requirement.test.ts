@@ -25,8 +25,8 @@ describe("tracked issue requirement", () => {
   let f: Company;
   let kitItemId: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     kitItemId = `${f.prefix}-kit`;
     await seed(f, async (trx) => {
       await trx

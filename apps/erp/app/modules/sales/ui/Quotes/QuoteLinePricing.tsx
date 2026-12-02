@@ -55,9 +55,9 @@ import {
 } from "react-icons/lu";
 import { useFetcher, useParams } from "react-router";
 import EditableNumberCell from "~/components/EditableNumberCell";
+import Money from "~/components/Money";
 import {
   useCurrencyDecimals,
-  useCurrencyFormatter,
   usePercentFormatter,
   usePermissions,
   useRouteData,
@@ -207,21 +207,10 @@ const QuoteLinePricing = ({
   const baseCurrency = company?.baseCurrencyCode ?? "USD";
   const currencyDecimals = useCurrencyDecimals(baseCurrency);
 
-  const formatter = useCurrencyFormatter();
   const percentFormatter = usePercentFormatter();
   // Base currency: every value this formats (unit costs, category costs, net
   // unit prices) reads a base-currency column. The quote-currency figures live
   // in the converted rows below, behind the `currencyCode !== baseCurrency` gate.
-  const unitPriceFormatter = useCurrencyFormatter({
-    rate: true,
-    currency: baseCurrency,
-    decimalPlaces: unitPricePrecision
-  });
-  const presentationCurrencyFormatter = useCurrencyFormatter({
-    currency: routeData?.quote?.currencyCode ?? baseCurrency,
-    decimalPlaces: unitPricePrecision
-  });
-
   const additionalCharges = useMemo(() => {
     const parsedAdditionalCharges =
       quoteLineAdditionalChargesValidator.safeParse(
@@ -1052,9 +1041,12 @@ const QuoteLinePricing = ({
                     <Td key={index} className="group-hover:bg-muted/50">
                       <VStack spacing={0}>
                         <span>
-                          {unitPriceFormatter.format(
-                            unitCostsByQuantity[index]
-                          )}
+                          <Money
+                            value={unitCostsByQuantity[index]}
+                            currency={baseCurrency}
+                            rate
+                            decimalPlaces={unitPricePrecision}
+                          />
                         </span>
                       </VStack>
                     </Td>
@@ -1182,7 +1174,12 @@ const QuoteLinePricing = ({
                                     }
                                   />
                                   <span className="text-xs text-muted-foreground">
-                                    {unitPriceFormatter.format(categoryCost)}
+                                    <Money
+                                      value={categoryCost}
+                                      currency={baseCurrency}
+                                      rate
+                                      decimalPlaces={unitPricePrecision}
+                                    />
                                   </span>
                                 </VStack>
                               ) : (
@@ -1272,7 +1269,14 @@ const QuoteLinePricing = ({
                 return (
                   <Td key={index} className="group-hover:bg-muted/50">
                     <VStack spacing={0}>
-                      <span>{unitPriceFormatter.format(price)}</span>
+                      <span>
+                        <Money
+                          value={price}
+                          currency={baseCurrency}
+                          rate
+                          decimalPlaces={unitPricePrecision}
+                        />
+                      </span>
                     </VStack>
                   </Td>
                 );
@@ -1331,7 +1335,7 @@ const QuoteLinePricing = ({
                           <span
                             className={cn(profit < -0.01 && "text-red-500")}
                           >
-                            {formatter.format(profit)}
+                            <Money value={profit} currency={baseCurrency} />
                           </span>
                         ) : (
                           <span>-</span>
@@ -1527,7 +1531,9 @@ const QuoteLinePricing = ({
                 return (
                   <Td key={index} className="group-hover:bg-muted/50">
                     <VStack spacing={0}>
-                      <span>{formatter.format(price)}</span>
+                      <span>
+                        <Money value={price} currency={baseCurrency} />
+                      </span>
                     </VStack>
                   </Td>
                 );
@@ -1578,7 +1584,9 @@ const QuoteLinePricing = ({
                 return (
                   <Td key={index} className="group-hover:bg-muted/50">
                     <VStack spacing={0}>
-                      <span>{formatter.format(price)}</span>
+                      <span>
+                        <Money value={price} currency={baseCurrency} />
+                      </span>
                     </VStack>
                   </Td>
                 );
@@ -1626,9 +1634,13 @@ const QuoteLinePricing = ({
                       <Td key={index} className="group-hover:bg-muted/50">
                         <VStack spacing={0}>
                           <span>
-                            {presentationCurrencyFormatter.format(
-                              convertedPrice
-                            )}
+                            <Money
+                              value={convertedPrice}
+                              currency={
+                                routeData?.quote?.currencyCode ?? baseCurrency
+                              }
+                              decimalPlaces={unitPricePrecision}
+                            />
                           </span>
                         </VStack>
                       </Td>

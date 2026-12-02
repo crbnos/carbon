@@ -54,11 +54,14 @@ const written = async (id: string) =>
   ).rows[0]?.n;
 
 describe("ctx.transaction with a composed service function", () => {
-  test.beforeAll(async ({ fileDb }) => {
-    db = fileDb;
+  test.beforeAll(async ({ db: connection }) => {
+    db = connection;
     // One connection (the fixture's pool holds one), so the temp table is
     // the transaction's own.
     await sql`CREATE TEMP TABLE service_fn_tx_probe (id text)`.execute(db);
+  });
+  test.afterAll(async () => {
+    await sql`DROP TABLE service_fn_tx_probe`.execute(db);
   });
 
   test("rolls back what it wrote when it refuses", async () => {

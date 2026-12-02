@@ -9,6 +9,7 @@ import {
   fetchAllRecords,
   getLocationTimeZone
 } from "@carbon/database";
+import { isSerialEntityIncompleteForOperation } from "@carbon/lib/production/shop-floor";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
 import { resolveTrackedEntityBins } from "@carbon/utils/resolve-tracked-entity-bin";
@@ -39,7 +40,6 @@ import {
   type TravelerConsumption,
   travelerIssueCandidates
 } from "#/utils/traveler";
-import { isSerialEntityIncompleteForOperation } from "#/utils/workUnit";
 
 type ServiceRole = Awaited<ReturnType<typeof getCarbonServiceRole>>;
 

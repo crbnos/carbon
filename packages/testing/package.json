@@ -18,9 +18,12 @@
     "@carbon/config": "workspace:*",
     "@carbon/database": "workspace:*",
     "@e2e-dev/web": "0.16.1",
+    "@faker-js/faker": "10.6.0",
     "@supabase/supabase-js": "catalog:",
     "e2e": "0.24.0",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "zod": "catalog:",
+    "zod-form-data": "catalog:"
   }
 }

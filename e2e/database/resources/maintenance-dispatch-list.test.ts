@@ -12,8 +12,8 @@ import { maintenanceDispatchesList } from "~/utils/list-registry/resources.serve
 
 let f: Company;
 
-test.beforeAll(async ({ fileDb }) => {
-  f = await createCompany(fileDb);
+test.beforeAll(async ({ db }) => {
+  f = await createCompany(db);
   const dispatch = (
     key: string,
     locationId: string,

@@ -7,7 +7,7 @@
 -- company's work center. The oee provider role may
 -- have several active integrations; the other roles still allow one.
 -- Isolated fixture company; no existing business data is read or edited. Always rolls back.
--- Run: pnpm exec tsx scripts/run-local-accounting-check.ts psql -X -f e2e/database/sql/work-center-loaded-operation.test.sql
+-- Run: pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -f e2e/database/sql/work-center-loaded-operation.test.sql
 \set ON_ERROR_STOP on
 BEGIN;
 SET LOCAL statement_timeout = '60s';

@@ -3,7 +3,7 @@
 -- workflow run retention are woken, and what the notification purge deletes.
 -- Run from the repository root against an existing local database that has at
 -- least one company with a user and one workflow version:
--- pnpm exec tsx scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 -f e2e/database/sql/scheduled-job-sweeps.test.sql
+-- pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 -f e2e/database/sql/scheduled-job-sweeps.test.sql
 -- Everything, including clearing the two tables, is confined to the
 -- rolled-back transaction.
 \set ON_ERROR_STOP on

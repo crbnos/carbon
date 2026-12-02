@@ -30,8 +30,8 @@ describe("maintenance spare-part issue bins", () => {
   let quarantine: string;
   let dispatchId: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     binA = `${f.prefix}-a`;
     binB = `${f.prefix}-b`;
     quarantine = `${f.prefix}-quarantine`;

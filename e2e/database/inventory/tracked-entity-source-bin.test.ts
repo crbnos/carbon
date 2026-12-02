@@ -31,8 +31,8 @@ describe("tracked entity source bin", () => {
   let aftersales: string;
   let readyToSell: string;
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     serialItemId = `${f.prefix}-serial`;
     batchItemId = `${f.prefix}-batch`;
     aftersales = `${f.prefix}-aftersales`;

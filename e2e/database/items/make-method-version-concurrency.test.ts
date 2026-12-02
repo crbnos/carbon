@@ -21,6 +21,7 @@ import {
 } from "@e2e/helpers/race";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
+import { vi } from "vitest";
 import {
   createMakeMethodVersion,
   syncMakeMethod
@@ -50,15 +51,15 @@ async function waitForBlockedConnection(
   db: Kysely<KyselyDatabase>,
   waitingPid: number
 ) {
-  const deadline = performance.now() + 15_000;
-  while (performance.now() < deadline) {
-    const { rows } = await sql<{ blocked: boolean }>`
+  await vi.waitUntil(
+    async () => {
+      const { rows } = await sql<{ blocked: boolean }>`
       SELECT cardinality(pg_blocking_pids(${waitingPid})) > 0 AS blocked
     `.execute(db);
-    if (rows[0]?.blocked) return;
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
-  throw new Error("Expected database connection to wait for the held lock");
+      return rows[0]?.blocked;
+    },
+    { timeout: 15_000, interval: 20 }
+  );
 }
 
 // Resolves once `running` settles or its connection waits on a lock.
@@ -72,16 +73,16 @@ async function waitForSettledOrBlocked(
     settled = true;
   };
   void running.then(settle, settle);
-  const deadline = performance.now() + 15_000;
-  while (performance.now() < deadline) {
-    if (settled) return;
-    const { rows } = await sql<{ blocked: boolean }>`
+  await vi.waitUntil(
+    async () => {
+      if (settled) return true;
+      const { rows } = await sql<{ blocked: boolean }>`
       SELECT cardinality(pg_blocking_pids(${waitingPid})) > 0 AS blocked
     `.execute(db);
-    if (rows[0]?.blocked) return;
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
-  throw new Error("Expected the write to finish or to wait for a lock");
+      return rows[0]?.blocked;
+    },
+    { timeout: 15_000, interval: 20 }
+  );
 }
 
 /** The assembly's trigger-made v1 set Active, and Drafts v2 and v3. */

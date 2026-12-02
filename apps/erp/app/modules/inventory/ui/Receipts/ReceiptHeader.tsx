@@ -15,7 +15,7 @@ import {
   TooltipTrigger,
   useDisclosure
 } from "@carbon/react";
-import { getRegistryId } from "@carbon/testing";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   LuArrowRightLeft,
@@ -284,7 +284,7 @@ const ReceiptHeader = () => {
                   <span tabIndex={postDisabled ? 0 : undefined}>
                     <Button
                       variant="primary"
-                      data-testid={getRegistryId("receipt.post")}
+                      data-testid={getTestId("action", "receipt.post")}
                       onClick={postModal.onOpen}
                       isDisabled={postDisabled}
                       leftIcon={<LuCheckCheck />}

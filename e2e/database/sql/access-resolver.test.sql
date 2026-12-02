@@ -1,7 +1,7 @@
 -- The SQL access resolver (util.access_level and the helpers that read it) against the
 -- cases the TS resolver passes (packages/database/src/access/cases.json).
 -- Run from the repository root against an existing local database:
--- pnpm exec tsx scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 -f e2e/database/sql/access-resolver.test.sql
+-- pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 -f e2e/database/sql/access-resolver.test.sql
 -- All fixtures and role changes are confined to the rolled-back transaction.
 \set ON_ERROR_STOP on
 \set cases `cat packages/database/src/access/cases.json`

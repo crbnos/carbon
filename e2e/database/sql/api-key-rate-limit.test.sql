@@ -2,7 +2,7 @@
 -- (and a company's companyPlan override of it), no company limit for a company
 -- with no plan (BYOC, self-hosted), and the lastUsedAt it records.
 -- Run from the repository root against an existing local database:
--- pnpm exec tsx scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 -f e2e/database/sql/api-key-rate-limit.test.sql
+-- pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 -f e2e/database/sql/api-key-rate-limit.test.sql
 -- All fixtures are confined to the rolled-back transaction. NOW() is the
 -- transaction's start, so every call below lands in the same window.
 \set ON_ERROR_STOP on

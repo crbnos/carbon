@@ -102,7 +102,7 @@ and garbles everything after it.
 | Specs | `.ai/specs/{YYYY-MM-DD}-{slug}.md` |
 | Implementation plans + progress | `.ai/plans/{YYYY-MM-DD}-{slug}.md` |
 | Run logs (multi-step operation records) | `.ai/runs/{YYYY-MM-DD}-{slug}.md` |
-| Browser playbooks | `.ai/playbooks/{slug}.md` |
+| A flow that must keep working | `e2e/ui/<module>/*.e2e.ts` |
 | Improve handoff plans | `.ai/plans/improve/` |
 | Ephemeral runtime output (screenshots, debug logs) | `.ai/scratch/` (gitignored) |
 

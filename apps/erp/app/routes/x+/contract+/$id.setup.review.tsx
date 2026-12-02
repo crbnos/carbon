@@ -9,6 +9,7 @@ import { Plural, Trans } from "@lingui/react/macro";
 import { LuCircleCheck, LuTriangleAlert } from "react-icons/lu";
 import type { LoaderFunctionArgs } from "react-router";
 import { Link, useParams } from "react-router";
+import Money from "~/components/Money";
 import { SetupBody, SetupSection } from "~/components/Setup";
 import { useRouteData } from "~/hooks";
 import type {
@@ -25,7 +26,6 @@ import type {
   ProjectContractReviewData
 } from "~/modules/sales/ui/Contracts";
 import {
-  ContractMoney,
   ContractSummary,
   contractLineName,
   useProjectContractGaps
@@ -278,8 +278,8 @@ export default function ContractSetupReviewRoute() {
               >
                 <Trans>
                   {nameOf(lineId)} has{" "}
-                  <ContractMoney value={residual} currencyCode={currencyCode} />{" "}
-                  left to invoice.
+                  <Money value={residual} currency={currencyCode} /> left to
+                  invoice.
                 </Trans>
               </Gap>
             ))}
@@ -290,8 +290,8 @@ export default function ContractSetupReviewRoute() {
               >
                 <Trans>
                   {nameOf(lineId)} has{" "}
-                  <ContractMoney value={residual} currencyCode={currencyCode} />{" "}
-                  left to recognize.
+                  <Money value={residual} currency={currencyCode} /> left to
+                  recognize.
                 </Trans>
               </Gap>
             ))}
@@ -381,8 +381,8 @@ function ProjectGap({
         <Gap to={path.to.contractSetup(contractId, "invoicing")}>
           <Trans>
             The billing events of {nameOf(gap.lineId)} have{" "}
-            <ContractMoney value={gap.residual} currencyCode={currencyCode} />{" "}
-            left to invoice.
+            <Money value={gap.residual} currency={currencyCode} /> left to
+            invoice.
           </Trans>
         </Gap>
       );

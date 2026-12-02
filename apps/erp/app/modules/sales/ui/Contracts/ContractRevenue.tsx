@@ -32,10 +32,10 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { LuChevronDown, LuChevronRight } from "react-icons/lu";
 import { Table as DataTable, DateTime } from "~/components";
+import Money from "~/components/Money";
 import { setupGridHeight } from "~/components/Setup";
-import { useDateFormatter } from "~/hooks";
+import { useDateFormatter, useBaseCurrency } from "~/hooks";
 import { contractLineName, lineColumnKey } from "./contractGrid";
-import ContractMoney from "./ContractMoney";
 import ContractRevenueGrid, {
   ContractRecognitionGrid
 } from "./ContractRevenueGrid";
@@ -266,10 +266,7 @@ const ContractRevenue = ({
                           </span>
                         </Td>
                         <Td className="text-right">
-                          <ContractMoney
-                            value={round(total)}
-                            currencyCode={currencyCode}
-                          />
+                          <Money value={round(total)} currency={currencyCode} />
                         </Td>
                       </Tr>
                       {isExpanded &&
@@ -283,9 +280,9 @@ const ContractRevenue = ({
                               {monthLabel(month.periodStart)}
                             </Td>
                             <Td className="text-right text-muted-foreground">
-                              <ContractMoney
+                              <Money
                                 value={month.amount}
-                                currencyCode={currencyCode}
+                                currency={currencyCode}
                               />
                             </Td>
                           </Tr>
@@ -330,32 +327,29 @@ const ContractRevenue = ({
                         {monthLabel(month.month)}
                       </Td>
                       <Td className="text-right">
-                        <ContractMoney
-                          value={month.invoiced}
-                          currencyCode={currencyCode}
-                        />
+                        <Money value={month.invoiced} currency={currencyCode} />
                       </Td>
                       <Td className="text-right">
-                        <ContractMoney
+                        <Money
                           value={month.recognized}
-                          currencyCode={currencyCode}
+                          currency={currencyCode}
                         />
                       </Td>
                       <Td className="text-right">
                         {month.deferred < 0 ? (
                           <span className="flex flex-col items-end">
-                            <ContractMoney
+                            <Money
                               value={-month.deferred}
-                              currencyCode={currencyCode}
+                              currency={currencyCode}
                             />
                             <span className="text-xs text-muted-foreground whitespace-nowrap">
                               <Trans>Earned, not billed</Trans>
                             </span>
                           </span>
                         ) : (
-                          <ContractMoney
+                          <Money
                             value={month.deferred}
-                            currencyCode={currencyCode}
+                            currency={currencyCode}
                           />
                         )}
                       </Td>
@@ -399,6 +393,7 @@ function ContractRevenuePlan({
   currencyCode: string | null;
   monthLabel: (date: string) => string;
 }) {
+  const baseCurrency = useBaseCurrency();
   const { t } = useLingui();
 
   const months = useMemo<MonthRow[]>(() => {
@@ -471,15 +466,15 @@ function ContractRevenuePlan({
         cell: ({ row }) => {
           const value = row.original[lineColumnKey(index)];
           return typeof value === "number" ? (
-            <ContractMoney value={value} currencyCode={currencyCode} />
+            <Money value={value} currency={currencyCode ?? baseCurrency} />
           ) : (
             <span className="text-muted-foreground">—</span>
           );
         },
         footer: () => (
-          <ContractMoney
+          <Money
             value={round(recognizedByLine[line.id] ?? 0)}
-            currencyCode={currencyCode}
+            currency={currencyCode ?? baseCurrency}
           />
         )
       })),
@@ -488,23 +483,23 @@ function ContractRevenuePlan({
         header: t`Total`,
         cell: ({ row }) => (
           <span className="font-medium">
-            <ContractMoney
+            <Money
               value={row.original.total}
-              currencyCode={currencyCode}
+              currency={currencyCode ?? baseCurrency}
             />
           </span>
         ),
         footer: () => (
-          <ContractMoney
+          <Money
             value={round(
               Object.values(recognizedByLine).reduce((sum, v) => sum + v, 0)
             )}
-            currencyCode={currencyCode}
+            currency={currencyCode ?? baseCurrency}
           />
         )
       }
     ],
-    [t, lines, currencyCode, monthLabel, recognizedByLine]
+    [t, lines, currencyCode, monthLabel, recognizedByLine, baseCurrency]
   );
 
   if (months.length === 0) return null;

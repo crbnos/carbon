@@ -2,7 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// @edition enterprise
+// @vitest-environment-options {"CARBON_EDITION":"enterprise"}
+
 // A published workflow runs as its owner, so only its owner publishes it.
 import { type Company, seed, USER } from "@e2e/helpers/company";
 import { expect, test } from "@e2e/helpers/test";

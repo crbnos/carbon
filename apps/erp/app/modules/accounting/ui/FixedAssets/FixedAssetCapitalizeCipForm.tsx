@@ -20,8 +20,8 @@ import { useState } from "react";
 import { useFetcher } from "react-router";
 import type { z } from "zod";
 import { Combobox, DatePicker, Submit } from "~/components/Form";
+import Money from "~/components/Money";
 import { usePermissions, useUser } from "~/hooks";
-import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
 import { fixedAssetCapitalizeCipValidator } from "../../accounting.models";
 
 type FixedAssetCapitalizeCipFormProps = {
@@ -46,9 +46,6 @@ const FixedAssetCapitalizeCipForm = ({
   const permissions = usePermissions();
   const fetcher = useFetcher();
   const { company } = useUser();
-  const currencyFormatter = useCurrencyFormatter({
-    currency: company.baseCurrencyCode
-  });
   const [toClassId, setToClassId] = useState(initialValues.toClassId);
   const targetClass = assetClasses.find((c) => c.id === toClassId);
 
@@ -78,7 +75,10 @@ const FixedAssetCapitalizeCipForm = ({
                 <div className="text-sm text-muted-foreground">
                   <Trans>Total Construction Cost:</Trans>{" "}
                   <span className="font-medium text-foreground tabular-nums">
-                    {currencyFormatter.format(totalCost)}
+                    <Money
+                      value={totalCost}
+                      currency={company.baseCurrencyCode}
+                    />
                   </span>
                 </div>
                 <p className="text-sm text-muted-foreground">
@@ -107,7 +107,10 @@ const FixedAssetCapitalizeCipForm = ({
                     {targetClass?.name ?? t`the selected class`} ·{" "}
                     <Trans>Credit</Trans> {cipClassName} ·{" "}
                     <span className="tabular-nums">
-                      {currencyFormatter.format(totalCost)}
+                      <Money
+                        value={totalCost}
+                        currency={company.baseCurrencyCode}
+                      />
                     </span>
                   </p>
                 </div>

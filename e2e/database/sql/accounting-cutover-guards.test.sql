@@ -6,7 +6,7 @@
 --      journal into either status, or add a line to such a journal;
 --   3. a Posted charge with no journal accepts only a journal written for it.
 -- Run from the repository root against an existing migrated local database:
--- pnpm exec tsx scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 \
+-- pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 \
 --   -f e2e/database/sql/accounting-cutover-guards.test.sql
 -- All fixtures and role changes are confined to the rolled-back transaction.
 \set ON_ERROR_STOP on

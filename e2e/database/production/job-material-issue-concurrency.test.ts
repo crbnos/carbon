@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import {
   createCompany,
   type Company,
@@ -20,6 +19,7 @@ import {
   raceRounds,
   raceTimeout
 } from "@e2e/helpers/race";
+import { backendPid, waitUntilBlocked } from "@e2e/helpers/row-lock-race";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { issueMaterial } from "~/modules/inventory/inventory.service";
@@ -31,33 +31,6 @@ function signal() {
     resolve = done;
   });
   return { promise, resolve };
-}
-
-async function backendPid(db: Kysely<KyselyDatabase>) {
-  const { rows } = await sql<{
-    pid: number;
-  }>`SELECT pg_backend_pid() AS pid`.execute(db);
-  return rows[0]!.pid;
-}
-
-async function waitForBlockedConnection(
-  db: Kysely<KyselyDatabase>,
-  blockerPid: number,
-  waitingPid: number
-) {
-  const deadline = performance.now() + 15_000;
-  while (performance.now() < deadline) {
-    const { rows } = await sql<{ blocked: boolean }>`
-      SELECT EXISTS (
-        SELECT 1 FROM pg_stat_activity
-        WHERE ${blockerPid} = ANY(pg_blocking_pids(pid))
-          AND pid = ${waitingPid}
-      ) AS blocked
-    `.execute(db);
-    if (rows[0]?.blocked) return;
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
-  throw new Error("Expected database connection to wait for the held lock");
 }
 
 type Settings = { strict: boolean; preventNegative: boolean };
@@ -192,7 +165,7 @@ async function completionBehindBackflush(
     );
     completing = completion;
     void completion.catch(() => {});
-    await waitForBlockedConnection(monitor, backflushPid, completionPid);
+    await waitUntilBlocked(monitor, backflushPid, completionPid);
 
     release.resolve();
     await backflushing;
@@ -327,7 +300,7 @@ test("under strict backflush, a step issue and the job's backflush at once both 
       )
     );
     running.push(backflush);
-    await waitForBlockedConnection(monitor, holderPid, backflushPid);
+    await waitUntilBlocked(monitor, holderPid, backflushPid);
 
     const step = outcomeOf(() =>
       invokePosting(
@@ -345,7 +318,7 @@ test("under strict backflush, a step issue and the job's backflush at once both 
       )
     );
     running.push(step);
-    await waitForBlockedConnection(monitor, backflushPid, stepPid);
+    await waitUntilBlocked(monitor, backflushPid, stepPid);
 
     release.resolve();
     await holding;

@@ -28,7 +28,8 @@ export {
   type CutoverInventoryItem,
   type CutoverInventoryValuedItem,
   getCutoverInventory,
-  getCutoverInventoryValuation
+  getCutoverInventoryValuation,
+  setCutoverItemCost
 } from "./accounting-cutover/inventory";
 export {
   getLegacyDocumentCounts,

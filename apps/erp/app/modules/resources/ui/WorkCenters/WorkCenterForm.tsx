@@ -54,12 +54,8 @@ import Location from "~/components/Form/Location";
 import Processes from "~/components/Form/Processes";
 import Shifts from "~/components/Form/Shifts";
 import StandardFactor from "~/components/Form/StandardFactor";
-import {
-  useCurrencyDecimals,
-  useCurrencyFormatter,
-  usePermissions,
-  useUser
-} from "~/hooks";
+import Money from "~/components/Money";
+import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
 import type { getWorkCenterCapitalCost } from "~/modules/accounting/accounting.service";
 import {
   workCenterFormValidator,
@@ -98,8 +94,6 @@ const WorkCenterForm = ({
   const { company } = useUser();
   const baseCurrency = company?.baseCurrencyCode ?? "USD";
   const currencyDecimals = useCurrencyDecimals(baseCurrency);
-  const currencyFormatter = useCurrencyFormatter({ currency: baseCurrency });
-
   // Book depreciation is only derivable for Straight Line assets, so the
   // monthly total covers the assets that have one and is absent when none do.
   const totalNetBookValue = (capitalCost ?? []).reduce(
@@ -272,14 +266,20 @@ const WorkCenterForm = ({
                             </Td>
                             <Td>{asset.name}</Td>
                             <Td className="text-right tabular-nums">
-                              {currencyFormatter.format(asset.netBookValue)}
+                              <Money
+                                value={asset.netBookValue}
+                                currency={baseCurrency}
+                              />
                             </Td>
                             <Td className="text-right tabular-nums">
-                              {asset.monthlyDepreciation === null
-                                ? "—"
-                                : currencyFormatter.format(
-                                    asset.monthlyDepreciation
-                                  )}
+                              {asset.monthlyDepreciation === null ? (
+                                "—"
+                              ) : (
+                                <Money
+                                  value={asset.monthlyDepreciation}
+                                  currency={baseCurrency}
+                                />
+                              )}
                             </Td>
                           </Tr>
                         ))}
@@ -290,14 +290,20 @@ const WorkCenterForm = ({
                             <Trans>Total</Trans>
                           </Td>
                           <Td className="text-right tabular-nums">
-                            {currencyFormatter.format(totalNetBookValue)}
+                            <Money
+                              value={totalNetBookValue}
+                              currency={baseCurrency}
+                            />
                           </Td>
                           <Td className="text-right tabular-nums">
-                            {totalMonthlyDepreciation === null
-                              ? "—"
-                              : currencyFormatter.format(
-                                  totalMonthlyDepreciation
-                                )}
+                            {totalMonthlyDepreciation === null ? (
+                              "—"
+                            ) : (
+                              <Money
+                                value={totalMonthlyDepreciation}
+                                currency={baseCurrency}
+                              />
+                            )}
                           </Td>
                         </Tr>
                       </Tfoot>

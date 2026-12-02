@@ -1,6 +1,6 @@
 -- Intercompany elimination against the real capture-driven RPC.
 -- Isolated fixture companies/accounts; no existing business data is read or edited.
--- Run: pnpm exec tsx scripts/run-local-accounting-check.ts psql -X
+-- Run: pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X
 --   -v ON_ERROR_STOP=1 -f e2e/database/sql/intercompany-elimination.test.sql
 -- Seeded SQL capture proves elimination, not TypeScript/HTTP posting wiring.
 \set ON_ERROR_STOP on

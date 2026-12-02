@@ -6,7 +6,7 @@ Route: /x/receipt/<id>/details
 ## Prerequisites
 - A Serial-tracked part. Create at /x/part/new: Part ID + Name, "Tracking Type"
   combobox (second combobox after Replenishment) → "Serial", requestSubmit Save.
-- A finalized PO for that part (see create-purchase-order.md). Then on the PO,
+- A finalized PO for that part (`e2e/ui/records/purchasing/purchase-order.ts` shows how). Then on the PO,
   click "Receive" → lands on the receipt with one "Serial N" textbox per unit.
 - Satellite seed data has storage/sales rules that raise a "Rule Violation"
   dialog on post — click "Acknowledge & continue". When POSTing the post route

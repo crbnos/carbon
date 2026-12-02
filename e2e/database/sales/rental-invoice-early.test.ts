@@ -11,7 +11,7 @@ import type { ExpandedClaims } from "@carbon/database/access";
 import { RENTAL_HOLD_EARLY_INVOICE } from "@carbon/utils/rental-invoice-plan";
 import { seed } from "@e2e/helpers/company";
 import { createRental } from "@e2e/helpers/rental";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { findInvoicesToAutomate } from "@packages/jobs/src/invoicing/automate-invoice";
 import { sql } from "kysely";
@@ -521,7 +521,7 @@ async function userContext(f: RentalFixture, pages: string[]) {
     .select("companyGroupId")
     .where("id", "=", f.companyId)
     .executeTakeFirstOrThrow();
-  const client = localServiceRoleClient();
+  const client = getTestServiceRoleClient();
   const permissions: ExpandedClaims = Object.fromEntries(
     pages.map((page) => [
       page,

@@ -16,8 +16,8 @@ import {
 } from "@e2e/helpers/documents";
 import { handlesOf, systemServiceOf } from "@e2e/helpers/handles";
 import { deadlocked, race, raceRounds, raceTimeout } from "@e2e/helpers/race";
+import { backendPid, waitUntilBlocked } from "@e2e/helpers/row-lock-race";
 import { expect, test } from "@e2e/helpers/test";
-import { sql } from "kysely";
 import {
   changeInvoiceLineAccount,
   postPurchaseInvoice,
@@ -118,33 +118,6 @@ function signal() {
   return { promise, resolve };
 }
 
-async function backendPid(db: Kysely<KyselyDatabase>) {
-  const { rows } = await sql<{
-    pid: number;
-  }>`SELECT pg_backend_pid() AS pid`.execute(db);
-  return rows[0]!.pid;
-}
-
-async function waitForBlockedConnection(
-  db: Kysely<KyselyDatabase>,
-  blockerPid: number,
-  waitingPid: number
-) {
-  const deadline = performance.now() + 15_000;
-  while (performance.now() < deadline) {
-    const { rows } = await sql<{ blocked: boolean }>`
-      SELECT EXISTS (
-        SELECT 1 FROM pg_stat_activity
-        WHERE ${blockerPid} = ANY(pg_blocking_pids(pid))
-          AND pid = ${waitingPid}
-      ) AS blocked
-    `.execute(db);
-    if (rows[0]?.blocked) return;
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
-  throw new Error("Expected database connection to wait for the held lock");
-}
-
 for (const { side, from, control, amount } of SIDES) {
   test(`a ${side} invoice void reverses a line account change with the posting`, async ({
     company
@@ -213,12 +186,12 @@ for (const { side, from, control, amount } of SIDES) {
         { side, invoiceId, lineId, accountId: to }
       );
       void changing.catch(() => {});
-      await waitForBlockedConnection(monitor, holderPid, changerPid);
+      await waitUntilBlocked(monitor, holderPid, changerPid);
 
       voiding = voidInvoice(company, side, invoiceId);
       void voiding.catch(() => {});
       // The void waits on the invoice the change holds.
-      await waitForBlockedConnection(monitor, changerPid, voidPid);
+      await waitUntilBlocked(monitor, changerPid, voidPid);
 
       release.resolve();
       await holding;

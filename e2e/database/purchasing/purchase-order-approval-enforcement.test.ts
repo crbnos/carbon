@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+// @vitest-environment-options {"CARBON_EDITION":"enterprise"}
+
 // The purchase order approval rule as every
 // caller meets it: the funds gate on receipts and invoices, and edits of a
 // released order that keep or lose its approval. An API or MCP caller reaches
@@ -10,11 +12,10 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { seed } from "@e2e/helpers/company";
 import { type Db, testId } from "@e2e/helpers/database";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 
-// @edition enterprise: approval rules are a commercial feature, off in the
 // community edition the other tests run (vitest.config.ts).
 
 const purchasing = await import("~/modules/purchasing/purchasing.server");
@@ -23,7 +24,7 @@ const purchasingService =
 const inventory = await import("~/modules/inventory/inventory.server");
 const invoicing = await import("~/modules/invoicing/invoicing.server");
 
-const client = localServiceRoleClient();
+const client = getTestServiceRoleClient();
 
 type Status =
   | "Draft"

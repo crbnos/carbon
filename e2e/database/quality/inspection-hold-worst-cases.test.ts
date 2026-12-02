@@ -13,7 +13,7 @@ import { idsWithLiveStockHistory } from "@carbon/database/receipt-serials";
 import { createCompany, type Company, seed, USER } from "@e2e/helpers/company";
 import { draftReceiptFromPurchaseOrder } from "@e2e/helpers/documents";
 import { handlesOf } from "@e2e/helpers/handles";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
@@ -52,8 +52,8 @@ describe("goods-in inspection hold worst cases", () => {
     "k2"
   ];
 
-  test.beforeAll(async ({ fileDb }) => {
-    f = await createCompany(fileDb);
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
     rejectedUnit = `${f.prefix}-mrb`;
     projectId = `${f.prefix}-project`;
     await seed(f, async (trx) => {
@@ -729,7 +729,7 @@ describe("goods-in inspection hold worst cases", () => {
     expect(await statusOf(lot)).toBe("Pending");
   });
 
-  const client = localServiceRoleClient();
+  const client = getTestServiceRoleClient();
   test("a serial Partial whose NCR did not open gets one, once", async () => {
     const [failedUnit, passedUnit] = ["x", "y"].map(
       (k) => `${f.prefix}-sn-${k}`

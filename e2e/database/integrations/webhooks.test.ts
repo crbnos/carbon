@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+// @vitest-environment-options {"XERO_WEBHOOK_SECRET":"xero-webhook-key"}
+
 // Inbound webhooks: who may wake a company's sync, and what they wake. The
 // integration rows and their vaulted secrets are the database's; the providers
 // are the only thing answered here.
@@ -14,16 +16,13 @@ import {
 } from "@e2e/helpers/company";
 import type { Db } from "@e2e/helpers/database";
 import { receivedEvents, refusingEvents } from "@e2e/helpers/inngest-receiver";
-import { localServiceRoleClient } from "@e2e/helpers/supabase";
+import { getTestServiceRoleClient } from "@e2e/helpers/supabase";
 import { expect, test } from "@e2e/helpers/test";
 import {
   recordedLogs,
   recordLogs
 } from "@packages/logger/src/log-test-fixture";
 import { afterEach, describe, vi } from "vitest";
-
-// `@carbon/env` reads it as it loads.
-vi.hoisted(() => vi.stubEnv("XERO_WEBHOOK_SECRET", "xero-webhook-key"));
 
 const { action: jira } = await import("~/routes/api+/webhook.jira.$companyId");
 const { action: linear } =
@@ -65,7 +64,7 @@ async function install(
     })
     .execute();
   await persistIntegrationSecrets(
-    localServiceRoleClient(),
+    getTestServiceRoleClient(),
     company.companyId,
     integration,
     metadata
@@ -125,12 +124,10 @@ const hmac = (
 
 /** What the deliveries queued for the company, without their event names. */
 const queued = async (company: Company) =>
-  (await receivedEvents({ companyId: company.companyId })).map(
-    ({ name, data }) => ({
-      name,
-      ...data
-    })
-  );
+  receivedEvents({ companyId: company.companyId }).map(({ name, data }) => ({
+    name,
+    ...data
+  }));
 
 /** Answers a provider's API; everything else is the local stack's. */
 function answering(

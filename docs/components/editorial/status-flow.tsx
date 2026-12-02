@@ -22,7 +22,7 @@ import {
   STATUS_COLOR_HEX,
   statusColor,
   type StatusColor,
-  type StatusEntity,
+  type StatusEntity
 } from "@carbon/utils/status-colors";
 import {
   Children,
@@ -33,7 +33,7 @@ import {
   type ReactElement,
   type ReactNode,
   useRef,
-  useState,
+  useState
 } from "react";
 
 type StatusProps = {
@@ -56,7 +56,16 @@ type Item = StatusProps & { idx: number };
 type IconProps = { className?: string };
 function CircleCheck({ className }: IconProps) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <circle cx="12" cy="12" r="10" />
       <path d="m9 12 2 2 4-4" />
     </svg>
@@ -64,7 +73,16 @@ function CircleCheck({ className }: IconProps) {
 }
 function CircleAlert({ className }: IconProps) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <circle cx="12" cy="12" r="10" />
       <path d="M12 8v4" />
       <path d="M12 16h.01" />
@@ -73,7 +91,16 @@ function CircleAlert({ className }: IconProps) {
 }
 function CircleSlash({ className }: IconProps) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <circle cx="12" cy="12" r="10" />
       <path d="M9 15 15 9" />
     </svg>
@@ -81,7 +108,16 @@ function CircleSlash({ className }: IconProps) {
 }
 function Clock({ className }: IconProps) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <circle cx="12" cy="12" r="10" />
       <path d="M12 6v6l4 2" />
     </svg>
@@ -89,21 +125,49 @@ function Clock({ className }: IconProps) {
 }
 function LoaderCircle({ className }: IconProps) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <path d="M21 12a9 9 0 1 1-6.219-8.56" />
     </svg>
   );
 }
 function CircleDashed({ className }: IconProps) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="2.7 3.2" aria-hidden="true">
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeDasharray="2.7 3.2"
+      aria-hidden="true"
+    >
       <circle cx="12" cy="12" r="10" />
     </svg>
   );
 }
 function Star({ className }: IconProps) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <path d="M12 2.5l2.7 5.92 6.3.5-4.8 4.06 1.5 6.02L12 16.9l-5.7 3.1 1.5-6.02-4.8-4.06 6.3-.5z" />
     </svg>
   );
@@ -111,14 +175,35 @@ function Star({ className }: IconProps) {
 
 /* Mirror of the @carbon/react Status/Badge variants (light mode) — fill + text + border + icon
  * per semantic color. Kept in this file so Tailwind sees the class names. */
-const BADGE: Record<StatusColor, { cls: string; Icon: ComponentType<{ className?: string }> }> = {
-  green: { cls: "bg-emerald-100 text-emerald-800 border-emerald-500/20", Icon: CircleCheck },
-  yellow: { cls: "bg-yellow-100 text-yellow-800 border-yellow-500/20", Icon: Clock },
-  orange: { cls: "bg-orange-100 text-orange-800 border-orange-500/20", Icon: CircleAlert },
+const BADGE: Record<
+  StatusColor,
+  { cls: string; Icon: ComponentType<{ className?: string }> }
+> = {
+  green: {
+    cls: "bg-emerald-100 text-emerald-800 border-emerald-500/20",
+    Icon: CircleCheck
+  },
+  yellow: {
+    cls: "bg-yellow-100 text-yellow-800 border-yellow-500/20",
+    Icon: Clock
+  },
+  orange: {
+    cls: "bg-orange-100 text-orange-800 border-orange-500/20",
+    Icon: CircleAlert
+  },
   red: { cls: "bg-red-100 text-red-800 border-red-500/20", Icon: CircleSlash },
-  blue: { cls: "bg-blue-100 text-blue-800 border-blue-500/20", Icon: LoaderCircle },
-  gray: { cls: "bg-ed-warm-300/50 text-[#32302c] border-transparent", Icon: CircleDashed },
-  purple: { cls: "bg-violet-100 text-violet-800 border-violet-500/20", Icon: Star },
+  blue: {
+    cls: "bg-blue-100 text-blue-800 border-blue-500/20",
+    Icon: LoaderCircle
+  },
+  gray: {
+    cls: "bg-ed-warm-300/50 text-[#32302c] border-transparent",
+    Icon: CircleDashed
+  },
+  purple: {
+    cls: "bg-violet-100 text-violet-800 border-violet-500/20",
+    Icon: Star
+  }
 };
 
 const BADGE_BASE =
@@ -127,7 +212,7 @@ const BADGE_BASE =
 export function StatusFlow({
   children,
   label,
-  entity,
+  entity
 }: {
   children?: ReactNode;
   label?: string;
@@ -175,7 +260,9 @@ export function StatusFlow({
   const ariaLabel =
     label ??
     `Status lifecycle: ${mainItems.map((s) => s.name).join(" → ")}` +
-      (offItems.length ? `; off-track states: ${offItems.map((s) => s.name).join(", ")}` : "");
+      (offItems.length
+        ? `; off-track states: ${offItems.map((s) => s.name).join(", ")}`
+        : "");
 
   const pill = (s: Item) => {
     const color = colorOf(s);
@@ -195,7 +282,9 @@ export function StatusFlow({
         // Selection = a ring in the status's real color (paper gap then color), tying it to the app.
         style={
           isSel
-            ? { boxShadow: `0 0 0 2px var(--color-ed-paper), 0 0 0 3.5px ${STATUS_COLOR_HEX[color]}` }
+            ? {
+                boxShadow: `0 0 0 2px var(--color-ed-paper), 0 0 0 3.5px ${STATUS_COLOR_HEX[color]}`
+              }
             : undefined
         }
       >
@@ -222,7 +311,10 @@ export function StatusFlow({
           {mainItems.map((s, j) => (
             <Fragment key={s.idx}>
               {j > 0 && (
-                <span aria-hidden="true" className="px-0.5 text-ed-14 leading-none text-ed-ink-45">
+                <span
+                  aria-hidden="true"
+                  className="px-0.5 text-ed-14 leading-none text-ed-ink-45"
+                >
                   →
                 </span>
               )}
@@ -241,8 +333,14 @@ export function StatusFlow({
       </div>
 
       {/* Integrated detail footer — one card, not a separate callout */}
-      <div aria-live="polite" className="border-t border-ed-hairline bg-ed-inset px-[18px] py-[15px]">
-        <div key={sel} className="animate-in fade-in-0 duration-200 motion-reduce:animate-none">
+      <div
+        aria-live="polite"
+        className="border-t border-ed-hairline bg-ed-inset px-[18px] py-[15px]"
+      >
+        <div
+          key={sel}
+          className="animate-in fade-in-0 duration-200 motion-reduce:animate-none"
+        >
           <span className={`${BADGE_BASE} ${BADGE[selColor].cls}`}>
             <SelIcon className="h-3 w-3 shrink-0" />
             {selected.name}

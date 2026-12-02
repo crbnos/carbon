@@ -74,8 +74,8 @@ const rows = (companyId = f.companyId) =>
   getRdLedgerRows(f.db, { companyId, from: "2026-01-01", to: "2026-12-31" });
 
 describe("getRdLedgerRows", () => {
-  test.beforeEach(async ({ fileDb }) => {
-    f = await createBillingCompany(fileDb);
+  test.beforeEach(async ({ db }) => {
+    f = await createBillingCompany(db);
   });
 
   for (const [billingMethod, researchFunded, funded] of [

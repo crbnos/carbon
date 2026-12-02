@@ -16,7 +16,8 @@ import { useMemo } from "react";
 import type { LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData } from "react-router";
 import { Table } from "~/components";
-import { useCurrencyFormatter, useUrlParams } from "~/hooks";
+import Money from "~/components/Money";
+import { useBaseCurrency, useUrlParams } from "~/hooks";
 import type { LeaseNetInvestmentRow } from "~/modules/accounting/accounting.service";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import type { Handle } from "~/utils/handle";
@@ -99,7 +100,7 @@ export default function LeaseNetInvestmentRoute() {
   const { t } = useLingui();
   const { locale } = useLocale();
   const [, setParams] = useUrlParams();
-  const currencyFormatter = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
 
   // The service rows plus a grand-total row. Accumulate at full precision and
   // round once, at this display boundary.
@@ -134,7 +135,7 @@ export default function LeaseNetInvestmentRoute() {
 
   const columns = useMemo<ColumnDef<DisplayRow>[]>(() => {
     const money = (value: number | null) =>
-      value === null ? "" : currencyFormatter.format(value);
+      value === null ? "" : <Money value={value} currency={baseCurrency} />;
     const moneyCell =
       (pick: (row: DisplayRow) => number | null) =>
       ({ row }: { row: { original: DisplayRow } }) => (
@@ -245,7 +246,7 @@ export default function LeaseNetInvestmentRoute() {
         meta: { exportValue: (row: DisplayRow) => row.closingTarget }
       }
     ];
-  }, [t, locale, fiscalYears, currencyFormatter]);
+  }, [t, locale, fiscalYears, baseCurrency]);
 
   const filters = (
     <HStack>

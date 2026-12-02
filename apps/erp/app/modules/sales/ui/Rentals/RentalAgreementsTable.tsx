@@ -20,13 +20,13 @@ import {
 import { useNavigate } from "react-router";
 import { CustomerAvatar, Hyperlink, New, Table } from "~/components";
 import { ConfirmDelete } from "~/components/Modals";
+import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
-import { useDateFormatter, usePermissions } from "~/hooks";
+import { useDateFormatter, usePermissions, useBaseCurrency } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
 import { useCustomers } from "~/stores";
 import { path } from "~/utils/path";
 import { rentalAgreementStatuses } from "../../sales.models";
-import RentalMoney from "./RentalMoney";
 import RentalStatus from "./RentalStatus";
 import type { RentalAgreementListItem } from "./types";
 
@@ -38,6 +38,7 @@ type RentalAgreementsTableProps = {
 
 const RentalAgreementsTable = memo(
   ({ data, count, infinite }: RentalAgreementsTableProps) => {
+    const baseCurrency = useBaseCurrency();
     const { t } = useLingui();
     const permissions = usePermissions();
     const navigate = useNavigate();
@@ -143,9 +144,9 @@ const RentalAgreementsTable = memo(
           accessorKey: "unbilledAmount",
           header: t`Unbilled`,
           cell: ({ row }) => (
-            <RentalMoney
+            <Money
               value={row.original.unbilledAmount}
-              currencyCode={row.original.currencyCode}
+              currency={row.original.currencyCode ?? baseCurrency}
             />
           ),
           meta: {
@@ -163,7 +164,7 @@ const RentalAgreementsTable = memo(
       ];
 
       return [...defaultColumns, ...customColumns];
-    }, [customers, customColumns, formatDate, t]);
+    }, [customers, customColumns, formatDate, t, baseCurrency]);
 
     const renderContextMenu = useMemo(() => {
       return (row: RentalAgreementListItem) => (

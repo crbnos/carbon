@@ -18,7 +18,12 @@ import { formatQuantity } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { Empty } from "~/components";
-import { useCurrencyFormatter, usePercentFormatter } from "~/hooks";
+import Money from "~/components/Money";
+import {
+  useCurrencyFormatter,
+  usePercentFormatter,
+  useBaseCurrency
+} from "~/hooks";
 
 export type IndirectExpenseStatementLine = {
   id: string;
@@ -55,7 +60,7 @@ const IndirectExpenseStatement = ({
 }: IndirectExpenseStatementProps) => {
   const { t } = useLingui();
   const { locale } = useLocale();
-  const money = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
   const percent = usePercentFormatter();
   const perHour = useCurrencyFormatter({ rate: true });
 
@@ -153,19 +158,30 @@ const IndirectExpenseStatement = ({
                           )}
                         </Td>
                         <Td className="whitespace-nowrap text-right tabular-nums">
-                          {money.format(absorbed ? -line.amount : line.amount)}
+                          <Money
+                            value={absorbed ? -line.amount : line.amount}
+                            currency={baseCurrency}
+                          />
                         </Td>
                         <Td className="whitespace-nowrap text-right tabular-nums">
-                          {line.unallowableAmount
-                            ? money.format(line.unallowableAmount)
-                            : ""}
+                          {line.unallowableAmount ? (
+                            <Money
+                              value={line.unallowableAmount}
+                              currency={baseCurrency}
+                            />
+                          ) : (
+                            ""
+                          )}
                         </Td>
                         <Td className="whitespace-nowrap text-right tabular-nums">
-                          {absorbed
-                            ? ""
-                            : money.format(
-                                line.amount - line.unallowableAmount
-                              )}
+                          {absorbed ? (
+                            ""
+                          ) : (
+                            <Money
+                              value={line.amount - line.unallowableAmount}
+                              currency={baseCurrency}
+                            />
+                          )}
                         </Td>
                       </Tr>
                     );
@@ -176,12 +192,20 @@ const IndirectExpenseStatement = ({
                     </Td>
                     <Td />
                     <Td className="whitespace-nowrap text-right tabular-nums">
-                      {rate?.unallowableCost
-                        ? money.format(rate.unallowableCost)
-                        : ""}
+                      {rate?.unallowableCost ? (
+                        <Money
+                          value={rate.unallowableCost}
+                          currency={baseCurrency}
+                        />
+                      ) : (
+                        ""
+                      )}
                     </Td>
                     <Td className="whitespace-nowrap text-right tabular-nums">
-                      {money.format(rate?.poolCost ?? claimedTotal)}
+                      <Money
+                        value={rate?.poolCost ?? claimedTotal}
+                        currency={baseCurrency}
+                      />
                     </Td>
                   </Tr>
                   <Tr>
@@ -192,11 +216,16 @@ const IndirectExpenseStatement = ({
                     <Td />
                     <Td className="whitespace-nowrap text-right tabular-nums">
                       {rate?.baseAmount === null ||
-                      rate?.baseAmount === undefined
-                        ? ""
-                        : hours
-                          ? t`${formatQuantity(rate.baseAmount, locale)} h`
-                          : money.format(rate.baseAmount)}
+                      rate?.baseAmount === undefined ? (
+                        ""
+                      ) : hours ? (
+                        t`${formatQuantity(rate.baseAmount, locale)} h`
+                      ) : (
+                        <Money
+                          value={rate.baseAmount}
+                          currency={baseCurrency}
+                        />
+                      )}
                     </Td>
                   </Tr>
                   <Tr className="font-medium">

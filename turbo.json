@@ -36,12 +36,7 @@
     "typecheck": {
       "dependsOn": ["transit"],
       "inputs": ["$TURBO_DEFAULT$", "!**/AGENTS.md", "!**/CLAUDE.md"],
-      "outputs": [
-        ".react-router/types/**",
-        ".source/**",
-        "lib/*.generated.ts",
-        ".cache/typecheck.tsbuildinfo"
-      ]
+      "outputs": []
     },
     "lint": {
       "inputs": [
@@ -49,7 +44,7 @@
         "!**/AGENTS.md",
         "!**/CLAUDE.md",
         "$TURBO_ROOT$/oxlint.config.ts",
-        "$TURBO_ROOT$/packages/checks/oxlint-plugins/carbon.mjs"
+        "$TURBO_ROOT$/ci/checks/oxlint-plugins/carbon.mjs"
       ],
       "outputs": []
     },
