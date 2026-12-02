@@ -263,9 +263,15 @@ jobs:
             echo "assembler=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          changed() { ! git diff --quiet "$BEFORE" "$SHA" -- "$@"; }
-          # The erp/mes inputs of .github/scripts/build-images.sh, plus the
-          # docs the ERP bundles: a lockfile-only push rebuilds the images too.
+          # Context markdown is no image's input (see context_md in
+          # .github/scripts/build-images.sh): editing it deploys nothing.
+          changed() {
+            ! git diff --quiet "$BEFORE" "$SHA" -- "$@" \
+              ':(exclude,glob)**/AGENTS.md' ':(exclude,glob)**/CLAUDE.md' \
+              ':(exclude,glob)**/docs/*.md'
+          }
+          # The erp/mes inputs of .github/scripts/build-images.sh: a
+          # lockfile-only push rebuilds the images too.
           changed Dockerfile .dockerignore package.json pnpm-lock.yaml \
               pnpm-workspace.yaml turbo.json lingui.config.js apps/erp \
               apps/mes packages patches scripts docs/content &&

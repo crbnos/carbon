@@ -29,9 +29,16 @@ image="$REGISTRY/carbon/$name"
 target=""
 args=""
 
-# erp and mes share the root Dockerfile's deps stage.
+# erp and mes share the root Dockerfile's deps stage. The ERP bundles
+# docs/content (@carbon/content), so a docs-only commit rebuilds it.
 node=(Dockerfile .dockerignore package.json pnpm-lock.yaml pnpm-workspace.yaml
-  turbo.json lingui.config.js apps/erp apps/mes packages patches scripts)
+  turbo.json lingui.config.js apps/erp apps/mes packages patches scripts docs/content)
+
+# Context markdown (AGENTS.md, CLAUDE.md, feature guides in a docs/ folder
+# beside the code) is for people and agents. The .dockerignore files keep it
+# out of every image, so it is no input either. The deploy's `changes` job in
+# build-images.yml leaves out the same files.
+context_md='[[:space:]/](AGENTS|CLAUDE)\.md$|/docs/[^/]+\.md$'
 
 case "$name" in
   erp | mes)
@@ -70,7 +77,7 @@ esac
 # that names the same base by where it is pulled from, which is not an input.
 src="src-$({
   printf '%s\n' "$file" "$target" "$args"
-  git ls-tree -r "$SHA" -- "${paths[@]}"
+  git ls-tree -r "$SHA" -- "${paths[@]}" | grep -vE "$context_md"
 } | git hash-object --stdin | cut -c1-12)"
 
 out() { echo "$1=$2" >>"$GITHUB_OUTPUT"; }
