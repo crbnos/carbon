@@ -18,7 +18,7 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory
 
 ## Rules no test proves yet
 
-- A picking list with no line to pick is not written, and a release picking list leaves out parts made in-house (`generatePickingList`, `NO_MATERIALS_TO_PICK`, `excludeMadeParts`).
+- A picking list with no line to pick is not written, and a release picking list leaves out parts made in-house unless `companySettings.pickMadePartsOnRelease` is on (`generatePickingList`, `NO_MATERIALS_TO_PICK`, `excludeMadeParts`).
 - Reopening a closed picking list or a Completed stock transfer needs the inventory delete permission (`setPickingListStatus`, `setStockTransferStatus`).
 - A traveler print failure never fails the pick or the status change (`printTravelersOnStart`).
 - Put Away needs a Posted receipt and refuses when nothing is ready (`createReceiptPutAway`).
