@@ -206,8 +206,7 @@ jobs:
           # build (the database tests check they match the migrations).
           - name: Start the stack
             run: packages/dev/bin/crbn up --no-apps --minimal --no-portless --no-hibernate --no-regen
-          # Both at once: one after the other took 3m 44s here. (The script
-          # builds them in turn, for a laptop's memory.)
+          # Both apps at once, beside the stack and the browser.
           - name: Build the apps
             run: pnpm exec turbo run build --filter=erp --filter=mes --output-logs=errors-only
           - name: Install the browser
